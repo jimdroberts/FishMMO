@@ -1,0 +1,328 @@
+using System;
+using System.Collections.Generic;
+using FishMMO.Core;
+using FishNet.Managing.Timing;
+
+namespace FishMMO.Shared
+{
+	/// <summary>
+	/// A character the server steps from a <see cref="ServerStepSchedule"/> rather than from its own tick subscription.
+	/// </summary>
+	internal interface IServerStepped
+	{
+		/// <summary>Where the schedule holds this member: <see cref="ServerStepSchedule.Unscheduled"/>,
+		/// <see cref="ServerStepSchedule.Awake"/>, or (zero and up) its timer handle while it sleeps. Written by the schedule
+		/// only.</summary>
+		int ScheduleSlot { get; set; }
+
+		/// <summary>Index in the awake list while <see cref="ScheduleSlot"/> is <see cref="ServerStepSchedule.Awake"/>.
+		/// Written by the schedule only.</summary>
+		int AwakeIndex { get; set; }
+
+		/// <summary>The phase of this member's periodic look: a fixed one, so a scene's sleepers spread over every tick.</summary>
+		int NapPhase { get; }
+
+		/// <summary>The member's pre-tick work.</summary>
+		void ServerPreTick();
+
+		/// <summary>
+		/// The member's step. Returns the ticks until it next needs one: 0 or 1 to keep stepping every tick,
+		/// <see cref="ServerStepDue.Never"/> when nothing is due, or a delay to sleep through.
+		/// </summary>
+		uint ServerStep();
+
+		/// <summary>Called when the schedule puts the member to sleep, after its step.</summary>
+		void OnNapped();
+
+		/// <summary>Called when the schedule wakes the member: by request, on its due tick, or for its periodic look.</summary>
+		void OnWoken();
+	}
+
+	/// <summary>
+	/// Steps the server's NPCs from one tick subscription, and lets an NPC that has nothing due sleep out of the tick until
+	/// the tick it next has work, or until something wakes it.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <b>Why.</b> Every NPC used to hold its own <c>OnPreTick</c> and <c>OnTick</c> subscriptions, so a loaded scene with
+	/// nobody in it still called into every NPC twice a tick only to find it idle and unseen. With two world scenes
+	/// loaded and empty, that plumbing was most of the scene server's main thread. Then every NPC a player could see was
+	/// stepped every tick even when nothing about it changed (standing in town at full health).
+	/// </para>
+	/// <para>
+	/// <b>Sleeping.</b> A step returns how long the member can go without one (<see cref="IServerStepped.ServerStep"/>):
+	/// an NPC reports the earliest of its timers (its next buff tick or expiry, its next cooldown expiry, its next
+	/// regeneration pulse while a resource is below full, a pending observer push), or nothing at all. A member with two
+	/// or more ticks to spare leaves the awake list and sleeps on a Core <see cref="TimerWheel"/> until that tick, seen or
+	/// unseen alike. Anything that gives it work (damage, a buff, its brain asking for a cast, an observer arriving) wakes
+	/// it at once through <see cref="Wake"/>.
+	/// </para>
+	/// <para>
+	/// <b>The look.</b> No sleep runs past the member's next periodic look, once every <see cref="CheckTicks"/> ticks on its
+	/// own phase, also when it has nothing due. The look is the safety net for a change that reached the character
+	/// without waking it, as before timers existed; at one step in thirty it costs little next to what it guards, so an
+	/// unseen NPC with nothing due keeps it rather than sleeping longer.
+	/// </para>
+	/// <para>
+	/// <b>Membership changes during a pass</b> are safe: the awake list is walked by index, a member that leaves during its
+	/// own step does not advance the walk, and one woken mid-pass is appended and stepped in the same pass.
+	/// </para>
+	/// <para>
+	/// <b>No allocation per tick.</b> Sleepers sit in arrays indexed by timer handle; the arrays and the wheel grow only when
+	/// more members sleep at once than ever before.
+	/// </para>
+	/// </remarks>
+	internal sealed class ServerStepSchedule
+	{
+		/// <summary><see cref="IServerStepped.ScheduleSlot"/> of a member not in any schedule.</summary>
+		internal const int Unscheduled = -2;
+
+		/// <summary><see cref="IServerStepped.ScheduleSlot"/> of a member stepped every tick.</summary>
+		internal const int Awake = -1;
+
+		/// <summary>Ticks between a sleeping member's looks: one second at 30 Hz. No sleep is longer.</summary>
+		internal const int CheckTicks = 30;
+
+		/// <summary>The fewest ticks to spare for a member to sleep; one due next tick simply stays awake.</summary>
+		internal const uint MinimumSleepTicks = 2;
+
+		/// <summary>Wheel slots: a power of two above <see cref="CheckTicks"/>, so every sleep is one slot visit.</summary>
+		private const int WheelSlots = 64;
+
+		private const int InitialCapacity = 256;
+
+		private static readonly Dictionary<TimeManager, ServerStepSchedule> schedules = new Dictionary<TimeManager, ServerStepSchedule>();
+
+		private readonly List<IServerStepped> awake = new List<IServerStepped>();
+		private readonly Func<uint> tickSource;
+		private readonly TimerWheel wheel;
+		private readonly List<int> fired = new List<int>(InitialCapacity);
+		private readonly List<IServerStepped> woken = new List<IServerStepped>(InitialCapacity);
+		private IServerStepped[] sleepers = new IServerStepped[InitialCapacity];
+		private int[] freeHandles = new int[InitialCapacity];
+		private int freeCount;
+		private int handleCount;
+
+		/// <summary>Members put to sleep since the process started (for reports).</summary>
+		public static long Naps;
+
+		/// <summary>Of <see cref="Naps"/>, those that slept to a timer of their own rather than to the look (for reports).</summary>
+		public static long TimedNaps;
+
+		/// <summary>Members woken early by a request since the process started (for reports).</summary>
+		public static long Wakes;
+
+		internal ServerStepSchedule(Func<uint> tickSource)
+		{
+			this.tickSource = tickSource;
+			wheel = new TimerWheel(WheelSlots, InitialCapacity, tickSource());
+		}
+
+		/// <summary>The schedule for <paramref name="timeManager"/>, subscribed to its ticks on first use.</summary>
+		public static ServerStepSchedule For(TimeManager timeManager)
+		{
+			if (timeManager == null)
+			{
+				return null;
+			}
+			if (!schedules.TryGetValue(timeManager, out ServerStepSchedule schedule))
+			{
+				schedule = new ServerStepSchedule(() => timeManager.LocalTick);
+				schedules[timeManager] = schedule;
+				timeManager.OnPreTick += schedule.PreTick;
+				timeManager.OnTick += schedule.Tick;
+			}
+			return schedule;
+		}
+
+		/// <summary>Members stepped every tick.</summary>
+		public int AwakeCount => awake.Count;
+
+		/// <summary>Members asleep.</summary>
+		public int NappingCount => wheel.Count;
+
+		/// <summary>The look bucket a member of <paramref name="phase"/> has: its look falls on ticks equal to it modulo <see cref="CheckTicks"/>.</summary>
+		internal static int BucketFor(int phase) => (int)((uint)phase % CheckTicks);
+
+		/// <summary>Ticks after <paramref name="tick"/> to the next look of a member of <paramref name="phase"/>: 1 to <see cref="CheckTicks"/>.</summary>
+		internal static uint TicksToLook(uint tick, int phase)
+		{
+			uint bucket = (uint)BucketFor(phase);
+			uint now = tick % CheckTicks;
+			uint ahead = (bucket + CheckTicks - now) % CheckTicks;
+			return ahead == 0u ? CheckTicks : ahead;
+		}
+
+		/// <summary>The tick a member stepped on <paramref name="tick"/> sleeps to: its own due tick, or its look if that is sooner.</summary>
+		internal static uint SleepUntil(uint tick, int phase, uint ticksUntilDue, out bool timed)
+		{
+			uint look = TicksToLook(tick, phase);
+			timed = ticksUntilDue < look;
+			return tick + (timed ? ticksUntilDue : look);
+		}
+
+		/// <summary>The tick <paramref name="member"/> sleeps to, while it sleeps.</summary>
+		internal bool TryGetWakeTick(IServerStepped member, out uint tick)
+		{
+			tick = 0u;
+			return member != null && member.ScheduleSlot >= 0 && wheel.TryGetDue(member.ScheduleSlot, out tick);
+		}
+
+		/// <summary>Adds a member, awake.</summary>
+		public void Add(IServerStepped member)
+		{
+			if (member == null || member.ScheduleSlot != Unscheduled)
+			{
+				return;
+			}
+			AddAwake(member);
+		}
+
+		/// <summary>Removes a member wherever it is.</summary>
+		public void Remove(IServerStepped member)
+		{
+			if (member == null)
+			{
+				return;
+			}
+			int slot = member.ScheduleSlot;
+			if (slot == Awake)
+			{
+				RemoveAwakeAt(member.AwakeIndex);
+			}
+			else if (slot >= 0)
+			{
+				wheel.Cancel(slot);
+				ReleaseHandle(slot);
+			}
+			member.ScheduleSlot = Unscheduled;
+		}
+
+		/// <summary>Wakes a sleeping member at once. Returns false when it was not asleep.</summary>
+		public bool Wake(IServerStepped member)
+		{
+			if (member == null || member.ScheduleSlot < 0)
+			{
+				return false;
+			}
+			int handle = member.ScheduleSlot;
+			wheel.Cancel(handle);
+			ReleaseHandle(handle);
+			AddAwake(member);
+			++Wakes;
+			member.OnWoken();
+			return true;
+		}
+
+		/// <summary>The sleepers due this tick (their own tick, or their look) wake, then every awake member's pre-tick runs.</summary>
+		internal void PreTick()
+		{
+			fired.Clear();
+			wheel.Advance(tickSource(), fired);
+			woken.Clear();
+			for (int i = 0; i < fired.Count; i++)
+			{
+				int handle = fired[i];
+				IServerStepped member = sleepers[handle];
+				ReleaseHandle(handle);
+				if (member == null)
+				{
+					continue;
+				}
+				AddAwake(member);
+				woken.Add(member);
+			}
+			fired.Clear();
+			// Woken after all of them are awake: OnWoken may not wake or remove anything here, but stay safe if it does.
+			for (int i = 0; i < woken.Count; i++)
+			{
+				woken[i].OnWoken();
+			}
+			woken.Clear();
+
+			for (int i = 0; i < awake.Count; i++)
+			{
+				awake[i].ServerPreTick();
+			}
+		}
+
+		/// <summary>Every awake member steps; one with ticks to spare sleeps until it next has work, or until its look.</summary>
+		internal void Tick()
+		{
+			uint tick = tickSource();
+			for (int i = 0; i < awake.Count;)
+			{
+				IServerStepped member = awake[i];
+				uint untilDue = member.ServerStep();
+				if (i >= awake.Count || !ReferenceEquals(awake[i], member))
+				{
+					// It left (or was moved) during its own step: whatever sits at i now has not stepped yet.
+					continue;
+				}
+				if (untilDue < MinimumSleepTicks)
+				{
+					++i;
+					continue;
+				}
+				RemoveAwakeAt(i);
+				uint wakeTick = SleepUntil(tick, member.NapPhase, untilDue, out bool timed);
+				int handle = AcquireHandle();
+				sleepers[handle] = member;
+				member.ScheduleSlot = handle;
+				wheel.Schedule(handle, wakeTick);
+				++Naps;
+				if (timed)
+				{
+					++TimedNaps;
+				}
+				member.OnNapped();
+			}
+		}
+
+		private int AcquireHandle()
+		{
+			if (freeCount > 0)
+			{
+				return freeHandles[--freeCount];
+			}
+			if (handleCount == sleepers.Length)
+			{
+				// Only when more members sleep at once than ever before: a warm schedule never grows.
+				int size = sleepers.Length * 2;
+				Array.Resize(ref sleepers, size);
+				Array.Resize(ref freeHandles, size);
+				wheel.EnsureCapacity(size);
+			}
+			return handleCount++;
+		}
+
+		private void ReleaseHandle(int handle)
+		{
+			sleepers[handle] = null;
+			freeHandles[freeCount++] = handle;
+		}
+
+		private void AddAwake(IServerStepped member)
+		{
+			member.ScheduleSlot = Awake;
+			member.AwakeIndex = awake.Count;
+			awake.Add(member);
+		}
+
+		private void RemoveAwakeAt(int index)
+		{
+			if (index < 0 || index >= awake.Count)
+			{
+				return;
+			}
+			int last = awake.Count - 1;
+			if (index != last)
+			{
+				IServerStepped moved = awake[last];
+				awake[index] = moved;
+				moved.AwakeIndex = index;
+			}
+			awake.RemoveAt(last);
+		}
+	}
+}

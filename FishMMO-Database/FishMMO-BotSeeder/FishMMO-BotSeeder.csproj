@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+      Dev-only: creates load-test bot accounts (loadbot_NNNNN) with known SRP verifiers. Bot accounts can only sign in
+      where the login server's AllowBotAccounts switch is on, so rows this writes are inert anywhere else.
+
+      References the database and auth libraries as the BUILT copies the game servers use (FishMMO-Unity/Assets/
+      Dependencies), not as projects: building those projects copies fresh DLLs into the Unity project, which would make
+      a running editor reimport and recompile. The bot rule is compiled from the game's own source file, so the tool and
+      the login server agree on which names are bots.
+    -->
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net8.0</TargetFramework>
+        <RootNamespace>FishMMO.Database.BotSeeder</RootNamespace>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <FishMMODependencies>..\..\FishMMO-Unity\Assets\Dependencies\</FishMMODependencies>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <Reference Include="FishMMO-DB"><HintPath>$(FishMMODependencies)FishMMO-DB.dll</HintPath></Reference>
+      <Reference Include="FishMMO-SharedUtility"><HintPath>$(FishMMODependencies)FishMMO-SharedUtility.dll</HintPath></Reference>
+      <Reference Include="FishMMO-AuthShared"><HintPath>$(FishMMODependencies)FishMMO-AuthShared.dll</HintPath></Reference>
+      <Reference Include="FishMMO-Logger"><HintPath>$(FishMMODependencies)FishMMO-Logger.dll</HintPath></Reference>
+    </ItemGroup>
+
+    <!-- The packages FishMMO-DB, FishMMO-SharedUtility and the SRP code need, at the versions those projects pin. -->
+    <ItemGroup>
+      <PackageReference Include="srp" Version="1.0.7" />
+      <PackageReference Include="EFCore.NamingConventions" Version="5.0.2" />
+      <PackageReference Include="Microsoft.EntityFrameworkCore" Version="5.0.17" />
+      <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="5.0.17" />
+      <PackageReference Include="Microsoft.Extensions.Configuration" Version="9.0.4" />
+      <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="9.0.4" />
+      <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="9.0.4" />
+      <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="9.0.4" />
+      <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="5.0.10" />
+      <!-- The patched driver, as FishMMO-DB pins it (CVE-2024-32655 in 5.0.10). -->
+      <PackageReference Include="Npgsql" Version="5.0.18" />
+      <PackageReference Include="ZString" Version="2.6.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Compile Include="..\..\FishMMO-Unity\Assets\FishMMO\Shared\Implementation\Network\Authentication\BotAccounts.cs" Link="Shared\BotAccounts.cs" />
+    </ItemGroup>
+
+    <!-- The database's non-secret settings (host, port, name, schema), as the migrator copies them. Credentials come
+         from FISHMMO_DB_USERNAME / FISHMMO_DB_PASSWORD or the platform secrets file, never from this file. -->
+    <ItemGroup>
+      <None Include="..\..\FishMMO-Setup\Development\appsettings.Database.json" Link="appsettings.json"
+            CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\FishMMO-Setup\Development\appsettings.Database.json')" />
+    </ItemGroup>
+
+</Project>

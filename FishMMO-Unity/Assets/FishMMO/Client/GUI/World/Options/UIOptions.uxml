@@ -1,0 +1,514 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="../../FishMMO-Theme.uss" />
+    <Style src="UIOptions.uss" />
+    <ui:VisualElement name="options-root" class="options-root">
+        <ui:VisualElement name="options-panel" class="fish-panel options-panel">
+            <ui:VisualElement name="panel-header" class="fish-panel__header options-header">
+                <ui:VisualElement class="fish-panel__icon options-header__icon" />
+                <ui:Label text="OPTIONS" class="fish-panel__title" />
+            </ui:VisualElement>
+
+            <!--
+                One page per tab. Only the active page is displayed; UITKOptions owns which that
+                is. Pages exist in the tree whether or not they are shown, so every control is
+                resolved once in OnStarting rather than being rebuilt whenever a tab is selected.
+            -->
+            <ui:VisualElement name="options-tabs" class="options-tabs">
+                <ui:Button name="options-tab-display" text="Display" class="fish-tab options-tab" />
+                <ui:Button name="options-tab-graphics" text="Graphics" class="fish-tab options-tab" />
+                <ui:Button name="options-tab-audio" text="Audio" class="fish-tab options-tab" />
+                <ui:Button name="options-tab-gameplay" text="Gameplay" class="fish-tab options-tab" />
+                <ui:Button name="options-tab-controls" text="Key Bindings" class="fish-tab options-tab" />
+                <ui:Button name="options-tab-interface" text="UI" class="fish-tab options-tab" />
+            </ui:VisualElement>
+
+            <!-- ══ Display ═══════════════════════════════════════ -->
+            <!--
+                Display settings are staged, not applied on change. A bad mode can leave the
+                player unable to see the control that would undo it, so nothing here takes
+                effect until Apply, and Apply arms a countdown that puts it back.
+            -->
+            <ui:ScrollView name="options-page-display" class="fish-scroll options-scroll">
+                <ui:Label text="SCREEN" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Resolution" class="fish-label options-row-label" />
+                    <ui:DropdownField name="resolution-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Refresh Rate" class="fish-label options-row-label" />
+                    <ui:DropdownField name="refreshrate-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Fullscreen" class="fish-label options-row-label" />
+                    <ui:DropdownField name="fullscreen-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row options-row--action">
+                    <ui:Label name="options-screen-status" text="" class="fish-hint options-screen-status" />
+                    <ui:Button name="options-screen-keep-btn" text="Keep"
+                               class="fish-button fish-button--primary options-screen-btn" />
+                    <ui:Button name="options-screen-revert-btn" text="Revert"
+                               class="fish-button options-screen-btn" />
+                    <ui:Button name="options-screen-apply-btn" text="Apply"
+                               class="fish-button fish-button--primary options-screen-btn" />
+                </ui:VisualElement>
+                <ui:Label text="FRAME RATE" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Frame Rate Limit" class="fish-label options-row-label" />
+                    <ui:DropdownField name="framerate-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="VSync" class="fish-label options-row-label" />
+                    <ui:Toggle name="vsync-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:Label name="options-graphics-hint" text="" class="fish-hint options-hint" />
+                <ui:Label text="PICTURE" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Brightness" class="fish-label options-row-label" />
+                    <ui:Slider name="brightness-slider" low-value="0" high-value="1" class="options-row-field" />
+                    <ui:Label name="brightness-value" text="100%" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+            </ui:ScrollView>
+
+            <!-- ══ Graphics ══════════════════════════════════════ -->
+            <!--
+                Everything here applies at once. The SKY, WEATHER and AMBIENT LIFE lists are built by
+                UITKOptions from ClientVisualSettings.Rows; each is a performance control first, and
+                each level other than Auto takes one Quality preset's own numbers for that system.
+            -->
+            <ui:ScrollView name="options-page-graphics" class="fish-scroll options-scroll">
+                <ui:Label text="QUALITY" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Quality" class="fish-label options-row-label" />
+                    <ui:DropdownField name="quality-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Texture Filtering" class="fish-label options-row-label" />
+                    <ui:DropdownField name="anisotropic-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Antialiasing" class="fish-label options-row-label" />
+                    <ui:DropdownField name="antialiasing-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="MSAA" class="fish-label options-row-label" />
+                    <ui:DropdownField name="msaa-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:Label text="The Quality preset sets everything below that is left on Auto." class="fish-hint options-hint" />
+                <ui:Label text="WORLD DETAIL" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Grass Distance" class="fish-label options-row-label" />
+                    <ui:Slider name="grass-distance-slider" low-value="50" high-value="300" class="options-row-field" />
+                    <ui:Label name="grass-distance-value" text="200 m" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:Label text="SKY" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Volumetric Clouds" class="fish-label options-row-label" />
+                    <ui:Toggle name="clouds-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement name="options-sky-list" class="options-list" />
+                <ui:Label text="WEATHER" class="fish-attr-category options-section" />
+                <ui:VisualElement name="options-weather-list" class="options-list" />
+                <ui:Label text="AMBIENT LIFE" class="fish-attr-category options-section" />
+                <ui:VisualElement name="options-life-list" class="options-list" />
+            </ui:ScrollView>
+
+            <!-- ══ Audio ═════════════════════════════════════════ -->
+            <!-- Rows are built by UITKOptions from the AudioChannel enum. -->
+            <ui:ScrollView name="options-page-audio" class="fish-scroll options-scroll">
+                <ui:Label text="VOLUME" class="fish-attr-category options-section" />
+                <ui:VisualElement name="options-audio-list" class="options-list" />
+                <ui:Label text="BEHAVIOUR" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Mute When Unfocused" class="fish-label options-row-label" />
+                    <ui:Toggle name="audio-mute-unfocused-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row options-row--action">
+                    <ui:Button name="options-reset-audio-btn" text="Reset Audio"
+                               class="fish-button options-reset-btn" />
+                </ui:VisualElement>
+            </ui:ScrollView>
+
+            <!-- ══ Gameplay ══════════════════════════════════════ -->
+            <!-- GENERAL rows are built by UITKOptions from ClientSettings.GameplayToggles (its Gameplay section). -->
+            <ui:ScrollView name="options-page-gameplay" class="fish-scroll options-scroll">
+                <ui:Label text="GENERAL" class="fish-attr-category options-section" />
+                <ui:VisualElement name="options-gameplay-list" class="options-list" />
+
+                <ui:Label text="CAMERA" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Camera Style" class="fish-label options-row-label" />
+                    <ui:DropdownField name="camera-style-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Look Sensitivity" class="fish-label options-row-label" />
+                    <ui:Slider name="look-sensitivity-slider" low-value="0.05" high-value="20" show-input-field="true" class="fish-slider options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Invert Horizontal Look" class="fish-label options-row-label" />
+                    <ui:Toggle name="camera-invert-x-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Invert Vertical Look" class="fish-label options-row-label" />
+                    <ui:Toggle name="camera-invert-y-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Field of View" class="fish-label options-row-label" />
+                    <ui:Slider name="camera-fov-slider" low-value="50" high-value="90" class="options-row-field" />
+                    <ui:Label name="camera-fov-value" text="60°" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Max Zoom Distance" class="fish-label options-row-label" />
+                    <ui:Slider name="camera-max-zoom-slider" low-value="2" high-value="20" class="options-row-field" />
+                    <ui:Label name="camera-max-zoom-value" text="10 m" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Zoom Step" class="fish-label options-row-label" />
+                    <ui:Slider name="camera-zoom-step-slider" low-value="0.1" high-value="2" class="options-row-field" />
+                    <ui:Label name="camera-zoom-step-value" text="0.5 m" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+
+                <ui:Label text="OVER SHOULDER" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Shoulder" class="fish-label options-row-label" />
+                    <ui:DropdownField name="shoulder-side-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Side Distance" class="fish-label options-row-label" />
+                    <ui:Slider name="shoulder-offset-slider" low-value="0.2" high-value="0.9" class="options-row-field" />
+                    <ui:Label name="shoulder-offset-value" text="0.55 m" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Height" class="fish-label options-row-label" />
+                    <ui:Slider name="shoulder-height-slider" low-value="-0.3" high-value="0.6" class="options-row-field" />
+                    <ui:Label name="shoulder-height-value" text="0.20 m" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Max Zoom Distance" class="fish-label options-row-label" />
+                    <ui:Slider name="shoulder-max-zoom-slider" low-value="2" high-value="8" class="options-row-field" />
+                    <ui:Label name="shoulder-max-zoom-value" text="4.0 m" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row options-row--action">
+                    <ui:Button name="options-reset-camera-btn" text="Reset Camera"
+                               class="fish-button options-reset-btn" />
+                </ui:VisualElement>
+
+                <!--
+                    Crosshair. Colour is deliberately NOT here: it is a themed colour, edited in
+                    the UI tab's colour list, and a second control for the same value would give
+                    the player two places to set one colour and no rule about which wins.
+                -->
+                <ui:Label text="CROSSHAIR" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Show Crosshair" class="fish-label options-row-label" />
+                    <ui:Toggle name="crosshair-enabled-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Style" class="fish-label options-row-label" />
+                    <ui:DropdownField name="crosshair-style-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Size" class="fish-label options-row-label" />
+                    <ui:Slider name="crosshair-size-slider" low-value="4" high-value="32" class="options-row-field" />
+                    <ui:Label name="crosshair-size-value" text="8 px" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Opacity" class="fish-label options-row-label" />
+                    <ui:Slider name="crosshair-opacity-slider" low-value="0.1" high-value="1" class="options-row-field" />
+                    <ui:Label name="crosshair-opacity-value" text="100%" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+
+            </ui:ScrollView>
+
+            <!-- ══ Key Bindings ══════════════════════════════════ -->
+            <!-- Rows are built by UITKOptions from the PlayerControls asset. -->
+            <!--
+                The status line and Reset All Keys sit OUTSIDE the scroller. The list is forty-odd
+                rows tall, so anything inside it is off-screen for most of the page — and the two
+                things that must never be off-screen are the message explaining why a rebind was
+                refused, and the control that undoes a set of bindings the player has broken.
+            -->
+            <ui:VisualElement name="options-page-controls" class="options-page">
+                <ui:VisualElement class="options-row options-row--action options-controls-bar">
+                    <ui:Label name="options-controls-status" text="" class="fish-hint options-controls-status" />
+                    <ui:Button name="options-reset-controls-btn" text="Reset All Keys"
+                               class="fish-button options-reset-btn" />
+                </ui:VisualElement>
+                <ui:Label text="Click a binding, then press the key you want.  Esc or ~ cancels  ·  Backspace clears a binding  ·  each key can only be used once."
+                          class="fish-hint options-hint options-controls-hint" />
+                <ui:ScrollView class="fish-scroll options-scroll">
+                    <ui:VisualElement name="options-controls-list" class="options-list" />
+                </ui:ScrollView>
+            </ui:VisualElement>
+
+            <!-- ══ UI ════════════════════════════════════════════ -->
+            <!--
+                Window layout, theme colours, and the shareable profile that carries both. The
+                layout reset is the only way back from an arrangement the player cannot fix by
+                dragging — a panel left on a monitor that is no longer attached, most obviously.
+            -->
+            <ui:ScrollView name="options-page-interface" class="fish-scroll options-scroll">
+                <!--
+                    Colour vision. The palette moves the colours that carry meaning (enemy and ally,
+                    better and worse, rarity, the map's markers) to ones each kind of colour blindness
+                    keeps apart; the filter also shifts the 3D view, under the UI. First on the page so
+                    a player who needs it does not have to hunt for it.
+                -->
+                <ui:Label text="ACCESSIBILITY" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Colour Vision" class="fish-label options-row-label" />
+                    <ui:DropdownField name="colorvision-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Colour Correction Filter" class="fish-label options-row-label" />
+                    <ui:Toggle name="colorfilter-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Filter Strength" class="fish-label options-row-label" />
+                    <ui:Slider name="colorfilter-strength-slider" low-value="0" high-value="1" class="options-row-field" />
+                    <ui:Label name="colorfilter-strength-value" text="100%" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:Label text="Enemies, allies, better and worse, rarity and the map change to colours you can tell apart. The filter also adjusts the colours of the world."
+                          class="fish-hint options-hint" />
+
+                <ui:Label text="LAYOUT" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Interface Scale" class="fish-label options-row-label" />
+                    <ui:Slider name="ui-scale-slider" low-value="0.5" high-value="1.5" class="options-row-field" />
+                    <ui:Label name="ui-scale-value" text="75%" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Window Snap Grid" class="fish-label options-row-label" />
+                    <ui:Slider name="ui-snap-slider" low-value="0" high-value="32" class="options-row-field" />
+                    <ui:Label name="ui-snap-value" text="8 px" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row options-row--action">
+                    <ui:Button name="options-reset-layout-btn" text="Reset Window Positions"
+                               class="fish-button options-reset-btn" />
+                </ui:VisualElement>
+
+                <!--
+                    Hotkey bars. How many there are is the game's setting; how they are shown is
+                    the player's. A game with one bar has nothing to choose between, so the whole
+                    section hides itself then: see UITKOptions.InitializeHotbarSettings.
+                -->
+                <ui:VisualElement name="options-hotbar-section">
+                    <ui:Label text="HOTBARS" class="fish-attr-category options-section" />
+                    <ui:VisualElement class="options-row">
+                        <ui:Label text="Bar Layout" class="fish-label options-row-label" />
+                        <ui:DropdownField name="hotbar-layout-dropdown" class="fish-dropdown options-row-field" />
+                    </ui:VisualElement>
+                    <ui:Label text="Stacked shows every bar at once. Paged shows one; hold a bar's modifier to see and use it."
+                              class="fish-hint options-hint" />
+                </ui:VisualElement>
+
+                <!--
+                    Combat text: the floating numbers and popups. Rows are built by UITKOptions
+                    from ClientSettings.GameplayToggles (the toggles in its CombatText section).
+                -->
+                <ui:Label text="COMBAT TEXT" class="fish-attr-category options-section" />
+                <ui:VisualElement name="options-combattext-list" class="options-list" />
+
+                <!--
+                    World labels: the nameplates, guild lines and floating damage and healing
+                    numbers projected onto the world. The last two rows are performance controls
+                    as much as taste ones — this is the client's hottest UI loop, and both bound
+                    how much of it runs.
+                -->
+                <ui:Label text="WORLD LABELS" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Label Size" class="fish-label options-row-label" />
+                    <ui:Slider name="worldlabel-scale-slider" low-value="0.5" high-value="2" class="options-row-field" />
+                    <ui:Label name="worldlabel-scale-value" text="1.00x" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Label Opacity" class="fish-label options-row-label" />
+                    <ui:Slider name="worldlabel-opacity-slider" low-value="0.2" high-value="1" class="options-row-field" />
+                    <ui:Label name="worldlabel-opacity-value" text="100%" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Draw Distance" class="fish-label options-row-label" />
+                    <ui:Slider name="worldlabel-distance-slider" low-value="10" high-value="200" class="options-row-field" />
+                    <ui:Label name="worldlabel-distance-value" text="80 m" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Maximum On Screen" class="fish-label options-row-label" />
+                    <ui:Slider name="worldlabel-max-slider" low-value="16" high-value="256" class="options-row-field" />
+                    <ui:Label name="worldlabel-max-value" text="64" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Hide Behind Geometry" class="fish-label options-row-label" />
+                    <ui:Toggle name="worldlabel-occlude-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:Label text="Hiding labels behind geometry costs a physics ray per visible label, every frame."
+                          class="fish-hint options-hint" />
+
+                <!--
+                    Nameplates: the plate over a character's head, its rows, and which of them are
+                    up without being targeted. Both ranges are measured from the player, not the
+                    camera, and zero means "target only", which is what the client did before the
+                    ranges existed.
+
+                    Draw distance and Hide Behind Geometry are NOT repeated here. Both are
+                    statements about projected world UI as a whole and are set once, above.
+                -->
+                <ui:Label text="NAMEPLATES" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Nameplate Size" class="fish-label options-row-label" />
+                    <ui:Slider name="nameplate-scale-slider" low-value="0.5" high-value="2" class="options-row-field" />
+                    <ui:Label name="nameplate-scale-value" text="0.50x" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Nameplate Opacity" class="fish-label options-row-label" />
+                    <ui:Slider name="nameplate-opacity-slider" low-value="0.2" high-value="1" class="options-row-field" />
+                    <ui:Label name="nameplate-opacity-value" text="100%" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Background Opacity" class="fish-label options-row-label" />
+                    <ui:Slider name="nameplate-background-slider" low-value="0" high-value="1" class="options-row-field" />
+                    <ui:Label name="nameplate-background-value" text="100%" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:Label text="At zero the names are drawn straight over the world, with no plate behind them."
+                          class="fish-hint options-hint" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Show Guild Names" class="fish-label options-row-label" />
+                    <ui:Toggle name="nameplate-show-guild-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Show Titles" class="fish-label options-row-label" />
+                    <ui:Toggle name="nameplate-show-titles-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Show Icons" class="fish-label options-row-label" />
+                    <ui:Toggle name="nameplate-show-icons-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Maximum On Screen" class="fish-label options-row-label" />
+                    <ui:Slider name="nameplate-max-slider" low-value="8" high-value="256" class="options-row-field" />
+                    <ui:Label name="nameplate-max-value" text="64" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:Label text="Past the maximum the nearest nameplates are kept and the furthest are dropped."
+                          class="fish-hint options-hint" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="NPC Name Range" class="fish-label options-row-label" />
+                    <ui:Slider name="worldlabel-npc-range-slider" low-value="0" high-value="200" class="options-row-field" />
+                    <ui:Label name="worldlabel-npc-range-value" text="30 m" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Player Name Range" class="fish-label options-row-label" />
+                    <ui:Slider name="worldlabel-player-range-slider" low-value="0" high-value="200" class="options-row-field" />
+                    <ui:Label name="worldlabel-player-range-value" text="30 m" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Show My Name" class="fish-label options-row-label" />
+                    <ui:Toggle name="worldlabel-show-own-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:Label text="Names show for every NPC or player within its range; at zero they show only on your target."
+                          class="fish-hint options-hint" />
+
+                <!--
+                    Map labels. An NPC is labelled on the maps with its own name and, for one that
+                    can be interacted with, its title (<Banker>); each part can be turned off for
+                    each map. Players are never labelled; places keep their names.
+                -->
+                <ui:Label text="MAP" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="World Map: NPC Names" class="fish-label options-row-label" />
+                    <ui:Toggle name="map-world-npc-names-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="World Map: NPC Titles" class="fish-label options-row-label" />
+                    <ui:Toggle name="map-world-npc-titles-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Minimap: NPC Names" class="fish-label options-row-label" />
+                    <ui:Toggle name="map-minimap-npc-names-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Minimap: NPC Titles" class="fish-label options-row-label" />
+                    <ui:Toggle name="map-minimap-npc-titles-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:Label text="Titles name what an NPC does, such as &lt;Banker&gt;. Hover an NPC on either map for its full name and title."
+                          class="fish-hint options-hint" />
+
+                <!--
+                    Chat text. Deliberately NOT a second use of Interface Scale above: that
+                    slider resizes every panel and stops at 1.5x, so it cannot help a player
+                    who can read the rest of the HUD but not the chat log. Tabs and the
+                    channel selector keep their authored sizes — both sit in fixed-height
+                    strips that a larger font would clip rather than grow.
+                -->
+                <ui:Label text="CHAT" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Message Font Size" class="fish-label options-row-label" />
+                    <ui:Slider name="chat-font-slider" low-value="10" high-value="20" class="options-row-field" />
+                    <ui:Label name="chat-font-value" text="12 pt" class="fish-hint options-row-value" />
+                </ui:VisualElement>
+                <ui:Label text="Sets the size of the message log and the text you type."
+                          class="fish-hint options-hint" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Show Timestamps" class="fish-label options-row-label" />
+                    <ui:Toggle name="chat-timestamps-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Timestamp Format" class="fish-label options-row-label" />
+                    <ui:DropdownField name="chat-timestamp-format-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Show Channel Tags" class="fish-label options-row-label" />
+                    <ui:Toggle name="chat-channel-tags-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Group Repeated Senders" class="fish-label options-row-label" />
+                    <ui:Toggle name="chat-group-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:Label text="Timestamps use your computer's clock. Channel tags name the channel, e.g. [Tell]. Grouping writes a sender's name once over a run of their lines."
+                          class="fish-hint options-hint" />
+
+                <!--
+                    The network statistics overlay: a readout of what the client sends and
+                    receives, layer by layer. Off by default; it lives in the persistent scene, so
+                    it works on the login and character screens too. The graph row is disabled
+                    while the overlay itself is off.
+                -->
+                <ui:Label text="NETWORK" class="fish-attr-category options-section" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Show Network Statistics" class="fish-label options-row-label" />
+                    <ui:Toggle name="netstats-enabled-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Show Traffic Graph" class="fish-label options-row-label" />
+                    <ui:Toggle name="netstats-graph-toggle" class="fish-toggle options-row-field" />
+                </ui:VisualElement>
+                <ui:Label text="Send and receive rates from the game's own data down to the bytes on the wire. Hover a row to see how it was measured."
+                          class="fish-hint options-hint" />
+
+                <ui:Label text="COLOURS" class="fish-attr-category options-section" />
+                <ui:VisualElement name="options-color-list" class="options-list" />
+                <ui:VisualElement class="options-row options-row--action">
+                    <ui:Button name="options-reset-colors-btn" text="Reset All Colours"
+                               class="fish-button options-reset-btn" />
+                </ui:VisualElement>
+
+                <ui:Label text="UI PROFILE" class="fish-attr-category options-section" />
+                <ui:Label text="Saves this layout, scale and colour scheme to a file of its own, separate from Configuration.cfg, so it can be shared."
+                          class="fish-hint options-hint" />
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Saved Profiles" class="fish-label options-row-label" />
+                    <ui:DropdownField name="ui-profile-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options-row options-row--action">
+                    <ui:Button name="ui-profile-load-btn" text="Load" class="fish-button options-profile-btn" />
+                    <ui:Button name="ui-profile-delete-btn" text="Delete" class="fish-button options-profile-btn" />
+                    <ui:Button name="ui-profile-save-btn" text="Save As…"
+                               class="fish-button fish-button--primary options-profile-btn" />
+                </ui:VisualElement>
+                <ui:Label name="ui-profile-status" text="" class="fish-hint options-profile-status" />
+                <ui:Label name="ui-profile-path" text="" class="fish-hint options-profile-path" />
+            </ui:ScrollView>
+
+            <ui:VisualElement name="options-footer" class="fish-panel__footer options-footer">
+                <ui:Button name="options-close-btn" text="Close" class="fish-button options-action" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

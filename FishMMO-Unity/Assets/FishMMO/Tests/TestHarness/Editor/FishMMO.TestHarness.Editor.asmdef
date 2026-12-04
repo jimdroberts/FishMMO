@@ -1,0 +1,23 @@
+{
+    "name": "FishMMO.TestHarness.Editor",
+    "rootNamespace": "FishMMO.TestHarness.Editor",
+    "references": [
+        "FishMMO.TestHarness",
+        "FishMMO.TestHarness.Server",
+        "FishMMO.Shared",
+        "FishNet.Runtime",
+        "FishMMO.Shared.Tools.Editor",
+        "FishMMO.Abilities"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

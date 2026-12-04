@@ -1,0 +1,5 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# FishMMO's KCC patch copies line endings exactly (some of its lines end in CR): never normalise it.
+*.kccpatch -text

@@ -1,0 +1,23 @@
+{
+    "name": "FishMMO.Collision",
+    "rootNamespace": "FishMMO.Collision",
+    "references": [
+        "FishMMO.Core",
+        "FishMMO.Shared",
+        "KinematicCharacterController",
+        "Unity.Physics",
+        "Unity.Entities",
+        "Unity.Collections",
+        "Unity.Mathematics",
+        "Unity.Burst"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

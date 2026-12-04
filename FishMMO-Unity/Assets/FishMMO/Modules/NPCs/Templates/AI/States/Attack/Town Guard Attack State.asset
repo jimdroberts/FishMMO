@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2659d7d1744a4424b68019c57e8d8787, type: 3}
+  m_Name: Town Guard Attack State
+  m_EditorClassIdentifier: 
+  updateRate: 0.5
+  LeashUpdateRate: 2
+  MinLeashRange: 50
+  MaxLeashRange: 100
+  DetectionRadius: 20
+  EnemyLayers:
+    serializedVersion: 2
+    m_Bits: 64
+  LineOfSightBlockingLayers:
+    serializedVersion: 2
+    m_Bits: 128
+  KeepsCombatTarget: 0
+  PreferredDistance: 0
+  MinComfortDistance: 0
+  EmergencyRetreatThreshold: 0.5
+  EmergencyRetreatState: {fileID: 0}
+  KiteBudgetSeconds: 2.5
+  KiteRecoverySeconds: 5
+  KiteSpeedMultiplier: 0.8
+  AttackCooldown: 1.3
+  AttackCooldownJitter: 0.4
+  TargetReevaluationRate: 2
+  AggressionSwitchThreshold: 150
+  VarietyStates: []
+  MovementVarietyChance: 0
+  VarietyEngagementMultiplier: 1.5
+  OwnerLeashRange: 30
+  UseCombatSlots: 1
+  UnreachableTargetTimeout: 6
+  TauntAbilityTemplateIDs: 
+  BodyBlock: 1
+  BlockStandoffDistance: 2.5
+  BlockRepositionTolerance: 1.5

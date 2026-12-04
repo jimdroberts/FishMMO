@@ -1,0 +1,334 @@
+using System;
+using System.Collections.Generic;
+using FishNet.Connection;
+using FishNet.Managing;
+using FishNet.Managing.Timing;
+using FishNet.Object;
+using FishNet.Object.Prediction;
+using FishNet.Transporting;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using FishMMO.Logging;
+using FishMMO.Server.Core;
+using FishMMO.Shared;
+using FishMMO.Shared.Core;
+
+namespace FishMMO.Server.Implementation.World.SceneServer
+{
+	/// <summary>
+	/// <c>/admin simulate &lt;count&gt; ... connected</c>: simulated players that are players to the server. Each is a real
+	/// FishNet connection (<see cref="LoadHarnessTransport"/>) owning a real player character of a playable race, driven by
+	/// input put on its replicate queue every tick as if read from its client. The server runs everything it runs for a
+	/// player: the predicted step from owner input, the reconcile back to the owner, lag compensation, the observer pass
+	/// with the connection as a viewer, every object's updates written into the connection's bundles, and the send
+	/// schedule. The bytes are counted at the transport and dropped.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The walking NPC players this command spawns otherwise cost a viewer what a player costs, but cost the server an NPC:
+	/// no connection, no owner input, no reconcile. This harness is what measures the server at hundreds or thousands of
+	/// players on one machine, which bot clients cannot (each bot is a Unity player of its own).
+	/// </para>
+	/// <para>
+	/// What it leaves out, and so does not measure: reading and decoding each input packet (FishNet's replicate reader), the
+	/// transport's own encryption and sends, and the character system's load (no database row: the character has a negative
+	/// id and is never in the online character maps, so no save, lease or session can ever touch a real row). Module hooks
+	/// that run on a real player's spawn (quests, guild, inventory pushes) do not run. Reconcile acknowledgements are not
+	/// sent, so every reconcile is written as the full kind, a little larger than a live client's.
+	/// </para>
+	/// </remarks>
+	public partial class StaffSystem
+	{
+		/// <summary>Connected players one command may spawn, and the most a server runs: the harness is for thousands.</summary>
+		private const int MaxConnectedPerCommand = 3000;
+		private const int MaxConnectedSimulated = 3000;
+
+		/// <summary>Harness characters' ids count down from here: negative, so never a database row.</summary>
+		private const long HarnessCharacterIdBase = -1_000_000_000L;
+
+		/// <summary>How far ahead of the server's tick a harness client's input tick runs, as a live client's does.</summary>
+		private const uint HarnessInputLeadTicks = 3;
+
+		/// <summary>The view lag a harness client claims (ticks), about a live client's round trip plus interpolation.</summary>
+		private const byte HarnessViewOffsetTicks = 6;
+
+		/// <summary>A frame longer than this ends a connected run early: the server is past what it can carry.</summary>
+		private const double HarnessAbortFrameSeconds = 2.0;
+
+		private sealed class ConnectedSimulatedPlayer
+		{
+			public int TransportId;
+			public NetworkConnection Connection;
+			public NetworkObject Instance;
+			public IPlayerCharacter Character;
+			public ReplicateInjector<CharacterReplicateData> Input;
+			public Vector3 Origin;
+			public float Radius;
+			public Vector3 Target;
+			public double RetargetAt;
+			public SimulationRun Run;
+		}
+
+		private readonly List<ConnectedSimulatedPlayer> connectedPlayers = new List<ConnectedSimulatedPlayer>();
+		private LoadHarnessTransport harnessTransport;
+		private NetworkManager harnessNetworkManager;
+		private bool harnessTicking;
+		/// <summary>The connection the harness transport just raised, caught from the server's connection event.</summary>
+		private NetworkConnection harnessJoining;
+		private List<RaceTemplate> harnessRaces;
+
+		/// <summary>Connected harness players running now.</summary>
+		private int ConnectedSimulatedCount => connectedPlayers.Count;
+
+		/// <summary>Adds the harness transport to the server's Multipass and starts the per-tick input. Null when it cannot.</summary>
+		private string PrepareConnectedHarness(NetworkManager networkManager)
+		{
+			if (!(networkManager.ServerManager.GetAuthenticator() is BaseServerAuthenticator))
+			{
+				return "This server has no authenticator to admit connected players.";
+			}
+			if (harnessTransport == null)
+			{
+				harnessTransport = LoadHarnessTransport.Attach(networkManager);
+				if (harnessTransport == null)
+				{
+					return "This server does not run Multipass; the harness transport cannot be added.";
+				}
+				harnessNetworkManager = networkManager;
+				networkManager.ServerManager.OnRemoteConnectionState += Harness_OnRemoteConnectionState;
+			}
+			if (harnessRaces == null)
+			{
+				harnessRaces = new List<RaceTemplate>();
+				foreach (RaceTemplate race in RaceTemplate.GetCache<RaceTemplate>().Values)
+				{
+					if (race != null && race.Playable && race.Prefab != null)
+					{
+						harnessRaces.Add(race);
+					}
+				}
+			}
+			if (harnessRaces.Count == 0)
+			{
+				return "No playable race has a prefab; connected players have no body.";
+			}
+			if (!harnessTicking)
+			{
+				networkManager.TimeManager.OnPreTick += Harness_OnPreTick;
+				harnessTicking = true;
+			}
+			return null;
+		}
+
+		private void Harness_OnRemoteConnectionState(NetworkConnection connection, RemoteConnectionStateArgs args)
+		{
+			if (args.ConnectionState == RemoteConnectionState.Started && harnessTransport != null && args.TransportIndex == harnessTransport.Index)
+			{
+				harnessJoining = connection;
+			}
+		}
+
+		/// <summary>
+		/// One connected player: a connection opened and admitted, placed in the scene, and its character spawned as the
+		/// character system spawns a player's. Everything is undone if a step fails. False when it did not join.
+		/// </summary>
+		private bool SpawnConnectedPlayer(NetworkManager networkManager, Scene scene, Vector3 origin, SimulatedSettings settings, int number, SimulationRun run)
+		{
+			if (!TryPickSimulatedSpawnPoint(origin, settings.Radius, out Vector3 position))
+			{
+				return false;
+			}
+			harnessJoining = null;
+			int transportId = harnessTransport.Connect();
+			NetworkConnection connection = harnessJoining;
+			harnessJoining = null;
+			if (connection == null || !connection.IsActive)
+			{
+				harnessTransport.Disconnect(transportId);
+				return false;
+			}
+			NetworkObject instance = null;
+			try
+			{
+				((BaseServerAuthenticator)networkManager.ServerManager.GetAuthenticator()).OnAuthentication(connection, true);
+				if (!connection.IsAuthenticated)
+				{
+					harnessTransport.Disconnect(transportId);
+					return false;
+				}
+				// No client loads scenes for it: it is placed in its scene directly, as a client's report of the load would.
+				connection.SetLoadedStartScenesWithoutNotice();
+				networkManager.SceneManager.AddConnectionToScene(connection, scene);
+
+				RaceTemplate race = harnessRaces[number % harnessRaces.Count];
+				Quaternion rotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
+				instance = networkManager.GetPooledInstantiated(race.Prefab, position, rotation, true);
+				IPlayerCharacter character = instance != null ? instance.GetComponent<IPlayerCharacter>() : null;
+				CharacterPredictionController prediction = instance != null ? instance.GetComponent<CharacterPredictionController>() : null;
+				if (character == null || prediction == null || !(character is BaseCharacter linkable) ||
+					!CharacterLinks.TryCreate(networkManager, FishMMO.Core.SimulationSide.Server, FishMMO.Core.Archetypes.Player, character, out FishMMO.Core.EntityLink coreLink))
+				{
+					if (instance != null)
+					{
+						networkManager.StorePooledInstantiated(instance, true);
+					}
+					harnessTransport.Disconnect(transportId);
+					return false;
+				}
+				linkable.AttachCoreLink(coreLink);
+				character.Motor.SetPositionAndRotationAndVelocity(position, rotation, Vector3.zero);
+				character.ID = HarnessCharacterIdBase - number;
+				character.CharacterName = $"Harness{number}";
+				character.CharacterNameLower = character.CharacterName.ToLowerInvariant();
+				character.RaceID = race.ID;
+				character.SceneName = scene.name;
+				character.Flags = 0;
+				character.Motor?.SetPhysicsScene(scene.GetPhysicsScene());
+				if (character.TryGet(out ICharacterDamageController damage))
+				{
+					damage.Immortal = true;
+				}
+				character.GameObject.SetActive(true);
+				character.EnableFlags(CharacterFlags.IsLoaded);
+				networkManager.ServerManager.Spawn(instance, connection, scene);
+				// After the spawn: FishNet makes the replicate queue when the object is first initialized.
+				ReplicateInjector<CharacterReplicateData> input = prediction.CreateReplicateInjector<CharacterReplicateData>();
+				if (input == null)
+				{
+					Log.Error("SceneServerSystem", "A connected simulated player's replicate queue was not found; it is removed.");
+					networkManager.ServerManager.Despawn(instance, DespawnType.Pool);
+					harnessTransport.Disconnect(transportId);
+					return false;
+				}
+				sceneServer?.ScheduleHarnessPlayer(connection, character);
+
+				var player = new ConnectedSimulatedPlayer
+				{
+					TransportId = transportId,
+					Connection = connection,
+					Instance = instance,
+					Character = character,
+					Input = input,
+					Origin = origin,
+					Radius = settings.Radius,
+					Target = position,
+					Run = run,
+				};
+				connectedPlayers.Add(player);
+				simulatedPlayers.Add(instance);
+				run?.Spawned.Add(instance);
+				return true;
+			}
+			catch (Exception ex)
+			{
+				Log.Error("SceneServerSystem", $"Connected simulated player {number} failed to join: {ex}");
+				if (instance != null && instance.IsSpawned)
+				{
+					networkManager.ServerManager.Despawn(instance, DespawnType.Pool);
+				}
+				harnessTransport.Disconnect(transportId);
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// Before each tick is read: every connected player's input for it, queued as FishNet queues an input read from its
+		/// owner (with every check a read input passes), and its connection's ticks moved on as a packet's arrival moves them.
+		/// </summary>
+		/// <remarks>Each walks toward a point within its radius of where the run started and picks another on arriving.</remarks>
+		private void Harness_OnPreTick()
+		{
+			if (connectedPlayers.Count == 0 || harnessNetworkManager == null)
+			{
+				return;
+			}
+			TimeManager timeManager = harnessNetworkManager.TimeManager;
+			uint inputTick = timeManager.LocalTick + HarnessInputLeadTicks;
+			double now = MonotonicClock.NowSeconds;
+			float forward = MoveAxisCompression.Decode(MoveAxisCompression.Encode(1f));
+			for (int i = connectedPlayers.Count - 1; i >= 0; --i)
+			{
+				ConnectedSimulatedPlayer player = connectedPlayers[i];
+				if (player.Instance == null || !player.Instance.IsSpawned || player.Connection == null || !player.Connection.IsActive)
+				{
+					ReleaseConnectedPlayer(i);
+					continue;
+				}
+				Vector3 position = player.Character.Transform.position;
+				Vector3 toTarget = player.Target - position;
+				toTarget.y = 0f;
+				if (now >= player.RetargetAt || toTarget.sqrMagnitude < 4f)
+				{
+					Vector2 offset = UnityEngine.Random.insideUnitCircle * player.Radius;
+					player.Target = player.Origin + new Vector3(offset.x, 0f, offset.y);
+					player.RetargetAt = now + UnityEngine.Random.Range(8f, 16f);
+					toTarget = player.Target - position;
+					toTarget.y = 0f;
+				}
+				Vector3 aim = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : Vector3.forward;
+
+				var data = new CharacterReplicateData
+				{
+					MoveAxisForward = forward,
+					MoveFlags = 1 << (int)KCCMoveFlags.IsActualData,
+					ViewOffsetTicks = HarnessViewOffsetTicks,
+					AimDirection = AimDirectionCompression.Quantize(aim),
+				};
+				player.Input.Enqueue(data, inputTick);
+				player.Connection.LocalTick.Update(timeManager, inputTick, EstimatedTick.OldTickOption.Discard);
+				player.Connection.PacketTick.Update(timeManager, inputTick, EstimatedTick.OldTickOption.SetLastRemoteTick);
+			}
+		}
+
+		/// <summary>Takes one connected player out: off the send schedule, despawned to the pool, its connection closed.</summary>
+		private void ReleaseConnectedPlayer(int index)
+		{
+			ConnectedSimulatedPlayer player = connectedPlayers[index];
+			connectedPlayers.RemoveAt(index);
+			if (player.Connection != null)
+			{
+				sceneServer?.UnscheduleHarnessPlayer(player.Connection);
+			}
+			if (player.Instance != null && player.Instance.IsSpawned && harnessNetworkManager != null)
+			{
+				harnessNetworkManager.ServerManager.Despawn(player.Instance, DespawnType.Pool);
+			}
+			simulatedPlayers.Remove(player.Instance);
+			harnessTransport?.Disconnect(player.TransportId);
+		}
+
+		/// <summary>Releases the connected players of <paramref name="run"/>, or every one when it is null. Returns how many.</summary>
+		private int ReleaseConnectedPlayers(SimulationRun run)
+		{
+			int released = 0;
+			for (int i = connectedPlayers.Count - 1; i >= 0; --i)
+			{
+				if (run == null || connectedPlayers[i].Run == run)
+				{
+					ReleaseConnectedPlayer(i);
+					released++;
+				}
+			}
+			if (connectedPlayers.Count == 0 && harnessTicking && harnessNetworkManager != null)
+			{
+				harnessNetworkManager.TimeManager.OnPreTick -= Harness_OnPreTick;
+				harnessTicking = false;
+			}
+			return released;
+		}
+
+		/// <summary>The harness's line for a run's report: what the server wrote for its connections, per connection.</summary>
+		private string DescribeHarnessTraffic(SimulationRun run, double seconds)
+		{
+			if (harnessTransport == null || run.HarnessConnections <= 0)
+			{
+				return null;
+			}
+			long bytes = harnessTransport.BytesSent - run.HarnessBytesAtStart;
+			long segments = harnessTransport.SegmentsSent - run.HarnessSegmentsAtStart;
+			int count = run.HarnessConnections;
+			return $"Connected harness: {count} connection(s); the server wrote {bytes / seconds / 1000.0:0.0} kB/s of game data to them, " +
+				$"{bytes / seconds / count / 1000.0:0.00} kB/s and {segments / seconds / count:0.0} segments/s each (counted at the transport and dropped, no wire overhead).";
+		}
+	}
+}

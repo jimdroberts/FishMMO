@@ -1,0 +1,1508 @@
+using System;
+using System.Collections.Generic;
+using FishMMO.Shared;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+using Unity.Physics;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using PhysicsCollider = Unity.Physics.Collider;
+using PhysicsMaterial = Unity.Physics.Material;
+
+namespace FishMMO.Collision
+{
+	/// <summary>What a body of a mirrored world stands for, to match it with the PhysX collider a query found.</summary>
+	public enum BodyKind : byte
+	{
+		/// <summary>A terrain tile's heightfield.</summary>
+		Terrain,
+		/// <summary>A tree collider of a terrain tile (PhysX reports these as the tile's terrain collider).</summary>
+		TerrainTree,
+		/// <summary>A baked prop (PhysX holds these merged per streamed chunk).</summary>
+		Prop,
+		/// <summary>A collider of one loaded copy of the scene.</summary>
+		Collider,
+	}
+
+	/// <summary>Where a mirrored body came from.</summary>
+	public struct BodySource
+	{
+		public BodyKind Kind;
+		/// <summary>Terrain tile index (terrain, tree) or collider index (copy world).</summary>
+		public int Index;
+	}
+
+	/// <summary>A terrain tile's hole map, for rejecting hits inside holes (Unity Physics terrains have none).</summary>
+	public struct TerrainHoles
+	{
+		/// <summary>Start of the tile's cells in the hole bytes; -1 when the body is not a terrain with holes.</summary>
+		public int Offset;
+		public int Resolution;
+		public float3 Origin;
+		public float2 CellSize;
+
+		public static readonly TerrainHoles None = new TerrainHoles { Offset = -1 };
+	}
+
+	/// <summary>Collision shapes, built once and shared by every world that uses them.</summary>
+	internal sealed class ShapeCache : IDisposable
+	{
+		private readonly Dictionary<(UnityEngine.Mesh mesh, int layer, float3 scale), BlobAssetReference<PhysicsCollider>> meshes =
+			new Dictionary<(UnityEngine.Mesh, int, float3), BlobAssetReference<PhysicsCollider>>();
+		private readonly Dictionary<UnityEngine.Collider, BlobAssetReference<PhysicsCollider>> primitives =
+			new Dictionary<UnityEngine.Collider, BlobAssetReference<PhysicsCollider>>();
+		private readonly List<BlobAssetReference<PhysicsCollider>> owned = new List<BlobAssetReference<PhysicsCollider>>();
+
+		/// <summary>Shapes made (cache misses) since the cache was created.</summary>
+		public long Created;
+
+		public static CollisionFilter Layer(int layer) => new CollisionFilter { BelongsTo = 1u << layer, CollidesWith = ~0u, GroupIndex = 0 };
+
+		public BlobAssetReference<PhysicsCollider> Own(BlobAssetReference<PhysicsCollider> blob)
+		{
+			owned.Add(blob);
+			return blob;
+		}
+
+		/// <summary>True once the shape for this mesh, layer and scale is made (or known unreadable).</summary>
+		public bool Has((UnityEngine.Mesh mesh, int layer, float3 scale) key) => meshes.ContainsKey(key);
+
+		/// <summary>A mesh's triangles with <paramref name="scale"/> baked in (one shape per mesh, layer and scale).</summary>
+		public BlobAssetReference<PhysicsCollider> MeshShape(UnityEngine.Mesh mesh, int layer, float3 scale)
+		{
+			if (meshes.TryGetValue((mesh, layer, scale), out BlobAssetReference<PhysicsCollider> blob))
+			{
+				return blob;
+			}
+			single.Clear();
+			single.Add((mesh, layer, scale));
+			BuildMeshShapes(single);
+			return meshes[(mesh, layer, scale)];
+		}
+
+		private readonly List<(UnityEngine.Mesh mesh, int layer, float3 scale)> single = new List<(UnityEngine.Mesh, int, float3)>(1);
+		private readonly List<(UnityEngine.Mesh mesh, int layer, float3 scale)> evict = new List<(UnityEngine.Mesh, int, float3)>();
+
+		/// <summary>
+		/// Disposes every mesh shape not in <paramref name="keep"/> (a streamed world's shapes it no longer reaches); the caller
+		/// makes sure no world still uses them. Returns how many went.
+		/// </summary>
+		public int EvictMeshes(HashSet<(UnityEngine.Mesh mesh, int layer, float3 scale)> keep)
+		{
+			evict.Clear();
+			foreach (KeyValuePair<(UnityEngine.Mesh mesh, int layer, float3 scale), BlobAssetReference<PhysicsCollider>> pair in meshes)
+			{
+				if (!keep.Contains(pair.Key))
+				{
+					evict.Add(pair.Key);
+				}
+			}
+			if (evict.Count == 0)
+			{
+				return 0;
+			}
+			foreach ((UnityEngine.Mesh mesh, int layer, float3 scale) key in evict)
+			{
+				BlobAssetReference<PhysicsCollider> blob = meshes[key];
+				meshes.Remove(key);
+				if (blob.IsCreated)
+				{
+					blob.Dispose();
+				}
+			}
+			return evict.Count;
+		}
+
+		/// <summary>Mesh shapes built per batch of jobs: bounds the Temp memory the builders hold at once.</summary>
+		private const int MeshJobBatch = 64;
+
+		/// <summary>
+		/// Builds every shape in <paramref name="requests"/> not yet cached, in jobs. Unity Physics builds a mesh shape (and our
+		/// vertex and triangle copies) in Temp memory; on the main thread that is only given back when the frame ends, so building
+		/// thousands of shapes in one frame held all of it at once (the 1.6 GB spike of a scene's first build). A job's Temp
+		/// memory goes back when the job ends.
+		/// </summary>
+		public void BuildMeshShapes(List<(UnityEngine.Mesh mesh, int layer, float3 scale)> requests)
+		{
+			var todo = new List<(UnityEngine.Mesh mesh, int layer, float3 scale)>();
+			var todoMesh = new List<int>();
+			var meshList = new List<UnityEngine.Mesh>();
+			var meshIndex = new Dictionary<UnityEngine.Mesh, int>();
+			foreach ((UnityEngine.Mesh mesh, int layer, float3 scale) request in requests)
+			{
+				if (meshes.ContainsKey(request))
+				{
+					continue;
+				}
+				Created++;
+				if (request.mesh == null || !request.mesh.isReadable)
+				{
+					meshes[request] = default;
+					continue;
+				}
+				if (!meshIndex.TryGetValue(request.mesh, out int index))
+				{
+					index = meshList.Count;
+					meshIndex[request.mesh] = index;
+					meshList.Add(request.mesh);
+				}
+				// Held as unbuilt until the jobs fill it in, so a repeat in this batch is not counted twice.
+				meshes[request] = default;
+				todo.Add(request);
+				todoMesh.Add(index);
+			}
+			if (todo.Count == 0)
+			{
+				return;
+			}
+
+			using (UnityEngine.Mesh.MeshDataArray data = UnityEngine.Mesh.AcquireReadOnlyMeshData(meshList))
+			{
+				var results = new NativeArray<BlobAssetReference<PhysicsCollider>>(todo.Count, Allocator.TempJob);
+				var handles = new NativeArray<Unity.Jobs.JobHandle>(System.Math.Min(MeshJobBatch, todo.Count), Allocator.TempJob);
+				try
+				{
+					for (int first = 0; first < todo.Count; first += MeshJobBatch)
+					{
+						int count = System.Math.Min(MeshJobBatch, todo.Count - first);
+						for (int i = 0; i < count; ++i)
+						{
+							(UnityEngine.Mesh mesh, int layer, float3 scale) request = todo[first + i];
+							handles[i] = Unity.Jobs.IJobExtensions.Schedule(new MeshShapeJob
+							{
+								Data = data,
+								MeshIndex = todoMesh[first + i],
+								Scale = request.scale,
+								Filter = Layer(request.layer),
+								Results = results,
+								Slot = first + i,
+							});
+						}
+						Unity.Jobs.JobHandle.CompleteAll(handles.GetSubArray(0, count));
+					}
+					for (int i = 0; i < todo.Count; ++i)
+					{
+						BlobAssetReference<PhysicsCollider> built = results[i];
+						// Held by the mesh table alone (not owned): eviction and Dispose free it from there.
+						meshes[todo[i]] = built;
+					}
+				}
+				finally
+				{
+					handles.Dispose();
+					results.Dispose();
+				}
+			}
+		}
+
+		/// <summary>One mesh shape, built off the main thread (see <see cref="BuildMeshShapes"/>).</summary>
+		private struct MeshShapeJob : Unity.Jobs.IJob
+		{
+			[Unity.Collections.ReadOnly] public UnityEngine.Mesh.MeshDataArray Data;
+			public int MeshIndex;
+			public float3 Scale;
+			public CollisionFilter Filter;
+			/// <summary>Shared by the batch; each job writes its own slot only.</summary>
+			[Unity.Collections.LowLevel.Unsafe.NativeDisableContainerSafetyRestriction]
+			public NativeArray<BlobAssetReference<PhysicsCollider>> Results;
+			public int Slot;
+
+			public void Execute()
+			{
+				UnityEngine.Mesh.MeshData md = Data[MeshIndex];
+				var vertices = new NativeArray<Vector3>(md.vertexCount, Allocator.Temp);
+				md.GetVertices(vertices);
+				var points = new NativeArray<float3>(vertices.Length, Allocator.Temp);
+				for (int i = 0; i < vertices.Length; ++i)
+				{
+					points[i] = (float3)vertices[i] * Scale;
+				}
+				// A mirrored scale turns the triangles inside out: flip them back, as PhysX does for a negative scale.
+				bool flip = Scale.x * Scale.y * Scale.z < 0f;
+				int total = 0;
+				for (int sub = 0; sub < md.subMeshCount; ++sub)
+				{
+					total += md.GetSubMesh(sub).indexCount;
+				}
+				var triangles = new NativeArray<int3>(total / 3, Allocator.Temp);
+				int t = 0;
+				for (int sub = 0; sub < md.subMeshCount; ++sub)
+				{
+					var indices = new NativeArray<int>(md.GetSubMesh(sub).indexCount, Allocator.Temp);
+					md.GetIndices(indices, sub);
+					for (int i = 0; i + 2 < indices.Length; i += 3)
+					{
+						triangles[t++] = flip ? new int3(indices[i], indices[i + 2], indices[i + 1]) : new int3(indices[i], indices[i + 1], indices[i + 2]);
+					}
+				}
+				Results[Slot] = t > 0 && points.Length > 0
+					? Unity.Physics.MeshCollider.Create(points, triangles.GetSubArray(0, t), Filter, PhysicsMaterial.Default)
+					: default;
+			}
+		}
+
+		/// <summary>A terrain tile's heightfield, built in a job for the same reason as the mesh shapes (its Temp copy).</summary>
+		public static BlobAssetReference<PhysicsCollider> TerrainShape(NativeArray<float> heights, int2 size, float3 scale, CollisionFilter filter, bool flip)
+		{
+			var result = new NativeArray<BlobAssetReference<PhysicsCollider>>(1, Allocator.TempJob);
+			try
+			{
+				Unity.Jobs.IJobExtensions.Schedule(new TerrainShapeJob { Heights = heights, Size = size, Scale = scale, Filter = filter, Flip = flip, Result = result }).Complete();
+				return result[0];
+			}
+			finally
+			{
+				result.Dispose();
+			}
+		}
+
+		private struct TerrainShapeJob : Unity.Jobs.IJob
+		{
+			// Not [ReadOnly]: TerrainCollider.Create asks for write access to the heights (safety checks throw otherwise).
+			public NativeArray<float> Heights;
+			public int2 Size;
+			public float3 Scale;
+			public CollisionFilter Filter;
+			public bool Flip;
+			public NativeArray<BlobAssetReference<PhysicsCollider>> Result;
+
+			public void Execute()
+			{
+				Result[0] = Unity.Physics.TerrainCollider.Create(Heights, Size, Scale, Unity.Physics.TerrainCollider.CollisionMethod.Triangles, Filter,
+					PhysicsMaterial.Default, Flip);
+			}
+		}
+
+		/// <summary>
+		/// A box, sphere or capsule collider's shape in its transform's frame, with the transform's scale baked in (the body
+		/// then carries position and rotation only). Invalid for other kinds.
+		/// </summary>
+		public BlobAssetReference<PhysicsCollider> Primitive(UnityEngine.Collider collider)
+		{
+			if (primitives.TryGetValue(collider, out BlobAssetReference<PhysicsCollider> blob))
+			{
+				return blob;
+			}
+			Created++;
+			blob = default;
+			float3 scale = collider.transform.lossyScale;
+			CollisionFilter filter = Layer(collider.gameObject.layer);
+			switch (collider)
+			{
+				case UnityEngine.BoxCollider box:
+					blob = Own(Unity.Physics.BoxCollider.Create(new BoxGeometry
+					{
+						Center = (float3)box.center * scale,
+						Orientation = quaternion.identity,
+						Size = math.abs((float3)box.size * scale),
+						BevelRadius = 0f,
+					}, filter, PhysicsMaterial.Default));
+					break;
+				case UnityEngine.SphereCollider sphere:
+					blob = Own(Unity.Physics.SphereCollider.Create(new SphereGeometry
+					{
+						Center = (float3)sphere.center * scale,
+						Radius = sphere.radius * math.cmax(math.abs(scale)),
+					}, filter, PhysicsMaterial.Default));
+					break;
+				case UnityEngine.CapsuleCollider capsule:
+					blob = Own(Capsule(capsule.center, capsule.radius, capsule.height, capsule.direction, scale, filter));
+					break;
+			}
+			primitives[collider] = blob;
+			return blob;
+		}
+
+		/// <summary>A Unity capsule (centre, radius, full height along one axis) under a scale, as PhysX scales it.</summary>
+		public static BlobAssetReference<PhysicsCollider> Capsule(Vector3 center, float radius, float height, int direction, float3 scale,
+			CollisionFilter filter)
+		{
+			scale = math.abs(scale);
+			float axisScale = scale[direction];
+			float radiusScale = math.max(scale[(direction + 1) % 3], scale[(direction + 2) % 3]);
+			float r = radius * radiusScale;
+			float half = math.max(0f, height * axisScale * 0.5f - r);
+			float3 axis = float3.zero;
+			axis[direction] = half;
+			float3 c = (float3)center * scale;
+			return Unity.Physics.CapsuleCollider.Create(new CapsuleGeometry { Vertex0 = c - axis, Vertex1 = c + axis, Radius = r },
+				filter, PhysicsMaterial.Default);
+		}
+
+		public void Dispose()
+		{
+			foreach (BlobAssetReference<PhysicsCollider> blob in owned)
+			{
+				if (blob.IsCreated)
+				{
+					blob.Dispose();
+				}
+			}
+			owned.Clear();
+			foreach (BlobAssetReference<PhysicsCollider> blob in meshes.Values)
+			{
+				if (blob.IsCreated)
+				{
+					blob.Dispose();
+				}
+			}
+			meshes.Clear();
+			primitives.Clear();
+		}
+	}
+
+	/// <summary>Builds a world of static bodies from a list (Unity Physics worlds built by hand, no Entities world).</summary>
+	internal static class WorldBuilder
+	{
+		public static readonly float3 Gravity = new float3(0f, -9.81f, 0f);
+
+		public static RigidBody Body(BlobAssetReference<PhysicsCollider> shape, float3 position, quaternion rotation, float scale = 1f) =>
+			new RigidBody
+			{
+				Collider = shape,
+				WorldFromBody = new RigidTransform(rotation, position),
+				Entity = Entity.Null,
+				Scale = scale,
+				CustomTags = 0,
+			};
+
+		public static PhysicsWorld Build(List<RigidBody> bodies)
+		{
+			var world = new PhysicsWorld(bodies.Count, 0, 0);
+			NativeArray<RigidBody> statics = world.StaticBodies;
+			for (int i = 0; i < bodies.Count; ++i)
+			{
+				statics[i] = bodies[i];
+			}
+			world.CollisionWorld.BuildBroadphase(ref world, 1f / 30f, Gravity);
+			return world;
+		}
+	}
+
+	/// <summary>
+	/// The static collision of one scene asset (terrain tiles with their trees and holes, baked props). Whole (<see cref="Build"/>),
+	/// it is built once and shared by every loaded copy of that scene: stacked copies sit at the same coordinates. Streamed
+	/// (<see cref="BuildStreamed"/>, the client), it holds only what lies near the points motors query from, rebuilt as they
+	/// move (<see cref="Cover"/>), and lets go of the shapes it no longer reaches.
+	/// </summary>
+	/// <remarks>
+	/// Each body has a key (<see cref="Keys"/>): its place among all of the scene's terrain tiles, trees and props, the same
+	/// whatever part of the scene is built, so a body keeps its identity across rebuilds. Whole and streamed worlds build the
+	/// same shapes at the same poses: queries inside the streamed part answer as the whole world does.
+	/// </remarks>
+	public sealed class SceneAssetCollisionWorld : IDisposable
+	{
+		/// <summary>Flip the terrain cells' inner diagonals (to match how PhysX splits a heightfield cell).</summary>
+		public static bool FlipTerrainDiagonals;
+
+		/// <summary>Rows of a heightmap or hole map read at a time (keeps each managed read to a few megabytes).</summary>
+		private const int StripRows = 128;
+
+		/// <summary>A streamed world's grid, metres: focus points snap to its cells, and a query within a cell of a focus's edge moves it.</summary>
+		public const float CellMetres = 32f;
+
+		/// <summary>How long a streamed world keeps a focus no query has come near, seconds.</summary>
+		public static float FocusSeconds = 5f;
+
+		/// <summary>
+		/// How far beyond a streamed world's radius prop shapes are made ahead of need, metres, a few each tick
+		/// (<see cref="Pump"/>): a focus moves on once a query is a cell short of the radius, so the next world's props lie
+		/// within about the radius, less a cell, plus a cell's diagonal of the old focus.
+		/// </summary>
+		public static float PrefetchMetres = 96f;
+
+		/// <summary>How far a tree's capsule can reach from its root, metres (for the streamed world's reach test).</summary>
+		private const float TreeReach = 16f;
+
+		public PhysicsWorld World;
+		public readonly List<BodySource> Sources = new List<BodySource>();
+		/// <summary>Each built terrain tile's position: identifies the tile across stacked copies.</summary>
+		public readonly List<Vector3> TerrainPositions = new List<Vector3>();
+		/// <summary>Each prop body's set and instance (diagnostics); empty for other bodies.</summary>
+		public readonly List<(ScenePropCollisionSet set, int instance)> PropOf = new List<(ScenePropCollisionSet, int)>();
+		/// <summary>Each body's key (see the remarks).</summary>
+		public readonly List<int> Keys = new List<int>();
+		public NativeArray<TerrainHoles> Holes;
+		public NativeArray<byte> HoleCells;
+		public int Terrains, TerrainTrees, TreesSkipped, Props, PropsSkipped, BakedScaleProps;
+		public double BuildMilliseconds;
+
+		/// <summary>Bumped by every build: worlds read before it are stale.</summary>
+		public int Version { get; private set; }
+
+		/// <summary>True for a world that holds only what is near its focus points.</summary>
+		public bool Streamed => radius > 0f;
+
+		/// <summary>Streamed builds so far, their total time, and the shapes and tiles let go.</summary>
+		public long StreamBuilds;
+		public double StreamMilliseconds;
+		public long ShapesEvicted, TilesEvicted;
+		/// <summary>The longest streamed build with something to hold, ms (a client's worst hitch from it).</summary>
+		public double WorstStreamMilliseconds;
+		/// <summary>Terrain tile shapes built (each a heightmap read and a shape), their total time, and the last tile's heightmap resolution.</summary>
+		public int TilesBuilt, TileResolution;
+		public double TileMilliseconds;
+		/// <summary>The first streamed build with something to hold (it makes every near shape itself), ms.</summary>
+		public double FirstStreamMilliseconds;
+		/// <summary>Streamed builds after the first: count, total and worst, ms (the hitches a walking character meets).</summary>
+		public long LaterBuilds;
+		public double LaterMilliseconds, WorstLaterMilliseconds;
+
+		/// <summary>The parts of a build, in order (see <see cref="PhaseNames"/>).</summary>
+		private const int PhaseCount = 7;
+		private static readonly string[] PhaseNames = { "scan", "shapes", "terrain", "props", "world", "index", "evict" };
+		/// <summary>Each part's total over the later builds, and its time in the worst later build, ms.</summary>
+		private readonly double[] laterPhaseMilliseconds = new double[PhaseCount];
+		private readonly double[] worstPhaseMilliseconds = new double[PhaseCount];
+		private readonly double[] phaseMilliseconds = new double[PhaseCount];
+		private long phaseStarted;
+
+		private void StartPhases()
+		{
+			System.Array.Clear(phaseMilliseconds, 0, PhaseCount);
+			phaseStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+		}
+
+		private void EndPhase(int phase)
+		{
+			long now = System.Diagnostics.Stopwatch.GetTimestamp();
+			phaseMilliseconds[phase] += (now - phaseStarted) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+			phaseStarted = now;
+		}
+
+		private struct Focus
+		{
+			public float2 Center;
+			public float LastUsed;
+		}
+
+		private struct Tile
+		{
+			public BlobAssetReference<PhysicsCollider> Shape;
+			/// <summary>1 per hole cell; null when the tile has no hole.</summary>
+			public byte[] HoleCells;
+			public int HoleResolution;
+		}
+
+		/// <summary>The scenes whose static collision this world holds: one, or (a client's streamed world) every scene loaded into one physics scene.</summary>
+		private readonly List<Scene> scenes = new List<Scene>();
+		private readonly float radius;
+		private readonly List<Focus> focuses = new List<Focus>();
+		private readonly ShapeCache shapes = new ShapeCache();
+		private readonly Dictionary<int, int> indexOfKey = new Dictionary<int, int>();
+		private readonly Dictionary<int, Tile> tiles = new Dictionary<int, Tile>();
+		private readonly Dictionary<(GameObject prefab, float width, float height, int layer), BlobAssetReference<PhysicsCollider>> treeShapes =
+			new Dictionary<(GameObject, float, float, int), BlobAssetReference<PhysicsCollider>>();
+		private readonly Dictionary<UnityEngine.Mesh, float> meshReach = new Dictionary<UnityEngine.Mesh, float>();
+		private bool built;
+
+		private SceneAssetCollisionWorld(List<Scene> scenes, float radius)
+		{
+			this.scenes.AddRange(scenes);
+			this.radius = radius;
+		}
+
+		/// <summary>The whole scene's static collision.</summary>
+		public static SceneAssetCollisionWorld Build(Scene scene)
+		{
+			var result = new SceneAssetCollisionWorld(new List<Scene> { scene }, 0f);
+			result.Rebuild();
+			return result;
+		}
+
+		/// <summary>A streamed world holding what lies within <paramref name="radius"/> metres of the points queried from; empty until the first <see cref="Cover"/>.</summary>
+		public static SceneAssetCollisionWorld BuildStreamed(Scene scene, float radius) => BuildStreamed(new List<Scene> { scene }, radius);
+
+		/// <summary>A streamed world over several scenes (all those one physics scene simulates).</summary>
+		public static SceneAssetCollisionWorld BuildStreamed(List<Scene> scenes, float radius)
+		{
+			var result = new SceneAssetCollisionWorld(scenes, math.max(radius, 2f * CellMetres));
+			result.Rebuild();
+			return result;
+		}
+
+		/// <summary>Changes the scenes held (one loaded or unloaded) and builds again. Keys are only stable while the scenes stay the same.</summary>
+		public void SetScenes(List<Scene> list)
+		{
+			scenes.Clear();
+			scenes.AddRange(list);
+			rootSources = null;
+			Rebuild();
+		}
+
+		/// <summary>One root object's terrain colliders and its props, flattened, in hierarchy order.</summary>
+		private struct RootSources
+		{
+			public UnityEngine.TerrainCollider[] Terrains;
+			/// <summary>Every prop instance with a valid prototype, in key order.</summary>
+			public PropEntry[] Props;
+			/// <summary>Keys the root's props take (instances with a bad prototype take one too).</summary>
+			public int PropKeys;
+		}
+
+		/// <summary>One prop instance as a build reads it: worked out once per set of scenes, so a build's passes are plain arithmetic.</summary>
+		private struct PropEntry
+		{
+			public float3 Position;
+			public quaternion Rotation;
+			/// <summary>How far its shape reaches from its position, metres.</summary>
+			public float Reach;
+			public (UnityEngine.Mesh mesh, int layer, float3 scale) ShapeKey;
+			/// <summary>The body's scale: the instance's uniform scale, or 1 when the scale is baked into the shape.</summary>
+			public float BodyScale;
+			public bool Uniform;
+			/// <summary>Its key less the first key of the root's props.</summary>
+			public int KeyOffset;
+			public ScenePropCollisionSet Set;
+			public int Instance;
+		}
+
+		private List<RootSources> rootSources;
+
+		/// <summary>
+		/// The scenes' terrain colliders and prop owners, searched for once per set of scenes: a streamed world builds again as
+		/// its characters move, and searching a whole generated scene's hierarchy each time was most of a build.
+		/// </summary>
+		private List<RootSources> CollisionSources()
+		{
+			if (rootSources != null)
+			{
+				return rootSources;
+			}
+			rootSources = new List<RootSources>();
+			foreach (Scene scene in scenes)
+			{
+				if (!scene.IsValid() || !scene.isLoaded)
+				{
+					continue;
+				}
+				foreach (GameObject root in scene.GetRootGameObjects())
+				{
+					var props = new List<PropEntry>();
+					int keys = 0;
+					foreach (ScenePropColliders owner in root.GetComponentsInChildren<ScenePropColliders>(true))
+					{
+						foreach (ScenePropCollisionSet set in owner.Sets)
+						{
+							if (set == null)
+							{
+								continue;
+							}
+							for (int instanceIndex = 0; instanceIndex < set.Instances.Length; ++instanceIndex)
+							{
+								int offset = keys++;
+								ScenePropCollisionSet.Instance instance = set.Instances[instanceIndex];
+								if (instance.Prototype < 0 || instance.Prototype >= set.Prototypes.Length)
+								{
+									continue;
+								}
+								ScenePropCollisionSet.Prototype prototype = set.Prototypes[instance.Prototype];
+								float3 scale = instance.Scale;
+								bool uniform = scale.x > 0f && scale.x == scale.y && scale.y == scale.z;
+								props.Add(new PropEntry
+								{
+									Position = instance.Position,
+									Rotation = instance.Rotation,
+									Reach = ReachOf(prototype.Mesh) * math.cmax(math.abs(scale)),
+									ShapeKey = (prototype.Mesh, prototype.Layer, uniform ? new float3(1f) : scale),
+									BodyScale = uniform ? scale.x : 1f,
+									Uniform = uniform,
+									KeyOffset = offset,
+									Set = set,
+									Instance = instanceIndex,
+								});
+							}
+						}
+					}
+					rootSources.Add(new RootSources
+					{
+						Terrains = root.GetComponentsInChildren<UnityEngine.TerrainCollider>(true),
+						Props = props.ToArray(),
+						PropKeys = keys,
+					});
+				}
+			}
+			return rootSources;
+		}
+
+		/// <summary>The body with this key in the world as built now; false when it is not built.</summary>
+		public bool TryIndexOf(int key, out int index) => indexOfKey.TryGetValue(key, out index);
+
+		/// <summary>
+		/// Makes sure a streamed world holds everything within reach of a query from <paramref name="position"/> (at least a
+		/// <see cref="CellMetres"/> margin short of its radius); rebuilds round a new focus when it does not. True when it rebuilt.
+		/// A whole world always covers.
+		/// </summary>
+		public bool Cover(float3 position)
+		{
+			if (!Streamed)
+			{
+				return false;
+			}
+			float2 point = position.xz;
+			float inner = radius - CellMetres;
+			float now = Time.realtimeSinceStartup;
+			for (int i = 0; i < focuses.Count; ++i)
+			{
+				if (math.distancesq(point, focuses[i].Center) <= inner * inner)
+				{
+					Focus focus = focuses[i];
+					focus.LastUsed = now;
+					focuses[i] = focus;
+					return false;
+				}
+			}
+			for (int i = focuses.Count - 1; i >= 0; --i)
+			{
+				if (now - focuses[i].LastUsed > FocusSeconds)
+				{
+					focuses.RemoveAt(i);
+				}
+			}
+			focuses.Add(new Focus { Center = (math.floor(point / CellMetres) + 0.5f) * CellMetres, LastUsed = now });
+			Rebuild();
+			return true;
+		}
+
+		/// <summary>Whether something at <paramref name="position"/> reaching <paramref name="reach"/> metres is near a focus (always, whole).</summary>
+		private bool Near(float3 position, float reach)
+		{
+			if (!Streamed)
+			{
+				return true;
+			}
+			float limit = radius + reach;
+			for (int i = 0; i < focuses.Count; ++i)
+			{
+				if (math.distancesq(position.xz, focuses[i].Center) <= limit * limit)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>The distance from <paramref name="position"/> to the nearest focus, metres (0 for a whole world, infinity with no focus).</summary>
+		private float FocusDistance(float3 position)
+		{
+			if (!Streamed)
+			{
+				return 0f;
+			}
+			float nearest = float.PositiveInfinity;
+			for (int i = 0; i < focuses.Count; ++i)
+			{
+				nearest = math.min(nearest, math.distancesq(position.xz, focuses[i].Center));
+			}
+			return math.sqrt(nearest);
+		}
+
+		/// <summary>Whether a terrain tile's square is near a focus (always, whole).</summary>
+		private bool NearTile(Vector3 origin, Vector3 size)
+		{
+			if (!Streamed)
+			{
+				return true;
+			}
+			float2 min = new float2(origin.x, origin.z);
+			float2 max = min + new float2(size.x, size.z);
+			for (int i = 0; i < focuses.Count; ++i)
+			{
+				float2 nearest = math.clamp(focuses[i].Center, min, max);
+				if (math.distancesq(nearest, focuses[i].Center) <= radius * radius)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>How far a mesh reaches from its origin, unscaled.</summary>
+		private float ReachOf(UnityEngine.Mesh mesh)
+		{
+			if (mesh == null)
+			{
+				return 0f;
+			}
+			if (!meshReach.TryGetValue(mesh, out float reach))
+			{
+				Bounds bounds = mesh.bounds;
+				reach = bounds.center.magnitude + bounds.extents.magnitude;
+				meshReach[mesh] = reach;
+			}
+			return reach;
+		}
+
+		private void Rebuild()
+		{
+			var started = System.Diagnostics.Stopwatch.StartNew();
+			StartPhases();
+			bool firstWithFocus = Streamed && focuses.Count > 0 && (!built || World.NumBodies == 0);
+			var bodies = new List<RigidBody>();
+			var holes = new List<TerrainHoles>();
+			var holeCells = new NativeList<byte>(0, Allocator.Persistent);
+			HashSet<(UnityEngine.Mesh mesh, int layer, float3 scale)> keep = Streamed ? new HashSet<(UnityEngine.Mesh, int, float3)>() : null;
+			HashSet<int> keepTiles = Streamed ? new HashSet<int>() : null;
+			Sources.Clear();
+			TerrainPositions.Clear();
+			PropOf.Clear();
+			Keys.Clear();
+			Terrains = TerrainTrees = TreesSkipped = Props = PropsSkipped = BakedScaleProps = 0;
+
+			List<RootSources> roots = CollisionSources();
+			// Every prop shape first, in parallel jobs; the loop below then finds each in the cache.
+			var propShapes = new List<(UnityEngine.Mesh mesh, int layer, float3 scale)>();
+			float prefetch = Streamed ? PrefetchMetres : 0f;
+			pending.Clear();
+			pendingSet.Clear();
+			nearProps.Clear();
+			nearPropsEnd.Clear();
+			for (int r = 0; r < roots.Count; ++r)
+			{
+				if (focuses.Count > 0 || !Streamed)
+				{
+					PropEntry[] props = roots[r].Props;
+					for (int i = 0; i < props.Length; ++i)
+					{
+						float beyond = FocusDistance(props[i].Position) - radius - props[i].Reach;
+						if (beyond > prefetch)
+						{
+							continue;
+						}
+						if (beyond <= 0f)
+						{
+							nearProps.Add(i);
+							propShapes.Add(props[i].ShapeKey);
+						}
+						else
+						{
+							// Beyond the world, within the next one's reach: kept, and built a little each tick (Pump).
+							var shapeKey = props[i].ShapeKey;
+							keep.Add(shapeKey);
+							if (!shapes.Has(shapeKey) && pendingSet.Add(shapeKey))
+							{
+								pending.Enqueue(shapeKey);
+							}
+						}
+					}
+				}
+				nearPropsEnd.Add(nearProps.Count);
+			}
+			EndPhase(0);
+			if (built && World.NumBodies > 0)
+			{
+				foreach ((UnityEngine.Mesh mesh, int layer, float3 scale) needed in propShapes)
+				{
+					if (!shapes.Has(needed))
+					{
+						ShapesMadeInBuilds++;
+					}
+				}
+			}
+			shapes.BuildMeshShapes(propShapes);
+			EndPhase(1);
+
+			int key = 0;
+			for (int r = 0; r < roots.Count; ++r)
+			{
+				RootSources root = roots[r];
+				foreach (UnityEngine.TerrainCollider terrainCollider in root.Terrains)
+				{
+					if (!terrainCollider.enabled || !terrainCollider.gameObject.activeInHierarchy || terrainCollider.terrainData == null)
+					{
+						continue;
+					}
+					TerrainData data = terrainCollider.terrainData;
+					int tileKey = key++;
+					Vector3 origin = terrainCollider.transform.position;
+					int layer = terrainCollider.gameObject.layer;
+					int treeCount = data.treeInstanceCount;
+					if (!NearTile(origin, data.size))
+					{
+						key += treeCount; // its trees keep their keys
+						continue;
+					}
+					keepTiles?.Add(tileKey);
+					int terrainIndex = TerrainPositions.Count;
+					TerrainPositions.Add(origin);
+					Tile tile = TileOf(tileKey, data, layer);
+					bodies.Add(WorldBuilder.Body(tile.Shape, origin, quaternion.identity));
+					Keys.Add(tileKey);
+					Sources.Add(new BodySource { Kind = BodyKind.Terrain, Index = terrainIndex });
+					Terrains++;
+					TerrainHoles tileHoles = TerrainHoles.None;
+					if (tile.HoleCells != null)
+					{
+						tileHoles = new TerrainHoles
+						{
+							Offset = holeCells.Length,
+							Resolution = tile.HoleResolution,
+							Origin = origin,
+							CellSize = new float2(data.size.x / tile.HoleResolution, data.size.z / tile.HoleResolution),
+						};
+						foreach (byte cell in tile.HoleCells)
+						{
+							holeCells.Add(cell);
+						}
+					}
+					holes.Add(tileHoles);
+
+					// Tree colliders are on in every scene (m_EnableTreeColliders); the property is not exposed to scripts.
+					if (treeCount > 0)
+					{
+						TreePrototype[] prototypes = data.treePrototypes;
+						foreach (TreeInstance tree in data.treeInstances)
+						{
+							int treeKey = key++;
+							GameObject prefab = tree.prototypeIndex >= 0 && tree.prototypeIndex < prototypes.Length ? prototypes[tree.prototypeIndex].prefab : null;
+							UnityEngine.CapsuleCollider capsule = prefab != null ? prefab.GetComponent<UnityEngine.CapsuleCollider>() : null;
+							if (capsule == null)
+							{
+								if (prefab != null && prefab.GetComponent<UnityEngine.Collider>() != null)
+								{
+									TreesSkipped++;
+								}
+								continue;
+							}
+							Vector3 position = origin + Vector3.Scale(tree.position, data.size);
+							if (!Near(position, TreeReach))
+							{
+								continue;
+							}
+							if (!treeShapes.TryGetValue((prefab, tree.widthScale, tree.heightScale, layer), out BlobAssetReference<PhysicsCollider> shape))
+							{
+								float3 scale = new float3(tree.widthScale, tree.heightScale, tree.widthScale) * (float3)prefab.transform.localScale;
+								shape = shapes.Own(ShapeCache.Capsule(capsule.center, capsule.radius, capsule.height, capsule.direction, scale,
+									ShapeCache.Layer(layer)));
+								treeShapes[(prefab, tree.widthScale, tree.heightScale, layer)] = shape;
+							}
+							bodies.Add(WorldBuilder.Body(shape, position, quaternion.RotateY(tree.rotation)));
+							Keys.Add(treeKey);
+							Sources.Add(new BodySource { Kind = BodyKind.TerrainTree, Index = terrainIndex });
+							holes.Add(TerrainHoles.None);
+							TerrainTrees++;
+						}
+					}
+				}
+
+				EndPhase(2);
+				int propKeys = key;
+				for (int n = r == 0 ? 0 : nearPropsEnd[r - 1]; n < nearPropsEnd[r]; ++n)
+				{
+					PropEntry prop = root.Props[nearProps[n]];
+					keep?.Add(prop.ShapeKey);
+					BlobAssetReference<PhysicsCollider> shape = shapes.MeshShape(prop.ShapeKey.mesh, prop.ShapeKey.layer, prop.ShapeKey.scale);
+					if (!shape.IsCreated)
+					{
+						PropsSkipped++;
+						continue;
+					}
+					if (!prop.Uniform)
+					{
+						BakedScaleProps++;
+					}
+					bodies.Add(WorldBuilder.Body(shape, prop.Position, prop.Rotation, prop.BodyScale));
+					Keys.Add(propKeys + prop.KeyOffset);
+					Sources.Add(new BodySource { Kind = BodyKind.Prop, Index = PropOf.Count });
+					PropOf.Add((prop.Set, prop.Instance));
+					holes.Add(TerrainHoles.None);
+					Props++;
+				}
+				key = propKeys + root.PropKeys;
+				EndPhase(3);
+			}
+
+			if (built)
+			{
+				World.Dispose();
+				Holes.Dispose();
+				HoleCells.Dispose();
+			}
+			World = WorldBuilder.Build(bodies);
+			EndPhase(4);
+			Holes = new NativeArray<TerrainHoles>(holes.ToArray(), Allocator.Persistent);
+			if (holeCells.Length == 0)
+			{
+				holeCells.Add(0);
+			}
+			HoleCells = holeCells.ToArray(Allocator.Persistent);
+			holeCells.Dispose();
+			indexOfKey.Clear();
+			for (int i = 0; i < Keys.Count; ++i)
+			{
+				indexOfKey[Keys[i]] = i;
+			}
+			built = true;
+			Version++;
+			EndPhase(5);
+
+			if (Streamed)
+			{
+				// What the new world no longer reaches goes (the old world, which still used it, is gone).
+				ShapesEvicted += shapes.EvictMeshes(keep);
+				evictTiles.Clear();
+				foreach (int tileKey in tiles.Keys)
+				{
+					if (!keepTiles.Contains(tileKey))
+					{
+						evictTiles.Add(tileKey);
+					}
+				}
+				foreach (int tileKey in evictTiles)
+				{
+					tiles[tileKey].Shape.Dispose();
+					tiles.Remove(tileKey);
+					TilesEvicted++;
+				}
+				EndPhase(6);
+				StreamBuilds++;
+				double took = started.Elapsed.TotalMilliseconds;
+				StreamMilliseconds += took;
+				if (focuses.Count > 0)
+				{
+					WorstStreamMilliseconds = System.Math.Max(WorstStreamMilliseconds, took);
+					if (firstWithFocus)
+					{
+						FirstStreamMilliseconds = took;
+					}
+					else
+					{
+						LaterBuilds++;
+						LaterMilliseconds += took;
+						for (int i = 0; i < PhaseCount; ++i)
+						{
+							laterPhaseMilliseconds[i] += phaseMilliseconds[i];
+						}
+						if (took > WorstLaterMilliseconds)
+						{
+							WorstLaterMilliseconds = took;
+							System.Array.Copy(phaseMilliseconds, worstPhaseMilliseconds, PhaseCount);
+						}
+					}
+				}
+			}
+			BuildMilliseconds = started.Elapsed.TotalMilliseconds;
+		}
+
+		private readonly List<int> evictTiles = new List<int>();
+		/// <summary>A build's props within reach: indices into each root's props, and where each root's run ends.</summary>
+		private readonly List<int> nearProps = new List<int>();
+		private readonly List<int> nearPropsEnd = new List<int>();
+		private readonly Queue<(UnityEngine.Mesh mesh, int layer, float3 scale)> pending = new Queue<(UnityEngine.Mesh, int, float3)>();
+		private readonly HashSet<(UnityEngine.Mesh mesh, int layer, float3 scale)> pendingSet = new HashSet<(UnityEngine.Mesh, int, float3)>();
+		private readonly List<(UnityEngine.Mesh mesh, int layer, float3 scale)> pumpBatch = new List<(UnityEngine.Mesh, int, float3)>();
+
+		/// <summary>Shapes made ahead of need so far, and still waiting.</summary>
+		public long Prefetched;
+		/// <summary>Shapes a build after the first had to make itself (the prefetch had not reached them): the hitches.</summary>
+		public long ShapesMadeInBuilds;
+		public int Pending => pending.Count;
+
+		/// <summary>
+		/// Makes prop shapes the next streamed builds will want (see <see cref="PrefetchMetres"/>), until
+		/// <paramref name="budgetMilliseconds"/> is spent; a few at a time, so a build finds them made instead of making them
+		/// in one hitch. Returns how many it made.
+		/// </summary>
+		public int Pump(double budgetMilliseconds)
+		{
+			if (pending.Count == 0)
+			{
+				return 0;
+			}
+			var started = System.Diagnostics.Stopwatch.StartNew();
+			int made = 0;
+			while (pending.Count > 0 && started.Elapsed.TotalMilliseconds < budgetMilliseconds)
+			{
+				pumpBatch.Clear();
+				while (pending.Count > 0 && pumpBatch.Count < 4)
+				{
+					(UnityEngine.Mesh mesh, int layer, float3 scale) key = pending.Dequeue();
+					pendingSet.Remove(key);
+					if (!shapes.Has(key))
+					{
+						pumpBatch.Add(key);
+					}
+				}
+				shapes.BuildMeshShapes(pumpBatch);
+				made += pumpBatch.Count;
+			}
+			Prefetched += made;
+			return made;
+		}
+
+		/// <summary>A terrain tile's shape and holes, built on first use and kept while the tile is in the world.</summary>
+		private Tile TileOf(int tileKey, TerrainData data, int layer)
+		{
+			if (tiles.TryGetValue(tileKey, out Tile tile))
+			{
+				return tile;
+			}
+			var timing = System.Diagnostics.Stopwatch.StartNew();
+			int resolution = data.heightmapResolution;
+			// Read in strips of rows: one GetHeights of a whole 4097 tile is a 67 MB managed array, and sixteen of them
+			// pushed the process up by a gigabyte until the collector caught up.
+			var heights = new NativeArray<float>(resolution * resolution, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+			for (int z0 = 0; z0 < resolution; z0 += StripRows)
+			{
+				int rows = System.Math.Min(StripRows, resolution - z0);
+				float[,] samples = data.GetHeights(0, z0, resolution, rows);
+				for (int z = 0; z < rows; ++z)
+				{
+					int row = (z0 + z) * resolution;
+					for (int x = 0; x < resolution; ++x)
+					{
+						heights[row + x] = samples[z, x];
+					}
+				}
+			}
+			Vector3 cell = data.heightmapScale;
+			tile.Shape = ShapeCache.TerrainShape(heights, new int2(resolution, resolution), new float3(cell.x, data.size.y, cell.z),
+				ShapeCache.Layer(layer), FlipTerrainDiagonals);
+			heights.Dispose();
+
+			int holeResolution = data.holesResolution;
+			if (holeResolution > 0)
+			{
+				// Strips again; kept only if the tile has a hole.
+				var cells = new byte[holeResolution * holeResolution];
+				bool any = false;
+				for (int z0 = 0; z0 < holeResolution; z0 += StripRows)
+				{
+					int rows = System.Math.Min(StripRows, holeResolution - z0);
+					bool[,] solid = data.GetHoles(0, z0, holeResolution, rows);
+					for (int z = 0; z < rows; ++z)
+					{
+						for (int x = 0; x < holeResolution; ++x)
+						{
+							bool hole = !solid[z, x];
+							any |= hole;
+							cells[(z0 + z) * holeResolution + x] = hole ? (byte)1 : (byte)0;
+						}
+					}
+				}
+				if (any)
+				{
+					tile.HoleCells = cells;
+					tile.HoleResolution = holeResolution;
+				}
+			}
+			tiles[tileKey] = tile;
+			TilesBuilt++;
+			TileMilliseconds += timing.Elapsed.TotalMilliseconds;
+			TileResolution = resolution;
+			return tile;
+		}
+
+		public string Describe()
+		{
+			string text = $"{Terrains} terrain tiles, {TerrainTrees} tree colliders ({TreesSkipped} not capsules, left out), {Props} props " +
+				$"({BakedScaleProps} with a baked non-uniform scale, {PropsSkipped} without a readable mesh), built in {BuildMilliseconds:0} ms";
+			if (Streamed)
+			{
+				text += $"; streamed {radius:0} m round {focuses.Count} focus point(s): {StreamBuilds} builds, " +
+					$"{StreamMilliseconds / System.Math.Max(1, StreamBuilds):0.0} ms each (worst {WorstStreamMilliseconds:0.0}; {TilesBuilt} tile(s) of {TileResolution} built in {TileMilliseconds:0} ms), {Prefetched} shapes made ahead ({Pending} waiting, {ShapesMadeInBuilds} made by builds), {ShapesEvicted} shapes and {TilesEvicted} tiles let go" +
+					$"; first build {FirstStreamMilliseconds:0.0} ms, {LaterBuilds} later {LaterMilliseconds / System.Math.Max(1, LaterBuilds):0.0} ms each (worst {WorstLaterMilliseconds:0.0}); later parts" +
+					DescribePhases(laterPhaseMilliseconds, System.Math.Max(1, LaterBuilds)) + "; worst later" + DescribePhases(worstPhaseMilliseconds, 1);
+			}
+			return text;
+		}
+
+		private static string DescribePhases(double[] milliseconds, long divisor)
+		{
+			var text = new System.Text.StringBuilder();
+			for (int i = 0; i < PhaseCount; ++i)
+			{
+				text.Append(' ').Append(PhaseNames[i]).Append(' ').Append((milliseconds[i] / divisor).ToString("0.0"));
+			}
+			return text.ToString();
+		}
+
+		public void Dispose()
+		{
+			pending.Clear();
+			pendingSet.Clear();
+			if (built)
+			{
+				World.Dispose();
+				Holes.Dispose();
+				HoleCells.Dispose();
+				built = false;
+			}
+			foreach (Tile tile in tiles.Values)
+			{
+				if (tile.Shape.IsCreated)
+				{
+					tile.Shape.Dispose();
+				}
+			}
+			tiles.Clear();
+			treeShapes.Clear();
+			shapes.Dispose();
+		}
+	}
+
+	/// <summary>
+	/// The colliders of one loaded copy of a scene that are not terrain or baked props (doors, boats, cave rock, posts), as
+	/// two worlds: a settled world of the colliders that have stayed put and solid, rebuilt only when that set changes, and
+	/// a moving world of the ones that changed lately (doors swinging or turning solid, boats), rebuilt every time it is
+	/// asked for. A collider that changes leaves the settled world; one that holds still for <see cref="SettleChecks"/>
+	/// rebuilds returns to it.
+	/// </summary>
+	public sealed class SceneCopyCollisionWorld : IDisposable
+	{
+		/// <summary>Layers left out: characters (the motor never collides with them) and the preview layer.</summary>
+		public static int ExcludedLayers = (1 << 6) | (1 << 9);
+
+		/// <summary>Rebuilds a moved collider must hold still for before it joins the settled world again.</summary>
+		public static int SettleChecks = 3;
+
+		public readonly Scene Scene;
+		public PhysicsWorld Settled;
+		public PhysicsWorld Moving;
+		public readonly List<UnityEngine.Collider> SettledColliders = new List<UnityEngine.Collider>();
+		public readonly List<UnityEngine.Collider> MovingColliders = new List<UnityEngine.Collider>();
+		/// <summary>Each body's slot (<see cref="ColliderAtSlot"/>): the same for a collider while the copy lives, unlike body indices.</summary>
+		public readonly List<int> SettledSlots = new List<int>();
+		public readonly List<int> MovingSlots = new List<int>();
+		/// <summary>Each body's rigidbody facts, read when its world was built.</summary>
+		public readonly List<KinematicCharacterController.MotorBodyFlags> SettledFlags = new List<KinematicCharacterController.MotorBodyFlags>();
+		public readonly List<KinematicCharacterController.MotorBodyFlags> MovingFlags = new List<KinematicCharacterController.MotorBodyFlags>();
+		private readonly Dictionary<UnityEngine.Collider, int> slotOf = new Dictionary<UnityEngine.Collider, int>();
+		private readonly List<UnityEngine.Collider> slots = new List<UnityEngine.Collider>();
+
+		/// <summary>The collider in a slot, or null (gone, or no such slot).</summary>
+		public UnityEngine.Collider ColliderAtSlot(int slot) => slot >= 0 && slot < slots.Count ? slots[slot] : null;
+
+		/// <summary>Each slot's body index in the settled and the moving world, -1 when it is not in that world.</summary>
+		private readonly List<int> settledIndexOfSlot = new List<int>();
+		private readonly List<int> movingIndexOfSlot = new List<int>();
+
+		/// <summary>Where a slot's collider is now: world 1 (settled) or 2 (moving) and its body index there; false when in neither.</summary>
+		public bool TryLocateSlot(int slot, out int world, out int index)
+		{
+			world = index = -1;
+			if (slot < 0)
+			{
+				return false;
+			}
+			if (slot < settledIndexOfSlot.Count && settledIndexOfSlot[slot] >= 0)
+			{
+				world = 1;
+				index = settledIndexOfSlot[slot];
+				return true;
+			}
+			if (slot < movingIndexOfSlot.Count && movingIndexOfSlot[slot] >= 0)
+			{
+				world = 2;
+				index = movingIndexOfSlot[slot];
+				return true;
+			}
+			return false;
+		}
+
+		/// <summary>True once both worlds exist.</summary>
+		public bool Built => built;
+
+		/// <summary>
+		/// Bodies a motor treats as interactive (a dynamic rigidbody or a PhysicsMover) as of the last rebuild: a motor that
+		/// meets one reads the Rigidbody itself, so motors in a copy that has any step on the main thread.
+		/// </summary>
+		public int InteractiveBodies { get; private set; }
+
+		private static int CountInteractive(List<KinematicCharacterController.MotorBodyFlags> flags)
+		{
+			int count = 0;
+			for (int i = 0; i < flags.Count; ++i)
+			{
+				KinematicCharacterController.MotorBodyFlags f = flags[i];
+				if ((f & KinematicCharacterController.MotorBodyFlags.Rigidbody) != 0 &&
+					((f & KinematicCharacterController.MotorBodyFlags.Kinematic) == 0 || (f & KinematicCharacterController.MotorBodyFlags.Mover) != 0))
+				{
+					count++;
+				}
+			}
+			return count;
+		}
+
+		/// <summary>Disposed: the copy's scene went away.</summary>
+		public bool Disposed { get; private set; }
+
+		private int SlotOf(UnityEngine.Collider collider)
+		{
+			if (!slotOf.TryGetValue(collider, out int slot))
+			{
+				slot = slots.Count;
+				slots.Add(collider);
+				slotOf[collider] = slot;
+			}
+			return slot;
+		}
+		public int Unsupported;
+		/// <summary>Times the settled world was rebuilt, and rebuilds asked for.</summary>
+		public long SettledBuilds, Rebuilds;
+		/// <summary>Sum of moving bodies over every rebuild.</summary>
+		public long MovingBodies;
+		public double SettledMilliseconds, MovingMilliseconds, CollectMilliseconds;
+		/// <summary>Shapes made while building the moving world (a cache miss per check means a shape that never settles).</summary>
+		public long MovingShapesCreated;
+		private readonly Dictionary<UnityEngine.Collider, int> movingSeen = new Dictionary<UnityEngine.Collider, int>();
+
+		private struct State
+		{
+			public Vector3 Position;
+			public Quaternion Rotation;
+			public Vector3 Scale;
+			public bool Solid;
+			public bool Moving;
+			public bool InSettled;
+			public int Still;
+			/// <summary>Pose and solidity have been read once: a new collider takes its first reading without counting as a move.</summary>
+			public bool Known;
+		}
+
+		private readonly List<UnityEngine.Collider> candidates = new List<UnityEngine.Collider>();
+		private readonly List<State> states = new List<State>();
+		private readonly Dictionary<UnityEngine.Collider, State> carried = new Dictionary<UnityEngine.Collider, State>();
+		private readonly ShapeCache shapes;
+		private readonly List<RigidBody> bodies = new List<RigidBody>();
+		private int refreshIn;
+		private int settledUnsupported;
+		private bool built;
+
+		internal SceneCopyCollisionWorld(Scene scene, ShapeCache shapes)
+		{
+			Scene = scene;
+			this.shapes = shapes;
+			scenes.Add(scene);
+		}
+
+		/// <summary>The scenes whose colliders this world holds (see <see cref="SetScenes"/>).</summary>
+		private readonly List<Scene> scenes = new List<Scene>();
+
+		/// <summary>Holds the colliders of these scenes from the next rebuild on (a client's physics scene simulates every scene it loads).</summary>
+		public void SetScenes(List<Scene> list)
+		{
+			scenes.Clear();
+			scenes.AddRange(list);
+			refreshIn = 0;
+		}
+
+		/// <summary>Brings both worlds up to the copy's colliders as they stand.</summary>
+		public void Rebuild()
+		{
+			Rebuilds++;
+			bool settledChanged = !built;
+			if (refreshIn-- <= 0)
+			{
+				refreshIn = 10;
+				var collecting = System.Diagnostics.Stopwatch.StartNew();
+				settledChanged |= Collect();
+				CollectMilliseconds += collecting.Elapsed.TotalMilliseconds;
+			}
+			for (int i = 0; i < candidates.Count; ++i)
+			{
+				UnityEngine.Collider collider = candidates[i];
+				State state = states[i];
+				bool solid = collider != null && collider.enabled && !collider.isTrigger && collider.gameObject.activeInHierarchy;
+				bool changed = state.Known && solid != state.Solid;
+				if (solid)
+				{
+					Transform transform = collider.transform;
+					Vector3 position = transform.position;
+					Quaternion rotation = transform.rotation;
+					Vector3 scale = transform.lossyScale;
+					changed |= state.Known && (position != state.Position || rotation != state.Rotation || scale != state.Scale);
+					state.Position = position;
+					state.Rotation = rotation;
+					state.Scale = scale;
+				}
+				state.Solid = solid;
+				state.Known = true;
+				if (changed)
+				{
+					state.Moving = true;
+					state.Still = 0;
+				}
+				else if (state.Moving && ++state.Still >= SettleChecks)
+				{
+					state.Moving = false;
+				}
+				bool inSettled = solid && !state.Moving;
+				settledChanged |= inSettled != state.InSettled;
+				state.InSettled = inSettled;
+				states[i] = state;
+			}
+			if (settledChanged)
+			{
+				var settling = System.Diagnostics.Stopwatch.StartNew();
+				if (built)
+				{
+					Settled.Dispose();
+				}
+				Settled = Build(true, SettledColliders, SettledSlots, SettledFlags, out settledUnsupported);
+				SettledBuilds++;
+				SettledMilliseconds += settling.Elapsed.TotalMilliseconds;
+			}
+			var moving = System.Diagnostics.Stopwatch.StartNew();
+			if (built)
+			{
+				Moving.Dispose();
+			}
+			long createdBefore = shapes.Created;
+			Moving = Build(false, MovingColliders, MovingSlots, MovingFlags, out int movingUnsupported);
+			MovingShapesCreated += shapes.Created - createdBefore;
+			Unsupported = settledUnsupported + movingUnsupported;
+			foreach (UnityEngine.Collider collider in MovingColliders)
+			{
+				movingSeen.TryGetValue(collider, out int seen);
+				movingSeen[collider] = seen + 1;
+			}
+			MovingBodies += MovingColliders.Count;
+			MovingMilliseconds += moving.Elapsed.TotalMilliseconds;
+			InteractiveBodies = CountInteractive(SettledFlags) + CountInteractive(MovingFlags);
+			built = true;
+		}
+
+		private PhysicsWorld Build(bool settled, List<UnityEngine.Collider> colliders, List<int> bodySlots,
+			List<KinematicCharacterController.MotorBodyFlags> bodyFlags, out int unsupported)
+		{
+			unsupported = 0;
+			bodies.Clear();
+			colliders.Clear();
+			List<int> indexOfSlot = settled ? settledIndexOfSlot : movingIndexOfSlot;
+			foreach (int slot in bodySlots)
+			{
+				indexOfSlot[slot] = -1;
+			}
+			bodySlots.Clear();
+			bodyFlags.Clear();
+			for (int i = 0; i < candidates.Count; ++i)
+			{
+				State state = states[i];
+				if (!state.Solid || state.InSettled != settled)
+				{
+					continue;
+				}
+				UnityEngine.Collider collider = candidates[i];
+				BlobAssetReference<PhysicsCollider> shape;
+				float bodyScale = 1f;
+				if (collider is UnityEngine.MeshCollider meshCollider)
+				{
+					float3 scale = state.Scale;
+					bool uniform = scale.x > 0f && scale.x == scale.y && scale.y == scale.z;
+					shape = shapes.MeshShape(meshCollider.sharedMesh, collider.gameObject.layer, uniform ? new float3(1f) : scale);
+					bodyScale = uniform ? scale.x : 1f;
+				}
+				else
+				{
+					shape = shapes.Primitive(collider);
+				}
+				if (!shape.IsCreated)
+				{
+					unsupported++;
+					continue;
+				}
+				bodies.Add(WorldBuilder.Body(shape, state.Position, state.Rotation, bodyScale));
+				colliders.Add(collider);
+				int bodySlot = SlotOf(collider);
+				while (indexOfSlot.Count <= bodySlot)
+				{
+					indexOfSlot.Add(-1);
+				}
+				indexOfSlot[bodySlot] = bodySlots.Count;
+				bodySlots.Add(bodySlot);
+				bodyFlags.Add(KinematicCharacterController.PhysXMotorCollision.FlagsOf(collider.attachedRigidbody));
+			}
+			return WorldBuilder.Build(bodies);
+		}
+
+		/// <summary>Gathers the copy's colliders again, keeping what was known of each; true when the settled set changed.</summary>
+		private bool Collect()
+		{
+			carried.Clear();
+			for (int i = 0; i < candidates.Count; ++i)
+			{
+				if (candidates[i] != null)
+				{
+					carried[candidates[i]] = states[i];
+				}
+			}
+			bool changed = false;
+			candidates.Clear();
+			states.Clear();
+			foreach (Scene scene in scenes)
+			{
+				if (!scene.IsValid() || !scene.isLoaded)
+				{
+					continue;
+				}
+				foreach (GameObject root in scene.GetRootGameObjects())
+				{
+					foreach (UnityEngine.Collider collider in root.GetComponentsInChildren<UnityEngine.Collider>(true))
+					{
+						if (collider is UnityEngine.TerrainCollider || collider is CharacterController || collider is WheelCollider ||
+							((1 << collider.gameObject.layer) & ExcludedLayers) != 0 || collider.gameObject.name == "Prop Chunk Collider")
+						{
+							continue;
+						}
+						candidates.Add(collider);
+						if (carried.TryGetValue(collider, out State state))
+						{
+							carried.Remove(collider);
+						}
+						else
+						{
+							// New: settled from its first reading (scene colliders mostly never move); a later change moves it.
+							state = new State();
+						}
+						states.Add(state);
+					}
+				}
+			}
+			foreach (State gone in carried.Values)
+			{
+				changed |= gone.InSettled;
+			}
+			return changed;
+		}
+
+		public string Describe() =>
+			$"settled {SettledColliders.Count} bodies rebuilt {SettledBuilds}x of {Rebuilds} ({SettledMilliseconds / System.Math.Max(1, Rebuilds):0.00} ms a check), " +
+			$"moving {(double)MovingBodies / System.Math.Max(1, Rebuilds):0.0} bodies ({MovingMilliseconds / System.Math.Max(1, Rebuilds):0.00} ms), " +
+			$"collect {CollectMilliseconds / System.Math.Max(1, Rebuilds):0.00} ms, {Unsupported} unsupported, " +
+			$"{MovingShapesCreated} shapes made for moving bodies; most often moving: {MostMoving(8)}";
+
+		private string MostMoving(int count)
+		{
+			var list = new List<KeyValuePair<UnityEngine.Collider, int>>(movingSeen);
+			list.Sort((a, b) => b.Value.CompareTo(a.Value));
+			var text = new System.Text.StringBuilder();
+			for (int i = 0; i < list.Count && i < count; ++i)
+			{
+				UnityEngine.Collider collider = list[i].Key;
+				if (collider == null)
+				{
+					text.Append($"[gone x{list[i].Value}] ");
+					continue;
+				}
+				Transform transform = collider.transform;
+				string mesh = collider is UnityEngine.MeshCollider meshCollider && meshCollider.sharedMesh != null ? $" mesh '{meshCollider.sharedMesh.name}'" : "";
+				text.Append($"['{transform.root.name}/{collider.name}' {collider.GetType().Name}{mesh} layer {collider.gameObject.layer} ")
+					.Append($"scale {transform.lossyScale.x:R},{transform.lossyScale.y:R},{transform.lossyScale.z:R} x{list[i].Value}] ");
+			}
+			return text.Length > 0 ? text.ToString() : "none";
+		}
+
+		public void Dispose()
+		{
+			Disposed = true;
+			if (built)
+			{
+				Settled.Dispose();
+				Moving.Dispose();
+				built = false;
+			}
+		}
+	}
+}

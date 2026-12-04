@@ -1,0 +1,1532 @@
+﻿/*
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    FishMMO-Theme.uss
+    Abyss / Signal Blue  —  Shared Visual Theme
+    Unity UIToolkit  (Unity 6.x LTS)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    PURPOSE
+    ───────
+    Colour, typography, border, shadow and transition rules.
+    NO layout properties here (no flex-direction, width,
+    height, padding, margin, position). Those live in each
+    panel's own .uss file.
+
+    USAGE
+    ───────
+    Load this FIRST in every UXML, then the panel USS:
+
+        <ui:Style src="FishMMO-Theme.uss" />
+        <ui:Style src="UIEquipment.uss" />
+
+    PALETTE
+    ───────
+    Sampled from the project logo and banner, not invented.
+    The fish body is #00364E, the eye is #0073C0, the wordmark
+    runs #0073C0 into #58B3F1, and the plate behind it falls
+    away to #001012. Those five values are the whole scheme:
+    a cold, deep-water ground with one saturated blue that
+    means "this is live, look here".
+
+        Abyss (grounds → text)
+            900  #00080B   outside the frame
+            850  #000E14   window ground
+            800  #00141C   panel body
+            700  #001C28   raised surface
+            600  #002333   slot / card
+            500  #00304A   hover surface
+            400  #0A3A52   border
+            300  #3F6D87   muted text
+            200  #7FA3B8   secondary text
+            100  #C7DCEA   primary text
+
+        Signal Blue (brand accent)
+            600  #00518A   pressed / deep
+            500  #0073C0   primary accent  ← the eye
+            400  #2A97DC   hover accent
+            300  #58B3F1   highlight       ← the wordmark
+
+        Semantic
+            hp     #C8384A   mana #2A8FD8   stam #37A86B
+            teal   #3FC9C0   danger #C8384A  warn #D8952A
+            xp     #58B3F1
+
+    DEPTH
+    ───────
+    UI Toolkit has no box-shadow, so depth is built two ways:
+    stacked surface tokens (850 → 800 → 700 → 600), and
+    per-side borders — a lighter top edge with a darker bottom
+    edge reads as raised, the reverse reads as inset. Both are
+    used deliberately below; neither is decoration.
+
+    RUNTIME THEMING
+    ───────
+    UITKThemeManager overrides a subset of these at runtime
+    from the player's configuration. See that class for which
+    ones, and for why the override is an inline style rather
+    than a rewritten token.
+
+    NO CURSOR RULES
+    ───────
+    Do not add `cursor: link` (or any other keyword cursor)
+    to this file or to a panel stylesheet. USS cursor keywords
+    are editor-only: a runtime panel can only change the
+    cursor from a texture, and a keyword one logs
+
+        "Runtime cursors other than the default cursor need
+         to be defined using a texture."
+
+    from both UIElementsRuntimeUtility and the EventSystem on
+    every frame the pointer sits over the element — a console
+    full of warnings for a cursor that never actually changes.
+
+    To give buttons and slots a real hand cursor, import a
+    cursor texture and use the texture form instead:
+
+        cursor: url("path/to/hand.png") 8 8;
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+*/
+
+:root {
+    /* ── Abyss ────────────────────────────────────────── */
+    --abyss-900: rgb(0, 8, 11);
+    --abyss-850: rgb(0, 14, 20);
+    --abyss-800: rgb(0, 20, 28);
+    --abyss-700: rgb(0, 28, 40);
+    --abyss-600: rgb(0, 35, 51);
+    --abyss-500: rgb(0, 48, 74);
+    --abyss-400: rgb(10, 58, 82);
+    --abyss-300: rgb(63, 109, 135);
+    --abyss-200: rgb(127, 163, 184);
+    --abyss-100: rgb(199, 220, 234);
+
+    /* ── Signal Blue ──────────────────────────────────── */
+    --brand-600: rgb(0, 81, 138);
+    --brand-500: rgb(0, 115, 192);
+    --brand-400: rgb(42, 151, 220);
+    --brand-300: rgb(88, 179, 241);
+
+    /* Tints. USS cannot compose alpha, so each one is its own token. */
+    --brand-lo:     rgba(0, 115, 192, 0.12);
+    --brand-mid:    rgba(0, 115, 192, 0.26);
+    --brand-border: rgba(0, 115, 192, 0.45);
+    --brand-hover:  rgba(0, 115, 192, 0.18);
+    --brand-press:  rgba(0, 115, 192, 0.34);
+    --brand-glow:   rgba(88, 179, 241, 0.22);
+
+    /* ── Bevel edges ──────────────────────────────────── */
+    /*
+        A raised element takes --edge-light on top and --edge-dark on the
+        bottom; an inset element takes them the other way round. Kept as
+        tokens so the whole UI's sense of depth moves together.
+    */
+    --edge-light: rgba(88, 179, 241, 0.16);
+    --edge-dark:  rgba(0, 0, 0, 0.55);
+
+    /* ── Semantic ─────────────────────────────────────── */
+    --hp:     rgb(200, 56, 74);
+    --mp:     rgb(42, 143, 216);
+    --stam:   rgb(55, 168, 107);
+    --teal:   rgb(63, 201, 192);
+    --danger: rgb(200, 56, 74);
+    --warn:   rgb(216, 149, 42);
+    --xp:     rgb(88, 179, 241);
+    --danger-tint:   rgba(200, 56, 74, 0.34);
+    --danger-border: rgba(200, 56, 74, 0.55);
+    --danger-fill:   rgba(200, 56, 74, 0.28);
+    --teal-lo:  rgba(63, 201, 192, 0.12);
+    --teal-mid: rgba(63, 201, 192, 0.26);
+
+    /* ── Desaturated semantics ────────────────────────── */
+    /*
+        True greyscale of --hp / --mp / --stam: each one's Rec. 709 luminance
+        written back as a neutral. Used where a reading is being SHOWN but is
+        not being CLAIMED as current — a party member standing in another zone,
+        whose bars are the last thing this client was told rather than the last
+        thing that happened. Derived rather than picked so the three keep the
+        relative brightness the coloured versions have, which is what makes a
+        greyed row still read as three distinct resources.
+
+        USS has no filter function, so a greyscale facade has to be authored as
+        the greyscale colours themselves.
+    */
+    --hp-muted:   rgb(88, 88, 88);
+    --mp-muted:   rgb(127, 127, 127);
+    --stam-muted: rgb(140, 140, 140);
+    --icon-muted: rgb(120, 120, 120);
+
+    /* ── Rarity ───────────────────────────────────────── */
+    --rarity-common:    rgb(178, 196, 208);
+    --rarity-uncommon:  rgb(55, 168, 107);
+    --rarity-rare:      rgb(42, 151, 220);
+    --rarity-epic:      rgb(163, 106, 224);
+    --rarity-legendary: rgb(224, 148, 38);
+
+    /* ── Scrims ───────────────────────────────────────── */
+    --clear:        rgba(0, 0, 0, 0);
+    --scrim-60:     rgba(0, 8, 11, 0.60);
+    --scrim-65:     rgba(0, 8, 11, 0.65);
+    --scrim-80:     rgba(0, 8, 11, 0.82);
+    --overlay-dim:  rgba(0, 4, 6, 0.62);
+    --overlay-soft: rgba(0, 4, 6, 0.40);
+    /* --abyss-800 at 55%: a surface that separates content from the world behind it without
+       hiding the world. The party frame's member cards. */
+    --surface-translucent: rgba(0, 20, 28, 0.55);
+
+    /* ── Text shadows ─────────────────────────────────────
+       Text drawn over the world (floating combat numbers, nameplates, region banners) and over
+       the loading art has no panel behind it, so legibility depends entirely on the shadow.
+       These are near-opaque black rather than a scrim tint: the shadow has to read against
+       whatever the camera happens to be pointing at, not against a known panel colour.
+       Separate tokens because USS cannot compose alpha — a single token plus an opacity is not
+       expressible, so each strength is its own value.
+         hard — tight 1-2px offset, for small text competing with a busy background
+         soft — wider 2-4px offset, for larger display text                              */
+    --shadow-text-hard: rgba(0, 0, 0, 0.95);
+    --shadow-text-soft: rgba(0, 0, 0, 0.90);
+
+    /* ── Map ──────────────────────────────────────────────
+       Marker colours for the minimap and the world map, and the fog that covers
+       ground the character has not walked.
+
+       A palette of its own rather than reuse of the resource and rarity colours.
+       A map marker is read at fourteen points against terrain of every possible
+       hue, in a glance, while the player is doing something else — so the set has
+       to be separable at small size from each other AND from grass, sand, stone
+       and water. The rarity ramp is tuned for text on a dark panel and fails both
+       tests: its common grey vanishes on rock, and its rare blue is the same
+       colour as the sea.
+
+       The relationship colours deliberately follow the convention players already
+       have from every other MMO — own arrow white, group green, guild teal,
+       hostile red — because a map is the last place to be original about which
+       dot is the enemy.
+
+       Fog is nearly opaque and very slightly blue rather than pure black: an
+       unexplored area should read as unlit distance, and true black against a
+       dark map reads as a hole in the rendering.                              */
+    --map-self:         rgb(255, 255, 255);
+    --map-party:        rgb(85, 199, 122);
+    --map-guild:        rgb(63, 201, 192);
+    --map-friendly:     rgb(120, 190, 240);
+    --map-neutral:      rgb(224, 200, 128);
+    --map-hostile:      rgb(224, 82, 82);
+    --map-npc:          rgb(190, 205, 216);
+    --map-vendor:       rgb(224, 178, 92);
+    --map-questgiver:   rgb(255, 214, 80);
+    --map-trainer:      rgb(163, 106, 224);
+    --map-service:      rgb(150, 185, 210);
+    --map-resource:     rgb(140, 210, 120);
+    --map-enemy:        rgb(214, 108, 72);
+    --map-interactable: rgb(178, 196, 208);
+    --map-teleporter:   rgb(126, 168, 255);
+    --map-landmark:     rgb(236, 220, 180);
+    --map-note:         rgb(250, 216, 90);
+    --map-waypoint:     rgb(255, 156, 56);
+    --map-waypoint-selected: rgb(96, 232, 150);
+    --map-gate-stone:   rgb(209, 184, 255);
+    --map-guide:        rgb(250, 110, 255);
+    --map-dungeon:      rgb(214, 96, 168);
+    --map-housing:      rgb(120, 220, 160);
+    --map-fog:          rgba(3, 7, 11, 0.94);
+    --map-north:        rgb(222, 74, 64);
+    --map-surface:      rgb(6, 12, 17);
+    --map-grid:         rgba(88, 179, 241, 0.14);
+    --map-frame:        rgba(88, 179, 241, 0.30);
+
+    /* Point-of-interest groups (UIMapPOI.uss): one colour per PointOfInterestGroup, the
+       group's shape carries the rest. Built and natural places are kept apart from the
+       creature and relationship colours above where the hue allows; where it does not
+       (water is blue, the sea is blue), the shape is what separates them. */
+    --map-poi-water:         rgb(80, 168, 255);
+    --map-poi-landform:      rgb(205, 170, 120);
+    --map-poi-volcanic:      rgb(255, 110, 50);
+    --map-poi-wetland:       rgb(146, 180, 84);
+    --map-poi-terrainshaped: rgb(132, 148, 176);
+    --map-poi-wild:          rgb(222, 132, 74);
+    --map-poi-sacred:        rgb(255, 238, 150);
+    --map-poi-dead:          rgb(160, 132, 196);
+    --map-poi-ruins:         rgb(190, 176, 150);
+    --map-poi-settlement:    rgb(255, 206, 120);
+    --map-poi-coast:         rgb(64, 214, 200);
+    --map-poi-encounter:     rgb(232, 70, 110);
+    --map-poi-alien:         rgb(190, 110, 255);
+    --map-poi-other:         rgb(236, 220, 180);
+
+    /* ── Extras ───────────────────────────────────────── */
+    --black: rgb(0, 0, 0);
+    --white: rgb(255, 255, 255);
+    --text-bright: rgb(226, 240, 250);
+    --gold: rgb(224, 178, 92);
+    --swatch-border: rgb(10, 58, 82);
+    --cast: rgb(88, 179, 241);
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   1. PANEL CHROME
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    The frame every window sits in. A 2px accent rail across the top names
+    the panel as active UI, the light top edge and dark bottom edge lift it
+    off whatever is behind, and the body is one step above the window ground
+    so a panel over the world still reads as a solid object.
+*/
+.fish-panel {
+    background-color: var(--abyss-800);
+    border-left-color: var(--abyss-400);
+    border-right-color: var(--abyss-400);
+    border-bottom-color: var(--abyss-400);
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-bottom-width: 1px;
+    border-top-color: var(--brand-500);
+    border-top-width: 2px;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+/* A panel that is the focus of the moment — dialogs, death, level up. */
+.fish-panel--alert {
+    border-left-color: var(--brand-border);
+    border-right-color: var(--brand-border);
+    border-bottom-color: var(--brand-border);
+    border-top-color: var(--brand-300);
+}
+
+.fish-panel__header {
+    background-color: var(--abyss-900);
+    border-bottom-color: var(--abyss-400);
+    border-bottom-width: 1px;
+}
+
+/*
+    The small square that opens a header. Reads as a status lamp rather than
+    a decoration — panels tint it from C# to show state where they have one.
+*/
+.fish-panel__icon {
+    background-color: var(--brand-500);
+    border-radius: 2px;
+    border-color: var(--brand-300);
+    border-width: 1px;
+}
+
+.fish-panel__title {
+    color: var(--abyss-100);
+    -unity-font-style: bold;
+    letter-spacing: 2px;
+    font-size: 12px;
+    -unity-text-align: middle-left;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+/* Secondary line in a header — item counts, connection state, gold. */
+.fish-panel__subtitle {
+    color: var(--abyss-300);
+    font-size: 10px;
+    letter-spacing: 1px;
+    -unity-text-align: middle-left;
+}
+
+/*
+    Footers carry status, not actions — counts, totals, capacity. Darker than
+    the body so a panel reads as content bracketed by chrome.
+*/
+.fish-panel__footer {
+    background-color: var(--abyss-900);
+    border-top-color: var(--abyss-400);
+    border-top-width: 1px;
+}
+
+/* Body region between header and footer. */
+.fish-panel__body {
+    background-color: var(--clear);
+}
+
+/*
+    A raised sub-surface inside a panel: preview boxes, grouped settings,
+    the reading pane of a two-pane window.
+*/
+.fish-well {
+    background-color: var(--abyss-850);
+    border-color: var(--abyss-400);
+    border-width: 1px;
+    border-top-color: var(--edge-dark);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   2. CLOSE BUTTON
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    Size lives here, not on each panel's own close rule. Fourteen panels repeated
+    26x26 and four disagreed -- two at 22 and 24, and the map and dungeon finder
+    named no size at all, so their buttons sized to the glyph instead. A close
+    button is the same control on every panel; there is nothing panel-specific
+    about how big it is. Panels keep only what genuinely differs, which is the
+    margin separating it from the title beside it.
+*/
+.fish-close-btn {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    background-color: var(--clear);
+    border-color: var(--abyss-400);
+    border-width: 1px;
+    border-radius: 3px;
+    color: var(--abyss-300);
+    font-size: 12px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    padding: 0;
+    transition:
+        background-color 0.12s ease,
+        border-color     0.12s ease,
+        color            0.12s ease;
+}
+
+.fish-close-btn:hover {
+    background-color: var(--danger-fill);
+    border-color: var(--danger);
+    color: var(--text-bright);
+}
+
+.fish-close-btn:active {
+    background-color: var(--danger-tint);
+    scale: 0.94;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   3. TABS
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    A tab is marked by a bottom rule, not a filled pill. The inactive rule is
+    transparent and the active one is brand blue, so the row reads as a single
+    strip with one live entry rather than a set of separate buttons.
+*/
+.fish-tab {
+    background-color: var(--clear);
+    border-color: var(--clear);
+    border-width: 0;
+    border-bottom-width: 2px;
+    border-bottom-color: var(--clear);
+    border-radius: 0;
+    color: var(--abyss-300);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 1.5px;
+    -unity-text-align: middle-center;
+    transition:
+        color             0.12s ease,
+        background-color  0.12s ease,
+        border-bottom-color 0.12s ease;
+}
+
+.fish-tab:hover {
+    color: var(--abyss-100);
+    background-color: var(--abyss-700);
+    border-bottom-color: var(--abyss-400);
+}
+
+.fish-tab--active {
+    color: var(--brand-300);
+    background-color: var(--brand-lo);
+    border-bottom-color: var(--brand-500);
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   4. DIVIDERS
+   ═══════════════════════════════════════════════════════════ */
+
+.fish-divider {
+    background-color: var(--abyss-400);
+    height: 1px;
+}
+
+.fish-divider--accent {
+    background-color: var(--brand-border);
+    height: 1px;
+}
+
+/*
+    A vertical accent bar on the leading edge of a block. Used to mark the
+    active row in a list and the speaker's side of a dialogue.
+*/
+.fish-rail {
+    background-color: var(--brand-500);
+    width: 2px;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   5. ITEM / REFERENCE SLOT
+   Shared by equipment, inventory, bank, hotkey and ability slots.
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    Inset: dark top edge, light bottom edge — the slot reads as a recess cut
+    into the panel, so an item in it reads as sitting inside something.
+*/
+.fish-slot {
+    background-color: var(--abyss-600);
+    border-color: var(--abyss-400);
+    border-width: 1px;
+    border-top-color: var(--edge-dark);
+    border-bottom-color: var(--edge-light);
+    border-radius: 4px;
+    overflow: hidden;
+    transition:
+        background-color 0.10s ease,
+        border-color     0.10s ease;
+}
+
+.fish-slot:hover {
+    background-color: var(--abyss-500);
+    border-color: var(--brand-400);
+    border-top-color: var(--brand-400);
+    border-bottom-color: var(--brand-400);
+}
+
+.fish-slot:active {
+    background-color: var(--brand-mid);
+    scale: 0.95;
+}
+
+.fish-slot:disabled {
+    background-color: var(--abyss-800);
+    border-color: var(--abyss-700);
+    border-top-color: var(--abyss-700);
+    border-bottom-color: var(--abyss-700);
+    opacity: 0.45;
+}
+
+/* An empty slot the panel wants to name — an equipment socket, say. */
+.fish-slot--empty {
+    background-color: var(--abyss-700);
+    border-color: var(--abyss-600);
+}
+
+/* The slot the player is dragging from, or the current selection. */
+.fish-slot--selected {
+    border-color: var(--brand-300);
+    border-top-color: var(--brand-300);
+    border-bottom-color: var(--brand-300);
+    background-color: var(--brand-lo);
+}
+
+/* Icon image — layout (position/inset) set in panel USS. */
+.fish-slot__icon {
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/*
+    Stand-in for an item whose template has no icon assigned.
+
+    "No icon" and "no item" used to draw identically — an empty background either way — so an
+    item with no art occupied a slot that looked empty, and nothing on screen invited the player
+    to press, drag or right-click it. This fills the icon element it is put on, at whatever size
+    that element already has: 48x48 on the drag ghost, the slot inset everywhere else. Nothing
+    here sets a size, so a surface that resizes its slots keeps working without touching this.
+
+    Deliberately reads as a blank plate rather than an error state. A project whose art is not in
+    yet would be covered in warning markers, and a missing icon is not a fault the player can do
+    anything about — it needs to be visible and identifiable as an item, not alarming.
+*/
+.fish-icon--placeholder {
+    background-color: var(--abyss-500);
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-left-color: var(--brand-border);
+    border-right-color: var(--brand-border);
+    border-top-color: var(--brand-border);
+    border-bottom-color: var(--brand-border);
+    border-radius: 2px;
+}
+
+/* Slot name label, for sockets that show what belongs in them. */
+.fish-slot__label {
+    color: var(--abyss-300);
+    font-size: 8px;
+    letter-spacing: 0.5px;
+    -unity-text-align: lower-center;
+}
+
+/* Stack count badge. */
+.fish-slot__amount {
+    color: var(--text-bright);
+    background-color: var(--scrim-80);
+    border-radius: 2px;
+    font-size: 9px;
+    -unity-font-style: bold;
+    -unity-text-align: lower-right;
+}
+
+/* Cooldown sweep overlay; height is driven from C#. */
+.fish-slot__cooldown {
+    background-color: var(--scrim-65);
+    color: var(--text-bright);
+    font-size: 12px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+
+/* Lock overlay. */
+.fish-slot__lock {
+    background-color: var(--danger-tint);
+    border-radius: 3px;
+}
+
+/*
+    Rarity ring. Applied to the slot itself so the border carries the rarity —
+    the colour a player scans for before they read anything.
+*/
+.fish-slot--common    { border-color: var(--rarity-common); }
+.fish-slot--uncommon  { border-color: var(--rarity-uncommon); }
+.fish-slot--rare      { border-color: var(--rarity-rare); }
+.fish-slot--epic      { border-color: var(--rarity-epic); }
+.fish-slot--legendary { border-color: var(--rarity-legendary); }
+
+
+/* ═══════════════════════════════════════════════════════════
+   6. CHARACTER PREVIEW VIEWPORT
+   ═══════════════════════════════════════════════════════════ */
+
+.fish-preview {
+    background-color: var(--abyss-900);
+    border-color: var(--abyss-400);
+    border-width: 1px;
+    border-top-color: var(--edge-dark);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.fish-preview__label {
+    color: var(--abyss-400);
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    -unity-text-align: middle-center;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   7. SCROLLBARS
+   Every scroller in the client, not only those inside .fish-scroll.
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    Unity's default runtime theme paints a scroller as a pale track with a
+    white thumb between two grey arrow buttons, and that is what showed through
+    on every list. The rules that were meant to recolour it addressed
+    #unity-tracker as a direct child of the scroller, but a Scroller nests the
+    tracker two levels down — scroller > slider > drag-container > tracker — so
+    they matched nothing and the default theme won by default.
+
+    These use Unity's own class names with descendant selectors, scoped under
+    .unity-scroller so the .fish-slider rules for option sliders keep their own
+    look. A slim rail: no arrow buttons, a rounded thumb that fills the rail's
+    width, and the slider stretched over the space the buttons used to hold.
+    UITKThemeManager writes the track and thumb colours inline when the player
+    overrides them, so the rest colours here are what "Scrollbar Track" and
+    "Scrollbar Thumb" reset to.
+*/
+.unity-scroller {
+    background-color: var(--clear);
+    border-width: 0;
+    margin: 0;
+}
+
+.unity-scroller--vertical {
+    width: 8px;
+    min-width: 8px;
+}
+
+.unity-scroller--horizontal {
+    height: 8px;
+    min-height: 8px;
+}
+
+.unity-scroller > .unity-scroller__low-button,
+.unity-scroller > .unity-scroller__high-button {
+    display: none;
+}
+
+.unity-scroller > .unity-scroller__slider {
+    margin: 0;
+    min-width: 0;
+    min-height: 0;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+}
+
+/*
+    The slider must be the rail's thickness, not its own.
+
+    Unity's default theme gives a vertical slider a fixed 24px width, and the
+    rules above never overrode it — they cleared the margins and the minimums
+    and set the offsets, which do nothing to a flex child. So the rail measured
+    8px while the slider inside it measured 24, and since the drag container,
+    tracker and dragger all correctly fill their parent, the thumb and track
+    came out 24px wide: a fat thumb hanging three times outside a slim rail.
+    The colours were right the whole time, which is why this survived the
+    original "scrollbars are the wrong colour" fix.
+
+    A percentage, not width: auto. Auto would depend on the column stretching
+    its children, and 100% of the rail's own resolved width says exactly what is
+    meant whatever the flex container does.
+*/
+.unity-scroller--vertical > .unity-scroller__slider {
+    width: 100%;
+}
+
+.unity-scroller--horizontal > .unity-scroller__slider {
+    height: 100%;
+}
+
+.unity-scroller .unity-base-slider__tracker {
+    background-color: var(--abyss-700);
+    border-width: 0;
+    border-radius: 4px;
+    margin: 0;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: auto;
+}
+
+/*
+    The slider writes the thumb's length and offset inline as the content
+    scrolls; only its thickness is decided here, and it fills the rail.
+*/
+.unity-scroller .unity-base-slider__dragger {
+    background-color: var(--brand-500);
+    border-width: 0;
+    border-radius: 4px;
+    margin: 0;
+}
+
+.unity-scroller--vertical .unity-base-slider__dragger {
+    left: 0;
+    right: 0;
+    width: auto;
+}
+
+.unity-scroller--horizontal .unity-base-slider__dragger {
+    top: 0;
+    bottom: 0;
+    height: auto;
+}
+
+.unity-scroller .unity-base-slider__dragger:hover {
+    background-color: var(--brand-400);
+}
+
+.unity-scroller .unity-base-slider__dragger:active {
+    background-color: var(--brand-300);
+}
+
+.unity-scroller .unity-base-slider__dragger-border {
+    display: none;
+}
+
+.fish-scroll > #unity-content-container {
+    padding-right: 4px;
+}
+
+.fish-scroll > #unity-horizontal-scroller {
+    display: none;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   8. LIST ROWS
+   Guild rosters, party members, friends, servers, characters.
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    Rows are separated by a hairline rather than by gaps, so a long roster
+    reads as one table. The leading border is transparent until hover, where
+    it becomes the accent rail — the row lights up from its leading edge.
+*/
+.fish-row {
+    background-color: var(--clear);
+    border-bottom-color: var(--abyss-700);
+    border-bottom-width: 1px;
+    border-left-color: var(--clear);
+    border-left-width: 2px;
+    transition:
+        background-color 0.09s ease,
+        border-left-color 0.09s ease;
+}
+
+.fish-row:hover {
+    background-color: var(--abyss-700);
+    border-left-color: var(--brand-400);
+}
+
+.fish-row--selected {
+    background-color: var(--brand-lo);
+    border-left-color: var(--brand-500);
+}
+
+.fish-row__name {
+    color: var(--abyss-100);
+    font-size: 11px;
+    -unity-text-align: middle-left;
+}
+
+.fish-row__meta {
+    color: var(--abyss-300);
+    font-size: 10px;
+    -unity-text-align: middle-left;
+}
+
+.fish-row__value {
+    color: var(--abyss-200);
+    font-size: 10px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-right;
+}
+
+/* Column captions above a roster. */
+.fish-col-head {
+    color: var(--abyss-300);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 1.5px;
+    -unity-text-align: middle-left;
+}
+
+/* Offline / unavailable rows. */
+.fish-row--dim { opacity: 0.45; }
+
+
+/* ═══════════════════════════════════════════════════════════
+   9. BADGES, PILLS, STATUS DOTS
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    A small outlined chip carrying one fact: a rank, a level, a channel, an
+    online count. Outlined rather than filled so a row of them stays quiet.
+*/
+.fish-badge {
+    background-color: var(--abyss-700);
+    border-color: var(--abyss-400);
+    border-width: 1px;
+    border-radius: 3px;
+    color: var(--abyss-200);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.5px;
+    -unity-text-align: middle-center;
+}
+
+.fish-badge--accent {
+    background-color: var(--brand-lo);
+    border-color: var(--brand-border);
+    color: var(--brand-300);
+}
+
+.fish-badge--danger {
+    background-color: var(--danger-fill);
+    border-color: var(--danger-border);
+    color: var(--danger);
+}
+
+.fish-badge--good {
+    background-color: var(--teal-lo);
+    border-color: var(--teal-mid);
+    color: var(--teal);
+}
+
+/* Presence dot. */
+.fish-dot {
+    border-radius: 50%;
+    background-color: var(--abyss-400);
+}
+
+.fish-dot--online  { background-color: var(--stam); }
+.fish-dot--offline { background-color: var(--abyss-400); }
+.fish-dot--busy    { background-color: var(--warn); }
+
+
+/* ═══════════════════════════════════════════════════════════
+   10. STATUS BAR CHIPS  (HP / MP / STM)
+   ═══════════════════════════════════════════════════════════ */
+
+.fish-chip__dot {
+    border-radius: 50%;
+}
+
+.fish-chip__dot--hp   { background-color: var(--hp); }
+.fish-chip__dot--mp   { background-color: var(--mp); }
+.fish-chip__dot--stam { background-color: var(--stam); }
+
+.fish-chip__label {
+    color: var(--abyss-300);
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    -unity-text-align: middle-left;
+}
+
+.fish-chip__value {
+    color: var(--abyss-100);
+    font-size: 10px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-left;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   11. ATTRIBUTE LIST  (runtime-generated rows)
+   ═══════════════════════════════════════════════════════════ */
+
+.fish-attr-category {
+    color: var(--brand-300);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 2px;
+    -unity-text-align: middle-left;
+    border-bottom-color: var(--brand-border);
+    border-bottom-width: 1px;
+}
+
+.fish-attr-row {
+    border-radius: 3px;
+    transition: background-color 0.08s ease;
+}
+
+.fish-attr-row:hover {
+    background-color: var(--abyss-700);
+}
+
+.fish-attr-row__name {
+    color: var(--abyss-200);
+    font-size: 11px;
+    -unity-text-align: middle-left;
+}
+
+.fish-attr-row__value {
+    color: var(--abyss-100);
+    font-size: 11px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-right;
+}
+
+.fish-attr-row__value--resource { color: var(--brand-400); }
+.fish-attr-row__value--percent  { color: var(--teal); }
+.fish-attr-row__value--negative { color: var(--danger); }
+
+
+/* ═══════════════════════════════════════════════════════════
+   12. RESOURCE / STAT BARS
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    The track is inset — dark top edge, light bottom — so the fill reads as
+    liquid in a channel rather than a rectangle drawn over a rectangle.
+*/
+.fish-bar {
+    background-color: var(--abyss-900);
+    border-color: var(--abyss-400);
+    border-width: 1px;
+    border-top-color: var(--edge-dark);
+    border-bottom-color: var(--edge-light);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.fish-bar__fill {
+    border-radius: 2px;
+    background-color: var(--brand-500);
+    transition: width 0.25s ease;
+}
+
+.fish-bar__fill--hp   { background-color: var(--hp); }
+.fish-bar__fill--mp   { background-color: var(--mp); }
+.fish-bar__fill--stam { background-color: var(--stam); }
+.fish-bar__fill--xp   { background-color: var(--xp); }
+.fish-bar__fill--teal { background-color: var(--teal); }
+
+/* Numeric overlay centred on a bar. */
+.fish-bar__label {
+    color: var(--text-bright);
+    font-size: 10px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   13. TOOLTIP
+   ═══════════════════════════════════════════════════════════ */
+
+.fish-tooltip {
+    background-color: var(--abyss-900);
+    border-color: var(--brand-border);
+    border-width: 1px;
+    border-top-color: var(--brand-500);
+    border-top-width: 2px;
+    border-radius: 4px;
+}
+
+.fish-tooltip__title {
+    color: var(--abyss-100);
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 0.5px;
+}
+
+.fish-tooltip__body {
+    color: var(--abyss-200);
+    font-size: 11px;
+}
+
+.fish-tooltip__stat {
+    color: var(--brand-300);
+    font-size: 11px;
+}
+
+/* Rarity colours, for text that names an item. */
+.fish-rarity--common    { color: var(--rarity-common); }
+.fish-rarity--uncommon  { color: var(--rarity-uncommon); }
+.fish-rarity--rare      { color: var(--rarity-rare); }
+.fish-rarity--epic      { color: var(--rarity-epic); }
+.fish-rarity--legendary { color: var(--rarity-legendary); }
+
+
+/* ═══════════════════════════════════════════════════════════
+   14. CONTROLS
+   Buttons, labels, text fields, toggles, dropdowns.
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    Raised: light top edge, dark bottom edge, one step above the panel body.
+    Hover lifts the surface and lights the border; active inverts the bevel so
+    the button visibly presses in rather than only changing colour.
+*/
+.fish-button,
+Button.fish-button {
+    background-color: var(--abyss-700);
+    border-color: var(--abyss-400);
+    border-width: 1px;
+    border-top-color: var(--edge-light);
+    border-bottom-color: var(--edge-dark);
+    border-radius: 4px;
+    color: var(--abyss-100);
+    font-size: 11px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    letter-spacing: 1px;
+    transition:
+        background-color 0.12s ease,
+        border-color     0.12s ease,
+        color            0.12s ease;
+}
+
+.fish-button:hover,
+Button.fish-button:hover {
+    background-color: var(--abyss-500);
+    border-color: var(--brand-400);
+    border-top-color: var(--brand-400);
+    color: var(--text-bright);
+}
+
+.fish-button:active,
+Button.fish-button:active {
+    background-color: var(--brand-press);
+    border-color: var(--brand-500);
+    border-top-color: var(--edge-dark);
+    border-bottom-color: var(--edge-light);
+    color: var(--text-bright);
+    scale: 0.98;
+}
+
+.fish-button:focus,
+Button.fish-button:focus {
+    border-color: var(--brand-500);
+}
+
+.fish-button:disabled,
+Button.fish-button:disabled {
+    background-color: var(--abyss-800);
+    border-color: var(--abyss-700);
+    border-top-color: var(--abyss-700);
+    border-bottom-color: var(--abyss-700);
+    color: var(--abyss-300);
+    opacity: 0.5;
+}
+
+/* The affirmative action in a pair. */
+.fish-button--primary,
+Button.fish-button--primary {
+    background-color: var(--brand-600);
+    border-color: var(--brand-500);
+    border-top-color: var(--brand-400);
+    border-bottom-color: var(--edge-dark);
+    color: var(--text-bright);
+}
+
+.fish-button--primary:hover,
+Button.fish-button--primary:hover {
+    background-color: var(--brand-500);
+    border-color: var(--brand-300);
+    border-top-color: var(--brand-300);
+    color: var(--white);
+}
+
+/* Destructive — delete character, leave guild, disband. */
+.fish-button--danger,
+Button.fish-button--danger {
+    background-color: var(--abyss-700);
+    border-color: var(--danger-border);
+    border-top-color: var(--danger-border);
+    color: var(--danger);
+}
+
+.fish-button--danger:hover,
+Button.fish-button--danger:hover {
+    background-color: var(--danger-fill);
+    border-color: var(--danger);
+    border-top-color: var(--danger);
+    color: var(--text-bright);
+}
+
+/* Quiet — a tertiary action that should not compete. */
+.fish-button--ghost,
+Button.fish-button--ghost {
+    background-color: var(--clear);
+    border-color: var(--abyss-400);
+    border-top-color: var(--abyss-400);
+    border-bottom-color: var(--abyss-400);
+    color: var(--abyss-200);
+}
+
+.fish-button--ghost:hover,
+Button.fish-button--ghost:hover {
+    background-color: var(--abyss-700);
+    color: var(--abyss-100);
+}
+
+.fish-label,
+Label.fish-label {
+    color: var(--abyss-100);
+    font-size: 11px;
+    -unity-text-align: middle-left;
+}
+
+.fish-label--muted     { color: var(--abyss-300); }
+.fish-label--secondary { color: var(--abyss-200); }
+.fish-label--accent    { color: var(--brand-300); }
+.fish-label--danger    { color: var(--danger); }
+.fish-label--good      { color: var(--stam); }
+
+.fish-label--title {
+    color: var(--abyss-100);
+    font-size: 15px;
+    -unity-font-style: bold;
+    letter-spacing: 1.5px;
+}
+
+.fish-label--caption {
+    color: var(--abyss-300);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+}
+
+/* Numbers that line up in a column. */
+.fish-label--numeric {
+    -unity-text-align: middle-right;
+    -unity-font-style: bold;
+}
+
+/*
+    Text fields. UI Toolkit puts the editable surface on an inner
+    #unity-text-input child, so background and border have to be set there —
+    styling only the outer element leaves the visible box at Unity's defaults
+    and the field looks unthemed.
+*/
+.fish-input,
+TextField.fish-input {
+    font-size: 11px;
+}
+
+/*
+    The glyph renderer inside a text input.
+
+    flex-grow is the load-bearing half. Measured on a chat field with a character already typed,
+    the element resolved to the right colour and the right font size and still reported a size of
+    380x0 — no height at all, so nothing could be drawn in it. Chat pins its input row to a fixed
+    26px and gives the field flex-grow, which leaves this element with nothing to derive a height
+    from; the login fields size to their own content and never hit it, which is why typing there
+    always looked fine. Filling the input is what the element does by default anyway, so this is
+    restoring that under a constrained parent rather than imposing a new layout.
+
+    The colour is kept because it is correct — Unity's default theme colours this element
+    directly and a direct rule beats the inherited one — but it was never the reason the text
+    was invisible.
+
+    Scoped through #unity-text-input rather than matching any .unity-text-element under
+    .fish-input. A TextField's own label is a .unity-text-element too, and .fish-input is used on
+    labelled fields — "Tab Name" in the chat channel picker, "Patch download folder" in the
+    launcher, "Hex" in the colour picker. An unscoped rule would recolour those labels and, worse,
+    give them flex-grow: 1, so the label would expand and squeeze the field it belongs to.
+*/
+.fish-input > #unity-text-input .unity-text-element,
+TextField.fish-input > #unity-text-input .unity-text-element {
+    color: var(--abyss-100);
+    flex-grow: 1;
+}
+
+/*
+    A BaseField's own label: the `label` attribute on a TextField, or the text passed to
+    `new Toggle("Say")`. The rule above deliberately scopes through #unity-text-input to keep
+    flex-grow off these labels, which leaves their colour unset, so they fall back to UITK's
+    near-black default and vanish against a dark panel. The chat channel picker showed both
+    halves of it at once: "Tab Name" and every channel name rendered as black-on-black.
+
+    min-width is the other half, and it is a layout fix rather than a colour one. UITK reserves
+    120px for a BaseField's label whatever the label says, which is sized for an inspector row
+    and far too wide for a game panel: the colour picker's hex field sits in a side column about
+    124px across, so "Hex" claimed all of it and the input box was left with nothing and drew
+    nothing at all — reported as "it just says Hex, the hex code is not available". The chat
+    channel picker was the same defect one step short of invisible, "Tab Name" squeezing its
+    input into a sliver. Sizing the label to its own text hands the rest to the field.
+
+    A panel that wants a form's aligned label column still says so itself; the launcher's
+    settings rows set their own 180px and are unaffected by this.
+*/
+.fish-input > .unity-base-field__label,
+.fish-toggle > .unity-base-field__label {
+    color: var(--abyss-200);
+    min-width: auto;
+}
+
+.fish-input > #unity-text-input,
+TextField.fish-input > #unity-text-input {
+    background-color: var(--abyss-900);
+    border-color: var(--abyss-400);
+    border-width: 1px;
+    border-top-color: var(--edge-dark);
+    border-bottom-color: var(--edge-light);
+    border-radius: 3px;
+    color: var(--abyss-100);
+    -unity-text-align: middle-left;
+    transition: border-color 0.12s ease;
+}
+
+/*
+    A .fish-input the panel gives an exact height to.
+
+    Unity's default theme pads the editable surface inside a text field by 10px top and bottom,
+    which is sized for a 36px inspector row. A field pinned to 22px spends its entire content box
+    on that padding, and the glyph box — the element that draws the characters — is the element
+    that stretches to fill whatever is left. Left with nothing, it resolves to zero height: nothing
+    is drawn in the box and there is nothing to click into. That is one defect arriving as two
+    reports, "the number is not rendered in the quantity box" and "can't edit it" (issues #263 and
+    #277). Colour was never involved; measured, the glyph box resolves to this theme's own
+    --abyss-100 on --abyss-900 the whole time.
+
+    Trimming the padding is the one remedy that leaves the panel's own layout alone — the field
+    keeps the height its panel gave it. Chat and the guild roster search each do exactly this by
+    hand; the mail compose fields take the other route and refuse to pin a height at all. Any panel
+    that gives a .fish-input an exact height has to put this class on it, or its box renders empty.
+*/
+/*
+    The type-qualified selectors are load bearing, not belt and braces.
+
+    Unity's default stylesheet sets that 10px padding through a TYPE-qualified rule, so a bare
+    class selector loses the specificity fight and the padding survives. TextField was spelled out
+    for that reason; the numeric fields were not, and every one of them therefore kept the default
+    padding and rendered an empty box however it was styled. The merchant quantity field is an
+    IntegerField, which is why issues #263 and #277 came back after the TextField fix appeared to
+    settle them: the field accepted input and reported the right value the whole time, and simply
+    drew nothing. Any new field type given .fish-input--compact has to be named here too.
+*/
+.fish-input--compact > #unity-text-input,
+TextField.fish-input--compact > #unity-text-input,
+IntegerField.fish-input--compact > #unity-text-input,
+FloatField.fish-input--compact > #unity-text-input,
+LongField.fish-input--compact > #unity-text-input,
+DoubleField.fish-input--compact > #unity-text-input {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/*
+    A multiline .fish-input: a text area. The base rule centres text vertically, which suits a
+    single-line field and parks the first line of a tall box in its middle. The glyph element has
+    flex-grow (above), so it fills the box and its own alignment is what places the text; it is
+    named alongside the input. Type-qualified to tie the base rule's specificity, and declared
+    after it so it wins the tie. Any multiline="true" .fish-input should carry this class.
+*/
+.fish-input--multiline > #unity-text-input,
+TextField.fish-input--multiline > #unity-text-input,
+TextField.fish-input--multiline > #unity-text-input .unity-text-element {
+    -unity-text-align: upper-left;
+}
+
+TextField.fish-input--multiline > #unity-text-input .unity-text-element {
+    white-space: normal;
+}
+
+.fish-input > #unity-text-input:hover,
+TextField.fish-input > #unity-text-input:hover {
+    border-color: var(--abyss-300);
+}
+
+/*
+    Focus: a bright border and a lifted surface, so a field that is taking keystrokes reads as
+    such at a glance — the only cue there was before was a border that did not show.
+
+    Both selectors are needed. A TextField delegates focus to its inner #unity-text-input, so the
+    element holding :focus is that child, not the .fish-input the old rule named; the outer form is
+    kept for a field that is focused directly.
+*/
+.fish-input:focus > #unity-text-input,
+TextField.fish-input:focus > #unity-text-input,
+.fish-input > #unity-text-input:focus,
+TextField.fish-input > #unity-text-input:focus {
+    background-color: var(--abyss-800);
+    border-color: var(--brand-300);
+    border-top-color: var(--brand-300);
+    border-bottom-color: var(--brand-300);
+}
+
+/*
+    The caret and the selection. UI Toolkit reads both from custom properties on the field itself
+    (the element carrying .unity-base-text-field), and the project's panel theme is Unity's default
+    runtime theme, which is light: its caret is drawn in its own dark text colour, and on these
+    near-black fields that is invisible — there was no sign at all of where typing would land.
+
+    Two classes, to outrank Unity's single-class rule whatever order the sheets load in. Every
+    TextField in a panel gets the caret, .fish-input or not, since none of them sit on a light
+    surface. Literal colours (--brand-300, and --brand-400 at 45%) rather than var(): these are
+    read in code as typed colours, not through the style resolver that substitutes variables.
+*/
+.fish-input.unity-base-text-field,
+TextField.unity-base-text-field {
+    --unity-cursor-color: rgb(88, 179, 241);
+    --unity-selection-color: rgba(42, 151, 220, 0.45);
+}
+
+.fish-input:disabled > #unity-text-input,
+TextField.fish-input:disabled > #unity-text-input {
+    background-color: var(--abyss-800);
+    border-color: var(--abyss-700);
+    color: var(--abyss-300);
+    opacity: 0.5;
+}
+
+.fish-toggle > .unity-toggle__input > .unity-toggle__checkmark {
+    background-color: var(--abyss-900);
+    border-color: var(--abyss-400);
+    border-width: 1px;
+    border-top-color: var(--edge-dark);
+    border-radius: 3px;
+}
+
+.fish-toggle:checked > .unity-toggle__input > .unity-toggle__checkmark {
+    background-color: var(--brand-500);
+    border-color: var(--brand-300);
+}
+
+.fish-toggle > .unity-toggle__input > .unity-toggle__checkmark:hover {
+    border-color: var(--brand-400);
+}
+
+.fish-toggle > .unity-toggle__input > Label {
+    color: var(--abyss-200);
+    font-size: 11px;
+}
+
+.fish-dropdown > .unity-base-popup-field__input {
+    background-color: var(--abyss-900);
+    border-color: var(--abyss-400);
+    border-width: 1px;
+    border-top-color: var(--edge-dark);
+    border-bottom-color: var(--edge-light);
+    border-radius: 3px;
+    color: var(--abyss-100);
+    font-size: 11px;
+}
+
+.fish-dropdown > .unity-base-popup-field__input:hover {
+    border-color: var(--brand-400);
+}
+
+.fish-dropdown .unity-base-popup-field__text {
+    color: var(--abyss-100);
+}
+
+.fish-dropdown .unity-base-popup-field__arrow {
+    -unity-background-image-tint-color: var(--abyss-200);
+}
+
+/*
+    The dropdown counterpart of .fish-input--compact. Unity's default theme pads a popup field's
+    inner .unity-base-popup-field__input by 10px top and bottom, so a dropdown pinned to 24px is
+    left with 24 - 10 - 10 - 1 - 1 = 2px for its value text. The selected value then draws as a
+    sliver. Any panel that gives a .fish-dropdown an exact height has to put this class on it.
+    The selector names the type for the same specificity reason as the text-field rule above.
+*/
+.fish-dropdown--compact > .unity-base-popup-field__input,
+DropdownField.fish-dropdown--compact > .unity-base-popup-field__input {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* Sliders. */
+.fish-slider .unity-base-slider__tracker {
+    background-color: var(--abyss-900);
+    border-color: var(--abyss-400);
+    border-width: 1px;
+    border-radius: 2px;
+}
+
+.fish-slider .unity-base-slider__dragger {
+    background-color: var(--brand-500);
+    border-color: var(--brand-300);
+    border-width: 1px;
+    border-radius: 2px;
+}
+
+.fish-slider .unity-base-slider__dragger:hover {
+    background-color: var(--brand-400);
+}
+
+/*
+    The value box a slider draws when show-input-field is set. Unity's default theme
+    assumes a light panel — pale fill, pale text — which is close to unreadable on this
+    one. Both the field wrapper and its inner input are restyled: the wrapper is what
+    the layout sees, but the input element is what actually paints the background, and
+    styling only one leaves a pale ring around the box.
+
+    Sits a step darker than the panels these sliders appear on, so the box reads as
+    recessed. min-width keeps three digits from clipping.
+*/
+.fish-slider .unity-base-slider__text-field,
+.fish-slider .unity-base-slider__text-field > .unity-base-text-field__input {
+    background-color: var(--abyss-850);
+    border-color: var(--abyss-500);
+    color: var(--abyss-100);
+}
+
+.fish-slider .unity-base-slider__text-field {
+    min-width: 46px;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   15. SECTIONS AND EMPTY STATES
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    A labelled group inside a scrolling body. The rule under the caption is
+    what turns a list of controls into a document with structure.
+*/
+.fish-section {
+    color: var(--brand-300);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 2px;
+    -unity-text-align: middle-left;
+    border-bottom-color: var(--abyss-400);
+    border-bottom-width: 1px;
+}
+
+/*
+    Shown where a list has nothing in it. Every roster, bag and log needs one —
+    a blank area reads as broken, a sentence reads as empty.
+*/
+.fish-empty {
+    color: var(--abyss-300);
+    font-size: 11px;
+    -unity-text-align: middle-center;
+}
+
+.fish-hint {
+    color: var(--abyss-300);
+    font-size: 9px;
+    -unity-text-align: middle-center;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   16. UTILITY
+   ═══════════════════════════════════════════════════════════ */
+
+.fish-hidden { display: none; }
+
+.fish-text--primary   { color: var(--abyss-100); }
+.fish-text--secondary { color: var(--abyss-200); }
+.fish-text--muted     { color: var(--abyss-300); }
+.fish-text--accent    { color: var(--brand-500); }
+.fish-text--teal      { color: var(--teal); }
+.fish-text--danger    { color: var(--danger); }
+.fish-text--bold      { -unity-font-style: bold; }
+
+
+/* ═══════════════════════════════════════════════════════════
+   17. COLOUR VISION
+   ═══════════════════════════════════════════════════════════ */
+/*
+    The player's colour vision (Options, UI tab, Accessibility). UITKThemeManager puts one of these
+    classes on every panel root, the same element :root matches, so the compound selector outranks
+    the declarations above and every element in the panel inherits the result.
+
+    Only the tokens that carry MEANING move: health and stamina, danger and warning, rarity, and the
+    map's relationship colours. The surfaces and the brand blue stay as they are. The replacements are
+    the Okabe-Ito colours, chosen to stay apart under each kind of colour blindness; red against green,
+    the pair the theme leans on, is exactly the pair red-green colour blindness cannot separate.
+*/
+
+/* Red-green (protanopia, deuteranopia): red becomes vermillion, green moves to yellow or blue. */
+.fish-cvd--protanopia:root,
+.fish-cvd--deuteranopia:root {
+    --hp:     rgb(213, 94, 0);
+    --stam:   rgb(240, 228, 66);
+    --danger: rgb(213, 94, 0);
+    --warn:   rgb(240, 228, 66);
+    --danger-tint:   rgba(213, 94, 0, 0.34);
+    --danger-border: rgba(213, 94, 0, 0.55);
+    --danger-fill:   rgba(213, 94, 0, 0.28);
+
+    --rarity-uncommon:  rgb(0, 158, 115);
+    --rarity-rare:      rgb(86, 180, 233);
+    --rarity-epic:      rgb(204, 121, 167);
+    --rarity-legendary: rgb(230, 159, 0);
+
+    --map-party:    rgb(240, 228, 66);
+    --map-neutral:  rgb(205, 205, 205);
+    --map-hostile:  rgb(213, 94, 0);
+    --map-enemy:    rgb(230, 159, 0);
+    --map-resource: rgb(0, 158, 115);
+}
+
+/* Blue-yellow (tritanopia): blue and green look alike, so stamina and the party's green move away from blue. */
+.fish-cvd--tritanopia:root {
+    --stam: rgb(205, 205, 205);
+
+    --rarity-uncommon:  rgb(0, 158, 115);
+    --rarity-rare:      rgb(86, 180, 233);
+    --rarity-epic:      rgb(204, 121, 167);
+    --rarity-legendary: rgb(213, 94, 0);
+
+    --map-party:   rgb(230, 159, 0);
+    --map-neutral: rgb(205, 205, 205);
+}

@@ -1,0 +1,1111 @@
+using System;
+using Unity.AI.Navigation.LowLevel;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.Jobs;
+using FishMMO.Logging;
+
+namespace FishMMO.Server.Implementation.World.SceneServer.AI
+{
+	/// <summary>
+	/// Moves every NPC of one scene server across the NavMesh on the network tick, in batches, on Unity's low-level
+	/// navigation API: path searches sliced under a per-tick node budget, steering and corner pulling in Burst jobs, one
+	/// batched NavMesh move, one batched ground probe and one parallel transform write. It replaces Unity's NavMeshAgent
+	/// crowd, which simulated every enabled agent on every frame whether it moved or not.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <b>Owner and order.</b> <see cref="AIBrainHost"/> owns one and runs <see cref="Tick"/> once per network tick after
+	/// the tier walk. During the walk a brain's body step does not move its transform: it hands this system its inputs
+	/// for the tick (<see cref="Submit"/>: separation and knockback push, rooted or stunned, who owns the facing, a
+	/// swimmer's floor), and the system steps every submitted agent at once afterwards. A brain therefore reads its body
+	/// one tick behind its own step, which the NetworkTransform (sampled on the tick) cannot tell apart.
+	/// </para>
+	/// <para>
+	/// <b>Per tick.</b> (1) path searches advance under <see cref="NodesPerTick"/>, reusing a few query buffers;
+	/// (2) <see cref="NpcSteerJob"/> (Burst, parallel) keeps each corridor in step with the polygon underfoot, pulls the
+	/// next corners from portals stored when the path arrived, and steers; (3) one <c>NavWorld.MoveLocations</c> call moves
+	/// every body that moves along the NavMesh surface, on the main thread (the low-level world's calls are internal calls
+	/// Burst cannot be relied on to reach); (4) a batched <see cref="RaycastCommand"/> finds the ground under each, the
+	/// rule of <see cref="NpcGround"/>; (5) <see cref="NpcSettleJob"/> settles heights and measures speed and
+	/// <see cref="NpcWriteBodiesJob"/> writes positions and headings to the transforms. Both sync points complete before
+	/// the call returns.
+	/// </para>
+	/// <para>
+	/// <b>Storage.</b> Agent data is struct-of-arrays in persistent native memory, packed densely (<see cref="NpcAgentSlots"/>)
+	/// and in the same order as a <see cref="TransformAccessArray"/> of the bodies. It grows by doubling when a slot is
+	/// handed out (at an NPC's preparation), up to <see cref="MaxAgents"/>, never on a tick: a tick allocates nothing.
+	/// </para>
+	/// </remarks>
+	public sealed class NpcMovementSystem : IDisposable
+	{
+		/// <summary>Corridor nodes kept per agent. A longer way is cut short and searched on before the body reaches the cut.</summary>
+		public const int MaxCorridor = 64;
+
+		/// <summary>NavMesh areas, and so area costs per agent.</summary>
+		public const int AreaCount = 32;
+
+		/// <summary>Searches that may be in flight at once, each holding one query buffer.</summary>
+		public const int QueryBufferCount = 4;
+
+		/// <summary>Nodes one query buffer can hold: how far one search can look before it settles for a partial path.</summary>
+		public const int QueryBufferNodes = 8192;
+
+		/// <summary>Corridor nodes left ahead of the body when a truncated corridor is searched on.</summary>
+		public const int ReplanAheadNodes = 8;
+
+		/// <summary>Ticks between the automatic re-searches of one agent (pushed off its corridor, or near a truncated end).</summary>
+		public const int ReplanIntervalTicks = 15;
+
+		/// <summary>Slots made at first; the arrays double from here as NPCs are prepared.</summary>
+		public const int InitialCapacity = 64;
+
+		/// <summary>The most agents one process moves: its live NPC cap.</summary>
+		public const int MaxAgents = 30000;
+
+		private const int ParallelBatch = 32;
+
+		/// <summary>Nodes all path searches together may visit per tick.</summary>
+		public int NodesPerTick { get; set; }
+
+		/// <summary>Seconds per network tick.</summary>
+		public float TickDelta { get; }
+
+		/// <summary>True once disposed: every navigator over it then reads as gone.</summary>
+		public bool IsDisposed { get; private set; }
+
+		/// <summary>Agents holding a slot.</summary>
+		public int Count => slots.Count;
+
+		/// <summary>Agents the arrays have room for.</summary>
+		public int Capacity => capacity;
+
+		/// <summary>Agents stepped on the last tick. Diagnostics.</summary>
+		public int LastSteppedCount { get; private set; }
+
+		/// <summary>Agents moved on the last tick. Diagnostics.</summary>
+		public int LastMovedCount { get; private set; }
+
+		/// <summary>Path requests waiting for a query buffer.</summary>
+		public int QueuedPaths => queueCount;
+
+		private NavWorld world;
+		private bool worldReady;
+		private readonly NavQueryBuffer[] queryBuffers = new NavQueryBuffer[QueryBufferCount];
+		private readonly PathFlight[] flights = new PathFlight[QueryBufferCount];
+
+		private struct PathFlight
+		{
+			public bool Busy;
+			public NpcAgentHandle Owner;
+			public int Seq;
+			public NavLocation End;
+		}
+
+		private readonly NpcAgentSlots slots;
+		private int capacity;
+		private TransformAccessArray bodies;
+
+		private NativeArray<NpcAgentState> states;
+		private NativeArray<NpcAgentInput> inputs;
+		private NativeArray<NpcAgentOutput> outputs;
+		private NativeArray<NavNode> corridor;
+		private NativeArray<float3> portalLeft;
+		private NativeArray<float3> portalRight;
+		private NativeArray<byte> nodeIsLink;
+		private NativeArray<float3> corners;
+		private NativeArray<float> areaCosts;
+
+		// Per-tick work, indexed by position in the tick's lists.
+		private NativeArray<int> active;
+		private NativeArray<float3> stepTargets;
+		private NativeArray<byte> moving;
+		private NativeArray<byte> replan;
+		private NativeArray<int> moveAgents;
+		private NativeArray<NavLocation> moveLocations;
+		private NativeArray<Vector3> moveTargets;
+		private NativeArray<int> moveMasks;
+		private NativeArray<int> replanAgents;
+		private NativeArray<int> counts;
+		private NativeArray<RaycastCommand> rays;
+		private NativeArray<RaycastHit> hits;
+
+		// Scratch for reading a link's vertices when the NavMesh gives no portal across it.
+		private NativeArray<Vector3> linkVertices;
+		private NativeArray<NavNode> linkNeighbours;
+		private NativeArray<byte> linkEdges;
+
+		private NpcAgentHandle[] submitted;
+		private int submittedCount;
+		private NpcAgentHandle[] queue;
+		private int queueHead;
+		private int queueCount;
+
+		/// <summary>The tick inputs are being gathered for; <see cref="Tick"/> runs it and moves on.</summary>
+		private int stepTick = 1;
+
+		/// <summary>The last job of the tick's chain scheduled so far; completed before the tick returns.</summary>
+		private JobHandle inFlight;
+		private int lastTick;
+		private bool capWarned;
+
+		/// <param name="tickDelta">Seconds per network tick.</param>
+		/// <param name="nodesPerTick">Nodes all path searches together may visit per tick.</param>
+		public NpcMovementSystem(float tickDelta, int nodesPerTick)
+		{
+			TickDelta = tickDelta > 0f ? tickDelta : 1f / 30f;
+			NodesPerTick = nodesPerTick > 0 ? nodesPerTick : NpcNavigation.DefaultPathNodesPerTick;
+			slots = new NpcAgentSlots(InitialCapacity);
+			bodies = new TransformAccessArray(InitialCapacity);
+			counts = new NativeArray<int>(2, Allocator.Persistent);
+			linkVertices = new NativeArray<Vector3>(8, Allocator.Persistent);
+			linkNeighbours = new NativeArray<NavNode>(8, Allocator.Persistent);
+			linkEdges = new NativeArray<byte>(8, Allocator.Persistent);
+			Grow(InitialCapacity);
+			EnsureWorld();
+		}
+
+		/// <summary>The search box for placing a point on the NavMesh, from an agent's size.</summary>
+		public static Vector3 MapExtents(float radius, float height)
+		{
+			float across = Mathf.Max(1f, radius * 2f);
+			return new Vector3(across, Mathf.Max(2f, height), across);
+		}
+
+		// --- Slots ---------------------------------------------------------------------------------
+
+		/// <summary>
+		/// Hands an NPC a slot: its body joins the transform array and its settings the agent arrays. Called when its
+		/// brain is prepared for a spawn.
+		/// </summary>
+		/// <returns>The slot, or the default (invalid) handle past <see cref="MaxAgents"/>.</returns>
+		internal NpcAgentHandle Acquire(Transform body, PhysicsScene physics, in NpcAgentConfig config, float[] costs)
+		{
+			if (IsDisposed || body == null)
+			{
+				return default;
+			}
+			if (slots.Count >= MaxAgents)
+			{
+				if (!capWarned)
+				{
+					capWarned = true;
+					Log.Warning("NpcMovementSystem", $"{MaxAgents} NPCs are already moving in this process; further NPCs stand still.");
+				}
+				return default;
+			}
+			if (slots.Count >= capacity)
+			{
+				Grow(Math.Min(MaxAgents, capacity * 2));
+			}
+
+			NpcAgentHandle handle = slots.Allocate(out int d);
+			bodies.Add(body);
+
+			bool probe = physics.IsValid();
+			NpcAgentState state = new NpcAgentState
+			{
+				Speed = config.Speed,
+				AngularSpeed = config.AngularSpeed,
+				Acceleration = config.Acceleration,
+				StoppingDistance = config.StoppingDistance,
+				Radius = config.Radius,
+				Height = config.Height,
+				AgentTypeId = config.AgentTypeId,
+				AreaMask = config.AreaMask,
+				LinkIndex = -1,
+				Physics = probe ? physics : Physics.defaultPhysicsScene,
+				PathStatus = (byte)NavMeshPathStatus.PathComplete,
+			};
+			state.Set(NpcAgentFlags.Enabled, config.Enabled);
+			state.Set(NpcAgentFlags.Stopped, config.Stopped);
+			state.Set(NpcAgentFlags.GroundProbe, probe);
+			states[d] = state;
+			inputs[d] = default;
+			outputs[d] = default;
+			int costBase = d * AreaCount;
+			for (int i = 0; i < AreaCount; i++)
+			{
+				areaCosts[costBase + i] = costs != null && i < costs.Length ? costs[i] : 1f;
+			}
+			return handle;
+		}
+
+		/// <summary>Gives a slot back: its NPC left the world, or its brain was destroyed. Safe for a stale handle.</summary>
+		internal void Release(NpcAgentHandle handle)
+		{
+			if (IsDisposed || !slots.Free(handle, out int removed, out int moved))
+			{
+				return;
+			}
+			bodies.RemoveAtSwapBack(removed);
+			if (moved < 0)
+			{
+				return;
+			}
+			states[removed] = states[moved];
+			inputs[removed] = inputs[moved];
+			outputs[removed] = outputs[moved];
+			NativeArray<NavNode>.Copy(corridor, moved * MaxCorridor, corridor, removed * MaxCorridor, MaxCorridor);
+			NativeArray<float3>.Copy(portalLeft, moved * MaxCorridor, portalLeft, removed * MaxCorridor, MaxCorridor);
+			NativeArray<float3>.Copy(portalRight, moved * MaxCorridor, portalRight, removed * MaxCorridor, MaxCorridor);
+			NativeArray<byte>.Copy(nodeIsLink, moved * MaxCorridor, nodeIsLink, removed * MaxCorridor, MaxCorridor);
+			NativeArray<float3>.Copy(corners, moved * NpcSteering.MaxCorners, corners, removed * NpcSteering.MaxCorners, NpcSteering.MaxCorners);
+			NativeArray<float>.Copy(areaCosts, moved * AreaCount, areaCosts, removed * AreaCount, AreaCount);
+		}
+
+		/// <summary>The dense index of a live slot.</summary>
+		internal bool TryGetIndex(NpcAgentHandle handle, out int dense)
+		{
+			dense = -1;
+			return !IsDisposed && slots.TryGetDense(handle, out dense);
+		}
+
+		/// <summary>An agent's state by dense index (from <see cref="TryGetIndex"/>).</summary>
+		internal NpcAgentState GetState(int dense) => states[dense];
+
+		/// <summary>Replaces an agent's state by dense index.</summary>
+		internal void SetState(int dense, in NpcAgentState state) => states[dense] = state;
+
+		/// <summary>Prices one NavMesh area for an agent's path searches.</summary>
+		internal void SetAreaCost(int dense, int area, float cost)
+		{
+			if ((uint)area < AreaCount)
+			{
+				areaCosts[dense * AreaCount + area] = cost;
+			}
+		}
+
+		private void Grow(int newCapacity)
+		{
+			if (newCapacity <= capacity)
+			{
+				return;
+			}
+			Resize(ref states, newCapacity);
+			Resize(ref inputs, newCapacity);
+			Resize(ref outputs, newCapacity);
+			Resize(ref corridor, newCapacity * MaxCorridor);
+			Resize(ref portalLeft, newCapacity * MaxCorridor);
+			Resize(ref portalRight, newCapacity * MaxCorridor);
+			Resize(ref nodeIsLink, newCapacity * MaxCorridor);
+			Resize(ref corners, newCapacity * NpcSteering.MaxCorners);
+			Resize(ref areaCosts, newCapacity * AreaCount);
+			Resize(ref active, newCapacity);
+			Resize(ref stepTargets, newCapacity);
+			Resize(ref moving, newCapacity);
+			Resize(ref replan, newCapacity);
+			Resize(ref moveAgents, newCapacity);
+			Resize(ref moveLocations, newCapacity);
+			Resize(ref moveTargets, newCapacity);
+			Resize(ref moveMasks, newCapacity);
+			Resize(ref replanAgents, newCapacity);
+			Resize(ref rays, newCapacity);
+			Resize(ref hits, newCapacity);
+
+			NpcAgentHandle[] grownSubmitted = new NpcAgentHandle[newCapacity];
+			if (submitted != null)
+			{
+				Array.Copy(submitted, grownSubmitted, submittedCount);
+			}
+			submitted = grownSubmitted;
+
+			// The ring is laid out again from its head, so its order survives.
+			NpcAgentHandle[] grownQueue = new NpcAgentHandle[newCapacity];
+			for (int i = 0; i < queueCount; i++)
+			{
+				grownQueue[i] = queue[(queueHead + i) % queue.Length];
+			}
+			queue = grownQueue;
+			queueHead = 0;
+			capacity = newCapacity;
+		}
+
+		private static void Resize<T>(ref NativeArray<T> array, int length) where T : struct
+		{
+			NativeArray<T> grown = new NativeArray<T>(length, Allocator.Persistent, NativeArrayOptions.ClearMemory);
+			if (array.IsCreated)
+			{
+				NativeArray<T>.Copy(array, grown, Math.Min(array.Length, length));
+				array.Dispose();
+			}
+			array = grown;
+		}
+
+		// --- The NavMesh ---------------------------------------------------------------------------
+
+		/// <summary>The default NavMesh world and the query buffers over it, made again if the world was replaced.</summary>
+		private bool EnsureWorld()
+		{
+			if (worldReady && world.IsValid())
+			{
+				return true;
+			}
+			DisposeQueries();
+			try
+			{
+				world = NavWorld.GetDefaultWorld();
+			}
+			catch (Exception ex)
+			{
+				Log.Error("NpcMovementSystem", $"No NavMesh world: {ex.Message}");
+				return false;
+			}
+			if (!world.IsValid())
+			{
+				return false;
+			}
+			for (int i = 0; i < QueryBufferCount; i++)
+			{
+				queryBuffers[i] = new NavQueryBuffer(world, Allocator.Persistent, QueryBufferNodes);
+				flights[i] = default;
+			}
+			worldReady = true;
+			return true;
+		}
+
+		private void DisposeQueries()
+		{
+			if (!worldReady)
+			{
+				return;
+			}
+			worldReady = false;
+			for (int i = 0; i < QueryBufferCount; i++)
+			{
+				if (flights[i].Busy && slots.TryGetDense(flights[i].Owner, out int d))
+				{
+					// Its search died with the buffer: ask again on the new one.
+					NpcAgentState s = states[d];
+					if (s.Has(NpcAgentFlags.PathPending) && !s.Has(NpcAgentFlags.Queued))
+					{
+						s.Set(NpcAgentFlags.Queued, true);
+						states[d] = s;
+						Enqueue(flights[i].Owner);
+					}
+				}
+				flights[i] = default;
+				try
+				{
+					queryBuffers[i].Dispose();
+				}
+				catch (Exception ex)
+				{
+					// A buffer over a world that has gone may refuse; its memory went with the world.
+					Log.Warning("NpcMovementSystem", $"Releasing a path query buffer: {ex.Message}");
+				}
+				queryBuffers[i] = default;
+			}
+			try
+			{
+				world.Dispose();
+			}
+			catch (Exception ex)
+			{
+				Log.Warning("NpcMovementSystem", $"Releasing the NavMesh world: {ex.Message}");
+			}
+			world = default;
+		}
+
+		/// <summary>Places an agent on the NavMesh at a point, dropping its path and speed: a warp, or a parked agent woken.</summary>
+		/// <returns>False when there is no NavMesh near the point; the agent is then off the mesh.</returns>
+		internal bool Warp(int d, Vector3 position)
+		{
+			NpcAgentState s = states[d];
+			ClearPath(ref s);
+			s.Set(NpcAgentFlags.OnLink, false);
+			s.Velocity = float3.zero;
+			s.DesiredVelocity = float3.zero;
+			bool placed = false;
+			if (EnsureWorld())
+			{
+				NavLocation location = world.MapLocation(position, MapExtents(s.Radius, s.Height), s.AgentTypeId, s.AreaMask);
+				if (world.IsValid(location))
+				{
+					s.Location = location;
+					placed = true;
+				}
+			}
+			s.Set(NpcAgentFlags.OnMesh, placed);
+			states[d] = s;
+			return placed;
+		}
+
+		/// <summary>
+		/// Re-seats an agent at a point along the NavMesh surface from where it stands (the agent's <c>nextPosition</c>), or
+		/// places it there when it is not on the mesh.
+		/// </summary>
+		internal void MoveTo(int d, Vector3 position)
+		{
+			NpcAgentState s = states[d];
+			if (!EnsureWorld())
+			{
+				return;
+			}
+			NavLocation location = s.Has(NpcAgentFlags.OnMesh) && world.IsValid(s.Location)
+				? world.MoveLocation(s.Location, position, s.AreaMask)
+				: world.MapLocation(position, MapExtents(s.Radius, s.Height), s.AgentTypeId, s.AreaMask);
+			bool placed = world.IsValid(location);
+			if (placed)
+			{
+				s.Location = location;
+			}
+			s.Set(NpcAgentFlags.OnMesh, placed);
+			states[d] = s;
+		}
+
+		// --- Paths ---------------------------------------------------------------------------------
+
+		/// <summary>Asks for a path to a point. The search runs on the coming ticks; until it ends the old path is followed.</summary>
+		internal void RequestPath(NpcAgentHandle handle, int d, Vector3 destination)
+		{
+			NpcAgentState s = states[d];
+			s.Destination = destination;
+			s.RequestSeq++;
+			s.Set(NpcAgentFlags.PathPending, true);
+			if (!s.Has(NpcAgentFlags.Queued))
+			{
+				s.Set(NpcAgentFlags.Queued, true);
+				Enqueue(handle);
+			}
+			states[d] = s;
+		}
+
+		/// <summary>Drops an agent's path and any search for one, without moving it.</summary>
+		internal void ResetPath(int d)
+		{
+			NpcAgentState s = states[d];
+			ClearPath(ref s);
+			s.PathStatus = (byte)NavMeshPathStatus.PathComplete;
+			states[d] = s;
+		}
+
+		private static void ClearPath(ref NpcAgentState s)
+		{
+			// A search still in flight finishes against an older sequence number and is dropped.
+			s.RequestSeq++;
+			s.Flags &= ~(NpcAgentFlags.HasPath | NpcAgentFlags.PathPending | NpcAgentFlags.Truncated |
+				NpcAgentFlags.CornersReachEnd | NpcAgentFlags.CornersEndAtLink);
+			s.CorridorHead = 0;
+			s.CorridorCount = 0;
+			s.CornerCount = 0;
+			s.LinkIndex = -1;
+		}
+
+		private static void FailPath(ref NpcAgentState s)
+		{
+			s.Flags &= ~(NpcAgentFlags.HasPath | NpcAgentFlags.PathPending | NpcAgentFlags.Truncated |
+				NpcAgentFlags.CornersReachEnd | NpcAgentFlags.CornersEndAtLink);
+			s.PathStatus = (byte)NavMeshPathStatus.PathInvalid;
+			s.CorridorHead = 0;
+			s.CorridorCount = 0;
+			s.CornerCount = 0;
+			s.LinkIndex = -1;
+		}
+
+		private void Enqueue(NpcAgentHandle handle)
+		{
+			if (queueCount >= queue.Length)
+			{
+				// Cannot happen while each agent is queued at most once; refuse rather than overwrite.
+				return;
+			}
+			queue[(queueHead + queueCount) % queue.Length] = handle;
+			queueCount++;
+		}
+
+		private NpcAgentHandle Dequeue()
+		{
+			NpcAgentHandle handle = queue[queueHead];
+			queue[queueHead] = default;
+			queueHead = (queueHead + 1) % queue.Length;
+			queueCount--;
+			return handle;
+		}
+
+		private int FreeFlight()
+		{
+			for (int i = 0; i < QueryBufferCount; i++)
+			{
+				if (!flights[i].Busy)
+				{
+					return i;
+				}
+			}
+			return -1;
+		}
+
+		/// <summary>Advances the searches in flight, then starts queued ones, until the tick's node budget is spent.</summary>
+		private void ProcessPaths()
+		{
+			if (!EnsureWorld())
+			{
+				return;
+			}
+			NpcPathBudget budget = NpcPathBudget.ForTick(NodesPerTick);
+			for (int b = 0; b < QueryBufferCount && !budget.Exhausted; b++)
+			{
+				if (flights[b].Busy)
+				{
+					Advance(b, ref budget);
+				}
+			}
+
+			// Each queued agent is looked at once at most per tick: one walking a link goes back to the end of the queue.
+			int tries = queueCount;
+			while (tries-- > 0 && queueCount > 0 && !budget.Exhausted)
+			{
+				int b = FreeFlight();
+				if (b < 0)
+				{
+					break;
+				}
+				NpcAgentHandle handle = Dequeue();
+				if (!slots.TryGetDense(handle, out int d))
+				{
+					continue;
+				}
+				NpcAgentState s = states[d];
+				s.Set(NpcAgentFlags.Queued, false);
+				if (!s.Has(NpcAgentFlags.PathPending))
+				{
+					states[d] = s;
+					continue;
+				}
+				if (s.Has(NpcAgentFlags.OnLink))
+				{
+					// A path from the polygon behind the link would lead back over it; search once the brain has walked it.
+					s.Set(NpcAgentFlags.Queued, true);
+					states[d] = s;
+					Enqueue(handle);
+					continue;
+				}
+				states[d] = s;
+				Begin(b, handle, d, ref budget);
+			}
+		}
+
+		private void Begin(int b, NpcAgentHandle handle, int d, ref NpcPathBudget budget)
+		{
+			NpcAgentState s = states[d];
+			if (!s.Has(NpcAgentFlags.OnMesh) || !world.IsValid(s.Location))
+			{
+				s.Set(NpcAgentFlags.OnMesh, false);
+				FailPath(ref s);
+				states[d] = s;
+				return;
+			}
+			NavLocation end = world.MapLocation(s.Destination, MapExtents(s.Radius, s.Height), s.AgentTypeId, s.AreaMask);
+			if (!world.IsValid(end))
+			{
+				FailPath(ref s);
+				states[d] = s;
+				return;
+			}
+			NavQueryStatus status = world.BeginFindPath(queryBuffers[b], s.Location, end, s.AreaMask,
+				areaCosts.GetSubArray(d * AreaCount, AreaCount));
+			if ((status & NavQueryStatus.Failure) != 0)
+			{
+				FailPath(ref s);
+				states[d] = s;
+				return;
+			}
+			flights[b] = new PathFlight { Busy = true, Owner = handle, Seq = s.RequestSeq, End = end };
+			Advance(b, ref budget);
+		}
+
+		private void Advance(int b, ref NpcPathBudget budget)
+		{
+			NavQueryStatus status = world.ContinueFindPath(queryBuffers[b], budget.Grant(), out int visited);
+			budget.Spend(visited);
+			if ((status & NavQueryStatus.InProgress) != 0 && (status & (NavQueryStatus.Success | NavQueryStatus.Failure)) == 0)
+			{
+				return;
+			}
+			Finish(b, status);
+		}
+
+		private void Finish(int b, NavQueryStatus status)
+		{
+			PathFlight flight = flights[b];
+			flights[b] = default;
+			if (!slots.TryGetDense(flight.Owner, out int d))
+			{
+				return;
+			}
+			NpcAgentState s = states[d];
+			if (s.RequestSeq != flight.Seq)
+			{
+				// A newer request or a reset came in while it searched; that one decides.
+				return;
+			}
+			if ((status & NavQueryStatus.Failure) != 0)
+			{
+				FailPath(ref s);
+				states[d] = s;
+				return;
+			}
+			NavQueryStatus ended = world.EndFindPath(queryBuffers[b], out int pathSize);
+			if ((ended & NavQueryStatus.Failure) != 0 || pathSize <= 0)
+			{
+				FailPath(ref s);
+				states[d] = s;
+				return;
+			}
+			int nodeBase = d * MaxCorridor;
+			int n = world.GetResultFromFindPath(queryBuffers[b], new NativeSlice<NavNode>(corridor, nodeBase, MaxCorridor));
+			if (n <= 0)
+			{
+				FailPath(ref s);
+				states[d] = s;
+				return;
+			}
+			bool truncated = pathSize > n;
+			bool partial = ((status | ended) & NavQueryStatus.PartialResult) != 0 ||
+				(!truncated && corridor[nodeBase + n - 1] != flight.End.node);
+
+			n = FixPathStart(s.Location.node, nodeBase, n, ref truncated);
+			n = BuildPortals(s.Location.position, nodeBase, n, ref truncated);
+
+			float3 pathEnd;
+			if (truncated)
+			{
+				pathEnd = n >= 2
+					? NpcSteering.Midpoint(portalLeft[nodeBase + n - 2], portalRight[nodeBase + n - 2])
+					: (float3)s.Location.position;
+			}
+			else if (partial)
+			{
+				NavNode last = corridor[nodeBase + n - 1];
+				pathEnd = world.GetNodeType(last) == NavNodeType.Polygon
+					? (float3)world.CreateLocation(s.Destination, last).position
+					: n >= 2 ? NpcSteering.Midpoint(portalLeft[nodeBase + n - 2], portalRight[nodeBase + n - 2]) : (float3)s.Location.position;
+			}
+			else
+			{
+				pathEnd = flight.End.position;
+			}
+
+			s.CorridorHead = 0;
+			s.CorridorCount = n;
+			s.PathEnd = pathEnd;
+			s.LinkIndex = -1;
+			s.PathStatus = (byte)(partial ? NavMeshPathStatus.PathPartial : NavMeshPathStatus.PathComplete);
+			s.Set(NpcAgentFlags.HasPath, true);
+			s.Set(NpcAgentFlags.PathPending, false);
+			s.Set(NpcAgentFlags.Truncated, truncated);
+			PullCorners(d, ref s);
+			states[d] = s;
+		}
+
+		/// <summary>
+		/// Starts the corridor on the polygon the body stands on now. A search can take a few ticks, and a body still walking
+		/// its old path has usually crossed into the next polygon by then: that one is put in front when it borders the
+		/// corridor's first, rather than throwing the search away.
+		/// </summary>
+		private int FixPathStart(NavNode standing, int nodeBase, int n, ref bool truncated)
+		{
+			if (standing.IsNull() || corridor[nodeBase] == standing)
+			{
+				return n;
+			}
+			for (int i = 1; i < n; i++)
+			{
+				if (corridor[nodeBase + i] == standing)
+				{
+					// Already along it: the steering trims to it.
+					return n;
+				}
+			}
+			if (!world.GetPortalPoints(standing, corridor[nodeBase], out _, out _))
+			{
+				// Not next to it; the steering asks for a new search if the body never joins the corridor.
+				return n;
+			}
+			int keep = n < MaxCorridor ? n : MaxCorridor - 1;
+			if (keep < n)
+			{
+				truncated = true;
+			}
+			for (int i = keep; i > 0; i--)
+			{
+				corridor[nodeBase + i] = corridor[nodeBase + i - 1];
+			}
+			corridor[nodeBase] = standing;
+			return keep + 1;
+		}
+
+		/// <summary>
+		/// Stores the corridor's portals and which of its nodes are links, once per path, so the jobs pull corners from
+		/// arrays without asking the NavMesh. A pair the NavMesh reports no portal for ends the corridor there.
+		/// </summary>
+		/// <remarks>
+		/// The portal into a link is its start and the portal out of it its end, each a single point for a link of no width.
+		/// Should the NavMesh give no portal across a link, the link's own two vertices stand in: the one nearer the way
+		/// so far is its start.
+		/// </remarks>
+		/// <param name="start">Where the corridor starts: the body's NavMesh point.</param>
+		/// <returns>The corridor's length, cut at a missing portal.</returns>
+		private int BuildPortals(float3 start, int nodeBase, int n, ref bool truncated)
+		{
+			for (int k = 0; k < n; k++)
+			{
+				nodeIsLink[nodeBase + k] = world.GetNodeType(corridor[nodeBase + k]) == NavNodeType.Link ? (byte)1 : (byte)0;
+			}
+			for (int k = 0; k + 1 < n; k++)
+			{
+				if (!world.GetPortalPoints(corridor[nodeBase + k], corridor[nodeBase + k + 1], out Vector3 left, out Vector3 right))
+				{
+					float3 previous = k > 0 ? NpcSteering.Midpoint(portalLeft[nodeBase + k - 1], portalRight[nodeBase + k - 1]) : start;
+					bool intoLink = nodeIsLink[nodeBase + k + 1] != 0;
+					bool outOfLink = nodeIsLink[nodeBase + k] != 0;
+					if ((intoLink || outOfLink) && TryLinkVertices(corridor[nodeBase + (intoLink ? k + 1 : k)], out float3 a, out float3 b))
+					{
+						bool aIsNearer = math.distancesq(a, previous) <= math.distancesq(b, previous);
+						// Into the link: its nearer end. Out of it: its far end (the portal before was its start).
+						float3 point = intoLink == aIsNearer ? a : b;
+						portalLeft[nodeBase + k] = point;
+						portalRight[nodeBase + k] = point;
+						continue;
+					}
+					truncated = true;
+					return k + 1;
+				}
+				portalLeft[nodeBase + k] = left;
+				portalRight[nodeBase + k] = right;
+			}
+			return n;
+		}
+
+		/// <summary>A link node's two ends, from its vertices.</summary>
+		private bool TryLinkVertices(NavNode link, out float3 a, out float3 b)
+		{
+			a = float3.zero;
+			b = float3.zero;
+			NavQueryStatus status = world.GetEdgesAndNeighbors(link, linkVertices, linkNeighbours, linkEdges, out int vertices, out _);
+			if ((status & NavQueryStatus.Failure) != 0 || vertices < 2)
+			{
+				return false;
+			}
+			a = linkVertices[0];
+			b = linkVertices[1];
+			return true;
+		}
+
+		/// <summary>Corners from where the agent stands, on the main thread: when a path arrives or a link is completed.</summary>
+		private void PullCorners(int d, ref NpcAgentState s)
+		{
+			NpcSteering.PullCorners(ref s, d, MaxCorridor, portalLeft, portalRight, nodeIsLink, corners, out _, out _);
+		}
+
+		/// <summary>Searches again toward the agent's destination, keeping its corridor meanwhile.</summary>
+		private void Replan(int d, int tick)
+		{
+			NpcAgentState s = states[d];
+			if (s.Has(NpcAgentFlags.PathPending) || !s.Has(NpcAgentFlags.HasPath) || tick < s.NextReplanTick)
+			{
+				return;
+			}
+			s.NextReplanTick = tick + ReplanIntervalTicks;
+			states[d] = s;
+			RequestPath(slots.HandleAt(d), d, s.Destination);
+		}
+
+		/// <summary>Distance left along the corners; infinity while the corners stop short of the goal or end at a link.</summary>
+		internal float RemainingDistance(int d)
+		{
+			NpcAgentState s = states[d];
+			if (!s.Has(NpcAgentFlags.HasPath))
+			{
+				return 0f;
+			}
+			if (!s.Has(NpcAgentFlags.CornersReachEnd) || s.Has(NpcAgentFlags.CornersEndAtLink) || s.Has(NpcAgentFlags.Truncated))
+			{
+				return float.PositiveInfinity;
+			}
+			return NpcSteering.CornerPathLength(s.Location.position, corners, d * NpcSteering.MaxCorners, s.CornerCount);
+		}
+
+		// --- Links ---------------------------------------------------------------------------------
+
+		/// <summary>Finishes the link an agent stands on: it is placed on the link's far end and goes on along its corridor.</summary>
+		internal void CompleteLink(int d)
+		{
+			NpcAgentState s = states[d];
+			if (!s.Has(NpcAgentFlags.OnLink))
+			{
+				return;
+			}
+			s.Set(NpcAgentFlags.OnLink, false);
+			s.Velocity = float3.zero;
+			s.DesiredVelocity = float3.zero;
+			if (EnsureWorld())
+			{
+				int next = s.LinkIndex + 1;
+				NavLocation location = default;
+				if (s.LinkIndex >= 0 && next < s.CorridorCount)
+				{
+					NavNode node = corridor[d * MaxCorridor + next];
+					if (world.IsValid(node))
+					{
+						location = world.CreateLocation(s.LinkEnd, node);
+					}
+				}
+				if (!world.IsValid(location))
+				{
+					location = world.MapLocation(s.LinkEnd, MapExtents(s.Radius, s.Height), s.AgentTypeId, s.AreaMask);
+				}
+				bool placed = world.IsValid(location);
+				if (placed)
+				{
+					s.Location = location;
+					if (s.LinkIndex >= 0 && next < s.CorridorCount)
+					{
+						s.CorridorHead = next;
+					}
+				}
+				s.Set(NpcAgentFlags.OnMesh, placed);
+			}
+			s.LinkIndex = -1;
+			if (s.Has(NpcAgentFlags.HasPath))
+			{
+				PullCorners(d, ref s);
+			}
+			states[d] = s;
+		}
+
+		// --- The tick --------------------------------------------------------------------------------
+
+		/// <summary>
+		/// Hands the system one agent's inputs for the coming tick. Called by the brain's body step instead of moving its
+		/// transform; the agent is stepped when <see cref="Tick"/> runs.
+		/// </summary>
+		internal void Submit(int d, NpcAgentHandle handle, Vector3 bodyPosition, Vector3 extraVelocity, bool holdOwn, bool mayTurn, float minBodyY)
+		{
+			bool first = inputs[d].Tick != stepTick;
+			inputs[d] = new NpcAgentInput
+			{
+				Tick = stepTick,
+				BodyPosition = bodyPosition,
+				ExtraVelocity = extraVelocity,
+				MinBodyY = minBodyY,
+				Control = (byte)((holdOwn ? NpcAgentInput.HoldOwn : 0) | (mayTurn ? NpcAgentInput.MayTurn : 0)),
+			};
+			if (first && submittedCount < submitted.Length)
+			{
+				submitted[submittedCount++] = handle;
+			}
+		}
+
+		/// <summary>
+		/// Squared speed the agent's body moved at on the last tick, (m/s)²; zero when it did not step or did not move.
+		/// </summary>
+		internal float MeasuredSpeedSqr(int d)
+		{
+			NpcAgentOutput output = outputs[d];
+			return output.Tick == lastTick && lastTick != 0 && (output.Write & NpcAgentOutput.WritePosition) != 0 ? output.MeasuredSpeedSqr : 0f;
+		}
+
+		/// <summary>
+		/// One network tick of movement: path searches, then every agent submitted since the last call is steered, moved
+		/// along the NavMesh, put on the ground and written to its transform. Allocates nothing.
+		/// </summary>
+		public void Tick()
+		{
+			if (IsDisposed)
+			{
+				return;
+			}
+			int tick = stepTick++;
+			ProcessPaths();
+
+			int activeCount = 0;
+			for (int i = 0; i < submittedCount; i++)
+			{
+				if (!slots.TryGetDense(submitted[i], out int d) || inputs[d].Tick != tick)
+				{
+					continue;
+				}
+				NpcAgentFlags flags = states[d].Flags;
+				if ((flags & NpcAgentFlags.Enabled) == 0 || (flags & NpcAgentFlags.OnMesh) == 0)
+				{
+					continue;
+				}
+				active[activeCount++] = d;
+			}
+			submittedCount = 0;
+			LastSteppedCount = activeCount;
+			LastMovedCount = 0;
+			if (activeCount == 0 || !worldReady)
+			{
+				lastTick = tick;
+				return;
+			}
+
+			// Whatever is in flight is finished before the tick returns, even if a step below throws: the next tick reuses the arrays.
+			inFlight = default;
+			try
+			{
+				JobHandle steer = new NpcSteerJob
+				{
+					TickDelta = TickDelta,
+					Tick = tick,
+					MaxCorridor = MaxCorridor,
+					ReplanAheadNodes = ReplanAheadNodes,
+					Active = active,
+					Inputs = inputs,
+					Corridor = corridor,
+					PortalLeft = portalLeft,
+					PortalRight = portalRight,
+					NodeIsLink = nodeIsLink,
+					States = states,
+					Corners = corners,
+					Outputs = outputs,
+					StepTargets = stepTargets,
+					Moving = moving,
+					Replan = replan,
+				}.Schedule(activeCount, ParallelBatch);
+				inFlight = steer;
+				inFlight = new NpcCompactMovesJob
+				{
+					ActiveCount = activeCount,
+					Active = active,
+					Moving = moving,
+					Replan = replan,
+					StepTargets = stepTargets,
+					States = states,
+					MoveAgents = moveAgents,
+					MoveLocations = moveLocations,
+					MoveTargets = moveTargets,
+					MoveMasks = moveMasks,
+					ReplanAgents = replanAgents,
+					Counts = counts,
+				}.Schedule(steer);
+				inFlight.Complete();
+
+				int moves = counts[0];
+				int replans = counts[1];
+				for (int r = 0; r < replans; r++)
+				{
+					Replan(replanAgents[r], tick);
+				}
+
+				// A body whose polygon has gone (its scene's NavMesh unloaded) is off the mesh: the brain re-seats it.
+				for (int j = 0; j < moves; j++)
+				{
+					if (world.IsValid(moveLocations[j]))
+					{
+						continue;
+					}
+					int d = moveAgents[j];
+					NpcAgentState s = states[d];
+					s.Set(NpcAgentFlags.OnMesh, false);
+					states[d] = s;
+					moves--;
+					moveAgents[j] = moveAgents[moves];
+					moveLocations[j] = moveLocations[moves];
+					moveTargets[j] = moveTargets[moves];
+					moveMasks[j] = moveMasks[moves];
+					j--;
+				}
+				LastMovedCount = moves;
+
+				JobHandle settled = default;
+				if (moves > 0)
+				{
+					world.MoveLocations(new NativeSlice<NavLocation>(moveLocations, 0, moves),
+						new NativeSlice<Vector3>(moveTargets, 0, moves),
+						new NativeSlice<int>(moveMasks, 0, moves));
+
+					JobHandle probes = new NpcGroundRayJob
+					{
+						GroundMask = NpcGround.Mask,
+						MoveAgents = moveAgents,
+						MoveLocations = moveLocations,
+						States = states,
+						Commands = rays,
+					}.Schedule(moves, ParallelBatch);
+					inFlight = probes;
+					JobHandle cast = RaycastCommand.ScheduleBatch(rays.GetSubArray(0, moves), hits.GetSubArray(0, moves), ParallelBatch, 1, probes);
+					inFlight = cast;
+					settled = new NpcSettleJob
+					{
+						TickDelta = TickDelta,
+						MoveAgents = moveAgents,
+						Hits = hits,
+						States = states,
+						Inputs = inputs,
+						Outputs = outputs,
+					}.Schedule(moves, ParallelBatch, cast);
+					inFlight = settled;
+				}
+
+				inFlight = new NpcWriteBodiesJob
+				{
+					Tick = tick,
+					TickDelta = TickDelta,
+					Outputs = outputs,
+					States = states,
+				}.Schedule(bodies, settled);
+			}
+			finally
+			{
+				inFlight.Complete();
+				inFlight = default;
+			}
+			lastTick = tick;
+		}
+
+		/// <summary>Frees every native array, the transform array and the query buffers.</summary>
+		public void Dispose()
+		{
+			if (IsDisposed)
+			{
+				return;
+			}
+			inFlight.Complete();
+			DisposeQueries();
+			IsDisposed = true;
+			if (bodies.isCreated)
+			{
+				bodies.Dispose();
+			}
+			DisposeArray(ref states);
+			DisposeArray(ref inputs);
+			DisposeArray(ref outputs);
+			DisposeArray(ref corridor);
+			DisposeArray(ref portalLeft);
+			DisposeArray(ref portalRight);
+			DisposeArray(ref nodeIsLink);
+			DisposeArray(ref corners);
+			DisposeArray(ref areaCosts);
+			DisposeArray(ref active);
+			DisposeArray(ref stepTargets);
+			DisposeArray(ref moving);
+			DisposeArray(ref replan);
+			DisposeArray(ref moveAgents);
+			DisposeArray(ref moveLocations);
+			DisposeArray(ref moveTargets);
+			DisposeArray(ref moveMasks);
+			DisposeArray(ref replanAgents);
+			DisposeArray(ref counts);
+			DisposeArray(ref rays);
+			DisposeArray(ref hits);
+			DisposeArray(ref linkVertices);
+			DisposeArray(ref linkNeighbours);
+			DisposeArray(ref linkEdges);
+		}
+
+		private static void DisposeArray<T>(ref NativeArray<T> array) where T : struct
+		{
+			if (array.IsCreated)
+			{
+				array.Dispose();
+			}
+			array = default;
+		}
+	}
+}

@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: OceanWater
+  m_Shader: {fileID: 4800000, guid: d764da3b6e88a654e8a09de8c76c4a31, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _FoamTexture:
+        m_Texture: {fileID: 2800000, guid: 53e265ec933898147a63bf88a3c2d940, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalMap:
+        m_Texture: {fileID: 2800000, guid: bdbfc4380233e42e29b981c94d5bcde3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BreakerCurl: 1
+    - _BreakerEdgeFade: 1.5
+    - _BreakerFoam: 1
+    - _BreakerHeight: 1
+    - _Clarity: 0.4
+    - _ClarityScale: 500
+    - _DebugView: 0
+    - _EdgeFade: 0.5
+    - _FoamScale: 9
+    - _FoamSharpness: 0.28
+    - _MaxAlpha: 1
+    - _NormalFadeDistance: 500
+    - _NormalScaleA: 26
+    - _NormalScaleB: 7
+    - _NormalStrength: 0.75
+    - _ReflectionStrength: 0.85
+    - _RefractionStrength: 0.5
+    - _ScatterStrength: 1.8
+    - _ShallowWhitecaps: 0.6
+    - _ShoreDepth: 2
+    - _Smoothness: 0.96
+    - _SpecularStrength: 1.6
+    - _SurfFoamOpacity: 0.8
+    - _SurfFoamVeil: 0.22
+    - _SurfStrength: 1.4
+    - _WaveFadeEnd: 4000
+    - _WaveFadeStart: 900
+    - _WaveSpeed: 1
+    - _WhitecapThreshold: 0.7
+    m_Colors:
+    - _DeepColor: {r: 0.06, g: 0.24, b: 0.35, a: 1}
+    - _FoamColor: {r: 0.95, g: 0.98, b: 1, a: 1}
+    - _ScatterColor: {r: 0.12, g: 0.45, b: 0.35, a: 1}
+    - _ShallowColor: {r: 0.45, g: 0.78, b: 0.72, a: 1}
+    - _ShoreColor: {r: 0.55, g: 0.66, b: 0.52, a: 1}
+    - _WaterDensity: {r: 0.36, g: 0.12, b: 0.07, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

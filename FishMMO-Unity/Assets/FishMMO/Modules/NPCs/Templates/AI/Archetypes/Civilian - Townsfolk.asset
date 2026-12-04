@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b15d1b8236d4cf0b5b3f74d99b9a983b, type: 3}
+  m_Name: Civilian - Townsfolk
+  m_EditorClassIdentifier: 
+  Description: Non-combatant townsfolk. Idles and wanders a short way around its
+    spawn point and never goes looking for trouble. When hit it runs to the nearest
+    guard of its town (or toward the middle of town, or away), then calms down and
+    walks home. The brain for merchants, bankers, trainers and other interactable
+    NPCs.
+  InitialState: {fileID: 11400000, guid: b4bee0c12e3b92c48b285850bd5d47c1, type: 2}
+  AttackingState: {fileID: 11400000, guid: 636737133b1c4219b01c39f861b9c018, type: 2}
+  IdleState: {fileID: 11400000, guid: 51f855b3de8e6644eb22eee716657935, type: 2}
+  WanderState: {fileID: 11400000, guid: b4bee0c12e3b92c48b285850bd5d47c1, type: 2}
+  PatrolState: {fileID: 0}
+  ReturnHomeState: {fileID: 11400000, guid: b84f263b6aaadc40b9179f69c75abdf0, type: 2}
+  RetreatState: {fileID: 0}
+  DeadState: {fileID: 0}
+  Personality: {fileID: 0}
+  AbilityRotation: {fileID: 0}
+  BehaviorTree: {fileID: 0}
+  AggressionDamageWeight: 1
+  AggressionHealingWeight: 0.6
+  AggressionHitBonus: 5
+  AggressionDecayRate: 3
+  AggressionStaleTimeout: 30
+  AggressionVarietyChance: 0.15
+  LodSettings: {fileID: 11400000, guid: cd98f591a3445c5a50a6e478001853a1, type: 2}
+  EnemySweepRate: 1.5
+  AvoidancePriority: 50

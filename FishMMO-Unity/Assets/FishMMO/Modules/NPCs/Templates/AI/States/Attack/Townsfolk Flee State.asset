@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2ec27774c1244c29b15f45b01f5f177b, type: 3}
+  m_Name: Townsfolk Flee State
+  m_EditorClassIdentifier: 
+  updateRate: 0.5
+  LeashUpdateRate: 0
+  MinLeashRange: 50
+  MaxLeashRange: 100
+  DetectionRadius: 10
+  EnemyLayers:
+    serializedVersion: 2
+    m_Bits: 64
+  LineOfSightBlockingLayers:
+    serializedVersion: 2
+    m_Bits: 128
+  KeepsCombatTarget: 1
+  PreferredDistance: 0
+  MinComfortDistance: 0
+  EmergencyRetreatThreshold: 0.5
+  EmergencyRetreatState: {fileID: 0}
+  KiteBudgetSeconds: 2.5
+  KiteRecoverySeconds: 5
+  KiteSpeedMultiplier: 0.8
+  AttackCooldown: 1.5
+  AttackCooldownJitter: 0.5
+  TargetReevaluationRate: 3
+  AggressionSwitchThreshold: 50
+  VarietyStates: []
+  MovementVarietyChance: 0
+  VarietyEngagementMultiplier: 1.5
+  OwnerLeashRange: 30
+  UseCombatSlots: 0
+  UnreachableTargetTimeout: 6
+  SafeMetres: 35
+  MinFleeSeconds: 4
+  MaxFleeSeconds: 30
+  ShelterMetres: 4
+  LegMetres: 14

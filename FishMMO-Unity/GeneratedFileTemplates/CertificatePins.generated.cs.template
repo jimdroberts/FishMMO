@@ -1,0 +1,35 @@
+// ═══════════════════════════════════════════════════════════════════════════════
+// AUTO-GENERATED — written by FishMMO Dashboard > Game Settings.
+// Do NOT edit manually.  Pins are fetched from live TLS connections and written
+// directly to this file by the Unity Editor tool.
+// ═══════════════════════════════════════════════════════════════════════════════
+//
+// Overrides the defaults declared in CertificatePinSet.cs. A value this file does not
+// assign keeps its default, and the build validator (ClientSecurityBuildValidator)
+// blocks non-development builds that contain the FISHMMO_SENTINEL_PLACEHOLDER marker.
+// Run FishMMO Dashboard > Game Settings to replace the sentinels.
+
+namespace FishMMO.Client.Security
+{
+	public static partial class CertificatePinSet
+	{
+		static partial void Configure(Values values)
+		{
+			// SHA-256 SPKI pins (base64). Minimum 2 entries required for release
+			// builds — one active key + one backup for rotation.
+			values.Pins = new[]
+			{
+				"FISHMMO_SENTINEL_PLACEHOLDER_ACTIVE_PIN",
+				"FISHMMO_SENTINEL_PLACEHOLDER_BACKUP_PIN",
+			};
+
+			// Ed25519 public key (base64) for verifying signed pin update manifests
+			// from the API. Empty string disables runtime updates.
+			values.ManifestPublicKeyBase64 = "";
+
+			// Ed25519 public key (base64) for verifying the signed version manifest
+			// served by /latest_version. Empty string means signing is not deployed.
+			values.VersionManifestPublicKeyBase64 = "";
+		}
+	}
+}

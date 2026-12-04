@@ -1,0 +1,166 @@
+/*
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    UIMinimap.uss
+    Heads-up minimap  —  Structure & Layout only
+    Unity UIToolkit  (Unity 6.x LTS)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    NO colors or fonts here — those live in FishMMO-Theme.uss.
+    Marker styling lives in ../Map/UIMapShared.uss, because the world
+    map draws the same markers and the two must not drift apart.
+
+    Sized against the 1200x800 reference resolution declared by
+    Assets/UI Toolkit/PanelSettings.asset.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+*/
+
+
+/* ═══════════════════════════════════════════════════════════
+   ROOT
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    Transparent, full-viewport wrapper: it exists only to anchor the frame to the corner, so it must
+    never be picked. picking-mode="Ignore" is set on it in the UXML (it is a UXML attribute, not a
+    USS property). Without that, this root is the topmost pickable element over the whole screen for
+    every HUD panel at the same sorting order, and UITKControl.HasFocus — which asks the panel what
+    is under the cursor — answers true everywhere. Everything gated on UIManager.ControlHasFocus()
+    then stops: world/target clicks, the Interact action, hotkey ability activation and dropping a
+    dragged item into the world. Children stay pickable; picking is not inherited.
+
+    UNPADDED, so the frame sits in the corner it belongs in: top-right anchored by `align-items:
+    flex-end` (right) and `justify-content: flex-start` (top), with nothing in front of it. Its
+    top edge is at y8, which is the frame's own 8px margin and nothing else.
+
+    This root carried `padding-top: 136px` to keep the frame clear of the debuff strip that used
+    to own this corner — the strip's worst case was four rows of 28px icons ending at y136, so
+    the frame was pushed to y144. The strips have since moved to the bottom centre and grow
+    outward from the screen's midline (see UIBuffContainer.uss), which leaves the corner empty
+    again and hands back 136 units of the map's column. The kill feed in UIArenaHud.uss was
+    anchored 8px under this frame's old bottom edge at y388 and has come back up with it.
+*/
+.minimap-root {
+    flex-grow: 1;
+    align-items: flex-end;
+    justify-content: flex-start;
+}
+
+/*
+    Taller than it is wide, unlike the square frame this replaced: the map itself is still square,
+    and the header and footer are the region readout and the controls that used not to exist.
+*/
+.minimap-frame {
+    width: 200px;
+    margin: 8px;
+    padding: 4px;
+    border-radius: 4px;
+    flex-direction: column;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   HEADER
+   ═══════════════════════════════════════════════════════════ */
+
+.minimap-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    height: 18px;
+    flex-shrink: 0;
+    padding-left: 2px;
+    padding-right: 2px;
+}
+
+/*
+    Truncated rather than wrapped. A region name that wraps pushes the map down by a line, so the
+    map would change size depending on where the player is standing.
+*/
+.minimap-location {
+    flex-shrink: 1;
+    font-size: 11px;
+    -unity-font-style: bold;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.minimap-coordinates {
+    flex-shrink: 0;
+    margin-left: 6px;
+    font-size: 10px;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   BODY
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    Square, and fixed. The map view's aspect ratio has to match the overhead camera's, which is
+    square because the render texture is; letting the body stretch would show a square photograph
+    in a rectangular frame and every marker would sit slightly off its terrain.
+*/
+.minimap-body {
+    width: 192px;
+    height: 192px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: var(--map-frame);
+    background-color: var(--map-surface);
+}
+
+.minimap-view {
+    flex-grow: 1;
+    overflow: hidden;
+}
+
+/*
+    The north indicator: an "N" on the map's rim, placed by C# (UITKMinimap.PlaceCompass) where the
+    planet's north lies in the view, which turns with the character when the map does. Centred on
+    that point by the translate; starts at the top until the first frame places it.
+*/
+.minimap-compass {
+    position: absolute;
+    top: 9px;
+    left: 50%;
+    translate: -50% -50%;
+    margin: 0;
+    padding: 0;
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: var(--text-bright);
+    text-shadow: 1px 1px 2px var(--shadow-text-hard);
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   FOOTER
+   ═══════════════════════════════════════════════════════════ */
+
+.minimap-footer {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    height: 20px;
+    flex-shrink: 0;
+    margin-top: 3px;
+}
+
+.minimap-button {
+    height: 18px;
+    min-width: 26px;
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 10px;
+    margin: 0;
+}
+
+.minimap-button--map {
+    flex-grow: 1;
+    margin-left: 4px;
+    margin-right: 4px;
+    letter-spacing: 1px;
+}

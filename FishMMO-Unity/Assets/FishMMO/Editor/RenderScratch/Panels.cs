@@ -1,0 +1,436 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UIElements;
+using FishMMO.Client;
+using FishMMO.Shared;
+
+namespace FishMMO.RenderScratch
+{
+	/// <summary>Shared fabricated world state for the render harness.</summary>
+	public static class Seed
+	{
+		public const long GuildID = 900001;
+
+		public static readonly (long id, string name)[] People =
+		{
+			(1001, "Thalorin"), (1002, "Brynn"), (1003, "Kaelen Duskwater"), (1004, "Mira"),
+			(1005, "Sorrel"), (1006, "Vaskir"), (1007, "Elowen"), (1008, "Draeven"),
+		};
+
+		public static int BuffArmor, BuffHaste, DebuffPoison, DebuffSlow, DebuffBurn;
+
+		/// <summary>Loads the buff fixtures (installed by the Buffs module's render scratch; the IDs stay 0 without it).</summary>
+		public static System.Action BuffLoader;
+
+		public static void All()
+		{
+			Names();
+			BuffLoader?.Invoke();
+		}
+
+		private static void Names()
+		{
+			FieldInfo field = typeof(ClientNamingSystem).GetField("idToName",
+				BindingFlags.NonPublic | BindingFlags.Static);
+			var map = (Dictionary<NamingSystemType, Dictionary<long, string>>)field.GetValue(null);
+
+			if (!map.TryGetValue(NamingSystemType.CharacterName, out var chars))
+			{
+				map[NamingSystemType.CharacterName] = chars = new Dictionary<long, string>();
+			}
+			foreach ((long id, string name) in People) { chars[id] = name; }
+
+			if (!map.TryGetValue(NamingSystemType.GuildName, out var guilds))
+			{
+				map[NamingSystemType.GuildName] = guilds = new Dictionary<long, string>();
+			}
+			guilds[GuildID] = "Tideborn Covenant";
+		}
+
+		public static ObservedBuffEntry Buff(int id, int stacks, float remaining, float total)
+		{
+			return new ObservedBuffEntry
+			{
+				TemplateID = id, Stacks = stacks, RemainingSeconds = remaining, TotalSeconds = total,
+			};
+		}
+	}
+
+	/// <summary>Per-panel populators, each driving the panel through its own public seam.</summary>
+	public static class Panels
+	{
+		public static readonly string[] OptionsTabs =
+		{
+			"display", "audio", "gameplay", "controls", "interface",
+		};
+
+		public static void Click(Button b)
+		{
+			if (b == null) return;
+			using (NavigationSubmitEvent e = NavigationSubmitEvent.GetPooled())
+			{
+				e.target = b;
+				b.SendEvent(e);
+			}
+		}
+
+		public static void Tick(object panel)
+		{
+			if (panel == null) { return; }
+
+			MethodInfo m = panel.GetType().GetMethod("OnTick",
+				BindingFlags.NonPublic | BindingFlags.Instance);
+			m?.Invoke(panel, null);
+		}
+
+		/// <summary>
+		/// Puts a mounted panel into the state the client's own <c>Show</c> would: started, and visible.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The client never calls <c>OnStarting</c> itself. <c>Awake</c> hides the panel — which
+		/// disables its <c>UIDocument</c> — and <c>Show</c> re-enables it, which is what clones the
+		/// UXML; <c>TryStart</c> then runs <c>OnStarting</c> against a populated tree, and
+		/// <c>WaitForVisualTree</c> retries until it can. <b>Awake does not run in edit mode</b>, so a
+		/// harness that simply calls <c>OnStarting</c> runs it against a root with no children: every
+		/// element the panel caches is null, <c>Show</c>'s own <c>TryStart</c> refuses for the same
+		/// reason, and the capture comes back as authored markup with nothing written into it.
+		/// Invoking <c>TryStart</c> is that same retry, minus the coroutine — and it is idempotent,
+		/// so calling it every frame costs one bool check once the panel has started.
+		/// </para>
+		/// <para>
+		/// <c>Visible</c> is the other half of that state and the reason this is not called
+		/// <c>StartWhenReady</c> alone. It is a private setter that only <c>Show</c> writes, so a
+		/// harness that mounted a panel without showing it leaves it false — and a panel is entitled
+		/// to gate its per-frame work on it. <c>UITKEquipment</c> does exactly that: its preview
+		/// refresh is behind <c>if (Visible)</c>, so an unshown panel renders its character once, at
+		/// whatever framing the camera had before anybody framed it, and never again.
+		/// </para>
+		/// </remarks>
+		/// <param name="panel">The mounted panel, or null for a chrome-only capture.</param>
+		internal static void StartWhenReady(object panel)
+		{
+			if (panel == null) { return; }
+
+			/* On UITKControl, not on the panel's own type: TryStart is private, and a private base
+			 * member is not inherited — GetMethod on the derived type would not find it. */
+			MethodInfo m = typeof(UITKControl).GetMethod("TryStart",
+				BindingFlags.NonPublic | BindingFlags.Instance);
+			m?.Invoke(panel, null);
+
+			Rig.Set(panel, "Visible", true);
+		}
+
+		// ── Options ─────────────────────────────────────────────────
+
+		public static void Options(GameObject h, UIDocument d, string tab)
+		{
+			Options(h, d, tab, scrollToEnd: false);
+		}
+
+		/// <param name="scrollToEnd">
+		/// True to park the tab's scroll view at the bottom. The UI tab's profile controls — the
+		/// half of it that saves and loads a shared layout — sit below the fold at this panel
+		/// size, so a capture from the top never shows them at all.
+		/// </param>
+		public static void Options(GameObject h, UIDocument d, string tab, bool scrollToEnd)
+		{
+			UITKOptions o = h.AddComponent<UITKOptions>();
+			o.Document = d;
+			o.OnStarting();
+
+			VisualElement root = d.rootVisualElement;
+			foreach (string t in OptionsTabs)
+			{
+				VisualElement page = root.Q("options-page-" + t);
+				page?.EnableInClassList("options-page--hidden", t != tab);
+				root.Q<Button>("options-tab-" + t)?.EnableInClassList("fish-tab--active", t == tab);
+			}
+
+			if (scrollToEnd && root.Q("options-page-" + tab) is ScrollView view)
+			{
+				/* Deferred: the page was hidden a moment ago and has no resolved content height
+				 * yet, so a scroll issued now would be clamped to zero. */
+				view.RegisterCallback<GeometryChangedEvent>(_ =>
+					view.scrollOffset = new Vector2(0.0f, float.MaxValue));
+			}
+		}
+
+		// ── Shared panels ───────────────────────────────────────────
+
+		public static void Tooltip(GameObject h, UIDocument d)
+		{
+			UITKTooltip t = h.AddComponent<UITKTooltip>();
+			t.Document = d;
+			t.OnStarting();
+			/* Structured content, as every producer now emits. The renderer lays the stats out in
+			 * columns; the harness no longer hand-writes rich text to fake that. */
+			TooltipContent content = new TooltipContent();
+			content.AddTitle("Tideward Charm");
+			content.AddSubtitle("Trinket");
+			content.AddBody("Binds a fragment of the reef to its bearer.");
+			content.AddHeader("Attributes", TooltipPriority.Attributes);
+			content.AddStat("Armor", "+14", TooltipPriority.Attributes + 1, tone: TooltipTone.Good);
+			content.AddStat("Tide Resistance", "+6", TooltipPriority.Attributes + 2, tone: TooltipTone.Good);
+			content.AddHeader("Requirements", TooltipPriority.Requirements);
+			content.AddRequirement("Requires level 40.", TooltipPriority.Requirements + 1);
+			t.Open(content);
+		}
+
+		public static void ContextMenu(GameObject h, UIDocument d)
+		{
+			UITKContextMenu m = h.AddComponent<UITKContextMenu>();
+			m.Document = d;
+			m.OnStarting();
+			/* The four entries PlayerInputController actually builds when a player is
+			 * right-clicked in mouse mode. A capture that shows more than the game can produce
+			 * is a picture of a menu that does not exist. */
+			m.Open(new List<(string, Action)>
+			{
+				("Inspect", () => { }),
+				("Add Friend", () => { }),
+				("Invite to Party", () => { }),
+				("Trade", () => { }),
+			});
+		}
+
+		/// <summary>
+		/// The inspect window, reading a character that is not the viewer.
+		/// </summary>
+		/// <remarks>
+		/// The panel is not a <c>UITKCharacterControl</c> — it has no character of its own, only the
+		/// one it was handed — so it is driven through <c>Inspect</c> rather than through the
+		/// <c>Character&lt;T&gt;</c> helper. The subject is a second rig parented under the capture's
+		/// host, so it is destroyed with the host and never leaks into the next capture; without it
+		/// the panel would render empty, which is the same picture the chrome pass already produces.
+		/// <para>
+		/// The subject is also given a body and a preview camera, which no other panel's rig needs:
+		/// this window draws the character, and without them the viewport renders the label over an
+		/// empty frame. It photographs an unarmed body — no equipment geometry is ever built for a
+		/// character you do not own — which is the real client's behaviour, not a harness gap.
+		/// </para>
+		/// </remarks>
+		public static void Inspect(GameObject h, UIDocument d)
+		{
+			GameObject subject = new GameObject("InspectSubject");
+			subject.transform.SetParent(h.transform, false);
+			PlayerCharacter target = Rig.BuildOther(subject, "Kaelen Duskwater", 1003L);
+			Rig.AttachPreview(target);
+
+			UITKInspect panel = h.AddComponent<UITKInspect>();
+			panel.Document = d;
+
+			/* Awake does not run here, so the panel is driven the way the client drives it: bind the
+			 * subject, then let the frame pump start the tree and tick it. Inspect() shows the window
+			 * itself, and a subject bound before the tree exists is re-applied by OnAfterStarting. */
+			panel.Inspect(target);
+			StartWhenReady(panel);
+			Tick(panel);
+		}
+
+		public static void Dropdown(GameObject h, UIDocument d)
+		{
+			UITKDropdown dd = h.AddComponent<UITKDropdown>();
+			dd.Document = d;
+			dd.OnStarting();
+			dd.AddButton("Equip", () => { });
+			dd.AddButton("Split Stack", () => { });
+			dd.AddButton("Drop", () => { });
+			dd.AddToggle("Lock Slot", (_) => { }, true);
+		}
+
+		public static void DialogBox(GameObject h, UIDocument d)
+		{
+			UITKDialogBox b = h.AddComponent<UITKDialogBox>();
+			b.Document = d;
+			b.OnStarting();
+			b.SetText("Delete the UI profile 'Raid Layout'?\n\nThis cannot be undone.");
+		}
+
+		public static void ColorPicker(GameObject h, UIDocument d)
+		{
+			UITKColorPicker p = h.AddComponent<UITKColorPicker>();
+			p.Document = d;
+			p.OnStarting();
+			p.Open(new Color32(0, 115, 192, 255), (_) => { });
+		}
+
+		public static void LoadingScreen(GameObject h, UIDocument d)
+		{
+			UITKLoadingScreen s = h.AddComponent<UITKLoadingScreen>();
+			s.Document = d;
+			s.OnStarting();
+			s.OnProgressUpdate(0.62f);
+		}
+
+		// ── Character-driven panels ─────────────────────────────────
+
+		/// <summary>
+		/// Builds the rigged character on the panel's own host and hands it over.
+		/// </summary>
+		/// <remarks>
+		/// The panels are <c>UITKCharacterControl</c> subclasses: they read everything through
+		/// <c>Character.TryGet&lt;TController&gt;()</c>, so the character has to exist and be set
+		/// before OnStarting runs.
+		/// </remarks>
+		public static T Character<T>(GameObject h, UIDocument d) where T : UITKCharacterControl
+		{
+			PlayerCharacter character = Rig.Build(h);
+
+			T panel = h.AddComponent<T>();
+			panel.Document = d;
+			panel.SetCharacter(character);
+			panel.OnStarting();
+			Tick(panel);
+			return panel;
+		}
+
+		/// <summary>Invokes one of the panel's private broadcast handlers.</summary>
+		/// <remarks>
+		/// These panels are driven entirely by server broadcasts, and the handlers are private —
+		/// the same shape as Chat. The FishNet Channel argument is built from the method's own
+		/// signature so this assembly needs no FishNet reference for it.
+		/// </remarks>
+		public static void Broadcast(object panel, string handler, object message)
+		{
+			MethodInfo m = panel.GetType().GetMethod(handler,
+				BindingFlags.NonPublic | BindingFlags.Instance);
+			if (m == null) { throw new InvalidOperationException(handler + " not found"); }
+
+			Type channelType = m.GetParameters()[1].ParameterType;
+			object channel = channelType.IsValueType ? Activator.CreateInstance(channelType) : null;
+			m.Invoke(panel, new object[] { message, channel });
+		}
+
+		/// <summary>
+		/// Invokes a handler that answers by sending a broadcast of its own.
+		/// </summary>
+		/// <remarks>
+		/// <c>Client.Broadcast</c> is static and goes straight to <c>NetworkManager.ClientManager</c>,
+		/// which no edit-mode process has. The handler's own work — state, layout, the calls into
+		/// ApplyList/ApplyControls — has all run by the time it reaches that line, so the send is
+		/// swallowed and nothing else is. <paramref name="sendSite"/> names the method expected to
+		/// send, and only a NullReferenceException raised there is tolerated, so a genuine fault
+		/// anywhere else in the handler still fails the capture.
+		/// </remarks>
+		public static void BroadcastOffline(object panel, string handler, object message, string sendSite)
+		{
+			try
+			{
+				Broadcast(panel, handler, message);
+			}
+			catch (Exception ex)
+			{
+				Exception root = ex;
+				while (root.InnerException != null) { root = root.InnerException; }
+
+				/* Matched against the method that sends, not against Client.Broadcast itself:
+				 * that one is AggressiveInlining, so it never appears in the stack at all. */
+				bool outbound = root is NullReferenceException
+					&& root.StackTrace != null
+					&& root.StackTrace.Contains(sendSite);
+				if (!outbound) { throw; }
+
+				Debug.Log("[Panels] " + handler + ": outbound send from " + sendSite +
+					" skipped (no NetworkManager in edit mode).");
+			}
+		}
+
+		/// <summary>Reads a private field the panel keeps its state in.</summary>
+		public static T Read<T>(object target, string field)
+		{
+			FieldInfo f = target.GetType().GetField(field,
+				BindingFlags.NonPublic | BindingFlags.Instance);
+			return f != null && f.GetValue(target) is T value ? value : default;
+		}
+
+		/// <summary>
+		/// Builds a dungeon for the finder to describe, and registers it the way the boot loader would.
+		/// </summary>
+		/// <remarks>
+		/// The project ships no authored DungeonTemplate asset yet, and an entrance with no template
+		/// renders as a single unnamed difficulty — which would exercise none of the tab strip. This
+		/// is a stand-in built in memory so the header, the description and a multi-difficulty strip
+		/// are all on screen.
+		/// </remarks>
+		public static DungeonTemplate SeedDungeon()
+		{
+			DungeonTemplate dungeon = ScriptableObject.CreateInstance<DungeonTemplate>();
+			dungeon.hideFlags = HideFlags.HideAndDontSave;
+			dungeon.name = "Sunken Cathedral";
+			dungeon.DisplayName = "The Sunken Cathedral";
+			dungeon.DungeonSceneName = "SunkenCathedral";
+			dungeon.Description =
+				"Tidewater took the nave a century ago. What still sings the offices down there " +
+				"has not been human for longer than that.";
+			dungeon.Difficulties = new List<DungeonDifficultyDefinition>
+			{
+				new DungeonDifficultyDefinition
+				{
+					Name = "Normal", MinimumPartySize = 1, MaximumPlayers = 5,
+					LifetimeMinutes = 60, AllowResurrection = true,
+				},
+				new DungeonDifficultyDefinition
+				{
+					Name = "Heroic", MinimumPartySize = 3, MaximumPlayers = 5,
+					EnemyResourceMultiplier = 1.75f, LootQuantityMultiplier = 1.5f,
+					CurrencyMultiplier = 1.5f, LifetimeMinutes = 90, AllowResurrection = true,
+				},
+				new DungeonDifficultyDefinition
+				{
+					Name = "Mythic", MinimumPartySize = 5, MaximumPlayers = 5,
+					EnemyResourceMultiplier = 3.0f, LootQuantityMultiplier = 2.5f,
+					CurrencyMultiplier = 2.0f, LifetimeMinutes = 120,
+					LivesPerCharacter = 1, AllowResurrection = false,
+				},
+			};
+
+			dungeon.AddToCache(dungeon.name);
+			return dungeon;
+		}
+
+		/// <summary>Instance panel from inside a running instance, as its leader.</summary>
+		public static void InstancePanel(GameObject h, UIDocument d)
+		{
+			UITKInstance panel = Character<UITKInstance>(h, d);
+
+			Broadcast(panel, "OnClientInstanceDetailsBroadcastReceived", new InstanceDetailsBroadcast
+			{
+				InInstance = true,
+				SceneName = "Sunken Cathedral",
+				DifficultyName = "Heroic",
+				RemainingSeconds = 1820,
+				/* An ID now; the panel resolves the name through ClientNamingSystem. This harness
+				 * has no client for it to ask, so the name stays unresolved — which is fine for the
+				 * capture, because ViewerIsLeader puts "You lead this party." in that label. 1001 is
+				 * Thalorin below, so the two still agree about who leads. */
+				LeaderCharacterID = 1001,
+				ViewerIsLeader = true,
+				IsPrivate = false,
+				Members = new[]
+				{
+					Member(1001, "Thalorin", true, true),
+					Member(1002, "Brynn", false, false),
+					Member(1003, "Kaelen Duskwater", false, false),
+					Member(1004, "Mira", false, false),
+					Member(1005, "Sorrel", false, false),
+				},
+			});
+
+			Tick(panel);
+		}
+
+		private static InstanceMemberData Member(long id, string name, bool leader, bool self)
+		{
+			return new InstanceMemberData
+			{
+				CharacterID = id, Name = name, IsLeader = leader, IsSelf = self,
+			};
+		}
+
+
+	}
+}

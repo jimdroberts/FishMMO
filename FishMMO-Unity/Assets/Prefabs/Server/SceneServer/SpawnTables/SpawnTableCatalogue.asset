@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 54f2f51f4239422c845b3871ceae388d, type: 3}
+  m_Name: SpawnTableCatalogue
+  m_EditorClassIdentifier: FishMMO.Server::FishMMO.Server.Implementation.World.SceneServer.Spawner.SpawnTableCatalogue
+  Tables:
+  - {fileID: 11400000, guid: 260f705e0b783a22a98703d7337d55c6, type: 2}
+  - {fileID: 11400000, guid: e33fb943e3679306abf47876b2a7d872, type: 2}
+  - {fileID: 11400000, guid: c9a33a64870ade470a077bafb3cd53fc, type: 2}
+  - {fileID: 11400000, guid: 3a83c745060e9e1e1aaf0c5d896b0cce, type: 2}
+  - {fileID: 11400000, guid: 268d2092a85849776835ece515531890, type: 2}
+  - {fileID: 11400000, guid: ea0caf7cc0c91d3fb92ab04aa7161880, type: 2}

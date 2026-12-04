@@ -1,0 +1,31 @@
+{
+    "name": "FishMMO.Commerce.Editor",
+    "rootNamespace": "FishMMO.Shared",
+    "references": [
+        "FishMMO.Shared",
+        "FishMMO.Shared.Tools.Editor",
+        "FishMMO.Core",
+        "FishMMO.Commerce",
+        "FishMMO.Abilities",
+        "FishMMO.Server",
+        "FishNet.Runtime",
+        "KinematicCharacterController",
+        "FishMMO.NPCs",
+        "FishMMO.NPCs.Server",
+        "FishMMO.NPCs.Editor",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor",
+        "Unity.ResourceManager"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
