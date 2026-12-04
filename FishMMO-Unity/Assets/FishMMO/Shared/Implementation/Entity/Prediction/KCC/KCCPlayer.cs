@@ -1,0 +1,1263 @@
+﻿using FishNet.Connection;
+using FishNet.Object;
+using FishNet.Object.Prediction;
+using FishNet.Transporting;
+using UnityEngine;
+using System;
+using KinematicCharacterController;
+using System.Runtime.CompilerServices;
+using FishMMO.Logging;
+using FishMMO.Shared.Core;
+
+namespace FishMMO.Shared
+{
+	/// <summary>
+	/// Movement subsystem for KCC-based prediction. Implements <see cref="IPredictableController"/>
+	/// so that <see cref="CharacterPredictionController"/> drives replication and reconciliation
+	/// through a single unified pipeline.
+	/// </summary>
+	public class KCCPlayer : NetworkBehaviour, IPredictableController, IDeferredMotorStep
+	{
+		/// <summary>
+		/// The character controller for movement and state logic.
+		/// </summary>
+		public KCCController CharacterController;
+
+		/// <summary>
+		/// The camera controller for third-person view.
+		/// </summary>
+		public KCCCamera CharacterCamera;
+
+		/// <summary>
+		/// The motor for kinematic character movement.
+		/// </summary>
+		public KinematicCharacterMotor Motor;
+
+		/// <summary>
+		/// Delegate for handling character input (owner only).
+		/// Returns <see cref="KCCInputReplicateData"/> which is converted to the
+		/// unified <see cref="CharacterReplicateData"/> by <see cref="PopulateInput"/>.
+		/// </summary>
+		public Func<KCCInputReplicateData> OnHandleCharacterInput;
+
+		/// <summary>
+		/// The current platform the player is standing on (for moving platforms).
+		/// </summary>
+		private KCCPlatform currentPlatform;
+
+		/// <summary>
+		/// Platform ID received from reconcile when the actual <see cref="KCCPlatform"/>
+		/// is not yet resolvable from <see cref="SceneObject.Objects"/>.
+		/// This happens during scene-transfer or spawn ordering races where character
+		/// reconcile can arrive before the client has registered the platform scene object.
+		/// </summary>
+		private long pendingPlatformID;
+
+		/// <summary>
+		/// The ship under way this character stood on at the latest tick it simulated, or default aboard none: what the
+		/// owner's camera turns with (<see cref="FloatingBoats.TryGetDrawnYaw"/>). Its facing and place on the deck are carried
+		/// in the replicate; this is presentation only and no simulation reads it.
+		/// </summary>
+		public FloatingBoats.ShipRef ShipAboard { get; private set; }
+
+		/// <summary>
+		/// Stores the last received input data for observer future-state prediction.
+		/// </summary>
+		private KCCInputReplicateData lastCreatedData;
+
+		/// <summary>
+		/// True once we have received at least one Ticked replicate on an observer.
+		/// Prevents using the default-initialized lastCreatedData (tick 0) which would
+		/// produce incorrect tickDiff values for the first several observer ticks.
+		/// </summary>
+		private bool hasLastCreatedData;
+
+		/// <summary>
+		/// How many ticks past the last real input an observing client may keep re-simulating that
+		/// input before it stops carrying it forward.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <b>Currently inert.</b> The block that reads this only runs for a non-owner, non-server
+		/// peer, and a client is never handed another character's replicate input while state
+		/// forwarding is off — <c>Replicate_NonAuthoritative</c> returns before invoking the
+		/// replicate body, and forwarding is 0 on all 39 networked objects in this project.
+		/// Observers see other players through <c>NetworkTransform</c> instead. So changing this
+		/// value has no effect today; it becomes live only if forwarding is enabled.
+		/// </para>
+		/// <para>
+		/// The value would then want to be near the client's buffered-input depth — about 6 ticks at
+		/// 200ms and tick rate 30 — because a window of 1 lets an observed character stall for a tick
+		/// whenever an input is late. It is a plain public field serialized on all nine character
+		/// prefabs, so raising it means editing those prefabs, not this default.
+		/// </para>
+		/// </remarks>
+		public uint ObserverPredictionWindowTicks = 1;
+
+		/// <inheritdoc/>
+		public int Order => 80;
+
+		/// <summary>
+		/// Sets the current platform and snapshots its position for velocity calculation.
+		/// </summary>
+		/// <param name="platform">The platform to set, or null to clear.</param>
+		public void SetPlatform(KCCPlatform platform)
+		{
+			currentPlatform = platform;
+			pendingPlatformID = platform != null ? platform.ID : 0;
+		}
+
+		/// <summary>
+		/// Initializes motor, controller, and rigidbody settings.
+		/// </summary>
+		private void Awake()
+		{
+			Motor = GetComponent<KinematicCharacterMotor>();
+
+			CharacterController = GetComponent<KCCController>();
+			CharacterController.Motor = Motor;
+			Motor.CharacterController = CharacterController;
+
+			// Initialize the motor's PhysicsScene from the GameObject's scene so that
+			// collision queries (CapsuleCast, OverlapCapsule, Raycast) work on both
+			// client and server. The server overrides this during character loading
+			// (CharacterSystem.Loading.cs:820) with the scene-specific physics scene.
+			// Without this, the client motor's collision queries silently return
+			// nothing, causing constant position reconciles every tick.
+			Motor.SetPhysicsScene(Motor.gameObject.scene.GetPhysicsScene());
+
+			Rigidbody rb = GetComponent<Rigidbody>();
+			if (rb != null)
+			{
+				rb.isKinematic = true;
+			}
+		}
+
+
+		/// <summary>The movement mode last told to observers.</summary>
+		private byte publishedMovementMode;
+
+		/// <inheritdoc/>
+		public override void OnStartServer()
+		{
+			base.OnStartServer();
+			// A pooled character starts in the default mode; its previous occupant's is not what anyone was told.
+			publishedMovementMode = 0;
+		}
+
+		/// <summary>
+		/// Server: a connection that starts seeing this character is told its movement mode as it is now, so a swimmer,
+		/// climber or flyer is drawn right from the first frame (it used to be repeated every two seconds to everyone for
+		/// this). The default mode needs no message. Anyone already observing learns a change from
+		/// <see cref="PublishMovementMode"/>, which may repeat it to this one once.
+		/// </summary>
+		public override void OnSpawnServer(NetworkConnection connection)
+		{
+			base.OnSpawnServer(connection);
+			if (connection == null || base.NetworkObject == null || base.NetworkManager == null || CharacterController == null)
+			{
+				return;
+			}
+			byte mode = CurrentMovementMode();
+			if (mode == 0)
+			{
+				return;
+			}
+			base.NetworkManager.ServerManager.Broadcast(connection, new CharacterMovementModeBroadcast
+			{
+				CharacterObjectID = base.NetworkObject.ObjectId,
+				Mode = mode,
+			}, true, Channel.Reliable);
+		}
+
+		/// <summary>The movement mode bits as they are now.</summary>
+		private byte CurrentMovementMode()
+		{
+			return (byte)((CharacterController.IsSwimming ? MovementModeBits.Swimming : 0) |
+				(CharacterController.IsClimbing ? MovementModeBits.Climbing : 0) |
+				(CharacterController.IsFlying ? MovementModeBits.Flying : 0) |
+				(GameMasterInvisibility.IsHidden(base.NetworkObject) ? MovementModeBits.Hidden : 0));
+		}
+
+		/// <summary>Server: tells this character's observers its movement mode when it changes (CharacterMovementModeBroadcast).</summary>
+		private void PublishMovementMode()
+		{
+			if (!base.IsServerStarted || base.NetworkObject == null || CharacterController == null)
+			{
+				return;
+			}
+			byte mode = CurrentMovementMode();
+			if (mode == publishedMovementMode)
+			{
+				return;
+			}
+			publishedMovementMode = mode;
+			base.NetworkManager.ServerManager.Broadcast(base.NetworkObject, new CharacterMovementModeBroadcast
+			{
+				CharacterObjectID = base.NetworkObject.ObjectId,
+				Mode = mode,
+			}, true, Channel.Reliable);
+		}
+
+#if !UNITY_SERVER
+		/// <summary>
+		/// Called when the client starts. Sets up camera following and ignored colliders for the owner.
+		/// </summary>
+		/// <summary>The client manager the movement-mode handler is registered with (once per manager).</summary>
+		private static FishNet.Managing.NetworkManager movementModeRegisteredFor;
+
+		private static void RegisterMovementModeBroadcast(FishNet.Managing.NetworkManager networkManager)
+		{
+			if (networkManager == null || ReferenceEquals(movementModeRegisteredFor, networkManager))
+			{
+				return;
+			}
+			movementModeRegisteredFor = networkManager;
+			networkManager.ClientManager.RegisterBroadcast<CharacterMovementModeBroadcast>(OnMovementModeBroadcast);
+		}
+
+		/// <summary>
+		/// A character's movement mode, for its animation (the owner animates from its own motor), and whether it is hidden
+		/// (<see cref="MovementModeBits.Hidden"/>: drawn faded, the owner's own character included).
+		/// </summary>
+		private static void OnMovementModeBroadcast(CharacterMovementModeBroadcast msg, Channel channel)
+		{
+			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
+			if (nm == null || nm.ClientManager == null || nm.IsServerStarted ||
+				!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CharacterObjectID, out NetworkObject nob) ||
+				nob == null)
+			{
+				return;
+			}
+			if (nob.TryGetComponent(out CharacterAnimationController animation))
+			{
+				animation.SetFaded((msg.Mode & MovementModeBits.Hidden) != 0);
+				if (!nob.IsOwner)
+				{
+					animation.SetObservedMovementMode(msg.Mode);
+				}
+			}
+		}
+
+		/// <summary>The client time manager whose ticks sync collider transforms first (once per manager).</summary>
+		private static FishNet.Managing.Timing.TimeManager colliderSyncFor;
+
+		/// <summary>
+		/// Before every client tick, the physics world takes the transforms as drawn this frame.
+		/// </summary>
+		/// <remarks>
+		/// Automatic transform sync is off, and NetworkTransform moves observed characters in the frame's update, BEFORE the
+		/// ticks run (TimeManager update order BeforeTick). Their colliders only followed at a reconcile (which arrives every
+		/// other tick when the server sends every second tick) or the previous tick's physics step, so on the other ticks a
+		/// predicted projectile swept a character where it had been drawn a frame or more earlier, while the view tick the
+		/// input claims is this frame's: the server rewound to where the client drew it and missed by that much.
+		/// </remarks>
+		private static void SyncCollidersBeforeTick()
+		{
+			Physics.SyncTransforms();
+		}
+
+		private static void RegisterColliderSync(FishNet.Managing.Timing.TimeManager timeManager)
+		{
+			if (timeManager == null || ReferenceEquals(colliderSyncFor, timeManager))
+			{
+				return;
+			}
+			if (!ReferenceEquals(colliderSyncFor, null))
+			{
+				colliderSyncFor.OnPreTick -= SyncCollidersBeforeTick;
+			}
+			colliderSyncFor = timeManager;
+			timeManager.OnPreTick += SyncCollidersBeforeTick;
+		}
+
+		public override void OnStartClient()
+		{
+			RegisterMovementModeBroadcast(base.NetworkManager);
+			if (!base.IsServerStarted)
+			{
+				RegisterColliderSync(base.TimeManager);
+			}
+			base.OnStartClient();
+
+			/* Re-assert the motor's physics scene PER SPAWN, not per pooled instance.
+			 *
+			 * Awake captures it once from whatever scene the instance sat in at instantiation,
+			 * and Awake runs once per POOLED instance — but world scenes are loaded with
+			 * LocalPhysicsMode.Physics3D (SceneServerSystem's connection load, which the client
+			 * mirrors), so each world scene has its own physics world. A pooled character reused
+			 * across a scene transfer therefore kept querying the PREVIOUS scene's physics — a
+			 * scene that may since have unloaded — and a motor whose queries return nothing
+			 * collides with nothing: the client copy falls through the ground and through moving
+			 * platforms while the server, which re-assigns per spawn in its loading path
+			 * (CharacterSystem.Loading), holds it up — an unresolvable rubber-band that presents
+			 * as "falling through the world/platform" after a scene change. By OnStartClient the
+			 * object is in its destination scene, so this is the client-side mirror of the
+			 * server's per-spawn assignment. */
+			if (Motor != null)
+			{
+				Motor.SetPhysicsScene(Motor.gameObject.scene.GetPhysicsScene());
+			}
+
+			TryBindOwnerCamera();
+		}
+
+		/// <summary>
+		/// Called when the local client gains ownership. Binds the main camera
+		/// for the case where ownership arrives after OnStartClient.
+		/// </summary>
+		public override void OnOwnershipClient(NetworkConnection prevOwner)
+		{
+			base.OnOwnershipClient(prevOwner);
+			TryBindOwnerCamera();
+		}
+
+		/// <summary>
+		/// Binds the main camera to this character's follow point. Safe to call
+		/// repeatedly — only runs once (when CharacterCamera is still null and we own the object).
+		/// </summary>
+		private void TryBindOwnerCamera()
+		{
+			if (!base.IsOwner || CharacterCamera != null) return;
+
+			/* The camera with a KCCCamera, not merely Camera.main: a world scene that brings its own active "Main Camera"
+			 * (the re-cut Moron 1 and 2) can win Camera.main, and adopting that one left the player camera
+			 * unbound for the whole session. Client.DisableStrayMainCameras switches such a camera off on load. */
+			KCCCamera found = null;
+			Camera mc = Camera.main;
+			if (mc != null)
+			{
+				found = mc.GetComponent<KCCCamera>();
+			}
+			if (found == null)
+			{
+				found = UnityEngine.Object.FindAnyObjectByType<KCCCamera>();
+			}
+			if (found != null)
+			{
+				CharacterCamera = found;
+				if (CharacterCamera != null)
+				{
+					CharacterCamera.SetAnchor(CharacterController.CameraAnchor);
+					// First person sits at the eye shots are aimed from (CharacterAimOrigin.EyeHeight).
+					CharacterCamera.EyeMotor = Motor;
+					CharacterCamera.SeeThroughColliders.Clear();
+					CharacterCamera.SeeThroughColliders.AddRange(CharacterController.GetComponentsInChildren<Collider>());
+				}
+			}
+		}
+#endif
+
+		/// <inheritdoc/>
+		/// <summary>
+		/// The fallback aim direction, already through the wire quantiser.
+		/// </summary>
+		/// <remarks>
+		/// Static and computed once: <c>Quantize</c> is a round trip through the packer, and this
+		/// is a constant. See <see cref="PopulateInput"/> for why the raw fallback is not used.
+		/// </remarks>
+		private static readonly Vector3 QuantizedFallbackAim =
+			AimDirectionCompression.QuantizedFallbackDirection;
+
+		/// <summary>
+		/// How far behind the server this client's rendered view of its peers will be BY THE TIME THE
+		/// SERVER RUNS THIS INPUT: the full round trip plus the interpolation buffer it deliberately
+		/// holds, split into whole ticks and a 1/256 tick remainder.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <b>The full round trip, not half of it.</b> The offset is subtracted from the server's tick
+		/// at the moment the query runs, and that instant is not the instant this input was produced —
+		/// the input still has to cross the network. Both halves of the trip are therefore in play and
+		/// they are different halves:
+		/// </para>
+		/// <list type="number">
+		/// <item>The state this client is looking at left the server one way trip ago, and it is
+		/// rendered <see cref="LagCompensationTick.SpectatorInterpolationTicks"/> behind even that.</item>
+		/// <item>The input built from that view takes another one way trip to reach the server.</item>
+		/// </list>
+		/// <para>
+		/// Half the round trip covers only the first, so a shot resolved against it landed half a
+		/// round trip ahead of where the shooter aimed — at 200&#160;ms and 6&#160;m/s, most of a
+		/// character's width, and the error grew with ping. There is a third term, the server's own
+		/// replicate queue, which this client cannot see; <see cref="LagCompensationTick.TryResolve"/>
+		/// adds it from <c>PredictionManager.StateInterpolation</c> on arrival.
+		/// </para>
+		/// <para>
+		/// Computed here because this is the only peer that knows the latency terms. See
+		/// <see cref="CharacterReplicateData.ViewOffsetTicks"/> for why the server cannot derive it,
+		/// and <see cref="LagCompensationTick"/> for the cap applied to it on arrival.
+		/// </para>
+		/// </remarks>
+		private void ResolveViewOffset(out byte wholeTicks, out byte fraction)
+		{
+			wholeTicks = (byte)LagCompensationTick.SpectatorInterpolationTicks;
+			fraction = 0;
+
+			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
+			if (timeManager == null)
+			{
+				return;
+			}
+
+			/* The arithmetic itself lives beside the server half it has to cancel against — see
+			 * LagCompensationTick.ResolveViewOffset. This method supplies the two measurements only
+			 * the owning client can take and adds nothing of its own, which is what lets a test
+			 * compose both halves of the loop and assert they cancel exactly. */
+			LagCompensationTick.ResolveViewOffset(
+				timeManager.RoundTripTime, timeManager.TickDelta, out wholeTicks, out fraction);
+		}
+
+
+		/// <summary>The last exact view offset sent, in ticks; resent only when the drawn tick moves by more than a sixteenth.</summary>
+		private double lastViewTickOffset = double.NaN;
+
+		/// <summary>
+		/// The exact server tick this client draws its peers at (NetworkTransform's shared playback clock, adaptive delay
+		/// included), as an offset from this input's tick: whole ticks (low 16 bits) and an encoded fraction. False before
+		/// the clock exists.
+		/// </summary>
+		private bool ResolveViewTick(out ushort wholeLow, out byte fraction)
+		{
+			wholeLow = 0;
+			fraction = 0;
+			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
+			if (timeManager == null)
+			{
+				return false;
+			}
+			double drawn = FishNet.Component.Transforming.NetworkTransform.PlaybackDrawTick(timeManager, LagCompensationTick.SpectatorInterpolationTicks);
+			if (drawn <= 0d)
+			{
+				lastViewTickOffset = double.NaN;
+				return false;
+			}
+			// FishNet stamps this tick's input with LocalTick (NetworkBehaviour.Replicate_Authoritative), and the server
+			// reads that tick back exactly, so input tick + offset is the drawn tick on both sides.
+			double offset = drawn - timeManager.LocalTick;
+			if (!double.IsNaN(lastViewTickOffset) && System.Math.Abs(offset - lastViewTickOffset) < ViewTickResendTicks)
+			{
+				offset = lastViewTickOffset;
+			}
+			lastViewTickOffset = offset;
+			LagCompensationTick.EncodeViewTick(offset, out wholeLow, out fraction);
+			return true;
+		}
+
+		/// <summary>How far the drawn tick may move before the exact claim is resent, in ticks (2 ms at 30 Hz).</summary>
+		private const double ViewTickResendTicks = 1d / 16d;
+
+		public void PopulateInput(ref CharacterReplicateData input)
+		{
+			/* Both early exits below leave a default-initialised input on the wire, whose aim is
+			 * Vector3.zero. Consumers substitute AimDirectionCompression.FallbackDirection for a
+			 * zero aim, but they do it AFTER the wire round trip on the remote peers and BEFORE it
+			 * on this one, so the owner would simulate from the raw fallback while everyone else
+			 * simulated from its encoded form — a small divergence, in the one case where nothing
+			 * else is going right anyway. Writing the quantised fallback explicitly means every
+			 * peer starts from the identical vector. */
+			input.AimDirection = QuantizedFallbackAim;
+
+			if (OnHandleCharacterInput == null)
+			{
+				return;
+			}
+#if !UNITY_SERVER
+			// TryBindOwnerCamera only runs from OnStartClient/OnOwnershipClient and resolves
+			// the camera through Camera.main, a tag lookup that races scene load and camera
+			// activation. If both attempts missed, CharacterCamera stays null forever and the
+			// input handler below dereferences it every tick (NullReferenceException), leaving
+			// movement dead with no visible error. Retry on the tick that actually needs it so
+			// a late-activating camera still binds.
+			if (CharacterCamera == null)
+			{
+				TryBindOwnerCamera();
+				if (CharacterCamera == null)
+				{
+					return;
+				}
+			}
+#endif
+			KCCInputReplicateData kccInput = OnHandleCharacterInput();
+			/* Quantised here, not on read — same rule as the aim below. The owner predicts from
+			 * this struct, so it has to commit to the axis value the wire can carry or it
+			 * simulates a slightly different movement magnitude from everyone else. */
+			input.MoveAxisForward = MoveAxisCompression.Quantize(kccInput.MoveAxisForward);
+			input.MoveAxisRight = MoveAxisCompression.Quantize(kccInput.MoveAxisRight);
+			input.MoveFlags = kccInput.MoveFlags;
+			ResolveViewOffset(out input.ViewOffsetTicks, out input.ViewOffsetFraction);
+			/* The exact tick on screen, which supersedes the round-trip estimate above. Once it is available the estimate is
+			 * held at zero so the two never both change on the wire. */
+			if (ResolveViewTick(out input.ViewTickOffset, out input.ViewTickFraction))
+			{
+				input.ViewOffsetTicks = 0;
+				input.ViewOffsetFraction = 0;
+			}
+			/* The aim ORIGIN is deliberately not carried. It used to travel as CameraPosition,
+			 * taken from this client verbatim and never checked against the character, which let a
+			 * modified client choose the point the server raycast for victims from. Every peer now
+			 * derives it from the motor instead -- see CharacterAimOrigin. Only the DIRECTION is
+			 * still the client's to choose, and that is bounded to a unit vector by its encoding. */
+			/* Quantise HERE, not on read. The owner predicts from this same struct, so storing the
+			 * raw camera forward would have the owner simulate a direction the wire cannot carry
+			 * while the server and every observer simulate the decoded one — the ability system is
+			 * deterministic, so that divergence showed up as a slightly different shot on every
+			 * cast. See AimDirectionCompression. */
+			/* Not the camera's forward but the line from the eye to whatever the crosshair is on, so the shot lands
+			 * under the crosshair whatever the camera's offset from the eye (see AimConvergence: camera, character and
+			 * shot form a V whose point is the target). The body's heading toward that point travels beside it as a yaw
+			 * offset, which is what movement and facing are taken from in OnReplicate. The offset is measured from the
+			 * QUANTISED aim, so the one the owner predicts with is the one the server decodes. */
+			ResolveOwnerAim(kccInput.CameraPosition, kccInput.CameraRotation, out _, out input.AimDirection, out input.HeadingOffset,
+				out AimConvergence.AimLaunch launch);
+			// For the ability controller, which populates after this (Order 100) and sends it only on a tick that may spawn.
+			OwnerLaunch = launch;
+		}
+
+		/// <summary>
+		/// The launch line for the camera as it stood when this tick's input was built: what the ability controller sends
+		/// (<see cref="CharacterReplicateData.ConvergenceDistance"/> and the origin offsets) on a tick that may spawn a
+		/// projectile. Owner only; not given before the first input.
+		/// </summary>
+		public AimConvergence.AimLaunch OwnerLaunch { get; private set; }
+
+		/// <summary>
+		/// The owner's aim from a camera pose: the eye the next tick's shots leave from, the quantised direction from it to
+		/// the point under the crosshair, and the body's heading offset (<see cref="AimConvergence"/>).
+		/// </summary>
+		/// <remarks>
+		/// The one definition of "where the shot goes", used by the input (<see cref="PopulateInput"/>) and by the target
+		/// the crosshair highlights (TargetController.Update). Both trace the same line, so the target shown under the
+		/// crosshair is the one the cast's own trace finds: over the shoulder the camera can see past a corner the eye
+		/// cannot, and a highlight taken along the camera's ray would offer a target the shot can never reach.
+		/// </remarks>
+		/// <param name="cameraPosition">The camera.</param>
+		/// <param name="cameraRotation">The camera's rotation.</param>
+		/// <param name="eye">The eye at the start of the next tick (<see cref="TickAimOrigin"/> once it runs).</param>
+		/// <param name="aimDirection">The quantised aim, exactly as the wire carries it.</param>
+		/// <param name="headingOffset">The body's heading offset from the aim, as the wire carries it.</param>
+		/// <param name="launch">The launch line: the crosshair's own line, as the wire carries it (AimConvergence.LaunchLine).</param>
+		public void ResolveOwnerAim(Vector3 cameraPosition, Quaternion cameraRotation, out Vector3 eye, out Vector3 aimDirection, out short headingOffset,
+			out AimConvergence.AimLaunch launch)
+		{
+			Vector3 cameraForward = cameraRotation * Vector3.forward;
+			eye = CharacterAimOrigin.Resolve(Motor, transform);
+			// Where the character is drawn: the camera is laid out around this, not around the simulated eye.
+			Vector3 drawn = CharacterCamera != null && CharacterCamera.Anchor != null
+				? CharacterCamera.Anchor.position
+				: eye;
+			Vector3 aim = AimConvergence.Resolve(
+				Motor.PhysicsScene,
+				cameraPosition,
+				cameraForward,
+				eye,
+				drawn,
+				ResolveAimLayers(),
+				CharacterCamera != null ? CharacterCamera.SeeThroughColliders : null,
+				ref aimHits,
+				out Vector3 bodyHeading,
+				out float apexDistance,
+				out Vector3 launchPoint);
+			aimDirection = AimDirectionCompression.Quantize(aim);
+			/* Over the shoulder the crosshair's ray runs beside the character, through the shoulder pivot, and a line
+			 * started there put the projectile out at the view's side, not at the character. The
+			 * shoulder's displacement is taken back out, so the line starts where third person's ray would pass and runs
+			 * to the same point under the crosshair: the projectile leaves the character in every style, and still lands
+			 * on what the crosshair is on. */
+			if (CharacterCamera != null)
+			{
+				launchPoint -= CharacterCamera.ShoulderDisplacement;
+			}
+			// Against the QUANTISED aim, which is the one the server rebuilds the line from.
+			launch = AimConvergence.EncodeLaunch(eye, launchPoint, aimDirection, apexDistance);
+			headingOffset = AimConvergence.EncodeHeadingOffset(
+				AimConvergence.HeadingOffsetDegrees(aimDirection, bodyHeading));
+		}
+
+		/// <summary>
+		/// Server: a tick with no input from the owner. The body does nothing of its own, but what it STANDS on still
+		/// moves, and the body goes with it.
+		/// </summary>
+		/// <remarks>
+		/// The carry is part of the motor step, and the step is skipped on such a tick, so a rider whose input was late
+		/// stayed where it was in the world while the deck (posed from the server's clock every tick) moved on: 13 cm
+		/// behind per missing tick at 4 m/s, never made up, with the owner (which carried itself on every tick) corrected
+		/// by that distance and everyone else watching the rider slide aft. Carried rigidly here: the same velocity and
+		/// turn the step would have conveyed, and only to a body standing on the deck, which is the step's own rule.
+		/// </remarks>
+		private void CarryOnBlankTick(uint tick)
+		{
+			if (!base.IsServerStarted || Motor == null || base.TimeManager == null || !Motor.GroundingStatus.IsStableOnGround)
+			{
+				return;
+			}
+			float deltaTime = (float)base.TimeManager.TickDelta;
+			Vector3 velocity;
+			float turn = 0f;
+			if (currentPlatform != null)
+			{
+				velocity = currentPlatform.LastCompletedTickVelocity;
+			}
+			else
+			{
+				uint waterTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, tick);
+				if (!FloatingBoats.TryGetCarry(gameObject.scene, waterTick, base.TimeManager.TickDelta, transform.position, deltaTime,
+						out velocity, out turn, out _))
+				{
+					return;
+				}
+			}
+			if (velocity.sqrMagnitude < 1e-10f && turn == 0f)
+			{
+				return;
+			}
+			// Once per server tick, shared with the step's own carry (see the ship branch of OnReplicate).
+			uint carryTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, tick);
+			if (hasLastServerCarryTick && lastServerCarryTick == carryTick)
+			{
+				return;
+			}
+			lastServerCarryTick = carryTick;
+			hasLastServerCarryTick = true;
+
+			Quaternion rotation = Motor.TransientRotation;
+			if (turn != 0f && !float.IsNaN(turn) && !float.IsInfinity(turn))
+			{
+				rotation = Quaternion.AngleAxis(turn, Vector3.up) * rotation;
+			}
+			Motor.SetPositionAndRotation(Motor.TransientPosition + ClearCarry(velocity * deltaTime), rotation);
+		}
+
+		/// <summary>Server: the water tick the rider was last carried on (once a tick, whichever path carried it).</summary>
+		private uint lastServerCarryTick;
+		private bool hasLastServerCarryTick;
+
+		private static RaycastHit[] carryHits = new RaycastHit[TargetOrdering.QueryBufferSize(0)];
+
+		/// <summary>
+		/// How much of <paramref name="displacement"/> the body can be carried before it meets something that is not the deck
+		/// it stands on.
+		/// </summary>
+		/// <remarks>
+		/// The step carries the body through the motor, which collides; a blank tick moves it directly. A deck sliding past
+		/// a quay, a bridge or an overhang put the rider into it, and the next real step's overlap resolution pushed it out,
+		/// possibly on the far side. The deck itself (everything under the root of the collider the body stands on) moves
+		/// with the rider and is not in the way.
+		/// </remarks>
+		private Vector3 ClearCarry(Vector3 displacement)
+		{
+			float distance = displacement.magnitude;
+			CapsuleCollider capsule = Motor.Capsule;
+			if (distance < 1e-5f || capsule == null)
+			{
+				return displacement;
+			}
+			const float Skin = 0.02f;
+			Vector3 direction = displacement / distance;
+			Transform capsuleTransform = capsule.transform;
+			Vector3 scale = capsuleTransform.lossyScale;
+			float radius = Mathf.Max(0.01f, capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)) - Skin);
+			float half = Mathf.Max(0f, capsule.height * Mathf.Abs(scale.y) * 0.5f - radius);
+			Vector3 up = Motor.CharacterUp;
+			// Lifted by the skin so the floor it stands on is not met at once.
+			Vector3 centre = Motor.TransientPosition + Motor.TransientRotation * capsule.center + up * Skin;
+			Vector3 bottom = centre - up * half;
+			Vector3 top = centre + up * half;
+
+			Collider ground = Motor.ColliderOf(Motor.GroundingStatus.GroundBody);
+			Transform deck = ground != null ? ground.transform.root : null;
+			int count;
+			while (true)
+			{
+				KinematicCharacterController.KinematicCharacterMotor.StatOther++;
+				count = Motor.PhysicsScene.CapsuleCast(bottom, top, radius, direction, carryHits, distance + Skin,
+					Motor.CollidableLayers, QueryTriggerInteraction.Ignore);
+				if (!TargetOrdering.TryGrowQueryBuffer(ref carryHits, count))
+				{
+					break;
+				}
+			}
+			float allowed = distance;
+			for (int i = 0; i < count; ++i)
+			{
+				RaycastHit hit = carryHits[i];
+				Collider struck = hit.collider;
+				if (struck == null || hit.distance <= 0f || struck.transform.IsChildOf(transform) ||
+					(deck != null && struck.transform.IsChildOf(deck)))
+				{
+					continue;
+				}
+				allowed = Mathf.Min(allowed, Mathf.Max(0f, hit.distance - Skin));
+			}
+			return direction * allowed;
+		}
+
+		/// <summary>Hit buffer for the crosshair trace (<see cref="AimConvergence.Resolve"/>), grown as needed.</summary>
+		private RaycastHit[] aimHits = new RaycastHit[TargetOrdering.QueryBufferSize(0)];
+
+		/// <summary>The character's target controller, for the layers its cast-time trace sees; resolved once.</summary>
+		private TargetController aimTargetController;
+		private bool aimTargetControllerResolved;
+
+		/// <summary>
+		/// What the crosshair can rest on: the layers of the trace the cast itself makes from the eye along the aim
+		/// (AbilityController.ResolveTargetAndSpawn via TargetController.UpdateTarget). Using the same layers is what
+		/// makes the server's trace end on the very surface the owner converged on.
+		/// </summary>
+		private int ResolveAimLayers()
+		{
+			if (!aimTargetControllerResolved)
+			{
+				aimTargetControllerResolved = true;
+				aimTargetController = GetComponent<TargetController>();
+			}
+			return aimTargetController != null ? aimTargetController.LayerMask.value : Physics.DefaultRaycastLayers;
+		}
+
+		/// <summary>
+		/// The eye at the START of the tick last simulated (before this tick's move): the point shots of that tick are
+		/// fired from (AbilityController reads it, Order 100, after the motor has moved).
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The start of the tick because that is the only eye the owner knows when it builds the input. The aim is
+		/// converged from it (<see cref="AimConvergence"/>: eye to the crosshair's point), so the shot reaches that point
+		/// only if it is fired from the same eye. Fired from the eye after the move instead, as it used to be, the shot ran
+		/// parallel to the converged line, displaced by the tick's movement: about 20 cm sideways for a running strafe.
+		/// </para>
+		/// <para>
+		/// Recorded first thing, before any early return, on every pass including replays: the server, the owner and every
+		/// replay reach the same motor state at the start of a tick, so they read the same eye.
+		/// </para>
+		/// </remarks>
+		public Vector3 TickAimOrigin { get; private set; }
+
+		/// <summary>The input tick <see cref="TickAimOrigin"/> belongs to; <see cref="NoTickAimOrigin"/> before the first.</summary>
+		public uint TickAimOriginTick { get; private set; } = NoTickAimOrigin;
+
+		/// <summary>No tick recorded yet: never a real input tick, so a reader can tell a stale origin from a current one.</summary>
+		public const uint NoTickAimOrigin = uint.MaxValue;
+
+		/// <inheritdoc/>
+		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
+		{
+			Vector3 tickStartEye = CharacterAimOrigin.Resolve(Motor, transform);
+			TickAimOrigin = tickStartEye;
+			TickAimOriginTick = input.GetTick();
+
+			TryResolvePendingPlatform();
+
+			bool controlsSuppressed = false;
+
+			/* Movement gate. IsInCombat is intentionally excluded — players move freely during
+			 * combat; only teleportation is blocked (see CharacterSystem.Connection.cs).
+			 *
+			 * Split into a PREDICTED half and a SERVER-ONLY half, and the split is the whole point.
+			 * The gate used to be entirely server-side, so a stunned owner carried on predicting
+			 * movement while the server refused it, and the reconcile snapped the character back on
+			 * every tick for the stun's whole duration. What the player saw was rubber-banding
+			 * rather than a stun — the correction was real, but the feedback was wrong. */
+			if (CharacterController != null &&
+				CharacterController.Character != null)
+			{
+				IPlayerCharacter character = CharacterController.Character;
+
+				/* Predicted on BOTH peers, because both can reach the same answer on the same tick.
+				 *
+				 * IsFrozen, IsStunned and IsMesmerized are set by StateBuffTemplate and
+				 * CompositeBuffTemplate, which run wherever BuffController.SimulatesBuffEffects is
+				 * true — the server AND the owner. So the owner already knows it is stunned; it
+				 * simply was not asked. (Those two flags used to be set and read nowhere at all,
+				 * which is why CharacterIncapacitation exists: one definition, shared by all three
+				 * gates that need it.)
+				 *
+				 * Death is tested on the replicated HEALTH VALUE, never on CharacterFlags.IsDead.
+				 * Flags ride the spawn payload and are never re-synced, so a client's copy is stale
+				 * from its first death onward and gating on it would freeze the owner permanently
+				 * after one death. Resource state is reconciled every tick, so both sides evaluate
+				 * this identically — the same substitution AbilityController.CanStartActivation
+				 * makes for the same reason. */
+				/* Not an early return any more. Returning here skipped the motor step as well as
+				 * the input, so a character killed (or stunned) in the air hung where it was until
+				 * it revived. The controls are what death takes away, not gravity: the input is
+				 * neutralised inside SetInputs below and the motor still simulates, so the body
+				 * falls and lands on its own. Ragdoll can replace the fall later. */
+				if (CharacterIncapacitation.IsIncapacitated(character) ||
+					IsHealthDepleted(character))
+				{
+					controlsSuppressed = true;
+				}
+
+				/* Server-only, because these are server bookkeeping the client cannot evaluate.
+				 * IsTeleporting is set and cleared entirely server-side, and IsLoaded is a flag from
+				 * the spawn payload that a client holds as "true" for its whole session — testing
+				 * either on the owner would gate movement on a value that never changes there. */
+				if (base.IsServerStarted &&
+					(character.IsTeleporting ||
+					 !character.IsFlagged(CharacterFlags.IsLoaded)))
+				{
+					return;
+				}
+			}
+
+			/* The "camera" the motor steers by is the aim turned onto the body's heading (HeadingOffset): toward the same
+			 * point as the shot, but from where the character is drawn and never nearer than 6 m (AimConvergence). */
+			KCCInputReplicateData kccInput = new KCCInputReplicateData(
+				input.MoveAxisForward, input.MoveAxisRight, input.MoveFlags,
+				tickStartEye,
+				AimConvergence.MovementRotation(AimDirectionCompression.ToRotation(input.AimDirection), input.HeadingOffset));
+			kccInput.SetTick(input.GetTick());
+
+			// Observer prediction must run BEFORE the IsActualData gate.
+			// Future ticks have default data (no IsActualData), so the early
+			// return below would prevent observer prediction from ever executing.
+			if (!base.IsServerStarted && !base.IsOwner)
+			{
+				if (state.IsFuture())
+				{
+					if (hasLastCreatedData)
+					{
+						uint thisTick = kccInput.GetTick();
+						uint lastCreatedTick = lastCreatedData.GetTick();
+
+						if (lastCreatedTick <= thisTick)
+						{
+							uint tickDiff = thisTick - lastCreatedTick;
+							if (tickDiff <= ObserverPredictionWindowTicks)
+							{
+								kccInput.MoveFlags = lastCreatedData.MoveFlags;
+								KCCMoveFlagsHelper.ClearOneShotFlags(ref kccInput.MoveFlags);
+								kccInput.MoveFlags.EnableBit(KCCMoveFlags.IsActualData);
+								/* CameraPosition is NOT carried forward: it is derived from the
+								 * motor for the current tick above, and copying the previous
+								 * tick's origin would aim from where the character used to be. */
+								kccInput.CameraRotation = lastCreatedData.CameraRotation;
+								kccInput.MoveAxisForward = lastCreatedData.MoveAxisForward;
+								kccInput.MoveAxisRight = lastCreatedData.MoveAxisRight;
+							}
+						}
+					}
+				}
+				else if (state.ContainsTicked() && kccInput.MoveFlags.IsFlagged(KCCMoveFlags.IsActualData))
+				{
+					lastCreatedData.Dispose();
+					lastCreatedData = kccInput;
+					hasLastCreatedData = true;
+				}
+			}
+
+			if (!kccInput.MoveFlags.IsFlagged(KCCMoveFlags.IsActualData))
+			{
+				/* Only a tick the server RAN WITHOUT INPUT (default data, which is never Created). A created input without
+				 * the data flag is the owner's own (built before its handler was bound): the owner does not carry on it, so
+				 * neither may the server. */
+				if (!state.ContainsCreated())
+				{
+					CarryOnBlankTick(kccInput.GetTick());
+				}
+				return;
+			}
+
+			/* ROOTED: the feet are held, nothing else. No walking, running, jumping or rising, and a charge in progress
+			 * stops; the character still turns, aims and casts. Predicted on both peers for the reason the incapacitation
+			 * gate above is: StateBuffTemplate sets IsRooted wherever buffs are simulated, the server and the owner. */
+			if (!controlsSuppressed && CharacterController.Character != null &&
+				CharacterIncapacitation.IsRooted(CharacterController.Character))
+			{
+				CharacterIncapacitation.RootInput(ref kccInput.MoveAxisForward, ref kccInput.MoveAxisRight, ref kccInput.MoveFlags);
+				CharacterController.EndMotion();
+			}
+
+			CharacterController.SetInputs(ref kccInput, controlsSuppressed);
+			// The water (the sea's tide) is read at the synced tick, never the replicate's own, which is the owner's
+			// unsynchronised counter: the one conversion the weather uses too, correct live and on a replay.
+			CharacterController.WaterTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, kccInput.GetTick());
+
+			float deltaTime = (float)base.TimeManager.TickDelta;
+
+			Vector3 platformVelocity = Vector3.zero;
+			float platformTurn = 0f;
+			FloatingBoats.ShipRef ship = default;
+			if (currentPlatform != null)
+			{
+				/* Use the platform's per-tick velocity ring rather than differencing its transform:
+				 * FishNet promises no tick order across NetworkObjects, so this rider cannot know
+				 * whether the platform has already stepped the tick being simulated.
+				 *
+				 * Client only. The ring is keyed in the CLIENT tick domain (LocalTick live,
+				 * ClientReplayTick during a replay), which is the domain this input's tick is in on
+				 * the owner. On the server the input tick is the owning client's unsynchronised
+				 * counter and the ring is keyed by server ticks, so the same lookup there is an
+				 * arbitrary hit or a miss — and the server never replays, so its live value is the
+				 * right answer. A ring miss on the client (window longer than 64 ticks) also falls
+				 * back to the live value. */
+				if (base.IsServerStarted ||
+					!currentPlatform.TryGetVelocityForTick(input.GetTick(), out platformVelocity))
+				{
+					platformVelocity = currentPlatform.LastCompletedTickVelocity;
+				}
+			}
+			else
+			{
+				/* A ship under way ("Solid sailing ships needs to be done."). Its hull is a pure function
+				 * of the synced tick and is already standing where this tick puts it (FloatingBoats poses every ship before
+				 * any replicate of the tick, live and in each replayed tick), so the carry is worked out from the same tick
+				 * this input reads the water at: the deck point under the rider's feet, moved rigidly from the last tick's
+				 * pose to this one's. No ring and no registry lookup, because there is nothing to look up: the same tick
+				 * gives the same answer on the server, on the owner and in every replay of it. Zero aboard nothing.
+				 *
+				 * The turn is the yaw the hull turned through over the same tick: the motor turns the rider's facing by it,
+				 * so a rider keeps its bearing on the deck as well as its place through a bend and the swing at anchor. */
+				FloatingBoats.TryGetCarry(gameObject.scene, CharacterController.WaterTick, base.TimeManager.TickDelta,
+					transform.position, deltaTime, out platformVelocity, out platformTurn, out ship);
+				/* Once per tick on the server, whose water tick is its own clock: a second input run in the same tick (a
+				 * queue being drained) reads the same pose change, and the rider was carried twice by one tick of the deck. */
+				if (base.IsServerStarted)
+				{
+					if (hasLastServerCarryTick && lastServerCarryTick == CharacterController.WaterTick)
+					{
+						platformVelocity = Vector3.zero;
+						platformTurn = 0f;
+					}
+					lastServerCarryTick = CharacterController.WaterTick;
+					hasLastServerCarryTick = true;
+				}
+			}
+			// The latest simulated tick's ship, for the owner's camera, which turns with it (a replay runs up to the latest tick).
+			ShipAboard = ship;
+			/* The motor conveys this velocity only when the platform is moving UP into the
+			 * character (dot > 0.5) or the character is stably grounded on it -- a platform
+			 * travelling horizontally has a dot near zero, so a rider who is not stably grounded is
+			 * not carried at all and stands still while the deck slides away. The velocity also has
+			 * to SURVIVE to the move, which it did not for every build before issue #228: it was
+			 * added to BaseVelocity and overwritten by UpdateVelocity on the same tick. The carry
+			 * now rides KCC's attached-rigidbody seam; see the FISHMMO EDIT in
+			 * KinematicCharacterMotor.UpdatePhase1.
+			 *
+			 * Nothing is logged here. This is the replicate body: it runs on the live tick AND on
+			 * every tick of every reconcile replay, for every rider, and Log.Debug is an async
+			 * method with no call-site level gate, so the interpolated string, the vector
+			 * formatting, the Unity object-name marshal and a Task allocation were all paid per
+			 * replayed tick. The pending-platform diagnostic in OnReconcile covers the failure this
+			 * was added to chase, once per reconcile burst instead. */
+			Motor.SetPlatformVelocity(platformVelocity, platformTurn);
+
+			// Stamina consumed by sprint/jump inside the motor update (KCCController.UpdateVelocity)
+			// must still re-simulate during reconcile replay to keep the predicted stamina value
+			// correct, but the OnAttributeUpdated notifications it raises must NOT fire during
+			// replay (UI flicker / duplicate ECA). This mirrors the suppression that BuffController
+			// and CharacterAttributeController already apply around their own replay-time mutations.
+			// KCC runs first (Order 80), before the attribute controller enters its own replay
+			// suppression scope; the depth counter inside the controller handles any nesting safely.
+			ICharacterAttributeController attributeController = null;
+			bool suppressAttributeNotifications = state.ContainsReplayed() &&
+				CharacterController.Character != null &&
+				CharacterController.Character.TryGet(out attributeController);
+			if (suppressAttributeNotifications)
+			{
+				attributeController.BeginNotificationSuppression();
+			}
+			/* The server's live tick, batched (MotorStepBatch): the step is held back and stepped with every other player's;
+			 * the rest of this movement, and the controllers after this one, finish once it has (FinishDeferredMotor). Never a
+			 * replay (only the owner replays), so there is no notification suppression to carry across. */
+			if (MotorStepBatch.Collecting && MotorStepBatch.DeferAllowed && base.IsServerStarted && !suppressAttributeNotifications)
+			{
+				// Unity-object reads before the step and writes after it, so the step itself runs on plain data.
+				CharacterController.PrepareStep();
+				deferredMotorDelta = deltaTime;
+				deferredMotorTick = kccInput.GetTick();
+				deferredMotorReplayed = state.ContainsReplayed();
+				deferredMotor = DeferredMotor.Held;
+				MotorStepBatch.Defer(this);
+				return;
+			}
+
+			// The motor's share of the characters' tick (TickPhaseClock, wall time; inert while it is off).
+			long motorStart = FishNet.Managing.Timing.TickPhaseClock.NowWall();
+			try
+			{
+				// Unity-object reads before the step and writes after it, so the step itself runs on plain data.
+				CharacterController.PrepareStep();
+				Motor.UpdatePhase1(deltaTime);
+				Motor.UpdatePhase2(deltaTime);
+			}
+			finally
+			{
+				CharacterController.FinishStep();
+				FishNet.Managing.Timing.TickPhaseClock.AddSpotWall(FishNet.Managing.Timing.TickPhaseClock.Spot.Motor, motorStart);
+				if (suppressAttributeNotifications && attributeController != null)
+				{
+					attributeController.EndNotificationSuppression();
+				}
+			}
+
+			AfterMotorStep(kccInput.GetTick(), state.ContainsReplayed());
+		}
+
+		/// <summary>Where this character's held motor step is (<see cref="MotorStepBatch"/>).</summary>
+		private enum DeferredMotor : byte { None, Held, Stepped }
+		private DeferredMotor deferredMotor;
+		private float deferredMotorDelta;
+		private uint deferredMotorTick;
+		private bool deferredMotorReplayed;
+		/// <summary>What the held step threw, rethrown on the main thread when it finishes.</summary>
+		private Exception deferredMotorFault;
+
+		bool IDeferredMotorStep.MotorPending => deferredMotor == DeferredMotor.Held;
+
+		void IDeferredMotorStep.StepDeferredMotor()
+		{
+			try
+			{
+				Motor.UpdatePhase1(deferredMotorDelta);
+				Motor.UpdatePhase2(deferredMotorDelta);
+			}
+			catch (Exception ex)
+			{
+				deferredMotorFault = ex;
+			}
+			finally
+			{
+				deferredMotor = DeferredMotor.Stepped;
+			}
+		}
+
+		bool IDeferredMotorStep.PrepareParallel()
+		{
+			IMotorCollision collision = Motor.Collision;
+			collision.PrepareForStep();
+			return collision.ThreadSafe;
+		}
+
+		void IDeferredMotorStep.FinishDeferredMotor()
+		{
+			if (deferredMotor == DeferredMotor.None)
+			{
+				return;
+			}
+			if (deferredMotor == DeferredMotor.Held)
+			{
+				((IDeferredMotorStep)this).StepDeferredMotor();
+			}
+			deferredMotor = DeferredMotor.None;
+			CharacterController.FinishStep();
+			if (deferredMotorFault != null)
+			{
+				// As inline: a step that threw writes no pose.
+				Exception fault = deferredMotorFault;
+				deferredMotorFault = null;
+				throw fault;
+			}
+			AfterMotorStep(deferredMotorTick, deferredMotorReplayed);
+		}
+
+		/// <summary>The movement's work after the motor step: the pose to the transform, and the rush-stop and prediction records.</summary>
+		private void AfterMotorStep(uint inputTick, bool replayed)
+		{
+			Motor.Transform.SetPositionAndRotation(Motor.TransientPosition, Motor.TransientRotation);
+
+			/* The rush stops a predicted hit made (KCCController.EndMotionFromHit) follow the movement step they followed the
+			 * first time; only the owner replays, so only the owner remembers them. */
+			CharacterController.NoteSimulatedTick(inputTick, base.IsOwner && !base.IsServerStarted);
+			if (replayed)
+			{
+				CharacterController.ReapplyPredictedRushStop(inputTick);
+			}
+
+			// The owner's latest prediction for this tick (first pass or replay), for measuring the server's correction of it.
+			if (base.IsOwner && !base.IsServerStarted)
+			{
+				predictedPositions[inputTick % PredictedPositionRing] = (inputTick, Motor.TransientPosition);
+			}
+		}
+
+		/// <summary>The owner's predicted position per input tick, for <see cref="PredictionHealth"/>.</summary>
+		private readonly (uint Tick, Vector3 Position)[] predictedPositions = new (uint, Vector3)[PredictedPositionRing];
+		private const uint PredictedPositionRing = 128;
+
+		/// <summary>
+		/// True when this character has a health resource and it has been reduced to zero.
+		/// </summary>
+		/// <remarks>
+		/// The shared definition of "dead" for prediction-path code: derived purely from replicated
+		/// resource state, so the owner and the server reach the same answer on the same tick.
+		/// <para>
+		/// A character with no health resource configured is NOT treated as dead — it has no health
+		/// to lose, and freezing it would be a movement bug for anything that simply cannot be
+		/// attacked. Same rule as <c>CharacterAttributeController.IsHealthDepleted</c>.
+		/// </para>
+		/// </remarks>
+		private static bool IsHealthDepleted(IPlayerCharacter character)
+		{
+			return character.TryGet(out ICharacterDamageController damageController) &&
+				damageController.ResourceInstance != null &&
+				damageController.ResourceInstance.CurrentValue <= 0.0f;
+		}
+
+		/// <inheritdoc/>
+		public void OnCreateReconcile(ref CharacterReconcileData reconcileData)
+		{
+			KinematicCharacterMotorState motorState = CharacterController.GetState();
+			motorState.CurrentPlatformID = currentPlatform != null ? currentPlatform.ID : 0;
+			reconcileData.MotorState = motorState;
+		}
+
+		/// <inheritdoc/>
+		public void OnServerTick()
+		{
+			// Once a server tick, outside the replicate: observers learn the movement mode from here.
+			PublishMovementMode();
+		}
+
+		/// <inheritdoc/>
+		/// <remarks>
+		/// <para>
+		/// The owner always reconciles — this is the correction that repairs its own predicted
+		/// movement.
+		/// </para>
+		/// <para>
+		/// A non-owner only reconciles a forwarded object, because that is the only mode in which
+		/// the reconcile is what positions this character on an observing client. With forwarding
+		/// off, position arrives through <c>NetworkTransform</c> and applying a motor state on top
+		/// would give the transform two writers — the same failure
+		/// <see cref="CharacterPredictionController.ApplyObserverTransportMode"/> exists to prevent
+		/// in the other direction. See <see cref="ObserverSyncMode"/>.
+		/// </para>
+		/// </remarks>
+		public void OnReconcile(CharacterReconcileData rd, Channel channel)
+		{
+			if (!base.IsOwner && !ObserverSyncMode.ObserversConsumeReconcile(base.NetworkObject))
+			{
+				return;
+			}
+
+			// How far the server's state for this tick is from what this owner had predicted for it: the correction.
+			if (base.IsOwner && !base.IsServerStarted)
+			{
+				uint tick = rd.GetTick();
+				(uint Tick, Vector3 Position) predicted = predictedPositions[tick % PredictedPositionRing];
+				if (predicted.Tick == tick)
+				{
+					PredictionHealth.NoteCorrection(predicted.Position, rd.MotorState.Position);
+				}
+			}
+
+			CharacterController.ApplyState(rd.MotorState);
+			if (base.IsOwner && !base.IsServerStarted)
+			{
+				CharacterController.OnReconciled(rd.GetTick());
+			}
+
+			pendingPlatformID = rd.MotorState.CurrentPlatformID;
+			currentPlatform = ResolvePlatform(pendingPlatformID);
+			if (currentPlatform != null)
+			{
+				pendingPlatformID = 0;
+			}
+			else if (pendingPlatformID != 0)
+			{
+				/* Diagnostic for the falling-through-platforms class. The server says this rider
+				 * is standing on platform <id>, and this peer cannot find it in the scene-object
+				 * registry — so every replayed and future tick simulates with ZERO platform
+				 * velocity while the server simulates with the real one, and the rider walks off
+				 * the moving surface (or the reconcile drags them through it). Throttled by the
+				 * pending latch: this logs once per reconcile burst, and TryResolvePendingPlatform
+				 * quietly retries until registration catches up. */
+				Log.Debug("KCCPlayer",
+					$"Reconcile says riding platform {pendingPlatformID} but it is not registered on this peer; simulating without platform velocity until it resolves.");
+			}
+		}
+
+		/// <summary>
+		/// Resets observer prediction state on network reset (e.g., reconnect or scene transfer).
+		/// </summary>
+		/// <param name="asServer">True if called on the server.</param>
+		public override void ResetState(bool asServer)
+		{
+			base.ResetState(asServer);
+
+			lastCreatedData.Dispose();
+			hasLastCreatedData = false;
+			TickAimOrigin = Vector3.zero;
+			TickAimOriginTick = NoTickAimOrigin;
+			currentPlatform = null;
+			pendingPlatformID = 0;
+			ShipAboard = default;
+		}
+
+		/// <summary>
+		/// Resolves any pending platform reference after a reconcile or scene-object registration race.
+		/// </summary>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		private void TryResolvePendingPlatform()
+		{
+			if (currentPlatform != null || pendingPlatformID == 0)
+			{
+				return;
+			}
+
+			currentPlatform = ResolvePlatform(pendingPlatformID);
+			if (currentPlatform != null)
+			{
+				pendingPlatformID = 0;
+			}
+		}
+
+		/// <summary>
+		/// Resolves a <see cref="KCCPlatform"/> from a scene-object ID.
+		/// </summary>
+		/// <param name="platformID">The platform scene-object ID.</param>
+		/// <returns>The resolved platform, or null if unavailable.</returns>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		private static KCCPlatform ResolvePlatform(long platformID)
+		{
+			if (platformID == 0)
+			{
+				return null;
+			}
+
+			if (SceneObject.Objects.TryGetValue(platformID, out ISceneObject sceneObject) &&
+				sceneObject.GameObject != null)
+			{
+				return sceneObject.GameObject.GetComponent<KCCPlatform>();
+			}
+
+			return null;
+		}
+
+		/// <summary>
+		/// Updates the camera with scroll and look input, over <paramref name="deltaTime"/> seconds.
+		/// </summary>
+		/// <remarks>
+		/// The time is the caller's FRAME time. This is called once a frame, and it used to hand the camera the length of a
+		/// tick whatever the frame took, so everything the camera eases (the zoom, a boom let out after an obstruction) ran
+		/// nearly five times too fast at 144 frames a second and at the authored speed only at 30. The caller passes it
+		/// in because no file of the prediction path reads a wall clock itself.
+		/// </remarks>
+		/// <param name="deltaTime">Seconds since the camera was last updated.</param>
+		/// <param name="scrollInput">Scroll/zoom input.</param>
+		/// <param name="lookInputVector">Look input vector.</param>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public void UpdateCamera(float deltaTime, float scrollInput, Vector3 lookInputVector)
+		{
+			CharacterCamera.ApplyInput(deltaTime, scrollInput, lookInputVector);
+		}
+
+		/// <summary>
+		/// Sets the orientation method for the character controller.
+		/// </summary>
+		/// <param name="method">Orientation method to set.</param>
+		[ServerRpc(RunLocally = true, RequireOwnership = true)]
+		public void SetFacing(FacingMode method)
+		{
+			// Server-side enum validation, never trust client-supplied enum
+			// values. A malicious or buggy client could send out-of-range integers that
+			// silently cast to undefined enum members and corrupt the KCC controller.
+			if (!System.Enum.IsDefined(typeof(FacingMode), method))
+			{
+				return;
+			}
+			CharacterController.Facing = method;
+		}
+	}
+}

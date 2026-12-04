@@ -1,0 +1,560 @@
+﻿/*
+    UIGuild.uss
+    Layout for the guild panel. Colours come from FishMMO-Theme.uss.
+
+    Four roster columns — member, rank, race, location. Rank sits beside the
+    name because it is the field a player scans for, and pairing it with the
+    name it belongs to is the whole point of a table; race and location follow
+    because they answer "who is this" and "can I reach them", in that order.
+
+    The panel is taller and wider than the roster alone needed. It now carries a
+    tab strip, a notice band and a filter bar above the list, and a roster that
+    can reach a hundred members: at the old 380px the list itself was down to
+    about six visible rows once those were subtracted.
+*/
+
+/*
+    Anchored explicitly. Each panel is its own UIDocument whose root fills the
+    screen, so a root with a size but no position resolves to the top-left
+    corner. Centred, matching where the uGUI guild window opened.
+*/
+.guild-panel {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    width: 520px;
+    height: 500px;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+/* ── Header ─────────────────────────────────────────────── */
+
+.guild-header {
+    flex-direction: row;
+    align-items: center;
+    height: 44px;
+    padding-left: 10px;
+    padding-right: 8px;
+    flex-shrink: 0;
+}
+
+.guild-header__icon {
+    width: 12px;
+    height: 12px;
+    margin-right: 9px;
+    flex-shrink: 0;
+}
+
+.guild-header__titles {
+    flex-direction: column;
+    justify-content: center;
+    flex-grow: 1;
+    overflow: hidden;
+}
+
+.guild-count {
+    min-width: 26px;
+    height: 16px;
+    padding-left: 6px;
+    padding-right: 6px;
+    flex-shrink: 0;
+}
+
+/* Sizing only — .fish-close-btn carries the colours, border and hover. */
+.guild-close-btn {
+    margin-left: 8px;
+}
+
+/* ── Tabs ───────────────────────────────────────────────── */
+
+.guild-tabs {
+    flex-direction: row;
+    align-items: center;
+    height: 24px;
+    padding-left: 8px;
+    padding-right: 8px;
+    flex-shrink: 0;
+}
+
+.guild-tab {
+    height: 20px;
+    min-width: 70px;
+    margin-right: 4px;
+    flex-shrink: 0;
+}
+
+/*
+    Only one page is in the tree's flow at a time. Both are display: none until
+    the tab handler shows one, so the panel cannot flash both pages stacked on
+    the frame before the first tab is applied.
+*/
+.guild-tab-page {
+    display: none;
+    flex-direction: column;
+    flex-grow: 1;
+    overflow: hidden;
+}
+
+/* ── Notice band ────────────────────────────────────────── */
+
+/*
+    Sits between the tabs and the page so it is visible from both. Hidden from
+    C# when the notice is empty rather than merely collapsed to zero height —
+    an empty band still draws its border and reads as a broken element.
+*/
+.guild-notice-band {
+    flex-direction: row;
+    align-items: center;
+    min-height: 20px;
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    background-color: var(--brand-lo);
+    border-left-color: var(--brand-500);
+    border-left-width: 2px;
+    flex-shrink: 0;
+}
+
+.guild-notice-band__text {
+    color: var(--abyss-100);
+    font-size: 11px;
+    white-space: normal;
+    flex-grow: 1;
+}
+
+/* ── Filter bar ─────────────────────────────────────────── */
+
+/*
+    min-height, so the search field inside can size to its own text. Pinned, the
+    bar becomes a ceiling on the field even after the field stops asking for a
+    fixed height itself.
+
+    stretch, so the field and the two buttons are the same height by construction
+    rather than by three pixel values that have to be kept in agreement. They no
+    longer can be: a text field has to size to its own text or it clips, and what
+    that comes to is UITK's business, not a number this sheet can name. Stretch
+    makes the row the single source of the height and hands the same one to all
+    three. The vertical padding is what keeps them inset from the band's edge, the
+    look the old fixed 20px children had.
+*/
+.guild-filter-bar {
+    flex-direction: row;
+    align-items: stretch;
+    height: 26px;
+    padding: 2px 8px;
+    flex-shrink: 0;
+}
+
+/*
+    min-height, not height. At 20px the field was shorter than the line box an
+    11px font asks for, so the roster search text drew clipped across the top and
+    bottom -- the same fault as the shared input dialog, reached by a different
+    rule. flex-grow is horizontal here and unrelated: the bar is a row.
+*/
+.guild-search {
+    flex-grow: 1;
+    margin-right: 4px;
+}
+
+/*
+    Unity's own vertical padding on the glyph box is what made this field tall.
+    Stretch then handed that height to the whole row, so the band and its buttons
+    grew with it. Trimmed here rather than by shrinking the field, because it was
+    exactly this padding eating the usable height that clipped the text when the
+    field was pinned to 20px -- the row can be a normal 26px again precisely
+    because the glyphs no longer need the extra space.
+*/
+.guild-search > #unity-text-input {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/*
+    Fixed width so the two cycle buttons do not resize as their labels change —
+    a control that moves under the cursor between clicks is a control that gets
+    misclicked. Width only: an exact HEIGHT here is what left the buttons shorter
+    than the search field once the field was allowed to size to its own text, so
+    the height comes from the row's stretch instead.
+*/
+.guild-filter-button {
+    width: 74px;
+    min-height: 20px;
+    margin-left: 3px;
+    flex-shrink: 0;
+}
+
+/* ── Column strip ───────────────────────────────────────── */
+
+.guild-columns {
+    flex-direction: row;
+    align-items: center;
+    height: 18px;
+    padding-left: 12px;
+    padding-right: 10px;
+    background-color: var(--abyss-850);
+    border-bottom-color: var(--abyss-400);
+    border-bottom-width: 1px;
+    flex-shrink: 0;
+}
+
+.guild-column--name     { flex-grow: 1; }
+.guild-column--rank     { width: 70px; }
+.guild-column--race    { width: 90px; }
+.guild-column--location { width: 110px; }
+
+/* ── Body ───────────────────────────────────────────────── */
+
+.guild-scroll {
+    flex-grow: 1;
+}
+
+.guild-member-list {
+    flex-direction: column;
+}
+
+/* One roster row; .fish-row supplies hover and the leading accent rail. */
+.guild-member {
+    flex-direction: row;
+    align-items: center;
+    height: 24px;
+    padding-left: 10px;
+    padding-right: 10px;
+    flex-shrink: 0;
+}
+
+/*
+    The presence dot leads the row. Colour is the fastest read for online state,
+    and the location column beside it carries the same fact in words for anyone
+    who cannot separate the dot colours.
+*/
+.guild-member__dot {
+    margin-right: 6px;
+    flex-shrink: 0;
+}
+
+.guild-member__name {
+    flex-grow: 1;
+    overflow: hidden;
+}
+
+.guild-member__rank {
+    width: 70px;
+    flex-shrink: 0;
+}
+
+.guild-member__race {
+    width: 90px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.guild-member__location {
+    width: 110px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.guild-empty {
+    margin-top: 24px;
+    margin-bottom: 24px;
+}
+
+/* ── Info page ──────────────────────────────────────────── */
+
+.guild-info-scroll {
+    flex-grow: 1;
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+.guild-info-caption {
+    margin-top: 10px;
+    margin-bottom: 3px;
+    flex-shrink: 0;
+}
+
+.guild-info-text {
+    color: var(--abyss-100);
+    font-size: 11px;
+    white-space: normal;
+    min-height: 30px;
+    margin-bottom: 4px;
+    padding-left: 6px;
+    padding-right: 6px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    background-color: var(--abyss-850);
+    border-left-color: var(--abyss-400);
+    border-left-width: 1px;
+}
+
+.guild-info-action {
+    height: 22px;
+    align-self: flex-start;
+    padding-left: 10px;
+    padding-right: 10px;
+    margin-bottom: 6px;
+    flex-shrink: 0;
+}
+
+/* ── Log page ───────────────────────────────────────────── */
+
+.guild-log-scroll {
+    flex-grow: 1;
+}
+
+.guild-log-list {
+    flex-direction: column;
+}
+
+/*
+    Two lines per entry — the sentence and the time beneath it — rather than
+    one row with a time column. Entry text varies enormously in length, and a
+    fixed time column would either clip the long ones or waste the width of the
+    panel on the short ones.
+*/
+.guild-log-entry {
+    flex-direction: column;
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    flex-shrink: 0;
+}
+
+.guild-log-entry__text {
+    color: var(--abyss-100);
+    font-size: 11px;
+    white-space: normal;
+}
+
+.guild-log-entry__time {
+    color: var(--abyss-300);
+    font-size: 9px;
+}
+
+.guild-log-empty {
+    margin-top: 24px;
+    margin-bottom: 24px;
+}
+
+/* ── Ranks page ─────────────────────────────────────────── */
+
+.guild-ranks-scroll {
+    flex-grow: 1;
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+.guild-rank-list {
+    flex-direction: column;
+}
+
+/*
+    One card per rank rather than one table row: a rank carries fourteen
+    permission toggles, and a table wide enough for them would not fit the
+    panel. The card reuses the info-page surface treatment.
+*/
+.guild-rank {
+    flex-direction: column;
+    margin-top: 6px;
+    padding-left: 8px;
+    padding-right: 8px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    background-color: var(--abyss-850);
+    border-left-color: var(--abyss-400);
+    border-left-width: 1px;
+    flex-shrink: 0;
+}
+
+.guild-rank__header {
+    flex-direction: row;
+    align-items: center;
+    min-height: 20px;
+    transition: background-color 0.08s ease;
+}
+
+/*
+    The header folds its rank open and shut, so it is a control and has to read as one.
+
+    It used to say so with `cursor: link`, which is an editor-only keyword: a runtime panel
+    can only set the cursor from a texture, so the keyword warned from UIElementsRuntimeUtility
+    and the EventSystem on every frame the pointer rested here and changed nothing. Hover is
+    the same signal through a mechanism that works at runtime, and it matches the vocabulary
+    `.fish-row:hover` and `.fish-attr-row:hover` already use. See FishMMO-Theme.uss,
+    "NO CURSOR RULES".
+*/
+.guild-rank__header:hover {
+    background-color: var(--abyss-700);
+}
+
+.guild-rank__name {
+    color: var(--text-bright);
+    font-size: 12px;
+    -unity-font-style: bold;
+    flex-grow: 1;
+    overflow: hidden;
+}
+
+.guild-rank__order {
+    color: var(--abyss-300);
+    font-size: 10px;
+    margin-right: 8px;
+    flex-shrink: 0;
+}
+
+.guild-rank__action {
+    height: 18px;
+    font-size: 10px;
+    padding-left: 8px;
+    padding-right: 8px;
+    margin-left: 4px;
+    flex-shrink: 0;
+}
+
+/*
+    Two-column wrap. Fourteen toggles in one column would make every rank card
+    taller than the page; three columns would clip the longer labels.
+*/
+/*
+    Collapsed by default. A rank carries eleven toggles and a guild carries several
+    ranks, so every permission in the guild was on screen at once and the list of
+    ranks -- the thing the page is for -- was buried under it. The header stays,
+    the permissions fold away behind it.
+*/
+.guild-rank__permissions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.guild-rank__permissions--collapsed {
+    display: none;
+}
+
+/*
+    The affordance. A rotated caret rather than two glyphs, so the open and closed
+    states are the same element and cannot disagree about which rank is expanded.
+*/
+.guild-rank__caret {
+    width: 14px;
+    font-size: 10px;
+    color: var(--abyss-200);
+    -unity-text-align: middle-center;
+    flex-shrink: 0;
+}
+
+.guild-rank__toggle {
+    width: 50%;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.guild-rank__toggle > .unity-toggle__input > Label {
+    font-size: 10px;
+}
+
+.guild-ranks-empty {
+    margin-top: 24px;
+    margin-bottom: 24px;
+}
+
+.guild-ranks-bar {
+    flex-direction: row;
+    align-items: center;
+    height: 28px;
+    padding-left: 8px;
+    padding-right: 8px;
+    flex-shrink: 0;
+}
+
+.guild-ranks-add {
+    height: 20px;
+    padding-left: 10px;
+    padding-right: 10px;
+    flex-shrink: 0;
+}
+
+/* ── Hover card ─────────────────────────────────────────── */
+
+/*
+    Absolutely positioned and pointer-transparent. Positioned from C# against
+    the row it describes; leaving it in the flow would push the roster sideways
+    every time the pointer crossed a row.
+*/
+.guild-hover-card {
+    position: absolute;
+    display: none;
+    width: 190px;
+    padding-left: 8px;
+    padding-right: 8px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    background-color: var(--scrim-80);
+    border-left-color: var(--brand-border);
+    border-right-color: var(--brand-border);
+    border-top-color: var(--brand-border);
+    border-bottom-color: var(--brand-border);
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    flex-direction: column;
+}
+
+.guild-hover-card__name {
+    color: var(--text-bright);
+    font-size: 12px;
+    -unity-font-style: bold;
+    margin-bottom: 3px;
+    white-space: normal;
+}
+
+.guild-hover-card__line {
+    color: var(--abyss-200);
+    font-size: 10px;
+    white-space: normal;
+}
+
+/* ── Footer ─────────────────────────────────────────────── */
+
+.guild-footer {
+    flex-direction: row;
+    align-items: center;
+    height: 36px;
+    padding-left: 8px;
+    padding-right: 8px;
+    flex-shrink: 0;
+}
+
+.guild-action {
+    flex-grow: 1;
+    height: 24px;
+    margin-left: 3px;
+    margin-right: 3px;
+}
+
+/* Shared caption sizing; the --name/--rank/--race/--location modifiers set the widths. */
+.guild-column {
+    flex-shrink: 0;
+}
+
+/*
+    A stacked title + subtitle needs its two line boxes pinned. Unity gives a
+    Label a generous intrinsic height, so an unconstrained pair measures taller
+    than the header that contains it — the subtitle then overflows into
+    whatever sits below the header, which is exactly what it did.
+*/
+.guild-header__titles > .fish-panel__title {
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.guild-header__titles > .fish-panel__subtitle {
+    height: 12px;
+    flex-shrink: 0;
+}

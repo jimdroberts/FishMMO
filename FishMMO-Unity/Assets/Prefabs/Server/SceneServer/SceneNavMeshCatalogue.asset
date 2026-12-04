@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f985c150d9bd4d658dc8492ee47640e1, type: 3}
+  m_Name: SceneNavMeshCatalogue
+  m_EditorClassIdentifier: FishMMO.Server::FishMMO.Server.Implementation.World.SceneServer.Navigation.SceneNavMeshCatalogue
+  Entries:
+  - SceneName: Belron 1
+    DataReference:
+      m_AssetGUID: 2d2e99e66683ef7c69d80dd5f004dec6
+      m_SubObjectName: ' NavMesh'
+      m_SubObjectType: UnityEngine.AI.NavMeshData, UnityEngine.AIModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 1
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+  - SceneName: Dungeon
+    DataReference:
+      m_AssetGUID: c43b6eb487815084ca437ada41086fa4
+      m_SubObjectName: 
+      m_SubObjectType: 
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 0
+    Position: {x: -256, y: -35, z: -256}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+  - SceneName: Galris 1
+    DataReference:
+      m_AssetGUID: 37b79cefd7bee57f3b0ad533ca570851
+      m_SubObjectName: ' NavMesh'
+      m_SubObjectType: UnityEngine.AI.NavMeshData, UnityEngine.AIModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 1
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+  - SceneName: Ithaewyn 1
+    DataReference:
+      m_AssetGUID: f97399325986d3f1bb73fd8884745c66
+      m_SubObjectName: ' NavMesh'
+      m_SubObjectType: UnityEngine.AI.NavMeshData, UnityEngine.AIModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 1
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+  - SceneName: Moron 1
+    DataReference:
+      m_AssetGUID: 83b7302d3becafc62b241ba674ce663d
+      m_SubObjectName: ' NavMesh'
+      m_SubObjectType: UnityEngine.AI.NavMeshData, UnityEngine.AIModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 1
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+  - SceneName: Moron 2
+    DataReference:
+      m_AssetGUID: 7d05afec765a37c51a30bb8b8c501b38
+      m_SubObjectName: ' NavMesh'
+      m_SubObjectType: UnityEngine.AI.NavMeshData, UnityEngine.AIModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 1
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+  - SceneName: Moron 3
+    DataReference:
+      m_AssetGUID: 517e0f903b1298e60bc29ac228329c07
+      m_SubObjectName: ' NavMesh'
+      m_SubObjectType: UnityEngine.AI.NavMeshData, UnityEngine.AIModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 1
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}

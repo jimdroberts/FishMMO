@@ -1,0 +1,28 @@
+{
+    "name": "FishMMO.AbilityContent.Editor",
+    "rootNamespace": "FishMMO.AbilityContent",
+    "references": [
+        "FishMMO.Shared",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor",
+        "Unity.ResourceManager",
+        "FishMMO.Shared.Tools.Editor",
+        "FishMMO.Abilities",
+        "FishMMO.Combat",
+        "FishMMO.Core",
+        "FishMMO.Commerce",
+        "FishMMO.Buffs",
+        "FishMMO.NPCs"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

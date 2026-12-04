@@ -1,0 +1,291 @@
+/*
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    UIBank.uss
+    Bank Panel  —  Structure & Layout only
+    Unity UIToolkit  (Unity 6.x LTS)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    Sizing, spacing, flex directions and positioning for the
+    bank panel. NO colors or fonts here — those live in
+    FishMMO-Theme.uss.
+
+    LOAD ORDER in UXML (required):
+        <ui:Style src="FishMMO-Theme.uss" />
+        <ui:Style src="UIBank.uss" />
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+*/
+
+/* ═══════════════════════════════════════════════════════════
+   PANEL ROOT
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    Anchored explicitly. Each panel is its own UIDocument whose root fills the screen, so a
+    root with a size but no position resolves to the top-left corner — with the uGUI layer
+    gone, every one of these panels stacked there on top of each other. Dragging overwrites
+    left/top, which is why position is absolute here.
+
+    The character sheet, the bank and the bag can be open at the same time — the bank opens the
+    bag itself — and they are siblings in ONE UI Toolkit panel, ordered by UIDocument.sortingOrder.
+    A click on a socket that another window covers is delivered to that window instead, so the
+    three are tiled across the panel's width rather than stacked in the corners they used to
+    share. Issue #268: with the sheet against the right edge, the bag and the bank covered eight
+    of its ten equipment sockets, so a bank item dragged onto a socket landed in the bag, moved
+    there, and locked the slot it landed in.
+
+        character sheet     12 ..  532      left: 1%,  520 wide
+        bank               552 ..  882      left: 46%, 330 wide
+        bag                908 .. 1188      right: 1%, 280 wide
+
+    Panel space is always exactly 1200 units wide (PanelSettings matches width), so these
+    percentages are a fixed horizontal arrangement at every aspect ratio. Any move here has to
+    be matched in the other two stylesheets; WindowOverlapTests fails if the three stop being
+    disjoint, or if any of them leaves the panel.
+*/
+.bank-panel {
+    position: absolute;
+    left: 46%; top: 50%; translate: 0 -50%;
+    width: 330px;
+    height: 360px;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   HEADER
+   ═══════════════════════════════════════════════════════════ */
+
+.bank-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    padding-left: 12px;
+    padding-right: 12px;
+    flex-shrink: 0;
+}
+
+.bank-header__left {
+    flex-direction: row;
+    align-items: center;
+    flex: 1;
+}
+
+.bank-header__icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    margin-right: 8px;
+}
+
+.bank-header__title {
+    flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   BODY : scrollable wrapping slot grid
+   ═══════════════════════════════════════════════════════════ */
+
+/* padding-right 0, not 10: six 50-unit slots filled the 300-unit grid exactly, and device-pixel
+   snapping at a fractional pixels-per-point wrapped the sixth. Six slots need (6 + 1) px of slack,
+   10.9 units at 0.64 px/pt; this gives 12. See .inv-scroll in UIInventory.uss for the measurement. */
+.bank-scroll {
+    flex: 1;
+    padding: 10px;
+    padding-right: 0;
+}
+
+.bank-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: flex-start;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   BANK SLOT
+   ═══════════════════════════════════════════════════════════ */
+
+/* Matches .inv-slot — the bank and inventory grids are read side by side. */
+.bank-slot {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    position: relative;
+    margin: 3px;
+    align-items: center;
+    justify-content: center;
+}
+
+.bank-slot__icon {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    right: 4px;
+    bottom: 4px;
+}
+
+.bank-slot__amount {
+    position: absolute;
+    bottom: 2px;
+    right: 2px;
+    padding-left: 2px;
+    padding-right: 2px;
+}
+
+.bank-slot__lock {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/*
+    Waiting on the server, as opposed to locked by the container.
+    Both mean "this slot is busy", so they share one overlay element and differ only in
+    colour: a container lock is a refusal (danger tint, inherited from .fish-slot__lock),
+    an in-flight request is just a wait. The override is a neutral scrim rather than a
+    second danger tint so the player can tell a pending click from a rejected one.
+*/
+.bank-slot__lock--pending {
+    background-color: var(--scrim-60);
+    border-color: var(--brand-border);
+    border-width: 1px;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   UTILITY
+   ═══════════════════════════════════════════════════════════ */
+
+.bank-hidden {
+    display: none;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   HEADER TITLES
+   ═══════════════════════════════════════════════════════════ */
+
+.bank-header__titles {
+    flex-direction: column;
+    justify-content: center;
+    flex-grow: 1;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   FOOTER : capacity readout
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    One readout, so the row is a single item. It was built as used / bar / free
+    and the two counts and the bar have all moved to the header, where the
+    capacity they describe actually belongs.
+*/
+.bank-footer {
+    flex-direction: row;
+    align-items: center;
+    height: 26px;
+    padding-left: 10px;
+    padding-right: 10px;
+    flex-shrink: 0;
+}
+
+/*
+    The character's currency, drawn as the same chip the equipment panel uses for
+    HP / MP / STM so the two panels read alike. The name and value are filled in
+    from the attribute template configured on the panel.
+*/
+.bank-currency {
+    flex-direction: row;
+    align-items: center;
+}
+
+/* Currency is gold everywhere else it appears; it should be gold here too. */
+.bank-currency__dot {
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    margin-right: 4px;
+    background-color: var(--gold);
+}
+
+/* Same spacing as .eq-chip__label, so the two panels' chips line up when read together. */
+.bank-currency__name {
+    margin-right: 3px;
+}
+
+/* The one departure from the equipment chip: currency is gold wherever else it is drawn. */
+.bank-currency__value {
+    color: var(--gold);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   HEADER : capacity bar
+   ═══════════════════════════════════════════════════════════ */
+
+/*
+    Sits under the title where the plain count used to be, and is drawn the way
+    the resource bars are: track from the theme, fill driven from C# as a
+    percentage, count centred over both.
+
+    The height is pinned because the header gives it a fixed 44px to live in —
+    the title's 15px line plus this is what that header has to carry, and a bar
+    that measured itself would take its height from the label inside it.
+*/
+.bank-capacity {
+    height: 12px;
+    width: 100%;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+/* Grows left-to-right; width is set from C#. */
+.bank-capacity__fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-radius: 2px;
+}
+
+/*
+    The count, centred on the bar rather than beside it. Colour, weight and the text shadow come
+    from .fish-bar__label in the theme, the same way the target and pet frames do it; only the
+    fill and the size override are here.
+*/
+.bank-capacity__label {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    font-size: 9px;
+}
+
+/*
+    A stacked title + bar needs the title's line box pinned. Unity gives a Label
+    a generous intrinsic height, so an unconstrained pair measures taller than
+    the header that contains it and overflows into whatever sits below.
+*/
+.bank-header__titles > .fish-panel__title {
+    height: 15px;
+    flex-shrink: 0;
+}
+
+/* Modules' links (the house vault's door): pushed to the footer's far end; each gone entirely while it has nothing to offer. */
+.bank-module-links {
+    margin-left: auto;
+    flex-direction: row;
+    flex-shrink: 0;
+}
+
+.bank-module-link {
+    height: 20px;
+    min-width: 92px;
+    flex-shrink: 0;
+}
+
+.bank-module-link--hidden {
+    display: none;
+}

@@ -1,0 +1,58 @@
+/* Toast notifications.
+ *
+ * The root spans the screen and ignores picking so nothing here can eat a click meant for the
+ * world beneath it — a message that steals input is worse than no message.
+ */
+
+.toast-root {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+/* Sits above the chat panel and below the party frames — the only gap in the left column wide
+ * enough for a stack that grows. All three panels are anchored by their bottom edges, so the
+ * gap between them is the same at every aspect ratio and none of these numbers is a percentage:
+ * .chat-panel's top edge is 354 up (bottom: 132px and 222 tall — the log grows downward as the
+ * bottom-centre block claims more room, never upward), .party-panel ends at bottom: 368px. 360
+ * is the offset that clears both — the stack's bottom edge lands at y315 on a 675-unit panel and
+ * y440 on an 800-unit one, 6px under the chat log's top edge and 8px under the party frame's, in
+ * both cases.
+ *
+ * Anchored by its BOTTOM edge, so the stack grows upward as toasts arrive: the newest sits
+ * closest to the chat log and older ones drift away from the eye, which is the direction chat
+ * itself reads. */
+.toast-stack {
+    position: absolute;
+    left: 24px;
+    bottom: 360px;
+    width: 420px;
+    align-items: flex-start;
+}
+
+.toast {
+    margin-bottom: 6px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    padding-left: 14px;
+    padding-right: 14px;
+    border-left-width: 3px;
+    border-top-left-radius: 2px;
+    border-bottom-left-radius: 2px;
+    background-color: rgba(12, 14, 18, 0.88);
+    color: rgb(228, 232, 236);
+    font-size: 14px;
+    -unity-text-align: middle-left;
+    white-space: normal;
+    /* Matches the chat panel's width, so the two read as one column rather than two. */
+    max-width: 420px;
+}
+
+/* Severity is carried by the left rule only. The plate stays the same weight for every kind, so a
+ * warning does not shout louder than the thing the player is trying to look at. */
+.toast-info    { border-left-color: rgb(90, 150, 200); }
+.toast-success { border-left-color: rgb(110, 190, 130); }
+.toast-warning { border-left-color: rgb(220, 170, 70); }
+.toast-error   { border-left-color: rgb(210, 100, 90); }

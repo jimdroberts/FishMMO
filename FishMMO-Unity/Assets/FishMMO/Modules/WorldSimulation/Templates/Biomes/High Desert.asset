@@ -1,0 +1,4842 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b10de7e3a4c14e1f8a9d5c2b6f7e8a01, type: 3}
+  m_Name: High Desert
+  m_EditorClassIdentifier: 
+  DisplayName: High Desert
+  Description: "High altitude desert \u2014 cold nights, hot days, sparse sage, wind-carved
+    rock"
+  BiomeColorId: {r: 0.8, g: 0.7, b: 0.5, a: 1}
+  GizmoColor: {r: 0.9, g: 0.8, b: 0.6, a: 1}
+  ElevationTier: 5
+  MinHeight: 0.6
+  MaxHeight: 0.75
+  MinTemperature: -1
+  MaxTemperature: 1
+  MinHumidity: -1
+  MaxHumidity: -0.45
+  MinWarmestSeason: 0
+  MaxWarmestSeason: 1
+  SelectionWeight: 1
+  Atmosphere: 12
+  RequiresLiquidWater: 0
+  Requires: 0
+  ClimateVariants: []
+  Naming:
+    Phonology:
+      Onsets:
+      - Zan
+      - Kha
+      - Sha
+      - Raz
+      - Dha
+      - Tar
+      - Bre
+      - Win
+      - Gri
+      - Sto
+      - Dri
+      - Sal
+      - Bri
+      - Kel
+      - Hol
+      Nuclei:
+      - a
+      - i
+      - u
+      - ar
+      - ai
+      - or
+      - ur
+      Codas:
+      - dust
+      - wind
+      - stone
+      - mesa
+      - sage
+      - dry
+      - flat
+      - ridge
+      - sand
+      - scrub
+      Middles:
+      - al
+      - ar
+      - an
+      - or
+      - er
+      SyllMin: 2
+      SyllMax: 3
+      DungeonSuffixes:
+      - Pit
+      - Cave
+      - Hollow
+      - Crack
+      - Shaft
+      - Tunnel
+      - Den
+      - Crevice
+      - Burrow
+      - Lair
+      - Chamber
+      - Passage
+      - Gallery
+      - Grotto
+      - Mine
+      - Alcove
+      - Pocket
+      - Foundation
+      - Shelter
+      - Overhang
+      - Spring-cave
+      - Cistern
+      DungeonPrefixes:
+      - The Wind-carved
+      - The Sun-scorched
+      - The High
+      - The Dry
+      - The Ancient
+      - The Exposed
+      - The Dust-filled
+      - The Lonely
+      - The Stark
+      - The Cold-night
+      - The Arid
+      - The Sage-scented
+      - The Juniper-studded
+      - The Alkali
+      - The Elevation
+      - The Frost-and-sun
+      - The Rattlesnake
+      - The Wide-sky
+      - The Mesa-top
+      - The Erosion-carved
+      POISuffixes:
+      - Mesa
+      - Dry-lake
+      - Sage-flat
+      - Dust-devil
+      - Wind-arch
+      - Sun-stone
+      - Alkali-flat
+      - Desert-spring
+      - Juniper-stand
+      - Pinyon-grove
+      - Dry-wash
+      - Salt-pan
+      - Petroglyph-rock
+      - Erosion-pillar
+      - Night-sky-point
+      - Cold-spring
+      - Lizard-rock
+      - Raptor-cliff
+      - Drought-crack
+      - Canyon-rim
+      Adjectives:
+      - Wind-carved
+      - Sun-scorched
+      - High
+      - Dry
+      - Exposed
+      - Dust-filled
+      - Lonely
+      - Stark
+      - Cold-night
+      - Arid
+      - Sage-scented
+      - Juniper-studded
+      - Alkali
+      - Elevation-swept
+      - Frost-and-sun
+      - Wide-sky
+      - Mesa-top
+      - Erosion-carved
+      - Rugged
+      - Austere
+      - Mineral-rich
+      - Vast
+      POITypeWords:
+      - Key: camp
+        Values:
+        - Caravan Camp
+        - Tent-camp
+        - Oasis Camp
+        - Nomad Camp
+        - Dune Camp
+        - Well Camp
+        - High Camp
+        - Base Camp
+        - Climbers' Camp
+        - Ridge Camp
+      - Key: cave
+        Values:
+        - Rock Shelter
+        - Sand Cave
+        - Wind Cave
+        - Dune Hollow
+        - Canyon Cave
+        - Sun Cave
+        - Cave
+        - Cavern
+        - Rift
+        - Delving
+      - Key: clearing
+        Values:
+        - Flat
+        - Pan
+        - Hardpan
+        - Reg
+        - Gravel Plain
+        - Stony Flat
+      - Key: crypt
+        Values:
+        - Tomb
+        - Pyramid
+        - Sepulchre
+        - Necropolis
+        - Rock Tomb
+        - Sun Tomb
+      - Key: graveyard
+        Values:
+        - Sand Graves
+        - Cairn-field
+        - Tomb-field
+        - Necropolis
+        - Bone Sands
+        - Dune Graves
+      - Key: keep
+        Values:
+        - Crag Keep
+        - Hold
+        - Eyrie
+        - Rock Keep
+        - Mountain Hold
+        - Peak Fort
+      - Key: mine
+        Values:
+        - Delving
+        - Deep Mine
+        - Adit
+        - Shaft
+        - Diggings
+        - Lode
+      - Key: monastery
+        Values:
+        - High Monastery
+        - Cliff Abbey
+        - Peak Monastery
+        - Mountain Priory
+        - Rock Abbey
+        - Sky Cloister
+      - Key: monument
+        Values:
+        - Sun Pillar
+        - Sand Colossus
+        - Waystone
+        - Sun Stone
+        - Desert Colossus
+        - Stele
+      - Key: nest
+        Values:
+        - Eyrie
+        - Aerie
+        - Crag Nest
+        - Cliff Roost
+        - High Nest
+        - Roost
+      - Key: oasis
+        Values:
+        - Oasis
+        - Palms
+        - Wells
+        - Green
+        - Date Grove
+        - Spring-garden
+      - Key: pass
+        Values:
+        - Pass
+        - Col
+        - Saddle
+        - Notch
+        - Gap
+        - Gate
+      - Key: peak
+        Values:
+        - Peak
+        - Crag
+        - Horn
+        - Pike
+        - Spire
+        - Tor
+      - Key: ruins
+        Values:
+        - Sand-buried Ruins
+        - Dune Ruins
+        - Tell
+        - Buried City
+        - Sand Ruins
+        - Old Walls
+      - Key: shrine
+        Values:
+        - Summit Cairn
+        - Peak Shrine
+        - Prayer Cairn
+        - High Altar
+        - Stone Shrine
+        - Sky Altar
+      - Key: spring
+        Values:
+        - Oasis
+        - Wells
+        - Water-hole
+        - Cistern
+        - Soak
+        - Seep
+        - Spring
+        - Well
+        - Rock-spring
+        - Spout
+      - Key: statue
+        Values:
+        - Colossus
+        - Sand Idol
+        - Sun Statue
+        - Sphinx
+        - Effigy
+        - Guardian
+      - Key: tradingpost
+        Values:
+        - Bazaar
+        - Souk
+        - Caravan Market
+        - Trade-wells
+        - Market
+        - Exchange
+      - Key: valley
+        Values:
+        - Wadi
+        - Canyon
+        - Draw
+        - Arroyo
+        - Gulch
+        - Basin
+      - Key: waystation
+        Values:
+        - Caravanserai
+        - Waterstop
+        - Well-house
+        - Khan
+        - Rest-house
+        - Cistern Inn
+      Description: "High altitude desert \u2014 cold nights, hot days, sparse sage,
+        wind-carved rock"
+  LooseGround: {fileID: 11400000, guid: 43aa1a985dafd6fb3934b9a2f349ba62, type: 2}
+  Emits: {fileID: 0}
+  EmissionRate: 0
+  geothermal:
+    Geyser: 0.25
+    HotSpring: 0.4
+    Fumarole: 0.35
+    MudPot: 0
+    Jet: 0
+    SulphurPool: 0
+    Rate: 0
+    FumeTint: {r: 0, g: 0, b: 0, a: 0}
+  vents:
+    Layout: 0
+    Timing: 0
+    MaxPlumes: 0
+  burnRegime: 0
+  TerrainProcess: {fileID: 11400000, guid: 71fd23fd5807a4862b6fbe3830ec6168, type: 2}
+  landforms: []
+  lookClass: 5
+  rareLookA: 0
+  rareLookB: 0
+  grassTypes:
+  - Prefab: {fileID: 7563390540779345421, guid: 2a892a1baf484ac1a85cf0535e66932b,
+      type: 3}
+    Density: 0.85
+    Stiffness: 1.6
+    Width: 0.9
+    ClumpPull: 0.3
+    Bend: 0.3
+    HeightScale: 1
+    Tall: 0
+    Wade: 0
+    Sprinkle: 0
+    Head: 0
+    HeadSize: 0.035
+    HeadShare: 1
+    BluntTip: 0
+    Rigid: 0
+    AfterBurn: 0
+    RootColour: {r: 0, g: 0, b: 0, a: 0}
+    TipColour: {r: 0, g: 0, b: 0, a: 0}
+    ColoursOverMesh: 0
+    HeadColours:
+    - {r: 0.36, g: 0.25, b: 0.14, a: 1}
+    HeadColoursOverMesh: 0
+    GroundTint: 0.85
+  - Prefab: {fileID: 8436797977941929269, guid: 158e51185d0117c6e4d329caab33d2d3,
+      type: 3}
+    Density: 0.8
+    Stiffness: 0.8
+    Width: 0.6
+    ClumpPull: 0.4
+    Bend: 0.55
+    HeightScale: 1
+    Tall: 0
+    Wade: 0
+    Sprinkle: 0
+    Head: 3
+    HeadSize: 0.22
+    HeadShare: 0.25
+    BluntTip: 0
+    Rigid: 0
+    AfterBurn: 0
+    RootColour: {r: 0.5411765, g: 0.5411765, b: 0.3529412, a: 1}
+    TipColour: {r: 0.78431374, g: 0.76862746, b: 0.6039216, a: 1}
+    ColoursOverMesh: 0
+    HeadColours:
+    - {r: 0.8627451, g: 0.84705883, b: 0.7529412, a: 1}
+    HeadColoursOverMesh: 0
+    GroundTint: 0.85
+  mainTextureLayer:
+    terrainLayer: {fileID: 8574412962073106934, guid: 1d10f337581c5f444da1242bbcbcae76,
+      type: 2}
+    albedoTexture: {fileID: 2800000, guid: 308cee79997a13645aef863746d0aa99, type: 3}
+    normalTexture: {fileID: 0}
+    maskTexture: {fileID: 0}
+    metallic: 0
+    smoothness: 0
+    tileSize: {x: 15, y: 15}
+    blendMode: 0
+    blendNoiseScale: 64
+    blendNoiseOffsetX: -154.8866
+    blendNoiseOffsetY: -34.651154
+    blendSharpness: 2
+    useHeightConstraint: 0
+    heightRange:
+      min: 0
+      max: 1
+    heightFalloff: 0.05
+    useSlopeConstraint: 0
+    slopeRange:
+      min: 0
+      max: 90
+    slopeFalloff: 5
+    groundMakeup:
+      Set: 1
+      Living: 0
+      Lichen: 0
+      Mineral: 1
+    useClimateBand: 0
+    temperatureRange: {x: -1, y: 1}
+    temperatureFalloff: 0.1
+    humidityRange: {x: -1, y: 1}
+    humidityFalloff: 0.1
+    airBand: 0
+    worldBand:
+      requires: 0
+      forbids: 0
+    underground: 0
+    useHeatBand: 0
+    heatRange: {x: 0, y: 1}
+    heatFalloff: 0.1
+    landformBand:
+      On: 0
+      Part: 0
+      Kind: 
+      Outside: 0
+    useSeaDepthBand: 0
+    seaDepthRange: {x: -11000, y: 11000}
+    seaDepthFalloff: 1
+    seaDepthInTides: 0
+    useLavaBand: 0
+    lavaRange: {x: -11000, y: 11000}
+    lavaFalloff: 1
+    glow:
+      Mode: 0
+      Kelvin: 0
+      Strength: 0
+      CellMetres: 0
+      PeriodSeconds: 0
+    facingBand:
+      On: 0
+      Toward: 0
+      HalfWidth: 0
+      Falloff: 0
+      MinSlope: 0
+    fallLineStretch: 0
+    siteBand:
+      On: 0
+      Kinds: 
+      Metres: 0
+    clock:
+      Kind: 0
+      From: 0
+      To: 0
+      Falloff: 0
+      Floor: 0
+    ways:
+      path: {fileID: 0}
+      road: {fileID: 0}
+      cobbles: {fileID: 0}
+    prefabSpawnRules:
+    - stableGuid: 7d1f66ac88e84ea8bc25607315a8e249
+      enableSpawning: 1
+      ruleName: ShrubDry
+      prefabs:
+      - {fileID: 5490566398229171667, guid: 1780296eb2b255779b267ea4bd8fd4ac, type: 3}
+      spawnChannel: 0
+      detailRenderMode: 1
+      detailPlacement: 0
+      carpetCoverage: 0.85
+      carpetClumpMetres: 16
+      carpetClumpFloor: 0.45
+      carpetWeightRamp: 0.25
+      densityPer100m2: 6
+      maxPerChunk: 0
+      minSpacing: 0
+      minTextureWeight: 0.45
+      spawnProbabilityMultiplier: 1
+      useHeightConstraint: 0
+      heightRange:
+        min: 0
+        max: 1
+      heightFalloff: 0.05
+      useSlopeConstraint: 1
+      slopeRange:
+        min: 0
+        max: 40
+      slopeFalloff: 5
+      useNonUniformScaling: 0
+      uniformScaleRange: {x: 0.8, y: 1.25}
+      widthScaleRange: {x: 0.85, y: 1.15}
+      heightScaleRange: {x: 0.85, y: 1.25}
+      scaleSkew: 1
+      yRotationRange: {x: 0, y: 360}
+      alignToTerrainNormal: 0
+      seedOffset: 19752
+      clusterMetres: 5
+      clusterSize: 6
+      clusterSpacing: 4
+      clusterBackground: 0.25
+      clusterScaleBias: 0.5
+      forestMetres: 0
+      forestCover: 0.6
+      forestEdge: 0.3
+      forestOpen: 0.05
+      forestMix: 0.5
+      forestScaleBias: 0.3
+      sinkRange: {x: 0.03, y: 0.06}
+      sinkSlopeFactor: 0
+      depthRange: {x: 0, y: 0}
+      waters: 0
+      currentRange: {x: 0, y: 0}
+      useClimateBand: 0
+      temperatureRange: {x: -1, y: 1}
+      temperatureFalloff: 0.1
+      humidityRange: {x: -1, y: 1}
+      humidityFalloff: 0.1
+      worldGate:
+        air: 0
+        requires: 0
+        useTemperature: 0
+        temperatureRange: {x: 0, y: 0}
+      useHeatBand: 0
+      heatRange: {x: 0, y: 1}
+      heatFalloff: 0.1
+      landformBand:
+        On: 0
+        Part: 0
+        Kind: 
+        Outside: 0
+      talusGrading: 0
+      scatterMode:
+        Facing: 0
+        FacingOffset: 0
+        FacingSpread: 0
+        Lean: 0
+        LeanDegrees: 0
+        Anchor: 0
+        AnchorMetres: 0
+        AnchorFloor: 0
+        AnchorNames: 
+        Pattern: 0
+        PatternMetres: 0
+        PatternShare: 0
+        SizePower: 0
+      facingBand:
+        On: 0
+        Toward: 0
+        HalfWidth: 0
+        Falloff: 0
+        MinSlope: 0
+      specFingerprint: a4ed9dbf3b0b1cf0
+      detailNoiseSpread: 1.2
+      detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
+      detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
+      detailInstancesPerSpawn: 160
+    - stableGuid: 5b2a90b2bf4e4130a6cd3e31e8d4f840
+      enableSpawning: 1
+      ruleName: GrassTuft
+      prefabs:
+      - {fileID: 7563390540779345421, guid: 2a892a1baf484ac1a85cf0535e66932b, type: 3}
+      spawnChannel: 0
+      detailRenderMode: 1
+      detailPlacement: 1
+      carpetCoverage: 0.38729835
+      carpetClumpMetres: 12
+      carpetClumpFloor: 0.28555444
+      carpetWeightRamp: 0.3
+      densityPer100m2: 6
+      maxPerChunk: 0
+      minSpacing: 0
+      minTextureWeight: 0.25
+      spawnProbabilityMultiplier: 1
+      useHeightConstraint: 0
+      heightRange:
+        min: 0
+        max: 1
+      heightFalloff: 0.05
+      useSlopeConstraint: 1
+      slopeRange:
+        min: 0
+        max: 35
+      slopeFalloff: 5
+      useNonUniformScaling: 0
+      uniformScaleRange: {x: 0.8, y: 1.25}
+      widthScaleRange: {x: 0.85, y: 1.15}
+      heightScaleRange: {x: 0.85, y: 1.25}
+      scaleSkew: 1
+      yRotationRange: {x: 0, y: 360}
+      alignToTerrainNormal: 1
+      seedOffset: 25175
+      clusterMetres: 0
+      clusterSize: 0
+      clusterSpacing: 4
+      clusterBackground: 0.2
+      clusterScaleBias: 0.5
+      forestMetres: 0
+      forestCover: 0.6
+      forestEdge: 0.3
+      forestOpen: 0.05
+      forestMix: 0.5
+      forestScaleBias: 0.3
+      sinkRange: {x: 0.02, y: 0.05}
+      sinkSlopeFactor: 0
+      depthRange: {x: 0, y: 0}
+      waters: 0
+      currentRange: {x: 0, y: 0}
+      useClimateBand: 0
+      temperatureRange: {x: -1, y: 1}
+      temperatureFalloff: 0.1
+      humidityRange: {x: -1, y: 1}
+      humidityFalloff: 0.1
+      worldGate:
+        air: 0
+        requires: 0
+        useTemperature: 0
+        temperatureRange: {x: 0, y: 0}
+      useHeatBand: 0
+      heatRange: {x: 0, y: 1}
+      heatFalloff: 0.1
+      landformBand:
+        On: 0
+        Part: 0
+        Kind: 
+        Outside: 0
+      talusGrading: 0
+      scatterMode:
+        Facing: 0
+        FacingOffset: 0
+        FacingSpread: 0
+        Lean: 0
+        LeanDegrees: 0
+        Anchor: 0
+        AnchorMetres: 0
+        AnchorFloor: 0
+        AnchorNames: 
+        Pattern: 0
+        PatternMetres: 0
+        PatternShare: 0
+        SizePower: 0
+      facingBand:
+        On: 0
+        Toward: 0
+        HalfWidth: 0
+        Falloff: 0
+        MinSlope: 0
+      specFingerprint: f2caa2dd0b8d5fd0
+      detailNoiseSpread: 0.4
+      detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
+      detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
+      detailInstancesPerSpawn: 255
+    - stableGuid: f138bb5b5ef040faa60856e7695475bb
+      enableSpawning: 1
+      ruleName: 'Bush: Sagebrush'
+      prefabs:
+      - {fileID: 5145286578330568516, guid: 8db616c532e812b9ee288dfdf5e9b2db, type: 3}
+      spawnChannel: 0
+      detailRenderMode: 1
+      detailPlacement: 0
+      carpetCoverage: 0.85
+      carpetClumpMetres: 16
+      carpetClumpFloor: 0.45
+      carpetWeightRamp: 0.25
+      densityPer100m2: 2
+      maxPerChunk: 0
+      minSpacing: 0.9
+      minTextureWeight: 0.45
+      spawnProbabilityMultiplier: 1
+      useHeightConstraint: 0
+      heightRange:
+        min: 0
+        max: 1
+      heightFalloff: 0.05
+      useSlopeConstraint: 1
+      slopeRange:
+        min: 0
+        max: 35
+      slopeFalloff: 5
+      useNonUniformScaling: 1
+      uniformScaleRange: {x: 0.85, y: 1.2}
+      widthScaleRange: {x: 0.8, y: 1.2}
+      heightScaleRange: {x: 0.8, y: 1.2}
+      scaleSkew: 1
+      yRotationRange: {x: 0, y: 360}
+      alignToTerrainNormal: 0
+      seedOffset: 4485
+      clusterMetres: 6
+      clusterSize: 5
+      clusterSpacing: 4
+      clusterBackground: 0.25
+      clusterScaleBias: 0.4
+      forestMetres: 0
+      forestCover: 0.6
+      forestEdge: 0.3
+      forestOpen: 0.05
+      forestMix: 0.5
+      forestScaleBias: 0.3
+      sinkRange: {x: 0.04, y: 0.1}
+      sinkSlopeFactor: 0.3
+      depthRange: {x: 0, y: 0}
+      waters: 0
+      currentRange: {x: 0, y: 0}
+      useClimateBand: 0
+      temperatureRange: {x: -1, y: 1}
+      temperatureFalloff: 0.1
+      humidityRange: {x: -1, y: 1}
+      humidityFalloff: 0.1
+      worldGate:
+        air: 0
+        requires: 0
+        useTemperature: 0
+        temperatureRange: {x: 0, y: 0}
+      useHeatBand: 0
+      heatRange: {x: 0, y: 1}
+      heatFalloff: 0.1
+      landformBand:
+        On: 0
+        Part: 0
+        Kind: 
+        Outside: 0
+      talusGrading: 0
+      scatterMode:
+        Facing: 0
+        FacingOffset: 0
+        FacingSpread: 0
+        Lean: 0
+        LeanDegrees: 0
+        Anchor: 0
+        AnchorMetres: 0
+        AnchorFloor: 0
+        AnchorNames: 
+        Pattern: 0
+        PatternMetres: 0
+        PatternShare: 0
+        SizePower: 0
+      facingBand:
+        On: 0
+        Toward: 0
+        HalfWidth: 0
+        Falloff: 0
+        MinSlope: 0
+      specFingerprint: cc5b675cc9ba52fc
+      detailNoiseSpread: 1.5
+      detailHealthyColor: {r: 0.92, g: 0.97, b: 0.92, a: 1}
+      detailDryColor: {r: 0.8, g: 0.76, b: 0.58, a: 1}
+      detailInstancesPerSpawn: 64
+    - stableGuid: d5b54bef10114edeaf5be0ab5e6234a5
+      enableSpawning: 1
+      ruleName: 'Bush: Juniper'
+      prefabs:
+      - {fileID: 8386573957111930591, guid: 57e36d138056a6e1f9cf96217841ecea, type: 3}
+      spawnChannel: 0
+      detailRenderMode: 1
+      detailPlacement: 0
+      carpetCoverage: 0.85
+      carpetClumpMetres: 16
+      carpetClumpFloor: 0.45
+      carpetWeightRamp: 0.25
+      densityPer100m2: 0.05
+      maxPerChunk: 0
+      minSpacing: 0.7
+      minTextureWeight: 0.45
+      spawnProbabilityMultiplier: 1
+      useHeightConstraint: 0
+      heightRange:
+        min: 0
+        max: 1
+      heightFalloff: 0.05
+      useSlopeConstraint: 1
+      slopeRange:
+        min: 0
+        max: 35
+      slopeFalloff: 5
+      useNonUniformScaling: 1
+      uniformScaleRange: {x: 0.85, y: 1.2}
+      widthScaleRange: {x: 0.64000005, y: 0.96000004}
+      heightScaleRange: {x: 0.64000005, y: 0.96000004}
+      scaleSkew: 1
+      yRotationRange: {x: 0, y: 360}
+      alignToTerrainNormal: 0
+      seedOffset: 38195
+      clusterMetres: 6
+      clusterSize: 5
+      clusterSpacing: 4
+      clusterBackground: 0.25
+      clusterScaleBias: 0.4
+      forestMetres: 0
+      forestCover: 0.6
+      forestEdge: 0.3
+      forestOpen: 0.05
+      forestMix: 0.5
+      forestScaleBias: 0.3
+      sinkRange: {x: 0.04, y: 0.1}
+      sinkSlopeFactor: 0.3
+      depthRange: {x: 0, y: 0}
+      waters: 0
+      currentRange: {x: 0, y: 0}
+      useClimateBand: 0
+      temperatureRange: {x: -1, y: 1}
+      temperatureFalloff: 0.1
+      humidityRange: {x: -1, y: 1}
+      humidityFalloff: 0.1
+      worldGate:
+        air: 0
+        requires: 0
+        useTemperature: 0
+        temperatureRange: {x: 0, y: 0}
+      useHeatBand: 0
+      heatRange: {x: 0, y: 1}
+      heatFalloff: 0.1
+      landformBand:
+        On: 0
+        Part: 0
+        Kind: 
+        Outside: 0
+      talusGrading: 0
+      scatterMode:
+        Facing: 0
+        FacingOffset: 0
+        FacingSpread: 0
+        Lean: 0
+        LeanDegrees: 0
+        Anchor: 0
+        AnchorMetres: 0
+        AnchorFloor: 0
+        AnchorNames: 
+        Pattern: 0
+        PatternMetres: 0
+        PatternShare: 0
+        SizePower: 0
+      facingBand:
+        On: 0
+        Toward: 0
+        HalfWidth: 0
+        Falloff: 0
+        MinSlope: 0
+      specFingerprint: 5e82d3d145bd9ca6
+      detailNoiseSpread: 1.5
+      detailHealthyColor: {r: 0.92, g: 0.97, b: 0.92, a: 1}
+      detailDryColor: {r: 0.8, g: 0.76, b: 0.58, a: 1}
+      detailInstancesPerSpawn: 64
+    - stableGuid: eef42894617a4d5998f91b52df1e2aad
+      enableSpawning: 1
+      ruleName: 'Trees: Pinyon'
+      prefabs:
+      - {fileID: 8529573363500479218, guid: 6eba800335ce5477b1cb7042b77f5731, type: 3}
+      spawnChannel: 1
+      detailRenderMode: 1
+      detailPlacement: 0
+      carpetCoverage: 0.85
+      carpetClumpMetres: 16
+      carpetClumpFloor: 0.45
+      carpetWeightRamp: 0.25
+      densityPer100m2: 0.396
+      maxPerChunk: 20000
+      minSpacing: 4.4
+      minTextureWeight: 0.5
+      spawnProbabilityMultiplier: 1
+      useHeightConstraint: 0
+      heightRange:
+        min: 0
+        max: 1
+      heightFalloff: 0.05
+      useSlopeConstraint: 1
+      slopeRange:
+        min: 0
+        max: 30
+      slopeFalloff: 5
+      useNonUniformScaling: 1
+      uniformScaleRange: {x: 0.85, y: 1.2}
+      widthScaleRange: {x: 0.85, y: 1.15}
+      heightScaleRange: {x: 0.8, y: 1.2}
+      scaleSkew: 1
+      yRotationRange: {x: 0, y: 360}
+      alignToTerrainNormal: 0
+      seedOffset: 42801
+      clusterMetres: 0
+      clusterSize: 0
+      clusterSpacing: 4
+      clusterBackground: 0.2
+      clusterScaleBias: 0.5
+      forestMetres: 520
+      forestCover: 0.15
+      forestEdge: 0.3
+      forestOpen: 0.064
+      forestMix: 0.5
+      forestScaleBias: 0.3
+      sinkRange: {x: 0.05, y: 0.15}
+      sinkSlopeFactor: 0.3
+      depthRange: {x: 0, y: 0}
+      waters: 0
+      currentRange: {x: 0, y: 0}
+      useClimateBand: 1
+      temperatureRange: {x: 0.05, y: 0.65}
+      temperatureFalloff: 0.1
+      humidityRange: {x: -1, y: 1}
+      humidityFalloff: 0.1
+      worldGate:
+        air: 0
+        requires: 0
+        useTemperature: 0
+        temperatureRange: {x: 0, y: 0}
+      useHeatBand: 0
+      heatRange: {x: 0, y: 1}
+      heatFalloff: 0.1
+      landformBand:
+        On: 0
+        Part: 0
+        Kind: 
+        Outside: 0
+      talusGrading: 0
+      scatterMode:
+        Facing: 0
+        FacingOffset: 0
+        FacingSpread: 0
+        Lean: 0
+        LeanDegrees: 0
+        Anchor: 0
+        AnchorMetres: 0
+        AnchorFloor: 0
+        AnchorNames: 
+        Pattern: 0
+        PatternMetres: 0
+        PatternShare: 0
+        SizePower: 0
+      facingBand:
+        On: 0
+        Toward: 0
+        HalfWidth: 0
+        Falloff: 0
+        MinSlope: 0
+      specFingerprint: 1071a57165d39d4d
+      detailNoiseSpread: 0.4
+      detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
+      detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
+      detailInstancesPerSpawn: 255
+    - stableGuid: 36f2426bfe764fbbacf250aba34d1ed2
+      enableSpawning: 1
+      ruleName: 'Bush: Rabbitbrush'
+      prefabs:
+      - {fileID: 6160186020519694399, guid: 12743ffbb9221470464de0b7e7d0c5b2, type: 3}
+      spawnChannel: 0
+      detailRenderMode: 1
+      detailPlacement: 0
+      carpetCoverage: 0.85
+      carpetClumpMetres: 16
+      carpetClumpFloor: 0.45
+      carpetWeightRamp: 0.25
+      densityPer100m2: 1
+      maxPerChunk: 0
+      minSpacing: 0.7
+      minTextureWeight: 0.45
+      spawnProbabilityMultiplier: 1
+      useHeightConstraint: 0
+      heightRange:
+        min: 0
+        max: 1
+      heightFalloff: 0.05
+      useSlopeConstraint: 1
+      slopeRange:
+        min: 0
+        max: 35
+      slopeFalloff: 5
+      useNonUniformScaling: 1
+      uniformScaleRange: {x: 0.85, y: 1.2}
+      widthScaleRange: {x: 0.8, y: 1.2}
+      heightScaleRange: {x: 0.8, y: 1.2}
+      scaleSkew: 1
+      yRotationRange: {x: 0, y: 360}
+      alignToTerrainNormal: 0
+      seedOffset: 38911
+      clusterMetres: 6
+      clusterSize: 5
+      clusterSpacing: 4
+      clusterBackground: 0.25
+      clusterScaleBias: 0.4
+      forestMetres: 0
+      forestCover: 0.6
+      forestEdge: 0.3
+      forestOpen: 0.05
+      forestMix: 0.5
+      forestScaleBias: 0.3
+      sinkRange: {x: 0.04, y: 0.1}
+      sinkSlopeFactor: 0.3
+      depthRange: {x: 0, y: 0}
+      waters: 0
+      currentRange: {x: 0, y: 0}
+      useClimateBand: 0
+      temperatureRange: {x: -1, y: 1}
+      temperatureFalloff: 0.1
+      humidityRange: {x: -1, y: 1}
+      humidityFalloff: 0.1
+      worldGate:
+        air: 0
+        requires: 0
+        useTemperature: 0
+        temperatureRange: {x: 0, y: 0}
+      useHeatBand: 0
+      heatRange: {x: 0, y: 1}
+      heatFalloff: 0.1
+      landformBand:
+        On: 0
+        Part: 0
+        Kind: 
+        Outside: 0
+      talusGrading: 0
+      scatterMode:
+        Facing: 0
+        FacingOffset: 0
+        FacingSpread: 0
+        Lean: 0
+        LeanDegrees: 0
+        Anchor: 0
+        AnchorMetres: 0
+        AnchorFloor: 0
+        AnchorNames: 
+        Pattern: 0
+        PatternMetres: 0
+        PatternShare: 0
+        SizePower: 0
+      facingBand:
+        On: 0
+        Toward: 0
+        HalfWidth: 0
+        Falloff: 0
+        MinSlope: 0
+      specFingerprint: 9773ecbba89e2824
+      detailNoiseSpread: 1.5
+      detailHealthyColor: {r: 0.92, g: 0.97, b: 0.92, a: 1}
+      detailDryColor: {r: 0.8, g: 0.76, b: 0.58, a: 1}
+      detailInstancesPerSpawn: 64
+    - stableGuid: eee1d6e8131042acb6780b5fe40f796f
+      enableSpawning: 1
+      ruleName: GrassFeather
+      prefabs:
+      - {fileID: 8436797977941929269, guid: 158e51185d0117c6e4d329caab33d2d3, type: 3}
+      spawnChannel: 0
+      detailRenderMode: 1
+      detailPlacement: 1
+      carpetCoverage: 0.5
+      carpetClumpMetres: 18
+      carpetClumpFloor: 0.325
+      carpetWeightRamp: 0.3
+      densityPer100m2: 10
+      maxPerChunk: 0
+      minSpacing: 0
+      minTextureWeight: 0.25
+      spawnProbabilityMultiplier: 1
+      useHeightConstraint: 0
+      heightRange:
+        min: 0
+        max: 1
+      heightFalloff: 0.05
+      useSlopeConstraint: 1
+      slopeRange:
+        min: 0
+        max: 35
+      slopeFalloff: 5
+      useNonUniformScaling: 0
+      uniformScaleRange: {x: 0.8, y: 1.25}
+      widthScaleRange: {x: 0.85, y: 1.15}
+      heightScaleRange: {x: 0.85, y: 1.25}
+      scaleSkew: 1
+      yRotationRange: {x: 0, y: 360}
+      alignToTerrainNormal: 1
+      seedOffset: 43520
+      clusterMetres: 0
+      clusterSize: 0
+      clusterSpacing: 4
+      clusterBackground: 0.2
+      clusterScaleBias: 0.5
+      forestMetres: 0
+      forestCover: 0.6
+      forestEdge: 0.3
+      forestOpen: 0.05
+      forestMix: 0.5
+      forestScaleBias: 0.3
+      sinkRange: {x: 0.02, y: 0.04}
+      sinkSlopeFactor: 0
+      depthRange: {x: 0, y: 0}
+      waters: 0
+      currentRange: {x: 0, y: 0}
+      useClimateBand: 0
+      temperatureRange: {x: -1, y: 1}
+      temperatureFalloff: 0.1
+      humidityRange: {x: -1, y: 1}
+      humidityFalloff: 0.1
+      worldGate:
+        air: 0
+        requires: 0
+        useTemperature: 0
+        temperatureRange: {x: 0, y: 0}
+      useHeatBand: 0
+      heatRange: {x: 0, y: 1}
+      heatFalloff: 0.1
+      landformBand:
+        On: 0
+        Part: 0
+        Kind: 
+        Outside: 0
+      talusGrading: 0
+      scatterMode:
+        Facing: 0
+        FacingOffset: 0
+        FacingSpread: 0
+        Lean: 0
+        LeanDegrees: 0
+        Anchor: 0
+        AnchorMetres: 0
+        AnchorFloor: 0
+        AnchorNames: 
+        Pattern: 0
+        PatternMetres: 0
+        PatternShare: 0
+        SizePower: 0
+      facingBand:
+        On: 0
+        Toward: 0
+        HalfWidth: 0
+        Falloff: 0
+        MinSlope: 0
+      specFingerprint: 4a65bfe6a649cf1c
+      detailNoiseSpread: 0.4
+      detailHealthyColor: {r: 1, g: 0.97, b: 0.9, a: 1}
+      detailDryColor: {r: 0.85, g: 0.78, b: 0.62, a: 1}
+      detailInstancesPerSpawn: 255
+    - stableGuid: abe7adb6c6974744a394cb3ca9c43c95
+      enableSpawning: 1
+      ruleName: RosetteYucca
+      prefabs:
+      - {fileID: 6134496592073102736, guid: 82f032f772aff8655f4d8ef80c44886d, type: 3}
+      spawnChannel: 0
+      detailRenderMode: 1
+      detailPlacement: 0
+      carpetCoverage: 0.85
+      carpetClumpMetres: 16
+      carpetClumpFloor: 0.45
+      carpetWeightRamp: 0.25
+      densityPer100m2: 0.5
+      maxPerChunk: 0
+      minSpacing: 0
+      minTextureWeight: 0.45
+      spawnProbabilityMultiplier: 1
+      useHeightConstraint: 0
+      heightRange:
+        min: 0
+        max: 1
+      heightFalloff: 0.05
+      useSlopeConstraint: 1
+      slopeRange:
+        min: 0
+        max: 40
+      slopeFalloff: 5
+      useNonUniformScaling: 0
+      uniformScaleRange: {x: 0.8, y: 1.25}
+      widthScaleRange: {x: 0.85, y: 1.15}
+      heightScaleRange: {x: 0.85, y: 1.25}
+      scaleSkew: 1
+      yRotationRange: {x: 0, y: 360}
+      alignToTerrainNormal: 0
+      seedOffset: 41956
+      clusterMetres: 6
+      clusterSize: 4
+      clusterSpacing: 4
+      clusterBackground: 0.25
+      clusterScaleBias: 0.5
+      forestMetres: 0
+      forestCover: 0.6
+      forestEdge: 0.3
+      forestOpen: 0.05
+      forestMix: 0.5
+      forestScaleBias: 0.3
+      sinkRange: {x: 0.03, y: 0.06}
+      sinkSlopeFactor: 0
+      depthRange: {x: 0, y: 0}
+      waters: 0
+      currentRange: {x: 0, y: 0}
+      useClimateBand: 1
+      temperatureRange: {x: 0.25, y: 1}
+      temperatureFalloff: 0.1
+      humidityRange: {x: -1, y: 1}
+      humidityFalloff: 0.1
+      worldGate:
+        air: 0
+        requires: 0
+        useTemperature: 0
+        temperatureRange: {x: 0, y: 0}
+      useHeatBand: 0
+      heatRange: {x: 0, y: 1}
+      heatFalloff: 0.1
+      landformBand:
+        On: 0
+        Part: 0
+        Kind: 
+        Outside: 0
+      talusGrading: 0
+      scatterMode:
+        Facing: 0
+        FacingOffset: 0
+        FacingSpread: 0
+        Lean: 0
+        LeanDegrees: 0
+        Anchor: 0
+        AnchorMetres: 0
+        AnchorFloor: 0
+        AnchorNames: 
+        Pattern: 0
+        PatternMetres: 0
+        PatternShare: 0
+        SizePower: 0
+      facingBand:
+        On: 0
+        Toward: 0
+        HalfWidth: 0
+        Falloff: 0
+        MinSlope: 0
+      specFingerprint: fb7e90438f4e0279
+      detailNoiseSpread: 1.2
+      detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
+      detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
+      detailInstancesPerSpawn: 160
+  detailTextureLayers:
+  - terrainLayer: {fileID: 8574412962073106934, guid: 681250d76f3d5f0051f9560a9508f439,
+      type: 2}
+    albedoTexture: {fileID: 0}
+    normalTexture: {fileID: 0}
+    maskTexture: {fileID: 0}
+    metallic: 0
+    smoothness: 0
+    tileSize: {x: 15, y: 15}
+    blendMode: 0
+    blendNoiseScale: 64
+    blendNoiseOffsetX: 0
+    blendNoiseOffsetY: 0
+    blendSharpness: 2
+    useHeightConstraint: 0
+    heightRange:
+      min: 0
+      max: 1
+    heightFalloff: 0.05
+    useSlopeConstraint: 0
+    slopeRange:
+      min: 0
+      max: 90
+    slopeFalloff: 5
+    groundMakeup:
+      Set: 1
+      Living: 0
+      Lichen: 0
+      Mineral: 1
+    useClimateBand: 0
+    temperatureRange: {x: -1, y: 1}
+    temperatureFalloff: 0.1
+    humidityRange: {x: -1, y: 1}
+    humidityFalloff: 0.1
+    airBand: 0
+    worldBand:
+      requires: 0
+      forbids: 0
+    underground: 0
+    useHeatBand: 0
+    heatRange: {x: 0, y: 1}
+    heatFalloff: 0.1
+    landformBand:
+      On: 0
+      Part: 0
+      Kind: 
+      Outside: 0
+    useSeaDepthBand: 0
+    seaDepthRange: {x: -11000, y: 11000}
+    seaDepthFalloff: 1
+    seaDepthInTides: 0
+    useLavaBand: 0
+    lavaRange: {x: -11000, y: 11000}
+    lavaFalloff: 1
+    glow:
+      Mode: 0
+      Kelvin: 0
+      Strength: 0
+      CellMetres: 0
+      PeriodSeconds: 0
+    facingBand:
+      On: 0
+      Toward: 0
+      HalfWidth: 0
+      Falloff: 0
+      MinSlope: 0
+    fallLineStretch: 0
+    siteBand:
+      On: 0
+      Kinds: 
+      Metres: 0
+    clock:
+      Kind: 0
+      From: 0
+      To: 0
+      Falloff: 0
+      Floor: 0
+    ways:
+      path: {fileID: 0}
+      road: {fileID: 0}
+      cobbles: {fileID: 0}
+    prefabSpawnRules:
+    - stableGuid: bec030b94ab04e0fadfe3804ec90a3c4
+      enableSpawning: 1
+      ruleName: CushionSpiny
+      prefabs:
+      - {fileID: 8092667968124798097, guid: 16f33b2588640f3a4030d8743178880d, type: 3}
+      spawnChannel: 0
+      detailRenderMode: 1
+      detailPlacement: 0
+      carpetCoverage: 0.85
+      carpetClumpMetres: 16
+      carpetClumpFloor: 0.45
+      carpetWeightRamp: 0.25
+      densityPer100m2: 1.5
+      maxPerChunk: 0
+      minSpacing: 0
+      minTextureWeight: 0.45
+      spawnProbabilityMultiplier: 1
+      useHeightConstraint: 0
+      heightRange:
+        min: 0
+        max: 1
+      heightFalloff: 0.05
+      useSlopeConstraint: 1
+      slopeRange:
+        min: 0
+        max: 40
+      slopeFalloff: 5
+      useNonUniformScaling: 0
+      uniformScaleRange: {x: 0.8, y: 1.25}
+      widthScaleRange: {x: 0.85, y: 1.15}
+      heightScaleRange: {x: 0.85, y: 1.25}
+      scaleSkew: 1
+      yRotationRange: {x: 0, y: 360}
+      alignToTerrainNormal: 0
+      seedOffset: 2859
+      clusterMetres: 6
+      clusterSize: 5
+      clusterSpacing: 4
+      clusterBackground: 0.25
+      clusterScaleBias: 0.5
+      forestMetres: 0
+      forestCover: 0.6
+      forestEdge: 0.3
+      forestOpen: 0.05
+      forestMix: 0.5
+      forestScaleBias: 0.3
+      sinkRange: {x: 0.02, y: 0.04}
+      sinkSlopeFactor: 0
+      depthRange: {x: 0, y: 0}
+      waters: 0
+      currentRange: {x: 0, y: 0}
+      useClimateBand: 0
+      temperatureRange: {x: -1, y: 1}
+      temperatureFalloff: 0.1
+      humidityRange: {x: -1, y: 1}
+      humidityFalloff: 0.1
+      worldGate:
+        air: 0
+        requires: 0
+        useTemperature: 0
+        temperatureRange: {x: 0, y: 0}
+      useHeatBand: 0
+      heatRange: {x: 0, y: 1}
+      heatFalloff: 0.1
+      landformBand:
+        On: 0
+        Part: 0
+        Kind: 
+        Outside: 0
+      talusGrading: 0
+      scatterMode:
+        Facing: 0
+        FacingOffset: 0
+        FacingSpread: 0
+        Lean: 0
+        LeanDegrees: 0
+        Anchor: 0
+        AnchorMetres: 0
+        AnchorFloor: 0
+        AnchorNames: 
+        Pattern: 0
+        PatternMetres: 0
+        PatternShare: 0
+        SizePower: 0
+      facingBand:
+        On: 0
+        Toward: 0
+        HalfWidth: 0
+        Falloff: 0
+        MinSlope: 0
+      specFingerprint: f7256b55d4b0b057
+      detailNoiseSpread: 1.2
+      detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
+      detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
+      detailInstancesPerSpawn: 160
+  - terrainLayer: {fileID: 8574412962073106934, guid: 278cce3def35369c0b8ce0279d00e172,
+      type: 2}
+    albedoTexture: {fileID: 0}
+    normalTexture: {fileID: 0}
+    maskTexture: {fileID: 0}
+    metallic: 0
+    smoothness: 0
+    tileSize: {x: 15, y: 15}
+    blendMode: 0
+    blendNoiseScale: 48
+    blendNoiseOffsetX: 0
+    blendNoiseOffsetY: 0
+    blendSharpness: 3
+    useHeightConstraint: 0
+    heightRange:
+      min: 0
+      max: 1
+    heightFalloff: 0.05
+    useSlopeConstraint: 1
+    slopeRange:
+      min: 20
+      max: 90
+    slopeFalloff: 5
+    groundMakeup:
+      Set: 1
+      Living: 0
+      Lichen: 0
+      Mineral: 1
+    useClimateBand: 0
+    temperatureRange: {x: -1, y: 1}
+    temperatureFalloff: 0.1
+    humidityRange: {x: -1, y: 1}
+    humidityFalloff: 0.1
+    airBand: 0
+    worldBand:
+      requires: 0
+      forbids: 0
+    underground: 0
+    useHeatBand: 0
+    heatRange: {x: 0, y: 1}
+    heatFalloff: 0.1
+    landformBand:
+      On: 0
+      Part: 0
+      Kind: 
+      Outside: 0
+    useSeaDepthBand: 0
+    seaDepthRange: {x: -11000, y: 11000}
+    seaDepthFalloff: 1
+    seaDepthInTides: 0
+    useLavaBand: 0
+    lavaRange: {x: -11000, y: 11000}
+    lavaFalloff: 1
+    glow:
+      Mode: 0
+      Kelvin: 0
+      Strength: 0
+      CellMetres: 0
+      PeriodSeconds: 0
+    facingBand:
+      On: 0
+      Toward: 0
+      HalfWidth: 0
+      Falloff: 0
+      MinSlope: 0
+    fallLineStretch: 0
+    siteBand:
+      On: 0
+      Kinds: 
+      Metres: 0
+    clock:
+      Kind: 0
+      From: 0
+      To: 0
+      Falloff: 0
+      Floor: 0
+    ways:
+      path: {fileID: 0}
+      road: {fileID: 0}
+      cobbles: {fileID: 0}
+    prefabSpawnRules:
+    - stableGuid: b0485ee807954088b00a6ee32ac19f94
+      enableSpawning: 1
+      ruleName: Boulders
+      prefabs:
+      - {fileID: 5138814022513917458, guid: ef7add5a8fbd55099f81ccd6b5b75599, type: 3}
+      - {fileID: 5022760611787231857, guid: 465a80330e07fde1ba55ca3c67ff2696, type: 3}
+      - {fileID: 6872075154151577264, guid: 7e681c1777be805533ab67f8cda89adf, type: 3}
+      spawnChannel: 1
+      detailRenderMode: 1
+      detailPlacement: 0
+      carpetCoverage: 0.85
+      carpetClumpMetres: 16
+      carpetClumpFloor: 0.45
+      carpetWeightRamp: 0.25
+      densityPer100m2: 0.1
+      maxPerChunk: 5000
+      minSpacing: 3.5
+      minTextureWeight: 0.4
+      spawnProbabilityMultiplier: 1
+      useHeightConstraint: 0
+      heightRange:
+        min: 0
+        max: 1
+      heightFalloff: 0.05
+      useSlopeConstraint: 1
+      slopeRange:
+        min: 0
+        max: 50
+      slopeFalloff: 5
+      useNonUniformScaling: 0
+      uniformScaleRange: {x: 0.36, y: 4.16}
+      widthScaleRange: {x: 0.51000005, y: 2.9899998}
+      heightScaleRange: {x: 0.51000005, y: 3.25}
+      scaleSkew: 1.8
+      yRotationRange: {x: 0, y: 360}
+      alignToTerrainNormal: 1
+      seedOffset: 24413
+      clusterMetres: 8
+      clusterSize: 5
+      clusterSpacing: 4
+      clusterBackground: 0.25
+      clusterScaleBias: 0.6
+      forestMetres: 0
+      forestCover: 0.6
+      forestEdge: 0.3
+      forestOpen: 0.05
+      forestMix: 0.5
+      forestScaleBias: 0.3
+      sinkRange: {x: 0, y: 0.05}
+      sinkSlopeFactor: 0.5
+      depthRange: {x: 0, y: 0}
+      waters: 0
+      currentRange: {x: 0, y: 0}
+      useClimateBand: 0
+      temperatureRange: {x: -1, y: 1}
+      temperatureFalloff: 0.1
+      humidityRange: {x: -1, y: 1}
+      humidityFalloff: 0.1
+      worldGate:
+        air: 0
+        requires: 0
+        useTemperature: 0
+        temperatureRange: {x: 0, y: 0}
+      useHeatBand: 0
+      heatRange: {x: 0, y: 1}
+      heatFalloff: 0.1
+      landformBand:
+        On: 0
+        Part: 0
+        Kind: 
+        Outside: 0
+      talusGrading: 0
+      scatterMode:
+        Facing: 0
+        FacingOffset: 0
+        FacingSpread: 0
+        Lean: 0
+        LeanDegrees: 0
+        Anchor: 0
+        AnchorMetres: 0
+        AnchorFloor: 0
+        AnchorNames: 
+        Pattern: 0
+        PatternMetres: 0
+        PatternShare: 0
+        SizePower: 0
+      facingBand:
+        On: 0
+        Toward: 0
+        HalfWidth: 0
+        Falloff: 0
+        MinSlope: 0
+      specFingerprint: 8bb112d348c37d00
+      detailNoiseSpread: 0.4
+      detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
+      detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
+      detailInstancesPerSpawn: 255
+    - stableGuid: 59a71c7abd714edba932b0ca1ad61b4e
+      enableSpawning: 1
+      ruleName: 'Formations: Sandstone pedestals'
+      prefabs:
+      - {fileID: 7964439776304130737, guid: 63053e6c7cfd887d2c5900f3a217004c, type: 3}
+      - {fileID: 6352097381263505977, guid: dd6a57897bb2590f33d8dc5d1cb7bcee, type: 3}
+      - {fileID: 5873366454223433302, guid: 556746aacd31f723d5231bf8d1bbdb2e, type: 3}
+      - {fileID: 8735990751423189811, guid: 543af50fed8650a4b3adfef66df44d42, type: 3}
+      - {fileID: 5205717808050984819, guid: 54a4a39a3d184b3dddffccf60e2bfd90, type: 3}
+      - {fileID: 6440878351771966053, guid: c0ec303953298452e246f7b2f9f1c951, type: 3}
+      - {fileID: 5995973939334816028, guid: 36fcd330f435ee9713bf92f7825e4130, type: 3}
+      - {fileID: 4926473773578189448, guid: 940c923948968118eef72a57516bc385, type: 3}
+      spawnChannel: 1
+      detailRenderMode: 1
+      detailPlacement: 0
+      carpetCoverage: 0.85
+      carpetClumpMetres: 16
+      carpetClumpFloor: 0.45
+      carpetWeightRamp: 0.25
+      densityPer100m2: 0.03
+      maxPerChunk: 2000
+      minSpacing: 6
+      minTextureWeight: 0.5
+      spawnProbabilityMultiplier: 1
+      useHeightConstraint: 0
+      heightRange:
+        min: 0
+        max: 1
+      heightFalloff: 0.05
+      useSlopeConstraint: 1
+      slopeRange:
+        min: 0
+        max: 35
+      slopeFalloff: 5
+      useNonUniformScaling: 0
+      uniformScaleRange: {x: 0.48000002, y: 3.25}
+      widthScaleRange: {x: 0.51000005, y: 2.9899998}
+      heightScaleRange: {x: 0.51000005, y: 3.25}
+      scaleSkew: 1.8
+      yRotationRange: {x: 0, y: 360}
+      alignToTerrainNormal: 0
+      seedOffset: 30071
+      clusterMetres: 14
+      clusterSize: 5
+      clusterSpacing: 4
+      clusterBackground: 0.3
+      clusterScaleBias: 0.5
+      forestMetres: 0
+      forestCover: 0.6
+      forestEdge: 0.3
+      forestOpen: 0.05
+      forestMix: 0.5
+      forestScaleBias: 0.3
+      sinkRange: {x: 0, y: 0.05}
+      sinkSlopeFactor: 0.6
+      depthRange: {x: 0, y: 0}
+      waters: 0
+      currentRange: {x: 0, y: 0}
+      useClimateBand: 0
+      temperatureRange: {x: -1, y: 1}
+      temperatureFalloff: 0.1
+      humidityRange: {x: -1, y: 1}
+      humidityFalloff: 0.1
+      worldGate:
+        air: 0
+        requires: 0
+        useTemperature: 0
+        temperatureRange: {x: 0, y: 0}
+      useHeatBand: 0
+      heatRange: {x: 0, y: 1}
+      heatFalloff: 0.1
+      landformBand:
+        On: 0
+        Part: 0
+        Kind: 
+        Outside: 0
+      talusGrading: 0
+      scatterMode:
+        Facing: 0
+        FacingOffset: 0
+        FacingSpread: 0
+        Lean: 0
+        LeanDegrees: 0
+        Anchor: 0
+        AnchorMetres: 0
+        AnchorFloor: 0
+        AnchorNames: 
+        Pattern: 0
+        PatternMetres: 0
+        PatternShare: 0
+        SizePower: 0
+      facingBand:
+        On: 0
+        Toward: 0
+        HalfWidth: 0
+        Falloff: 0
+        MinSlope: 0
+      specFingerprint: 7adc83a03e1c3bb4
+      detailNoiseSpread: 0.4
+      detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
+      detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
+      detailInstancesPerSpawn: 255
+    - stableGuid: d1adde0c6fbc45b8b299786d544434d1
+      enableSpawning: 1
+      ruleName: 'Formations: Sandstone beds'
+      prefabs:
+      - {fileID: 6943898346954578397, guid: 2d0e9c5b1900b51141dd2f7aaf2de811, type: 3}
+      - {fileID: 6110220026438334165, guid: 43f12c48ed5edafc5897984eba77bf88, type: 3}
+      - {fileID: 4760823054829536499, guid: 3e6d862f9e74489f4f19c2b6881a9415, type: 3}
+      - {fileID: 4669743953698142808, guid: 123f9e9f91fed25921ffd0eadc6f77e2, type: 3}
+      - {fileID: 7455980931147950204, guid: 758c5d3fcaec03665d8a228792848420, type: 3}
+      - {fileID: 5164945264590304808, guid: b68edd86da6412f8c3d6c67a4ea1a94f, type: 3}
+      - {fileID: 4884705738473328023, guid: 6d7d49c80e3864917cc1797f701c26b1, type: 3}
+      - {fileID: 9109068663098063623, guid: 093d7d1acaf86f8d0c3daa97ba8cb489, type: 3}
+      spawnChannel: 1
+      detailRenderMode: 1
+      detailPlacement: 0
+      carpetCoverage: 0.85
+      carpetClumpMetres: 16
+      carpetClumpFloor: 0.45
+      carpetWeightRamp: 0.25
+      densityPer100m2: 0.03
+      maxPerChunk: 2000
+      minSpacing: 4
+      minTextureWeight: 0.45
+      spawnProbabilityMultiplier: 1
+      useHeightConstraint: 0
+      heightRange:
+        min: 0
+        max: 1
+      heightFalloff: 0.05
+      useSlopeConstraint: 1
+      slopeRange:
+        min: 0
+        max: 45
+      slopeFalloff: 5
+      useNonUniformScaling: 0
+      uniformScaleRange: {x: 0.45000002, y: 3.3799996}
+      widthScaleRange: {x: 0.51000005, y: 2.9899998}
+      heightScaleRange: {x: 0.51000005, y: 3.25}
+      scaleSkew: 1.8
+      yRotationRange: {x: 0, y: 360}
+      alignToTerrainNormal: 1
+      seedOffset: 7814
+      clusterMetres: 10
+      clusterSize: 4
+      clusterSpacing: 4
+      clusterBackground: 0.25
+      clusterScaleBias: 0.6
+      forestMetres: 0
+      forestCover: 0.6
+      forestEdge: 0.3
+      forestOpen: 0.05
+      forestMix: 0.5
+      forestScaleBias: 0.3
+      sinkRange: {x: 0, y: 0.05}
+      sinkSlopeFactor: 0.5
+      depthRange: {x: 0, y: 0}
+      waters: 0
+      currentRange: {x: 0, y: 0}
+      useClimateBand: 0
+      temperatureRange: {x: -1, y: 1}
+      temperatureFalloff: 0.1
+      humidityRange: {x: -1, y: 1}
+      humidityFalloff: 0.1
+      worldGate:
+        air: 0
+        requires: 0
+        useTemperature: 0
+        temperatureRange: {x: 0, y: 0}
+      useHeatBand: 0
+      heatRange: {x: 0, y: 1}
+      heatFalloff: 0.1
+      landformBand:
+        On: 0
+        Part: 0
+        Kind: 
+        Outside: 0
+      talusGrading: 0
+      scatterMode:
+        Facing: 0
+        FacingOffset: 0
+        FacingSpread: 0
+        Lean: 0
+        LeanDegrees: 0
+        Anchor: 0
+        AnchorMetres: 0
+        AnchorFloor: 0
+        AnchorNames: 
+        Pattern: 0
+        PatternMetres: 0
+        PatternShare: 0
+        SizePower: 0
+      facingBand:
+        On: 0
+        Toward: 0
+        HalfWidth: 0
+        Falloff: 0
+        MinSlope: 0
+      specFingerprint: 3ad065751dddc9a4
+      detailNoiseSpread: 0.4
+      detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
+      detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
+      detailInstancesPerSpawn: 255
+  roadTextureLayer:
+    terrainLayer: {fileID: 8574412962073106934, guid: 78bcb8082d4528987476ae2ed56f46af,
+      type: 2}
+    albedoTexture: {fileID: 0}
+    normalTexture: {fileID: 0}
+    maskTexture: {fileID: 0}
+    metallic: 0
+    smoothness: 0
+    tileSize: {x: 15, y: 15}
+    blendMode: 0
+    blendNoiseScale: 64
+    blendNoiseOffsetX: 451.55453
+    blendNoiseOffsetY: 300.17944
+    blendSharpness: 2
+    useHeightConstraint: 0
+    heightRange:
+      min: 0
+      max: 1
+    heightFalloff: 0.05
+    useSlopeConstraint: 0
+    slopeRange:
+      min: 0
+      max: 90
+    slopeFalloff: 5
+    groundMakeup:
+      Set: 1
+      Living: 0
+      Lichen: 0
+      Mineral: 1
+    useClimateBand: 0
+    temperatureRange: {x: -1, y: 1}
+    temperatureFalloff: 0.1
+    humidityRange: {x: -1, y: 1}
+    humidityFalloff: 0.1
+    airBand: 0
+    worldBand:
+      requires: 0
+      forbids: 0
+    underground: 0
+    useHeatBand: 0
+    heatRange: {x: 0, y: 1}
+    heatFalloff: 0.1
+    landformBand:
+      On: 0
+      Part: 0
+      Kind: 
+      Outside: 0
+    useSeaDepthBand: 0
+    seaDepthRange: {x: -11000, y: 11000}
+    seaDepthFalloff: 1
+    seaDepthInTides: 0
+    useLavaBand: 0
+    lavaRange: {x: -11000, y: 11000}
+    lavaFalloff: 1
+    glow:
+      Mode: 0
+      Kelvin: 0
+      Strength: 0
+      CellMetres: 0
+      PeriodSeconds: 0
+    facingBand:
+      On: 0
+      Toward: 0
+      HalfWidth: 0
+      Falloff: 0
+      MinSlope: 0
+    fallLineStretch: 0
+    siteBand:
+      On: 0
+      Kinds: 
+      Metres: 0
+    clock:
+      Kind: 0
+      From: 0
+      To: 0
+      Falloff: 0
+      Floor: 0
+    ways:
+      path: {fileID: 0}
+      road: {fileID: 0}
+      cobbles: {fileID: 0}
+    prefabSpawnRules: []
+  smallPathTextureLayer:
+    terrainLayer: {fileID: 8574412962073106934, guid: 78bcb8082d4528987476ae2ed56f46af,
+      type: 2}
+    albedoTexture: {fileID: 0}
+    normalTexture: {fileID: 0}
+    maskTexture: {fileID: 0}
+    metallic: 0
+    smoothness: 0
+    tileSize: {x: 15, y: 15}
+    blendMode: 0
+    blendNoiseScale: 64
+    blendNoiseOffsetX: 946.51013
+    blendNoiseOffsetY: 48.21982
+    blendSharpness: 2
+    useHeightConstraint: 0
+    heightRange:
+      min: 0
+      max: 1
+    heightFalloff: 0.05
+    useSlopeConstraint: 0
+    slopeRange:
+      min: 0
+      max: 90
+    slopeFalloff: 5
+    groundMakeup:
+      Set: 1
+      Living: 0
+      Lichen: 0
+      Mineral: 1
+    useClimateBand: 0
+    temperatureRange: {x: -1, y: 1}
+    temperatureFalloff: 0.1
+    humidityRange: {x: -1, y: 1}
+    humidityFalloff: 0.1
+    airBand: 0
+    worldBand:
+      requires: 0
+      forbids: 0
+    underground: 0
+    useHeatBand: 0
+    heatRange: {x: 0, y: 1}
+    heatFalloff: 0.1
+    landformBand:
+      On: 0
+      Part: 0
+      Kind: 
+      Outside: 0
+    useSeaDepthBand: 0
+    seaDepthRange: {x: -11000, y: 11000}
+    seaDepthFalloff: 1
+    seaDepthInTides: 0
+    useLavaBand: 0
+    lavaRange: {x: -11000, y: 11000}
+    lavaFalloff: 1
+    glow:
+      Mode: 0
+      Kelvin: 0
+      Strength: 0
+      CellMetres: 0
+      PeriodSeconds: 0
+    facingBand:
+      On: 0
+      Toward: 0
+      HalfWidth: 0
+      Falloff: 0
+      MinSlope: 0
+    fallLineStretch: 0
+    siteBand:
+      On: 0
+      Kinds: 
+      Metres: 0
+    clock:
+      Kind: 0
+      From: 0
+      To: 0
+      Falloff: 0
+      Floor: 0
+    ways:
+      path: {fileID: 0}
+      road: {fileID: 0}
+      cobbles: {fileID: 0}
+    prefabSpawnRules: []
+  cobbleTextureLayer:
+    terrainLayer: {fileID: 8574412962073106934, guid: 9374fa5aef4de793cecfa0bd63c0510a,
+      type: 2}
+    albedoTexture: {fileID: 0}
+    normalTexture: {fileID: 0}
+    maskTexture: {fileID: 0}
+    metallic: 0
+    smoothness: 0
+    tileSize: {x: 15, y: 15}
+    blendMode: 0
+    blendNoiseScale: 64
+    blendNoiseOffsetX: 0
+    blendNoiseOffsetY: 0
+    blendSharpness: 2
+    useHeightConstraint: 0
+    heightRange:
+      min: 0
+      max: 1
+    heightFalloff: 0.05
+    useSlopeConstraint: 0
+    slopeRange:
+      min: 0
+      max: 90
+    slopeFalloff: 5
+    groundMakeup:
+      Set: 1
+      Living: 0
+      Lichen: 0
+      Mineral: 1
+    useClimateBand: 0
+    temperatureRange: {x: -1, y: 1}
+    temperatureFalloff: 0.1
+    humidityRange: {x: -1, y: 1}
+    humidityFalloff: 0.1
+    airBand: 0
+    worldBand:
+      requires: 0
+      forbids: 0
+    underground: 0
+    useHeatBand: 0
+    heatRange: {x: 0, y: 1}
+    heatFalloff: 0.1
+    landformBand:
+      On: 0
+      Part: 0
+      Kind: 
+      Outside: 0
+    useSeaDepthBand: 0
+    seaDepthRange: {x: -11000, y: 11000}
+    seaDepthFalloff: 1
+    seaDepthInTides: 0
+    useLavaBand: 0
+    lavaRange: {x: -11000, y: 11000}
+    lavaFalloff: 1
+    glow:
+      Mode: 0
+      Kelvin: 0
+      Strength: 0
+      CellMetres: 0
+      PeriodSeconds: 0
+    facingBand:
+      On: 0
+      Toward: 0
+      HalfWidth: 0
+      Falloff: 0
+      MinSlope: 0
+    fallLineStretch: 0
+    siteBand:
+      On: 0
+      Kinds: 
+      Metres: 0
+    clock:
+      Kind: 0
+      From: 0
+      To: 0
+      Falloff: 0
+      Floor: 0
+    ways:
+      path: {fileID: 0}
+      road: {fileID: 0}
+      cobbles: {fileID: 0}
+    prefabSpawnRules: []
+  cliffTextureLayers:
+  - terrainLayer: {fileID: 8574412962073106934, guid: 278cce3def35369c0b8ce0279d00e172,
+      type: 2}
+    albedoTexture: {fileID: 0}
+    normalTexture: {fileID: 0}
+    maskTexture: {fileID: 0}
+    metallic: 0
+    smoothness: 0
+    tileSize: {x: 15, y: 15}
+    blendMode: 0
+    blendNoiseScale: 64
+    blendNoiseOffsetX: 0
+    blendNoiseOffsetY: 0
+    blendSharpness: 2
+    useHeightConstraint: 0
+    heightRange:
+      min: 0
+      max: 1
+    heightFalloff: 0.05
+    useSlopeConstraint: 1
+    slopeRange:
+      min: 42
+      max: 90
+    slopeFalloff: 10
+    groundMakeup:
+      Set: 1
+      Living: 0
+      Lichen: 0
+      Mineral: 1
+    useClimateBand: 0
+    temperatureRange: {x: -1, y: 1}
+    temperatureFalloff: 0.1
+    humidityRange: {x: -1, y: 1}
+    humidityFalloff: 0.1
+    airBand: 0
+    worldBand:
+      requires: 0
+      forbids: 0
+    underground: 0
+    useHeatBand: 0
+    heatRange: {x: 0, y: 1}
+    heatFalloff: 0.1
+    landformBand:
+      On: 0
+      Part: 0
+      Kind: 
+      Outside: 0
+    useSeaDepthBand: 0
+    seaDepthRange: {x: -11000, y: 11000}
+    seaDepthFalloff: 1
+    seaDepthInTides: 0
+    useLavaBand: 0
+    lavaRange: {x: -11000, y: 11000}
+    lavaFalloff: 1
+    glow:
+      Mode: 0
+      Kelvin: 0
+      Strength: 0
+      CellMetres: 0
+      PeriodSeconds: 0
+    facingBand:
+      On: 0
+      Toward: 0
+      HalfWidth: 0
+      Falloff: 0
+      MinSlope: 0
+    fallLineStretch: 0
+    siteBand:
+      On: 0
+      Kinds: 
+      Metres: 0
+    clock:
+      Kind: 0
+      From: 0
+      To: 0
+      Falloff: 0
+      Floor: 0
+    ways:
+      path: {fileID: 0}
+      road: {fileID: 0}
+      cobbles: {fileID: 0}
+    prefabSpawnRules: []
+    minCliffAngle: 42
+    maxCliffAngle: 90
+    cliffSlopeFalloff: 10
+    useCliffHeightConstraint: 0
+    cliffHeightRange:
+      min: 0.2
+      max: 1
+    rockType: Sandstone
+    rockTypeAuthored: Sandstone
+  riverbedTextureLayer:
+    terrainLayer: {fileID: 8574412962073106934, guid: 681250d76f3d5f0051f9560a9508f439,
+      type: 2}
+    albedoTexture: {fileID: 0}
+    normalTexture: {fileID: 0}
+    maskTexture: {fileID: 0}
+    metallic: 0
+    smoothness: 0
+    tileSize: {x: 15, y: 15}
+    blendMode: 0
+    blendNoiseScale: 64
+    blendNoiseOffsetX: 705.3656
+    blendNoiseOffsetY: 702.7938
+    blendSharpness: 2
+    useHeightConstraint: 0
+    heightRange:
+      min: 0
+      max: 1
+    heightFalloff: 0.05
+    useSlopeConstraint: 0
+    slopeRange:
+      min: 0
+      max: 90
+    slopeFalloff: 5
+    groundMakeup:
+      Set: 1
+      Living: 0
+      Lichen: 0
+      Mineral: 1
+    useClimateBand: 0
+    temperatureRange: {x: -1, y: 1}
+    temperatureFalloff: 0.1
+    humidityRange: {x: -1, y: 1}
+    humidityFalloff: 0.1
+    airBand: 0
+    worldBand:
+      requires: 0
+      forbids: 0
+    underground: 0
+    useHeatBand: 0
+    heatRange: {x: 0, y: 1}
+    heatFalloff: 0.1
+    landformBand:
+      On: 0
+      Part: 0
+      Kind: 
+      Outside: 0
+    useSeaDepthBand: 0
+    seaDepthRange: {x: -11000, y: 11000}
+    seaDepthFalloff: 1
+    seaDepthInTides: 0
+    useLavaBand: 0
+    lavaRange: {x: -11000, y: 11000}
+    lavaFalloff: 1
+    glow:
+      Mode: 0
+      Kelvin: 0
+      Strength: 0
+      CellMetres: 0
+      PeriodSeconds: 0
+    facingBand:
+      On: 0
+      Toward: 0
+      HalfWidth: 0
+      Falloff: 0
+      MinSlope: 0
+    fallLineStretch: 0
+    siteBand:
+      On: 0
+      Kinds: 
+      Metres: 0
+    clock:
+      Kind: 0
+      From: 0
+      To: 0
+      Falloff: 0
+      Floor: 0
+    ways:
+      path: {fileID: 0}
+      road: {fileID: 0}
+      cobbles: {fileID: 0}
+    prefabSpawnRules: []
+  barSandTextureLayer:
+    terrainLayer: {fileID: 8574412962073106934, guid: 1d10f337581c5f444da1242bbcbcae76,
+      type: 2}
+    albedoTexture: {fileID: 0}
+    normalTexture: {fileID: 0}
+    maskTexture: {fileID: 0}
+    metallic: 0
+    smoothness: 0
+    tileSize: {x: 15, y: 15}
+    blendMode: 0
+    blendNoiseScale: 64
+    blendNoiseOffsetX: 0
+    blendNoiseOffsetY: 0
+    blendSharpness: 2
+    useHeightConstraint: 0
+    heightRange:
+      min: 0
+      max: 1
+    heightFalloff: 0.05
+    useSlopeConstraint: 0
+    slopeRange:
+      min: 0
+      max: 90
+    slopeFalloff: 5
+    groundMakeup:
+      Set: 1
+      Living: 0
+      Lichen: 0
+      Mineral: 1
+    useClimateBand: 0
+    temperatureRange: {x: -1, y: 1}
+    temperatureFalloff: 0.1
+    humidityRange: {x: -1, y: 1}
+    humidityFalloff: 0.1
+    airBand: 0
+    worldBand:
+      requires: 0
+      forbids: 0
+    underground: 0
+    useHeatBand: 0
+    heatRange: {x: 0, y: 1}
+    heatFalloff: 0.1
+    landformBand:
+      On: 0
+      Part: 0
+      Kind: 
+      Outside: 0
+    useSeaDepthBand: 0
+    seaDepthRange: {x: -11000, y: 11000}
+    seaDepthFalloff: 1
+    seaDepthInTides: 0
+    useLavaBand: 0
+    lavaRange: {x: -11000, y: 11000}
+    lavaFalloff: 1
+    glow:
+      Mode: 0
+      Kelvin: 0
+      Strength: 0
+      CellMetres: 0
+      PeriodSeconds: 0
+    facingBand:
+      On: 0
+      Toward: 0
+      HalfWidth: 0
+      Falloff: 0
+      MinSlope: 0
+    fallLineStretch: 0
+    siteBand:
+      On: 0
+      Kinds: 
+      Metres: 0
+    clock:
+      Kind: 0
+      From: 0
+      To: 0
+      Falloff: 0
+      Floor: 0
+    ways:
+      path: {fileID: 0}
+      road: {fileID: 0}
+      cobbles: {fileID: 0}
+    prefabSpawnRules: []
+  barGravelTextureLayer:
+    terrainLayer: {fileID: 8574412962073106934, guid: 681250d76f3d5f0051f9560a9508f439,
+      type: 2}
+    albedoTexture: {fileID: 0}
+    normalTexture: {fileID: 0}
+    maskTexture: {fileID: 0}
+    metallic: 0
+    smoothness: 0
+    tileSize: {x: 15, y: 15}
+    blendMode: 0
+    blendNoiseScale: 64
+    blendNoiseOffsetX: 0
+    blendNoiseOffsetY: 0
+    blendSharpness: 2
+    useHeightConstraint: 0
+    heightRange:
+      min: 0
+      max: 1
+    heightFalloff: 0.05
+    useSlopeConstraint: 0
+    slopeRange:
+      min: 0
+      max: 90
+    slopeFalloff: 5
+    groundMakeup:
+      Set: 1
+      Living: 0
+      Lichen: 0
+      Mineral: 1
+    useClimateBand: 0
+    temperatureRange: {x: -1, y: 1}
+    temperatureFalloff: 0.1
+    humidityRange: {x: -1, y: 1}
+    humidityFalloff: 0.1
+    airBand: 0
+    worldBand:
+      requires: 0
+      forbids: 0
+    underground: 0
+    useHeatBand: 0
+    heatRange: {x: 0, y: 1}
+    heatFalloff: 0.1
+    landformBand:
+      On: 0
+      Part: 0
+      Kind: 
+      Outside: 0
+    useSeaDepthBand: 0
+    seaDepthRange: {x: -11000, y: 11000}
+    seaDepthFalloff: 1
+    seaDepthInTides: 0
+    useLavaBand: 0
+    lavaRange: {x: -11000, y: 11000}
+    lavaFalloff: 1
+    glow:
+      Mode: 0
+      Kelvin: 0
+      Strength: 0
+      CellMetres: 0
+      PeriodSeconds: 0
+    facingBand:
+      On: 0
+      Toward: 0
+      HalfWidth: 0
+      Falloff: 0
+      MinSlope: 0
+    fallLineStretch: 0
+    siteBand:
+      On: 0
+      Kinds: 
+      Metres: 0
+    clock:
+      Kind: 0
+      From: 0
+      To: 0
+      Falloff: 0
+      Floor: 0
+    ways:
+      path: {fileID: 0}
+      road: {fileID: 0}
+      cobbles: {fileID: 0}
+    prefabSpawnRules: []
+  lakebedTextureLayer:
+    terrainLayer: {fileID: 8574412962073106934, guid: 681250d76f3d5f0051f9560a9508f439,
+      type: 2}
+    albedoTexture: {fileID: 0}
+    normalTexture: {fileID: 0}
+    maskTexture: {fileID: 0}
+    metallic: 0
+    smoothness: 0
+    tileSize: {x: 15, y: 15}
+    blendMode: 0
+    blendNoiseScale: 64
+    blendNoiseOffsetX: 0
+    blendNoiseOffsetY: 0
+    blendSharpness: 2
+    useHeightConstraint: 0
+    heightRange:
+      min: 0
+      max: 1
+    heightFalloff: 0.05
+    useSlopeConstraint: 0
+    slopeRange:
+      min: 0
+      max: 90
+    slopeFalloff: 5
+    groundMakeup:
+      Set: 1
+      Living: 0
+      Lichen: 0
+      Mineral: 1
+    useClimateBand: 0
+    temperatureRange: {x: -1, y: 1}
+    temperatureFalloff: 0.1
+    humidityRange: {x: -1, y: 1}
+    humidityFalloff: 0.1
+    airBand: 0
+    worldBand:
+      requires: 0
+      forbids: 0
+    underground: 0
+    useHeatBand: 0
+    heatRange: {x: 0, y: 1}
+    heatFalloff: 0.1
+    landformBand:
+      On: 0
+      Part: 0
+      Kind: 
+      Outside: 0
+    useSeaDepthBand: 0
+    seaDepthRange: {x: -11000, y: 11000}
+    seaDepthFalloff: 1
+    seaDepthInTides: 0
+    useLavaBand: 0
+    lavaRange: {x: -11000, y: 11000}
+    lavaFalloff: 1
+    glow:
+      Mode: 0
+      Kelvin: 0
+      Strength: 0
+      CellMetres: 0
+      PeriodSeconds: 0
+    facingBand:
+      On: 0
+      Toward: 0
+      HalfWidth: 0
+      Falloff: 0
+      MinSlope: 0
+    fallLineStretch: 0
+    siteBand:
+      On: 0
+      Kinds: 
+      Metres: 0
+    clock:
+      Kind: 0
+      From: 0
+      To: 0
+      Falloff: 0
+      Floor: 0
+    ways:
+      path: {fileID: 0}
+      road: {fileID: 0}
+      cobbles: {fileID: 0}
+    prefabSpawnRules: []
+  bedTextureLayers: []
+  ownRock: Sandstone
+  acceptedRocks:
+  - Sandstone
+  - Conglomerate
+  - Shale
+  - Limestone
+  - Granite
+  - Basalt
+  caveShells:
+  - Form: 0
+    Rock: Ground
+  - Form: 1
+    Rock: Ground
+  - Form: 2
+    Rock: Ground
+  - Form: 3
+    Rock: Ice
+  - Form: 4
+    Rock: Basalt
+  - Form: 5
+    Rock: Ground
+  caveCrystals:
+  - Kind: 0
+    Weight: 1
+    Look: 0
+  caveInteriors:
+  - Form: 0
+    Biome: Cave
+  - Form: 1
+    Biome: Cave
+  - Form: 2
+    Biome: Cave
+  - Form: 3
+    Biome: Ice Cave
+  - Form: 4
+    Biome: Lava Tube
+  caveInteriorRocks: []
+  caveFormations:
+  - Form: 0
+    Role: 0
+    Shape: Stalagmite
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 0
+    Role: 1
+    Shape: Stalagmite
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 0
+    Role: 2
+    Shape: Flowstone
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 0
+    Role: 3
+    Shape: Gours
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 0
+    Role: 4
+    Shape: Block
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 0
+    Role: 5
+    Shape: Crystal
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 1
+    Role: 0
+    Shape: Stalagmite
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 1
+    Role: 1
+    Shape: Stalagmite
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 1
+    Role: 2
+    Shape: Flowstone
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 1
+    Role: 3
+    Shape: Gours
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 1
+    Role: 4
+    Shape: Block
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 1
+    Role: 5
+    Shape: Crystal
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 2
+    Role: 0
+    Shape: Stalagmite
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 2
+    Role: 1
+    Shape: Stalagmite
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 2
+    Role: 4
+    Shape: Block
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 3
+    Role: 0
+    Shape: Stalagmite
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 3
+    Role: 1
+    Shape: Stalagmite
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 3
+    Role: 2
+    Shape: FrostFlowers
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 3
+    Role: 4
+    Shape: Lobe
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 3
+    Role: 5
+    Shape: Crystal
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 4
+    Role: 0
+    Shape: Dribble
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 4
+    Role: 1
+    Shape: Dribble
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 4
+    Role: 4
+    Shape: Slabs
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  - Form: 5
+    Role: 4
+    Shape: Scree
+    Weight: 1
+    WorldGate:
+      air: 0
+      requires: 0
+      useTemperature: 0
+      temperatureRange: {x: 0, y: 0}
+  caveGlows:
+  - Form: 0
+    Crystal: 
+    Fungus: 1
+    Worms: 1
+    WormHue: 
+    WormMount: 0
+  - Form: 1
+    Crystal: 
+    Fungus: 1
+    Worms: 1
+    WormHue: 
+    WormMount: 0
+  - Form: 2
+    Crystal: 
+    Fungus: 1
+    Worms: 1
+    WormHue: 
+    WormMount: 0
+  - Form: 3
+    Crystal: IceBlue
+    Fungus: 0
+    Worms: 0
+    WormHue: 
+    WormMount: 0
+  - Form: 4
+    Crystal: Amber
+    Fungus: 0
+    Worms: 0
+    WormHue: 
+    WormMount: 0
+  - Form: 5
+    Crystal: 
+    Fungus: 1
+    Worms: 0
+    WormHue: 
+    WormMount: 0
+  caveFloods: []
+  caveHangings:
+  - Form: 0
+    Silk: 1
+    DeepRoots: 1
+    RootsNearMouth: 1
+    Guano: 1
+    Roots: 0
+    RootWindows: 0
+  - Form: 1
+    Silk: 1.25
+    DeepRoots: 0.8
+    RootsNearMouth: 0.8
+    Guano: 0.5
+    Roots: 0
+    RootWindows: 0
+  - Form: 2
+    Silk: 0.15
+    DeepRoots: 0.3
+    RootsNearMouth: 0.2
+    Guano: 0.3
+    Roots: 0
+    RootWindows: 0
+  - Form: 3
+    Silk: 0
+    DeepRoots: 0
+    RootsNearMouth: 0
+    Guano: 0
+    Roots: 0
+    RootWindows: 0
+  - Form: 4
+    Silk: 0
+    DeepRoots: 1.3
+    RootsNearMouth: 0.6
+    Guano: 0.8
+    Roots: 0
+    RootWindows: 0
+  - Form: 5
+    Silk: 0
+    DeepRoots: 0.6
+    RootsNearMouth: 0.5
+    Guano: 0.25
+    Roots: 0
+    RootWindows: 0
+  caveStains: []
+  waterRole: 0
+  waterLook:
+    Shallow: {r: 0.2, g: 0.42, b: 0.4, a: 1}
+    Deep: {r: 0.03, g: 0.12, b: 0.16, a: 1}
+    Absorption: {x: 0.45, y: 0.12, z: 0.08}
+    Turbidity: 0.35
+    Silt: {r: 0.36, g: 0.33, b: 0.24, a: 1}
+    Foam: {r: 0.92, g: 0.94, b: 0.95, a: 1}
+    Hot: 0
+    Melt: 0
+  seaLook:
+    Tint: {r: 0.05, g: 0.28, b: 0.36, a: 1}
+    Visibility: 22
+    Murk: 1
+  seaFloor: 0
+  tideStrength: 1
+  underwaterSiteDepth: {x: 0, y: 0}
+  floatingPlants: []
+  seaFloats: []
+  glowModes: []
+  fountainEpisodes:
+    SlotA: 0
+    SlotB: 0
+    SlotC: 0
+    OnShare: 0
+    RampSeconds: 0
+    Heights: {x: 0, y: 0}
+  habitat: 2208
+  seaLife: []
+  vines:
+    Caves: 0
+    Ruins: 0
+    Cliffs: 0
+    Trees: 0
+    Species: []
+  gatheringResources:
+  - Copper Lode
+  - Gold Vein
+  - Sunpetal Patch
+  herbGroveFlowers:
+  - {fileID: 5709153297666856810, guid: a2f8b3c0011b85b63bc0918dc598a5ed, type: 3}
+  herbGroveHerbs:
+  - {fileID: 5303952402846889991, guid: 295366b5427ffa34155c1114137b2b0f, type: 3}
+  caveMouthBushes:
+  - {fileID: 5145286578330568516, guid: 8db616c532e812b9ee288dfdf5e9b2db, type: 3}
+  - {fileID: 8386573957111930591, guid: 57e36d138056a6e1f9cf96217841ecea, type: 3}
+  - {fileID: 6160186020519694399, guid: 12743ffbb9221470464de0b7e7d0c5b2, type: 3}
+  caveMouthFerns:
+  - {fileID: 5183624929536887463, guid: fb5bc9fd8fb6f8f65c825bf94c490701, type: 3}
+  - {fileID: 7040531935600446957, guid: 49db2bc4e07ba3e829ff499ebf213bfe, type: 3}
+  - {fileID: 4981490360113623891, guid: 2a215afdac430ca7ebebb77958f95fca, type: 3}
+  caveMouthCreeper: {fileID: 6749608030677438891, guid: 262dfb52568ed2aaa1bda9d6dab02d27,
+    type: 3}
+  caveMouthBoulders:
+  - {fileID: 5138814022513917458, guid: ef7add5a8fbd55099f81ccd6b5b75599, type: 3}
+  - {fileID: 5022760611787231857, guid: 465a80330e07fde1ba55ca3c67ff2696, type: 3}
+  - {fileID: 6872075154151577264, guid: 7e681c1777be805533ab67f8cda89adf, type: 3}
+  caveMouthLogs: []
+  siteKinds:
+  - Kind: 2
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 3
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 4
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 5
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 7
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 8
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 9
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 10
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 11
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 12
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 13
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 14
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 16
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 17
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 18
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 19
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 20
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 21
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 22
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 24
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 25
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 26
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 27
+    Weight: 1.5
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 44
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 45
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 48
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 49
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 52
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 53
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 54
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 55
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 57
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 58
+    Weight: 0.3
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 60
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 61
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 63
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 64
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 65
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 66
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 67
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 68
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 69
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 70
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 71
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 72
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 73
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 74
+    Weight: 0.3
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 75
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 76
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 77
+    Weight: 0.3
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 78
+    Weight: 0.3
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 79
+    Weight: 0.3
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 80
+    Weight: 0.3
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 81
+    Weight: 0.3
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 82
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 83
+    Weight: 0.3
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 84
+    Weight: 0.3
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 85
+    Weight: 0.3
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 86
+    Weight: 0.3
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 87
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 88
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 89
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 90
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 91
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 93
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 94
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 95
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 96
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 97
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 98
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 99
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 101
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 107
+    Weight: 0.3
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 108
+    Weight: 0.3
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 154
+    Weight: 0.5
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 155
+    Weight: 0.6
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 157
+    Weight: 0.7
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 159
+    Weight: 0.6
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 160
+    Weight: 0.8
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 161
+    Weight: 0.8
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 162
+    Weight: 1.4
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 163
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 164
+    Weight: 0.6
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 166
+    Weight: 0.8
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 167
+    Weight: 1
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 170
+    Weight: 0.6
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 171
+    Weight: 0.5
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 172
+    Weight: 0.5
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 174
+    Weight: 0.4
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 175
+    Weight: 0.3
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 176
+    Weight: 0.6
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 177
+    Weight: 1.2
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 179
+    Weight: 0.8
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 180
+    Weight: 0.3
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 181
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 182
+    Weight: 0.5
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 183
+    Weight: 0.5
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 201
+    Weight: 0.4
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 211
+    Weight: 0.6
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 216
+    Weight: 1.2
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 217
+    Weight: 0.8
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 218
+    Weight: 0.6
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 219
+    Weight: 0.6
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 220
+    Weight: 0.8
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 221
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 222
+    Weight: 0.5
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 223
+    Weight: 1.2
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  - Kind: 224
+    Weight: 1.2
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 225
+    Weight: 1
+    NeedsBreathableAir: 0
+    NeedsLiquidWater: 0
+  - Kind: 263
+    Weight: 0.4
+    NeedsBreathableAir: 1
+    NeedsLiquidWater: 0
+  siteVariants:
+  - Kind: 77
+    Variant: Timber
+    Weight: 0.1
+  - Kind: 77
+    Variant: Stone
+    Weight: 2
+  - Kind: 77
+    Variant: Yurts
+    Weight: 0.6
+  - Kind: 78
+    Variant: Timber
+    Weight: 0.1
+  - Kind: 78
+    Variant: Stone
+    Weight: 2
+  - Kind: 78
+    Variant: Palisaded
+    Weight: 0.2
+  - Kind: 79
+    Variant: Stone
+    Weight: 1.5
+  - Kind: 79
+    Variant: Timber
+    Weight: 0.05
+  - Kind: 80
+    Variant: Stone
+    Weight: 1.5
+  - Kind: 80
+    Variant: Timber
+    Weight: 0.05
+  - Kind: 81
+    Variant: Timber
+    Weight: 0.2
+  - Kind: 81
+    Variant: Stone
+    Weight: 2
+  - Kind: 85
+    Variant: Caravanserai
+    Weight: 2
+  - Kind: 86
+    Variant: Stone Inn
+    Weight: 2
+  - Kind: 82
+    Variant: Palisade
+    Weight: 0.1
+  - Kind: 4
+    Variant: Stone
+    Weight: 2
+  - Kind: 4
+    Variant: Observatory
+    Weight: 1.6
+  - Kind: 50
+    Variant: Lodge
+    Weight: 0.3
+  - Kind: 69
+    Variant: Burned
+    Weight: 0.3
+  - Kind: 69
+    Variant: Temple
+    Weight: 1.5
+  - Kind: 69
+    Variant: Excavation
+    Weight: 1.3
+  - Kind: 75
+    Variant: Stone
+    Weight: 2
+  - Kind: 96
+    Variant: Door
+    Weight: 1.3
+  - Kind: 4
+    Variant: Wizard
+    Weight: 0.5
+  - Kind: 154
+    Variant: Hoard
+    Weight: 1.2
+  - Kind: 162
+    Variant: Last Camp
+    Weight: 1.4
+  - Kind: 166
+    Variant: Toll House
+    Weight: 1.2
+  - Kind: 167
+    Variant: Stone Stead
+    Weight: 1.4
+  - Kind: 170
+    Variant: Cinders
+    Weight: 1.3
+  - Kind: 171
+    Variant: Horde
+    Weight: 1.2
+  - Kind: 177
+    Variant: Sunken Skull
+    Weight: 1.4
+  - Kind: 183
+    Variant: Dry Athenaeum
+    Weight: 1.4
+  - Kind: 211
+    Variant: Black Tents
+    Weight: 1.4
+  - Kind: 216
+    Variant: City of the Dead
+    Weight: 1.3
+  - Kind: 217
+    Variant: Smooth-sided
+    Weight: 1.3
+  - Kind: 217
+    Variant: Stepped
+    Weight: 1.2
+  - Kind: 223
+    Variant: Well Camp
+    Weight: 1.3
+  siteStyles: []
+  weathering:
+    Finish: 0
+    Chance: 0
+    ChancePerDecay: 0
+    Coat: 0
+    CoatCover: 0
+    CoatStrength: 0
+    CoatTint: {r: 0, g: 0, b: 0, a: 0}
+  fieldCrops:
+  - Prefab: {fileID: 6347404957136446953, guid: aa8a9ac8871e55cd2b06e278fc394940,
+      type: 3}
+    Weight: 1
+    Surface: 0
+    Riser: 0
+    Rows: 0
+  orchards: []
+  fieldLayout:
+    Bottomland: 0
+    Centuriation: 0
+  abandonedTerraces:
+    Flights: 0
+    Riser: 1
+    SlopeMin: 8
+    SlopeMax: 25
+    Breaks: 0.5
+  channelMargin:
+    DetailLayer: -1
+    Width: 0
+  moatWater: 1
+  wayLights:
+  - Kind: 77
+    Light: 1
+    Spacing: 20
+  - Kind: 78
+    Light: 0
+    Spacing: 13
+  - Kind: 79
+    Light: 0
+    Spacing: 13
+  - Kind: 80
+    Light: 0
+    Spacing: 13
+  - Kind: 81
+    Light: 0
+    Spacing: 13
+  caveLights:
+  - Place: 0
+    Light: 3
+    Spacing: 0
+  - Place: 1
+    Light: 3
+    Spacing: 0
+  - Place: 2
+    Light: 4
+    Spacing: 17
+  - Place: 3
+    Light: 1
+    Spacing: 0
+  - Place: 4
+    Light: 5
+    Spacing: 0
+  boardwalks: 0
+  boardwalkStyle: 0
+  crossingStyle: 0
+  straightRoads:
+    Form: 0
+    Ruts: 0
+  linearFeatures: []
+  structurePalette:
+    Surfaces:
+    - Style: 0
+      Role: 0
+      Material: 1
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 1
+      Material: 1
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 2
+      Material: 2
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 3
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 4
+      Material: 4
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 5
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 6
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 7
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 8
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 9
+      Material: 4
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 10
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 11
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 12
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 13
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 14
+      Material: 11
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 15
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 16
+      Material: 7
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 17
+      Material: 5
+      Tint: {r: 0.86, g: 0.78, b: 0.62, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 0
+      Role: 18
+      Material: 6
+      Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 0
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 1
+      Material: 1
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 2
+      Material: 2
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 3
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 4
+      Material: 4
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 5
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 6
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 7
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 8
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 9
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 10
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 11
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 12
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 13
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 14
+      Material: 11
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 15
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 16
+      Material: 7
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 17
+      Material: 5
+      Tint: {r: 0.86, g: 0.78, b: 0.62, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 1
+      Role: 18
+      Material: 6
+      Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 0
+      Material: 5
+      Tint: {r: 0.86, g: 0.78, b: 0.62, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 1
+      Material: 5
+      Tint: {r: 0.86, g: 0.78, b: 0.62, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 2
+      Material: 5
+      Tint: {r: 0.86, g: 0.78, b: 0.62, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 3
+      Material: 5
+      Tint: {r: 0.86, g: 0.78, b: 0.62, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 4
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 5
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 6
+      Material: 10
+      Tint: {r: 0.3, g: 0.29, b: 0.28, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 7
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 8
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 9
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 10
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 11
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 12
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 13
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 14
+      Material: 11
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 15
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 16
+      Material: 7
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 17
+      Material: 5
+      Tint: {r: 0.86, g: 0.78, b: 0.62, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 2
+      Role: 18
+      Material: 6
+      Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 0
+      Material: 7
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 1
+      Material: 7
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 2
+      Material: 7
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 3
+      Material: 7
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 4
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 5
+      Material: 7
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 6
+      Material: 7
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 7
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 8
+      Material: 7
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 9
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 10
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 11
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 12
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 13
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 14
+      Material: 11
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 15
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 16
+      Material: 7
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 17
+      Material: 5
+      Tint: {r: 0.86, g: 0.78, b: 0.62, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 3
+      Role: 18
+      Material: 6
+      Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 0
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 1
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 2
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 3
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 4
+      Material: 4
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 5
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 6
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 7
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 8
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 9
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 10
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 11
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 12
+      Material: 8
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 13
+      Material: 3
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 14
+      Material: 11
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 15
+      Material: 0
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 16
+      Material: 7
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 17
+      Material: 5
+      Tint: {r: 0.86, g: 0.78, b: 0.62, a: 1}
+      Surface: 
+      Pitch: 0
+    - Style: 4
+      Role: 18
+      Material: 6
+      Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
+      Surface: 
+      Pitch: 0
+  authoredMarks:
+  - Field: ownRock
+    Fingerprint: Sandstone
+  - Field: acceptedRocks/basalt
+    Fingerprint: Basalt
+  - Field: acceptedRocks/conglomerate
+    Fingerprint: Conglomerate
+  - Field: acceptedRocks/granite
+    Fingerprint: Granite
+  - Field: acceptedRocks/limestone
+    Fingerprint: Limestone
+  - Field: acceptedRocks/sandstone
+    Fingerprint: Sandstone
+  - Field: acceptedRocks/shale
+    Fingerprint: Shale
+  - Field: acceptedRocks
+    Fingerprint: <entries>
+  - Field: caveShells/Cave
+    Fingerprint: Cave=Ground
+  - Field: caveShells/Grotto
+    Fingerprint: Grotto=Ground
+  - Field: caveShells/IceCave
+    Fingerprint: IceCave=Ice
+  - Field: caveShells/LavaTube
+    Fingerprint: LavaTube=Basalt
+  - Field: caveShells/Mine
+    Fingerprint: Mine=Ground
+  - Field: caveShells/SeaCave
+    Fingerprint: SeaCave=Ground
+  - Field: caveShells
+    Fingerprint: <entries>
+  - Field: caveCrystals/Selenite
+    Fingerprint: "Selenite\xD71"
+  - Field: caveCrystals
+    Fingerprint: <entries>
+  - Field: waterRole
+    Fingerprint: 
+  - Field: waterLook
+    Fingerprint: 0.2|0.42|0.4|1|0.03|0.12|0.16|1|0.45|0.12|0.08|0.35|0.36|0.33|0.24|1|0.92|0.94|0.95|1|
+  - Field: herbGroveFlowers/Detail_FlowersMeadow
+    Fingerprint: Detail_FlowersMeadow
+  - Field: herbGroveFlowers
+    Fingerprint: <entries>
+  - Field: herbGroveHerbs/Detail_FlowersDesert
+    Fingerprint: Detail_FlowersDesert
+  - Field: herbGroveHerbs
+    Fingerprint: <entries>
+  - Field: caveMouthBushes/Detail_Bush_Juniper
+    Fingerprint: Detail_Bush_Juniper
+  - Field: caveMouthBushes/Detail_Bush_Rabbitbrush
+    Fingerprint: Detail_Bush_Rabbitbrush
+  - Field: caveMouthBushes/Detail_Bush_Sagebrush
+    Fingerprint: Detail_Bush_Sagebrush
+  - Field: caveMouthBushes
+    Fingerprint: <entries>
+  - Field: caveMouthFerns/Detail_Fern
+    Fingerprint: Detail_Fern
+  - Field: caveMouthFerns/Detail_FernBracken
+    Fingerprint: Detail_FernBracken
+  - Field: caveMouthFerns/Detail_FernHartstongue
+    Fingerprint: Detail_FernHartstongue
+  - Field: caveMouthFerns
+    Fingerprint: <entries>
+  - Field: caveMouthBoulders/Boulder_Sandstone_Round
+    Fingerprint: Boulder_Sandstone_Round
+  - Field: caveMouthBoulders/Boulder_Sandstone_Slab
+    Fingerprint: Boulder_Sandstone_Slab
+  - Field: caveMouthBoulders/Boulder_Sandstone_Spire
+    Fingerprint: Boulder_Sandstone_Spire
+  - Field: caveMouthBoulders
+    Fingerprint: <entries>
+  - Field: caveMouthLogs
+    Fingerprint: <entries>
+  - Field: caveMouthCreeper
+    Fingerprint: Detail_Ivy
+  - Field: lookClass
+    Fingerprint: Desert
+  - Field: grassTypes/Detail_GrassTuft
+    Fingerprint: Detail_GrassTuft|8500,16000,9000,3000,3000,10000,t,0|s0,0,350,10000,b|c(0,0,0,0)(0,0,0,0)m|h(3600,2500,1400,10000)m|g8500
+  - Field: grassTypes/Detail_GrassFeather
+    Fingerprint: Detail_GrassFeather|8000,8000,6000,4000,5500,10000,t,0|s0,3,2200,2500,b|c(5412,5412,3529,10000)(7843,7686,6039,10000)m|h(8627,8471,7529,10000)m|g8500
+  - Field: groundMakeup/main
+    Fingerprint: 0,0,10000
+  - Field: groundMakeup/detail/0
+    Fingerprint: 0,0,10000
+  - Field: groundMakeup/detail/1
+    Fingerprint: 0,0,10000
+  - Field: groundMakeup/cliff/0
+    Fingerprint: 0,0,10000
+  - Field: groundMakeup/riverbed
+    Fingerprint: 0,0,10000
+  - Field: groundMakeup/lakebed
+    Fingerprint: 0,0,10000
+  - Field: groundMakeup/road
+    Fingerprint: 0,0,10000
+  - Field: groundMakeup/path
+    Fingerprint: 0,0,10000
+  - Field: groundMakeup/path/stone
+    Fingerprint: 0,0,10000
+  - Field: groundMakeup/sediment/sand
+    Fingerprint: 0,0,10000
+  - Field: groundMakeup/sediment/gravel
+    Fingerprint: 0,0,10000
+  - Field: habitat
+    Fingerprint: Scrub, Desert, Mountain
+  - Field: seaLife
+    Fingerprint: <entries>
+  - Field: vines.densities
+    Fingerprint: 0,0,0,0
+  - Field: vines
+    Fingerprint: <entries>
+  - Field: gatheringResources/copper lode
+    Fingerprint: Copper Lode
+  - Field: gatheringResources/gold vein
+    Fingerprint: Gold Vein
+  - Field: gatheringResources/sunpetal patch
+    Fingerprint: Sunpetal Patch
+  - Field: gatheringResources
+    Fingerprint: <entries>
+  - Field: siteKinds
+    Fingerprint: <entries>
+  - Field: siteVariants
+    Fingerprint: <entries>
+  - Field: siteStyles
+    Fingerprint: <entries>
+  - Field: weathering
+    Fingerprint: None|0|0
+  - Field: fieldCrops/Detail_GrassWheat
+    Fingerprint: "Detail_GrassWheat\xD71"
+  - Field: fieldCrops
+    Fingerprint: <entries>
+  - Field: structurePalette/Earth/Banner
+    Fingerprint: Earth/Banner=Dyed(0.62,0.14,0.11,1)@
+  - Field: structurePalette/Earth/Carving
+    Fingerprint: Earth/Carving=Monolith(1,1,1,1)@
+  - Field: structurePalette/Earth/Cloth
+    Fingerprint: Earth/Cloth=Canvas(0.86,0.78,0.62,1)@
+  - Field: structurePalette/Earth/Door
+    Fingerprint: Earth/Door=Timber(1,1,1,1)@
+  - Field: structurePalette/Earth/Dressing
+    Fingerprint: Earth/Dressing=Stone(1,1,1,1)@
+  - Field: structurePalette/Earth/Fence
+    Fingerprint: Earth/Fence=Earth(1,1,1,1)@
+  - Field: structurePalette/Earth/Floor
+    Fingerprint: Earth/Floor=Earth(1,1,1,1)@
+  - Field: structurePalette/Earth/GroundFloor
+    Fingerprint: Earth/GroundFloor=Stone(1,1,1,1)@
+  - Field: structurePalette/Earth/Ironwork
+    Fingerprint: Earth/Ironwork=Iron(1,1,1,1)@
+  - Field: structurePalette/Earth/LogWall
+    Fingerprint: Earth/LogWall=Timber(1,1,1,1)@
+  - Field: structurePalette/Earth/Paving
+    Fingerprint: Earth/Paving=Earth(1,1,1,1)@
+  - Field: structurePalette/Earth/Plinth
+    Fingerprint: Earth/Plinth=Fieldstone(1,1,1,1)@
+  - Field: structurePalette/Earth/Roof
+    Fingerprint: Earth/Roof=Earth(1,1,1,1)@
+  - Field: structurePalette/Earth/ShingleRoof
+    Fingerprint: Earth/ShingleRoof=Earth(1,1,1,1)@
+  - Field: structurePalette/Earth/Trim
+    Fingerprint: Earth/Trim=Timber(1,1,1,1)@
+  - Field: structurePalette/Earth/Turf
+    Fingerprint: Earth/Turf=Earth(1,1,1,1)@
+  - Field: structurePalette/Earth/UpperWall
+    Fingerprint: Earth/UpperWall=Earth(1,1,1,1)@
+  - Field: structurePalette/Earth/Wall
+    Fingerprint: Earth/Wall=Earth(1,1,1,1)@
+  - Field: structurePalette/Earth/Woodwork
+    Fingerprint: Earth/Woodwork=Timber(1,1,1,1)@
+  - Field: structurePalette/Hide/Banner
+    Fingerprint: Hide/Banner=Dyed(0.62,0.14,0.11,1)@
+  - Field: structurePalette/Hide/Carving
+    Fingerprint: Hide/Carving=Monolith(1,1,1,1)@
+  - Field: structurePalette/Hide/Cloth
+    Fingerprint: Hide/Cloth=Canvas(0.86,0.78,0.62,1)@
+  - Field: structurePalette/Hide/Door
+    Fingerprint: Hide/Door=Ash(0.3,0.29,0.28,1)@
+  - Field: structurePalette/Hide/Dressing
+    Fingerprint: Hide/Dressing=Stone(1,1,1,1)@
+  - Field: structurePalette/Hide/Fence
+    Fingerprint: Hide/Fence=Timber(1,1,1,1)@
+  - Field: structurePalette/Hide/Floor
+    Fingerprint: Hide/Floor=Earth(1,1,1,1)@
+  - Field: structurePalette/Hide/GroundFloor
+    Fingerprint: Hide/GroundFloor=Stone(1,1,1,1)@
+  - Field: structurePalette/Hide/Ironwork
+    Fingerprint: Hide/Ironwork=Iron(1,1,1,1)@
+  - Field: structurePalette/Hide/LogWall
+    Fingerprint: Hide/LogWall=Timber(1,1,1,1)@
+  - Field: structurePalette/Hide/Paving
+    Fingerprint: Hide/Paving=Earth(1,1,1,1)@
+  - Field: structurePalette/Hide/Plinth
+    Fingerprint: Hide/Plinth=Earth(1,1,1,1)@
+  - Field: structurePalette/Hide/Roof
+    Fingerprint: Hide/Roof=Canvas(0.86,0.78,0.62,1)@
+  - Field: structurePalette/Hide/ShingleRoof
+    Fingerprint: Hide/ShingleRoof=Canvas(0.86,0.78,0.62,1)@
+  - Field: structurePalette/Hide/Trim
+    Fingerprint: Hide/Trim=Timber(1,1,1,1)@
+  - Field: structurePalette/Hide/Turf
+    Fingerprint: Hide/Turf=Earth(1,1,1,1)@
+  - Field: structurePalette/Hide/UpperWall
+    Fingerprint: Hide/UpperWall=Canvas(0.86,0.78,0.62,1)@
+  - Field: structurePalette/Hide/Wall
+    Fingerprint: Hide/Wall=Canvas(0.86,0.78,0.62,1)@
+  - Field: structurePalette/Hide/Woodwork
+    Fingerprint: Hide/Woodwork=Timber(1,1,1,1)@
+  - Field: structurePalette/Iron/Banner
+    Fingerprint: Iron/Banner=Dyed(0.62,0.14,0.11,1)@
+  - Field: structurePalette/Iron/Carving
+    Fingerprint: Iron/Carving=Monolith(1,1,1,1)@
+  - Field: structurePalette/Iron/Cloth
+    Fingerprint: Iron/Cloth=Canvas(0.86,0.78,0.62,1)@
+  - Field: structurePalette/Iron/Door
+    Fingerprint: Iron/Door=Iron(1,1,1,1)@
+  - Field: structurePalette/Iron/Dressing
+    Fingerprint: Iron/Dressing=Stone(1,1,1,1)@
+  - Field: structurePalette/Iron/Fence
+    Fingerprint: Iron/Fence=Iron(1,1,1,1)@
+  - Field: structurePalette/Iron/Floor
+    Fingerprint: Iron/Floor=Stone(1,1,1,1)@
+  - Field: structurePalette/Iron/GroundFloor
+    Fingerprint: Iron/GroundFloor=Stone(1,1,1,1)@
+  - Field: structurePalette/Iron/Ironwork
+    Fingerprint: Iron/Ironwork=Iron(1,1,1,1)@
+  - Field: structurePalette/Iron/LogWall
+    Fingerprint: Iron/LogWall=Timber(1,1,1,1)@
+  - Field: structurePalette/Iron/Paving
+    Fingerprint: Iron/Paving=Stone(1,1,1,1)@
+  - Field: structurePalette/Iron/Plinth
+    Fingerprint: Iron/Plinth=Stone(1,1,1,1)@
+  - Field: structurePalette/Iron/Roof
+    Fingerprint: Iron/Roof=Iron(1,1,1,1)@
+  - Field: structurePalette/Iron/ShingleRoof
+    Fingerprint: Iron/ShingleRoof=Iron(1,1,1,1)@
+  - Field: structurePalette/Iron/Trim
+    Fingerprint: Iron/Trim=Iron(1,1,1,1)@
+  - Field: structurePalette/Iron/Turf
+    Fingerprint: Iron/Turf=Earth(1,1,1,1)@
+  - Field: structurePalette/Iron/UpperWall
+    Fingerprint: Iron/UpperWall=Iron(1,1,1,1)@
+  - Field: structurePalette/Iron/Wall
+    Fingerprint: Iron/Wall=Iron(1,1,1,1)@
+  - Field: structurePalette/Iron/Woodwork
+    Fingerprint: Iron/Woodwork=Timber(1,1,1,1)@
+  - Field: structurePalette/Stone/Banner
+    Fingerprint: Stone/Banner=Dyed(0.62,0.14,0.11,1)@
+  - Field: structurePalette/Stone/Carving
+    Fingerprint: Stone/Carving=Monolith(1,1,1,1)@
+  - Field: structurePalette/Stone/Cloth
+    Fingerprint: Stone/Cloth=Canvas(0.86,0.78,0.62,1)@
+  - Field: structurePalette/Stone/Door
+    Fingerprint: Stone/Door=Timber(1,1,1,1)@
+  - Field: structurePalette/Stone/Dressing
+    Fingerprint: Stone/Dressing=Stone(1,1,1,1)@
+  - Field: structurePalette/Stone/Fence
+    Fingerprint: Stone/Fence=Stone(1,1,1,1)@
+  - Field: structurePalette/Stone/Floor
+    Fingerprint: Stone/Floor=Stone(1,1,1,1)@
+  - Field: structurePalette/Stone/GroundFloor
+    Fingerprint: Stone/GroundFloor=Stone(1,1,1,1)@
+  - Field: structurePalette/Stone/Ironwork
+    Fingerprint: Stone/Ironwork=Iron(1,1,1,1)@
+  - Field: structurePalette/Stone/LogWall
+    Fingerprint: Stone/LogWall=Timber(1,1,1,1)@
+  - Field: structurePalette/Stone/Paving
+    Fingerprint: Stone/Paving=Stone(1,1,1,1)@
+  - Field: structurePalette/Stone/Plinth
+    Fingerprint: Stone/Plinth=Fieldstone(1,1,1,1)@
+  - Field: structurePalette/Stone/Roof
+    Fingerprint: Stone/Roof=Thatch(1,1,1,1)@
+  - Field: structurePalette/Stone/ShingleRoof
+    Fingerprint: Stone/ShingleRoof=Timber(1,1,1,1)@
+  - Field: structurePalette/Stone/Trim
+    Fingerprint: Stone/Trim=Timber(1,1,1,1)@
+  - Field: structurePalette/Stone/Turf
+    Fingerprint: Stone/Turf=Earth(1,1,1,1)@
+  - Field: structurePalette/Stone/UpperWall
+    Fingerprint: Stone/UpperWall=Plaster(1,1,1,1)@
+  - Field: structurePalette/Stone/Wall
+    Fingerprint: Stone/Wall=Stone(1,1,1,1)@
+  - Field: structurePalette/Stone/Woodwork
+    Fingerprint: Stone/Woodwork=Timber(1,1,1,1)@
+  - Field: structurePalette/Timber/Banner
+    Fingerprint: Timber/Banner=Dyed(0.62,0.14,0.11,1)@
+  - Field: structurePalette/Timber/Carving
+    Fingerprint: Timber/Carving=Monolith(1,1,1,1)@
+  - Field: structurePalette/Timber/Cloth
+    Fingerprint: Timber/Cloth=Canvas(0.86,0.78,0.62,1)@
+  - Field: structurePalette/Timber/Door
+    Fingerprint: Timber/Door=Timber(1,1,1,1)@
+  - Field: structurePalette/Timber/Dressing
+    Fingerprint: Timber/Dressing=Stone(1,1,1,1)@
+  - Field: structurePalette/Timber/Fence
+    Fingerprint: Timber/Fence=Timber(1,1,1,1)@
+  - Field: structurePalette/Timber/Floor
+    Fingerprint: Timber/Floor=Timber(1,1,1,1)@
+  - Field: structurePalette/Timber/GroundFloor
+    Fingerprint: Timber/GroundFloor=Stone(1,1,1,1)@
+  - Field: structurePalette/Timber/Ironwork
+    Fingerprint: Timber/Ironwork=Iron(1,1,1,1)@
+  - Field: structurePalette/Timber/LogWall
+    Fingerprint: Timber/LogWall=Timber(1,1,1,1)@
+  - Field: structurePalette/Timber/Paving
+    Fingerprint: Timber/Paving=Fieldstone(1,1,1,1)@
+  - Field: structurePalette/Timber/Plinth
+    Fingerprint: Timber/Plinth=Fieldstone(1,1,1,1)@
+  - Field: structurePalette/Timber/Roof
+    Fingerprint: Timber/Roof=Thatch(1,1,1,1)@
+  - Field: structurePalette/Timber/ShingleRoof
+    Fingerprint: Timber/ShingleRoof=Timber(1,1,1,1)@
+  - Field: structurePalette/Timber/Trim
+    Fingerprint: Timber/Trim=Timber(1,1,1,1)@
+  - Field: structurePalette/Timber/Turf
+    Fingerprint: Timber/Turf=Earth(1,1,1,1)@
+  - Field: structurePalette/Timber/UpperWall
+    Fingerprint: Timber/UpperWall=Plaster(1,1,1,1)@
+  - Field: structurePalette/Timber/Wall
+    Fingerprint: Timber/Wall=Plaster(1,1,1,1)@
+  - Field: structurePalette/Timber/Woodwork
+    Fingerprint: Timber/Woodwork=Timber(1,1,1,1)@
+  - Field: structurePalette
+    Fingerprint: <entries>
+  - Field: moatWater
+    Fingerprint: Dry
+  - Field: wayLights/Capital
+    Fingerprint: Capital=LanternPost@13
+  - Field: wayLights/City
+    Fingerprint: City=LanternPost@13
+  - Field: wayLights/Port
+    Fingerprint: Port=LanternPost@13
+  - Field: wayLights/Town
+    Fingerprint: Town=LanternPost@13
+  - Field: wayLights/Village
+    Fingerprint: Village=TorchPost@20
+  - Field: wayLights
+    Fingerprint: <entries>
+  - Field: caveLights/Camp
+    Fingerprint: Camp=LanternStand@0
+  - Field: caveLights/MineDrift
+    Fingerprint: MineDrift=WallTorch@17
+  - Field: caveLights/MineLamp
+    Fingerprint: MineLamp=HangingLantern@0
+  - Field: caveLights/MineStope
+    Fingerprint: MineStope=TorchPost@0
+  - Field: caveLights/Route
+    Fingerprint: Route=LanternStand@0
+  - Field: caveLights
+    Fingerprint: <entries>
+  - Field: seaLook
+    Fingerprint: 0.05|0.28|0.36|1|22|1|
+  - Field: floatingPlants
+    Fingerprint: <entries>
+  - Field: boardwalks
+    Fingerprint: None
+  - Field: linearFeatures
+    Fingerprint: <entries>
+  - Field: orchards
+    Fingerprint: <entries>
+  - Field: fieldLayout
+    Fingerprint: 0|0
+  - Field: abandonedTerraces
+    Fingerprint: 0|Drystone|8|25|0.5
+  - Field: channelMargin
+    Fingerprint: -1|0
+  - Field: landforms
+    Fingerprint: <entries>
+  - Field: caveInteriors/Cave
+    Fingerprint: Cave=Cave
+  - Field: caveInteriors/Grotto
+    Fingerprint: Grotto=Cave
+  - Field: caveInteriors/IceCave
+    Fingerprint: IceCave=Ice Cave
+  - Field: caveInteriors/LavaTube
+    Fingerprint: LavaTube=Lava Tube
+  - Field: caveInteriors/SeaCave
+    Fingerprint: SeaCave=Cave
+  - Field: caveInteriors
+    Fingerprint: <entries>
+  - Field: caveInteriorRocks
+    Fingerprint: <entries>
+  - Field: caveFormations/Cave/Breakdown/Block
+    Fingerprint: "Cave/Breakdown/Block\xD71"
+  - Field: caveFormations/Cave/Crystal/Crystal
+    Fingerprint: "Cave/Crystal/Crystal\xD71"
+  - Field: caveFormations/Cave/Floor/Stalagmite
+    Fingerprint: "Cave/Floor/Stalagmite\xD71"
+  - Field: caveFormations/Cave/Hanging/Stalagmite
+    Fingerprint: "Cave/Hanging/Stalagmite\xD71"
+  - Field: caveFormations/Cave/Pool/Gours
+    Fingerprint: "Cave/Pool/Gours\xD71"
+  - Field: caveFormations/Cave/Wall/Flowstone
+    Fingerprint: "Cave/Wall/Flowstone\xD71"
+  - Field: caveFormations/Grotto/Breakdown/Block
+    Fingerprint: "Grotto/Breakdown/Block\xD71"
+  - Field: caveFormations/Grotto/Crystal/Crystal
+    Fingerprint: "Grotto/Crystal/Crystal\xD71"
+  - Field: caveFormations/Grotto/Floor/Stalagmite
+    Fingerprint: "Grotto/Floor/Stalagmite\xD71"
+  - Field: caveFormations/Grotto/Hanging/Stalagmite
+    Fingerprint: "Grotto/Hanging/Stalagmite\xD71"
+  - Field: caveFormations/Grotto/Pool/Gours
+    Fingerprint: "Grotto/Pool/Gours\xD71"
+  - Field: caveFormations/Grotto/Wall/Flowstone
+    Fingerprint: "Grotto/Wall/Flowstone\xD71"
+  - Field: caveFormations/IceCave/Breakdown/Lobe
+    Fingerprint: "IceCave/Breakdown/Lobe\xD71"
+  - Field: caveFormations/IceCave/Crystal/Crystal
+    Fingerprint: "IceCave/Crystal/Crystal\xD71"
+  - Field: caveFormations/IceCave/Floor/Stalagmite
+    Fingerprint: "IceCave/Floor/Stalagmite\xD71"
+  - Field: caveFormations/IceCave/Hanging/Stalagmite
+    Fingerprint: "IceCave/Hanging/Stalagmite\xD71"
+  - Field: caveFormations/IceCave/Wall/FrostFlowers
+    Fingerprint: "IceCave/Wall/FrostFlowers\xD71"
+  - Field: caveFormations/LavaTube/Breakdown/Slabs
+    Fingerprint: "LavaTube/Breakdown/Slabs\xD71"
+  - Field: caveFormations/LavaTube/Floor/Dribble
+    Fingerprint: "LavaTube/Floor/Dribble\xD71"
+  - Field: caveFormations/LavaTube/Hanging/Dribble
+    Fingerprint: "LavaTube/Hanging/Dribble\xD71"
+  - Field: caveFormations/Mine/Breakdown/Scree
+    Fingerprint: "Mine/Breakdown/Scree\xD71"
+  - Field: caveFormations/SeaCave/Breakdown/Block
+    Fingerprint: "SeaCave/Breakdown/Block\xD71"
+  - Field: caveFormations/SeaCave/Floor/Stalagmite
+    Fingerprint: "SeaCave/Floor/Stalagmite\xD71"
+  - Field: caveFormations/SeaCave/Hanging/Stalagmite
+    Fingerprint: "SeaCave/Hanging/Stalagmite\xD71"
+  - Field: caveFormations
+    Fingerprint: <entries>
+  - Field: caveGlows/Cave
+    Fingerprint: Cave=chance|1|1
+  - Field: caveGlows/Grotto
+    Fingerprint: Grotto=chance|1|1
+  - Field: caveGlows/IceCave
+    Fingerprint: IceCave=IceBlue|0|0
+  - Field: caveGlows/LavaTube
+    Fingerprint: LavaTube=Amber|0|0
+  - Field: caveGlows/Mine
+    Fingerprint: Mine=chance|1|0
+  - Field: caveGlows/SeaCave
+    Fingerprint: SeaCave=chance|1|1
+  - Field: caveGlows
+    Fingerprint: <entries>
+  - Field: caveFloods
+    Fingerprint: <entries>
+  - Field: caveHangings/Cave
+    Fingerprint: Cave=1|1|1|1
+  - Field: caveHangings/Grotto
+    Fingerprint: Grotto=1.25|0.8|0.8|0.5
+  - Field: caveHangings/IceCave
+    Fingerprint: IceCave=0|0|0|0
+  - Field: caveHangings/LavaTube
+    Fingerprint: LavaTube=0|1.3|0.6|0.8
+  - Field: caveHangings/Mine
+    Fingerprint: Mine=0|0.6|0.5|0.25
+  - Field: caveHangings/SeaCave
+    Fingerprint: SeaCave=0.15|0.3|0.2|0.3
+  - Field: caveHangings
+    Fingerprint: <entries>
+  - Field: caveStains
+    Fingerprint: <entries>
+  - Field: seaFloats
+    Fingerprint: <entries>
+  - Field: glowModes
+    Fingerprint: <entries>
+  - Field: fountainEpisodes
+    Fingerprint: "0/0/0\xD70~0^0-0"
+  - Field: seaFloor
+    Fingerprint: Shore
+  - Field: tideStrength
+    Fingerprint: 10000
+  - Field: underwaterSiteDepth
+    Fingerprint: 0,0
+  - Field: boardwalkStyle
+    Fingerprint: Planked
+  - Field: LooseGround
+    Fingerprint: Silicate Sand
+  - Field: TerrainProcess
+    Fingerprint: Arid
+  - Field: siteKinds/AbandonedFarm
+    Fingerprint: "AbandonedFarm\xD70.3"
+  - Field: siteKinds/AmbushSite
+    Fingerprint: "AmbushSite\xD70.8"
+  - Field: siteKinds/AncientRoad
+    Fingerprint: "AncientRoad\xD71"
+  - Field: siteKinds/BanditCamp
+    Fingerprint: "BanditCamp\xD71\xD7air"
+  - Field: siteKinds/Barrow
+    Fingerprint: "Barrow\xD71"
+  - Field: siteKinds/Battlefield
+    Fingerprint: "Battlefield\xD71"
+  - Field: siteKinds/Bay
+    Fingerprint: "Bay\xD71"
+  - Field: siteKinds/BeastBoneyard
+    Fingerprint: "BeastBoneyard\xD71.2"
+  - Field: siteKinds/BossLair
+    Fingerprint: "BossLair\xD71"
+  - Field: siteKinds/BoundaryStone
+    Fingerprint: "BoundaryStone\xD70.6"
+  - Field: siteKinds/Bridge
+    Fingerprint: "Bridge\xD71\xD7air"
+  - Field: siteKinds/BuriedHoard
+    Fingerprint: "BuriedHoard\xD70.8"
+  - Field: siteKinds/BurnedVillage
+    Fingerprint: "BurnedVillage\xD70.6\xD7air"
+  - Field: siteKinds/Butte
+    Fingerprint: "Butte\xD71"
+  - Field: siteKinds/Camp
+    Fingerprint: "Camp\xD71\xD7air"
+  - Field: siteKinds/Capital
+    Fingerprint: "Capital\xD70.3\xD7air"
+  - Field: siteKinds/CaravanHalt
+    Fingerprint: "CaravanHalt\xD71.2\xD7air"
+  - Field: siteKinds/Castle
+    Fingerprint: "Castle\xD70.3\xD7air"
+  - Field: siteKinds/Cave
+    Fingerprint: "Cave\xD71"
+  - Field: siteKinds/City
+    Fingerprint: "City\xD70.3\xD7air"
+  - Field: siteKinds/CliffPalace
+    Fingerprint: "CliffPalace\xD71"
+  - Field: siteKinds/Crossroads
+    Fingerprint: "Crossroads\xD71\xD7air"
+  - Field: siteKinds/Crypt
+    Fingerprint: "Crypt\xD71"
+  - Field: siteKinds/CrystalFormation
+    Fingerprint: "CrystalFormation\xD71"
+  - Field: siteKinds/CultistHideout
+    Fingerprint: "CultistHideout\xD70.5\xD7air"
+  - Field: siteKinds/Delta
+    Fingerprint: "Delta\xD71"
+  - Field: siteKinds/DjinnPrison
+    Fingerprint: "DjinnPrison\xD71"
+  - Field: siteKinds/Dockyard
+    Fingerprint: "Dockyard\xD70.3\xD7air"
+  - Field: siteKinds/DragonLair
+    Fingerprint: "DragonLair\xD70.5\xD7air"
+  - Field: siteKinds/DungeonEntrance
+    Fingerprint: "DungeonEntrance\xD71"
+  - Field: siteKinds/ElderMonolith
+    Fingerprint: "ElderMonolith\xD70.8"
+  - Field: siteKinds/FallenStar
+    Fingerprint: "FallenStar\xD71"
+  - Field: siteKinds/FireTemple
+    Fingerprint: "FireTemple\xD70.4\xD7air"
+  - Field: siteKinds/FishingCamp
+    Fingerprint: "FishingCamp\xD71\xD7air"
+  - Field: siteKinds/Fortress
+    Fingerprint: "Fortress\xD70.3\xD7air"
+  - Field: siteKinds/GoblinWarren
+    Fingerprint: "GoblinWarren\xD70.7\xD7air"
+  - Field: siteKinds/GolemGraveyard
+    Fingerprint: "GolemGraveyard\xD71"
+  - Field: siteKinds/Gorge
+    Fingerprint: "Gorge\xD71"
+  - Field: siteKinds/Graveyard
+    Fingerprint: "Graveyard\xD71"
+  - Field: siteKinds/Grotto
+    Fingerprint: "Grotto\xD71"
+  - Field: siteKinds/Hamlet
+    Fingerprint: "Hamlet\xD71\xD7air"
+  - Field: siteKinds/HangingTree
+    Fingerprint: "HangingTree\xD70.6"
+  - Field: siteKinds/Headland
+    Fingerprint: "Headland\xD71"
+  - Field: siteKinds/HerbGrove
+    Fingerprint: "HerbGrove\xD71\xD7air"
+  - Field: siteKinds/Hermitage
+    Fingerprint: "Hermitage\xD71\xD7air"
+  - Field: siteKinds/IdolVault
+    Fingerprint: "IdolVault\xD70.4"
+  - Field: siteKinds/Island
+    Fingerprint: "Island\xD71"
+  - Field: siteKinds/Keep
+    Fingerprint: "Keep\xD71\xD7air"
+  - Field: siteKinds/KoboldDelving
+    Fingerprint: "KoboldDelving\xD70.5\xD7air"
+  - Field: siteKinds/Lake
+    Fingerprint: "Lake\xD71"
+  - Field: siteKinds/LeyNexus
+    Fingerprint: "LeyNexus\xD71"
+  - Field: siteKinds/Lighthouse
+    Fingerprint: "Lighthouse\xD71\xD7air"
+  - Field: siteKinds/LostLibrary
+    Fingerprint: "LostLibrary\xD70.5"
+  - Field: siteKinds/Mesa
+    Fingerprint: "Mesa\xD71"
+  - Field: siteKinds/Mine
+    Fingerprint: "Mine\xD71\xD7air"
+  - Field: siteKinds/Monastery
+    Fingerprint: "Monastery\xD70.3\xD7air"
+  - Field: siteKinds/MonsterDen
+    Fingerprint: "MonsterDen\xD71"
+  - Field: siteKinds/Monument
+    Fingerprint: "Monument\xD71"
+  - Field: siteKinds/NaturalArch
+    Fingerprint: "NaturalArch\xD71.5"
+  - Field: siteKinds/Necropolis
+    Fingerprint: "Necropolis\xD71.2"
+  - Field: siteKinds/Nest
+    Fingerprint: "Nest\xD71\xD7air"
+  - Field: siteKinds/NomadCamp
+    Fingerprint: "NomadCamp\xD70.6\xD7air"
+  - Field: siteKinds/Oasis
+    Fingerprint: "Oasis\xD71\xD7air"
+  - Field: siteKinds/Obelisk
+    Fingerprint: "Obelisk\xD71"
+  - Field: siteKinds/OreVein
+    Fingerprint: "OreVein\xD71"
+  - Field: siteKinds/Ossuary
+    Fingerprint: "Ossuary\xD71"
+  - Field: siteKinds/Overhang
+    Fingerprint: "Overhang\xD71"
+  - Field: siteKinds/Pass
+    Fingerprint: "Pass\xD71"
+  - Field: siteKinds/Peak
+    Fingerprint: "Peak\xD71"
+  - Field: siteKinds/PetrifiedBattle
+    Fingerprint: "PetrifiedBattle\xD70.6"
+  - Field: siteKinds/PirateCove
+    Fingerprint: "PirateCove\xD71\xD7air"
+  - Field: siteKinds/PlanarRift
+    Fingerprint: "PlanarRift\xD70.3"
+  - Field: siteKinds/Port
+    Fingerprint: "Port\xD70.3\xD7air"
+  - Field: siteKinds/Portal
+    Fingerprint: "Portal\xD71"
+  - Field: siteKinds/Pyramid
+    Fingerprint: "Pyramid\xD70.8"
+  - Field: siteKinds/Quarry
+    Fingerprint: "Quarry\xD71\xD7air"
+  - Field: siteKinds/Rapids
+    Fingerprint: "Rapids\xD71"
+  - Field: siteKinds/RitualSite
+    Fingerprint: "RitualSite\xD71"
+  - Field: siteKinds/River
+    Fingerprint: "River\xD71"
+  - Field: siteKinds/RiverMouth
+    Fingerprint: "RiverMouth\xD71"
+  - Field: siteKinds/RockCutFacade
+    Fingerprint: "RockCutFacade\xD70.6"
+  - Field: siteKinds/RuinedTower
+    Fingerprint: "RuinedTower\xD71"
+  - Field: siteKinds/Ruins
+    Fingerprint: "Ruins\xD71"
+  - Field: siteKinds/SandBuriedTemple
+    Fingerprint: "SandBuriedTemple\xD70.8"
+  - Field: siteKinds/SandwormPit
+    Fingerprint: "SandwormPit\xD70.5\xD7air"
+  - Field: siteKinds/SeaCave
+    Fingerprint: "SeaCave\xD71"
+  - Field: siteKinds/Shrine
+    Fingerprint: "Shrine\xD71\xD7air"
+  - Field: siteKinds/SmugglersCove
+    Fingerprint: "SmugglersCove\xD71\xD7air"
+  - Field: siteKinds/SpellScar
+    Fingerprint: "SpellScar\xD70.4"
+  - Field: siteKinds/Sphinx
+    Fingerprint: "Sphinx\xD70.6"
+  - Field: siteKinds/Spring
+    Fingerprint: "Spring\xD71"
+  - Field: siteKinds/Statue
+    Fingerprint: "Statue\xD71"
+  - Field: siteKinds/SunkenCity
+    Fingerprint: "SunkenCity\xD71"
+  - Field: siteKinds/SunkenRuins
+    Fingerprint: "SunkenRuins\xD71"
+  - Field: siteKinds/SunkenShip
+    Fingerprint: "SunkenShip\xD71"
+  - Field: siteKinds/Temple
+    Fingerprint: "Temple\xD71\xD7air"
+  - Field: siteKinds/TitansBones
+    Fingerprint: "TitansBones\xD71.2"
+  - Field: siteKinds/TollGate
+    Fingerprint: "TollGate\xD70.8\xD7air"
+  - Field: siteKinds/Tower
+    Fingerprint: "Tower\xD71\xD7air"
+  - Field: siteKinds/Town
+    Fingerprint: "Town\xD70.3\xD7air"
+  - Field: siteKinds/TradingPost
+    Fingerprint: "TradingPost\xD70.3\xD7air"
+  - Field: siteKinds/TrollBridge
+    Fingerprint: "TrollBridge\xD70.6"
+  - Field: siteKinds/Village
+    Fingerprint: "Village\xD70.3\xD7air"
+  - Field: siteKinds/WarbandCamp
+    Fingerprint: "WarbandCamp\xD70.5\xD7air"
+  - Field: siteKinds/Waterfall
+    Fingerprint: "Waterfall\xD71"
+  - Field: siteKinds/WaygateRing
+    Fingerprint: "WaygateRing\xD70.3"
+  - Field: siteKinds/Waystation
+    Fingerprint: "Waystation\xD70.3\xD7air"
+  - Field: siteKinds/Windmill
+    Fingerprint: "Windmill\xD70.3\xD7air"
+  - Field: siteKinds/Wreck
+    Fingerprint: "Wreck\xD71"
+  - Field: siteKinds/WreckedCaravan
+    Fingerprint: "WreckedCaravan\xD71.4"
+  - Field: siteVariants/BurnedVillage/cinders
+    Fingerprint: "BurnedVillage/Cinders\xD71.3"
+  - Field: siteVariants/Capital/stone
+    Fingerprint: "Capital/Stone\xD71.5"
+  - Field: siteVariants/Capital/timber
+    Fingerprint: "Capital/Timber\xD70.05"
+  - Field: siteVariants/CaravanHalt/well camp
+    Fingerprint: "CaravanHalt/Well Camp\xD71.3"
+  - Field: siteVariants/City/stone
+    Fingerprint: "City/Stone\xD71.5"
+  - Field: siteVariants/City/timber
+    Fingerprint: "City/Timber\xD70.05"
+  - Field: siteVariants/DragonLair/hoard
+    Fingerprint: "DragonLair/Hoard\xD71.2"
+  - Field: siteVariants/DungeonEntrance/door
+    Fingerprint: "DungeonEntrance/Door\xD71.3"
+  - Field: siteVariants/Hamlet/stone stead
+    Fingerprint: "Hamlet/Stone Stead\xD71.4"
+  - Field: siteVariants/Hermitage/stone
+    Fingerprint: "Hermitage/Stone\xD72"
+  - Field: siteVariants/HuntingLodge/lodge
+    Fingerprint: "HuntingLodge/Lodge\xD70.3"
+  - Field: siteVariants/Keep/palisade
+    Fingerprint: "Keep/Palisade\xD70.1"
+  - Field: siteVariants/LostLibrary/dry athenaeum
+    Fingerprint: "LostLibrary/Dry Athenaeum\xD71.4"
+  - Field: siteVariants/Necropolis/city of the dead
+    Fingerprint: "Necropolis/City of the Dead\xD71.3"
+  - Field: siteVariants/NomadCamp/black tents
+    Fingerprint: "NomadCamp/Black Tents\xD71.4"
+  - Field: siteVariants/Port/stone
+    Fingerprint: "Port/Stone\xD72"
+  - Field: siteVariants/Port/timber
+    Fingerprint: "Port/Timber\xD70.2"
+  - Field: siteVariants/Pyramid/smooth-sided
+    Fingerprint: "Pyramid/Smooth-sided\xD71.3"
+  - Field: siteVariants/Pyramid/stepped
+    Fingerprint: "Pyramid/Stepped\xD71.2"
+  - Field: siteVariants/Ruins/burned
+    Fingerprint: "Ruins/Burned\xD70.3"
+  - Field: siteVariants/Ruins/excavation
+    Fingerprint: "Ruins/Excavation\xD71.3"
+  - Field: siteVariants/Ruins/temple
+    Fingerprint: "Ruins/Temple\xD71.5"
+  - Field: siteVariants/TitansBones/sunken skull
+    Fingerprint: "TitansBones/Sunken Skull\xD71.4"
+  - Field: siteVariants/TollGate/toll house
+    Fingerprint: "TollGate/Toll House\xD71.2"
+  - Field: siteVariants/Tower/observatory
+    Fingerprint: "Tower/Observatory\xD71.6"
+  - Field: siteVariants/Tower/stone
+    Fingerprint: "Tower/Stone\xD72"
+  - Field: siteVariants/Tower/wizard
+    Fingerprint: "Tower/Wizard\xD70.5"
+  - Field: siteVariants/Town/palisaded
+    Fingerprint: "Town/Palisaded\xD70.2"
+  - Field: siteVariants/Town/stone
+    Fingerprint: "Town/Stone\xD72"
+  - Field: siteVariants/Town/timber
+    Fingerprint: "Town/Timber\xD70.1"
+  - Field: siteVariants/TradingPost/caravanserai
+    Fingerprint: "TradingPost/Caravanserai\xD72"
+  - Field: siteVariants/Village/stone
+    Fingerprint: "Village/Stone\xD72"
+  - Field: siteVariants/Village/timber
+    Fingerprint: "Village/Timber\xD70.1"
+  - Field: siteVariants/Village/yurts
+    Fingerprint: "Village/Yurts\xD70.6"
+  - Field: siteVariants/WarbandCamp/horde
+    Fingerprint: "WarbandCamp/Horde\xD71.2"
+  - Field: siteVariants/Waystation/stone inn
+    Fingerprint: "Waystation/Stone Inn\xD72"
+  - Field: siteVariants/WreckedCaravan/last camp
+    Fingerprint: "WreckedCaravan/Last Camp\xD71.4"

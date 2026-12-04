@@ -1,0 +1,5124 @@
+FISHMMO-KCC-PATCH 1
+# FishMMO's changes to the Kinematic Character Controller (Asset Store, Philippe St-Amand). It holds no
+# line of KCC itself: every original line is copied from the user's own download. Made by
+# FishMMO > Kinematic Character Controller > Build Patch From Working Copy; do not edit by hand.
+upstream-version 3.4.4
+source 4a2407f19267a7fafcd9504cfa61b59e090a0666d823bbe899ce3bd2b85c0b84 APIReference.zip
+source 251252cbefabf00d13d610c973892ba9bbfb2966e238ee418017cae280d54016 APIReference.zip.meta
+source 9eedd4222573f608b13507c0c7b57b105983683cdfe16cb09a759c7f9d6ff76b UserGuide.pdf
+source 71821fb09758745de87faab687174762db9cfb51e5c0a29622d38d9e11ed14d7 UserGuide.pdf.meta
+source 822b6dac828aa342ba8d3d9e2f43c1f5e3cd86e1f33249d764a76ba0a80ec78b UpgradeGuide.pdf
+source 12359c3a4e148d4bd6420e2a83655734c95cb1264026a0e06f09e818858fd81f UpgradeGuide.pdf.meta
+source 646b1b7215909c2a00c0a755262f5d525855dd327041a60d2d2b0969afa290d2 Walkthrough.pdf
+source 755d228e892ae8cf7c3b70e0a0f30a54d9a2dd34d2c14b8698cce7d5c7058828 Walkthrough.pdf.meta
+source 384560dcc015d35888feb503af81ab8039548bfd6898ee5554bb6a35bd35d0a7 Core/ICharacterController.cs
+source 344ebd37c632a9b7b0888f90767b7cac13fb8c4adbca6f62d13e69d71d0403f4 Core/ICharacterController.cs.meta
+source 5f2655eab20fc9f8099048cb782544440c58c93b18a5f987fb36624bc88136a0 Core/IMoverController.cs
+source d54e0d832a4a549abe44a6e485267dac8ccb48cff1698fdcd7af3f6a9f960645 Core/IMoverController.cs.meta
+source 0ad887f2d60891e17da9f30bb58ccc7b73cd5804815bf312b3cb95e37a192887 Core/KCCSettings.cs
+source 8b0a5ba5c0f348716b62db4bc30a035dd7e6f5b09f5a7055eba9d98c7583f1ee Core/KCCSettings.cs.meta
+source f713177aefaa88e872ede38256555c0bff6365ac8ea8ecaa22daf8af18e7698d Core/KinematicCharacterMotor.cs
+source dc73667e210725251331f0dd48dc086936cffba2a762eae38c7404368f0dd19c Core/KinematicCharacterMotor.cs.meta
+source f2933abbeab8df7c5d35d69039153ae05dcd30b909c8b1cb457ca2dcdd46aaaf Core/KinematicCharacterSystem.cs
+source 04e9d0a150cf266c0ab60763a92f79b1415cfbce825f0c887bc811cbb4128149 Core/KinematicCharacterSystem.cs.meta
+source 91563731956d3d338a708ba07ecf831db78b98a5a8b2a15950fa043766f8aeb4 Core/PhysicsMover.cs
+source 4a078201cfb1c88ff11c875fa9d3da005e086df1e2a3a1ede08ce4dda6ffcc99 Core/PhysicsMover.cs.meta
+source 0c031530906e4491bec3fb24fac58ed3fe94bc679db62d50e7aa686de22219f8 Core/ReadOnlyAttribute.cs
+source 6cd424c5af5ef3d8edcae53ad7a3b4897242e4514713bea99b3b32c0b30b12d0 Core/ReadOnlyAttribute.cs.meta
+source a60c2ea1b3145a5eef1292206b92d89e0c663cd06003236b5dff6c832599b173 Core/Editor/KinematicCharacterMotorEditor.cs
+source 7a7c1a75c07212dde6a67d9487fccba499f155ec11f722026591a40ab5ec433d Core/Editor/KinematicCharacterMotorEditor.cs.meta
+source 9e4564713d89d5540b2d2886200f3943d5e11e30898bf13a630643bbfa46ea00 Core/Editor/ReadOnlyPropertyDrawer.cs
+source 14b96530aa78031955a3804e6c2fb3791f07929f08b66f52ab231f89d86b9bbe Core/Editor/ReadOnlyPropertyDrawer.cs.meta
+source cdcfc34fcf178fe9a20f60265f9504ada6978a58260eeff20b08138182f41fd5 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidCrouch.fbx
+source ab7118ec00ce4ca78cf26780d4cc3670ab40a6d77cf12cbc4d82340affbe6478 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidCrouch.fbx.meta
+source 55c5d08704969f926602ba46de9370d2e02f70fb456a0691290e63991f0a7fef Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidIdle.fbx
+source 8feb754b11bb6618c930a52d5453f2ed8dd52b8c1f488c99c600d3cc4b80dbf6 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidIdle.fbx.meta
+source a5b4bd552a135146187d011c68c617554076e73cef41592313d665f794b67492 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidIdleJumpUp.fbx
+source dbf02a8f14a1f06cd292cf5e27c3ea3a0396abd779402379b691a6384dddbea7 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidIdleJumpUp.fbx.meta
+source ff1d45c9ae4b5d5eb6cf9cce87116f5dabdb28b72a4b1bb275e5efce6b3cf2e0 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidJumpAndFall.fbx
+source c949119a47804572a9f432bd62ca073bcea2c85d799202fa33ebb11043c49b3b Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidJumpAndFall.fbx.meta
+source 89fab31bc5b8423573432171d65e97d20b788933164958474c7698a8091d8437 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidMidAir.fbx
+source 75bc192b17d948076221875441e149fa27b97f12190ccd01be42d5fbf1a5c146 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidMidAir.fbx.meta
+source 0370d1e2f887533d3c306fbfb325e3a52019c7316b9aa0475d4b9f8bfc8b7886 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRun.fbx
+source a709d653bcd4d7e97d79c134cef01ea0340098b01fd03c7bc35c787d4e040fcf Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRun.fbx.meta
+source c3488e1ef8e517e8c2de02c68cdc37b582c29fa417ea8705b385569601d499a1 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRunTurn.fbx
+source 573c47b95bad5a455a467db954d9e80b37477b3fcda8c6a20daaab6a1e4d8708 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRunTurn.fbx.meta
+source 6bf3450e2d88dbfbd15eb39ed65d7d5644ce7d97dc6eedc0d5bd987748ee4ead Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRunTurnSharp.fbx
+source a788b173f4849cea45c460be7611746941cab6990c6ea428c8bf924e64d29052 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRunTurnSharp.fbx.meta
+source 4912bc19915b2e63f808a5f15020978126ea6043b75cd52b93d84d10d51523a1 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidStandTurn.fbx
+source 10e2a8abca9f3e1a061886556a53dc608f983b74472d7760774dc76f47b10273 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidStandTurn.fbx.meta
+source ceab209964e2f0226100d065e8c2995d452e713ef5d3578b36292895f2affeae Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalk.fbx
+source 867d1f264e264d169bc05c09f8f5686d0ad7d03e8aa41381983c4b40e6e4afa1 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalk.fbx.meta
+source ff13e179c16459d94eb102fd6ed6da40793ea6ceb356e24d6f254d94146fc180 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalkTurn.fbx
+source 552f64e44b58b4e08fe694656210f5052114458ef5f9f4419315c76b5e53b3cb Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalkTurn.fbx.meta
+source 81eab5c1bc5be00f37375b30b8b5239210cf5dc3badedffca850a68383bccde7 Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalkTurnSharp.fbx
+source df438cb9db9fef9dd33547bc28b910047e425c5ddcab26b55dcd744190c5fbbb Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalkTurnSharp.fbx.meta
+source 8648dd168e41d16641a5ec4347bb1679f834c5766f4585fdaa3f8e735edcd12c Core.meta
+source 1735982321cff1b9d336f43d2f49eeddbf01691eecd129a4d7e956988c63424e Core/Editor.meta
+source 12ca585b0cc16f562fb006c4072ad60113ec8d457212e40850f350a3daecf693 Walkthrough.meta
+source b022fec707811ee959059e00ae34966433e8f354c7e82169de5536562f9ac585 Walkthrough/15- Root motion example.meta
+source feeecbb8b47f0e4b26682316523c0cfd065af2117d10009c1e460f8d4d995a58 Walkthrough/15- Root motion example/EthanCharacter.meta
+source 5e414ebbf126607f1c5b045413c208b2c1eaaf2ba3597a62aff3f65cd64bf234 Walkthrough/15- Root motion example/EthanCharacter/Animation.meta
+file APIReference.zip
+from APIReference.zip
+sha256 4a2407f19267a7fafcd9504cfa61b59e090a0666d823bbe899ce3bd2b85c0b84
+whole
+end
+file APIReference.zip.meta
+from APIReference.zip.meta
+sha256 251252cbefabf00d13d610c973892ba9bbfb2966e238ee418017cae280d54016
+whole
+end
+file UserGuide.pdf
+from UserGuide.pdf
+sha256 9eedd4222573f608b13507c0c7b57b105983683cdfe16cb09a759c7f9d6ff76b
+whole
+end
+file UserGuide.pdf.meta
+from UserGuide.pdf.meta
+sha256 71821fb09758745de87faab687174762db9cfb51e5c0a29622d38d9e11ed14d7
+whole
+end
+file UpgradeGuide.pdf
+from UpgradeGuide.pdf
+sha256 822b6dac828aa342ba8d3d9e2f43c1f5e3cd86e1f33249d764a76ba0a80ec78b
+whole
+end
+file UpgradeGuide.pdf.meta
+from UpgradeGuide.pdf.meta
+sha256 12359c3a4e148d4bd6420e2a83655734c95cb1264026a0e06f09e818858fd81f
+whole
+end
+file Walkthrough.pdf
+from Walkthrough.pdf
+sha256 646b1b7215909c2a00c0a755262f5d525855dd327041a60d2d2b0969afa290d2
+whole
+end
+file Walkthrough.pdf.meta
+from Walkthrough.pdf.meta
+sha256 755d228e892ae8cf7c3b70e0a0f30a54d9a2dd34d2c14b8698cce7d5c7058828
+whole
+end
+file Core/KinematicCharacterController.asmref
+from -
+sha256 1880d538d60c8829fd0a2a205841756d6b72ddc9684e15b918e81239861ea658
+indent keep
+eol lf
+bom 0
+text 4
+{
+    "reference": "GUID:fb891ebc2fbc1c0d39b6c912f0292819"
+}
+
+end
+file Core/KinematicCharacterController.asmref.meta
+from -
+sha256 4bfdfdca855081f4c02418fae713604d4b19de1a576cfa19fd869328d34e9bc4
+indent keep
+eol lf
+bom 0
+text 8
+fileFormatVersion: 2
+guid: d06f0e4d8b3847a1b7f0816f37e63502
+AssemblyDefinitionReferenceImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+
+end
+file Core/Editor/KinematicCharacterController.Editor.asmref
+from -
+sha256 d5e7be97e5f4e91b35d13f09692df03d542322660681499354e9981973117c1a
+indent keep
+eol lf
+bom 0
+text 4
+{
+    "reference": "GUID:cbd26391b3241ec1388137088f41f954"
+}
+
+end
+file Core/Editor/KinematicCharacterController.Editor.asmref.meta
+from -
+sha256 0654c559a2b3f09c2f3ebfa756023d7c31c66ee14b40f69251c0b22312f88a4d
+indent keep
+eol lf
+bom 0
+text 8
+fileFormatVersion: 2
+guid: ff48fc65466d4126a4f2f4ce45cb2d66
+AssemblyDefinitionReferenceImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+
+end
+file Core/ICharacterController.cs
+from Core/ICharacterController.cs
+sha256 505916f41fb88739fb87c8351a5c0f7702965d9e22e9ece8e3a99ec70ab7dae6
+indent keep
+eol lf
+bom 1
+copy 0 30
+text 2
+        /// FISHMMO EDIT: the callbacks name bodies of the motor's collision backend, not Colliders (see MotorCollision.cs);
+        /// KinematicCharacterMotor.ColliderOf finds the collider where there is one.
+copy 30 1
+text 1
+        bool IsBodyValidForCollisions(MotorBody body);
+copy 32 3
+text 1
+        void OnGroundHit(MotorBody hitBody, Vector3 hitNormal, Vector3 hitPoint, ref HitStabilityReport hitStabilityReport);
+copy 36 3
+text 1
+        void OnMovementHit(MotorBody hitBody, Vector3 hitNormal, Vector3 hitPoint, ref HitStabilityReport hitStabilityReport);
+copy 40 3
+text 1
+        void ProcessHitStabilityReport(MotorBody hitBody, Vector3 hitNormal, Vector3 hitPoint, Vector3 atCharacterPosition, Quaternion atCharacterRotation, ref HitStabilityReport hitStabilityReport);
+copy 44 3
+text 1
+        void OnDiscreteCollisionDetected(MotorBody hitBody);
+copy 48 2
+end
+file Core/ICharacterController.cs.meta
+from Core/ICharacterController.cs.meta
+sha256 344ebd37c632a9b7b0888f90767b7cac13fb8c4adbca6f62d13e69d71d0403f4
+whole
+end
+file Core/IMoverController.cs
+from Core/IMoverController.cs
+sha256 71c8a30f5fc4ca7f143df38e26d57e1e8fd5497300361c4669e5e1b24f33bf6b
+indent keep
+eol lf
+bom 1
+copy 0 14
+end
+file Core/IMoverController.cs.meta
+from Core/IMoverController.cs.meta
+sha256 d54e0d832a4a549abe44a6e485267dac8ccb48cff1698fdcd7af3f6a9f960645
+whole
+end
+file Core/KCCSettings.cs
+from Core/KCCSettings.cs
+sha256 2e3cc1a1f28228c275fb5a12e615b346c52d91f55f6333a26ca8361ab89d2aff
+indent keep
+eol lf
+bom 1
+copy 0 33
+end
+file Core/KCCSettings.cs.meta
+from Core/KCCSettings.cs.meta
+sha256 8b0a5ba5c0f348716b62db4bc30a035dd7e6f5b09f5a7055eba9d98c7583f1ee
+whole
+end
+file Core/KinematicCharacterMotor.cs
+from Core/KinematicCharacterMotor.cs
+sha256 45c9d3131e57eb9746e62600038c326e418ff2f0c15bf0ef73676e6dba9b6537
+indent tabs
+eol lf
+bom 1
+copy 0 2
+text 1
+using FishNet.CodeGenerating;
+copy 2 27
+copy 49 5
+text 2
+		// FISHMMO EDIT: a body of the motor's collision backend, not a Collider (see MotorCollision.cs).
+		public MotorBody Body;
+copy 55 1
+text 1
+		public OverlapResult(Vector3 normal, MotorBody body)
+copy 57 2
+text 1
+			Body = body;
+copy 60 15
+text 4
+		// FISHMMO EDIT: the ground as a body of the motor's collision backend (KinematicCharacterMotor.ColliderOf finds
+		// its collider where there is one), with what the motor needs to know of its rigidbody.
+		public MotorBody GroundBody;
+		public MotorBodyFlags GroundBodyFlags;
+copy 76 11
+text 2
+			GroundBody = MotorBody.None;
+			GroundBodyFlags = MotorBodyFlags.None;
+copy 88 7
+text 1
+	[UseGlobalCustomSerializer]
+copy 95 33
+text 1
+		public MotorBody SteppedBody; // FISHMMO EDIT: was a Collider
+copy 129 61
+text 1
+		private PhysicsMaterial CapsulePhysicsMaterial;
+copy 191 146
+text 2
+		//[System.NonSerialized]
+		public LayerMask CollidableLayers = 0;
+copy 339 119
+text 2
+		private MotorHit[] _internalCharacterHits = new MotorHit[MaxHitsBudget];
+		private MotorOverlap[] _internalProbedColliders = new MotorOverlap[MaxCollisionBudget];
+copy 460 19
+text 2
+		private Vector3 _platformVelocity = Vector3.zero;
+		private float _platformTurn = 0f;
+copy 479 1
+copy 159 1
+text 2
+		/// Sets the velocity of the platform the character is currently on.
+		/// This should be called before UpdatePhase1 to ensure the character's movement calculations are based on the correct platform velocity.
+copy 161 1
+text 1
+		public void SetPlatformVelocity(Vector3 velocity)
+copy 57 1
+text 1
+			SetPlatformVelocity(velocity, 0f);
+copy 60 1
+copy 3 1
+copy 159 1
+text 4
+		/// FISHMMO EDIT: the velocity of the platform the character is on, and the yaw it turned through this tick, degrees
+		/// about world up (a sailing ship's hull turning on its course). The turn goes on the character's facing in
+		/// UpdatePhase1, as KCC turns a character with an attached PhysicsMover's rotation, and only while stably grounded.
+		/// Call before UpdatePhase1.
+copy 161 1
+text 1
+		public void SetPlatformVelocity(Vector3 velocity, float turn)
+copy 57 1
+text 2
+			_platformVelocity = velocity;
+			_platformTurn = float.IsNaN(turn) || float.IsInfinity(turn) ? 0f : turn;
+copy 60 1
+copy 3 1
+copy 480 39
+copy 159 1
+text 1
+		/// The smallest ground-snap correction applied to a character already standing on stable ground (0.1 mm).
+copy 161 1
+text 1
+		public const float GroundSnapDeadband = 0.0001f;
+copy 519 10
+line 529 - -
+copy 530 3
+text 2
+			//KinematicCharacterSystem.EnsureCreation();
+			//KinematicCharacterSystem.RegisterCharacterMotor(this);
+copy 535 4
+text 1
+			//KinematicCharacterSystem.UnregisterCharacterMotor(this);
+copy 540 26
+text 1
+			_selfBody = MotorBody.Of(Capsule);
+copy 566 83
+text 11
+			/* FISHMMO EDIT: through the property, not the field.
+			 *
+			 * The TransientRotation setter is what refreshes _characterUp/_characterForward/
+			 * _characterRight; assigning _transientRotation directly leaves all three describing the
+			 * PREVIOUS rotation until UpdatePhase2 self-assigns the property at the end of the next
+			 * simulation. ApplyState reaches this method on every reconcile, and between here and
+			 * UpdatePhase2 sit the movement basis (KCCController.SetInputs projects onto
+			 * Motor.CharacterUp) and the aim origin — so a reconciled rotation was simulated against
+			 * the axes of the rotation it replaced. Invisible while characters are yaw-only with
+			 * UpAlignment None, which is every player prefab today, and a real desync the
+			 * moment any of them uses gravity-aligned orientation. SetRotation already does this. */
+copy 649 10
+copy 641 1
+copy 161 1
+text 1
+		public void SetPositionAndRotationAndVelocity(Vector3 position, Quaternion rotation, Vector3 velocity, bool bypassInterpolation = true)
+copy 57 1
+copy 645 1
+copy 616 1
+copy 631 1
+copy 617 1
+text 2
+			_movePositionTarget = position;
+			// FISHMMO EDIT: through the property — see SetPositionAndRotation.
+copy 632 1
+text 2
+			BaseVelocity = velocity;
+			_attachedRigidbodyVelocity = velocity;
+copy 3 1
+copy 619 1
+copy 487 1
+copy 621 1
+copy 636 1
+copy 489 1
+copy 60 1
+copy 3 1
+copy 159 1
+copy 659 26
+copy 686 2
+copy 689 4
+copy 694 13
+copy 708 4
+copy 713 13
+text 8
+			/* FISHMMO EDIT: the geometry from the numbers, not read back from the collider, and the collider written only
+			 * outside a prepared step (FlushHeldWrites): a crouch or a dive inside the step resizes the motor's capsule at
+			 * once and the CapsuleCollider when the step ends, so the step touches no Unity object (it may run off the main
+			 * thread). */
+			float colliderRadius = CapsuleRadius;
+			float colliderHeight = Mathf.Clamp(CapsuleHeight, CapsuleRadius * 2f, CapsuleHeight);
+			Vector3 colliderCenter = new Vector3(0f, CapsuleYOffset, 0f);
+			if (_holdUnityWrites)
+copy 487 1
+text 1
+				_capsuleWriteHeld = true;
+copy 489 1
+copy 1680 1
+copy 487 1
+text 1
+				WriteCapsuleCollider();
+copy 489 1
+text 1
+			_motorCapsule = new MotorCapsule { Collider = Capsule, Radius = colliderRadius, Height = colliderHeight, Center = colliderCenter };
+copy 3 1
+text 5
+			_characterTransformToCapsuleCenter = colliderCenter;
+			_characterTransformToCapsuleBottom = colliderCenter + (-_cachedWorldUp * (colliderHeight * 0.5f));
+			_characterTransformToCapsuleTop = colliderCenter + (_cachedWorldUp * (colliderHeight * 0.5f));
+			_characterTransformToCapsuleBottomHemi = colliderCenter + (-_cachedWorldUp * (colliderHeight * 0.5f)) + (_cachedWorldUp * colliderRadius);
+			_characterTransformToCapsuleTopHemi = colliderCenter + (_cachedWorldUp * (colliderHeight * 0.5f)) + (-_cachedWorldUp * colliderRadius);
+copy 60 1
+copy 3 1
+text 2
+		/// <summary>The capsule collider sized to the motor's dimensions.</summary>
+		private void WriteCapsuleCollider()
+copy 57 1
+copy 726 3
+copy 60 1
+copy 729 1
+text 2
+		/* FISHMMO EDIT: the capsule's full height as the motor sizes it (what Capsule.height becomes), readable during a step. */
+		public float ColliderHeight => Mathf.Clamp(CapsuleHeight, CapsuleRadius * 2f, CapsuleHeight);
+copy 3 1
+text 3
+		/* FISHMMO EDIT: Unity-object writes the step held back (between CaptureStepPose and FlushHeldWrites). */
+		private bool _holdUnityWrites;
+		private bool _capsuleWriteHeld;
+copy 3 1
+text 2
+		/// <summary>Applies what the step held back for Unity objects (the capsule collider's size) and stops holding.</summary>
+		public void FlushHeldWrites()
+copy 57 1
+text 2
+			_holdUnityWrites = false;
+			if (_capsuleWriteHeld)
+copy 487 1
+text 2
+				_capsuleWriteHeld = false;
+				WriteCapsuleCollider();
+copy 489 1
+copy 735 11
+text 1
+			/*CollidableLayers = 0;
+line 747 ssssssssssss -
+line 5 ssssssssssss -
+line 749 ssssssssssssssss -
+line 5 ssssssssssssssss -
+line 751 ssssssssssssssssssss -
+line 11 ssssssssssssssss -
+text 1
+            }*/
+copy 3 1
+copy 569 1
+copy 60 1
+copy 3 1
+text 2
+		// scene stacking
+		public PhysicsScene PhysicsScene { get; private set; }
+copy 3 1
+text 1
+		public void SetPhysicsScene(PhysicsScene physicsScene)
+copy 57 1
+text 3
+			//Debug.Log($"Received physics scene for scene '{scene.name}'.");
+			PhysicsScene = physicsScene;
+			_collision = CreateCollision(physicsScene);
+copy 60 1
+copy 3 1
+copy 159 1
+text 2
+		/// FISHMMO EDIT: makes the collision backend for a physics scene: <see cref="CollisionFactory"/> when it is set and
+		/// answers for that scene, otherwise PhysX.
+copy 161 1
+text 1
+		public static System.Func<PhysicsScene, IMotorCollision> CollisionFactory;
+copy 3 1
+text 2
+		private static IMotorCollision CreateCollision(PhysicsScene physicsScene) =>
+			CollisionFactory?.Invoke(physicsScene) ?? new PhysXMotorCollision(physicsScene);
+copy 3 1
+text 5
+		/* FISHMMO EDIT: the collision seam. Every query of the motor goes through Collision, which answers with bodies,
+		 * not colliders; the default (and SetPhysicsScene's) is the motor's PhysX scene, answering as before. */
+		private IMotorCollision _collision;
+		private MotorBody _selfBody;
+		private MotorCapsule _motorCapsule;
+copy 3 1
+text 2
+		/// <summary>What answers the motor's collision queries: the PhysX scene given to <see cref="SetPhysicsScene"/> unless set.</summary>
+		public IMotorCollision Collision => _collision ??= CreateCollision(PhysicsScene);
+copy 3 1
+text 2
+		/// <summary>Answers the motor's queries with another collision backend (after <see cref="SetPhysicsScene"/>).</summary>
+		public void SetCollision(IMotorCollision collision)
+copy 57 1
+text 1
+			_collision = collision;
+copy 60 1
+copy 3 1
+text 2
+		/// <summary>The collider a body found by the motor stands for, or null (the backend has none, or it is gone). Main thread only.</summary>
+		public Collider ColliderOf(MotorBody body) => Collision.ColliderOf(body);
+copy 3 1
+text 7
+		/* FISHMMO EDIT: the step reads no Unity object of the character. The capsule's geometry is kept here when it is
+		 * sized (read back from the collider, so the floats are the collider's own), the character's own body is kept for
+		 * the self filter, and the pose the step starts from is taken by CaptureStepPose before the step. A motor whose Awake
+		 * never ran (an EditMode fixture) fills both in on first use. */
+		private bool _stepPoseCaptured;
+		private Vector3 _stepStartPosition;
+		private Quaternion _stepStartRotation;
+copy 3 1
+text 1
+		private void RefreshMotorCapsule()
+copy 57 1
+text 1
+			_motorCapsule = new MotorCapsule { Collider = Capsule, Radius = Capsule.radius, Height = Capsule.height, Center = Capsule.center };
+copy 60 1
+copy 3 1
+text 2
+		/// <summary>The capsule radius the motor's queries use (the collider's, as last sized), readable off the main thread.</summary>
+		public float CapsuleQueryRadius => QueryCapsule.Radius;
+copy 3 1
+text 2
+		/// <summary>The capsule as the queries use it.</summary>
+		private MotorCapsule QueryCapsule
+copy 57 1
+copy 486 1
+copy 748 1
+text 1
+				if (ReferenceEquals(_motorCapsule.Collider, null) && Capsule != null)
+copy 750 1
+text 1
+					RefreshMotorCapsule();
+copy 752 1
+text 1
+				return _motorCapsule;
+copy 753 1
+copy 60 1
+copy 754 1
+text 2
+		/// <summary>The character's own capsule as a body, for the self filter.</summary>
+		private MotorBody SelfBody
+copy 57 1
+copy 486 2
+text 1
+				if (_selfBody.IsNone && Capsule != null)
+copy 750 1
+text 1
+					_selfBody = MotorBody.Of(Capsule);
+copy 752 1
+text 1
+				return _selfBody;
+copy 489 1
+copy 756 3
+text 2
+		/// Takes the transform's pose as the pose the next <see cref="UpdatePhase1"/> starts from, so the step itself reads no
+		/// transform. Main thread, just before the step; without it the step reads the transform as it always did.
+copy 161 1
+text 1
+		public void CaptureStepPose()
+copy 57 1
+text 3
+			_transform.GetPositionAndRotation(out _stepStartPosition, out _stepStartRotation);
+			_stepPoseCaptured = true;
+			_holdUnityWrites = true;
+copy 60 1
+copy 3 1
+copy 159 1
+copy 759 8
+text 14
+		/* FISHMMO EDIT: query counters. How many physics queries a character step makes, by kind: what a batched motor
+		 * (all characters' queries of one round in one job) would batch. Read as deltas by the server's simulation report. */
+		/// <summary>Character steps (<see cref="UpdatePhase1"/> calls) since the process started.</summary>
+		public static long StatSteps;
+		/// <summary>Capsule overlaps (<see cref="CharacterCollisionsOverlap"/>, <see cref="CharacterOverlap"/>).</summary>
+		public static long StatOverlaps;
+		/// <summary>Movement capsule sweeps (<see cref="CharacterCollisionsSweep"/>, <see cref="CharacterSweep"/>).</summary>
+		public static long StatSweeps;
+		/// <summary>Ground probe sweeps (CharacterGroundSweep).</summary>
+		public static long StatGroundSweeps;
+		/// <summary>Raycasts (<see cref="CharacterCollisionsRaycast"/>): ledge and step checks.</summary>
+		public static long StatRaycasts;
+		/// <summary>Queries the character controller makes around the motor (floor checks, carry casts).</summary>
+		public static long StatOther;
+copy 3 1
+copy 767 2
+text 1
+			System.Threading.Interlocked.Increment(ref StatSteps);
+copy 769 22
+text 1
+			if (_stepPoseCaptured)
+copy 487 1
+text 3
+				_transientPosition = _stepStartPosition;
+				_transientRotation = _stepStartRotation;
+				_stepPoseCaptured = false;
+copy 489 1
+copy 1680 1
+copy 487 1
+line 742 tttt -
+text 1
+				_transientRotation = _transform.rotation;
+copy 489 1
+copy 793 52
+text 2
+								if (Collision.ComputePenetration(
+										QueryCapsule,
+copy 848 2
+text 1
+										_internalProbedColliders[i].Body,
+copy 853 15
+text 1
+										_overlaps[_overlapsCount] = new OverlapResult(resolutionDirection, _internalProbedColliders[i].Body);
+copy 869 69
+text 20
+			/* FISHMMO EDIT: platform carry.
+			 *
+			 * The velocity a KCCPlatform hands in through SetPlatformVelocity used to be ADDED to
+			 * BaseVelocity here — and BaseVelocity is exactly what CharacterController.UpdateVelocity
+			 * rewrites in UpdatePhase2, before the move. With the project's grounded blend (a Lerp
+			 * whose sharpness × tickDelta clamps to 1) the addition was erased on the same tick,
+			 * every tick: a rider standing still on a moving deck did not move, the deck slid out
+			 * from under it and it dropped off — the "falling through the moving platform" of issue
+			 * #228 and the two reports before it. Nothing logged, because KCCPlayer's diagnostic
+			 * reports the velocity it injected, not whether it survived.
+			 *
+			 * The carry now goes where KCC applies the velocity of an attached PhysicsMover:
+			 * _attachedRigidbodyVelocity, moved by its own InternalCharacterMove at the end of this
+			 * phase, which the controller never sees and so never overwrites. The gate is unchanged:
+			 * a platform moving up into the character conveys it grounded or not (an elevator
+			 * lifting a jumper); a horizontal one conveys only a stably grounded rider. */
+			// What carried the character LAST tick (reconciled state, so a replay sees the same).
+			Vector3 previousPlatformCarry = _attachedRigidbody == null ? _attachedRigidbodyVelocity : Vector3.zero;
+			Vector3 platformCarry = Vector3.zero;
+			if (_platformVelocity != Vector3.zero)
+copy 487 1
+text 3
+				float dot = Vector3.Dot(_platformVelocity.normalized, CharacterUp);
+				// dot > 0.5 means mostly upward (not side)
+				if (dot > 0.5f || GroundingStatus.IsStableOnGround)
+copy 750 1
+text 1
+					platformCarry = _platformVelocity;
+copy 752 1
+copy 489 1
+text 8
+			_platformVelocity = Vector3.zero;
+			/* FISHMMO EDIT: platform turn. A deck turning under a stably grounded rider turns its facing with it, as the
+			 * "Rotation from attached rigidbody" step below does for a PhysicsMover; without it a rider kept its place on a
+			 * turning ship's deck while facing the same way in the world, so the swing at anchor left it facing the stern.
+			 * Grounded only, as a horizontal carry is. Taken here and applied with the carry, after a real attached rigidbody
+			 * has had its say. */
+			float platformTurn = GroundingStatus.IsStableOnGround ? _platformTurn : 0f;
+			_platformTurn = 0f;
+copy 3 1
+copy 938 11
+text 1
+					if (GroundingStatus.IsStableOnGround && (GroundingStatus.GroundBodyFlags & MotorBodyFlags.Rigidbody) != 0)
+copy 950 1
+text 1
+						Rigidbody interactiveRigidbody = GetInteractiveRigidbody(GroundingStatus.GroundBody, GroundingStatus.GroundBodyFlags);
+copy 952 25
+text 1
+				// Process additional Velocity from attached rigidbody
+copy 978 11
+text 1
+				if ((GroundingStatus.GroundBodyFlags & MotorBodyFlags.Rigidbody) != 0 &&
+copy 992 1
+text 2
+					_lastAttachedRigidbody == null &&
+					Collision.AttachedRigidbody(GroundingStatus.GroundBody) == _attachedRigidbody)
+copy 994 23
+copy 3 1
+text 6
+			/* FISHMMO EDIT: platform carry, continued — see the note above the gate. A real
+			 * attached rigidbody wins (KCC has already moved the character by it); otherwise the
+			 * platform's velocity takes the same seam. Deliberately outside the
+			 * InteractiveRigidbodyHandling block, so turning that option off cannot silently stop
+			 * platforms conveying riders. */
+			if (!InteractiveRigidbodyHandling)
+copy 487 1
+copy 978 1
+copy 489 1
+text 10
+			bool carriedNow = platformCarry != Vector3.zero && _attachedRigidbody == null;
+			bool carriedBefore = previousPlatformCarry != Vector3.zero;
+			/* KCC parity for the two transitions. LEAVING the deck (a jump, a step off the edge)
+			 * keeps the deck's velocity as the character's own momentum, exactly as
+			 * PreserveAttachedRigidbodyMomentum does for a PhysicsMover: without it a jump on a
+			 * moving deck goes straight up while the deck slides out from under the landing.
+			 * LANDING on the deck with that momentum still in BaseVelocity would count the deck's
+			 * velocity twice, so it is cancelled on the planar axes, as KCC's landing cancel does.
+			 * Both run before UpdateVelocity, which is free to overwrite them. */
+			if (PreserveAttachedRigidbodyMomentum && carriedBefore && !carriedNow)
+copy 487 1
+text 1
+				BaseVelocity += previousPlatformCarry;
+copy 489 1
+text 1
+			if (carriedNow && !carriedBefore)
+copy 487 1
+text 1
+				BaseVelocity -= Vector3.ProjectOnPlane(platformCarry, _characterUp);
+copy 489 1
+text 1
+			if (platformTurn != 0f && _attachedRigidbody == null)
+copy 487 1
+text 2
+				Vector3 turnedForward = Vector3.ProjectOnPlane(Quaternion.AngleAxis(platformTurn, _cachedWorldUp) * _characterForward, _characterUp);
+				if (turnedForward.sqrMagnitude > 1e-8f)
+copy 750 1
+text 1
+					TransientRotation = Quaternion.LookRotation(turnedForward.normalized, _characterUp);
+copy 752 1
+copy 489 1
+text 1
+			if (carriedNow)
+copy 487 1
+text 1
+				_attachedRigidbodyVelocity = platformCarry;
+line 1001 tttt -
+copy 802 1
+copy 750 1
+line 1006 ttttt -
+copy 752 1
+copy 813 1
+copy 750 1
+line 1010 ttttt -
+copy 752 1
+line 1013 tttt -
+copy 489 1
+copy 1017 32
+text 1
+						float upwardsOffset = QueryCapsule.Radius;
+copy 1050 1
+text 1
+						MotorHit closestHit;
+copy 1052 7
+text 1
+							if ((closestHit.Flags & MotorBodyFlags.Rigidbody) != 0 && Collision.AttachedRigidbody(closestHit.Body) == _attachedRigidbody && IsStableOnNormal(closestHit.Normal))
+copy 1060 1
+text 1
+								float distanceMovedUp = (upwardsOffset - closestHit.Distance);
+copy 1062 22
+text 2
+								if (Collision.ComputePenetration(
+										QueryCapsule,
+copy 1087 2
+text 1
+										_internalProbedColliders[i].Body,
+copy 1092 43
+text 1
+										_overlaps[_overlapsCount] = new OverlapResult(resolutionDirection, _internalProbedColliders[i].Body);
+copy 1136 60
+text 1
+					CharacterController.OnDiscreteCollisionDetected(_internalProbedColliders[i].Body);
+copy 1197 73
+copy 1271 12
+text 1
+						out MotorHit groundSweepHit)) // hit
+copy 1284 1
+text 1
+					Vector3 targetPosition = groundSweepPosition + (groundSweepDirection * groundSweepHit.Distance);
+copy 1286 1
+text 1
+					EvaluateHitStability(groundSweepHit.Body, groundSweepHit.Flags, groundSweepHit.Normal, groundSweepHit.Point, targetPosition, _transientRotation, BaseVelocity, ref groundHitStabilityReport);
+copy 1288 2
+text 1
+					groundingReport.GroundNormal = groundSweepHit.Normal;
+copy 1291 2
+text 3
+					groundingReport.GroundBody = groundSweepHit.Body;
+					groundingReport.GroundBodyFlags = groundSweepHit.Flags;
+					groundingReport.GroundPoint = groundSweepHit.Point;
+copy 1295 13
+text 1
+							Vector3 snappedPosition = groundSweepPosition + (groundSweepDirection * (groundSweepHit.Distance - CollisionOffset));
+copy 3 1
+text 5
+							// A character already standing on stable ground is snapped only when the correction is larger than
+							// GroundSnapDeadband: the sweep's hit distance carries float error, so snapping every tick moves a standing
+							// character by nanometres forever. The correction is measured from the current position each tick, so the
+							// character never sits more than the dead band off the snapped height.
+							if (!LastGroundingStatus.IsStableOnGround || (snappedPosition - probingPosition).sqrMagnitude > GroundSnapDeadband * GroundSnapDeadband)
+copy 843 1
+text 1
+								probingPosition = snappedPosition;
+copy 874 1
+copy 1309 2
+text 1
+						CharacterController.OnGroundHit(groundSweepHit.Body, groundSweepHit.Normal, groundSweepHit.Point, ref groundHitStabilityReport);
+copy 1312 5
+text 1
+						Vector3 sweepMovement = (groundSweepDirection * groundSweepHit.Distance) + ((atRotation * _cachedWorldUp) * Mathf.Max(CollisionOffset, groundSweepHit.Distance));
+copy 1318 6
+text 1
+						groundSweepDirection = Vector3.ProjectOnPlane(groundSweepDirection, groundSweepHit.Normal).normalized;
+copy 1325 101
+text 2
+				MotorBody closestSweepHitBody = MotorBody.None;
+				MotorBodyFlags closestSweepHitFlags = MotorBodyFlags.None;
+copy 1427 17
+text 1
+							MotorOverlap tmpOverlap = _internalProbedColliders[i];
+copy 1445 1
+text 2
+							if (Collision.ComputePenetration(
+								QueryCapsule,
+copy 1448 2
+text 1
+								tmpOverlap.Body,
+copy 1453 9
+text 2
+									closestSweepHitBody = tmpOverlap.Body;
+									closestSweepHitFlags = tmpOverlap.Flags;
+copy 1463 14
+text 1
+						out MotorHit closestSweepHit, // closest hit
+copy 1478 3
+text 5
+					closestSweepHitNormal = closestSweepHit.Normal;
+					closestSweepHitDistance = closestSweepHit.Distance;
+					closestSweepHitBody = closestSweepHit.Body;
+					closestSweepHitFlags = closestSweepHit.Flags;
+					closestSweepHitPoint = closestSweepHit.Point;
+copy 1485 13
+text 1
+					EvaluateHitStability(closestSweepHitBody, closestSweepHitFlags, closestSweepHitNormal, closestSweepHitPoint, tmpMovedPosition, _transientRotation, transientVelocity, ref moveHitStabilityReport);
+copy 1499 18
+text 1
+												out MotorHit closestStepHit, // closest hit
+copy 1518 7
+text 1
+								if (_internalCharacterHits[i].Body == moveHitStabilityReport.SteppedBody)
+copy 1526 1
+text 1
+									Vector3 endStepPosition = stepCastStartPoint + (-_characterUp * (_internalCharacterHits[i].Distance - CollisionOffset));
+copy 1528 19
+text 1
+						CharacterController.OnMovementHit(closestSweepHitBody, closestSweepHitNormal, closestSweepHitPoint, ref moveHitStabilityReport);
+copy 1548 2
+text 1
+						if (InteractiveRigidbodyHandling && (closestSweepHitFlags & MotorBodyFlags.Rigidbody) != 0)
+copy 1551 1
+text 2
+							Rigidbody closestSweepHitRigidbody = Collision.AttachedRigidbody(closestSweepHitBody);
+							if (closestSweepHitRigidbody)
+copy 843 1
+line 1122 tttttttt -
+text 1
+									closestSweepHitRigidbody,
+line 1554 ttttttttt -
+line 1555 ttttttttt -
+line 1401 ttttttttt -
+line 1557 ttttttttt -
+copy 874 1
+copy 1558 300
+text 1
+						Vector3 hitBodyVelocity = bodyHit.Rigidbody.linearVelocity;
+copy 1859 9
+line 2296 ttttttt -
+copy 1869 93
+text 1
+		private bool CheckIfColliderValidForCollisions(MotorBody body, MotorBodyFlags flags)
+copy 1963 2
+text 1
+			if (body == SelfBody)
+copy 1966 4
+text 1
+			if (!InternalIsColliderValidForCollisions(body, flags))
+copy 1971 10
+text 1
+		private bool InternalIsColliderValidForCollisions(MotorBody body, MotorBodyFlags flags)
+copy 1982 1
+text 1
+			if ((flags & MotorBodyFlags.Rigidbody) != 0)
+copy 1985 1
+text 1
+				bool isRigidbodyKinematic = (flags & MotorBodyFlags.Kinematic) != 0;
+copy 1987 2
+text 1
+				if (_isMovingFromAttachedRigidbody && (!isRigidbodyKinematic || Collision.AttachedRigidbody(body) == _attachedRigidbody))
+copy 1990 8
+text 1
+					Rigidbody colliderAttachedRigidbody = Collision.AttachedRigidbody(body);
+line 1984 ttttt -
+copy 1999 1
+text 1
+						colliderAttachedRigidbody.WakeUp();
+copy 2001 7
+text 1
+			bool colliderValid = CharacterController.IsBodyValidForCollisions(body);
+copy 2009 11
+text 1
+		public void EvaluateHitStability(MotorBody hitBody, MotorBodyFlags hitBodyFlags, Vector3 hitNormal, Vector3 hitPoint, Vector3 atCharacterPosition, Quaternion atCharacterRotation, Vector3 withCharacterVelocity, ref HitStabilityReport stabilityReport)
+copy 2021 33
+text 1
+						out MotorHit innerLedgeHit,
+copy 2055 2
+text 1
+					Vector3 innerLedgeNormal = innerLedgeHit.Normal;
+copy 2058 9
+text 1
+						out MotorHit outerLedgeHit,
+copy 2068 2
+text 1
+					Vector3 outerLedgeNormal = outerLedgeHit.Normal;
+copy 2071 26
+text 1
+				if (!((hitBodyFlags & MotorBodyFlags.Rigidbody) != 0 && (hitBodyFlags & MotorBodyFlags.Kinematic) == 0))
+copy 2099 10
+text 1
+			CharacterController.ProcessHitStabilityReport(hitBody, hitNormal, hitPoint, atCharacterPosition, atCharacterRotation, ref stabilityReport);
+copy 2110 5
+text 2
+			MotorBody tmpBody;
+			MotorHit outerStepHit;
+copy 2117 3
+line 2120 ttt -
+copy 2121 13
+text 1
+			if (CheckStepValidity(nbStepHits, characterPosition, characterRotation, innerHitDirection, stepCheckStartPos, out tmpBody))
+copy 2135 2
+text 1
+				stabilityReport.SteppedBody = tmpBody;
+copy 2138 17
+text 1
+				if (CheckStepValidity(nbStepHits, characterPosition, characterRotation, innerHitDirection, stepCheckStartPos, out tmpBody))
+copy 2156 2
+text 1
+					stabilityReport.SteppedBody = tmpBody;
+copy 2159 4
+text 1
+		private bool CheckStepValidity(int nbStepHits, Vector3 characterPosition, Quaternion characterRotation, Vector3 innerHitDirection, Vector3 stepCheckStartPos, out MotorBody hitBody)
+copy 2164 1
+text 1
+			hitBody = MotorBody.None;
+copy 2166 8
+text 1
+				MotorHit farthestHit = new MotorHit();
+copy 2175 4
+text 1
+					float hitDistance = _internalCharacterHits[i].Distance;
+copy 2180 8
+text 1
+				Vector3 characterPositionAtHit = stepCheckStartPos + (-characterUp * (farthestHit.Distance - CollisionOffset));
+copy 2189 6
+text 1
+							farthestHit.Point + (characterUp * SecondaryProbesVertical) + (-innerHitDirection * SecondaryProbesHorizontal),
+copy 2196 2
+text 1
+							out MotorHit outerSlopeHit,
+copy 2199 3
+text 1
+						if (IsStableOnNormal(outerSlopeHit.Normal))
+copy 2203 6
+text 2
+												MaxStepHeight - farthestHit.Distance, // distance
+												out MotorHit tmpUpObstructionHit, // closest hit
+copy 2211 5
+text 1
+								MotorHit innerStepHit;
+copy 2217 16
+text 1
+										if (IsStableOnNormal(innerStepHit.Normal))
+copy 2234 10
+text 1
+											farthestHit.Point + (innerHitDirection * SecondaryProbesHorizontal),
+copy 2245 6
+text 1
+										if (IsStableOnNormal(innerStepHit.Normal))
+copy 2252 9
+text 1
+									hitBody = farthestHit.Body;
+copy 2262 29
+text 1
+				linearVelocity = interactiveRigidbody.linearVelocity;
+copy 2292 1
+text 1
+				if (interactiveRigidbody.isKinematic)
+copy 2294 30
+text 1
+		private Rigidbody GetInteractiveRigidbody(MotorOverlap overlap) => GetInteractiveRigidbody(overlap.Body, overlap.Flags);
+copy 3 1
+text 1
+		private Rigidbody GetInteractiveRigidbody(MotorBody body, MotorBodyFlags flags)
+copy 2325 1
+text 1
+			if ((flags & MotorBodyFlags.Rigidbody) == 0)
+copy 2328 1
+line 2339 tttt -
+copy 2338 1
+text 3
+			/* FISHMMO EDIT: a kinematic rigidbody without a PhysicsMover is never interactive, and the flags say so without
+			 * asking its GameObject (the step may run off the main thread). */
+			if ((flags & MotorBodyFlags.Kinematic) != 0 && (flags & MotorBodyFlags.Mover) == 0)
+copy 487 1
+line 2339 tttt -
+copy 489 1
+text 3
+			// What is left is a mover or a dynamic body (the flags say which): both interactive.
+			Rigidbody colliderAttachedRigidbody = Collision.AttachedRigidbody(body);
+			return colliderAttachedRigidbody ? colliderAttachedRigidbody : null;
+copy 2340 42
+text 1
+		public int CharacterCollisionsOverlap(Vector3 position, Quaternion rotation, MotorOverlap[] overlappedColliders, float inflate = 0f, bool acceptOnlyStableGroundLayer = false)
+copy 2383 16
+text 2
+			System.Threading.Interlocked.Increment(ref StatOverlaps);
+			int nbUnfilteredHits = Collision.OverlapCapsule(
+copy 2400 2
+text 1
+						QueryCapsule.Radius + inflate,
+copy 2404 1
+text 2
+						QueryTriggerInteraction.Ignore,
+						overlappedColliders);
+copy 2406 5
+text 1
+				if (!CheckIfColliderValidForCollisions(overlappedColliders[i].Body, overlappedColliders[i].Flags))
+copy 2412 16
+text 1
+		public int CharacterOverlap(Vector3 position, Quaternion rotation, MotorOverlap[] overlappedColliders, LayerMask layers, QueryTriggerInteraction triggerInteraction, float inflate = 0f)
+copy 2429 10
+text 2
+			System.Threading.Interlocked.Increment(ref StatOverlaps);
+			int nbUnfilteredHits = Collision.OverlapCapsule(
+copy 2440 2
+text 1
+						QueryCapsule.Radius + inflate,
+copy 2444 1
+text 2
+						triggerInteraction,
+						overlappedColliders);
+copy 2446 5
+text 1
+				if (overlappedColliders[i].Body == SelfBody)
+copy 2452 16
+text 1
+		public int CharacterCollisionsSweep(Vector3 position, Quaternion rotation, Vector3 direction, float distance, out MotorHit closestHit, MotorHit[] hits, float inflate = 0f, bool acceptOnlyStableGroundLayer = false)
+copy 2469 17
+text 2
+			System.Threading.Interlocked.Increment(ref StatSweeps);
+			int nbUnfilteredHits = Collision.CapsuleCast(
+copy 2487 2
+text 1
+					QueryCapsule.Radius + inflate,
+copy 2490 1
+copy 2492 2
+text 2
+					QueryTriggerInteraction.Ignore,
+					hits);
+copy 2495 2
+text 1
+			closestHit = new MotorHit();
+copy 2498 4
+text 1
+				hits[i].Distance -= SweepProbingBackstepDistance;
+copy 2503 1
+text 2
+				MotorHit hit = hits[i];
+				float hitDistance = hit.Distance;
+copy 2506 2
+text 1
+				if (hitDistance <= 0f || !CheckIfColliderValidForCollisions(hit.Body, hit.Flags))
+copy 2509 25
+text 1
+		public int CharacterSweep(Vector3 position, Quaternion rotation, Vector3 direction, float distance, out MotorHit closestHit, MotorHit[] hits, LayerMask layers, QueryTriggerInteraction triggerInteraction, float inflate = 0f)
+copy 2535 1
+text 1
+			closestHit = new MotorHit();
+copy 2537 11
+text 2
+			System.Threading.Interlocked.Increment(ref StatSweeps);
+			int nbUnfilteredHits = Collision.CapsuleCast(
+copy 2549 2
+text 1
+				QueryCapsule.Radius + inflate,
+copy 2552 1
+copy 2554 2
+text 2
+				triggerInteraction,
+				hits);
+copy 2557 6
+text 1
+				MotorHit hit = hits[i];
+copy 2564 2
+text 1
+				if (hit.Distance <= 0f || hit.Body == SelfBody)
+copy 2567 10
+text 1
+					float hitDistance = hit.Distance;
+copy 2578 15
+text 1
+		private bool CharacterGroundSweep(Vector3 position, Quaternion rotation, Vector3 direction, float distance, out MotorHit closestHit)
+copy 2594 1
+text 1
+			closestHit = new MotorHit();
+copy 2596 2
+text 7
+			System.Threading.Interlocked.Increment(ref StatGroundSweeps);
+			Vector3 groundBottom = position + (rotation * _characterTransformToCapsuleBottomHemi) - (direction * GroundProbingBackstepDistance);
+			Vector3 groundTop = position + (rotation * _characterTransformToCapsuleTopHemi) - (direction * GroundProbingBackstepDistance);
+			int nbUnfilteredHits = Collision.CapsuleCast(
+				groundBottom,
+				groundTop,
+				QueryCapsule.Radius,
+copy 2602 1
+copy 2604 2
+text 2
+				QueryTriggerInteraction.Ignore,
+				_internalCharacterHits);
+copy 2607 6
+text 2
+				MotorHit hit = _internalCharacterHits[i];
+				float hitDistance = hit.Distance;
+copy 2615 2
+text 1
+				if (hitDistance > 0f && CheckIfColliderValidForCollisions(hit.Body, hit.Flags))
+copy 2618 4
+text 1
+						closestHit.Distance -= GroundProbingBackstepDistance;
+copy 2623 14
+text 1
+		public int CharacterCollisionsRaycast(Vector3 position, Vector3 direction, float distance, out MotorHit closestHit, MotorHit[] hits, bool acceptOnlyStableGroundLayer = false)
+copy 2638 9
+text 2
+			System.Threading.Interlocked.Increment(ref StatRaycasts);
+			int nbUnfilteredHits = Collision.Raycast(
+copy 2648 2
+copy 2651 2
+text 2
+				QueryTriggerInteraction.Ignore,
+				hits);
+copy 2654 2
+text 1
+			closestHit = new MotorHit();
+copy 2657 4
+text 2
+				MotorHit hit = hits[i];
+				float hitDistance = hit.Distance;
+copy 2663 3
+text 1
+					!CheckIfColliderValidForCollisions(hit.Body, hit.Flags))
+copy 2667 22
+end
+file Core/KinematicCharacterMotor.cs.meta
+from Core/KinematicCharacterMotor.cs.meta
+sha256 dc73667e210725251331f0dd48dc086936cffba2a762eae38c7404368f0dd19c
+whole
+end
+file Core/KinematicCharacterMotorState.cs
+from Core/KinematicCharacterMotor.cs
+sha256 4147216fb5d96bb33a0d1ee67d9b69df2472232243cac6cb1c4bebc2d47cc608
+indent tabs
+eol lf
+bom 1
+text 2
+using FishNet.CodeGenerating;
+using FishNet.Object.Prediction;
+copy 0 1
+copy 2 4
+copy 28 1
+text 10
+	/// Represents the state of a character motor that is carried in the reconcile.
+	/// <para>
+	/// NOT everything the simulation reads. Known omissions that can affect a replay: the capsule
+	/// dimensions (so a reconciled <c>IsCrouching</c> flip leaves the collider at the wrong height —
+	/// <c>KCCController.ApplyState</c> does not resize it), the attached-rigidbody references that
+	/// gate the mount/dismount velocity impulses, the platform velocity, and
+	/// <c>KCCController.hasDoneInitialGroundProbe</c>, which <c>ApplyState</c> actively resets on
+	/// every reconcile. <c>LastGroundingStatus</c> is omitted safely — the motor re-derives it at the
+	/// top of its next update, before any consumer.
+	/// </para>
+copy 31 1
+text 3
+	[Serializable]
+	[UseGlobalCustomSerializer]
+	public struct KinematicCharacterMotorState : IReconcileData
+copy 34 1
+copy 159 1
+text 1
+		/// World position of the character.
+copy 161 1
+copy 35 1
+copy 164 1
+copy 166 1
+text 1
+		/// World rotation of the character.
+copy 168 1
+copy 36 1
+copy 192 1
+copy 195 1
+text 1
+		/// Current base velocity of the character.
+copy 221 1
+copy 37 1
+copy 239 1
+copy 242 1
+text 1
+		/// Scene object ID of the platform the character is standing on. Zero if none.
+copy 244 1
+text 1
+		public long CurrentPlatformID;
+copy 263 1
+copy 266 1
+text 1
+		/// Whether the motor must force-unground on the next update.
+copy 268 1
+copy 39 1
+copy 283 1
+copy 286 1
+text 1
+		/// Time remaining for forced unground state.
+copy 288 1
+copy 40 1
+copy 296 1
+copy 298 1
+text 1
+		/// Whether the last movement iteration found any ground beneath the character.
+copy 300 1
+copy 430 1
+copy 456 1
+copy 481 1
+text 1
+		/// Full grounding status report for the character.
+copy 483 1
+copy 42 1
+copy 498 2
+text 1
+		/// Velocity inherited from an attached rigidbody (e.g. moving platform).
+copy 501 1
+copy 45 1
+copy 509 1
+copy 560 1
+text 1
+		/// Whether the character is currently crouching.
+copy 562 1
+text 1
+		public bool IsCrouching;
+copy 570 1
+copy 586 1
+text 1
+		/// Whether a jump has been requested and is pending execution.
+copy 588 1
+text 1
+		public bool JumpRequested;
+copy 593 2
+text 1
+		/// Time elapsed since the character was last able to jump (for grace period).
+copy 596 1
+text 1
+		public float TimeSinceLastAbleToJump;
+copy 601 2
+text 1
+		/// Time elapsed since a jump was last requested (for pre-grounding grace).
+copy 604 1
+text 1
+		public float TimeSinceJumpRequested;
+copy 609 2
+text 1
+		/// Whether the character is swimming: no ground solving, no gravity, floating at the surface or diving.
+copy 612 1
+text 1
+		public bool IsSwimming;
+copy 618 1
+copy 625 1
+text 1
+		/// Ticks left of a climb out of the water onto a ledge; zero when not climbing.
+copy 627 1
+text 1
+		public byte ClimbOutTicks;
+copy 633 1
+copy 640 1
+text 2
+		/// The ladder, rope ladder or rope being climbed: its index in the character's scene's climbables, plus one; zero
+		/// when not climbing. An index, not a reference, so the server and the owner name the same one.
+copy 642 1
+text 1
+		public ushort Climbable;
+copy 650 1
+text 2
+		/// <summary>Where in the climb the character is (FishMMO.Shared.ClimbPhase as a byte; zero when not climbing).</summary>
+		public byte ClimbPhase;
+copy 657 2
+text 2
+		/// While stepping on or off a climbable at its top: ticks left before the step is given up. While not climbing:
+		/// ticks left before the character may take hold of one again.
+copy 660 1
+text 1
+		public byte ClimbTicks;
+copy 666 2
+text 2
+		/// FISHMMO EDIT: game-master flight (/gm fly): no gravity, no ground solving and no collisions, moving the way the
+		/// camera looks. Set only by the server; reconciled so the owner flies the same path.
+copy 669 1
+text 1
+		public bool IsFlying;
+copy 675 2
+text 3
+		/// FISHMMO EDIT: an ability-driven rush (a charge): ticks left in which the character is driven along
+		/// <see cref="MotionYaw"/> at <see cref="MotionSpeed"/> instead of by its input. Zero when not rushing. Reconciled so
+		/// the owner rushes the same path the server does, and a replay from inside a rush continues it.
+copy 678 1
+text 1
+		public byte MotionTicks;
+copy 682 1
+text 2
+		/// <summary>FISHMMO EDIT: the rush's speed, centimetres per second (quantised, so both peers drive the same value).</summary>
+		public ushort MotionSpeed;
+copy 685 1
+text 2
+		/// <summary>FISHMMO EDIT: the rush's heading, degrees about world up scaled to 0..65535.</summary>
+		public ushort MotionYaw;
+copy 688 1
+text 1
+		private uint tick;
+copy 694 1
+text 2
+		/// <inheritdoc/>
+		public void Dispose() { }
+copy 697 1
+text 2
+		/// <inheritdoc/>
+		public uint GetTick() => tick;
+copy 704 1
+text 2
+		/// <inheritdoc/>
+		public void SetTick(uint value) => tick = value;
+copy 2687 2
+copy 3 1
+end
+file Core/KinematicCharacterMotorState.cs.meta
+from Core/KinematicCharacterMotor.cs.meta
+sha256 198a40049f648b36df0f6fa86c23663f47a9a7fb8bcdebfd7ea3eb1c7d57364c
+indent keep
+eol lf
+bom 0
+copy 0 1
+text 1
+guid: 2b9c43ebe320fbd4da8d60f83c4b5ddd
+copy 2 10
+end
+file Core/KinematicCharacterSystem.cs
+from Core/KinematicCharacterSystem.cs
+sha256 5a571e4522155b986ad0a0668e90cc335b6cd04f7bb6790a4c0aa90c594bff9d
+indent keep
+eol crlf
+bom 1
+text 1
+using FishNet;
+copy 1 1
+copy 3 37
+text 1
+			Debug.Log("KinematicCharacterSystem: Initialized");
+line 39 tt r
+copy 41 79
+copy 4 1
+text 2
+            //Quang: Subscribe for tick update
+            //InstanceFinder.TimeManager.OnTick += TimeManager_OnTick;
+copy 120 2
+text 1
+        private void OnDestroy()
+copy 27 1
+text 1
+            if (InstanceFinder.TimeManager != null)
+copy 29 1
+text 1
+                //InstanceFinder.TimeManager.OnTick -= TimeManager_OnTick;
+copy 39 2
+copy 4 1
+copy 122 4
+text 1
+				float deltaTime = (float)InstanceFinder.TimeManager.TickDelta;
+copy 127 1
+line 128 tttt r
+copy 129 3
+copy 4 1
+copy 133 1
+copy 4 1
+copy 128 2
+copy 137 1
+copy 131 1
+copy 39 2
+copy 4 1
+text 3
+        //Quang: Because autoSimulation is Disable so we have to manually call Simulate every tick,
+        // Importance: Do not Simulate every tick in character controller or motor, it will be called many time when having many player!
+        private void TimeManager_OnTick()
+copy 27 1
+text 1
+            if (!Settings.AutoSimulation)
+copy 29 1
+text 1
+                float deltaTime = (float)InstanceFinder.TimeManager.TickDelta;
+copy 4 1
+copy 128 52
+text 1
+        /// Quang: Call simulate manually, using in replicate method when replaying(reconciling)
+copy 25 1
+text 1
+        public static void SimulateThisTick(float deltaTime)
+copy 27 1
+copy 144 1
+copy 29 1
+line 130 ssssssssssssssss r
+copy 39 1
+copy 4 1
+line 133 ssssssssssss r
+copy 4 1
+copy 144 1
+copy 29 1
+line 137 ssssssssssssssss r
+copy 39 2
+copy 4 1
+copy 23 1
+copy 180 113
+line 39 - -
+end
+file Core/KinematicCharacterSystem.cs.meta
+from Core/KinematicCharacterSystem.cs.meta
+sha256 04e9d0a150cf266c0ab60763a92f79b1415cfbce825f0c887bc811cbb4128149
+whole
+end
+file Core/PhysicsMover.cs
+from Core/PhysicsMover.cs
+sha256 e3daa660ac67a43105c400f91911f3e778ef8610e98486c7a9cf20504dd08b91
+indent keep
+eol lf
+bom 1
+copy 0 261
+end
+file Core/PhysicsMover.cs.meta
+from Core/PhysicsMover.cs.meta
+sha256 4a078201cfb1c88ff11c875fa9d3da005e086df1e2a3a1ede08ce4dda6ffcc99
+whole
+end
+file Core/ReadOnlyAttribute.cs
+from Core/ReadOnlyAttribute.cs
+sha256 45a89443a52ada8c29ffe15047bf6966d18bc7b7eb1d3d4302e8fb9bab507862
+indent keep
+eol lf
+bom 1
+copy 0 8
+end
+file Core/ReadOnlyAttribute.cs.meta
+from Core/ReadOnlyAttribute.cs.meta
+sha256 6cd424c5af5ef3d8edcae53ad7a3b4897242e4514713bea99b3b32c0b30b12d0
+whole
+end
+file Core/Editor/KinematicCharacterMotorEditor.cs
+from Core/Editor/KinematicCharacterMotorEditor.cs
+sha256 11e0e433989ebc28b7038a6e8955c904639d54b859b1d6e3594609cfefa72870
+indent keep
+eol crlf
+bom 1
+copy 2 25
+line 24 - -
+end
+file Core/Editor/KinematicCharacterMotorEditor.cs.meta
+from Core/Editor/KinematicCharacterMotorEditor.cs.meta
+sha256 7a7c1a75c07212dde6a67d9487fccba499f155ec11f722026591a40ab5ec433d
+whole
+end
+file Core/Editor/ReadOnlyPropertyDrawer.cs
+from Core/Editor/ReadOnlyPropertyDrawer.cs
+sha256 a1b69790d190a3298c92b2856f1e8ca39302348d0c0da86e933a51b6324ec0df
+indent keep
+eol lf
+bom 1
+copy 0 21
+end
+file Core/Editor/ReadOnlyPropertyDrawer.cs.meta
+from Core/Editor/ReadOnlyPropertyDrawer.cs.meta
+sha256 14b96530aa78031955a3804e6c2fb3791f07929f08b66f52ab231f89d86b9bbe
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidCrouch.fbx
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidCrouch.fbx
+sha256 cdcfc34fcf178fe9a20f60265f9504ada6978a58260eeff20b08138182f41fd5
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidCrouch.fbx.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidCrouch.fbx.meta
+sha256 ab7118ec00ce4ca78cf26780d4cc3670ab40a6d77cf12cbc4d82340affbe6478
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidIdle.fbx
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidIdle.fbx
+sha256 55c5d08704969f926602ba46de9370d2e02f70fb456a0691290e63991f0a7fef
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidIdle.fbx.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidIdle.fbx.meta
+sha256 8feb754b11bb6618c930a52d5453f2ed8dd52b8c1f488c99c600d3cc4b80dbf6
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidIdleJumpUp.fbx
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidIdleJumpUp.fbx
+sha256 a5b4bd552a135146187d011c68c617554076e73cef41592313d665f794b67492
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidIdleJumpUp.fbx.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidIdleJumpUp.fbx.meta
+sha256 05cd4547372541980cf5f79cf61bff73ff58983b65a11cb889ea18071ebf1346
+indent keep
+eol lf
+bom 0
+line 0 - r
+line 1 - r
+line 2 - r
+text 1434
+  serializedVersion: 22103
+  internalIDToNameTable:
+  - first:
+      1: 100000
+    second: //RootNode
+  - first:
+      1: 100002
+    second: l_hipProxy_geo
+  - first:
+      1: 100004
+    second: l_kneeProxy_geo
+  - first:
+      1: 100006
+    second: l_ankleProxy_geo
+  - first:
+      1: 100008
+    second: l_ballProxy_geo
+  - first:
+      1: 100010
+    second: LToeBase_End2
+  - first:
+      1: 100012
+    second: LeftToes
+  - first:
+      1: 100014
+    second: LeftFoot
+  - first:
+      1: 100016
+    second: LeftLeg
+  - first:
+      1: 100018
+    second: LeftUpLeg
+  - first:
+      1: 100020
+    second: pelvisProxy_geo
+  - first:
+      1: 100022
+    second: r_hipProxy_geo
+  - first:
+      1: 100024
+    second: r_kneeProxy_geo
+  - first:
+      1: 100026
+    second: r_ankleProxy_geo
+  - first:
+      1: 100028
+    second: r_ballProxy_geo
+  - first:
+      1: 100030
+    second: LToeBase_End3
+  - first:
+      1: 100032
+    second: RightToes
+  - first:
+      1: 100034
+    second: RightFoot
+  - first:
+      1: 100036
+    second: RightLeg
+  - first:
+      1: 100038
+    second: RightUpLeg
+  - first:
+      1: 100040
+    second: spineProxy_geo
+  - first:
+      1: 100042
+    second: l_clavicleProxy_geo
+  - first:
+      1: 100044
+    second: l_shourderProxy_geo
+  - first:
+      1: 100046
+    second: l_erbowProxy_geo
+  - first:
+      1: 100048
+    second: l_wristProxy_geo
+  - first:
+      1: 100050
+    second: l_thumbProxy_01_geo
+  - first:
+      1: 100052
+    second: l_thumbProxy_02_geo
+  - first:
+      1: 100054
+    second: l_thumbProxy_03_geo
+  - first:
+      1: 100056
+    second: LeftHandThumb13
+  - first:
+      1: 100058
+    second: LeftHandThumb3
+  - first:
+      1: 100060
+    second: LeftHandThumb2
+  - first:
+      1: 100062
+    second: LeftHandThumb1
+  - first:
+      1: 100064
+    second: l_indexProxy_01_geo
+  - first:
+      1: 100066
+    second: l_indexProxy_02_geo
+  - first:
+      1: 100068
+    second: l_indexProxy_03_geo
+  - first:
+      1: 100070
+    second: LeftHandIndex13
+  - first:
+      1: 100072
+    second: LeftHandIndex3
+  - first:
+      1: 100074
+    second: LeftHandIndex2
+  - first:
+      1: 100076
+    second: LeftHandIndex1
+  - first:
+      1: 100078
+    second: l_middleProxy_01_geo
+  - first:
+      1: 100080
+    second: l_middleProxy_02_geo
+  - first:
+      1: 100082
+    second: l_middleProxy_03_geo
+  - first:
+      1: 100084
+    second: LeftHandMiddle13
+  - first:
+      1: 100086
+    second: LeftHandMiddle3
+  - first:
+      1: 100088
+    second: LeftHandMiddle2
+  - first:
+      1: 100090
+    second: LeftHandMiddle1
+  - first:
+      1: 100092
+    second: l_ringProxy_01_geo
+  - first:
+      1: 100094
+    second: l_ringProxy_02_geo
+  - first:
+      1: 100096
+    second: l_ringProxy_03_geo
+  - first:
+      1: 100098
+    second: LeftHandRing13
+  - first:
+      1: 100100
+    second: LeftHandRing3
+  - first:
+      1: 100102
+    second: LeftHandRing2
+  - first:
+      1: 100104
+    second: LeftHandRing1
+  - first:
+      1: 100106
+    second: l_pinkyProxy_01_geo
+  - first:
+      1: 100108
+    second: l_pinkyProxy_02_geo
+  - first:
+      1: 100110
+    second: l_pinkyProxy_03_geo
+  - first:
+      1: 100112
+    second: LeftHandPinky13
+  - first:
+      1: 100114
+    second: LeftHandPinky3
+  - first:
+      1: 100116
+    second: LeftHandPinky2
+  - first:
+      1: 100118
+    second: LeftHandPinky1
+  - first:
+      1: 100120
+    second: LeftHand
+  - first:
+      1: 100122
+    second: LeftForeArm
+  - first:
+      1: 100124
+    second: LeftArm
+  - first:
+      1: 100126
+    second: LeftShoulder
+  - first:
+      1: 100128
+    second: chestProxy_geo
+  - first:
+      1: 100130
+    second: r_clavicleProxy_geo
+  - first:
+      1: 100132
+    second: r_shourderProxy_geo
+  - first:
+      1: 100134
+    second: r_erbowProxy_geo
+  - first:
+      1: 100136
+    second: r_wristProxy_geo
+  - first:
+      1: 100138
+    second: r_thumbProxy_01_geo
+  - first:
+      1: 100140
+    second: r_thumbProxy_02_geo
+  - first:
+      1: 100142
+    second: r_thumbProxy_03_geo
+  - first:
+      1: 100144
+    second: LeftHandThumb17
+  - first:
+      1: 100146
+    second: RightHandThumb3
+  - first:
+      1: 100148
+    second: RightHandThumb2
+  - first:
+      1: 100150
+    second: RightHandThumb1
+  - first:
+      1: 100152
+    second: r_indexProxy_01_geo
+  - first:
+      1: 100154
+    second: r_indexProxy_02_geo
+  - first:
+      1: 100156
+    second: r_indexProxy_03_geo
+  - first:
+      1: 100158
+    second: LeftHandIndex17
+  - first:
+      1: 100160
+    second: RightHandIndex3
+  - first:
+      1: 100162
+    second: RightHandIndex2
+  - first:
+      1: 100164
+    second: RightHandIndex1
+  - first:
+      1: 100166
+    second: r_middleProxy_01_geo
+  - first:
+      1: 100168
+    second: r_middleProxy_02_geo
+  - first:
+      1: 100170
+    second: r_middleProxy_03_geo
+  - first:
+      1: 100172
+    second: LeftHandMiddle17
+  - first:
+      1: 100174
+    second: RightHandMiddle3
+  - first:
+      1: 100176
+    second: RightHandMiddle2
+  - first:
+      1: 100178
+    second: RightHandMiddle1
+  - first:
+      1: 100180
+    second: r_ringProxy_01_geo
+  - first:
+      1: 100182
+    second: r_ringProxy_02_geo
+  - first:
+      1: 100184
+    second: r_ringProxy_03_geo
+  - first:
+      1: 100186
+    second: LeftHandRing17
+  - first:
+      1: 100188
+    second: RightHandRing3
+  - first:
+      1: 100190
+    second: RightHandRing2
+  - first:
+      1: 100192
+    second: RightHandRing1
+  - first:
+      1: 100194
+    second: r_pinkyProxy_01_geo
+  - first:
+      1: 100196
+    second: r_pinkyProxy_02_geo
+  - first:
+      1: 100198
+    second: r_pinkyProxy_03_geo
+  - first:
+      1: 100200
+    second: LeftHandPinky17
+  - first:
+      1: 100202
+    second: RightHandPinky3
+  - first:
+      1: 100204
+    second: RightHandPinky2
+  - first:
+      1: 100206
+    second: RightHandPinky1
+  - first:
+      1: 100208
+    second: RightHand
+  - first:
+      1: 100210
+    second: RightForeArm
+  - first:
+      1: 100212
+    second: RightArm
+  - first:
+      1: 100214
+    second: RightShoulder
+  - first:
+      1: 100216
+    second: neckProxy_geo
+  - first:
+      1: 100218
+    second: UNI_01_Upper_teethProxy
+  - first:
+      1: 100220
+    second: headProxy_geo
+  - first:
+      1: 100222
+    second: RightLipUpper
+  - first:
+      1: 100224
+    second: RightNostril
+  - first:
+      1: 100226
+    second: RightCheek
+  - first:
+      1: 100228
+    second: RightEyelidLower
+  - first:
+      1: 100230
+    second: RightEyelidUpper
+  - first:
+      1: 100232
+    second: RightIOuterBrow
+  - first:
+      1: 100234
+    second: RightInnerBrow
+  - first:
+      1: 100236
+    second: LeftIOuterBrow
+  - first:
+      1: 100238
+    second: LeftInnerBrow
+  - first:
+      1: 100240
+    second: LeftEyelidUpper
+  - first:
+      1: 100242
+    second: LeftEyelidLower
+  - first:
+      1: 100244
+    second: LeftCheek
+  - first:
+      1: 100246
+    second: LeftNostril
+  - first:
+      1: 100248
+    second: LeftLipUpper
+  - first:
+      1: 100250
+    second: jawProxy_geo
+  - first:
+      1: 100252
+    second: UNI_01_Lower_teethProxy
+  - first:
+      1: 100254
+    second: LeftLipCorner
+  - first:
+      1: 100256
+    second: RightLipCorner
+  - first:
+      1: 100258
+    second: RightLipLower
+  - first:
+      1: 100260
+    second: JawEND
+  - first:
+      1: 100262
+    second: LeftLipLower
+  - first:
+      1: 100264
+    second: UNI_01_TongueTipProxy
+  - first:
+      1: 100266
+    second: TongueTip
+  - first:
+      1: 100268
+    second: UNI_01_TongueBaseProxy
+  - first:
+      1: 100270
+    second: TongueBack
+  - first:
+      1: 100272
+    second: Jaw
+  - first:
+      1: 100274
+    second: r_UNI_eye
+  - first:
+      1: 100276
+    second: RightEye
+  - first:
+      1: 100278
+    second: l_UNI_eye
+  - first:
+      1: 100280
+    second: LeftEye
+  - first:
+      1: 100282
+    second: HeadTop_End
+  - first:
+      1: 100284
+    second: Head
+  - first:
+      1: 100286
+    second: Neck
+  - first:
+      1: 100288
+    second: Chest
+  - first:
+      1: 100290
+    second: Spine
+  - first:
+      1: 100292
+    second: Hips
+  - first:
+      1: 100294
+    second: Reference
+  - first:
+      4: 400000
+    second: //RootNode
+  - first:
+      4: 400002
+    second: l_hipProxy_geo
+  - first:
+      4: 400004
+    second: l_kneeProxy_geo
+  - first:
+      4: 400006
+    second: l_ankleProxy_geo
+  - first:
+      4: 400008
+    second: l_ballProxy_geo
+  - first:
+      4: 400010
+    second: LToeBase_End2
+  - first:
+      4: 400012
+    second: LeftToes
+  - first:
+      4: 400014
+    second: LeftFoot
+  - first:
+      4: 400016
+    second: LeftLeg
+  - first:
+      4: 400018
+    second: LeftUpLeg
+  - first:
+      4: 400020
+    second: pelvisProxy_geo
+  - first:
+      4: 400022
+    second: r_hipProxy_geo
+  - first:
+      4: 400024
+    second: r_kneeProxy_geo
+  - first:
+      4: 400026
+    second: r_ankleProxy_geo
+  - first:
+      4: 400028
+    second: r_ballProxy_geo
+  - first:
+      4: 400030
+    second: LToeBase_End3
+  - first:
+      4: 400032
+    second: RightToes
+  - first:
+      4: 400034
+    second: RightFoot
+  - first:
+      4: 400036
+    second: RightLeg
+  - first:
+      4: 400038
+    second: RightUpLeg
+  - first:
+      4: 400040
+    second: spineProxy_geo
+  - first:
+      4: 400042
+    second: l_clavicleProxy_geo
+  - first:
+      4: 400044
+    second: l_shourderProxy_geo
+  - first:
+      4: 400046
+    second: l_erbowProxy_geo
+  - first:
+      4: 400048
+    second: l_wristProxy_geo
+  - first:
+      4: 400050
+    second: l_thumbProxy_01_geo
+  - first:
+      4: 400052
+    second: l_thumbProxy_02_geo
+  - first:
+      4: 400054
+    second: l_thumbProxy_03_geo
+  - first:
+      4: 400056
+    second: LeftHandThumb13
+  - first:
+      4: 400058
+    second: LeftHandThumb3
+  - first:
+      4: 400060
+    second: LeftHandThumb2
+  - first:
+      4: 400062
+    second: LeftHandThumb1
+  - first:
+      4: 400064
+    second: l_indexProxy_01_geo
+  - first:
+      4: 400066
+    second: l_indexProxy_02_geo
+  - first:
+      4: 400068
+    second: l_indexProxy_03_geo
+  - first:
+      4: 400070
+    second: LeftHandIndex13
+  - first:
+      4: 400072
+    second: LeftHandIndex3
+  - first:
+      4: 400074
+    second: LeftHandIndex2
+  - first:
+      4: 400076
+    second: LeftHandIndex1
+  - first:
+      4: 400078
+    second: l_middleProxy_01_geo
+  - first:
+      4: 400080
+    second: l_middleProxy_02_geo
+  - first:
+      4: 400082
+    second: l_middleProxy_03_geo
+  - first:
+      4: 400084
+    second: LeftHandMiddle13
+  - first:
+      4: 400086
+    second: LeftHandMiddle3
+  - first:
+      4: 400088
+    second: LeftHandMiddle2
+  - first:
+      4: 400090
+    second: LeftHandMiddle1
+  - first:
+      4: 400092
+    second: l_ringProxy_01_geo
+  - first:
+      4: 400094
+    second: l_ringProxy_02_geo
+  - first:
+      4: 400096
+    second: l_ringProxy_03_geo
+  - first:
+      4: 400098
+    second: LeftHandRing13
+  - first:
+      4: 400100
+    second: LeftHandRing3
+  - first:
+      4: 400102
+    second: LeftHandRing2
+  - first:
+      4: 400104
+    second: LeftHandRing1
+  - first:
+      4: 400106
+    second: l_pinkyProxy_01_geo
+  - first:
+      4: 400108
+    second: l_pinkyProxy_02_geo
+  - first:
+      4: 400110
+    second: l_pinkyProxy_03_geo
+  - first:
+      4: 400112
+    second: LeftHandPinky13
+  - first:
+      4: 400114
+    second: LeftHandPinky3
+  - first:
+      4: 400116
+    second: LeftHandPinky2
+  - first:
+      4: 400118
+    second: LeftHandPinky1
+  - first:
+      4: 400120
+    second: LeftHand
+  - first:
+      4: 400122
+    second: LeftForeArm
+  - first:
+      4: 400124
+    second: LeftArm
+  - first:
+      4: 400126
+    second: LeftShoulder
+  - first:
+      4: 400128
+    second: chestProxy_geo
+  - first:
+      4: 400130
+    second: r_clavicleProxy_geo
+  - first:
+      4: 400132
+    second: r_shourderProxy_geo
+  - first:
+      4: 400134
+    second: r_erbowProxy_geo
+  - first:
+      4: 400136
+    second: r_wristProxy_geo
+  - first:
+      4: 400138
+    second: r_thumbProxy_01_geo
+  - first:
+      4: 400140
+    second: r_thumbProxy_02_geo
+  - first:
+      4: 400142
+    second: r_thumbProxy_03_geo
+  - first:
+      4: 400144
+    second: LeftHandThumb17
+  - first:
+      4: 400146
+    second: RightHandThumb3
+  - first:
+      4: 400148
+    second: RightHandThumb2
+  - first:
+      4: 400150
+    second: RightHandThumb1
+  - first:
+      4: 400152
+    second: r_indexProxy_01_geo
+  - first:
+      4: 400154
+    second: r_indexProxy_02_geo
+  - first:
+      4: 400156
+    second: r_indexProxy_03_geo
+  - first:
+      4: 400158
+    second: LeftHandIndex17
+  - first:
+      4: 400160
+    second: RightHandIndex3
+  - first:
+      4: 400162
+    second: RightHandIndex2
+  - first:
+      4: 400164
+    second: RightHandIndex1
+  - first:
+      4: 400166
+    second: r_middleProxy_01_geo
+  - first:
+      4: 400168
+    second: r_middleProxy_02_geo
+  - first:
+      4: 400170
+    second: r_middleProxy_03_geo
+  - first:
+      4: 400172
+    second: LeftHandMiddle17
+  - first:
+      4: 400174
+    second: RightHandMiddle3
+  - first:
+      4: 400176
+    second: RightHandMiddle2
+  - first:
+      4: 400178
+    second: RightHandMiddle1
+  - first:
+      4: 400180
+    second: r_ringProxy_01_geo
+  - first:
+      4: 400182
+    second: r_ringProxy_02_geo
+  - first:
+      4: 400184
+    second: r_ringProxy_03_geo
+  - first:
+      4: 400186
+    second: LeftHandRing17
+  - first:
+      4: 400188
+    second: RightHandRing3
+  - first:
+      4: 400190
+    second: RightHandRing2
+  - first:
+      4: 400192
+    second: RightHandRing1
+  - first:
+      4: 400194
+    second: r_pinkyProxy_01_geo
+  - first:
+      4: 400196
+    second: r_pinkyProxy_02_geo
+  - first:
+      4: 400198
+    second: r_pinkyProxy_03_geo
+  - first:
+      4: 400200
+    second: LeftHandPinky17
+  - first:
+      4: 400202
+    second: RightHandPinky3
+  - first:
+      4: 400204
+    second: RightHandPinky2
+  - first:
+      4: 400206
+    second: RightHandPinky1
+  - first:
+      4: 400208
+    second: RightHand
+  - first:
+      4: 400210
+    second: RightForeArm
+  - first:
+      4: 400212
+    second: RightArm
+  - first:
+      4: 400214
+    second: RightShoulder
+  - first:
+      4: 400216
+    second: neckProxy_geo
+  - first:
+      4: 400218
+    second: UNI_01_Upper_teethProxy
+  - first:
+      4: 400220
+    second: headProxy_geo
+  - first:
+      4: 400222
+    second: RightLipUpper
+  - first:
+      4: 400224
+    second: RightNostril
+  - first:
+      4: 400226
+    second: RightCheek
+  - first:
+      4: 400228
+    second: RightEyelidLower
+  - first:
+      4: 400230
+    second: RightEyelidUpper
+  - first:
+      4: 400232
+    second: RightIOuterBrow
+  - first:
+      4: 400234
+    second: RightInnerBrow
+  - first:
+      4: 400236
+    second: LeftIOuterBrow
+  - first:
+      4: 400238
+    second: LeftInnerBrow
+  - first:
+      4: 400240
+    second: LeftEyelidUpper
+  - first:
+      4: 400242
+    second: LeftEyelidLower
+  - first:
+      4: 400244
+    second: LeftCheek
+  - first:
+      4: 400246
+    second: LeftNostril
+  - first:
+      4: 400248
+    second: LeftLipUpper
+  - first:
+      4: 400250
+    second: jawProxy_geo
+  - first:
+      4: 400252
+    second: UNI_01_Lower_teethProxy
+  - first:
+      4: 400254
+    second: LeftLipCorner
+  - first:
+      4: 400256
+    second: RightLipCorner
+  - first:
+      4: 400258
+    second: RightLipLower
+  - first:
+      4: 400260
+    second: JawEND
+  - first:
+      4: 400262
+    second: LeftLipLower
+  - first:
+      4: 400264
+    second: UNI_01_TongueTipProxy
+  - first:
+      4: 400266
+    second: TongueTip
+  - first:
+      4: 400268
+    second: UNI_01_TongueBaseProxy
+  - first:
+      4: 400270
+    second: TongueBack
+  - first:
+      4: 400272
+    second: Jaw
+  - first:
+      4: 400274
+    second: r_UNI_eye
+  - first:
+      4: 400276
+    second: RightEye
+  - first:
+      4: 400278
+    second: l_UNI_eye
+  - first:
+      4: 400280
+    second: LeftEye
+  - first:
+      4: 400282
+    second: HeadTop_End
+  - first:
+      4: 400284
+    second: Head
+  - first:
+      4: 400286
+    second: Neck
+  - first:
+      4: 400288
+    second: Chest
+  - first:
+      4: 400290
+    second: Spine
+  - first:
+      4: 400292
+    second: Hips
+  - first:
+      4: 400294
+    second: Reference
+  - first:
+      23: 2300000
+    second: l_hipProxy_geo
+  - first:
+      23: 2300002
+    second: l_kneeProxy_geo
+  - first:
+      23: 2300004
+    second: l_ankleProxy_geo
+  - first:
+      23: 2300006
+    second: l_ballProxy_geo
+  - first:
+      23: 2300008
+    second: pelvisProxy_geo
+  - first:
+      23: 2300010
+    second: r_hipProxy_geo
+  - first:
+      23: 2300012
+    second: r_kneeProxy_geo
+  - first:
+      23: 2300014
+    second: r_ankleProxy_geo
+  - first:
+      23: 2300016
+    second: r_ballProxy_geo
+  - first:
+      23: 2300018
+    second: spineProxy_geo
+  - first:
+      23: 2300020
+    second: l_clavicleProxy_geo
+  - first:
+      23: 2300022
+    second: l_shourderProxy_geo
+  - first:
+      23: 2300024
+    second: l_erbowProxy_geo
+  - first:
+      23: 2300026
+    second: l_wristProxy_geo
+  - first:
+      23: 2300028
+    second: l_thumbProxy_01_geo
+  - first:
+      23: 2300030
+    second: l_thumbProxy_02_geo
+  - first:
+      23: 2300032
+    second: l_thumbProxy_03_geo
+  - first:
+      23: 2300034
+    second: l_indexProxy_01_geo
+  - first:
+      23: 2300036
+    second: l_indexProxy_02_geo
+  - first:
+      23: 2300038
+    second: l_indexProxy_03_geo
+  - first:
+      23: 2300040
+    second: l_middleProxy_01_geo
+  - first:
+      23: 2300042
+    second: l_middleProxy_02_geo
+  - first:
+      23: 2300044
+    second: l_middleProxy_03_geo
+  - first:
+      23: 2300046
+    second: l_ringProxy_01_geo
+  - first:
+      23: 2300048
+    second: l_ringProxy_02_geo
+  - first:
+      23: 2300050
+    second: l_ringProxy_03_geo
+  - first:
+      23: 2300052
+    second: l_pinkyProxy_01_geo
+  - first:
+      23: 2300054
+    second: l_pinkyProxy_02_geo
+  - first:
+      23: 2300056
+    second: l_pinkyProxy_03_geo
+  - first:
+      23: 2300058
+    second: chestProxy_geo
+  - first:
+      23: 2300060
+    second: r_clavicleProxy_geo
+  - first:
+      23: 2300062
+    second: r_shourderProxy_geo
+  - first:
+      23: 2300064
+    second: r_erbowProxy_geo
+  - first:
+      23: 2300066
+    second: r_wristProxy_geo
+  - first:
+      23: 2300068
+    second: r_thumbProxy_01_geo
+  - first:
+      23: 2300070
+    second: r_thumbProxy_02_geo
+  - first:
+      23: 2300072
+    second: r_thumbProxy_03_geo
+  - first:
+      23: 2300074
+    second: r_indexProxy_01_geo
+  - first:
+      23: 2300076
+    second: r_indexProxy_02_geo
+  - first:
+      23: 2300078
+    second: r_indexProxy_03_geo
+  - first:
+      23: 2300080
+    second: r_middleProxy_01_geo
+  - first:
+      23: 2300082
+    second: r_middleProxy_02_geo
+  - first:
+      23: 2300084
+    second: r_middleProxy_03_geo
+  - first:
+      23: 2300086
+    second: r_ringProxy_01_geo
+  - first:
+      23: 2300088
+    second: r_ringProxy_02_geo
+  - first:
+      23: 2300090
+    second: r_ringProxy_03_geo
+  - first:
+      23: 2300092
+    second: r_pinkyProxy_01_geo
+  - first:
+      23: 2300094
+    second: r_pinkyProxy_02_geo
+  - first:
+      23: 2300096
+    second: r_pinkyProxy_03_geo
+  - first:
+      23: 2300098
+    second: neckProxy_geo
+  - first:
+      23: 2300100
+    second: UNI_01_Upper_teethProxy
+  - first:
+      23: 2300102
+    second: headProxy_geo
+  - first:
+      23: 2300104
+    second: jawProxy_geo
+  - first:
+      23: 2300106
+    second: UNI_01_Lower_teethProxy
+  - first:
+      23: 2300108
+    second: UNI_01_TongueTipProxy
+  - first:
+      23: 2300110
+    second: UNI_01_TongueBaseProxy
+  - first:
+      23: 2300112
+    second: r_UNI_eye
+  - first:
+      23: 2300114
+    second: l_UNI_eye
+  - first:
+      33: 3300000
+    second: l_hipProxy_geo
+  - first:
+      33: 3300002
+    second: l_kneeProxy_geo
+  - first:
+      33: 3300004
+    second: l_ankleProxy_geo
+  - first:
+      33: 3300006
+    second: l_ballProxy_geo
+  - first:
+      33: 3300008
+    second: pelvisProxy_geo
+  - first:
+      33: 3300010
+    second: r_hipProxy_geo
+  - first:
+      33: 3300012
+    second: r_kneeProxy_geo
+  - first:
+      33: 3300014
+    second: r_ankleProxy_geo
+  - first:
+      33: 3300016
+    second: r_ballProxy_geo
+  - first:
+      33: 3300018
+    second: spineProxy_geo
+  - first:
+      33: 3300020
+    second: l_clavicleProxy_geo
+  - first:
+      33: 3300022
+    second: l_shourderProxy_geo
+  - first:
+      33: 3300024
+    second: l_erbowProxy_geo
+  - first:
+      33: 3300026
+    second: l_wristProxy_geo
+  - first:
+      33: 3300028
+    second: l_thumbProxy_01_geo
+  - first:
+      33: 3300030
+    second: l_thumbProxy_02_geo
+  - first:
+      33: 3300032
+    second: l_thumbProxy_03_geo
+  - first:
+      33: 3300034
+    second: l_indexProxy_01_geo
+  - first:
+      33: 3300036
+    second: l_indexProxy_02_geo
+  - first:
+      33: 3300038
+    second: l_indexProxy_03_geo
+  - first:
+      33: 3300040
+    second: l_middleProxy_01_geo
+  - first:
+      33: 3300042
+    second: l_middleProxy_02_geo
+  - first:
+      33: 3300044
+    second: l_middleProxy_03_geo
+  - first:
+      33: 3300046
+    second: l_ringProxy_01_geo
+  - first:
+      33: 3300048
+    second: l_ringProxy_02_geo
+  - first:
+      33: 3300050
+    second: l_ringProxy_03_geo
+  - first:
+      33: 3300052
+    second: l_pinkyProxy_01_geo
+  - first:
+      33: 3300054
+    second: l_pinkyProxy_02_geo
+  - first:
+      33: 3300056
+    second: l_pinkyProxy_03_geo
+  - first:
+      33: 3300058
+    second: chestProxy_geo
+  - first:
+      33: 3300060
+    second: r_clavicleProxy_geo
+  - first:
+      33: 3300062
+    second: r_shourderProxy_geo
+  - first:
+      33: 3300064
+    second: r_erbowProxy_geo
+  - first:
+      33: 3300066
+    second: r_wristProxy_geo
+  - first:
+      33: 3300068
+    second: r_thumbProxy_01_geo
+  - first:
+      33: 3300070
+    second: r_thumbProxy_02_geo
+  - first:
+      33: 3300072
+    second: r_thumbProxy_03_geo
+  - first:
+      33: 3300074
+    second: r_indexProxy_01_geo
+  - first:
+      33: 3300076
+    second: r_indexProxy_02_geo
+  - first:
+      33: 3300078
+    second: r_indexProxy_03_geo
+  - first:
+      33: 3300080
+    second: r_middleProxy_01_geo
+  - first:
+      33: 3300082
+    second: r_middleProxy_02_geo
+  - first:
+      33: 3300084
+    second: r_middleProxy_03_geo
+  - first:
+      33: 3300086
+    second: r_ringProxy_01_geo
+  - first:
+      33: 3300088
+    second: r_ringProxy_02_geo
+  - first:
+      33: 3300090
+    second: r_ringProxy_03_geo
+  - first:
+      33: 3300092
+    second: r_pinkyProxy_01_geo
+  - first:
+      33: 3300094
+    second: r_pinkyProxy_02_geo
+  - first:
+      33: 3300096
+    second: r_pinkyProxy_03_geo
+  - first:
+      33: 3300098
+    second: neckProxy_geo
+  - first:
+      33: 3300100
+    second: UNI_01_Upper_teethProxy
+  - first:
+      33: 3300102
+    second: headProxy_geo
+  - first:
+      33: 3300104
+    second: jawProxy_geo
+  - first:
+      33: 3300106
+    second: UNI_01_Lower_teethProxy
+  - first:
+      33: 3300108
+    second: UNI_01_TongueTipProxy
+  - first:
+      33: 3300110
+    second: UNI_01_TongueBaseProxy
+  - first:
+      33: 3300112
+    second: r_UNI_eye
+  - first:
+      33: 3300114
+    second: l_UNI_eye
+  - first:
+      43: 4300000
+    second: l_UNI_eye
+  - first:
+      43: 4300002
+    second: r_UNI_eye
+  - first:
+      43: 4300004
+    second: UNI_01_TongueBaseProxy
+  - first:
+      43: 4300006
+    second: UNI_01_TongueTipProxy
+  - first:
+      43: 4300008
+    second: UNI_01_Lower_teethProxy
+  - first:
+      43: 4300010
+    second: jawProxy_geo
+  - first:
+      43: 4300012
+    second: headProxy_geo
+  - first:
+      43: 4300014
+    second: UNI_01_Upper_teethProxy
+  - first:
+      43: 4300016
+    second: neckProxy_geo
+  - first:
+      43: 4300018
+    second: r_pinkyProxy_03_geo
+  - first:
+      43: 4300020
+    second: r_pinkyProxy_02_geo
+  - first:
+      43: 4300022
+    second: r_pinkyProxy_01_geo
+  - first:
+      43: 4300024
+    second: r_ringProxy_03_geo
+  - first:
+      43: 4300026
+    second: r_ringProxy_02_geo
+  - first:
+      43: 4300028
+    second: r_ringProxy_01_geo
+  - first:
+      43: 4300030
+    second: r_middleProxy_03_geo
+  - first:
+      43: 4300032
+    second: r_middleProxy_02_geo
+  - first:
+      43: 4300034
+    second: r_middleProxy_01_geo
+  - first:
+      43: 4300036
+    second: r_indexProxy_03_geo
+  - first:
+      43: 4300038
+    second: r_indexProxy_02_geo
+  - first:
+      43: 4300040
+    second: r_indexProxy_01_geo
+  - first:
+      43: 4300042
+    second: r_thumbProxy_03_geo
+  - first:
+      43: 4300044
+    second: r_thumbProxy_02_geo
+  - first:
+      43: 4300046
+    second: r_thumbProxy_01_geo
+  - first:
+      43: 4300048
+    second: r_wristProxy_geo
+  - first:
+      43: 4300050
+    second: r_erbowProxy_geo
+  - first:
+      43: 4300052
+    second: r_shourderProxy_geo
+  - first:
+      43: 4300054
+    second: r_clavicleProxy_geo
+  - first:
+      43: 4300056
+    second: chestProxy_geo
+  - first:
+      43: 4300058
+    second: l_pinkyProxy_03_geo
+  - first:
+      43: 4300060
+    second: l_pinkyProxy_02_geo
+  - first:
+      43: 4300062
+    second: l_pinkyProxy_01_geo
+  - first:
+      43: 4300064
+    second: l_ringProxy_03_geo
+  - first:
+      43: 4300066
+    second: l_ringProxy_02_geo
+  - first:
+      43: 4300068
+    second: l_ringProxy_01_geo
+  - first:
+      43: 4300070
+    second: l_middleProxy_03_geo
+  - first:
+      43: 4300072
+    second: l_middleProxy_02_geo
+  - first:
+      43: 4300074
+    second: l_middleProxy_01_geo
+  - first:
+      43: 4300076
+    second: l_indexProxy_03_geo
+  - first:
+      43: 4300078
+    second: l_indexProxy_02_geo
+  - first:
+      43: 4300080
+    second: l_indexProxy_01_geo
+  - first:
+      43: 4300082
+    second: l_thumbProxy_03_geo
+  - first:
+      43: 4300084
+    second: l_thumbProxy_02_geo
+  - first:
+      43: 4300086
+    second: l_thumbProxy_01_geo
+  - first:
+      43: 4300088
+    second: l_wristProxy_geo
+  - first:
+      43: 4300090
+    second: l_erbowProxy_geo
+  - first:
+      43: 4300092
+    second: l_shourderProxy_geo
+  - first:
+      43: 4300094
+    second: l_clavicleProxy_geo
+  - first:
+      43: 4300096
+    second: spineProxy_geo
+  - first:
+      43: 4300098
+    second: r_ballProxy_geo
+  - first:
+      43: 4300100
+    second: r_ankleProxy_geo
+  - first:
+      43: 4300102
+    second: r_kneeProxy_geo
+  - first:
+      43: 4300104
+    second: r_hipProxy_geo
+  - first:
+      43: 4300106
+    second: pelvisProxy_geo
+  - first:
+      43: 4300108
+    second: l_ballProxy_geo
+  - first:
+      43: 4300110
+    second: l_ankleProxy_geo
+  - first:
+      43: 4300112
+    second: l_kneeProxy_geo
+  - first:
+      43: 4300114
+    second: l_hipProxy_geo
+  - first:
+      74: 7400000
+    second: __preview___207_Idle_JumpUpMedium_NoHands1Step_Idle
+  - first:
+      74: 7400002
+    second: HumanoidIdleJumpUp
+  - first:
+      74: 7400004
+    second: HumanoidFall
+  - first:
+      74: 7400006
+    second: HumanoidJumpUp
+  - first:
+      74: 7400008
+    second: HumanoidMidAir
+  - first:
+      95: 9500000
+    second: //RootNode
+  - first:
+      111: 11100000
+    second: //RootNode
+  externalObjects: {}
+line 482 ss r
+text 1
+    materialImportMode: 0
+line 484 ssss r
+line 485 ssss r
+text 1
+    materialLocation: 0
+line 486 ss r
+line 487 ssss r
+line 488 ssss r
+text 1
+    resampleCurves: 1
+line 489 ssss r
+text 1
+    removeConstantScaleCurves: 0
+line 490 ssss sr
+text 8
+    rigImportErrors: 
+    rigImportWarnings: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+line 492 ssss r
+text 3
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+line 496 ssss r
+line 497 ssss r
+text 1
+    extraUserProperties: []
+line 498 ssss r
+line 499 ssss r
+line 500 ssssss r
+line 501 ssssss r
+text 1
+      internalID: 0
+line 502 ssssss r
+line 503 ssssss r
+line 504 ssssss r
+line 505 ssssss r
+line 506 ssssss r
+line 507 ssssss r
+line 508 ssssss r
+text 1
+      hasAdditiveReferencePose: 0
+line 509 ssssss r
+line 510 ssssss r
+line 511 ssssss r
+line 512 ssssss r
+line 513 ssssss r
+line 514 ssssss r
+line 515 ssssss r
+line 516 ssssss r
+line 517 ssssss r
+line 518 ssssss r
+line 519 ssssss r
+line 520 ssssss r
+line 521 ssssss r
+line 522 ssssss r
+line 523 ssssss sr
+line 524 ssssssss r
+line 525 ssssss r
+line 526 ssssss r
+text 1
+      additiveReferencePoseFrame: 0
+line 499 ssss r
+line 528 ssssss r
+line 501 ssssss r
+text 1
+      internalID: 0
+line 530 ssssss r
+line 531 ssssss r
+line 504 ssssss r
+line 505 ssssss r
+line 506 ssssss r
+line 507 ssssss r
+line 508 ssssss r
+text 1
+      hasAdditiveReferencePose: 0
+line 509 ssssss r
+line 538 ssssss r
+line 511 ssssss r
+line 540 ssssss r
+line 513 ssssss r
+line 514 ssssss r
+line 543 ssssss r
+line 516 ssssss r
+line 545 ssssss r
+line 518 ssssss r
+line 519 ssssss r
+line 520 ssssss r
+line 521 ssssss r
+line 522 ssssss r
+line 523 ssssss sr
+line 552 ssssssss r
+line 553 ssssss r
+line 552 ssssssss r
+line 555 ssssss r
+line 552 ssssssss r
+line 557 ssssss r
+line 552 ssssssss r
+line 559 ssssss r
+line 524 ssssssss r
+line 561 ssssss r
+line 552 ssssssss r
+line 563 ssssss r
+line 524 ssssssss r
+line 565 ssssss r
+line 552 ssssssss r
+line 567 ssssss r
+line 524 ssssssss r
+line 569 ssssss r
+line 552 ssssssss r
+line 571 ssssss r
+line 524 ssssssss r
+line 573 ssssss r
+line 524 ssssssss r
+line 575 ssssss r
+line 524 ssssssss r
+line 577 ssssss r
+line 552 ssssssss r
+line 579 ssssss r
+line 524 ssssssss r
+line 581 ssssss r
+line 552 ssssssss r
+line 583 ssssss r
+line 524 ssssssss r
+line 585 ssssss r
+line 552 ssssssss r
+line 587 ssssss r
+line 524 ssssssss r
+line 589 ssssss r
+line 552 ssssssss r
+line 591 ssssss r
+line 524 ssssssss r
+line 593 ssssss r
+line 524 ssssssss r
+line 595 ssssss r
+line 552 ssssssss r
+line 597 ssssss r
+line 552 ssssssss r
+line 599 ssssss r
+line 524 ssssssss r
+line 601 ssssss r
+line 552 ssssssss r
+line 603 ssssss r
+line 524 ssssssss r
+line 605 ssssss r
+line 552 ssssssss r
+line 607 ssssss r
+line 524 ssssssss r
+line 609 ssssss r
+line 552 ssssssss r
+line 611 ssssss r
+line 524 ssssssss r
+line 613 ssssss r
+line 552 ssssssss r
+line 615 ssssss r
+line 524 ssssssss r
+line 617 ssssss r
+line 552 ssssssss r
+line 619 ssssss r
+line 524 ssssssss r
+line 621 ssssss r
+line 552 ssssssss r
+line 623 ssssss r
+line 524 ssssssss r
+line 625 ssssss r
+line 552 ssssssss r
+line 627 ssssss r
+line 524 ssssssss r
+line 629 ssssss r
+line 524 ssssssss r
+line 631 ssssss r
+line 552 ssssssss r
+line 633 ssssss r
+line 524 ssssssss r
+line 635 ssssss r
+line 552 ssssssss r
+line 637 ssssss r
+line 524 ssssssss r
+line 639 ssssss r
+line 552 ssssssss r
+line 641 ssssss r
+line 524 ssssssss r
+line 643 ssssss r
+line 524 ssssssss r
+line 645 ssssss r
+line 552 ssssssss r
+line 647 ssssss r
+line 524 ssssssss r
+line 649 ssssss r
+line 552 ssssssss r
+line 651 ssssss r
+line 524 ssssssss r
+line 653 ssssss r
+line 552 ssssssss r
+line 655 ssssss r
+line 524 ssssssss r
+line 657 ssssss r
+line 524 ssssssss r
+line 659 ssssss r
+line 552 ssssssss r
+line 661 ssssss r
+line 524 ssssssss r
+line 663 ssssss r
+line 552 ssssssss r
+line 665 ssssss r
+line 524 ssssssss r
+line 667 ssssss r
+line 552 ssssssss r
+line 669 ssssss r
+line 524 ssssssss r
+line 671 ssssss r
+line 524 ssssssss r
+line 673 ssssss r
+line 552 ssssssss r
+line 675 ssssss r
+line 524 ssssssss r
+line 677 ssssss r
+line 552 ssssssss r
+line 679 ssssss r
+line 524 ssssssss r
+line 681 ssssss r
+line 552 ssssssss r
+line 683 ssssss r
+line 524 ssssssss r
+line 685 ssssss r
+line 524 ssssssss r
+line 687 ssssss r
+line 552 ssssssss r
+line 689 ssssss r
+line 552 ssssssss r
+line 691 ssssss r
+line 524 ssssssss r
+line 693 ssssss r
+line 524 ssssssss r
+line 695 ssssss r
+line 552 ssssssss r
+line 697 ssssss r
+line 524 ssssssss r
+line 699 ssssss r
+line 524 ssssssss r
+line 701 ssssss r
+line 524 ssssssss r
+line 703 ssssss r
+line 524 ssssssss r
+line 705 ssssss r
+line 524 ssssssss r
+line 707 ssssss r
+line 524 ssssssss r
+line 709 ssssss r
+line 524 ssssssss r
+line 711 ssssss r
+line 524 ssssssss r
+line 713 ssssss r
+line 524 ssssssss r
+line 715 ssssss r
+line 524 ssssssss r
+line 717 ssssss r
+line 524 ssssssss r
+line 719 ssssss r
+line 524 ssssssss r
+line 721 ssssss r
+line 552 ssssssss r
+line 723 ssssss r
+line 524 ssssssss r
+line 725 ssssss r
+line 524 ssssssss r
+line 727 ssssss r
+line 524 ssssssss r
+line 729 ssssss r
+line 524 ssssssss r
+line 731 ssssss r
+line 524 ssssssss r
+line 733 ssssss r
+line 524 ssssssss r
+line 735 ssssss r
+line 524 ssssssss r
+line 737 ssssss r
+line 524 ssssssss r
+line 739 ssssss r
+line 552 ssssssss r
+line 741 ssssss r
+line 524 ssssssss r
+line 743 ssssss r
+line 524 ssssssss r
+line 745 ssssss r
+line 524 ssssssss r
+line 747 ssssss r
+line 524 ssssssss r
+line 749 ssssss r
+line 524 ssssssss r
+line 751 ssssss r
+line 524 ssssssss r
+line 753 ssssss r
+line 524 ssssssss r
+line 755 ssssss r
+line 524 ssssssss r
+line 757 ssssss r
+line 524 ssssssss r
+line 759 ssssss r
+line 552 ssssssss r
+line 761 ssssss r
+line 524 ssssssss r
+line 763 ssssss r
+line 552 ssssssss r
+line 765 ssssss r
+line 524 ssssssss r
+line 767 ssssss r
+line 552 ssssssss r
+line 769 ssssss r
+line 524 ssssssss r
+line 771 ssssss r
+line 552 ssssssss r
+line 773 ssssss r
+line 524 ssssssss r
+line 775 ssssss r
+line 552 ssssssss r
+line 777 ssssss r
+line 524 ssssssss r
+line 779 ssssss r
+line 552 ssssssss r
+line 781 ssssss r
+line 524 ssssssss r
+line 783 ssssss r
+line 552 ssssssss r
+line 785 ssssss r
+line 524 ssssssss r
+line 787 ssssss r
+line 524 ssssssss r
+line 789 ssssss r
+line 552 ssssssss r
+line 791 ssssss r
+line 524 ssssssss r
+line 793 ssssss r
+line 552 ssssssss r
+line 795 ssssss r
+line 524 ssssssss r
+line 797 ssssss r
+line 552 ssssssss r
+line 799 ssssss r
+line 524 ssssssss r
+line 801 ssssss r
+line 524 ssssssss r
+line 803 ssssss r
+line 552 ssssssss r
+line 805 ssssss r
+line 524 ssssssss r
+line 807 ssssss r
+line 552 ssssssss r
+line 809 ssssss r
+line 524 ssssssss r
+line 811 ssssss r
+line 552 ssssssss r
+line 813 ssssss r
+line 524 ssssssss r
+line 815 ssssss r
+line 524 ssssssss r
+line 817 ssssss r
+line 552 ssssssss r
+line 819 ssssss r
+line 524 ssssssss r
+line 821 ssssss r
+line 552 ssssssss r
+line 823 ssssss r
+line 524 ssssssss r
+line 825 ssssss r
+line 552 ssssssss r
+line 827 ssssss r
+line 524 ssssssss r
+line 829 ssssss r
+line 524 ssssssss r
+line 831 ssssss r
+line 552 ssssssss r
+line 833 ssssss r
+line 524 ssssssss r
+line 835 ssssss r
+line 552 ssssssss r
+line 837 ssssss r
+line 524 ssssssss r
+line 839 ssssss r
+line 552 ssssssss r
+line 841 ssssss r
+line 524 ssssssss r
+line 843 ssssss r
+line 524 ssssssss r
+line 845 ssssss r
+line 524 ssssssss r
+line 525 ssssss r
+line 526 ssssss r
+text 1
+      additiveReferencePoseFrame: 56
+line 499 ssss r
+line 850 ssssss r
+line 501 ssssss r
+text 1
+      internalID: 0
+line 852 ssssss r
+line 853 ssssss r
+line 504 ssssss r
+line 505 ssssss r
+line 506 ssssss r
+line 507 ssssss r
+line 508 ssssss r
+text 1
+      hasAdditiveReferencePose: 0
+line 509 ssssss r
+line 538 ssssss r
+line 511 ssssss r
+line 512 ssssss r
+line 513 ssssss r
+line 514 ssssss r
+line 515 ssssss r
+line 516 ssssss r
+line 517 ssssss r
+line 518 ssssss r
+line 519 ssssss r
+line 520 ssssss r
+line 521 ssssss r
+line 522 ssssss r
+line 523 ssssss sr
+line 552 ssssssss r
+line 553 ssssss r
+line 552 ssssssss r
+line 555 ssssss r
+line 552 ssssssss r
+line 557 ssssss r
+line 552 ssssssss r
+line 559 ssssss r
+line 524 ssssssss r
+line 561 ssssss r
+line 552 ssssssss r
+line 563 ssssss r
+line 524 ssssssss r
+line 565 ssssss r
+line 552 ssssssss r
+line 567 ssssss r
+line 524 ssssssss r
+line 569 ssssss r
+line 552 ssssssss r
+line 571 ssssss r
+line 524 ssssssss r
+line 573 ssssss r
+line 524 ssssssss r
+line 575 ssssss r
+line 524 ssssssss r
+line 577 ssssss r
+line 552 ssssssss r
+line 579 ssssss r
+line 524 ssssssss r
+line 581 ssssss r
+line 552 ssssssss r
+line 583 ssssss r
+line 524 ssssssss r
+line 585 ssssss r
+line 552 ssssssss r
+line 587 ssssss r
+line 524 ssssssss r
+line 589 ssssss r
+line 552 ssssssss r
+line 591 ssssss r
+line 524 ssssssss r
+line 593 ssssss r
+line 524 ssssssss r
+line 595 ssssss r
+line 552 ssssssss r
+line 597 ssssss r
+line 552 ssssssss r
+line 599 ssssss r
+line 524 ssssssss r
+line 601 ssssss r
+line 552 ssssssss r
+line 603 ssssss r
+line 524 ssssssss r
+line 605 ssssss r
+line 552 ssssssss r
+line 607 ssssss r
+line 524 ssssssss r
+line 609 ssssss r
+line 552 ssssssss r
+line 611 ssssss r
+line 524 ssssssss r
+line 613 ssssss r
+line 552 ssssssss r
+line 615 ssssss r
+line 524 ssssssss r
+line 617 ssssss r
+line 552 ssssssss r
+line 619 ssssss r
+line 524 ssssssss r
+line 621 ssssss r
+line 552 ssssssss r
+line 623 ssssss r
+line 524 ssssssss r
+line 625 ssssss r
+line 552 ssssssss r
+line 627 ssssss r
+line 524 ssssssss r
+line 629 ssssss r
+line 524 ssssssss r
+line 631 ssssss r
+line 552 ssssssss r
+line 633 ssssss r
+line 524 ssssssss r
+line 635 ssssss r
+line 552 ssssssss r
+line 637 ssssss r
+line 524 ssssssss r
+line 639 ssssss r
+line 552 ssssssss r
+line 641 ssssss r
+line 524 ssssssss r
+line 643 ssssss r
+line 524 ssssssss r
+line 645 ssssss r
+line 552 ssssssss r
+line 647 ssssss r
+line 524 ssssssss r
+line 649 ssssss r
+line 552 ssssssss r
+line 651 ssssss r
+line 524 ssssssss r
+line 653 ssssss r
+line 552 ssssssss r
+line 655 ssssss r
+line 524 ssssssss r
+line 657 ssssss r
+line 524 ssssssss r
+line 659 ssssss r
+line 552 ssssssss r
+line 661 ssssss r
+line 524 ssssssss r
+line 663 ssssss r
+line 552 ssssssss r
+line 665 ssssss r
+line 524 ssssssss r
+line 667 ssssss r
+line 552 ssssssss r
+line 669 ssssss r
+line 524 ssssssss r
+line 671 ssssss r
+line 524 ssssssss r
+line 673 ssssss r
+line 552 ssssssss r
+line 675 ssssss r
+line 524 ssssssss r
+line 677 ssssss r
+line 552 ssssssss r
+line 679 ssssss r
+line 524 ssssssss r
+line 681 ssssss r
+line 552 ssssssss r
+line 683 ssssss r
+line 524 ssssssss r
+line 685 ssssss r
+line 524 ssssssss r
+line 687 ssssss r
+line 552 ssssssss r
+line 689 ssssss r
+line 552 ssssssss r
+line 691 ssssss r
+line 524 ssssssss r
+line 693 ssssss r
+line 524 ssssssss r
+line 695 ssssss r
+line 552 ssssssss r
+line 697 ssssss r
+line 524 ssssssss r
+line 699 ssssss r
+line 524 ssssssss r
+line 701 ssssss r
+line 524 ssssssss r
+line 703 ssssss r
+line 524 ssssssss r
+line 705 ssssss r
+line 524 ssssssss r
+line 707 ssssss r
+line 524 ssssssss r
+line 709 ssssss r
+line 524 ssssssss r
+line 711 ssssss r
+line 524 ssssssss r
+line 713 ssssss r
+line 524 ssssssss r
+line 715 ssssss r
+line 524 ssssssss r
+line 717 ssssss r
+line 524 ssssssss r
+line 719 ssssss r
+line 524 ssssssss r
+line 721 ssssss r
+line 552 ssssssss r
+line 723 ssssss r
+line 524 ssssssss r
+line 725 ssssss r
+line 524 ssssssss r
+line 727 ssssss r
+line 524 ssssssss r
+line 729 ssssss r
+line 524 ssssssss r
+line 731 ssssss r
+line 524 ssssssss r
+line 733 ssssss r
+line 524 ssssssss r
+line 735 ssssss r
+line 524 ssssssss r
+line 737 ssssss r
+line 524 ssssssss r
+line 739 ssssss r
+line 552 ssssssss r
+line 741 ssssss r
+line 524 ssssssss r
+line 743 ssssss r
+line 524 ssssssss r
+line 745 ssssss r
+line 524 ssssssss r
+line 747 ssssss r
+line 524 ssssssss r
+line 749 ssssss r
+line 524 ssssssss r
+line 751 ssssss r
+line 524 ssssssss r
+line 753 ssssss r
+line 524 ssssssss r
+line 755 ssssss r
+line 524 ssssssss r
+line 757 ssssss r
+line 524 ssssssss r
+line 759 ssssss r
+line 552 ssssssss r
+line 761 ssssss r
+line 524 ssssssss r
+line 763 ssssss r
+line 552 ssssssss r
+line 765 ssssss r
+line 524 ssssssss r
+line 767 ssssss r
+line 552 ssssssss r
+line 769 ssssss r
+line 524 ssssssss r
+line 771 ssssss r
+line 552 ssssssss r
+line 773 ssssss r
+line 524 ssssssss r
+line 775 ssssss r
+line 552 ssssssss r
+line 777 ssssss r
+line 524 ssssssss r
+line 779 ssssss r
+line 552 ssssssss r
+line 781 ssssss r
+line 524 ssssssss r
+line 783 ssssss r
+line 552 ssssssss r
+line 785 ssssss r
+line 524 ssssssss r
+line 787 ssssss r
+line 524 ssssssss r
+line 789 ssssss r
+line 552 ssssssss r
+line 791 ssssss r
+line 524 ssssssss r
+line 793 ssssss r
+line 552 ssssssss r
+line 795 ssssss r
+line 524 ssssssss r
+line 797 ssssss r
+line 552 ssssssss r
+line 799 ssssss r
+line 524 ssssssss r
+line 801 ssssss r
+line 524 ssssssss r
+line 803 ssssss r
+line 552 ssssssss r
+line 805 ssssss r
+line 524 ssssssss r
+line 807 ssssss r
+line 552 ssssssss r
+line 809 ssssss r
+line 524 ssssssss r
+line 811 ssssss r
+line 552 ssssssss r
+line 813 ssssss r
+line 524 ssssssss r
+line 815 ssssss r
+line 524 ssssssss r
+line 817 ssssss r
+line 552 ssssssss r
+line 819 ssssss r
+line 524 ssssssss r
+line 821 ssssss r
+line 552 ssssssss r
+line 823 ssssss r
+line 524 ssssssss r
+line 825 ssssss r
+line 552 ssssssss r
+line 827 ssssss r
+line 524 ssssssss r
+line 829 ssssss r
+line 524 ssssssss r
+line 831 ssssss r
+line 552 ssssssss r
+line 833 ssssss r
+line 524 ssssssss r
+line 835 ssssss r
+line 552 ssssssss r
+line 837 ssssss r
+line 524 ssssssss r
+line 839 ssssss r
+line 552 ssssssss r
+line 841 ssssss r
+line 524 ssssssss r
+line 843 ssssss r
+line 524 ssssssss r
+line 845 ssssss r
+line 524 ssssssss r
+line 525 ssssss r
+line 526 ssssss r
+text 1
+      additiveReferencePoseFrame: 56
+line 499 ssss r
+line 1172 ssssss r
+line 501 ssssss r
+text 1
+      internalID: 0
+line 1174 ssssss r
+line 1175 ssssss r
+line 504 ssssss r
+line 505 ssssss r
+line 506 ssssss r
+line 507 ssssss r
+line 508 ssssss r
+text 1
+      hasAdditiveReferencePose: 0
+line 509 ssssss r
+line 538 ssssss r
+line 511 ssssss r
+line 512 ssssss r
+line 513 ssssss r
+line 514 ssssss r
+line 515 ssssss r
+line 516 ssssss r
+line 517 ssssss r
+line 518 ssssss r
+line 519 ssssss r
+line 520 ssssss r
+line 521 ssssss r
+line 522 ssssss r
+line 523 ssssss sr
+line 552 ssssssss r
+line 553 ssssss r
+line 552 ssssssss r
+line 555 ssssss r
+line 552 ssssssss r
+line 557 ssssss r
+line 552 ssssssss r
+line 559 ssssss r
+line 524 ssssssss r
+line 561 ssssss r
+line 552 ssssssss r
+line 563 ssssss r
+line 524 ssssssss r
+line 565 ssssss r
+line 552 ssssssss r
+line 567 ssssss r
+line 524 ssssssss r
+line 569 ssssss r
+line 552 ssssssss r
+line 571 ssssss r
+line 524 ssssssss r
+line 573 ssssss r
+line 524 ssssssss r
+line 575 ssssss r
+line 524 ssssssss r
+line 577 ssssss r
+line 552 ssssssss r
+line 579 ssssss r
+line 524 ssssssss r
+line 581 ssssss r
+line 552 ssssssss r
+line 583 ssssss r
+line 524 ssssssss r
+line 585 ssssss r
+line 552 ssssssss r
+line 587 ssssss r
+line 524 ssssssss r
+line 589 ssssss r
+line 552 ssssssss r
+line 591 ssssss r
+line 524 ssssssss r
+line 593 ssssss r
+line 524 ssssssss r
+line 595 ssssss r
+line 552 ssssssss r
+line 597 ssssss r
+line 552 ssssssss r
+line 599 ssssss r
+line 524 ssssssss r
+line 601 ssssss r
+line 552 ssssssss r
+line 603 ssssss r
+line 524 ssssssss r
+line 605 ssssss r
+line 552 ssssssss r
+line 607 ssssss r
+line 524 ssssssss r
+line 609 ssssss r
+line 552 ssssssss r
+line 611 ssssss r
+line 524 ssssssss r
+line 613 ssssss r
+line 552 ssssssss r
+line 615 ssssss r
+line 524 ssssssss r
+line 617 ssssss r
+line 552 ssssssss r
+line 619 ssssss r
+line 524 ssssssss r
+line 621 ssssss r
+line 552 ssssssss r
+line 623 ssssss r
+line 524 ssssssss r
+line 625 ssssss r
+line 552 ssssssss r
+line 627 ssssss r
+line 524 ssssssss r
+line 629 ssssss r
+line 524 ssssssss r
+line 631 ssssss r
+line 552 ssssssss r
+line 633 ssssss r
+line 524 ssssssss r
+line 635 ssssss r
+line 552 ssssssss r
+line 637 ssssss r
+line 524 ssssssss r
+line 639 ssssss r
+line 552 ssssssss r
+line 641 ssssss r
+line 524 ssssssss r
+line 643 ssssss r
+line 524 ssssssss r
+line 645 ssssss r
+line 552 ssssssss r
+line 647 ssssss r
+line 524 ssssssss r
+line 649 ssssss r
+line 552 ssssssss r
+line 651 ssssss r
+line 524 ssssssss r
+line 653 ssssss r
+line 552 ssssssss r
+line 655 ssssss r
+line 524 ssssssss r
+line 657 ssssss r
+line 524 ssssssss r
+line 659 ssssss r
+line 552 ssssssss r
+line 661 ssssss r
+line 524 ssssssss r
+line 663 ssssss r
+line 552 ssssssss r
+line 665 ssssss r
+line 524 ssssssss r
+line 667 ssssss r
+line 552 ssssssss r
+line 669 ssssss r
+line 524 ssssssss r
+line 671 ssssss r
+line 524 ssssssss r
+line 673 ssssss r
+line 552 ssssssss r
+line 675 ssssss r
+line 524 ssssssss r
+line 677 ssssss r
+line 552 ssssssss r
+line 679 ssssss r
+line 524 ssssssss r
+line 681 ssssss r
+line 552 ssssssss r
+line 683 ssssss r
+line 524 ssssssss r
+line 685 ssssss r
+line 524 ssssssss r
+line 687 ssssss r
+line 552 ssssssss r
+line 689 ssssss r
+line 552 ssssssss r
+line 691 ssssss r
+line 524 ssssssss r
+line 693 ssssss r
+line 524 ssssssss r
+line 695 ssssss r
+line 552 ssssssss r
+line 697 ssssss r
+line 524 ssssssss r
+line 699 ssssss r
+line 524 ssssssss r
+line 701 ssssss r
+line 524 ssssssss r
+line 703 ssssss r
+line 524 ssssssss r
+line 705 ssssss r
+line 524 ssssssss r
+line 707 ssssss r
+line 524 ssssssss r
+line 709 ssssss r
+line 524 ssssssss r
+line 711 ssssss r
+line 524 ssssssss r
+line 713 ssssss r
+line 524 ssssssss r
+line 715 ssssss r
+line 524 ssssssss r
+line 717 ssssss r
+line 524 ssssssss r
+line 719 ssssss r
+line 524 ssssssss r
+line 721 ssssss r
+line 552 ssssssss r
+line 723 ssssss r
+line 524 ssssssss r
+line 725 ssssss r
+line 524 ssssssss r
+line 727 ssssss r
+line 524 ssssssss r
+line 729 ssssss r
+line 524 ssssssss r
+line 731 ssssss r
+line 524 ssssssss r
+line 733 ssssss r
+line 524 ssssssss r
+line 735 ssssss r
+line 524 ssssssss r
+line 737 ssssss r
+line 524 ssssssss r
+line 739 ssssss r
+line 552 ssssssss r
+line 741 ssssss r
+line 524 ssssssss r
+line 743 ssssss r
+line 524 ssssssss r
+line 745 ssssss r
+line 524 ssssssss r
+line 747 ssssss r
+line 524 ssssssss r
+line 749 ssssss r
+line 524 ssssssss r
+line 751 ssssss r
+line 524 ssssssss r
+line 753 ssssss r
+line 524 ssssssss r
+line 755 ssssss r
+line 524 ssssssss r
+line 757 ssssss r
+line 524 ssssssss r
+line 759 ssssss r
+line 552 ssssssss r
+line 761 ssssss r
+line 524 ssssssss r
+line 763 ssssss r
+line 552 ssssssss r
+line 765 ssssss r
+line 524 ssssssss r
+line 767 ssssss r
+line 552 ssssssss r
+line 769 ssssss r
+line 524 ssssssss r
+line 771 ssssss r
+line 552 ssssssss r
+line 773 ssssss r
+line 524 ssssssss r
+line 775 ssssss r
+line 552 ssssssss r
+line 777 ssssss r
+line 524 ssssssss r
+line 779 ssssss r
+line 552 ssssssss r
+line 781 ssssss r
+line 524 ssssssss r
+line 783 ssssss r
+line 552 ssssssss r
+line 785 ssssss r
+line 524 ssssssss r
+line 787 ssssss r
+line 524 ssssssss r
+line 789 ssssss r
+line 552 ssssssss r
+line 791 ssssss r
+line 524 ssssssss r
+line 793 ssssss r
+line 552 ssssssss r
+line 795 ssssss r
+line 524 ssssssss r
+line 797 ssssss r
+line 552 ssssssss r
+line 799 ssssss r
+line 524 ssssssss r
+line 801 ssssss r
+line 524 ssssssss r
+line 803 ssssss r
+line 552 ssssssss r
+line 805 ssssss r
+line 524 ssssssss r
+line 807 ssssss r
+line 552 ssssssss r
+line 809 ssssss r
+line 524 ssssssss r
+line 811 ssssss r
+line 552 ssssssss r
+line 813 ssssss r
+line 524 ssssssss r
+line 815 ssssss r
+line 524 ssssssss r
+line 817 ssssss r
+line 552 ssssssss r
+line 819 ssssss r
+line 524 ssssssss r
+line 821 ssssss r
+line 552 ssssssss r
+line 823 ssssss r
+line 524 ssssssss r
+line 825 ssssss r
+line 552 ssssssss r
+line 827 ssssss r
+line 524 ssssssss r
+line 829 ssssss r
+line 524 ssssssss r
+line 831 ssssss r
+line 552 ssssssss r
+line 833 ssssss r
+line 524 ssssssss r
+line 835 ssssss r
+line 552 ssssssss r
+line 837 ssssss r
+line 524 ssssssss r
+line 839 ssssss r
+line 552 ssssssss r
+line 841 ssssss r
+line 524 ssssssss r
+line 843 ssssss r
+line 524 ssssssss r
+line 845 ssssss r
+line 524 ssssssss r
+line 525 ssssss r
+line 526 ssssss r
+text 1
+      additiveReferencePoseFrame: 56
+line 1493 ssss r
+line 1494 ss r
+line 1495 ssss r
+text 1
+    globalScale: 0.01
+line 1497 ssss r
+line 1498 ssss r
+text 3
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    importVisibility: 0
+line 1499 ssss r
+text 4
+    importCameras: 0
+    importLights: 0
+    nodeNameCollisionStrategy: 0
+    fileIdsGeneration: 1
+line 1500 ssss r
+line 1501 ssss r
+line 1502 ssss r
+text 1
+    keepQuads: 0
+line 1504 ssss r
+text 8
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    meshOptimizationFlags: -1
+    indexFormat: 1
+line 1505 ssss r
+line 1506 ssss r
+line 1507 ssss r
+text 3
+    secondaryUVMarginMethod: 0
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+line 1508 ssss r
+line 1509 ssss r
+text 1
+    strictVertexDataChecks: 0
+line 1510 ss r
+line 1511 ssss r
+line 1513 ssss r
+text 6
+    tangentImportMode: 4
+    normalCalculationMode: 0
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 1
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+  referencedClips: []
+line 1515 ss r
+line 1517 ss r
+text 1
+    serializedVersion: 3
+line 1518 ssss r
+line 1519 ssss r
+line 1520 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1527 ssss r
+line 1528 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1535 ssss r
+line 1536 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1543 ssss r
+line 1544 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1551 ssss r
+line 1552 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1559 ssss r
+line 1560 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1567 ssss r
+line 1568 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1575 ssss r
+line 1576 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1583 ssss r
+line 1584 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1591 ssss r
+line 1592 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1599 ssss r
+line 1600 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1607 ssss r
+line 1608 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1615 ssss r
+line 1616 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1623 ssss r
+line 1624 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1631 ssss r
+line 1632 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1639 ssss r
+line 1640 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1647 ssss r
+line 1648 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1655 ssss r
+line 1656 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1663 ssss r
+line 1664 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1671 ssss r
+line 1672 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1679 ssss r
+line 1680 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1687 ssss r
+line 1688 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1695 ssss r
+line 1696 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1703 ssss r
+line 1704 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1711 ssss r
+line 1712 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1719 ssss r
+line 1720 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1727 ssss r
+line 1728 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1735 ssss r
+line 1736 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1743 ssss r
+line 1744 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1751 ssss r
+line 1752 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1759 ssss r
+line 1760 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1767 ssss r
+line 1768 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1775 ssss r
+line 1776 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1783 ssss r
+line 1784 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1791 ssss r
+line 1792 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1799 ssss r
+line 1800 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1807 ssss r
+line 1808 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1815 ssss r
+line 1816 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1823 ssss r
+line 1824 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1831 ssss r
+line 1832 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1839 ssss r
+line 1840 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1847 ssss r
+line 1848 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1855 ssss r
+line 1856 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1863 ssss r
+line 1864 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1871 ssss r
+line 1872 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1879 ssss r
+line 1880 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1887 ssss r
+line 1888 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1895 ssss r
+line 1896 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1903 ssss r
+line 1904 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1911 ssss r
+line 1912 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1919 ssss r
+line 1920 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1927 ssss r
+line 1928 ssssss r
+line 1521 ssssss r
+line 1522 ssssssss r
+line 1523 ssssssss r
+line 1524 ssssssss r
+line 1525 ssssssss r
+line 1526 ssssssss r
+line 1935 ssss r
+line 1936 ssss r
+text 1
+      parentName: 
+line 1937 ssssss r
+line 1938 ssssss r
+line 1939 ssssss r
+line 1941 ssss r
+text 2
+      parentName: 
+      position: {x: 0, y: 0.968898, z: 0}
+line 1938 ssssss r
+line 1939 ssssss r
+line 1946 ssss r
+text 2
+      parentName: 
+      position: {x: -0.0754495, y: -0.04566402, z: 3.5527136e-17}
+line 1938 ssssss r
+line 1939 ssssss r
+line 1951 ssss r
+text 2
+      parentName: 
+      position: {x: -0.020550499, y: -0.40912998, z: -0.00071864796}
+line 1938 ssssss r
+line 1939 ssssss r
+line 1956 ssss r
+text 2
+      parentName: 
+      position: {x: -0.0051529994, y: -0.4231559, z: -0.027648851}
+line 1938 ssssss r
+line 1939 ssssss r
+line 1961 ssss r
+text 2
+      parentName: 
+      position: {x: -0.007487, y: -0.0731673, z: 0.14542712}
+line 1938 ssssss r
+line 1939 ssssss r
+line 1966 ssss r
+text 2
+      parentName: 
+      position: {x: 0.01264, y: -0.013135779, z: 0.03589337}
+line 1938 ssssss r
+line 1939 ssssss r
+line 1971 ssss r
+text 2
+      parentName: 
+      position: {x: 0.075449534, y: -0.04566399, z: -7.105427e-17}
+line 1938 ssssss r
+line 1939 ssssss r
+line 1976 ssss r
+text 2
+      parentName: 
+      position: {x: 0.020550467, y: -0.40913, z: -0.00071864796}
+line 1938 ssssss r
+line 1939 ssssss r
+line 1981 ssss r
+text 2
+      parentName: 
+      position: {x: 0.0051529994, y: -0.4231559, z: -0.027648851}
+line 1938 ssssss r
+line 1939 ssssss r
+line 1986 ssss r
+text 2
+      parentName: 
+      position: {x: 0.007487, y: -0.0731673, z: 0.1454275}
+line 1938 ssssss r
+line 1939 ssssss r
+line 1991 ssss r
+text 2
+      parentName: 
+      position: {x: -0.01264, y: -0.013135779, z: 0.035892997}
+line 1938 ssssss r
+line 1939 ssssss r
+line 1996 ssss r
+text 2
+      parentName: 
+      position: {x: -3.5527135e-16, y: 0.092263184, z: 0.015771331}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2001 ssss r
+text 2
+      parentName: 
+      position: {x: -0, y: 0.16254029, z: -0.0016560555}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2006 ssss r
+text 3
+      parentName: 
+      position: {x: -0.038285997, y: 0.2216225, z: -0.017063085}
+      rotation: {x: 0.013628214, y: -0.0033451605, z: 0.16034958, w: 0.98696053}
+line 1939 ssssss r
+line 2011 ssss r
+text 3
+      parentName: 
+      position: {x: -0.10050205, y: 8.5265126e-16, z: -1.9184653e-15}
+      rotation: {x: 0.37591177, y: -0.054592364, z: -0.13171308, w: 0.915621}
+line 1939 ssssss r
+line 2016 ssss r
+text 3
+      parentName: 
+      position: {x: -0.2540493, y: -5.6772363e-14, z: -7.7463367e-13}
+      rotation: {x: -0.03333591, y: 0.020644123, z: -0.01734835, w: 0.99908036}
+line 1939 ssssss r
+line 2021 ssss r
+text 2
+      parentName: 
+      position: {x: -0.24638927, y: -1.3451995e-12, z: -1.4850022e-11}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2026 ssss r
+text 3
+      parentName: 
+      position: {x: -0.0751258, y: -0.0078414045, z: 0.032652643}
+      rotation: {x: -0.030835044, y: 0.017968778, z: 0.08719326, w: 0.99555194}
+line 1939 ssssss r
+line 2031 ssss r
+text 3
+      parentName: 
+      position: {x: -0.03979728, y: 0.000049808405, z: 0.0011857504}
+      rotation: {x: -0.06893383, y: 0.014713662, z: 0.027949251, w: 0.9971211}
+line 1939 ssssss r
+line 2036 ssss r
+text 3
+      parentName: 
+      position: {x: -0.027968477, y: -0.000000006283088, z: -0.00000005172172}
+      rotation: {x: -0.00000019837171, y: 0.07579723, z: 0.08633665, w: 0.9933785}
+line 1939 ssssss r
+line 2041 ssss r
+text 3
+      parentName: 
+      position: {x: -0.018661967, y: 0.0043738526, z: -0.003840025}
+      rotation: {x: -0.0047212443, y: -0.101354174, z: -0.046291053, w: 0.99376166}
+line 1939 ssssss r
+line 2046 ssss r
+text 3
+      parentName: 
+      position: {x: -0.076023825, y: -0.0018851344, z: 0.010141229}
+      rotation: {x: -0.01571757, y: 0.053721238, z: 0.08647313, w: 0.9946805}
+line 1939 ssssss r
+line 2051 ssss r
+text 3
+      parentName: 
+      position: {x: -0.044280436, y: 0.0000047988738, z: -0.00042540013}
+      rotation: {x: -0.008446485, y: -0.006292184, z: 0.026998896, w: 0.99957997}
+line 1939 ssssss r
+line 2056 ssss r
+text 3
+      parentName: 
+      position: {x: -0.033964828, y: -0.000000012198452, z: 0.000000003751609}
+      rotation: {x: 0, y: 0.008562216, z: 0.060155462, w: 0.9981523}
+line 1939 ssssss r
+line 2061 ssss r
+text 3
+      parentName: 
+      position: {x: -0.019671572, y: 0.0039255726, z: -0.0005588144}
+      rotation: {x: -0.00070156495, y: -0.0125020025, z: -0.056023665, w: 0.9983509}
+line 1939 ssssss r
+line 2066 ssss r
+text 3
+      parentName: 
+      position: {x: -0.06565995, y: -0.007825106, z: -0.032251246}
+      rotation: {x: -0.046427853, y: 0.07573964, z: 0.086157486, w: 0.99231297}
+line 1939 ssssss r
+line 2071 ssss r
+text 3
+      parentName: 
+      position: {x: -0.030805448, y: -0.000030874573, z: -0.0014480775}
+      rotation: {x: 0.049293827, y: -0.021720815, z: 0.03294899, w: 0.9980044}
+line 1939 ssssss r
+line 2076 ssss r
+text 3
+      parentName: 
+      position: {x: -0.023064027, y: -0.0000064025826, z: 0.000000018330093}
+      rotation: {x: 0.000016131904, y: -0.058952924, z: 0.03817136, w: 0.9975307}
+line 1939 ssssss r
+line 2081 ssss r
+text 3
+      parentName: 
+      position: {x: -0.016971992, y: 0.0020288266, z: 0.0031403229}
+      rotation: {x: 0.00058051164, y: 0.09441839, z: -0.006120706, w: 0.9955136}
+line 1939 ssssss r
+line 2086 ssss r
+text 3
+      parentName: 
+      position: {x: -0.07030211, y: -0.0037453093, z: -0.011411792}
+      rotation: {x: -0.013746345, y: 0.07464847, z: 0.08505904, w: 0.99348056}
+line 1939 ssssss r
+line 2091 ssss r
+text 3
+      parentName: 
+      position: {x: -0.043135457, y: -0.000020882308, z: -0.0022351784}
+      rotation: {x: 0.019321503, y: -0.025657631, z: 0.029047232, w: 0.99906194}
+line 1939 ssssss r
+line 2096 ssss r
+text 3
+      parentName: 
+      position: {x: -0.030835565, y: 7.6733495e-11, z: -0.000000016497417}
+      rotation: {x: 0.000000024680048, y: -0.017875768, z: 0.042180043, w: 0.9989502}
+line 1939 ssssss r
+line 2101 ssss r
+text 3
+      parentName: 
+      position: {x: -0.020541638, y: 0.0032542208, z: 0.0013791834}
+      rotation: {x: 0.0024024886, y: 0.037838276, z: -0.06332044, w: 0.9972728}
+line 1939 ssssss r
+line 2106 ssss r
+text 3
+      parentName: 
+      position: {x: -0.014231241, y: -0.012377825, z: 0.025531668}
+      rotation: {x: -0.18747139, y: -0.09526798, z: -0.18643619, w: 0.9596979}
+line 1939 ssssss r
+line 2111 ssss r
+text 3
+      parentName: 
+      position: {x: -0.016374, y: -0.00529, z: 0.023491409}
+      rotation: {x: -0.026062373, y: 0.09668853, z: 0.0036070915, w: 0.9949669}
+line 1939 ssssss r
+line 2116 ssss r
+text 3
+      parentName: 
+      position: {x: -0.02546, y: -0.00764, z: 0.020833}
+      rotation: {x: 0.005452732, y: 0.00044311385, z: 0.00682628, w: 0.99996173}
+line 1939 ssssss r
+line 2121 ssss r
+text 2
+      parentName: 
+      position: {x: -0.031868957, y: -0.005299945, z: 0.0258005}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2126 ssss r
+text 2
+      parentName: 
+      position: {x: 4.2632563e-16, y: 0.2590093, z: -0.032413255}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2131 ssss r
+text 2
+      parentName: 
+      position: {x: 1.2789769e-15, y: 0.08307038, z: 0.0113267815}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2136 ssss r
+text 2
+      parentName: 
+      position: {x: -5.1704583e-18, y: 0.18817878, z: 0.012108689}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2141 ssss r
+text 3
+      parentName: 
+      position: {x: 1.7347234e-20, y: 0.0111267585, z: 0.010327543}
+      rotation: {x: 0.21924005, y: -0, z: -0, w: 0.975671}
+line 1939 ssssss r
+line 2146 ssss r
+text 2
+      parentName: 
+      position: {x: -1.7347234e-20, y: -0.04828876, z: 0.07185171}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2151 ssss r
+text 2
+      parentName: 
+      position: {x: -0.032843262, y: -0.01657876, z: 0.066121764}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2156 ssss r
+text 2
+      parentName: 
+      position: {x: -0.014250817, y: -0.02168876, z: 0.08224063}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2161 ssss r
+text 2
+      parentName: 
+      position: {x: 0.03284, y: -0.01657876, z: 0.066118784}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2166 ssss r
+text 2
+      parentName: 
+      position: {x: 0.014250817, y: -0.02168876, z: 0.082238786}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2171 ssss r
+text 2
+      parentName: 
+      position: {x: -0.054244027, y: 0.03370195, z: 0.0594304}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2176 ssss r
+text 2
+      parentName: 
+      position: {x: -0.020848233, y: 0.0825027, z: 0.055427432}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2181 ssss r
+text 2
+      parentName: 
+      position: {x: -0.035618957, y: 0.06507366, z: 0.07623474}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2186 ssss r
+text 2
+      parentName: 
+      position: {x: -0.034406897, y: 0.10060814, z: 0.08020531}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2191 ssss r
+text 2
+      parentName: 
+      position: {x: -0.012062691, y: 0.118765265, z: 0.093466826}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2196 ssss r
+text 2
+      parentName: 
+      position: {x: -0.05503987, y: 0.11482529, z: 0.061777398}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2201 ssss r
+text 2
+      parentName: 
+      position: {x: -0.014501322, y: -0.005111811, z: 0.09461884}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2206 ssss r
+text 2
+      parentName: 
+      position: {x: -0.0179, y: 0.026312828, z: 0.0908674}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2211 ssss r
+text 2
+      parentName: 
+      position: {x: 0.054239996, y: 0.033702828, z: 0.0594274}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2216 ssss r
+text 2
+      parentName: 
+      position: {x: 0.020849999, y: 0.08250283, z: 0.0554274}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2221 ssss r
+text 2
+      parentName: 
+      position: {x: 0.03562, y: 0.06507283, z: 0.0762374}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2226 ssss r
+text 2
+      parentName: 
+      position: {x: 0.03441, y: 0.10061283, z: 0.08020739}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2231 ssss r
+text 2
+      parentName: 
+      position: {x: 0.012062687, y: 0.118765265, z: 0.093466826}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2236 ssss r
+text 2
+      parentName: 
+      position: {x: 0.055040002, y: 0.11482283, z: 0.061777398}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2241 ssss r
+text 2
+      parentName: 
+      position: {x: 0.014501322, y: -0.0051071714, z: 0.094617404}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2246 ssss r
+text 2
+      parentName: 
+      position: {x: 0.0179, y: 0.026308905, z: 0.09087062}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2251 ssss r
+text 3
+      parentName: 
+      position: {x: 0.038286015, y: 0.22162114, z: -0.017063085}
+      rotation: {x: 0.15645637, y: 0.98711497, z: 0.02892334, w: 0.016999954}
+line 1939 ssssss r
+line 2256 ssss r
+text 3
+      parentName: 
+      position: {x: -0.100501455, y: -0.0000024995522, z: -0.000000051557407}
+      rotation: {x: 0.10577453, y: 0.95214, z: -0.2857039, w: -0.024788901}
+line 1939 ssssss r
+line 2261 ssss r
+text 3
+      parentName: 
+      position: {x: 0.25342825, y: 0.006011353, z: -0.016704524}
+      rotation: {x: 0.0055303723, y: 0.025294788, z: -0.014007926, w: 0.9995666}
+line 1939 ssssss r
+line 2266 ssss r
+text 2
+      parentName: 
+      position: {x: 0.2453737, y: 0.021641772, z: 0.005550465}
+line 1938 ssssss r
+line 1939 ssssss r
+line 2271 ssss r
+text 3
+      parentName: 
+      position: {x: 0.0747695, y: -0.0012430536, z: 0.034344498}
+      rotation: {x: -0.02700006, y: 0.13470407, z: -0.06016864, w: 0.9886889}
+line 1939 ssssss r
+line 2276 ssss r
+text 3
+      parentName: 
+      position: {x: 0.0370584, y: 0.00072612107, z: 0.014538894}
+      rotation: {x: -0.08035798, y: 0.02302343, z: 0.043748345, w: 0.9955394}
+line 1939 ssssss r
+line 2281 ssss r
+text 3
+      parentName: 
+      position: {x: 0.025225038, y: -0.0049664653, z: 0.011012146}
+      rotation: {x: 0.020533867, y: -0.07771567, z: -0.08208516, w: 0.99337846}
+line 1939 ssssss r
+line 2286 ssss r
+text 3
+      parentName: 
+      position: {x: 0.019119978, y: 0.00084630825, z: 0.0039816475}
+      rotation: {x: -0.0047212443, y: -0.101354174, z: -0.046291053, w: 0.99376166}
+line 1939 ssssss r
+line 2291 ssss r
+text 3
+      parentName: 
+      position: {x: 0.075647645, y: 0.0047914027, z: 0.011853182}
+      rotation: {x: -0.013923804, y: 0.009042385, z: -0.046430167, w: 0.9987836}
+line 1939 ssssss r
+line 2296 ssss r
+text 3
+      parentName: 
+      position: {x: 0.043809064, y: 0.00019418815, z: 0.006454936}
+      rotation: {x: -0.02143885, y: -0.044562466, z: 0.08641908, w: 0.9950308}
+line 1939 ssssss r
+line 2301 ssss r
+text 3
+      parentName: 
+      position: {x: 0.03307247, y: -0.007547537, z: 0.0016898462}
+      rotation: {x: 0.0010897098, y: -0.008687793, z: -0.06012576, w: 0.99815243}
+line 1939 ssssss r
+line 2306 ssss r
+text 3
+      parentName: 
+      position: {x: 0.020054895, y: -0.0005471089, z: 0.00044259045}
+      rotation: {x: -0.00070156495, y: -0.0125020025, z: -0.056023665, w: 0.9983509}
+line 1939 ssssss r
+line 2311 ssss r
+text 3
+      parentName: 
+      position: {x: 0.06680334, y: -0.0019941088, z: -0.030756146}
+      rotation: {x: -0.05336935, y: -0.25500086, z: -0.01257467, w: 0.965385}
+line 1939 ssssss r
+line 2316 ssss r
+text 3
+      parentName: 
+      position: {x: 0.028530842, y: -0.001397143, z: -0.011623796}
+      rotation: {x: 0.033343237, y: 0.0010585558, z: -0.058674466, w: 0.99771965}
+line 1939 ssssss r
+line 2321 ssss r
+text 3
+      parentName: 
+      position: {x: 0.02142686, y: -0.00055350893, z: -0.008516608}
+      rotation: {x: -0.012683659, y: 0.059112564, z: -0.03575224, w: 0.9975303}
+line 1939 ssssss r
+line 2326 ssss r
+text 3
+      parentName: 
+      position: {x: 0.016975116, y: 0.0016113776, z: -0.0033579709}
+      rotation: {x: 0.00058051164, y: 0.09441839, z: -0.006120706, w: 0.9955136}
+line 1939 ssssss r
+line 2331 ssss r
+text 3
+      parentName: 
+      position: {x: 0.070598476, y: 0.0024570965, z: -0.009821458}
+      rotation: {x: -0.014535781, y: -0.11799609, z: -0.02574484, w: 0.99257386}
+line 1939 ssssss r
+line 2336 ssss r
+text 3
+      parentName: 
+      position: {x: 0.042887185, y: -0.0013753821, z: -0.004945858}
+      rotation: {x: 0.022079678, y: -0.021696135, z: 0.079611, w: 0.9963452}
+line 1939 ssssss r
+line 2341 ssss r
+text 3
+      parentName: 
+      position: {x: 0.029500604, y: -0.0076929354, z: -0.004622256}
+      rotation: {x: -0.0018628112, y: 0.01811421, z: -0.042036954, w: 0.9989501}
+line 1939 ssssss r
+line 2346 ssss r
+text 3
+      parentName: 
+      position: {x: 0.020670934, y: -0.002000433, z: -0.0017780337}
+      rotation: {x: 0.0024024886, y: 0.037838276, z: -0.06332044, w: 0.9972728}
+line 1939 ssssss r
+line 2351 ssss r
+text 3
+      parentName: 
+      position: {x: 0.014684916, y: -0.011104942, z: 0.025858095}
+      rotation: {x: -0.18467675, y: 0.052388243, z: 0.19327354, w: 0.96218264}
+line 1939 ssssss r
+line 2356 ssss r
+text 3
+      parentName: 
+      position: {x: 0.016374, y: -0.00529, z: 0.02349136}
+      rotation: {x: -0.026062947, y: -0.09668788, z: -0.0036065034, w: 0.994967}
+line 1939 ssssss r
+line 2361 ssss r
+text 3
+      parentName: 
+      position: {x: 0.02546, y: -0.00764, z: 0.020833}
+      rotation: {x: 0.0054543326, y: -0.00044313804, z: -0.006828248, w: 0.9999618}
+line 1939 ssssss r
+line 2366 ssss r
+text 2
+      parentName: 
+      position: {x: 0.03186904, y: -0.005299946, z: 0.0258005}
+line 1938 ssssss r
+line 1939 ssssss r
+text 6
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+line 2377 ssss r
+text 1
+    globalScale: 0.01
+line 2378 ssss sr
+text 5
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 0
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+line 2381 ss r
+text 5
+  humanoidOversampling: 1
+  avatarSetup: 1
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 0
+  importBlendShapeDeformPercent: 0
+  remapMaterialsIfMaterialImportModeIsNone: 1
+line 2382 ss r
+line 2383 ss sr
+line 2384 ss sr
+text 1
+  assetBundleVariant: 
+copy 2385 1
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidJumpAndFall.fbx
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidJumpAndFall.fbx
+sha256 ff1d45c9ae4b5d5eb6cf9cce87116f5dabdb28b72a4b1bb275e5efce6b3cf2e0
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidJumpAndFall.fbx.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidJumpAndFall.fbx.meta
+sha256 c949119a47804572a9f432bd62ca073bcea2c85d799202fa33ebb11043c49b3b
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidMidAir.fbx
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidMidAir.fbx
+sha256 89fab31bc5b8423573432171d65e97d20b788933164958474c7698a8091d8437
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidMidAir.fbx.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidMidAir.fbx.meta
+sha256 75bc192b17d948076221875441e149fa27b97f12190ccd01be42d5fbf1a5c146
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRun.fbx
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRun.fbx
+sha256 0370d1e2f887533d3c306fbfb325e3a52019c7316b9aa0475d4b9f8bfc8b7886
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRun.fbx.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRun.fbx.meta
+sha256 a709d653bcd4d7e97d79c134cef01ea0340098b01fd03c7bc35c787d4e040fcf
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRunTurn.fbx
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRunTurn.fbx
+sha256 c3488e1ef8e517e8c2de02c68cdc37b582c29fa417ea8705b385569601d499a1
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRunTurn.fbx.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRunTurn.fbx.meta
+sha256 573c47b95bad5a455a467db954d9e80b37477b3fcda8c6a20daaab6a1e4d8708
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRunTurnSharp.fbx
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRunTurnSharp.fbx
+sha256 6bf3450e2d88dbfbd15eb39ed65d7d5644ce7d97dc6eedc0d5bd987748ee4ead
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRunTurnSharp.fbx.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidRunTurnSharp.fbx.meta
+sha256 a788b173f4849cea45c460be7611746941cab6990c6ea428c8bf924e64d29052
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidStandTurn.fbx
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidStandTurn.fbx
+sha256 4912bc19915b2e63f808a5f15020978126ea6043b75cd52b93d84d10d51523a1
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidStandTurn.fbx.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidStandTurn.fbx.meta
+sha256 10e2a8abca9f3e1a061886556a53dc608f983b74472d7760774dc76f47b10273
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalk.fbx
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalk.fbx
+sha256 ceab209964e2f0226100d065e8c2995d452e713ef5d3578b36292895f2affeae
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalk.fbx.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalk.fbx.meta
+sha256 867d1f264e264d169bc05c09f8f5686d0ad7d03e8aa41381983c4b40e6e4afa1
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalkTurn.fbx
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalkTurn.fbx
+sha256 ff13e179c16459d94eb102fd6ed6da40793ea6ceb356e24d6f254d94146fc180
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalkTurn.fbx.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalkTurn.fbx.meta
+sha256 552f64e44b58b4e08fe694656210f5052114458ef5f9f4419315c76b5e53b3cb
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalkTurnSharp.fbx
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalkTurnSharp.fbx
+sha256 81eab5c1bc5be00f37375b30b8b5239210cf5dc3badedffca850a68383bccde7
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalkTurnSharp.fbx.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation/HumanoidWalkTurnSharp.fbx.meta
+sha256 df438cb9db9fef9dd33547bc28b910047e425c5ddcab26b55dcd744190c5fbbb
+whole
+end
+file Core.meta
+from Core.meta
+sha256 8648dd168e41d16641a5ec4347bb1679f834c5766f4585fdaa3f8e735edcd12c
+whole
+end
+file Core/Editor.meta
+from Core/Editor.meta
+sha256 1735982321cff1b9d336f43d2f49eeddbf01691eecd129a4d7e956988c63424e
+whole
+end
+file Walkthrough.meta
+from Walkthrough.meta
+sha256 12ca585b0cc16f562fb006c4072ad60113ec8d457212e40850f350a3daecf693
+whole
+end
+file Walkthrough/15- Root motion example.meta
+from Walkthrough/15- Root motion example.meta
+sha256 b022fec707811ee959059e00ae34966433e8f354c7e82169de5536562f9ac585
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter.meta
+from Walkthrough/15- Root motion example/EthanCharacter.meta
+sha256 feeecbb8b47f0e4b26682316523c0cfd065af2117d10009c1e460f8d4d995a58
+whole
+end
+file Walkthrough/15- Root motion example/EthanCharacter/Animation.meta
+from Walkthrough/15- Root motion example/EthanCharacter/Animation.meta
+sha256 5e414ebbf126607f1c5b045413c208b2c1eaaf2ba3597a62aff3f65cd64bf234
+whole
+end

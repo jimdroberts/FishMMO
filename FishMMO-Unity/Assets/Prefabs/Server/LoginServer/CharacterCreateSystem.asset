@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d4b959953fd10375905cac7859b5590, type: 3}
+  m_Name: CharacterCreateSystem
+  m_EditorClassIdentifier: Assembly-CSharp::FishMMO.Server.Implementation.LoginServer.CharacterCreateSystem
+  maxMainThreadResponsesPerFrame: 100
+  maxSceneFieldLength: 256
+  maxCharacters: 8
+  createRequestCooldownMilliseconds: 2000
+  worldSceneDetailsCache: {fileID: 11400000, guid: 3f3e421dc58c81d4e94dcea943cfcd35,
+    type: 2}
+  startingAbilityIDs: 225e66f8
+  startingInventoryItemIDs: 
+  startingEquipmentIDs: 0cc7c5e0231e22e51e5ef24e09715d8b3d1817a7e054811c
+  startingCurrencyTemplate: {fileID: 11400000, guid: 5f83904fcedd0864fbb6162f45fbeb9e,
+    type: 2}
+  startingCurrencyAmount: 1000

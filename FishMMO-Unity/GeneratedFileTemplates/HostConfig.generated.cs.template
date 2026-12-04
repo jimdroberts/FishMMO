@@ -1,0 +1,38 @@
+// ═══════════════════════════════════════════════════════════════════════════════
+// AUTO-GENERATED — written by FishMMO Dashboard > Game Settings.
+// Do NOT edit manually.  Use the FishMMO-Installer or set env vars in CI.
+// ═══════════════════════════════════════════════════════════════════════════════
+//
+// Overrides the sentinel defaults declared in HostConfig.cs. A value this file does
+// not assign keeps its sentinel, and the build validator (ClientSecurityBuildValidator)
+// blocks non-development builds that contain the FISHMMO_SENTINEL_PLACEHOLDER marker.
+// CI must replace every occurrence before invoking Unity.
+//
+// CI env vars:
+//   FISHMMO_API_HOST   — API gateway URL  (e.g. "https://api.fishmmo.com")
+//   FISHMMO_GAME_HOST  — Game server host  (e.g. "game.fishmmo.com")
+//   FISHMMO_PLAY_HOST  — WebGL client host (e.g. "play.fishmmo.com")
+//   FISHMMO_ROOT_DOMAIN — Root domain for certs/smtp (e.g. "fishmmo.com")
+
+namespace FishMMO.Shared
+{
+	public static partial class HostConfig
+	{
+		static partial void Configure(Values values)
+		{
+			values.ApiHost =
+				"https://FISHMMO_SENTINEL_PLACEHOLDER_API_HOST/";
+			values.GameHost =
+				"FISHMMO_SENTINEL_PLACEHOLDER_GAME_HOST";
+			values.PlayHost =
+				"FISHMMO_SENTINEL_PLACEHOLDER_PLAY_HOST";
+			values.RootDomain =
+				"FISHMMO_SENTINEL_PLACEHOLDER_ROOT_DOMAIN";
+			values.SmtpFromAddress =
+				"noreply@FISHMMO_SENTINEL_PLACEHOLDER_ROOT_DOMAIN";
+			values.SmtpFromName = "FishMMO";
+			values.LauncherHtmlUrl =
+				"https://www.FISHMMO_SENTINEL_PLACEHOLDER_ROOT_DOMAIN/docs/introduction.html";
+		}
+	}
+}

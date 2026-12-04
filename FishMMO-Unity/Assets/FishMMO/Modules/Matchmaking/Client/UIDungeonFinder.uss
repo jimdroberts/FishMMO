@@ -1,0 +1,368 @@
+/*
+    UIDungeonFinder.uss
+    Layout for the dungeon finder. Colours come from FishMMO-Theme.uss.
+
+    The panel reads top to bottom as the decision a player is actually making:
+    what this dungeon is, how hard they want it, what that costs and pays, and
+    only then which of the open runs to join. Sizes are written against the
+    1200x800 reference resolution declared by Assets/UI Toolkit/PanelSettings.asset.
+*/
+
+/*
+    Anchored explicitly. Each panel is its own UIDocument whose root fills the
+    screen, so a root with a size but no position resolves to the top-left
+    corner.
+*/
+.dungeonfinder-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/*
+    520px, not 440. The panel is as wide as its widest row needs it to be, and that row is
+    the footer (below): four controls that cannot shrink, wrap, or drop a label, measured at
+    471px together. 440 left the footer 420px of usable width once its 10px/8px side padding
+    and the 1px borders came off — 51px less than the row needed. A .fish-panel clips at its
+    own edge, which the action row crossed by 46px, and the last control in it went with it:
+    the primary "Open New Dungeon" button lost its final four characters and 42px of its box
+    (issue #276).
+
+    Widening the panel is what the footer's own rule asks for: the primary button keeps its
+    width and its label, and nothing else in the column is fighting for the space. Widths in
+    this theme are per-panel — siblings run 420 to 660 — so 520 costs nothing elsewhere.
+*/
+.dungeonfinder-panel {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    width: 520px;
+    max-height: 82%;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+/* ── Header ─────────────────────────────────────────────── */
+
+.dungeonfinder-header {
+    flex-direction: row;
+    align-items: center;
+    height: 44px;
+    padding-left: 10px;
+    padding-right: 6px;
+    flex-shrink: 0;
+}
+
+.dungeonfinder-header__icon {
+    width: 12px;
+    height: 12px;
+    margin-right: 9px;
+    flex-shrink: 0;
+}
+
+.dungeonfinder-header__titles {
+    flex-direction: column;
+    justify-content: center;
+    flex-grow: 1;
+}
+
+/*
+    A stacked title + subtitle needs its two line boxes pinned. Unity gives a
+    Label a generous intrinsic height, so an unconstrained pair measures taller
+    than the header and the subtitle overflows into the strip below.
+*/
+.dungeonfinder-header__titles > .fish-panel__title {
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.dungeonfinder-header__titles > .fish-panel__subtitle {
+    height: 12px;
+    flex-shrink: 0;
+}
+
+/* ── About the dungeon ──────────────────────────────────── */
+
+.dungeonfinder-about {
+    flex-direction: row;
+    padding-left: 10px;
+    padding-right: 10px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.dungeonfinder-image {
+    width: 96px;
+    height: 96px;
+    margin-right: 10px;
+    flex-shrink: 0;
+}
+
+.dungeonfinder-image__label {
+    -unity-text-align: middle-center;
+}
+
+.dungeonfinder-about__text {
+    flex-direction: column;
+    flex-grow: 1;
+    /* Without this a long description widens the row instead of wrapping in it. */
+    min-width: 0;
+}
+
+.dungeonfinder-name {
+    margin-bottom: 4px;
+    flex-shrink: 0;
+    white-space: normal;
+}
+
+.dungeonfinder-description {
+    white-space: normal;
+    flex-grow: 1;
+}
+
+/* ── Difficulty tabs ────────────────────────────────────── */
+
+/*
+    Wraps, because the number of tabs is the dungeon's decision and not this
+    layout's — a raid with five difficulties must not push its last one off the
+    panel.
+*/
+.dungeonfinder-tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding-left: 8px;
+    padding-right: 8px;
+    flex-shrink: 0;
+}
+
+.dungeonfinder-tab {
+    margin-right: 4px;
+    margin-bottom: 4px;
+    flex-shrink: 0;
+}
+
+/* Hidden entirely when a dungeon offers only one way to play it. */
+.dungeonfinder-tabs--single {
+    display: none;
+}
+
+/* ── Rules ──────────────────────────────────────────────── */
+
+.dungeonfinder-rules {
+    margin-left: 8px;
+    margin-right: 8px;
+    margin-bottom: 6px;
+    padding-left: 8px;
+    padding-right: 8px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    flex-shrink: 0;
+}
+
+/*
+    Left-aligned against .fish-hint, which centres. A hint is one short centred
+    line; this is a bulleted list of a difficulty's rules, and centred bullets
+    leave every line starting at a different column.
+*/
+.dungeonfinder-rules__text {
+    white-space: normal;
+    -unity-text-align: middle-left;
+}
+
+/* Nothing differs from the default ruleset, so there is nothing to warn about. */
+.dungeonfinder-rules--empty {
+    display: none;
+}
+
+/* ── Group finder strip ─────────────────────────────────── */
+
+.dungeonfinder-queue {
+    margin-left: 8px;
+    margin-right: 8px;
+    margin-bottom: 6px;
+    padding-left: 8px;
+    padding-right: 8px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    flex-shrink: 0;
+}
+
+/* Not queued: nothing to say, and an empty well invites a search for what is missing. */
+.dungeonfinder-queue--hidden {
+    display: none;
+}
+
+/* Once the group has formed the strip takes the brand colour, so the change is seen at a glance. */
+.dungeonfinder-queue--matched {
+    border-color: var(--brand-500);
+    background-color: var(--brand-lo);
+}
+
+/* Left-aligned against .fish-hint, which centres: two sentences, not a caption. */
+.dungeonfinder-queue__text {
+    white-space: normal;
+    -unity-text-align: middle-left;
+}
+
+/* ── Column strip ───────────────────────────────────────── */
+
+.dungeonfinder-columns {
+    flex-direction: row;
+    align-items: center;
+    height: 18px;
+    padding-left: 12px;
+    padding-right: 10px;
+    background-color: var(--abyss-850);
+    border-bottom-color: var(--abyss-400);
+    border-bottom-width: 1px;
+    flex-shrink: 0;
+}
+
+.dungeonfinder-col {
+    flex-shrink: 0;
+}
+
+.dungeonfinder-col--leader { flex-grow: 1; }
+.dungeonfinder-col--size   { width: 60px; -unity-text-align: middle-center; }
+.dungeonfinder-col--status { width: 68px; }
+/* Matches the Join button's footprint so the captions line up with it. */
+.dungeonfinder-col--action { width: 62px; }
+
+/* ── List ───────────────────────────────────────────────── */
+
+.dungeonfinder-scroll {
+    flex-grow: 1;
+    min-height: 72px;
+}
+
+.dungeonfinder-list {
+    flex-direction: column;
+}
+
+/*
+    One instance row. The theme's .fish-row supplies the hover state and the
+    leading accent rail; this only sets the geometry. Taller than a plain list
+    row because it carries a button.
+*/
+.dungeonfinder-row {
+    flex-direction: row;
+    align-items: center;
+    height: 28px;
+    padding-left: 10px;
+    padding-right: 10px;
+    flex-shrink: 0;
+}
+
+.dungeonfinder-row__leader {
+    flex-grow: 1;
+    overflow: hidden;
+}
+
+.dungeonfinder-row__size {
+    width: 60px;
+    flex-shrink: 0;
+    -unity-text-align: middle-center;
+}
+
+.dungeonfinder-row__status {
+    width: 68px;
+    flex-shrink: 0;
+}
+
+.dungeonfinder-row__action {
+    width: 56px;
+    height: 20px;
+    flex-shrink: 0;
+}
+
+/* The player's own party's run, so it is obvious which row is theirs. */
+.dungeonfinder-row--own {
+    background-color: var(--brand-lo);
+    border-left-color: var(--brand-500);
+}
+
+.dungeonfinder-status {
+    margin-top: 18px;
+    margin-bottom: 18px;
+    white-space: normal;
+}
+
+/* ── Footer ─────────────────────────────────────────────── */
+
+.dungeonfinder-footer {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    height: 38px;
+    padding-left: 10px;
+    padding-right: 8px;
+    flex-shrink: 0;
+}
+
+.dungeonfinder-public {
+    flex-shrink: 0;
+}
+
+/*
+    A UITK Toggle lays its label out as a base-field label: a fixed minimum width
+    with the input half growing to fill whatever is left, which parks the
+    checkmark far from the words it belongs to. Pinned to its content here rather
+    than in the theme, because a form full of aligned toggles genuinely wants the
+    column and a lone one in a footer does not.
+
+    overflow is opened up because pinning a label to its content leaves it about
+    three pixels wider than the text it holds, and a base-field label clips to an
+    ellipsis by default. Three pixels is not enough margin to survive the dynamic
+    font atlas resolving a glyph slightly wider than it measured, and the failure
+    is silent and intermittent: the same toggle renders "Open to others" in one
+    panel and "Open to othe..." in another. Overshoot now draws into the label's
+    own right margin instead, which is twice as wide as anything it can overshoot
+    by.
+*/
+.dungeonfinder-public > .unity-base-field__label {
+    min-width: auto;
+    width: auto;
+    margin-right: 6px;
+    flex-grow: 0;
+    flex-shrink: 0;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+.dungeonfinder-footer__actions {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.dungeonfinder-action {
+    height: 22px;
+    margin-left: 4px;
+    flex-shrink: 0;
+}
+
+.dungeonfinder-action--wide {
+    min-width: 132px;
+}
+
+/*
+    Four footer controls share one row: the toggle, Find Group, Refresh and Open New
+    Dungeon. The primary button keeps its width; the other two sit at their text.
+    The panel is one column, so nothing here wraps — if a fifth control is ever
+    added the footer needs a second row, not a narrower button.
+
+    That row is what sets the panel's width, and it is worth writing the numbers
+    down, because assuming them is how the last one got cut off. Measured at the
+    reference resolution: the toggle resolves 135px plus a 4px outer margin, and the
+    three buttons 92 + 72 + 144 at their text plus 4px margins each — 471px in all.
+    The footer's own 10px/8px side padding comes off the top, so a panel W wide
+    offers the row W - 20px and needs W of 491 to break even. The panel is 520,
+    which gives the row 500px and 29px to spare.
+*/
+.dungeonfinder-action--find {
+    min-width: 76px;
+}

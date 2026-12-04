@@ -1,0 +1,16 @@
+{
+    "name": "FishMMO.KCCPatch.Editor",
+    "rootNamespace": "FishMMO.KCCPatch",
+    "references": [],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
