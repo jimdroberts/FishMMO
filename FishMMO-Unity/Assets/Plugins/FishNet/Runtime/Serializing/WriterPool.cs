@@ -34,7 +34,7 @@ namespace FishNet.Serializing
         /// <summary>
         /// Pool of writers where length is of minimum key and may be increased at runtime.
         /// </summary>
-        private static readonly Dictionary<int, Stack<PooledWriter>> _lengthPool = new();
+        private static readonly Dictionary<int, Stack<PooledWriter>> _lengthPool = new(FishNet.Connection.IntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         #endregion
 
         #region Const.

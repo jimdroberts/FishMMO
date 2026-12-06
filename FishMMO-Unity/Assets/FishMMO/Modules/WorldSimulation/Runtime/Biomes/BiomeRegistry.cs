@@ -13,7 +13,7 @@ namespace FishMMO.Shared.Biomes
 	public static class BiomeRegistry
 	{
 		private static readonly Dictionary<string, BiomeTemplate> byKey = new Dictionary<string, BiomeTemplate>(StringComparer.Ordinal);
-		private static readonly Dictionary<int, BiomeTemplate> byID = new Dictionary<int, BiomeTemplate>();
+		private static readonly Dictionary<int, BiomeTemplate> byID = new Dictionary<int, BiomeTemplate>(FishMMO.Core.KeyComparers.Int);
 		private static List<string> sortedKeys;
 		private static List<BiomeTemplate> selectable;
 

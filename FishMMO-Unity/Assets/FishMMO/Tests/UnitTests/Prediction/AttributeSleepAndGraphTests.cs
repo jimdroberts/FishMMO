@@ -240,6 +240,7 @@ namespace FishMMO.UnitTests
 			}
 			rig.World.Get<PlayerStep>(rig.Entity).Batched = 0;
 			Invoke(side.Controller, "StageSleepHousekeeping");
+			Invoke(side.Controller, "CheckStageSleepInputs");
 			return called;
 		}
 

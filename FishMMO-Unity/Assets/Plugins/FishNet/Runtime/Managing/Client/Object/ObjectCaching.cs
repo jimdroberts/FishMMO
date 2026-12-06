@@ -29,7 +29,7 @@ namespace FishNet.Managing.Client
         /// <summary>
         /// Objects which are being spawned during iteration.
         /// </summary>
-        internal Dictionary<int, NetworkObject> IteratedSpawningObjects = new();
+        internal Dictionary<int, NetworkObject> IteratedSpawningObjects = new(FishNet.Connection.IntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// ObjectIds which have been read this tick.
         /// </summary>

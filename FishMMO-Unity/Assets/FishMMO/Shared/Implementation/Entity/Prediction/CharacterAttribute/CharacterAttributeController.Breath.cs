@@ -35,6 +35,16 @@ namespace FishMMO.Shared
 				: Mathf.Min(max, breath + max * seconds / RefillSeconds);
 		}
 
+		/// <summary>
+		/// Whether the water at a character does anything to it: its head is under, or its feet are in lava. A sea is sampled
+		/// everywhere in its scene, on a hilltop too (<see cref="WaterQuery"/>), so that there is water over a place says nothing.
+		/// </summary>
+		/// <param name="water">The water at the character.</param>
+		/// <param name="feet">The height of its feet.</param>
+		/// <param name="headDepth">How far its head is under the surface; not above zero while it is out.</param>
+		public static bool WaterReaches(in WaterSample water, float feet, float headDepth)
+			=> water.Present && (headDepth > 0f || (water.Body == WaterBody.Lava && water.DepthOf(feet) > 0f));
+
 		/// <summary>Damage one second of drowning does to a character with <paramref name="maxHealth"/>: never less than one.</summary>
 		public static int DrowningDamage(int maxHealth) => Mathf.Max(1, Mathf.CeilToInt(DrowningShare * maxHealth));
 
@@ -167,8 +177,8 @@ namespace FishMMO.Shared
 			{
 				breath = BreathRules.Step(BreathSeconds, max, holding, (float)tickDelta);
 			}
-			// Dry with a full breath: every later dry tick steps it to the same full breath and its pulse deals nothing.
-			breathQuiet = !lava && !water.Present && !holding && breath == max;
+			// Out of the water with a full breath: every later such tick steps it to the same full breath and its pulse deals nothing.
+			breathQuiet = !holding && breath == max && !kcc.WaterReachesBreath;
 
 			uint serverTick = timeManager.Tick;
 			if (!base.IsServerStarted || !BreathRules.IsPulseTick(serverTick, tickDelta) ||

@@ -507,7 +507,7 @@ namespace FishMMO.Shared.Weather
 			// The area middle's climate for the snowpack (GroundCover.PackAt): NaN until read, again whenever the cache resets.
 			public float PackMiddle = float.NaN, PackShare, PackSeaLevel, PackLapse, PackGravity;
 			public double PackYearSeconds;
-			public readonly Dictionary<long, Forcing> Steps = new Dictionary<long, Forcing>();
+			public readonly Dictionary<long, Forcing> Steps = new Dictionary<long, Forcing>(FishMMO.Core.KeyComparers.Long);
 		}
 
 		private static readonly ConditionalWeakTable<WeatherTimeline, Cache> caches = new ConditionalWeakTable<WeatherTimeline, Cache>();

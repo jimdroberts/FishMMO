@@ -97,7 +97,7 @@ namespace FishMMO.Shared.Biomes
 		private static readonly Tile[] NoTiles = new Tile[0];
 
 		/// <summary>Measurements by scene handle; 0 is the unscoped measurement of every terrain.</summary>
-		private static readonly Dictionary<SceneHandle, Entry> cache = new Dictionary<SceneHandle, Entry>();
+		private static readonly Dictionary<SceneHandle, Entry> cache = new Dictionary<SceneHandle, Entry>(FishMMO.Core.KeyComparers.For<SceneHandle>());
 
 		/// <summary>The active terrains the cache was measured against, in Unity's order.</summary>
 		private static readonly List<Terrain> snapshot = new List<Terrain>();

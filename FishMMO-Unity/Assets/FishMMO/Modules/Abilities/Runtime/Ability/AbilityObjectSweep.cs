@@ -229,6 +229,114 @@ namespace FishMMO.Shared
 			return Order(results);
 		}
 
+		/// <summary>Which physics a gather reads: the world as it is, the live side of a rewound query, or its stand-ins.</summary>
+		private enum Source { World, LiveOfRewound, StandIns }
+
+		/// <summary>The gather running now. Static, like the buffers it fills.</summary>
+		private static Source source;
+
+		/// <summary>
+		/// <see cref="Sweep"/> then <see cref="RefineByHitboxes"/> against the world at <paramref name="target"/>, without moving
+		/// anybody in the live scene (<see cref="RewoundBodies"/>): the same hits, in the same order, as both inside
+		/// <see cref="LagCompensationRegistry.Rewind(UnityEngine.SceneManagement.Scene, RewindTarget, FishMMO.Shared.Core.ICharacter, Vector3, float)"/>.
+		/// </summary>
+		/// <param name="rewindCenter">The middle of the rewind this stands for.</param>
+		/// <param name="rewindRadius">Its radius.</param>
+		/// <param name="shapeRadius">The shape's radius for the bone test.</param>
+		/// <param name="count">The number of hits written to <paramref name="results"/>.</param>
+		/// <returns>False when it cannot be answered this way: nothing is written, and the caller rewinds.</returns>
+		public static bool TrySweepRewound(
+			UnityEngine.SceneManagement.Scene scene,
+			PhysicsScene physicsScene,
+			Collider shape,
+			Transform shapeTransform,
+			Vector3 from,
+			Vector3 to,
+			LayerMask mask,
+			RewindTarget target,
+			FishMMO.Shared.Core.ICharacter caster,
+			Vector3 rewindCenter,
+			float rewindRadius,
+			float shapeRadius,
+			List<AbilitySweepHit> results,
+			out int count)
+		{
+			count = 0;
+			if (results == null)
+			{
+				return true;
+			}
+			results.Clear();
+			if (shapeTransform == null || mask.value == 0)
+			{
+				return true;
+			}
+			Vector3 delta = to - from;
+			float distance = delta.magnitude;
+			// Everything the shape can touch from one end of the step to the other, however it is turned.
+			float touch = distance * 0.5f + ShapeReach(shape, shapeTransform) + CenterOffset(shape, shapeTransform).magnitude;
+			if (!RewoundBodies.TryPlace(scene, target, caster, rewindCenter, touch, rewindRadius))
+			{
+				return false;
+			}
+
+			gathered.Clear();
+			Vector3 direction = distance >= MinimumSweepDistance ? delta / distance : Vector3.zero;
+			try
+			{
+				source = Source.LiveOfRewound;
+				GatherOverlap(physicsScene, shape, shapeTransform, from, direction, mask);
+				if (distance >= MinimumSweepDistance)
+				{
+					GatherCast(physicsScene, shape, shapeTransform, from, direction, distance, mask);
+				}
+				if (RewoundBodies.Count > 0)
+				{
+					source = Source.StandIns;
+					GatherOverlap(RewoundBodies.Physics, shape, shapeTransform, from, direction, mask);
+					if (distance >= MinimumSweepDistance)
+					{
+						GatherCast(RewoundBodies.Physics, shape, shapeTransform, from, direction, distance, mask);
+					}
+				}
+				// The characters hit are still posed in the past, as the order and the bones read them.
+				Order(results);
+				count = RefineByHitboxes(results, shape, shapeTransform, from, to, shapeRadius, target);
+				return true;
+			}
+			finally
+			{
+				source = Source.World;
+				gathered.Clear();
+				ranks.Clear();
+				RewoundBodies.Unpose();
+			}
+		}
+
+		/// <summary>
+		/// The collider a raw answer stands for under <see cref="source"/>, or null when it does not count: a live character the
+		/// rewind would have moved, or a stand-in left from an earlier query. A character hit through its stand-in is posed in
+		/// the past from here until the query ends.
+		/// </summary>
+		private static Collider Resolve(Collider hit, Transform shapeTransform)
+		{
+			switch (source)
+			{
+				case Source.LiveOfRewound:
+					return Accept(hit, shapeTransform) && !RewoundBodies.IsRewoundAway(hit) ? hit : null;
+				case Source.StandIns:
+					Collider body = RewoundBodies.BodyOf(hit, out CharacterPositionHistory history);
+					if (body == null || !Accept(body, shapeTransform))
+					{
+						return null;
+					}
+					RewoundBodies.Pose(history);
+					return body;
+				default:
+					return Accept(hit, shapeTransform) ? hit : null;
+			}
+		}
+
 		/// <summary>Fills <see cref="gathered"/> with colliders overlapping the shape at the segment start.</summary>
 		private static void GatherOverlap(
 			PhysicsScene physicsScene, Collider shape, Transform t, Vector3 from, Vector3 direction, LayerMask mask)
@@ -277,7 +385,8 @@ namespace FishMMO.Shared
 			for (int i = 0; i < count; ++i)
 			{
 				Collider hit = overlapBuffer[i];
-				if (!Accept(hit, t))
+				Collider body = Resolve(hit, t);
+				if (body is null)
 				{
 					continue;
 				}
@@ -285,7 +394,7 @@ namespace FishMMO.Shared
 				 * non-convex mesh collider rather than answering, and this is only ever an effect
 				 * position. */
 				Vector3 overlapPoint = hit.bounds.ClosestPoint(origin);
-				gathered.Add(new AbilitySweepHit(hit, overlapPoint, normal, 0f, ToBodyLocal(hit, overlapPoint)));
+				gathered.Add(new AbilitySweepHit(body, overlapPoint, normal, 0f, ToBodyLocal(body, overlapPoint)));
 			}
 		}
 
@@ -327,12 +436,13 @@ namespace FishMMO.Shared
 			for (int i = 0; i < count; ++i)
 			{
 				RaycastHit hit = castBuffer[i];
-				if (!Accept(hit.collider, t))
+				Collider body = Resolve(hit.collider, t);
+				if (body is null)
 				{
 					continue;
 				}
-				gathered.Add(new AbilitySweepHit(hit.collider, hit.point, hit.normal, hit.distance,
-					ToBodyLocal(hit.collider, hit.point)));
+				gathered.Add(new AbilitySweepHit(body, hit.point, hit.normal, hit.distance,
+					ToBodyLocal(body, hit.point)));
 			}
 		}
 
@@ -520,6 +630,23 @@ namespace FishMMO.Shared
 		{
 			Vector3 scale = Abs(t.lossyScale);
 			return sphere.radius * Mathf.Max(scale.x, Mathf.Max(scale.y, scale.z));
+		}
+
+		/// <summary>How far the shape a sweep uses reaches from its own centre, however it is turned: nothing for a ray.</summary>
+		internal static float ShapeReach(Collider shape, Transform t)
+		{
+			switch (shape)
+			{
+				case SphereCollider sphere:
+					return WorldRadius(sphere, t);
+				case CapsuleCollider capsule:
+					ResolveCapsule(capsule, t, Vector3.zero, out Vector3 point0, out _, out float radius);
+					return point0.magnitude + radius;
+				case BoxCollider box:
+					return WorldHalfExtents(box, t).magnitude;
+				default:
+					return 0f;
+			}
 		}
 
 		/// <summary>A box collider's world half extents.</summary>

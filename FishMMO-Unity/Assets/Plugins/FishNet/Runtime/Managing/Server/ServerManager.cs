@@ -72,7 +72,7 @@ namespace FishNet.Managing.Server
         /// Authenticated and non-authenticated connected clients.
         /// </summary>
         [HideInInspector]
-        public Dictionary<int, NetworkConnection> Clients = new();
+        public Dictionary<int, NetworkConnection> Clients = new(FishNet.Connection.IntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// Clients dictionary as a list, containing only values.
         /// </summary>

@@ -143,9 +143,10 @@ namespace FishNet.Object
         {
             get
             {
-                if (RuntimeParentNetworkBehaviour != null)
+                // FISHMMO EDIT: a plain null first. Most objects have no parent, and the timed observer pass asks per connection.
+                if (RuntimeParentNetworkBehaviour is not null && RuntimeParentNetworkBehaviour != null)
                     return RuntimeParentNetworkBehaviour;
-                if (InitializedParentNetworkBehaviour != null)
+                if (InitializedParentNetworkBehaviour is not null && InitializedParentNetworkBehaviour != null)
                     return InitializedParentNetworkBehaviour;
 
                 return null;

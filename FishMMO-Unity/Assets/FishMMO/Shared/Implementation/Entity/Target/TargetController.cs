@@ -660,6 +660,11 @@ namespace FishMMO.Shared
 				 * scope is refused rather than stacked by the registry, so an acquisition made from
 				 * inside another rewind runs against that one instead of stranding characters in the
 				 * past. Disposal restores every displaced character, including if the trace throws. */
+				if (RewoundBodies.TryPlaceAlongRay(gameObject.scene, rewindTarget, Character, origin, direction, distance))
+				{
+					// The same world, read from stand-ins where the characters were: nobody is moved, nothing synced.
+					return Trace(physicsScene, origin, direction, distance, rewoundBodies: true);
+				}
 				using (LagCompensationRegistry.Rewind(gameObject.scene, rewindTarget, Character))
 				{
 					return Trace(physicsScene, origin, direction, distance);
@@ -679,11 +684,11 @@ namespace FishMMO.Shared
 		/// acquisition in place on a miss is how a cast that hit nothing lands on whoever the
 		/// <i>previous</i> cast was aimed at, which is both wrong and unattributable.
 		/// </remarks>
-		private TargetInfo Trace(PhysicsScene physicsScene, Vector3 origin, Vector3 direction, float distance)
+		private TargetInfo Trace(PhysicsScene physicsScene, Vector3 origin, Vector3 direction, float distance, bool rewoundBodies = false)
 		{
 			Ray ray = new Ray(origin, direction);
 
-			if (!physicsScene.Raycast(origin, direction, out RaycastHit hit, distance, LayerMask))
+			if (!TraceOnce(physicsScene, origin, direction, distance, rewoundBodies, out Transform hitTransform, out Vector3 hitPoint, out float hitDistance))
 			{
 				Current = new TargetInfo(null, ray.GetPoint(distance));
 				return Current;
@@ -693,22 +698,41 @@ namespace FishMMO.Shared
 			// is behind, rather than reporting that a character targeted itself. Any caster: an NPC
 			// aims from a fixed eye height inside its own capsule and sits on the same targetable
 			// layer as a player, so testing for a player here let an NPC acquire itself.
-			ICharacter hitCharacter = hit.transform.GetComponent<ICharacter>();
+			ICharacter hitCharacter = hitTransform.GetComponent<ICharacter>();
 			if (hitCharacter != null &&
 				Character != null &&
 				hitCharacter.ID == Character.ID)
 			{
-				Vector3 newRayOrigin = hit.point + direction.normalized * 0.1f;
-				float remaining = (distance - hit.distance).Max(0.0f);
-				if (!physicsScene.Raycast(newRayOrigin, direction, out hit, remaining, LayerMask))
+				Vector3 newRayOrigin = hitPoint + direction.normalized * 0.1f;
+				float remaining = (distance - hitDistance).Max(0.0f);
+				if (!TraceOnce(physicsScene, newRayOrigin, direction, remaining, rewoundBodies, out hitTransform, out hitPoint, out _))
 				{
 					Current = new TargetInfo(null, ray.GetPoint(distance));
 					return Current;
 				}
 			}
 
-			Current = new TargetInfo(hit.transform, hit.point);
+			Current = new TargetInfo(hitTransform, hitPoint);
 			return Current;
+		}
+
+		/// <summary>The first thing on the ray: in the live physics, or in the past the stand-ins were placed in (<see cref="RewoundBodies"/>).</summary>
+		private bool TraceOnce(PhysicsScene physicsScene, Vector3 origin, Vector3 direction, float distance, bool rewoundBodies,
+			out Transform hitTransform, out Vector3 point, out float along)
+		{
+			if (rewoundBodies)
+			{
+				bool met = RewoundBodies.Raycast(physicsScene, origin, direction, distance, LayerMask, out Collider collider, out point, out along);
+				// As RaycastHit.transform answers: the rigidbody's transform where there is one.
+				Rigidbody body = met ? collider.attachedRigidbody : null;
+				hitTransform = body != null ? body.transform : met ? collider.transform : null;
+				return met;
+			}
+			bool hitSomething = physicsScene.Raycast(origin, direction, out RaycastHit hit, distance, LayerMask);
+			hitTransform = hitSomething ? hit.transform : null;
+			point = hit.point;
+			along = hit.distance;
+			return hitSomething;
 		}
 
 		/// <summary>

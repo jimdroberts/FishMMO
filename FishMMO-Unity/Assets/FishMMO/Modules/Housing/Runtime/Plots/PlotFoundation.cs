@@ -39,7 +39,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public static class Registry
 		{
-			private static readonly Dictionary<SceneHandle, List<PlotFoundation>> foundationsByScene = new Dictionary<SceneHandle, List<PlotFoundation>>();
+			private static readonly Dictionary<SceneHandle, List<PlotFoundation>> foundationsByScene = new Dictionary<SceneHandle, List<PlotFoundation>>(FishMMO.Core.KeyComparers.For<SceneHandle>());
 
 			/// <summary>
 			/// Raised when a foundation joins a loaded scene that had none, so the housing system

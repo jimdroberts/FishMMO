@@ -1,0 +1,90 @@
+using System.Runtime.CompilerServices;
+
+namespace FishMMO.Shared
+{
+	/// <summary>
+	/// When the observer pushes (<see cref="OnServerTick"/>) have nothing to do: a character whose resources and attributes
+	/// have not moved since they were last looked at is not looked at again until its next scan or confirmation is due.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Building the resource state and comparing it with what was last pushed, for every character on every tick, was the
+	/// largest reader of resource values on a busy scene, to find that nothing had changed. Every write to a resource's value
+	/// reaches <see cref="MirrorVitalValue"/> and every change to the attribute graph begins at <see cref="BeginPropagation"/>,
+	/// so both say so here instead.
+	/// </para>
+	/// <para>
+	/// <b>What is sent, and when, is unchanged.</b> A moved value is evaluated on the tick it moved; a change the rate limit
+	/// holds back is evaluated every tick until it goes (so entering combat still releases it at once); a confirmation goes on
+	/// its tick; the interest scan keeps its interval. The look is never put off past <see cref="ResourceInterestScanTicks"/>.
+	/// </para>
+	/// </remarks>
+	public partial class CharacterAttributeController
+	{
+		/// <summary>True when a resource value or maximum may have moved since the pushes last evaluated them.</summary>
+		private bool observedResourcesMoved = true;
+
+		/// <summary>The server tick before which the pushes have nothing to do, if nothing moves; only read while <see cref="hasObservedQuietUntil"/>.</summary>
+		private uint observedQuietUntil;
+		private bool hasObservedQuietUntil;
+
+		/// <summary>The resources, or their maxima, may have moved: the pushes look again at the end of this tick.</summary>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		private void NoteObservedResourcesMoved()
+		{
+			observedResourcesMoved = true;
+		}
+
+		/// <summary>
+		/// True when the resource state is known to be, for observers, the one last pushed. Only while the resources report
+		/// their changes (<see cref="vitalsMirrored"/>), and once there is a push to compare with.
+		/// </summary>
+		private bool ObservedResourcesUnmoved =>
+			!observedResourcesMoved && vitalsMirrored && resourcePushScheduler.HasPushed && !resourcePushScheduler.ChangeHeld;
+
+		/// <summary>True when evaluating the resources on <paramref name="tick"/> could ask for a send.</summary>
+		private bool ObservedResourcesMayPush(uint tick) => !ObservedResourcesUnmoved || resourcePushScheduler.ConfirmDue(tick);
+
+		/// <summary>True when neither push has anything to do this tick.</summary>
+		private bool ObservedPushesQuiet()
+		{
+			if (!hasObservedQuietUntil || !ObservedResourcesUnmoved || ObservedAttributesPushPending())
+			{
+				return false;
+			}
+			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
+			return timeManager is not null && (int)(timeManager.LocalTick - observedQuietUntil) < 0;
+		}
+
+		/// <summary>After the pushes ran: when they next need to, if nothing moves before.</summary>
+		private void NoteObservedPushesRun()
+		{
+			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
+			hasObservedQuietUntil = timeManager is not null;
+			if (!hasObservedQuietUntil)
+			{
+				return;
+			}
+			observedQuietUntil = ObservedQuietUntil(timeManager.LocalTick, nextResourceInterestScanTick, ObserverStreamingPolicy.ResourceInterest,
+				resourcePushScheduler.ConfirmPending, resourcePushScheduler.ConfirmTick);
+		}
+
+		/// <summary>
+		/// The first tick after <paramref name="tick"/> the pushes have something to do on their own: the next scan, the pending
+		/// confirmation, or <see cref="ResourceInterestScanTicks"/> from now, whichever is first.
+		/// </summary>
+		internal static uint ObservedQuietUntil(uint tick, uint nextScan, bool scans, bool confirmPending, uint confirmTick)
+		{
+			uint until = tick + ResourceInterestScanTicks;
+			if (scans && (int)(nextScan - until) < 0)
+			{
+				until = nextScan;
+			}
+			if (confirmPending && (int)(confirmTick - until) < 0)
+			{
+				until = confirmTick;
+			}
+			return until;
+		}
+	}
+}

@@ -137,6 +137,15 @@ namespace FishMMO.Shared
 		public uint ConfirmTick;
 
 		/// <summary>
+		/// True when the last evaluation found a change its rate limit held back. False means the state it was given is, for
+		/// observers, the state last pushed: until that state moves, only a pending confirmation can ask for a send.
+		/// </summary>
+		public bool ChangeHeld;
+
+		/// <summary>True when the confirmation is due on <paramref name="tick"/>.</summary>
+		public readonly bool ConfirmDue(uint tick) => ConfirmPending && (int)(tick - ConfirmTick) >= 0;
+
+		/// <summary>
 		/// Evaluates one tick against a single interval and no periodic forecast.
 		/// </summary>
 		/// <remarks>
@@ -159,6 +168,7 @@ namespace FishMMO.Shared
 		public Decision Evaluate(uint tick, in CharacterAttributeResourceState state, in Schedule schedule)
 		{
 			ChangeKind change = HasPushed ? ClassifyChange(LastPushed, state) : ChangeKind.Primary;
+			ChangeHeld = false;
 
 			if (change != ChangeKind.None)
 			{
@@ -172,6 +182,7 @@ namespace FishMMO.Shared
 				uint deadline = change == ChangeKind.Primary ? NextPushTick : NextSecondaryPushTick;
 				if (HasPushed && (int)(tick - deadline) < 0)
 				{
+					ChangeHeld = true;
 					return Decision.None;
 				}
 
@@ -184,7 +195,7 @@ namespace FishMMO.Shared
 				return Decision.Push;
 			}
 
-			if (ConfirmPending && (int)(tick - ConfirmTick) >= 0)
+			if (ConfirmDue(tick))
 			{
 				ConfirmPending = false;
 				return Decision.Confirm;

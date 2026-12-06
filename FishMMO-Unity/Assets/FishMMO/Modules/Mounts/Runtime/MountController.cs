@@ -50,6 +50,8 @@ namespace FishMMO.Shared
 		private Vector3 npcShelterCheckedAt;
 		private bool serverTickHooked;
 		private int serverCheckCountdown;
+		/// <summary>A player's place in the server's shared check list; null for an NPC and on a client.</summary>
+		private PlayerMountChecks.Entry playerCheck;
 
 		// ── ICharacterMount ───────────────────────────────────────────────────
 
@@ -189,10 +191,12 @@ namespace FishMMO.Shared
 				OnRideChanged();
 				return;
 			}
-			HookServerTick();
 			// A second's grace after spawning before the first look: a rider logging back in mounted is not got off by a
 			// check that ran before its saddle was in its socket.
-			serverCheckCountdown = ServerStartGraceTicks;
+			if (TimeManager != null && playerCheck == null)
+			{
+				playerCheck = PlayerMountChecks.Join(TimeManager, ServerCheckPlayer);
+			}
 		}
 
 		/// <summary>
@@ -265,6 +269,8 @@ namespace FishMMO.Shared
 				TimeManager.OnTick -= Server_OnTick;
 			}
 			serverTickHooked = false;
+			PlayerMountChecks.Leave(playerCheck);
+			playerCheck = null;
 		}
 
 		/// <summary>The saddle socket changed: a mount its saddle no longer names is got off (both peers, predicted).</summary>
@@ -281,20 +287,20 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>The server's own reasons to get a rider off: a roof or a cave overhead, or a mount with no saddle for it.</summary>
+		/// <summary>An NPC rider's tick (players: <see cref="PlayerMountChecks"/>).</summary>
 		private void Server_OnTick()
 		{
 			if (--serverCheckCountdown > 0)
 			{
 				return;
 			}
-			if (PlayerCharacter == null)
-			{
-				Server_CheckNpcRider();
-				return;
-			}
-			serverCheckCountdown = ServerCheckTicks;
-			MountBuffTemplate riding = MountRules.ActiveMount(Character);
+			Server_CheckNpcRider();
+		}
+
+		/// <summary>The server's own reasons to get a player off: a roof or a cave overhead, or a mount with no saddle for it.</summary>
+		internal void ServerCheckPlayer()
+		{
+			MountBuffTemplate riding = ActiveMount();
 			if (riding == null)
 			{
 				return;

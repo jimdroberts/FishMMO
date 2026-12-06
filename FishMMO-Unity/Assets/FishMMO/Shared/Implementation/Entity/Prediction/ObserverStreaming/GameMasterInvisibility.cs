@@ -30,7 +30,7 @@ namespace FishMMO.Shared
 		public static bool IsEmpty => hidden.Count == 0;
 
 		/// <summary>Whether <paramref name="nob"/> is hidden.</summary>
-		public static bool IsHidden(NetworkObject nob) => nob != null && hidden.Contains(nob);
+		public static bool IsHidden(NetworkObject nob) => hidden.Count != 0 && nob != null && hidden.Contains(nob);
 
 		/// <summary>Hides or shows a character. Returns true when that changed anything.</summary>
 		public static bool SetHidden(NetworkObject nob, bool value)

@@ -37,6 +37,23 @@ namespace FishMMO.Shared
 	/// </remarks>
 	public partial class CharacterAttributeController : IPlayerStateStaged
 	{
+		/// <summary>How a batched step of this controller ended: asleep, or what kept it awake.</summary>
+		public enum StageSleepOutcome
+		{
+			UntilWoken,
+			UntilBeat,
+			NotArmed,
+			Breath,
+			NoClock,
+			Announcing,
+			StageNotReady,
+			NotLoaded,
+			Count,
+		}
+
+		/// <summary>Batched steps since the process started, by <see cref="StageSleepOutcome"/> (the simulate report).</summary>
+		public static readonly long[] StageSleepOutcomes = new long[(int)StageSleepOutcome.Count];
+
 		/// <summary>This controller's sleep handle on its character's prediction controller; null until bound.</summary>
 		private PlayerStateWake stageWake;
 
@@ -56,7 +73,7 @@ namespace FishMMO.Shared
 		private uint batchedCallTick;
 		private bool hasBatchedCall;
 
-		/// <summary>True when the last breath step left nothing that changes per tick: dry, breath full.</summary>
+		/// <summary>True when the last breath step left nothing that changes per tick: out of the water, breath full.</summary>
 		private bool breathQuiet;
 
 		/// <summary>The flat graph of this controller's attributes, while it is live.</summary>
@@ -93,8 +110,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The character's water changed (entered or left water or lava): breath steps every tick while wet, so a sleeping
-		/// controller wakes. For the movement controller to call as it samples the water.
+		/// The water reaches the character (its head is under, or it stands in lava): breath steps every tick there, so a
+		/// sleeping controller wakes. For the movement to call after a step that ends so.
 		/// </summary>
 		public void NoteWaterChanged()
 		{
@@ -171,29 +188,39 @@ namespace FishMMO.Shared
 		private void SleepIfQuiet(uint tick)
 		{
 			PlayerStateWake wake = stageWake;
-			if (wake is null || !vitalsArmed || !breathQuiet)
+			if (wake is null || !vitalsArmed)
 			{
+				StageSleepOutcomes[(int)StageSleepOutcome.NotArmed]++;
+				return;
+			}
+			if (!breathQuiet)
+			{
+				StageSleepOutcomes[(int)StageSleepOutcome.Breath]++;
 				return;
 			}
 			if (!hasSeenCreatedReplicate || !hasCreatedBreathTick || !hasLastBreathTick || regenTickInterval == 0u ||
 				!hasNextRegenTick || !hasLastProcessedRegenTick)
 			{
+				StageSleepOutcomes[(int)StageSleepOutcome.NoClock]++;
 				return;
 			}
 			if (propagationDepth != 0 || suppressNotifications || pendingNotifications.Count != 0 || unannouncedChanges.Count != 0 ||
 				stagedChanges != VitalChanges.None)
 			{
+				StageSleepOutcomes[(int)StageSleepOutcome.Announcing]++;
 				return;
 			}
 			ref CharacterVitals vitals = ref Vitals;
 			if (vitals.Stage.Ready == 0 || vitals.Stage.PulseArmed == 0)
 			{
+				StageSleepOutcomes[(int)StageSleepOutcome.StageNotReady]++;
 				return;
 			}
 			// Only a loaded character: loading ends with values held to their ceilings, which a sleeping controller would
 			// not see until its next tick (the loaded flag tells no one; see StageSleepHousekeeping).
 			if (vitals.ClampToMax == 0 || !IsCharacterLoaded())
 			{
+				StageSleepOutcomes[(int)StageSleepOutcome.NotLoaded]++;
 				return;
 			}
 			bool indefinitely = !VitalsRules.BeatCanChange(in vitals);
@@ -206,12 +233,12 @@ namespace FishMMO.Shared
 			stageAsleep = true;
 			stageSleepsIndefinitely = indefinitely;
 			clockAdoptPending = true;
+			StageSleepOutcomes[(int)(indefinitely ? StageSleepOutcome.UntilWoken : StageSleepOutcome.UntilBeat)]++;
 		}
 
 		/// <summary>
 		/// Once a server tick while asleep (<see cref="OnServerTick"/>, after the step): the clock is adopted for the pushes,
-		/// and what no other path reports wakes the controller: a tick the stage left to it, water under the character, the
-		/// loaded flag moved (the clamp the beats read).
+		/// and a tick the stage left to this controller, which nothing else reports, wakes it.
 		/// </summary>
 		private void StageSleepHousekeeping()
 		{
@@ -227,15 +254,27 @@ namespace FishMMO.Shared
 			if (vitals.Stage.NeedsController != 0 || vitals.Stage.Ready == 0)
 			{
 				WakeStage();
+			}
+		}
+
+		/// <summary>
+		/// Every few ticks while asleep (with the observer pushes): the loaded flag (the clamp the beats read) and the water
+		/// under the character are checked against what the controller fell asleep on. Both are reported as they change
+		/// (<see cref="NoteLoadedChanged"/>, <see cref="NoteWaterChanged"/>); this is for a change made past those.
+		/// </summary>
+		private void CheckStageSleepInputs()
+		{
+			if (!stageAsleep)
+			{
 				return;
 			}
-			if ((vitals.ClampToMax != 0) != IsCharacterLoaded())
+			if ((Vitals.ClampToMax != 0) != IsCharacterLoaded())
 			{
 				DisarmVitalsStage();
 				return;
 			}
 			KCCController kcc = breathKccSettled ? breathKcc : null;
-			if (kcc is not null && kcc.Water.Present)
+			if (kcc is not null && kcc.Motor is not null && kcc.WaterReachesBreath)
 			{
 				WakeStage();
 			}

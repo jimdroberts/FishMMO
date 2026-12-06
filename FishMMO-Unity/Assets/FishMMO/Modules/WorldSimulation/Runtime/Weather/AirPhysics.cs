@@ -406,7 +406,7 @@ namespace FishMMO.Shared.Weather
 			RadiusMetres = 6.371e6f,
 		};
 
-		private static readonly Dictionary<WorldBody, PlanetAir> cache = new Dictionary<WorldBody, PlanetAir>();
+		private static readonly Dictionary<WorldBody, PlanetAir> cache = new Dictionary<WorldBody, PlanetAir>(FishMMO.Core.KeyComparers.For<WorldBody>());
 
 		/// <summary>A body's air, worked out once and kept: nothing in it changes while the game runs.</summary>
 		public static PlanetAir For(SolarSystemProfile system, WorldBody body)

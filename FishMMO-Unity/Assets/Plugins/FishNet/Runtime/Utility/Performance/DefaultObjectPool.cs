@@ -286,7 +286,7 @@ namespace FishNet.Utility.Performance
                 // Add more to the cache.
                 while (_cache.Count <= collectionId)
                 {
-                    Dictionary<int, Stack<NetworkObject>> dict = new();
+                    Dictionary<int, Stack<NetworkObject>> dict = new(FishNet.Connection.IntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
                     _cache.Add(dict);
                 }
                 _cacheCount = _cache.Count;

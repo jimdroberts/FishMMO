@@ -67,6 +67,16 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void ConnectedCombat_SaysThePlayersCast()
+		{
+			StaffSystem.SimulatedSettings settings = Parse("1000 120 connected combat copies:5", out _);
+			LogAssert.IsTrue(settings.Connected);
+			LogAssert.AreEqual(Activity.Combat, settings.Activity);
+			LogAssert.IsTrue(settings.Describe().Contains("casting at each other"), settings.Describe());
+			LogAssert.IsFalse(Parse("1000 120 connected copies:5", out _).Describe().Contains("casting"), "A walking run casts nothing.");
+		}
+
+		[Test]
 		public void TheOldTimedForm_StillWorks()
 		{
 			Parse("50 120", out int seconds);

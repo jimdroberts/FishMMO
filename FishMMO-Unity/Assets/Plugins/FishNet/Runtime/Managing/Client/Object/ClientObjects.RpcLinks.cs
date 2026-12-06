@@ -20,7 +20,7 @@ namespace FishNet.Managing.Client
         /// <summary>
         /// RPCLinks of currently spawned objects.
         /// </summary>
-        private Dictionary<ushort, RpcLink> _rpcLinks = new();
+        private Dictionary<ushort, RpcLink> _rpcLinks = new(FishNet.Connection.UShortKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         #endregion
 
         /// <summary>

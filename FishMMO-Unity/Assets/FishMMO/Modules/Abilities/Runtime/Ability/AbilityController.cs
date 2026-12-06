@@ -1619,6 +1619,9 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc/>
+		public bool RunsServerTick => false;
+
+		/// <inheritdoc/>
 		public void OnReconcile(CharacterReconcileData rd, Channel channel)
 		{
 			//Log.Debug($"Reconciled: {rd.GetTick()}");

@@ -382,7 +382,7 @@ namespace FishNet.Managing.Predicting
         /// Key: client LocalTick on the state.
         /// Value: StatePacket stored.
         /// </summary>
-        private readonly Dictionary<uint, StatePacket> _stateLookups = new();
+        private readonly Dictionary<uint, StatePacket> _stateLookups = new(FishNet.Connection.UIntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// Last ordered tick read for a reconcile state.
         /// </summary>

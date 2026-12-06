@@ -1,0 +1,160 @@
+using System.Collections.Generic;
+using System.Reflection;
+using FishMMO.Shared;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace FishMMO.UnitTests
+{
+	/// <summary>
+	/// Doors at rest cost a frame nothing: a mover is stepped only while something is under way, and everything that can
+	/// change what it draws wakes it.
+	/// </summary>
+	[TestFixture]
+	public class SwitchMoverFramesTests
+	{
+		private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic;
+
+		private readonly List<GameObject> made = new List<GameObject>();
+
+		[TearDown]
+		public void TearDown()
+		{
+			foreach (GameObject go in made)
+			{
+				if (go != null)
+				{
+					Call(go.GetComponent<SwitchTargetMover>(), "OnDisable");
+					Object.DestroyImmediate(go);
+				}
+			}
+			made.Clear();
+			Assert.AreEqual(0, SwitchMoverFrames.AwakeCount, "a disabled mover leaves the list");
+		}
+
+		private static void Call(SwitchTargetMover mover, string method) =>
+			typeof(SwitchTargetMover).GetMethod(method, Hidden).Invoke(mover, null);
+
+		private static void Frame() => typeof(SwitchMoverFrames).GetMethod("StepAll", Hidden).Invoke(null, null);
+
+		private static bool IsAwake(SwitchTargetMover mover) =>
+			(int)typeof(SwitchTargetMover).GetField("FrameSlot", Hidden).GetValue(mover) >= 0;
+
+		/// <summary>A door that opens by moving one metre up, at once. Edit mode runs no Awake or OnEnable: they are called here.</summary>
+		private SwitchTargetMover Door(bool enable = true)
+		{
+			var go = new GameObject("door");
+			made.Add(go);
+			var mover = go.AddComponent<SwitchTargetMover>();
+			typeof(SwitchTargetMover).GetField("travelSeconds", Hidden).SetValue(mover, 0f);
+			typeof(SwitchTargetMover).GetField("openPositionOffset", Hidden).SetValue(mover, Vector3.up);
+			Call(mover, "Awake");
+			if (enable)
+			{
+				Call(mover, "OnEnable");
+			}
+			return mover;
+		}
+
+		[Test]
+		public void ADoorAtRest_LeavesTheFrameList()
+		{
+			SwitchTargetMover door = Door();
+			Assert.IsTrue(IsAwake(door), "looked at once after it is enabled");
+			Frame();
+			Assert.IsFalse(IsAwake(door));
+			Assert.AreEqual(0, SwitchMoverFrames.AwakeCount);
+		}
+
+		[Test]
+		public void EveryChange_WakesIt_AndItIsDrawn()
+		{
+			SwitchTargetMover door = Door();
+			Frame();
+
+			door.Activate(null);
+			Assert.IsTrue(IsAwake(door), "activated");
+			Frame();
+			Assert.AreEqual(1f, door.transform.localPosition.y, 1e-5f);
+			Assert.IsFalse(IsAwake(door));
+
+			door.Deactivate(null);
+			Assert.IsTrue(IsAwake(door), "deactivated");
+			Frame();
+			Assert.AreEqual(0f, door.transform.localPosition.y, 1e-5f);
+
+			door.SetState(true, 100u, 0f, 0u);
+			Assert.IsTrue(IsAwake(door), "told its state");
+			Frame();
+			Assert.AreEqual(1f, door.transform.localPosition.y, 1e-5f);
+
+			door.SnapTo(false);
+			Assert.IsTrue(IsAwake(door), "snapped");
+			Frame();
+			Assert.AreEqual(0f, door.transform.localPosition.y, 1e-5f);
+			Assert.IsFalse(IsAwake(door));
+		}
+
+		[Test]
+		public void AReplayOfEarlierTicks_WakesASleepingDoor_AndTheNextFramePutsItBack()
+		{
+			SwitchTargetMover door = Door();
+			door.SetState(true, 100u, 0f, 0u);
+			Frame();
+			Assert.IsFalse(IsAwake(door), "open and at rest");
+
+			// A reconcile replays tick 50, before the door opened: it stands shut and solid for that tick.
+			Assert.IsTrue(door.PoseForTick(50u, 1.0 / 30.0));
+			Assert.AreEqual(0f, door.transform.localPosition.y, 1e-5f);
+			Assert.IsTrue(IsAwake(door));
+			// The live tick again: an open door blocks nothing, so its drawn pose is left to the frame.
+			door.PoseForTick(200u, 1.0 / 30.0);
+			Frame();
+			Assert.AreEqual(1f, door.transform.localPosition.y, 1e-5f, "left drawn shut by the replay");
+			Assert.IsFalse(IsAwake(door));
+		}
+
+		[Test]
+		public void ADisabledDoor_IsNeverListed_AndIsLookedAtWhenEnabled()
+		{
+			SwitchTargetMover door = Door(enable: false);
+			door.Activate(null);
+			Assert.IsFalse(IsAwake(door));
+			Call(door, "OnEnable");
+			Assert.IsTrue(IsAwake(door));
+			Frame();
+			Assert.AreEqual(1f, door.transform.localPosition.y, 1e-5f);
+		}
+
+		[Test]
+		public void LeavingTheList_KeepsTheOthersOnIt()
+		{
+			SwitchTargetMover first = Door();
+			SwitchTargetMover second = Door();
+			SwitchTargetMover third = Door();
+			Assert.AreEqual(3, SwitchMoverFrames.AwakeCount);
+
+			Call(first, "OnDisable");
+			Assert.AreEqual(2, SwitchMoverFrames.AwakeCount);
+			Assert.IsFalse(IsAwake(first));
+			Assert.IsTrue(IsAwake(second));
+			Assert.IsTrue(IsAwake(third));
+
+			// The last one took the first one's slot: it must still be found by it.
+			Call(third, "OnDisable");
+			Assert.AreEqual(1, SwitchMoverFrames.AwakeCount);
+			Assert.IsTrue(IsAwake(second));
+			Frame();
+			Assert.AreEqual(0, SwitchMoverFrames.AwakeCount);
+		}
+
+		[Test]
+		public void AMover_HasNoUpdateOfItsOwn()
+		{
+			foreach (string message in new[] { "Update", "LateUpdate", "FixedUpdate" })
+			{
+				Assert.IsNull(typeof(SwitchTargetMover).GetMethod(message, Hidden | BindingFlags.Public), message + " runs for every door, every frame");
+			}
+		}
+	}
+}

@@ -45,6 +45,12 @@ namespace FishMMO.Shared
 		void OnServerTick();
 
 		/// <summary>
+		/// False when <see cref="OnServerTick"/> does nothing, so it is never called: asked once, when the character's
+		/// controllers are found. An empty hook called for every character on every tick was a cost of its own.
+		/// </summary>
+		bool RunsServerTick => true;
+
+		/// <summary>
 		/// Restores this controller's state from the server's authoritative reconcile data.
 		/// </summary>
 		void OnReconcile(CharacterReconcileData rd, Channel channel);

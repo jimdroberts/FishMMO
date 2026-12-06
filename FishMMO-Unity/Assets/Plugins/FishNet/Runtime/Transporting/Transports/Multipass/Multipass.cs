@@ -109,7 +109,7 @@ namespace FishNet.Transporting.Multipass
         /// <summary>
         /// MultipassId lookup.
         /// </summary>
-        private Dictionary<int, ClientTransportData> _multpassIdLookup = new();
+        private Dictionary<int, ClientTransportData> _multpassIdLookup = new(FishNet.Connection.IntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// TransportId lookup. Each index within the list is the same as the transport index.
         /// </summary>
@@ -149,7 +149,7 @@ namespace FishNet.Transporting.Multipass
             // Create transportsToMultipass.
             for (int i = 0; i < _transports.Count; i++)
             {
-                Dictionary<int, ClientTransportData> dict = new();
+                Dictionary<int, ClientTransportData> dict = new(FishNet.Connection.IntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
                 _transportIdLookup.Add(dict);
                 // Initialize transports and callbacks.
                 _transports[i].Initialize(networkManager, i);

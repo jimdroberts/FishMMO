@@ -54,7 +54,7 @@ namespace FishMMO.UnitTests.Harness
 		public Nameplate CharacterNameplate { get; set; }
 
 		public string Name => "Stub";
-		public Transform Transform => null;
+		public Transform Transform { get; set; }
 		public GameObject GameObject => null;
 		public NetworkConnection Owner => null;
 		public NetworkObject NetworkObject => null;

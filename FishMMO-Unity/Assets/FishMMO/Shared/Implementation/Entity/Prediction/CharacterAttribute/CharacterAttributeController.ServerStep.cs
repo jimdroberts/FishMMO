@@ -184,8 +184,10 @@ namespace FishMMO.Shared
 			}
 
 			uint due = ServerStepDue.Never;
-			ObservedResourcePushScheduler.ChangeKind change =
-				ObservedResourcePushScheduler.ClassifyChange(resourcePushScheduler.LastPushed, GetObservedResourceState());
+			// Untouched since an evaluation that held nothing back: what observers have is what there is.
+			ObservedResourcePushScheduler.ChangeKind change = ObservedResourcesUnmoved
+				? ObservedResourcePushScheduler.ChangeKind.None
+				: ObservedResourcePushScheduler.ClassifyChange(resourcePushScheduler.LastPushed, GetObservedResourceState());
 			if (change != ObservedResourcePushScheduler.ChangeKind.None)
 			{
 				uint deadline = change == ObservedResourcePushScheduler.ChangeKind.Primary

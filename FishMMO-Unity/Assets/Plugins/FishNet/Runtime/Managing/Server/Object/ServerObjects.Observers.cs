@@ -296,7 +296,13 @@ namespace FishNet.Managing.Server
             bool ownerOutOfScene = owner.IsValid() && owner.IsAuthenticated && !nob.Observers.Contains(owner) && !ObserverSceneConnections.Contains(sceneHandle, owner);
             if (nob.Observers.Count == 0 && !ownerOutOfScene)
                 return;
+            /* FISHMMO EDIT: every observer was in the scene when last looked at, none has been added since, and nobody has
+             * entered or left any scene: they still are. */
+            uint membership = ObserverSceneConnections.Version;
+            if (!ownerOutOfScene && nob.ObserversInSceneVersion == membership && nob.ObserversInScene == sceneHandle)
+                return;
 
+            bool allChecked = true;
             _timedOutOfSceneConnections.Clear();
             foreach (NetworkConnection conn in nob.Observers)
             {
@@ -304,7 +310,10 @@ namespace FishNet.Managing.Server
                 if (ReferenceEquals(conn, owner))
                     continue;
                 if (!conn.IsAuthenticated)
+                {
+                    allChecked = false; // FISHMMO EDIT: looked at again next pass.
                     continue;
+                }
                 if (!ObserverSceneConnections.Contains(sceneHandle, conn))
                     _timedOutOfSceneConnections.Add(conn);
             }
@@ -315,6 +324,11 @@ namespace FishNet.Managing.Server
             /* Rebuilt after the walk: a rebuild changes Observers. A full rebuild re-runs the normal conditions,
              * so SceneCondition is evaluated rather than assumed from an earlier pass. */
             int count = _timedOutOfSceneConnections.Count;
+            if (count == 0 && allChecked)
+            {
+                nob.ObserversInSceneVersion = membership;
+                nob.ObserversInScene = sceneHandle;
+            }
             for (int i = 0; i < count; i++)
             {
                 if (!nob.IsSpawned)

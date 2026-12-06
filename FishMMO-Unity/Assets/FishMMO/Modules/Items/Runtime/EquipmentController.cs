@@ -361,6 +361,9 @@ namespace FishMMO.Shared
 		{
 		}
 
+		/// <inheritdoc/>
+		public bool RunsServerTick => false;
+
 		/// <inheritdoc />
 		public void OnReconcile(CharacterReconcileData data, Channel channel)
 		{

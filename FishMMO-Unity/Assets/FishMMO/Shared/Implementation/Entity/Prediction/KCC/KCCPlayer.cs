@@ -199,7 +199,8 @@ namespace FishMMO.Shared
 		/// <summary>Server: tells this character's observers its movement mode when it changes (CharacterMovementModeBroadcast).</summary>
 		private void PublishMovementMode()
 		{
-			if (!base.IsServerStarted || base.NetworkObject == null || CharacterController == null)
+			// Reference checks: this runs inside the object's own tick, on parts that live as long as it does.
+			if (!base.IsServerStarted || base.NetworkObject is null || CharacterController is null)
 			{
 				return;
 			}
@@ -1171,8 +1172,9 @@ namespace FishMMO.Shared
 
 			PublishMotorState(inputTick, FishMMO.Core.MotorStateFlags.None);
 
-			// Breath steps every tick while wet: an attribute controller sleeping through the stage wakes as the water changes.
-			if (CharacterController.TakeWaterChanged())
+			// Breath steps every tick under water: an attribute controller sleeping through the stage wakes on the step the water
+			// reaches the character. It asks the same question before it sleeps (CharacterAttributeController.StepBreath).
+			if (CharacterController.WaterReachesBreath)
 			{
 				if (attributeController is null && !TryGetComponent(out attributeController))
 				{
@@ -1185,7 +1187,7 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>The character's attribute controller, told of water changes (<see cref="AfterMotorStep"/>), found on first use.</summary>
+		/// <summary>The character's attribute controller, told when the water reaches it (<see cref="AfterMotorStep"/>), found on first use.</summary>
 		private CharacterAttributeController attributeController;
 
 		/// <summary>Writes the motor's pose to the character's <see cref="FishMMO.Core.MotorState"/>, for systems that read positions without the transform.</summary>

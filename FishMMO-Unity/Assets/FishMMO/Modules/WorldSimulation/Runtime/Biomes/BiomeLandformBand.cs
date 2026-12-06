@@ -67,7 +67,7 @@ namespace FishMMO.Shared.Biomes
 		public const float BucketMetres = 128f;
 
 		private readonly List<BiomeLandforms.Shape> shapes = new List<BiomeLandforms.Shape>();
-		private readonly Dictionary<long, List<int>> buckets = new Dictionary<long, List<int>>();
+		private readonly Dictionary<long, List<int>> buckets = new Dictionary<long, List<int>>(FishMMO.Core.KeyComparers.Long);
 
 		/// <summary>No landform: every "on" band's part is nowhere.</summary>
 		public static readonly BiomeLandformZones None = new BiomeLandformZones(null, null);

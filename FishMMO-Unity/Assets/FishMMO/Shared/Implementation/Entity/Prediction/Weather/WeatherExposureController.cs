@@ -684,6 +684,9 @@ namespace FishMMO.Shared
 		{
 		}
 
+		/// <inheritdoc/>
+		public bool RunsServerTick => false;
+
 		/// <summary>
 		/// The levels as they go on the wire, sorted by template ID and quantised.
 		/// </summary>

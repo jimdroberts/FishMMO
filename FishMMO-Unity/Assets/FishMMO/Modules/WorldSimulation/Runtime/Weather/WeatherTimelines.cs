@@ -12,7 +12,7 @@ namespace FishMMO.Shared.Weather
 	/// </summary>
 	public static class WeatherTimelines
 	{
-		private static readonly Dictionary<SceneHandle, WeatherTimeline> timelines = new Dictionary<SceneHandle, WeatherTimeline>();
+		private static readonly Dictionary<SceneHandle, WeatherTimeline> timelines = new Dictionary<SceneHandle, WeatherTimeline>(FishMMO.Core.KeyComparers.For<SceneHandle>());
 
 
 		/// <summary>

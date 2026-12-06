@@ -473,6 +473,9 @@ namespace FishMMO.Shared
 		{
 		}
 
+		/// <inheritdoc/>
+		public bool RunsServerTick => false;
+
 		/// <summary>
 		/// Restores cooldowns from authoritative reconcile state.
 		/// </summary>

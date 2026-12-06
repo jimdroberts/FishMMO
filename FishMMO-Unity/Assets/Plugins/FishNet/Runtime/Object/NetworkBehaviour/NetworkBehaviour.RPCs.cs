@@ -57,15 +57,15 @@ namespace FishNet.Object
         /// <summary>
         /// Registered ServerRpc methods.
         /// </summary>
-        private readonly Dictionary<uint, ServerRpcDelegate> _serverRpcDelegates = new();
+        private readonly Dictionary<uint, ServerRpcDelegate> _serverRpcDelegates = new(FishNet.Connection.UIntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// Registered ObserversRpc methods.
         /// </summary>
-        private readonly Dictionary<uint, ClientRpcDelegate> _observersRpcDelegates = new();
+        private readonly Dictionary<uint, ClientRpcDelegate> _observersRpcDelegates = new(FishNet.Connection.UIntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// Registered TargetRpc methods.
         /// </summary>
-        private readonly Dictionary<uint, ClientRpcDelegate> _targetRpcDelegates = new();
+        private readonly Dictionary<uint, ClientRpcDelegate> _targetRpcDelegates = new(FishNet.Connection.UIntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// Number of total RPC methods for scripts in the same inheritance tree for this instance.
         /// </summary>
@@ -77,7 +77,7 @@ namespace FishNet.Object
         /// <summary>
         /// RPCs buffered for new clients.
         /// </summary>
-        private readonly Dictionary<uint, BufferedRpc> _bufferedRpcs = new();
+        private readonly Dictionary<uint, BufferedRpc> _bufferedRpcs = new(FishNet.Connection.UIntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// Connections to exclude from RPCs, such as ExcludeOwner or ExcludeServer.
         /// </summary>

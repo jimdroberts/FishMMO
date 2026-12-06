@@ -228,7 +228,7 @@ namespace FishMMO.Shared.Weather
 			public float Latitude, Longitude;
 			public WorldBody Body;
 			public AirOffsetEntry Air;
-			public readonly Dictionary<long, Candidate> Slots = new Dictionary<long, Candidate>();
+			public readonly Dictionary<long, Candidate> Slots = new Dictionary<long, Candidate>(FishMMO.Core.KeyComparers.Long);
 		}
 
 		private static readonly ConditionalWeakTable<WeatherTimeline, Cache> caches = new ConditionalWeakTable<WeatherTimeline, Cache>();

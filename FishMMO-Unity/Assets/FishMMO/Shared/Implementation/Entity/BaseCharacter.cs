@@ -35,7 +35,7 @@ namespace FishMMO.Shared
 		/// This is populated when characters are read from the network payload and cleared when they are destroyed.
 		/// Characters are also removed from this dictionary when their state is reset, such as during despawning or scene transitions.
 		/// </summary>
-		public static Dictionary<long, ICharacter> ClientCharacters = new Dictionary<long, ICharacter>();
+		public static Dictionary<long, ICharacter> ClientCharacters = new Dictionary<long, ICharacter>(FishMMO.Core.KeyComparers.Long);
 #endif
 		/// <summary>
 		/// Dictionary mapping behaviour interface types to their implementations for this character.

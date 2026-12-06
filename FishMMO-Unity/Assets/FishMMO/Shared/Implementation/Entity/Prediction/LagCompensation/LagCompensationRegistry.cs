@@ -46,6 +46,12 @@ namespace FishMMO.Shared
 		/// <summary>True while a rewind scope is open. Nested rewinds are refused, not stacked.</summary>
 		private static bool scopeOpen;
 
+		/// <summary>Rewinds that moved somebody (and synced all physics twice) since the process started, for the simulate report.</summary>
+		public static long RewindsOpened { get; private set; }
+
+		/// <summary>True while a rewind scope is open: the characters in it stand in the past.</summary>
+		internal static bool ScopeOpen => scopeOpen;
+
 		/// <summary>Adds a character's history to the registry for its current scene.</summary>
 		internal static void Register(CharacterPositionHistory history)
 		{
@@ -132,6 +138,13 @@ namespace FishMMO.Shared
 			private bool[] players = new bool[64];
 			private int[] next = new int[64];
 
+			/// <summary>The box round each character's recorded positions, and how far its body reaches from them (<see cref="EnsureReaches"/>).</summary>
+			private Vector3[] reachMin = new Vector3[64];
+			private Vector3[] reachMax = new Vector3[64];
+			private float[] bodyReach = new float[64];
+			/// <summary>True while the three above cover every character added.</summary>
+			private bool reachesKnown;
+
 			/// <summary>True while <see cref="heads"/> and <see cref="next"/> index every character added.</summary>
 			private bool indexed;
 
@@ -153,6 +166,97 @@ namespace FishMMO.Shared
 				System.Array.Clear(histories, 0, Count);
 				Count = 0;
 				indexed = false;
+				reachesKnown = false;
+			}
+
+			/// <summary>The place of <paramref name="history"/> in this grid; -1 when it was not recorded in the last pass.</summary>
+			public int IndexOf(CharacterPositionHistory history)
+			{
+				for (int i = 0; i < Count; i++)
+				{
+					if (ReferenceEquals(histories[i], history))
+					{
+						return i;
+					}
+				}
+				return -1;
+			}
+
+			/// <summary>
+			/// Works out where each character's body can have been over its whole recording, when a query first needs it since
+			/// the last pass. Not at all in a tick nobody aims at anything.
+			/// </summary>
+			public void EnsureReaches()
+			{
+				if (reachesKnown)
+				{
+					return;
+				}
+				if (reachMin.Length < positions.Length)
+				{
+					reachMin = new Vector3[positions.Length];
+					reachMax = new Vector3[positions.Length];
+					bodyReach = new float[positions.Length];
+				}
+				for (int i = 0; i < Count; i++)
+				{
+					CharacterPositionHistory history = histories[i];
+					if (history == null || !history.TryGetRecordedBox(out reachMin[i], out reachMax[i]))
+					{
+						// Nothing to rewind to: never reached.
+						bodyReach[i] = float.NegativeInfinity;
+						continue;
+					}
+					bodyReach[i] = history.BodyReach();
+				}
+				reachesKnown = true;
+			}
+
+			/// <summary>Whether the body at <paramref name="index"/> can have touched a ray at any recorded moment (never false for one that did).</summary>
+			public bool ReachTouchesRay(int index, Vector3 origin, Vector3 direction, float distance, float margin)
+			{
+				float reach = bodyReach[index] + margin;
+				if (!(reach > 0f))
+				{
+					return false;
+				}
+				float enter = 0f, leave = distance;
+				for (int axis = 0; axis < 3; axis++)
+				{
+					float from = origin[axis], along = direction[axis];
+					float low = reachMin[index][axis] - reach, high = reachMax[index][axis] + reach;
+					if (Mathf.Abs(along) < 1e-7f)
+					{
+						if (from < low || from > high)
+						{
+							return false;
+						}
+						continue;
+					}
+					float a = (low - from) / along, b = (high - from) / along;
+					enter = Mathf.Max(enter, Mathf.Min(a, b));
+					leave = Mathf.Min(leave, Mathf.Max(a, b));
+					if (enter > leave)
+					{
+						return false;
+					}
+				}
+				return true;
+			}
+
+			/// <summary>Whether the body at <paramref name="index"/> can have been within <paramref name="radius"/> of <paramref name="center"/> at any recorded moment.</summary>
+			public bool ReachTouches(int index, Vector3 center, float radius)
+			{
+				float reach = bodyReach[index] + radius;
+				if (!(reach > 0f))
+				{
+					return false;
+				}
+				Vector3 min = reachMin[index], max = reachMax[index];
+				float x = center.x < min.x ? min.x - center.x : center.x > max.x ? center.x - max.x : 0f;
+				float y = center.y < min.y ? min.y - center.y : center.y > max.y ? center.y - max.y : 0f;
+				float z = center.z < min.z ? min.z - center.z : center.z > max.z ? center.z - max.z : 0f;
+				return x * x + y * y + z * z <= reach * reach;
 			}
 
 			public void Add(CharacterPositionHistory history, Vector3 position, bool player)
@@ -170,6 +274,7 @@ namespace FishMMO.Shared
 				histories[index] = history;
 				players[index] = player;
 				indexed = false;
+				reachesKnown = false;
 			}
 
 			/// <summary>Builds the cells over every character added, when a query first needs them since the last change.</summary>
@@ -702,6 +807,7 @@ namespace FishMMO.Shared
 			// Colliders follow transforms only at a sync point. Without this the query runs against
 			// the pre-rewind collider positions and the whole scope silently does nothing.
 			Physics.SyncTransforms();
+			RewindsOpened++;
 			scopeOpen = true;
 			return new RewindScope(true);
 		}

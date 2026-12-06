@@ -65,7 +65,7 @@ namespace FishMMO.Shared.Weather
 	/// <summary>Every enabled <see cref="WeatherVolume"/>, by scene.</summary>
 	public static class WeatherVolumeRegistry
 	{
-		private static readonly Dictionary<SceneHandle, List<WeatherVolume>> byScene = new Dictionary<SceneHandle, List<WeatherVolume>>();
+		private static readonly Dictionary<SceneHandle, List<WeatherVolume>> byScene = new Dictionary<SceneHandle, List<WeatherVolume>>(FishMMO.Core.KeyComparers.For<SceneHandle>());
 		private static readonly List<WeatherVolume> empty = new List<WeatherVolume>();
 
 		public static void Add(SceneHandle sceneHandle, WeatherVolume volume)

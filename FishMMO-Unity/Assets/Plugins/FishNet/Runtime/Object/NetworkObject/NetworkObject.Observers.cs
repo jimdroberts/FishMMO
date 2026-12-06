@@ -74,6 +74,15 @@ namespace FishNet.Object
         /// Last tick an observer was added.
         /// </summary>
         internal uint ObserverAddedTick = TimeManager.UNSET_TICK;
+        /// <summary>FISHMMO EDIT: what <see cref="Observers"/> and the observer's non-timed set last said of each connection.</summary>
+        internal ObserverPairMemory ObserverPairs;
+        /// <summary>
+        /// FISHMMO EDIT: the scene membership (SceneConnectionIndex.Version) and scene at which every observer was last found to
+        /// be in this object's scene; 0 when not known, as after any new observer. See ServerObjects.CheckOutOfSceneConnections.
+        /// </summary>
+        internal uint ObserversInSceneVersion;
+        /// <inheritdoc cref="ObserversInSceneVersion"/>
+        internal ulong ObserversInScene;
         /// <summary>FISHMMO EDIT: frame fan-out. The flush this object's queued frame updates belong to.</summary>
         internal uint FramePendingFlush;
         /// <summary>FISHMMO EDIT: frame fan-out. Its latest queued frame update this flush (each links to the one before), or -1.</summary>
@@ -121,7 +130,7 @@ namespace FishNet.Object
         /// </summary>
         internal void UpdateForNetworkObject(bool force)
         {
-            if (_hashGrid == null)
+            if (_hashGrid is null || _hashGrid == null) // FISHMMO EDIT: a plain null first (no grid in use), per pair.
                 return;
             if (_isStatic)
                 return;
@@ -243,6 +252,8 @@ namespace FishNet.Object
                 FishNet.Component.Transforming.NetworkTransformFrames.NoteObserverRemoved(observer, this);
 
             Observers.Clear();
+            ObserverPairs.Clear(); // FISHMMO EDIT: see ObserverPairs.
+            ObserversInSceneVersion = 0; // FISHMMO EDIT
             ObserverAdditions.Clear(); // FISHMMO EDIT: see ObserverAdditions.
             if (startCount > 0)
                 ObserverRemovals++; // FISHMMO EDIT: see ObserverRemovals.
@@ -266,6 +277,8 @@ namespace FishNet.Object
 
             if (added)
             {
+                ObserverPairs.Forget(connection); // FISHMMO EDIT: see ObserverPairs.
+                ObserversInSceneVersion = 0; // FISHMMO EDIT: the new one may be outside the scene.
                 if (TimeManager != null)
                     ObserverAddedTick = TimeManager.LocalTick;
 
@@ -301,6 +314,7 @@ namespace FishNet.Object
             // FISHMMO EDIT: frame slots. The connection's slot for this object is freed.
             if (removed)
             {
+                ObserverPairs.Forget(connection); // FISHMMO EDIT: see ObserverPairs.
                 ObserverRemovals++; // FISHMMO EDIT: see ObserverRemovals.
                 FishNet.Component.Transforming.NetworkTransformFrames.ReleaseSlot(connection, ObjectId);
                 FishNet.Component.Transforming.NetworkTransformFrames.NoteObserverRemoved(connection, this); // FISHMMO EDIT: frame fan-out.

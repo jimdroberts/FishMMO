@@ -64,22 +64,22 @@ namespace FishMMO.Shared
 		/// Dictionary of all factions for this character, keyed by template ID.
 		/// Holds reputation/standing values for each faction.
 		/// </summary>
-		private Dictionary<int, Faction> factions = new Dictionary<int, Faction>();
+		private Dictionary<int, Faction> factions = new Dictionary<int, Faction>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>
 		/// Dictionary of allied factions (positive standing), keyed by template ID.
 		/// </summary>
-		private Dictionary<int, Faction> allied = new Dictionary<int, Faction>();
+		private Dictionary<int, Faction> allied = new Dictionary<int, Faction>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>
 		/// Dictionary of neutral factions (zero standing), keyed by template ID.
 		/// </summary>
-		private Dictionary<int, Faction> neutral = new Dictionary<int, Faction>();
+		private Dictionary<int, Faction> neutral = new Dictionary<int, Faction>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>
 		/// Dictionary of hostile factions (negative standing), keyed by template ID.
 		/// </summary>
-		private Dictionary<int, Faction> hostile = new Dictionary<int, Faction>();
+		private Dictionary<int, Faction> hostile = new Dictionary<int, Faction>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>
 		/// If true, this character is aggressive and will treat others as enemies regardless of faction standing.

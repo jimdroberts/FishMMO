@@ -59,8 +59,8 @@ namespace FishNet.Transporting.WebTransport.Server
 		/// All collection access is synchronized via <see cref="clientsLock"/>.
 		/// </summary>
 		private HashSet<int> clients = new HashSet<int>();
-		private Dictionary<int, ulong> idMapToNative = new Dictionary<int, ulong>();
-		private Dictionary<ulong, int> idMapFromNative = new Dictionary<ulong, int>();
+		private Dictionary<int, ulong> idMapToNative = new Dictionary<int, ulong>(FishNet.Connection.IntKeyEqualityComparer.Instance);
+		private Dictionary<ulong, int> idMapFromNative = new Dictionary<ulong, int>(FishNet.Connection.ULongKeyEqualityComparer.Instance);
 		/// <summary>
 		/// Address book: connectionId → remote address string.
 		/// Synchronized under <see cref="clientsLock"/>.
@@ -1047,7 +1047,7 @@ namespace FishNet.Transporting.WebTransport.Server
 		/// FishNet sends and <see cref="IterateOutgoing"/> both run there. Broadcasts (-1) count
 		/// against nobody.
 		/// </summary>
-		private readonly Dictionary<int, int> outgoingPerConnection = new Dictionary<int, int>();
+		private readonly Dictionary<int, int> outgoingPerConnection = new Dictionary<int, int>(FishNet.Connection.IntKeyEqualityComparer.Instance);
 
 		/// <summary>
 		/// Connections already being disconnected for outbound reasons (queue share exceeded or

@@ -71,7 +71,7 @@ namespace FishNet.Managing.Client
         /// <summary>
         /// All currently connected clients. This field only contains data while ServerManager.ShareIds is enabled.
         /// </summary>
-        public Dictionary<int, NetworkConnection> Clients = new();
+        public Dictionary<int, NetworkConnection> Clients = new(FishNet.Connection.IntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// NetworkManager for client.
         /// </summary>
@@ -214,7 +214,7 @@ namespace FishNet.Managing.Client
         /// passes <see cref="REMOTE_OWNER_SWEEP_MINIMUM"/> (then twice what survived), and all of them when the client stops.
         /// With ShareIds on, <see cref="Clients"/> is consulted first and adopts a cached entry when the server names it.
         /// </remarks>
-        private readonly Dictionary<int, NetworkConnection> _remoteOwners = new();
+        private readonly Dictionary<int, NetworkConnection> _remoteOwners = new(FishNet.Connection.IntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         private readonly HashSet<int> _remoteOwnersInUse = new();
         private readonly List<int> _remoteOwnersStale = new();
         private const int REMOTE_OWNER_SWEEP_MINIMUM = 256;

@@ -154,6 +154,9 @@ namespace FishNet.Observing
             _lastParentVisible = false;
             if (_nonTimedMet != null)
                 _nonTimedMet.Clear();
+            // FISHMMO EDIT: see NetworkObject.ObserverPairs.
+            if (_networkObject is not null)
+                _networkObject.ObserverPairs.Clear();
             UnregisterTimedConditions();
 
             if (_serverManager != null)
@@ -348,7 +351,13 @@ namespace FishNet.Observing
                 return ObserverStateChange.Unchanged;
             }
 
-            bool currentlyAdded = _networkObject.Observers.Contains(connection);
+            // FISHMMO EDIT: both sets' answers, remembered by the connection's slot; asked only when they may have changed.
+            if (!_networkObject.ObserverPairs.TryRead(connection, out bool currentlyAdded, out bool knownNonTimedMet))
+            {
+                currentlyAdded = _networkObject.Observers.Contains(connection);
+                knownNonTimedMet = _hasNormalConditions && _nonTimedMet.Contains(connection);
+                _networkObject.ObserverPairs.Remember(connection, currentlyAdded, knownNonTimedMet);
+            }
 
             //True if all conditions are met.
             bool allConditionsMet = true;
@@ -359,8 +368,10 @@ namespace FishNet.Observing
             if (notOwner)
             {
                 bool parentVisible = true;
-                if (_networkObject.CurrentParentNetworkBehaviour != null)
-                    parentVisible = _networkObject.CurrentParentNetworkBehaviour.NetworkObject.Observers.Contains(connection);
+                // FISHMMO EDIT: the getter already gives a plain null for no parent or a destroyed one.
+                NetworkBehaviour currentParent = _networkObject.CurrentParentNetworkBehaviour;
+                if (currentParent is not null)
+                    parentVisible = currentParent.NetworkObject.Observers.Contains(connection);
 
                 /* If parent is visible but was not previously
                  * then unset timedOnly to make sure all conditions
@@ -383,7 +394,7 @@ namespace FishNet.Observing
                     {
                         /* True if all conditions are timed or
                          * if connection has met non timed. */
-                        bool startNonTimedMet = !_hasNormalConditions || _nonTimedMet.Contains(connection);
+                        bool startNonTimedMet = !_hasNormalConditions || knownNonTimedMet; // FISHMMO EDIT: see above.
                         /* If a timed update an1d nonTimed
                          * have not been met then there's
                          * no reason to check timed. */
@@ -425,6 +436,7 @@ namespace FishNet.Observing
                             //If nonTimedMet changed.
                             if (startNonTimedMet != nonTimedMet)
                             {
+                                _networkObject.ObserverPairs.Forget(connection); // FISHMMO EDIT: see above.
                                 /* If the collection was iterated without breaks
                                  * then add to nontimed met. */
                                 if (nonTimedMet)
@@ -513,6 +525,8 @@ namespace FishNet.Observing
         internal void RemoteConnectionStopped(NetworkConnection conn)
         {
             _nonTimedMet.Remove(conn);
+            if (_networkObject is not null)
+                _networkObject.ObserverPairs.Forget(conn);
         }
 
         /// <summary>

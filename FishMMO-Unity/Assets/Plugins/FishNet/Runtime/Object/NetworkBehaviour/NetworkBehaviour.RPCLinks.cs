@@ -18,7 +18,7 @@ namespace FishNet.Object
         /// <summary>
         /// Link indexes for RPCs.
         /// </summary>
-        private Dictionary<uint, RpcLinkType> _rpcLinks = new();
+        private Dictionary<uint, RpcLinkType> _rpcLinks = new(FishNet.Connection.UIntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         #endregion
 
         #region Consts.

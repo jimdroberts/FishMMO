@@ -41,7 +41,7 @@ namespace FishNet.Managing.Server
         /// This is used primarily to track if client is sending messages for recently despawned objects.
         /// Objects are automatically removed after RECENTLY_DESPAWNED_DURATION seconds.
         /// </summary>
-        internal Dictionary<int, uint> RecentlyDespawnedIds = new();
+        internal Dictionary<int, uint> RecentlyDespawnedIds = new(FishNet.Connection.IntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         #endregion
 
         #region Private.

@@ -22,7 +22,7 @@ namespace FishNet.Managing.Client
         /// <summary>
         /// Handler for registered broadcasts.
         /// </summary>
-        private readonly Dictionary<ushort, BroadcastHandlerBase> _broadcastHandlers = new();
+        private readonly Dictionary<ushort, BroadcastHandlerBase> _broadcastHandlers = new(FishNet.Connection.UShortKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         #endregion
 
         /// <summary>

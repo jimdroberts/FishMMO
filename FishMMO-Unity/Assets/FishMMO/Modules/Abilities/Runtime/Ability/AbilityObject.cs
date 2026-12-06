@@ -1662,6 +1662,34 @@ namespace FishMMO.Shared
 		private void OnTick()
 		{
 			if (destroyed) return;
+			if (!isServer)
+			{
+				TickObject();
+				return;
+			}
+			long started = System.Diagnostics.Stopwatch.GetTimestamp();
+			try
+			{
+				TickObject();
+			}
+			finally
+			{
+				ServerObjectSteps++;
+				serverStepTimestamps += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+			}
+		}
+
+		/// <summary>Ability objects' server ticks since the process started, and the objects that made them (the simulate report).</summary>
+		public static long ServerObjectSteps { get; private set; }
+		/// <inheritdoc cref="ServerObjectSteps"/>
+		public static long ServerObjectsSpawned { get; private set; }
+		/// <summary>The main-thread time of <see cref="ServerObjectSteps"/>: movement, sweeps and the hits they resolved.</summary>
+		public static double ServerStepMilliseconds => serverStepTimestamps * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+		private static long serverStepTimestamps;
+
+		/// <summary><see cref="OnTick"/> for a live object.</summary>
+		private void TickObject()
+		{
 
 			// If both the ability reference and snapshot are gone, this object is truly orphaned.
 			if (Ability == null && Snapshot == null)
@@ -1912,12 +1940,18 @@ namespace FishMMO.Shared
 				// Only the characters near this step are moved (LagCompensationRegistry.RewindReach covers how far one can have come).
 				Vector3 sweepHalfExtents = AbilityPrefabColliderCache.ResolveShapeHalfExtents(sweepShape);
 				float sweepRadius = (to - from).magnitude * 0.5f + Mathf.Max(sweepHalfExtents.x, Mathf.Max(sweepHalfExtents.y, sweepHalfExtents.z));
-				using (LagCompensationRegistry.Rewind(scene, rewindTarget, Caster, (from + to) * 0.5f, sweepRadius))
+				// Per-bone, in the same rewound world, when the switch is on and the target has baked tracks (HitboxQuery).
+				float shapeRadius = Mathf.Max(sweepHalfExtents.x, Mathf.Max(sweepHalfExtents.y, sweepHalfExtents.z));
+				Vector3 sweepCenter = (from + to) * 0.5f;
+				// Against stand-ins where the characters were, moving nobody; the rewind is what it falls back on.
+				if (!AbilityObjectSweep.TrySweepRewound(scene, physicsScene, sweepShape, shapeTransform, from, to, mask, rewindTarget, Caster,
+					sweepCenter, sweepRadius, shapeRadius, sweepHits, out count))
 				{
-					count = AbilityObjectSweep.Sweep(physicsScene, sweepShape, shapeTransform, from, to, mask, sweepHits);
-					// Per-bone, in the same rewound world, when the switch is on and the target has baked tracks (HitboxQuery).
-					float shapeRadius = Mathf.Max(sweepHalfExtents.x, Mathf.Max(sweepHalfExtents.y, sweepHalfExtents.z));
-					count = AbilityObjectSweep.RefineByHitboxes(sweepHits, sweepShape, shapeTransform, from, to, shapeRadius, rewindTarget);
+					using (LagCompensationRegistry.Rewind(scene, rewindTarget, Caster, sweepCenter, sweepRadius))
+					{
+						count = AbilityObjectSweep.Sweep(physicsScene, sweepShape, shapeTransform, from, to, mask, sweepHits);
+						count = AbilityObjectSweep.RefineByHitboxes(sweepHits, sweepShape, shapeTransform, from, to, shapeRadius, rewindTarget);
+					}
 				}
 			}
 			else
@@ -3460,6 +3494,7 @@ namespace FishMMO.Shared
 			abilityObject.timeManager = timeManager;
 			abilityObject.tickDelta = (float)timeManager.TickDelta;
 			abilityObject.isServer = timeManager.NetworkManager.IsServerStarted;
+			if (abilityObject.isServer) ServerObjectsSpawned++;
 			timeManager.OnTick += abilityObject.OnTick;
 			abilityObject.InitializePresentation();
 		}
@@ -3622,6 +3657,7 @@ namespace FishMMO.Shared
 			abilityObject.ElapsedTicks = 0;
 			abilityObject.Snapshot = source.Snapshot;
 			abilityObject.isServer = source.isServer;
+			if (abilityObject.isServer) ServerObjectsSpawned++;
 			// Snapshot is lazily initialized — children share the parent's lifecycle
 			// and don't need their own eagerly-created snapshot.
 

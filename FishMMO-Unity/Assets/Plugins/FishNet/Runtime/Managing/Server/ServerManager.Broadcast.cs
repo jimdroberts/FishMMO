@@ -25,7 +25,7 @@ namespace FishNet.Managing.Server
         /// <summary>
         /// Handler for registered broadcasts.
         /// </summary>
-        private readonly Dictionary<ushort, BroadcastHandlerBase> _broadcastHandlers = new();
+        private readonly Dictionary<ushort, BroadcastHandlerBase> _broadcastHandlers = new(FishNet.Connection.UShortKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// Connections which can be broadcasted to after having excluded removed.
         /// </summary>

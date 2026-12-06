@@ -109,7 +109,7 @@ namespace FishMMO.Shared
 	/// <summary>Every enabled <see cref="BuffVolume"/>, by scene.</summary>
 	public static class BuffVolumeRegistry
 	{
-		private static readonly Dictionary<SceneHandle, List<BuffVolume>> byScene = new Dictionary<SceneHandle, List<BuffVolume>>();
+		private static readonly Dictionary<SceneHandle, List<BuffVolume>> byScene = new Dictionary<SceneHandle, List<BuffVolume>>(FishMMO.Core.KeyComparers.For<SceneHandle>());
 		private static readonly List<BuffVolume> empty = new List<BuffVolume>();
 
 		public static void Add(SceneHandle sceneHandle, BuffVolume volume)

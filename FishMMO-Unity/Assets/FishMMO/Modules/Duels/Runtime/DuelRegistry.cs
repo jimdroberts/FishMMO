@@ -22,7 +22,7 @@ namespace FishMMO.Shared
 			public bool Live;
 		}
 
-		private static readonly Dictionary<long, Entry> byCharacter = new Dictionary<long, Entry>();
+		private static readonly Dictionary<long, Entry> byCharacter = new Dictionary<long, Entry>(FishMMO.Core.KeyComparers.Long);
 
 		/// <summary>
 		/// A duellist's blow left the other on their last point of health (the harm rule spared it): winner, loser. Raised

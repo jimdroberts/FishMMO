@@ -29,7 +29,7 @@ namespace FishNet.Managing.Object
         /// NetworkObjects which are currently active.
         /// </summary>
         public IReadOnlyDictionary<int, NetworkObject> Spawned => _spawned;
-        private Dictionary<int, NetworkObject> _spawned = new();
+        private Dictionary<int, NetworkObject> _spawned = new(FishNet.Connection.IntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// Invoked when an object is added to Spawned.
         /// </summary>
@@ -71,7 +71,7 @@ namespace FishNet.Managing.Object
         /// Objects in currently loaded scenes. These objects can be active or inactive.
         /// Key is the objectId while value is the object. Key is not the same as NetworkObject.ObjectId.
         /// </summary>
-        protected Dictionary<ulong, NetworkObject> SceneObjects_Internal = new();
+        protected Dictionary<ulong, NetworkObject> SceneObjects_Internal = new(FishNet.Connection.ULongKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// Objects in currently loaded scenes. These objects can be active or inactive.
         /// Key is the objectId while value is the object. Key is not the same as NetworkObject.ObjectId.

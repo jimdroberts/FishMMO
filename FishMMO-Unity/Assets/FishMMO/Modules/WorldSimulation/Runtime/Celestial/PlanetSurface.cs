@@ -377,7 +377,7 @@ namespace FishMMO.Shared.Celestial
 			public float Range => Mathf.Max(1e-4f, Highest - Lowest);
 		}
 
-		private static readonly Dictionary<long, PlanetProfile> profiles = new Dictionary<long, PlanetProfile>();
+		private static readonly Dictionary<long, PlanetProfile> profiles = new Dictionary<long, PlanetProfile>(FishMMO.Core.KeyComparers.Long);
 
 		/// <summary>
 		/// A world's sea level and the range its ground occupies, from one sweep of the sphere.

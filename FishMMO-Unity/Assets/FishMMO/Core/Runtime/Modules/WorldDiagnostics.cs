@@ -11,7 +11,7 @@ namespace FishMMO.Core
 	/// </summary>
 	public sealed class SystemTimings : ISystemProfiler
 	{
-		private readonly Dictionary<GameSystem, Timing> timings = new Dictionary<GameSystem, Timing>();
+		private readonly Dictionary<GameSystem, Timing> timings = new Dictionary<GameSystem, Timing>(FishMMO.Core.KeyComparers.For<GameSystem>());
 		private readonly Stopwatch clock = Stopwatch.StartNew();
 
 		/// <summary>A profiler told after this one begins and before it ends.</summary>

@@ -42,6 +42,18 @@ namespace FishNet.Observing
         }
 
         /// <summary>
+        /// Compares scenes as their own equality does. Passed in so the dictionary keeps it (see KeyEqualityComparers).
+        /// </summary>
+        private sealed class SceneComparer : IEqualityComparer<TScene>
+        {
+            public static readonly SceneComparer Instance = new();
+
+            public bool Equals(TScene x, TScene y) => x.Equals(y);
+
+            public int GetHashCode(TScene obj) => obj.GetHashCode();
+        }
+
+        /// <summary>
         /// Connections in one scene, and where each sits in the list.
         /// </summary>
         private sealed class Bucket
@@ -58,7 +70,7 @@ namespace FishNet.Observing
         /// <summary>
         /// Connections per scene. A scene with no connections has no entry.
         /// </summary>
-        private readonly Dictionary<TScene, Bucket> _buckets = new();
+        private readonly Dictionary<TScene, Bucket> _buckets = new(SceneComparer.Instance);
         /// <summary>
         /// Scenes per connection. A connection in no scene has no entry.
         /// </summary>
@@ -71,6 +83,17 @@ namespace FishNet.Observing
         /// Emptied per-connection scene lists, kept for reuse.
         /// </summary>
         private readonly Stack<List<TScene>> _sceneListPool = new();
+
+        /// <summary>
+        /// Moves on whenever a connection is listed under a scene or taken off one. Never 0.
+        /// </summary>
+        public uint Version { get; private set; } = 1;
+
+        private void NoteChanged()
+        {
+            if (++Version == 0)
+                Version = 1;
+        }
 
         /// <summary>
         /// Number of scenes with at least one connection.
@@ -110,6 +133,7 @@ namespace FishNet.Observing
             }
 
             scenes.Add(scene);
+            NoteChanged();
             return true;
         }
 
@@ -166,6 +190,7 @@ namespace FishNet.Observing
         /// </summary>
         public void Clear()
         {
+            NoteChanged();
             foreach (Bucket bucket in _buckets.Values)
             {
                 bucket.Connections.Clear();
@@ -242,6 +267,7 @@ namespace FishNet.Observing
                 bucket.Positions[moved] = position;
             }
 
+            NoteChanged();
             connections.RemoveAt(last);
             bucket.Positions.Remove(connection);
 

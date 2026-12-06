@@ -19,7 +19,8 @@ namespace FishMMO.Shared
 	/// than a world one.
 	/// </para>
 	/// <para>
-	/// The motion is worked out in <c>Update</c> on both peers rather than replicated per-frame. Only
+	/// The motion is worked out every frame on both peers (<see cref="StepFrame"/>, only while something is under way:
+	/// <see cref="SwitchMoverFrames"/>) rather than replicated per-frame. Only
 	/// the switch's state crosses the wire — once, when it changes — with the server tick the change
 	/// began at and how far along the travel it stood then (<see cref="ITimedSwitchTarget"/>). Every
 	/// peer evaluates the same pose from FishNet's synchronised tick, so the door stands in the same
@@ -33,7 +34,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// A door placed in a world scene parks with its object while no player is near (<see cref="IParkableSceneBehaviour"/>),
-	/// which stops this <c>Update</c> and its <see cref="TickPoser"/> pose for as long as nobody can see it. Only at rest:
+	/// which stops its frame steps and its <see cref="TickPoser"/> pose for as long as nobody can see it. Only at rest:
 	/// mid-swing, or before the server has made its resting pose solid, it stays (<see cref="IsAtRest"/>). Its state stays
 	/// in these fields while it is parked; the switch carries the copy in the parked row.
 	/// </para>
@@ -123,6 +124,21 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		public event Action<ITimedSwitchTarget> SolidDecided;
 
+		/// <summary>This mover's place on the list of movers stepped each frame; -1 while it rests (<see cref="SwitchMoverFrames"/>).</summary>
+		internal int FrameSlot = -1;
+
+		/// <summary>Whether the component is enabled: only then may it join the frame list.</summary>
+		private bool listed;
+
+		/// <summary>Has the next frame step this mover; it leaves the list again once it is at rest.</summary>
+		private void WakeFrames()
+		{
+			if (listed)
+			{
+				SwitchMoverFrames.Wake(this);
+			}
+		}
+
 		private void Awake()
 		{
 			if (movedTransform == null)
@@ -171,7 +187,7 @@ namespace FishMMO.Shared
 		{
 			IsActivated = activated;
 
-			// Travel is set to the destination as well as the state, so Update finds nothing left
+			// Travel is set to the destination as well as the state, so the next frame finds nothing left
 			// to move and the pose is written once, here. Tick 0: a change long settled.
 			travel = activated ? 1.0f : 0.0f;
 			changeTick = 0u;
@@ -179,6 +195,7 @@ namespace FishMMO.Shared
 			solidTick = SolidSettled;
 			ApplyPose();
 			ApplySolid(!activated || solidWhenOpenToo);
+			WakeFrames();
 		}
 
 		/// <inheritdoc />
@@ -194,7 +211,8 @@ namespace FishMMO.Shared
 			changeTick = tick;
 			changeTravel = Mathf.Clamp01(fromTravel);
 			solidTick = solidFrom;
-			Update();
+			StepFrame();
+			WakeFrames();
 		}
 
 		/// <inheritdoc />
@@ -315,6 +333,7 @@ namespace FishMMO.Shared
 			if (timeManager == null)
 			{
 				IsActivated = activated;
+				WakeFrames();
 				return;
 			}
 			uint now = timeManager.Tick;
@@ -323,15 +342,16 @@ namespace FishMMO.Shared
 			changeTick = now;
 			IsActivated = activated;
 			// Not solid from the tick it starts to move (the server's controller sees it at once), nor at rest until the
-			// server finds its resting place clear (Update).
+			// server finds its resting place clear (StepFrame).
 			solidTick = 0u;
 			ApplySolid(false);
+			WakeFrames();
 		}
 
 		/// <summary>
 		/// The tick everything here is timed by, or null without a NetworkManager (an editor scene played on
 		/// its own). Asked of the instances first: InstanceFinder logs "NetworkManager not found" every time
-		/// it finds none, and this is asked every frame by every mover.
+		/// it finds none, and this is asked every frame by every moving one.
 		/// </summary>
 		private static TimeManager SharedTimeManager()
 		{
@@ -351,11 +371,16 @@ namespace FishMMO.Shared
 			return Mathf.MoveTowards(changeTravel, target, (float)(elapsed / travelSeconds));
 		}
 
-		private void Update()
+		/// <summary>
+		/// One frame: draws the pose of the shared tick and, on the server, decides when a resting pose turns solid.
+		/// </summary>
+		/// <returns>True when the mover is at rest: no later frame changes anything until something wakes it.</returns>
+		internal bool StepFrame()
 		{
 			float target = IsActivated ? 1.0f : 0.0f;
 			TimeManager timeManager = SharedTimeManager();
 			float next;
+			bool atRest;
 			if (timeManager != null)
 			{
 				next = TravelAt(timeManager.Tick + timeManager.GetTickPercentAsDouble(), timeManager.TickDelta);
@@ -380,28 +405,30 @@ namespace FishMMO.Shared
 				/* The solid state is NOT applied here any more: a frame's idea of the tick is not the tick a character is
 				 * simulated at (an owner predicts ahead of it, and replays earlier ones). TickPoser applies it before every
 				 * live and replayed tick, at the server tick that tick runs at, as the ships are posed. */
-				TickPoser.Ensure();
+				atRest = IsAtRest(IsActivated, settled, solidWhenOpenToo, solidTick);
 			}
 			else if (travelSeconds <= 0.0f)
 			{
 				next = target;
+				atRest = true;
 			}
 			else
 			{
 				// Offline (an editor preview): no tick to share, so its own frame time.
 				next = Mathf.MoveTowards(travel, target, Time.deltaTime / travelSeconds);
+				atRest = next == target;
 			}
 			if (timeManager == null)
 			{
 				ApplySolid((!IsActivated && next <= 0.0f) || (solidWhenOpenToo && IsActivated && next >= 1.0f));
 			}
 
-			if (Mathf.Approximately(next, travel))
+			if (!Mathf.Approximately(next, travel))
 			{
-				return;
+				travel = next;
+				ApplyPose();
 			}
-			travel = next;
-			ApplyPose();
+			return atRest;
 		}
 
 		private bool solid = true;
@@ -445,6 +472,8 @@ namespace FishMMO.Shared
 					travel = rest;
 					ApplyPose();
 					changed = true;
+					// A replay of earlier ticks draws the pose of those ticks: the next frame puts the present one back.
+					WakeFrames();
 				}
 			}
 			return changed;
@@ -453,11 +482,15 @@ namespace FishMMO.Shared
 		private void OnEnable()
 		{
 			TickPoser.Add(this);
+			listed = true;
+			WakeFrames();
 		}
 
 		private void OnDisable()
 		{
 			TickPoser.Remove(this);
+			listed = false;
+			SwitchMoverFrames.Sleep(this);
 		}
 
 		/// <summary>Makes the <see cref="solidWhenClosed"/> colliders block, or turns them into triggers; only when it changes.</summary>

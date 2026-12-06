@@ -97,7 +97,7 @@ namespace FishNet.Connection
         /// </summary>
         internal void UpdateHashGridPositions(bool force)
         {
-            if (_hashGrid == null)
+            if (_hashGrid is null || _hashGrid == null) // FISHMMO EDIT: a plain null first (no grid in use), per pair.
                 return;
 
             float unscaledTime = Time.unscaledTime;

@@ -78,6 +78,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public Vector3 Target;
 			public double RetargetAt;
 			public SimulationRun Run;
+			/// <summary>The scene copy it stands in.</summary>
+			public SceneHandle Scene;
+			/// <summary>A fighter's attacks (connected combat); empty for a walker.</summary>
+			public readonly List<Ability> Attacks = new List<Ability>();
+			public int NextAttack;
+			public double NextCastAt;
+			/// <summary>Who it is casting at, and until when it stands and aims.</summary>
+			public ConnectedSimulatedPlayer Opponent;
+			public double AimUntil;
 		}
 
 		private readonly List<ConnectedSimulatedPlayer> connectedPlayers = new List<ConnectedSimulatedPlayer>();
@@ -308,7 +317,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					Radius = settings.Radius,
 					Target = position,
 					Run = run,
+					Scene = scene.handle,
 				};
+				if (settings.Activity == SimulatedActivity.Combat)
+				{
+					ArmConnectedFighter(player, MonotonicClock.NowSeconds);
+				}
 				connectedPlayers.Add(player);
 				simulatedPlayers.Add(instance);
 				run?.Spawned.Add(instance);
@@ -369,6 +383,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					ViewOffsetTicks = HarnessViewOffsetTicks,
 					AimDirection = AimDirectionCompression.Quantize(aim),
 				};
+				AddFightInput(player, position, now, ref data);
 				player.Input.Enqueue(data, inputTick);
 				player.Connection.LocalTick.Update(timeManager, inputTick, EstimatedTick.OldTickOption.Discard);
 				player.Connection.PacketTick.Update(timeManager, inputTick, EstimatedTick.OldTickOption.SetLastRemoteTick);

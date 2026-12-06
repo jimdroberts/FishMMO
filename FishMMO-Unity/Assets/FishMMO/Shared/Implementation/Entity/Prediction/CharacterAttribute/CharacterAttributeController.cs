@@ -1006,6 +1006,7 @@ namespace FishMMO.Shared
 			 * changed value can be suppressed as "unchanged". ObservedResourcePushScheduler.Reset
 			 * existed for exactly this and was called from nowhere. */
 			resourcePushScheduler.Reset();
+			NoteObservedResourcesMoved();
 			/* The edge detector the scheduler's interval is chosen by. Left behind, a pooled object's
 			 * next occupant inherits the previous character's combat state as the baseline for the
 			 * out-of-combat-to-in-combat transition: a character that died in combat and whose shell
@@ -1905,6 +1906,7 @@ namespace FishMMO.Shared
 		/// <remarks>Called by the resource on every write to its value (<see cref="CharacterResourceAttribute"/>), on the main thread.</remarks>
 		internal void MirrorVitalValue(byte pools, float value)
 		{
+			NoteObservedResourcesMoved();
 			ref CharacterVitals vitals = ref Vitals;
 			if ((pools & VitalHealthBit) != 0)
 			{
@@ -2149,6 +2151,7 @@ namespace FishMMO.Shared
 			BindVital(vitalHealth, VitalHealthBit);
 			BindVital(vitalMana, VitalManaBit);
 			BindVital(vitalStamina, VitalStaminaBit);
+			NoteObservedResourcesMoved();
 			MirrorVitals(ref Vitals);
 		}
 
@@ -3387,6 +3390,12 @@ namespace FishMMO.Shared
 
 			uint tick = base.TimeManager.LocalTick;
 			ScanResourceInterest(tick);
+			if (!ObservedResourcesMayPush(tick))
+			{
+				// The state is the one last evaluated, which owed nothing: evaluating it again would answer the same.
+				return;
+			}
+			observedResourcesMoved = false;
 
 			CharacterAttributeResourceState state = GetObservedResourceState();
 
@@ -3868,6 +3877,7 @@ namespace FishMMO.Shared
 			}
 			CharacterAttributeResourceState state = GetObservedResourceState();
 			resourcePushScheduler.Adopt(state);
+			NoteObservedResourcesMoved();
 			lastSentObservedResources = ObservedResourcesMessage(state, observedResourceSequence, base.NetworkObject.ObjectId);
 			hasSentObservedResources = true;
 			observedResourceMaximaResends = 0;
@@ -4062,8 +4072,14 @@ namespace FishMMO.Shared
 			/* Observers receive resources through their own rate-limited RPC rather than through
 			 * a reconcile, because the reconcile never reaches them with state forwarding off (and an
 			 * NPC builds none). Once per tick, server only, outside the step. */
+			if (ObservedPushesQuiet())
+			{
+				return;
+			}
+			CheckStageSleepInputs();
 			MaybePushObservedResources();
 			MaybePushObservedAttributes();
+			NoteObservedPushesRun();
 		}
 
 		/// <summary>

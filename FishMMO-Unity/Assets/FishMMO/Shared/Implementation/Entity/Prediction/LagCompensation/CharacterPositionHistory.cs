@@ -219,6 +219,8 @@ namespace FishMMO.Shared
 			hitboxes?.Release();
 			hitboxBindTried = false;
 			recordedGrid = null;
+			soleCapsule = null;
+			soleCapsuleKnown = false;
 
 			base.OnStopServer();
 		}
@@ -682,6 +684,59 @@ namespace FishMMO.Shared
 			}
 			transform.SetPositionAndRotation(restorePosition, restoreRotation);
 			isRewound = false;
+		}
+
+		/// <summary>The box round every position held. False when none is.</summary>
+		/// <remarks>Every pose this history resolves lies in it: one of the positions held, or a point between two of them.</remarks>
+		internal bool TryGetRecordedBox(out Vector3 min, out Vector3 max)
+		{
+			min = max = default;
+			if (buffer == null || count == 0)
+			{
+				return false;
+			}
+			for (int i = 0; i < count; i++)
+			{
+				Vector3 p = buffer[(writeIndex - 1 - i + buffer.Length) % buffer.Length].Position;
+				min = i == 0 ? p : Vector3.Min(min, p);
+				max = i == 0 ? p : Vector3.Max(max, p);
+			}
+			return true;
+		}
+
+		private static readonly System.Collections.Generic.List<Collider> colliderBuffer = new System.Collections.Generic.List<Collider>();
+		private CapsuleCollider soleCapsule;
+		private bool soleCapsuleKnown;
+
+		/// <summary>
+		/// The character's body when it is one capsule on its root, as every character is built; null (a true null) when it
+		/// is anything else. Found once per life.
+		/// </summary>
+		internal CapsuleCollider SoleCapsule
+		{
+			get
+			{
+				if (!soleCapsuleKnown)
+				{
+					GetComponentsInChildren(true, colliderBuffer);
+					soleCapsule = colliderBuffer.Count == 1 && colliderBuffer[0] is CapsuleCollider capsule && capsule.gameObject == gameObject ? capsule : null;
+					colliderBuffer.Clear();
+					soleCapsuleKnown = true;
+				}
+				return soleCapsule;
+			}
+		}
+
+		/// <summary>How far the body reaches from the character's position, however it is turned; no limit for one that is not a single capsule.</summary>
+		internal float BodyReach()
+		{
+			CapsuleCollider capsule = SoleCapsule;
+			if (capsule == null)
+			{
+				return float.PositiveInfinity;
+			}
+			RewoundBodies.CapsuleInWorld(capsule, transform.lossyScale, out Vector3 center, out float radius, out float height);
+			return center.magnitude + Mathf.Max(radius, height * 0.5f);
 		}
 
 		/// <summary>Number of ticks currently held, for diagnostics and tests.</summary>

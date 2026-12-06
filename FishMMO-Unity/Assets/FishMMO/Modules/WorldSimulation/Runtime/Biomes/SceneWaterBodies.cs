@@ -45,7 +45,7 @@ namespace FishMMO.Shared.Biomes
 			public bool Jet;
 		}
 
-		private readonly Dictionary<long, List<Segment>> index = new Dictionary<long, List<Segment>>();
+		private readonly Dictionary<long, List<Segment>> index = new Dictionary<long, List<Segment>>(FishMMO.Core.KeyComparers.Long);
 		private bool built;
 
 		public float Level => float.NegativeInfinity;

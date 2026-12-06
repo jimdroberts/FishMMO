@@ -24,7 +24,7 @@ namespace FishMMO.Shared
 		[Tooltip("The area. Left empty, the first collider on this GameObject.")]
 		public Collider Area;
 
-		private static readonly Dictionary<SceneHandle, List<NoTravelZone>> zonesByScene = new Dictionary<SceneHandle, List<NoTravelZone>>();
+		private static readonly Dictionary<SceneHandle, List<NoTravelZone>> zonesByScene = new Dictionary<SceneHandle, List<NoTravelZone>>(FishMMO.Core.KeyComparers.For<SceneHandle>());
 
 		private SceneHandle registeredScene;
 		private bool registered;

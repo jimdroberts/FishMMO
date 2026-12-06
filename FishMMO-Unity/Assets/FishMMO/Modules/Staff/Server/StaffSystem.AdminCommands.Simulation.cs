@@ -82,7 +82,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public int Copies = 1;
 
 			public string Describe() =>
-				$"{(Connected ? "connected players, walking" : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}";
+				$"{(Connected ? (Activity == SimulatedActivity.Combat ? "connected players, walking and casting at each other" : "connected players, walking") : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}";
 		}
 
 		/// <summary>One simulated player the upkeep looks after: its team, its chatter, its replacement when it falls.</summary>
@@ -161,6 +161,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public long ReconcilesAtStart, QuietAtStart, BuildsSkippedAtStart, PlayerTicksAtStart, IdleTicksAtStart;
 			/// <summary>The character motor's query counters at the start (KinematicCharacterMotor.Stat*): steps, overlaps, sweeps, ground sweeps, raycasts, other.</summary>
 			public long[] MotorStatsAtStart;
+			/// <summary>Batched player steps, the calls to each controller, and how the attribute steps ended, at the start (<see cref="ControllerStats"/>).</summary>
+			public long[] ControllerStatsAtStart;
+			/// <summary>Casts and ability objects at the start (<see cref="FightStats"/>).</summary>
+			public long[] FightStatsAtStart;
 			/// <summary>Hit claims granted and refused, and casts held or cancelled for missing input, when the window opened.</summary>
 			public long HitClaimsGrantedAtStart, HitClaimsRefusedAtStart, HitClaimsAgreedAtStart, TickGuardRefusedAtStart, BlankCastTicksAtStart, BlankCastCancelsAtStart;
 			/// <summary>Main-thread time per tick phase when the window opened (TickPhaseClock running totals).</summary>
@@ -366,9 +370,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Reply(character, problem);
 				return;
 			}
-			if (settings.Connected && (settings.Activity != SimulatedActivity.Walk || settings.Chat || settings.Wake))
+			if (settings.Connected && (settings.Chat || settings.Wake))
 			{
-				Reply(character, "Connected players only walk: no combat, chat or wake with connected.");
+				Reply(character, "Connected players walk or fight: no chat or wake with connected.");
 				return;
 			}
 			if (settings.Copies > 1 && !settings.Connected)
@@ -413,6 +417,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (!measureOnly && settings.Connected)
 			{
 				string harnessProblem = PrepareConnectedHarness(networkManager);
+				if (harnessProblem == null && settings.Activity == SimulatedActivity.Combat)
+				{
+					harnessProblem = PrepareConnectedFight(networkManager);
+				}
 				if (harnessProblem != null)
 				{
 					Reply(character, harnessProblem);
@@ -708,6 +716,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				run.QuietAtStart = CharacterPredictionController.QuietReconcilesSkipped;
 				run.BuildsSkippedAtStart = CharacterPredictionController.ReconcileBuildsSkipped;
 				run.MotorStatsAtStart = MotorStats();
+				run.ControllerStatsAtStart = ControllerStats();
+				run.FightStatsAtStart = FightStats();
 				run.HitClaimsGrantedAtStart = AbilityController.HitClaimsGranted;
 				run.HitClaimsAgreedAtStart = AbilityController.HitClaimsAgreed;
 				run.TickGuardRefusedAtStart = FishNet.Object.Prediction.ReplicateTickGuard.Refused;
@@ -970,6 +980,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					$"players on the idle send interval {(playerTicks > 0 ? 100.0 * idleTicks / playerTicks : 0):0}% of the time.",
 				$"Idle players' reconciles that changed anyway, by what changed: {DescribeQuietMisses(run.QuietMissAtStart)}.",
 				DescribeMotorQueries(run.MotorStatsAtStart),
+				DescribeControllerSleep(run.ControllerStatsAtStart),
+				DescribeFight(run.FightStatsAtStart, seconds),
 				KinematicCharacterController.MotorQueryShadow.Describe() ?? "Batch shadow: off (SceneServer.cfg MotorQueryShadowEveryTicks).",
 				// Granted = a hit the owner saw that the server's own rewound sweep had not made; refused = outside what it could have seen.
 				$"Hit claims: {claimsAgreed} agreed (the server had made the hit), {claimsGranted} granted, {claimsRefused} refused; inputs refused by the tick guard {tickGuardRefused}; casts held for late input on {blankCastTicks} tick(s), {blankCastCancels} cancelled for input that never came.",
@@ -998,6 +1010,51 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					Reply(admin, line.Length <= ChatBroadcast.MaxTextLength ? line : line.Substring(0, ChatBroadcast.MaxTextLength));
 				}
 			}
+		}
+
+		/// <summary>The batched player steps so far, then the calls to each controller, then the attribute steps by outcome.</summary>
+		private static long[] ControllerStats()
+		{
+			long[] calls = CharacterPredictionController.BatchedCalls;
+			long[] outcomes = CharacterAttributeController.StageSleepOutcomes;
+			var stats = new long[1 + calls.Length + outcomes.Length];
+			stats[0] = CharacterPredictionController.BatchedSteps;
+			calls.CopyTo(stats, 1);
+			outcomes.CopyTo(stats, 1 + calls.Length);
+			return stats;
+		}
+
+		/// <summary>How often each controller after the motor was called on a batched player step (a sleeping one is not), and what kept the attributes awake.</summary>
+		private static string DescribeControllerSleep(long[] atStart)
+		{
+			long[] now = ControllerStats();
+			long steps = atStart != null ? now[0] - atStart[0] : 0;
+			if (steps <= 0)
+			{
+				return "Controllers after the motor: no batched steps.";
+			}
+			var text = new System.Text.StringBuilder($"Controllers called per batched step ({steps} steps):");
+			IReadOnlyList<IPredictableController> controllers = CharacterPredictionController.BatchedControllers;
+			int calls = CharacterPredictionController.BatchedCalls.Length;
+			for (int i = 0; i < controllers.Count && i < calls; i++)
+			{
+				long called = now[1 + i] - atStart[1 + i];
+				if (called > 0)
+				{
+					text.Append($" {controllers[i].GetType().Name} {(double)called / steps:0.000};");
+				}
+			}
+			text.Append(" attribute steps ended:");
+			for (int i = 0; i < (int)CharacterAttributeController.StageSleepOutcome.Count; i++)
+			{
+				long count = now[1 + calls + i] - atStart[1 + calls + i];
+				if (count > 0)
+				{
+					text.Append($" {(CharacterAttributeController.StageSleepOutcome)i} {count};");
+				}
+			}
+			text[text.Length - 1] = '.';
+			return text.ToString();
 		}
 
 		/// <summary>The character motor's query counters, in the order the report reads them.</summary>

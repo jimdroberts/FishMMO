@@ -257,17 +257,6 @@ namespace FishMMO.Shared
 		// The water at the character this tick: sampled before the motor moves, from the synced clock.
 		private WaterSample water = WaterSample.Dry;
 
-		/// <summary>The water came or went (or became lava) in a step since <see cref="TakeWaterChanged"/> was last asked.</summary>
-		private bool waterChanged;
-
-		/// <summary>True once per change of the water at the character (in or out of it, or another body): main thread.</summary>
-		public bool TakeWaterChanged()
-		{
-			bool changed = waterChanged;
-			waterChanged = false;
-			return changed;
-		}
-
 		/// <summary>
 		/// The synced server tick the water is read at (the tide moves the sea): set by the replicate before each motor
 		/// update. Never the replicate's own tick, which is the owner's unsynchronised counter.
@@ -528,6 +517,9 @@ namespace FishMMO.Shared
 
 		/// <summary>How far under the surface the top of the character's head is, metres; negative while it is out of the water.</summary>
 		public float HeadDepth => water.Present ? water.Surface - (Motor.TransientPosition.y + Motor.ColliderHeight) : float.NegativeInfinity;
+
+		/// <summary>The water over the character reaches it as breath and burning count it (<see cref="BreathRules.WaterReaches"/>).</summary>
+		public bool WaterReachesBreath => water.Present && BreathRules.WaterReaches(water, Motor.TransientPosition.y, HeadDepth);
 
 		/// <summary>
 		/// Position of the virtual camera used for input-relative movement calculations.
@@ -1189,14 +1181,7 @@ namespace FishMMO.Shared
 			Vector3 feet = Motor.TransientPosition;
 			// The water the feet stand in or over, not the highest over the place: a lava tube's river on the level over a cave's
 			// stream is another place's.
-			bool wasPresent = water.Present;
-			WaterBody wasBody = water.Body;
 			water = WaterQuery.Sample(StepScene, feet.x, feet.y, feet.z, WaterTick);
-			if (water.Present != wasPresent || (water.Present && water.Body != wasBody))
-			{
-				// Told on the main thread after the step (KCCPlayer.AfterMotorStep): this step may run on a worker.
-				waterChanged = true;
-			}
 			float submersion = water.Present ? (water.Surface - feet.y) / Mathf.Max(0.1f, FullCapsuleHeight) : 0f;
 			if (!isSwimming)
 			{

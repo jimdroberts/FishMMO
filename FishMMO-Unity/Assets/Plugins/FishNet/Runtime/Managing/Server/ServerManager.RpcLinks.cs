@@ -12,7 +12,7 @@ namespace FishNet.Managing.Server
         /// <summary>
         /// Current RPCLinks.
         /// </summary>
-        internal Dictionary<ushort, RpcLink> RpcLinks = new();
+        internal Dictionary<ushort, RpcLink> RpcLinks = new(FishNet.Connection.UShortKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         /// <summary>
         /// RPCLink indexes which can be used.
         /// </summary>
@@ -22,7 +22,7 @@ namespace FishNet.Managing.Server
         /// diagnostic naming outbound messages can resolve a linked RPC in one lookup instead of reading every spawned
         /// behaviour's links by reflection (which took 16-48 ms a rebuild on a busy scene server).
         /// </summary>
-        private Dictionary<ushort, (NetworkBehaviour Owner, PacketId RpcPacketId)> _rpcLinkOwners = new();
+        private Dictionary<ushort, (NetworkBehaviour Owner, PacketId RpcPacketId)> _rpcLinkOwners = new(FishNet.Connection.UShortKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
         #endregion
 
         /// <summary>

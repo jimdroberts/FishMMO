@@ -304,7 +304,7 @@ namespace FishMMO.Core
 			return (EventStream<T>)stream;
 		}
 
-		private readonly Dictionary<Type, object> resources = new Dictionary<Type, object>();
+		private readonly Dictionary<Type, object> resources = new Dictionary<Type, object>(FishMMO.Core.KeyComparers.For<Type>());
 
 		/// <summary>
 		/// The world's single <typeparamref name="T"/>, created on first use: state that belongs to the whole

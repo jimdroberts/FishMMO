@@ -51,12 +51,12 @@ namespace FishMMO.Shared
 		public bool VerboseLogging;
 
 		/// <summary>Buff template IDs this controller currently has on, and the volume each came from.</summary>
-		private readonly Dictionary<int, BuffVolume> applied = new Dictionary<int, BuffVolume>();
+		private readonly Dictionary<int, BuffVolume> applied = new Dictionary<int, BuffVolume>(FishMMO.Core.KeyComparers.Int);
 		/// <summary>Scratch for <see cref="OnReconcile"/>: credits to drop. Null until first needed.</summary>
 		private List<int> reconcileDropped;
 
 		/// <summary>Rebuilt each tick. A field so the per-tick pass does not allocate.</summary>
-		private readonly Dictionary<int, BuffVolume> wanted = new Dictionary<int, BuffVolume>();
+		private readonly Dictionary<int, BuffVolume> wanted = new Dictionary<int, BuffVolume>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>Buffs to drop this tick, collected before removing so the dictionary is not mutated mid-walk.</summary>
 		private readonly List<int> departed = new List<int>();
@@ -200,6 +200,9 @@ namespace FishMMO.Shared
 		public void OnServerTick()
 		{
 		}
+
+		/// <inheritdoc/>
+		public bool RunsServerTick => false;
 
 		/// <inheritdoc />
 		public void OnReconcile(CharacterReconcileData rd, Channel channel)
