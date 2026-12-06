@@ -75,6 +75,16 @@ namespace FishMMO.Shared
 		/// <summary>Motors per job batch handed to a worker.</summary>
 		public static int JobBatchSize = 4;
 
+		/// <summary>
+		/// Main-thread work run while the job workers step a parallel pass, instead of waiting on them (the server: FishNet's
+		/// timed observer pass). It must not touch what a step reads or writes: the steps' characters' motor state, and the
+		/// collision worlds. Transforms are safe: a step writes its pose back only when it finishes, on the main thread.
+		/// </summary>
+		public static Action WhileStepping;
+
+		/// <summary><see cref="WhileStepping"/> calls that threw (the pass still completes).</summary>
+		public static long WhileSteppingFaults;
+
 		/// <summary>The motors of this tick's parallel pass, read by <see cref="StepJob"/> (a managed job: it holds no references itself).</summary>
 		private static IDeferredMotorStep[] parallel = new IDeferredMotorStep[256];
 		public static double Milliseconds;
@@ -188,7 +198,22 @@ namespace FishMMO.Shared
 			}
 			if (jobs > 0)
 			{
-				new StepJob().Schedule(jobs, Math.Max(1, JobBatchSize)).Complete();
+				JobHandle handle = new StepJob().Schedule(jobs, Math.Max(1, JobBatchSize));
+				Action whileStepping = WhileStepping;
+				if (whileStepping != null)
+				{
+					JobHandle.ScheduleBatchedJobs();
+					try
+					{
+						whileStepping();
+					}
+					catch (Exception ex)
+					{
+						Interlocked.Increment(ref WhileSteppingFaults);
+						UnityEngine.Debug.LogException(ex);
+					}
+				}
+				handle.Complete();
 				ParallelSteps += jobs;
 			}
 			Array.Clear(parallel, 0, jobs);

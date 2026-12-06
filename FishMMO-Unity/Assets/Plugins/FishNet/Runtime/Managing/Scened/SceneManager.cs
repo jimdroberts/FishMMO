@@ -1128,7 +1128,7 @@ namespace FishNet.Managing.Scened
                     {
                         // NetworkObject might be null if client lost observation of it.
                         if (nob != null && CanMoveNetworkObject(nob, true))
-                            UnitySceneManager.MoveGameObjectToScene(nob.gameObject, moveScene);
+                            UnitySceneManager.MoveGameObjectToScene(nob.gameObject, moveScene); nob.ForgetSceneThisTick(); // FISHMMO EDIT: scene this tick.
                     }
                 }
 
@@ -1251,7 +1251,7 @@ namespace FishNet.Managing.Scened
                         foreach (NetworkObject nob in NetworkManager.ClientManager.Objects.Spawned.Values)
                         {
                             if (CanMoveNetworkObject(nob, false))
-                                UnitySceneManager.MoveGameObjectToScene(nob.gameObject, s);
+                                UnitySceneManager.MoveGameObjectToScene(nob.gameObject, s); nob.ForgetSceneThisTick(); // FISHMMO EDIT: scene this tick.
                         }
                     }
                 }
@@ -1390,7 +1390,12 @@ namespace FishNet.Managing.Scened
                         s.GetRootGameObjects(_movingObjects);
 
                         foreach (GameObject go in _movingObjects)
+                        {
                             UnitySceneManager.MoveGameObjectToScene(go, firstValidScene);
+                            // FISHMMO EDIT: scene this tick. Every NetworkObject under the moved root reads its scene again.
+                            foreach (NetworkObject moved in go.GetComponentsInChildren<NetworkObject>(true))
+                                moved.ForgetSceneThisTick();
+                        }
                     }
                 }
 
@@ -1882,7 +1887,7 @@ namespace FishNet.Managing.Scened
                     else
                         nob.gameObject.SetActive(false);
 
-                    UnitySceneManager.MoveGameObjectToScene(nob.gameObject, moveScene);
+                    UnitySceneManager.MoveGameObjectToScene(nob.gameObject, moveScene); nob.ForgetSceneThisTick(); // FISHMMO EDIT: scene this tick.
                 }
             }
             CollectionCaches<NetworkObject>.Store(movingNobs);

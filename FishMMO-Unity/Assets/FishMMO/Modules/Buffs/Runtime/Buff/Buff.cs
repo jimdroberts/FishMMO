@@ -358,7 +358,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public bool HasExpired(uint currentTick) =>
-			ExpiryTick != TimeManager.UNSET_TICK && (int)(currentTick - ExpiryTick) >= 0;
+			FishMMO.Buffs.BuffTimerRules.HasExpired(ExpiryTick, currentTick);
 
 		/// <summary>
 		/// Computes the remaining buff duration in seconds for the given tick.
@@ -414,8 +414,7 @@ namespace FishMMO.Shared
 				return false;
 			}
 
-			uint lastEligibleTick = ExpiryTick != TimeManager.UNSET_TICK &&
-				(int)(currentTick - ExpiryTick) >= 0 ? ExpiryTick : currentTick;
+			uint lastEligibleTick = FishMMO.Buffs.BuffTimerRules.LastEligibleTick(ExpiryTick, currentTick);
 			bool changed = false;
 			while ((int)(lastEligibleTick - NextTickTick) >= 0)
 			{
@@ -444,6 +443,21 @@ namespace FishMMO.Shared
 				changed = true;
 			}
 			return changed;
+		}
+
+		/// <summary>
+		/// What <see cref="TryTick"/> leaves behind on a tick where nothing is due: the replay and authority flags it
+		/// records before looking at the clock. <see cref="BuffController.Tick"/> calls this instead when it has found that
+		/// no buff is due, so templates that read the flags outside their tick see the same values either way.
+		/// </summary>
+		internal void NoteQuietTick(bool isReplaying, bool isAuthoritative)
+		{
+			if (Template == null || NextTickTick == TimeManager.UNSET_TICK)
+			{
+				return;
+			}
+			IsReplaying = isReplaying;
+			IsAuthoritative = isAuthoritative;
 		}
 
 		/// <summary>

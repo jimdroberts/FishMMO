@@ -30,6 +30,9 @@ namespace FishMMO.Shared
 		/// <summary>The keys, in order, as of the last <see cref="Sync"/>. Do not modify.</summary>
 		public List<TKey> Keys => keys;
 
+		/// <summary>The values, in key order, as of the last <see cref="Sync"/>. Do not modify.</summary>
+		public List<TValue> Values => values;
+
 		/// <summary>
 		/// Brings the mirror up to date with <paramref name="source"/> and returns its values in key order. The list is the
 		/// mirror's own: read it, copy it, never modify it, and do not hold it across a change to the dictionary.

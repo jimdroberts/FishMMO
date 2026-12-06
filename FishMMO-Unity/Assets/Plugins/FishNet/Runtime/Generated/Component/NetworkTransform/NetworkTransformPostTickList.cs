@@ -191,6 +191,7 @@ namespace FishNet.Component.Transforming
         {
             int end = _slotCount;
             _walkDepth++;
+            FishNet.Managing.Timing.TickPhaseClock.Stamp start = FishNet.Managing.Timing.TickPhaseClock.Now(); // FISHMMO EDIT
             try
             {
                 for (int i = 0; i < end; i++)
@@ -203,6 +204,7 @@ namespace FishNet.Component.Transforming
             }
             finally
             {
+                FishNet.Managing.Timing.TickPhaseClock.AddSpot(FishNet.Managing.Timing.TickPhaseClock.Spot.TransformSend, start); // FISHMMO EDIT
                 _walkDepth--;
                 if (_walkDepth == 0 && _removedDuringWalk)
                     Compact();

@@ -165,8 +165,8 @@ namespace FishMMO.UnitTests
 			NetworkConnection near = Connection(1);
 			NetworkConnection far = Connection(2);
 
-			lod.BandObserver(near.ClientId, 5f * 5f);
-			lod.BandObserver(far.ClientId, 100f * 100f);
+			lod.BandObserver(near, 5f * 5f);
+			lod.BandObserver(far, 100f * 100f);
 
 			LogAssert.AreEqual(1, lod.GetInterval(near), "A spectator 5 m away must receive every tick.");
 			LogAssert.AreEqual(2, lod.GetInterval(far), "A spectator 100 m away must be in the coarsest band.");
@@ -178,7 +178,7 @@ namespace FishMMO.UnitTests
 		public void ShouldSend_NeverDeclinesReliable_OrTheOwner_OrAFullRateObserver()
 		{
 			NetworkConnection far = Connection(2);
-			lod.BandObserver(far.ClientId, 100f * 100f);
+			lod.BandObserver(far, 100f * 100f);
 
 			FishNet.Object.NetworkObject nob = go.GetComponent<FishNet.Object.NetworkObject>();
 

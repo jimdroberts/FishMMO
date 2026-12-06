@@ -71,7 +71,7 @@ namespace FishNet.Object
         /// True if the client is started and authenticated. This will return true on clientHost even if the object has not initialized yet for the client.
         /// To check if this object has been initialized for the client use IsClientInitialized.
         /// </summary>
-        public bool IsClientStarted => NetworkManager == null ? false : NetworkManager.IsClientStarted;
+        public bool IsClientStarted => NetworkManager is not null && !NetworkManager.Destroyed && NetworkManager.IsClientStarted; // FISHMMO EDIT: no engine null check (NetworkManager.Destroyed).
         /// <summary>
         /// True if this object has been initialized only on the server side.
         /// This is set true right before server start callbacks and after stop callbacks.
@@ -90,7 +90,7 @@ namespace FishNet.Object
         /// True if the server is active. This will return true on clientHost even if the object is being deinitialized on the server.
         /// To check if this object has been initialized for the server use IsServerInitialized.
         /// </summary>
-        public bool IsServerStarted => NetworkManager == null ? false : NetworkManager.IsServerStarted;
+        public bool IsServerStarted => NetworkManager is not null && !NetworkManager.Destroyed && NetworkManager.IsServerStarted; // FISHMMO EDIT: no engine null check (NetworkManager.Destroyed).
         /// <summary>
         /// True if this object has been initialized only on the server side.
         /// This is set true right before server start callbacks and after stop callbacks.
@@ -225,6 +225,54 @@ namespace FishNet.Object
         /// TimeManager for this object.
         /// </summary>
         public TimeManager TimeManager { get; private set; }
+
+        #region FISHMMO EDIT: scene this tick
+        /// <summary>
+        /// FISHMMO EDIT: the scene this object stands in, read from the engine at most once per local tick. Reading
+        /// <c>gameObject.scene</c> is two engine calls, and a player's scene was read by several systems every tick.
+        /// </summary>
+        /// <remarks>
+        /// Forgotten when the object is initialized, deinitialized or reset, and when FishNet's scene manager moves it; code
+        /// that moves a spawned object to another scene itself calls <see cref="ForgetSceneThisTick"/>. Before a
+        /// TimeManager is known it reads the engine every time.
+        /// </remarks>
+        public UnityEngine.SceneManagement.Scene SceneThisTick
+        {
+            get
+            {
+                TimeManager timeManager = TimeManager;
+                if (timeManager is null)
+                    return gameObject.scene;
+                uint tick = timeManager.LocalTick;
+                if (!_sceneThisTickRead || tick != _sceneThisTickTick)
+                {
+                    if (_sceneThisTickObject is null)
+                        _sceneThisTickObject = gameObject;
+                    _sceneThisTick = _sceneThisTickObject.scene;
+                    _sceneThisTickTick = tick;
+                    _sceneThisTickRead = true;
+                }
+                return _sceneThisTick;
+            }
+        }
+
+        /// <summary>FISHMMO EDIT: makes the next <see cref="SceneThisTick"/> read the engine again (the object moved scenes).</summary>
+        public void ForgetSceneThisTick() => _sceneThisTickRead = false;
+
+        /// <summary>
+        /// FISHMMO EDIT: this object's transform, fetched from the engine once. <c>Component.transform</c> is an engine call,
+        /// and the observer conditions and slots read it for every object and viewer they weigh. A component's transform is
+        /// the same object for the component's whole life (re-parenting moves it, it does not replace it).
+        /// </summary>
+        public Transform CachedTransform => _cachedTransform is null ? (_cachedTransform = transform) : _cachedTransform;
+
+        [NonSerialized] private Transform _cachedTransform;
+
+        [NonSerialized] private UnityEngine.SceneManagement.Scene _sceneThisTick;
+        [NonSerialized] private uint _sceneThisTickTick;
+        [NonSerialized] private bool _sceneThisTickRead;
+        [NonSerialized] private GameObject _sceneThisTickObject;
+        #endregion
         /// <summary>
         /// SceneManager for this object.
         /// </summary>

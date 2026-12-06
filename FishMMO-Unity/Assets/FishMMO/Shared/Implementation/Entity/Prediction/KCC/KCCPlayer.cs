@@ -541,7 +541,7 @@ namespace FishMMO.Shared
 			out AimConvergence.AimLaunch launch)
 		{
 			Vector3 cameraForward = cameraRotation * Vector3.forward;
-			eye = CharacterAimOrigin.Resolve(Motor, transform);
+			eye = CharacterAimOrigin.Resolve(Motor, OwnTransform);
 			// Where the character is drawn: the camera is laid out around this, not around the simulated eye.
 			Vector3 drawn = CharacterCamera != null && CharacterCamera.Anchor != null
 				? CharacterCamera.Anchor.position
@@ -601,7 +601,7 @@ namespace FishMMO.Shared
 			else
 			{
 				uint waterTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, tick);
-				if (!FloatingBoats.TryGetCarry(gameObject.scene, waterTick, base.TimeManager.TickDelta, transform.position, deltaTime,
+				if (!FloatingBoats.TryGetCarry(base.NetworkObject.SceneThisTick, waterTick, base.TimeManager.TickDelta, transform.position, deltaTime,
 						out velocity, out turn, out _))
 				{
 					return;
@@ -741,7 +741,7 @@ namespace FishMMO.Shared
 		/// <inheritdoc/>
 		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
 		{
-			Vector3 tickStartEye = CharacterAimOrigin.Resolve(Motor, transform);
+			Vector3 tickStartEye = CharacterAimOrigin.Resolve(Motor, OwnTransform);
 			TickAimOrigin = tickStartEye;
 			TickAimOriginTick = input.GetTick();
 
@@ -783,7 +783,7 @@ namespace FishMMO.Shared
 				 * neutralised inside SetInputs below and the motor still simulates, so the body
 				 * falls and lands on its own. Ragdoll can replace the fall later. */
 				if (CharacterIncapacitation.IsIncapacitated(character) ||
-					IsHealthDepleted(character))
+					IsHealthDepleted(character, ref depletionSource, ref depletionDamage))
 				{
 					controlsSuppressed = true;
 				}
@@ -908,7 +908,7 @@ namespace FishMMO.Shared
 				 *
 				 * The turn is the yaw the hull turned through over the same tick: the motor turns the rider's facing by it,
 				 * so a rider keeps its bearing on the deck as well as its place through a bend and the swing at anchor. */
-				FloatingBoats.TryGetCarry(gameObject.scene, CharacterController.WaterTick, base.TimeManager.TickDelta,
+				FloatingBoats.TryGetCarry(base.NetworkObject.SceneThisTick, CharacterController.WaterTick, base.TimeManager.TickDelta,
 					transform.position, deltaTime, out platformVelocity, out platformTurn, out ship);
 				/* Once per tick on the server, whose water tick is its own clock: a second input run in the same tick (a
 				 * queue being drained) reads the same pose change, and the rider was carried twice by one tick of the deck. */
@@ -963,7 +963,7 @@ namespace FishMMO.Shared
 			if (MotorStepBatch.Collecting && MotorStepBatch.DeferAllowed && base.IsServerStarted && !suppressAttributeNotifications)
 			{
 				// Unity-object reads before the step and writes after it, so the step itself runs on plain data.
-				CharacterController.PrepareStep();
+				CharacterController.PrepareStep(base.NetworkObject.SceneThisTick);
 				deferredMotorDelta = deltaTime;
 				deferredMotorTick = kccInput.GetTick();
 				deferredMotorReplayed = state.ContainsReplayed();
@@ -977,7 +977,7 @@ namespace FishMMO.Shared
 			try
 			{
 				// Unity-object reads before the step and writes after it, so the step itself runs on plain data.
-				CharacterController.PrepareStep();
+				CharacterController.PrepareStep(base.NetworkObject.SceneThisTick);
 				Motor.UpdatePhase1(deltaTime);
 				Motor.UpdatePhase2(deltaTime);
 			}
@@ -1087,12 +1087,26 @@ namespace FishMMO.Shared
 		/// attacked. Same rule as <c>CharacterAttributeController.IsHealthDepleted</c>.
 		/// </para>
 		/// </remarks>
-		private static bool IsHealthDepleted(IPlayerCharacter character)
+		private static bool IsHealthDepleted(IPlayerCharacter character, ref IPlayerCharacter source, ref ICharacterDamageController damageController)
 		{
-			return character.TryGet(out ICharacterDamageController damageController) &&
+			// The damage controller is looked up once per character, not every tick (TryGet is a type search).
+			if (!ReferenceEquals(source, character))
+			{
+				source = character;
+				damageController = character.TryGet(out ICharacterDamageController found) ? found : null;
+			}
+			return damageController != null &&
 				damageController.ResourceInstance != null &&
 				damageController.ResourceInstance.CurrentValue <= 0.0f;
 		}
+
+		/// <summary>The character <see cref="depletionDamage"/> was looked up for, and its damage controller (or null).</summary>
+		private IPlayerCharacter depletionSource;
+		private ICharacterDamageController depletionDamage;
+
+		/// <summary>This object's transform, fetched once: reading <c>transform</c> is an engine call, and the replicate reads it every tick.</summary>
+		private Transform OwnTransform => ownTransform ??= transform;
+		private Transform ownTransform;
 
 		/// <inheritdoc/>
 		public void OnCreateReconcile(ref CharacterReconcileData reconcileData)

@@ -1567,13 +1567,13 @@ namespace FishMMO.UnitTests
 				NetworkConnection distantObserver = new NetworkConnection { ClientId = 8 };
 
 				// 30 m: inside the radius, and inside a band that would otherwise throttle.
-				band.Invoke(lod, new object[] { engagedObserver.ClientId, 30f * 30f, engagementSqr });
+				band.Invoke(lod, new object[] { engagedObserver, 30f * 30f, engagementSqr });
 				LogAssert.AreEqual(1, (int)lod.GetInterval(engagedObserver),
 					"A target the observer can reach must be sent every tick.");
 				LogAssert.IsTrue(lod.IsEngaged(engagedObserver), "...and be marked engaged for the cap to honour.");
 
 				// 70 m: beyond the radius, so the saving still applies.
-				band.Invoke(lod, new object[] { distantObserver.ClientId, 70f * 70f, engagementSqr });
+				band.Invoke(lod, new object[] { distantObserver, 70f * 70f, engagementSqr });
 				LogAssert.IsTrue(lod.GetInterval(distantObserver) > 1,
 					"Beyond the engagement radius the distance bands must still throttle — that is where the bandwidth saving lives.");
 				LogAssert.IsFalse(lod.IsEngaged(distantObserver), "...and it must not be marked engaged.");
@@ -1772,11 +1772,11 @@ namespace FishMMO.UnitTests
 			try
 			{
 				// Ranked far outside the budget, but pinned.
-				RegistryRanks(14)[pinnedId] = budget + 4;
+				SetRank(14, pinnedId, budget + 4);
 				LogAssert.IsFalse(Budget(14, pinnedId, currentlyVisible: false),
 					"Sanity: without the pin this rank is excluded.");
 
-				RegistryPins(14).Add(pinnedId);
+				SetPinned(14, pinnedId, true);
 				LogAssert.IsTrue(Budget(14, pinnedId, currentlyVisible: false),
 					"A pinned character is admitted whatever its rank — a party you cannot see is a party you cannot play with.");
 			}
@@ -1817,62 +1817,26 @@ namespace FishMMO.UnitTests
 				"The engaged budget must meaningfully bound the crowd case it exists for.");
 		}
 
-		private static readonly BindingFlags Priv = BindingFlags.Static | BindingFlags.NonPublic;
-
 		private static int RankObjectId(int rank) => 10000 + rank;
-
-		private static Dictionary<int, int> RegistryRanks(int clientId)
-		{
-			var map = (Dictionary<int, Dictionary<int, int>>)typeof(ObserverStreamingRegistry)
-				.GetField("ranksByClientId", Priv).GetValue(null);
-			if (!map.TryGetValue(clientId, out Dictionary<int, int> ranks))
-			{
-				ranks = new Dictionary<int, int>();
-				map[clientId] = ranks;
-			}
-			return ranks;
-		}
-
-		private static HashSet<int> RegistryPins(int clientId)
-		{
-			var map = (Dictionary<int, HashSet<int>>)typeof(ObserverStreamingRegistry)
-				.GetField("pinnedByClientId", Priv).GetValue(null);
-			if (!map.TryGetValue(clientId, out HashSet<int> pins))
-			{
-				pins = new HashSet<int>();
-				map[clientId] = pins;
-			}
-			return pins;
-		}
 
 		private static void SeedRanks(int clientId, int count)
 		{
-			Dictionary<int, int> ranks = RegistryRanks(clientId);
-			ranks.Clear();
-			RegistryPins(clientId).Clear();
+			ObserverStreamingRegistry.SeedRanking(clientId);
 			for (int i = 0; i < count; i++)
 			{
-				ranks[RankObjectId(i)] = i;
+				ObserverStreamingRegistry.SeedRank(clientId, RankObjectId(i), i);
 			}
-			((HashSet<int>)typeof(ObserverStreamingRegistry).GetField("rankedClientIds", Priv)
-				.GetValue(null)).Add(clientId);
 		}
 
-		private static void ClearRegistryRanks()
-		{
-			((Dictionary<int, Dictionary<int, int>>)typeof(ObserverStreamingRegistry)
-				.GetField("ranksByClientId", Priv).GetValue(null)).Clear();
-			((HashSet<int>)typeof(ObserverStreamingRegistry).GetField("rankedClientIds", Priv)
-				.GetValue(null)).Clear();
-			((Dictionary<int, HashSet<int>>)typeof(ObserverStreamingRegistry)
-				.GetField("pinnedByClientId", Priv).GetValue(null)).Clear();
-			((Dictionary<int, Dictionary<int, uint>>)typeof(ObserverStreamingRegistry)
-				.GetField("visibleSinceByClientId", Priv).GetValue(null)).Clear();
-			((Dictionary<int, Dictionary<int, uint>>)typeof(ObserverStreamingRegistry)
-				.GetField("hiddenSinceByClientId", Priv).GetValue(null)).Clear();
-			((Dictionary<int, HashSet<int>>)typeof(ObserverStreamingRegistry)
-				.GetField("engagedByClientId", Priv).GetValue(null)).Clear();
-		}
+		private static void SetRank(int clientId, int objectId, int rank) => ObserverStreamingRegistry.SeedRank(clientId, objectId, rank);
+
+		private static void SetPinned(int clientId, int objectId, bool pinned)
+			=> ObserverStreamingRegistry.SeedFlag(clientId, objectId, FishMMO.Core.VisibilityPairRules.Pinned, pinned);
+
+		private static void SetEngaged(int clientId, int objectId, bool engaged)
+			=> ObserverStreamingRegistry.SeedFlag(clientId, objectId, FishMMO.Core.VisibilityPairRules.Engaged, engaged);
+
+		private static void ClearRegistryRanks() => ObserverStreamingRegistry.ForgetViewers();
 
 		/// <summary>
 		/// The mirror of the minimum time in view: a character the budget took out stays out for its minimum time even if the
@@ -1891,24 +1855,23 @@ namespace FishMMO.UnitTests
 			try
 			{
 				LogAssert.IsFalse(Budget(15, objectId, currentlyVisible: true), "Past the widened boundary: taken out of view.");
-				RegistryRanks(15)[objectId] = 0;
+				SetRank(15, objectId, 0);
 				LogAssert.IsFalse(Budget(15, objectId, currentlyVisible: false), "Back inside the budget at once, but held out for its minimum time.");
 
-				RegistryPins(15).Add(objectId);
+				SetPinned(15, objectId, true);
 				LogAssert.IsTrue(Budget(15, objectId, currentlyVisible: false), "A pinned character (party, target, a fight) comes back at once.");
-				RegistryPins(15).Remove(objectId);
+				SetPinned(15, objectId, false);
 
-				RegistryRanks(15)[objectId] = widened;
+				SetRank(15, objectId, widened);
 				LogAssert.IsFalse(Budget(15, objectId, currentlyVisible: true), "Evicted again.");
-				RegistryRanks(15)[objectId] = 0;
-				var engaged = (Dictionary<int, HashSet<int>>)typeof(ObserverStreamingRegistry).GetField("engagedByClientId", Priv).GetValue(null);
-				engaged[15] = new HashSet<int> { objectId };
+				SetRank(15, objectId, 0);
+				SetEngaged(15, objectId, true);
 				LogAssert.IsTrue(Budget(15, objectId, currentlyVisible: false), "One within the engagement range comes back at once.");
 
-				engaged.Clear();
-				RegistryRanks(15)[objectId] = widened;
+				SetEngaged(15, objectId, false);
+				SetRank(15, objectId, widened);
 				LogAssert.IsFalse(Budget(15, objectId, currentlyVisible: true), "Evicted once more.");
-				RegistryRanks(15)[objectId] = 0;
+				SetRank(15, objectId, 0);
 				uint minimumHidden = ObserverStreamingRegistry.MinimumHiddenTicks;
 				ObserverStreamingRegistry.MinimumHiddenTicks = 0;
 				try
@@ -1938,9 +1901,6 @@ namespace FishMMO.UnitTests
 			int budget = ObserverStreamingPolicy.VisibilityBudget;
 			int widened = Mathf.CeilToInt(budget * (1f + ObserverStreamingPolicy.VisibilityBudgetHysteresis));
 			SeedRanks(clientId: 16, count: widened + 5);
-			var standings = (Dictionary<int, Dictionary<int, float>>)typeof(ObserverStreamingRegistry)
-				.GetField("standingsByClientId", Priv).GetValue(null);
-			standings[16] = new Dictionary<int, float>();
 			float margin = ObserverStreamingRegistry.HoldStandingMargin;
 			int objectId = RankObjectId(widened);
 			try
@@ -1950,25 +1910,24 @@ namespace FishMMO.UnitTests
 				ObserverStreamingRegistry.MinimumVisibleTicks = 0;
 				LogAssert.IsFalse(Budget(16, objectId, currentlyVisible: true), "Past the widened boundary: taken out of view.");
 				ObserverStreamingRegistry.MinimumVisibleTicks = minimumVisible;
-				RegistryRanks(16)[objectId] = 0;
+				SetRank(16, objectId, 0);
 
-				standings[16][objectId] = 1f - margin * 0.5f;
+				ObserverStreamingRegistry.SeedStanding(16, objectId, 1f - margin * 0.5f);
 				LogAssert.IsFalse(Budget(16, objectId, currentlyVisible: false), "Just inside the cut: still held out for its minimum time.");
-				standings[16][objectId] = 1f - margin * 2f;
+				ObserverStreamingRegistry.SeedStanding(16, objectId, 1f - margin * 2f);
 				LogAssert.IsTrue(Budget(16, objectId, currentlyVisible: false), "Well inside the cut: back at once.");
 
 				// In view since now, then well past the cut: its minimum time in view would hold it.
 				int other = RankObjectId(0);
 				LogAssert.IsTrue(Budget(16, other, currentlyVisible: true), "Inside the budget and in view.");
-				RegistryRanks(16)[other] = widened;
-				standings[16][other] = 1f + margin * 0.5f;
+				SetRank(16, other, widened);
+				ObserverStreamingRegistry.SeedStanding(16, other, 1f + margin * 0.5f);
 				LogAssert.IsTrue(Budget(16, other, currentlyVisible: true), "Just outside the cut: kept for its minimum time in view.");
-				standings[16][other] = 1f + margin * 2f;
+				ObserverStreamingRegistry.SeedStanding(16, other, 1f + margin * 2f);
 				LogAssert.IsFalse(Budget(16, other, currentlyVisible: true), "Well outside the cut: it leaves at once.");
 			}
 			finally
 			{
-				standings.Clear();
 				ClearRegistryRanks();
 			}
 		}

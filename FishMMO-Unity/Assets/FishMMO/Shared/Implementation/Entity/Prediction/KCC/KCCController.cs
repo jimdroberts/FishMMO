@@ -1013,9 +1013,12 @@ namespace FishMMO.Shared
 		/// Reads everything the motor step needs from Unity objects (the scene, the transform pose) before the step runs,
 		/// so the step works on plain data. Pair with <see cref="FinishStep"/>.
 		/// </summary>
-		public void PrepareStep()
+		public void PrepareStep() => PrepareStep(Motor.gameObject.scene);
+
+		/// <summary><see cref="PrepareStep()"/> with the scene already known (the network object reads it once a tick).</summary>
+		public void PrepareStep(UnityEngine.SceneManagement.Scene scene)
 		{
-			stepScene = Motor.gameObject.scene;
+			stepScene = scene;
 			stepPrepared = true;
 			Motor.CaptureStepPose();
 		}
@@ -1381,11 +1384,11 @@ namespace FishMMO.Shared
 			float scale = 1f;
 			if (cachedAttributeController != null)
 			{
-				if (MoveSpeedTemplate != null && cachedAttributeController.TryGetAttribute(MoveSpeedTemplate, out CharacterAttribute moveSpeed))
+				if (CachedAttribute(ref moveSpeedSlot, cachedAttributeController, MoveSpeedTemplate) is CharacterAttribute moveSpeed)
 				{
 					scale *= moveSpeed.FinalValueAsPct;
 				}
-				if (ClimbSpeedTemplate != null && cachedAttributeController.TryGetAttribute(ClimbSpeedTemplate, out CharacterAttribute climbSpeed))
+				if (CachedAttribute(ref climbSpeedSlot, cachedAttributeController, ClimbSpeedTemplate) is CharacterAttribute climbSpeed)
 				{
 					scale *= climbSpeed.FinalValueAsPct;
 				}
@@ -1756,6 +1759,55 @@ namespace FishMMO.Shared
 			currentVelocity = SettleVelocity(currentVelocity, targetMovementVelocity);
 		}
 
+		/// <summary>One cached attribute lookup: whose attribute set, which template, at which structure version, and what it found.</summary>
+		private struct AttributeSlot
+		{
+			public ICharacterAttributeController Owner;
+			/// <summary>The owner as the character's own controller (the only kind that says when its set changes), or null.</summary>
+			public CharacterAttributeController Versioned;
+			public CharacterAttributeTemplate Template;
+			public ulong Version;
+			public CharacterAttribute Value;
+		}
+
+		private AttributeSlot moveSpeedSlot, sprintSpeedSlot, climbSpeedSlot, swimSpeedSlot, jumpSpeedSlot, gravitySlot, fastFallSlot;
+
+		/// <summary>
+		/// The attribute <paramref name="template"/> names in <paramref name="owner"/>, or null: looked up again only when the
+		/// owner, the template or the owner's attribute set (<see cref="CharacterAttributeController.AttributeStructureVersion"/>)
+		/// changed. The motor read these every step through a dictionary whose out parameter is a reference, a write barrier
+		/// on the job workers each time; the attribute objects themselves live as long as the set. Any other kind of
+		/// controller (test doubles) is asked every time.
+		/// </summary>
+		private static CharacterAttribute CachedAttribute(ref AttributeSlot slot, ICharacterAttributeController owner, CharacterAttributeTemplate template)
+		{
+			// Reference checks: templates are assets, never destroyed while a character runs.
+			if (ReferenceEquals(owner, null) || ReferenceEquals(template, null))
+			{
+				return null;
+			}
+			if (!ReferenceEquals(slot.Owner, owner))
+			{
+				slot.Owner = owner;
+				slot.Versioned = owner as CharacterAttributeController;
+				slot.Template = null;
+			}
+			CharacterAttributeController versioned = slot.Versioned;
+			if (versioned == null)
+			{
+				return owner.TryGetAttribute(template, out CharacterAttribute asked) ? asked : null;
+			}
+			ulong version = versioned.AttributeStructureVersion;
+			if (!ReferenceEquals(slot.Template, template) || slot.Version != version)
+			{
+				versioned.TryGetAttribute(template, out CharacterAttribute found);
+				slot.Template = template;
+				slot.Version = version;
+				slot.Value = found;
+			}
+			return slot.Value;
+		}
+
 		/// <summary>
 		/// Resolves the ground speed for this tick from the character's stance and the two speed
 		/// attributes, with the exploit cap applied to the result.
@@ -1805,9 +1857,7 @@ namespace FishMMO.Shared
 			}
 
 			float moveSpeedMultiplier = mountMultiplier > 0f ? mountMultiplier : 1f;
-			if (MoveSpeedTemplate != null &&
-				attributes != null &&
-				attributes.TryGetAttribute(MoveSpeedTemplate, out CharacterAttribute moveSpeedModifier))
+			if (CachedAttribute(ref moveSpeedSlot, attributes, MoveSpeedTemplate) is CharacterAttribute moveSpeedModifier)
 			{
 				moveSpeedMultiplier *= moveSpeedModifier.FinalValueAsPct;
 			}
@@ -1821,9 +1871,7 @@ namespace FishMMO.Shared
 				// is only a scale on the ratio — a character whose controller has no Sprint Speed
 				// entry still sprints, they just sprint at the stock ratio.
 				float sprintMultiplier = 1f;
-				if (SprintSpeedTemplate != null &&
-					attributes != null &&
-					attributes.TryGetAttribute(SprintSpeedTemplate, out CharacterAttribute sprintSpeedModifier))
+				if (CachedAttribute(ref sprintSpeedSlot, attributes, SprintSpeedTemplate) is CharacterAttribute sprintSpeedModifier)
 				{
 					sprintMultiplier = sprintSpeedModifier.FinalValueAsPct;
 				}
@@ -1860,16 +1908,14 @@ namespace FishMMO.Shared
 				// Gravity is not applied while an aerial attack is activating
 				if (abilityType != AbilityType.AerialPhysical &&
 					abilityType != AbilityType.AerialMagic &&
-					GravityTemplate != null &&
-					cachedAttributeController.TryGetAttribute(GravityTemplate, out CharacterAttribute gravityModifier))
+					CachedAttribute(ref gravitySlot, cachedAttributeController, GravityTemplate) is CharacterAttribute gravityModifier)
 				{
 					currentVelocity += Constants.Character.Gravity * gravityModifier.FinalValueAsPct * deltaTime;
 				}
 
 				// Fast Fall
 				if (isCrouching &&
-					FastFallSpeedTemplate != null &&
-					cachedAttributeController.TryGetAttribute(FastFallSpeedTemplate, out CharacterAttribute fastFallModifier))
+					CachedAttribute(ref fastFallSlot, cachedAttributeController, FastFallSpeedTemplate) is CharacterAttribute fastFallModifier)
 				{
 					currentVelocity.y += Constants.Character.Gravity.y * fastFallModifier.FinalValueAsPct * deltaTime;
 				}
@@ -2054,8 +2100,7 @@ namespace FishMMO.Shared
 
 			// Speed: the Swim Speed attribute scales it; sprint is paid for in stamina every tick it is held, as on land.
 			float speed = Constants.Character.SwimSpeed;
-			if (SwimSpeedTemplate != null && cachedAttributeController != null &&
-				cachedAttributeController.TryGetAttribute(SwimSpeedTemplate, out CharacterAttribute swimSpeedModifier))
+			if (CachedAttribute(ref swimSpeedSlot, cachedAttributeController, SwimSpeedTemplate) is CharacterAttribute swimSpeedModifier)
 			{
 				speed *= swimSpeedModifier.FinalValueAsPct;
 			}
@@ -2196,8 +2241,7 @@ namespace FishMMO.Shared
 
 					// Add to the return velocity and reset jump state
 					float jumpSpeed = Constants.Character.JumpUpSpeed;
-					if (JumpSpeedTemplate != null && cachedAttributeController != null &&
-						cachedAttributeController.TryGetAttribute(JumpSpeedTemplate, out CharacterAttribute jumpSpeedModifier))
+					if (CachedAttribute(ref jumpSpeedSlot, cachedAttributeController, JumpSpeedTemplate) is CharacterAttribute jumpSpeedModifier)
 					{
 						jumpSpeed *= jumpSpeedModifier.FinalValueAsPct;
 					}

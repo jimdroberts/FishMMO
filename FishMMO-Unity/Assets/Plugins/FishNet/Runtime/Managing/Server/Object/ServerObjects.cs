@@ -625,6 +625,7 @@ namespace FishNet.Managing.Server
                 else
                 {
                     SceneManager.MoveGameObjectToScene(networkObject.gameObject, scene);
+                    networkObject.ForgetSceneThisTick(); // FISHMMO EDIT: scene this tick.
                 }
             }
 

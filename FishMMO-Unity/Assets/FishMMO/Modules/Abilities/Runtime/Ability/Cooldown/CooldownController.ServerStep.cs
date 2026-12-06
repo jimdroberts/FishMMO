@@ -33,7 +33,7 @@ namespace FishMMO.Shared
 				return ServerStepDue.Never;
 			}
 			uint due = ServerStepDue.Never;
-			List<CooldownInstance> ordered = cooldownOrder.Sync(cooldowns);
+			List<CooldownInstance> ordered = OrderedCooldowns();
 			for (int i = 0; i < ordered.Count && due != ServerStepDue.Now; i++)
 			{
 				due = ServerStepDue.Min(due, ExpiryTicksUntilDue(tick, ordered[i]));

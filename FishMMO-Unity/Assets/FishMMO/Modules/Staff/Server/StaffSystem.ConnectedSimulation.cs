@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FishNet.Connection;
 using FishNet.Managing;
+using FishNet.Managing.Scened;
 using FishNet.Managing.Timing;
 using FishNet.Object;
 using FishNet.Object.Prediction;
@@ -42,6 +43,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Connected players one command may spawn, and the most a server runs: the harness is for thousands.</summary>
 		private const int MaxConnectedPerCommand = 3000;
 		private const int MaxConnectedSimulated = 3000;
+
+		/// <summary>Most scene copies one run may deal its players across (copies:N).</summary>
+		private const int MaxSimulationCopies = 16;
+
+		/// <summary>How long a run waits for its scene copies to load before it gives up.</summary>
+		private const double HarnessCopyLoadSeconds = 300.0;
+
+		/// <summary>The scene copies the harness opened (copies:N); closed when the last connected player goes.</summary>
+		private readonly List<Scene> harnessCopies = new List<Scene>();
+		private bool harnessCopyHandler;
 
 		/// <summary>Harness characters' ids count down from here: negative, so never a database row.</summary>
 		private const long HarnessCharacterIdBase = -1_000_000_000L;
@@ -125,6 +136,90 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (args.ConnectionState == RemoteConnectionState.Started && harnessTransport != null && args.TransportIndex == harnessTransport.Index)
 			{
 				harnessJoining = connection;
+			}
+		}
+
+		/// <summary>
+		/// Asks for <paramref name="extra"/> stacked copies of the scene, each with its own physics scene, as the scene server
+		/// loads an instance; the batch's spawning waits until all are in (<see cref="Harness_OnLoadEnd"/>).
+		/// </summary>
+		private void OpenHarnessCopies(NetworkManager networkManager, Scene scene, int extra, PendingSimulatedSpawns batch)
+		{
+			if (!harnessCopyHandler)
+			{
+				networkManager.SceneManager.OnLoadEnd += Harness_OnLoadEnd;
+				harnessCopyHandler = true;
+			}
+			batch.CopiesLoading = extra;
+			for (int i = 0; i < extra; ++i)
+			{
+				networkManager.SceneManager.LoadConnectionScenes(new SceneLoadData(new SceneLookupData(scene.name))
+				{
+					ReplaceScenes = ReplaceOption.None,
+					Options = new LoadOptions
+					{
+						AllowStacking = true,
+						AutomaticallyUnload = false,
+						LocalPhysics = LocalPhysicsMode.Physics3D,
+					},
+					Params = new LoadParams { ServerParams = new object[] { SceneServerSystem.HarnessSceneCopy } },
+				});
+			}
+		}
+
+		/// <summary>A copy the harness asked for is in: wired like an instance, and handed to the batch waiting for it.</summary>
+		private void Harness_OnLoadEnd(SceneLoadEndEventArgs args)
+		{
+			object[] serverParams = args.QueueData.SceneLoadData.Params.ServerParams;
+			if (serverParams == null || serverParams.Length < 1 || !ReferenceEquals(serverParams[0], SceneServerSystem.HarnessSceneCopy) ||
+				args.LoadedScenes == null)
+			{
+				return;
+			}
+			PendingSimulatedSpawns batch = pendingSpawns;
+			for (int i = 0; i < args.LoadedScenes.Length; ++i)
+			{
+				Scene copy = args.LoadedScenes[i];
+				harnessCopies.Add(copy);
+				sceneServer?.AdoptHarnessCopy(copy);
+				if (batch != null && batch.CopiesLoading > 0)
+				{
+					batch.Scenes.Add(copy);
+					if (--batch.CopiesLoading == 0)
+					{
+						// The spawn ramp starts once every copy is in.
+						batch.QueuedAt = MonotonicClock.NowSeconds;
+					}
+				}
+			}
+			if (batch == null && ConnectedSimulatedCount == 0)
+			{
+				// Its batch was stopped while it loaded: nothing will use it.
+				CloseHarnessCopies();
+			}
+		}
+
+		/// <summary>Closes every scene copy the harness opened (their NPCs go with them).</summary>
+		private void CloseHarnessCopies()
+		{
+			if (harnessCopies.Count == 0)
+			{
+				return;
+			}
+			List<SceneLookupData> lookups = new List<SceneLookupData>(harnessCopies.Count);
+			for (int i = 0; i < harnessCopies.Count; ++i)
+			{
+				if (harnessCopies[i].IsValid())
+				{
+					lookups.Add(new SceneLookupData { Handle = harnessCopies[i].handle.GetRawData() });
+				}
+			}
+			harnessCopies.Clear();
+			FishNet.Managing.Scened.SceneManager sceneManager = Server?.NetworkWrapper?.NetworkManager?.SceneManager;
+			if (sceneManager != null && lookups.Count > 0)
+			{
+				sceneManager.UnloadConnectionScenes(new SceneUnloadData { SceneLookupDatas = lookups.ToArray() });
+				_ = Log.Info("SceneServerSystem", $"Closed {lookups.Count} scene cop{(lookups.Count == 1 ? "y" : "ies")} the simulation opened.");
 			}
 		}
 

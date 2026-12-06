@@ -74,7 +74,7 @@ namespace FishMMO.UnitTests
 			string player = ProjectFiles.ReadAllText(Path.Combine(Scripts,
 				"Shared/Implementation/Entity/Prediction/KCC/KCCPlayer.cs"));
 
-			int gate = player.IndexOf("IsHealthDepleted(character))", StringComparison.Ordinal);
+			int gate = player.IndexOf("IsHealthDepleted(character, ref depletionSource, ref depletionDamage))", StringComparison.Ordinal);
 			int gateBody = player.IndexOf("controlsSuppressed = true;", gate, StringComparison.Ordinal);
 			int setInputs = player.IndexOf("CharacterController.SetInputs(ref kccInput, controlsSuppressed);", StringComparison.Ordinal);
 

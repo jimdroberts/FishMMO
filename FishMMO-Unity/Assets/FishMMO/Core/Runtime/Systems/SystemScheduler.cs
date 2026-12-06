@@ -97,6 +97,57 @@ namespace FishMMO.Core
 			world.ClearEvents();
 		}
 
+		/// <summary>
+		/// Runs every system of <paramref name="stage"/> (<see cref="GameSystem.Stage"/>) in order, then applies their queued
+		/// structural changes. Events raised stay until the tick's end clears them.
+		/// </summary>
+		/// <param name="stage">A stage number other than 0.</param>
+		/// <param name="tick">The tick it runs in.</param>
+		/// <returns>The number of systems run.</returns>
+		public int RunStage(int stage, in TickContext tick)
+		{
+			if (stage == 0)
+			{
+				throw new ArgumentOutOfRangeException(nameof(stage), "Stage 0 is the phase walk; run it with Tick.");
+			}
+			EnsureSorted();
+			World world = World;
+			ISystemProfiler profiler = Profiler;
+			bool wasTicking = world.IsTicking;
+			world.IsTicking = true;
+			int ran = 0;
+			try
+			{
+				for (int i = 0; i < systems.Count; i++)
+				{
+					GameSystem system = systems[i];
+					if (system.Stage != stage)
+					{
+						continue;
+					}
+					ran++;
+					profiler?.Begin(system);
+					try
+					{
+						system.Update(world, tick);
+					}
+					finally
+					{
+						profiler?.End(system);
+					}
+				}
+			}
+			finally
+			{
+				world.IsTicking = wasTicking;
+			}
+			if (ran > 0)
+			{
+				world.Commands.Playback();
+			}
+			return ran;
+		}
+
 		private void RunPhases(World world, ISystemProfiler profiler, in TickContext tick)
 		{
 			int i = 0;
@@ -106,6 +157,10 @@ namespace FishMMO.Core
 				for (; i < systems.Count && systems[i].Phase == phase; i++)
 				{
 					GameSystem system = systems[i];
+					if (system.Stage != 0)
+					{
+						continue;
+					}
 					profiler?.Begin(system);
 					try
 					{
@@ -134,7 +189,10 @@ namespace FishMMO.Core
 			}
 			indexed.Sort((a, b) =>
 			{
-				int cmp = a.System.Phase.CompareTo(b.System.Phase);
+				// Staged systems sort by stage then order, after every phased system; the phase walk skips them.
+				int cmp = a.System.Stage.CompareTo(b.System.Stage);
+				if (cmp != 0) return cmp;
+				cmp = a.System.Stage != 0 ? 0 : a.System.Phase.CompareTo(b.System.Phase);
 				if (cmp != 0) return cmp;
 				cmp = a.System.Order.CompareTo(b.System.Order);
 				return cmp != 0 ? cmp : a.Added.CompareTo(b.Added);

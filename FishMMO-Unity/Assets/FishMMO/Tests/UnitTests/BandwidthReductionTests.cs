@@ -396,8 +396,8 @@ namespace FishMMO.UnitTests
 			LogAssert.IsFalse(body.Contains("viewerTargetId"), "having a target alone must not count as combat");
 			LogAssert.IsTrue(body.Contains("CombatRelevant"), "the target counts through CombatRelevant");
 			LogAssert.IsFalse(body.Contains("Entry.InCombat"), "someone else's fight nearby must not hold a bystander at the full send rate");
-			LogAssert.IsTrue(source.Contains("TargetMeansCombat(observed.InCombat") && source.Contains("HarmRule.MayHarm(viewer.Character, observed.Character"),
-				"CombatRelevant asks the central harm rule");
+			LogAssert.IsTrue(source.Contains("TargetMeansCombat(ranking.HarmTarget.InCombat") && source.Contains("HarmRule.MayHarm(ranking.Viewer.Character, ranking.HarmTarget.Character"),
+				"CombatRelevant asks the central harm rule (on the main thread, for a ranking done on a worker)");
 		}
 
 		/// <summary>

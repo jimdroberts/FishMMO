@@ -74,7 +74,50 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Public accessor for the character's active buffs.
 		/// </summary>
-		public SortedDictionary<int, Buff> Buffs { get { return buffs; } }
+		public SortedDictionary<int, Buff> Buffs
+		{
+			get
+			{
+				// Handed out, it may be changed outside this controller: the key-ordered mirror checks it again next time.
+				buffsVersion++;
+				return buffs;
+			}
+		}
+
+		/// <summary>
+		/// Bumped by every change this controller makes to <see cref="buffs"/>, and whenever the dictionary is handed out
+		/// (<see cref="Buffs"/>): while it stands still, the key-ordered mirror is known current without checking each key.
+		/// </summary>
+		private uint buffsVersion;
+
+		/// <summary>The <see cref="buffsVersion"/> the mirror was last brought up to date at.</summary>
+		private uint orderedBuffsVersion = uint.MaxValue;
+
+		/// <summary>
+		/// The buffs in key order (<see cref="buffOrder"/>): checked against <see cref="buffs"/> key by key only when it may
+		/// have changed. The observed-buff checks read it several times a tick on every character, and each check was a
+		/// sorted-dictionary lookup per buff.
+		/// </summary>
+		private List<Buff> OrderedBuffs()
+		{
+			if (orderedBuffsVersion != buffsVersion || buffOrder.Keys.Count != buffs.Count)
+			{
+				orderedBuffsVersion = buffsVersion;
+				return buffOrder.Sync(buffs);
+			}
+			return buffOrder.Values;
+		}
+
+		/// <summary>Removes a buff entry, noting the change for <see cref="OrderedBuffs"/>.</summary>
+		private bool RemoveBuffEntry(int templateID)
+		{
+			if (!buffs.Remove(templateID))
+			{
+				return false;
+			}
+			buffsVersion++;
+			return true;
+		}
 
 		/// <summary>
 		/// <see cref="buffs"/> as a list in key order, for the walks that run every tick: enumerating a SortedDictionary
@@ -685,7 +728,7 @@ namespace FishMMO.Shared
 			}
 
 			// The mirror, not buffs.Values: this runs every server tick, and enumerating a SortedDictionary allocates.
-			List<Buff> ordered = buffOrder.Sync(buffs);
+			List<Buff> ordered = OrderedBuffs();
 			for (int i = 0; i < ordered.Count; i++)
 			{
 				Buff buff = ordered[i];
@@ -1062,7 +1105,7 @@ namespace FishMMO.Shared
 			uint currentTick = GetCurrentDomainTick();
 
 			// The key-ordered mirror (same buffs, same order) rather than buffs.Values, whose enumerator allocates.
-			List<Buff> ordered = buffOrder.Sync(buffs);
+			List<Buff> ordered = OrderedBuffs();
 			for (int i = 0; i < ordered.Count; i++)
 			{
 				Buff buff = ordered[i];
@@ -1358,6 +1401,7 @@ namespace FishMMO.Shared
 				if (materialized.Template != null)
 				{
 					buffs.Add(entry.TemplateID, materialized);
+					buffsVersion++;
 				}
 			}
 
@@ -1376,6 +1420,7 @@ namespace FishMMO.Shared
 			for (int i = 0; i < materializeRemoveBuffer.Count; ++i)
 			{
 				buffs.Remove(materializeRemoveBuffer[i]);
+				buffsVersion++;
 
 				/* A predicted entry whose ABSENCE the server stated is settled either way now. A full
 				 * set states absence by omission; a delta has to say so in its removed ids, because
@@ -1656,7 +1701,7 @@ namespace FishMMO.Shared
 		internal int PoolCount(bool isDebuff)
 		{
 			int count = 0;
-			List<Buff> ordered = buffOrder.Sync(buffs);
+			List<Buff> ordered = OrderedBuffs();
 			for (int i = 0; i < ordered.Count; i++)
 			{
 				Buff buff = ordered[i];
@@ -1688,7 +1733,7 @@ namespace FishMMO.Shared
 
 			bool isDebuff = incoming.IsDebuff;
 			poolBuffer.Clear();
-			List<Buff> ordered = buffOrder.Sync(buffs);
+			List<Buff> ordered = OrderedBuffs();
 			for (int i = 0; i < ordered.Count; i++)
 			{
 				Buff buff = ordered[i];
@@ -1833,7 +1878,7 @@ namespace FishMMO.Shared
 				{
 					int templateID = predictedUnconfirmedExpiredBuffer[i];
 					predictedUnconfirmedBuffs.Remove(templateID);
-					if (buffs.Remove(templateID))
+					if (RemoveBuffEntry(templateID))
 					{
 						DespawnBuffFX(templateID);
 					}
@@ -1845,7 +1890,7 @@ namespace FishMMO.Shared
 			 * authoritative tick uses — the two never run on the same peer. */
 			// From the key-ordered mirror (same buffs, same order) rather than buffs.Values, whose enumerator allocates.
 			tickIterationBuffer.Clear();
-			List<Buff> orderedBuffs = buffOrder.Sync(buffs);
+			List<Buff> orderedBuffs = OrderedBuffs();
 			for (int i = 0; i < orderedBuffs.Count; i++)
 			{
 				tickIterationBuffer.Add(orderedBuffs[i]);
@@ -1884,6 +1929,7 @@ namespace FishMMO.Shared
 				 * a character that is no longer carrying it. */
 				int expiredID = buff.Template.ID;
 				buffs.Remove(expiredID);
+				buffsVersion++;
 				DespawnBuffFX(expiredID);
 			}
 
@@ -2760,7 +2806,11 @@ namespace FishMMO.Shared
 			// InvalidOperationException if we iterated buffs.Values directly.
 			// From the key-ordered mirror (same buffs, same order) rather than buffs.Values, whose enumerator allocates.
 			tickIterationBuffer.Clear();
-			List<Buff> orderedBuffs = buffOrder.Sync(buffs);
+			List<Buff> orderedBuffs = OrderedBuffs();
+			if (IsQuietTick(orderedBuffs, currentTick))
+			{
+				return;
+			}
 			for (int i = 0; i < orderedBuffs.Count; i++)
 			{
 				tickIterationBuffer.Add(orderedBuffs[i]);
@@ -2827,6 +2877,40 @@ namespace FishMMO.Shared
 				Remove(keysToRemove[i]);
 			}
 			keysToRemove.Clear();
+		}
+
+		/// <summary>
+		/// True when <see cref="Tick"/> at <paramref name="currentTick"/> has nothing to do beyond its bookkeeping, which this
+		/// then does: no buff fires or expires (<see cref="FishMMO.Buffs.BuffTimerRules.IsDue"/>) and no one listens to the
+		/// per-tick event. Almost every tick on the server, where the full walk was a dictionary lookup, a tick-rate
+		/// division and an event per buff on every character.
+		/// </summary>
+		/// <remarks>Reads every buff's timers live, so a buff changed from anywhere is seen on the tick it changed.</remarks>
+		private bool IsQuietTick(List<Buff> orderedBuffs, uint currentTick)
+		{
+			if (!isReplayingTick && IBuffController.OnBuffTick != null)
+			{
+				return false;
+			}
+			for (int i = 0; i < orderedBuffs.Count; i++)
+			{
+				Buff buff = orderedBuffs[i];
+				if (buff == null || buff.Template == null ||
+					FishMMO.Buffs.BuffTimerRules.IsDue(buff.ExpiryTick, buff.NextTickTick, currentTick))
+				{
+					return false;
+				}
+			}
+
+			// What the full walk does for a buff with nothing due.
+			bool authoritative = IsAuthoritativePeer;
+			for (int i = 0; i < orderedBuffs.Count; i++)
+			{
+				Buff buff = orderedBuffs[i];
+				buff.SetTickDelta(tickDelta);
+				buff.NoteQuietTick(isReplayingTick, authoritative);
+			}
+			return true;
 		}
 
 		/// <summary>
@@ -2926,6 +3010,7 @@ namespace FishMMO.Shared
 					buffInstance.Apply(Character);
 				}
 				buffs.Add(template.ID, buffInstance);
+				buffsVersion++;
 				structuralChange = true;
 				// Inside a correction nothing is told yet (FlushAnnouncements tells the difference once it is over).
 				bool defers = DefersAnnouncements;
@@ -3204,6 +3289,7 @@ namespace FishMMO.Shared
 					buff.Apply(Character);
 				}
 				buffs.Add(buff.Template.ID, buff);
+				buffsVersion++;
 
 				for (int i = 0; simulates && i < buff.Stacks; ++i)
 				{
@@ -3257,6 +3343,7 @@ namespace FishMMO.Shared
 					return;
 				}
 				buffs.Remove(buffID);
+				buffsVersion++;
 
 				/* FX has exactly one owner per peer. Where the simulation drives it, removing the
 				 * buff removes the effect. On a tracking-only peer SyncObservedBuffFX owns it
@@ -3398,11 +3485,13 @@ namespace FishMMO.Shared
 								"Dropping the buff anyway so the next occupant of this pooled object cannot inherit it; " +
 								"its attribute modifiers are cleared by CharacterAttributeController.ResetState.");
 							buffs.Remove(key);
+							buffsVersion++;
 							if (!preserveFX) DespawnBuffFX(key);
 						}
 						continue;
 					}
 					buffs.Remove(key);
+					buffsVersion++;
 					if (DefersAnnouncements && !includePermanent)
 					{
 						announcementsPending = true;
@@ -3588,6 +3677,7 @@ namespace FishMMO.Shared
 
 						buff.Apply(Character);
 						buffs[buff.Template.ID] = buff;
+						buffsVersion++;
 						changed = true;
 
 						for (int s = 0; s < entry.Stacks; s++)
@@ -3623,6 +3713,7 @@ namespace FishMMO.Shared
 					if (TryRemoveBuffEffects(toRemove, key, nameof(RestoreFromReconcile)))
 					{
 						buffs.Remove(key);
+						buffsVersion++;
 						changed = true;
 						if (toRemove.Template != null)
 						{

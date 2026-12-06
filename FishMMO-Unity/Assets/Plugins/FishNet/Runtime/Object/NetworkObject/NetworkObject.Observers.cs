@@ -45,6 +45,24 @@ namespace FishNet.Object
         /// <remarks>This is only used on the server. See IObserverSendFilter for which RPCs are filtered.</remarks>
         [NonSerialized]
         public IObserverSendFilter ObserverSendFilter;
+        /// <summary>
+        /// FISHMMO EDIT: counts removals from <see cref="Observers"/> (one per removed connection; a clear counts as one).
+        /// Unchanged since a reader last looked means no connection has stopped observing since, so state kept per
+        /// observer need not be checked against the set again.
+        /// </summary>
+        [NonSerialized]
+        public uint ObserverRemovals;
+        /// <summary>
+        /// FISHMMO EDIT: connections that became observers since the reader last cleared this list,
+        /// recorded only while <see cref="LogObserverAdditions"/> is set. Lets state kept per observer look at the newcomers
+        /// instead of walking every observer to find them. A connection may appear more than once, and one in it may have
+        /// stopped observing since: readers check <see cref="Observers"/>.
+        /// </summary>
+        [NonSerialized]
+        public readonly List<NetworkConnection> ObserverAdditions = new List<NetworkConnection>();
+        /// <summary>FISHMMO EDIT: when set, <see cref="AddObserver"/> records each new observer in <see cref="ObserverAdditions"/>.</summary>
+        [NonSerialized]
+        public bool LogObserverAdditions;
         #endregion
 
         #region Internal.
@@ -56,6 +74,10 @@ namespace FishNet.Object
         /// Last tick an observer was added.
         /// </summary>
         internal uint ObserverAddedTick = TimeManager.UNSET_TICK;
+        /// <summary>FISHMMO EDIT: frame fan-out. The flush this object's queued frame updates belong to.</summary>
+        internal uint FramePendingFlush;
+        /// <summary>FISHMMO EDIT: frame fan-out. Its latest queued frame update this flush (each links to the one before), or -1.</summary>
+        internal int FramePendingFirst = -1;
         #endregion
 
         #region Private.
@@ -216,8 +238,14 @@ namespace FishNet.Object
             int startCount = Observers.Count;
             // FISHMMO EDIT: frame slots. Every observer's slot for this object is freed.
             FishNet.Component.Transforming.NetworkTransformFrames.ReleaseSlots(Observers, ObjectId);
+            // FISHMMO EDIT: frame fan-out. No observer keeps this object in its own list.
+            foreach (NetworkConnection observer in Observers)
+                FishNet.Component.Transforming.NetworkTransformFrames.NoteObserverRemoved(observer, this);
 
             Observers.Clear();
+            ObserverAdditions.Clear(); // FISHMMO EDIT: see ObserverAdditions.
+            if (startCount > 0)
+                ObserverRemovals++; // FISHMMO EDIT: see ObserverRemovals.
 
             /* Done before ObserversActiveChanged because
              * that trickles into storing the LOD collection.
@@ -240,6 +268,12 @@ namespace FishNet.Object
             {
                 if (TimeManager != null)
                     ObserverAddedTick = TimeManager.LocalTick;
+
+                // FISHMMO EDIT: frame fan-out. The connection lists the objects it observes.
+                FishNet.Component.Transforming.NetworkTransformFrames.NoteObserverAdded(connection, this);
+                // FISHMMO EDIT: see ObserverAdditions.
+                if (LogObserverAdditions)
+                    ObserverAdditions.Add(connection);
 
                 if (startCount == 0)
                     ObserversActiveChanged();        
@@ -266,7 +300,11 @@ namespace FishNet.Object
             bool removed = Observers.Remove(connection);
             // FISHMMO EDIT: frame slots. The connection's slot for this object is freed.
             if (removed)
+            {
+                ObserverRemovals++; // FISHMMO EDIT: see ObserverRemovals.
                 FishNet.Component.Transforming.NetworkTransformFrames.ReleaseSlot(connection, ObjectId);
+                FishNet.Component.Transforming.NetworkTransformFrames.NoteObserverRemoved(connection, this); // FISHMMO EDIT: frame fan-out.
+            }
 
             //Like with clear, remove before calling ObserversActiveChange.
             RemoveObserverLevelOfDetail(connection);

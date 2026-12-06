@@ -517,6 +517,21 @@ namespace FishNet.Object
         }
 
         /// <summary>
+        /// FISHMMO EDIT: <see cref="GetUnreliableObserversRpcExclusions"/> without the set, for a caller that walks the
+        /// observers once itself: skip <paramref name="skipOwner"/> (null for none), then send only where the returned filter
+        /// (null for none) agrees, asking it once per other observer. Moves the settle latch exactly as the set's version.
+        /// Building the set cost two hash operations per observer, per transform, per tick: at 200 players in a crowd,
+        /// 40,000 pairs a tick.
+        /// </summary>
+        internal IObserverSendFilter BeginUnreliableObserversSend(out NetworkConnection skipOwner)
+        {
+            skipOwner = Owner.IsValid && ExcludeOwnerFromUnbufferedObserversRpcs ? Owner : null;
+            bool settled = _observersRpcSettled;
+            _observersRpcSettled = false;
+            return settled ? null : _networkObjectCache.ObserverSendFilter;
+        }
+
+        /// <summary>
         /// Adds observers declined by the ObserverSendFilter to ExcludedRpcConnections for an unbuffered ObserversRpc.
         /// </summary>
         private void AddFilteredObserversToNetworkConnectionCache(Channel channel)

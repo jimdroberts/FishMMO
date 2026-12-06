@@ -105,6 +105,22 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
+		/// Takes a value the regeneration rules already worked out (FishMMO.Core.VitalsRules, from this resource's value,
+		/// ceiling and the loaded flag): stored, marked for saving and announced, as <see cref="Gain"/> would have.
+		/// </summary>
+		/// <param name="value">The pool's new value, already held to the pool's limits.</param>
+		internal void ApplyRegenerated(float value)
+		{
+			if (currentValue == value)
+			{
+				return;
+			}
+			currentValue = value;
+			MarkPersistenceDirty();
+			Internal_OnAttributeChanged(this);
+		}
+
+		/// <summary>
 		/// Gains the specified amount to the current resource value, clamping to the maximum (FinalValue).
 		/// Triggers attribute update event.
 		/// </summary>

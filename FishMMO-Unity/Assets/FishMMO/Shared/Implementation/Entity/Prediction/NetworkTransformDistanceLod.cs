@@ -52,7 +52,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// </remarks>
 	[RequireComponent(typeof(NetworkTransform))]
-	public class NetworkTransformDistanceLod : NetworkBehaviour, IObserverSendFilter
+	public class NetworkTransformDistanceLod : NetworkBehaviour, IObserverSendFilter, FishNet.Observing.IFramedObserverSendFilter
 	{
 		/// <summary>
 		/// One distance band: everything nearer than <see cref="MaximumDistance"/> and not covered by
@@ -157,9 +157,10 @@ namespace FishMMO.Shared
 			get
 			{
 				int count = 0;
-				foreach (KeyValuePair<int, ObserverLod> pair in lodByClientId)
+				ObserverLod[] records = lodBySlot;
+				for (int i = 0; i < records.Length; i++)
 				{
-					if (pair.Value.Interval > 1)
+					if (records[i].Stamp != 0u && records[i].Interval > 1)
 					{
 						count++;
 					}
@@ -171,7 +172,12 @@ namespace FishMMO.Shared
 		/// <summary>Per-observer state: the band it is currently held in and the interval that maps to.</summary>
 		private struct ObserverLod
 		{
-			public int Band;
+			/// <summary>
+			/// The holder's <see cref="NetworkConnection.ObserverSlotStamp"/> when this was written; 0 for an empty record. A
+			/// record whose stamp is not its slot's current holder's was written for someone else and reads as empty.
+			/// </summary>
+			public uint Stamp;
+			public byte Band;
 			public byte Interval;
 			/// <summary>Pass number this observer was last seen on, for pruning departed observers.</summary>
 			public uint Pass;
@@ -187,8 +193,14 @@ namespace FishMMO.Shared
 			public bool Served;
 		}
 
-		private readonly Dictionary<int, ObserverLod> lodByClientId = new Dictionary<int, ObserverLod>();
-		private readonly List<int> departed = new List<int>();
+		/// <summary>
+		/// Per-observer records by the observer's slot in <see cref="lodTable"/> (see <see cref="ObserverSlots"/>): a
+		/// dictionary keyed by client id cost a lookup and a store per observer per evaluation, and a lookup per send.
+		/// </summary>
+		private ObserverLod[] lodBySlot = System.Array.Empty<ObserverLod>();
+
+		/// <summary>The slot table <see cref="lodBySlot"/> is indexed by: this object's scene instance's, or null.</summary>
+		private ObserverSlots.Table lodTable;
 
 		/// <summary>
 		/// <see cref="evaluateInterval"/> converted to whole ticks, resolved once from
@@ -211,7 +223,7 @@ namespace FishMMO.Shared
 		{
 			base.OnStartServer();
 
-			lodByClientId.Clear();
+			ClearRecords();
 
 			/* Tick driven, not frame driven.
 			 *
@@ -259,7 +271,8 @@ namespace FishMMO.Shared
 			{
 				base.NetworkObject.ObserverSendFilter = null;
 			}
-			lodByClientId.Clear();
+			ClearRecords();
+			lodTable = null;
 			base.OnStopServer();
 		}
 
@@ -303,7 +316,7 @@ namespace FishMMO.Shared
 			else
 			{
 				ObservedLodList.Leave(this);
-				lodByClientId.Clear();
+				ClearRecords();
 			}
 		}
 
@@ -322,6 +335,9 @@ namespace FishMMO.Shared
 
 			private readonly List<NetworkTransformDistanceLod> members = new List<NetworkTransformDistanceLod>();
 
+			/// <summary>The TimeManager this list runs from.</summary>
+			private TimeManager timeManager;
+
 			public static void Join(NetworkTransformDistanceLod lod)
 			{
 				if (lod.lodList != null)
@@ -335,7 +351,7 @@ namespace FishMMO.Shared
 				}
 				if (!lists.TryGetValue(timeManager, out ObservedLodList list))
 				{
-					list = new ObservedLodList();
+					list = new ObservedLodList { timeManager = timeManager };
 					lists[timeManager] = list;
 					timeManager.OnPostTick += list.PostTick;
 				}
@@ -370,10 +386,17 @@ namespace FishMMO.Shared
 			private void PostTick()
 			{
 				// Nothing joins or leaves from inside a pass: banding changes no observer set.
+				TickPhaseClock.Stamp start = TickPhaseClock.Now();
+				// Every observer's position and reach, read once for the tick rather than once per object that bands it.
+				if (members.Count > 0 && timeManager != null && timeManager.NetworkManager != null && timeManager.NetworkManager.ServerManager != null)
+				{
+					ObserverSlots.Refresh(timeManager.NetworkManager.ServerManager.Clients, timeManager.LocalTick);
+				}
 				for (int i = 0; i < members.Count; i++)
 				{
 					members[i].TimeManager_OnPostTick();
 				}
+				TickPhaseClock.AddSpot(TickPhaseClock.Spot.TransformLod, start);
 			}
 		}
 
@@ -406,35 +429,6 @@ namespace FishMMO.Shared
 			Evaluate();
 		}
 
-		/// <summary>The observer whose engagement range was resolved last, and on which tick.</summary>
-		private static NetworkObject lastRangeObserver;
-		private static uint lastRangeTick = TimeManager.UNSET_TICK;
-		private static float lastEngagementRange;
-
-		/// <summary>
-		/// The observer's engagement range, resolved once per observer per tick.
-		/// </summary>
-		/// <remarks>
-		/// Every object a player can see re-bands that player on the same tick, and each one did its own
-		/// <c>TryGetComponent</c> on the player's object: one native component search per watched NPC.
-		/// </remarks>
-		private float ObserverEngagementRange(NetworkObject observerObject)
-		{
-			uint tick = base.TimeManager != null ? base.TimeManager.LocalTick : TimeManager.UNSET_TICK;
-			if (tick != TimeManager.UNSET_TICK && tick == lastRangeTick && ReferenceEquals(observerObject, lastRangeObserver))
-			{
-				return lastEngagementRange;
-			}
-			float range = ObserverStreamingPolicy.ResolveEngagementRange(
-				observerObject.TryGetComponent(out IAbilityController observerAbilities)
-					? observerAbilities.LongestKnownAbilityRange
-					: 0f);
-			lastRangeObserver = observerObject;
-			lastRangeTick = tick;
-			lastEngagementRange = range;
-			return range;
-		}
-
 		/// <summary>
 		/// Re-bands every current observer. Public so a server can force a pass after a bulk
 		/// change (a teleport, a load boundary) and so tests can drive it.
@@ -448,8 +442,20 @@ namespace FishMMO.Shared
 			}
 
 			pass++;
+			ObserverSlots.Table table = ObserverSlots.TableFor(SceneHandleNow);
+			BindTable(table);
+			if (table == null)
+			{
+				// Nobody holds a slot in this scene instance, so nobody here has a body to band: every record is cleared.
+				return;
+			}
+
 			Vector3 position = transform.position;
 			NetworkConnection owner = nob.Owner;
+			bool hasOwner = owner != null && owner.IsValid;
+			Vector3[] positions = table.Positions;
+			float[] engagementSqr = table.EngagementSqr;
+			bool[] present = table.Present;
 
 			HashSet<NetworkConnection> observers = nob.Observers;
 			if (observers != null)
@@ -460,55 +466,113 @@ namespace FishMMO.Shared
 					{
 						continue;
 					}
-					if (owner != null && owner.IsValid && connection == owner)
+					if (hasOwner && connection == owner)
 					{
 						// The owner is never rate limited, and would otherwise sit at distance zero.
 						continue;
 					}
 
-					NetworkObject observerObject = connection.FirstObject;
-					if (observerObject == null)
+					/* No slot here (between scenes) or no body yet (still loading in): left out, so the prune below forgets
+					 * whatever it had and it is answered at full rate rather than banded on a position it does not have.
+					 * The radius comes from the OBSERVER's reach, not this object's: the question is whether that client
+					 * could attack this character, and so whether its view of it has to be tick-exact. */
+					int slot = table.SlotOf(connection);
+					if (slot < 0 || !present[slot])
 					{
-						/* Still loading in. Keep whatever it had (full rate if nothing) rather than
-						 * banding it on a position it does not have yet. */
 						continue;
 					}
-
-					/* The radius comes from the OBSERVER's reach, not this object's: the question is
-					 * whether that client could attack this character, and so whether its view of it
-					 * has to be tick-exact. */
-					float engagementRange = ObserverEngagementRange(observerObject);
-
-					BandObserver(connection.ClientId,
-						(observerObject.transform.position - position).sqrMagnitude,
-						engagementRange * engagementRange);
+					BandSlot(slot, connection.ObserverSlotStamp, (positions[slot] - position).sqrMagnitude, engagementSqr[slot]);
 				}
 			}
 
-			/* Forget observers that left, so a reconnecting client starts fresh — both its band and
-			 * its first-send exemption (see ClaimFirstSend), which is what makes the exemption apply
-			 * again on a range re-entry rather than only once per object lifetime. */
-			departed.Clear();
-			foreach (KeyValuePair<int, ObserverLod> pair in lodByClientId)
+			/* Forget observers that left, so a reconnecting client starts fresh — both its band and its first-send exemption
+			 * (see ClaimFirstSend), which is what makes the exemption apply again on a range re-entry rather than only once
+			 * per object lifetime. */
+			ObserverLod[] records = lodBySlot;
+			for (int i = 0; i < records.Length; i++)
 			{
-				if (pair.Value.Pass != pass)
+				if (records[i].Stamp != 0u && records[i].Pass != pass)
 				{
-					departed.Add(pair.Key);
+					records[i] = default;
 				}
 			}
-			for (int i = 0; i < departed.Count; i++)
+		}
+
+		/// <summary>Points the records at <paramref name="table"/>, forgetting them when it is another table, and sizes them to it.</summary>
+		private void BindTable(ObserverSlots.Table table)
+		{
+			if (!ReferenceEquals(table, lodTable))
 			{
-				lodByClientId.Remove(departed[i]);
+				ClearRecords();
+				lodTable = table;
+			}
+			if (table != null && lodBySlot.Length < table.Capacity)
+			{
+				System.Array.Resize(ref lodBySlot, table.Capacity);
+			}
+		}
+
+		/// <summary>Empties every record, keeping the array.</summary>
+		private void ClearRecords()
+		{
+			System.Array.Clear(lodBySlot, 0, lodBySlot.Length);
+		}
+
+		/// <summary>
+		/// This object's record for <paramref name="connection"/>, when it has one: the connection holds a slot in this
+		/// object's table and the record there was written for this holding of it.
+		/// </summary>
+		/// <remarks>Read on the job workers during the frame fan-out, while the main thread waits: reads only.</remarks>
+		private bool TryGetRecord(NetworkConnection connection, out ObserverLod lod)
+		{
+			if (connection != null && lodTable != null && ReferenceEquals(connection.ObserverSlotTable, lodTable))
+			{
+				int slot = connection.ObserverSlot;
+				ObserverLod[] records = lodBySlot;
+				if ((uint)slot < (uint)records.Length)
+				{
+					lod = records[slot];
+					if (lod.Stamp != 0u && lod.Stamp == connection.ObserverSlotStamp)
+					{
+						return true;
+					}
+				}
+			}
+			lod = default;
+			return false;
+		}
+
+		/// <summary>This object's scene, read once a tick (<see cref="NetworkObject.SceneThisTick"/>), or from the engine without a network object.</summary>
+		private UnityEngine.SceneManagement.SceneHandle SceneHandleNow
+		{
+			get
+			{
+				NetworkObject networkObject = base.NetworkObject;
+				return !ReferenceEquals(networkObject, null) ? networkObject.SceneThisTick.handle : gameObject.scene.handle;
 			}
 		}
 
 		/// <summary>
-		/// Bands one observer for the current pass. Split out of <see cref="Evaluate"/> so tests can
-		/// drive it without a spawned NetworkObject and live connections.
+		/// Bands one observer for the current pass from a distance given by the caller, giving it a slot in this object's
+		/// scene instance if it has none there. For tests, which have no spawned NetworkObject and live connections to
+		/// evaluate; <see cref="Evaluate"/> bands from the slot table's columns.
 		/// </summary>
-		internal void BandObserver(int clientId, float sqrDistance, float engagementSqrDistance = 0f)
+		internal void BandObserver(NetworkConnection connection, float sqrDistance, float engagementSqrDistance = 0f)
 		{
-			lodByClientId.TryGetValue(clientId, out ObserverLod lod);
+			ObserverSlots.Table table = ObserverSlots.Assign(connection, SceneHandleNow);
+			BindTable(table);
+			BandSlot(connection.ObserverSlot, connection.ObserverSlotStamp, sqrDistance, engagementSqrDistance);
+		}
+
+		/// <summary>Bands the holder of <paramref name="slot"/> for the current pass.</summary>
+		private void BandSlot(int slot, uint stamp, float sqrDistance, float engagementSqrDistance)
+		{
+			ObserverLod lod = lodBySlot[slot];
+			if (lod.Stamp != stamp)
+			{
+				// Written for an earlier holder of the slot: this observer starts fresh.
+				lod = default;
+			}
 			int previousBand = lod.Pass == 0 ? -1 : lod.Band;
 			int band = ResolveBand(bands, hysteresis, sqrDistance, previousBand);
 
@@ -523,11 +587,12 @@ namespace FishMMO.Shared
 			 * See ObserverStreamingPolicy.EngagementRange. */
 			bool engaged = engagementSqrDistance > 0f && sqrDistance <= engagementSqrDistance;
 
-			lod.Band = band;
+			lod.Stamp = stamp;
+			lod.Band = (byte)band;
 			lod.Interval = engaged ? (byte)1 : IntervalForBand(bands, band, intervalScale);
 			lod.Engaged = engaged;
 			lod.Pass = pass;
-			lodByClientId[clientId] = lod;
+			lodBySlot[slot] = lod;
 		}
 
 		/// <summary>
@@ -540,21 +605,34 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public bool IsEngaged(NetworkConnection connection)
 		{
-			return connection != null &&
-				lodByClientId.TryGetValue(connection.ClientId, out ObserverLod lod) &&
-				lod.Engaged;
+			return TryGetRecord(connection, out ObserverLod lod) && lod.Engaged;
 		}
 
 		/// <summary>Band an observer is currently held in, or -1 when it is not tracked.</summary>
 		public int GetBand(NetworkConnection connection)
 		{
-			return connection != null && lodByClientId.TryGetValue(connection.ClientId, out ObserverLod lod) ? lod.Band : -1;
+			return TryGetRecord(connection, out ObserverLod lod) ? lod.Band : -1;
+		}
+
+		/// <summary>
+		/// <see cref="GetInterval"/> and <see cref="IsEngaged"/> from one lookup. Every update to every observer asks both.
+		/// </summary>
+		public void GetBanding(NetworkConnection connection, out byte interval, out bool engaged)
+		{
+			if (!TryGetRecord(connection, out ObserverLod lod))
+			{
+				interval = 1;
+				engaged = false;
+				return;
+			}
+			interval = lod.Interval < 1 ? (byte)1 : lod.Interval;
+			engaged = lod.Engaged;
 		}
 
 		/// <summary>Send interval currently applied to an observer by distance; 1 when unlimited.</summary>
 		public byte GetInterval(NetworkConnection connection)
 		{
-			if (connection == null || !lodByClientId.TryGetValue(connection.ClientId, out ObserverLod lod))
+			if (!TryGetRecord(connection, out ObserverLod lod))
 			{
 				return 1;
 			}
@@ -580,17 +658,36 @@ namespace FishMMO.Shared
 		/// flag wants.
 		/// </para>
 		/// </remarks>
-		/// <param name="clientId">Observer's client id.</param>
-		/// <returns>True when this is the first send to that observer.</returns>
-		private bool ClaimFirstSend(int clientId)
+		/// <param name="connection">The observer.</param>
+		/// <returns>True when this is the first send to that observer. Always true for one with no slot in this object's
+		/// scene instance, which is unbanded and so sent every update anyway.</returns>
+		private bool ClaimFirstSend(NetworkConnection connection)
 		{
-			lodByClientId.TryGetValue(clientId, out ObserverLod lod);
+			if (lodTable == null || !ReferenceEquals(connection.ObserverSlotTable, lodTable))
+			{
+				return true;
+			}
+			int slot = connection.ObserverSlot;
+			if (slot < 0)
+			{
+				return true;
+			}
+			if (slot >= lodBySlot.Length)
+			{
+				System.Array.Resize(ref lodBySlot, lodTable.Capacity > slot ? lodTable.Capacity : slot + 1);
+			}
+			ObserverLod lod = lodBySlot[slot];
+			if (lod.Stamp != connection.ObserverSlotStamp)
+			{
+				lod = default;
+				lod.Stamp = connection.ObserverSlotStamp;
+			}
 			if (lod.Served)
 			{
 				return false;
 			}
 			lod.Served = true;
-			lodByClientId[clientId] = lod;
+			lodBySlot[slot] = lod;
 			return true;
 		}
 
@@ -602,6 +699,17 @@ namespace FishMMO.Shared
 		/// filter. Reliable sends are never declined: the settle after a stop must reach every
 		/// observer.
 		/// </remarks>
+		public bool ShouldSendFramed(NetworkObject networkObject, NetworkConnection connection, bool firstSend, uint tick)
+		{
+			// As ShouldSend, decided on a job worker (see ObserverStreamingEntry.ShouldSendFramed): reads only.
+			if (connection == null || networkObject == null)
+			{
+				return true;
+			}
+			return ObserverStreamingPolicy.ShouldSendToObserver(Channel.Unreliable, connection == networkObject.Owner, firstSend,
+				GetInterval(connection), tick, connection.ClientId);
+		}
+
 		public bool ShouldSend(NetworkObject networkObject, NetworkConnection connection, Channel channel)
 		{
 			if (connection == null || networkObject == null)
@@ -609,7 +717,7 @@ namespace FishMMO.Shared
 				return true;
 			}
 			bool isOwner = connection == networkObject.Owner;
-			bool firstSend = !isOwner && channel == Channel.Unreliable && ClaimFirstSend(connection.ClientId);
+			bool firstSend = !isOwner && channel == Channel.Unreliable && ClaimFirstSend(connection);
 			return ObserverStreamingPolicy.ShouldSendToObserver(
 				channel,
 				isOwner,

@@ -361,6 +361,28 @@ namespace FishMMO.Shared
 		public static uint RescheduleIntervalTicks { get; set; } = 15;
 
 		/// <summary>
+		/// Spreads each scheduling pass over its <see cref="RescheduleIntervalTicks"/> ticks: the pass refreshes every entry,
+		/// applies density and builds each scene's grid on its first tick, then ranks a share of the viewers on every tick
+		/// until the last one, which publishes what readers see (nearest viewer distances, the pass's counts). Off runs the
+		/// whole pass in one tick, as it always did: at 350 players walking in one crowd that was a ~40 ms tick every half second.
+		/// Cfg ObserverSpreadPass (1/0).
+		/// </summary>
+		public static bool SpreadPass { get; set; } = true;
+
+		/// <summary>
+		/// Ranks each tick's viewers on the job worker threads, the main thread helping while it waits. Each viewer's ranking
+		/// is independent, and what viewers share is applied on the main thread after, in order, so the result is the same
+		/// either way. Cfg ObserverParallelRanking (1/0).
+		/// </summary>
+		public static bool ParallelRanking { get; set; } = true;
+
+		/// <summary>Fewest viewers in a tick's batch worth handing to the workers. Cfg ObserverParallelMinimumViewers.</summary>
+		public static int ParallelRankingMinimumViewers { get; set; } = 8;
+
+		/// <summary>Viewers a worker takes at a time. Cfg ObserverParallelBatchSize.</summary>
+		public static int ParallelRankingBatchSize { get; set; } = 2;
+
+		/// <summary>
 		/// Ticks a blow keeps the two characters pinned into each other's view (each side that is a player). 300 is ten
 		/// seconds at 30 Hz: long enough to span the pauses of a fight, short enough that an attacker who ran away is let go.
 		/// </summary>
@@ -686,6 +708,10 @@ namespace FishMMO.Shared
 				case "ObserverRangeScaleAtHighDensity": return TryFloat(value, v => RangeScaleAtHighDensity = Mathf.Clamp01(v));
 				case "ObserverMinimumRange": return TryFloat(value, v => MinimumRange = Mathf.Max(0f, v));
 				case "ObserverRescheduleTicks": return TryInt(value, v => RescheduleIntervalTicks = (uint)Math.Max(1, v));
+				case "ObserverSpreadPass": return TryInt(value, v => SpreadPass = v != 0);
+				case "ObserverParallelRanking": return TryInt(value, v => ParallelRanking = v != 0);
+				case "ObserverParallelMinimumViewers": return TryInt(value, v => ParallelRankingMinimumViewers = System.Math.Max(1, v));
+				case "ObserverParallelBatchSize": return TryInt(value, v => ParallelRankingBatchSize = System.Math.Max(1, v));
 				case "ObserverBlowMemoryTicks": return TryInt(value, v => BlowMemoryTicks = (uint)Math.Max(0, v));
 				case "ObserverResourceInterest": return TryInt(value, v => ResourceInterest = v != 0);
 				case "ObserverCombatEffectRange": return TryFloat(value, v => CombatEffectRange = Mathf.Max(0f, v));

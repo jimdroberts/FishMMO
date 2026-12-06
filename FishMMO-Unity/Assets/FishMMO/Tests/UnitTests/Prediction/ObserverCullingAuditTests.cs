@@ -268,10 +268,10 @@ namespace FishMMO.UnitTests
 
 			LogAssert.IsTrue(registry.Contains("classRanks"),
 				"Ranks must be counted per classification.");
-			LogAssert.IsTrue(Regex.IsMatch(registry, @"ranks\[objectId\]\s*=\s*classRank"),
+			LogAssert.IsTrue(Regex.IsMatch(registry, @"pair\.Rank\s*=\s*classRank"),
 				"The rank stored for the budget must be the rank within the object's own kind.");
-			LogAssert.IsTrue(registry.Contains("budgetsByObjectId[objectId]"),
-				"Each ranked object must record the budget it is measured against, or the condition " +
+			LogAssert.IsTrue(Regex.IsMatch(registry, @"pair\.Budget\s*=\s*budget"),
+				"Each ranked pair must record the budget it is measured against, or the condition " +
 				"cannot tell a Titan's unlimited budget from a player's forty.");
 		}
 
@@ -390,7 +390,7 @@ namespace FishMMO.UnitTests
 
 			string registry = ReadSource(
 				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/ObserverStreaming/ObserverStreamingRegistry.cs");
-			LogAssert.IsTrue(registry.Contains("candidate.Entry.RankBucket"),
+			LogAssert.IsTrue(registry.Contains("int bucket = entry.RankBucket;"),
 				"The rank counter must be keyed by RankBucket, which separates unclassified objects.");
 			LogAssert.IsFalse(registry.Contains("classRanks.TryGetValue(classification"),
 				"Keying the counter by Classification folds unclassified objects into Monster.");

@@ -136,6 +136,12 @@ namespace FishMMO.Shared
 		/// <summary>True while subscribed to the NetworkObject's observers-active event.</summary>
 		private bool observersHooked;
 
+		/// <summary>
+		/// The character's transform, kept from the start: <c>Component.transform</c> is an engine call, and the recording pass
+		/// read it for every recorded character every tick (about 1% of the main thread at a thousand players).
+		/// </summary>
+		private Transform cachedTransform;
+
 		public override void OnStartServer()
 		{
 			base.OnStartServer();
@@ -144,6 +150,7 @@ namespace FishMMO.Shared
 			AllocateBuffer(Mathf.CeilToInt(maximumRewindMilliseconds / 1000f / (float)tickDelta));
 
 			IsPlayer = GetComponent<IPlayerCharacter>() != null;
+			cachedTransform = transform;
 			registeredSceneHandle = gameObject.scene.handle;
 			hitboxBindTried = false;
 			LagCompensationRegistry.Register(this);
@@ -232,6 +239,22 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			/* Keyed through the shared helper, not base.TimeManager.LocalTick directly. The rewind
+			 * side measures its target back from the same call, so the two cannot be edited into
+			 * different tick domains — the failure that made every rewind decline silently. */
+			RecordPassTick(LagCompensationTick.ServerTickDomain(base.TimeManager), (float)base.TimeManager.TickDelta);
+		}
+
+		/// <summary>
+		/// The recording pass's form of <see cref="RecordTick"/>: the tick (from the same shared helper) and its length are
+		/// read once for the whole pass, since every history in a recorder shares its TimeManager.
+		/// </summary>
+		internal void RecordPassTick(uint tick, float tickDelta)
+		{
+			if (isRewound || buffer == null)
+			{
+				return;
+			}
 
 			/* Nobody observes it, so no client can aim at it: a hit claim names what the shooter saw,
 			 * and an empty history already resolves to the present. Thousands of NPCs stand out of
@@ -256,14 +279,10 @@ namespace FishMMO.Shared
 
 			EnsureSceneRegistration();
 
-			Transform t = transform;
+			Transform t = !ReferenceEquals(cachedTransform, null) ? cachedTransform : transform;
 			t.GetPositionAndRotation(out Vector3 position, out Quaternion rotation);
-			/* Keyed through the shared helper, not base.TimeManager.LocalTick directly. The rewind
-			 * side measures its target back from the same call, so the two cannot be edited into
-			 * different tick domains — the failure that made every rewind decline silently. */
-			uint tick = LagCompensationTick.ServerTickDomain(base.TimeManager);
 			Record(tick, position, rotation);
-			RecordHitPose(tick, position, (float)base.TimeManager.TickDelta);
+			RecordHitPose(tick, position, tickDelta);
 			// This tick's scene grid: what ships, regions and bounded rewinds ask instead of reading every transform.
 			LagCompensationRegistry.NoteRecorded(this, registeredSceneHandle, position);
 		}
@@ -284,7 +303,9 @@ namespace FishMMO.Shared
 		/// </remarks>
 		internal void EnsureSceneRegistration()
 		{
-			SceneHandle handle = gameObject.scene.handle;
+			NetworkObject networkObject = base.NetworkObject;
+			// Read once a tick on the object (two engine calls otherwise), shared with the other systems that ask.
+			SceneHandle handle = !ReferenceEquals(networkObject, null) ? networkObject.SceneThisTick.handle : gameObject.scene.handle;
 			if (handle == registeredSceneHandle)
 			{
 				return;
@@ -317,7 +338,19 @@ namespace FishMMO.Shared
 				hitboxBindTried = true;
 				TryBindHitboxes();
 			}
-			hitboxes?.Record(tick, position, tickDelta);
+			if (hitboxes == null)
+			{
+				return;
+			}
+			// In the recorder's pass the twin steps on the job workers with the others (HitPoseBatch); alone, here and now.
+			if (LagCompensationRegistry.Recorder.BatchingPoses)
+			{
+				hitboxes.Prepare(tick, position, tickDelta);
+			}
+			else
+			{
+				hitboxes.Record(tick, position, tickDelta);
+			}
 		}
 
 		/// <summary>

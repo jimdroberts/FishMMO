@@ -35,7 +35,7 @@ namespace FishMMO.Shared
 			}
 			uint currentTick = GetCurrentDomainTick();
 			// The key-ordered mirror (same buffs, same order) rather than Buffs.Values, whose enumerator allocates.
-			List<Buff> ordered = buffOrder.Sync(buffs);
+			List<Buff> ordered = OrderedBuffs();
 			for (int i = 0; i < ordered.Count; i++)
 			{
 				Buff buff = ordered[i];

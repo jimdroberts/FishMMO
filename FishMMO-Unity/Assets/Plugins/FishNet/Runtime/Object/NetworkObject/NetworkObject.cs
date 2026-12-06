@@ -1086,6 +1086,7 @@ namespace FishNet.Object
         /// </summary>
         internal void Initialize(bool asServer, bool invokeSyncTypeCallbacks)
         {
+            ForgetSceneThisTick(); // FISHMMO EDIT: scene this tick.
             SetInitializedStatus(isInitialized: true, asServer);
             InvokeStartCallbacks(asServer, invokeSyncTypeCallbacks);
         }
@@ -1110,6 +1111,7 @@ namespace FishNet.Object
         /// </summary>
         internal void Deinitialize(bool asServer)
         {
+            ForgetSceneThisTick(); // FISHMMO EDIT: scene this tick.
             if (!CanDeinitialize(asServer))
                 return;
 
@@ -1152,6 +1154,7 @@ namespace FishNet.Object
         /// </summary>
         public void ResetState(bool asServer)
         {
+            ForgetSceneThisTick(); // FISHMMO EDIT: scene this tick.
             int count = NetworkBehaviours.Count;
             for (int i = 0; i < count; i++)
                 NetworkBehaviours[i].ResetState(asServer);

@@ -135,6 +135,13 @@ namespace FishMMO.UnitTests
 		/// be at the exact same tick.
 		/// </summary>
 		[Test]
+		public void TheCoreTimerRules_UseFishNetsUnsetTick()
+		{
+			// Buff ticks compare against FishNet's unset tick; the Core rules hold the same value as their own constant.
+			LogAssert.AreEqual(FishNet.Managing.Timing.TimeManager.UNSET_TICK, FishMMO.Buffs.BuffTimerRules.NoTick);
+		}
+
+		[Test]
 		public void FreshApply_SameReplicateTick_ExpiryIsDeterministic()
 		{
 			try

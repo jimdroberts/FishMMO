@@ -66,8 +66,19 @@ namespace FishMMO.Core
 		/// <summary>When in the tick it runs.</summary>
 		public abstract SystemPhase Phase { get; }
 
-		/// <summary>Position within its phase; lower runs first.</summary>
+		/// <summary>Position within its phase (or its stage); lower runs first.</summary>
 		public virtual int Order => 0;
+
+		/// <summary>
+		/// 0 (the default) to run in the tick's phase walk; any other value names a stage the host runs at a point of its
+		/// own choosing (<see cref="SystemScheduler.RunStage"/>), such as between two halves of the characters' tick.
+		/// </summary>
+		/// <remarks>
+		/// Stages exist for work that has to sit at a fixed point inside something the engine runs, where a phase cannot
+		/// reach: a batch that steps every character's movement after each has gathered its input, for instance. Core gives
+		/// stage numbers no meaning; the host that runs them defines them. A staged system's <see cref="Phase"/> is unused.
+		/// </remarks>
+		public virtual int Stage => 0;
 
 		/// <summary>The name used in profiling and logs.</summary>
 		public virtual string Name => GetType().Name;

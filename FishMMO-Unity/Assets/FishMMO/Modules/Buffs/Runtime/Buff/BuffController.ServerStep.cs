@@ -44,7 +44,7 @@ namespace FishMMO.Shared
 			}
 
 			uint due = ServerStepDue.Never;
-			List<Buff> ordered = buffOrder.Sync(buffs);
+			List<Buff> ordered = OrderedBuffs();
 			for (int i = 0; i < ordered.Count && due != ServerStepDue.Now; i++)
 			{
 				Buff buff = ordered[i];

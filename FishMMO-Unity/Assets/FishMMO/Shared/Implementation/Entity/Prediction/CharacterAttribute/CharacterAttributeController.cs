@@ -9,6 +9,10 @@ using FishNet.Transporting;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
+using CharacterVitals = FishMMO.Core.CharacterVitals;
+using VitalChanges = FishMMO.Core.VitalChanges;
+using VitalPool = FishMMO.Core.VitalPool;
+using VitalsRules = FishMMO.Core.VitalsRules;
 
 namespace FishMMO.Shared
 {
@@ -522,10 +526,21 @@ namespace FishMMO.Shared
 		/// Public accessor for all non-resource character attributes.
 		/// </summary>
 		public Dictionary<int, CharacterAttribute> Attributes { get { return attributes; } }
+
+		/// <summary>Changes whenever an attribute is added to or removed from <see cref="Attributes"/>: what a cached lookup is checked against.</summary>
+		public ulong AttributeStructureVersion => attributeStructureVersion;
 		/// <summary>
 		/// Public accessor for all resource character attributes.
 		/// </summary>
-		public Dictionary<int, CharacterResourceAttribute> ResourceAttributes { get { return resourceAttributes; } }
+		public Dictionary<int, CharacterResourceAttribute> ResourceAttributes
+		{
+			get
+			{
+				// Handed out, it may be changed outside this controller: the vital references are resolved again next step.
+				unchecked { resourceStructureVersion++; }
+				return resourceAttributes;
+			}
+		}
 
 		/// <summary>
 		/// CharacterBehaviour function which is typically called once during initialization and typically before Awake or OnAwake.
@@ -647,7 +662,7 @@ namespace FishMMO.Shared
 
 			foreach (KeyValuePair<int, float> entry in payloadResourceCurrentValues)
 			{
-				if (ResourceAttributes.TryGetValue(entry.Key, out CharacterResourceAttribute attribute))
+				if (resourceAttributes.TryGetValue(entry.Key, out CharacterResourceAttribute attribute))
 				{
 					attribute.SetCurrentValue(entry.Value);
 				}
@@ -942,12 +957,12 @@ namespace FishMMO.Shared
 				}
 			}
 
-			List<int> sortedResIDs = SortedKeys(ResourceAttributes, payloadKeyScratch);
+			List<int> sortedResIDs = SortedKeys(resourceAttributes, payloadKeyScratch);
 
 			writer.WriteInt32(sortedResIDs.Count);
 			for (int i = 0; i < sortedResIDs.Count; i++)
 			{
-				CharacterResourceAttribute resourceAttribute = ResourceAttributes[sortedResIDs[i]];
+				CharacterResourceAttribute resourceAttribute = resourceAttributes[sortedResIDs[i]];
 				// Unpacked for the same reason as the attribute block above.
 				writer.WriteInt32Unpacked(resourceAttribute.Template.ID);
 				writer.WriteInt32(resourceAttribute.Value);
@@ -1005,6 +1020,8 @@ namespace FishMMO.Shared
 			resourceSyncedObservers.Clear();
 			resourceStaleObservers.Clear();
 			nextResourceInterestScanTick = 0u;
+			StopRecordingResourceInterest();
+			resourceScansSinceWalk = 0;
 			/* The sequence window belongs to the character, not to the pooled object. Left behind,
 			 * the next occupant's first pushes would be compared against a stranger's counter and
 			 * silently discarded until it caught up. */
@@ -1023,8 +1040,8 @@ namespace FishMMO.Shared
 			hasCreatedBreathTick = false;
 			ObservedHealthPushCount = 0;
 			// Sampled state is meaningless for the next occupant of a pooled object.
-			lastObservedResourceValues.Clear();
-			lastConsumedResourceTicks.Clear();
+			vitals = default;
+			otherPoolCount = 0;
 			hasLastProcessedRegenTick = false;
 			hasSeenCreatedReplicate = false;
 
@@ -1052,12 +1069,12 @@ namespace FishMMO.Shared
 			{
 				attribute.ResetPersistenceState();
 			}
-			foreach (CharacterResourceAttribute resourceAttribute in ResourceAttributes.Values)
+			foreach (CharacterResourceAttribute resourceAttribute in resourceAttributes.Values)
 			{
 				resourceAttribute.ResetPersistenceState();
 			}
 
-			foreach (CharacterResourceAttribute characterResourceAttribute in ResourceAttributes.Values)
+			foreach (CharacterResourceAttribute characterResourceAttribute in resourceAttributes.Values)
 			{
 				characterResourceAttribute.SetCurrentValue(characterResourceAttribute.FinalValue);
 			}
@@ -1137,7 +1154,7 @@ namespace FishMMO.Shared
 						attribute.SetValueDirect(template.InitialValue);
 						attribute.ClearAllModifierSources();
 					}
-					else if (ResourceAttributes.TryGetValue(template.ID, out CharacterResourceAttribute resource))
+					else if (resourceAttributes.TryGetValue(template.ID, out CharacterResourceAttribute resource))
 					{
 						resource.SetValueDirect(template.InitialValue);
 						resource.ClearAllModifierSources();
@@ -1148,7 +1165,7 @@ namespace FishMMO.Shared
 				{
 					attribute.UpdateValues(false);
 				}
-				foreach (CharacterResourceAttribute resource in ResourceAttributes.Values)
+				foreach (CharacterResourceAttribute resource in resourceAttributes.Values)
 				{
 					resource.UpdateValues(false);
 				}
@@ -1196,7 +1213,7 @@ namespace FishMMO.Shared
 				{
 					attribute.ClearSourceGroup(source.Kind, source.Id);
 				}
-				foreach (CharacterResourceAttribute resource in ResourceAttributes.Values)
+				foreach (CharacterResourceAttribute resource in resourceAttributes.Values)
 				{
 					resource.ClearSourceGroup(source.Kind, source.Id);
 				}
@@ -1237,7 +1254,7 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public void SetResourceAttribute(int id, int value, float currentValue, int? modifier = null)
 		{
-			if (ResourceAttributes.TryGetValue(id, out CharacterResourceAttribute attribute))
+			if (resourceAttributes.TryGetValue(id, out CharacterResourceAttribute attribute))
 			{
 				/* Base, then MODIFIER, then the current value. The order is the whole correctness of
 				 * this method: SetCurrentValue clamps against FinalValue, and FinalValue is not
@@ -1270,7 +1287,7 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private void SetResourceBaseValue(int id, int value)
 		{
-			if (ResourceAttributes.TryGetValue(id, out CharacterResourceAttribute attribute))
+			if (resourceAttributes.TryGetValue(id, out CharacterResourceAttribute attribute))
 			{
 				attribute.SetValue(value);
 			}
@@ -1309,7 +1326,7 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public bool TryGetResourceAttribute(CharacterAttributeTemplate template, out CharacterResourceAttribute attribute)
 		{
-			return ResourceAttributes.TryGetValue(template.ID, out attribute);
+			return resourceAttributes.TryGetValue(template.ID, out attribute);
 		}
 
 		/// <summary>
@@ -1320,7 +1337,7 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public bool TryGetHealthAttribute(out CharacterResourceAttribute health)
 		{
-			return ResourceAttributes.TryGetValue(HealthResourceTemplateID, out health);
+			return resourceAttributes.TryGetValue(HealthResourceTemplateID, out health);
 		}
 
 		/// <summary>
@@ -1331,7 +1348,7 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public bool TryGetManaAttribute(out CharacterResourceAttribute mana)
 		{
-			return ResourceAttributes.TryGetValue(ManaResourceTemplateID, out mana);
+			return resourceAttributes.TryGetValue(ManaResourceTemplateID, out mana);
 		}
 
 		/// <summary>
@@ -1342,7 +1359,7 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public bool TryGetStaminaAttribute(out CharacterResourceAttribute stamina)
 		{
-			return ResourceAttributes.TryGetValue(StaminaResourceTemplateID, out stamina);
+			return resourceAttributes.TryGetValue(StaminaResourceTemplateID, out stamina);
 		}
 
 		/// <summary>
@@ -1354,7 +1371,7 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public bool TryGetResourceAttribute(int id, out CharacterResourceAttribute attribute)
 		{
-			return ResourceAttributes.TryGetValue(id, out attribute);
+			return resourceAttributes.TryGetValue(id, out attribute);
 		}
 
 		/// <summary>
@@ -1425,7 +1442,7 @@ namespace FishMMO.Shared
 			{
 				if (parent.IsResourceAttribute)
 				{
-					if (ResourceAttributes.TryGetValue(parent.ID, out CharacterResourceAttribute parentResourceInstance))
+					if (resourceAttributes.TryGetValue(parent.ID, out CharacterResourceAttribute parentResourceInstance))
 					{
 						parentResourceInstance.AddChild(instance);
 					}
@@ -1440,7 +1457,7 @@ namespace FishMMO.Shared
 			{
 				if (child.IsResourceAttribute)
 				{
-					if (ResourceAttributes.TryGetValue(child.ID, out CharacterResourceAttribute childResourceInstance))
+					if (resourceAttributes.TryGetValue(child.ID, out CharacterResourceAttribute childResourceInstance))
 					{
 						instance.AddChild(childResourceInstance);
 					}
@@ -1455,7 +1472,7 @@ namespace FishMMO.Shared
 			{
 				if (dependant.IsResourceAttribute)
 				{
-					if (ResourceAttributes.TryGetValue(dependant.ID, out CharacterResourceAttribute dependantResourceInstance))
+					if (resourceAttributes.TryGetValue(dependant.ID, out CharacterResourceAttribute dependantResourceInstance))
 					{
 						instance.AddDependant(dependantResourceInstance);
 					}
@@ -1493,7 +1510,7 @@ namespace FishMMO.Shared
 				}
 			}
 
-			foreach (CharacterResourceAttribute root in ResourceAttributes.Values)
+			foreach (CharacterResourceAttribute root in resourceAttributes.Values)
 			{
 				if (!visited.Contains(root.Template.ID))
 				{
@@ -1555,9 +1572,10 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public void AddResourceAttribute(CharacterResourceAttribute instance)
 		{
-			if (!ResourceAttributes.ContainsKey(instance.Template.ID))
+			if (!resourceAttributes.ContainsKey(instance.Template.ID))
 			{
-				ResourceAttributes.Add(instance.Template.ID, instance);
+				resourceAttributes.Add(instance.Template.ID, instance);
+				unchecked { resourceStructureVersion++; }
 				if (serverStepWaker != null)
 				{
 					instance.OnAttributeUpdated -= wakeOnResourceChange;
@@ -1613,8 +1631,16 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			EnsureRegenIntervalCurrent(base.TimeManager.TickDelta);
+		}
 
-			double td = base.TimeManager.TickDelta;
+		/// <summary>
+		/// <see cref="EnsureRegenIntervalCurrent()"/> with the tick length already read: the replicate reads its TimeManager
+		/// once and hands it on.
+		/// </summary>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		private void EnsureRegenIntervalCurrent(double td)
+		{
 			if (td <= 0.0)
 			{
 				return;
@@ -1724,7 +1750,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Cached regeneration dependency attribute references, resolved once during init
-		/// to avoid per-tick string-keyed dictionary lookups in <see cref="RegenerateResource"/>.
+		/// to avoid per-tick string-keyed dictionary lookups in <see cref="Regenerate"/>.
 		/// </summary>
 		private CharacterAttribute cachedHealthRegen;
 		private CharacterAttribute cachedManaRegen;
@@ -1744,12 +1770,110 @@ namespace FishMMO.Shared
 		/// server's own record of the last spend arrives with it.
 		/// </para>
 		/// </remarks>
-		private readonly Dictionary<int, float> lastObservedResourceValues = new Dictionary<int, float>(FishMMO.Core.KeyComparers.Int);
+		/// <para>
+		/// Kept with the tick each resource was last seen to decrease, one record per tracked resource, searched in order:
+		/// a character tracks health, mana and stamina, and every tick sampled all three, so two dictionaries cost nine
+		/// hashed operations per character per tick where a scan of three records costs a few compares.
+		/// </para>
+		private CharacterVitals vitals;
+
+		/// <summary>The health, mana and stamina attributes <see cref="vitals"/> is refreshed from, resolved at <see cref="vitalRefsVersion"/>.</summary>
+		private CharacterResourceAttribute vitalHealth, vitalMana, vitalStamina;
+
+		/// <summary>The <see cref="resourceStructureVersion"/> and template ids the vital references were resolved for.</summary>
+		private uint vitalRefsVersion = uint.MaxValue;
+		private int vitalRefsHealthID, vitalRefsManaID, vitalRefsStaminaID;
+
+		/// <summary>Bumped when a resource attribute is added, or the resource dictionary handed out: the vital references are checked again.</summary>
+		private uint resourceStructureVersion;
 
 		/// <summary>
-		/// Tick at which each tracked resource was last seen to decrease, keyed by template ID.
+		/// Samples for resources other than the configured health, mana and stamina: kept by template id, like every resource
+		/// before the pools, so a lockout recorded for one still holds. Never on the per-tick path.
 		/// </summary>
-		private readonly Dictionary<int, uint> lastConsumedResourceTicks = new Dictionary<int, uint>(FishMMO.Core.KeyComparers.Int);
+		private int[] otherPoolIDs = new int[2];
+		private VitalPool[] otherPools = new VitalPool[2];
+		private int otherPoolCount;
+
+		/// <summary>Written when a read asks for a resource that has no record: never kept.</summary>
+		private VitalPool scratchPool;
+
+		internal bool TryGetConsumedTick(int resourceTemplateID, out uint tick)
+		{
+			ref VitalPool pool = ref PoolFor(resourceTemplateID, out bool tracked);
+			tick = tracked ? pool.ConsumedTick : 0u;
+			return tracked && pool.HasConsumed != 0;
+		}
+
+		/// <summary>The value a resource was last sampled at, when it has been.</summary>
+		internal bool TryGetObservedValue(int resourceTemplateID, out float value)
+		{
+			ref VitalPool pool = ref PoolFor(resourceTemplateID, out bool tracked);
+			value = tracked ? pool.LastObserved : 0f;
+			return tracked && pool.HasObserved != 0;
+		}
+
+		/// <summary>Records a spend directly, for tests.</summary>
+		internal void SetConsumedTick(int resourceTemplateID, uint tick)
+		{
+			ref VitalPool pool = ref PoolFor(resourceTemplateID, out _, create: true);
+			pool.HasConsumed = 1;
+			pool.ConsumedTick = tick;
+		}
+
+		/// <summary>Resources with a sample or a spend recorded.</summary>
+		internal int ConsumptionRecordCount
+		{
+			get
+			{
+				int count = 0;
+				if (vitals.Health.HasObserved != 0 || vitals.Health.HasConsumed != 0) count++;
+				if (vitals.Mana.HasObserved != 0 || vitals.Mana.HasConsumed != 0) count++;
+				if (vitals.Stamina.HasObserved != 0 || vitals.Stamina.HasConsumed != 0) count++;
+				for (int i = 0; i < otherPoolCount; i++)
+				{
+					if (otherPools[i].HasObserved != 0 || otherPools[i].HasConsumed != 0) count++;
+				}
+				return count;
+			}
+		}
+
+		/// <summary>The record for a resource, made empty when it has none yet.</summary>
+		/// <summary>
+		/// The sample for <paramref name="resourceTemplateID"/>: one of the three pools, or a record of its own, made when
+		/// <paramref name="create"/> asks for it. <paramref name="tracked"/> is false for id 0 and for a missing record.
+		/// </summary>
+		private ref VitalPool PoolFor(int resourceTemplateID, out bool tracked, bool create = false)
+		{
+			tracked = resourceTemplateID != 0;
+			if (tracked)
+			{
+				if (resourceTemplateID == HealthResourceTemplateID) return ref vitals.Health;
+				if (resourceTemplateID == ManaResourceTemplateID) return ref vitals.Mana;
+				if (resourceTemplateID == StaminaResourceTemplateID) return ref vitals.Stamina;
+				for (int i = 0; i < otherPoolCount; i++)
+				{
+					if (otherPoolIDs[i] == resourceTemplateID)
+					{
+						return ref otherPools[i];
+					}
+				}
+				if (create)
+				{
+					if (otherPoolCount == otherPools.Length)
+					{
+						System.Array.Resize(ref otherPools, otherPools.Length * 2);
+						System.Array.Resize(ref otherPoolIDs, otherPoolIDs.Length * 2);
+					}
+					otherPoolIDs[otherPoolCount] = resourceTemplateID;
+					otherPools[otherPoolCount] = default;
+					return ref otherPools[otherPoolCount++];
+				}
+			}
+			tracked = false;
+			scratchPool = default;
+			return ref scratchPool;
+		}
 
 		/// <summary>
 		/// <see cref="REGEN_CONSUMPTION_LOCKOUT_SECONDS"/> converted to ticks, recomputed alongside
@@ -1848,67 +1972,94 @@ namespace FishMMO.Shared
 		{
 			if (regenTickInterval == 0) return;
 
-			// Monotonic guard: never process the same or an earlier tick twice.
-			// Wrap-safe signed comparison handles tick rollover (~828 days at 60 Hz).
-			if (hasLastProcessedRegenTick && (int)(tick - lastProcessedRegenTick) <= 0)
+			// The rules run on the character's vitals (FishMMO.Core.VitalsRules), the same code the batched pass steps.
+			RefreshVitals(tick);
+			VitalChanges changed = VitalsRules.Regenerate(ref vitals, tick);
+			nextRegenTick = vitals.NextRegenTick;
+			hasNextRegenTick = vitals.HasNextRegenTick != 0;
+			lastProcessedRegenTick = vitals.LastProcessedRegenTick;
+			hasLastProcessedRegenTick = vitals.HasLastProcessedRegenTick != 0;
+			ApplyVitalChanges(changed);
+		}
+
+		/// <summary>
+		/// Brings <see cref="vitals"/> up to date with the character before the rules step it at <paramref name="tick"/>: each
+		/// pool's value, the clock from this controller's fields, and, when a pulse can fire on <paramref name="tick"/>, each
+		/// pool's ceiling and regeneration rate and whether values are held to their ceiling yet.
+		/// </summary>
+		/// <remarks>
+		/// The pulse inputs (ceilings, rates, lockout, the clamp) are read by the rules only inside a pulse
+		/// (<c>VitalsRules.Regenerate</c>: <c>RegeneratePool</c>), which fires only once the tick reaches
+		/// <see cref="nextRegenTick"/>; on every other tick the rules note consumption from the values alone. Reading the
+		/// attributes' final values for all three pools every tick was most of this refresh.
+		/// </remarks>
+		private void RefreshVitals(uint tick)
+		{
+			if (vitalRefsVersion != resourceStructureVersion || vitalRefsHealthID != HealthResourceTemplateID ||
+				vitalRefsManaID != ManaResourceTemplateID || vitalRefsStaminaID != StaminaResourceTemplateID)
+			{
+				vitalHealth = ResolveResource(HealthResourceTemplateID);
+				vitalMana = ResolveResource(ManaResourceTemplateID);
+				vitalStamina = ResolveResource(StaminaResourceTemplateID);
+				vitalRefsVersion = resourceStructureVersion;
+				vitalRefsHealthID = HealthResourceTemplateID;
+				vitalRefsManaID = ManaResourceTemplateID;
+				vitalRefsStaminaID = StaminaResourceTemplateID;
+			}
+			RefreshValue(ref vitals.Health, vitalHealth);
+			RefreshValue(ref vitals.Mana, vitalMana);
+			RefreshValue(ref vitals.Stamina, vitalStamina);
+			vitals.RegenInterval = regenTickInterval;
+			vitals.NextRegenTick = nextRegenTick;
+			vitals.HasNextRegenTick = hasNextRegenTick ? (byte)1 : (byte)0;
+			vitals.LastProcessedRegenTick = lastProcessedRegenTick;
+			vitals.HasLastProcessedRegenTick = hasLastProcessedRegenTick ? (byte)1 : (byte)0;
+
+			// With no schedule yet, the rules start one an interval ahead, so no pulse fires on this tick either.
+			if (!hasNextRegenTick || (int)(tick - nextRegenTick) < 0)
 			{
 				return;
 			}
+			RefreshPulseInputs(ref vitals.Health, vitalHealth, cachedHealthRegen);
+			RefreshPulseInputs(ref vitals.Mana, vitalMana, cachedManaRegen);
+			RefreshPulseInputs(ref vitals.Stamina, vitalStamina, cachedStaminaRegen);
+			vitals.LockoutTicks = regenConsumptionLockoutTicks;
+			vitals.RegenTickRate = regenTickRate;
+			vitals.ClampToMax = Character != null && Character.Flags.IsFlagged(CharacterFlags.IsLoaded) ? (byte)1 : (byte)0;
+		}
 
-			lastProcessedRegenTick = tick;
-			hasLastProcessedRegenTick = true;
+		private CharacterResourceAttribute ResolveResource(int resourceTemplateID) =>
+			resourceTemplateID != 0 && resourceAttributes.TryGetValue(resourceTemplateID, out CharacterResourceAttribute resource) ? resource : null;
 
-			/* Sampled on every accepted tick, not only on pulse ticks. A sprint burst that starts
-			 * and ends between two pulses still has to suppress the pulse that follows it, and
-			 * comparing only at pulse time would miss it entirely. */
-			NoteResourceConsumption(HealthResourceTemplateID, tick);
-			NoteResourceConsumption(ManaResourceTemplateID, tick);
-			NoteResourceConsumption(StaminaResourceTemplateID, tick);
+		/// <summary>The pool's presence and value: what every tick's consumption note reads.</summary>
+		private static void RefreshValue(ref VitalPool pool, CharacterResourceAttribute resource)
+		{
+			pool.Present = resource != null ? (byte)1 : (byte)0;
+			pool.Current = resource != null ? resource.CurrentValue : 0f;
+		}
 
-			// Schedule the first pulse one full interval ahead of the first processed tick.
-			// This is also overwritten by ApplyResourceState on reconcile so the client
-			// fires at exactly the same absolute tick as the server.
-			if (!hasNextRegenTick)
+		/// <summary>The pool's ceiling and regeneration rate: read only by a pulse.</summary>
+		private static void RefreshPulseInputs(ref VitalPool pool, CharacterResourceAttribute resource, CharacterAttribute regen)
+		{
+			pool.Max = resource != null ? resource.FinalValue : 0;
+			pool.RegenPresent = regen != null ? (byte)1 : (byte)0;
+			pool.Regen = regen != null ? regen.FinalValue : 0;
+		}
+
+		/// <summary>Hands each pool the rules changed its new value: stored, marked for saving and announced, in pool order.</summary>
+		private void ApplyVitalChanges(VitalChanges changed)
+		{
+			if ((changed & VitalChanges.Health) != 0)
 			{
-				nextRegenTick = tick + regenTickInterval;
-				hasNextRegenTick = true;
+				vitalHealth?.ApplyRegenerated(vitals.Health.Current);
 			}
-
-			// Wrap-safe check: fire when tick has reached or passed the scheduled point.
-			// Advance by += interval (not = tick + interval) to maintain cadence even
-			// if a tick is skipped under high RTT or resimulation.
-			if ((int)(tick - nextRegenTick) >= 0)
+			if ((changed & VitalChanges.Mana) != 0)
 			{
-				// Advance the schedule before the death check so the cadence is unaffected by
-				// time spent dead — a revived character resumes on the normal beat instead of
-				// firing an immediate catch-up pulse.
-				nextRegenTick += regenTickInterval;
-
-				/* A dead character regenerates nothing.
-				 *
-				 * Without this, health ticked back up from zero on its own and quietly undid
-				 * death: the character became alive by the only measure anything actually
-				 * checks (CurrentValue > 0) while the server's CharacterFlags.IsDead stayed
-				 * set. That pairing is worse than either state alone —
-				 * CharacterDamageController.Kill early-returns on the flag, so the character
-				 * could never be killed again, and Heal starts working the moment the value
-				 * clears zero, so a corpse could be topped up by other players. Mana and
-				 * stamina are held back for the same reason: a corpse recovers nothing.
-				 *
-				 * Tested on the health value rather than the IsDead flag deliberately. Flags
-				 * ride the spawn payload only and are never re-synced, so a client's copy goes
-				 * stale the moment anything changes it — a flag test here would leave a revived
-				 * character's regen switched off on the client for the rest of the session
-				 * while the server kept regenerating. The health value is replicated every
-				 * reconcile, so both sides evaluate this identically on the same tick. */
-				if (IsHealthDepleted())
-				{
-					return;
-				}
-
-				RegenerateResource(HealthResourceTemplateID, cachedHealthRegen, 1, tick);
-				RegenerateResource(ManaResourceTemplateID, cachedManaRegen, 1, tick);
-				RegenerateResource(StaminaResourceTemplateID, cachedStaminaRegen, 1, tick);
+				vitalMana?.ApplyRegenerated(vitals.Mana.Current);
+			}
+			if ((changed & VitalChanges.Stamina) != 0)
+			{
+				vitalStamina?.ApplyRegenerated(vitals.Stamina.Current);
 			}
 		}
 
@@ -1929,15 +2080,10 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			float current = resource.CurrentValue;
-
-			if (lastObservedResourceValues.TryGetValue(resourceTemplateID, out float previous) &&
-				current < previous)
-			{
-				lastConsumedResourceTicks[resourceTemplateID] = tick;
-			}
-
-			lastObservedResourceValues[resourceTemplateID] = current;
+			ref VitalPool pool = ref PoolFor(resourceTemplateID, out _, create: true);
+			pool.Present = 1;
+			pool.Current = resource.CurrentValue;
+			VitalsRules.NoteConsumption(ref pool, tick);
 		}
 
 		/// <summary>
@@ -1947,13 +2093,8 @@ namespace FishMMO.Shared
 		/// <param name="tick">The tick being processed.</param>
 		private bool IsWithinConsumptionLockout(int resourceTemplateID, uint tick)
 		{
-			if (!lastConsumedResourceTicks.TryGetValue(resourceTemplateID, out uint consumedTick))
-			{
-				return false;
-			}
-
-			// Wrap-safe signed comparison, matching the tick arithmetic in Regenerate.
-			return (int)(tick - consumedTick) < (int)regenConsumptionLockoutTicks;
+			ref VitalPool pool = ref PoolFor(resourceTemplateID, out bool tracked);
+			return tracked && VitalsRules.IsWithinLockout(in pool, regenConsumptionLockoutTicks, tick);
 		}
 
 		/// <summary>
@@ -1971,43 +2112,6 @@ namespace FishMMO.Shared
 				   resourceAttributes.TryGetValue(HealthResourceTemplateID, out CharacterResourceAttribute health) &&
 				   health != null &&
 				   health.CurrentValue <= 0.0f;
-		}
-
-		/// <summary>
-		/// Regenerates a single resource attribute using the cached regen dependency reference.
-		/// Missed intervals intentionally catch up one simulation tick at a time in
-		/// <see cref="Regenerate"/>; <paramref name="intervals"/> is retained so the
-		/// amount calculation stays explicit if batched catch-up is introduced later.
-		/// </summary>
-		/// <param name="resourceTemplateID">The template ID of the resource to regenerate.</param>
-		/// <param name="cachedRegen">The cached regeneration dependency attribute (resolved at init).</param>
-		/// <param name="intervals">The number of regen-tick intervals to process.</param>
-		private void RegenerateResource(int resourceTemplateID, CharacterAttribute cachedRegen, int intervals, uint tick)
-		{
-			if (resourceTemplateID != 0 &&
-				cachedRegen != null &&
-				resourceAttributes.TryGetValue(resourceTemplateID, out CharacterResourceAttribute resource))
-			{
-				// Spending a resource holds off its own regeneration; the others are unaffected.
-				if (IsWithinConsumptionLockout(resourceTemplateID, tick))
-				{
-					return;
-				}
-
-				/* The template value is an amount per REGEN_AUTHORING_WINDOW_SECONDS, so it is
-				 * converted to a rate before being applied over this pulse. This is what keeps the
-				 * finer cadence from being a buff: the same amount arrives per second, in smaller
-				 * and more frequent pieces. Float, because the per-pulse share of a whole-numbered
-				 * template value usually is not one — mana's 1 per five seconds is 0.2 per second. */
-				float perSecond = cachedRegen.FinalValue / REGEN_AUTHORING_WINDOW_SECONDS;
-				float totalRegenAmount = perSecond * regenTickRate * intervals;
-				// Runs during replay too, where the caller has suppressed the notifications it raises.
-				resource.Gain(totalRegenAmount);
-
-				/* The value at the end of the tick, which is what a reconcile restores as the
-				 * baseline, so this peer and a replay on the owner compare against the same number. */
-				lastObservedResourceValues[resourceTemplateID] = resource.CurrentValue;
-			}
 		}
 
 		/// <summary>
@@ -2238,22 +2342,17 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			if (consumedTick != 0u)
-			{
-				lastConsumedResourceTicks[resourceTemplateID] = consumedTick;
-			}
-			else
-			{
-				lastConsumedResourceTicks.Remove(resourceTemplateID);
-			}
-
-			lastObservedResourceValues[resourceTemplateID] = resource.CurrentValue;
+			ref VitalPool pool = ref PoolFor(resourceTemplateID, out _, create: true);
+			pool.HasConsumed = consumedTick != 0u ? (byte)1 : (byte)0;
+			pool.ConsumedTick = consumedTick;
+			pool.HasObserved = 1;
+			pool.LastObserved = resource.CurrentValue;
 		}
 
 		/// <summary>The tick a resource was last spent, or zero.</summary>
 		private uint LastConsumedTick(int resourceTemplateID)
 		{
-			return lastConsumedResourceTicks.TryGetValue(resourceTemplateID, out uint tick) ? tick : 0u;
+			return TryGetConsumedTick(resourceTemplateID, out uint tick) ? tick : 0u;
 		}
 
 		/// <summary>
@@ -2377,14 +2476,17 @@ namespace FishMMO.Shared
 		/// <param name="channel">Transport channel.</param>
 		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
 		{
-			if (base.TimeManager == null)
+			// A reference check: the TimeManager whose tick runs this cannot be destroyed under it, and the engine's
+			// destroyed-object check (made twice here before) cost a call per character per tick.
+			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
+			if (timeManager is null)
 			{
 				return;
 			}
 
 			// Pick up any runtime TickDelta change before processing this tick so
 			// client and server cannot diverge after a tick-rate swap.
-			EnsureRegenIntervalCurrent();
+			EnsureRegenIntervalCurrent(timeManager.TickDelta);
 
 			ProcessReplicateTick(input.GetTick(), state);
 
@@ -2877,6 +2979,10 @@ namespace FishMMO.Shared
 			// Forwarded objects carry ResourceState in every reconcile; see ObserverSyncMode.
 			if (!ObserverSyncMode.ShouldBroadcastToObservers(base.NetworkObject))
 			{
+				if (resourceInterestRecording)
+				{
+					StopRecordingResourceInterest();
+				}
 				return;
 			}
 
@@ -3066,6 +3172,13 @@ namespace FishMMO.Shared
 
 		/// <summary>Ticks between scans for observers that became interested in a character whose resources are not moving.</summary>
 		private const uint ResourceInterestScanTicks = 3;
+
+		/// <summary>
+		/// The object's <see cref="NetworkObject.ObserverRemovals"/> when the synced and stale sets were last checked against
+		/// its observers: unchanged, nobody has stopped observing since, so neither set holds a connection to drop.
+		/// </summary>
+		private uint resourceObserversPrunedAt;
+		private bool resourceObserversPruned;
 		private uint nextResourceInterestScanTick;
 
 		/// <summary>Sends a resource message to the interested observers: the message to those in sync, a full one to the rest.</summary>
@@ -3121,14 +3234,52 @@ namespace FishMMO.Shared
 			}
 		}
 
+		/// <summary>Scans between full walks of the observers (<see cref="ScanResourceInterest"/>): the backstop, about once a second.</summary>
+		private const int ResourceInterestScansPerWalk = 10;
+
+		/// <summary>Scans since the last full walk of the observers.</summary>
+		private int resourceScansSinceWalk;
+
+		/// <summary>True until a full walk has run since this character started sending, or since its records may be incomplete.</summary>
+		private bool resourceWalkNeeded = true;
+
+		/// <summary>The object id this character records resource wants under (ObserverStreamingRegistry.ListenForResourceWants), while <see cref="resourceInterestRecording"/>.</summary>
+		private int resourceWantListenID;
+
+		/// <summary>True while new observers and resource wants are being recorded for this character.</summary>
+		private bool resourceInterestRecording;
+
+		/// <summary>The registry's <see cref="ObserverStreamingRegistry.ResourceWantGeneration"/> and unranked sequence at the last scan.</summary>
+		private uint resourceWantGenerationSeen;
+		private uint resourceUnrankedSequenceSeen;
+
+		/// <summary>Observers that may have become interested since the last scan.</summary>
+		private static readonly List<NetworkConnection> resourceCandidates = new List<NetworkConnection>();
+
 		/// <summary>
 		/// Brings observers that became interested since the last push up to date with the last message sent (every field,
 		/// reliable), and forgets those that stopped observing. Runs every <see cref="ResourceInterestScanTicks"/> ticks, so a
 		/// character whose bar is not moving still reaches a viewer that has just targeted it.
 		/// </summary>
+		/// <remarks>
+		/// Looks only at the observers that may have become interested since the last scan, not at every observer: the ones
+		/// added to the object (<c>NetworkObject.ObserverAdditions</c>), and the viewers the streaming registry recorded as
+		/// newly wanting this character (a ranking that pinned or engaged it, a new target, a blow, a viewer back to
+		/// unranked; see ObserverStreamingRegistry.ResourceWants). Every <see cref="ResourceInterestScansPerWalk"/> scans,
+		/// and whenever the records may be incomplete, it walks every observer as it used to, so a cause the records miss
+		/// costs at most a second.
+		/// </remarks>
 		private void ScanResourceInterest(uint tick)
 		{
-			if (!ObserverStreamingPolicy.ResourceInterest || (int)(tick - nextResourceInterestScanTick) < 0)
+			if (!ObserverStreamingPolicy.ResourceInterest)
+			{
+				if (resourceInterestRecording)
+				{
+					StopRecordingResourceInterest();
+				}
+				return;
+			}
+			if ((int)(tick - nextResourceInterestScanTick) < 0)
 			{
 				return;
 			}
@@ -3138,7 +3289,10 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			if (resourceSyncedObservers.Count > 0)
+			bool observersLeft = !resourceObserversPruned || nob.ObserverRemovals != resourceObserversPrunedAt;
+			resourceObserversPruned = true;
+			resourceObserversPrunedAt = nob.ObserverRemovals;
+			if (observersLeft && resourceSyncedObservers.Count > 0)
 			{
 				resourceSyncedScratch.Clear();
 				foreach (NetworkConnection connection in resourceSyncedObservers)
@@ -3154,7 +3308,7 @@ namespace FishMMO.Shared
 				}
 				resourceSyncedScratch.Clear();
 			}
-			if (resourceStaleObservers.Count > 0)
+			if (observersLeft && resourceStaleObservers.Count > 0)
 			{
 				resourceSyncedScratch.Clear();
 				foreach (NetworkConnection connection in resourceStaleObservers)
@@ -3170,22 +3324,52 @@ namespace FishMMO.Shared
 				}
 				resourceSyncedScratch.Clear();
 			}
+			// Record from now on what the next scans look at; anything before is the walk's.
+			if (!resourceInterestRecording || !nob.LogObserverAdditions || resourceWantListenID != nob.ObjectId)
+			{
+				StopRecordingResourceInterest();
+				nob.LogObserverAdditions = true;
+				resourceWantListenID = nob.ObjectId;
+				resourceInterestRecording = true;
+				ObserverStreamingRegistry.ListenForResourceWants(resourceWantListenID);
+			}
 			if (!hasSentObservedResources)
 			{
 				// Nothing sent yet: every observer holds the spawn payload's values, and the first push sends every field.
+				TakeResourceCandidates(nob);
+				resourceCandidates.Clear();
+				resourceWalkNeeded = true;
 				return;
 			}
-			resourceFullRecipients.Clear();
-			foreach (NetworkConnection connection in nob.Observers)
+			if (resourceWantGenerationSeen != ObserverStreamingRegistry.ResourceWantGeneration ||
+				(int)(ObserverStreamingRegistry.OldestUnrankedSequence - resourceUnrankedSequenceSeen) > 1)
 			{
-				if (connection == null || ReferenceEquals(connection, nob.Owner) || resourceSyncedObservers.Contains(connection) ||
-					!ObserverStreamingRegistry.WantsLiveResources(connection, nob.ObjectId))
+				resourceWalkNeeded = true;   // the registry forgot its records, or dropped unranked viewers this has not seen
+			}
+			bool walk = resourceWalkNeeded || ++resourceScansSinceWalk >= ResourceInterestScansPerWalk;
+			TakeResourceCandidates(nob);
+			resourceFullRecipients.Clear();
+			if (walk)
+			{
+				resourceWalkNeeded = false;
+				resourceScansSinceWalk = 0;
+				resourceCandidates.Clear();
+				foreach (NetworkConnection connection in nob.Observers)
 				{
-					continue;
+					AdmitResourceObserver(nob, connection);
 				}
-				resourceFullRecipients.Add(connection);
-				resourceSyncedObservers.Add(connection);
-				resourceStaleObservers.Remove(connection);
+			}
+			else
+			{
+				for (int i = 0; i < resourceCandidates.Count; ++i)
+				{
+					NetworkConnection connection = resourceCandidates[i];
+					if (connection != null && nob.Observers.Contains(connection))
+					{
+						AdmitResourceObserver(nob, connection);
+					}
+				}
+				resourceCandidates.Clear();
 			}
 			if (resourceFullRecipients.Count > 0)
 			{
@@ -3194,6 +3378,53 @@ namespace FishMMO.Shared
 				base.NetworkManager.ServerManager.Broadcast(resourceFullRecipients, full, true, Channel.Reliable);
 				resourceFullRecipients.Clear();
 			}
+		}
+
+		/// <summary>Adds an observer that wants this character's resources and has not had them to this scan's full send.</summary>
+		private void AdmitResourceObserver(NetworkObject nob, NetworkConnection connection)
+		{
+			if (connection == null || ReferenceEquals(connection, nob.Owner) || resourceSyncedObservers.Contains(connection) ||
+				!ObserverStreamingRegistry.WantsLiveResources(connection, nob.ObjectId))
+			{
+				return;
+			}
+			resourceFullRecipients.Add(connection);
+			resourceSyncedObservers.Add(connection);
+			resourceStaleObservers.Remove(connection);
+		}
+
+		/// <summary>Moves what was recorded since the last scan into <see cref="resourceCandidates"/>, emptying the records.</summary>
+		private void TakeResourceCandidates(NetworkObject nob)
+		{
+			List<NetworkConnection> added = nob.ObserverAdditions;
+			resourceCandidates.AddRange(added);
+			added.Clear();
+			List<NetworkConnection> wanted = ObserverStreamingRegistry.ResourceWantAdditions(resourceWantListenID);
+			if (wanted != null)
+			{
+				resourceCandidates.AddRange(wanted);
+				wanted.Clear();
+			}
+			ObserverStreamingRegistry.UnrankedViewersSince(resourceUnrankedSequenceSeen, resourceCandidates);
+			resourceUnrankedSequenceSeen = ObserverStreamingRegistry.UnrankedSequence;
+			resourceWantGenerationSeen = ObserverStreamingRegistry.ResourceWantGeneration;
+		}
+
+		/// <summary>Stops recording new observers and resource wants for this character; the next scan that records walks first.</summary>
+		private void StopRecordingResourceInterest()
+		{
+			NetworkObject nob = base.NetworkObject;
+			if (nob != null)
+			{
+				nob.LogObserverAdditions = false;
+				nob.ObserverAdditions.Clear();
+			}
+			if (resourceInterestRecording)
+			{
+				ObserverStreamingRegistry.StopListeningForResourceWants(resourceWantListenID);
+				resourceInterestRecording = false;
+			}
+			resourceWalkNeeded = true;
 		}
 
 		/// <summary>The resource state observers are sent: the server's, without the regeneration tick.</summary>

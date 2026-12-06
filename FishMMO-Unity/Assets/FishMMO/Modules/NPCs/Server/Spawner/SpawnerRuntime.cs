@@ -1297,6 +1297,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 
 				// Move the spawned object to the correct scene.
 				SceneManager.MoveGameObjectToScene(nob.gameObject, Scene);
+				nob.ForgetSceneThisTick();
 
 				/* Prepare the brain after the scene move. Initialising warps the NavMeshAgent onto the
 				 * mesh at the spawn point, which is what a recycled NPC needs: it comes out of the pool

@@ -161,7 +161,7 @@ namespace FishMMO.UnitTests.Staff
 		public void TheSimulateRun_SpawnsAndReleasesConnectedPlayers()
 		{
 			string simulation = File.ReadAllText(StaffServer + "StaffSystem.AdminCommands.Simulation.cs");
-			StringAssert.Contains("? SpawnConnectedPlayer(batch.NetworkManager, batch.Scene, batch.Origin, batch.Settings, number, batch.Run)", simulation);
+			StringAssert.Contains("? SpawnConnectedPlayer(batch.NetworkManager, target, batch.Origin, batch.Settings, number, batch.Run)", simulation);
 			StringAssert.Contains("ReleaseConnectedPlayers(run);", simulation, "a run's connected players go with it");
 			StringAssert.Contains("int removed = ReleaseConnectedPlayers(null);", simulation, "simclear and shutdown remove them all");
 			StringAssert.Contains("DescribeHarnessTraffic(run, seconds)", simulation, "the report says what was written to them");

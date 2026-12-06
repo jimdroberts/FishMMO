@@ -490,7 +490,7 @@ namespace FishMMO.Shared
 		/// keeps its collider and its component), so it is resolved once. Cleared wholesale when it grows large, which
 		/// also drops destroyed colliders.
 		/// </remarks>
-		private static readonly Dictionary<Collider, IPlayerCharacter> resolvedColliders = new Dictionary<Collider, IPlayerCharacter>();
+		private static readonly Dictionary<Collider, IPlayerCharacter> resolvedColliders = new Dictionary<Collider, IPlayerCharacter>(FishMMO.Core.KeyComparers.For<Collider>());
 
 		/// <summary>Entries past which <see cref="resolvedColliders"/> is cleared.</summary>
 		private const int ResolvedColliderLimit = 16384;

@@ -53,6 +53,20 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void Copies_DealTheRunAcrossStackedCopiesOfTheScene()
+		{
+			LogAssert.AreEqual(1, Parse("200 120 connected", out _).Copies, "One scene unless asked.");
+			StaffSystem.SimulatedSettings settings = Parse("2000 120 connected copies:10", out int seconds);
+			LogAssert.AreEqual(120, seconds);
+			LogAssert.IsTrue(settings.Connected);
+			LogAssert.AreEqual(10, settings.Copies);
+			LogAssert.IsTrue(settings.Describe().Contains("10 copies"), settings.Describe());
+			AssertRefused("2000 120 connected copies:0");
+			AssertRefused("2000 120 connected copies:99");
+			AssertRefused("2000 120 connected copies:many");
+		}
+
+		[Test]
 		public void TheOldTimedForm_StillWorks()
 		{
 			Parse("50 120", out int seconds);

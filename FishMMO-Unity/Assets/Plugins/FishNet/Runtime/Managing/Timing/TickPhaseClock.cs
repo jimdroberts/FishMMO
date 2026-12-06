@@ -68,10 +68,16 @@ namespace FishNet.Managing.Timing
             Motor,
             /// <summary>Inside the post tick: the observer streaming pass (visibility ranking).</summary>
             ObserverPass,
+            /// <summary>Inside the post tick: the shared NetworkTransform list (each transform's change check and its sends to observers).</summary>
+            TransformSend,
+            /// <summary>Inside the post tick: distance LOD re-banding of observers.</summary>
+            TransformLod,
+            /// <summary>Inside <see cref="CharacterPrediction"/>: the rest of every character's tick after the batched motors.</summary>
+            CharacterFinish,
         }
 
         public const int PhaseCount = (int)Phase.LateUpdate + 1;
-        public const int SpotCount = (int)Spot.ObserverPass + 1;
+        public const int SpotCount = (int)Spot.CharacterFinish + 1;
 
         /// <summary>True to measure. Off by default.</summary>
         public static bool Enabled;

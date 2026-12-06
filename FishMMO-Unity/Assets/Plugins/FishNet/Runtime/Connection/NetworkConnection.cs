@@ -251,12 +251,13 @@ namespace FishNet.Connection
 
         public static bool operator ==(NetworkConnection a, NetworkConnection b)
         {
-            if (a is null && b is null)
-                return true;
-            if (a is null && !(b is null))
+            /* FISHMMO EDIT: the same answers without re-entering this operator. It used to test `b == null`, which called
+             * itself again (and once more inside), on every connection comparison the server makes per observer. */
+            if (a is null)
+                return b is null;
+            if (b is null)
                 return false;
-
-            return b == null ? a.Equals(b) : b.Equals(a);
+            return a.Equals(b);
         }
 
         public static bool operator !=(NetworkConnection a, NetworkConnection b)
@@ -539,5 +540,35 @@ namespace FishNet.Connection
         public bool Equals(Scene x, Scene y) => x.handle == y.handle;
 
         public int GetHashCode(Scene scene) => scene.handle.GetHashCode();
+    }
+
+    /// <summary>
+    /// FISHMMO EDIT: compares connections exactly as <see cref="NetworkConnection.Equals(NetworkConnection)"/> and
+    /// <see cref="NetworkConnection.GetHashCode"/> do, for a Dictionary keyed by connection. Unity's Dictionary keeps no
+    /// comparer when built without one and reads EqualityComparer.Default on every lookup, a volatile static that IL2CPP
+    /// turns into a full memory barrier; one passed in is kept and called directly.
+    /// </summary>
+    public sealed class NetworkConnectionEqualityComparer : IEqualityComparer<NetworkConnection>
+    {
+        public static readonly NetworkConnectionEqualityComparer Instance = new();
+
+        public bool Equals(NetworkConnection x, NetworkConnection y)
+        {
+            if (x is null)
+                return y is null;
+            return x.Equals(y);
+        }
+
+        public int GetHashCode(NetworkConnection connection) => connection is null ? 0 : connection.GetHashCode();
+    }
+
+    /// <summary>FISHMMO EDIT: an int key comparer for the same reason (see <see cref="NetworkConnectionEqualityComparer"/>).</summary>
+    public sealed class IntKeyEqualityComparer : IEqualityComparer<int>
+    {
+        public static readonly IntKeyEqualityComparer Instance = new();
+
+        public bool Equals(int x, int y) => x == y;
+
+        public int GetHashCode(int value) => value;
     }
 }

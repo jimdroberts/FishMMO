@@ -61,8 +61,10 @@ namespace FishNet.Managing.Server
         private readonly List<NetworkObject> _timedAllConnectionObjects = new();
         /// <summary>
         /// This tick's timed objects that are tested against their scene's connections, grouped by scene.
+        /// FISHMMO EDIT: each scene's objects this pass, by the scene's index in _timedSceneHandles. A server hosts a handful
+        /// of scenes, so finding one is a short scan (usually the last scene found again) rather than a hash per object.
         /// </summary>
-        private readonly Dictionary<SceneHandle, List<NetworkObject>> _timedSceneObjects = new();
+        private readonly List<List<NetworkObject>> _timedSceneObjects = new();
         /// <summary>
         /// Scenes in _timedSceneObjects, in the order they were first met this tick.
         /// </summary>
@@ -86,8 +88,31 @@ namespace FishNet.Managing.Server
         /// </summary>
         private void Observers_OnUpdate()
         {
+            // FISHMMO EDIT: timed pass from the tick. Skipped while the tick runs the slice (this tick's, or the last one's
+            // for an Update that comes after it); resumes by itself two ticks after the tick stops running it.
+            if (_timedPassTick != uint.MaxValue && NetworkManager.TimeManager.LocalTick - _timedPassTick <= 1u)
+                return;
             UpdateTimedObservers();
         }
+
+        #region FISHMMO EDIT: timed pass from the tick.
+        /// <summary>The local tick the timed slice was last run from <see cref="RunTimedObserversInTick"/>, or MaxValue.</summary>
+        private uint _timedPassTick = uint.MaxValue;
+
+        /// <summary>
+        /// Runs this tick's slice of the timed observer pass now, instead of in Update: the game calls it while the job
+        /// workers step its characters' movement, so the main thread does the pass instead of waiting. Once per local tick;
+        /// Update then skips the slice it would have run.
+        /// </summary>
+        public void RunTimedObserversInTick()
+        {
+            uint tick = NetworkManager.TimeManager.LocalTick;
+            if (tick == _timedPassTick)
+                return;
+            _timedPassTick = tick;
+            UpdateTimedObservers();
+        }
+        #endregion
 
         /// <summary>
         /// Progressively updates NetworkObservers with timed conditions.
@@ -156,6 +181,7 @@ namespace FishNet.Managing.Server
         private void RebuildTimedObservers(List<NetworkObject> nobs)
         {
             int nobsCount = nobs.Count;
+            int lastSceneIndex = -1; // FISHMMO EDIT: see _timedSceneObjects.
             for (int i = 0; i < nobsCount; i++)
             {
                 NetworkObject nob = nobs[i];
@@ -165,14 +191,27 @@ namespace FishNet.Managing.Server
                     continue;
                 }
 
-                if (!_timedSceneObjects.TryGetValue(sceneHandle, out List<NetworkObject> sceneNobs))
+                // FISHMMO EDIT: by index (see _timedSceneObjects); consecutive objects mostly share a scene.
+                if (lastSceneIndex < 0 || _timedSceneHandles[lastSceneIndex] != sceneHandle)
                 {
-                    sceneNobs = _timedSceneObjectListPool.Count > 0 ? _timedSceneObjectListPool.Pop() : new();
-                    _timedSceneObjects.Add(sceneHandle, sceneNobs);
-                    _timedSceneHandles.Add(sceneHandle);
+                    lastSceneIndex = -1;
+                    for (int h = 0; h < _timedSceneHandles.Count; h++)
+                    {
+                        if (_timedSceneHandles[h] == sceneHandle)
+                        {
+                            lastSceneIndex = h;
+                            break;
+                        }
+                    }
+                    if (lastSceneIndex < 0)
+                    {
+                        lastSceneIndex = _timedSceneHandles.Count;
+                        _timedSceneHandles.Add(sceneHandle);
+                        _timedSceneObjects.Add(_timedSceneObjectListPool.Count > 0 ? _timedSceneObjectListPool.Pop() : new());
+                    }
                 }
 
-                sceneNobs.Add(nob);
+                _timedSceneObjects[lastSceneIndex].Add(nob);
             }
 
             if (_timedAllConnectionObjects.Count > 0)
@@ -187,7 +226,7 @@ namespace FishNet.Managing.Server
             for (int i = 0; i < scenesCount; i++)
             {
                 SceneHandle sceneHandle = _timedSceneHandles[i];
-                List<NetworkObject> sceneNobs = _timedSceneObjects[sceneHandle];
+                List<NetworkObject> sceneNobs = _timedSceneObjects[i]; // FISHMMO EDIT: by index.
 
                 /* Snapshot the scene's connections: spawn callbacks run inside the rebuild and may change
                  * scene membership, which reorders the live list. */
@@ -233,7 +272,7 @@ namespace FishNet.Managing.Server
             if (sceneCondition == null || !sceneCondition.GetIsEnabled())
                 return false;
 
-            Scene scene = nob.gameObject.scene;
+            Scene scene = nob.SceneThisTick; // FISHMMO EDIT: read once a tick (NetworkObject.SceneThisTick), not two engine calls per pass.
             if (!scene.IsValid())
                 return false;
 

@@ -38,7 +38,7 @@ namespace FishMMO.UnitTests
 	/// </list>
 	/// </remarks>
 	[TestFixture]
-	public class ObserverInterestBoundaryTests
+	public partial class ObserverInterestBoundaryTests
 	{
 		private readonly List<GameObject> created = new List<GameObject>();
 
@@ -146,7 +146,7 @@ namespace FishMMO.UnitTests
 				ObserverStreamingEntry entry = ObserverStreamingRegistry.Register(nob, new MockCharacter(10 + i));
 				LogAssert.IsTrue(entry.HasDistanceLod, "The entry must see the LOD on its own object.");
 
-				lod.BandObserver(viewerConnection.ClientId, distance * distance, engagementSqr);
+				lod.BandObserver(viewerConnection, distance * distance, engagementSqr);
 				LogAssert.IsTrue(lod.IsEngaged(viewerConnection),
 					"Every character in this test is inside the viewer's engagement radius — that is the case under test.");
 
@@ -261,7 +261,7 @@ namespace FishMMO.UnitTests
 			NetworkTransformDistanceLod lod = nob.gameObject.AddComponent<NetworkTransformDistanceLod>();
 
 			NetworkConnection observer = new NetworkConnection { ClientId = 11 };
-			lod.BandObserver(observer.ClientId, 200f * 200f);
+			lod.BandObserver(observer, 200f * 200f);
 			LogAssert.IsTrue(lod.GetInterval(observer) > 1, "The 200 m observer must be throttled by distance.");
 
 			LogAssert.IsTrue(lod.ShouldSend(nob, observer, Channel.Unreliable),

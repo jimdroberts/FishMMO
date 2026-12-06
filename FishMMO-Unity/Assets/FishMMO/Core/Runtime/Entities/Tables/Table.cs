@@ -187,6 +187,29 @@ namespace FishMMO.Core
 			return Column<T>(0);
 		}
 
+		/// <summary>
+		/// Where <paramref name="block"/>'s <typeparamref name="T"/> column starts in the arena's bytes
+		/// (<see cref="ComponentArena.Backing"/>): rows follow at <see cref="ComponentLayout{T}.Size"/> bytes each, as many as
+		/// <see cref="RowsIn"/>. For an engine adapter handing the column to a native job; valid until the table changes
+		/// shape (a row added, moved or removed), so take it after the tick's structural changes are applied.
+		/// </summary>
+		/// <typeparam name="T">A component the table holds.</typeparam>
+		/// <param name="block">A block below <see cref="BlockCount"/> (0 for a fixed table).</param>
+		/// <returns>The byte offset.</returns>
+		/// <exception cref="InvalidOperationException">The table holds no <typeparamref name="T"/>.</exception>
+		public int ColumnByteOffset<T>(int block) where T : unmanaged
+		{
+			int offset = RequireOffset<T>();
+			if ((uint)block >= (uint)blocksHeld)
+			{
+				throw new ArgumentOutOfRangeException(nameof(block));
+			}
+			return blockBase[block] + offset;
+		}
+
+		/// <summary>The arena this table's rows live in.</summary>
+		public ComponentArena Arena => arena;
+
 		/// <summary>True when the table holds <typeparamref name="T"/>.</summary>
 		/// <typeparam name="T">The component type.</typeparam>
 		/// <returns>Whether every row has it.</returns>

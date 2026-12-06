@@ -26,6 +26,7 @@ namespace FishMMO.Shared.CustomBuildTool.Config
 		private string originalWebGLTemplate;
 		private string originalWebCodeOptimization;
 		private bool originalWasm2023;
+		private bool originalIncrementalGC;
 
 		/// <summary>The web page template in Assets/WebGLTemplates used for player web builds.</summary>
 		private const string FishMMOWebGLTemplate = "PROJECT:FishMMO";
@@ -106,6 +107,7 @@ namespace FishMMO.Shared.CustomBuildTool.Config
 			originalWebGLTemplate = PlayerSettings.WebGL.template;
 			originalWebCodeOptimization = WebAssemblyCodeOptimization.Current;
 			originalWasm2023 = PlayerSettings.WebGL.wasm2023;
+			originalIncrementalGC = PlayerSettings.gcIncremental;
 
 			// Switch active build target
 			BuildTargetGroup targetGroup = BuildPipeline.GetBuildTargetGroup(buildTarget);
@@ -199,6 +201,12 @@ namespace FishMMO.Shared.CustomBuildTool.Config
 				BuildEnvironmentOptions.ApplyServerScriptingBackend(useIl2Cpp);
 			}
 
+			// The garbage collector setting is one value for every target, so each build sets it: incremental for
+			// clients; stop-the-world for servers unless FISHMMO_SERVER_INCREMENTAL_GC=on (see BuildEnvironmentOptions).
+			PlayerSettings.gcIncremental = buildTarget == BuildTarget.WebGL || buildSubtarget != StandaloneBuildSubtarget.Server ||
+				BuildEnvironmentOptions.ServerIncrementalGC(System.Environment.GetEnvironmentVariable(BuildEnvironmentOptions.ServerIncrementalGCVariable));
+			Log.Debug("BuildConfigurator", $"Incremental GC: {PlayerSettings.gcIncremental}.");
+
 			// Save PlayerSettings changes without forcing a reimport loop during builds.
 			AssetDatabase.SaveAssets();
 
@@ -222,6 +230,7 @@ namespace FishMMO.Shared.CustomBuildTool.Config
 			PlayerSettings.WebGL.template = originalWebGLTemplate;
 			WebAssemblyCodeOptimization.Current = originalWebCodeOptimization;
 			PlayerSettings.WebGL.wasm2023 = originalWasm2023;
+			PlayerSettings.gcIncremental = originalIncrementalGC;
 
 			Log.Debug("BuildConfigurator", "Build target restored successfully.");
 		}

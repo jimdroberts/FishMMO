@@ -6,6 +6,7 @@ using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Physics;
 using UnityEngine;
+using UnityEngine.Jobs;
 using UnityEngine.SceneManagement;
 using PhysicsCollider = Unity.Physics.Collider;
 using PhysicsMaterial = Unity.Physics.Material;
@@ -490,8 +491,8 @@ namespace FishMMO.Collision
 		private readonly float radius;
 		private readonly List<Focus> focuses = new List<Focus>();
 		private readonly ShapeCache shapes = new ShapeCache();
-		private readonly Dictionary<int, int> indexOfKey = new Dictionary<int, int>();
-		private readonly Dictionary<int, Tile> tiles = new Dictionary<int, Tile>();
+		private readonly Dictionary<int, int> indexOfKey = new Dictionary<int, int>(FishMMO.Core.KeyComparers.Int);
+		private readonly Dictionary<int, Tile> tiles = new Dictionary<int, Tile>(FishMMO.Core.KeyComparers.Int);
 		private readonly Dictionary<(GameObject prefab, float width, float height, int layer), BlobAssetReference<PhysicsCollider>> treeShapes =
 			new Dictionary<(GameObject, float, float, int), BlobAssetReference<PhysicsCollider>>();
 		private readonly Dictionary<UnityEngine.Mesh, float> meshReach = new Dictionary<UnityEngine.Mesh, float>();
@@ -1168,7 +1169,7 @@ namespace FishMMO.Collision
 		/// <summary>Each body's rigidbody facts, read when its world was built.</summary>
 		public readonly List<KinematicCharacterController.MotorBodyFlags> SettledFlags = new List<KinematicCharacterController.MotorBodyFlags>();
 		public readonly List<KinematicCharacterController.MotorBodyFlags> MovingFlags = new List<KinematicCharacterController.MotorBodyFlags>();
-		private readonly Dictionary<UnityEngine.Collider, int> slotOf = new Dictionary<UnityEngine.Collider, int>();
+		private readonly Dictionary<UnityEngine.Collider, int> slotOf = new Dictionary<UnityEngine.Collider, int>(FishMMO.Core.KeyComparers.For<UnityEngine.Collider>());
 		private readonly List<UnityEngine.Collider> slots = new List<UnityEngine.Collider>();
 
 		/// <summary>The collider in a slot, or null (gone, or no such slot).</summary>
@@ -1241,6 +1242,12 @@ namespace FishMMO.Collision
 		public int Unsupported;
 		/// <summary>Times the settled world was rebuilt, and rebuilds asked for.</summary>
 		public long SettledBuilds, Rebuilds;
+
+		/// <summary>
+		/// Changes whenever the settled or moving world is made again (bodies, their indices or their poses may differ): what a
+		/// motor's gathered near bodies (<see cref="MotorRegion"/>) are checked against. A check that keeps both worlds keeps it.
+		/// </summary>
+		public int WorldsVersion { get; private set; }
 		/// <summary>Sum of moving bodies over every rebuild.</summary>
 		public long MovingBodies;
 		public double SettledMilliseconds, MovingMilliseconds, CollectMilliseconds;
@@ -1263,11 +1270,77 @@ namespace FishMMO.Collision
 
 		private readonly List<UnityEngine.Collider> candidates = new List<UnityEngine.Collider>();
 		private readonly List<State> states = new List<State>();
+
+		/* Pose change detection off the main thread. Every candidate's pose used to be read through the engine every check:
+		 * transform, position, rotation and lossy scale per collider, about 700 colliders per copy, while almost none ever
+		 * move. A transform job now compares each world matrix with the last check's, and only a collider whose matrix moved
+		 * (or that is new, or has just become solid) has its pose read and compared as before. An unchanged matrix is an
+		 * unchanged pose, so the outcome is the same. */
+		private TransformAccessArray poseAccess;
+		private Unity.Collections.NativeArray<float4x4> lastPose;
+		private Unity.Collections.NativeArray<byte> poseChanged;
+		/// <summary>Each candidate's GameObject, read once when gathered rather than every check.</summary>
+		private readonly List<GameObject> candidateObjects = new List<GameObject>();
+		/// <summary>True when the candidates changed since <see cref="poseAccess"/> was made.</summary>
+		private bool poseAccessStale = true;
+		private readonly List<UnityEngine.Collider> previousCandidates = new List<UnityEngine.Collider>();
+
+		/// <summary>Flags each transform whose world matrix differs from the last check's (2: the transform is gone).</summary>
+		[Unity.Burst.BurstCompile]
+		private struct PoseChangeJob : IJobParallelForTransform
+		{
+			public Unity.Collections.NativeArray<float4x4> Last;
+			[Unity.Collections.WriteOnly] public Unity.Collections.NativeArray<byte> Changed;
+
+			public void Execute(int index, TransformAccess transform)
+			{
+				if (!transform.isValid)
+				{
+					Changed[index] = 2;
+					return;
+				}
+				float4x4 matrix = transform.localToWorldMatrix;
+				Changed[index] = matrix.Equals(Last[index]) ? (byte)0 : (byte)1;
+				Last[index] = matrix;
+			}
+		}
+
+		/// <summary>Remakes the transform access for the current candidates; every pose is read on the next check.</summary>
+		private void RemakePoseAccess()
+		{
+			DisposePoseAccess();
+			var transforms = new Transform[candidates.Count];
+			for (int i = 0; i < candidates.Count; ++i)
+			{
+				transforms[i] = candidates[i] != null ? candidates[i].transform : null;
+			}
+			poseAccess = new TransformAccessArray(transforms);
+			lastPose = new Unity.Collections.NativeArray<float4x4>(candidates.Count, Unity.Collections.Allocator.Persistent);
+			poseChanged = new Unity.Collections.NativeArray<byte>(candidates.Count, Unity.Collections.Allocator.Persistent);
+			poseAccessStale = false;
+		}
+
+		private void DisposePoseAccess()
+		{
+			if (poseAccess.isCreated)
+			{
+				poseAccess.Dispose();
+			}
+			if (lastPose.IsCreated)
+			{
+				lastPose.Dispose();
+			}
+			if (poseChanged.IsCreated)
+			{
+				poseChanged.Dispose();
+			}
+		}
 		private readonly Dictionary<UnityEngine.Collider, State> carried = new Dictionary<UnityEngine.Collider, State>();
 		private readonly ShapeCache shapes;
 		private readonly List<RigidBody> bodies = new List<RigidBody>();
 		private int refreshIn;
 		private int settledUnsupported;
+		private int movingUnsupported;
 		private bool built;
 
 		internal SceneCopyCollisionWorld(Scene scene, ShapeCache shapes)
@@ -1300,13 +1373,24 @@ namespace FishMMO.Collision
 				settledChanged |= Collect();
 				CollectMilliseconds += collecting.Elapsed.TotalMilliseconds;
 			}
+			// Every pose read the first check after the candidates change (the matrices start unknown).
+			bool readAll = poseAccessStale;
+			if (poseAccessStale)
+			{
+				RemakePoseAccess();
+			}
+			if (candidates.Count > 0)
+			{
+				new PoseChangeJob { Last = lastPose, Changed = poseChanged }.ScheduleReadOnly(poseAccess, 64).Complete();
+			}
+			bool anyMoving = false;
 			for (int i = 0; i < candidates.Count; ++i)
 			{
 				UnityEngine.Collider collider = candidates[i];
 				State state = states[i];
-				bool solid = collider != null && collider.enabled && !collider.isTrigger && collider.gameObject.activeInHierarchy;
+				bool solid = collider != null && collider.enabled && !collider.isTrigger && candidateObjects[i].activeInHierarchy;
 				bool changed = state.Known && solid != state.Solid;
-				if (solid)
+				if (solid && (readAll || !state.Known || !state.Solid || poseChanged[i] != 0))
 				{
 					Transform transform = collider.transform;
 					Vector3 position = transform.position;
@@ -1329,6 +1413,7 @@ namespace FishMMO.Collision
 					state.Moving = false;
 				}
 				bool inSettled = solid && !state.Moving;
+				anyMoving |= solid && !inSettled;
 				settledChanged |= inSettled != state.InSettled;
 				state.InSettled = inSettled;
 				states[i] = state;
@@ -1342,16 +1427,22 @@ namespace FishMMO.Collision
 				}
 				Settled = Build(true, SettledColliders, SettledSlots, SettledFlags, out settledUnsupported);
 				SettledBuilds++;
+				WorldsVersion++;
 				SettledMilliseconds += settling.Elapsed.TotalMilliseconds;
 			}
 			var moving = System.Diagnostics.Stopwatch.StartNew();
-			if (built)
+			// An empty moving world that stays empty is kept rather than made again (every check made a new empty world).
+			if (!built || anyMoving || MovingColliders.Count > 0)
 			{
-				Moving.Dispose();
+				if (built)
+				{
+					Moving.Dispose();
+				}
+				long createdBefore = shapes.Created;
+				Moving = Build(false, MovingColliders, MovingSlots, MovingFlags, out movingUnsupported);
+				WorldsVersion++;
+				MovingShapesCreated += shapes.Created - createdBefore;
 			}
-			long createdBefore = shapes.Created;
-			Moving = Build(false, MovingColliders, MovingSlots, MovingFlags, out int movingUnsupported);
-			MovingShapesCreated += shapes.Created - createdBefore;
 			Unsupported = settledUnsupported + movingUnsupported;
 			foreach (UnityEngine.Collider collider in MovingColliders)
 			{
@@ -1429,8 +1520,11 @@ namespace FishMMO.Collision
 				}
 			}
 			bool changed = false;
+			previousCandidates.Clear();
+			previousCandidates.AddRange(candidates);
 			candidates.Clear();
 			states.Clear();
+			candidateObjects.Clear();
 			foreach (Scene scene in scenes)
 			{
 				if (!scene.IsValid() || !scene.isLoaded)
@@ -1447,6 +1541,7 @@ namespace FishMMO.Collision
 							continue;
 						}
 						candidates.Add(collider);
+						candidateObjects.Add(collider.gameObject);
 						if (carried.TryGetValue(collider, out State state))
 						{
 							carried.Remove(collider);
@@ -1464,6 +1559,25 @@ namespace FishMMO.Collision
 			{
 				changed |= gone.InSettled;
 			}
+			if (!poseAccessStale)
+			{
+				if (previousCandidates.Count != candidates.Count)
+				{
+					poseAccessStale = true;
+				}
+				else
+				{
+					for (int i = 0; i < candidates.Count; ++i)
+					{
+						if (!ReferenceEquals(previousCandidates[i], candidates[i]))
+						{
+							poseAccessStale = true;
+							break;
+						}
+					}
+				}
+			}
+			previousCandidates.Clear();
 			return changed;
 		}
 
@@ -1497,6 +1611,7 @@ namespace FishMMO.Collision
 		public void Dispose()
 		{
 			Disposed = true;
+			DisposePoseAccess();
 			if (built)
 			{
 				Settled.Dispose();

@@ -113,9 +113,9 @@ namespace FishMMO.Server.Implementation
 			line.Append($"Tick phases: {window.NetworkTicks} ticks, {window.Frames} frames in {seconds:0} s");
 			line.Append(cpu ? " | ms per tick, wall/cpu: " : " | ms per tick: ");
 			line.Append($"read {perTick(TickPhaseClock.Phase.Read)}");
-			line.Append($", tick {perTick(TickPhaseClock.Phase.Tick)} (characters {spotPerTick(TickPhaseClock.Spot.CharacterPrediction)}, motor {spotWallPerTick(TickPhaseClock.Spot.Motor)})");
+			line.Append($", tick {perTick(TickPhaseClock.Phase.Tick)} (characters {spotPerTick(TickPhaseClock.Spot.CharacterPrediction)}, motor {spotWallPerTick(TickPhaseClock.Spot.Motor)}, after the motor {spotPerTick(TickPhaseClock.Spot.CharacterFinish)})");
 			line.Append($", physics {perTick(TickPhaseClock.Phase.PrePhysics)} + {perTick(TickPhaseClock.Phase.Physics)} + {perTick(TickPhaseClock.Phase.PostPhysics)}");
-			line.Append($", post-tick {perTick(TickPhaseClock.Phase.PostTick)} (lag-comp {spotPerTick(TickPhaseClock.Spot.LagCompensation)}, visibility pass {spotPerTick(TickPhaseClock.Spot.ObserverPass)})");
+			line.Append($", post-tick {perTick(TickPhaseClock.Phase.PostTick)} (lag-comp {spotPerTick(TickPhaseClock.Spot.LagCompensation)}, visibility pass {spotPerTick(TickPhaseClock.Spot.ObserverPass)}, transforms {spotPerTick(TickPhaseClock.Spot.TransformSend)}, distance LOD {spotPerTick(TickPhaseClock.Spot.TransformLod)})");
 			line.Append($", states {perTick(TickPhaseClock.Phase.SendStates)}");
 			line.Append($", send {perTick(TickPhaseClock.Phase.Send)} (frames {spotPerTick(TickPhaseClock.Spot.Frames)})");
 			line.Append($", pre-tick {perTick(TickPhaseClock.Phase.PreTick)}, reconcile {perTick(TickPhaseClock.Phase.Reconcile)}");

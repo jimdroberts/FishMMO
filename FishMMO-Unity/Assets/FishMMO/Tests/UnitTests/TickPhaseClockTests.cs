@@ -114,8 +114,8 @@ namespace FishMMO.UnitTests
 			string line = ServerTickPhaseMeter.Describe(window, 60, 9.5);
 			StringAssert.Contains("1800 ticks, 3600 frames in 60 s", line);
 			StringAssert.Contains("read 0.33", line);
-			StringAssert.Contains("tick 2.00 (characters 1.00, motor 0.00)", line);
-			StringAssert.Contains("(lag-comp 0.00, visibility pass 0.00)", line);
+			StringAssert.Contains("tick 2.00 (characters 1.00, motor 0.00, after the motor 0.00)", line);
+			StringAssert.Contains("(lag-comp 0.00, visibility pass 0.00, transforms 0.00, distance LOD 0.00)", line);
 			StringAssert.Contains("update 0.50", line);
 			StringAssert.Contains("main thread 10.0% of a core", line, "6,000 ms of 60 s");
 			StringAssert.Contains("worst tick 9.5 ms", line);

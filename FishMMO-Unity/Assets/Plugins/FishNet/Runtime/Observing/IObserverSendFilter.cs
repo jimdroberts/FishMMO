@@ -36,3 +36,21 @@ namespace FishNet.Observing
         bool ShouldSend(NetworkObject networkObject, NetworkConnection connection, Channel channel);
     }
 }
+namespace FishNet.Observing
+{
+    /// <summary>
+    /// FISHMMO EDIT: an <see cref = "IObserverSendFilter"/> that can also decide a NetworkTransform frame update off the main
+    /// thread. The server fans each tick's frame updates out to observers on job workers, one connection per job item, so
+    /// this is called from several threads at once, for different connections.
+    /// </summary>
+    /// <remarks>
+    /// It must only read: nothing the decision reads may be written while frames are written (after OnPostTick, before the
+    /// transport sends). Whether this is an observer's first send since it was added is tracked by the caller, per
+    /// connection, and passed in; <paramref name = "tick"/> is the tick the update was queued on.
+    /// </remarks>
+    public interface IFramedObserverSendFilter
+    {
+        /// <summary>Returns true to put the update in this connection's frame.</summary>
+        bool ShouldSendFramed(NetworkObject networkObject, NetworkConnection connection, bool firstSend, uint tick);
+    }
+}

@@ -127,9 +127,7 @@ namespace FishMMO.UnitTests
 			 * precisely so a sprinting caster still gets mana back. */
 			SetField(controller, "regenConsumptionLockoutTicks", (uint)TickRate);
 
-			var consumed = Field<System.Collections.Generic.Dictionary<int, uint>>(
-				controller, "lastConsumedResourceTicks");
-			consumed[staminaTemplate.ID] = 1000u;
+			controller.SetConsumedTick(staminaTemplate.ID, 1000u);
 
 			MethodInfo isLocked = typeof(CharacterAttributeController).GetMethod(
 				"IsWithinConsumptionLockout", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -146,9 +144,7 @@ namespace FishMMO.UnitTests
 		{
 			SetField(controller, "regenConsumptionLockoutTicks", (uint)TickRate);
 
-			var consumed = Field<System.Collections.Generic.Dictionary<int, uint>>(
-				controller, "lastConsumedResourceTicks");
-			consumed[staminaTemplate.ID] = 1000u;
+			controller.SetConsumedTick(staminaTemplate.ID, 1000u);
 
 			MethodInfo isLocked = typeof(CharacterAttributeController).GetMethod(
 				"IsWithinConsumptionLockout", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -269,16 +265,10 @@ namespace FishMMO.UnitTests
 				"NoteResourceConsumption", BindingFlags.Instance | BindingFlags.NonPublic);
 			LogAssert.IsNotNull(note, "the consumption sampler must exist");
 
-			var observed = Field<System.Collections.Generic.Dictionary<int, float>>(
-				controller, "lastObservedResourceValues");
-			var consumed = Field<System.Collections.Generic.Dictionary<int, uint>>(
-				controller, "lastConsumedResourceTicks");
-
 			// A resource absent from the controller is skipped without recording anything.
 			note.Invoke(controller, new object[] { 0, 10u });
 
-			LogAssert.AreEqual(0, observed.Count, "an absent resource records no sample");
-			LogAssert.AreEqual(0, consumed.Count, "an absent resource never arms the lockout");
+			LogAssert.AreEqual(0, controller.ConsumptionRecordCount, "an absent resource records no sample and never arms the lockout");
 		}
 	}
 }

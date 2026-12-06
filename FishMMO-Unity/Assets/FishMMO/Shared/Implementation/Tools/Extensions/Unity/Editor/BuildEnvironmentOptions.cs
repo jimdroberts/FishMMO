@@ -306,11 +306,6 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Applies the dedicated-server scripting backend selected in the FishMMO Dashboard.
-		/// </summary>
-		/// <param name="useIl2Cpp">Whether the dedicated server should use IL2CPP; false uses Mono2x.</param>
-		/// <returns>True if any PlayerSettings value was changed.</returns>
-		/// <summary>
 		/// Environment variable that picks the server's IL2CPP code generation for one build: "size" (faster, smaller builds:
 		/// full generic sharing) or "speed" (the default, see below). For measuring the trade-off without editing settings.
 		/// </summary>
@@ -320,6 +315,28 @@ namespace FishMMO.Shared
 		internal static Il2CppCodeGeneration ServerCodeGeneration(string value) =>
 			string.Equals(value?.Trim(), "size", System.StringComparison.OrdinalIgnoreCase) ? Il2CppCodeGeneration.OptimizeSize : Il2CppCodeGeneration.OptimizeSpeed;
 
+		/// <summary>
+		/// Environment variable that turns the incremental garbage collector back on for one server build: "on" builds the
+		/// server incremental; anything else (or unset) builds it with the stop-the-world collector, the server default.
+		/// </summary>
+		/// <remarks>
+		/// The incremental collector makes IL2CPP emit a write barrier for every managed reference stored to the heap,
+		/// and that barrier is a shared, contended call on the job workers. Without it the server's main thread and tick
+		/// are cheaper, and because the server allocates almost nothing per tick a collection is rare: measured at 1,000
+		/// simulated players, one collection after load, shorter than the worst frame the incremental build showed.
+		/// "on" is for measuring the other side. Client builds always build incremental.
+		/// </remarks>
+		internal const string ServerIncrementalGCVariable = "FISHMMO_SERVER_INCREMENTAL_GC";
+
+		/// <summary>Whether the server builds with the incremental collector for <paramref name="value"/> of <see cref="ServerIncrementalGCVariable"/>; only for "on".</summary>
+		public static bool ServerIncrementalGC(string value) =>
+			string.Equals(value?.Trim(), "on", System.StringComparison.OrdinalIgnoreCase);
+
+		/// <summary>
+		/// Applies the dedicated-server scripting backend selected in the FishMMO Dashboard.
+		/// </summary>
+		/// <param name="useIl2Cpp">Whether the dedicated server should use IL2CPP; false uses Mono2x.</param>
+		/// <returns>True if any PlayerSettings value was changed.</returns>
 		internal static bool ApplyServerScriptingBackend(bool useIl2Cpp)
 		{
 			bool changed = false;

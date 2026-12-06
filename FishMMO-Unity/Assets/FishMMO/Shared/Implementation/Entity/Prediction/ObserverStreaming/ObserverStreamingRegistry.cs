@@ -2,10 +2,12 @@
 using FishNet.Connection;
 using FishNet.Managing.Timing;
 using FishNet.Object;
+using Unity.Jobs;
 using Unity.Profiling;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
+using FishMMO.Core;
 using UnityEngine.SceneManagement;
 
 namespace FishMMO.Shared
@@ -38,7 +40,7 @@ namespace FishMMO.Shared
 	/// and left unread until a player is there again (see <see cref="RunPassCore"/>).
 	/// </para>
 	/// </remarks>
-	public static class ObserverStreamingRegistry
+	public static partial class ObserverStreamingRegistry
 	{
 		private const string LogTag = "ObserverStreaming";
 
@@ -68,6 +70,18 @@ namespace FishMMO.Shared
 
 			/// <summary>Index in <see cref="groups"/>.</summary>
 			public int Slot;
+
+			/* What the pass under way ranks this scene's viewers against, built on the pass's first tick (PrepareScene) and
+			 * kept while its viewers are ranked over the following ticks: one scene's objects in grid order (by index into
+			 * GridPositions), the wide-range rest, and the players to rank. */
+			public readonly ObserverProximityGrid Grid = new ObserverProximityGrid();
+			public readonly List<ObserverStreamingEntry> GridEntries = new List<ObserverStreamingEntry>();
+			public readonly List<Vector3> GridPositions = new List<Vector3>();
+			public readonly List<ObserverStreamingEntry> WideEntries = new List<ObserverStreamingEntry>();
+			public readonly List<ObserverStreamingEntry> Viewers = new List<ObserverStreamingEntry>();
+			public float MaxAdmittingRange;
+			public bool HasUnrangedObjects;
+			public float ProximityReach;
 		}
 
 		private static readonly Dictionary<SceneHandle, SceneGroup> groupsByScene = new Dictionary<SceneHandle, SceneGroup>(FishMMO.Core.KeyComparers.For<SceneHandle>());
@@ -90,7 +104,6 @@ namespace FishMMO.Shared
 		private static readonly Dictionary<long, int> cellCounts = new Dictionary<long, int>(FishMMO.Core.KeyComparers.Long);
 		/// <summary>Per occupied cell, the crowd in it and its eight neighbours (one density pass).</summary>
 		private static readonly Dictionary<long, int> neighbourhoodCounts = new Dictionary<long, int>(FishMMO.Core.KeyComparers.Long);
-		private static readonly List<Candidate> candidates = new List<Candidate>();
 
 		/// <summary>Cached once: passing the method group to Sort allocated a delegate per viewer per pass.</summary>
 		private static readonly System.Comparison<Candidate> CandidateOrder = CompareCandidates;
@@ -109,15 +122,38 @@ namespace FishMMO.Shared
 		/// <summary>Smallest grid cell, metres, so a scene of short-range objects is not cut into slivers.</summary>
 		private const float MinimumGridCell = 16f;
 
-		/// <summary>One scene's objects in grid order (by index into <see cref="gridPositions"/>), and the wide-range rest.</summary>
-		private static readonly ObserverProximityGrid grid = new ObserverProximityGrid();
-		private static readonly List<ObserverStreamingEntry> gridEntries = new List<ObserverStreamingEntry>();
-		private static readonly List<Vector3> gridPositions = new List<Vector3>();
-		private static readonly List<ObserverStreamingEntry> wideEntries = new List<ObserverStreamingEntry>();
-		private static readonly List<int> nearby = new List<int>();
-		private static float gridMaxAdmittingRange;
-		private static bool gridHasUnrangedObjects;
-		private static float proximityReach;
+		/* The pass under way. Its first tick refreshes every occupied scene and prepares each for ranking (passGroups);
+		 * its viewers are then ranked a share per tick (ObserverStreamingPolicy.SpreadPass), and the tick that ranks the
+		 * last one ends the pass (EndPass). Readers keep the last whole pass's shared answers until then. */
+		private static bool passOpen;
+		private static readonly List<SceneGroup> passGroups = new List<SceneGroup>();
+		private static int passGroupIndex;
+		private static int passViewerIndex;
+		private static int passViewersLeft;
+		/// <summary>Viewers ranked by the pass under way; at its end, viewers missing from it lose what the last pass gave them.</summary>
+		private static readonly HashSet<int> rankedThisPass = new HashSet<int>();
+		/// <summary>Entries the pass under way refreshed: their nearest viewer distances are published when it ends.</summary>
+		private static readonly List<ObserverStreamingEntry> measuredThisPass = new List<ObserverStreamingEntry>();
+		/// <summary>
+		/// Per viewer, the entries holding a send interval for it, so ranking the viewer again clears just its own limits
+		/// rather than every viewer's (a spread pass ranks the others on other ticks).
+		/// </summary>
+		private static readonly Dictionary<int, List<LimitedPair>> limitedByClientId = new Dictionary<int, List<LimitedPair>>(FishMMO.Core.KeyComparers.Int);
+
+		/// <summary>
+		/// An entry holding a send interval for a viewer, and the viewer's slot and stamp when it was set: by the time a
+		/// viewer's limits are cleared it may have left and its slot gone to someone else.
+		/// </summary>
+		private struct LimitedPair
+		{
+			public ObserverStreamingEntry Entry;
+			public int Slot;
+			public uint Stamp;
+		}
+		private static readonly List<int> departedViewers = new List<int>();
+		/// <summary>The pass under way's counts, published to the LastPass properties when it ends.</summary>
+		private static int passViewers, passLimitedPairs, passRangeChanges, passPinned, passBudgetExcluded, passByteEvicted, passByteSlowed,
+			passEntriesRefreshed, passQuietScenes, passEntriesStamped;
 
 		/// <summary>
 		/// The largest squared nearest-player distance any reader compares against, or negative before any reader has
@@ -126,30 +162,73 @@ namespace FishMMO.Shared
 		private static float requiredProximitySqr = -1f;
 
 		/// <summary>
-		/// Per-bucket rank counter reused across viewers. Keyed by
-		/// <see cref="ObserverStreamingEntry.RankBucket"/> so unclassified objects get a bucket of
-		/// their own rather than inflating a real classification's ranks.
+		/// What one viewer keeps about the objects it may observe, in one Core <see cref="CellMap{T}"/> of
+		/// <see cref="VisibilityPair"/> keyed by object id: one probe answers every question the budget asks about a pair.
 		/// </summary>
-		private static readonly Dictionary<int, int> classRanks = new Dictionary<int, int>(FishMMO.Core.KeyComparers.Int);
-
-		/// <summary>
-		/// Per viewer, the visibility rank of each object it could observe: object id to rank,
-		/// rank 0 being the most relevant. Rebuilt every pass and read by
-		/// <c>ObserverBudgetCondition</c>. Inner dictionaries are reused rather than reallocated.
+		/// <remarks>
 		/// <para>
-		/// The rank is WITHIN THE OBJECT'S CLASSIFICATION, not across all of them: the fortieth
-		/// player and the first Titan both rank against their own kind. Ranking globally is what let
-		/// a town square full of players evict the banker standing in it.
+		/// Per pair, the last ranking's part: the RANK, within the object's classification (rank 0 the most relevant; the
+		/// fortieth player and the first Titan each rank against their own kind, as ranking globally let a town square full
+		/// of players evict the banker standing in it), the budget it is measured against, its STANDING (rank over how many
+		/// of the classification the viewer is shown: below 1 inside the cut, above it outside), and whether it is pinned,
+		/// left out by the byte budget or within the engagement range. A new ranking moves <see cref="Gen"/> on, so all of
+		/// that reads as unset without a visit (<see cref="VisibilityPairRules"/>).
 		/// </para>
-		/// </summary>
-		private static readonly Dictionary<int, Dictionary<int, int>> ranksByClientId = new Dictionary<int, Dictionary<int, int>>(FishMMO.Core.KeyComparers.Int);
+		/// <para>
+		/// And the records that outlive a ranking: when the object came into view and when the budget took it out (the
+		/// minimum times), and the last blow between them.
+		/// </para>
+		/// <para>
+		/// These were nine maps keyed by client id (ranks, standings, pins, byte evictions, engaged, visible since, hidden
+		/// since, blows, ranked viewers), five to eight hash probes for every pair the observer sweep tested.
+		/// </para>
+		/// </remarks>
+		internal sealed class ViewerPairs
+		{
+			public readonly CellMap<VisibilityPair> Cells = new CellMap<VisibilityPair>(64);
 
-		/// <summary>
-		/// Per viewer, each ranked character's standing on the last pass: its rank within its classification divided by how
-		/// many of that classification the viewer is shown. Below 1 is inside the cut, above 1 outside it.
-		/// </summary>
-		private static readonly Dictionary<int, Dictionary<int, float>> standingsByClientId = new Dictionary<int, Dictionary<int, float>>(FishMMO.Core.KeyComparers.Int);
-		private static readonly Dictionary<int, int> admittedByBucket = new Dictionary<int, int>(FishMMO.Core.KeyComparers.Int);
+			/// <summary>The viewer's current ranking: cells written by an older one have no ranking part.</summary>
+			public uint Gen = 1u;
+
+			/// <summary>A pass has ranked the viewer and it has not left since.</summary>
+			public bool Ranked;
+
+			/// <summary>Blows recorded and not yet aged out (so a pass skips viewers with none).</summary>
+			public int Blows;
+
+			/// <summary>Starts a new ranking: the last one's ranks, standings, pins, evictions and engagement no longer count.</summary>
+			public void NextRanking()
+			{
+				if (++Gen == 0u)
+				{
+					Gen = 1u;
+				}
+			}
+		}
+
+		private static readonly Dictionary<int, ViewerPairs> viewerPairsByClientId = new Dictionary<int, ViewerPairs>(FishMMO.Core.KeyComparers.Int);
+		private static readonly Stack<ViewerPairs> spareViewerPairs = new Stack<ViewerPairs>();
+
+		/// <summary>The viewer's pairs, made on first need (main thread).</summary>
+		private static ViewerPairs PairsFor(int clientId)
+		{
+			if (!viewerPairsByClientId.TryGetValue(clientId, out ViewerPairs pairs))
+			{
+				pairs = spareViewerPairs.Count > 0 ? spareViewerPairs.Pop() : new ViewerPairs();
+				viewerPairsByClientId[clientId] = pairs;
+				ViewerMapsChanged();
+			}
+			return pairs;
+		}
+
+		/// <summary>The settings the pair decision reads, as configured now.</summary>
+		private static VisibilityHoldSettings HoldSettings => new VisibilityHoldSettings
+		{
+			Hysteresis = ObserverStreamingPolicy.VisibilityBudgetHysteresis,
+			MinimumVisibleTicks = MinimumVisibleTicks,
+			MinimumHiddenTicks = MinimumHiddenTicks,
+			StandingMargin = HoldStandingMargin,
+		};
 
 		/// <summary>
 		/// How far from the cut a character must stand for the visibility holds to let go of it: one ranked within the first
@@ -159,14 +238,8 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static float HoldStandingMargin = 0.25f;
 
-		/// <summary>Viewers that produced a ranking on the most recent pass.</summary>
+		/// <summary>Viewers that produced a ranking on the most recent pass (also <see cref="ViewerPairs.Ranked"/>).</summary>
 		private static readonly HashSet<int> rankedClientIds = new HashSet<int>();
-
-		/// <summary>Per viewer, characters pinned into the budget regardless of rank.</summary>
-		private static readonly Dictionary<int, HashSet<int>> pinnedByClientId = new Dictionary<int, HashSet<int>>(FishMMO.Core.KeyComparers.Int);
-
-		/// <summary>Per viewer, the objects its byte budget left out on the last pass (ObserverStreamingPolicy.FitByteBudget).</summary>
-		private static readonly Dictionary<int, HashSet<int>> byteEvictedByClientId = new Dictionary<int, HashSet<int>>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>
 		/// Viewers who, on the last pass, targeted something they could fight or were part of a fight. The adaptive send
@@ -179,9 +252,6 @@ namespace FishMMO.Shared
 		/// every pass (<see cref="ObserverStreamingPolicy.RescheduleIntervalTicks"/>).
 		/// </summary>
 		public static bool IsViewerNearCombat(int clientId) => nearCombatClientIds.Contains(clientId);
-
-		/// <summary>The tick each budgeted character became visible to each viewer (viewer → object → tick).</summary>
-		private static readonly Dictionary<int, Dictionary<int, uint>> visibleSinceByClientId = new Dictionary<int, Dictionary<int, uint>>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>
 		/// Least time, in ticks, a character the budget let in stays in view before the budget may take it out again: 10 s at
@@ -199,29 +269,14 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static uint MinimumHiddenTicks = 300;
 
-		/// <summary>The tick each character was taken out of each viewer's view by the budget (viewer → object → tick).</summary>
-		private static readonly Dictionary<int, Dictionary<int, uint>> hiddenSinceByClientId = new Dictionary<int, Dictionary<int, uint>>(FishMMO.Core.KeyComparers.Int);
-
-		/// <summary>Per viewer, the characters within its engagement range on the last pass (never held out).</summary>
-		private static readonly Dictionary<int, HashSet<int>> engagedByClientId = new Dictionary<int, HashSet<int>>(FishMMO.Core.KeyComparers.Int);
-
-		/// <summary>
-		/// Per player, the characters it struck or was struck by, with the tick of the latest blow (viewer → object → tick).
-		/// Kept by <see cref="NoteBlow"/>, read by the pin rule for <see cref="ObserverStreamingPolicy.BlowMemoryTicks"/>.
-		/// </summary>
-		private static readonly Dictionary<int, Dictionary<int, uint>> blowsByClientId = new Dictionary<int, Dictionary<int, uint>>(FishMMO.Core.KeyComparers.Int);
-
 		/// <summary>(viewer connection, struck or striking object) pairs noted since the last tick, admitted on the next post tick.</summary>
 		private static readonly List<(NetworkConnection Viewer, NetworkObject Other)> pendingBlowAdmissions = new List<(NetworkConnection, NetworkObject)>();
-		private static readonly List<int> expiredBlows = new List<int>();
 
 		/// <summary>Longest scheduling pass since the last <see cref="ResetLongestPass"/>, milliseconds (a diagnostic, never simulation).</summary>
 		public static double LongestPassMilliseconds { get; private set; }
 
 		/// <summary>Starts a new measurement of <see cref="LongestPassMilliseconds"/>.</summary>
 		public static void ResetLongestPass() => LongestPassMilliseconds = 0d;
-		private static readonly List<ObserverStreamingPolicy.BudgetSlot> budgetSlots = new List<ObserverStreamingPolicy.BudgetSlot>();
-		private static readonly List<int> budgetCandidateIndices = new List<int>();
 
 		/// <summary>(viewer, observed) pairs the byte budget left out in the last pass.</summary>
 		public static int LastPassByteEvicted { get; private set; }
@@ -229,22 +284,22 @@ namespace FishMMO.Shared
 		/// <summary>(viewer, observed) pairs the byte budget slowed in the last pass.</summary>
 		public static int LastPassByteSlowed { get; private set; }
 
-		/// <summary>
-		/// The budget each ranked object is measured against, by object id. 0 means unlimited.
-		/// </summary>
-		/// <remarks>
-		/// Keyed by object rather than by (viewer, object) because a budget is a property of the
-		/// object's CLASSIFICATION, not of who is looking: every viewer measures a Titan against the
-		/// Titan budget. Kept beside the ranks rather than looked up through the entry so that
-		/// <see cref="IsWithinVisibilityBudget"/> stays a pair of dictionary probes on the hot path.
-		/// </remarks>
-		private static readonly Dictionary<int, int> budgetsByObjectId = new Dictionary<int, int>(FishMMO.Core.KeyComparers.Int);
 		private static TimeManager timeManager;
 		private static uint nextPassTick;
 
+		/// <remarks>
+		/// No references: sorting moves every candidate several times, and under the incremental GC each reference moved is a
+		/// write barrier (a fifth of a job worker's ranking time went to them). The entry stays in the scratch's
+		/// <see cref="RankScratch.Entries"/> at <see cref="EntryIndex"/>; the object id, the sort's last tie-break, rides here.
+		/// </remarks>
 		private struct Candidate
 		{
-			public ObserverStreamingEntry Entry;
+			/// <summary>Where the observed entry is in <see cref="RankScratch.Entries"/>.</summary>
+			public int EntryIndex;
+			/// <summary>The observed object's id: the sort's last tie-break.</summary>
+			public int ObjectId;
+			/// <summary>The pair's slot in the viewer's <see cref="ViewerPairs.Cells"/> (stable for the ranking: room is made first).</summary>
+			public int Cell;
 			public float Score;
 			public float Distance;
 			/// <summary>Never evicted by the visibility budget; sorts ahead of everything else.</summary>
@@ -264,6 +319,100 @@ namespace FishMMO.Shared
 			/// </summary>
 			public bool CombatRelevant;
 		}
+
+		/// <summary>
+		/// One thread's ranking scratch: a viewer's candidates and the working sets that rank them, so viewers ranked at once
+		/// on the job workers (ObserverStreamingPolicy.ParallelRanking) never share a list. One per thread, made on first use.
+		/// </summary>
+		private sealed class RankScratch
+		{
+			public readonly List<Candidate> Candidates = new List<Candidate>();
+			/// <summary>The candidates' observed entries, by <see cref="Candidate.EntryIndex"/> (filled and cleared with them).</summary>
+			public readonly List<ObserverStreamingEntry> Entries = new List<ObserverStreamingEntry>();
+			/// <summary>One viewer's grid query result (indices into its scene's <see cref="SceneGroup.GridPositions"/>).</summary>
+			public readonly List<int> Nearby = new List<int>();
+			/// <summary>
+			/// Per-bucket rank counter, cleared per viewer. Keyed by <see cref="ObserverStreamingEntry.RankBucket"/> so
+			/// unclassified objects get a bucket of their own rather than inflating a real classification's ranks.
+			/// </summary>
+			public readonly Dictionary<int, int> ClassRanks = new Dictionary<int, int>(FishMMO.Core.KeyComparers.Int);
+			public readonly Dictionary<int, int> AdmittedByBucket = new Dictionary<int, int>(FishMMO.Core.KeyComparers.Int);
+			public readonly List<ObserverStreamingPolicy.BudgetSlot> BudgetSlots = new List<ObserverStreamingPolicy.BudgetSlot>();
+			public readonly List<int> BudgetCandidateIndices = new List<int>();
+			/// <summary>Per candidate, the send interval the ranking has given it so far (1 for none).</summary>
+			public readonly List<byte> Assigned = new List<byte>();
+		}
+
+		[System.ThreadStatic] private static RankScratch threadScratch;
+
+		/// <summary>The calling thread's ranking scratch.</summary>
+		private static RankScratch Scratch => threadScratch ??= new RankScratch();
+
+		/// <summary>
+		/// One viewer's ranking in a batch: the per-viewer state it fills, and what it decided that is shared with other
+		/// viewers (send intervals live on the observed entries; near combat is one set), applied on the main thread after.
+		/// </summary>
+		private sealed class ViewerRanking
+		{
+			public SceneGroup Group;
+			public ObserverStreamingEntry Viewer;
+			public NetworkConnection Connection;
+			/// <summary>The viewer's pairs, which only this ranking writes while the batch runs.</summary>
+			public ViewerPairs Pairs;
+			/// <summary>The ranking's number (<see cref="ViewerPairs.Gen"/>).</summary>
+			public uint Gen;
+			/// <summary>The objects this ranking pinned and found engaged, in the order it found them (resource wants).</summary>
+			public readonly List<int> PinnedIds = new List<int>();
+			public readonly List<int> EngagedIds = new List<int>();
+			/// <summary>The viewer's pins and engaged objects at its last ranking (resource wants); null while not recorded.</summary>
+			public HashSet<int> LastWants;
+			/// <summary>What this ranking added to the pins and engaged objects, found on the ranking's thread.</summary>
+			public readonly List<int> AddedWants = new List<int>();
+			public readonly List<(ObserverStreamingEntry Entry, byte Interval, ObserverStreamingEntry.IntervalOrigin Origin)> Limits =
+				new List<(ObserverStreamingEntry, byte, ObserverStreamingEntry.IntervalOrigin)>();
+			public bool NearCombat;
+			/// <summary>
+			/// The viewer's target, when whether it means a fight rests on <see cref="HarmRule.MayHarm"/>: that asks every
+			/// module's relations, so it is asked on the main thread when the ranking is applied.
+			/// </summary>
+			public ObserverStreamingEntry HarmTarget;
+			public int Pinned, LimitedPairs, BudgetExcluded, ByteEvicted, ByteSlowed;
+			public System.Exception Fault;
+
+			/// <summary>Forgets the last viewer, so the pooled slot holds no references between batches.</summary>
+			public void Release()
+			{
+				Group = null;
+				Viewer = null;
+				Connection = null;
+				Pairs = null;
+				Gen = 0u;
+				PinnedIds.Clear();
+				EngagedIds.Clear();
+				LastWants = null;
+				AddedWants.Clear();
+				Limits.Clear();
+				NearCombat = false;
+				HarmTarget = null;
+				Pinned = LimitedPairs = BudgetExcluded = ByteEvicted = ByteSlowed = 0;
+				Fault = null;
+			}
+		}
+
+		/* The tick's batch of viewers to rank: taken in pass order on the main thread (BeginRanking), ranked together, on the
+		 * job workers when there are enough (RankBatch), then applied in the same order (ApplyRanking). */
+		private static ViewerRanking[] batch = new ViewerRanking[64];
+		private static int batchCount;
+		private static readonly HashSet<int> batchClientIds = new HashSet<int>();
+		/// <summary>The ranking rules for the batch under way, set on the main thread before it runs and read by the workers.</summary>
+		private static int batchRateCap, batchEngagedBudget, batchTickRate;
+		/// <summary>The tick the batch is ranked on, and the blow clock then (for the workers, which read no TimeManager).</summary>
+		private static uint batchNow, batchBlowTick;
+		private static bool batchHasBlowClock;
+		private static byte batchEngagedOverflow;
+
+		/// <summary>Viewers ranked on the job workers and on the main thread since the process started, and rankings that threw.</summary>
+		public static long ParallelRankedViewers, MainRankedViewers, RankFaults;
 
 		/// <summary>Number of objects currently registered — characters and budgeted statics alike.</summary>
 		public static int Count => registeredCount;
@@ -309,132 +458,124 @@ namespace FishMMO.Shared
 		/// <param name="hasRanking">False when this viewer has no ranking yet.</param>
 		/// <returns>True when the character is inside the budget.</returns>
 		public static bool IsWithinVisibilityBudget(int viewerClientId, int observedObjectId, bool currentlyVisible, out bool hasRanking)
-		{
-			bool within = IsWithinVisibilityBudgetRanked(viewerClientId, observedObjectId, currentlyVisible, out hasRanking);
-			if (!hasRanking)
-			{
-				return within;
-			}
-			bool visible = HoldForMinimumVisibleTime(viewerClientId, observedObjectId, currentlyVisible, within);
-			return HoldForMinimumHiddenTime(viewerClientId, observedObjectId, currentlyVisible, visible);
-		}
+			=> IsWithinVisibilityBudget(LookupFor(viewerClientId), observedObjectId, currentlyVisible, out hasRanking);
 
 		/// <summary>
-		/// Keeps a character the budget took out of view out for at least <see cref="MinimumHiddenTicks"/>, unless it is pinned,
-		/// within the viewer's engagement range, or now well inside the cut (<see cref="HoldStandingMargin"/>). Records the moment
-		/// the budget takes a visible character out.
+		/// <see cref="IsWithinVisibilityBudget(int, int, bool, out bool)"/> for a viewer connection, reading its per-viewer
+		/// state through the lookup cached on the connection (<see cref="LookupFor(NetworkConnection)"/>). Main thread only.
 		/// </summary>
-		private static bool HoldForMinimumHiddenTime(int viewerClientId, int observedObjectId, bool currentlyVisible, bool visible)
-		{
-			uint now = timeManager != null ? timeManager.LocalTick : 0u;
-			if (currentlyVisible)
-			{
-				if (!visible)
-				{
-					if (!hiddenSinceByClientId.TryGetValue(viewerClientId, out Dictionary<int, uint> since))
-					{
-						hiddenSinceByClientId[viewerClientId] = since = new Dictionary<int, uint>(FishMMO.Core.KeyComparers.Int);
-					}
-					since[observedObjectId] = now;
-				}
-				return visible;
-			}
-			if (!visible || !hiddenSinceByClientId.TryGetValue(viewerClientId, out Dictionary<int, uint> hidden) ||
-				!hidden.TryGetValue(observedObjectId, out uint hiddenAt))
-			{
-				return visible;
-			}
-			bool exempt = (pinnedByClientId.TryGetValue(viewerClientId, out HashSet<int> pinned) && pinned.Contains(observedObjectId)) ||
-				(engagedByClientId.TryGetValue(viewerClientId, out HashSet<int> engaged) && engaged.Contains(observedObjectId)) ||
-				// Now well inside what the viewer is shown: more relevant than characters it would be held out behind.
-				(TryGetStanding(viewerClientId, observedObjectId, out float standing) && standing < 1f - HoldStandingMargin);
-			if (!exempt && now - hiddenAt < MinimumHiddenTicks)
-			{
-				return false;
-			}
-			hidden.Remove(observedObjectId);
-			return true;
-		}
+		public static bool IsWithinVisibilityBudget(NetworkConnection viewer, int observedObjectId, bool currentlyVisible, out bool hasRanking)
+			=> IsWithinVisibilityBudget(LookupFor(viewer), observedObjectId, currentlyVisible, out hasRanking);
 
-		/// <summary>
-		/// Keeps a character the budget let in visible for at least <see cref="MinimumVisibleTicks"/> before the budget may take
-		/// it out. Only the budget's own verdict is held: the distance condition still removes anything out of range, and a pin
-		/// never reaches a "no" here.
-		/// </summary>
-		private static bool HoldForMinimumVisibleTime(int viewerClientId, int observedObjectId, bool currentlyVisible, bool within)
+		private static bool IsWithinVisibilityBudget(ViewerLookup viewer, int observedObjectId, bool currentlyVisible, out bool hasRanking)
 		{
-			if (!currentlyVisible)
-			{
-				if (visibleSinceByClientId.TryGetValue(viewerClientId, out Dictionary<int, uint> stale))
-				{
-					stale.Remove(observedObjectId);
-				}
-				return within;
-			}
-			uint now = timeManager != null ? timeManager.LocalTick : 0u;
-			if (!visibleSinceByClientId.TryGetValue(viewerClientId, out Dictionary<int, uint> since))
-			{
-				visibleSinceByClientId[viewerClientId] = since = new Dictionary<int, uint>(FishMMO.Core.KeyComparers.Int);
-			}
-			if (!since.TryGetValue(observedObjectId, out uint visibleAt))
-			{
-				since[observedObjectId] = visibleAt = now;
-			}
-			if (!within && now - visibleAt < MinimumVisibleTicks &&
-				// Now well outside what the viewer is shown: it would be holding a place a more relevant character needs.
-				!(TryGetStanding(viewerClientId, observedObjectId, out float standing) && standing > 1f + HoldStandingMargin))
-			{
-				return true;
-			}
-			return within;
-		}
-
-		private static bool IsWithinVisibilityBudgetRanked(int viewerClientId, int observedObjectId, bool currentlyVisible, out bool hasRanking)
-		{
-			hasRanking = rankedClientIds.Contains(viewerClientId);
+			ViewerPairs pairs = viewer.Pairs;
+			hasRanking = pairs != null && pairs.Ranked;
 			if (!hasRanking)
 			{
 				return false;
 			}
+			/* The budget's verdict, then the minimum time in view (a character the budget let in stays for
+			 * MinimumVisibleTicks unless now well outside the cut), then the minimum time out of it (one it took out stays out
+			 * for MinimumHiddenTicks unless pinned, engaged or now well inside the cut): VisibilityPairRules.Decide. */
+			uint now = timeManager != null ? timeManager.LocalTick : 0u;
+			return VisibilityPairRules.Decide(pairs.Cells, pairs.Gen, observedObjectId, currentlyVisible, now, HoldSettings);
+		}
 
-			if (pinnedByClientId.TryGetValue(viewerClientId, out HashSet<int> pinned) &&
-				pinned.Contains(observedObjectId))
-			{
-				return true;
-			}
+		internal static bool IsWithinVisibilityBudgetRanked(int viewerClientId, int observedObjectId, bool currentlyVisible, out bool hasRanking)
+			=> IsWithinVisibilityBudgetRanked(LookupFor(viewerClientId), observedObjectId, currentlyVisible, out hasRanking);
 
-			// Left out by the viewer's byte budget (hysteresis already applied when it was decided).
-			if (byteEvictedByClientId.TryGetValue(viewerClientId, out HashSet<int> evicted) &&
-				evicted.Contains(observedObjectId))
-			{
-				return false;
-			}
+		/// <summary>
+		/// The budget's verdict before the holds: pinned in, left out by the byte budget, in when unranked (out of range this
+		/// pass: the distance condition has decided that, and rejecting here would be a second vote on the same question),
+		/// else the rank against its classification's budget, widened by the hysteresis while in view.
+		/// </summary>
+		private static bool IsWithinVisibilityBudgetRanked(ViewerLookup viewer, int observedObjectId, bool currentlyVisible, out bool hasRanking)
+		{
+			ViewerPairs pairs = viewer.Pairs;
+			hasRanking = pairs != null && pairs.Ranked;
+			return hasRanking &&
+				VisibilityPairRules.WithinBudget(pairs.Cells, pairs.Gen, observedObjectId, currentlyVisible, ObserverStreamingPolicy.VisibilityBudgetHysteresis);
+		}
 
-			if (!ranksByClientId.TryGetValue(viewerClientId, out Dictionary<int, int> ranks) ||
-				!ranks.TryGetValue(observedObjectId, out int rank))
-			{
-				/* Ranked viewer, unranked object: out of range on this pass. Not the budget's
-				 * business — the distance condition has already decided that, and rejecting here
-				 * would be a second vote on the same question. */
-				return true;
-			}
+		/// <summary>
+		/// One viewer's per-viewer collections, looked up once and kept: a pair check reads them from here instead of looking
+		/// the viewer up in each per-viewer map again. Valid while <see cref="Version"/> matches
+		/// <see cref="viewerMapsVersion"/>, which moves whenever any viewer gains or loses a collection in those maps (rare:
+		/// the collections themselves are reused, cleared and refilled in place).
+		/// </summary>
+		internal sealed class ViewerLookup
+		{
+			public uint Version;
+			public int ClientId;
+			/// <summary>The viewer's pairs; null while it has none.</summary>
+			public ViewerPairs Pairs;
+			public bool Ranked => Pairs != null && Pairs.Ranked;
+			/// <summary>The viewer's character and its entry, as of <see cref="EntriesVersion"/>.</summary>
+			public NetworkObject ViewerObject;
+			public ObserverStreamingEntry ViewerEntry;
+			public uint EntriesVersion;
+		}
 
-			/* The budget of the observed object's own classification. An unranked object never
-			 * reaches here, and a ranked one always has an entry, so the fallback only covers the
-			 * legacy path where nothing declares a classification. */
-			if (!budgetsByObjectId.TryGetValue(observedObjectId, out int budget))
+		/// <summary>Moves when a viewer's <see cref="ViewerPairs"/> is made or dropped.</summary>
+		private static uint viewerMapsVersion = 1u;
+
+		/// <summary>Moves when an entry is filed or removed (<see cref="entriesByObject"/>).</summary>
+		internal static uint EntriesVersion { get; private set; } = 1u;
+
+		private static void ViewerMapsChanged()
+		{
+			if (++viewerMapsVersion == 0u)
 			{
-				budget = ObserverStreamingPolicy.VisibilityBudget;
+				viewerMapsVersion = 1u;
 			}
-			if (budget <= 0)
+		}
+
+		private static void EntriesChanged()
+		{
+			if (++EntriesVersion == 0u)
 			{
-				return true;
+				EntriesVersion = 1u;
 			}
-			if (currentlyVisible)
+		}
+
+		[System.ThreadStatic] private static ViewerLookup scratchLookup;
+
+		/// <summary>A viewer's collections by client id, freshly looked up into the calling thread's scratch.</summary>
+		private static ViewerLookup LookupFor(int clientId) => Fill(scratchLookup ??= new ViewerLookup(), clientId);
+
+		/// <summary>The viewer's collections, from the lookup cached on its connection (refreshed when stale). Main thread only.</summary>
+		internal static ViewerLookup LookupFor(NetworkConnection viewer)
+		{
+			if (!(viewer.ObserverViewerCache is ViewerLookup lookup))
 			{
-				budget = Mathf.CeilToInt(budget * (1f + ObserverStreamingPolicy.VisibilityBudgetHysteresis));
+				viewer.ObserverViewerCache = lookup = new ViewerLookup();
 			}
-			return rank < budget;
+			if (lookup.Version != viewerMapsVersion || lookup.ClientId != viewer.ClientId)
+			{
+				Fill(lookup, viewer.ClientId);
+			}
+			return lookup;
+		}
+
+		private static ViewerLookup Fill(ViewerLookup lookup, int clientId)
+		{
+			lookup.Version = viewerMapsVersion;
+			lookup.ClientId = clientId;
+			viewerPairsByClientId.TryGetValue(clientId, out lookup.Pairs);
+			return lookup;
+		}
+
+		/// <summary>The entry of the viewer's character <paramref name="viewerObject"/>, cached on the lookup.</summary>
+		private static ObserverStreamingEntry ViewerEntryOf(ViewerLookup lookup, NetworkObject viewerObject)
+		{
+			if (lookup.EntriesVersion != EntriesVersion || !ReferenceEquals(lookup.ViewerObject, viewerObject))
+			{
+				lookup.ViewerObject = viewerObject;
+				lookup.EntriesVersion = EntriesVersion;
+				entriesByObject.TryGetValue(viewerObject, out lookup.ViewerEntry);
+			}
+			return lookup.ViewerEntry;
 		}
 
 		/// <summary>
@@ -460,6 +601,7 @@ namespace FishMMO.Shared
 				}
 				Unfile(existing);
 				entriesByObject.Remove(networkObject);
+				EntriesChanged();
 			}
 
 			return Adopt(networkObject, new ObserverStreamingEntry(networkObject, character));
@@ -469,6 +611,7 @@ namespace FishMMO.Shared
 		private static ObserverStreamingEntry Adopt(NetworkObject networkObject, ObserverStreamingEntry entry)
 		{
 			entriesByObject[networkObject] = entry;
+			EntriesChanged();
 			File(entry);
 			networkObject.ObserverSendFilter = entry;
 
@@ -667,6 +810,7 @@ namespace FishMMO.Shared
 				entriesByObject.TryGetValue(networkObject, out ObserverStreamingEntry filed) && ReferenceEquals(filed, entry))
 			{
 				entriesByObject.Remove(networkObject);
+				EntriesChanged();
 			}
 
 			entry.ClearIntervals();
@@ -759,30 +903,6 @@ namespace FishMMO.Shared
 		internal static float ViewerProximityReach =>
 			requiredProximitySqr < 0f ? float.PositiveInfinity : Mathf.Sqrt(requiredProximitySqr) * 1.001f + 1f;
 
-		/// <summary>Reusable rank map for one viewer, cleared rather than reallocated.</summary>
-		private static Dictionary<int, int> RanksFor(int clientId)
-		{
-			if (!ranksByClientId.TryGetValue(clientId, out Dictionary<int, int> ranks))
-			{
-				ranks = new Dictionary<int, int>(FishMMO.Core.KeyComparers.Int);
-				ranksByClientId[clientId] = ranks;
-			}
-			ranks.Clear();
-			return ranks;
-		}
-
-		/// <summary>Reusable pin set for one viewer, cleared rather than reallocated.</summary>
-		private static HashSet<int> PinsFor(int clientId)
-		{
-			if (!pinnedByClientId.TryGetValue(clientId, out HashSet<int> pins))
-			{
-				pins = new HashSet<int>();
-				pinnedByClientId[clientId] = pins;
-			}
-			pins.Clear();
-			return pins;
-		}
-
 		/// <summary>Drops every registration. For tests and server shutdown.</summary>
 		/// <remarks>
 		/// Through <see cref="Detach"/> rather than <see cref="Unregister"/>, which takes the object
@@ -801,21 +921,25 @@ namespace FishMMO.Shared
 				}
 			}
 			entriesByObject.Clear();
+			EntriesChanged();
+			ViewerMapsChanged();
 			movedEntries.Clear();
-			ranksByClientId.Clear();
-			standingsByClientId.Clear();
 			rankedClientIds.Clear();
-			budgetsByObjectId.Clear();
-			pinnedByClientId.Clear();
-			byteEvictedByClientId.Clear();
-			visibleSinceByClientId.Clear();
+			ClearResourceWants();
 			nearCombatClientIds.Clear();
-			hiddenSinceByClientId.Clear();
-			engagedByClientId.Clear();
-			blowsByClientId.Clear();
+			ForgetViewerPairs();
 			pendingBlowAdmissions.Clear();
 			BlowClockOverride = null;
 			ComputeSceneOverride = null;
+			passOpen = false;
+			passGroups.Clear();
+			passGroupIndex = 0;
+			passViewerIndex = 0;
+			passViewersLeft = 0;
+			rankedThisPass.Clear();
+			measuredThisPass.Clear();
+			limitedByClientId.Clear();
+			batchClientIds.Clear();
 		}
 
 		private static void OnPostTick()
@@ -826,12 +950,169 @@ namespace FishMMO.Shared
 			}
 			AdmitPendingBlows();
 			uint tick = timeManager.LocalTick;
-			if ((int)(tick - nextPassTick) < 0)
+			bool due = (int)(tick - nextPassTick) >= 0;
+			if (!due && !passOpen)
 			{
 				return;
 			}
-			nextPassTick = tick + ObserverStreamingPolicy.RescheduleIntervalTicks;
-			RunPass();
+			if (due && !ObserverStreamingPolicy.SpreadPass)
+			{
+				nextPassTick = tick + ObserverStreamingPolicy.RescheduleIntervalTicks;
+				RunPass();
+				return;
+			}
+
+			/* A spread pass: its first tick refreshes and prepares every occupied scene, then every tick ranks an even
+			 * share of the viewers left over the ticks left before the next pass is due, and the tick that ranks the last
+			 * one ends it. At 350 players in one crowd the whole pass was ~40 ms in one tick every half second. */
+			long started = System.Diagnostics.Stopwatch.GetTimestamp();
+			FishNet.Managing.Timing.TickPhaseClock.Stamp spotStart = FishNet.Managing.Timing.TickPhaseClock.Now();
+			using (Markers.Pass.Auto())
+			{
+				if (due)
+				{
+					if (passOpen)
+					{
+						RankViewers(int.MaxValue);
+						EndPass();
+						PruneAfterPass();
+					}
+					nextPassTick = tick + ObserverStreamingPolicy.RescheduleIntervalTicks;
+					BeginPass();
+				}
+				uint ticksLeft = System.Math.Max(1u, nextPassTick - tick);
+				int share = (int)((passViewersLeft + ticksLeft - 1) / ticksLeft);
+				if (RankViewers(share))
+				{
+					EndPass();
+					PruneAfterPass();
+				}
+			}
+			NoteStepTime(started, spotStart);
+		}
+
+		/// <summary>One tick's share of the visibility work: counted in the tick phases and as the longest step.</summary>
+		private static void NoteStepTime(long started, FishNet.Managing.Timing.TickPhaseClock.Stamp spotStart)
+		{
+			FishNet.Managing.Timing.TickPhaseClock.AddSpot(FishNet.Managing.Timing.TickPhaseClock.Spot.ObserverPass, spotStart);
+			double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000d / System.Diagnostics.Stopwatch.Frequency;
+			if (milliseconds > LongestPassMilliseconds)
+			{
+				LongestPassMilliseconds = milliseconds;
+			}
+		}
+
+		/// <summary>
+		/// The bookkeeping a finished pass leaves to tidy: the minimum-time records of viewers gone, blows past their memory,
+		/// and the pairs of a viewer gone with no blow left. (A ranked viewer's records that hold nothing any more are dropped
+		/// as it is ranked: <see cref="VisibilityPairRules.Compact"/>.)
+		/// </summary>
+		private static void PruneAfterPass()
+		{
+			if (viewerPairsByClientId.Count == 0)
+			{
+				return;
+			}
+			bool blowClock = HasBlowClock;
+			uint blowNow = BlowClockTick;
+			prunedViewers.Clear();
+			foreach (KeyValuePair<int, ViewerPairs> viewer in viewerPairsByClientId)
+			{
+				ViewerPairs pairs = viewer.Value;
+				if (blowClock && pairs.Blows > 0)
+				{
+					pairs.Blows = VisibilityPairRules.ForgetOldBlows(pairs.Cells, blowNow, ObserverStreamingPolicy.BlowMemoryTicks);
+				}
+				if (!pairs.Ranked)
+				{
+					if (pairs.Blows == 0)
+					{
+						prunedViewers.Add(viewer.Key);
+					}
+					else
+					{
+						VisibilityPairRules.ForgetHolds(pairs.Cells);
+					}
+				}
+			}
+			for (int i = 0; i < prunedViewers.Count; ++i)
+			{
+				if (viewerPairsByClientId.Remove(prunedViewers[i], out ViewerPairs gone))
+				{
+					Recycle(gone);
+				}
+			}
+			if (prunedViewers.Count > 0)
+			{
+				ViewerMapsChanged();
+			}
+			prunedViewers.Clear();
+		}
+
+		/// <summary>Empties a viewer's pairs and keeps them for the next viewer.</summary>
+		private static void Recycle(ViewerPairs pairs)
+		{
+			pairs.Cells.Clear();
+			pairs.Ranked = false;
+			pairs.Blows = 0;
+			pairs.NextRanking();
+			spareViewerPairs.Push(pairs);
+		}
+
+		/* Test seams: a viewer's ranking written by hand, so the pair rules can be tested without a pass. */
+
+		/// <summary>Starts a new ranking for the viewer and counts it ranked, as a pass would.</summary>
+		internal static void SeedRanking(int clientId)
+		{
+			ViewerPairs pairs = PairsFor(clientId);
+			pairs.NextRanking();
+			pairs.Ranked = true;
+			rankedClientIds.Add(clientId);
+		}
+
+		/// <summary>Ranks an object for the viewer under its current ranking, against the default budget.</summary>
+		internal static void SeedRank(int clientId, int objectId, int rank)
+		{
+			ViewerPairs pairs = PairsFor(clientId);
+			ref VisibilityPair pair = ref pairs.Cells.At(VisibilityPairRules.ForRanking(pairs.Cells, objectId, pairs.Gen));
+			pair.Rank = rank;
+			pair.Budget = ObserverStreamingPolicy.VisibilityBudget;
+			pair.Flags |= VisibilityPairRules.Ranked;
+		}
+
+		/// <summary>Sets or clears one of the ranking's flags (<see cref="VisibilityPairRules.Pinned"/>, ...) on a pair.</summary>
+		internal static void SeedFlag(int clientId, int objectId, byte flag, bool set)
+		{
+			ViewerPairs pairs = PairsFor(clientId);
+			ref VisibilityPair pair = ref pairs.Cells.At(VisibilityPairRules.ForRanking(pairs.Cells, objectId, pairs.Gen));
+			pair.Flags = set ? (byte)(pair.Flags | flag) : (byte)(pair.Flags & ~flag);
+		}
+
+		/// <summary>Gives a pair a standing under the viewer's current ranking.</summary>
+		internal static void SeedStanding(int clientId, int objectId, float standing)
+		{
+			ViewerPairs pairs = PairsFor(clientId);
+			ref VisibilityPair pair = ref pairs.Cells.At(VisibilityPairRules.ForRanking(pairs.Cells, objectId, pairs.Gen));
+			pair.Standing = standing;
+			pair.Flags |= VisibilityPairRules.HasStanding;
+		}
+
+		/// <summary>Forgets every viewer's ranking and records, leaving the registered objects alone.</summary>
+		internal static void ForgetViewers()
+		{
+			rankedClientIds.Clear();
+			ForgetViewerPairs();
+		}
+
+		/// <summary>Forgets every viewer's pairs (<see cref="Clear"/>).</summary>
+		private static void ForgetViewerPairs()
+		{
+			foreach (ViewerPairs pairs in viewerPairsByClientId.Values)
+			{
+				Recycle(pairs);
+			}
+			viewerPairsByClientId.Clear();
+			ViewerMapsChanged();
 		}
 
 		/// <summary>
@@ -870,12 +1151,13 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			if (!blowsByClientId.TryGetValue(connection.ClientId, out Dictionary<int, uint> blows))
+			ViewerPairs pairs = PairsFor(connection.ClientId);
+			bool known = VisibilityPairRules.NoteBlow(pairs.Cells, other.ObjectId, BlowClockTick);
+			if (!known)
 			{
-				blowsByClientId[connection.ClientId] = blows = new Dictionary<int, uint>(FishMMO.Core.KeyComparers.Int);
+				pairs.Blows++;
 			}
-			bool known = blows.ContainsKey(other.ObjectId);
-			blows[other.ObjectId] = BlowClockTick;
+			NoteResourceWant(connection, other.ObjectId);
 			if (!known || !other.Observers.Contains(connection))
 			{
 				pendingBlowAdmissions.Add((connection, other));
@@ -900,29 +1182,53 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public static bool WantsLiveResources(NetworkConnection viewer, int objectId)
 		{
-			if (!ObserverStreamingPolicy.ResourceInterest || viewer == null || !rankedClientIds.Contains(viewer.ClientId))
+			if (!ObserverStreamingPolicy.ResourceInterest || viewer == null)
 			{
 				return true;
 			}
-			int clientId = viewer.ClientId;
+			ViewerLookup lookup = LookupFor(viewer);
+			if (!lookup.Ranked)
+			{
+				return true;
+			}
 			NetworkObject viewerObject = viewer.FirstObject;
-			if (viewerObject != null && entriesByObject.TryGetValue(viewerObject, out ObserverStreamingEntry viewerEntry) &&
-				viewerEntry.CurrentTargetObjectId == objectId)
+			if (viewerObject != null)
 			{
-				return true;
+				ObserverStreamingEntry viewerEntry = ViewerEntryOf(lookup, viewerObject);
+				if (viewerEntry != null && viewerEntry.CurrentTargetObjectId == objectId)
+				{
+					return true;
+				}
 			}
-			return (pinnedByClientId.TryGetValue(clientId, out HashSet<int> pinned) && pinned.Contains(objectId)) ||
-				(engagedByClientId.TryGetValue(clientId, out HashSet<int> engaged) && engaged.Contains(objectId)) ||
-				HasRecentBlow(clientId, objectId);
+			ViewerPairs pairs = lookup.Pairs;
+			int cell = pairs.Cells.IndexOf(objectId);
+			if (cell < 0)
+			{
+				return false;
+			}
+			ref VisibilityPair pair = ref pairs.Cells.At(cell);
+			return VisibilityPairRules.Has(pair, pairs.Gen, VisibilityPairRules.Pinned) ||
+				VisibilityPairRules.Has(pair, pairs.Gen, VisibilityPairRules.Engaged) ||
+				(HasBlowClock && (pair.Holds & VisibilityPairRules.Blow) != 0 &&
+					BlowClockTick - pair.BlowTick <= ObserverStreamingPolicy.BlowMemoryTicks);
 		}
 
 		/// <summary>True when the viewer struck or was struck by the object within <see cref="ObserverStreamingPolicy.BlowMemoryTicks"/>.</summary>
 		public static bool HasRecentBlow(int viewerClientId, int objectId)
 		{
 			return HasBlowClock &&
-				blowsByClientId.TryGetValue(viewerClientId, out Dictionary<int, uint> blows) &&
-				blows.TryGetValue(objectId, out uint tick) &&
-				BlowClockTick - tick <= ObserverStreamingPolicy.BlowMemoryTicks;
+				viewerPairsByClientId.TryGetValue(viewerClientId, out ViewerPairs pairs) &&
+				VisibilityPairRules.HasRecentBlow(pairs.Cells, objectId, BlowClockTick, ObserverStreamingPolicy.BlowMemoryTicks);
+		}
+
+		/// <summary>
+		/// <see cref="HasRecentBlow(int, int)"/> for the viewer a ranking is under way for, read on the ranking's thread
+		/// against the blow clock the batch was taken at.
+		/// </summary>
+		private static bool HasRecentBlow(ViewerPairs pairs, int objectId)
+		{
+			return batchHasBlowClock &&
+				VisibilityPairRules.HasRecentBlow(pairs.Cells, objectId, batchBlowTick, ObserverStreamingPolicy.BlowMemoryTicks);
 		}
 
 		/// <summary>Stands in for the server's tick in the blow memory, for tests without a NetworkManager. Null uses the server's.</summary>
@@ -944,49 +1250,12 @@ namespace FishMMO.Shared
 				{
 					continue;
 				}
-				if (!pinnedByClientId.TryGetValue(viewer.ClientId, out HashSet<int> pins))
-				{
-					pinnedByClientId[viewer.ClientId] = pins = new HashSet<int>();
-				}
-				pins.Add(other.ObjectId);
+				// Pinned under the viewer's current ranking, until the next one decides afresh.
+				ViewerPairs pairs = PairsFor(viewer.ClientId);
+				pairs.Cells.At(VisibilityPairRules.ForRanking(pairs.Cells, other.ObjectId, pairs.Gen)).Flags |= VisibilityPairRules.Pinned;
 				other.NetworkManager.ServerManager.Objects.RebuildObservers(other, viewer);
 			}
 			pendingBlowAdmissions.Clear();
-		}
-
-		/// <summary>Drops blows older than <see cref="ObserverStreamingPolicy.BlowMemoryTicks"/>, and those of viewers that are gone.</summary>
-		private static void PruneBlows()
-		{
-			if (blowsByClientId.Count == 0 || !HasBlowClock)
-			{
-				return;
-			}
-			uint now = BlowClockTick;
-			prunedViewers.Clear();
-			foreach (KeyValuePair<int, Dictionary<int, uint>> viewer in blowsByClientId)
-			{
-				expiredBlows.Clear();
-				foreach (KeyValuePair<int, uint> blow in viewer.Value)
-				{
-					if (now - blow.Value > ObserverStreamingPolicy.BlowMemoryTicks)
-					{
-						expiredBlows.Add(blow.Key);
-					}
-				}
-				for (int i = 0; i < expiredBlows.Count; ++i)
-				{
-					viewer.Value.Remove(expiredBlows[i]);
-				}
-				if (viewer.Value.Count == 0)
-				{
-					prunedViewers.Add(viewer.Key);
-				}
-			}
-			for (int i = 0; i < prunedViewers.Count; ++i)
-			{
-				blowsByClientId.Remove(prunedViewers[i]);
-			}
-			prunedViewers.Clear();
 		}
 
 		/// <summary>
@@ -1001,70 +1270,8 @@ namespace FishMMO.Shared
 			{
 				RunPassCore();
 			}
-			FishNet.Managing.Timing.TickPhaseClock.AddSpot(FishNet.Managing.Timing.TickPhaseClock.Spot.ObserverPass, spotStart);
-			double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000d / System.Diagnostics.Stopwatch.Frequency;
-			if (milliseconds > LongestPassMilliseconds)
-			{
-				LongestPassMilliseconds = milliseconds;
-			}
-			PruneVisibleSince();
-			PruneBlows();
-		}
-
-		/// <summary>Drops the visible-since records of viewers no longer ranked (gone).</summary>
-		private static void PruneVisibleSince()
-		{
-			if (visibleSinceByClientId.Count == 0)
-			{
-				return;
-			}
-			prunedViewers.Clear();
-			foreach (int clientId in visibleSinceByClientId.Keys)
-			{
-				if (!rankedClientIds.Contains(clientId))
-				{
-					prunedViewers.Add(clientId);
-				}
-			}
-			for (int i = 0; i < prunedViewers.Count; ++i)
-			{
-				visibleSinceByClientId.Remove(prunedViewers[i]);
-			}
-			PruneHiddenSince();
-		}
-
-		private static readonly List<int> expiredHidden = new List<int>();
-
-		/// <summary>Drops hidden-since records of viewers gone, and records old enough to hold nothing any more.</summary>
-		private static void PruneHiddenSince()
-		{
-			uint now = timeManager != null ? timeManager.LocalTick : 0u;
-			prunedViewers.Clear();
-			foreach (KeyValuePair<int, Dictionary<int, uint>> viewer in hiddenSinceByClientId)
-			{
-				if (!rankedClientIds.Contains(viewer.Key))
-				{
-					prunedViewers.Add(viewer.Key);
-					continue;
-				}
-				expiredHidden.Clear();
-				foreach (KeyValuePair<int, uint> entry in viewer.Value)
-				{
-					if (now - entry.Value >= MinimumHiddenTicks)
-					{
-						expiredHidden.Add(entry.Key);
-					}
-				}
-				for (int i = 0; i < expiredHidden.Count; ++i)
-				{
-					viewer.Value.Remove(expiredHidden[i]);
-				}
-			}
-			for (int i = 0; i < prunedViewers.Count; ++i)
-			{
-				hiddenSinceByClientId.Remove(prunedViewers[i]);
-				engagedByClientId.Remove(prunedViewers[i]);
-			}
+			NoteStepTime(started, spotStart);
+			PruneAfterPass();
 		}
 
 		private static readonly List<int> prunedViewers = new List<int>();
@@ -1091,19 +1298,52 @@ namespace FishMMO.Shared
 		/// </remarks>
 		internal static void RunPassCore()
 		{
-			LastPassViewers = 0;
-			LastPassLimitedPairs = 0;
-			LastPassRangeChanges = 0;
-			LastPassPinned = 0;
-			LastPassBudgetExcluded = 0;
-			LastPassByteEvicted = 0;
-			LastPassByteSlowed = 0;
-			LastPassEntriesRefreshed = 0;
-			LastPassQuietScenes = 0;
-			LastPassEntriesStamped = 0;
-			rankedClientIds.Clear();
-			budgetsByObjectId.Clear();
-			nearCombatClientIds.Clear();
+			if (passOpen)
+			{
+				RankViewers(int.MaxValue);
+				EndPass();
+			}
+			BeginPass();
+			RankViewers(int.MaxValue);
+			EndPass();
+		}
+
+		/// <summary>
+		/// One tick of a spread pass, as <see cref="OnPostTick"/> runs it: begins a pass when none is under way, ranks at
+		/// most <paramref name="viewers"/> of its viewers, and ends it once the last is ranked. True when this step ended it.
+		/// </summary>
+		internal static bool StepSpreadPass(int viewers)
+		{
+			if (!passOpen)
+			{
+				BeginPass();
+			}
+			if (!RankViewers(viewers))
+			{
+				return false;
+			}
+			EndPass();
+			PruneAfterPass();
+			return true;
+		}
+
+		/// <summary>True while a spread pass has begun and not every viewer is ranked yet.</summary>
+		internal static bool PassUnderWay => passOpen;
+
+		/// <summary>
+		/// A pass's first part: refreshes every occupied scene, stamps the empty ones, and prepares each occupied one for
+		/// ranking (density ranges, its grid, its viewers). The viewers are ranked after (<see cref="RankViewers"/>).
+		/// </summary>
+		private static void BeginPass()
+		{
+			passViewers = passLimitedPairs = passRangeChanges = passPinned = passBudgetExcluded = 0;
+			passByteEvicted = passByteSlowed = passEntriesRefreshed = passQuietScenes = passEntriesStamped = 0;
+			rankedThisPass.Clear();
+			measuredThisPass.Clear();
+			passGroups.Clear();
+			passGroupIndex = 0;
+			passViewerIndex = 0;
+			passViewersLeft = 0;
 			passSerial++;
 
 			/* Occupied scenes: prune despawned objects, refresh cached inputs, and notice any object now in another scene.
@@ -1153,7 +1393,7 @@ namespace FishMMO.Shared
 					}
 					if (group.Entries.Count > 0)
 					{
-						LastPassQuietScenes++;
+						passQuietScenes++;
 					}
 					continue;
 				}
@@ -1165,23 +1405,356 @@ namespace FishMMO.Shared
 				}
 				else
 				{
-					ComputeScene(group.Entries);
+					PrepareScene(group);
+					passGroups.Add(group);
+					passViewersLeft += group.Viewers.Count;
 				}
+			}
+			passOpen = true;
+		}
+
+		/// <summary>
+		/// Ranks up to <paramref name="most"/> of the pass's viewers not ranked yet, in scene order, as one batch
+		/// (<see cref="RankBatch"/>). True when none is left.
+		/// </summary>
+		private static bool RankViewers(int most)
+		{
+			bool done = true;
+			using (Markers.Rank.Auto())
+			{
+				while (done && passGroupIndex < passGroups.Count)
+				{
+					SceneGroup group = passGroups[passGroupIndex];
+					List<ObserverStreamingEntry> viewers = group.Viewers;
+					while (passViewerIndex < viewers.Count)
+					{
+						if (most <= 0)
+						{
+							done = false;
+							break;
+						}
+						ObserverStreamingEntry viewer = viewers[passViewerIndex++];
+						passViewersLeft--;
+						most--;
+						BeginRanking(group, viewer);
+					}
+					if (done)
+					{
+						passGroupIndex++;
+						passViewerIndex = 0;
+					}
+				}
+				RankBatch();
+			}
+			return done;
+		}
+
+		/// <summary>
+		/// Takes one viewer into the batch (main thread): checks it is still there to rank, and readies the per-viewer state
+		/// its ranking fills.
+		/// </summary>
+		private static void BeginRanking(SceneGroup group, ObserverStreamingEntry viewer)
+		{
+			// Gone, or moved to another scene, since the pass began.
+			if (!ReferenceEquals(viewer.Group, group))
+			{
+				return;
+			}
+			NetworkObject viewerObject = viewer.NetworkObject;
+			NetworkConnection viewerConnection = ReferenceEquals(viewerObject, null) ? null : viewerObject.Owner;
+			if (viewerConnection == null || !viewerConnection.IsValid)
+			{
+				return;
+			}
+			int clientId = viewerConnection.ClientId;
+			if (rankedThisPass.Contains(clientId) || !batchClientIds.Add(clientId))
+			{
+				return;
+			}
+
+			passViewers++;
+			if (batchCount == batch.Length)
+			{
+				System.Array.Resize(ref batch, batch.Length * 2);
+			}
+			ViewerRanking ranking = batch[batchCount] ??= new ViewerRanking();
+			batchCount++;
+			ranking.Group = group;
+			ranking.Viewer = viewer;
+			ranking.Connection = viewerConnection;
+			ViewerPairs pairs = PairsFor(clientId);
+			pairs.NextRanking();
+			ranking.Pairs = pairs;
+			ranking.Gen = pairs.Gen;
+			ranking.LastWants = ResourceWantsLastFor(viewerConnection);
+		}
+
+		/// <summary>
+		/// Ranks the batch's viewers, on the job workers when there are enough of them (the main thread helps while it waits),
+		/// then applies what each decided on the main thread, in the order they were taken: the result does not depend on
+		/// which thread ranked whom.
+		/// </summary>
+		private static void RankBatch()
+		{
+			if (batchCount == 0)
+			{
+				return;
+			}
+			batchRateCap = ObserverStreamingPolicy.FullRateObserverCap;
+			batchEngagedBudget = ObserverStreamingPolicy.EngagedFullRateBudget;
+			batchEngagedOverflow = ObserverStreamingPolicy.EngagedOverflowInterval;
+			batchTickRate = timeManager != null ? timeManager.TickRate : 30;
+			batchNow = timeManager != null ? timeManager.LocalTick : 0u;
+			batchHasBlowClock = HasBlowClock;
+			batchBlowTick = BlowClockTick;
+
+			if (ObserverStreamingPolicy.ParallelRanking &&
+				batchCount >= System.Math.Max(1, ObserverStreamingPolicy.ParallelRankingMinimumViewers) &&
+				Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount > 0)
+			{
+				new RankJob().Schedule(batchCount, System.Math.Max(1, ObserverStreamingPolicy.ParallelRankingBatchSize)).Complete();
+				ParallelRankedViewers += batchCount;
+			}
+			else
+			{
+				for (int i = 0; i < batchCount; ++i)
+				{
+					RankOne(batch[i]);
+				}
+				MainRankedViewers += batchCount;
+			}
+
+			for (int i = 0; i < batchCount; ++i)
+			{
+				ApplyRanking(batch[i]);
+				batch[i].Release();
+			}
+			batchCount = 0;
+			batchClientIds.Clear();
+		}
+
+		/// <summary>Ranks one viewer of the batch (a managed job: it reads the batch through the registry's statics).</summary>
+		private struct RankJob : IJobParallelFor
+		{
+			public void Execute(int index)
+			{
+				RankOne(batch[index]);
 			}
 		}
 
-		/// <summary>Density ranges, then ranking for every viewer, for one occupied scene.</summary>
-		/// <remarks>Kept out of <see cref="RunPassCore"/>, and never inlined, so the profiler markers are reached only here.</remarks>
-		[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-		private static void ComputeScene(List<ObserverStreamingEntry> sceneEntries)
+		/// <summary>Ranks one viewer on whichever thread runs it; a throw is kept for the main thread to report.</summary>
+		private static void RankOne(ViewerRanking ranking)
 		{
+			try
+			{
+				RankViewer(ranking, Scratch);
+				DiffResourceWants(ranking);
+				// Records that hold nothing any more, and pairs left with nothing in them, go: this viewer's cells only.
+				VisibilityPairRules.Compact(ranking.Pairs.Cells, ranking.Gen, batchNow, MinimumHiddenTicks);
+			}
+			catch (System.Exception e)
+			{
+				ranking.Fault = e;
+			}
+		}
+
+		/// <summary>
+		/// Applies one viewer's ranking (main thread): the send intervals it gives replace the ones its last ranking set, then
+		/// its near-combat state and its share of the pass's counts.
+		/// </summary>
+		private static void ApplyRanking(ViewerRanking ranking)
+		{
+			int clientId = ranking.Connection.ClientId;
+			if (ranking.Fault != null)
+			{
+				// Left unranked: the pass's end drops what the last pass gave it, as for a viewer gone.
+				if (RankFaults++ % 1000 == 0)
+				{
+					Log.Error(LogTag, $"Ranking viewer {clientId} threw ({RankFaults} so far): {ranking.Fault}");
+				}
+				return;
+			}
+
+			ClearLimitsOf(clientId);
+			List<(ObserverStreamingEntry Entry, byte Interval, ObserverStreamingEntry.IntervalOrigin Origin)> limits = ranking.Limits;
+			for (int i = 0; i < limits.Count; ++i)
+			{
+				Limit(limits[i].Entry, ranking.Connection, limits[i].Interval, limits[i].Origin);
+			}
+
+			bool nearCombat = ranking.NearCombat ||
+				(ranking.HarmTarget != null &&
+				 ObserverStreamingPolicy.TargetMeansCombat(ranking.HarmTarget.InCombat,
+					HarmRule.MayHarm(ranking.Viewer.Character, ranking.HarmTarget.Character, out _)));
+			if (nearCombat)
+			{
+				nearCombatClientIds.Add(clientId);
+			}
+			else
+			{
+				nearCombatClientIds.Remove(clientId);
+			}
+			rankedClientIds.Add(clientId);
+			ranking.Pairs.Ranked = true;
+			rankedThisPass.Add(clientId);
+			NoteRankedResourceWants(ranking);
+
+			passPinned += ranking.Pinned;
+			passLimitedPairs += ranking.LimitedPairs;
+			passBudgetExcluded += ranking.BudgetExcluded;
+			passByteEvicted += ranking.ByteEvicted;
+			passByteSlowed += ranking.ByteSlowed;
+		}
+
+		/// <summary>Records a send interval for the ranking to give (<see cref="ApplyRanking"/> sets it on the entry).</summary>
+		private static void LimitLater(ViewerRanking ranking, RankScratch scratch, int index, byte interval, ObserverStreamingEntry.IntervalOrigin origin)
+		{
+			ranking.Limits.Add((scratch.Entries[scratch.Candidates[index].EntryIndex], interval, origin));
+			scratch.Assigned[index] = interval;
+		}
+
+		/// <summary>
+		/// The pass's last part, once every viewer is ranked: publishes the nearest viewer distances it measured and its
+		/// counts, and drops what the last pass gave viewers this one did not rank (gone, or no longer valid).
+		/// </summary>
+		private static void EndPass()
+		{
+			for (int i = 0; i < measuredThisPass.Count; ++i)
+			{
+				measuredThisPass[i].PublishViewerMeasurement();
+			}
+			measuredThisPass.Clear();
+
+			departedViewers.Clear();
+			foreach (int clientId in rankedClientIds)
+			{
+				if (!rankedThisPass.Contains(clientId))
+				{
+					departedViewers.Add(clientId);
+				}
+			}
+			for (int i = 0; i < departedViewers.Count; ++i)
+			{
+				rankedClientIds.Remove(departedViewers[i]);
+				if (viewerPairsByClientId.TryGetValue(departedViewers[i], out ViewerPairs departed))
+				{
+					departed.Ranked = false;
+				}
+				nearCombatClientIds.Remove(departedViewers[i]);
+				NoteViewerUnranked(departedViewers[i]);
+			}
+			departedViewers.Clear();
+			foreach (int clientId in limitedByClientId.Keys)
+			{
+				if (!rankedThisPass.Contains(clientId))
+				{
+					departedViewers.Add(clientId);
+				}
+			}
+			for (int i = 0; i < departedViewers.Count; ++i)
+			{
+				ClearLimitsOf(departedViewers[i]);
+				limitedByClientId.Remove(departedViewers[i]);
+			}
+			departedViewers.Clear();
+
+			LastPassViewers = passViewers;
+			LastPassLimitedPairs = passLimitedPairs;
+			LastPassRangeChanges = passRangeChanges;
+			LastPassPinned = passPinned;
+			LastPassBudgetExcluded = passBudgetExcluded;
+			LastPassByteEvicted = passByteEvicted;
+			LastPassByteSlowed = passByteSlowed;
+			LastPassEntriesRefreshed = passEntriesRefreshed;
+			LastPassQuietScenes = passQuietScenes;
+			LastPassEntriesStamped = passEntriesStamped;
+
+			passGroups.Clear();
+			passGroupIndex = 0;
+			passViewerIndex = 0;
+			passViewersLeft = 0;
+			passOpen = false;
+		}
+
+		/// <summary>Clears every send interval the viewer's last ranking set, ahead of ranking it again (or when it is gone).</summary>
+		private static void ClearLimitsOf(int clientId)
+		{
+			if (!limitedByClientId.TryGetValue(clientId, out List<LimitedPair> limited))
+			{
+				return;
+			}
+			for (int i = 0; i < limited.Count; ++i)
+			{
+				LimitedPair pair = limited[i];
+				pair.Entry.ClearInterval(pair.Slot, pair.Stamp);
+			}
+			limited.Clear();
+		}
+
+		/// <summary>Sets one observer's send interval on an entry and remembers it, so the viewer's next ranking clears it.</summary>
+		private static void Limit(ObserverStreamingEntry entry, NetworkConnection viewerConnection, byte interval, ObserverStreamingEntry.IntervalOrigin origin)
+		{
+			entry.SetInterval(viewerConnection, interval, origin);
+			if (interval <= 1 || origin == ObserverStreamingEntry.IntervalOrigin.None)
+			{
+				return;
+			}
+			if (!limitedByClientId.TryGetValue(viewerConnection.ClientId, out List<LimitedPair> limited))
+			{
+				limitedByClientId[viewerConnection.ClientId] = limited = new List<LimitedPair>();
+			}
+			limited.Add(new LimitedPair { Entry = entry, Slot = viewerConnection.ObserverSlot, Stamp = viewerConnection.ObserverSlotStamp });
+		}
+
+		/// <summary>
+		/// Prepares one occupied scene for ranking: density ranges, then its objects in a grid whose cell is the widest range
+		/// among them (the wide-range ones aside), and its players, the viewers to rank.
+		/// </summary>
+		private static void PrepareScene(SceneGroup group)
+		{
+			List<ObserverStreamingEntry> sceneEntries = group.Entries;
 			using (Markers.Density.Auto())
 			{
 				ApplyDensityRanges(sceneEntries);
 			}
-			using (Markers.Rank.Auto())
+
+			/* Objects admitted from farther than WideRangeThreshold (Titans) are read by every viewer, as
+			 * before; everything else goes in a grid whose cell is the widest range among them, so a viewer's
+			 * query is a few cells. Ranges are fixed for the rest of the pass (ApplyDensityRanges ran first). */
+			group.GridEntries.Clear();
+			group.GridPositions.Clear();
+			group.WideEntries.Clear();
+			group.Viewers.Clear();
+			group.MaxAdmittingRange = 0f;
+			group.HasUnrangedObjects = false;
+			for (int i = 0; i < sceneEntries.Count; ++i)
 			{
-				RankForViewers(sceneEntries);
+				ObserverStreamingEntry entry = sceneEntries[i];
+				if (entry.IsPlayer)
+				{
+					group.Viewers.Add(entry);
+				}
+				bool ranged = entry.HasDistanceCondition && entry.AppliedRange > 0f;
+				if (ranged && entry.AppliedRange > ObserverStreamingPolicy.WideRangeThreshold)
+				{
+					group.WideEntries.Add(entry);
+					continue;
+				}
+				group.GridEntries.Add(entry);
+				group.GridPositions.Add(entry.Position);
+				if (ranged)
+				{
+					group.MaxAdmittingRange = Mathf.Max(group.MaxAdmittingRange, entry.AppliedRange);
+				}
+				else
+				{
+					group.HasUnrangedObjects = true;
+				}
+			}
+			group.ProximityReach = ViewerProximityReach;
+			using (Markers.Grid.Auto())
+			{
+				group.Grid.Build(group.GridPositions, Mathf.Max(MinimumGridCell, group.MaxAdmittingRange));
 			}
 		}
 
@@ -1215,9 +1788,9 @@ namespace FishMMO.Shared
 					}
 				}
 				entry.RefreshForPass();
-				entry.ClearIntervals();
+				measuredThisPass.Add(entry);
 				entry.RefreshedOnPass = passSerial;
-				LastPassEntriesRefreshed++;
+				passEntriesRefreshed++;
 			}
 		}
 
@@ -1239,7 +1812,7 @@ namespace FishMMO.Shared
 					continue;
 				}
 				entry.MarkNoViewer();
-				LastPassEntriesStamped++;
+				passEntriesStamped++;
 			}
 			// A group whose every entry was dropped has been released (and may be reused): leave it as released.
 			if (list.Count > 0)
@@ -1319,116 +1892,76 @@ namespace FishMMO.Shared
 
 				if (entry.ApplyRange(range))
 				{
-					LastPassRangeChanges++;
+					passRangeChanges++;
 				}
 			}
 		}
 
 		/// <summary>
-		/// For every player in the scene, ranks the characters it observes and rate limits all
-		/// but the top <see cref="ObserverStreamingPolicy.FullRateObserverCap"/>.
+		/// Ranks the characters one player observes and rate limits all but the top
+		/// <see cref="ObserverStreamingPolicy.FullRateObserverCap"/>, against its scene as the pass prepared it.
 		/// </summary>
-		private static void RankForViewers(List<ObserverStreamingEntry> sceneEntries)
+		/// <remarks>
+		/// May run on a job worker, beside other viewers' rankings: it reads plain data nothing writes while the batch runs (the
+		/// prepared scene, the entries' cached state, the blow memory, the observer sets), writes only its own viewer's state
+		/// and its thread's scratch, and leaves what viewers share (send intervals, near combat) to <see cref="ApplyRanking"/>.
+		/// The one shared write, the nearest viewer distance, is an atomic minimum.
+		/// </remarks>
+		private static void RankViewer(ViewerRanking ranking, RankScratch scratch)
 		{
-			int rateCap = ObserverStreamingPolicy.FullRateObserverCap;
-			int engagedBudget = ObserverStreamingPolicy.EngagedFullRateBudget;
-			byte engagedOverflow = ObserverStreamingPolicy.EngagedOverflowInterval;
+			ObserverStreamingEntry viewer = ranking.Viewer;
+			SceneGroup group = ranking.Group;
+			List<Candidate> candidates = scratch.Candidates;
+			List<ObserverStreamingEntry> entries = scratch.Entries;
+			List<int> nearby = scratch.Nearby;
+			candidates.Clear();
+			entries.Clear();
+			float viewerRange = viewer.AppliedRange > 0f ? viewer.AppliedRange : ObserverStreamingPolicy.DensityRadius;
+			float engagementRange = ObserverStreamingPolicy.ResolveEngagementRange(viewer.LongestAbilityRange);
+			long viewerTargetId = viewer.CurrentTargetObjectId;
 
-			/* Objects admitted from farther than WideRangeThreshold (Titans) are read by every viewer, as
-			 * before; everything else goes in a grid whose cell is the widest range among them, so a viewer's
-			 * query is a few cells. Ranges are fixed for the rest of the pass (ApplyDensityRanges ran first). */
-			gridEntries.Clear();
-			gridPositions.Clear();
-			wideEntries.Clear();
-			gridMaxAdmittingRange = 0f;
-			gridHasUnrangedObjects = false;
-			for (int i = 0; i < sceneEntries.Count; ++i)
+			CellMap<VisibilityPair> cells = ranking.Pairs.Cells;
+
+			/* Only the objects that could pass a test below are read: the grid's query reaches the widest
+			 * range that admits a grid object and the proximity the AI asks about, and the wide-range objects
+			 * (Titans) are all read. Every object left out is beyond all of those, so it would have been
+			 * skipped by the range filter and its distance would not have changed a nearest-viewer answer
+			 * anyone reads (see RequireViewerProximity). */
+			using (Markers.Query.Auto())
 			{
-				ObserverStreamingEntry entry = sceneEntries[i];
-				bool ranged = entry.HasDistanceCondition && entry.AppliedRange > 0f;
-				if (ranged && entry.AppliedRange > ObserverStreamingPolicy.WideRangeThreshold)
+				float queryRange = Mathf.Max(group.MaxAdmittingRange, group.HasUnrangedObjects ? viewerRange : 0f);
+				group.Grid.Query(viewer.Position, Mathf.Max(queryRange, group.ProximityReach), nearby);
+			}
+			// Room for a cell per object that may become a candidate, so the slots taken below stay put for the ranking.
+			cells.EnsureCapacity(cells.Count + nearby.Count + group.WideEntries.Count);
+			for (int n = 0; n < nearby.Count; ++n)
+			{
+				ObserverStreamingEntry observed = group.GridEntries[nearby[n]];
+				// Gone or moved to another scene since the pass began (a spread pass ranks over several ticks).
+				if (ReferenceEquals(observed.Group, group))
 				{
-					wideEntries.Add(entry);
-					continue;
-				}
-				gridEntries.Add(entry);
-				gridPositions.Add(entry.Position);
-				if (ranged)
-				{
-					gridMaxAdmittingRange = Mathf.Max(gridMaxAdmittingRange, entry.AppliedRange);
-				}
-				else
-				{
-					gridHasUnrangedObjects = true;
+					Consider(ranking, candidates, entries, viewer, observed, viewerRange, engagementRange, viewerTargetId);
 				}
 			}
-			proximityReach = ViewerProximityReach;
-			using (Markers.Grid.Auto())
+			for (int w = 0; w < group.WideEntries.Count; ++w)
 			{
-				grid.Build(gridPositions, Mathf.Max(MinimumGridCell, gridMaxAdmittingRange));
+				ObserverStreamingEntry observed = group.WideEntries[w];
+				if (ReferenceEquals(observed.Group, group))
+				{
+					Consider(ranking, candidates, entries, viewer, observed, viewerRange, engagementRange, viewerTargetId);
+				}
 			}
 
-			for (int v = 0; v < sceneEntries.Count; ++v)
+			for (int c = 0; c < candidates.Count; ++c)
 			{
-				ObserverStreamingEntry viewer = sceneEntries[v];
-				if (!viewer.IsPlayer)
+				if (candidates[c].Engaged)
 				{
-					continue;
+					cells.At(candidates[c].Cell).Flags |= VisibilityPairRules.Engaged;
+					ranking.EngagedIds.Add(candidates[c].ObjectId);
 				}
-				NetworkObject viewerObject = viewer.NetworkObject;
-				NetworkConnection viewerConnection = ReferenceEquals(viewerObject, null) ? null : viewerObject.Owner;
-				if (viewerConnection == null || !viewerConnection.IsValid)
-				{
-					continue;
-				}
-
-				LastPassViewers++;
-				candidates.Clear();
-				float viewerRange = viewer.AppliedRange > 0f ? viewer.AppliedRange : ObserverStreamingPolicy.DensityRadius;
-				float engagementRange = ObserverStreamingPolicy.ResolveEngagementRange(viewer.LongestAbilityRange);
-				long viewerTargetId = viewer.CurrentTargetObjectId;
-
-				Dictionary<int, int> ranks = RanksFor(viewerConnection.ClientId);
-				HashSet<int> pins = PinsFor(viewerConnection.ClientId);
-				if (!engagedByClientId.TryGetValue(viewerConnection.ClientId, out HashSet<int> engagedNow))
-				{
-					engagedByClientId[viewerConnection.ClientId] = engagedNow = new HashSet<int>();
-				}
-				engagedNow.Clear();
-
-				/* Only the objects that could pass a test below are read: the grid's query reaches the widest
-				 * range that admits a grid object and the proximity the AI asks about, and the wide-range objects
-				 * (Titans) are all read. Every object left out is beyond all of those, so it would have been
-				 * skipped by the range filter and its distance would not have changed a nearest-viewer answer
-				 * anyone reads (see RequireViewerProximity). */
-				using (Markers.Query.Auto())
-				{
-					float queryRange = Mathf.Max(gridMaxAdmittingRange, gridHasUnrangedObjects ? viewerRange : 0f);
-					grid.Query(viewer.Position, Mathf.Max(queryRange, proximityReach), nearby);
-				}
-				for (int n = 0; n < nearby.Count; ++n)
-				{
-					Consider(viewer, gridEntries[nearby[n]], viewerRange, engagementRange, viewerTargetId, pins);
-				}
-				for (int w = 0; w < wideEntries.Count; ++w)
-				{
-					Consider(viewer, wideEntries[w], viewerRange, engagementRange, viewerTargetId, pins);
-				}
-
-				for (int c = 0; c < candidates.Count; ++c)
-				{
-					if (candidates[c].Engaged)
-					{
-						engagedNow.Add(candidates[c].Entry.NetworkObject.ObjectId);
-					}
-				}
-				if (IsNearCombat(viewer.InCombat, candidates))
-				{
-					nearCombatClientIds.Add(viewerConnection.ClientId);
-				}
-				RankCandidates(viewerConnection, ranks, rateCap, engagedBudget, engagedOverflow);
-				rankedClientIds.Add(viewerConnection.ClientId);
 			}
+			ranking.NearCombat = IsNearCombat(viewer.InCombat, candidates);
+			RankCandidates(ranking, scratch);
 		}
 
 		/// <summary>
@@ -1469,7 +2002,7 @@ namespace FishMMO.Shared
 		/// One (viewer, object) pair: notes the viewer's distance on the object and, inside the range that admits it,
 		/// adds it as a ranking candidate (pinned where the viewer must never lose it).
 		/// </summary>
-		private static void Consider(ObserverStreamingEntry viewer, ObserverStreamingEntry observed, float viewerRange, float engagementRange, long viewerTargetId, HashSet<int> pins)
+		private static void Consider(ViewerRanking ranking, List<Candidate> candidates, List<ObserverStreamingEntry> entries, ObserverStreamingEntry viewer, ObserverStreamingEntry observed, float viewerRange, float engagementRange, long viewerTargetId)
 		{
 			if (ReferenceEquals(observed, viewer))
 			{
@@ -1507,6 +2040,9 @@ namespace FishMMO.Shared
 				return;
 			}
 
+			int objectId = observed.NetworkObject.ObjectId;
+			int cell = VisibilityPairRules.ForRanking(ranking.Pairs.Cells, objectId, ranking.Gen);
+
 			bool sameParty = viewer.PartyID != 0 && viewer.PartyID == observed.PartyID;
 			bool sameGuild = viewer.GuildID != 0 && viewer.GuildID == observed.GuildID;
 
@@ -1543,8 +2079,7 @@ namespace FishMMO.Shared
 				 * a monster that struck the viewer is a fight only through this. Not gated on InCombat, which a pause in
 				 * the fight can drop before the blow memory runs out. */
 				(distance <= ObserverStreamingPolicy.EngagementRangeCeiling &&
-				 viewer.NetworkObject.Owner != null &&
-				 HasRecentBlow(viewer.NetworkObject.Owner.ClientId, observed.NetworkObject.ObjectId));
+				 HasRecentBlow(ranking.Pairs, objectId));
 
 			/* The target pin is bounded by the engagement ceiling like the other two.
 			 * Previously implicit (hover targeting reaches 50 m at most), it has to be
@@ -1568,34 +2103,55 @@ namespace FishMMO.Shared
 				ownPet;
 			if (pinned)
 			{
-				pins.Add(observed.NetworkObject.ObjectId);
-				LastPassPinned++;
+				ranking.Pairs.Cells.At(cell).Flags |= VisibilityPairRules.Pinned;
+				ranking.PinnedIds.Add(objectId);
+				ranking.Pinned++;
+			}
+
+			bool combatRelevant = engagedWith || (targeted && observed.InCombat);
+			if (!combatRelevant && targeted &&
+				viewer.Character != null && observed.Character != null &&
+				// Prey and territorial wildlife may be hunted but never come for anyone: hovering a deer is no fight.
+				WildlifeRules.RoleOf(observed.Character) is WildlifeRole wild &&
+				(wild == WildlifeRole.None || wild == WildlifeRole.Predator))
+			{
+				/* Whether this target means a fight now rests on HarmRule.MayHarm (ObserverStreamingPolicy.TargetMeansCombat),
+				 * which asks every module's relations and may read what only the main thread may: asked there, when the
+				 * ranking is applied, and only if nothing else has put the viewer near combat. */
+				ranking.HarmTarget = observed;
 			}
 
 			candidates.Add(new Candidate
 			{
-				Entry = observed,
+				EntryIndex = entries.Count,
+				ObjectId = objectId,
+				Cell = cell,
 				Score = ObserverStreamingPolicy.Score(observed.InCombat, sameParty, sameGuild, distance, viewerRange),
 				Distance = distance,
 				Pinned = pinned,
 				Engaged = distance <= engagementRange,
 				Fighting = engagedWith || targeted,
-				CombatRelevant = engagedWith ||
-					(targeted && ObserverStreamingPolicy.TargetMeansCombat(observed.InCombat,
-						viewer.Character != null && observed.Character != null &&
-						// Prey and territorial wildlife may be hunted but never come for anyone: hovering a deer is no fight.
-						WildlifeRules.RoleOf(observed.Character) is WildlifeRole wild &&
-						(wild == WildlifeRole.None || wild == WildlifeRole.Predator) &&
-						HarmRule.MayHarm(viewer.Character, observed.Character, out _))),
+				CombatRelevant = combatRelevant,
 			});
+			entries.Add(observed);
 		}
 
 		/// <summary>
 		/// Sorts one viewer's candidates (a total order, so the result does not depend on the order they were found in),
 		/// ranks each within its classification and rate limits all but the most relevant.
 		/// </summary>
-		private static void RankCandidates(NetworkConnection viewerConnection, Dictionary<int, int> ranks, int rateCap, int engagedBudget, byte engagedOverflow)
+		private static void RankCandidates(ViewerRanking ranking, RankScratch scratch)
 		{
+			NetworkConnection viewerConnection = ranking.Connection;
+			CellMap<VisibilityPair> cells = ranking.Pairs.Cells;
+			List<Candidate> candidates = scratch.Candidates;
+			Dictionary<int, int> classRanks = scratch.ClassRanks;
+			List<ObserverStreamingPolicy.BudgetSlot> budgetSlots = scratch.BudgetSlots;
+			List<int> budgetCandidateIndices = scratch.BudgetCandidateIndices;
+			List<byte> assigned = scratch.Assigned;
+			int rateCap = batchRateCap;
+			int engagedBudget = batchEngagedBudget;
+			byte engagedOverflow = batchEngagedOverflow;
 			using (Markers.Sort.Auto())
 			{
 				candidates.Sort(CandidateOrder);
@@ -1608,26 +2164,28 @@ namespace FishMMO.Shared
 			classRanks.Clear();
 			int engagedSoFar = 0;
 			bool byteBudget = ObserverStreamingPolicy.ByteBudget > 0;
-			HashSet<int> evicted = EvictedFor(viewerConnection.ClientId);
-			evicted.Clear();
 			budgetSlots.Clear();
 			budgetCandidateIndices.Clear();
+			assigned.Clear();
 			for (int i = 0; i < candidates.Count; ++i)
 			{
 				Candidate candidate = candidates[i];
-				int objectId = candidate.Entry.NetworkObject.ObjectId;
+				ObserverStreamingEntry entry = scratch.Entries[candidate.EntryIndex];
+				assigned.Add(1);
 
-				int bucket = candidate.Entry.RankBucket;
+				int bucket = entry.RankBucket;
 				classRanks.TryGetValue(bucket, out int classRank);
 				classRanks[bucket] = classRank + 1;
 
-				int budget = candidate.Entry.VisibilityBudget;
-				ranks[objectId] = classRank;
-				budgetsByObjectId[objectId] = budget;
+				int budget = entry.VisibilityBudget;
+				ref VisibilityPair pair = ref cells.At(candidate.Cell);
+				pair.Rank = classRank;
+				pair.Budget = budget;
+				pair.Flags |= VisibilityPairRules.Ranked;
 
 				if (budget > 0 && !candidate.Pinned && classRank >= budget)
 				{
-					LastPassBudgetExcluded++;
+					ranking.BudgetExcluded++;
 				}
 
 				if (byteBudget)
@@ -1635,7 +2193,7 @@ namespace FishMMO.Shared
 					/* Only what the count budget lets the viewer see competes for its bytes, with the same hysteresis as
 					 * IsWithinVisibilityBudget so the two agree about who is visible. Recorded BEFORE the rate rules below
 					 * count this candidate against the engaged budget, so DesiredInterval sees the earlier ones only. */
-					bool currentlyVisible = candidate.Entry.NetworkObject.Observers.Contains(viewerConnection);
+					bool currentlyVisible = entry.NetworkObject.Observers.Contains(viewerConnection);
 					int countLimit = budget <= 0 ? int.MaxValue
 						: currentlyVisible ? Mathf.CeilToInt(budget * (1f + ObserverStreamingPolicy.VisibilityBudgetHysteresis)) : budget;
 					if (candidate.Pinned || classRank < countLimit)
@@ -1650,7 +2208,7 @@ namespace FishMMO.Shared
 							 * nothing was ever slowed or left out. Those the viewer actually fights or targets keep
 							 * full rate and their place; the rest of a crowd is budgeted like any other. */
 							Engaged = candidate.Fighting,
-							Moving = candidate.Entry.MovedSinceLastPass,
+							Moving = entry.MovedSinceLastPass,
 							CurrentlyVisible = currentlyVisible,
 						});
 					}
@@ -1679,8 +2237,8 @@ namespace FishMMO.Shared
 						 * engagement test that had just been used to assign it — so
 						 * EngagedFullRateBudget and EngagedOverflowInterval had no runtime effect
 						 * whatsoever and the count below was of throttles that never happened. */
-						candidate.Entry.SetInterval(viewerConnection, engagedOverflow, ObserverStreamingEntry.IntervalOrigin.EngagedOverflow);
-						LastPassLimitedPairs++;
+						LimitLater(ranking, scratch, i, engagedOverflow, ObserverStreamingEntry.IntervalOrigin.EngagedOverflow);
+						ranking.LimitedPairs++;
 					}
 					continue;
 				}
@@ -1690,64 +2248,66 @@ namespace FishMMO.Shared
 					byte interval = ObserverStreamingPolicy.LodInterval(candidate.Distance);
 					if (interval > 1)
 					{
-						candidate.Entry.SetInterval(viewerConnection, interval, ObserverStreamingEntry.IntervalOrigin.RelevanceCap);
-						LastPassLimitedPairs++;
+						LimitLater(ranking, scratch, i, interval, ObserverStreamingEntry.IntervalOrigin.RelevanceCap);
+						ranking.LimitedPairs++;
 					}
 				}
 			}
 
 			if (byteBudget)
 			{
-				ApplyByteBudget(viewerConnection, evicted);
+				ApplyByteBudget(ranking, scratch);
 			}
-			RecordStandings(viewerConnection, ranks, evicted);
+			RecordStandings(ranking, scratch);
 		}
 
 		/// <summary>
-		/// Each candidate's standing for this viewer (see <see cref="standingsByClientId"/>): counts, per classification, the
+		/// Each candidate's standing for this viewer (<see cref="VisibilityPair.Standing"/>): counts, per classification, the
 		/// candidates the viewer is shown (pinned, or inside the count budget and not left out by the byte budget), and divides
 		/// each candidate's rank by that count.
 		/// </summary>
-		private static void RecordStandings(NetworkConnection viewerConnection, Dictionary<int, int> ranks, HashSet<int> evicted)
+		private static void RecordStandings(ViewerRanking ranking, RankScratch scratch)
 		{
-			if (!standingsByClientId.TryGetValue(viewerConnection.ClientId, out Dictionary<int, float> standings))
-			{
-				standingsByClientId[viewerConnection.ClientId] = standings = new Dictionary<int, float>(FishMMO.Core.KeyComparers.Int);
-			}
-			standings.Clear();
+			CellMap<VisibilityPair> cells = ranking.Pairs.Cells;
+			uint gen = ranking.Gen;
+			List<Candidate> candidates = scratch.Candidates;
+			Dictionary<int, int> admittedByBucket = scratch.AdmittedByBucket;
 			admittedByBucket.Clear();
 			for (int i = 0; i < candidates.Count; ++i)
 			{
 				Candidate candidate = candidates[i];
-				int objectId = candidate.Entry.NetworkObject.ObjectId;
-				int budget = candidate.Entry.VisibilityBudget;
+				ObserverStreamingEntry entry = scratch.Entries[candidate.EntryIndex];
+				int budget = entry.VisibilityBudget;
+				ref VisibilityPair pair = ref cells.At(candidate.Cell);
 				bool shown = candidate.Pinned ||
-					(!evicted.Contains(objectId) && (budget <= 0 || (ranks.TryGetValue(objectId, out int rank) && rank < budget)));
+					(!VisibilityPairRules.Has(pair, gen, VisibilityPairRules.Evicted) &&
+					 (budget <= 0 || (VisibilityPairRules.Has(pair, gen, VisibilityPairRules.Ranked) && pair.Rank < budget)));
 				if (shown)
 				{
-					admittedByBucket.TryGetValue(candidate.Entry.RankBucket, out int count);
-					admittedByBucket[candidate.Entry.RankBucket] = count + 1;
+					admittedByBucket.TryGetValue(entry.RankBucket, out int count);
+					admittedByBucket[entry.RankBucket] = count + 1;
 				}
 			}
 			for (int i = 0; i < candidates.Count; ++i)
 			{
 				Candidate candidate = candidates[i];
-				int objectId = candidate.Entry.NetworkObject.ObjectId;
-				if (!ranks.TryGetValue(objectId, out int rank))
+				ref VisibilityPair pair = ref cells.At(candidate.Cell);
+				if (!VisibilityPairRules.Has(pair, gen, VisibilityPairRules.Ranked))
 				{
 					continue;
 				}
-				admittedByBucket.TryGetValue(candidate.Entry.RankBucket, out int admitted);
-				standings[objectId] = rank / (float)Mathf.Max(1, admitted);
+				admittedByBucket.TryGetValue(scratch.Entries[candidate.EntryIndex].RankBucket, out int admitted);
+				pair.Standing = pair.Rank / (float)Mathf.Max(1, admitted);
+				pair.Flags |= VisibilityPairRules.HasStanding;
 			}
 		}
 
 		/// <summary>The character's standing for the viewer on the last pass, or false when it was not ranked.</summary>
-		private static bool TryGetStanding(int viewerClientId, int observedObjectId, out float standing)
+		internal static bool TryGetStanding(int viewerClientId, int observedObjectId, out float standing)
 		{
 			standing = 0f;
-			return standingsByClientId.TryGetValue(viewerClientId, out Dictionary<int, float> standings) &&
-				standings.TryGetValue(observedObjectId, out standing);
+			return viewerPairsByClientId.TryGetValue(viewerClientId, out ViewerPairs pairs) &&
+				VisibilityPairRules.TryGetStanding(pairs.Cells, pairs.Gen, observedObjectId, out standing);
 		}
 
 		/// <summary>
@@ -1769,39 +2329,32 @@ namespace FishMMO.Shared
 		/// ones slowed get a <see cref="ObserverStreamingEntry.IntervalOrigin.ByteBudget"/> interval. Engaged and pinned
 		/// characters are never left out, and engaged ones are never slowed (see ObserverStreamingPolicy.FitByteBudget).
 		/// </summary>
-		private static void ApplyByteBudget(NetworkConnection viewerConnection, HashSet<int> evicted)
+		private static void ApplyByteBudget(ViewerRanking ranking, RankScratch scratch)
 		{
+			List<ObserverStreamingPolicy.BudgetSlot> budgetSlots = scratch.BudgetSlots;
 			if (budgetSlots.Count == 0)
 			{
 				return;
 			}
-			int tickRate = timeManager != null ? timeManager.TickRate : 30;
-			ObserverStreamingPolicy.FitByteBudget(budgetSlots, ObserverStreamingPolicy.ByteBudget, tickRate, ObserverStreamingPolicy.MaxSendInterval);
+			ObserverStreamingPolicy.FitByteBudget(budgetSlots, ObserverStreamingPolicy.ByteBudget, batchTickRate, ObserverStreamingPolicy.MaxSendInterval);
 			for (int s = 0; s < budgetSlots.Count; ++s)
 			{
 				ObserverStreamingPolicy.BudgetSlot slot = budgetSlots[s];
-				ObserverStreamingEntry entry = candidates[budgetCandidateIndices[s]].Entry;
+				int index = scratch.BudgetCandidateIndices[s];
+				ObserverStreamingEntry entry = scratch.Entries[scratch.Candidates[index].EntryIndex];
 				if (!slot.Admitted)
 				{
-					evicted.Add(entry.NetworkObject.ObjectId);
-					LastPassByteEvicted++;
+					ranking.Pairs.Cells.At(scratch.Candidates[index].Cell).Flags |= VisibilityPairRules.Evicted;
+					ranking.ByteEvicted++;
 					continue;
 				}
-				if (!slot.Engaged && slot.Interval > slot.DesiredInterval && slot.Interval > entry.GetInterval(viewerConnection))
+				// Slower than the rules above gave it, and than any interval this ranking already gave it.
+				if (!slot.Engaged && slot.Interval > slot.DesiredInterval && slot.Interval > scratch.Assigned[index])
 				{
-					entry.SetInterval(viewerConnection, slot.Interval, ObserverStreamingEntry.IntervalOrigin.ByteBudget);
-					LastPassByteSlowed++;
+					LimitLater(ranking, scratch, index, slot.Interval, ObserverStreamingEntry.IntervalOrigin.ByteBudget);
+					ranking.ByteSlowed++;
 				}
 			}
-		}
-
-		private static HashSet<int> EvictedFor(int clientId)
-		{
-			if (!byteEvictedByClientId.TryGetValue(clientId, out HashSet<int> set))
-			{
-				byteEvictedByClientId[clientId] = set = new HashSet<int>();
-			}
-			return set;
 		}
 
 		private static int CompareCandidates(Candidate a, Candidate b)
@@ -1822,7 +2375,7 @@ namespace FishMMO.Shared
 				return byDistance;
 			}
 			// Deterministic tie-break so the same set produces the same cap membership each pass.
-			return a.Entry.NetworkObject.ObjectId.CompareTo(b.Entry.NetworkObject.ObjectId);
+			return a.ObjectId.CompareTo(b.ObjectId);
 		}
 
 		private static long CellKey(Vector3 position, float cellSize)

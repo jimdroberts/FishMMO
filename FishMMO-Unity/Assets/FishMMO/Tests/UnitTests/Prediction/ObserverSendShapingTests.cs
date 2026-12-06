@@ -221,7 +221,7 @@ namespace FishMMO.UnitTests
 				 * either side. The numbers moved when the far band was capped at the interpolation
 				 * buffer's width (see NetworkTransformLodBufferTests): the coarsest band is 2 now,
 				 * so the cap has to be set BELOW it to let the distance side win. */
-				lod.BandObserver(viewer.ClientId, 100f * 100f); // coarsest band
+				lod.BandObserver(viewer, 100f * 100f); // coarsest band
 				byte distanceInterval = lod.GetInterval(viewer);
 				LogAssert.IsTrue(distanceInterval > 1, "The 100 m observer must be throttled by distance at all.");
 
@@ -255,7 +255,7 @@ namespace FishMMO.UnitTests
 
 				// A near, in-cap observer is untouched by either.
 				NetworkConnection near = Connection(8);
-				lod.BandObserver(near.ClientId, 3f * 3f);
+				lod.BandObserver(near, 3f * 3f);
 				LogAssert.AreEqual(1, entry.GetEffectiveInterval(near), "An in-cap, near observer stays at full rate.");
 				LogAssert.IsTrue(entry.ShouldSend(nob, near, Channel.Unreliable), "Full rate means every send.");
 

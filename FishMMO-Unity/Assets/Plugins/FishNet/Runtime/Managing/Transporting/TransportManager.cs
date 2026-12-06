@@ -130,6 +130,8 @@ namespace FishNet.Managing.Transporting
         /// NetworkManager handling this TransportManager.
         /// </summary>
         private NetworkManager _networkManager;
+        /// <summary>FISHMMO EDIT: the NetworkManager this belongs to (NetworkTransformFrames fans out to its clients).</summary>
+        internal NetworkManager OwningNetworkManager => _networkManager;
         /// <summary>
         /// Clients which are pending disconnects.
         /// </summary>

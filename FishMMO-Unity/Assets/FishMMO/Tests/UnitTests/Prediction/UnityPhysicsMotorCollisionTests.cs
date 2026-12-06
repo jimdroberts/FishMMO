@@ -344,6 +344,120 @@ namespace FishMMO.UnitTests
 			Assert.That(compared, Is.GreaterThan(50));
 		}
 
+		/// <summary>Every hit of one query, as "collider at distance", sorted: the order bodies are met in is not compared.</summary>
+		private static List<string> HitList(UnityPhysicsMotorCollision collision, MotorHit[] hits, int count)
+		{
+			var list = new List<string>();
+			for (int i = 0; i < count; ++i)
+			{
+				Collider collider = collision.ColliderOf(hits[i].Body);
+				list.Add($"{(collider != null ? collider.name : hits[i].Body.Id.ToString())} at {hits[i].Distance:0.00000}");
+			}
+			list.Sort(System.StringComparer.Ordinal);
+			return list;
+		}
+
+		private static List<string> OverlapList(UnityPhysicsMotorCollision collision, MotorOverlap[] overlaps, int count)
+		{
+			var list = new List<string>();
+			for (int i = 0; i < count; ++i)
+			{
+				Collider collider = collision.ColliderOf(overlaps[i].Body);
+				list.Add(collider != null ? collider.name : overlaps[i].Body.Id.ToString());
+			}
+			list.Sort(System.StringComparer.Ordinal);
+			return list;
+		}
+
+		/// <summary>
+		/// Queries answered from the bodies gathered round a motor (near queries) find exactly what walking the worlds finds:
+		/// the same bodies at the same distances, and the same penetrations, on primitives and on the mesh. Scattered queries
+		/// gather again almost every time; a walk of small steps keeps one gathering for many queries.
+		/// </summary>
+		[Test]
+		public void NearQueries_FindWhatWalkingTheWorldsFinds()
+		{
+			Assert.That(UnityPhysicsMotorCollision.NearQueriesAvailable, Is.True,
+				"Unity Physics' query context (RaycastInput.QueryContext: RigidBodyIndex, IsInitialized, MeshBvhChildIndex) was not found: the package changed");
+			var walked = new UnityPhysicsMotorCollision(MotorCollisionWorlds.ForScene(SceneManager.GetActiveScene()));
+			var near = new UnityPhysicsMotorCollision(MotorCollisionWorlds.ForScene(SceneManager.GetActiveScene()));
+			var capsule = new MotorCapsule { Collider = probeCapsule, Radius = probeCapsule.radius, Height = probeCapsule.height, Center = probeCapsule.center };
+			var random = new System.Random(2024);
+			bool saved = UnityPhysicsMotorCollision.NearQueries;
+			int compared = 0, withHits = 0, penetrations = 0;
+			try
+			{
+				Vector3 walker = new Vector3(4.5f, 0.05f, -5.5f);
+				for (int i = 0; i < 2400; ++i)
+				{
+					// The first half scattered over the whole yard; the second a walk of small steps over the ramp, wall and crate.
+					Vector3 feet;
+					if (i < 1200)
+					{
+						feet = RandomPoint(random) - Vector3.up * 0.5f;
+					}
+					else
+					{
+						walker += new Vector3((float)(random.NextDouble() - 0.5) * 0.3f, 0f, (float)(random.NextDouble() - 0.4) * 0.2f);
+						walker.x = Mathf.Clamp(walker.x, -7f, 7f);
+						walker.z = Mathf.Clamp(walker.z, -7f, 7f);
+						feet = walker + Vector3.up * (float)(random.NextDouble() * 0.6 - 0.1);
+					}
+					Vector3 bottom = feet + Vector3.up * 0.3f;
+					Vector3 top = feet + Vector3.up * 1.5f;
+					Vector3 direction = i % 4 == 0 ? Vector3.down : RandomDirection(random);
+					string what = $"query {i} at {feet} dir {direction}";
+
+					UnityPhysicsMotorCollision.NearQueries = false;
+					int raysA = walked.Raycast(bottom, direction, 2.5f, Mask, QueryTriggerInteraction.Ignore, hitsA);
+					List<string> rayA = HitList(walked, hitsA, raysA);
+					int castsA = walked.CapsuleCast(bottom, top, 0.3f, direction, 1.2f, Mask, QueryTriggerInteraction.Ignore, hitsA);
+					List<string> castA = HitList(walked, hitsA, castsA);
+					int overlapsCountA = walked.OverlapCapsule(bottom, top, 0.3f, Mask, QueryTriggerInteraction.Ignore, overlapsA);
+					List<string> overlapA = OverlapList(walked, overlapsA, overlapsCountA);
+
+					UnityPhysicsMotorCollision.NearQueries = true;
+					int raysB = near.Raycast(bottom, direction, 2.5f, Mask, QueryTriggerInteraction.Ignore, hitsB);
+					List<string> rayB = HitList(near, hitsB, raysB);
+					int castsB = near.CapsuleCast(bottom, top, 0.3f, direction, 1.2f, Mask, QueryTriggerInteraction.Ignore, hitsB);
+					List<string> castB = HitList(near, hitsB, castsB);
+					int overlapsCountB = near.OverlapCapsule(bottom, top, 0.3f, Mask, QueryTriggerInteraction.Ignore, overlapsB);
+					List<string> overlapB = OverlapList(near, overlapsB, overlapsCountB);
+
+					Assert.That(rayB, Is.EqualTo(rayA), $"ray, {what}");
+					Assert.That(castB, Is.EqualTo(castA), $"sweep, {what}");
+					Assert.That(overlapB, Is.EqualTo(overlapA), $"overlap, {what}");
+					compared++;
+					withHits += rayA.Count + castA.Count + overlapA.Count > 0 ? 1 : 0;
+
+					// Penetrations against each body the overlap found: the walked worlds and the body asked alone agree.
+					Quaternion rotation = Quaternion.Euler(0f, (float)(random.NextDouble() * 360.0), 0f);
+					for (int j = 0; j < overlapsCountA; ++j)
+					{
+						UnityPhysicsMotorCollision.NearQueries = false;
+						bool inA = walked.ComputePenetration(capsule, feet, rotation, overlapsA[j].Body, out Vector3 wayA, out float depthA);
+						UnityPhysicsMotorCollision.NearQueries = true;
+						bool inB = near.ComputePenetration(capsule, feet, rotation, overlapsA[j].Body, out Vector3 wayB, out float depthB);
+						string detail = $"penetration into {walked.ColliderOf(overlapsA[j].Body)?.name}, {what}: walked {inA} {wayA} {depthA:R}, near {inB} {wayB} {depthB:R}";
+						Assert.That(inB, Is.EqualTo(inA), detail);
+						if (inA)
+						{
+							penetrations++;
+							Assert.That(Vector3.Angle(wayA, wayB), Is.LessThan(0.01f), detail);
+							Assert.That(Mathf.Abs(depthA - depthB), Is.LessThan(1e-5f), detail);
+						}
+					}
+				}
+			}
+			finally
+			{
+				UnityPhysicsMotorCollision.NearQueries = saved;
+			}
+			TestContext.WriteLine($"Near queries: {compared} compared, {withHits} with hits, {penetrations} penetrations.{MotorCollisionWorlds.DescribeNearQueries()}");
+			Assert.That(withHits, Is.GreaterThan(600), "too few queries met anything to compare");
+			Assert.That(penetrations, Is.GreaterThan(50), "too few penetrations to compare");
+		}
+
 		[Test]
 		public void Bodies_KeepTheirIdsAcrossTicks()
 		{

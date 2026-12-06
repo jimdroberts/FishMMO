@@ -71,5 +71,12 @@ namespace FishMMO.Core
 
 		/// <summary>A view of part of the arena.</summary>
 		internal Span<byte> Slice(int offset, int length) => new Span<byte>(bytes, offset, length);
+
+		/// <summary>
+		/// The arena's bytes, for an engine adapter that pins them once to hand columns to native jobs
+		/// (<see cref="Table.ColumnByteOffset{T}(int)"/>). The array is never replaced, so a pin taken once stays valid for
+		/// the arena's life. Code in Core reads columns as spans instead.
+		/// </summary>
+		public byte[] Backing => bytes;
 	}
 }

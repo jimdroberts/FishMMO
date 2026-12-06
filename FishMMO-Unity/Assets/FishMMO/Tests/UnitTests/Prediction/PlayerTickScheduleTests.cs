@@ -375,6 +375,60 @@ namespace FishMMO.UnitTests.Prediction
 			TestContext.WriteLine($"threads used: {new HashSet<int>(players.ConvertAll(p => p.SteppedOnThread)).Count}");
 		}
 
+		/// <summary>
+		/// Parallel: the main thread's work while the workers step (WhileStepping) runs once per pass, on the main thread,
+		/// before any player finishes; one that throws still lets every motor step and every player finish.
+		/// </summary>
+		[Test]
+		public void Parallel_RunsTheMainThreadWorkWhileStepping_OnceAndSafely()
+		{
+			MotorStepBatch.Mode = MotorStepMode.Parallel;
+			var players = new List<Player>();
+			for (int i = 0; i < 16; ++i)
+			{
+				players.Add(Add("p" + i));
+			}
+			int mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
+			int calls = 0, calledOn = -1;
+			bool offMainWhenCalled = true;
+			System.Action previous = MotorStepBatch.WhileStepping;
+			try
+			{
+				MotorStepBatch.WhileStepping = () =>
+				{
+					calls++;
+					calledOn = System.Threading.Thread.CurrentThread.ManagedThreadId;
+					offMainWhenCalled = MotorStepBatch.OffMain;
+					lock (log)
+					{
+						log.Add("while stepping");
+					}
+				};
+				schedule.Tick();
+				Assert.AreEqual(1, calls, "once per pass");
+				Assert.AreEqual(mainThread, calledOn, "on the main thread");
+				Assert.IsFalse(offMainWhenCalled, "the main thread is not marked off it");
+				Assert.That(log.IndexOf("while stepping"), Is.LessThan(log.FindIndex(l => l.StartsWith("finish ", StringComparison.Ordinal))),
+					"before any player finishes");
+
+				long faultsBefore = MotorStepBatch.WhileSteppingFaults;
+				MotorStepBatch.WhileStepping = () => throw new InvalidOperationException("test while-stepping fault");
+				// Logged as it happens; the pass goes on.
+				UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Exception, new System.Text.RegularExpressions.Regex("test while-stepping fault"));
+				schedule.Tick();
+				Assert.AreEqual(1, MotorStepBatch.WhileSteppingFaults - faultsBefore, "the fault is counted");
+				foreach (Player player in players)
+				{
+					Assert.AreEqual(2, player.Steps, player.Name + " stepped on both ticks");
+					Assert.AreEqual(2, log.FindAll(l => l == "finish " + player.Name).Count, player.Name + " finished on both ticks");
+				}
+			}
+			finally
+			{
+				MotorStepBatch.WhileStepping = previous;
+			}
+		}
+
 		/// <summary>Parallel with a single held motor steps it in place, with no job.</summary>
 		[Test]
 		public void Parallel_OneMotor_StepsOnTheMainThread()
@@ -395,6 +449,21 @@ namespace FishMMO.UnitTests.Prediction
 			Assert.AreEqual(MotorStepMode.Parallel, MotorStepBatch.Parse("Parallel"));
 			Assert.AreEqual(MotorStepMode.Inline, MotorStepBatch.Parse("sideways"));
 			Assert.AreEqual(MotorStepMode.Inline, MotorStepBatch.Parse("7"));
+		}
+
+		/// <summary>
+		/// The scene server's defaults: motors on Unity Physics (as the client predicts) unless the cfg says PhysX, and stepped
+		/// in parallel unless the cfg names another mode.
+		/// </summary>
+		[Test]
+		public void SceneServer_DefaultsToUnityPhysics_AndParallelMotors()
+		{
+			Assert.IsTrue(FishMMO.Server.Implementation.World.SceneServer.SceneServerSystem.UsesUnityPhysicsMotorCollision(null));
+			Assert.IsTrue(FishMMO.Server.Implementation.World.SceneServer.SceneServerSystem.UsesUnityPhysicsMotorCollision("UnityPhysics"));
+			Assert.IsFalse(FishMMO.Server.Implementation.World.SceneServer.SceneServerSystem.UsesUnityPhysicsMotorCollision(" physx "));
+			string sceneServer = File.ReadAllText("Assets/FishMMO/Server/Implementation/World/SceneServer/SceneServer/SceneServerSystem.cs");
+			StringAssert.Contains("string.IsNullOrWhiteSpace(motorStepMode) ? MotorStepMode.Parallel : MotorStepBatch.Parse(motorStepMode)", sceneServer,
+				"an unset MotorStepMode steps the motors in parallel");
 		}
 
 		/// <summary>The controller steps from the schedule on the server only; NPCs keep the NPC schedule, clients their own subscriptions.</summary>

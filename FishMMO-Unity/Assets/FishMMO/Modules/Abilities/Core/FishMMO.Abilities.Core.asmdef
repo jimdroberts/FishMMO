@@ -1,0 +1,16 @@
+{
+    "name": "FishMMO.Abilities.Core",
+    "rootNamespace": "FishMMO.Abilities",
+    "references": [
+        "FishMMO.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

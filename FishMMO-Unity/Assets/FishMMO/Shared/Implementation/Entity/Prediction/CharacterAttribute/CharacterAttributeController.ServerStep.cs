@@ -109,7 +109,7 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			return !lastObservedResourceValues.TryGetValue(resourceTemplateID, out float sampled) || sampled != resource.CurrentValue;
+			return !TryGetObservedValue(resourceTemplateID, out float sampled) || sampled != resource.CurrentValue;
 		}
 
 		/// <summary>Whether the next pulse would move any resource: one below full with a positive rate, or above zero with a negative one.</summary>

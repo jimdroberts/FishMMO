@@ -75,6 +75,12 @@ namespace FishMMO.Server.Implementation
 		private readonly NetworkManager networkManager;
 		private readonly IPeriodicUpdateSystem periodic;
 		private readonly float intervalSeconds;
+		/// <summary>The connection and category last counted, and where they were counted (see <see cref="OnMessageQueued"/>).</summary>
+		private NetworkConnection lastConnection;
+		private int lastClientId;
+		private Dictionary<Category, Tally> lastTallies;
+		private Category lastCategory;
+		private Tally lastTally;
 		private readonly Dictionary<NetworkConnection, Dictionary<Category, Tally>> byConnection = new Dictionary<NetworkConnection, Dictionary<Category, Tally>>(FishMMO.Core.KeyComparers.For<NetworkConnection>());
 		private readonly Dictionary<ushort, string> broadcastNames = new Dictionary<ushort, string>(FishMMO.Core.KeyComparers.For<ushort>());
 		/// <summary>FishNet allocates RPC link indices above its highest PacketId (NetworkManager.StartingRpcLinkIndex).</summary>
@@ -196,6 +202,9 @@ namespace FishMMO.Server.Implementation
 			TransportManager.OnServerMessageQueued -= OnMessageQueued;
 			periodic?.UnregisterPeriodicCallback(OnInterval);
 			byConnection.Clear();
+			lastConnection = null;
+			lastTallies = null;
+			lastTally = null;
 		}
 
 		private void OnMessageQueued(byte channel, ArraySegment<byte> segment, NetworkConnection connection)
@@ -205,13 +214,37 @@ namespace FishMMO.Server.Implementation
 				return;
 			}
 			Category category = Classify(segment);
-			if (!byConnection.TryGetValue(connection, out Dictionary<Category, Tally> tallies))
+			/* The last connection's tallies and the last tally are kept: a connection's messages are mostly queued one after
+			 * another (its frames, its reconcile), so most messages skip both lookups. */
+			Dictionary<Category, Tally> tallies;
+			if (ReferenceEquals(connection, lastConnection) && connection.ClientId == lastClientId)
 			{
-				byConnection[connection] = tallies = new Dictionary<Category, Tally>(FishMMO.Core.KeyComparers.For<Category>());
+				tallies = lastTallies;
 			}
-			if (!tallies.TryGetValue(category, out Tally tally))
+			else
 			{
-				tallies[category] = tally = new Tally();
+				if (!byConnection.TryGetValue(connection, out tallies))
+				{
+					byConnection[connection] = tallies = new Dictionary<Category, Tally>(FishMMO.Core.KeyComparers.For<Category>());
+				}
+				lastConnection = connection;
+				lastClientId = connection.ClientId;
+				lastTallies = tallies;
+				lastTally = null;
+			}
+			Tally tally;
+			if (lastTally != null && lastCategory.Equals(category))
+			{
+				tally = lastTally;
+			}
+			else
+			{
+				if (!tallies.TryGetValue(category, out tally))
+				{
+					tallies[category] = tally = new Tally();
+				}
+				lastCategory = category;
+				lastTally = tally;
 			}
 			tally.Bytes += segment.Count;
 			tally.Messages++;
@@ -320,6 +353,9 @@ namespace FishMMO.Server.Implementation
 			}
 			_ = Log.Info(LogCategory, BuildReport(seconds));
 			byConnection.Clear();
+			lastConnection = null;
+			lastTallies = null;
+			lastTally = null;
 		}
 
 		/// <summary>The full report for the counts so far: each connection's top message types, then all together.</summary>

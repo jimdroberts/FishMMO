@@ -491,10 +491,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 			}
 
-			// MotorCollision=UnityPhysics answers every character motor's collision queries with Unity Physics mirrors of the
-			// scenes instead of PhysX (FishMMO.Collision.MotorCollisionWorlds); PhysX when absent.
-			if (Server.Configuration != null && Server.Configuration.TryGetString("MotorCollision", out string motorCollision) &&
-				string.Equals(motorCollision, "UnityPhysics", StringComparison.OrdinalIgnoreCase))
+			// MotorCollision=UnityPhysics (the default, as on the client) answers every character motor's collision queries with
+			// Unity Physics mirrors of the scenes (FishMMO.Collision.MotorCollisionWorlds); MotorCollision=PhysX keeps PhysX.
+			string motorCollision = null;
+			Server.Configuration?.TryGetString("MotorCollision", out motorCollision);
+			if (UsesUnityPhysicsMotorCollision(motorCollision))
 			{
 				FishMMO.Collision.MotorCollisionWorlds.Enable();
 				if (KinematicCharacterController.MotorQueryShadow.DescribeOther == null)
@@ -503,24 +504,50 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 				_ = Log.Info("SceneServerSystem", "Motor collision on Unity Physics.");
 			}
-
-			// MotorStepMode=Batched|Parallel steps every player's motor in one batch between the rest of their ticks
-			// (MotorStepBatch); Inline when absent.
-			if (Server.Configuration != null && Server.Configuration.TryGetString("MotorStepMode", out string motorStepMode))
+			else
 			{
-				MotorStepBatch.Mode = MotorStepBatch.Parse(motorStepMode);
-				_ = Log.Info("SceneServerSystem", $"Player motors step {MotorStepBatch.Mode}.");
+				_ = Log.Info("SceneServerSystem", "Motor collision on PhysX (SceneServer.cfg MotorCollision=PhysX).");
 			}
+
+			// MotorStepMode=Parallel (the default) steps every player's motor in one batch on the job workers between the rest
+			// of their ticks (MotorStepBatch); Batched keeps that batch on the main thread; Inline steps each in its own tick.
+			string motorStepMode = null;
+			Server.Configuration?.TryGetString("MotorStepMode", out motorStepMode);
+			MotorStepBatch.Mode = string.IsNullOrWhiteSpace(motorStepMode) ? MotorStepMode.Parallel : MotorStepBatch.Parse(motorStepMode);
+			_ = Log.Info("SceneServerSystem", $"Player motors step {MotorStepBatch.Mode}.");
+			// The timed observer pass runs on the main thread while the workers step the motors, rather than in Update.
+			MotorStepBatch.WhileStepping = RunTimedObserversWhileMotorsStep;
 
 			_ = Log.Debug("SceneServerSystem", $"Initialized (ServerID={id}, Address={server.Address}:{server.Port}, CharacterCount={characterCount})");
 			return ServerComponentInitializationStatus.Initialized;
 		}
 
+		/// <summary>FishNet's timed observer slice for this tick, run while the job workers step the motors (MotorStepBatch.WhileStepping).</summary>
+		private void RunTimedObserversWhileMotorsStep()
+		{
+			FishNet.Managing.NetworkManager networkManager = Server != null && Server.NetworkWrapper != null ? Server.NetworkWrapper.NetworkManager : null;
+			if (networkManager != null && networkManager.ServerManager != null && networkManager.ServerManager.Objects != null)
+			{
+				networkManager.ServerManager.Objects.RunTimedObserversInTick();
+			}
+		}
+
 		/// <summary>
 		/// Called when the system is being destroyed. Unsubscribes from events and deletes scene data from the database.
 		/// </summary>
+		/// <summary>
+		/// Whether SceneServer.cfg's MotorCollision value puts the character motors on Unity Physics: everything but
+		/// "PhysX" does, unset included, as on the client (Client.Initialize), so both peers predict against the same backend.
+		/// </summary>
+		public static bool UsesUnityPhysicsMotorCollision(string value) =>
+			!string.Equals(value?.Trim(), "PhysX", StringComparison.OrdinalIgnoreCase);
+
 		public override void OnDeinitialize()
 		{
+			if (MotorStepBatch.WhileStepping == (System.Action)RunTimedObserversWhileMotorsStep)
+			{
+				MotorStepBatch.WhileStepping = null;
+			}
 			if (Server == null)
 			{
 				Log.Error("SceneServerSystem", "OnDeinitialize: Server is null");
@@ -1695,6 +1722,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
+			// A copy the connected harness opened itself: it wires it (AdoptHarnessCopy); no row, no routing.
+			if (ReferenceEquals(args.QueueData.SceneLoadData.Params.ServerParams[0], HarnessSceneCopy))
+			{
+				return;
+			}
+
 			if (!(args.QueueData.SceneLoadData.Params.ServerParams[0] is long sceneDataKey))
 			{
 				Log.Warning("SceneServerSystem", $"ServerParams[0] is not a long (actual type: {args.QueueData.SceneLoadData.Params.ServerParams[0]?.GetType()}).");
@@ -1937,6 +1970,31 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
+		/// <summary>Marks a scene load the connected harness asked for itself (its ServerParams[0]); the load handler leaves it alone.</summary>
+		public static readonly object HarnessSceneCopy = new object();
+
+		/// <summary>Scene copies the connected harness opened, so their unload is expected rather than warned about.</summary>
+		private readonly HashSet<SceneHandle> harnessCopies = new HashSet<SceneHandle>(FishMMO.Core.KeyComparers.For<SceneHandle>());
+
+		/// <summary>
+		/// Wires a stacked copy of a scene that the connected harness opened (/admin simulate ... copies:N) the way an instance
+		/// is wired for its simulation: a physics ticker. Nothing else: no row, no routing, no capacity claim, so no real
+		/// player is ever sent to it and the empty-instance sweep never closes it under a run.
+		/// </summary>
+		/// <param name="scene">The loaded copy.</param>
+		public void AdoptHarnessCopy(Scene scene)
+		{
+			if (!scene.IsValid() || !harnessCopies.Add(scene.handle))
+			{
+				return;
+			}
+			GameObject gob = new GameObject("PhysicsTicker");
+			gob.hideFlags = HideFlags.DontSave;
+			UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(gob, scene);
+			PhysicsTicker physicsTicker = gob.AddComponent<PhysicsTicker>();
+			physicsTicker.InitializeOnce(scene.GetPhysicsScene(), Server.NetworkWrapper.NetworkManager.TimeManager);
+		}
+
 		/// <summary>
 		/// Adds a loaded scene to the world scene mappings and sets up physics ticking.
 		/// </summary>
@@ -2125,7 +2183,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 					Log.Debug("SceneServerSystem", $"Unloaded scene SceneID={details.SceneID} (local handle {handle})");
 				}
-				else
+				else if (!harnessCopies.Remove(handle))
 				{
 					Log.Warning("SceneServerSystem", $"Unloaded scene handle {handle} not found in SceneInstanceByHandle.");
 				}

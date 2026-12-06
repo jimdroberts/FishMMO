@@ -204,7 +204,7 @@ namespace FishMMO.UnitTests
 
 			owner.Controller.ProcessReplicateTick(2u, Live);
 
-			LogAssert.IsFalse(Field<Dictionary<int, uint>>(owner.Controller, "lastConsumedResourceTicks").ContainsKey(staminaTemplate.ID),
+			LogAssert.IsFalse(owner.Controller.TryGetConsumedTick(staminaTemplate.ID, out _),
 				"a correction from the server must not open a lockout the server never opened");
 		}
 
@@ -224,13 +224,14 @@ namespace FishMMO.UnitTests
 			Peer owner = CreatePeer("Owner");
 			owner.Controller.ApplyResourceState(state);
 
-			LogAssert.AreEqual(3u, Field<Dictionary<int, uint>>(owner.Controller, "lastConsumedResourceTicks")[staminaTemplate.ID],
+			LogAssert.IsTrue(owner.Controller.TryGetConsumedTick(staminaTemplate.ID, out uint adopted));
+			LogAssert.AreEqual(3u, adopted,
 				"the owner must adopt the server's lockout");
 
 			state.StaminaConsumedTick = 0u;
 			owner.Controller.ApplyResourceState(state);
 
-			LogAssert.IsFalse(Field<Dictionary<int, uint>>(owner.Controller, "lastConsumedResourceTicks").ContainsKey(staminaTemplate.ID),
+			LogAssert.IsFalse(owner.Controller.TryGetConsumedTick(staminaTemplate.ID, out _),
 				"zero means the server has no lockout, so the owner must drop a predicted one");
 		}
 	}

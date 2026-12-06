@@ -57,6 +57,10 @@ namespace FishMMO.Shared
 		/// <summary>This object's companion check; see <see cref="CompanionVisibility"/>.</summary>
 		private CompanionVisibility companion;
 
+		/// <summary>This object's streaming entry, as of <see cref="ObserverStreamingRegistry.EntriesVersion"/> (looked up once, not per observer).</summary>
+		private ObserverStreamingEntry entry;
+		private uint entryVersion;
+
 		/// <summary>
 		/// Takes the object's streaming entry with it when it leaves the network: despawned, returned to the pool or
 		/// destroyed.
@@ -72,6 +76,8 @@ namespace FishMMO.Shared
 			{
 				ObserverStreamingRegistry.Unregister(NetworkObject);
 			}
+			entry = null;
+			entryVersion = 0u;
 			base.Deinitialize(destroyed);
 		}
 
@@ -102,14 +108,19 @@ namespace FishMMO.Shared
 			 * here on first evaluation; RegisterObject ignores anything unclassified. Either way an
 			 * object with no entry is admitted: during the spawn window a character's entry does not
 			 * exist yet, and an unclassified object never will. */
-			if (ObserverStreamingRegistry.Get(NetworkObject) == null &&
-				ObserverStreamingRegistry.RegisterObject(NetworkObject) == null)
+			if (entryVersion != ObserverStreamingRegistry.EntriesVersion)
+			{
+				entry = ObserverStreamingRegistry.Get(NetworkObject) ?? ObserverStreamingRegistry.RegisterObject(NetworkObject);
+				// Read after registering, which files the entry and moves the version.
+				entryVersion = ObserverStreamingRegistry.EntriesVersion;
+			}
+			if (entry == null)
 			{
 				return true;
 			}
 
 			bool withinBudget = ObserverStreamingRegistry.IsWithinVisibilityBudget(
-				connection.ClientId, NetworkObject.ObjectId, currentlyAdded, out bool hasRanking);
+				connection, NetworkObject.ObjectId, currentlyAdded, out bool hasRanking);
 
 			if (!hasRanking)
 			{

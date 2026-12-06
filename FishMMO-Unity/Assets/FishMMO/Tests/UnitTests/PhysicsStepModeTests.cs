@@ -65,12 +65,13 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void TheTicker_SyncsOncePerTick_AndOnlyStepsInSimulateMode()
+		public void TheTicker_SyncsOncePerTick_AndStepsSyncOnlyScenesOccasionally()
 		{
 			string ticker = File.ReadAllText("Assets/FishMMO/Server/Implementation/PhysicsTicker.cs");
 			StringAssert.Contains("Physics.SyncTransforms();", ticker, "colliders moved by transform are synced for queries");
 			StringAssert.Contains("SceneTeleporter.PollAll();", ticker);
-			StringAssert.Contains("if (tick == lastSyncTick)", ticker, "one sync serves every hosted scene");
+			StringAssert.Contains("if (tick != lastSyncTick)", ticker, "one sync serves every hosted scene");
+			StringAssert.Contains("if ((tick + stagger) % interval == 0u)", ticker, "SyncOnly scenes still step occasionally, staggered so they never step on the same tick");
 			StringAssert.Contains("if (Mode == StepMode.Simulate)", ticker);
 
 			string sceneServer = File.ReadAllText("Assets/FishMMO/Server/Implementation/World/SceneServer/SceneServer/SceneServerSystem.cs");

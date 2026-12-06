@@ -35,27 +35,32 @@ namespace FishMMO.Shared
 		public IPlayerCharacter PlayerCharacter { get; private set; }
 
 		/// <summary>The character's network behaviour, whose network state the part reads.</summary>
+		/// <remarks>
+		/// The getters below check it by reference, not with Unity's destroyed-object check: a part lives on its character's
+		/// GameObject, so the two are destroyed together, and the engine check cost a call on every read (the server's
+		/// controllers read <see cref="IsServerStarted"/> every tick).
+		/// </remarks>
 		protected BaseCharacter Host { get; private set; }
 
 		public bool Initialized { get; private set; }
 
-		protected NetworkObject NetworkObject => NetworkObjectOverride != null ? NetworkObjectOverride : (Host != null ? Host.NetworkObject : null);
+		protected NetworkObject NetworkObject => NetworkObjectOverride is not null ? NetworkObjectOverride : (Host is not null ? Host.NetworkObject : null);
 
 		/// <summary>
 		/// Tests only: the network object a part with no spawned character answers with (an owner-shaped payload written by
 		/// a part built outside a live session).
 		/// </summary>
 		internal NetworkObject NetworkObjectOverride { get; set; }
-		protected bool IsOwner => Host != null && Host.IsOwner;
-		protected bool IsServerInitialized => Host != null && Host.IsServerInitialized;
-		protected bool IsServerStarted => Host != null && Host.IsServerStarted;
-		protected bool IsClientInitialized => Host != null && Host.IsClientInitialized;
-		protected bool IsClientStarted => Host != null && Host.IsClientStarted;
-		protected FishNet.Managing.NetworkManager NetworkManager => Host != null ? Host.NetworkManager : null;
-		protected bool IsSpawned => Host != null && Host.IsSpawned;
-		protected ClientManager ClientManager => Host != null ? Host.ClientManager : null;
-		protected ServerManager ServerManager => Host != null ? Host.ServerManager : null;
-		protected TimeManager TimeManager => Host != null ? Host.TimeManager : null;
+		protected bool IsOwner => Host is not null && Host.IsOwner;
+		protected bool IsServerInitialized => Host is not null && Host.IsServerInitialized;
+		protected bool IsServerStarted => Host is not null && Host.IsServerStarted;
+		protected bool IsClientInitialized => Host is not null && Host.IsClientInitialized;
+		protected bool IsClientStarted => Host is not null && Host.IsClientStarted;
+		protected FishNet.Managing.NetworkManager NetworkManager => Host is not null ? Host.NetworkManager : null;
+		protected bool IsSpawned => Host is not null && Host.IsSpawned;
+		protected ClientManager ClientManager => Host is not null ? Host.ClientManager : null;
+		protected ServerManager ServerManager => Host is not null ? Host.ServerManager : null;
+		protected TimeManager TimeManager => Host is not null ? Host.TimeManager : null;
 
 		/// <summary>Unity Awake: runs as the character adds the part (in its own Awake), before InitializeOnce.</summary>
 		protected void Awake()
@@ -67,10 +72,10 @@ namespace FishMMO.Shared
 		public virtual void OnAwake() { }
 
 		/// <summary>The connection that owns the character, as the network behaviour's <c>Owner</c>.</summary>
-		protected NetworkConnection Owner => Host != null ? Host.Owner : null;
+		protected NetworkConnection Owner => Host is not null ? Host.Owner : null;
 
 		/// <summary>The character's prediction manager, as the network behaviour's <c>PredictionManager</c>.</summary>
-		protected FishNet.Managing.Predicting.PredictionManager PredictionManager => Host != null ? Host.PredictionManager : null;
+		protected FishNet.Managing.Predicting.PredictionManager PredictionManager => Host is not null ? Host.PredictionManager : null;
 
 		public void InitializeOnce(ICharacter character)
 		{

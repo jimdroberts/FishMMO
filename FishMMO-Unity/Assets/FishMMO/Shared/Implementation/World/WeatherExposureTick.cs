@@ -126,9 +126,14 @@ namespace FishMMO.Shared.Weather
 		/// </summary>
 		/// <param name="behaviour">The behaviour being replicated.</param>
 		/// <param name="inputTick">The replicate's own tick, in the owning client's domain.</param>
+		/// <remarks>
+		/// Reference checks, not the engine's destroyed-object check: the behaviour is the caller itself (or a part's host),
+		/// and its TimeManager is the one whose tick is running. Characters ask several times a tick (movement, exposure), and
+		/// the engine check cost a call each time.
+		/// </remarks>
 		public static uint Resolve(NetworkBehaviour behaviour, uint inputTick)
 		{
-			if (behaviour == null)
+			if (behaviour is null)
 			{
 				return 0u;
 			}
@@ -136,7 +141,7 @@ namespace FishMMO.Shared.Weather
 			TimeManager time = behaviour.TimeManager;
 			bool isServer = behaviour.IsServerStarted;
 
-			uint serverTick = time != null ? time.Tick : Unset;
+			uint serverTick = time is not null ? time.Tick : Unset;
 			// The client's own estimate of the synchronised tick is the same quantity, and is the
 			// only thing available before a first reconcile has established the pairing.
 			uint clientSyncTick = serverTick;

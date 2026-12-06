@@ -254,6 +254,7 @@ namespace FishMMO.Shared
 				if (batched)
 				{
 					StepMotors();
+					TickPhaseClock.Stamp finishStart = TickPhaseClock.Now();
 					for (stepping = 0; stepping < end; ++stepping)
 					{
 						IPlayerStepped member = members[stepping];
@@ -269,6 +270,7 @@ namespace FishMMO.Shared
 							}
 						}
 					}
+					TickPhaseClock.AddSpot(TickPhaseClock.Spot.CharacterFinish, finishStart);
 				}
 			}
 			finally

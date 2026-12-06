@@ -37,7 +37,7 @@ namespace FishMMO.Shared
 	public static class LagCompensationRegistry
 	{
 		private static readonly Dictionary<SceneHandle, List<CharacterPositionHistory>> byScene
-			= new Dictionary<SceneHandle, List<CharacterPositionHistory>>();
+			= new Dictionary<SceneHandle, List<CharacterPositionHistory>>(FishMMO.Core.KeyComparers.For<SceneHandle>());
 
 		/// <summary>Reused across rewinds so a hit resolution does not allocate.</summary>
 		private static readonly List<CharacterPositionHistory> rewound
@@ -98,7 +98,7 @@ namespace FishMMO.Shared
 		public const float RecordedSlack = 4f;
 
 		/// <summary>Each scene's recorded characters, as of the last recording pass.</summary>
-		private static readonly Dictionary<SceneHandle, RecordedGrid> gridByScene = new Dictionary<SceneHandle, RecordedGrid>();
+		private static readonly Dictionary<SceneHandle, RecordedGrid> gridByScene = new Dictionary<SceneHandle, RecordedGrid>(FishMMO.Core.KeyComparers.For<SceneHandle>());
 
 		/// <summary>
 		/// Where the characters of one scene stood at the last recording pass, bucketed across the ground: a ship asking whether
@@ -109,7 +109,7 @@ namespace FishMMO.Shared
 			/// <summary>Cell edge, metres: a ship's reach (~100 m) spans a handful, a region or a rewind one to four.</summary>
 			public const float CellSize = 32f;
 
-			private readonly Dictionary<long, int> heads = new Dictionary<long, int>();
+			private readonly Dictionary<long, int> heads = new Dictionary<long, int>(FishMMO.Core.KeyComparers.Long);
 			private Vector3[] positions = new Vector3[64];
 			private CharacterPositionHistory[] histories = new CharacterPositionHistory[64];
 			private bool[] players = new bool[64];
@@ -270,7 +270,7 @@ namespace FishMMO.Shared
 		internal sealed class Recorder
 		{
 			private static readonly Dictionary<FishNet.Managing.Timing.TimeManager, Recorder> byTimeManager
-				= new Dictionary<FishNet.Managing.Timing.TimeManager, Recorder>();
+				= new Dictionary<FishNet.Managing.Timing.TimeManager, Recorder>(FishMMO.Core.KeyComparers.For<FishNet.Managing.Timing.TimeManager>());
 
 			/// <summary>Every registered history: walked instead of <see cref="recorded"/> while a synthetic claim aims at anything.</summary>
 			private readonly List<CharacterPositionHistory> all = new List<CharacterPositionHistory>();
@@ -314,12 +314,17 @@ namespace FishMMO.Shared
 							byTimeManager.Remove(key);
 						}
 					}
-					recorder = new Recorder();
+					recorder = new Recorder { timeManager = timeManager };
 					byTimeManager[timeManager] = recorder;
 					timeManager.OnPostTick += recorder.PostTick;
+					// The pass's hit poses step on the workers into the next tick's start, and are finished before it runs.
+					timeManager.OnPreTick += HitPoseBatch.Complete;
 				}
 				return recorder;
 			}
+
+			/// <summary>The TimeManager whose ticks this recorder records; every history in it shares it.</summary>
+			private FishNet.Managing.Timing.TimeManager timeManager;
 
 			public void Add(CharacterPositionHistory history)
 			{
@@ -385,23 +390,63 @@ namespace FishMMO.Shared
 				}
 			}
 
+			/// <summary>
+			/// True while a recording pass runs with <see cref="HitPoseBatch.Parallel"/> on: each history queues its hit pose
+			/// for the batch instead of stepping it.
+			/// </summary>
+			internal static bool BatchingPoses;
+
 			private void RecordPass()
 			{
+				// The last pass's poses are finished before this one records over them (the pre-tick normally has).
+				HitPoseBatch.Complete();
 				BeginRecordingPass();
+				BatchingPoses = HitPoseBatch.Parallel;
+				try
+				{
+					RecordEach();
+				}
+				finally
+				{
+					BatchingPoses = false;
+					HitPoseBatch.Schedule();
+				}
+			}
+
+			private void RecordEach()
+			{
+				FishNet.Managing.Timing.TimeManager clock = timeManager;
+				if (clock == null)
+				{
+					return;
+				}
+				// Read once for the pass: every history here shares this TimeManager, and the getters cost a call each per character.
+				uint tick = LagCompensationTick.ServerTickDomain(clock);
+				float tickDelta = (float)clock.TickDelta;
 				List<CharacterPositionHistory> list = LagCompensationTick.ClaimOverride != null ? all : recorded;
 				for (int i = 0; i < list.Count; i++)
 				{
 					CharacterPositionHistory history = list[i];
-					if (history == null)
+					// A plain reference check: the engine's destroyed-object check cost a call per character, and a history
+					// leaves the lists when its server stops (OnStopServer), before it is destroyed.
+					if (history is null)
 					{
 						continue;
 					}
 					try
 					{
-						history.RecordTick();
+						history.RecordPassTick(tick, tickDelta);
 					}
 					catch (Exception ex)
 					{
+						if (history == null)
+						{
+							// Destroyed without its server stopping: it leaves the lists, and the slot is walked again for the
+							// history moved into it.
+							Remove(history);
+							i--;
+							continue;
+						}
 						Log.Error("LagCompensationRegistry", $"Recording a character's tick failed. {ex}");
 					}
 				}

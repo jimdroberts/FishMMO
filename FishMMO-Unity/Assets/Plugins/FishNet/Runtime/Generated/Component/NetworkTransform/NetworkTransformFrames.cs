@@ -5,6 +5,7 @@ using FishNet.Managing;
 using FishNet.Managing.Client;
 using FishNet.Managing.Transporting;
 using FishNet.Object;
+using FishNet.Observing;
 using FishNet.Serializing;
 using FishNet.Transporting;
 using GameKit.Dependencies.Utilities;
@@ -42,7 +43,7 @@ namespace FishNet.Component.Transforming
     /// </remarks>
     public static class NetworkTransformFrames
     {
-        private struct Entry
+        internal struct Entry // FISHMMO EDIT: internal (each connection holds its own list, NetworkConnection.FrameEntries).
         {
             public int ObjectId;
             public byte ComponentIndex;
@@ -65,9 +66,11 @@ namespace FishNet.Component.Transforming
         private static byte[] _payloads = new byte[4096];
         private static int _payloadLength;
 
-        private static readonly Dictionary<NetworkConnection, List<Entry>> _entriesByConnection = new();
+        /// <summary>
+        /// FISHMMO EDIT: connections with entries this flush. Each keeps its own list (NetworkConnection.FrameEntries); a
+        /// connection is listed once per flush (NetworkConnection.FrameListedFlush).
+        /// </summary>
         private static readonly List<NetworkConnection> _connections = new();
-        private static readonly Stack<List<Entry>> _entryListCache = new();
         private static readonly Comparison<Entry> _byObjectThenComponent = (a, b) =>
         {
             // Slotted updates first, by slot; then the rest by object and component.
@@ -90,7 +93,7 @@ namespace FishNet.Component.Transforming
         /// <summary>One observer's slots, on the server.</summary>
         private sealed class ConnectionSlots
         {
-            public readonly Dictionary<int, int> SlotByObject = new();
+            public readonly Dictionary<int, int> SlotByObject = new(IntKeyEqualityComparer.Instance); // FISHMMO EDIT: comparer
             /// <summary>
             /// FISHMMO EDIT: free slots as a binary min-heap. A SortedSet allocated a node on every Add and walked the tree
             /// to find Min, once per spawn written to each observer; the heap allocates nothing once it has grown.
@@ -141,11 +144,11 @@ namespace FishNet.Component.Transforming
             public int Next;
         }
 
-        private static readonly Dictionary<NetworkConnection, ConnectionSlots> _slotsByConnection = new();
+        private static readonly Dictionary<NetworkConnection, ConnectionSlots> _slotsByConnection = new(NetworkConnectionEqualityComparer.Instance); // FISHMMO EDIT: comparer
         private static readonly List<NetworkConnection> _deadSlotConnections = new();
 
         /// <summary>The client's transform for each slot it was given.</summary>
-        private static readonly Dictionary<int, NetworkTransform> _clientSlots = new();
+        private static readonly Dictionary<int, NetworkTransform> _clientSlots = new(IntKeyEqualityComparer.Instance); // FISHMMO EDIT: comparer
 
         /// <summary>
         /// The slot <paramref name="connection"/> knows <paramref name="objectId"/> by, assigning the lowest free one; -1 when
@@ -271,16 +274,17 @@ namespace FishNet.Component.Transforming
         {
             UpdatesQueued++;
             PayloadBytesQueued += length;
-            if (!_entriesByConnection.TryGetValue(connection, out List<Entry> entries))
+            // FISHMMO EDIT: the connection's own list, no lookup.
+            if (connection.FrameListedFlush != _flush)
             {
-                entries = _entryListCache.Count > 0 ? _entryListCache.Pop() : new();
-                _entriesByConnection[connection] = entries;
+                connection.FrameListedFlush = _flush;
+                connection.FrameEntries.Clear();
                 _connections.Add(connection);
             }
             int slot = -1;
             if (componentIndex == FirstTransform)
                 TryGetSlot(connection, objectId, out slot);
-            entries.Add(new() { ObjectId = objectId, ComponentIndex = componentIndex, Offset = offset, Length = length, Slot = slot });
+            connection.FrameEntries.Add(new() { ObjectId = objectId, ComponentIndex = componentIndex, Offset = offset, Length = length, Slot = slot });
         }
 
         /// <summary>Writes and sends every connection's frame for this tick. Called once per tick, after OnPostTick.</summary>
@@ -299,9 +303,12 @@ namespace FishNet.Component.Transforming
 
         private static void FlushFrames(TransportManager transportManager)
         {
+            // FISHMMO EDIT: the queued updates go to their observers first, on job workers (FanOut).
+            if (_pendingCount > 0)
+                FanOut(transportManager.OwningNetworkManager.ServerManager.Clients);
             if (_connections.Count == 0)
             {
-                _payloadLength = 0;
+                EndFlush();
                 return;
             }
 
@@ -310,17 +317,14 @@ namespace FishNet.Component.Transforming
             for (int c = 0; c < _connections.Count; c++)
             {
                 NetworkConnection connection = _connections[c];
-                List<Entry> entries = _entriesByConnection[connection];
-                if (connection.IsActive)
-                    WriteFrames(entries, body, message, transportManager, connection, null);
+                List<Entry> entries = connection.FrameEntries;
+                if (connection.IsActive && entries.Count > 0)
+                    WriteFrames(entries, body, message, transportManager, connection, null, sorted: connection.FrameSortedFlush == _flush);
                 entries.Clear();
-                _entryListCache.Push(entries);
             }
             body.Store();
             message.Store();
-            _entriesByConnection.Clear();
-            _connections.Clear();
-            _payloadLength = 0;
+            EndFlush();
             if (_slotsByConnection.Count > 0 && ++_flushesSincePrune >= 300)
             {
                 _flushesSincePrune = 0;
@@ -339,9 +343,10 @@ namespace FishNet.Component.Transforming
         /// previous slot and its payload, then each other update as before: the object id's distance from the previous one
         /// with the first-transform bit, the component index unless that bit is set, and its payload.
         /// </remarks>
-        private static void WriteFrames(List<Entry> entries, PooledWriter body, PooledWriter message, TransportManager transportManager, NetworkConnection connection, List<byte[]> testSink)
+        private static void WriteFrames(List<Entry> entries, PooledWriter body, PooledWriter message, TransportManager transportManager, NetworkConnection connection, List<byte[]> testSink, bool sorted = false)
         {
-            entries.Sort(_byObjectThenComponent);
+            if (!sorted) // FISHMMO EDIT: the fan-out sorts each connection's entries on its worker.
+                entries.Sort(_byObjectThenComponent);
             body.Clear();
             int previousId = 0;
             int previousSlot = 0;
@@ -432,6 +437,315 @@ namespace FishNet.Component.Transforming
             return sink;
         }
 
+        #region FISHMMO EDIT: fan-out on job workers.
+        /// <summary>
+        /// True for the server to hand each queued update to its observers at the flush, one connection per job item on
+        /// Unity's job workers (below <see cref="FanOutMinimumConnections"/> on the main thread, the same code). Off: each
+        /// transform walks its observers on the main thread as it sends, as before.
+        /// </summary>
+        /// <remarks>
+        /// A transform's send walked every observer, asked the send filter and appended to that observer's list: in a crowd
+        /// of 200 that is 40,000 pairs a tick per scene, all on the main thread. Now a send only queues its payload, and each
+        /// connection walks the objects it observes (NetworkConnection.FrameObserved), keeps the ones with an update, asks
+        /// the filter (<see cref="IFramedObserverSendFilter"/>, read only), looks its slot up and sorts its own list. Nothing
+        /// two connections share is written. Who receives what is unchanged; the first send to a new observer is tracked
+        /// per connection here (<see cref="ObservedState.Served"/>), where the filter tracked it per object before.
+        /// </remarks>
+        public static bool FanOutOnWorkers = true;
+        /// <summary>Fewest connections with observed objects for the fan-out to use the job workers.</summary>
+        public static int FanOutMinimumConnections = 8;
+        /// <summary>Connections fanned out per job batch.</summary>
+        public static int FanOutBatchSize = 4;
+        /// <summary>Fan-outs run on the job workers, on the main thread, and connections whose fan-out threw (sent nothing that tick).</summary>
+        public static long FanOutsOnWorkers, FanOutsOnMain, FanOutFaults;
+
+        /// <summary>One connection's frame state for an object it observes.</summary>
+        internal sealed class ObservedState
+        {
+            /// <summary>True once an update of this object has been offered to this connection's send filter since it began observing.</summary>
+            public bool Served;
+            /// <summary>The observed object (null while pooled).</summary>
+            public NetworkObject Object;
+            /// <summary>Where this state is in its connection's NetworkConnection.FrameObservedList.</summary>
+            public int Index;
+        }
+
+        /// <summary>Compares objects by reference: the object map is keyed by object, and Unity's equality is a native call.</summary>
+        internal sealed class ObjectReferenceComparer : IEqualityComparer<NetworkObject>
+        {
+            public static readonly ObjectReferenceComparer Instance = new();
+            public bool Equals(NetworkObject x, NetworkObject y) => ReferenceEquals(x, y);
+            public int GetHashCode(NetworkObject obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
+        }
+
+        /// <summary>A queued update: who sent it, how it is filtered and where its payload is.</summary>
+        private struct Pending
+        {
+            public NetworkObject Object;
+            public IFramedObserverSendFilter Filter;
+            public NetworkConnection SkipOwner;
+            public int ObjectId;
+            public byte ComponentIndex;
+            public int Offset;
+            public int Length;
+            public uint Tick;
+            /// <summary>The object's update queued before this one this flush, or -1.</summary>
+            public int Next;
+        }
+
+        private static Pending[] _pending = new Pending[256];
+        private static int _pendingCount;
+        /// <summary>The flush being filled; stamps listed connections and objects with queued updates. Never 0.</summary>
+        private static uint _flush = 1;
+        private static readonly Stack<ObservedState> _statePool = new();
+
+        /// <summary>Called when <paramref name="connection"/> starts observing <paramref name="nob"/>.</summary>
+        internal static void NoteObserverAdded(NetworkConnection connection, NetworkObject nob)
+        {
+            if (connection == null || nob == null)
+                return;
+            // Observed again without having stopped: a fresh start for the send filter, in the same place.
+            if (connection.FrameObserved.TryGetValue(nob, out ObservedState old))
+            {
+                old.Served = false;
+                return;
+            }
+            ObservedState state = _statePool.Count > 0 ? _statePool.Pop() : new ObservedState();
+            state.Served = false;
+            state.Object = nob;
+            state.Index = connection.FrameObservedList.Count;
+            connection.FrameObservedList.Add(state);
+            connection.FrameObserved[nob] = state;
+        }
+
+        /// <summary>Called when <paramref name="connection"/> stops observing <paramref name="nob"/>.</summary>
+        internal static void NoteObserverRemoved(NetworkConnection connection, NetworkObject nob)
+        {
+            if (connection == null || nob == null)
+                return;
+            if (!connection.FrameObserved.Remove(nob, out ObservedState state))
+                return;
+            List<ObservedState> list = connection.FrameObservedList;
+            int last = list.Count - 1;
+            if (state.Index != last)
+            {
+                ObservedState moved = list[last];
+                list[state.Index] = moved;
+                moved.Index = state.Index;
+            }
+            list.RemoveAt(last);
+            state.Object = null;
+            _statePool.Push(state);
+        }
+
+        /// <summary>Called when a connection is reset: it observes nothing.</summary>
+        internal static void ForgetConnection(NetworkConnection connection)
+        {
+            List<ObservedState> list = connection.FrameObservedList;
+            for (int i = 0; i < list.Count; i++)
+            {
+                list[i].Object = null;
+                _statePool.Push(list[i]);
+            }
+            list.Clear();
+            connection.FrameObserved.Clear();
+            connection.FrameEntries.Clear();
+            connection.FrameListedFlush = 0;
+        }
+
+        /// <summary>
+        /// Queues an unreliable update of <paramref name="nob"/> for the fan-out: stored once, decided per observer at the
+        /// flush. <paramref name="filter"/> null sends it to every observer but <paramref name="skipOwner"/>.
+        /// </summary>
+        internal static void Queue(NetworkObject nob, IFramedObserverSendFilter filter, NetworkConnection skipOwner, byte componentIndex, ArraySegment<byte> payload, uint tick)
+        {
+            int offset = AddPayload(payload);
+            if (_pendingCount == _pending.Length)
+                Array.Resize(ref _pending, _pending.Length * 2);
+            int index = _pendingCount++;
+            _pending[index] = new Pending
+            {
+                Object = nob,
+                Filter = filter,
+                SkipOwner = skipOwner,
+                ObjectId = nob.ObjectId,
+                ComponentIndex = componentIndex,
+                Offset = offset,
+                Length = payload.Count,
+                Tick = tick,
+                Next = nob.FramePendingFlush == _flush ? nob.FramePendingFirst : -1,
+            };
+            nob.FramePendingFlush = _flush;
+            nob.FramePendingFirst = index;
+        }
+
+        /// <summary>The connections being fanned out, for the job (a managed job reads statics, as MotorStepBatch does).</summary>
+        private static NetworkConnection[] _fanConnections = new NetworkConnection[64];
+        private static int _fanCount;
+        private static long[] _fanQueued = new long[64];
+        private static long[] _fanBytes = new long[64];
+
+        private struct FanOutJob : Unity.Jobs.IJobParallelFor
+        {
+            public void Execute(int index) => FanOutAt(index);
+        }
+
+        /// <summary>Hands every queued update to each connection that observes its object; see <see cref="FanOutOnWorkers"/>.</summary>
+        private static void FanOut(Dictionary<int, NetworkConnection> clients)
+        {
+            _fanCount = 0;
+            foreach (NetworkConnection connection in clients.Values)
+            {
+                if (connection == null || connection.FrameObserved.Count == 0)
+                    continue;
+                if (_fanCount == _fanConnections.Length)
+                {
+                    Array.Resize(ref _fanConnections, _fanCount * 2);
+                    Array.Resize(ref _fanQueued, _fanCount * 2);
+                    Array.Resize(ref _fanBytes, _fanCount * 2);
+                }
+                // Listed now, on the main thread: the workers only fill lists.
+                if (connection.FrameListedFlush != _flush)
+                {
+                    connection.FrameListedFlush = _flush;
+                    connection.FrameEntries.Clear();
+                    _connections.Add(connection);
+                }
+                _fanConnections[_fanCount++] = connection;
+            }
+            RunFanOut(FanOutOnWorkers && _fanCount >= FanOutMinimumConnections);
+        }
+
+        private static void RunFanOut(bool onWorkers)
+        {
+            if (onWorkers)
+            {
+                Unity.Jobs.IJobParallelForExtensions.Schedule(new FanOutJob(), _fanCount, Math.Max(1, FanOutBatchSize)).Complete();
+                FanOutsOnWorkers++;
+            }
+            else
+            {
+                for (int i = 0; i < _fanCount; i++)
+                    FanOutAt(i);
+                FanOutsOnMain++;
+            }
+            for (int i = 0; i < _fanCount; i++)
+            {
+                UpdatesQueued += _fanQueued[i];
+                PayloadBytesQueued += _fanBytes[i];
+                _fanConnections[i] = null;
+            }
+        }
+
+        /// <summary>One connection's share of the fan-out. Reads only what nothing writes until the flush is over.</summary>
+        private static void FanOutAt(int index)
+        {
+            NetworkConnection connection = _fanConnections[index];
+            List<Entry> entries = connection.FrameEntries;
+            long queued = 0, bytes = 0;
+            try
+            {
+                uint flush = _flush;
+                Pending[] pending = _pending;
+                ConnectionSlots slots = null;
+                if (_slotsByConnection.Count > 0)
+                    _slotsByConnection.TryGetValue(connection, out slots);
+                // By index into locals: no reference is written per object (see NetworkConnection.FrameObservedList).
+                List<ObservedState> observedList = connection.FrameObservedList;
+                for (int o = 0; o < observedList.Count; o++)
+                {
+                    ObservedState state = observedList[o];
+                    NetworkObject nob = state.Object;
+                    if (nob.FramePendingFlush != flush)
+                        continue;
+                    for (int i = nob.FramePendingFirst; i >= 0; i = pending[i].Next)
+                    {
+                        ref Pending update = ref pending[i];
+                        if (update.SkipOwner != null && update.SkipOwner.Equals(connection))
+                            continue;
+                        if (update.Filter != null)
+                        {
+                            bool isOwner = connection == nob.Owner;
+                            bool firstSend = !isOwner && !state.Served;
+                            if (!isOwner)
+                                state.Served = true;
+                            if (!update.Filter.ShouldSendFramed(nob, connection, firstSend, update.Tick))
+                                continue;
+                        }
+                        int slot = -1;
+                        if (update.ComponentIndex == FirstTransform && slots != null && !slots.SlotByObject.TryGetValue(update.ObjectId, out slot))
+                            slot = -1;
+                        entries.Add(new() { ObjectId = update.ObjectId, ComponentIndex = update.ComponentIndex, Offset = update.Offset, Length = update.Length, Slot = slot });
+                        queued++;
+                        bytes += update.Length;
+                    }
+                }
+                entries.Sort(_byObjectThenComponent);
+                connection.FrameSortedFlush = flush;
+            }
+            catch (Exception)
+            {
+                // This connection gets no frame this tick: a skipped unreliable update, as if lost. Counted, and the others go on.
+                entries.Clear();
+                queued = 0;
+                bytes = 0;
+                System.Threading.Interlocked.Increment(ref FanOutFaults);
+            }
+            _fanQueued[index] = queued;
+            _fanBytes[index] = bytes;
+        }
+
+        /// <summary>Ends a flush: nothing queued, nothing listed, and the next flush's stamp.</summary>
+        private static void EndFlush()
+        {
+            for (int i = 0; i < _pendingCount; i++)
+                _pending[i] = default;
+            _pendingCount = 0;
+            _connections.Clear();
+            _payloadLength = 0;
+            if (++_flush == 0)
+                _flush = 1;
+        }
+
+        /// <summary>
+        /// For tests: fans the queued updates out to <paramref name="connections"/> (on the job workers or the main thread)
+        /// and returns each connection's entries as (object id, component index, slot, payload), in frame order. Ends the flush.
+        /// </summary>
+        internal static List<List<(int ObjectId, byte ComponentIndex, int Slot, byte[] Payload)>> FanOutForTests(IList<NetworkConnection> connections, bool onWorkers)
+        {
+            _fanCount = 0;
+            foreach (NetworkConnection connection in connections)
+            {
+                if (_fanCount == _fanConnections.Length)
+                {
+                    Array.Resize(ref _fanConnections, _fanCount * 2);
+                    Array.Resize(ref _fanQueued, _fanCount * 2);
+                    Array.Resize(ref _fanBytes, _fanCount * 2);
+                }
+                connection.FrameListedFlush = _flush;
+                connection.FrameEntries.Clear();
+                _connections.Add(connection);
+                _fanConnections[_fanCount++] = connection;
+            }
+            RunFanOut(onWorkers);
+            var result = new List<List<(int, byte, int, byte[])>>();
+            foreach (NetworkConnection connection in connections)
+            {
+                var list = new List<(int, byte, int, byte[])>();
+                foreach (Entry e in connection.FrameEntries)
+                {
+                    byte[] payload = new byte[e.Length];
+                    Buffer.BlockCopy(_payloads, e.Offset, payload, 0, e.Length);
+                    list.Add((e.ObjectId, e.ComponentIndex, e.Slot, payload));
+                }
+                connection.FrameEntries.Clear();
+                result.Add(list);
+            }
+            EndFlush();
+            return result;
+        }
+        #endregion
+
         /// <summary>The first NetworkTransform among the object's NetworkBehaviours, or null.</summary>
         internal static NetworkTransform FirstTransformOf(NetworkObject nob)
         {
@@ -446,14 +760,9 @@ namespace FishNet.Component.Transforming
         /// <summary>Drops anything queued; for a server that stops between a post tick and the flush.</summary>
         internal static void Clear()
         {
-            foreach (List<Entry> entries in _entriesByConnection.Values)
-            {
-                entries.Clear();
-                _entryListCache.Push(entries);
-            }
-            _entriesByConnection.Clear();
-            _connections.Clear();
-            _payloadLength = 0;
+            for (int c = 0; c < _connections.Count; c++)
+                _connections[c].FrameEntries.Clear();
+            EndFlush();
         }
 
         /// <summary>Reads a frame on a client: each update is handed to its NetworkTransform, which reads exactly its own bytes.</summary>

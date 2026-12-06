@@ -7,6 +7,8 @@ using FishNet.Transporting;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
+using CooldownQuiet = FishMMO.Abilities.CooldownQuiet;
+using CooldownRules = FishMMO.Abilities.CooldownRules;
 
 namespace FishMMO.Shared
 {
@@ -156,7 +158,40 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Returns the internal cooldown dictionary. Used by reconcile serialization.
 		/// </summary>
-		internal SortedDictionary<long, CooldownInstance> Cooldowns => cooldowns;
+		internal SortedDictionary<long, CooldownInstance> Cooldowns
+		{
+			get
+			{
+				// Handed out, it may be changed outside this controller: the key-ordered mirror checks it again next time.
+				cooldownsVersion++;
+				return cooldowns;
+			}
+		}
+
+		/// <summary>
+		/// Bumped by every change this controller makes to <see cref="cooldowns"/>, and whenever the dictionary is handed
+		/// out (<see cref="Cooldowns"/>): while it stands still, the key-ordered mirror is known current without checking
+		/// each key.
+		/// </summary>
+		private uint cooldownsVersion;
+
+		/// <summary>The <see cref="cooldownsVersion"/> the mirror was last brought up to date at.</summary>
+		private uint orderedCooldownsVersion = uint.MaxValue;
+
+		/// <summary>
+		/// The cooldowns in key order (<see cref="cooldownOrder"/>): checked against <see cref="cooldowns"/> key by key only
+		/// when it may have changed. <see cref="ExpireElapsed"/> reads it every tick on every character, and each check
+		/// was a sorted-dictionary lookup per cooldown.
+		/// </summary>
+		private List<CooldownInstance> OrderedCooldowns()
+		{
+			if (orderedCooldownsVersion != cooldownsVersion || cooldownOrder.Keys.Count != cooldowns.Count)
+			{
+				orderedCooldownsVersion = cooldownsVersion;
+				return cooldownOrder.Sync(cooldowns);
+			}
+			return cooldownOrder.Values;
+		}
 
 		/// <summary>
 		/// Cooldowns do not contribute owner input into <see cref="CharacterReplicateData"/>.
@@ -233,6 +268,7 @@ namespace FishMMO.Shared
 			}
 			keysToRemove.Clear();
 			snapshotDirty = true;
+			cooldownsVersion++;
 		}
 
 		/// <summary>
@@ -290,6 +326,7 @@ namespace FishMMO.Shared
 			resolveAuthoritativeWarningLogged = false;
 			preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
 			cooldowns.Clear();
+			cooldownsVersion++;
 			keysToRemove.Clear();
 		}
 
@@ -338,6 +375,7 @@ namespace FishMMO.Shared
 			const int maxPayloadCooldowns = 4096;
 
 			cooldowns.Clear();
+			cooldownsVersion++;
 			keysToRemove.Clear();
 
 			uint payloadReferenceTick = reader.ReadUInt32();
@@ -402,6 +440,7 @@ namespace FishMMO.Shared
 
 				CooldownInstance cooldown = new CooldownInstance(startTick, durationTicks, td);
 				cooldowns[abilityID] = cooldown;
+				cooldownsVersion++;
 			}
 
 			/* Belt and braces on the success path too. If the two sides ever disagree about the
@@ -417,6 +456,7 @@ namespace FishMMO.Shared
 			}
 
 			snapshotDirty = true;
+			cooldownsVersion++;
 
 			/* Restored cooldowns are ANNOUNCED, not just stored. This is the relog / zone-change
 			 * path: the server hands back the bar's live cooldowns in the spawn payload, and
@@ -568,24 +608,50 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			// Nothing can expire inside the window the last full walk proved (CooldownRules.IsQuiet): every character
+			// asks this every tick, and almost every tick the answer is no.
+			if (CooldownRules.IsQuiet(in expiryQuiet, cooldownsVersion, currentTick))
+			{
+				return;
+			}
 
 			// The key-ordered mirror (same entries, same order) rather than the dictionary, whose enumerator allocates.
-			List<CooldownInstance> ordered = cooldownOrder.Sync(cooldowns);
+			List<CooldownInstance> ordered = OrderedCooldowns();
 			List<long> orderedKeys = cooldownOrder.Keys;
+			CooldownRules.BeginQuiet(ref expiryQuiet, cooldownsVersion, currentTick);
 			for (int i = 0; i < ordered.Count; i++)
 			{
-				if (!ordered[i].IsOnCooldown(currentTick))
+				CooldownInstance cooldown = ordered[i];
+				if (!CooldownRules.IsOnCooldown(cooldown.StartTick, cooldown.DurationTicks, currentTick))
 				{
 					keysToRemove.Add(orderedKeys[i]);
 				}
+				else
+				{
+					CooldownRules.Include(ref expiryQuiet, cooldown.StartTick, cooldown.DurationTicks);
+				}
 			}
 
-			for (int i = 0; i < keysToRemove.Count; i++)
+			if (keysToRemove.Count == 0)
+			{
+				return;
+			}
+
+			uint versionBeforeRemovals = cooldownsVersion;
+			int removals = keysToRemove.Count;
+			for (int i = 0; i < removals; i++)
 			{
 				RemoveCooldown(keysToRemove[i]);
 			}
 			keysToRemove.Clear();
+
+			// The survivors' window still holds when only those removals changed the set; a removal handler that changed
+			// it further leaves the proof stale, and the next tick walks again.
+			expiryQuiet.Version = unchecked(versionBeforeRemovals + (uint)removals);
 		}
+
+		/// <summary>What the last full expiry walk proved (<see cref="CooldownRules.IsQuiet"/>).</summary>
+		private CooldownQuiet expiryQuiet;
 
 		/// <summary>
 		/// Checks if an ability is on cooldown at the given tick.
@@ -686,6 +752,7 @@ namespace FishMMO.Shared
 			bool existed = cooldowns.ContainsKey(id);
 			cooldowns[id] = cooldown;
 			snapshotDirty = true;
+			cooldownsVersion++;
 			// A sleeping NPC counts its new expiry (CooldownController.ServerStep).
 			serverStepWaker?.WakeServerStep();
 
@@ -713,6 +780,7 @@ namespace FishMMO.Shared
 		{
 			cooldowns.Remove(id);
 			snapshotDirty = true;
+			cooldownsVersion++;
 
 			// Skip event invocation when invoked from a replayed prediction tick to
 			// avoid duplicate UI / ECA dispatch. Non-replay callers (live owner ExpireElapsed
@@ -732,6 +800,7 @@ namespace FishMMO.Shared
 			cooldowns.Clear();
 			preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
 			snapshotDirty = true;
+			cooldownsVersion++;
 		}
 
 		/// <summary>
@@ -763,7 +832,7 @@ namespace FishMMO.Shared
 			cachedSnapshot = new CooldownReconcileEntry[cooldowns.Count];
 
 			// From the key-ordered mirror (same entries, same order) rather than enumerating cooldowns, which allocates.
-			List<CooldownInstance> ordered = cooldownOrder.Sync(cooldowns);
+			List<CooldownInstance> ordered = OrderedCooldowns();
 			List<long> orderedKeys = cooldownOrder.Keys;
 			for (int i = 0; i < ordered.Count; i++)
 			{
@@ -837,6 +906,7 @@ namespace FishMMO.Shared
 
 			cooldowns.Clear();
 			snapshotDirty = true;
+			cooldownsVersion++;
 			if (entries == null)
 			{
 				return;

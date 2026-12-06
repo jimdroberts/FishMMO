@@ -75,8 +75,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/// </summary>
 			public bool Connected;
 
+			/// <summary>
+			/// Copies of the scene the players are dealt across (copies:N, connected only): the admin's own and N - 1 stacked
+			/// copies the run opens, each with its own physics scene and NPCs, the way a scene server hosts instances.
+			/// </summary>
+			public int Copies = 1;
+
 			public string Describe() =>
-				$"{(Connected ? "connected players, walking" : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}";
+				$"{(Connected ? "connected players, walking" : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}";
 		}
 
 		/// <summary>One simulated player the upkeep looks after: its team, its chatter, its replacement when it falls.</summary>
@@ -124,6 +130,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		};
 
 		private const int MaxSimulationRunSeconds = 3600;
+
+		/// <summary>
+		/// Seconds after the window opens that the load is given to settle before the worst frame counts: the new players'
+		/// first visibility passes, their observers and spawns going out. At most a quarter of the run.
+		/// </summary>
+		private const double LoadSettleSeconds = 10.0;
+
+		/// <summary>The settle time for a run of this length: <see cref="LoadSettleSeconds"/>, at most a quarter of the run.</summary>
+		internal static double SettleSecondsFor(double runSeconds) => Math.Max(0.0, Math.Min(LoadSettleSeconds, runSeconds * 0.25));
 
 		private readonly List<NetworkObject> simulatedPlayers = new List<NetworkObject>();
 
@@ -174,11 +189,28 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public bool FrameTimingStarted;
 			public int Frames;
 			public double FrameSeconds;
+			/// <summary>The worst frame since the load settled (<see cref="SettlesAt"/>); before that, the load's worst.</summary>
 			public double LongestFrame;
 			/// <summary>Garbage collections counted so far (per generation), to say whether the worst frame had one.</summary>
 			public int Gc0, Gc1, Gc2;
 			/// <summary>Which generation collected in the worst frame; -1 for none.</summary>
 			public int WorstFrameGcGeneration = -1;
+			/// <summary>
+			/// When the load is taken as over (<see cref="LoadSettleSeconds"/> after the window opened): the worst frame and the
+			/// longest visibility pass start counting again from here, so a load-time spike is reported apart from the steady state.
+			/// </summary>
+			public double SettlesAt;
+			/// <summary>True once <see cref="SettlesAt"/> has passed and the load's worst numbers have been set aside.</summary>
+			public bool Settled;
+			/// <summary>Seconds after the window opened that the load was given to settle.</summary>
+			public double SettleSeconds;
+			/// <summary>The worst frame, its GC, and the longest visibility pass while the load settled.</summary>
+			public double LoadLongestFrame;
+			public int LoadWorstFrameGcGeneration = -1;
+			public double LoadLongestPass;
+			/// <summary>Frames after the load in which a collection ran, and the longest of them (seconds): what a collection costs a frame.</summary>
+			public int GcFrames;
+			public double LongestGcFrame;
 		}
 
 		private SimulationRun simulationRun;
@@ -339,6 +371,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Reply(character, "Connected players only walk: no combat, chat or wake with connected.");
 				return;
 			}
+			if (settings.Copies > 1 && !settings.Connected)
+			{
+				Reply(character, "copies:N is for connected players: add connected.");
+				return;
+			}
 			string countProblem = CheckSimulateCount(requested, seconds);
 			if (countProblem != null)
 			{
@@ -426,6 +463,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Prefab = prefab,
 				Settings = settings,
 			};
+			pendingSpawns.Scenes.Add(scene);
+			if (!measureOnly && settings.Copies > 1)
+			{
+				OpenHarnessCopies(networkManager, scene, settings.Copies - 1, pendingSpawns);
+				Reply(character, $"Opening {settings.Copies - 1} more cop{(settings.Copies == 2 ? "y" : "ies")} of '{scene.name}' first; spawning starts once they are in.");
+			}
 			if (run != null)
 			{
 				simulationRunPending = true;
@@ -480,6 +523,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public AIBrainHost Host;
 			public NetworkObject Prefab;
 			public SimulatedSettings Settings;
+			/// <summary>The scenes the players are dealt across, in turn: the admin's, then any copies the run opened.</summary>
+			public readonly List<Scene> Scenes = new List<Scene>();
+			/// <summary>Copies asked for and not loaded yet; spawning waits for them.</summary>
+			public int CopiesLoading;
 		}
 
 		private PendingSimulatedSpawns pendingSpawns;
@@ -555,6 +602,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 				return;
 			}
+			if (batch.CopiesLoading > 0)
+			{
+				if (MonotonicClock.NowSeconds - batch.QueuedAt > HarnessCopyLoadSeconds)
+				{
+					Reply(batch.Admin, $"{batch.CopiesLoading} scene cop{(batch.CopiesLoading == 1 ? "y" : "ies")} did not load in {HarnessCopyLoadSeconds:0} s; the simulation stopped.");
+					CancelPendingSimulatedSpawns();
+					CloseHarnessCopies();
+				}
+				return;
+			}
 			if (batch.Remaining > 0)
 			{
 				double now = MonotonicClock.NowSeconds;
@@ -563,9 +620,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					batch.Remaining--;
 					int number = ++simulatedNumber;
+					// Dealt across the copies in turn (only the admin's scene without copies:N).
+					Scene target = batch.Scenes.Count > 1 ? batch.Scenes[number % batch.Scenes.Count] : batch.Scene;
+					if (!target.IsValid() || !target.isLoaded)
+					{
+						continue;
+					}
 					if (batch.Settings.Connected
-						? SpawnConnectedPlayer(batch.NetworkManager, batch.Scene, batch.Origin, batch.Settings, number, batch.Run)
-						: SpawnSimulatedMember(batch.NetworkManager, batch.Host, batch.Prefab, batch.Scene, batch.Origin, batch.Settings, number, number % 2, batch.Run) != null)
+						? SpawnConnectedPlayer(batch.NetworkManager, target, batch.Origin, batch.Settings, number, batch.Run)
+						: SpawnSimulatedMember(batch.NetworkManager, batch.Host, batch.Prefab, target, batch.Origin, batch.Settings, number, number % 2, batch.Run) != null)
 					{
 						batch.Spawned++;
 					}
@@ -611,6 +674,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					simulatedMembers.RemoveAt(i);
 				}
 			}
+			if (ConnectedSimulatedCount == 0)
+			{
+				CloseHarnessCopies();
+			}
 		}
 
 		/// <summary>The batch is all in: starts its timed run, or reports the spawn.</summary>
@@ -633,6 +700,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				run.FrameTimingStarted = false;
 				run.StartedAt = MonotonicClock.NowSeconds;
 				run.EndsAt = run.StartedAt + seconds;
+				run.SettleSeconds = SettleSecondsFor(seconds);
+				run.SettlesAt = run.StartedAt + run.SettleSeconds;
 				run.RealPlayersAtStart = networkManager.ServerManager.Clients.Count;
 				TransportTraffic.Capture(out run.TrafficAtStart);
 				run.ReconcilesAtStart = CharacterPredictionController.ReconcilesSent;
@@ -759,6 +828,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			simulatedPlayers.Clear();
 			simulatedMembers.Clear();
+			CloseHarnessCopies();
 			if (AddedViewers.Source == wakingViewerCollector)
 			{
 				AddedViewers.Source = null;
@@ -791,10 +861,26 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			run.Gc0 = gc0;
 			run.Gc1 = gc1;
 			run.Gc2 = gc2;
+			if (!run.Settled && MonotonicClock.NowSeconds >= run.SettlesAt)
+			{
+				// The load is over: its worst frame and longest visibility pass are set aside, and both count afresh from here.
+				run.Settled = true;
+				run.LoadLongestFrame = run.LongestFrame;
+				run.LoadWorstFrameGcGeneration = run.WorstFrameGcGeneration;
+				run.LoadLongestPass = ObserverStreamingRegistry.LongestPassMilliseconds;
+				run.LongestFrame = 0.0;
+				run.WorstFrameGcGeneration = -1;
+				ObserverStreamingRegistry.ResetLongestPass();
+			}
 			if (deltaTime > run.LongestFrame)
 			{
 				run.LongestFrame = deltaTime;
 				run.WorstFrameGcGeneration = collected;
+			}
+			if (run.Settled && collected >= 0)
+			{
+				run.GcFrames++;
+				run.LongestGcFrame = Math.Max(run.LongestGcFrame, deltaTime);
 			}
 			/* A connected run past what this server can carry stalls everyone else on it: one frame this long ends the run
 			 * (and removes its players) rather than let it run its length. */
@@ -867,16 +953,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			var lines = new List<string>
 			{
 				$"Simulation {(early ? "ended early" : "done")}{(run.AbortReason != null ? $" ({run.AbortReason})" : string.Empty)}: {run.Spawned.Count} simulated ({alive} still up; {run.Settings?.Describe()}), {(players != wirePlayers ? $"{players} connections ({wirePlayers} real clients)" : $"{players} real player(s)")}, {seconds:0} s in '{run.SceneName}'.",
-				$"Window: opened the frame after the last spawn (spawned over {run.RampSeconds:0.0} s, not measured); every rate, the CPU and the frame times below cover only the {seconds:0} s after it.",
+				$"Window: opened the frame after the last spawn (spawned over {run.RampSeconds:0.0} s, not measured); every rate, the CPU and the frame times below cover only the {seconds:0} s after it, and the worst frame only what follows the first {run.SettleSeconds:0} s (the load settling).",
 				$"Simulated activity: {run.Pairings} pairings, {run.Deaths} fell, {run.Respawns} replaced; {run.ChatLines} chat lines ({run.ChatLines / seconds:0.00}/s).",
 				$"Server egress (measured): {wireBytes / seconds / 1000.0:0.0} kB/s wire, {datagrams / seconds:0} packets/s; per real player {wireBytes / seconds / wirePlayers / 1000.0:0.00} kB/s, {datagrams / seconds / wirePlayers:0} pkt/s.",
 				$"  UDP payload {udpBytes / seconds / 1000.0:0.0} kB/s, game data {appBytes / seconds / 1000.0:0.0} kB/s (overhead x{(appBytes > 0 ? (double)wireBytes / appBytes : 0):0.00}).",
 				$"Server ingress (measured): {wireRecvBytes / seconds / 1000.0:0.0} kB/s wire, {datagramsIn / seconds:0} packets/s; per real player {wireRecvBytes / seconds / wirePlayers / 1000.0:0.00} kB/s, {datagramsIn / seconds / wirePlayers:0} pkt/s.",
 				$"  UDP payload {udpRecvBytes / seconds / 1000.0:0.0} kB/s, game data {appRecvBytes / seconds / 1000.0:0.0} kB/s in {appRecvMessages / seconds / wirePlayers:0} msg/s per real player; the rest is QUIC acks and headers.",
-				$"Server CPU: {cpuText}; frames avg {1000.0 * run.FrameSeconds / Math.Max(1, run.Frames):0.0} ms, worst {1000.0 * run.LongestFrame:0.0} ms.",
+				$"Server CPU: {cpuText}; frames avg {1000.0 * run.FrameSeconds / Math.Max(1, run.Frames):0.0} ms, {DescribeWorstFrames(run)}.",
 				FishMMO.Server.Implementation.ServerTickPhaseMeter.Describe(
 					FishNet.Managing.Timing.TickPhaseClock.Between(run.TickPhasesAtStart, FishNet.Managing.Timing.TickPhaseClock.Capture()), seconds) + ".",
-				$"Worst frame: {(run.WorstFrameGcGeneration >= 0 ? $"a gen-{run.WorstFrameGcGeneration} GC ran in it" : "no GC")}; longest visibility pass {ObserverStreamingRegistry.LongestPassMilliseconds:0.0} ms; " +
+				$"Worst frame{(run.Settled ? " after load" : " (the load never settled)")}: {(run.WorstFrameGcGeneration >= 0 ? $"a gen-{run.WorstFrameGcGeneration} GC ran in it" : "no GC")}; " +
+					$"{(run.GcFrames > 0 ? $"{run.GcFrames} frames after load ran a collection, the longest {1000.0 * run.LongestGcFrame:0.0} ms" : "no collection after load")} ({(UnityEngine.Scripting.GarbageCollector.isIncremental ? "incremental" : "stop-the-world")} GC); longest visibility pass {ObserverStreamingRegistry.LongestPassMilliseconds:0.0} ms" +
+					$"{(run.Settled ? $" (load: {run.LoadLongestPass:0.0} ms{(run.LoadWorstFrameGcGeneration >= 0 ? $", a gen-{run.LoadWorstFrameGcGeneration} GC in its worst frame" : string.Empty)})" : string.Empty)}; " +
 					$"{(networkManager != null ? networkManager.ServerManager.Objects.Spawned.Count : 0)} networked objects spawned in this process (object ids are 16-bit: 65,534 at most).",
 				$"Reconciles: {reconcilesSent / seconds / players:0.0}/s per player sent, {quietSkipped / seconds / players:0.0}/s skipped as quiet, {buildsSkipped / seconds / players:0.0}/s not built (no flush, no report); " +
 					$"players on the idle send interval {(playerTicks > 0 ? 100.0 * idleTicks / playerTicks : 0):0}% of the time.",
@@ -926,6 +1014,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			MotorStepBatch.MainSteps,
 			MotorStepBatch.Faults,
 			(long)(MotorStepBatch.Milliseconds * 1000.0),
+			ObserverStreamingRegistry.ParallelRankedViewers,
+			ObserverStreamingRegistry.MainRankedViewers,
+			ObserverStreamingRegistry.RankFaults,
+			FishNet.Component.Transforming.NetworkTransformFrames.FanOutsOnWorkers,
+			FishNet.Component.Transforming.NetworkTransformFrames.FanOutsOnMain,
+			FishNet.Component.Transforming.NetworkTransformFrames.FanOutFaults,
+			HitPoseBatch.Batches,
+			HitPoseBatch.Steps,
+			HitPoseBatch.Faults,
 		};
 
 		/// <summary>Physics queries per character step during the run, by kind: what batching the motor's queries would batch.</summary>
@@ -942,7 +1039,39 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			string batching = batches > 0
 				? $" Motors {MotorStepBatch.Mode}: {batches} batches, {(now[10] - atStart[10]) / 1000.0 / batches:0.000} ms each; {now[7] - atStart[7]} stepped on the workers, {now[8] - atStart[8]} kept on the main thread, {now[9] - atStart[9]} faults."
 				: $" Motors {MotorStepBatch.Mode}.";
-			return $"Motor queries per character step ({steps} steps): {per(1) + per(2) + per(3) + per(4) + per(5):0.00} in all; overlaps {per(1):0.00}, sweeps {per(2):0.00}, ground sweeps {per(3):0.00}, raycasts {per(4):0.00}, controller {per(5):0.00}.{batching}";
+			return $"Motor queries per character step ({steps} steps): {per(1) + per(2) + per(3) + per(4) + per(5):0.00} in all; overlaps {per(1):0.00}, sweeps {per(2):0.00}, ground sweeps {per(3):0.00}, raycasts {per(4):0.00}, controller {per(5):0.00}.{batching}{DescribeRanking(atStart, now)}";
+		}
+
+		/// <summary>Where the visibility pass ranked its viewers during the run: on the job workers or on the main thread.</summary>
+		private static string DescribeRanking(long[] atStart, long[] now)
+		{
+			long workers = now[11] - atStart[11], main = now[12] - atStart[12], faults = now[13] - atStart[13];
+			string ranking = workers + main > 0
+				? $" Visibility ranking ({(ObserverStreamingPolicy.ParallelRanking ? "parallel" : "main thread")}): {workers} viewers ranked on the workers, {main} on the main thread, {faults} faults."
+				: "";
+			long fanWorkers = now[14] - atStart[14], fanMain = now[15] - atStart[15], fanFaults = now[16] - atStart[16];
+			string fanOut = fanWorkers + fanMain > 0
+				? $"{ranking} Transform fan-out: {fanWorkers} ticks on the workers, {fanMain} on the main thread, {fanFaults} connection faults."
+				: ranking;
+			long poseBatches = now[17] - atStart[17], poseSteps = now[18] - atStart[18], poseFaults = now[19] - atStart[19];
+			return poseBatches > 0
+				? $"{fanOut} Hit poses: {poseSteps} stepped on the workers in {poseBatches} batches, {poseFaults} faults."
+				: fanOut;
+		}
+
+		/// <summary>The run's worst frames: after the load settled, and the load's own worst beside it.</summary>
+		private static string DescribeWorstFrames(SimulationRun run) =>
+			DescribeWorstFrames(run.Settled, run.SettleSeconds, run.LongestFrame, run.LoadLongestFrame);
+
+		/// <summary>
+		/// "worst X ms after load (from S s in; the load's worst Y ms)", or, when the run ended before the load settled, the
+		/// worst over the whole run marked as such. Times in seconds.
+		/// </summary>
+		internal static string DescribeWorstFrames(bool settled, double settleSeconds, double steadyWorst, double loadWorst)
+		{
+			return settled
+				? $"worst {1000.0 * steadyWorst:0.0} ms after load (counted from {settleSeconds:0} s in; the load's worst {1000.0 * loadWorst:0.0} ms)"
+				: $"worst {1000.0 * steadyWorst:0.0} ms, all of it in the load (the run ended within the first {settleSeconds:0} s)";
 		}
 
 		/// <summary>The groups that kept idle players' reconciles from being skipped over the run, largest first.</summary>
@@ -1025,6 +1154,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						settings.Connected = true;
 						break;
 					default:
+						if (word.StartsWith("copies:", StringComparison.Ordinal) &&
+							int.TryParse(word.Substring("copies:".Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int copies))
+						{
+							if (copies < 1 || copies > MaxSimulationCopies)
+							{
+								problem = $"copies:N takes 1 to {MaxSimulationCopies}.";
+								return false;
+							}
+							settings.Copies = copies;
+							break;
+						}
 						problem = SimulationUsage;
 						return false;
 				}
@@ -1033,7 +1173,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		private const string SimulationUsage =
-			"/admin simulate <count> [seconds, 0 untimed] [walk|combat] [radius m] [chat] [wake] [connected], e.g. /admin simulate 100 120 combat 150 chat. wake: they wake NPCs as players do. connected: real connections and player characters (up to 3000), walking only.";
+			"/admin simulate <count> [seconds, 0 untimed] [walk|combat] [radius m] [chat] [wake] [connected] [copies:N], e.g. /admin simulate 100 120 combat 150 chat. wake: they wake NPCs as players do. connected: real connections and player characters (up to 3000), walking only. copies:N (connected only): the players dealt across this scene and N - 1 stacked copies of it the run opens and closes.";
 
 		/// <summary>
 		/// A point on the NavMesh within the radius of the origin, the ground's height found by the NavMesh rather than

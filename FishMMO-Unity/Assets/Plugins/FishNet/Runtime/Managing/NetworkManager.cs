@@ -348,8 +348,16 @@ namespace FishNet.Managing
 
         private void OnDestroy()
         {
+            Destroyed = true; // FISHMMO EDIT: see Destroyed.
             _instances.Remove(this);
         }
+
+        /// <summary>
+        /// FISHMMO EDIT: true once this NetworkManager has been destroyed: what `networkManager == null` answers for a
+        /// destroyed one, without the engine call that comparison makes. NetworkObject.IsServerStarted and IsClientStarted
+        /// read it, and they are read many times per object per tick.
+        /// </summary>
+        internal bool Destroyed;
 
         /// <summary>
         /// Initializes components. To be called after all components are added.

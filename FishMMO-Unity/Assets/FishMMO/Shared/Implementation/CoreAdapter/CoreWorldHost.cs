@@ -45,6 +45,9 @@ namespace FishMMO.Shared
 			Scheduler = new SystemScheduler(World) { Profiler = Timings };
 			World.Resource<Signals>().HandlerFailed = (signal, ex) =>
 				FishMMO.Logging.Log.Error("CoreWorldHost", $"A {signal.Name} listener threw; the other listeners still ran: {ex}");
+			// Core systems split their loops across the job workers on either side; with none (the browser) every range
+			// runs inline on the main thread, as before.
+			World.Jobs = UnityJobRunner.Instance;
 			Install = Catalog.Install(World, Scheduler, side);
 			for (int i = 0; i < Install.Problems.Count; i++)
 			{
@@ -194,6 +197,29 @@ namespace FishMMO.Shared
 			if (args.ConnectionState == LocalConnectionState.Stopped && !networkManager.IsServerStarted)
 			{
 				Stop();
+			}
+		}
+
+		/// <summary>
+		/// Runs the systems of <paramref name="stage"/> (<see cref="CoreStages"/>) now, at the caller's point in the tick.
+		/// False when none ran or one threw (logged; the exception does not escape into the caller's tick).
+		/// </summary>
+		public bool RunStage(int stage)
+		{
+			if (!running || timeManager == null)
+			{
+				return false;
+			}
+			uint tick = timeManager.Tick;
+			double delta = timeManager.TickDelta;
+			try
+			{
+				return Scheduler.RunStage(stage, new TickContext(tick, tick * delta, (float)delta, Side == SimulationSide.Server)) > 0;
+			}
+			catch (Exception ex)
+			{
+				FishMMO.Logging.Log.Error("CoreWorldHost", $"A Core system of stage {stage} threw on tick {tick}: {ex}");
+				return false;
 			}
 		}
 

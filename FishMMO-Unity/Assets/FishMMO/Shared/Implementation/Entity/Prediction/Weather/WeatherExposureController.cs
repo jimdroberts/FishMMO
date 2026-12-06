@@ -68,7 +68,7 @@ namespace FishMMO.Shared
 		public bool VerboseLogging;
 
 		/// <summary>Level per state, by template ID. The mutable half; the templates hold none.</summary>
-		private readonly Dictionary<int, float> levels = new Dictionary<int, float>();
+		private readonly Dictionary<int, float> levels = new Dictionary<int, float>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>Which states currently hold their buff, so it is applied and released once, not every tick.</summary>
 		private readonly HashSet<int> held = new HashSet<int>();
@@ -205,7 +205,8 @@ namespace FishMMO.Shared
 			}
 
 			uint weatherTick = WeatherExposureTick.Resolve(this, input.GetTick());
-			double tickDelta = base.TimeManager != null ? base.TimeManager.TickDelta : 1.0 / 30.0;
+			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
+			double tickDelta = timeManager is not null ? timeManager.TickDelta : 1.0 / 30.0;
 
 			// Sampled on a tick boundary derived from the WEATHER tick, so the server and the owner
 			// sample on exactly the same ticks and a replay repeats the same ones. A wall clock, or

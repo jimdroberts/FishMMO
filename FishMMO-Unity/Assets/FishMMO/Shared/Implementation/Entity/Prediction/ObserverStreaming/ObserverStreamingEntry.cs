@@ -31,7 +31,7 @@ namespace FishMMO.Shared
 	/// the bound on that exemption; see <see cref="ResolveEffectiveInterval"/>.
 	/// </para>
 	/// </remarks>
-	public sealed class ObserverStreamingEntry : IObserverSendFilter
+	public sealed class ObserverStreamingEntry : IObserverSendFilter, FishNet.Observing.IFramedObserverSendFilter
 	{
 		/// <summary>The character's network object.</summary>
 		public NetworkObject NetworkObject { get; }
@@ -224,10 +224,32 @@ namespace FishMMO.Shared
 		/// <param name="distance">Distance from a player viewer to this object.</param>
 		internal void NoteViewerDistance(float distance)
 		{
-			if (distance < NearestViewerDistance)
+			// Viewers ranked at once on the job workers offer distances to one entry together: a lock-free minimum.
+			float seen = System.Threading.Volatile.Read(ref pendingNearestViewerDistance);
+			while (distance < seen)
 			{
-				NearestViewerDistance = distance;
+				float was = System.Threading.Interlocked.CompareExchange(ref pendingNearestViewerDistance, distance, seen);
+				if (was == seen)
+				{
+					return;
+				}
+				seen = was;
 			}
+		}
+
+		/// <summary>
+		/// The nearest viewer distance offered so far in the pass under way. A pass may rank its viewers over several ticks
+		/// (ObserverStreamingPolicy.SpreadPass), so what readers see stays the last whole pass's answer until the pass ends
+		/// and publishes this (<see cref="PublishViewerMeasurement"/>): a reader never sees "nobody near" just because the
+		/// viewer standing beside it has not been ranked yet.
+		/// </summary>
+		private float pendingNearestViewerDistance = NoViewerDistance;
+
+		/// <summary>The pass that refreshed this entry has ranked every viewer: its nearest viewer distance becomes the answer.</summary>
+		internal void PublishViewerMeasurement()
+		{
+			NearestViewerDistance = pendingNearestViewerDistance;
+			HasViewerMeasurement = true;
 		}
 
 		/// <summary>
@@ -243,14 +265,15 @@ namespace FishMMO.Shared
 		/// </remarks>
 		internal void MarkNoViewer()
 		{
+			pendingNearestViewerDistance = NoViewerDistance;
 			NearestViewerDistance = NoViewerDistance;
 			HasViewerMeasurement = true;
-			intervalsByClientId.Clear();
+			ClearIntervals();
 			servedClientIds.Clear();
 		}
 
 		/// <summary>Number of viewers this entry is currently rate limited for.</summary>
-		public int LimitedObserverCount => intervalsByClientId.Count;
+		public int LimitedObserverCount => limitedCount;
 
 		/// <summary>Squared distance (5 cm) a character must move between passes to count as moving.</summary>
 		private const float MovedThresholdSqr = 0.05f * 0.05f;
@@ -294,6 +317,8 @@ namespace FishMMO.Shared
 		/// <summary>One observer's assigned interval and which policy assigned it.</summary>
 		private struct CapInterval
 		{
+			/// <summary>The observer's <see cref="NetworkConnection.ObserverSlotStamp"/> when assigned; 0 for none.</summary>
+			public uint Stamp;
 			public byte Interval;
 			public IntervalOrigin Origin;
 		}
@@ -301,7 +326,18 @@ namespace FishMMO.Shared
 		private readonly DistanceCondition distanceCondition;
 		private readonly ClassifiedDistanceCondition classifiedCondition;
 		private readonly NetworkTransformDistanceLod distanceLod;
-		private readonly Dictionary<int, CapInterval> intervalsByClientId = new Dictionary<int, CapInterval>(FishMMO.Core.KeyComparers.Int);
+
+		/// <summary>
+		/// Assigned intervals by the observer's slot in <see cref="intervalTable"/> (see <see cref="ObserverSlots"/>): every
+		/// update to every observer reads one, which a dictionary keyed by client id made a lookup each.
+		/// </summary>
+		private CapInterval[] intervalsBySlot = System.Array.Empty<CapInterval>();
+
+		/// <summary>The slot table <see cref="intervalsBySlot"/> is indexed by, or null.</summary>
+		private ObserverSlots.Table intervalTable;
+
+		/// <summary>Records in <see cref="intervalsBySlot"/> with a stamp: the observers limited.</summary>
+		private int limitedCount;
 
 		/// <summary>
 		/// Observers this entry has already sent to since they became observers. See
@@ -447,6 +483,7 @@ namespace FishMMO.Shared
 			InCombat = damageController != null && damageController.IsInCombat;
 			LongestAbilityRange = abilityController != null ? abilityController.LongestKnownAbilityRange : 0f;
 
+			long previousTargetObjectId = CurrentTargetObjectId;
 			CurrentTargetObjectId = 0;
 			if (targetController != null)
 			{
@@ -471,6 +508,12 @@ namespace FishMMO.Shared
 					}
 				}
 			}
+			// A new target wants its live resources at once (ObserverStreamingRegistry.ResourceWants).
+			if (CurrentTargetObjectId != 0 && CurrentTargetObjectId != previousTargetObjectId && IsPlayer && NetworkObject != null &&
+				CurrentTargetObjectId >= int.MinValue && CurrentTargetObjectId <= int.MaxValue)
+			{
+				ObserverStreamingRegistry.NoteResourceWant(NetworkObject.Owner, (int)CurrentTargetObjectId);
+			}
 
 			Vector3 previous = Position;
 			Vector3 previousForward = forward;
@@ -493,11 +536,10 @@ namespace FishMMO.Shared
 			MovedSinceLastPass = (Position - previous).sqrMagnitude > MovedThresholdSqr ||
 				Vector3.Dot(previousForward, forward) < TurnedThresholdDot;
 
-			/* Reset before the pass ranks anything, and mark the measurement valid here rather than
-			 * after ranking: a scene with no players in it produces no viewer loop at all, and that
-			 * is a measurement — "nobody is near" — not a missing one. */
-			NearestViewerDistance = NoViewerDistance;
-			HasViewerMeasurement = true;
+			/* Reset before the pass ranks anything. The pass publishes it when its last viewer is ranked
+			 * (PublishViewerMeasurement), even if no viewer measured this entry: that is a measurement —
+			 * "nobody is near" — not a missing one. */
+			pendingNearestViewerDistance = NoViewerDistance;
 
 			ForgetDepartedObservers();
 		}
@@ -570,7 +612,23 @@ namespace FishMMO.Shared
 		/// <summary>Forgets every per-observer interval; every observer is back at full rate.</summary>
 		public void ClearIntervals()
 		{
-			intervalsByClientId.Clear();
+			System.Array.Clear(intervalsBySlot, 0, intervalsBySlot.Length);
+			limitedCount = 0;
+		}
+
+		/// <summary>
+		/// Forgets the interval set for the holding of <paramref name="slot"/> stamped <paramref name="stamp"/>, if that is
+		/// still what the slot holds: that observer is back at full rate for this entry. A record since written for a later
+		/// holder of the slot is left alone.
+		/// </summary>
+		internal void ClearInterval(int slot, uint stamp)
+		{
+			CapInterval[] records = intervalsBySlot;
+			if (stamp != 0u && (uint)slot < (uint)records.Length && records[slot].Stamp == stamp)
+			{
+				records[slot] = default;
+				limitedCount--;
+			}
 		}
 
 		/// <summary>
@@ -586,32 +644,89 @@ namespace FishMMO.Shared
 		/// Sets the send interval for one observer and records which policy assigned it. An interval
 		/// of 1, or an origin of <see cref="IntervalOrigin.None"/>, removes the limit.
 		/// </summary>
+		/// <remarks>
+		/// The observer is given a slot in this entry's scene instance if it holds none there: the registry limits only
+		/// viewers ranked in the entry's own scene, whose characters stand in it.
+		/// </remarks>
 		public void SetInterval(NetworkConnection connection, byte interval, IntervalOrigin origin)
 		{
 			if (connection == null)
 			{
 				return;
 			}
-			if (interval <= 1 || origin == IntervalOrigin.None)
+			bool clear = interval <= 1 || origin == IntervalOrigin.None;
+			ObserverSlots.Table table = connection.ObserverSlotTable as ObserverSlots.Table;
+			if (table == null || table.Scene != SceneHandle || connection.ObserverSlot < 0)
 			{
-				intervalsByClientId.Remove(connection.ClientId);
+				if (clear)
+				{
+					// Holds no slot here, so holds no interval here.
+					return;
+				}
+				table = ObserverSlots.Assign(connection, SceneHandle);
 			}
-			else
+			if (!ReferenceEquals(table, intervalTable))
 			{
-				intervalsByClientId[connection.ClientId] = new CapInterval { Interval = interval, Origin = origin };
+				ClearIntervals();
+				intervalTable = table;
 			}
+			int slot = connection.ObserverSlot;
+			if (slot >= intervalsBySlot.Length)
+			{
+				System.Array.Resize(ref intervalsBySlot, table.Capacity > slot ? table.Capacity : slot + 1);
+			}
+
+			// A record stamped for anyone else is an earlier holder's, which this one replaces.
+			ref CapInterval record = ref intervalsBySlot[slot];
+			if (clear)
+			{
+				if (record.Stamp != 0u)
+				{
+					record = default;
+					limitedCount--;
+				}
+				return;
+			}
+			if (record.Stamp == 0u)
+			{
+				limitedCount++;
+			}
+			record = new CapInterval { Stamp = connection.ObserverSlotStamp, Interval = interval, Origin = origin };
+		}
+
+		/// <summary>
+		/// This entry's assigned interval for <paramref name="connection"/>, when it has one.
+		/// </summary>
+		/// <remarks>Read on the job workers during the frame fan-out, while the main thread waits: reads only.</remarks>
+		private bool TryGetCap(NetworkConnection connection, out CapInterval assigned)
+		{
+			if (connection != null && intervalTable != null && ReferenceEquals(connection.ObserverSlotTable, intervalTable))
+			{
+				int slot = connection.ObserverSlot;
+				CapInterval[] records = intervalsBySlot;
+				if ((uint)slot < (uint)records.Length)
+				{
+					assigned = records[slot];
+					if (assigned.Stamp != 0u && assigned.Stamp == connection.ObserverSlotStamp)
+					{
+						return true;
+					}
+				}
+			}
+			assigned = default;
+			return false;
 		}
 
 		/// <summary>Send interval assigned to an observer by the viewer cap; 1 when unlimited.</summary>
 		public byte GetInterval(NetworkConnection connection)
 		{
-			return connection != null && intervalsByClientId.TryGetValue(connection.ClientId, out CapInterval assigned) ? assigned.Interval : (byte)1;
+			return TryGetCap(connection, out CapInterval assigned) ? assigned.Interval : (byte)1;
 		}
 
 		/// <summary>Which policy assigned this observer's interval; <see cref="IntervalOrigin.None"/> when none did.</summary>
 		public IntervalOrigin GetIntervalOrigin(NetworkConnection connection)
 		{
-			return connection != null && intervalsByClientId.TryGetValue(connection.ClientId, out CapInterval assigned) ? assigned.Origin : IntervalOrigin.None;
+			return TryGetCap(connection, out CapInterval assigned) ? assigned.Origin : IntervalOrigin.None;
 		}
 
 		/// <summary>
@@ -620,11 +735,21 @@ namespace FishMMO.Shared
 		/// </summary>
 		public byte GetEffectiveInterval(NetworkConnection connection)
 		{
-			return ResolveEffectiveInterval(
-				GetInterval(connection),
-				GetIntervalOrigin(connection),
-				distanceLod != null ? distanceLod.GetInterval(connection) : (byte)1,
-				distanceLod != null && distanceLod.IsEngaged(connection));
+			// One lookup per table: every update to every observer comes through here.
+			byte capInterval = 1;
+			IntervalOrigin capOrigin = IntervalOrigin.None;
+			if (TryGetCap(connection, out CapInterval assigned))
+			{
+				capInterval = assigned.Interval;
+				capOrigin = assigned.Origin;
+			}
+			byte lodInterval = 1;
+			bool engaged = false;
+			if (distanceLod != null)
+			{
+				distanceLod.GetBanding(connection, out lodInterval, out engaged);
+			}
+			return ResolveEffectiveInterval(capInterval, capOrigin, lodInterval, engaged);
 		}
 
 		/// <summary>
@@ -679,6 +804,26 @@ namespace FishMMO.Shared
 					: (byte)1;
 			}
 			return capInterval > lodInterval ? capInterval : lodInterval;
+		}
+
+		/// <summary>
+		/// <see cref="ShouldSend"/> for a NetworkTransform frame update, decided on a job worker: the caller tracks the
+		/// first send per connection and passes the tick the update was queued on. Reads only the cap and distance
+		/// intervals, which are written in the post tick, never while frames are written.
+		/// </summary>
+		public bool ShouldSendFramed(NetworkObject networkObject, NetworkConnection connection, bool firstSend, uint tick)
+		{
+			if (connection == null)
+			{
+				return true;
+			}
+			return ObserverStreamingPolicy.ShouldSendToObserver(
+				Channel.Unreliable,
+				connection == networkObject.Owner,
+				firstSend,
+				GetEffectiveInterval(connection),
+				tick,
+				connection.ClientId);
 		}
 
 		/// <inheritdoc/>

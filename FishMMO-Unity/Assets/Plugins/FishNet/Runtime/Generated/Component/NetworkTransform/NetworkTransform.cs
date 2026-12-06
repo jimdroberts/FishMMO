@@ -2530,12 +2530,21 @@ namespace FishNet.Component.Transforming
             // The object's first NetworkTransform is sent as a header bit instead of its component index.
             if (_frameComponent < 0)
                 _frameComponent = NetworkTransformFrames.FirstTransformOf(nob) == this ? NetworkTransformFrames.FirstTransform : ComponentIndex;
-            HashSet<NetworkConnection> excluded = GetUnreliableObserversRpcExclusions();
+            FishNet.Observing.IObserverSendFilter filter = BeginUnreliableObserversSend(out NetworkConnection skipOwner);
             NetworkTransformFrames.CountUpdate(payload);
+            // FISHMMO EDIT: queued once; each observer gets it at the flush, from the job workers (NetworkTransformFrames.FanOut).
+            if (NetworkTransformFrames.FanOutOnWorkers && (filter == null || filter is FishNet.Observing.IFramedObserverSendFilter))
+            {
+                NetworkTransformFrames.Queue(nob, filter as FishNet.Observing.IFramedObserverSendFilter, skipOwner, (byte)_frameComponent, payload,
+                    _timeManager != null ? _timeManager.LocalTick : 0u);
+                return true;
+            }
             int offset = -1;
             foreach (NetworkConnection conn in nob.Observers)
             {
-                if (excluded.Contains(conn))
+                if (skipOwner != null && skipOwner.Equals(conn))
+                    continue;
+                if (filter != null && !filter.ShouldSend(nob, conn, Channel.Unreliable))
                     continue;
                 if (offset < 0)
                     offset = NetworkTransformFrames.AddPayload(payload);

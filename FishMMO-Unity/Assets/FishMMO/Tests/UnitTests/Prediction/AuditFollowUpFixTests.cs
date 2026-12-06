@@ -142,7 +142,7 @@ namespace FishMMO.UnitTests
 
 			// The incapacitation test must not sit inside an IsServerStarted branch.
 			Match gate = Regex.Match(source,
-				@"if \(CharacterIncapacitation\.IsIncapacitated\(character\) \|\|\s*IsHealthDepleted\(character\)\)");
+				@"if \(CharacterIncapacitation\.IsIncapacitated\(character\) \|\|\s*IsHealthDepleted\(character(,\s*ref \w+)*\)\)");
 			LogAssert.IsTrue(gate.Success,
 				"The owner must evaluate crowd control and death itself. Those come from the predicted " +
 				"buff simulation and from reconciled resource state, so both peers reach the same answer " +
@@ -201,7 +201,7 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(Regex.IsMatch(source, @"engagedWith\s*=\s*\(?observed\.InCombat"),
 				"Gated on the observed character being in combat, so a stale contributor entry cannot " +
 				"pin something the fight has long since left.");
-			LogAssert.IsTrue(source.Contains("HasRecentBlow(viewer.NetworkObject.Owner.ClientId, observed.NetworkObject.ObjectId)"),
+			LogAssert.IsTrue(source.Contains("HasRecentBlow(ranking.Pairs, objectId)"),
 				"A blow pins too, whoever struck: loot credit is earned only by players, so a monster striking a player " +
 				"was no fight to the contributor test. The blow memory bounds it instead of the combat flag.");
 		}
