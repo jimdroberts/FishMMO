@@ -173,7 +173,7 @@ namespace FishMMO.UnitTests
 			string stripper = ProjectFiles.ReadAllText(Scripts + "Shared/Implementation/Tools/Extensions/Unity/Editor/ClientTerrainLayerStripper.cs");
 			Assert.That(stripper, Does.Contain("KeepAlphamapsReason(stored, original.alphamapResolution, original.alphamapLayers"));
 			Assert.That(stripper, Does.Contain("TerrainIndexMap.Same(stored.Map, TerrainTileLayerMap.Bake(original.GetAlphamaps(0, 0, original.alphamapResolution, original.alphamapResolution), sceneLayers))"));
-			Assert.That(stripper, Does.Contain("ClientCopy(original, layers, keepAlphamaps: keep)"));
+			Assert.That(stripper, Does.Contain("ClientCopy(original, layers, keepAlphamaps: keep"));
 			Assert.That(stripper, Does.Contain("RemapBakes(holders, copies, refused)"));
 			Assert.That(stripper, Does.Contain("tile.Index = new TerrainDetailBake.IndexMap()"), "a refused map is not shipped: a player would trust it");
 			Assert.That(stripper, Does.Contain("Debug.LogWarning"), "a tile that keeps its alphamaps says why");

@@ -12,6 +12,9 @@ namespace FishMMO.Core
 		private readonly List<GameSystem> systems = new List<GameSystem>();
 		private bool sorted = true;
 
+		// Each stage's systems in run order, built on first use after the system list changes. Few stages: searched in order.
+		private readonly List<(int Stage, GameSystem[] Systems)> stageRuns = new List<(int Stage, GameSystem[] Systems)>();
+
 		/// <summary>Creates a scheduler for <paramref name="world"/>.</summary>
 		public SystemScheduler(World world)
 		{
@@ -47,11 +50,29 @@ namespace FishMMO.Core
 			}
 			systems.Add(system);
 			sorted = false;
+			stageRuns.Clear();
 			system.OnAdded(World);
 		}
 
 		/// <summary>Removes a system.</summary>
-		public bool Remove(GameSystem system) => systems.Remove(system);
+		public bool Remove(GameSystem system)
+		{
+			if (!systems.Remove(system))
+			{
+				return false;
+			}
+			stageRuns.Clear();
+			return true;
+		}
+
+		/// <summary>
+		/// The systems <see cref="RunStage"/> runs for <paramref name="stage"/>, in order: those whose
+		/// <see cref="GameSystem.Stage"/> or <see cref="GameSystem.SecondStage"/> it is, by <see cref="GameSystem.Order"/>,
+		/// then stage, then the order they were added in.
+		/// </summary>
+		/// <param name="stage">A stage number other than 0.</param>
+		/// <returns>The stage's systems; empty when none run there.</returns>
+		public IReadOnlyList<GameSystem> SystemsAtStage(int stage) => StageRun(stage);
 
 		/// <summary>The first system of type <typeparamref name="T"/>, or null.</summary>
 		public T Get<T>() where T : GameSystem
@@ -98,8 +119,8 @@ namespace FishMMO.Core
 		}
 
 		/// <summary>
-		/// Runs every system of <paramref name="stage"/> (<see cref="GameSystem.Stage"/>) in order, then applies their queued
-		/// structural changes. Events raised stay until the tick's end clears them.
+		/// Runs every system of <paramref name="stage"/> (<see cref="GameSystem.Stage"/>, or <see cref="GameSystem.SecondStage"/>)
+		/// in order, then applies their queued structural changes. Events raised stay until the tick's end clears them.
 		/// </summary>
 		/// <param name="stage">A stage number other than 0.</param>
 		/// <param name="tick">The tick it runs in.</param>
@@ -116,20 +137,19 @@ namespace FishMMO.Core
 			bool wasTicking = world.IsTicking;
 			world.IsTicking = true;
 			int ran = 0;
+			// The systems see which stage this is (a system may run at two).
+			TickContext context = tick.AtStage(stage);
 			try
 			{
-				for (int i = 0; i < systems.Count; i++)
+				GameSystem[] run = StageRun(stage);
+				for (int i = 0; i < run.Length; i++)
 				{
-					GameSystem system = systems[i];
-					if (system.Stage != stage)
-					{
-						continue;
-					}
+					GameSystem system = run[i];
 					ran++;
 					profiler?.Begin(system);
 					try
 					{
-						system.Update(world, tick);
+						system.Update(world, context);
 					}
 					finally
 					{
@@ -173,6 +193,42 @@ namespace FishMMO.Core
 				}
 				world.Commands.Playback();
 			}
+		}
+
+		private GameSystem[] StageRun(int stage)
+		{
+			EnsureSorted();
+			for (int i = 0; i < stageRuns.Count; i++)
+			{
+				if (stageRuns[i].Stage == stage)
+				{
+					return stageRuns[i].Systems;
+				}
+			}
+			// Built once per stage after the system list changes; the sorted list already orders each stage's own systems,
+			// and a system here for its second stage takes its place by Order.
+			var found = new List<(GameSystem System, int At)>();
+			for (int k = 0; k < systems.Count; k++)
+			{
+				if (systems[k].RunsAtStage(stage))
+				{
+					found.Add((systems[k], k));
+				}
+			}
+			found.Sort((a, b) =>
+			{
+				int cmp = a.System.Order.CompareTo(b.System.Order);
+				if (cmp != 0) return cmp;
+				cmp = a.System.Stage.CompareTo(b.System.Stage);
+				return cmp != 0 ? cmp : a.At.CompareTo(b.At);
+			});
+			var run = new GameSystem[found.Count];
+			for (int k = 0; k < run.Length; k++)
+			{
+				run[k] = found[k].System;
+			}
+			stageRuns.Add((stage, run));
+			return run;
 		}
 
 		private void EnsureSorted()

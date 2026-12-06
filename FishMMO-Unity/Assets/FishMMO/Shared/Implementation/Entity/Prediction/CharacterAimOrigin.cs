@@ -90,12 +90,23 @@ namespace FishMMO.Shared
 					: Vector3.zero;
 			}
 
+			return ResolveLive(motor);
+		}
+
+		/// <summary>
+		/// <see cref="Resolve(KinematicCharacterMotor, Transform)"/> for a motor the caller holds alive (a character's own motor
+		/// during its replicate): no destroyed-object checks, which are engine calls, per character per tick.
+		/// </summary>
+		/// <param name="motor">The character's motor; not null, not destroyed.</param>
+		/// <returns>The aim origin in world space.</returns>
+		public static Vector3 ResolveLive(KinematicCharacterMotor motor)
+		{
 			/* TransientPosition rather than transform.position: the KCC writes the simulated
 			 * position here first and only flushes it to the transform afterwards, so during a
 			 * replicate the transform can still hold the previous tick's value. Reading the
 			 * transform would make the origin lag the simulation by a tick on the owner while
 			 * matching it on the server. */
-			return motor.TransientPosition + motor.CharacterUp * EyeHeight(motor);
+			return motor.TransientPosition + motor.CharacterUp * LiveEyeHeight(motor);
 		}
 
 		/// <summary>
@@ -105,7 +116,17 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static float EyeHeight(KinematicCharacterMotor motor)
 		{
-			float height = motor != null && motor.Capsule != null ? motor.Capsule.height : FallbackEyeHeight;
+			return motor != null ? LiveEyeHeight(motor) : Mathf.Max(0f, FallbackEyeHeight - EyeInsetFromTop);
+		}
+
+		/// <summary>
+		/// <see cref="EyeHeight"/> for a live motor. The capsule's height as the motor sizes it (<c>ColliderHeight</c>, the
+		/// value it writes to the collider) rather than read back from the collider, an engine call; the two agree whenever
+		/// no motor step is in progress, which is whenever the eye is asked for.
+		/// </summary>
+		private static float LiveEyeHeight(KinematicCharacterMotor motor)
+		{
+			float height = motor.Capsule is not null ? motor.ColliderHeight : FallbackEyeHeight;
 			return Mathf.Max(0f, height - EyeInsetFromTop);
 		}
 	}

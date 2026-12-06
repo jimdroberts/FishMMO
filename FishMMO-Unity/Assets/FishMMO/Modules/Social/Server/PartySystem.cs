@@ -1283,7 +1283,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return 0;
 			}
 
-			SortedDictionary<int, Buff> source = buffController.Buffs;
+			SortedDictionary<int, Buff> source = BuffController.ReadBuffs(buffController);
 			if (source == null || source.Count < 1)
 			{
 				return 0;
@@ -1355,7 +1355,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private static List<Buff> OrderedBuffs(IBuffController controller, SortedDictionary<int, Buff> source)
 		{
-			if (controller is BuffController concrete && ReferenceEquals(concrete.Buffs, source))
+			if (controller is BuffController concrete && ReferenceEquals(BuffController.ReadBuffs(concrete), source))
 			{
 				concrete.GetBuffsInOrder(out List<int> _, out List<Buff> values);
 				return values;

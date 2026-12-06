@@ -30,9 +30,15 @@ namespace FishMMO.Shared
 	/// <para>
 	/// See <see cref="BuffVolume"/> for why this is a position test and not a trigger.
 	/// </para>
+	/// <para>
+	/// <b>Sleep.</b> In a scene with no volume, holding no volume buff, a step does nothing at all; on the server's batched
+	/// player step the controller then sleeps (<see cref="PlayerStateWake"/>) and is not called until a volume registers in any
+	/// scene (<see cref="BuffVolumeRegistry.Add"/> wakes every sleeper) or the character is reset. It sleeps on nothing else:
+	/// with a volume in its scene every step tests the position.
+	/// </para>
 	/// </remarks>
 	[DisallowMultipleComponent]
-	public class BuffVolumeController : CharacterPart, IPredictableController
+	public class BuffVolumeController : CharacterPart, IPredictableController, IPlayerStateStaged
 	{
 		/// <summary>
 		/// After movement (KCCPlayer, 80) so the position tested is this tick's, after weather
@@ -80,6 +86,8 @@ namespace FishMMO.Shared
 			IReadOnlyList<BuffVolume> volumes = BuffVolumeRegistry.InScene(scene);
 			if (volumes.Count == 0 && applied.Count == 0)
 			{
+				// Nothing to test and nothing to take off: every step until a volume registers is this same return.
+				Sleep();
 				return;
 			}
 
@@ -132,7 +140,8 @@ namespace FishMMO.Shared
 			reconcileDropped.Clear();
 			foreach (KeyValuePair<int, BuffVolume> entry in applied)
 			{
-				if (buffs.Buffs == null || !buffs.Buffs.ContainsKey(entry.Key))
+				// A read that does not hand the dictionary out, which would count as a change to the buffs every tick.
+				if (!BuffController.Holds(buffs, entry.Key))
 				{
 					reconcileDropped.Add(entry.Key);
 				}
@@ -204,10 +213,88 @@ namespace FishMMO.Shared
 			 * out. */
 		}
 
+		/// <summary>This controller's sleep handle on the batched player step.</summary>
+		private PlayerStateWake stageWake;
+
+		/// <summary>True while this controller is in <see cref="sleepers"/>.</summary>
+		private bool listedAsSleeper;
+
+		/// <summary>
+		/// Every controller that slept with no volume in its scene, woken all at once when a volume registers. Main thread.
+		/// </summary>
+		private static readonly List<BuffVolumeController> sleepers = new List<BuffVolumeController>();
+
+		/// <inheritdoc />
+		public bool HandOffToStage(uint tick, bool created) => false;
+
+		/// <inheritdoc />
+		public void BindWake(PlayerStateWake wake)
+		{
+			stageWake = wake;
+		}
+
+		/// <summary>True while the controller is listed to be woken by the next volume (for tests).</summary>
+		internal bool IsListedAsSleeper => listedAsSleeper;
+
+		/// <summary>
+		/// Sleeps until woken (only a batched step skips a sleeping controller): a step in a scene with no volume and no
+		/// volume buff held has nothing to do, and only a volume registering changes that.
+		/// </summary>
+		private void Sleep()
+		{
+			if (stageWake is null)
+			{
+				return;
+			}
+			stageWake.SleepUntil(PlayerStateWake.NoDueTick);
+			if (!listedAsSleeper)
+			{
+				listedAsSleeper = true;
+				sleepers.Add(this);
+			}
+		}
+
+		/// <summary>Calls this controller on the next batched step.</summary>
+		private void Wake()
+		{
+			stageWake?.Wake();
+		}
+
+		/// <summary>
+		/// Wakes every sleeping controller: a volume has registered, and a character may now stand in it. Called by
+		/// <see cref="BuffVolumeRegistry.Add"/>.
+		/// </summary>
+		internal static void WakeSleepers()
+		{
+			for (int i = 0; i < sleepers.Count; i++)
+			{
+				BuffVolumeController sleeper = sleepers[i];
+				if (sleeper is not null)
+				{
+					sleeper.listedAsSleeper = false;
+					sleeper.Wake();
+				}
+			}
+			sleepers.Clear();
+		}
+
+		/// <inheritdoc />
+		public override void OnDestroying()
+		{
+			if (listedAsSleeper)
+			{
+				sleepers.Remove(this);
+				listedAsSleeper = false;
+			}
+			base.OnDestroying();
+		}
+
 		/// <inheritdoc />
 		public override void ResetState(bool asServer)
 		{
 			base.ResetState(asServer);
+			// A pooled object comes back as somebody else, perhaps in a scene with volumes: it steps until it proves otherwise.
+			Wake();
 			// Pooled objects are reused for a different character: nothing of the last one's regions
 			// may survive into the next.
 			applied.Clear();

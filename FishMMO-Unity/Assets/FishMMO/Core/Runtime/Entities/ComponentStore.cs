@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace FishMMO.Core
@@ -62,6 +63,12 @@ namespace FishMMO.Core
 	/// but its arrays are shared, so it should be changed through <see cref="Get"/>'s reference, never copied
 	/// out, changed and set back.
 	/// </para>
+	/// <para>
+	/// <b>Native jobs.</b> A store of plain data (<see cref="IsBlittable"/>) can be handed to an engine-side native job
+	/// without copying: <see cref="Arrays"/> gives the backing arrays for the adapter to pin. The rules are in
+	/// <see cref="StoreArrays{T}"/>; in short, nothing may add or remove a component of this type while a job holds the
+	/// arrays, which <see cref="StructureVersion"/> lets the adapter check.
+	/// </para>
 	/// </remarks>
 	public sealed class ComponentStore<T> : IComponentStore where T : struct
 	{
@@ -69,6 +76,13 @@ namespace FishMMO.Core
 		private Entity[] entities = new Entity[16];
 		private T[] data = new T[16];
 		private int count;
+		private int structureVersion;
+
+		/// <summary>
+		/// True when <typeparamref name="T"/> holds no references, so its dense array is plain memory a native job may read
+		/// and write through a pinned address (<see cref="Arrays"/>).
+		/// </summary>
+		public static readonly bool IsBlittable = !RuntimeHelpers.IsReferenceOrContainsReferences<T>();
 
 		/// <summary>
 		/// Told when a component leaves the store: removed, or its entity destroyed. For components that own
@@ -87,6 +101,21 @@ namespace FishMMO.Core
 
 		/// <summary>The entities that have one, packed, in the same order as <see cref="Components"/>.</summary>
 		public ReadOnlySpan<Entity> Entities => new ReadOnlySpan<Entity>(entities, 0, count);
+
+		/// <summary>
+		/// Rises with every structural change: a component added for an entity that had none, one removed, or the backing
+		/// arrays replaced as they grow. Replacing a value (<see cref="Set"/> on an entity that has one) or writing through
+		/// <see cref="Get"/> or <see cref="At"/> leaves it alone. Positions, <see cref="Count"/> and <see cref="Arrays"/> stay
+		/// valid for as long as it does not change.
+		/// </summary>
+		public int StructureVersion => structureVersion;
+
+		/// <summary>
+		/// The backing arrays as they are now, for an engine adapter that pins them to hand the store to a native job. Valid
+		/// until <see cref="StructureVersion"/> changes; see <see cref="StoreArrays{T}"/> for the rules. Systems in Core
+		/// use <see cref="Components"/> and <see cref="Entities"/> instead.
+		/// </summary>
+		public StoreArrays<T> Arrays => new StoreArrays<T>(data, entities, sparse, count, structureVersion);
 
 		/// <inheritdoc />
 		public Entity EntityAt(int index) => entities[index];
@@ -127,6 +156,7 @@ namespace FishMMO.Core
 				data[index] = value;
 				return;
 			}
+			structureVersion++;
 			if (entity.Index >= sparse.Length)
 			{
 				Array.Resize(ref sparse, Math.Max(sparse.Length * 2, entity.Index + 1));
@@ -151,6 +181,7 @@ namespace FishMMO.Core
 				return false;
 			}
 			Removed?.Invoke(entity, data[index]);
+			structureVersion++;
 			int last = count - 1;
 			if (index != last)
 			{

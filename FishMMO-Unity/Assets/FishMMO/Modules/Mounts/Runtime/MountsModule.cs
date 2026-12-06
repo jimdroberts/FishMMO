@@ -83,7 +83,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			SortedDictionary<int, Buff> buffs = owner.Buffs;
+			SortedDictionary<int, Buff> buffs = BuffController.ReadBuffs(owner);
 			TellRider(owner.Character,
 				MountRules.GroundSpeedMultiplier(MountRules.ActiveMount(buffs, true, mount.ID, null)),
 				MountRules.GroundSpeedMultiplier(MountRules.ActiveMount(buffs)));
@@ -97,7 +97,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			SortedDictionary<int, Buff> buffs = owner.Buffs;
+			SortedDictionary<int, Buff> buffs = BuffController.ReadBuffs(owner);
 			TellRider(owner.Character,
 				MountRules.GroundSpeedMultiplier(MountRules.ActiveMount(buffs, false, 0, mount)),
 				MountRules.GroundSpeedMultiplier(MountRules.ActiveMount(buffs)));

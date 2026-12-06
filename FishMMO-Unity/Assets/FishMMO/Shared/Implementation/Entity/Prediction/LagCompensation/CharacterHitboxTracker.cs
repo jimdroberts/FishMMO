@@ -1,7 +1,8 @@
 using System;
-using System.Threading;
+using FishMMO.Core;
 using FishMMO.Shared.Core;
 using FishMMO.Shared.Weather;
+using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
 using UnityEngine;
@@ -30,18 +31,31 @@ namespace FishMMO.Shared
 	/// player one ground probe (an observer probes the same ground). Nothing is recorded while per-bone hits are off.
 	/// </para>
 	/// <para>
-	/// <b>Off the main thread.</b> The server's recording pass prepares each tracker on the main thread
-	/// (<see cref="Prepare"/>: the footing flags, and a player's ground probe as a <c>RaycastCommand</c>), then
-	/// <see cref="HitPoseBatch"/> casts every probe at once on the job workers and steps the twins in a parallel job, each
-	/// step working out the smoothed velocity from the position the main thread read.
+	/// <b>Off the main thread.</b> The twin and the ring are a row of <see cref="HitPoseRows"/> (plain data in native
+	/// arrays, one slot per tracker). The server's recording pass prepares each tracker on the main thread
+	/// (<see cref="Prepare"/>: the footing, death and riding flags as one step input, and a player's ground probe as a
+	/// <c>RaycastCommand</c>), then <see cref="HitPoseBatch"/> casts every probe at once and steps every row in one
+	/// Burst-compiled parallel job, which works out the smoothed velocity from the position the main thread read.
 	/// Every way in that reads or changes the twin or the ring first completes that job
 	/// (<see cref="HitPoseBatch.Complete"/>), so nothing ever sees a half-stepped pose.
+	/// </para>
+	/// <para>
+	/// <b>Main-thread glue, kept to reads that can change.</b> What cannot change while the tracker is bound is settled at
+	/// <see cref="Bind"/> (the set's usability, the movement and mount parts, the ground mask); the physics scene comes from
+	/// the history, which reads it again only when the character's scene changes. Each tick reads only the flags that can
+	/// change any tick: footing, death and riding.
 	/// </para>
 	/// </remarks>
 	public sealed class CharacterHitboxTracker
 	{
-		private readonly HitPoseModel model = new HitPoseModel();
+		/// <summary>The ring, as a view of this tracker's row.</summary>
 		private readonly HitPoseHistory poses = new HitPoseHistory();
+
+		/// <summary>This tracker's row in <see cref="HitPoseRows"/>, or -1 while it holds none.</summary>
+		private int slot = -1;
+
+		/// <summary>True while bound to a usable set with a row: what lets a tick be stepped at all.</summary>
+		private bool ready;
 
 		private HitboxTrackSet set;
 		private Transform root;
@@ -52,13 +66,13 @@ namespace FishMMO.Shared
 
 		private ICharacter character;
 		private KCCController movement;
+		/// <summary>True when <see cref="movement"/> was found at bind (it lives and dies with the character's GameObject).</summary>
+		private bool hasMovement;
 		private ICharacterMount mount;
 		private bool isPlayer;
 		private int groundMask;
 
-		private Vector3 lastPosition;
-		private bool hasLastPosition;
-		private Vector3 velocity;
+		/// <summary>An NPC's footing in water, as an observer's body reads it (<see cref="ObservedMotion.Swimming"/>): it has hysteresis.</summary>
 		private bool seenSwimming;
 
 		/// <summary>The baked set this character wears.</summary>
@@ -74,29 +88,22 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>The twin, for tests.</summary>
-		internal HitPoseModel Model
+		/// <summary>This tracker's row in <see cref="HitPoseRows"/>, or -1: for tests.</summary>
+		internal int Slot => slot;
+
+		/// <summary>The twin's key after its last step (unknown before any), for tests.</summary>
+		internal HitPoseKey LatestKey
 		{
 			get
 			{
 				HitPoseBatch.Complete();
-				return model;
+				return slot >= 0 ? HitPoseRows.Twins[slot].Key : HitPoseKey.Unknown;
 			}
 		}
 
-		/// <summary>The step prepared on the main thread for <see cref="HitPoseBatch"/>: what <see cref="FinishPending"/> reads.</summary>
-		private CharacterMotion pendingMotion;
-		private bool pendingDead;
-		private bool pendingRiding;
-		private uint pendingTick;
-		private float pendingDelta;
-		private Vector3 pendingPosition;
-		/// <summary>The prepared step's ground probe in the batch, or -1 when its footing is already known.</summary>
-		private int pendingRay = -1;
-
 		/// <summary>
 		/// Binds to a set and a model pose (relative to <paramref name="meshRoot"/>, or to <paramref name="root"/> when that
-		/// is null) and sizes the ring.
+		/// is null), rents its row when it holds none, and sizes the ring.
 		/// </summary>
 		public void Bind(HitboxTrackSet trackSet, Transform root, Transform meshRoot, Vector3 position, Quaternion rotation, float scale,
 			ICharacter owner, int capacity)
@@ -111,6 +118,7 @@ namespace FishMMO.Shared
 			character = owner;
 			isPlayer = owner is IPlayerCharacter;
 			movement = root != null ? root.GetComponent<KCCController>() : null;
+			hasMovement = movement != null;
 			mount = null;
 			if (owner != null && owner.TryGet(out ICharacterMount found))
 			{
@@ -123,19 +131,45 @@ namespace FishMMO.Shared
 			{
 				groundMask &= ~(1 << playerLayer);
 			}
-			model.Configure(set);
+			if (slot < 0)
+			{
+				slot = HitPoseRows.Rent();
+				poses.Attach(slot);
+			}
+			bool configured = HitPoseRows.Configure(slot, set);
 			poses.Allocate(capacity);
+			ready = set != null && configured;
 			Reset();
+		}
+
+		/// <summary>True while the tracker holds a row (bound and not released since): only then is anything stepped or recorded.</summary>
+		public bool HoldsRow => slot >= 0;
+
+		/// <summary>
+		/// Gives the row back (the character stopped): nothing is stepped, recorded or resolved until it binds again. A
+		/// pooled character binds again when its server starts.
+		/// </summary>
+		public void Release()
+		{
+			HitPoseBatch.Complete();
+			ready = false;
+			if (slot >= 0)
+			{
+				poses.Detach();
+				HitPoseRows.Release(slot);
+				slot = -1;
+			}
+			seenSwimming = false;
 		}
 
 		/// <summary>Forgets the motion and the poses: a character seen again after a gap starts as a fresh body does.</summary>
 		public void Reset()
 		{
 			HitPoseBatch.Complete();
-			model.Reset();
-			poses.Clear();
-			hasLastPosition = false;
-			velocity = Vector3.zero;
+			if (slot >= 0)
+			{
+				HitPoseRows.Reset(slot);
+			}
 			seenSwimming = false;
 		}
 
@@ -143,133 +177,110 @@ namespace FishMMO.Shared
 		public void Act(HitPoseAction action)
 		{
 			HitPoseBatch.Complete();
-			model.Act(action);
+			if (slot >= 0)
+			{
+				HitPoseRows.Act(slot, action);
+			}
 		}
 
-		/// <summary>Steps the twin one tick from where the character now stands and records the pose on <paramref name="tick"/>.</summary>
+		/// <summary>
+		/// Steps the twin one tick from where the character now stands and records the pose on <paramref name="tick"/>, here
+		/// and now (batching off, and tests): the same step the batch runs, on the main thread.
+		/// </summary>
 		public void Record(uint tick, Vector3 position, float tickDelta)
 		{
 			HitPoseBatch.Complete();
-			if (!TryBeginStep(tick, position, tickDelta, out bool probe, out PhysicsScene physics, out Vector3 from, out float distance))
+			if (!ready || tickDelta <= 0f)
 			{
 				return;
 			}
+			byte flags = ReadFlags(position, out bool probe);
 			if (probe)
 			{
 				KinematicCharacterController.KinematicCharacterMotor.StatOther++;
-				pendingMotion.Grounded = physics.Raycast(from, Vector3.down, distance, groundMask, QueryTriggerInteraction.Ignore);
+				PhysicsScene physics = root.gameObject.scene.GetPhysicsScene();
+				if (physics.Raycast(position + Vector3.up * ObservedMotion.GroundProbeHeight, Vector3.down,
+					ObservedMotion.GroundProbeHeight + ObservedMotion.GroundTolerance, groundMask, QueryTriggerInteraction.Ignore))
+				{
+					flags |= HitPoseStepInput.Grounded;
+				}
 			}
-			StepPending();
+			HitPoseRates rates = HitPoseRates.For(tickDelta);
+			HitPoseTwinRules.StepRow(HitPoseRows.Twins, HitPoseRows.Lanes, HitPoseRows.Rings, HitPoseRows.RingTicks, HitPoseRows.RingKeys,
+				HitPoseRows.RingStride, slot, position, (flags & HitPoseStepInput.Grounded) != 0, (flags & HitPoseStepInput.Swimming) != 0,
+				(flags & HitPoseStepInput.Climbing) != 0, (flags & HitPoseStepInput.Dead) != 0, (flags & HitPoseStepInput.Riding) != 0,
+				tick, in rates);
 		}
 
 		/// <summary>
-		/// The main thread's half of <see cref="Record"/> for <see cref="HitPoseBatch"/>: everything that reads the character
-		/// or the scene, with a player's ground probe queued as a command instead of cast. False when there is nothing to step.
+		/// The main thread's half of <see cref="Record"/> for <see cref="HitPoseBatch"/>: the flags that can change this tick,
+		/// as one step input, with a player's ground probe queued as a command instead of cast. The tick and its length are
+		/// the pass's (<see cref="HitPoseBatch.Begin"/>). False when there is nothing to step.
 		/// </summary>
-		internal bool Prepare(uint tick, Vector3 position, float tickDelta)
+		/// <param name="position">Where the character stands after this tick's movement.</param>
+		/// <param name="physics">The physics scene of the character's scene (the history keeps it per scene).</param>
+		internal bool Prepare(Vector3 position, in PhysicsScene physics)
 		{
-			if (!TryBeginStep(tick, position, tickDelta, out bool probe, out PhysicsScene physics, out Vector3 from, out float distance))
+			if (!ready || !HitPoseBatch.IsOpen)
 			{
 				return false;
 			}
-			pendingRay = -1;
+			var input = new HitPoseStepInput { Slot = slot, Position = position, Probe = -1 };
+			input.Flags = ReadFlags(position, out bool probe);
 			if (probe)
 			{
 				KinematicCharacterController.KinematicCharacterMotor.StatOther++;
-				pendingRay = HitPoseBatch.AddProbe(new RaycastCommand(physics, from, Vector3.down,
-					new QueryParameters(groundMask, false, QueryTriggerInteraction.Ignore, Physics.queriesHitBackfaces), distance));
+				input.Probe = HitPoseBatch.AddProbe(physics, position + Vector3.up * ObservedMotion.GroundProbeHeight,
+					ObservedMotion.GroundProbeHeight + ObservedMotion.GroundTolerance, groundMask);
 			}
-			HitPoseBatch.Add(this);
+			HitPoseBatch.Add(in input);
 			return true;
-		}
-
-		/// <summary>The worker's half: the probe's answer, then the twin's step and the ring. Plain data only.</summary>
-		internal void FinishPending(NativeArray<RaycastHit> probes)
-		{
-			if (pendingRay >= 0)
-			{
-				pendingMotion.Grounded = probes[pendingRay].colliderEntityId != EntityId.None;
-				pendingRay = -1;
-			}
-			StepPending();
 		}
 
 		/// <summary>
-		/// Everything before the twin's step that reads the character or the scene: the gates, the flags, and the footing, or the ground
-		/// probe that settles it (<paramref name="probe"/>: from <paramref name="from"/> straight down for <paramref name="distance"/>).
+		/// The flags of this tick's step: footing as an observer's body reads it, death and riding; <paramref name="probe"/> is
+		/// true when a player's ground probe still has to settle <see cref="HitPoseStepInput.Grounded"/>.
 		/// </summary>
-		private bool TryBeginStep(uint tick, Vector3 position, float tickDelta, out bool probe, out PhysicsScene physics, out Vector3 from, out float distance)
+		private byte ReadFlags(Vector3 feet, out bool probe)
 		{
-			probe = false;
-			physics = default;
-			from = default;
-			distance = 0f;
-			if (set == null || !model.IsConfigured || tickDelta <= 0f)
+			byte flags = ReadFooting(feet, out probe);
+			if (character != null && character.IsFlagged(CharacterFlags.IsDead))
 			{
-				return false;
+				flags |= HitPoseStepInput.Dead;
 			}
-			// The smoothed velocity is the twin's own state, so it is worked out in the step (on a worker, in a batch).
-			pendingPosition = position;
-			pendingMotion = new CharacterMotion { StillWater = float.NaN };
-			probe = ReadFooting(position, ref pendingMotion);
-			if (probe)
+			if ((hasMovement && movement.IsMounted) || (mount != null && mount.IsMounted))
 			{
-				physics = root.gameObject.scene.GetPhysicsScene();
-				from = position + Vector3.up * ObservedMotion.GroundProbeHeight;
-				distance = ObservedMotion.GroundProbeHeight + ObservedMotion.GroundTolerance;
+				flags |= HitPoseStepInput.Riding;
 			}
-			pendingDead = character != null && character.IsFlagged(CharacterFlags.IsDead);
-			pendingRiding = (movement != null && movement.IsMounted) || (mount != null && mount.IsMounted);
-			pendingTick = tick;
-			pendingDelta = tickDelta;
-			return true;
-		}
-
-		private void StepPending()
-		{
-			if (hasLastPosition)
-			{
-				Vector3 moved = (pendingPosition - lastPosition) / pendingDelta;
-				velocity = moved.sqrMagnitude > ObservedMotion.TeleportSpeedSquared
-					? Vector3.zero
-					: Vector3.Lerp(velocity, moved, 1f - Mathf.Exp(-ObservedMotion.VelocityRate * pendingDelta));
-			}
-			lastPosition = pendingPosition;
-			hasLastPosition = true;
-			pendingMotion.Velocity = velocity;
-			model.Step(in pendingMotion, pendingDead, pendingRiding, pendingDelta);
-			poses.Record(pendingTick, model.Key);
+			return flags;
 		}
 
 		/// <summary>
 		/// Footing as an observer's body reads it (<c>CharacterAnimationController.Observe</c>): what the server tells
 		/// observers of a player (swimming, climbing, flying), the ground under its feet otherwise; every NPC stands unless
-		/// the water is over it.
+		/// the water is over it. True in <paramref name="probe"/> when a player's ground probe still has to settle it.
 		/// </summary>
-		/// <summary>The footing the twin steps on; true when a player's ground probe still has to settle <c>Grounded</c>.</summary>
-		private bool ReadFooting(Vector3 feet, ref CharacterMotion motion)
+		private byte ReadFooting(Vector3 feet, out bool probe)
 		{
-			if (isPlayer && movement != null)
+			probe = false;
+			if (isPlayer && hasMovement)
 			{
-				motion.Swimming = movement.IsSwimming;
-				motion.Climbing = movement.IsClimbing;
-				if (motion.Swimming || motion.Climbing)
+				bool swimming = movement.IsSwimming;
+				bool climbing = movement.IsClimbing;
+				if (swimming || climbing)
 				{
-					motion.Grounded = false;
-					return false;
+					return (byte)((swimming ? HitPoseStepInput.Swimming : 0) | (climbing ? HitPoseStepInput.Climbing : 0));
 				}
 				if (movement.IsFlying)
 				{
-					motion.Grounded = true;
-					return false;
+					return HitPoseStepInput.Grounded;
 				}
-				return true;
+				probe = true;
+				return 0;
 			}
 			float still = SurfaceWater.TryGetSurfaceAt(feet.x, feet.z, out float level) ? level : float.NaN;
 			seenSwimming = ObservedMotion.Swimming(seenSwimming, still, feet.y, CharacterBody.CapsuleHeight);
-			motion.Swimming = seenSwimming;
-			motion.Grounded = !seenSwimming;
-			return false;
+			return seenSwimming ? HitPoseStepInput.Swimming : HitPoseStepInput.Grounded;
 		}
 
 		/// <summary>
@@ -296,9 +307,35 @@ namespace FishMMO.Shared
 		}
 	}
 
+	/// <summary>One character's step in a recording pass: its row, where it stands and the flags of its footing, death and riding.</summary>
+	/// <remarks>Byte flags, not bools: the step job is compiled, and plain bytes cross into it unchanged.</remarks>
+	public struct HitPoseStepInput
+	{
+		/// <summary>On the ground (or settled by <see cref="Probe"/>).</summary>
+		public const byte Grounded = 1;
+		/// <summary>In the water.</summary>
+		public const byte Swimming = 2;
+		/// <summary>On a ladder or a rope.</summary>
+		public const byte Climbing = 4;
+		/// <summary>Dead.</summary>
+		public const byte Dead = 8;
+		/// <summary>Astride a mount.</summary>
+		public const byte Riding = 16;
+
+		/// <summary>The character's row in <see cref="HitPoseRows"/>.</summary>
+		public int Slot;
+		/// <summary>Where it stands after this tick's movement.</summary>
+		public Vector3 Position;
+		/// <summary>Its ground probe in the batch's answers, or -1 when its footing is already known.</summary>
+		public int Probe;
+		/// <summary><see cref="Grounded"/>, <see cref="Swimming"/>, <see cref="Climbing"/>, <see cref="Dead"/>, <see cref="Riding"/>.</summary>
+		public byte Flags;
+	}
+
 	/// <summary>
 	/// The recording pass's hit-pose work on the job workers (<see cref="CharacterHitboxTracker.Prepare"/>): every player's
-	/// ground probe cast as one batch, then every twin stepped in parallel.
+	/// ground probe cast as one batch, then every prepared row of <see cref="HitPoseRows"/> stepped in one Burst-compiled
+	/// parallel job.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -307,23 +344,36 @@ namespace FishMMO.Shared
 	/// did: the same scene, ray, layers and trigger rule; any hit at all means grounded.
 	/// </para>
 	/// <para>
-	/// The steps then run while the main thread goes on with the tick. Each touches only its own tracker's twin and ring,
-	/// which nothing else reads or writes until <see cref="Complete"/>: every tracker member that does calls it first, and
-	/// the recorder calls it at the next pre-tick, before anything of the next tick runs.
+	/// The steps then run while the main thread goes on with the tick. Each writes only its own row, which nothing else
+	/// reads or writes until <see cref="Complete"/>: every tracker and row member that does calls it first, and the recorder
+	/// calls it at the next pre-tick, before anything of the next tick runs.
+	/// </para>
+	/// <para>
+	/// <b>Per pass, not per character.</b> The tick, its length and the easing factors that follow from it
+	/// (<see cref="HitPoseRates"/>, the exponentials), and the engine's back-face setting for the probes, are read once in
+	/// <see cref="Begin"/>; every character's step shares them.
+	/// </para>
+	/// <para>
+	/// <b>Exact.</b> The job is compiled with strict floating point (no reordering, no fused multiply-add) and evaluates no
+	/// exponential, so each row steps through exactly the operations the managed twin performs, in the same order:
+	/// <c>HitPoseRowEquivalenceTests</c> holds the two to the same bits.
 	/// </para>
 	/// </remarks>
 	public static class HitPoseBatch
 	{
-		/// <summary>Steps the twins on the job workers; off, each tracker records on the main thread as before.</summary>
+		/// <summary>Steps the rows on the job workers; off, each tracker records on the main thread as before.</summary>
 		public static bool Parallel = true;
 
-		/// <summary>Trackers handed to a worker at a time, and probes per raycast job.</summary>
-		public static int JobBatchSize = 8, ProbesPerJob = 32;
+		/// <summary>Rows handed to a worker at a time, and probes per raycast job.</summary>
+		public static int JobBatchSize = 16, ProbesPerJob = 32;
 
-		/// <summary>Batches run, twins stepped in them, and steps that threw (that tracker keeps its last pose).</summary>
+		/// <summary>
+		/// Batches run, rows stepped in them, and steps that threw. A compiled step cannot throw (plain arithmetic over rows
+		/// that exist), so <see cref="Faults"/> stays zero; it is kept for the diagnostics that print it.
+		/// </summary>
 		public static long Batches, Steps, Faults;
 
-		private static CharacterHitboxTracker[] trackers = new CharacterHitboxTracker[256];
+		private static NativeArray<HitPoseStepInput> inputs;
 		private static int count;
 		private static NativeArray<RaycastCommand> probes;
 		private static NativeArray<RaycastHit> hits;
@@ -331,24 +381,56 @@ namespace FishMMO.Shared
 		private static JobHandle running;
 		private static bool scheduled;
 
+		private static uint passTick;
+		private static HitPoseRates passRates;
+		private static bool passOpen;
+		private static bool hitBackfaces;
+
 		/// <summary>True while a batch's steps may still be running.</summary>
 		public static bool Pending => scheduled;
 
-		/// <summary>Queues a prepared tracker for this pass's step.</summary>
-		internal static void Add(CharacterHitboxTracker tracker)
+		/// <summary>True between <see cref="Begin"/> and <see cref="Schedule"/> of a pass with a step to take (its length above zero).</summary>
+		internal static bool IsOpen => passOpen;
+
+		/// <summary>Rows queued in the open pass.</summary>
+		internal static int Queued => count;
+
+		/// <summary>
+		/// Opens a pass: the tick every row records on, its length, the easing factors of that length, and the engine's
+		/// back-face setting for the ground probes, read once for every character the pass prepares. Main thread.
+		/// </summary>
+		internal static void Begin(uint tick, float tickDelta)
 		{
-			if (count == trackers.Length)
-			{
-				Array.Resize(ref trackers, trackers.Length * 2);
-			}
-			trackers[count++] = tracker;
+			Complete();
+			passTick = tick;
+			passOpen = tickDelta > 0f;
+			passRates = passOpen ? HitPoseRates.For(tickDelta) : default;
+			hitBackfaces = Physics.queriesHitBackfaces;
 		}
 
-		/// <summary>Queues a ground probe; its index in the answers.</summary>
-		internal static int AddProbe(RaycastCommand command)
+		/// <summary>Queues a prepared row for this pass's step.</summary>
+		internal static void Add(in HitPoseStepInput input)
+		{
+			if (!inputs.IsCreated || count == inputs.Length)
+			{
+				int size = inputs.IsCreated ? inputs.Length * 2 : 256;
+				var grown = new NativeArray<HitPoseStepInput>(size, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+				if (inputs.IsCreated)
+				{
+					NativeArray<HitPoseStepInput>.Copy(inputs, grown, count);
+					inputs.Dispose();
+				}
+				inputs = grown;
+			}
+			inputs[count++] = input;
+		}
+
+		/// <summary>Queues a ground probe straight down from <paramref name="from"/>; its index in the answers.</summary>
+		internal static int AddProbe(in PhysicsScene physics, Vector3 from, float distance, int layerMask)
 		{
 			EnsureProbeRoom();
-			probes[probeCount] = command;
+			probes[probeCount] = new RaycastCommand(physics, from, Vector3.down,
+				new QueryParameters(layerMask, false, QueryTriggerInteraction.Ignore, hitBackfaces), distance);
 			return probeCount++;
 		}
 
@@ -370,11 +452,13 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Casts this pass's probes (waiting for them) and starts the twins' steps on the workers. Main thread.</summary>
+		/// <summary>Casts this pass's probes (waiting for them) and starts the rows' steps on the workers. Main thread.</summary>
 		internal static void Schedule()
 		{
+			passOpen = false;
 			if (count == 0)
 			{
+				probeCount = 0;
 				return;
 			}
 			Batches++;
@@ -385,7 +469,19 @@ namespace FishMMO.Shared
 					Math.Max(1, ProbesPerJob), 1, default(JobHandle)).Complete();
 			}
 			EnsureProbeRoom();
-			running = new StepJob { Probes = hits }.Schedule(count, Math.Max(1, JobBatchSize));
+			running = new StepJob
+			{
+				Inputs = inputs,
+				Probes = hits,
+				Twins = HitPoseRows.Twins,
+				Lanes = HitPoseRows.Lanes,
+				Rings = HitPoseRows.Rings,
+				RingTicks = HitPoseRows.RingTicks,
+				RingKeys = HitPoseRows.RingKeys,
+				RingStride = HitPoseRows.RingStride,
+				Tick = passTick,
+				Rates = passRates,
+			}.Schedule(count, Math.Max(1, JobBatchSize));
 			scheduled = true;
 			JobHandle.ScheduleBatchedJobs();
 		}
@@ -400,41 +496,73 @@ namespace FishMMO.Shared
 			scheduled = false;
 			running.Complete();
 			running = default;
-			Array.Clear(trackers, 0, count);
 			count = 0;
 			probeCount = 0;
 		}
 
-		/// <summary>Finishes any batch and releases the probe buffers (shutdown and tests).</summary>
+		/// <summary>Finishes any batch and releases the batch's buffers (shutdown and tests); the rows stay.</summary>
 		public static void Dispose()
 		{
 			Complete();
-			Array.Clear(trackers, 0, count);
 			count = 0;
 			probeCount = 0;
+			passOpen = false;
 			if (probes.IsCreated)
 			{
 				probes.Dispose();
 				hits.Dispose();
 			}
+			if (inputs.IsCreated)
+			{
+				inputs.Dispose();
+			}
 		}
 
-		/// <summary>One tracker's step (a managed job: the trackers come from the static list, the answers from its field).</summary>
+		/// <summary>
+		/// Every prepared row's step: the probe's answer, then <see cref="HitPoseTwinRules.StepRow"/>. Compiled with strict
+		/// floating point, so it performs exactly the managed twin's operations.
+		/// </summary>
+		[BurstCompile(FloatPrecision.High, FloatMode.Strict, CompileSynchronously = true)]
 		private struct StepJob : IJobParallelFor
 		{
 			[ReadOnly]
+			public NativeArray<HitPoseStepInput> Inputs;
+
+			[ReadOnly]
 			public NativeArray<RaycastHit> Probes;
+
+			// Each step writes only its own slot's row, never the row of the index it runs at.
+			[NativeDisableParallelForRestriction]
+			public NativeArray<HitPoseTwin> Twins;
+
+			[NativeDisableParallelForRestriction]
+			public NativeArray<float> Lanes;
+
+			[NativeDisableParallelForRestriction]
+			public NativeArray<HitPoseRing> Rings;
+
+			[NativeDisableParallelForRestriction]
+			public NativeArray<uint> RingTicks;
+
+			[NativeDisableParallelForRestriction]
+			public NativeArray<HitPoseKey> RingKeys;
+
+			public int RingStride;
+			public uint Tick;
+			public HitPoseRates Rates;
 
 			public void Execute(int index)
 			{
-				try
+				HitPoseStepInput input = Inputs[index];
+				int flags = input.Flags;
+				bool grounded = (flags & HitPoseStepInput.Grounded) != 0;
+				if (input.Probe >= 0)
 				{
-					trackers[index].FinishPending(Probes);
+					grounded = Probes[input.Probe].colliderEntityId != EntityId.None;
 				}
-				catch (Exception)
-				{
-					Interlocked.Increment(ref Faults);
-				}
+				HitPoseTwinRules.StepRow(Twins, Lanes, Rings, RingTicks, RingKeys, RingStride, input.Slot, input.Position, grounded,
+					(flags & HitPoseStepInput.Swimming) != 0, (flags & HitPoseStepInput.Climbing) != 0,
+					(flags & HitPoseStepInput.Dead) != 0, (flags & HitPoseStepInput.Riding) != 0, Tick, in Rates);
 			}
 		}
 	}

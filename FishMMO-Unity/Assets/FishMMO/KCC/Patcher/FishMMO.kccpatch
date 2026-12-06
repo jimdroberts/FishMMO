@@ -215,7 +215,7 @@ whole
 end
 file Core/KinematicCharacterMotor.cs
 from Core/KinematicCharacterMotor.cs
-sha256 45c9d3131e57eb9746e62600038c326e418ff2f0c15bf0ef73676e6dba9b6537
+sha256 753d9a7b71f393c93ffbcd610447dcf76d6084fcf442ab8d32c541483a9ee90c
 indent tabs
 eol lf
 bom 1
@@ -539,6 +539,22 @@ text 3
 			_transform.GetPositionAndRotation(out _stepStartPosition, out _stepStartRotation);
 			_stepPoseCaptured = true;
 			_holdUnityWrites = true;
+copy 60 1
+copy 3 1
+text 2
+		/* FISHMMO EDIT: the captured pose, readable before the step: the transform's position as CaptureStepPose read it, so
+		 * the caller's own work between the capture and the step (the ship carry's deck point) needs no second transform read. */
+copy 159 1
+text 2
+		/// The transform's position as <see cref="CaptureStepPose"/> took it, while that capture is pending (until the next
+		/// <see cref="UpdatePhase1"/> consumes it); false otherwise.
+copy 161 1
+text 1
+		public bool TryGetCapturedStepPosition(out Vector3 position)
+copy 57 1
+text 2
+			position = _stepStartPosition;
+			return _stepPoseCaptured;
 copy 60 1
 copy 3 1
 copy 159 1

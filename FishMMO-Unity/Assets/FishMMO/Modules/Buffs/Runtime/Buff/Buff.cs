@@ -22,14 +22,73 @@ namespace FishMMO.Shared
 		/// A buff has expired when <c>(int)(currentTick - ExpiryTick) &gt;= 0</c>.
 		/// Permanent buffs use <see cref="TimeManager.UNSET_TICK"/>.
 		/// </summary>
-		public uint ExpiryTick;
+		/// <remarks>A change tells the controller that holds the buff (<see cref="NoteChanged"/>).</remarks>
+		public uint ExpiryTick
+		{
+			[MethodImpl(MethodImplOptions.AggressiveInlining)]
+			get => expiryTick;
+			set
+			{
+				if (expiryTick != value)
+				{
+					expiryTick = value;
+					NoteChanged();
+				}
+			}
+		}
 
 		/// <summary>
 		/// The absolute network tick at which the next <see cref="BaseBuffTemplate.OnTick"/>
 		/// should fire. Advances by one tick-rate interval after each fire so missed
 		/// intervals catch up without drifting the cadence to the late current tick.
 		/// </summary>
-		public uint NextTickTick;
+		/// <remarks>A change tells the controller that holds the buff (<see cref="NoteChanged"/>).</remarks>
+		public uint NextTickTick
+		{
+			[MethodImpl(MethodImplOptions.AggressiveInlining)]
+			get => nextTickTick;
+			set
+			{
+				if (nextTickTick != value)
+				{
+					nextTickTick = value;
+					NoteChanged();
+				}
+			}
+		}
+
+		private uint expiryTick;
+		private uint nextTickTick;
+
+		/// <summary>
+		/// The controller whose quiet-step proof read this buff's timers last (<see cref="ClaimTimers"/>), told of every change
+		/// to them and to the per-step bookkeeping below; null until one has. Reference checks only: a destroyed controller
+		/// told of a change is harmless.
+		/// </summary>
+		private BuffController timerOwner;
+
+		/// <summary>
+		/// Makes <paramref name="owner"/> the controller told of this buff's changes. One that held it before is told too, so a
+		/// proof it made while the buff was its own is not trusted again; if it still holds the buff, its next look claims the
+		/// buff back the same way, so neither holder can keep a proof the other's changes went unseen by.
+		/// </summary>
+		internal void ClaimTimers(BuffController owner)
+		{
+			BuffController previous = timerOwner;
+			if (ReferenceEquals(previous, owner))
+			{
+				return;
+			}
+			timerOwner = owner;
+			previous?.NoteBuffChanged();
+		}
+
+		/// <summary>Tells the owning controller that a timer or the per-step bookkeeping changed.</summary>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		private void NoteChanged()
+		{
+			timerOwner?.NoteBuffChanged();
+		}
 
 		/// <summary>
 		/// The current number of stacks of this buff.
@@ -132,7 +191,9 @@ namespace FishMMO.Shared
 		/// predicted health in step — but the ECA triggers hanging off it must not, or a single
 		/// tick of poison counts a dozen times toward an achievement.
 		/// </remarks>
-		public bool IsReplaying { get; private set; }
+		public bool IsReplaying => isReplaying;
+
+		private bool isReplaying;
 
 		/// <summary>
 		/// True while the tick currently executing on this buff runs on the authoritative
@@ -146,7 +207,20 @@ namespace FishMMO.Shared
 		/// the owner's first, non-replayed pass is still not authoritative. Set by
 		/// <see cref="TryTick"/> from the value the controller passes.
 		/// </remarks>
-		public bool IsAuthoritative { get; private set; } = true;
+		public bool IsAuthoritative => isAuthoritative;
+
+		private bool isAuthoritative = true;
+
+		/// <summary>Records the step flags a tick leaves on the buff (<see cref="IsReplaying"/>, <see cref="IsAuthoritative"/>).</summary>
+		private void SetStepFlags(bool replaying, bool authoritative)
+		{
+			if (isReplaying != replaying || isAuthoritative != authoritative)
+			{
+				isReplaying = replaying;
+				isAuthoritative = authoritative;
+				NoteChanged();
+			}
+		}
 
 		/// <summary>
 		/// The character to credit for this buff's periodic effects, or null when there is nobody
@@ -221,9 +295,10 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public void SetTickDelta(float tickDelta)
 		{
-			if (tickDelta > 0f)
+			if (tickDelta > 0f && this.tickDelta != tickDelta)
 			{
 				this.tickDelta = tickDelta;
+				NoteChanged();
 			}
 		}
 
@@ -405,8 +480,7 @@ namespace FishMMO.Shared
 				return false;
 			}
 
-			IsReplaying = isReplaying;
-			IsAuthoritative = isAuthoritative;
+			SetStepFlags(isReplaying, isAuthoritative);
 
 			uint tickRateTicks = DurationToTicks(Template.TickRate, tickDelta);
 			if (tickRateTicks == 0u)
@@ -446,6 +520,23 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
+		/// True when a quiet step with these flags and this tick length would write nothing to this buff
+		/// (<see cref="SetTickDelta"/> then <see cref="NoteQuietTick"/>): its bookkeeping is already in place.
+		/// </summary>
+		internal bool HoldsQuietBookkeeping(bool isReplaying, bool isAuthoritative, float tickDelta)
+		{
+			if (tickDelta > 0f && this.tickDelta != tickDelta)
+			{
+				return false;
+			}
+			if (Template == null || NextTickTick == TimeManager.UNSET_TICK)
+			{
+				return true;
+			}
+			return this.isReplaying == isReplaying && this.isAuthoritative == isAuthoritative;
+		}
+
+		/// <summary>
 		/// What <see cref="TryTick"/> leaves behind on a tick where nothing is due: the replay and authority flags it
 		/// records before looking at the clock. <see cref="BuffController.Tick"/> calls this instead when it has found that
 		/// no buff is due, so templates that read the flags outside their tick see the same values either way.
@@ -456,8 +547,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			IsReplaying = isReplaying;
-			IsAuthoritative = isAuthoritative;
+			SetStepFlags(isReplaying, isAuthoritative);
 		}
 
 		/// <summary>

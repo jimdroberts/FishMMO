@@ -42,6 +42,12 @@ namespace FishMMO.Core
 		/// <summary>Whether this world is the server's (authoritative) one.</summary>
 		public readonly bool IsServer;
 
+		/// <summary>
+		/// The stage being run (<see cref="SystemScheduler.RunStage"/>), or 0 in the phase walk: lets a system that runs at
+		/// two stages (<see cref="GameSystem.SecondStage"/>) tell which one this is.
+		/// </summary>
+		public readonly int Stage;
+
 		/// <summary>Builds a tick context.</summary>
 		public TickContext(uint tick, double time, float deltaTime, bool isServer)
 		{
@@ -49,7 +55,21 @@ namespace FishMMO.Core
 			Time = time;
 			DeltaTime = deltaTime;
 			IsServer = isServer;
+			Stage = 0;
 		}
+
+		/// <summary>Builds a tick context for a stage run.</summary>
+		public TickContext(uint tick, double time, float deltaTime, bool isServer, int stage)
+		{
+			Tick = tick;
+			Time = time;
+			DeltaTime = deltaTime;
+			IsServer = isServer;
+			Stage = stage;
+		}
+
+		/// <summary>This context, inside <paramref name="stage"/>.</summary>
+		public TickContext AtStage(int stage) => new TickContext(Tick, Time, DeltaTime, IsServer, stage);
 	}
 
 	/// <summary>
@@ -79,6 +99,37 @@ namespace FishMMO.Core
 		/// stage numbers no meaning; the host that runs them defines them. A staged system's <see cref="Phase"/> is unused.
 		/// </remarks>
 		public virtual int Stage => 0;
+
+		/// <summary>
+		/// A second stage this system also runs at, or 0 for none: for a staged system that serves two points of the tick
+		/// with the same rules, such as the players' state stage and the NPCs' (<see cref="NpcStepRules.Stage"/>). It runs
+		/// there in its <see cref="Order"/> among that stage's systems. Unused when <see cref="Stage"/> is 0.
+		/// </summary>
+		public virtual int SecondStage => 0;
+
+		/// <summary>True when the system runs at <paramref name="stage"/> (a number other than 0).</summary>
+		/// <param name="stage">A stage number.</param>
+		/// <returns>Whether <see cref="Stage"/> or <see cref="SecondStage"/> names it.</returns>
+		public bool RunsAtStage(int stage) => stage != 0 && Stage != 0 && (Stage == stage || SecondStage == stage);
+
+		/// <summary>
+		/// A native version of this system's loop an engine adapter attached (a Burst job over the pinned stores), or null.
+		/// A system that supports one asks it first (<see cref="TryRunNative"/>) and runs its own loop when it declines.
+		/// </summary>
+		public INativeKernel Native { get; set; }
+
+		/// <summary>
+		/// Runs <see cref="Native"/> in place of this tick's loop. False when there is none or it declined (no native
+		/// support on this platform, or a nested call): the system then runs its own, managed loop.
+		/// </summary>
+		/// <param name="world">The world the system runs in.</param>
+		/// <param name="tick">The tick.</param>
+		/// <returns>True when the native loop did the tick's work.</returns>
+		protected bool TryRunNative(World world, in TickContext tick)
+		{
+			INativeKernel native = Native;
+			return native != null && native.TryRun(this, world, in tick);
+		}
 
 		/// <summary>The name used in profiling and logs.</summary>
 		public virtual string Name => GetType().Name;

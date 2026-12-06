@@ -30,7 +30,7 @@ namespace FishMMO.Shared
 			{
 				return null;
 			}
-			return ActiveMount(buffs.Buffs);
+			return ActiveMount(BuffController.ReadBuffs(buffs));
 		}
 
 		/// <summary>The first mount buff in <paramref name="buffs"/> (the lowest template ID, the set's own order), or null.</summary>

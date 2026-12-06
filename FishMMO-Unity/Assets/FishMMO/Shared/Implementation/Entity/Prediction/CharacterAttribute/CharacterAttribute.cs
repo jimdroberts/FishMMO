@@ -273,15 +273,49 @@ namespace FishMMO.Shared
 		public CharacterAttributeTemplate Template { get; private set; }
 
 		/// <summary>
+		/// The flat graph this attribute's numbers live in (<see cref="CharacterAttributeGraph"/>), and its slot there; null
+		/// while the attribute keeps them in its own fields (no controller, a graph being rewired, or one the flat graph
+		/// cannot represent).
+		/// </summary>
+		internal CharacterAttributeGraph Graph;
+
+		/// <summary>This attribute's slot in <see cref="Graph"/>.</summary>
+		internal int GraphSlot;
+
+		/// <summary>The numbers of <see cref="Graph"/>; null exactly when <see cref="Graph"/> is.</summary>
+		private protected FishMMO.Core.AttributeValues graphValues;
+
+		/// <summary>The controller this attribute was made for (the graph binds only its own controller's attributes).</summary>
+		internal ICharacterAttributeController OwnerController => characterAttributeController;
+
+		private int ownValue, ownFormulaModifier, ownExternalModifier, ownFinalValue;
+
+		/// <summary>
 		/// The base value of the attribute before any modifiers are applied.
 		/// </summary>
-		private int value;
+		/// <remarks>
+		/// This and the other three numbers below are the attribute's own fields, or its slot in the flat graph while it has
+		/// one (<see cref="Graph"/>): the same number either way, read and written in the same places.
+		/// </remarks>
+		private int value
+		{
+			[MethodImpl(MethodImplOptions.AggressiveInlining)]
+			get { FishMMO.Core.AttributeValues v = graphValues; return v is null ? ownValue : v.Value[GraphSlot]; }
+			[MethodImpl(MethodImplOptions.AggressiveInlining)]
+			set { FishMMO.Core.AttributeValues v = graphValues; if (v is null) ownValue = value; else v.Value[GraphSlot] = value; }
+		}
 
 		/// <summary>
 		/// The modifier derived from child attribute formulas. Reset and recalculated each time
 		/// <see cref="ApplyChildren"/> runs. This value is entirely managed by the formula system.
 		/// </summary>
-		private int formulaModifier;
+		private int formulaModifier
+		{
+			[MethodImpl(MethodImplOptions.AggressiveInlining)]
+			get { FishMMO.Core.AttributeValues v = graphValues; return v is null ? ownFormulaModifier : v.Formula[GraphSlot]; }
+			[MethodImpl(MethodImplOptions.AggressiveInlining)]
+			set { FishMMO.Core.AttributeValues v = graphValues; if (v is null) ownFormulaModifier = value; else v.Formula[GraphSlot] = value; }
+		}
 
 		/// <summary>
 		/// The modifier contributed by external sources such as equipped items, buffs, region effects
@@ -293,7 +327,13 @@ namespace FishMMO.Shared
 		/// <see cref="ExternalModifier"/> stay a single field read. Never assign to it outside
 		/// <see cref="RecomputeExternalModifier"/>.
 		/// </remarks>
-		private int externalModifier;
+		private int externalModifier
+		{
+			[MethodImpl(MethodImplOptions.AggressiveInlining)]
+			get { FishMMO.Core.AttributeValues v = graphValues; return v is null ? ownExternalModifier : v.External[GraphSlot]; }
+			[MethodImpl(MethodImplOptions.AggressiveInlining)]
+			set { FishMMO.Core.AttributeValues v = graphValues; if (v is null) ownExternalModifier = value; else v.External[GraphSlot] = value; }
+		}
 
 		/// <summary>
 		/// Who contributed what. Lazily allocated: an attribute nobody has modified holds nothing.
@@ -324,7 +364,13 @@ namespace FishMMO.Shared
 		/// The final value of the attribute after applying all modifiers and clamping (if enabled by the template).
 		/// Calculated as <c>value + formulaModifier + externalModifier</c>.
 		/// </summary>
-		private int finalValue;
+		private int finalValue
+		{
+			[MethodImpl(MethodImplOptions.AggressiveInlining)]
+			get { FishMMO.Core.AttributeValues v = graphValues; return v is null ? ownFinalValue : v.Final[GraphSlot]; }
+			[MethodImpl(MethodImplOptions.AggressiveInlining)]
+			set { FishMMO.Core.AttributeValues v = graphValues; if (v is null) ownFinalValue = value; else v.Final[GraphSlot] = value; }
+		}
 
 		/// <summary>
 		/// Attributes that depend on this attribute (parents in the attribute hierarchy).
@@ -846,6 +892,7 @@ namespace FishMMO.Shared
 		{
 			if (!parents.ContainsKey(parent.Template.ID))
 			{
+				InvalidateGraphs(this, parent);
 				parents.Add(parent.Template.ID, parent);
 			}
 		}
@@ -857,7 +904,11 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public void RemoveParent(CharacterAttribute parent)
 		{
-			parents.Remove(parent.Template.ID);
+			if (parents.ContainsKey(parent.Template.ID))
+			{
+				InvalidateGraphs(this, parent);
+				parents.Remove(parent.Template.ID);
+			}
 		}
 
 		/// <summary>
@@ -869,6 +920,7 @@ namespace FishMMO.Shared
 		{
 			if (!children.ContainsKey(child.Template.Name))
 			{
+				InvalidateGraphs(this, child);
 				children.Add(child.Template.Name, child);
 				child.AddParent(this);
 				UpdateValues();
@@ -882,6 +934,7 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public void RemoveChild(CharacterAttribute child)
 		{
+			InvalidateGraphs(this, child);
 			children.Remove(child.Template.Name);
 			child.RemoveParent(this);
 			UpdateValues();
@@ -1020,13 +1073,17 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void UpdateValues(bool forceUpdate, int depth)
 		{
+			// The flat graph walks the same graph the same way (FishMMO.Core.AttributeGraphRules.Propagate): one call for the walk.
+			CharacterAttributeGraph graph = Graph;
+			if (graph is not null && depth == 0)
+			{
+				graph.Propagate(GraphSlot, forceUpdate);
+				return;
+			}
+
 			if (depth > MaxPropagationDepth)
 			{
-				Log.Error("CharacterAttribute",
-					$"UpdateValues exceeded MaxPropagationDepth ({MaxPropagationDepth}) on attribute " +
-					$"TemplateID={Template.ID} ({Template.name}). The attribute graph may have been " +
-					"mutated at runtime to create excessive chain depth or an undiscovered cycle. " +
-					"Halting propagation to prevent a stack overflow.");
+				ReportPropagationDepthExceeded();
 				return;
 			}
 
@@ -1060,6 +1117,78 @@ namespace FishMMO.Shared
 			{
 				characterAttributeController.EndPropagation();
 			}
+		}
+
+		/// <summary>The depth guard's report: the walk stopped before this attribute.</summary>
+		internal void ReportPropagationDepthExceeded()
+		{
+			Log.Error("CharacterAttribute",
+				$"UpdateValues exceeded MaxPropagationDepth ({MaxPropagationDepth}) on attribute " +
+				$"TemplateID={Template.ID} ({Template.name}). The attribute graph may have been " +
+				"mutated at runtime to create excessive chain depth or an undiscovered cycle. " +
+				"Halting propagation to prevent a stack overflow.");
+		}
+
+		/// <summary>
+		/// The flat graph's walk has finished with this attribute (<see cref="CharacterAttributeGraph"/>): what the end of
+		/// <see cref="UpdateValues(bool, int)"/> does, the change announced (deferred, the walk being a propagation).
+		/// </summary>
+		internal void AnnounceGraphVisit()
+		{
+			Internal_OnAttributeChanged(this);
+		}
+
+		/// <summary>A change to the graph's wiring: the flat graphs either end belongs to go back to the attributes' own fields.</summary>
+		private static void InvalidateGraphs(CharacterAttribute a, CharacterAttribute b)
+		{
+			a.Graph?.Invalidate();
+			b.Graph?.Invalidate();
+		}
+
+		/// <summary>
+		/// Moves this attribute's numbers into slot <paramref name="slot"/> of <paramref name="values"/> (the flat graph's
+		/// storage) and reads them from there from now on.
+		/// </summary>
+		internal void BindGraph(CharacterAttributeGraph graph, FishMMO.Core.AttributeValues values, int slot)
+		{
+			UnbindGraph();
+			values.Value[slot] = ownValue;
+			values.Formula[slot] = ownFormulaModifier;
+			values.External[slot] = ownExternalModifier;
+			values.Final[slot] = ownFinalValue;
+			BindExtraGraphValues(values, slot);
+			Graph = graph;
+			GraphSlot = slot;
+			graphValues = values;
+		}
+
+		/// <summary>Moves this attribute's numbers back from the flat graph into its own fields.</summary>
+		internal void UnbindGraph()
+		{
+			FishMMO.Core.AttributeValues values = graphValues;
+			if (values is null)
+			{
+				return;
+			}
+			int slot = GraphSlot;
+			ownValue = values.Value[slot];
+			ownFormulaModifier = values.Formula[slot];
+			ownExternalModifier = values.External[slot];
+			ownFinalValue = values.Final[slot];
+			UnbindExtraGraphValues(values, slot);
+			graphValues = null;
+			Graph = null;
+			GraphSlot = 0;
+		}
+
+		/// <summary>A subclass's own numbers into the graph's slot, as the graph binds (a resource's current value).</summary>
+		private protected virtual void BindExtraGraphValues(FishMMO.Core.AttributeValues values, int slot)
+		{
+		}
+
+		/// <summary>A subclass's own numbers back from the graph's slot, as the graph lets go.</summary>
+		private protected virtual void UnbindExtraGraphValues(FishMMO.Core.AttributeValues values, int slot)
+		{
 		}
 
 		/// <summary>

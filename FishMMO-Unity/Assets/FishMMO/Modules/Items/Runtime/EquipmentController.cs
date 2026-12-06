@@ -33,7 +33,7 @@ namespace FishMMO.Shared
 	/// observers after every successful equip/unequip, applied by <see cref="ApplyObservedSlot"/>.</item>
 	/// </list>
 	/// </summary>
-	public class EquipmentController : ItemContainer, IEquipmentController, IPredictableController
+	public class EquipmentController : ItemContainer, IEquipmentController, IPredictableController, IPlayerStateStaged
 	{
 		/// <inheritdoc />
 		public event Action<Item, ItemSlot> OnItemEquipped;
@@ -306,6 +306,46 @@ namespace FishMMO.Shared
 			return true;
 		}
 
+		/// <summary>This controller's sleep handle on the batched player step (<see cref="PlayerStateWake"/>).</summary>
+		private PlayerStateWake stageWake;
+
+		/// <summary>True while the controller sleeps on the batched step (tests).</summary>
+		internal bool IsAsleepOnStage => stageWake is not null && stageWake.IsAsleep;
+
+		/// <inheritdoc/>
+		public void BindWake(PlayerStateWake wake)
+		{
+			stageWake = wake;
+		}
+
+		/// <inheritdoc/>
+		/// <remarks>
+		/// <para>
+		/// Nothing is handed to the stage: the equipment's replicate reads its input and nothing else, and does nothing at
+		/// all unless the input carries an equipment request (<see cref="OnReplicate"/>'s first test). So on a batched step it
+		/// sleeps until an input that carries one (<see cref="PlayerStateInputWake.Equipment"/>), which is every tick its
+		/// replicate would have run for; this tick's replicate still runs, unless the step had no input, which carries no
+		/// request by construction.
+		/// </para>
+		/// <para>
+		/// Nothing it keeps is counted in ticks, so there is no bookkeeping to bring up after a sleep. An equip or unequip from
+		/// outside the replicate (an admin, a trade, a death) does not change what the next replicate does either; it wakes
+		/// the controller all the same (<see cref="WakeFromStage"/>), so the next batched step looks again rather than trust
+		/// the sleep across the change.
+		/// </para>
+		/// </remarks>
+		public bool HandOffToStage(uint tick, bool created)
+		{
+			stageWake?.SleepUntil(PlayerStateWake.NoDueTick, PlayerStateInputWake.Equipment);
+			return !created;
+		}
+
+		/// <summary>The equipment changed outside a batched step: the controller is called on the next one.</summary>
+		private void WakeFromStage()
+		{
+			stageWake?.Wake();
+		}
+
 		/// <inheritdoc />
 		public void OnCreateReconcile(ref CharacterReconcileData data)
 		{
@@ -421,6 +461,7 @@ namespace FishMMO.Shared
 		/// <param name="reconcileTick">The replicate tick the snapshot describes, or <see cref="TimeManager.UNSET_TICK"/>.</param>
 		internal void RestoreFromReconcile(EquipmentReconcileEntry[] entries, uint reconcileTick)
 		{
+			WakeFromStage();
 			int slotCount = Items != null ? Items.Count : 0;
 			if (slotCount == 0) return;
 
@@ -1058,6 +1099,7 @@ namespace FishMMO.Shared
 			}
 
 			Clear();
+			WakeFromStage();
 			queuedRequest = null;
 			predictedEquips.Clear();
 			predictedUnequips.Clear();
@@ -1112,6 +1154,7 @@ namespace FishMMO.Shared
 		public override void ReadPayload(NetworkConnection conn, Reader reader)
 		{
 			RegisterObservedSlotHandlerOnce();
+			WakeFromStage();
 
 			/* Where this behaviour's data ends. FishNet packs every NetworkBehaviour's spawn
 			 * payload into one buffer with no per-behaviour framing, so an abort here would leave
@@ -1570,6 +1613,7 @@ namespace FishMMO.Shared
 		/// </param>
 		private bool Equip(Item item, int inventoryIndex, IItemContainer container, ItemSlot toSlot, InventoryType containerType, bool raiseTriggers)
 		{
+			WakeFromStage();
 			if (item == null ||
 				!item.IsEquippable ||
 				!CanManipulate())
@@ -1689,6 +1733,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private bool Unequip(IItemContainer container, byte slot, InventoryType containerType, out List<Item> modifiedItems, bool raiseTriggers)
 		{
+			WakeFromStage();
 			if (!CanManipulate() ||
 				!TryGetItem(slot, out Item item) ||
 				container == null ||

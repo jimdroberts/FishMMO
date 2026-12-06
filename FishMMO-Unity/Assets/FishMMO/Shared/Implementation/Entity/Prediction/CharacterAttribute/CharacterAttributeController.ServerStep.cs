@@ -79,6 +79,8 @@ namespace FishMMO.Shared
 		/// </remarks>
 		internal uint RegenerationTicksUntilDue(uint tick)
 		{
+			// A player's clock may be the stage's while its controller sleeps (never an NPC's: no-op there).
+			AdoptStagedClock();
 			if (regenTickInterval == 0u)
 			{
 				return ServerStepDue.Never;
@@ -140,6 +142,7 @@ namespace FishMMO.Shared
 		/// per tick: a burst of regeneration the per-tick steps never gave.</remarks>
 		internal void SkipSleptRegenerationPulses(uint tick)
 		{
+			AdoptStagedClock();
 			if (regenTickInterval == 0u || !hasNextRegenTick)
 			{
 				return;
@@ -155,6 +158,9 @@ namespace FishMMO.Shared
 			{
 				nextRegenTick += regenTickInterval;
 			}
+			// The schedule moved outside a step: the player-state stage leaves the vitals to the next one.
+			FishMMO.Core.VitalsStageRules.NoteScheduleWritten(ref Vitals, nextRegenTick, hasNextRegenTick);
+			DisarmVitalsStage();
 		}
 
 		/// <summary>

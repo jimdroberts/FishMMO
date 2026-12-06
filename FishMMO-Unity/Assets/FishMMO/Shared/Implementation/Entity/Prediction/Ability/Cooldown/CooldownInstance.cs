@@ -31,6 +31,9 @@ namespace FishMMO.Shared
 		/// </summary>
 		private readonly float tickDelta;
 
+		/// <summary>The seconds per tick this cooldown reads its seconds with.</summary>
+		public float TickDelta => tickDelta;
+
 		/// <summary>
 		/// The total cooldown duration in seconds, for UI display.
 		/// </summary>

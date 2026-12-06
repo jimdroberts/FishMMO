@@ -1336,6 +1336,18 @@ namespace FishMMO.Collision
 			}
 		}
 		private readonly Dictionary<UnityEngine.Collider, State> carried = new Dictionary<UnityEngine.Collider, State>();
+		/// <summary>Scratch lists for <see cref="Collect"/>: each scene's roots, and one root's colliders.</summary>
+		private readonly List<GameObject> rootBuffer = new List<GameObject>();
+		private readonly List<UnityEngine.Collider> colliderBuffer = new List<UnityEngine.Collider>();
+		/// <summary>
+		/// What <see cref="Collect"/> learnt of each root (by entity id: true for a root whose hierarchy it passes by: a character, the streamed prop colliders) and of
+		/// each collider (true for a streamed prop chunk collider), as of its last gathering; each gathering fills the spare with
+		/// the ones it met and swaps the two, so a root or collider that is gone is forgotten.
+		/// </summary>
+		private Dictionary<ulong, bool> rootIsPassed = new Dictionary<ulong, bool>(FishMMO.Core.KeyComparers.ULong);
+		private Dictionary<ulong, bool> rootIsPassedSpare = new Dictionary<ulong, bool>(FishMMO.Core.KeyComparers.ULong);
+		private Dictionary<ulong, bool> colliderIsPropChunk = new Dictionary<ulong, bool>(FishMMO.Core.KeyComparers.ULong);
+		private Dictionary<ulong, bool> colliderIsPropChunkSpare = new Dictionary<ulong, bool>(FishMMO.Core.KeyComparers.ULong);
 		private readonly ShapeCache shapes;
 		private readonly List<RigidBody> bodies = new List<RigidBody>();
 		private int refreshIn;
@@ -1525,23 +1537,65 @@ namespace FishMMO.Collision
 			candidates.Clear();
 			states.Clear();
 			candidateObjects.Clear();
+			// What the last gathering learnt of each root and each collider, kept for the ones still here (see the fields).
+			Dictionary<ulong, bool> knownRoots = rootIsPassed;
+			rootIsPassed = rootIsPassedSpare;
+			rootIsPassedSpare = knownRoots;
+			rootIsPassed.Clear();
+			Dictionary<ulong, bool> knownChunks = colliderIsPropChunk;
+			colliderIsPropChunk = colliderIsPropChunkSpare;
+			colliderIsPropChunkSpare = knownChunks;
+			colliderIsPropChunk.Clear();
 			foreach (Scene scene in scenes)
 			{
 				if (!scene.IsValid() || !scene.isLoaded)
 				{
 					continue;
 				}
-				foreach (GameObject root in scene.GetRootGameObjects())
+				scene.GetRootGameObjects(rootBuffer);
+				foreach (GameObject root in rootBuffer)
 				{
-					foreach (UnityEngine.Collider collider in root.GetComponentsInChildren<UnityEngine.Collider>(true))
+					/* Roots whose hierarchy holds no collider the worlds take are passed by whole, asked once per root:
+					 * - a character: its capsule is on the Player layer (BaseCharacter.Awake puts every character there, and
+					 *   ExcludedLayers leaves it out), and nothing adds colliders under it. Walking hundreds of players a copy
+					 *   (bones and dozens of parts each) found nothing.
+					 * - the streamed prop colliders' root: everything under it is a chunk collider, left out by name below,
+					 *   active and pooled alike, and with players spread over a copy it holds thousands. */
+					ulong rootId = unchecked((ulong)root.GetEntityId().GetRawData());
+					if (!knownRoots.TryGetValue(rootId, out bool passed))
 					{
-						if (collider is UnityEngine.TerrainCollider || collider is CharacterController || collider is WheelCollider ||
-							((1 << collider.gameObject.layer) & ExcludedLayers) != 0 || collider.gameObject.name == "Prop Chunk Collider")
+						passed = root.TryGetComponent(out BaseCharacter _) || root.name == PropColliderStreamer.RootName;
+					}
+					rootIsPassed[rootId] = passed;
+					if (passed)
+					{
+						continue;
+					}
+					root.GetComponentsInChildren(true, colliderBuffer);
+					foreach (UnityEngine.Collider collider in colliderBuffer)
+					{
+						if (collider is UnityEngine.TerrainCollider || collider is CharacterController || collider is WheelCollider)
+						{
+							continue;
+						}
+						GameObject owner = collider.gameObject;
+						if (((1 << owner.layer) & ExcludedLayers) != 0)
+						{
+							continue;
+						}
+						// The streamer names its colliders when it makes them and never again: the name is read once per collider.
+						ulong colliderId = unchecked((ulong)collider.GetEntityId().GetRawData());
+						if (!knownChunks.TryGetValue(colliderId, out bool isChunk))
+						{
+							isChunk = owner.name == PropColliderStreamer.ColliderName;
+						}
+						colliderIsPropChunk[colliderId] = isChunk;
+						if (isChunk)
 						{
 							continue;
 						}
 						candidates.Add(collider);
-						candidateObjects.Add(collider.gameObject);
+						candidateObjects.Add(owner);
 						if (carried.TryGetValue(collider, out State state))
 						{
 							carried.Remove(collider);
@@ -1555,6 +1609,8 @@ namespace FishMMO.Collision
 					}
 				}
 			}
+			rootBuffer.Clear();
+			colliderBuffer.Clear();
 			foreach (State gone in carried.Values)
 			{
 				changed |= gone.InSettled;

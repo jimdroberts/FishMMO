@@ -1,6 +1,4 @@
-using System.Collections.Generic;
-
-namespace FishMMO.Shared
+﻿namespace FishMMO.Shared
 {
 	/// <summary>
 	/// When an NPC's cooldowns next need a server step (<see cref="IServerStepTimed"/>): the earliest expiry, the tick
@@ -28,23 +26,16 @@ namespace FishMMO.Shared
 		/// <inheritdoc/>
 		public uint TicksUntilServerStepDue(uint tick)
 		{
-			if (cooldowns.Count == 0)
-			{
-				return ServerStepDue.Never;
-			}
+			ref FishMMO.Abilities.CooldownSet set = ref Set;
 			uint due = ServerStepDue.Never;
-			List<CooldownInstance> ordered = OrderedCooldowns();
-			for (int i = 0; i < ordered.Count && due != ServerStepDue.Now; i++)
+			for (int i = 0; i < set.Count && due != ServerStepDue.Now; i++)
 			{
-				due = ServerStepDue.Min(due, ExpiryTicksUntilDue(tick, ordered[i]));
+				ref FishMMO.Abilities.CooldownEntry entry = ref set.Entries[i];
+				due = ServerStepDue.Min(due, FishMMO.Abilities.CooldownRules.IsOnCooldown(entry.StartTick, entry.DurationTicks, tick)
+					? FishMMO.Abilities.CooldownRules.RemainingTicks(entry.StartTick, entry.DurationTicks, tick)
+					: ServerStepDue.Now);
 			}
 			return due;
-		}
-
-		/// <summary>Ticks from <paramref name="tick"/> until <paramref name="cooldown"/> stops being on cooldown (0 once it has).</summary>
-		internal static uint ExpiryTicksUntilDue(uint tick, in CooldownInstance cooldown)
-		{
-			return cooldown.IsOnCooldown(tick) ? cooldown.RemainingTicks(tick) : ServerStepDue.Now;
 		}
 	}
 }

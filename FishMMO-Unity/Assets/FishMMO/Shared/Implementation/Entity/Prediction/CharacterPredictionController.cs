@@ -7,6 +7,7 @@ using FishNet.Managing.Timing;
 using FishNet.Serializing;
 using System.Collections.Generic;
 using FishMMO.Shared.Core;
+using FishMMO.Core;
 
 namespace FishMMO.Shared
 {
@@ -24,7 +25,7 @@ namespace FishMMO.Shared
 	/// <c>BaseCharacter.Awake</c> takes part (the Items module's equipment). Components added
 	/// later than that do not participate in the prediction pipeline.
 	/// </remarks>
-	public class CharacterPredictionController : NetworkBehaviour, IServerStepped, IServerStepWaker, IPlayerStepped
+	public class CharacterPredictionController : NetworkBehaviour, IServerStepStaged, IServerStepWaker, IPlayerStepped
 	{
 		/// <summary>
 		/// Snapshot of the current LocalTick (TimeManager.LocalTick) captured at the start of the
@@ -171,6 +172,8 @@ namespace FishMMO.Shared
 			// An NPC — monster, townsperson or pet — is driven by the server's brain on every peer.
 			serverDrivenInput = GetComponent<NPC>() != null;
 			TryGetComponent(out simulatedCharacter);
+			// Cast once: the player step is looked up twice per player per tick.
+			linkedCharacter = simulatedCharacter as IEntityLinked;
 		}
 
 		/// <summary>True once the controllers were found again after every Awake on the object (see <see cref="OnStartNetwork"/>).</summary>
@@ -207,7 +210,76 @@ namespace FishMMO.Shared
 			}
 			list.CopyTo(controllers);
 			list.Clear();
+			resumeIndex = controllers.Length;
+			if (staged.Length != controllers.Length)
+			{
+				staged = controllers.Length == 0 ? Array.Empty<IPlayerStateStaged>() : new IPlayerStateStaged[controllers.Length];
+			}
+			if (sleepUntil.Length != controllers.Length)
+			{
+				sleepUntil = controllers.Length == 0 ? Array.Empty<uint>() : new uint[controllers.Length];
+				sleepInputs = controllers.Length == 0 ? Array.Empty<byte>() : new byte[controllers.Length];
+				defers = controllers.Length == 0 ? Array.Empty<bool>() : new bool[controllers.Length];
+			}
+			else
+			{
+				Array.Clear(sleepUntil, 0, sleepUntil.Length);
+				Array.Clear(sleepInputs, 0, sleepInputs.Length);
+			}
+			if (npcStaged.Length != controllers.Length)
+			{
+				npcStaged = controllers.Length == 0 ? Array.Empty<INpcStateStaged>() : new INpcStateStaged[controllers.Length];
+			}
+			npcStagedAny = false;
+			for (int i = 0; i < controllers.Length; i++)
+			{
+				npcStaged[i] = controllers[i] as INpcStateStaged;
+				npcStagedAny |= npcStaged[i] is not null;
+			}
+			for (int i = 0; i < controllers.Length; i++)
+			{
+				staged[i] = controllers[i] as IPlayerStateStaged;
+				defers[i] = controllers[i] is IDeferredMotorStep;
+				// A fresh handle per discovery: the arrays it writes may have been made again above.
+				staged[i]?.BindWake(new PlayerStateWake(sleepUntil, sleepInputs, i));
+			}
+			for (int i = 0; i < controllers.Length; i++)
+			{
+				if (controllers[i].Order >= PlayerStepRules.ResumeOrder)
+				{
+					resumeIndex = i;
+					break;
+				}
+			}
 		}
+
+		/// <summary>The first controller that runs after the player-state stage (<see cref="PlayerStepRules.ResumeOrder"/>).</summary>
+		private int resumeIndex;
+
+		/// <summary>Each controller as an <see cref="IPlayerStateStaged"/>, or null; same order as <see cref="controllers"/>.</summary>
+		private IPlayerStateStaged[] staged = Array.Empty<IPlayerStateStaged>();
+
+		/// <summary>True while the held tick being finished is a batched step (<see cref="NoteBatchedStep"/>).</summary>
+		private bool stepBatched;
+
+		/// <summary>
+		/// Each controller's sleep on a batched step (<see cref="PlayerStateWake"/>): the replicate tick it sleeps until, and the
+		/// inputs that wake it. Same order as <see cref="controllers"/>; written by the controllers through their handles.
+		/// </summary>
+		private uint[] sleepUntil = Array.Empty<uint>();
+		private byte[] sleepInputs = Array.Empty<byte>();
+
+		/// <summary>True for the controller that may hold its motor back (<see cref="MotorStepBatch"/>); only it is asked.</summary>
+		private bool[] defers = Array.Empty<bool>();
+
+		/// <summary>Each controller as an <see cref="INpcStateStaged"/>, or null (an NPC's step around the NPC-state stage).</summary>
+		private INpcStateStaged[] npcStaged = Array.Empty<INpcStateStaged>();
+		/// <summary>True when any controller opts into the NPC-state stage.</summary>
+		private bool npcStagedAny;
+		/// <summary>An NPC step stopped at the NPC-state stage: its second half is pending, with this input and tick.</summary>
+		private bool npcResumePending;
+		private CharacterReplicateData npcResumeInput;
+		private uint npcResumeTick;
 
 		/// <summary>The order controllers run in: <see cref="IPredictableController.Order"/>, then type name.</summary>
 		internal static int CompareControllers(IPredictableController a, IPredictableController b)
@@ -321,16 +393,111 @@ namespace FishMMO.Shared
 		/// <summary>The players' schedule's tick for this character (the schedule times the whole loop).</summary>
 		void IPlayerStepped.ScheduledTick() => TickCharacter();
 
-		/// <summary>The players' schedule's last pass: the rest of a tick whose motor was held back for the batch.</summary>
+		/// <summary>
+		/// The players' schedule's finishing pass: a tick whose motor was held back for the batch finishes its motor and runs
+		/// its controllers up to the player-state stage; <see cref="IPlayerStepped.ScheduledTickResume"/> runs the rest.
+		/// </summary>
 		void IPlayerStepped.ScheduledTickFinish()
 		{
 			if (deferredController < 0)
 			{
 				return;
 			}
-			FinishDeferredReplicate();
+			int index = deferredController;
+			deferredController = -1;
+			resumeInput = deferredInput;
+			deferredInput = default;
+			resumeState = deferredState;
+			resumeChannel = deferredChannel;
+			try
+			{
+				((IDeferredMotorStep)controllers[index]).FinishDeferredMotor();
+			}
+			catch (Exception ex)
+			{
+				ReportReplicateFailure(controllers[index], ex);
+			}
+			int from = index + 1;
+			int until = Math.Max(from, resumeIndex);
+			// Marked before any controller after the motor runs, so each can hand its state to the stage.
+			stepBatched = NoteBatchedStep(resumeInput.GetTick(), resumeState);
+			RunControllers(from, until, ref resumeInput, resumeState, resumeChannel);
+			resumeFrom = until;
+			resumePending = true;
+		}
+
+		/// <summary>After the player-state stage: the rest of the held tick's controllers, then its reconcile.</summary>
+		void IPlayerStepped.ScheduledTickResume()
+		{
+			if (!resumePending)
+			{
+				return;
+			}
+			resumePending = false;
+			CharacterReplicateData input = resumeInput;
+			resumeInput = default;
+			RunControllers(resumeFrom, controllers.Length, ref input, resumeState, resumeChannel);
+			stepBatched = false;
+			ClearBatchedStep();
 			PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
 			CreateReconcile();
+		}
+
+		/// <summary>True between the two halves of a held tick (<see cref="IPlayerStepped.ScheduledTickFinish"/>, then Resume).</summary>
+		private bool resumePending;
+		/// <summary>Where the second half starts, and the replicate it runs with.</summary>
+		private int resumeFrom;
+		private CharacterReplicateData resumeInput;
+		private ReplicateState resumeState;
+		private Channel resumeChannel;
+
+		/// <summary>
+		/// Records this held tick on the character's <see cref="PlayerStep"/> for the player-state stage's systems: batched
+		/// only on a dedicated server's live step (no local player here to announce changes to; never a replay).
+		/// </summary>
+		/// <returns>True when the step is batched.</returns>
+		private bool NoteBatchedStep(uint tick, ReplicateState state)
+		{
+			if (!TryGetPlayerStep(out ComponentStore<PlayerStep> store, out int index))
+			{
+				return false;
+			}
+			ref PlayerStep step = ref store.At(index);
+			step.ServerTick = base.TimeManager.Tick;
+			step.Tick = tick;
+			step.State = (int)state;
+			step.Created = state.ContainsCreated() ? (byte)1 : (byte)0;
+			step.Batched = !base.IsClientStarted && !state.ContainsReplayed() ? (byte)1 : (byte)0;
+			if (step.Batched != 0)
+			{
+				step.LastBatchedTick = tick;
+				step.HasBatchedTick = 1;
+			}
+			return step.Batched != 0;
+		}
+
+		/// <summary>Ends the step's batched mark once the tick is finished, so nothing later reads it as current.</summary>
+		private void ClearBatchedStep()
+		{
+			if (TryGetPlayerStep(out ComponentStore<PlayerStep> store, out int index))
+			{
+				store.At(index).Batched = 0;
+			}
+		}
+
+		/// <summary>This character's <see cref="PlayerStep"/>, when its Core entity has one.</summary>
+		private bool TryGetPlayerStep(out ComponentStore<PlayerStep> store, out int index)
+		{
+			IEntityLinked linked = linkedCharacter;
+			EntityLink link = linked is not null ? linked.CoreLink : EntityLink.None;
+			if (link.IsValid)
+			{
+				store = link.World.Store<PlayerStep>();
+				return store.TryGetIndex(link.Entity, out index);
+			}
+			store = null;
+			index = -1;
+			return false;
 		}
 
 		/// <summary>The controller whose motor step is held back (<see cref="MotorStepBatch"/>), or -1.</summary>
@@ -360,14 +527,39 @@ namespace FishMMO.Shared
 			{
 				ReportReplicateFailure(controllers[index], ex);
 			}
-			RunControllers(index + 1, ref input, deferredState, deferredChannel);
+			RunControllers(index + 1, controllers.Length, ref input, deferredState, deferredChannel);
 		}
 
-		/// <summary>The controllers from <paramref name="from"/> on, each in its own try; false when one held its motor back.</summary>
-		private bool RunControllers(int from, ref CharacterReplicateData input, ReplicateState state, Channel channel)
+		/// <summary>The controllers from <paramref name="from"/> up to <paramref name="until"/>, each in its own try; false when one held its motor back.</summary>
+		private bool RunControllers(int from, int until, ref CharacterReplicateData input, ReplicateState state, Channel channel)
 		{
-			for (int i = from; i < controllers.Length; i++)
+			// What this input wakes, worked out once for every sleeping controller (only read on a batched step).
+			byte inputWakes = stepBatched ? PlayerStateWake.InputWakes(ref input) : (byte)0;
+			uint inputTick = stepBatched ? input.GetTick() : 0u;
+			for (int i = from; i < until; i++)
 			{
+				// A batched step: a sleeping controller is not called at all; one whose state the stage steps is not called for it.
+				if (stepBatched && staged[i] is not null)
+				{
+					if (PlayerStateWake.Sleeps(sleepUntil[i], sleepInputs[i], inputTick, inputWakes))
+					{
+						continue;
+					}
+					bool handedOff;
+					try
+					{
+						handedOff = staged[i].HandOffToStage(input.GetTick(), state.ContainsCreated());
+					}
+					catch (Exception ex)
+					{
+						ReportReplicateFailure(controllers[i], ex);
+						handedOff = false;
+					}
+					if (handedOff)
+					{
+						continue;
+					}
+				}
 				/* One controller's failure stays its own. This runs inside TimeManager.OnTick, a plain multicast event: an
 				 * exception escaping here skipped every subscriber after this character for that tick — every other
 				 * character's prediction tick. On 11-16 a pet with no ability spawner threw on each cast (1,438 times), and
@@ -380,7 +572,7 @@ namespace FishMMO.Shared
 				{
 					ReportReplicateFailure(controllers[i], ex);
 				}
-				if (MotorStepBatch.TakeRequest())
+				if (defers[i] && MotorStepBatch.TakeRequest())
 				{
 					// Its motor is held for the batch: the rest of this replicate runs once the batch has stepped.
 					MotorStepBatch.DeferAllowed = false;
@@ -430,6 +622,8 @@ namespace FishMMO.Shared
 		/// </summary>
 		public override void OnStopNetwork()
 		{
+			npcResumePending = false;
+			npcResumeInput = default;
 			if (stepSchedule != null)
 			{
 				stepSchedule.Remove(this);
@@ -457,6 +651,14 @@ namespace FishMMO.Shared
 						ReportReplicateFailure(controllers[index], ex);
 					}
 				}
+				// Stopped between the stage's two halves: the rest of the tick is not run for an object that has left.
+				if (resumePending)
+				{
+					resumePending = false;
+					stepBatched = false;
+					resumeInput = default;
+					ClearBatchedStep();
+				}
 			}
 			else if (base.TimeManager != null)
 			{
@@ -466,6 +668,9 @@ namespace FishMMO.Shared
 			CurrentLocalTickSnapshot = TimeManager.UNSET_TICK;
 			CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
 			PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
+			// Every controller awake for the next spawn from the pool.
+			Array.Clear(sleepUntil, 0, sleepUntil.Length);
+			Array.Clear(sleepInputs, 0, sleepInputs.Length);
 			ClearViewOffset();
 			ClearQuietReconcileState();
 
@@ -824,6 +1029,32 @@ namespace FishMMO.Shared
 			return nextServerStepDue;
 		}
 
+		/// <summary>The NPC's step up to the NPC-state stage (<see cref="ServerStepSchedule"/>); true when its second half is pending.</summary>
+		bool IServerStepStaged.ServerStepToStage(out uint ticksUntilDue)
+		{
+			CurrentLocalTickSnapshot = base.TimeManager != null ? base.TimeManager.LocalTick : TimeManager.UNSET_TICK;
+			CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
+			bool stopped = SimulateOnServer(true);
+			ticksUntilDue = nextServerStepDue;
+			return stopped;
+		}
+
+		/// <summary>The rest of an NPC step after the NPC-state stage: the controllers from the resume order on, then its hooks.</summary>
+		uint IServerStepStaged.ServerStepFromStage()
+		{
+			if (!npcResumePending)
+			{
+				return ServerStepDue.Now;
+			}
+			npcResumePending = false;
+			CharacterReplicateData input = npcResumeInput;
+			npcResumeInput = default;
+			RunServerStepControllers(resumeIndex, controllers.Length, ref input, false);
+			ClearNpcStep();
+			FinishServerStep(npcResumeTick);
+			return nextServerStepDue;
+		}
+
 		void IServerStepped.OnNapped()
 		{
 			// What the skipped step left: no replicate tick. The two others answer the live tick while it naps.
@@ -920,6 +1151,8 @@ namespace FishMMO.Shared
 		/// <remarks>For the combat sim's probe, which drives a fighter's ticks by hand.</remarks>
 		private void LeaveStepSchedule()
 		{
+			npcResumePending = false;
+			npcResumeInput = default;
 			if (stepSchedule != null)
 			{
 				stepSchedule.Remove(this);
@@ -940,6 +1173,8 @@ namespace FishMMO.Shared
 
 		/// <summary>The character this controller steps, for the quiet test (<see cref="CanSkipServerStep"/>).</summary>
 		private ICharacter simulatedCharacter;
+		/// <summary><see cref="simulatedCharacter"/> as the holder of its Core entity, or null.</summary>
+		private IEntityLinked linkedCharacter;
 
 		/// <summary>NPC steps skipped while nobody observed the NPC, since the process started (for reports).</summary>
 		public static long UnobservedStepsSkipped;
@@ -973,13 +1208,20 @@ namespace FishMMO.Shared
 		/// every player's sight still resolves.
 		/// </para>
 		/// </remarks>
-		private void SimulateOnServer()
+		private void SimulateOnServer() => SimulateOnServer(false);
+
+		/// <summary>
+		/// <see cref="SimulateOnServer()"/>, stopping before the controllers from <see cref="PlayerStepRules.ResumeOrder"/> on
+		/// when <paramref name="toStage"/> and a controller opts into the NPC-state stage: true when it stopped there (the
+		/// schedule runs the stage, then <see cref="IServerStepStaged.ServerStepFromStage"/>).
+		/// </summary>
+		private bool SimulateOnServer(bool toStage)
 		{
 			nextServerStepDue = ServerStepDue.Now;
 			if (!base.IsSpawned || base.TimeManager == null)
 			{
 				PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
-				return;
+				return false;
 			}
 			uint tick = base.TimeManager.LocalTick;
 			CharacterReplicateData input = default;
@@ -1006,7 +1248,7 @@ namespace FishMMO.Shared
 					}
 					PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
 					nextServerStepDue = due;
-					return;
+					return false;
 				}
 			}
 
@@ -1023,8 +1265,52 @@ namespace FishMMO.Shared
 
 			CurrentReplicateTickSnapshot = tick;
 			PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
-			for (int i = 0; i < controllers.Length; i++)
+			bool staged = toStage && npcStagedAny && resumeIndex > 0 && resumeIndex < controllers.Length &&
+				controllers[resumeIndex].Order >= PlayerStepRules.ResumeOrder && MarkNpcStep(tick);
+			RunServerStepControllers(0, staged ? resumeIndex : controllers.Length, ref input, staged);
+			if (staged)
 			{
+				npcResumeInput = input;
+				npcResumeTick = tick;
+				npcResumePending = true;
+				return true;
+			}
+			FinishServerStep(tick);
+			return false;
+		}
+
+		/// <summary>The end of an NPC step: its hooks, then how long it can now go without a step.</summary>
+		private void FinishServerStep(uint tick)
+		{
+			RunServerTickHooks();
+
+			// What the step started (a cast, a fight) keeps it awake; otherwise it sleeps to its controllers' next work.
+			nextServerStepDue = IsQuietForServerStep() ? TicksUntilControllersDue(tick) : ServerStepDue.Now;
+		}
+
+		/// <summary>An NPC step's controllers from <paramref name="from"/> up to <paramref name="until"/>, each in its own try.</summary>
+		/// <param name="staged">True when the NPC-state stage runs this step: a controller it steps hands its state over.</param>
+		private void RunServerStepControllers(int from, int until, ref CharacterReplicateData input, bool staged)
+		{
+			for (int i = from; i < until; i++)
+			{
+				if (staged && npcStaged[i] is not null)
+				{
+					bool handedOff;
+					try
+					{
+						handedOff = npcStaged[i].HandOffToNpcStage(input.GetTick());
+					}
+					catch (Exception ex)
+					{
+						ReportReplicateFailure(controllers[i], ex);
+						handedOff = false;
+					}
+					if (handedOff)
+					{
+						continue;
+					}
+				}
 				// One controller's failure stays its own, as in the replicate.
 				try
 				{
@@ -1035,10 +1321,41 @@ namespace FishMMO.Shared
 					ReportReplicateFailure(controllers[i], ex);
 				}
 			}
-			RunServerTickHooks();
+		}
 
-			// What the step started (a cast, a fight) keeps it awake; otherwise it sleeps to its controllers' next work.
-			nextServerStepDue = IsQuietForServerStep() ? TicksUntilControllersDue(tick) : ServerStepDue.Now;
+		/// <summary>Marks this NPC's step for the NPC-state stage; false when its entity has no <see cref="NpcStep"/>.</summary>
+		private bool MarkNpcStep(uint tick)
+		{
+			if (!TryGetNpcStep(out ComponentStore<NpcStep> store, out int index))
+			{
+				return false;
+			}
+			NpcStepRules.Mark(ref store.At(index), base.TimeManager.Tick, tick, true);
+			return true;
+		}
+
+		/// <summary>Ends the NPC step's stage mark once its second half has run.</summary>
+		private void ClearNpcStep()
+		{
+			if (TryGetNpcStep(out ComponentStore<NpcStep> store, out int index))
+			{
+				NpcStepRules.Clear(ref store.At(index));
+			}
+		}
+
+		/// <summary>This NPC's <see cref="NpcStep"/>, when its Core entity has one.</summary>
+		private bool TryGetNpcStep(out ComponentStore<NpcStep> store, out int index)
+		{
+			IEntityLinked linked = linkedCharacter;
+			EntityLink link = linked is not null ? linked.CoreLink : EntityLink.None;
+			if (link.IsValid)
+			{
+				store = link.World.Store<NpcStep>();
+				return store.TryGetIndex(link.Entity, out index);
+			}
+			store = null;
+			index = -1;
+			return false;
 		}
 
 		/// <summary>No cast running or in flight, and out of combat: the NPC's own activity needs no step.</summary>
@@ -1073,7 +1390,7 @@ namespace FishMMO.Shared
 				FinishDeferredReplicate();
 			}
 			MotorStepBatch.DeferAllowed = mayDeferMotor;
-			RunControllers(0, ref input, state, channel);
+			RunControllers(0, controllers.Length, ref input, state, channel);
 			MotorStepBatch.DeferAllowed = false;
 		}
 

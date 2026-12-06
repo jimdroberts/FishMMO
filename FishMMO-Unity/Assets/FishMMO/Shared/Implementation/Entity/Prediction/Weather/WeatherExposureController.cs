@@ -7,6 +7,9 @@ using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
 using FishMMO.Shared.Weather;
+using EntityLink = FishMMO.Core.EntityLink;
+using WeatherExposureState = FishMMO.Core.WeatherExposureState;
+using WeatherExposureStateRules = FishMMO.Core.WeatherExposureStateRules;
 
 namespace FishMMO.Shared
 {
@@ -45,7 +48,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// </remarks>
 	[DisallowMultipleComponent]
-	public class WeatherExposureController : CharacterBehaviour, IPredictableController
+	public class WeatherExposureController : CharacterBehaviour, IPredictableController, IPlayerStateStaged
 	{
 		/// <summary>
 		/// After movement (KCCPlayer, 80) so the position is this tick's, and before buffs
@@ -67,17 +70,117 @@ namespace FishMMO.Shared
 		[Tooltip("Log every level change. Very noisy; for working on exposure only.")]
 		public bool VerboseLogging;
 
-		/// <summary>Level per state, by template ID. The mutable half; the templates hold none.</summary>
-		private readonly Dictionary<int, float> levels = new Dictionary<int, float>(FishMMO.Core.KeyComparers.Int);
+		/// <summary>
+		/// The mutable half (the templates hold none): each state's level, which states and recipes hold their buff, and
+		/// which states a recipe is holding the buff for, by position in <see cref="OrderedStates"/> and
+		/// <see cref="OrderedRecipes"/>. The <see cref="WeatherExposureState"/> on the character's Core entity once it has
+		/// one (<see cref="Exposure"/>); this copy only until then.
+		/// </summary>
+		/// <remarks>
+		/// Which recipes hold is derived from the levels, so never sent; which states hold is kept so a buff is applied and
+		/// released once, not every tick.
+		/// </remarks>
+		private WeatherExposureState localExposure;
 
-		/// <summary>Which states currently hold their buff, so it is applied and released once, not every tick.</summary>
-		private readonly HashSet<int> held = new HashSet<int>();
+		/// <summary>The entity whose <see cref="WeatherExposureState"/> was last found, and its store, so the next lookup skips the character.</summary>
+		private EntityLink exposureLink;
+		private FishMMO.Core.ComponentStore<WeatherExposureState> exposureStore;
 
-		/// <summary>Which recipes currently hold. Derived from the levels, so never sent.</summary>
-		private readonly HashSet<int> recipesHeld = new HashSet<int>();
+		/// <summary>
+		/// The exposure state: the <see cref="WeatherExposureState"/> on the character's Core entity when it has one (the
+		/// exposure module gives one to every player and NPC), else <see cref="localExposure"/>. Finding the entity's copy
+		/// moves the local one onto it.
+		/// </summary>
+		/// <remarks>
+		/// A reference into a component store, which moves when the store grows: take it again after anything that could add
+		/// an entity (applying a buff, say), never hold it across one. The arrays it holds are objects and stay where they are,
+		/// so a caller takes those once and keeps them.
+		/// </remarks>
+		private ref WeatherExposureState Exposure
+		{
+			get
+			{
+				FishMMO.Core.ComponentStore<WeatherExposureState> store = exposureStore;
+				if (store is not null)
+				{
+					if (exposureLink.World.IsAlive(exposureLink.Entity) && store.TryGetIndex(exposureLink.Entity, out int index))
+					{
+						return ref store.At(index);
+					}
+					// The entity ended under the character (its stop or reset): what it held went with it.
+					exposureLink = EntityLink.None;
+					exposureStore = null;
+				}
+				return ref FindExposure();
+			}
+		}
 
-		/// <summary>States whose own buff is off because a recipe that uses them is holding it instead.</summary>
-		private readonly HashSet<int> suppressed = new HashSet<int>();
+		/// <summary>The entity's exposure when the character now has it (moving <see cref="localExposure"/> onto it), else <see cref="localExposure"/>.</summary>
+		private ref WeatherExposureState FindExposure()
+		{
+			if (Character is IEntityLinked linked)
+			{
+				EntityLink link = linked.CoreLink;
+				if (link.IsValid)
+				{
+					FishMMO.Core.ComponentStore<WeatherExposureState> store = link.World.Store<WeatherExposureState>();
+					if (store.TryGetIndex(link.Entity, out int index))
+					{
+						exposureLink = link;
+						exposureStore = store;
+						// The entity's copy starts empty (the archetype's default); everything held here so far is the character's.
+						ref WeatherExposureState entityExposure = ref store.At(index);
+						entityExposure = localExposure;
+						localExposure = default;
+						return ref entityExposure;
+					}
+				}
+			}
+			return ref localExposure;
+		}
+
+		/// <summary><see cref="Exposure"/>, laid out for <see cref="OrderedStates"/> and <see cref="OrderedRecipes"/>.</summary>
+		private ref WeatherExposureState LaidOut()
+		{
+			int stateCount = EnsureOrdered().Count;
+			int recipeCount = EnsureRecipes().Count;
+			ref WeatherExposureState exposure = ref Exposure;
+			WeatherExposureStateRules.LayOutStates(ref exposure, stateCount);
+			WeatherExposureStateRules.LayOutRecipes(ref exposure, recipeCount);
+			return ref exposure;
+		}
+
+		/// <summary>The position of the state with <paramref name="templateID"/> in <see cref="OrderedStates"/>, or -1.</summary>
+		private int StateIndex(int templateID)
+		{
+			List<WeatherExposureTemplate> states = EnsureOrdered();
+			for (int i = 0; i < states.Count; i++)
+			{
+				if (states[i].ID == templateID)
+				{
+					return i;
+				}
+			}
+			return -1;
+		}
+
+		/// <summary>The position of the recipe with <paramref name="recipeID"/> in <see cref="OrderedRecipes"/>, or -1.</summary>
+		private int RecipeIndex(int recipeID)
+		{
+			List<WeatherExposureRecipe> recipes = EnsureRecipes();
+			for (int i = 0; i < recipes.Count; i++)
+			{
+				if (recipes[i].ID == recipeID)
+				{
+					return i;
+				}
+			}
+			return -1;
+		}
+
+		/// <summary>Server: the weather tick the last step ran on, and whether one has (views onto <see cref="Exposure"/>).</summary>
+		private ref uint lastServerStepTick => ref Exposure.LastServerStepTick;
+		private ref bool hasLastServerStepTick => ref Exposure.HasLastServerStep;
 
 		/// <summary>Bound once so evaluating a recipe does not allocate a closure every tick.</summary>
 		private Func<WeatherExposureTemplate, float> levelReader;
@@ -92,24 +195,37 @@ namespace FishMMO.Shared
 		/// <summary>Sorted once on first use; the reconcile array's order must be stable.</summary>
 		private List<WeatherExposureTemplate> ordered;
 
-		/// <summary>The level of one state, 0..1. For the recipes, the UI and tests.</summary>
+		/// <summary>The level of one state, 0..1 (0 for a state this controller does not have). For the recipes, the UI and tests.</summary>
 		public float LevelOf(WeatherExposureTemplate state)
 		{
 			if (state == null)
 			{
 				return 0f;
 			}
-			return levels.TryGetValue(state.ID, out float level) ? level : 0f;
+			int index = StateIndex(state.ID);
+			return index >= 0 ? LaidOut().Levels[index] : 0f;
 		}
 
 		/// <summary>True while the state's buff is held.</summary>
-		public bool IsHolding(WeatherExposureTemplate state) => state != null && held.Contains(state.ID);
+		public bool IsHolding(WeatherExposureTemplate state)
+		{
+			int index = state != null ? StateIndex(state.ID) : -1;
+			return index >= 0 && LaidOut().Held[index];
+		}
 
 		/// <summary>True while the recipe is satisfied and holding its buff.</summary>
-		public bool IsHolding(WeatherExposureRecipe recipe) => recipe != null && recipesHeld.Contains(recipe.ID);
+		public bool IsHolding(WeatherExposureRecipe recipe)
+		{
+			int index = recipe != null ? RecipeIndex(recipe.ID) : -1;
+			return index >= 0 && LaidOut().RecipesHeld[index];
+		}
 
 		/// <summary>True while a recipe is holding this state's buff in its place.</summary>
-		public bool IsSuppressed(WeatherExposureTemplate state) => state != null && suppressed.Contains(state.ID);
+		public bool IsSuppressed(WeatherExposureTemplate state)
+		{
+			int index = state != null ? StateIndex(state.ID) : -1;
+			return index >= 0 && LaidOut().Suppressed[index];
+		}
 
 		/// <summary>Every recipe this controller can satisfy, nulls and duplicates removed.</summary>
 		public IReadOnlyList<WeatherExposureRecipe> OrderedRecipes => EnsureRecipes();
@@ -204,23 +320,25 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			uint weatherTick = WeatherExposureTick.Resolve(this, input.GetTick());
+			// The clock and the role are read once and handed to the tick mapping, which would otherwise read both again.
 			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
-			double tickDelta = timeManager is not null ? timeManager.TickDelta : 1.0 / 30.0;
+			bool isServer = base.IsServerStarted;
+			uint weatherTick = WeatherExposureTick.Resolve(this, timeManager, isServer, input.GetTick());
+			double tickDelta = timeManager is not null ? timeManager.TickDelta : FishMMO.Core.WeatherExposureRules.DefaultTickDelta;
 
 			// Sampled on a tick boundary derived from the WEATHER tick, so the server and the owner
 			// sample on exactly the same ticks and a replay repeats the same ones. A wall clock, or
 			// a counter of this controller's own, would drift between the two and put the buff on at
 			// a different moment on each.
-			uint interval = (uint)Mathf.Max(1, Mathf.RoundToInt(SampleSeconds / Mathf.Max(1e-4f, (float)tickDelta)));
-			if (weatherTick % interval != 0u)
+			uint interval = FishMMO.Core.WeatherExposureRules.SampleInterval(SampleSeconds, tickDelta);
+			if (!FishMMO.Core.WeatherExposureRules.IsSampleTick(weatherTick, interval))
 			{
 				return;
 			}
 			/* Once per weather tick on the server, whose weather tick is its own clock: when it runs two of the owner's inputs
 			 * in one tick (draining a queue left deep by a stall) both read the same tick, and the step ran twice. The owner
 			 * maps each input to its own weather tick, so a replay repeats steps on purpose and is not limited. */
-			if (base.IsServerStarted)
+			if (isServer)
 			{
 				if (hasLastServerStepTick && weatherTick == lastServerStepTick)
 				{
@@ -234,9 +352,124 @@ namespace FishMMO.Shared
 			Step(weatherTick, seconds, input.GetPredictionTick());
 		}
 
-		/// <summary>Server: the weather tick the last step ran on.</summary>
-		private uint lastServerStepTick;
-		private bool hasLastServerStepTick;
+		/// <summary>This controller's sleep handle on the batched player step (<see cref="PlayerStateWake"/>).</summary>
+		private PlayerStateWake stageWake;
+
+		/// <inheritdoc/>
+		public void BindWake(PlayerStateWake wake)
+		{
+			stageWake = wake;
+		}
+
+		/// <inheritdoc />
+		/// <remarks>
+		/// <para>
+		/// Exposure has nothing for the stage to step: it hands over only the ticks on which <see cref="OnReplicate"/> would do
+		/// nothing at all, which is every tick but one in each sample interval. On those, OnReplicate reads the clock, finds
+		/// the tick is not a sample tick and returns, touching no state (the once-per-weather-tick guard is past that return,
+		/// so it only ever matters on a sample tick). A sample tick is answered false and runs through OnReplicate as before,
+		/// on the main thread, because a step reads the scene's weather volumes and applies and removes buffs.
+		/// </para>
+		/// <para>
+		/// Asked only on a dedicated server's live step, where the weather tick is the server's own tick and the input's tick
+		/// plays no part (<see cref="WeatherExposureTick"/>), so the answer needs neither the role nor the reconcile pairing.
+		/// </para>
+		/// <para>
+		/// <b>And it sleeps</b> (<see cref="PlayerStateWake"/>), so the ticks between samples cost nothing at all: the
+		/// prediction controller does not call it again until the server's next sample tick, on which the schedule of every
+		/// sleeping exposure controller wakes it (<see cref="WeatherExposureWakeSchedule"/>, before the players step). The
+		/// wake is by the server's own tick, the weather tick, because the input's tick does not keep step with it: a tick
+		/// without input repeats the last input's number, so a sleep counted in input ticks would sleep through a sample.
+		/// Nothing it keeps is counted in ticks, and nothing from outside changes what a non-sample tick does (it returns
+		/// before reading anything), so there is nothing to bring up after a sleep; death, a teleport or a reset are read on
+		/// the sample tick itself, as before.
+		/// </para>
+		/// </remarks>
+		public bool HandOffToStage(uint tick, bool created)
+		{
+			List<WeatherExposureTemplate> states = EnsureOrdered();
+			if (states.Count == 0 || Character == null)
+			{
+				// OnReplicate returns before anything else for these too, on every tick: asleep for good.
+				stageWake?.SleepUntil(PlayerStateWake.NoDueTick);
+				return true;
+			}
+			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
+			double tickDelta = timeManager is not null ? timeManager.TickDelta : FishMMO.Core.WeatherExposureRules.DefaultTickDelta;
+			// Asleep from the next tick; this one still runs below when it samples.
+			SleepUntilNextSample(timeManager, FishMMO.Core.WeatherExposureRules.SampleInterval(SampleSeconds, tickDelta));
+			return SkipsServerTick(timeManager is not null ? timeManager.Tick : WeatherExposureTick.Unset, tickDelta);
+		}
+
+		/// <summary>The schedule that wakes this controller on its sample ticks while it sleeps, and the interval it is listed under.</summary>
+		private WeatherExposureWakeSchedule wakeSchedule;
+		internal uint WakeInterval;
+		internal int WakeIndex = -1;
+
+		/// <summary>True while the controller sleeps on the batched step (tests).</summary>
+		internal bool IsAsleepOnStage => stageWake is not null && stageWake.IsAsleep;
+
+		/// <summary>
+		/// Sleeps until the schedule wakes it on the next sample tick of <paramref name="interval"/>; stays awake when there is
+		/// no clock to schedule by (it is then called every tick, as before).
+		/// </summary>
+		private void SleepUntilNextSample(FishNet.Managing.Timing.TimeManager timeManager, uint interval)
+		{
+			if (stageWake is null)
+			{
+				return;
+			}
+			// Listed once; again only when the interval changes (the setting or the tick rate did).
+			if (wakeSchedule is null || interval != WakeInterval || WakeIndex < 0)
+			{
+				WeatherExposureWakeSchedule schedule = WeatherExposureWakeSchedule.For(timeManager);
+				if (schedule is null)
+				{
+					return;
+				}
+				LeaveWakeSchedule();
+				schedule.Add(this, interval);
+				wakeSchedule = schedule;
+			}
+			stageWake.SleepUntil(PlayerStateWake.NoDueTick);
+		}
+
+		/// <summary>Leaves the wake schedule (a reset, a stop).</summary>
+		private void LeaveWakeSchedule()
+		{
+			wakeSchedule?.Remove(this);
+			wakeSchedule = null;
+		}
+
+		/// <summary>The schedule's wake on a sample tick: called on the next batched step.</summary>
+		internal void WakeForSample()
+		{
+			stageWake?.Wake();
+		}
+
+		/// <summary>Something outside the batched step changed the exposure: called on the next batched step.</summary>
+		private void WakeFromStage()
+		{
+			stageWake?.Wake();
+		}
+
+		/// <inheritdoc />
+		public override void OnStopNetwork()
+		{
+			LeaveWakeSchedule();
+			base.OnStopNetwork();
+		}
+
+		/// <summary>
+		/// True when a server replicate on <paramref name="serverTick"/> is not a sample tick, so <see cref="OnReplicate"/>
+		/// would return without a step. Split out so the decision can be tested without a spawned object.
+		/// </summary>
+		internal bool SkipsServerTick(uint serverTick, double tickDelta)
+		{
+			uint weatherTick = FishMMO.Core.WeatherExposureRules.ServerWeatherTick(serverTick);
+			uint interval = FishMMO.Core.WeatherExposureRules.SampleInterval(SampleSeconds, tickDelta);
+			return !FishMMO.Core.WeatherExposureRules.IsSampleTick(weatherTick, interval);
+		}
 
 		/// <summary>
 		/// One exposure step: what the weather is doing here, what that drives each state to, and
@@ -245,6 +478,8 @@ namespace FishMMO.Shared
 		private void Step(uint weatherTick, float seconds, PredictionTick predictionTick)
 		{
 			List<WeatherExposureTemplate> states = EnsureOrdered();
+			// The array, not the state: it stays put while the buffs below may move the store.
+			float[] levels = LaidOut().Levels;
 			bool dead = Character.IsFlagged(CharacterFlags.IsDead);
 
 			// A dead character stops gathering exposure but still sheds it, so a corpse is not
@@ -270,7 +505,7 @@ namespace FishMMO.Shared
 			for (int i = 0; i < states.Count; i++)
 			{
 				WeatherExposureTemplate template = states[i];
-				float level = levels.TryGetValue(template.ID, out float current) ? current : 0f;
+				float level = levels[i];
 				// The whole sample: the blended channels, the driver's air, the physical temperature
 				// and how sheltered this spot is, all from the one reading taken above.
 				float drive = sampled ? template.Drive(sample) : 0f;
@@ -278,7 +513,7 @@ namespace FishMMO.Shared
 
 				if (!Mathf.Approximately(next, level))
 				{
-					levels[template.ID] = next;
+					levels[i] = next;
 					snapshotDirty = true;
 					if (VerboseLogging)
 					{
@@ -291,15 +526,13 @@ namespace FishMMO.Shared
 
 			for (int i = 0; i < states.Count; i++)
 			{
-				WeatherExposureTemplate template = states[i];
-				levels.TryGetValue(template.ID, out float level);
-				ApplyOrRelease(template, level, predictionTick);
+				ApplyOrRelease(states[i], i, levels[i], predictionTick);
 			}
 
 			List<WeatherExposureRecipe> recipes = EnsureRecipes();
 			for (int i = 0; i < recipes.Count; i++)
 			{
-				ApplyOrReleaseRecipe(recipes[i], predictionTick);
+				ApplyOrReleaseRecipe(recipes[i], i, predictionTick);
 			}
 		}
 
@@ -315,10 +548,12 @@ namespace FishMMO.Shared
 		private void EvaluateRecipes()
 		{
 			List<WeatherExposureRecipe> recipes = EnsureRecipes();
-			suppressed.Clear();
+			ref WeatherExposureState exposure = ref LaidOut();
+			bool[] suppressed = exposure.Suppressed;
+			bool[] recipesHeld = exposure.RecipesHeld;
+			Array.Clear(suppressed, 0, suppressed.Length);
 			if (recipes.Count == 0)
 			{
-				recipesHeld.Clear();
 				return;
 			}
 
@@ -327,27 +562,22 @@ namespace FishMMO.Shared
 			for (int i = 0; i < recipes.Count; i++)
 			{
 				WeatherExposureRecipe recipe = recipes[i];
-				bool wasHolding = recipesHeld.Contains(recipe.ID);
+				bool wasHolding = recipesHeld[i];
 				bool satisfied = recipe.IsSatisfied(wasHolding, levelReader);
 
-				if (satisfied)
+				recipesHeld[i] = satisfied;
+				if (satisfied && recipe.SuppressIngredients)
 				{
-					recipesHeld.Add(recipe.ID);
-					if (recipe.SuppressIngredients)
+					for (int j = 0; j < recipe.Ingredients.Count; j++)
 					{
-						for (int j = 0; j < recipe.Ingredients.Count; j++)
+						WeatherExposureIngredient ingredient = recipe.Ingredients[j];
+						// Only a state this controller has: no other has a buff here to hold back.
+						int ingredientIndex = ingredient?.State != null ? StateIndex(ingredient.State.ID) : -1;
+						if (ingredientIndex >= 0)
 						{
-							WeatherExposureIngredient ingredient = recipe.Ingredients[j];
-							if (ingredient?.State != null)
-							{
-								suppressed.Add(ingredient.State.ID);
-							}
+							suppressed[ingredientIndex] = true;
 						}
 					}
-				}
-				else
-				{
-					recipesHeld.Remove(recipe.ID);
 				}
 
 				if (VerboseLogging && satisfied != wasHolding)
@@ -362,7 +592,7 @@ namespace FishMMO.Shared
 		/// The hysteresis lives in <see cref="WeatherExposureRecipe.IsSatisfied"/>, which has already
 		/// run by the time this is called, so there is only the one verdict to act on here.
 		/// </remarks>
-		private void ApplyOrReleaseRecipe(WeatherExposureRecipe recipe, PredictionTick predictionTick)
+		private void ApplyOrReleaseRecipe(WeatherExposureRecipe recipe, int index, PredictionTick predictionTick)
 		{
 			if (recipe.Buff == null)
 			{
@@ -371,7 +601,7 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			bool holding = recipesHeld.Contains(recipe.ID);
+			bool holding = LaidOut().RecipesHeld[index];
 			bool applied = Character.TryGet(out ICharacterBuffs buffs) && buffs.HasBuff(recipe.Buff.CachedID);
 
 			if (holding && !applied && buffs != null)
@@ -393,7 +623,7 @@ namespace FishMMO.Shared
 		/// the buff on alternate ticks for as long as the weather held there, which is a stream of
 		/// observer messages and a flickering icon for weather that is not actually changing.
 		/// </remarks>
-		private void ApplyOrRelease(WeatherExposureTemplate template, float level, PredictionTick predictionTick)
+		private void ApplyOrRelease(WeatherExposureTemplate template, int index, float level, PredictionTick predictionTick)
 		{
 			if (template.Buff == null)
 			{
@@ -401,17 +631,20 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			bool holding = held.Contains(template.ID);
+			// The arrays, taken before any buff call can move the store.
+			ref WeatherExposureState exposure = ref LaidOut();
+			bool[] held = exposure.Held;
+			bool holding = held[index];
 
 			/* A recipe is holding this state's buff in its place: soaked-and-chilled shows as frozen,
 			 * not as frozen plus soaked plus chilled. The LEVEL keeps running underneath — the
 			 * character is still getting wetter, and still has to dry off — because suppression is
 			 * about what is shown and what it does, not about the weather stopping. */
-			if (suppressed.Contains(template.ID))
+			if (exposure.Suppressed[index])
 			{
 				if (holding)
 				{
-					held.Remove(template.ID);
+					held[index] = false;
 					if (Character.TryGet(out ICharacterBuffs owner))
 					{
 						owner.Remove(template.Buff.CachedID);
@@ -422,7 +655,7 @@ namespace FishMMO.Shared
 
 			if (!holding && level >= template.ApplyAt)
 			{
-				held.Add(template.ID);
+				held[index] = true;
 				if (Character.TryGet(out ICharacterBuffs buffs))
 				{
 					// The PREDICTED apply: the tick is already in the replicate domain, which is the
@@ -432,7 +665,7 @@ namespace FishMMO.Shared
 			}
 			else if (holding && level <= template.ReleaseAt)
 			{
-				held.Remove(template.ID);
+				held[index] = false;
 				if (Character.TryGet(out ICharacterBuffs buffs))
 				{
 					buffs.Remove(template.Buff.CachedID);
@@ -479,14 +712,13 @@ namespace FishMMO.Shared
 			 * The buff and attribute snapshots allocate fresh for the same reason. */
 			snapshot = new ExposureReconcileEntry[states.Count];
 
+			float[] levels = LaidOut().Levels;
 			for (int i = 0; i < states.Count; i++)
 			{
-				WeatherExposureTemplate template = states[i];
-				levels.TryGetValue(template.ID, out float level);
 				snapshot[i] = new ExposureReconcileEntry
 				{
-					TemplateID = template.ID,
-					Level = ExposureReconcileEntry.Quantise(level),
+					TemplateID = states[i].ID,
+					Level = ExposureReconcileEntry.Quantise(levels[i]),
 				};
 			}
 			snapshotDirty = false;
@@ -555,12 +787,23 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			WakeFromStage();
 
+			ref WeatherExposureState exposure = ref LaidOut();
+			float[] levels = exposure.Levels;
+			bool[] held = exposure.Held;
+			bool[] recipesHeld = exposure.RecipesHeld;
 			for (int i = 0; i < entries.Length; i++)
 			{
 				ExposureReconcileEntry entry = entries[i];
 				float level = ExposureReconcileEntry.Dequantise(entry.Level);
-				levels[entry.TemplateID] = level;
+				// Only a state this controller has: the server's character is the same prefab, so it sends no other.
+				int index = StateIndex(entry.TemplateID);
+				if (index < 0)
+				{
+					continue;
+				}
+				levels[index] = level;
 
 				// Re-derive the hold. Between the two thresholds the state is ambiguous — it depends
 				// on which way the level was travelling — and the high threshold is the safe reading:
@@ -573,23 +816,16 @@ namespace FishMMO.Shared
 				}
 				if (level >= template.ApplyAt)
 				{
-					held.Add(entry.TemplateID);
+					held[index] = true;
 				}
 				else if (level <= template.ReleaseAt)
 				{
-					held.Remove(entry.TemplateID);
+					held[index] = false;
 				}
 				else if (serverBuffs != null && template.Buff != null)
 				{
 					// In the band: held exactly when the server has the buff on.
-					if (ServerHasBuff(serverBuffs, template.Buff.CachedID))
-					{
-						held.Add(entry.TemplateID);
-					}
-					else
-					{
-						held.Remove(entry.TemplateID);
-					}
+					held[index] = ServerHasBuff(serverBuffs, template.Buff.CachedID);
 				}
 			}
 
@@ -600,7 +836,7 @@ namespace FishMMO.Shared
 			 * hold is — by reading it as NOT held, so the stricter apply threshold decides. A recipe
 			 * that should be on is applied again on the very next step, whereas one wrongly believed
 			 * held would never be applied again at all. */
-			recipesHeld.Clear();
+			Array.Clear(recipesHeld, 0, recipesHeld.Length);
 			// Held, where the server says so: a recipe whose buff is on the server's list was holding there.
 			if (serverBuffs != null)
 			{
@@ -610,7 +846,7 @@ namespace FishMMO.Shared
 					WeatherExposureRecipe recipe = recipes[i];
 					if (recipe != null && recipe.Buff != null && ServerHasBuff(serverBuffs, recipe.Buff.CachedID))
 					{
-						recipesHeld.Add(recipe.ID);
+						recipesHeld[i] = true;
 					}
 				}
 			}
@@ -624,11 +860,14 @@ namespace FishMMO.Shared
 		{
 			base.ResetState(asServer);
 			// Pooled objects are reused for a different character: nothing of the last one's weather
-			// may survive into the next.
-			levels.Clear();
-			held.Clear();
-			recipesHeld.Clear();
-			suppressed.Clear();
+			// may survive into the next. Both copies: the entity's (the character drops its entity right after its parts
+			// reset) and anything held here.
+			WeatherExposureStateRules.Clear(ref Exposure);
+			WeatherExposureStateRules.Clear(ref localExposure);
+			exposureLink = EntityLink.None;
+			exposureStore = null;
+			LeaveWakeSchedule();
+			stageWake?.Wake();
 			snapshot = null;
 			snapshotDirty = true;
 			ordered = null;

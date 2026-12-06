@@ -75,6 +75,10 @@ namespace FishMMO.UnitTests.Prediction
 				}
 			}
 
+			public void ScheduledTickResume()
+			{
+			}
+
 			public Player(string name, List<string> log)
 			{
 				Name = name;

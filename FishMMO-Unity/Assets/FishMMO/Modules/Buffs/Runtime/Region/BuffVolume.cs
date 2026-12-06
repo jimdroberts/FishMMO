@@ -122,6 +122,8 @@ namespace FishMMO.Shared
 			{
 				list.Add(volume);
 			}
+			// A character that slept in a scene with no volume may be standing in this one.
+			BuffVolumeController.WakeSleepers();
 		}
 
 		public static void Remove(SceneHandle sceneHandle, BuffVolume volume)

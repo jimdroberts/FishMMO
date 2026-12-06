@@ -32,10 +32,18 @@ namespace FishMMO.Shared
 		public const long NO_ABILITY = 0;
 
 		/// <summary>
+		/// The activation state: what is being cast, how far it has run, its seed and the reports the next reconcile carries.
+		/// The fields below that name its parts (<see cref="currentAbilityID"/>, <see cref="remainingTicks"/> and the rest)
+		/// are references into it, so the replicate reads and writes plain fields; on the server the whole value is published
+		/// to the character's Core entity after each step (<see cref="PublishActivation"/>).
+		/// </summary>
+		private FishMMO.Abilities.AbilityActivation activation = FishMMO.Abilities.AbilityActivation.Idle;
+
+		/// <summary>
 		/// The ID of the currently activating ability, or NO_ABILITY if none.
 		/// Typed as long to match <see cref="Ability.ID"/> (database-generated).
 		/// </summary>
-		private long currentAbilityID;
+		private ref long currentAbilityID => ref activation.AbilityId;
 
 		/// <summary>
 		/// Bit field tracking raw local input accumulated between ticks.
@@ -52,7 +60,7 @@ namespace FishMMO.Shared
 		/// state inside Reconcile(). All Replicate-phase logic (TryStartAbility,
 		/// ProcessActiveAbility, etc.) reads and writes this field.
 		/// </summary>
-		private int replicatedFlags;
+		private ref int replicatedFlags => ref activation.Flags;
 
 		/// <summary>
 		/// Server-side flag set when TryStartAbility or TryStartConsumable fails
@@ -64,14 +72,14 @@ namespace FishMMO.Shared
 		/// same-tick denial under the current input contract.
 		/// Cleared after each <see cref="OnCreateReconcile"/>.
 		/// </summary>
-		private bool wasDenied;
+		private ref bool wasDenied => ref activation.WasDenied;
 
 		/// <summary>Server: a Denied or NoSpawn report that still rides the reconciles of ticks without input.</summary>
-		private bool stickyDenied;
-		private bool stickyNoSpawn;
-		private int stickyBlankTicks;
+		private ref bool stickyDenied => ref activation.StickyDenied;
+		private ref bool stickyNoSpawn => ref activation.StickyNoSpawn;
+		private ref int stickyBlankTicks => ref activation.StickyBlankTicks;
 		/// <summary>Server: the last tick ran no input (default data).</summary>
-		private bool serverTickWasBlank;
+		private ref bool serverTickWasBlank => ref activation.ServerTickWasBlank;
 
 		/// <summary>How many ticks without input a one-shot report keeps riding: the same second the reconcile stamp holds the input's tick.</summary>
 		private const int StickyReportBlankTicks = 30;
@@ -145,7 +153,7 @@ namespace FishMMO.Shared
 		/// <see cref="ShouldFlagNoSpawn"/> for what happens when the ticks disagree.
 		/// </para>
 		/// </remarks>
-		internal uint serverSpawnedNothingTick = TimeManager.UNSET_TICK;
+		internal ref uint serverSpawnedNothingTick => ref activation.SpawnedNothingTick;
 
 		/// <summary>
 		/// The server tick the running activation was ANNOUNCED on, or <see cref="TimeManager.UNSET_TICK"/>
@@ -168,19 +176,19 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Remaining activation ticks for the current ability (deterministic, avoids float drift).
 		/// </summary>
-		private uint remainingTicks;
+		private ref uint remainingTicks => ref activation.RemainingTicks;
 
 		/// <summary>
 		/// Number of ticks the charged ability has been held beyond completion.
 		/// Reset on cancel or release. Enforces max hold duration.
 		/// </summary>
-		private uint chargedHoldTicks;
+		private ref uint chargedHoldTicks => ref activation.ChargedHoldTicks;
 
 		/// <summary>
 		/// The inventory slot of the consumable being activated, or -1 if none.
 		/// Used to lock the slot during activation and for reconciliation.
 		/// </summary>
-		private int consumableSlot = -1;
+		private ref int consumableSlot => ref activation.ConsumableSlot;
 
 		/// <summary>
 		/// Consumable uses this owner predicted, by the tick they started on (template id). A reconcile replay of that tick
@@ -203,7 +211,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The current seed value for ability RNG.
 		/// </summary>
-		private int currentSeed = 0;
+		private ref int currentSeed => ref activation.Seed;
 
 		/// <summary>
 		/// Reusable list for reading ability event IDs from network payloads.
@@ -591,6 +599,7 @@ namespace FishMMO.Shared
 			// causing a one-tick seed mismatch and spurious reconcile.
 			abilitySeedGenerator = null;
 			EnsureAbilitySeedGenerator();
+			NoteActivationChanged();
 		}
 
 		[Header("ECA - Abilities")]
@@ -798,7 +807,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void ApplyHitClaim(ref CharacterReplicateData input)
 		{
-			if (!HitClaims || !base.IsServerStarted || input.HitClaimVictim <= 0 || PlayerCharacter == null ||
+			if (!HitClaims || !IsServerStartedOnTick || input.HitClaimVictim <= 0 || PlayerCharacter == null ||
 				base.NetworkManager == null)
 			{
 				return;
@@ -1172,14 +1181,17 @@ namespace FishMMO.Shared
 			 * non-owner's reconcile path no longer reads this history at all (see OnReconcile), so
 			 * filling it would be per-tick work whose only possible effect is a wrong correction
 			 * if the gate is ever lost. */
-			if (!base.IsServerStarted && base.IsOwner)
+			if (!IsServerStartedOnTick && base.IsOwner)
 			{
 				predictedStateHistory.Record(input.GetTick(), currentSeed, currentAbilityID);
 			}
+
+			// A batched server step that left nothing running sleeps until an input asks for something (AbilityController.Stage).
+			SettleStageSleep(input.GetTick());
 		}
 
 		/// <summary>Consecutive ticks the server has run without input while this character was casting.</summary>
-		private int blankTicksInCast;
+		private ref int blankTicksInCast => ref activation.BlankTicksInCast;
 
 		/// <summary>Ticks, since the server started, on which a cast waited because its caster's input had not arrived.</summary>
 		public static long BlankCastTicks;
@@ -1214,7 +1226,8 @@ namespace FishMMO.Shared
 		private Vector3 ResolveTickAimOrigin(uint tick)
 		{
 			KCCPlayer kccPlayer = PlayerCharacter != null ? PlayerCharacter.KCCPlayer : null;
-			if (kccPlayer != null && kccPlayer.TickAimOriginTick != KCCPlayer.NoTickAimOrigin && kccPlayer.TickAimOriginTick == tick)
+			// A reference check: the motor lives and dies with this character's object, and the engine's check cost a call a tick.
+			if (kccPlayer is not null && kccPlayer.TickAimOriginTick != KCCPlayer.NoTickAimOrigin && kccPlayer.TickAimOriginTick == tick)
 			{
 				return kccPlayer.TickAimOrigin;
 			}
@@ -1265,7 +1278,7 @@ namespace FishMMO.Shared
 			 * and finishes on the same input on both peers however late that input is.
 			 *
 			 * An input that never comes does not hold a cast for ever: see MaximumBlankTicksInCast. */
-			if (!hasActualData && FreezesOnBlankTick(base.IsServerStarted))
+			if (!hasActualData && FreezesOnBlankTick(IsServerStartedOnTick))
 			{
 				serverTickWasBlank = true;
 				if (IsActivating)
@@ -1305,16 +1318,16 @@ namespace FishMMO.Shared
 				}
 			}
 
-			float deltaTime = (float)base.TimeManager.TickDelta;
-
 			// If we have an interrupt queued
 			if (ProcessInterrupt(activationData, state))
 			{
 				return;
 			}
 
-			// If we aren't activating anything, try to start a new ability or consumable
-			if (!IsActivating)
+			/* If we aren't activating anything, try to start a new ability or consumable. Only when one is queued: with none,
+			 * both starts refuse at once (NO_ABILITY is neither a known ability nor an item) and nothing is denied, so the
+			 * whole block did nothing on the many ticks a character casts nothing. */
+			if (!IsActivating && activationData.QueuedAbilityID != NO_ABILITY)
 			{
 				bool tried = activationData.QueuedAbilityID != NO_ABILITY;
 				bool started;
@@ -1348,7 +1361,7 @@ namespace FishMMO.Shared
 				}
 
 				// Server tracks denial so OnCreateReconcile can set the Denied flag.
-				if (base.IsServerStarted && tried && !started)
+				if (IsServerStartedOnTick && tried && !started)
 				{
 					wasDenied = true;
 
@@ -1371,6 +1384,8 @@ namespace FishMMO.Shared
 			// if future logic is added after ability processing.
 			if (IsActivating)
 			{
+				// Read only when something is active: nothing else in the tick uses it.
+				float deltaTime = (float)base.TimeManager.TickDelta;
 				if (replicatedFlags.IsFlagged(AbilityActivationFlags.IsConsumable))
 				{
 					ProcessActiveConsumable(activationData, state, deltaTime);
@@ -1454,7 +1469,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void HandlePrediction(ref AbilityActivationReplicateData activationData, ReplicateState state)
 		{
-			if (!base.IsServerStarted && !base.IsOwner)
+			if (!IsServerStartedOnTick && !base.IsOwner)
 			{
 				// Predict held state
 				if (state.IsFuture())
@@ -1626,6 +1641,7 @@ namespace FishMMO.Shared
 			}
 
 			ApplyAuthoritativeReconcileState(rd);
+			NoteActivationChanged();
 		}
 
 		/// <summary>

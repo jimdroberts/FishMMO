@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
 using FishMMO.Shared;
@@ -10,8 +10,7 @@ namespace FishMMO.UnitTests
 {
 	/// <summary>
 	/// An NPC's cooldowns tell the server step when they next need it (<see cref="IServerStepTimed"/>): the earliest
-	/// expiry, the tick the per-tick expiry walk removes it on; and that walk allocates nothing once warm (it reads a mirror
-	/// of the SortedDictionary, whose enumerator allocates).
+	/// expiry, the tick the per-tick expiry walk removes it on; and that walk allocates nothing once warm.
 	/// </summary>
 	[TestFixture]
 	public class CooldownServerStepDueTests
@@ -89,17 +88,12 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void TheExpiryWalk_VisitsTheDictionaryOrder()
+		public void TheCooldowns_AreHeldInIdOrder_ThroughExpiry()
 		{
-			var order = new List<long>();
-			foreach (long key in controller.Cooldowns.Keys)
-			{
-				order.Add(key);
-			}
-			controller.ExpireElapsed(211u);
-			var mirror = (SortedDictionaryMirror<long, CooldownInstance>)typeof(CooldownController)
-				.GetField("cooldownOrder", PrivateInstanceFlags).GetValue(controller);
-			CollectionAssert.AreEqual(order, mirror.Keys);
+			List<long> order = controller.Cooldowns.Keys;
+			CollectionAssert.AreEqual(new List<long> { 7L, 101L, 102L }, order, "seeded out of order, held in id order");
+			controller.ExpireElapsed(230u);
+			CollectionAssert.AreEqual(new List<long> { 7L, 102L }, controller.Cooldowns.Keys, "101 gone, the rest still in order");
 		}
 
 		[Test]
@@ -114,7 +108,7 @@ namespace FishMMO.UnitTests
 				controller.TicksUntilServerStepDue(tick);
 			}
 			long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-			LogAssert.AreEqual(0L, bytes, "no SortedDictionary enumerator (a Stack each time) on the per-tick path");
+			LogAssert.AreEqual(0L, bytes, "nothing allocated on the per-tick path");
 		}
 
 		[Test]

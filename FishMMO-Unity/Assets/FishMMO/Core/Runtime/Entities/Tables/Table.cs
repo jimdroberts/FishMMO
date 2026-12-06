@@ -207,6 +207,31 @@ namespace FishMMO.Core
 			return blockBase[block] + offset;
 		}
 
+		/// <summary>
+		/// Where <paramref name="block"/>'s entity column starts in the arena's bytes (<see cref="ComponentArena.Backing"/>):
+		/// one <see cref="Entity"/> per row, <see cref="EntityStride"/> bytes each, as many as <see cref="RowsIn"/>. Valid
+		/// while <see cref="ShapeVersion"/> holds, as for <see cref="ColumnByteOffset{T}(int)"/>.
+		/// </summary>
+		/// <param name="block">A block below <see cref="BlockCount"/> (0 for a fixed table).</param>
+		/// <returns>The byte offset.</returns>
+		public int EntitiesByteOffset(int block)
+		{
+			if ((uint)block >= (uint)blocksHeld)
+			{
+				throw new ArgumentOutOfRangeException(nameof(block));
+			}
+			return blockBase[block] + entitiesOffset;
+		}
+
+		/// <summary>The bytes one row's entity takes in the entity column; a component column's stride is <see cref="ComponentLayout{T}.Size"/>.</summary>
+		public static int EntityStride => EntitySize;
+
+		/// <summary>
+		/// Rises whenever a row is added or removed (and with it, for a block table, whenever a block is taken or given
+		/// back): the column offsets and row counts an adapter took stay valid for as long as it does not change.
+		/// </summary>
+		public int ShapeVersion { get; private set; }
+
 		/// <summary>The arena this table's rows live in.</summary>
 		public ComponentArena Arena => arena;
 
@@ -283,6 +308,7 @@ namespace FishMMO.Core
 				return -1;
 			}
 			int row = Count++;
+			ShapeVersion++;
 			EntityAt(row) = entity;
 			ReadOnlySpan<int> ids = Signature.Ids;
 			for (int i = 0; i < ids.Length; i++)
@@ -313,6 +339,7 @@ namespace FishMMO.Core
 			}
 			EntityAt(last) = Entity.Null;
 			Count = last;
+			ShapeVersion++;
 			if (pool != null && blocksHeld > 0 && Count == (blocksHeld - 1) * RowsPerBlock)
 			{
 				pool.Release(blockBase[--blocksHeld]);

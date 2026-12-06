@@ -267,7 +267,7 @@ namespace FishMMO.Collision
 			{
 				return new Identity { Kind = BodyKind.Terrain, Terrain = collider.transform.position };
 			}
-			if (collider != null && collider.gameObject.name == "Prop Chunk Collider")
+			if (collider != null && collider.gameObject.name == PropColliderStreamer.ColliderName)
 			{
 				return new Identity { Kind = BodyKind.Prop };
 			}

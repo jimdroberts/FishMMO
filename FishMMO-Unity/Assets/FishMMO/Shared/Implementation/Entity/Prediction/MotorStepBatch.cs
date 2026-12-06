@@ -1,6 +1,8 @@
 using System;
 using System.Threading;
 using Unity.Jobs;
+using UnityEngine;
+using UnityEngine.Jobs;
 
 namespace FishMMO.Shared
 {
@@ -31,6 +33,25 @@ namespace FishMMO.Shared
 		/// Brings what the step will read up to date (main thread); true when the step may then run on a worker thread.
 		/// </summary>
 		bool PrepareParallel();
+	}
+
+	/// <summary>
+	/// A held step whose pose the batch can write to its transform together with every other's
+	/// (<see cref="MotorStepBatch.BatchPoseWrites"/>, <see cref="MotorPoseWriter"/>).
+	/// </summary>
+	internal interface IMotorPoseSource
+	{
+		/// <summary>The character's slot in <see cref="MotorPoseWriter"/>, or -1; moved by the writer when another slot leaves.</summary>
+		int PoseSlot { get; set; }
+
+		/// <summary>
+		/// Main thread, after the batch has stepped: the slot and the pose of a step the batch itself stepped, that has not
+		/// finished and did not throw. False otherwise (the step was taken early, or threw, or the character has no slot).
+		/// </summary>
+		bool TryGetHeldPose(out int slot, out Vector3 position, out Quaternion rotation);
+
+		/// <summary>The batch has written the held step's pose: the step's finish does not write it again.</summary>
+		void NotePoseWritten();
 	}
 
 	/// <summary>
@@ -76,9 +97,32 @@ namespace FishMMO.Shared
 		public static int JobBatchSize = 4;
 
 		/// <summary>
+		/// True to write the stepped players' poses to their transforms in one transform job right after the batch
+		/// (<see cref="MotorPoseWriter"/>), instead of one engine call per player as each finishes. Off unless the server
+		/// turns it on, before its players spawn (a player takes a writer slot when it starts on the server).
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <b>What it changes.</b> Each player's pose reaches its transform at the end of the batch rather than at its own
+		/// finish. Its own finishing controllers (orders 80 to 94, the ones before the player-state stage) read its own new
+		/// pose either way. What differs is what one player's finishing controllers see of ANOTHER held player whose finish
+		/// comes later in the schedule: its new pose with this on, its pose before the step with it off (players earlier in
+		/// the schedule show their new pose either way). The one such read today is the attack direction a buff tick's
+		/// damage takes from its attacker's transform (BuffDamageMitigation, a guard's or deflect's cone). With this on that
+		/// read no longer depends on the schedule's order, but it is not the off setting's answer, so it is opt-in.
+		/// </para>
+		/// <para>
+		/// A direct write to a held player's transform between the batch and that player's finish (nothing does this today)
+		/// would also be kept rather than overwritten by the finish, as it is with this off.
+		/// </para>
+		/// </remarks>
+		public static bool BatchPoseWrites;
+
+		/// <summary>
 		/// Main-thread work run while the job workers step a parallel pass, instead of waiting on them (the server: FishNet's
 		/// timed observer pass). It must not touch what a step reads or writes: the steps' characters' motor state, and the
-		/// collision worlds. Transforms are safe: a step writes its pose back only when it finishes, on the main thread.
+		/// collision worlds. Transforms are safe: a step's pose reaches its transform only after the pass is over, on the
+		/// main thread or in the pose job (<see cref="BatchPoseWrites"/>), which runs after this returns.
 		/// </summary>
 		public static Action WhileStepping;
 
@@ -139,6 +183,10 @@ namespace FishMMO.Shared
 						StepOne(step);
 					}
 				}
+			}
+			if (BatchPoseWrites && MotorPoseWriter.Count > 0)
+			{
+				MotorPoseWriter.WriteHeld(steps, count);
 			}
 			Steps += count;
 			Batches++;
@@ -250,6 +298,157 @@ namespace FishMMO.Shared
 		public static MotorStepMode Parse(string value)
 		{
 			return Enum.TryParse(value, true, out MotorStepMode mode) && Enum.IsDefined(typeof(MotorStepMode), mode) ? mode : MotorStepMode.Inline;
+		}
+	}
+
+	/// <summary>
+	/// Writes the batch's stepped poses to the players' transforms in one transform job (<see cref="MotorStepBatch.BatchPoseWrites"/>):
+	/// one schedule and one wait on the main thread for every player, instead of an engine call per player.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Each player takes a slot when it starts on the server and gives it back when it stops. The slots are dense, in the
+	/// same order as a <see cref="TransformAccessArray"/> of the players' transforms; a slot that leaves takes the last one's
+	/// place, and its owner is told (<see cref="IMotorPoseSource.PoseSlot"/>). The poses are staged on the main thread from
+	/// the motors' plain state once every step is done (a copy of two values per player), then the job writes the staged
+	/// ones and skips the rest. Nothing is resized while the job runs: it is scheduled and completed inside
+	/// <see cref="WriteHeld"/>, and slots are taken and given back only on the main thread.
+	/// </para>
+	/// <para>
+	/// The job writes with <c>TransformAccess.SetPositionAndRotation</c>, the transform's own world-pose write, with the
+	/// motor's floats: the same values the per-player <c>Transform.SetPositionAndRotation</c> writes.
+	/// </para>
+	/// </remarks>
+	internal static class MotorPoseWriter
+	{
+		private static TransformAccessArray access;
+		private static IMotorPoseSource[] owners = new IMotorPoseSource[0];
+		private static Vector3[] positions = new Vector3[0];
+		private static Quaternion[] rotations = new Quaternion[0];
+		private static bool[] staged = new bool[0];
+		private static int count;
+
+		/// <summary>Pose jobs run, and poses they wrote, since the process started.</summary>
+		public static long Jobs, Written;
+
+		/// <summary>Players holding a slot.</summary>
+		internal static int Count => count;
+
+		/// <summary>Gives <paramref name="owner"/> a slot for <paramref name="transform"/> (main thread); returns the slot.</summary>
+		internal static int Register(IMotorPoseSource owner, Transform transform)
+		{
+			if (owner == null || transform == null)
+			{
+				return -1;
+			}
+			if (count == owners.Length)
+			{
+				int grown = Math.Max(64, owners.Length * 2);
+				Array.Resize(ref owners, grown);
+				Array.Resize(ref positions, grown);
+				Array.Resize(ref rotations, grown);
+				Array.Resize(ref staged, grown);
+			}
+			if (!access.isCreated)
+			{
+				access = new TransformAccessArray(owners.Length);
+			}
+			access.Add(transform);
+			owners[count] = owner;
+			staged[count] = false;
+			owner.PoseSlot = count;
+			return count++;
+		}
+
+		/// <summary>Gives <paramref name="slot"/> back (main thread); the last slot takes its place.</summary>
+		internal static void Unregister(int slot)
+		{
+			if (slot < 0 || slot >= count)
+			{
+				return;
+			}
+			int last = count - 1;
+			access.RemoveAtSwapBack(slot);
+			if (slot != last)
+			{
+				owners[slot] = owners[last];
+				positions[slot] = positions[last];
+				rotations[slot] = rotations[last];
+				staged[slot] = staged[last];
+				owners[slot].PoseSlot = slot;
+			}
+			owners[last] = null;
+			staged[last] = false;
+			count = last;
+			if (count == 0 && access.isCreated)
+			{
+				access.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// Stages the pose of every step in <paramref name="steps"/> the batch stepped, writes them all in one transform job
+		/// and marks each written (main thread, after the steps).
+		/// </summary>
+		internal static void WriteHeld(IDeferredMotorStep[] steps, int stepCount)
+		{
+			int written = 0;
+			for (int i = 0; i < stepCount; ++i)
+			{
+				if (steps[i] is IMotorPoseSource source &&
+					source.TryGetHeldPose(out int slot, out Vector3 position, out Quaternion rotation) &&
+					(uint)slot < (uint)count && ReferenceEquals(owners[slot], source))
+				{
+					positions[slot] = position;
+					rotations[slot] = rotation;
+					staged[slot] = true;
+					source.NotePoseWritten();
+					written++;
+				}
+			}
+			if (written == 0)
+			{
+				return;
+			}
+			new PoseJob().Schedule(access).Complete();
+			Jobs++;
+			Written += written;
+		}
+
+		/// <summary>Writes each staged pose and clears its mark (a managed job: it reads the writer's arrays, which hold still while it runs).</summary>
+		private struct PoseJob : IJobParallelForTransform
+		{
+			public void Execute(int index, TransformAccess transform)
+			{
+				if (!staged[index])
+				{
+					return;
+				}
+				staged[index] = false;
+				if (transform.isValid)
+				{
+					transform.SetPositionAndRotation(positions[index], rotations[index]);
+				}
+			}
+		}
+
+		/// <summary>Gives every slot back and frees the transform array (tests; a server that stops).</summary>
+		internal static void Clear()
+		{
+			for (int i = 0; i < count; ++i)
+			{
+				if (owners[i] != null)
+				{
+					owners[i].PoseSlot = -1;
+				}
+				owners[i] = null;
+				staged[i] = false;
+			}
+			count = 0;
+			if (access.isCreated)
+			{
+				access.Dispose();
+			}
 		}
 	}
 }

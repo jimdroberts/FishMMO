@@ -160,6 +160,12 @@ namespace FishMMO.UnitTests
 			Assert.That(contact, Does.Not.Contain("if (data.alphamapTextureCount == 0)\n"), "a tile without alphamaps is no longer left out");
 			// Footstep surfaces: the alphamaps where the tile kept them, else the stored map through the same filter
 			// the terrain shader runs.
+			// The server's ground kinds: the grid the server build bakes from the splat maps before stripping them, read first;
+			// the splat maps only where the tile still has them (the editor) and for the bake itself.
+			string kinds = ProjectFiles.ReadAllText(Scripts + "Shared/Implementation/World/Ground/TerrainGroundKinds.cs");
+			int baked = kinds.IndexOf("baked.HasMap", System.StringComparison.Ordinal);
+			int splat = kinds.IndexOf("data.GetAlphamaps(x, y, 1, 1)", System.StringComparison.Ordinal);
+			Assert.That(baked >= 0 && splat > baked, Is.True, "the baked grid is read before the splat maps");
 			string footsteps = ProjectFiles.ReadAllText(Scripts + "Modules/WorldSimulation/Client/Audio/World/GroundSurface.cs");
 			Assert.That(footsteps, Does.Contain("SceneTerrainBake.IndexOf(data)"));
 			Assert.That(footsteps, Does.Contain("TerrainIndexMap.Filter(index.Map, index.Resolution, index.Resolution, u, v, ids, weights)"));
@@ -169,7 +175,7 @@ namespace FishMMO.UnitTests
 			{
 				string path = file.Replace('\\', '/');
 				if (path.Contains("/Editor/") || path.EndsWith("TerrainIndexMapBaker.cs") || path.EndsWith("GroundColourMap.cs") || path.EndsWith("GrassTerrain.cs")
-					|| path.EndsWith("Audio/World/GroundSurface.cs"))
+					|| path.EndsWith("Audio/World/GroundSurface.cs") || path.EndsWith("World/Ground/TerrainGroundKinds.cs"))
 				{
 					continue;
 				}

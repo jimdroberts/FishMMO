@@ -7,8 +7,11 @@ using FishNet.Transporting;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
-using CooldownQuiet = FishMMO.Abilities.CooldownQuiet;
+using FishMMO.Core;
+using CooldownEntry = FishMMO.Abilities.CooldownEntry;
 using CooldownRules = FishMMO.Abilities.CooldownRules;
+using CooldownSet = FishMMO.Abilities.CooldownSet;
+using CooldownSetRules = FishMMO.Abilities.CooldownSetRules;
 
 namespace FishMMO.Shared
 {
@@ -17,7 +20,15 @@ namespace FishMMO.Shared
 	/// based on StartTick + DurationTicks. No per-tick mutation — cooldowns expire
 	/// automatically via integer comparison: <c>(currentTick - StartTick) &gt;= DurationTicks</c>.
 	/// </summary>
-	public partial class CooldownController : CharacterPart, ICooldownController, IPredictableController, IServerStepTimed
+	/// <remarks>
+	/// The cooldowns themselves are a <see cref="CooldownSet"/> component on the character's Core entity (the Abilities
+	/// module gives one to every player and NPC); the rules that change them are the engine-free ones in the module's Core
+	/// part. This controller is the prediction adapter over that data: it runs expiry on the replicate's tick, repeats it
+	/// on replays, writes and restores the reconcile snapshot and the spawn payload, and announces changes to the local UI.
+	/// Before the character has an entity (a spawn payload is read before the client makes it) the cooldowns are held
+	/// here and moved onto the entity as soon as it has its set (<see cref="Set"/>).
+	/// </remarks>
+	public partial class CooldownController : CharacterPart, ICooldownController, IPredictableController, IServerStepTimed, IPlayerStateStaged, INpcStateStaged
 	{
 		/// <summary>
 		/// Execution order in the unified prediction pipeline.
@@ -27,22 +38,18 @@ namespace FishMMO.Shared
 		public int Order => 90;
 
 		/// <summary>
-		/// Dictionary of active cooldowns, keyed by ability ID.
-		/// Entries are immutable <see cref="CooldownInstance"/> values — they are never
-		/// mutated after insertion, only removed when expired.
+		/// The cooldowns while the character has no entity with a <see cref="CooldownSet"/>: not yet spawned, a client
+		/// with no Core world, or a test. Emptied into the entity's set the first time it is found (<see cref="Set"/>).
 		/// </summary>
-		private SortedDictionary<long, CooldownInstance> cooldowns = new SortedDictionary<long, CooldownInstance>();
+		private CooldownSet localSet = CooldownSet.Create(4);
+
+		/// <summary>The entity whose <see cref="CooldownSet"/> was last found, so the next lookup skips the character.</summary>
+		private EntityLink setLink;
 
 		/// <summary>
 		/// Reusable buffer for collecting expired cooldown keys during <see cref="ExpireElapsed"/>.
 		/// </summary>
 		private List<long> keysToRemove = new List<long>();
-
-		/// <summary>
-		/// <see cref="cooldowns"/> as lists in key order, for the per-tick expiry walk: enumerating a SortedDictionary
-		/// allocates, the mirror does not (<see cref="SortedDictionaryMirror{TKey, TValue}"/>).
-		/// </summary>
-		private readonly SortedDictionaryMirror<long, CooldownInstance> cooldownOrder = new SortedDictionaryMirror<long, CooldownInstance>();
 
 		/// <summary>
 		/// Reusable ability-ID sets for <see cref="RestoreFromReconcile"/>.
@@ -155,43 +162,105 @@ namespace FishMMO.Shared
 			predictionController = GetComponent<CharacterPredictionController>();
 		}
 
+		/// <summary>A read-only look at the cooldowns held, for tests.</summary>
+		internal CooldownsView Cooldowns => new CooldownsView(this);
+
+		/// <summary>The cooldowns held: count, lookup by id, and the ids in order.</summary>
+		internal readonly struct CooldownsView
+		{
+			private readonly CooldownController controller;
+
+			internal CooldownsView(CooldownController controller)
+			{
+				this.controller = controller;
+			}
+
+			/// <summary>Cooldowns held.</summary>
+			public int Count => controller.Set.Count;
+
+			/// <summary>Whether <paramref name="id"/> has a cooldown held.</summary>
+			public bool ContainsKey(long id) => CooldownSetRules.Contains(in controller.Set, id);
+
+			/// <summary>The ids held, in id order (a new list).</summary>
+			public List<long> Keys
+			{
+				get
+				{
+					ref CooldownSet set = ref controller.Set;
+					var keys = new List<long>(set.Count);
+					for (int i = 0; i < set.Count; i++)
+					{
+						keys.Add(set.Entries[i].Id);
+					}
+					return keys;
+				}
+			}
+		}
+
 		/// <summary>
-		/// Returns the internal cooldown dictionary. Used by reconcile serialization.
+		/// The cooldowns: the <see cref="CooldownSet"/> on the character's Core entity when it has one, else
+		/// <see cref="localSet"/>. Finding the entity's set moves anything held locally onto it.
 		/// </summary>
-		internal SortedDictionary<long, CooldownInstance> Cooldowns
+		/// <remarks>
+		/// A reference into a component store, which moves when the store grows: take it again after anything that could
+		/// add an entity (an event handler), never hold it across one.
+		/// </remarks>
+		private ref CooldownSet Set
 		{
 			get
 			{
-				// Handed out, it may be changed outside this controller: the key-ordered mirror checks it again next time.
-				cooldownsVersion++;
-				return cooldowns;
+				World world = setLink.World;
+				if (world is not null)
+				{
+					ComponentStore<CooldownSet> store = world.Store<CooldownSet>();
+					if (world.IsAlive(setLink.Entity) && store.TryGetIndex(setLink.Entity, out int index))
+					{
+						return ref store.At(index);
+					}
+					setLink = EntityLink.None;
+				}
+				return ref FindSet();
 			}
 		}
 
-		/// <summary>
-		/// Bumped by every change this controller makes to <see cref="cooldowns"/>, and whenever the dictionary is handed
-		/// out (<see cref="Cooldowns"/>): while it stands still, the key-ordered mirror is known current without checking
-		/// each key.
-		/// </summary>
-		private uint cooldownsVersion;
-
-		/// <summary>The <see cref="cooldownsVersion"/> the mirror was last brought up to date at.</summary>
-		private uint orderedCooldownsVersion = uint.MaxValue;
-
-		/// <summary>
-		/// The cooldowns in key order (<see cref="cooldownOrder"/>): checked against <see cref="cooldowns"/> key by key only
-		/// when it may have changed. <see cref="ExpireElapsed"/> reads it every tick on every character, and each check
-		/// was a sorted-dictionary lookup per cooldown.
-		/// </summary>
-		private List<CooldownInstance> OrderedCooldowns()
+		/// <summary>The entity's set when the character now has one (moving <see cref="localSet"/> onto it), else <see cref="localSet"/>.</summary>
+		private ref CooldownSet FindSet()
 		{
-			if (orderedCooldownsVersion != cooldownsVersion || cooldownOrder.Keys.Count != cooldowns.Count)
+			BaseCharacter host = Host;
+			if (host is not null)
 			{
-				orderedCooldownsVersion = cooldownsVersion;
-				return cooldownOrder.Sync(cooldowns);
+				EntityLink link = host.CoreLink;
+				if (link.IsValid)
+				{
+					ComponentStore<CooldownSet> store = link.World.Store<CooldownSet>();
+					if (store.TryGetIndex(link.Entity, out int index))
+					{
+						setLink = link;
+						ref CooldownSet held = ref store.At(index);
+						if (localSet.Count > 0)
+						{
+							CooldownSetRules.MoveAll(ref localSet, ref held);
+							snapshotDirty = true;
+						}
+						return ref held;
+					}
+				}
 			}
-			return cooldownOrder.Values;
+			return ref localSet;
 		}
+
+		/// <summary><paramref name="entry"/> as the <see cref="CooldownInstance"/> callers see.</summary>
+		private static CooldownInstance ToInstance(in CooldownEntry entry) =>
+			new CooldownInstance(entry.StartTick, entry.DurationTicks, entry.TickDelta);
+
+		/// <summary><paramref name="cooldown"/> as the entry the set holds for <paramref name="id"/>.</summary>
+		private static CooldownEntry ToEntry(long id, in CooldownInstance cooldown) => new CooldownEntry
+		{
+			Id = id,
+			StartTick = cooldown.StartTick,
+			DurationTicks = cooldown.DurationTicks,
+			TickDelta = cooldown.TickDelta,
+		};
 
 		/// <summary>
 		/// Cooldowns do not contribute owner input into <see cref="CharacterReplicateData"/>.
@@ -209,6 +278,10 @@ namespace FishMMO.Shared
 		/// <param name="channel">Transport channel.</param>
 		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
 		{
+			/* Called while asleep only on a step outside the batch (the batch skips a sleeping controller): awake again, so
+			 * every tick it then sleeps through is a batched one and the player's newest batched tick is the one it would
+			 * have recorded (RecordedReplicateTick). */
+			WakeFromStage();
 			uint inputTick = input.GetTick();
 			if (lastReplicateTick == TimeManager.UNSET_TICK &&
 				inputTick != TimeManager.UNSET_TICK &&
@@ -238,6 +311,129 @@ namespace FishMMO.Shared
 			finally { isReplayingTick = wasReplaying; }
 		}
 
+		/// <summary>This controller's sleep handle on the batched player step (<see cref="PlayerStateWake"/>).</summary>
+		private PlayerStateWake stageWake;
+
+		/// <inheritdoc/>
+		public void BindWake(PlayerStateWake wake)
+		{
+			stageWake = wake;
+		}
+
+		/// <summary>True while the controller sleeps on the batched step (tests).</summary>
+		internal bool IsAsleepOnStage => stageWake is not null && stageWake.IsAsleep;
+
+		/// <summary>
+		/// The replicate tick this controller would have recorded by now: <see cref="lastReplicateTick"/>, brought up to the
+		/// player's newest batched tick when it has slept through batched steps since.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Exact, because of how it sleeps: only from a hand-off (<see cref="HandOffToStage"/>, which records that very tick,
+		/// the one the player's <see cref="PlayerStep"/> holds as its newest batched tick at that moment), and every way out
+		/// of the sleep other than the next hand-off brings the tick up first (<see cref="WakeFromStage"/>). A step outside
+		/// the batch calls <see cref="OnReplicate"/>, which wakes it, so every step it sleeps through is a batched one, each
+		/// of which would have recorded its own tick, and the newest of them is the player's
+		/// <see cref="PlayerStep.LastBatchedTick"/>.
+		/// </para>
+		/// <para>
+		/// Read by the two places that fall back to the recorded tick (<see cref="ResolveAuthoritativeTick"/> before the
+		/// prediction controller has a snapshot, and a payload written outside a tick).
+		/// </para>
+		/// </remarks>
+		private uint RecordedReplicateTick
+		{
+			get
+			{
+				CatchUpSleptTicks();
+				return lastReplicateTick;
+			}
+		}
+
+		/// <summary>While asleep: takes the player's newest batched tick as the recorded one (<see cref="RecordedReplicateTick"/>).</summary>
+		private void CatchUpSleptTicks()
+		{
+			if (stageWake is null || !stageWake.IsAsleep)
+			{
+				return;
+			}
+			BaseCharacter host = Host;
+			if (host is null)
+			{
+				return;
+			}
+			EntityLink link = host.CoreLink;
+			if (!link.IsValid)
+			{
+				return;
+			}
+			ComponentStore<PlayerStep> steps = link.World.Store<PlayerStep>();
+			if (steps.TryGetIndex(link.Entity, out int index) && steps.At(index).HasBatchedTick != 0)
+			{
+				lastReplicateTick = steps.At(index).LastBatchedTick;
+			}
+		}
+
+		/// <summary>
+		/// Something outside the batched step changed the cooldowns (or this controller's call): the recorded tick is brought
+		/// up to date and the controller is called again on the next batched step, whose hand-off puts it back to sleep.
+		/// </summary>
+		/// <remarks>
+		/// Nothing a sleeping controller would do depends on the change (the stage expires the entity's cooldowns either way):
+		/// the wake only keeps the sleep's proof from being carried across one.
+		/// </remarks>
+		private void WakeFromStage()
+		{
+			if (stageWake is null || !stageWake.IsAsleep)
+			{
+				return;
+			}
+			CatchUpSleptTicks();
+			stageWake.Wake();
+		}
+
+		/// <summary>
+		/// A batched server step: the player-state stage expires the cooldowns (<see cref="FishMMO.Abilities.CooldownExpirySystem"/>),
+		/// so <see cref="OnReplicate"/> is not called; this keeps the tick it would have recorded.
+		/// </summary>
+		/// <remarks>
+		/// Not before the first replicate (that one translates cooldowns added before it), and not while the cooldowns are
+		/// still held here rather than on the entity the system walks. The stage runs after equipment, before abilities,
+		/// neither of which reads or writes cooldowns before it in the tick. A dedicated server announces nothing, so no
+		/// event is lost; the reconcile snapshot sees the change through the set's version.
+		/// </remarks>
+		public bool HandOffToStage(uint tick, bool created) => HandOff(tick, true);
+
+		/// <summary>
+		/// An NPC's server step: the NPC-state stage expires its cooldowns (<see cref="FishMMO.Abilities.CooldownExpirySystem"/>).
+		/// It does not sleep: an NPC's step calls it whenever the step runs.
+		/// </summary>
+		public bool HandOffToNpcStage(uint tick) => HandOff(tick, false);
+
+		private bool HandOff(uint tick, bool sleep)
+		{
+			if (lastReplicateTick == TimeManager.UNSET_TICK || tick == TimeManager.UNSET_TICK)
+			{
+				return false;
+			}
+			// Finds the entity's set (moving anything held here onto it); false when there is none to step.
+			_ = Set.Count;
+			if (setLink.World is null)
+			{
+				return false;
+			}
+			lastReplicateTick = tick;
+			hasSeenFirstReplicate = true;
+			/* And it sleeps: on a batched step its replicate does nothing the stage does not, so it is not called again until
+			 * a step outside the batch or a change from outside wakes it (WakeFromStage); the ticks between are recorded
+			 * from the player's step when read (RecordedReplicateTick). */
+			if (sleep)
+			{
+				stageWake?.SleepUntil(PlayerStateWake.NoDueTick);
+			}
+			return true;
+		}
+
 		/// <summary>
 		/// Converts cooldowns created before the first replicate tick from raw LocalTick space into
 		/// the replicate-tick domain used by <see cref="ExpireElapsed"/>.
@@ -245,30 +441,22 @@ namespace FishMMO.Shared
 		/// <param name="tickOffset">Signed offset from raw LocalTick space to replicate-tick space.</param>
 		private void TranslatePreReplicateCooldownTicks(int tickOffset)
 		{
-			if (tickOffset == 0 || cooldowns.Count == 0)
+			ref CooldownSet set = ref Set;
+			if (tickOffset == 0 || set.Count == 0)
 			{
 				return;
 			}
 
-			keysToRemove.Clear();
-			foreach (KeyValuePair<long, CooldownInstance> pair in cooldowns)
-			{
-				keysToRemove.Add(pair.Key);
-			}
-
+			// Each start moves by the same offset; the ids, and so the order, stay as they are.
 			float tickDelta = TickDelta;
-			for (int i = 0; i < keysToRemove.Count; i++)
+			for (int i = 0; i < set.Count; i++)
 			{
-				long key = keysToRemove[i];
-				CooldownInstance cooldown = cooldowns[key];
-				cooldowns[key] = new CooldownInstance(
-					AddSignedTickOffset(cooldown.StartTick, tickOffset),
-					cooldown.DurationTicks,
-					tickDelta);
+				ref CooldownEntry entry = ref set.Entries[i];
+				entry.StartTick = AddSignedTickOffset(entry.StartTick, tickOffset);
+				entry.TickDelta = tickDelta;
 			}
-			keysToRemove.Clear();
+			set.Version++;
 			snapshotDirty = true;
-			cooldownsVersion++;
 		}
 
 		/// <summary>
@@ -321,12 +509,16 @@ namespace FishMMO.Shared
 		public override void ResetState(bool asServer)
 		{
 			base.ResetState(asServer);
+			stageWake?.Wake();
 			lastReplicateTick = TimeManager.UNSET_TICK;
 			hasSeenFirstReplicate = false;
 			resolveAuthoritativeWarningLogged = false;
 			preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
-			cooldowns.Clear();
-			cooldownsVersion++;
+			// Both: the entity's set (the character drops its entity right after its parts reset) and anything held here.
+			CooldownSetRules.Clear(ref Set);
+			CooldownSetRules.Clear(ref localSet);
+			setLink = EntityLink.None;
+			snapshotDirty = true;
 			keysToRemove.Clear();
 		}
 
@@ -374,8 +566,8 @@ namespace FishMMO.Shared
 		{
 			const int maxPayloadCooldowns = 4096;
 
-			cooldowns.Clear();
-			cooldownsVersion++;
+			WakeFromStage();
+			CooldownSetRules.Clear(ref Set);
 			keysToRemove.Clear();
 
 			uint payloadReferenceTick = reader.ReadUInt32();
@@ -438,9 +630,8 @@ namespace FishMMO.Shared
 					}
 				}
 
-				CooldownInstance cooldown = new CooldownInstance(startTick, durationTicks, td);
-				cooldowns[abilityID] = cooldown;
-				cooldownsVersion++;
+				var entry = new CooldownEntry { Id = abilityID, StartTick = startTick, DurationTicks = durationTicks, TickDelta = td };
+				CooldownSetRules.Set(ref Set, in entry);
 			}
 
 			/* Belt and braces on the success path too. If the two sides ever disagree about the
@@ -456,7 +647,6 @@ namespace FishMMO.Shared
 			}
 
 			snapshotDirty = true;
-			cooldownsVersion++;
 
 			/* Restored cooldowns are ANNOUNCED, not just stored. This is the relog / zone-change
 			 * path: the server hands back the bar's live cooldowns in the spawn payload, and
@@ -474,9 +664,11 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			foreach (KeyValuePair<long, CooldownInstance> restored in cooldowns)
+			// The set is taken again for each: a handler could add an entity and move the store.
+			for (int i = 0; i < Set.Count; i++)
 			{
-				ICooldownController.OnAddCooldown.Invoke(restored.Key, restored.Value);
+				CooldownEntry restored = Set.Entries[i];
+				ICooldownController.OnAddCooldown.Invoke(restored.Id, ToInstance(in restored));
 			}
 		}
 
@@ -522,12 +714,13 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			writer.WriteInt32(cooldowns.Count);
-			foreach (KeyValuePair<long, CooldownInstance> cooldown in cooldowns)
+			ref CooldownSet set = ref Set;
+			writer.WriteInt32(set.Count);
+			for (int i = 0; i < set.Count; i++)
 			{
-				writer.WriteInt64(cooldown.Key);
-				writer.WriteUInt32(cooldown.Value.StartTick);
-				writer.WriteUInt32(cooldown.Value.DurationTicks);
+				writer.WriteInt64(set.Entries[i].Id);
+				writer.WriteUInt32(set.Entries[i].StartTick);
+				writer.WriteUInt32(set.Entries[i].DurationTicks);
 			}
 
 			writer.InsertUInt32Unpacked((uint)(writer.Position - cooldownBlockStart),
@@ -549,7 +742,7 @@ namespace FishMMO.Shared
 			// pre-spawn payload writes.
 			if (base.NetworkObject == null || base.TimeManager == null)
 			{
-				return lastReplicateTick;
+				return RecordedReplicateTick;
 			}
 
 			return ResolveAuthoritativeTick(base.TimeManager.LocalTick);
@@ -593,52 +786,28 @@ namespace FishMMO.Shared
 		/// it never mutates them. Safe to call during replay since the same tick always
 		/// produces the same expiration result.
 		/// <para>
-		/// Performance note: SortedDictionary iteration is O(n log n) per full traversal
-		/// (each MoveNext is O(log n)) and provides no early-exit benefit since it is
-		/// ordered by ability ID, not expiry tick. Acceptable because typical cooldown
-		/// counts per character are small (< 20). If profiling shows this as a hotspot,
-		/// consider a secondary structure keyed by expiry tick.
+		/// Nothing is walked inside the window the last full walk proved quiet (<see cref="CooldownSetRules.CollectExpired"/>):
+		/// every character asks this every tick, and almost every tick the answer is no.
 		/// </para>
 		/// </summary>
 		/// <param name="currentTick">The current network tick.</param>
 		public void ExpireElapsed(uint currentTick)
 		{
 			keysToRemove.Clear();
-			if (cooldowns.Count == 0)
-			{
-				return;
-			}
-			// Nothing can expire inside the window the last full walk proved (CooldownRules.IsQuiet): every character
-			// asks this every tick, and almost every tick the answer is no.
-			if (CooldownRules.IsQuiet(in expiryQuiet, cooldownsVersion, currentTick))
+			ref CooldownSet set = ref Set;
+			if (set.Count == 0)
 			{
 				return;
 			}
 
-			// The key-ordered mirror (same entries, same order) rather than the dictionary, whose enumerator allocates.
-			List<CooldownInstance> ordered = OrderedCooldowns();
-			List<long> orderedKeys = cooldownOrder.Keys;
-			CooldownRules.BeginQuiet(ref expiryQuiet, cooldownsVersion, currentTick);
-			for (int i = 0; i < ordered.Count; i++)
-			{
-				CooldownInstance cooldown = ordered[i];
-				if (!CooldownRules.IsOnCooldown(cooldown.StartTick, cooldown.DurationTicks, currentTick))
-				{
-					keysToRemove.Add(orderedKeys[i]);
-				}
-				else
-				{
-					CooldownRules.Include(ref expiryQuiet, cooldown.StartTick, cooldown.DurationTicks);
-				}
-			}
-
-			if (keysToRemove.Count == 0)
+			CooldownEntry[] entriesBefore = set.Entries;
+			uint versionBeforeRemovals = set.Version;
+			int removals = CooldownSetRules.CollectExpired(ref set, currentTick, keysToRemove);
+			if (removals == 0)
 			{
 				return;
 			}
 
-			uint versionBeforeRemovals = cooldownsVersion;
-			int removals = keysToRemove.Count;
 			for (int i = 0; i < removals; i++)
 			{
 				RemoveCooldown(keysToRemove[i]);
@@ -646,12 +815,14 @@ namespace FishMMO.Shared
 			keysToRemove.Clear();
 
 			// The survivors' window still holds when only those removals changed the set; a removal handler that changed
-			// it further leaves the proof stale, and the next tick walks again.
-			expiryQuiet.Version = unchecked(versionBeforeRemovals + (uint)removals);
+			// it further leaves the proof stale, and the next tick walks again. Only for the same set: one the cooldowns
+			// moved to meanwhile keeps its own proof.
+			ref CooldownSet after = ref Set;
+			if (ReferenceEquals(after.Entries, entriesBefore))
+			{
+				after.Quiet.Version = unchecked(versionBeforeRemovals + (uint)removals);
+			}
 		}
-
-		/// <summary>What the last full expiry walk proved (<see cref="CooldownRules.IsQuiet"/>).</summary>
-		private CooldownQuiet expiryQuiet;
 
 		/// <summary>
 		/// Checks if an ability is on cooldown at the given tick.
@@ -662,7 +833,7 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public bool IsOnCooldown(long id, uint currentTick)
 		{
-			return cooldowns.TryGetValue(id, out CooldownInstance cd) && cd.IsOnCooldown(currentTick);
+			return CooldownSetRules.IsOnCooldown(in Set, id, currentTick);
 		}
 
 		/// <summary>
@@ -673,7 +844,7 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public uint ResolveAuthoritativeTick(uint serverTick)
 		{
-			uint replicateReferenceTick = lastReplicateTick;
+			uint replicateReferenceTick = RecordedReplicateTick;
 			if (predictionController != null)
 			{
 				if (predictionController.PendingReplicateTickSnapshot != TimeManager.UNSET_TICK)
@@ -719,10 +890,10 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public bool TryGetCooldown(long id, uint currentTick, out float cooldown)
 		{
-			if (cooldowns.TryGetValue(id, out CooldownInstance cooldownInstance) &&
-				cooldownInstance.IsOnCooldown(currentTick))
+			if (CooldownSetRules.TryGet(in Set, id, out CooldownEntry entry) &&
+				CooldownRules.IsOnCooldown(entry.StartTick, entry.DurationTicks, currentTick))
 			{
-				cooldown = cooldownInstance.RemainingTime(currentTick);
+				cooldown = ToInstance(in entry).RemainingTime(currentTick);
 				return true;
 			}
 			cooldown = 0.0f;
@@ -738,7 +909,13 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public bool TryGetCooldownInstance(long id, out CooldownInstance instance)
 		{
-			return cooldowns.TryGetValue(id, out instance);
+			if (CooldownSetRules.TryGet(in Set, id, out CooldownEntry entry))
+			{
+				instance = ToInstance(in entry);
+				return true;
+			}
+			instance = default;
+			return false;
 		}
 
 		/// <summary>
@@ -749,12 +926,12 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public void AddCooldown(long id, CooldownInstance cooldown)
 		{
-			bool existed = cooldowns.ContainsKey(id);
-			cooldowns[id] = cooldown;
+			CooldownEntry entry = ToEntry(id, in cooldown);
+			bool existed = CooldownSetRules.Set(ref Set, in entry);
 			snapshotDirty = true;
-			cooldownsVersion++;
-			// A sleeping NPC counts its new expiry (CooldownController.ServerStep).
+			// A sleeping NPC counts its new expiry (CooldownController.ServerStep); a sleeping player looks again next step.
 			serverStepWaker?.WakeServerStep();
+			WakeFromStage();
 
 			if (!IsLocalOwner)
 			{
@@ -778,9 +955,9 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public void RemoveCooldown(long id)
 		{
-			cooldowns.Remove(id);
+			CooldownSetRules.Remove(ref Set, id);
 			snapshotDirty = true;
-			cooldownsVersion++;
+			WakeFromStage();
 
 			// Skip event invocation when invoked from a replayed prediction tick to
 			// avoid duplicate UI / ECA dispatch. Non-replay callers (live owner ExpireElapsed
@@ -797,10 +974,10 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public void Clear()
 		{
-			cooldowns.Clear();
+			CooldownSetRules.Clear(ref Set);
 			preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
 			snapshotDirty = true;
-			cooldownsVersion++;
+			WakeFromStage();
 		}
 
 		/// <summary>
@@ -816,49 +993,58 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public CooldownReconcileEntry[] CreateReconcileSnapshot()
 		{
-			if (cooldowns.Count == 0)
+			ref CooldownSet set = ref Set;
+			if (set.Count == 0)
 			{
 				cachedSnapshot = null;
 				snapshotDirty = false;
 				return null;
 			}
 
-			if (!snapshotDirty && cachedSnapshot != null)
+			// Also stale when the set changed without this controller (another writer of the component) or is another set.
+			if (!snapshotDirty && cachedSnapshot != null && snapshotVersion == set.Version && ReferenceEquals(snapshotEntries, set.Entries))
 			{
 				return cachedSnapshot;
 			}
 
 			// Always allocate fresh — never reuse the old array in-place.
-			cachedSnapshot = new CooldownReconcileEntry[cooldowns.Count];
+			cachedSnapshot = new CooldownReconcileEntry[set.Count];
 
-			// From the key-ordered mirror (same entries, same order) rather than enumerating cooldowns, which allocates.
-			List<CooldownInstance> ordered = OrderedCooldowns();
-			List<long> orderedKeys = cooldownOrder.Keys;
-			for (int i = 0; i < ordered.Count; i++)
+			// In id order, as the set holds them.
+			for (int i = 0; i < set.Count; i++)
 			{
 				cachedSnapshot[i] = new CooldownReconcileEntry
 				{
-					AbilityID = orderedKeys[i],
-					StartTick = ordered[i].StartTick,
-					DurationTicks = ordered[i].DurationTicks,
+					AbilityID = set.Entries[i].Id,
+					StartTick = set.Entries[i].StartTick,
+					DurationTicks = set.Entries[i].DurationTicks,
 				};
 			}
 			snapshotDirty = false;
+			snapshotVersion = set.Version;
+			snapshotEntries = set.Entries;
 			return cachedSnapshot;
 		}
+
+		/// <summary>The set's version and array <see cref="cachedSnapshot"/> was taken from.</summary>
+		private uint snapshotVersion;
+
+		/// <summary>See <see cref="snapshotVersion"/>.</summary>
+		private CooldownEntry[] snapshotEntries;
 
 		/// <summary>
 		/// Restores cooldown state from a reconcile snapshot, replacing current entries only when they differ.
 		/// </summary>
 		public void RestoreFromReconcile(CooldownReconcileEntry[] entries)
 		{
-			bool changed = cooldowns.Count != (entries == null ? 0 : entries.Length);
+			ref CooldownSet set = ref Set;
+			bool changed = set.Count != (entries == null ? 0 : entries.Length);
 			if (!changed && entries != null)
 			{
 				for (int i = 0; i < entries.Length; i++)
 				{
 					CooldownReconcileEntry entry = entries[i];
-					if (!cooldowns.TryGetValue(entry.AbilityID, out CooldownInstance cooldown) ||
+					if (!CooldownSetRules.TryGet(in set, entry.AbilityID, out CooldownEntry cooldown) ||
 						cooldown.StartTick != entry.StartTick ||
 						cooldown.DurationTicks != entry.DurationTicks)
 					{
@@ -872,6 +1058,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			WakeFromStage();
 
 			// Build a set of ability IDs that exist in the reconcile snapshot;
 			// any current cooldown NOT in this set is being removed.
@@ -889,24 +1076,33 @@ namespace FishMMO.Shared
 			 * distinction a correction that merely nudges a start tick would re-fire an add on
 			 * every reconcile. */
 			preReconcileIDs.Clear();
+			keysToRemove.Clear();
+			for (int i = 0; i < set.Count; i++)
+			{
+				long existingID = set.Entries[i].Id;
+				preReconcileIDs.Add(existingID);
+				keysToRemove.Add(existingID);
+			}
 
 			// Fire removal events for entries being removed (before clearing). Gated on
 			// ownership like the add/update announcements below — these events drive the LOCAL
 			// player's hotkey bar, and reconcile deserialisation also runs for objects the local
 			// player does not own.
-			foreach (long existingID in cooldowns.Keys)
+			if (IsLocalOwner)
 			{
-				preReconcileIDs.Add(existingID);
-
-				if (IsLocalOwner && !reconcileIDs.Contains(existingID))
+				for (int i = 0; i < keysToRemove.Count; i++)
 				{
-					ICooldownController.OnRemoveCooldown?.Invoke(existingID);
+					if (!reconcileIDs.Contains(keysToRemove[i]))
+					{
+						ICooldownController.OnRemoveCooldown?.Invoke(keysToRemove[i]);
+					}
 				}
 			}
+			keysToRemove.Clear();
 
-			cooldowns.Clear();
+			// Taken again: the handlers above could have moved the store.
+			CooldownSetRules.Clear(ref Set);
 			snapshotDirty = true;
-			cooldownsVersion++;
 			if (entries == null)
 			{
 				return;
@@ -915,31 +1111,36 @@ namespace FishMMO.Shared
 			float td = TickDelta;
 			for (int i = 0; i < entries.Length; i++)
 			{
-				cooldowns[entries[i].AbilityID] = new CooldownInstance(
-					entries[i].StartTick,
-					entries[i].DurationTicks,
-					td);
+				var restoredEntry = new CooldownEntry
+				{
+					Id = entries[i].AbilityID,
+					StartTick = entries[i].StartTick,
+					DurationTicks = entries[i].DurationTicks,
+					TickDelta = td,
+				};
+				CooldownSetRules.Set(ref Set, in restoredEntry);
 			}
 
 			/* Restored cooldowns are announced for the same reason as in Read: a reconcile that
 			 * hands back a cooldown the client had dropped left the dictionary correct and the UI
 			 * silent, because the hotkey bar's sweep is started by these events and by nothing
-			 * else. Fired after the dictionary is whole, and gated on ownership like AddCooldown —
+			 * else. Fired after the set is whole, and gated on ownership like AddCooldown —
 			 * reconcile also runs for predicted objects the local player does not own. */
 			if (!IsLocalOwner)
 			{
 				return;
 			}
 
-			foreach (KeyValuePair<long, CooldownInstance> restored in cooldowns)
+			for (int i = 0; i < Set.Count; i++)
 			{
-				if (preReconcileIDs.Contains(restored.Key))
+				CooldownEntry restored = Set.Entries[i];
+				if (preReconcileIDs.Contains(restored.Id))
 				{
-					ICooldownController.OnUpdateCooldown?.Invoke(restored.Key, restored.Value);
+					ICooldownController.OnUpdateCooldown?.Invoke(restored.Id, ToInstance(in restored));
 				}
 				else
 				{
-					ICooldownController.OnAddCooldown?.Invoke(restored.Key, restored.Value);
+					ICooldownController.OnAddCooldown?.Invoke(restored.Id, ToInstance(in restored));
 				}
 			}
 		}

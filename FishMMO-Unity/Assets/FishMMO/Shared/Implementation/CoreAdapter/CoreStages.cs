@@ -15,7 +15,17 @@ namespace FishMMO.Shared
 		/// <summary>The players' held motor steps, between the first and the last part of their tick.</summary>
 		public const int PlayerMotors = 30;
 
-		/// <summary>The players' state after their motors (resources, cooldowns, buff timers), before abilities.</summary>
-		public const int PlayerState = 40;
+		/// <summary>
+		/// The players' state after their motors (resources, cooldowns, buff timers), between the controllers ordered below
+		/// <see cref="FishMMO.Core.PlayerStepRules.ResumeOrder"/> and the rest (<see cref="FishMMO.Core.PlayerStep"/>).
+		/// </summary>
+		public const int PlayerState = FishMMO.Core.PlayerStepRules.Stage;
+
+		/// <summary>
+		/// The NPCs' state, run by the NPCs' step schedule between the two halves of every staged NPC step: the same point
+		/// of an NPC's controllers as <see cref="PlayerState"/> is of a player's (<see cref="FishMMO.Core.NpcStep"/>). A
+		/// player-state system serves NPCs too by naming it as its <see cref="FishMMO.Core.GameSystem.SecondStage"/>.
+		/// </summary>
+		public const int NpcState = FishMMO.Core.NpcStepRules.Stage;
 	}
 }

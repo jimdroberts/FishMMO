@@ -53,7 +53,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public static bool Holds(ICharacter character, BaseBuffTemplate mount)
 		{
 			return mount != null && character != null && character.TryGet(out IBuffController buffs) &&
-				buffs.Buffs != null && buffs.Buffs.ContainsKey(mount.ID);
+				BuffController.ReadBuffs(buffs) != null && BuffController.ReadBuffs(buffs).ContainsKey(mount.ID);
 		}
 
 		/// <summary>How much faster than on foot <paramref name="character"/> moves: its mount's ground speed factor, or 1.</summary>
@@ -111,11 +111,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			{
 				return NpcRideRefusal.NoMount;
 			}
-			if (!character.TryGet(out IBuffController buffs) || buffs.Buffs == null)
+			if (!character.TryGet(out IBuffController buffs) || BuffController.ReadBuffs(buffs) == null)
 			{
 				return NpcRideRefusal.NoBuffs;
 			}
-			if (buffs.Buffs.ContainsKey(mount.ID))
+			if (BuffController.ReadBuffs(buffs).ContainsKey(mount.ID))
 			{
 				return NpcRideRefusal.None;
 			}
@@ -135,7 +135,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return NpcRideRefusal.Sheltered;
 			}
 			buffs.ApplyAuthoritative(mount, character.GetLocalTick(), character);
-			return buffs.Buffs.ContainsKey(mount.ID) ? NpcRideRefusal.None : NpcRideRefusal.NotApplied;
+			return BuffController.ReadBuffs(buffs).ContainsKey(mount.ID) ? NpcRideRefusal.None : NpcRideRefusal.NotApplied;
 		}
 
 		/// <summary>Takes <paramref name="mount"/>'s buff off <paramref name="character"/>, if it holds it.</summary>
@@ -143,7 +143,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public static bool Dismount(ICharacter character, BaseBuffTemplate mount)
 		{
 			if (mount == null || character == null || !character.TryGet(out IBuffController buffs) ||
-				buffs.Buffs == null || !buffs.Buffs.ContainsKey(mount.ID))
+				BuffController.ReadBuffs(buffs) == null || !BuffController.ReadBuffs(buffs).ContainsKey(mount.ID))
 			{
 				return false;
 			}

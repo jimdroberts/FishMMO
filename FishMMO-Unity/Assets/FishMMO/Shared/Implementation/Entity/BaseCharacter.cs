@@ -145,7 +145,11 @@ namespace FishMMO.Shared
 		{
 			int characterFlags = Flags;
 			characterFlags.EnableBit(flags);
-			Flags = characterFlags;
+			if (characterFlags != Flags)
+			{
+				Flags = characterFlags;
+				NoteFlagChanged(flags);
+			}
 		}
 		/// <summary>
 		/// Disables the specified character flags using bitwise operations.
@@ -156,8 +160,35 @@ namespace FishMMO.Shared
 		{
 			int characterFlags = Flags;
 			characterFlags.DisableBit(flags);
-			Flags = characterFlags;
+			if (characterFlags != Flags)
+			{
+				Flags = characterFlags;
+				NoteFlagChanged(flags);
+			}
 		}
+
+		/// <summary>
+		/// A flag moved. The loaded flag is the clamp a regeneration beat reads: a controller sleeping through the player-state
+		/// stage hears it at once (<see cref="CharacterAttributeController.NoteLoadedChanged"/>) instead of at the end of the tick.
+		/// </summary>
+		private void NoteFlagChanged(CharacterFlags flag)
+		{
+			if (flag != CharacterFlags.IsLoaded)
+			{
+				return;
+			}
+			if (loadedFlagListener is null && !TryGetComponent(out loadedFlagListener))
+			{
+				loadedFlagListener = null;
+			}
+			if (loadedFlagListener is not null)
+			{
+				loadedFlagListener.NoteLoadedChanged();
+			}
+		}
+
+		/// <summary>The attribute controller told of loaded-flag changes (<see cref="NoteFlagChanged"/>), found on first use.</summary>
+		private CharacterAttributeController loadedFlagListener;
 
 		/// <summary>
 		/// Checks if the specified character flags are enabled.

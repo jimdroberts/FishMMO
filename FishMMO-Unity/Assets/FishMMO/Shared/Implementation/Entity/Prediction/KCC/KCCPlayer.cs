@@ -16,7 +16,7 @@ namespace FishMMO.Shared
 	/// so that <see cref="CharacterPredictionController"/> drives replication and reconciliation
 	/// through a single unified pipeline.
 	/// </summary>
-	public class KCCPlayer : NetworkBehaviour, IPredictableController, IDeferredMotorStep
+	public class KCCPlayer : NetworkBehaviour, IPredictableController, IDeferredMotorStep, IMotorPoseSource
 	{
 		/// <summary>
 		/// The character controller for movement and state logic.
@@ -143,6 +143,23 @@ namespace FishMMO.Shared
 			base.OnStartServer();
 			// A pooled character starts in the default mode; its previous occupant's is not what anyone was told.
 			publishedMovementMode = 0;
+			// The batch writes this character's pose with everyone else's when the server asks it to (MotorStepBatch.BatchPoseWrites).
+			if (MotorStepBatch.BatchPoseWrites && poseSlot < 0)
+			{
+				poseSlot = MotorPoseWriter.Register(this, OwnTransform);
+			}
+		}
+
+		/// <inheritdoc/>
+		public override void OnStopServer()
+		{
+			if (poseSlot >= 0)
+			{
+				MotorPoseWriter.Unregister(poseSlot);
+				poseSlot = -1;
+			}
+			deferredPoseWritten = false;
+			base.OnStopServer();
 		}
 
 		/// <summary>
@@ -591,7 +608,9 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			float deltaTime = (float)base.TimeManager.TickDelta;
+			// Read once: the server and its clock, already checked above (each read is a chain of network property calls).
+			FishNet.Managing.Timing.TimeManager carryTime = base.TimeManager;
+			float deltaTime = (float)carryTime.TickDelta;
 			Vector3 velocity;
 			float turn = 0f;
 			if (currentPlatform != null)
@@ -600,8 +619,8 @@ namespace FishMMO.Shared
 			}
 			else
 			{
-				uint waterTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, tick);
-				if (!FloatingBoats.TryGetCarry(base.NetworkObject.SceneThisTick, waterTick, base.TimeManager.TickDelta, transform.position, deltaTime,
+				uint waterTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, carryTime, true, tick);
+				if (!FloatingBoats.TryGetCarry(base.NetworkObject.SceneThisTick, waterTick, carryTime.TickDelta, transform.position, deltaTime,
 						out velocity, out turn, out _))
 				{
 					return;
@@ -612,7 +631,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			// Once per server tick, shared with the step's own carry (see the ship branch of OnReplicate).
-			uint carryTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, tick);
+			uint carryTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, carryTime, true, tick);
 			if (hasLastServerCarryTick && lastServerCarryTick == carryTick)
 			{
 				return;
@@ -626,6 +645,8 @@ namespace FishMMO.Shared
 				rotation = Quaternion.AngleAxis(turn, Vector3.up) * rotation;
 			}
 			Motor.SetPositionAndRotation(Motor.TransientPosition + ClearCarry(velocity * deltaTime), rotation);
+			// Moved without a step: the published pose follows, marked as a carry (the velocity is the last step's).
+			PublishMotorState(tick, FishMMO.Core.MotorStateFlags.Carried);
 		}
 
 		/// <summary>Server: the water tick the rider was last carried on (once a tick, whichever path carried it).</summary>
@@ -741,7 +762,10 @@ namespace FishMMO.Shared
 		/// <inheritdoc/>
 		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
 		{
-			Vector3 tickStartEye = CharacterAimOrigin.Resolve(Motor, OwnTransform);
+			// Read once: the property is a chain of network-object property reads, and the answer cannot change inside one replicate.
+			bool isServer = base.IsServerStarted;
+			KinematicCharacterMotor motor = Motor;
+			Vector3 tickStartEye = motor is not null ? CharacterAimOrigin.ResolveLive(motor) : CharacterAimOrigin.Resolve(null, OwnTransform);
 			TickAimOrigin = tickStartEye;
 			TickAimOriginTick = input.GetTick();
 
@@ -783,7 +807,7 @@ namespace FishMMO.Shared
 				 * neutralised inside SetInputs below and the motor still simulates, so the body
 				 * falls and lands on its own. Ragdoll can replace the fall later. */
 				if (CharacterIncapacitation.IsIncapacitated(character) ||
-					IsHealthDepleted(character, ref depletionSource, ref depletionDamage))
+					IsHealthDepleted(character, ref depletionSource, ref depletionDamage, ref depletionHealth))
 				{
 					controlsSuppressed = true;
 				}
@@ -792,7 +816,7 @@ namespace FishMMO.Shared
 				 * IsTeleporting is set and cleared entirely server-side, and IsLoaded is a flag from
 				 * the spawn payload that a client holds as "true" for its whole session — testing
 				 * either on the owner would gate movement on a value that never changes there. */
-				if (base.IsServerStarted &&
+				if (isServer &&
 					(character.IsTeleporting ||
 					 !character.IsFlagged(CharacterFlags.IsLoaded)))
 				{
@@ -801,17 +825,22 @@ namespace FishMMO.Shared
 			}
 
 			/* The "camera" the motor steers by is the aim turned onto the body's heading (HeadingOffset): toward the same
-			 * point as the shot, but from where the character is drawn and never nearer than 6 m (AimConvergence). */
+			 * point as the shot, but from where the character is drawn and never nearer than 6 m (AimConvergence). It is
+			 * rebuilt inside the step (KCCMotorKernel.MovementRotation), so a held server step works it out on a job worker;
+			 * only an observing client, which carries a previous input's rotation forward, needs it before the step. */
+			bool observingClient = !isServer && !base.IsOwner;
 			KCCInputReplicateData kccInput = new KCCInputReplicateData(
 				input.MoveAxisForward, input.MoveAxisRight, input.MoveFlags,
 				tickStartEye,
-				AimConvergence.MovementRotation(AimDirectionCompression.ToRotation(input.AimDirection), input.HeadingOffset));
+				observingClient
+					? AimConvergence.MovementRotation(AimDirectionCompression.ToRotation(input.AimDirection), input.HeadingOffset)
+					: Quaternion.identity);
 			kccInput.SetTick(input.GetTick());
 
 			// Observer prediction must run BEFORE the IsActualData gate.
 			// Future ticks have default data (no IsActualData), so the early
 			// return below would prevent observer prediction from ever executing.
-			if (!base.IsServerStarted && !base.IsOwner)
+			if (observingClient)
 			{
 				if (state.IsFuture())
 				{
@@ -868,140 +897,177 @@ namespace FishMMO.Shared
 				CharacterController.EndMotion();
 			}
 
-			CharacterController.SetInputs(ref kccInput, controlsSuppressed);
 			// The water (the sea's tide) is read at the synced tick, never the replicate's own, which is the owner's
 			// unsynchronised counter: the one conversion the weather uses too, correct live and on a replay.
-			CharacterController.WaterTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, kccInput.GetTick());
+			FishNet.Managing.Timing.TimeManager stepTime = base.TimeManager;
+			CharacterController.WaterTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, stepTime, isServer, kccInput.GetTick());
 
-			float deltaTime = (float)base.TimeManager.TickDelta;
+			float deltaTime = (float)stepTime.TickDelta;
 
-			Vector3 platformVelocity = Vector3.zero;
-			float platformTurn = 0f;
-			FloatingBoats.ShipRef ship = default;
-			if (currentPlatform != null)
-			{
-				/* Use the platform's per-tick velocity ring rather than differencing its transform:
-				 * FishNet promises no tick order across NetworkObjects, so this rider cannot know
-				 * whether the platform has already stepped the tick being simulated.
-				 *
-				 * Client only. The ring is keyed in the CLIENT tick domain (LocalTick live,
-				 * ClientReplayTick during a replay), which is the domain this input's tick is in on
-				 * the owner. On the server the input tick is the owning client's unsynchronised
-				 * counter and the ring is keyed by server ticks, so the same lookup there is an
-				 * arbitrary hit or a miss — and the server never replays, so its live value is the
-				 * right answer. A ring miss on the client (window longer than 64 ticks) also falls
-				 * back to the live value. */
-				if (base.IsServerStarted ||
-					!currentPlatform.TryGetVelocityForTick(input.GetTick(), out platformVelocity))
-				{
-					platformVelocity = currentPlatform.LastCompletedTickVelocity;
-				}
-			}
-			else
-			{
-				/* A ship under way ("Solid sailing ships needs to be done."). Its hull is a pure function
-				 * of the synced tick and is already standing where this tick puts it (FloatingBoats poses every ship before
-				 * any replicate of the tick, live and in each replayed tick), so the carry is worked out from the same tick
-				 * this input reads the water at: the deck point under the rider's feet, moved rigidly from the last tick's
-				 * pose to this one's. No ring and no registry lookup, because there is nothing to look up: the same tick
-				 * gives the same answer on the server, on the owner and in every replay of it. Zero aboard nothing.
-				 *
-				 * The turn is the yaw the hull turned through over the same tick: the motor turns the rider's facing by it,
-				 * so a rider keeps its bearing on the deck as well as its place through a bend and the swing at anchor. */
-				FloatingBoats.TryGetCarry(base.NetworkObject.SceneThisTick, CharacterController.WaterTick, base.TimeManager.TickDelta,
-					transform.position, deltaTime, out platformVelocity, out platformTurn, out ship);
-				/* Once per tick on the server, whose water tick is its own clock: a second input run in the same tick (a
-				 * queue being drained) reads the same pose change, and the rider was carried twice by one tick of the deck. */
-				if (base.IsServerStarted)
-				{
-					if (hasLastServerCarryTick && lastServerCarryTick == CharacterController.WaterTick)
-					{
-						platformVelocity = Vector3.zero;
-						platformTurn = 0f;
-					}
-					lastServerCarryTick = CharacterController.WaterTick;
-					hasLastServerCarryTick = true;
-				}
-			}
-			// The latest simulated tick's ship, for the owner's camera, which turns with it (a replay runs up to the latest tick).
-			ShipAboard = ship;
-			/* The motor conveys this velocity only when the platform is moving UP into the
-			 * character (dot > 0.5) or the character is stably grounded on it -- a platform
-			 * travelling horizontally has a dot near zero, so a rider who is not stably grounded is
-			 * not carried at all and stands still while the deck slides away. The velocity also has
-			 * to SURVIVE to the move, which it did not for every build before issue #228: it was
-			 * added to BaseVelocity and overwritten by UpdateVelocity on the same tick. The carry
-			 * now rides KCC's attached-rigidbody seam; see the FISHMMO EDIT in
-			 * KinematicCharacterMotor.UpdatePhase1.
-			 *
-			 * Nothing is logged here. This is the replicate body: it runs on the live tick AND on
-			 * every tick of every reconcile replay, for every rider, and Log.Debug is an async
-			 * method with no call-site level gate, so the interpolated string, the vector
-			 * formatting, the Unity object-name marshal and a Task allocation were all paid per
-			 * replayed tick. The pending-platform diagnostic in OnReconcile covers the failure this
-			 * was added to chase, once per reconcile burst instead. */
-			Motor.SetPlatformVelocity(platformVelocity, platformTurn);
-
-			// Stamina consumed by sprint/jump inside the motor update (KCCController.UpdateVelocity)
-			// must still re-simulate during reconcile replay to keep the predicted stamina value
-			// correct, but the OnAttributeUpdated notifications it raises must NOT fire during
-			// replay (UI flicker / duplicate ECA). This mirrors the suppression that BuffController
-			// and CharacterAttributeController already apply around their own replay-time mutations.
-			// KCC runs first (Order 80), before the attribute controller enters its own replay
-			// suppression scope; the depth counter inside the controller handles any nesting safely.
+			/* Unity-object reads before the step and writes after it, so the step itself runs on plain data. Taken before the
+			 * carry, which needs the position under the feet: the pose the step starts from is that position, read from the
+			 * transform once for both (it used to be read twice, and the scene twice). Nothing between here and the step
+			 * writes the transform, and the input applied inside the step (KCCMotorKernel) reads none of what the capture or
+			 * the carry set: the same values reach the step as when the input was applied first. */
+			UnityEngine.SceneManagement.Scene stepScene = base.NetworkObject.SceneThisTick;
+			CharacterController.PrepareStep(stepScene);
+			bool held = false;
+			long motorStart = 0;
 			ICharacterAttributeController attributeController = null;
-			bool suppressAttributeNotifications = state.ContainsReplayed() &&
-				CharacterController.Character != null &&
-				CharacterController.Character.TryGet(out attributeController);
-			if (suppressAttributeNotifications)
-			{
-				attributeController.BeginNotificationSuppression();
-			}
-			/* The server's live tick, batched (MotorStepBatch): the step is held back and stepped with every other player's;
-			 * the rest of this movement, and the controllers after this one, finish once it has (FinishDeferredMotor). Never a
-			 * replay (only the owner replays), so there is no notification suppression to carry across. */
-			if (MotorStepBatch.Collecting && MotorStepBatch.DeferAllowed && base.IsServerStarted && !suppressAttributeNotifications)
-			{
-				// Unity-object reads before the step and writes after it, so the step itself runs on plain data.
-				CharacterController.PrepareStep(base.NetworkObject.SceneThisTick);
-				deferredMotorDelta = deltaTime;
-				deferredMotorTick = kccInput.GetTick();
-				deferredMotorReplayed = state.ContainsReplayed();
-				deferredMotor = DeferredMotor.Held;
-				MotorStepBatch.Defer(this);
-				return;
-			}
-
-			// The motor's share of the characters' tick (TickPhaseClock, wall time; inert while it is off).
-			long motorStart = FishNet.Managing.Timing.TickPhaseClock.NowWall();
+			bool suppressAttributeNotifications = false;
 			try
 			{
-				// Unity-object reads before the step and writes after it, so the step itself runs on plain data.
-				CharacterController.PrepareStep(base.NetworkObject.SceneThisTick);
-				Motor.UpdatePhase1(deltaTime);
-				Motor.UpdatePhase2(deltaTime);
+				Vector3 platformVelocity = Vector3.zero;
+				float platformTurn = 0f;
+				FloatingBoats.ShipRef ship = default;
+				if (currentPlatform != null)
+				{
+					/* Use the platform's per-tick velocity ring rather than differencing its transform:
+					 * FishNet promises no tick order across NetworkObjects, so this rider cannot know
+					 * whether the platform has already stepped the tick being simulated.
+					 *
+					 * Client only. The ring is keyed in the CLIENT tick domain (LocalTick live,
+					 * ClientReplayTick during a replay), which is the domain this input's tick is in on
+					 * the owner. On the server the input tick is the owning client's unsynchronised
+					 * counter and the ring is keyed by server ticks, so the same lookup there is an
+					 * arbitrary hit or a miss — and the server never replays, so its live value is the
+					 * right answer. A ring miss on the client (window longer than 64 ticks) also falls
+					 * back to the live value. */
+					if (isServer ||
+						!currentPlatform.TryGetVelocityForTick(input.GetTick(), out platformVelocity))
+					{
+						platformVelocity = currentPlatform.LastCompletedTickVelocity;
+					}
+				}
+				else
+				{
+					/* A ship under way ("Solid sailing ships needs to be done."). Its hull is a pure function
+					 * of the synced tick and is already standing where this tick puts it (FloatingBoats poses every ship before
+					 * any replicate of the tick, live and in each replayed tick), so the carry is worked out from the same tick
+					 * this input reads the water at: the deck point under the rider's feet, moved rigidly from the last tick's
+					 * pose to this one's. No ring and no registry lookup, because there is nothing to look up: the same tick
+					 * gives the same answer on the server, on the owner and in every replay of it. Zero aboard nothing.
+					 *
+					 * The turn is the yaw the hull turned through over the same tick: the motor turns the rider's facing by it,
+					 * so a rider keeps its bearing on the deck as well as its place through a bend and the swing at anchor.
+					 *
+					 * The feet are the transform's position as the step's capture just read it (the capture is always pending
+					 * here; the transform itself is the fallback). */
+					if (!Motor.TryGetCapturedStepPosition(out Vector3 feet))
+					{
+						feet = OwnTransform.position;
+					}
+					FloatingBoats.TryGetCarry(stepScene, CharacterController.WaterTick, stepTime.TickDelta,
+						feet, deltaTime, out platformVelocity, out platformTurn, out ship);
+					/* Once per tick on the server, whose water tick is its own clock: a second input run in the same tick (a
+					 * queue being drained) reads the same pose change, and the rider was carried twice by one tick of the deck. */
+					if (isServer)
+					{
+						if (hasLastServerCarryTick && lastServerCarryTick == CharacterController.WaterTick)
+						{
+							platformVelocity = Vector3.zero;
+							platformTurn = 0f;
+						}
+						lastServerCarryTick = CharacterController.WaterTick;
+						hasLastServerCarryTick = true;
+					}
+				}
+				// The latest simulated tick's ship, for the owner's camera, which turns with it (a replay runs up to the latest tick).
+				ShipAboard = ship;
+				/* The motor conveys this velocity only when the platform is moving UP into the
+				 * character (dot > 0.5) or the character is stably grounded on it -- a platform
+				 * travelling horizontally has a dot near zero, so a rider who is not stably grounded is
+				 * not carried at all and stands still while the deck slides away. The velocity also has
+				 * to SURVIVE to the move, which it did not for every build before issue #228: it was
+				 * added to BaseVelocity and overwritten by UpdateVelocity on the same tick. The carry
+				 * now rides KCC's attached-rigidbody seam; see the FISHMMO EDIT in
+				 * KinematicCharacterMotor.UpdatePhase1. The kernel hands it to the motor
+				 * (KCCMotorKernel.Step) right after the input.
+				 *
+				 * Nothing is logged here. This is the replicate body: it runs on the live tick AND on
+				 * every tick of every reconcile replay, for every rider, and Log.Debug is an async
+				 * method with no call-site level gate, so the interpolated string, the vector
+				 * formatting, the Unity object-name marshal and a Task allocation were all paid per
+				 * replayed tick. The pending-platform diagnostic in OnReconcile covers the failure this
+				 * was added to chase, once per reconcile burst instead. */
+
+				// Stamina consumed by sprint/jump inside the motor update (KCCController.UpdateVelocity)
+				// must still re-simulate during reconcile replay to keep the predicted stamina value
+				// correct, but the OnAttributeUpdated notifications it raises must NOT fire during
+				// replay (UI flicker / duplicate ECA). This mirrors the suppression that BuffController
+				// and CharacterAttributeController already apply around their own replay-time mutations.
+				// KCC runs first (Order 80), before the attribute controller enters its own replay
+				// suppression scope; the depth counter inside the controller handles any nesting safely.
+				suppressAttributeNotifications = state.ContainsReplayed() &&
+					CharacterController.Character != null &&
+					CharacterController.Character.TryGet(out attributeController);
+				if (suppressAttributeNotifications)
+				{
+					attributeController.BeginNotificationSuppression();
+				}
+
+				// The tick's movement as plain data: what the step kernel applies and steps, here or on a job worker.
+				KCCMotorStepInput step = new KCCMotorStepInput
+				{
+					MoveAxisForward = kccInput.MoveAxisForward,
+					MoveAxisRight = kccInput.MoveAxisRight,
+					MoveFlags = kccInput.MoveFlags,
+					Eye = kccInput.CameraPosition,
+					AimDirection = input.AimDirection,
+					HeadingOffset = input.HeadingOffset,
+					RotationResolved = observingClient,
+					ResolvedRotation = kccInput.CameraRotation,
+					ControlsSuppressed = controlsSuppressed,
+					PlatformVelocity = platformVelocity,
+					PlatformTurn = platformTurn,
+					DeltaTime = deltaTime,
+					Tick = kccInput.GetTick(),
+				};
+
+				/* The server's live tick, batched (MotorStepBatch): the step is held back and stepped with every other player's;
+				 * the rest of this movement, and the controllers after this one, finish once it has (FinishDeferredMotor). Never a
+				 * replay (only the owner replays), so there is no notification suppression to carry across. The input is applied
+				 * inside the held step, so the view turn, the clamp and the rotation's rebuild run on the worker too. */
+				if (MotorStepBatch.Collecting && MotorStepBatch.DeferAllowed && isServer && !suppressAttributeNotifications)
+				{
+					deferredStep = step;
+					deferredMotorReplayed = state.ContainsReplayed();
+					deferredMotor = DeferredMotor.Held;
+					held = true;
+					MotorStepBatch.Defer(this);
+					return;
+				}
+
+				// The motor's share of the characters' tick (TickPhaseClock, wall time; inert while it is off).
+				motorStart = FishNet.Managing.Timing.TickPhaseClock.NowWall();
+				KCCMotorKernel.Step(Motor, CharacterController, step);
 			}
 			finally
 			{
-				CharacterController.FinishStep();
-				FishNet.Managing.Timing.TickPhaseClock.AddSpotWall(FishNet.Managing.Timing.TickPhaseClock.Spot.Motor, motorStart);
-				if (suppressAttributeNotifications && attributeController != null)
+				if (!held)
 				{
-					attributeController.EndNotificationSuppression();
+					CharacterController.FinishStep();
+					FishNet.Managing.Timing.TickPhaseClock.AddSpotWall(FishNet.Managing.Timing.TickPhaseClock.Spot.Motor, motorStart);
+					if (suppressAttributeNotifications && attributeController != null)
+					{
+						attributeController.EndNotificationSuppression();
+					}
 				}
 			}
 
-			AfterMotorStep(kccInput.GetTick(), state.ContainsReplayed());
+			AfterMotorStep(kccInput.GetTick(), state.ContainsReplayed(), false);
 		}
 
 		/// <summary>Where this character's held motor step is (<see cref="MotorStepBatch"/>).</summary>
 		private enum DeferredMotor : byte { None, Held, Stepped }
 		private DeferredMotor deferredMotor;
-		private float deferredMotorDelta;
-		private uint deferredMotorTick;
+		/// <summary>The held step's input, applied and stepped by <see cref="KCCMotorKernel"/> when the batch steps it.</summary>
+		private KCCMotorStepInput deferredStep;
 		private bool deferredMotorReplayed;
 		/// <summary>What the held step threw, rethrown on the main thread when it finishes.</summary>
 		private Exception deferredMotorFault;
+		/// <summary>True when the batch has written the held step's pose to the transform (<see cref="MotorStepBatch.BatchPoseWrites"/>).</summary>
+		private bool deferredPoseWritten;
 
 		bool IDeferredMotorStep.MotorPending => deferredMotor == DeferredMotor.Held;
 
@@ -1009,8 +1075,7 @@ namespace FishMMO.Shared
 		{
 			try
 			{
-				Motor.UpdatePhase1(deferredMotorDelta);
-				Motor.UpdatePhase2(deferredMotorDelta);
+				KCCMotorKernel.Step(Motor, CharacterController, deferredStep);
 			}
 			catch (Exception ex)
 			{
@@ -1040,6 +1105,8 @@ namespace FishMMO.Shared
 				((IDeferredMotorStep)this).StepDeferredMotor();
 			}
 			deferredMotor = DeferredMotor.None;
+			bool poseWritten = deferredPoseWritten;
+			deferredPoseWritten = false;
 			CharacterController.FinishStep();
 			if (deferredMotorFault != null)
 			{
@@ -1048,13 +1115,45 @@ namespace FishMMO.Shared
 				deferredMotorFault = null;
 				throw fault;
 			}
-			AfterMotorStep(deferredMotorTick, deferredMotorReplayed);
+			AfterMotorStep(deferredStep.Tick, deferredMotorReplayed, poseWritten);
 		}
 
-		/// <summary>The movement's work after the motor step: the pose to the transform, and the rush-stop and prediction records.</summary>
-		private void AfterMotorStep(uint inputTick, bool replayed)
+		/// <summary>This character's slot in the batch's pose writer, or -1 (<see cref="MotorPoseWriter"/>).</summary>
+		private int poseSlot = -1;
+
+		int IMotorPoseSource.PoseSlot
 		{
-			Motor.Transform.SetPositionAndRotation(Motor.TransientPosition, Motor.TransientRotation);
+			get => poseSlot;
+			set => poseSlot = value;
+		}
+
+		bool IMotorPoseSource.TryGetHeldPose(out int slot, out Vector3 position, out Quaternion rotation)
+		{
+			slot = poseSlot;
+			// Only a step the batch itself stepped, that has not finished and did not throw.
+			if (slot < 0 || deferredMotor != DeferredMotor.Stepped || deferredMotorFault != null)
+			{
+				position = default;
+				rotation = default;
+				return false;
+			}
+			position = Motor.TransientPosition;
+			rotation = Motor.TransientRotation;
+			return true;
+		}
+
+		void IMotorPoseSource.NotePoseWritten() => deferredPoseWritten = true;
+
+		/// <summary>
+		/// The movement's work after the motor step: the pose to the transform (unless the batch wrote it), the rush-stop and
+		/// prediction records, and the pose published to the character's <see cref="FishMMO.Core.MotorState"/>.
+		/// </summary>
+		private void AfterMotorStep(uint inputTick, bool replayed, bool poseWritten)
+		{
+			if (!poseWritten)
+			{
+				Motor.Transform.SetPositionAndRotation(Motor.TransientPosition, Motor.TransientRotation);
+			}
 
 			/* The rush stops a predicted hit made (KCCController.EndMotionFromHit) follow the movement step they followed the
 			 * first time; only the owner replays, so only the owner remembers them. */
@@ -1069,6 +1168,63 @@ namespace FishMMO.Shared
 			{
 				predictedPositions[inputTick % PredictedPositionRing] = (inputTick, Motor.TransientPosition);
 			}
+
+			PublishMotorState(inputTick, FishMMO.Core.MotorStateFlags.None);
+
+			// Breath steps every tick while wet: an attribute controller sleeping through the stage wakes as the water changes.
+			if (CharacterController.TakeWaterChanged())
+			{
+				if (attributeController is null && !TryGetComponent(out attributeController))
+				{
+					attributeController = null;
+				}
+				if (attributeController is not null)
+				{
+					attributeController.NoteWaterChanged();
+				}
+			}
+		}
+
+		/// <summary>The character's attribute controller, told of water changes (<see cref="AfterMotorStep"/>), found on first use.</summary>
+		private CharacterAttributeController attributeController;
+
+		/// <summary>Writes the motor's pose to the character's <see cref="FishMMO.Core.MotorState"/>, for systems that read positions without the transform.</summary>
+		private MotorStatePublisher motorStatePublisher;
+
+		/// <summary>The motor's pose, grounding and movement mode to <see cref="FishMMO.Core.MotorState"/> (main thread).</summary>
+		private void PublishMotorState(uint inputTick, FishMMO.Core.MotorStateFlags extra)
+		{
+			KCCController controller = CharacterController;
+			if (controller is null)
+			{
+				return;
+			}
+			FishMMO.Core.MotorStateFlags flags = extra;
+			if (Motor.GroundingStatus.FoundAnyGround)
+			{
+				flags |= FishMMO.Core.MotorStateFlags.FoundAnyGround;
+			}
+			if (Motor.GroundingStatus.IsStableOnGround)
+			{
+				flags |= FishMMO.Core.MotorStateFlags.StableOnGround;
+			}
+			if (controller.IsSwimming)
+			{
+				flags |= FishMMO.Core.MotorStateFlags.Swimming;
+			}
+			if (controller.IsClimbing)
+			{
+				flags |= FishMMO.Core.MotorStateFlags.Climbing;
+			}
+			if (controller.IsFlying)
+			{
+				flags |= FishMMO.Core.MotorStateFlags.Flying;
+			}
+			if (controller.IsCrouching)
+			{
+				flags |= FishMMO.Core.MotorStateFlags.Crouching;
+			}
+			motorStatePublisher.Publish(controller.Character, Motor, flags, inputTick);
 		}
 
 		/// <summary>The owner's predicted position per input tick, for <see cref="PredictionHealth"/>.</summary>
@@ -1087,22 +1243,30 @@ namespace FishMMO.Shared
 		/// attacked. Same rule as <c>CharacterAttributeController.IsHealthDepleted</c>.
 		/// </para>
 		/// </remarks>
-		private static bool IsHealthDepleted(IPlayerCharacter character, ref IPlayerCharacter source, ref ICharacterDamageController damageController)
+		private static bool IsHealthDepleted(IPlayerCharacter character, ref IPlayerCharacter source, ref ICharacterDamageController damageController,
+			ref CharacterResourceAttribute health)
 		{
 			// The damage controller is looked up once per character, not every tick (TryGet is a type search).
 			if (!ReferenceEquals(source, character))
 			{
 				source = character;
 				damageController = character.TryGet(out ICharacterDamageController found) ? found : null;
+				health = null;
 			}
-			return damageController != null &&
-				damageController.ResourceInstance != null &&
-				damageController.ResourceInstance.CurrentValue <= 0.0f;
+			/* The health attribute is kept too: the damage controller holds the same one for good once found
+			 * (CharacterDamageController.ResourceInstance), so reading it through the controller every tick was two interface
+			 * calls for an answer that does not change. Asked again while there is none. */
+			if (health == null && damageController != null)
+			{
+				health = damageController.ResourceInstance;
+			}
+			return health != null && health.CurrentValue <= 0.0f;
 		}
 
-		/// <summary>The character <see cref="depletionDamage"/> was looked up for, and its damage controller (or null).</summary>
+		/// <summary>The character <see cref="depletionDamage"/> was looked up for, its damage controller (or null), and its health (or null).</summary>
 		private IPlayerCharacter depletionSource;
 		private ICharacterDamageController depletionDamage;
+		private CharacterResourceAttribute depletionHealth;
 
 		/// <summary>This object's transform, fetched once: reading <c>transform</c> is an engine call, and the replicate reads it every tick.</summary>
 		private Transform OwnTransform => ownTransform ??= transform;

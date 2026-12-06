@@ -127,7 +127,15 @@ namespace FishMMO.UnitTests
 				{
 					continue;
 				}
-				SourceScanPins.HoldsAndFires(c.Path, SourceScanPins.ReadCode(c.Path),
+				string source = SourceScanPins.ReadCode(c.Path);
+				if (!source.Contains("MonotonicClock.Now"))
+				{
+					// No local duration read here at all, so no control to put back: the guard alone holds it to that.
+					string unlisted = UnlistedWallClockRead(source, c.WallClockSnippets);
+					LogAssert.IsNull(unlisted, $"{c.Path}: {unlisted}");
+					continue;
+				}
+				SourceScanPins.HoldsAndFires(c.Path, source,
 					code => UnlistedWallClockRead(code, c.WallClockSnippets),
 					// The defect put back: one of the file's own monotonic readings taken from the host clock.
 					code => ReplaceFirst(code, "MonotonicClock.Now", "DateTime.UtcNow"),

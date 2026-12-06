@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
@@ -134,7 +135,9 @@ namespace FishMMO.Shared
 					? eventData.IndependentRNG(DispelSelectionSalt)
 					: new DeterministicRNG(EventData.DeriveSeed(0, 0u, DispelSelectionSalt));
 
-				for (int i = 0; i < amountToRemove && defenderBuffController.Buffs.Count > 0; ++i)
+				// Counted without handing the buffs out (BuffController.ReadBuffs); each removal tells the controller itself.
+				SortedDictionary<int, Buff> held = BuffController.ReadBuffs(defenderBuffController);
+				for (int i = 0; i < amountToRemove && held != null && held.Count > 0; ++i)
 				{
 					defenderBuffController.RemoveRandom(rng, IncludeBuffs, IncludeDebuffs);
 				}

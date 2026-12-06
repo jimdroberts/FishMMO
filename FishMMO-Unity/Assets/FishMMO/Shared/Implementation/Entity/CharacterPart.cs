@@ -62,6 +62,47 @@ namespace FishMMO.Shared
 		protected ServerManager ServerManager => Host is not null ? Host.ServerManager : null;
 		protected TimeManager TimeManager => Host is not null ? Host.TimeManager : null;
 
+		/// <summary>
+		/// <see cref="IsServerStarted"/> as it stood at the character's latest network lifecycle call: for the per-tick paths
+		/// (a replicate), which read it every tick, not for lifecycle code.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The live answer walks the character, its network object and its network manager on every read; a server's
+		/// controllers read it several times a tick for every character. This one is a field.
+		/// </para>
+		/// <para>
+		/// It is the live answer wherever a tick can run. The character notes it on every lifecycle call it forwards
+		/// (<see cref="CharacterParts.Forward"/>: network, server and client start and stop, ownership, and the pool's reset),
+		/// before the part hears the call. The live answer changes only when this peer's server starts or stops, and a stop
+		/// despawns every object the server holds, which forwards <see cref="OnStopServer"/> (noted with the server already
+		/// stopped) before any tick can run again; a start reaches a character only through its spawn, which forwards
+		/// <see cref="OnStartNetwork"/>. A host's own characters are noted on both halves, and a pooled character again on
+		/// its next spawn. Lifecycle code itself keeps the live <see cref="IsServerStarted"/>: inside a server's shutdown,
+		/// a character not yet stopped still holds the noted answer while the live one has already turned.
+		/// </para>
+		/// <para>
+		/// Until a first note (a part that never heard a lifecycle call, such as one built by a test), it is the live answer.
+		/// </para>
+		/// </remarks>
+		protected bool IsServerStartedOnTick => notedServerRole == 0 ? IsServerStarted : notedServerRole == NotedServer && Host is not null;
+
+		/// <summary>The role <see cref="NoteNetworkRole"/> recorded: 0 when none was, else <see cref="NotedServer"/> or <see cref="NotedNotServer"/>.</summary>
+		private byte notedServerRole;
+		private const byte NotedServer = 1;
+		private const byte NotedNotServer = 2;
+
+		/// <summary>
+		/// Records the character's <c>IsServerStarted</c> for <see cref="IsServerStartedOnTick"/>; called by
+		/// <see cref="CharacterParts.Forward"/> before each lifecycle call.
+		/// </summary>
+		/// <param name="serverStarted">The character's live answer, read once for all of its parts.</param>
+		internal void NoteNetworkRole(bool serverStarted)
+		{
+			// The character's answer as given; a part with no host yet answers false when read, as IsServerStarted does.
+			notedServerRole = serverStarted ? NotedServer : NotedNotServer;
+		}
+
 		/// <summary>Unity Awake: runs as the character adds the part (in its own Awake), before InitializeOnce.</summary>
 		protected void Awake()
 		{
@@ -101,6 +142,7 @@ namespace FishMMO.Shared
 			Character = null;
 			PlayerCharacter = null;
 			Host = null;
+			notedServerRole = 0;
 		}
 
 		public virtual void OnDestroying() { }
@@ -311,13 +353,20 @@ namespace FishMMO.Shared
 			parts.Clear();
 		}
 
-		/// <summary>Forwards a lifecycle call to every part of the character.</summary>
+		/// <summary>
+		/// Forwards a lifecycle call to every part of the character, after noting the character's server role on each part
+		/// (<see cref="CharacterPart.IsServerStartedOnTick"/>).
+		/// </summary>
 		public static void Forward(BaseCharacter character, Action<CharacterPart> call)
 		{
 			List<CharacterPart> parts = Scratch();
 			Collect(character, parts);
+			// Read once for every part. A character with no network object yet (one stood up outside a session) has no live
+			// answer to give (the property would throw); nothing ticks it either, and false is what a part with no host answers.
+			bool serverStarted = character is not null && character.NetworkObject is not null && character.IsServerStarted;
 			foreach (CharacterPart part in parts)
 			{
+				part.NoteNetworkRole(serverStarted);
 				try
 				{
 					call(part);

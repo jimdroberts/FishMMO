@@ -1,4 +1,4 @@
-using FishMMO.Core;
+﻿using FishMMO.Core;
 using FishMMO.Shared;
 
 [assembly: GameModule(typeof(FishMMO.Shared.AbilitiesModule))]
@@ -20,6 +20,14 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		public override void Install(ModuleBuilder builder)
 		{
+			// Every player and NPC keeps its cooldowns on its entity; each its own set (the set holds an array).
+			builder.Archetype(Archetypes.Player).Add(() => FishMMO.Abilities.CooldownSet.Create());
+			builder.Archetype(Archetypes.Npc).Add(() => FishMMO.Abilities.CooldownSet.Create());
+			// And its activation state as the ability controller last published it (plain numbers: one default serves all).
+			builder.Archetype(Archetypes.Player).Add(FishMMO.Abilities.AbilityActivation.Idle);
+			builder.Archetype(Archetypes.Npc).Add(FishMMO.Abilities.AbilityActivation.Idle);
+			// The live server step of every batched player's cooldown expiry, on the workers (the player-state stage).
+			builder.AddSystem(SimulationSide.Server, () => new FishMMO.Abilities.CooldownExpirySystem());
 		}
 	}
 }

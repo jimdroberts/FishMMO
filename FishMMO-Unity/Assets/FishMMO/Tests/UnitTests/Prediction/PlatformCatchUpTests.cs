@@ -170,7 +170,7 @@ namespace FishMMO.UnitTests
 		public void Rider_ReadsThePlatformRing_OnlyOnTheClient()
 		{
 			string player = ReadSource("Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCPlayer.cs");
-			LogAssert.IsTrue(player.Contains("if (base.IsServerStarted ||") &&
+			LogAssert.IsTrue((player.Contains("if (base.IsServerStarted ||") || player.Contains("if (isServer ||")) &&
 				player.Contains("!currentPlatform.TryGetVelocityForTick(input.GetTick(), out platformVelocity))"),
 				"KCCPlayer must take LastCompletedTickVelocity on the server and consult the ring only on " +
 				"the client, where the input tick and the ring share a domain.");

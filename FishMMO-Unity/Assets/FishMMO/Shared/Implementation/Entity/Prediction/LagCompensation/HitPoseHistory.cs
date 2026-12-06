@@ -1,3 +1,5 @@
+using FishMMO.Core;
+
 namespace FishMMO.Shared
 {
 	/// <summary>
@@ -8,73 +10,125 @@ namespace FishMMO.Shared
 	/// <para>
 	/// <b>Written beside the position, read the same way.</b> The position history records a tick and this records the
 	/// pose the body showed on it, so a rewind to a tick finds both. Resolution follows
-	/// <see cref="CharacterPositionHistory.TryResolve(uint, out CharacterPositionHistory.Snapshot)"/> on purpose: the
-	/// present or future is the newest, a little older than the window clamps to the oldest, a tick-domain error (far
-	/// older) is refused. A pose that disagreed with the position about which tick it was would put the bones of one moment
-	/// on the root of another.
+	/// <see cref="CharacterPositionHistory.TryResolve(uint, out CharacterPositionHistory.Snapshot)"/> on purpose
+	/// (<see cref="HitPoseRingRules.TryResolve"/>): the present or future is the newest, a little older than the window
+	/// clamps to the oldest, a tick-domain error (far older) is refused. A pose that disagreed with the position about which
+	/// tick it was would put the bones of one moment on the root of another.
 	/// </para>
 	/// <para>
-	/// <b>Fixed memory.</b> Two arrays sized once (a pooled character keeps them); a key is about 48 bytes, so the default
+	/// <b>A view of a row.</b> The ring lives in a slot of <see cref="HitPoseRows"/>, where the recording pass's step job
+	/// writes it: a tracker's history views its tracker's slot; one made on its own rents a slot when it is first sized.
+	/// Every read and write first finishes a running step job (<see cref="HitPoseBatch.Complete"/>, a flag test when none
+	/// runs).
+	/// </para>
+	/// <para>
+	/// <b>Fixed memory.</b> Sized once (a pooled character keeps its slot's space); a key is about 48 bytes, so the default
 	/// window of 15 ticks is under a kilobyte a character.
 	/// </para>
 	/// </remarks>
 	public sealed class HitPoseHistory
 	{
-		private uint[] ticks;
-		private HitPoseKey[] keys;
-		private int writeIndex;
-		private int count;
+		/// <summary>The row the ring lives in, or -1 while none.</summary>
+		private int slot = -1;
+
+		/// <summary>True when this history rented <see cref="slot"/> itself (one made on its own).</summary>
+		private bool ownsSlot;
+
+		/// <summary>A history of its own: it rents a row when first sized (<see cref="Allocate"/>).</summary>
+		public HitPoseHistory()
+		{
+		}
+
+		/// <summary>The row this history views, or -1.</summary>
+		internal int Slot => slot;
+
+		/// <summary>Views <paramref name="row"/>'s ring (a tracker's own slot).</summary>
+		internal void Attach(int row)
+		{
+			slot = row;
+			ownsSlot = false;
+		}
+
+		/// <summary>Stops viewing a row (its tracker gave it back); a history that rented its own gives it back.</summary>
+		internal void Detach()
+		{
+			if (ownsSlot && slot >= 0)
+			{
+				HitPoseRows.Release(slot);
+			}
+			slot = -1;
+			ownsSlot = false;
+		}
+
+		private HitPoseRing Ring
+		{
+			get
+			{
+				HitPoseBatch.Complete();
+				return slot >= 0 ? HitPoseRows.Rings[slot] : default;
+			}
+		}
 
 		/// <summary>Ticks held.</summary>
-		public int Count => count;
+		public int Count => Ring.Count;
 
 		/// <summary>Ring length.</summary>
-		public int Capacity => keys?.Length ?? 0;
+		public int Capacity => Ring.Capacity;
 
-		/// <summary>Sizes the ring (reusing the arrays when the length already fits) and empties it.</summary>
+		/// <summary>Sizes the ring (rows keep their space) and empties it; a history of its own rents its row first.</summary>
 		public void Allocate(int capacity)
 		{
-			int length = capacity < 2 ? 2 : capacity;
-			if (keys == null || keys.Length != length)
+			if (slot < 0)
 			{
-				keys = new HitPoseKey[length];
-				ticks = new uint[length];
+				slot = HitPoseRows.Rent();
+				ownsSlot = true;
 			}
-			Clear();
+			HitPoseRows.SizeRing(slot, capacity);
 		}
 
 		/// <summary>Empties the ring; the next record starts it afresh.</summary>
 		public void Clear()
 		{
-			writeIndex = 0;
-			count = 0;
+			HitPoseBatch.Complete();
+			if (slot < 0)
+			{
+				return;
+			}
+			HitPoseRing ring = HitPoseRows.Rings[slot];
+			HitPoseRingRules.Clear(ref ring);
+			HitPoseRows.Rings[slot] = ring;
 		}
 
 		/// <summary>Records the pose shown on <paramref name="tick"/>.</summary>
 		public void Record(uint tick, in HitPoseKey key)
 		{
-			if (keys == null)
+			HitPoseBatch.Complete();
+			if (slot < 0)
 			{
 				return;
 			}
-			ticks[writeIndex] = tick;
-			keys[writeIndex] = key;
-			writeIndex = (writeIndex + 1) % keys.Length;
-			if (count < keys.Length)
+			HitPoseRing ring = HitPoseRows.Rings[slot];
+			int at = HitPoseRingRules.Record(ref ring);
+			if (at < 0)
 			{
-				count++;
+				return;
 			}
+			int entry = slot * HitPoseRows.RingStride + at;
+			HitPoseRows.RingTicks[entry] = tick;
+			HitPoseRows.RingKeys[entry] = key;
+			HitPoseRows.Rings[slot] = ring;
 		}
 
 		/// <summary>The newest pose, for a query that runs in the present.</summary>
 		public bool TryLatest(out HitPoseKey key)
 		{
 			key = default;
-			if (count == 0)
+			HitPoseRing ring = Ring;
+			if (ring.Count <= 0)
 			{
 				return false;
 			}
-			key = keys[(writeIndex - 1 + keys.Length) % keys.Length];
+			key = HitPoseRows.RingKeys[slot * HitPoseRows.RingStride + HitPoseRingRules.Newest(in ring)];
 			return true;
 		}
 
@@ -113,38 +167,19 @@ namespace FishMMO.Shared
 		public bool TryResolve(uint tick, out HitPoseKey key)
 		{
 			key = default;
-			if (count == 0)
+			HitPoseRing ring = Ring;
+			if (ring.Count <= 0)
 			{
 				return false;
 			}
-			int newestIndex = (writeIndex - 1 + keys.Length) % keys.Length;
-			int oldestIndex = (writeIndex - count + keys.Length) % keys.Length;
-			uint newest = ticks[newestIndex];
-			if (tick >= newest)
+			HitPoseRows.RingTicksOf ticks = HitPoseRows.TicksOf(slot);
+			// Same rule, same bound as the position ring: a little older clamps, a domain error is refused.
+			if (!HitPoseRingRules.TryResolve(in ring, ref ticks, tick, LagCompensationTick.MaximumCompensationTicks * 2u, out int index))
 			{
-				key = keys[newestIndex];
-				return true;
+				return false;
 			}
-			if (tick < ticks[oldestIndex])
-			{
-				// Same rule, same bound as the position ring: a little older clamps, a domain error is refused.
-				if (newest - tick > LagCompensationTick.MaximumCompensationTicks * 2u)
-				{
-					return false;
-				}
-				key = keys[oldestIndex];
-				return true;
-			}
-			for (int i = 1; i <= count; i++)
-			{
-				int index = (writeIndex - i + keys.Length) % keys.Length;
-				if (ticks[index] <= tick)
-				{
-					key = keys[index];
-					return true;
-				}
-			}
-			return false;
+			key = HitPoseRows.RingKeys[slot * HitPoseRows.RingStride + index];
+			return true;
 		}
 	}
 }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
@@ -135,7 +136,9 @@ namespace FishMMO.Shared
 			}
 
 			// Whether this prediction CREATES the buff on the target, or refreshes one the target already has (see below).
-			bool hadBuff = buffController.Buffs != null && buffController.Buffs.ContainsKey(BuffTemplate.ID);
+			// A read: it does not count as a change to the buffs (BuffController.ReadBuffs).
+			SortedDictionary<int, Buff> held = BuffController.ReadBuffs(buffController);
+			bool hadBuff = held != null && held.ContainsKey(BuffTemplate.ID);
 
 			for (int i = 0; i < stacks; ++i)
 			{

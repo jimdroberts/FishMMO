@@ -34,7 +34,8 @@ namespace FishMMO.Shared
 	/// (<see cref="HitboxQuery"/>). Only while <see cref="HitboxQuery.PerBoneHits"/> is on.
 	/// </para>
 	/// </remarks>
-	public class CharacterPositionHistory : NetworkBehaviour
+	// Sealed: the registry stores it into arrays every tick, and a sealed element type spares each store the runtime type check.
+	public sealed class CharacterPositionHistory : NetworkBehaviour
 	{
 		/// <summary>One recorded tick.</summary>
 		public readonly struct Snapshot
@@ -142,6 +143,22 @@ namespace FishMMO.Shared
 		/// </summary>
 		private Transform cachedTransform;
 
+		/// <summary>
+		/// The physics scene of the scene this history is registered under (<see cref="registeredSceneHandle"/>): what a
+		/// player's hit-pose ground probe is cast in. Read from the engine only when the scene changes, instead of three
+		/// engine calls (the GameObject, its scene, the scene's physics) per player per tick.
+		/// </summary>
+		private PhysicsScene registeredPhysicsScene;
+
+		/// <summary>The scene's recorded grid this history was last noted in, kept so a tick's note skips the scene lookup.</summary>
+		private LagCompensationRegistry.RecordedGrid recordedGrid;
+
+		/// <summary>The scene <see cref="recordedGrid"/> belongs to.</summary>
+		private SceneHandle recordedGridScene;
+
+		/// <summary>The registry's grid generation <see cref="recordedGrid"/> was found in (a cleared registry makes new grids).</summary>
+		private int recordedGridGeneration = -1;
+
 		public override void OnStartServer()
 		{
 			base.OnStartServer();
@@ -151,7 +168,10 @@ namespace FishMMO.Shared
 
 			IsPlayer = GetComponent<IPlayerCharacter>() != null;
 			cachedTransform = transform;
-			registeredSceneHandle = gameObject.scene.handle;
+			Scene scene = gameObject.scene;
+			registeredSceneHandle = scene.handle;
+			registeredPhysicsScene = scene.GetPhysicsScene();
+			recordedGrid = null;
 			hitboxBindTried = false;
 			LagCompensationRegistry.Register(this);
 
@@ -195,10 +215,18 @@ namespace FishMMO.Shared
 			writeIndex = 0;
 			isRewound = false;
 			unobservedGap = false;
-			hitboxes?.Reset();
+			// The hit-pose row goes back to the shared rows; a pooled character binds a fresh one when it starts again.
+			hitboxes?.Release();
 			hitboxBindTried = false;
+			recordedGrid = null;
 
 			base.OnStopServer();
+		}
+
+		/// <summary>Gives the hit-pose row back when the character is destroyed without its server stopping first.</summary>
+		private void OnDestroy()
+		{
+			hitboxes?.Release();
 		}
 
 		/// <summary>Joins the recorded list when the first observer arrives; leaves it (a player never does) when the last goes.</summary>
@@ -279,12 +307,36 @@ namespace FishMMO.Shared
 
 			EnsureSceneRegistration();
 
+			/* MOTOR STATE SEAM. The post-tick pose is read from the transform: one engine call per recorded character. A
+			 * player's motor also leaves its pose in its Core entity's MotorState component after every step (KCCPlayer, bit
+			 * for bit the motor's floats), which could stand in for this read. It does not yet, on purpose: MotorState is the
+			 * pose as of the motor's latest step, while the transform also carries a teleport, a reconcile or a carry made
+			 * after it, and an NPC has no motor state at all. Switching a player over is exact only once the read is shown to
+			 * equal the transform on every recorded tick (an equivalence test over the motor's write points). */
 			Transform t = !ReferenceEquals(cachedTransform, null) ? cachedTransform : transform;
 			t.GetPositionAndRotation(out Vector3 position, out Quaternion rotation);
 			Record(tick, position, rotation);
 			RecordHitPose(tick, position, tickDelta);
 			// This tick's scene grid: what ships, regions and bounded rewinds ask instead of reading every transform.
-			LagCompensationRegistry.NoteRecorded(this, registeredSceneHandle, position);
+			NoteRecorded(position);
+		}
+
+		/// <summary>
+		/// Puts this character into its scene's recorded grid (<see cref="LagCompensationRegistry.NoteRecorded"/>) through the
+		/// grid it was noted in last time: the scene lookup runs only when the scene or the registry's grids change.
+		/// </summary>
+		private void NoteRecorded(Vector3 position)
+		{
+			LagCompensationRegistry.RecordedGrid grid = recordedGrid;
+			int generation = LagCompensationRegistry.GridGeneration;
+			if (grid is null || recordedGridScene != registeredSceneHandle || recordedGridGeneration != generation)
+			{
+				grid = LagCompensationRegistry.GridFor(registeredSceneHandle);
+				recordedGrid = grid;
+				recordedGridScene = registeredSceneHandle;
+				recordedGridGeneration = generation;
+			}
+			grid.Add(this, position, IsPlayer);
 		}
 
 		/// <summary>
@@ -315,6 +367,9 @@ namespace FishMMO.Shared
 			// handle the object no longer occupies.
 			LagCompensationRegistry.Unregister(this);
 			registeredSceneHandle = handle;
+			// The ground probes follow the character into the new scene's physics (read once, here, not every tick).
+			Scene scene = !ReferenceEquals(networkObject, null) ? networkObject.SceneThisTick : gameObject.scene;
+			registeredPhysicsScene = scene.GetPhysicsScene();
 			LagCompensationRegistry.Register(this);
 		}
 
@@ -333,19 +388,20 @@ namespace FishMMO.Shared
 				}
 				return;
 			}
-			if (hitboxes == null && !hitboxBindTried)
+			// Not bound yet, or released when the server stopped and kept for the pooled character's next start: bind (once).
+			if ((hitboxes == null || !hitboxes.HoldsRow) && !hitboxBindTried)
 			{
 				hitboxBindTried = true;
 				TryBindHitboxes();
 			}
-			if (hitboxes == null)
+			if (hitboxes == null || !hitboxes.HoldsRow)
 			{
 				return;
 			}
 			// In the recorder's pass the twin steps on the job workers with the others (HitPoseBatch); alone, here and now.
 			if (LagCompensationRegistry.Recorder.BatchingPoses)
 			{
-				hitboxes.Prepare(tick, position, tickDelta);
+				hitboxes.Prepare(position, in registeredPhysicsScene);
 			}
 			else
 			{

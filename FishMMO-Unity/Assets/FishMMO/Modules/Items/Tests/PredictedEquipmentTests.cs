@@ -383,6 +383,70 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual((byte)0, idle.EquipmentRequest, "an idle tick carries no request");
 		}
 
+		// ── Stage sleep ────────────────────────────────────────────────────
+
+		/// <summary>A sleep handle bound to <see cref="equipment"/>, over arrays the test reads.</summary>
+		private (uint[] until, byte[] inputs) BindStageWake()
+		{
+			var until = new uint[1];
+			var inputs = new byte[1];
+			equipment.BindWake(new PlayerStateWake(until, inputs, 0));
+			return (until, inputs);
+		}
+
+		[Test]
+		public void ABatchedStep_SleepsUntilAnInputCarriesAnEquipmentRequest()
+		{
+			(uint[] until, byte[] inputs) = BindStageWake();
+
+			LogAssert.IsTrue(equipment.HandOffToStage(50u, created: false), "a step with no input carries no request: handed over");
+			LogAssert.IsTrue(equipment.IsAsleepOnStage, "and asleep after it");
+			LogAssert.IsTrue(PlayerStateWake.Sleeps(until[0], inputs[0], 51u, (byte)PlayerStateInputWake.None), "an input with no request does not call it");
+			LogAssert.IsTrue(PlayerStateWake.Sleeps(until[0], inputs[0], 51u, (byte)PlayerStateInputWake.Activation), "nor does a cast");
+
+			CharacterReplicateData request = default;
+			LogAssert.IsTrue(EquipmentReplicateInput.TryPack(EquipmentRequestKind.Equip, InventoryType.Inventory, ItemSlot.Primary, out request.EquipmentRequest), "pack");
+			byte wakes = PlayerStateWake.InputWakes(ref request);
+			LogAssert.IsFalse(PlayerStateWake.Sleeps(until[0], inputs[0], 51u, wakes), "an input that carries a request calls it");
+
+			until[0] = PlayerStateWake.Awake;
+			LogAssert.IsFalse(equipment.HandOffToStage(52u, created: true), "a step with input still runs its replicate");
+			LogAssert.IsTrue(equipment.IsAsleepOnStage, "and sleeps after it");
+		}
+
+		[Test]
+		public void AnEquipOrUnequipFromOutside_WakesIt()
+		{
+			(uint[] until, byte[] inputs) = BindStageWake();
+			Item a = PutInInventory(100, 3);
+
+			equipment.HandOffToStage(60u, created: false);
+			LogAssert.IsTrue(equipment.IsAsleepOnStage, "asleep");
+			equipment.Equip(a, 3, inventory, ItemSlot.Primary);
+			LogAssert.IsFalse(equipment.IsAsleepOnStage, "an equip from outside the replicate wakes it");
+
+			equipment.HandOffToStage(61u, created: false);
+			LogAssert.IsTrue(equipment.IsAsleepOnStage, "asleep");
+			equipment.Unequip(inventory, PrimarySocket, out _);
+			LogAssert.IsFalse(equipment.IsAsleepOnStage, "and so does an unequip");
+
+			equipment.HandOffToStage(62u, created: false);
+			LogAssert.IsTrue(equipment.IsAsleepOnStage, "asleep");
+			equipment.RestoreFromReconcile(Array.Empty<EquipmentReconcileEntry>(), TimeManager.UNSET_TICK);
+			LogAssert.IsFalse(equipment.IsAsleepOnStage, "and so does a reconcile");
+		}
+
+		[TestCase("public override void ResetState(bool asServer)")]
+		[TestCase("public override void ReadPayload(NetworkConnection conn, Reader reader)")]
+		public void ThePathsThatNeedASpawnedObject_WakeIt(string signature)
+		{
+			string source = ProjectFiles.ReadAllText("Assets/FishMMO/Modules/Items/Runtime/EquipmentController.cs").Replace("\r\n", "\n");
+			int start = source.IndexOf(signature, StringComparison.Ordinal);
+			LogAssert.IsTrue(start >= 0, $"{signature} is where it was");
+			int end = source.IndexOf("\n\t\t}\n", start, StringComparison.Ordinal);
+			LogAssert.IsTrue(end > start && source.Substring(start, end - start).Contains("WakeFromStage();"), $"{signature} wakes the stage sleep");
+		}
+
 		// ── Helpers ────────────────────────────────────────────────────────
 
 		private Item PutInInventory(long id, int slot)

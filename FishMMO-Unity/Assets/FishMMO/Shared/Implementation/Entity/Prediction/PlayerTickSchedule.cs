@@ -36,8 +36,17 @@ namespace FishMMO.Shared
 		/// <summary>Its tick (up to its motor, when the motors are batched: <see cref="MotorStepBatch"/>).</summary>
 		void ScheduledTick();
 
-		/// <summary>The rest of a tick whose motor was held back for the batch; nothing otherwise.</summary>
+		/// <summary>
+		/// The rest of a tick whose motor was held back for the batch, up to the player-state stage (the controllers ordered
+		/// below <see cref="FishMMO.Core.PlayerStepRules.ResumeOrder"/>); nothing otherwise.
+		/// </summary>
 		void ScheduledTickFinish();
+
+		/// <summary>
+		/// After the player-state stage (<see cref="CoreStages.PlayerState"/>): the controllers from
+		/// <see cref="FishMMO.Core.PlayerStepRules.ResumeOrder"/> on, and the tick's reconcile; nothing when the tick was not held.
+		/// </summary>
+		void ScheduledTickResume();
 	}
 
 	/// <summary>The players' tick schedule; see the type's remarks above.</summary>
@@ -70,7 +79,7 @@ namespace FishMMO.Shared
 			}
 			if (!schedules.TryGetValue(timeManager, out PlayerTickSchedule schedule))
 			{
-				schedule = new PlayerTickSchedule();
+				schedule = new PlayerTickSchedule { timeManager = timeManager };
 				schedules[timeManager] = schedule;
 				timeManager.OnPreTick += schedule.PreTick;
 				timeManager.OnTick += schedule.Tick;
@@ -179,6 +188,22 @@ namespace FishMMO.Shared
 		/// <summary>A schedule driven by hand (tests); <see cref="For"/> gives the time manager's.</summary>
 		internal PlayerTickSchedule() { }
 
+		/// <summary>The time manager this schedule ticks on; null for a schedule a test made.</summary>
+		private TimeManager timeManager;
+
+		/// <summary>
+		/// Runs the player-state stage (<see cref="CoreStages.PlayerState"/>) in the server's Core world, between the two
+		/// halves of every held tick. Nothing when there is no world (a test's schedule, or none started).
+		/// </summary>
+		private void RunPlayerStateStage()
+		{
+			if (timeManager is null || !CoreWorldHost.TryGet(timeManager.NetworkManager, out CoreWorldHost host))
+			{
+				return;
+			}
+			host.RunStage(CoreStages.PlayerState);
+		}
+
 		internal void PreTick()
 		{
 			int end = count;
@@ -255,6 +280,10 @@ namespace FishMMO.Shared
 				{
 					StepMotors();
 					TickPhaseClock.Stamp finishStart = TickPhaseClock.Now();
+					/* Every held tick up to the player-state stage, the stage once for all of them (its systems step each
+					 * batched player's state together, on the workers), then the rest of every held tick. Each player's own
+					 * controllers still run in their order; across players, everyone's state steps before anyone's
+					 * abilities (an attacker acts after its victim's regeneration, as already happened for half the pairs). */
 					for (stepping = 0; stepping < end; ++stepping)
 					{
 						IPlayerStepped member = members[stepping];
@@ -263,6 +292,22 @@ namespace FishMMO.Shared
 							try
 							{
 								member.ScheduledTickFinish();
+							}
+							catch (Exception ex)
+							{
+								ReportFailure(member, ex);
+							}
+						}
+					}
+					RunPlayerStateStage();
+					for (stepping = 0; stepping < end; ++stepping)
+					{
+						IPlayerStepped member = members[stepping];
+						if (member != null)
+						{
+							try
+							{
+								member.ScheduledTickResume();
 							}
 							catch (Exception ex)
 							{

@@ -833,10 +833,15 @@ namespace FishMMO.UnitTests
 		}
 
 		private static void SetPrivate(object target, string name, object value)
-			=> Field(target, name).SetValue(target, value);
+		{
+			if (!AbilityActivationFieldAccess.TrySet(target, name, value))
+			{
+				Field(target, name).SetValue(target, value);
+			}
+		}
 
 		private static object GetPrivate(object target, string name)
-			=> Field(target, name).GetValue(target);
+			=> AbilityActivationFieldAccess.TryGet(target, name, out object value) ? value : Field(target, name).GetValue(target);
 
 		/// <summary>Minimal <see cref="ICharacter"/> with a real GameObject, for the hit set's key.</summary>
 		private sealed class ProbeCharacter : MonoBehaviour, ICharacter

@@ -127,7 +127,8 @@ namespace FishMMO.Shared
 				return amount < 0 ? 0 : amount;
 			}
 
-			SortedDictionary<int, Buff> buffs = buffController.Buffs;
+			// Read without counting a change: a hit must not wake every sleeping buff step. Spends and removals tell the controller.
+			SortedDictionary<int, Buff> buffs = BuffController.ReadBuffs(buffController);
 			BuffsInOrder(buffController, buffs, out List<int> orderedKeys, out List<Buff> orderedBuffs);
 			if (buffs == null || buffs.Count == 0)
 			{
@@ -251,7 +252,8 @@ namespace FishMMO.Shared
 				return false;
 			}
 
-			SortedDictionary<int, Buff> buffs = buffController.Buffs;
+			// Read without counting a change: a hit must not wake every sleeping buff step. Spends and removals tell the controller.
+			SortedDictionary<int, Buff> buffs = BuffController.ReadBuffs(buffController);
 			BuffsInOrder(buffController, buffs, out List<int> orderedKeys, out List<Buff> orderedBuffs);
 			if (buffs == null || buffs.Count == 0)
 			{
@@ -349,7 +351,8 @@ namespace FishMMO.Shared
 				return false;
 			}
 
-			SortedDictionary<int, Buff> buffs = buffController.Buffs;
+			// Read without counting a change: a hit must not wake every sleeping buff step. Spends and removals tell the controller.
+			SortedDictionary<int, Buff> buffs = BuffController.ReadBuffs(buffController);
 			BuffsInOrder(buffController, buffs, out List<int> orderedKeys, out List<Buff> orderedBuffs);
 			if (buffs == null || buffs.Count == 0)
 			{
@@ -430,7 +433,8 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			SortedDictionary<int, Buff> buffs = buffController.Buffs;
+			// Read without counting a change: a hit must not wake every sleeping buff step. Spends and removals tell the controller.
+			SortedDictionary<int, Buff> buffs = BuffController.ReadBuffs(buffController);
 			BuffsInOrder(buffController, buffs, out List<int> orderedKeys, out List<Buff> orderedBuffs);
 			if (buffs == null)
 			{

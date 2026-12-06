@@ -13,7 +13,25 @@ namespace FishMMO.Shared
 	public partial class BuffController
 	{
 		/// <inheritdoc />
-		public bool HasBuff(int templateID) => Buffs != null && Buffs.ContainsKey(templateID);
+		/// <remarks>
+		/// Reads the dictionary itself rather than <see cref="Buffs"/>: handing that out counts as a possible change, which
+		/// makes the key-ordered mirror and the quiet-step proof look again, and weather exposure asks this every tick.
+		/// </remarks>
+		public bool HasBuff(int templateID) => buffs.ContainsKey(templateID);
+
+		/// <summary>
+		/// True when <paramref name="controller"/> holds a buff of <paramref name="templateID"/>: a read that does not hand
+		/// the dictionary out (<see cref="HasBuff"/>) for this controller, the dictionary for any other (a test double).
+		/// </summary>
+		internal static bool Holds(IBuffController controller, int templateID)
+		{
+			if (controller is BuffController concrete)
+			{
+				return concrete.buffs.ContainsKey(templateID);
+			}
+			SortedDictionary<int, Buff> source = controller?.Buffs;
+			return source != null && source.ContainsKey(templateID);
+		}
 
 		/// <inheritdoc />
 		public void ApplyTemplate(IBuffTemplateInfo template, PredictionTick currentTick, ICharacter caster = null)
@@ -29,7 +47,7 @@ namespace FishMMO.Shared
 		{
 			/* Every peer holds the same entries (an observer materialises them from the server's message and counts them
 			 * down on its own clock), so the remaining seconds are this peer's own. */
-			if (into == null || Buffs == null)
+			if (into == null)
 			{
 				return;
 			}
@@ -57,7 +75,8 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		public bool TryDismissByPlayer(int templateID)
 		{
-			if (Buffs == null || !Buffs.TryGetValue(templateID, out Buff buff) ||
+			// The field, not the getter: a refused dismissal changes nothing and must not wake a sleeping step.
+			if (!buffs.TryGetValue(templateID, out Buff buff) ||
 				buff == null || buff.Template == null || !buff.Template.CanBeDismissedByPlayer)
 			{
 				return false;
@@ -80,12 +99,13 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		public void CaptureBuffs(uint localTick, float tickDelta, Action<int, float, float, int, int> emit)
 		{
-			if (emit == null || Buffs == null || Buffs.Count == 0)
+			if (emit == null || buffs.Count == 0)
 			{
 				return;
 			}
 			uint currentTick = ResolveAuthoritativeTick(localTick);
-			foreach (KeyValuePair<int, Buff> kvp in Buffs)
+			// Read, not changed: the dictionary itself, so a save does not count as a change (see HasBuff).
+			foreach (KeyValuePair<int, Buff> kvp in buffs)
 			{
 				Buff buff = kvp.Value;
 				if (buff == null || !IsPersistedBuff(buff.Template))

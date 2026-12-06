@@ -27,7 +27,12 @@ namespace FishMMO.UnitTests
 		{
 			const System.Reflection.BindingFlags declared = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
 				System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
-			Assert.That(typeof(PlotFoundation).GetMethod("Awake", declared, null, System.Type.EmptyTypes, null), Is.Null,
+			/* The source, not the compiled type: FishNet's code generation gives every NetworkBehaviour a public Awake of its own
+			 * that calls the base one, so reflection always finds one. What must not exist is an Awake written here, which
+			 * would replace Interactable's (Unity calls only the most derived). */
+			string source = System.IO.File.ReadAllText(System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(),
+				"Assets/FishMMO/Modules/Housing/Runtime/Plots/PlotFoundation.cs"));
+			Assert.That(System.Text.RegularExpressions.Regex.IsMatch(source, @"\bvoid\s+Awake\s*\("), Is.False,
 				"PlotFoundation must not declare Awake: use OnAwake.");
 			System.Reflection.MethodInfo destroy = typeof(PlotFoundation).GetMethod("OnDestroy", declared, null, System.Type.EmptyTypes, null);
 			Assert.That(destroy == null || destroy.GetBaseDefinition().DeclaringType == typeof(Interactable), Is.True,

@@ -100,20 +100,40 @@ namespace FishMMO.Shared
 		/// <summary>Each scene's recorded characters, as of the last recording pass.</summary>
 		private static readonly Dictionary<SceneHandle, RecordedGrid> gridByScene = new Dictionary<SceneHandle, RecordedGrid>(FishMMO.Core.KeyComparers.For<SceneHandle>());
 
+		/// <summary>Rises when <see cref="Clear"/> drops every grid, so a history holding one finds its scene's grid again.</summary>
+		internal static int GridGeneration { get; private set; }
+
 		/// <summary>
 		/// Where the characters of one scene stood at the last recording pass, bucketed across the ground: a ship asking whether
 		/// anyone is near reads a few cells instead of every character's transform (it read thousands, per ship, per tick).
 		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <b>Indexed when first asked, not as it fills.</b> A recording pass only appends (three array writes per character);
+		/// the cells are built in one walk the first time a query needs them, and not at all in a pass nobody asks a small
+		/// area of. The cells sit in a Core <see cref="FishMMO.Core.CellMap{T}"/> (open addressing, flat arrays) instead of a
+		/// dictionary.
+		/// </para>
+		/// <para>
+		/// <b>A cell's key may name more than one cell</b> (two cells' coordinates folded into one int collide only a thousand
+		/// kilometres apart): a shared chain only costs a few more candidates, since every candidate is still tested against
+		/// the query's own bounds, and a character inside those bounds always lies in one of the cells walked.
+		/// </para>
+		/// </remarks>
 		internal sealed class RecordedGrid
 		{
 			/// <summary>Cell edge, metres: a ship's reach (~100 m) spans a handful, a region or a rewind one to four.</summary>
 			public const float CellSize = 32f;
 
-			private readonly Dictionary<long, int> heads = new Dictionary<long, int>(FishMMO.Core.KeyComparers.Long);
+			/// <summary>Each cell's newest character in the packed arrays, by <see cref="Key"/>; built by <see cref="EnsureIndexed"/>.</summary>
+			private readonly FishMMO.Core.CellMap<int> heads = new FishMMO.Core.CellMap<int>(64);
 			private Vector3[] positions = new Vector3[64];
 			private CharacterPositionHistory[] histories = new CharacterPositionHistory[64];
 			private bool[] players = new bool[64];
 			private int[] next = new int[64];
+
+			/// <summary>True while <see cref="heads"/> and <see cref="next"/> index every character added.</summary>
+			private bool indexed;
 
 			/// <summary>Characters in the grid.</summary>
 			public int Count { get; private set; }
@@ -130,9 +150,9 @@ namespace FishMMO.Shared
 				{
 					return;
 				}
-				heads.Clear();
 				System.Array.Clear(histories, 0, Count);
 				Count = 0;
+				indexed = false;
 			}
 
 			public void Add(CharacterPositionHistory history, Vector3 position, bool player)
@@ -149,14 +169,39 @@ namespace FishMMO.Shared
 				positions[index] = position;
 				histories[index] = history;
 				players[index] = player;
-				long key = Key(Cell(position.x), Cell(position.z));
-				next[index] = heads.TryGetValue(key, out int head) ? head : -1;
-				heads[key] = index;
+				indexed = false;
+			}
+
+			/// <summary>Builds the cells over every character added, when a query first needs them since the last change.</summary>
+			private void EnsureIndexed()
+			{
+				if (indexed)
+				{
+					return;
+				}
+				heads.Clear();
+				heads.EnsureCapacity(Count);
+				for (int i = 0; i < Count; i++)
+				{
+					Vector3 p = positions[i];
+					int slot = heads.GetOrAdd(Key(Cell(p.x), Cell(p.z)), out bool added);
+					next[i] = added ? -1 : heads.At(slot);
+					heads.At(slot) = i;
+				}
+				indexed = true;
 			}
 
 			private static int Cell(float value) => Mathf.FloorToInt(value / CellSize);
 
-			private static long Key(int x, int z) => ((long)x << 32) | (uint)z;
+			/// <summary>
+			/// A cell's key: its two coordinates folded into one int (16 bits each, so cells a 65,536-cell span apart share a
+			/// key, which only lengthens a chain), never the map's empty key.
+			/// </summary>
+			private static int Key(int x, int z)
+			{
+				int key = (x << 16) | (z & 0xFFFF);
+				return key == FishMMO.Core.CellMap<int>.EmptyKey ? key + 1 : key;
+			}
 
 			/// <summary>
 			/// True when a recorded character (a player, when <paramref name="playersOnly"/>) lies inside the box
@@ -184,15 +229,17 @@ namespace FishMMO.Shared
 					}
 					return false;
 				}
+				EnsureIndexed();
 				for (int x = x0; x <= x1; x++)
 				{
 					for (int z = z0; z <= z1; z++)
 					{
-						if (!heads.TryGetValue(Key(x, z), out int i))
+						int slot = heads.IndexOf(Key(x, z));
+						if (slot < 0)
 						{
 							continue;
 						}
-						for (; i >= 0; i = next[i])
+						for (int i = heads.At(slot); i >= 0; i = next[i])
 						{
 							if (Matches(i, min, max, playersOnly, center, radiusSquared))
 							{
@@ -251,12 +298,21 @@ namespace FishMMO.Shared
 		/// <summary>Puts a character just recorded into its scene's grid.</summary>
 		internal static void NoteRecorded(CharacterPositionHistory history, SceneHandle scene, Vector3 position)
 		{
+			GridFor(scene).Add(history, position, history.IsPlayer);
+		}
+
+		/// <summary>
+		/// The scene's grid, made when it has none: a history keeps the one it was given and asks again only when its scene or
+		/// <see cref="GridGeneration"/> changes (grids are only ever dropped all at once, by <see cref="Clear"/>).
+		/// </summary>
+		internal static RecordedGrid GridFor(SceneHandle scene)
+		{
 			if (!gridByScene.TryGetValue(scene, out RecordedGrid grid))
 			{
 				grid = new RecordedGrid();
 				gridByScene[scene] = grid;
 			}
-			grid.Add(history, position, history.IsPlayer);
+			return grid;
 		}
 
 		/// <summary>The scene's grid, or null when nothing has been recorded there.</summary>
@@ -423,6 +479,8 @@ namespace FishMMO.Shared
 				// Read once for the pass: every history here shares this TimeManager, and the getters cost a call each per character.
 				uint tick = LagCompensationTick.ServerTickDomain(clock);
 				float tickDelta = (float)clock.TickDelta;
+				// The hit poses' tick, length, easing factors and probe settings, once for every character the pass prepares.
+				HitPoseBatch.Begin(tick, tickDelta);
 				List<CharacterPositionHistory> list = LagCompensationTick.ClaimOverride != null ? all : recorded;
 				for (int i = 0; i < list.Count; i++)
 				{
@@ -541,6 +599,7 @@ namespace FishMMO.Shared
 		{
 			byScene.Clear();
 			gridByScene.Clear();
+			GridGeneration++;
 			rewound.Clear();
 			scopeOpen = false;
 		}

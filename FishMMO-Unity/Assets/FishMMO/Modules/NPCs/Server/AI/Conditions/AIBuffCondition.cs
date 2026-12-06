@@ -52,7 +52,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			if (!subject.TryGet(out IBuffController buffController))
 				return !RequirePresent; // No buff controller → treat as "no buffs"
 
-			bool hasBuff = buffController.Buffs.ContainsKey(BuffTemplateID);
+			bool hasBuff = BuffController.ReadBuffs(buffController).ContainsKey(BuffTemplateID);
 			return RequirePresent ? hasBuff : !hasBuff;
 		}
 	}

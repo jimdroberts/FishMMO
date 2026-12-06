@@ -158,7 +158,7 @@ namespace FishMMO.UnitTests
 			// The server-only half must still exist for the predicates a client cannot evaluate.
 			LogAssert.IsTrue(source.Contains("character.IsTeleporting"),
 				"IsTeleporting is server bookkeeping and must stay in the server-only half.");
-			LogAssert.IsTrue(Regex.IsMatch(source, @"base\.IsServerStarted &&\s*\(character\.IsTeleporting"),
+			LogAssert.IsTrue(Regex.IsMatch(source, @"(base\.IsServerStarted|isServer) &&\s*\(character\.IsTeleporting"),
 				"...inside an IsServerStarted branch, because a client holds IsLoaded as true for its " +
 				"whole session and would gate movement on a value that never changes there.");
 		}

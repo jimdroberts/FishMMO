@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -503,8 +503,7 @@ namespace FishMMO.UnitTests
 				activation.SetTick(100);
 				finish.Invoke(controller, new object[] { ability, activation, ReplicateState.Replayed | ReplicateState.Ticked | ReplicateState.Created });
 
-				object table = typeof(CooldownController).GetField("cooldowns", Any).GetValue(cooldowns);
-				bool hasCooldown = (bool)table.GetType().GetMethod("ContainsKey").Invoke(table, new object[] { ability.ID });
+				bool hasCooldown = cooldowns.TryGetCooldownInstance(ability.ID, out _);
 				LogAssert.IsTrue(hasCooldown,
 					"Replaying the cast tick after a pre-cast reconcile must put the predicted cooldown back.");
 			}

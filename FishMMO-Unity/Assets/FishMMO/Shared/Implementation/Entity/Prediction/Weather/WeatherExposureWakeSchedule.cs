@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using FishNet.Managing.Timing;
+
+namespace FishMMO.Shared
+{
+	/// <summary>
+	/// Wakes the server's sleeping exposure controllers on the ticks they sample the weather on: once per tick, before the
+	/// players step, every controller listed under a sample interval the tick is a boundary of is woken
+	/// (<see cref="PlayerStateWake.Wake"/>), so the batched step calls it on exactly that tick.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A controller lists itself when it goes to sleep (<see cref="WeatherExposureController.HandOffToStage"/>) and stays
+	/// listed while it is spawned; it leaves on a reset or a stop. Controllers are grouped by sample interval, which is the
+	/// prefab's setting over the tick rate, so there is one group in practice: a tick that is no group's boundary costs one
+	/// modulo per group, and a sample tick one array write per listed controller.
+	/// </para>
+	/// <para>
+	/// The tick is the server's own (<see cref="TimeManager.Tick"/>, the same during the pre-tick as during the tick), which
+	/// is the weather tick a server step samples on (<see cref="FishMMO.Core.WeatherExposureRules.ServerWeatherTick"/>). Main
+	/// thread only.
+	/// </para>
+	/// </remarks>
+	public sealed class WeatherExposureWakeSchedule
+	{
+		/// <summary>Members listed under one sample interval.</summary>
+		private sealed class Group
+		{
+			public uint Interval;
+			public WeatherExposureController[] Members = new WeatherExposureController[16];
+			public int Count;
+		}
+
+		private static readonly Dictionary<TimeManager, WeatherExposureWakeSchedule> schedules = new Dictionary<TimeManager, WeatherExposureWakeSchedule>();
+
+		private readonly List<Group> groups = new List<Group>();
+		private TimeManager timeManager;
+
+		/// <summary>A schedule driven by hand (tests); <see cref="For"/> gives the time manager's.</summary>
+		internal WeatherExposureWakeSchedule() { }
+
+		/// <summary>Controllers listed, over every interval.</summary>
+		public int Count
+		{
+			get
+			{
+				int count = 0;
+				for (int i = 0; i < groups.Count; i++)
+				{
+					count += groups[i].Count;
+				}
+				return count;
+			}
+		}
+
+		/// <summary>Controllers woken since the process started.</summary>
+		public static long Wakes;
+
+		/// <summary>The schedule for <paramref name="timeManager"/>, subscribed to its pre-tick on first use; null without one.</summary>
+		public static WeatherExposureWakeSchedule For(TimeManager timeManager)
+		{
+			if (timeManager is null)
+			{
+				return null;
+			}
+			if (!schedules.TryGetValue(timeManager, out WeatherExposureWakeSchedule schedule))
+			{
+				schedule = new WeatherExposureWakeSchedule { timeManager = timeManager };
+				schedules[timeManager] = schedule;
+				timeManager.OnPreTick += schedule.PreTick;
+			}
+			return schedule;
+		}
+
+		/// <summary>Lists <paramref name="controller"/> under <paramref name="interval"/> (at least 1); it must not be listed already.</summary>
+		internal void Add(WeatherExposureController controller, uint interval)
+		{
+			if (controller is null)
+			{
+				return;
+			}
+			if (interval == 0u)
+			{
+				interval = 1u;
+			}
+			Group group = null;
+			for (int i = 0; i < groups.Count; i++)
+			{
+				if (groups[i].Interval == interval)
+				{
+					group = groups[i];
+					break;
+				}
+			}
+			if (group is null)
+			{
+				group = new Group { Interval = interval };
+				groups.Add(group);
+			}
+			if (group.Count == group.Members.Length)
+			{
+				Array.Resize(ref group.Members, group.Members.Length * 2);
+			}
+			controller.WakeInterval = interval;
+			controller.WakeIndex = group.Count;
+			group.Members[group.Count++] = controller;
+		}
+
+		/// <summary>Takes <paramref name="controller"/> off the schedule; nothing when it is not listed here.</summary>
+		internal void Remove(WeatherExposureController controller)
+		{
+			if (controller is null || controller.WakeIndex < 0)
+			{
+				return;
+			}
+			for (int i = 0; i < groups.Count; i++)
+			{
+				Group group = groups[i];
+				int index = controller.WakeIndex;
+				if (group.Interval != controller.WakeInterval || index >= group.Count || !ReferenceEquals(group.Members[index], controller))
+				{
+					continue;
+				}
+				// The last member takes the leaver's place; order does not matter, every member of a group wakes together.
+				int last = group.Count - 1;
+				WeatherExposureController moved = group.Members[last];
+				group.Members[index] = moved;
+				moved.WakeIndex = index;
+				group.Members[last] = null;
+				group.Count = last;
+				break;
+			}
+			controller.WakeIndex = -1;
+			controller.WakeInterval = 0u;
+		}
+
+		private void PreTick()
+		{
+			WakeDue(timeManager.Tick);
+		}
+
+		/// <summary>Wakes every controller listed under an interval <paramref name="serverTick"/> is a sample tick of.</summary>
+		internal void WakeDue(uint serverTick)
+		{
+			uint weatherTick = FishMMO.Core.WeatherExposureRules.ServerWeatherTick(serverTick);
+			for (int i = 0; i < groups.Count; i++)
+			{
+				Group group = groups[i];
+				if (group.Count == 0 || !FishMMO.Core.WeatherExposureRules.IsSampleTick(weatherTick, group.Interval))
+				{
+					continue;
+				}
+				WeatherExposureController[] members = group.Members;
+				for (int m = 0; m < group.Count; m++)
+				{
+					members[m].WakeForSample();
+				}
+				Wakes += group.Count;
+			}
+		}
+	}
+}

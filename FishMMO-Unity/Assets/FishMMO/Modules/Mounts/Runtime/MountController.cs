@@ -54,15 +54,63 @@ namespace FishMMO.Shared
 		// ── ICharacterMount ───────────────────────────────────────────────────
 
 		/// <inheritdoc />
-		public bool IsMounted => MountRules.ActiveMount(Character) != null;
+		public bool IsMounted => ActiveMount() != null;
 
 		/// <inheritdoc />
 		public bool TryGetMotion(out MountMotion motion)
 		{
-			MountBuffTemplate mount = MountRules.ActiveMount(Character);
+			MountBuffTemplate mount = ActiveMount();
 			motion = mount != null ? mount.Motion : default;
 			return mount != null;
 		}
+
+		/// <summary>The character's buff controller, found once per character (<see cref="ActiveMount"/>).</summary>
+		private IBuffController buffController;
+		/// <summary>The character <see cref="buffController"/> was found for.</summary>
+		private ICharacter buffControllerOf;
+
+		/// <summary>
+		/// <see cref="MountRules.ActiveMount(ICharacter)"/> with the buff controller kept: the motor asks every tick for every
+		/// player, and finding the controller by type each time was a type search per ask. Asked again while none is found.
+		/// </summary>
+		private MountBuffTemplate ActiveMount()
+		{
+			ICharacter character = Character;
+			if (character == null)
+			{
+				return null;
+			}
+			if (!ReferenceEquals(buffControllerOf, character) || buffController == null)
+			{
+				buffControllerOf = character;
+				mountKnown = false;
+				if (!character.TryGet(out buffController))
+				{
+					buffController = null;
+				}
+			}
+			if (buffController == null)
+			{
+				return null;
+			}
+			// The set of buffs seldom changes: the answer is kept until it does.
+			if (BuffController.TryGetSetVersion(buffController, out uint version))
+			{
+				if (!mountKnown || version != mountVersion)
+				{
+					knownMount = MountRules.ActiveMount(BuffController.ReadBuffs(buffController));
+					mountVersion = version;
+					mountKnown = true;
+				}
+				return knownMount;
+			}
+			return MountRules.ActiveMount(BuffController.ReadBuffs(buffController));
+		}
+
+		/// <summary>The mount found at <see cref="mountVersion"/> of the buff set (<see cref="ActiveMount"/>).</summary>
+		private MountBuffTemplate knownMount;
+		private uint mountVersion;
+		private bool mountKnown;
 
 		/// <inheritdoc />
 		public bool IsSheltered()
@@ -78,12 +126,12 @@ namespace FishMMO.Shared
 		public void Dismount()
 		{
 			if (Character == null || !Character.TryGet(out IBuffController buffs) || !buffs.SimulatesBuffEffects ||
-				buffs.Buffs == null || buffs.Buffs.Count == 0)
+				BuffController.ReadBuffs(buffs) == null || BuffController.ReadBuffs(buffs).Count == 0)
 			{
 				return;
 			}
 			List<int> mounts = null;
-			foreach (KeyValuePair<int, Buff> pair in buffs.Buffs)
+			foreach (KeyValuePair<int, Buff> pair in BuffController.ReadBuffs(buffs))
 			{
 				if (pair.Value?.Template is MountBuffTemplate)
 				{
@@ -124,6 +172,10 @@ namespace FishMMO.Shared
 				equipment.OnItemUnequipped -= Equipment_OnSaddleChanged;
 				equipment = null;
 			}
+			buffController = null;
+			buffControllerOf = null;
+			knownMount = null;
+			mountKnown = false;
 			UnhookServerTick();
 		}
 

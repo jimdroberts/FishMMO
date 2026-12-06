@@ -138,9 +138,24 @@ namespace FishMMO.Shared.Weather
 				return 0u;
 			}
 
-			TimeManager time = behaviour.TimeManager;
-			bool isServer = behaviour.IsServerStarted;
+			return Resolve(behaviour, behaviour.TimeManager, behaviour.IsServerStarted, inputTick);
+		}
 
+		/// <summary>
+		/// <see cref="Resolve(NetworkBehaviour, uint)"/> with the behaviour's clock and role already read: for a caller that
+		/// reads them anyway, or that resolves several times in one tick. The same answer whenever <paramref name="time"/> is
+		/// the behaviour's <c>TimeManager</c> and <paramref name="isServer"/> its <c>IsServerStarted</c>.
+		/// </summary>
+		/// <remarks>
+		/// Each of those two reads is a chain of network property calls (behaviour, object, manager), and the server's
+		/// characters asked for both several times a tick only to be told the server's own tick.
+		/// </remarks>
+		/// <param name="behaviour">The behaviour being replicated; read only off the server, for the reconcile pairing.</param>
+		/// <param name="time">The behaviour's time manager, or null.</param>
+		/// <param name="isServer">The behaviour's <c>IsServerStarted</c>.</param>
+		/// <param name="inputTick">The replicate's own tick, in the owning client's domain.</param>
+		public static uint Resolve(NetworkBehaviour behaviour, TimeManager time, bool isServer, uint inputTick)
+		{
 			uint serverTick = time is not null ? time.Tick : Unset;
 			// The client's own estimate of the synchronised tick is the same quantity, and is the
 			// only thing available before a first reconcile has established the pairing.
@@ -148,7 +163,7 @@ namespace FishMMO.Shared.Weather
 			uint clientStateTick = Unset;
 			uint serverStateTick = Unset;
 
-			if (!isServer && behaviour.PredictionManager != null)
+			if (!isServer && behaviour is not null && behaviour.PredictionManager != null)
 			{
 				ReconcilePairing.Get(behaviour.PredictionManager, behaviour.ClientManager, out clientStateTick, out serverStateTick);
 			}

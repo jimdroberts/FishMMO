@@ -78,8 +78,9 @@ namespace FishMMO.Shared
 		{
 			get
 			{
-				// Handed out, it may be changed outside this controller: the key-ordered mirror checks it again next time.
-				buffsVersion++;
+				// Handed out, it may be changed outside this controller: the key-ordered mirror and the proof check it again
+				// next time, and a sleeping step wakes (a read that changes nothing: ReadBuffs).
+				NoteSetChanged();
 				return buffs;
 			}
 		}
@@ -115,7 +116,7 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			buffsVersion++;
+			NoteSetChanged();
 			return true;
 		}
 
@@ -139,6 +140,40 @@ namespace FishMMO.Shared
 		{
 			values = readerOrder.Sync(buffs);
 			keys = readerOrder.Keys;
+		}
+
+		/// <summary>
+		/// <paramref name="controller"/>'s buffs to read, never to change: the dictionary itself for a
+		/// <see cref="BuffController"/>, without the change that handing out <see cref="Buffs"/> counts (it makes the quiet-step
+		/// proof look again and wakes a sleeping step); <see cref="IBuffController.Buffs"/> for any other (a test double). Null
+		/// for no controller.
+		/// </summary>
+		/// <remarks>
+		/// For readers that run often (every tick, every hit): change the buffs only through the controller's own methods
+		/// (Apply, Remove, MarkBuffStateDirty), which tell it.
+		/// </remarks>
+		public static SortedDictionary<int, Buff> ReadBuffs(IBuffController controller)
+		{
+			if (controller is BuffController concrete)
+			{
+				return concrete.buffs;
+			}
+			return controller?.Buffs;
+		}
+
+		/// <summary>
+		/// The count of changes to <paramref name="controller"/>'s set of buffs (each add and removal, and each hand-out of
+		/// <see cref="Buffs"/>): an answer drawn from the set holds while it stands still. False when the controller keeps none.
+		/// </summary>
+		public static bool TryGetSetVersion(IBuffController controller, out uint version)
+		{
+			if (controller is BuffController concrete)
+			{
+				version = concrete.buffsVersion;
+				return true;
+			}
+			version = 0;
+			return false;
 		}
 
 		/// <summary>
@@ -569,10 +604,24 @@ namespace FishMMO.Shared
 		/// against buffs its observers never saw.
 		/// </para>
 		/// </remarks>
-		private readonly Dictionary<int, PushedObservedBuff> lastPushedObservedBuffs = new Dictionary<int, PushedObservedBuff>();
+		private readonly Dictionary<int, PushedObservedBuff> lastPushedObservedBuffs =
+			new Dictionary<int, PushedObservedBuff>(global::FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>True once <see cref="lastPushedObservedBuffs"/> reflects a push that went out.</summary>
 		private bool hasObservedBuffBaseline;
+
+		/// <summary>Raised by every change to the push baseline (<see cref="lastPushedObservedBuffs"/>, <see cref="hasObservedBuffBaseline"/>).</summary>
+		private uint observedBaselineVersion;
+
+		/// <summary>
+		/// The first tick <see cref="ObservedBuffWillLapse"/> can answer true while the buffs and the baseline stay as they are
+		/// (<see cref="ObservedLapseFrom"/>), with the change counts it was found at; <see cref="lapseNever"/> when it never can.
+		/// </summary>
+		private uint lapseFromTick;
+		private bool lapseNever;
+		private bool lapseKnown;
+		private uint lapseKnownVersion;
+		private uint lapseKnownBaseline;
 
 		/// <summary>
 		/// One entry of that baseline: what observers were told about a template, and the ABSOLUTE
@@ -656,6 +705,10 @@ namespace FishMMO.Shared
 		{
 			lastPushedObservedBuffs.Clear();
 			hasObservedBuffBaseline = false;
+			unchecked
+			{
+				observedBaselineVersion++;
+			}
 		}
 
 		/// <summary>
@@ -727,6 +780,22 @@ namespace FishMMO.Shared
 				return false;
 			}
 
+			/* Every buff's answer is false until its observers' countdown is within the margin of empty, a tick known from the
+			 * buff and the baseline alone; so until the earliest of those, nothing below can answer true and the walk is
+			 * skipped. Found again whenever a buff or the baseline changes. */
+			if (!lapseKnown || lapseKnownVersion != DueVersion || lapseKnownBaseline != observedBaselineVersion)
+			{
+				uint version = DueVersion;
+				lapseNever = !ObservedLapseFrom(out lapseFromTick);
+				lapseKnown = true;
+				lapseKnownVersion = version;
+				lapseKnownBaseline = observedBaselineVersion;
+			}
+			if (lapseNever || (int)(currentTick - lapseFromTick) < 0)
+			{
+				return false;
+			}
+
 			// The mirror, not buffs.Values: this runs every server tick, and enumerating a SortedDictionary allocates.
 			List<Buff> ordered = OrderedBuffs();
 			for (int i = 0; i < ordered.Count; i++)
@@ -757,6 +826,66 @@ namespace FishMMO.Shared
 			}
 
 			return false;
+		}
+
+		/// <summary>
+		/// The first tick at which some held buff's renewal could need restating (<see cref="ObservedRenewalNeedsPush"/>) while
+		/// the buffs and the baseline stay as they are: false when none ever could. Claims each buff it reads, so a later
+		/// change to its expiry raises this controller's change count.
+		/// </summary>
+		/// <remarks>
+		/// The rule answers false for a buff until the tick reaches its observers' expiry less the margin, and from then on
+		/// only for a buff renewed past what its observers were told (or one that became permanent here); neither half moves
+		/// unless the buff or the baseline changes.
+		/// </remarks>
+		private bool ObservedLapseFrom(out uint fromTick)
+		{
+			fromTick = 0u;
+			bool found = false;
+			List<Buff> ordered = OrderedBuffs();
+			for (int i = 0; i < ordered.Count; i++)
+			{
+				Buff buff = ordered[i];
+				BaseBuffTemplate template = buff?.Template;
+				if (template == null)
+				{
+					continue;
+				}
+				buff.ClaimTimers(this);
+				if (!lastPushedObservedBuffs.TryGetValue(template.ID, out PushedObservedBuff sent) ||
+					!ObservedLapseFromTick(buff.ExpiryTick, sent.ObserverExpiryTick, OBSERVED_BUFF_RENEWAL_MARGIN_TICKS, out uint from))
+				{
+					continue;
+				}
+				if (!found || (int)(from - fromTick) < 0)
+				{
+					fromTick = from;
+					found = true;
+				}
+			}
+			return found;
+		}
+
+		/// <summary>
+		/// The first tick <see cref="ObservedRenewalNeedsPush"/> can answer true for a buff expiring here on
+		/// <paramref name="serverExpiryTick"/> whose observers count to <paramref name="observerExpiryTick"/>: false when it
+		/// never can (the observers were told "permanent", or the buff was not renewed past what they were told). Pure.
+		/// </summary>
+		internal static bool ObservedLapseFromTick(uint serverExpiryTick, uint observerExpiryTick, uint marginTicks, out uint fromTick)
+		{
+			fromTick = 0u;
+			if (observerExpiryTick == TimeManager.UNSET_TICK)
+			{
+				return false;
+			}
+			bool renewedPastObservers = serverExpiryTick == TimeManager.UNSET_TICK ||
+				(int)(serverExpiryTick - observerExpiryTick) > (int)marginTicks;
+			if (!renewedPastObservers)
+			{
+				return false;
+			}
+			fromTick = unchecked(observerExpiryTick - marginTicks);
+			return true;
 		}
 
 		/// <summary>
@@ -1068,6 +1197,10 @@ namespace FishMMO.Shared
 			}
 
 			hasObservedBuffBaseline = true;
+			unchecked
+			{
+				observedBaselineVersion++;
+			}
 		}
 
 		/// <summary>
@@ -1401,7 +1534,7 @@ namespace FishMMO.Shared
 				if (materialized.Template != null)
 				{
 					buffs.Add(entry.TemplateID, materialized);
-					buffsVersion++;
+					NoteSetChanged();
 				}
 			}
 
@@ -1420,7 +1553,7 @@ namespace FishMMO.Shared
 			for (int i = 0; i < materializeRemoveBuffer.Count; ++i)
 			{
 				buffs.Remove(materializeRemoveBuffer[i]);
-				buffsVersion++;
+				NoteSetChanged();
 
 				/* A predicted entry whose ABSENCE the server stated is settled either way now. A full
 				 * set states absence by omission; a delta has to say so in its removed ids, because
@@ -1788,7 +1921,11 @@ namespace FishMMO.Shared
 		public bool SimulatesBuffEffects => IsAuthoritativePeer || IsOwningClient;
 
 		/// <inheritdoc/>
-		public void MarkBuffStateDirty() => snapshotDirty = true;
+		public void MarkBuffStateDirty()
+		{
+			snapshotDirty = true;
+			WakeStage();
+		}
 
 		/// <summary>True once this controller subscribed the observer-side duration tick.</summary>
 		private bool observerTickSubscribed;
@@ -1929,7 +2066,7 @@ namespace FishMMO.Shared
 				 * a character that is no longer carrying it. */
 				int expiredID = buff.Template.ID;
 				buffs.Remove(expiredID);
-				buffsVersion++;
+				NoteSetChanged();
 				DespawnBuffFX(expiredID);
 			}
 
@@ -2244,7 +2381,13 @@ namespace FishMMO.Shared
 					"BuffController.RefreshTickDelta: TimeManager is null. " +
 					"Cannot compute deterministic tick delta — networked object must be spawned first.");
 			}
-			tickDelta = (float)base.TimeManager.TickDelta;
+			float now = (float)base.TimeManager.TickDelta;
+			if (now != tickDelta)
+			{
+				tickDelta = now;
+				// The timer rows read the tick length (which templates tick at all): rows written with another are stale.
+				NoteBuffChanged();
+			}
 		}
 
 		/// <summary>
@@ -2267,6 +2410,12 @@ namespace FishMMO.Shared
 			// within the same pipeline step (e.g. Region physics triggers from KCCPlayer)
 			// stamps ExpiryTick in the replicate domain rather than TimeManager.LocalTick.
 			uint inputTick = input.GetTick();
+			// A batched step this controller declined to hand off: after it, the buffs' timers are written for the stage.
+			bool batchedStep = handOffDeclined && declinedHandOffTick == inputTick;
+			handOffDeclined = false;
+			// Called: whatever it slept through ends here, and the tick latched below is this one.
+			sleeping = false;
+			slept = false;
 			if (lastReplicateTick == TimeManager.UNSET_TICK &&
 				inputTick != TimeManager.UNSET_TICK &&
 				base.TimeManager != null)
@@ -2330,6 +2479,11 @@ namespace FishMMO.Shared
 			{
 				RefreshObservedBuffsLocally();
 			}
+
+			if (batchedStep)
+			{
+				WriteTimersForStage();
+			}
 		}
 
 		/// <summary>
@@ -2379,6 +2533,9 @@ namespace FishMMO.Shared
 			{
 				PushObservedBuffs();
 			}
+
+			// After the player-state stage and the rest of the tick: sleep through the ticks the proof covers.
+			TrySleep();
 		}
 
 		/// <summary>
@@ -2464,6 +2621,7 @@ namespace FishMMO.Shared
 			 * FX restart on every payload read — visible as a stutter on an observer, which now
 			 * materialises real buffs and so actually has effects to lose. What is genuinely gone is
 			 * despawned by the diff that follows. */
+			WakeStage();
 			RemoveAll(ignoreInvokeRemove: true, includePermanent: true, preserveFX: true);
 			cachedSnapshot = null;
 			snapshotDirty = true;
@@ -2760,6 +2918,7 @@ namespace FishMMO.Shared
 			// signal ReadPayload uses to defer payload translation until the first replicate.
 			if (base.NetworkObject == null || base.TimeManager == null)
 			{
+				CatchUpSleptTicks();
 				return lastReplicateTick;
 			}
 
@@ -2806,11 +2965,11 @@ namespace FishMMO.Shared
 			// InvalidOperationException if we iterated buffs.Values directly.
 			// From the key-ordered mirror (same buffs, same order) rather than buffs.Values, whose enumerator allocates.
 			tickIterationBuffer.Clear();
-			List<Buff> orderedBuffs = OrderedBuffs();
-			if (IsQuietTick(orderedBuffs, currentTick))
+			if (IsQuietTick(currentTick))
 			{
 				return;
 			}
+			List<Buff> orderedBuffs = OrderedBuffs();
 			for (int i = 0; i < orderedBuffs.Count; i++)
 			{
 				tickIterationBuffer.Add(orderedBuffs[i]);
@@ -2880,40 +3039,6 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// True when <see cref="Tick"/> at <paramref name="currentTick"/> has nothing to do beyond its bookkeeping, which this
-		/// then does: no buff fires or expires (<see cref="FishMMO.Buffs.BuffTimerRules.IsDue"/>) and no one listens to the
-		/// per-tick event. Almost every tick on the server, where the full walk was a dictionary lookup, a tick-rate
-		/// division and an event per buff on every character.
-		/// </summary>
-		/// <remarks>Reads every buff's timers live, so a buff changed from anywhere is seen on the tick it changed.</remarks>
-		private bool IsQuietTick(List<Buff> orderedBuffs, uint currentTick)
-		{
-			if (!isReplayingTick && IBuffController.OnBuffTick != null)
-			{
-				return false;
-			}
-			for (int i = 0; i < orderedBuffs.Count; i++)
-			{
-				Buff buff = orderedBuffs[i];
-				if (buff == null || buff.Template == null ||
-					FishMMO.Buffs.BuffTimerRules.IsDue(buff.ExpiryTick, buff.NextTickTick, currentTick))
-				{
-					return false;
-				}
-			}
-
-			// What the full walk does for a buff with nothing due.
-			bool authoritative = IsAuthoritativePeer;
-			for (int i = 0; i < orderedBuffs.Count; i++)
-			{
-				Buff buff = orderedBuffs[i];
-				buff.SetTickDelta(tickDelta);
-				buff.NoteQuietTick(isReplayingTick, authoritative);
-			}
-			return true;
-		}
-
-		/// <summary>
 		/// Applies a buff using the provided prediction tick as the application time.
 		/// This should be used by prediction-path callers to compute ExpiryTick deterministically
 		/// rather than using <c>TimeManager.LocalTick</c>.
@@ -2959,6 +3084,8 @@ namespace FishMMO.Shared
 			if (Character.IsFlagged(CharacterFlags.IsDead)) return;
 			// A renewal moves a sleeping NPC's timers too, without a structural change: wake it to count them again.
 			serverStepWaker?.WakeServerStep();
+			// And a sleeping player's step (a timer move or an add raises the change count and wakes it as well).
+			WakeStage();
 			bool isNew = false;
 			/* Two kinds of change, deliberately separated.
 			 *
@@ -3010,7 +3137,7 @@ namespace FishMMO.Shared
 					buffInstance.Apply(Character);
 				}
 				buffs.Add(template.ID, buffInstance);
-				buffsVersion++;
+				NoteSetChanged();
 				structuralChange = true;
 				// Inside a correction nothing is told yet (FlushAnnouncements tells the difference once it is over).
 				bool defers = DefersAnnouncements;
@@ -3188,6 +3315,8 @@ namespace FishMMO.Shared
 		/// <returns>The current replicate-domain tick if one can be derived, otherwise <paramref name="serverTick"/>.</returns>
 		public uint ResolveAuthoritativeTick(uint serverTick)
 		{
+			// The tick each step it slept through would have latched.
+			CatchUpSleptTicks();
 			uint replicateReferenceTick = lastReplicateTick;
 			if (predictionController != null)
 			{
@@ -3263,6 +3392,7 @@ namespace FishMMO.Shared
 
 			// Dead characters cannot receive buffs or debuffs.
 			if (Character.IsFlagged(CharacterFlags.IsDead)) return;
+			WakeStage();
 
 			if (!buffs.ContainsKey(buff.Template.ID))
 			{
@@ -3289,7 +3419,7 @@ namespace FishMMO.Shared
 					buff.Apply(Character);
 				}
 				buffs.Add(buff.Template.ID, buff);
-				buffsVersion++;
+				NoteSetChanged();
 
 				for (int i = 0; simulates && i < buff.Stacks; ++i)
 				{
@@ -3330,6 +3460,7 @@ namespace FishMMO.Shared
 		{
 			if (buffs.TryGetValue(buffID, out Buff buffInstance))
 			{
+				WakeStage();
 				snapshotDirty = true;
 				MarkObservedBuffsDirty();
 				BaseBuffTemplate template = buffInstance.Template;
@@ -3343,7 +3474,7 @@ namespace FishMMO.Shared
 					return;
 				}
 				buffs.Remove(buffID);
-				buffsVersion++;
+				NoteSetChanged();
 
 				/* FX has exactly one owner per peer. Where the simulation drives it, removing the
 				 * buff removes the effect. On a tracking-only peer SyncObservedBuffFX owns it
@@ -3434,6 +3565,7 @@ namespace FishMMO.Shared
 		/// </param>
 		public void RemoveAll(bool ignoreInvokeRemove = false, bool includePermanent = false, bool preserveFX = false)
 		{
+			WakeStage();
 			snapshotDirty = true;
 			MarkObservedBuffsDirty();
 			preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
@@ -3485,13 +3617,13 @@ namespace FishMMO.Shared
 								"Dropping the buff anyway so the next occupant of this pooled object cannot inherit it; " +
 								"its attribute modifiers are cleared by CharacterAttributeController.ResetState.");
 							buffs.Remove(key);
-							buffsVersion++;
+							NoteSetChanged();
 							if (!preserveFX) DespawnBuffFX(key);
 						}
 						continue;
 					}
 					buffs.Remove(key);
-					buffsVersion++;
+					NoteSetChanged();
 					if (DefersAnnouncements && !includePermanent)
 					{
 						announcementsPending = true;
@@ -3587,6 +3719,8 @@ namespace FishMMO.Shared
 		/// <param name="reconcileTick">Replicate tick associated with the reconcile snapshot.</param>
 		public void RestoreFromReconcile(BuffReconcileEntry[] entries, uint reconcileTick)
 		{
+			// A correction restates the buffs: whatever a sleeping step proved is looked at again.
+			WakeStage();
 			bool changed = false;
 			reconcileKeysToRemove.Clear();
 			reconcileAddedEvents.Clear();
@@ -3677,7 +3811,7 @@ namespace FishMMO.Shared
 
 						buff.Apply(Character);
 						buffs[buff.Template.ID] = buff;
-						buffsVersion++;
+						NoteSetChanged();
 						changed = true;
 
 						for (int s = 0; s < entry.Stacks; s++)
@@ -3713,7 +3847,7 @@ namespace FishMMO.Shared
 					if (TryRemoveBuffEffects(toRemove, key, nameof(RestoreFromReconcile)))
 					{
 						buffs.Remove(key);
-						buffsVersion++;
+						NoteSetChanged();
 						changed = true;
 						if (toRemove.Template != null)
 						{
@@ -3755,6 +3889,10 @@ namespace FishMMO.Shared
 		public override void ResetState(bool asServer)
 		{
 			base.ResetState(asServer);
+			// A pooled object comes back as somebody else: awake, with nothing slept through and no step pending.
+			WakeStage();
+			slept = false;
+			handOffDeclined = false;
 			lastReplicateTick = TimeManager.UNSET_TICK;
 			hasSeenFirstReplicate = false;
 			resolveAuthoritativeWarningLogged = false;

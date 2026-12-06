@@ -13,6 +13,9 @@ using CharacterVitals = FishMMO.Core.CharacterVitals;
 using VitalChanges = FishMMO.Core.VitalChanges;
 using VitalPool = FishMMO.Core.VitalPool;
 using VitalsRules = FishMMO.Core.VitalsRules;
+using VitalsStageRules = FishMMO.Core.VitalsStageRules;
+using VitalsStageTake = FishMMO.Core.VitalsStageTake;
+using EntityLink = FishMMO.Core.EntityLink;
 
 namespace FishMMO.Shared
 {
@@ -296,6 +299,11 @@ namespace FishMMO.Shared
 		public void BeginPropagation()
 		{
 			propagationDepth++;
+			// Every change to the graph's numbers starts here: the beat's inputs (ceilings, rates) may move.
+			if (vitalsArmed || stageAsleep)
+			{
+				NoteAttributeChange();
+			}
 		}
 
 		/// <inheritdoc/>
@@ -536,8 +544,10 @@ namespace FishMMO.Shared
 		{
 			get
 			{
-				// Handed out, it may be changed outside this controller: the vital references are resolved again next step.
+				// Handed out, it may be changed outside this controller: the vital references are resolved again next step, and
+				// until then the player-state stage leaves the vitals to that step.
 				unchecked { resourceStructureVersion++; }
+				DisarmVitalsStage();
 				return resourceAttributes;
 			}
 		}
@@ -681,6 +691,7 @@ namespace FishMMO.Shared
 			const int maxPayloadAttributes = 4096;
 
 			payloadResourceCurrentValues.Clear();
+			WakeStage();
 
 			/* Where this behaviour's data ends, whatever happens below. See WritePayload for why
 			 * the block is framed at all; in short, FishNet packs every NetworkBehaviour's spawn
@@ -1039,8 +1050,14 @@ namespace FishMMO.Shared
 			hasLastBreathTick = false;
 			hasCreatedBreathTick = false;
 			ObservedHealthPushCount = 0;
-			// Sampled state is meaningless for the next occupant of a pooled object.
-			vitals = default;
+			// Sampled state is meaningless for the next occupant of a pooled object. Both copies: the entity's (the character
+			// drops its entity as its parts reset) and any held here. The values are copied in again before they are read.
+			Vitals = default;
+			localVitals = default;
+			vitalsMirrored = false;
+			vitalsArmed = false;
+			// Asleep no more: the prediction controller wakes every controller as the object stops.
+			ResetStageSleep();
 			otherPoolCount = 0;
 			hasLastProcessedRegenTick = false;
 			hasSeenCreatedReplicate = false;
@@ -1563,6 +1580,7 @@ namespace FishMMO.Shared
 			{
 				AddDependents(instance);
 			}
+			RebuildAttributeGraph();
 		}
 
 		/// <summary>
@@ -1576,6 +1594,7 @@ namespace FishMMO.Shared
 			{
 				resourceAttributes.Add(instance.Template.ID, instance);
 				unchecked { resourceStructureVersion++; }
+				DisarmVitalsStage();
 				if (serverStepWaker != null)
 				{
 					instance.OnAttributeUpdated -= wakeOnResourceChange;
@@ -1600,6 +1619,12 @@ namespace FishMMO.Shared
 			/* The owner's resource current values, now that the buff and equipment restores have
 			 * completed the maximum they are clamped against. See ApplyDeferredResourceValues. */
 			ApplyDeferredResourceValues();
+
+			// A graph ended by a rewiring since the last build is built again (allocates; only after a rewiring).
+			if (attributeGraphStale)
+			{
+				RebuildAttributeGraph();
+			}
 
 			// Compute the integer regen interval so both client and server agree on
 			// exactly which ticks produce a regen pulse. Recomputed on demand by
@@ -1670,6 +1695,7 @@ namespace FishMMO.Shared
 			{
 				AddDependents(instance);
 			}
+			RebuildAttributeGraph();
 		}
 
 		/// <summary>
@@ -1775,9 +1801,27 @@ namespace FishMMO.Shared
 		/// a character tracks health, mana and stamina, and every tick sampled all three, so two dictionaries cost nine
 		/// hashed operations per character per tick where a scan of three records costs a few compares.
 		/// </para>
-		private CharacterVitals vitals;
+		/// <para>
+		/// The records are the character's <see cref="CharacterVitals"/>: the component on its Core entity once it has one
+		/// (<see cref="Vitals"/>), so the player-state stage can step them on the workers; this copy only until then.
+		/// </para>
+		private CharacterVitals localVitals;
 
-		/// <summary>The health, mana and stamina attributes <see cref="vitals"/> is refreshed from, resolved at <see cref="vitalRefsVersion"/>.</summary>
+		/// <summary>The entity whose <see cref="CharacterVitals"/> was last found, and its store, so the next lookup skips the character.</summary>
+		private EntityLink vitalsLink;
+		private FishMMO.Core.ComponentStore<CharacterVitals> vitalsStore;
+
+		/// <summary>
+		/// True while each pool's presence and value in <see cref="Vitals"/> are known to match the resources: the resources
+		/// tell this controller of every change to their values (<see cref="MirrorVitalValue"/>), so it stays true until the
+		/// vitals are reset, their storage changes, or the resources are resolved again.
+		/// </summary>
+		private bool vitalsMirrored;
+
+		/// <summary>Bits of <see cref="CharacterResourceAttribute.VitalPools"/>: which pool a resource fills.</summary>
+		internal const byte VitalHealthBit = 1, VitalManaBit = 2, VitalStaminaBit = 4;
+
+		/// <summary>The health, mana and stamina attributes <see cref="Vitals"/> is refreshed from, resolved at <see cref="vitalRefsVersion"/>.</summary>
 		private CharacterResourceAttribute vitalHealth, vitalMana, vitalStamina;
 
 		/// <summary>The <see cref="resourceStructureVersion"/> and template ids the vital references were resolved for.</summary>
@@ -1797,6 +1841,91 @@ namespace FishMMO.Shared
 
 		/// <summary>Written when a read asks for a resource that has no record: never kept.</summary>
 		private VitalPool scratchPool;
+
+		/// <summary>
+		/// The character's vitals: the <see cref="CharacterVitals"/> on its Core entity when it has one (the vitals module
+		/// gives one to every player and NPC), else <see cref="localVitals"/>. Finding the entity's copy moves the local one
+		/// onto it.
+		/// </summary>
+		/// <remarks>
+		/// A reference into a component store, which moves when the store grows: take it again after anything that could
+		/// add an entity (an event handler), never hold it across one.
+		/// </remarks>
+		private ref CharacterVitals Vitals
+		{
+			get
+			{
+				FishMMO.Core.ComponentStore<CharacterVitals> store = vitalsStore;
+				if (store is not null)
+				{
+					if (vitalsLink.World.IsAlive(vitalsLink.Entity) && store.TryGetIndex(vitalsLink.Entity, out int index))
+					{
+						return ref store.At(index);
+					}
+					// The entity ended under the character (its stop or reset): what it held went with it.
+					vitalsLink = EntityLink.None;
+					vitalsStore = null;
+					vitalsMirrored = false;
+				}
+				return ref FindVitals();
+			}
+		}
+
+		/// <summary>The entity's vitals when the character now has them (moving <see cref="localVitals"/> onto them), else <see cref="localVitals"/>.</summary>
+		private ref CharacterVitals FindVitals()
+		{
+			ICharacter character = Character;
+			if (character is IEntityLinked linked)
+			{
+				EntityLink link = linked.CoreLink;
+				if (link.IsValid)
+				{
+					FishMMO.Core.ComponentStore<CharacterVitals> store = link.World.Store<CharacterVitals>();
+					if (store.TryGetIndex(link.Entity, out int index))
+					{
+						vitalsLink = link;
+						vitalsStore = store;
+						// The entity's copy starts empty (the archetype's default); everything held here so far is the character's.
+						ref CharacterVitals held = ref store.At(index);
+						held = localVitals;
+						localVitals = default;
+						// The same entity carries the flat attribute graph (looked up again: the publish may add a store).
+						PublishAttributeSheet(link);
+						return ref link.World.Store<CharacterVitals>().At(index);
+					}
+				}
+			}
+			return ref localVitals;
+		}
+
+		/// <summary>
+		/// A resource filling one or more of the pools (<paramref name="pools"/>, <see cref="VitalHealthBit"/> and the
+		/// others) changed its value: the pool takes it at once, so the player-state stage reads the value as it is.
+		/// </summary>
+		/// <remarks>Called by the resource on every write to its value (<see cref="CharacterResourceAttribute"/>), on the main thread.</remarks>
+		internal void MirrorVitalValue(byte pools, float value)
+		{
+			ref CharacterVitals vitals = ref Vitals;
+			if ((pools & VitalHealthBit) != 0)
+			{
+				vitals.Health.Current = value;
+			}
+			if ((pools & VitalManaBit) != 0)
+			{
+				vitals.Mana.Current = value;
+			}
+			if ((pools & VitalStaminaBit) != 0)
+			{
+				vitals.Stamina.Current = value;
+			}
+			// A stage step not yet taken no longer stands for its tick (the controller steps that tick itself if it runs it).
+			VitalsStageRules.NoteTouched(ref vitals);
+			// Asleep on the proof that no beat changes anything: a moved value may break it.
+			if (stageSleepsIndefinitely)
+			{
+				WakeStage();
+			}
+		}
 
 		internal bool TryGetConsumedTick(int resourceTemplateID, out uint tick)
 		{
@@ -1819,6 +1948,7 @@ namespace FishMMO.Shared
 			ref VitalPool pool = ref PoolFor(resourceTemplateID, out _, create: true);
 			pool.HasConsumed = 1;
 			pool.ConsumedTick = tick;
+			DisarmVitalsStage();
 		}
 
 		/// <summary>Resources with a sample or a spend recorded.</summary>
@@ -1827,6 +1957,7 @@ namespace FishMMO.Shared
 			get
 			{
 				int count = 0;
+				ref CharacterVitals vitals = ref Vitals;
 				if (vitals.Health.HasObserved != 0 || vitals.Health.HasConsumed != 0) count++;
 				if (vitals.Mana.HasObserved != 0 || vitals.Mana.HasConsumed != 0) count++;
 				if (vitals.Stamina.HasObserved != 0 || vitals.Stamina.HasConsumed != 0) count++;
@@ -1848,9 +1979,9 @@ namespace FishMMO.Shared
 			tracked = resourceTemplateID != 0;
 			if (tracked)
 			{
-				if (resourceTemplateID == HealthResourceTemplateID) return ref vitals.Health;
-				if (resourceTemplateID == ManaResourceTemplateID) return ref vitals.Mana;
-				if (resourceTemplateID == StaminaResourceTemplateID) return ref vitals.Stamina;
+				if (resourceTemplateID == HealthResourceTemplateID) return ref Vitals.Health;
+				if (resourceTemplateID == ManaResourceTemplateID) return ref Vitals.Mana;
+				if (resourceTemplateID == StaminaResourceTemplateID) return ref Vitals.Stamina;
 				for (int i = 0; i < otherPoolCount; i++)
 				{
 					if (otherPoolIDs[i] == resourceTemplateID)
@@ -1972,20 +2103,95 @@ namespace FishMMO.Shared
 		{
 			if (regenTickInterval == 0) return;
 
-			// The rules run on the character's vitals (FishMMO.Core.VitalsRules), the same code the batched pass steps.
-			RefreshVitals(tick);
+			// The rules run on the character's vitals (FishMMO.Core.VitalsRules), the same code the player-state stage steps.
+			EnsureVitalRefs();
+			ref CharacterVitals vitals = ref Vitals;
+			RefreshVitals(ref vitals, tick);
 			VitalChanges changed = VitalsRules.Regenerate(ref vitals, tick);
 			nextRegenTick = vitals.NextRegenTick;
 			hasNextRegenTick = vitals.HasNextRegenTick != 0;
 			lastProcessedRegenTick = vitals.LastProcessedRegenTick;
 			hasLastProcessedRegenTick = vitals.HasLastProcessedRegenTick != 0;
-			ApplyVitalChanges(changed);
+			// Every value is read before any is stored: storing one announces it, and a listener may move another pool.
+			ApplyVitalChanges(changed, vitals.Health.Current, vitals.Mana.Current, vitals.Stamina.Current);
 		}
 
 		/// <summary>
-		/// Brings <see cref="vitals"/> up to date with the character before the rules step it at <paramref name="tick"/>: each
-		/// pool's value, the clock from this controller's fields, and, when a pulse can fire on <paramref name="tick"/>, each
-		/// pool's ceiling and regeneration rate and whether values are held to their ceiling yet.
+		/// Resolves the health, mana and stamina resources again when the resources or the configured template ids have
+		/// changed since they were last resolved.
+		/// </summary>
+		private void EnsureVitalRefs()
+		{
+			if (vitalRefsVersion != resourceStructureVersion || vitalRefsHealthID != HealthResourceTemplateID ||
+				vitalRefsManaID != ManaResourceTemplateID || vitalRefsStaminaID != StaminaResourceTemplateID)
+			{
+				ResolveVitalRefs();
+			}
+		}
+
+		/// <summary>
+		/// Finds the health, mana and stamina resources and has each tell this controller of every change to its value
+		/// (<see cref="CharacterResourceAttribute.VitalPools"/>), so the pools hold the values without a refresh per tick;
+		/// then copies each pool's presence and value once.
+		/// </summary>
+		private void ResolveVitalRefs()
+		{
+			UnbindVital(vitalHealth);
+			UnbindVital(vitalMana);
+			UnbindVital(vitalStamina);
+			vitalHealth = ResolveResource(HealthResourceTemplateID);
+			vitalMana = ResolveResource(ManaResourceTemplateID);
+			vitalStamina = ResolveResource(StaminaResourceTemplateID);
+			vitalRefsVersion = resourceStructureVersion;
+			vitalRefsHealthID = HealthResourceTemplateID;
+			vitalRefsManaID = ManaResourceTemplateID;
+			vitalRefsStaminaID = StaminaResourceTemplateID;
+			BindVital(vitalHealth, VitalHealthBit);
+			BindVital(vitalMana, VitalManaBit);
+			BindVital(vitalStamina, VitalStaminaBit);
+			MirrorVitals(ref Vitals);
+		}
+
+		/// <summary>Has <paramref name="resource"/> fill the pool <paramref name="bit"/> (one resource may fill more than one).</summary>
+		private void BindVital(CharacterResourceAttribute resource, byte bit)
+		{
+			if (resource is null)
+			{
+				return;
+			}
+			if (!ReferenceEquals(resource.VitalsOwner, this))
+			{
+				resource.VitalsOwner = this;
+				resource.VitalPools = 0;
+			}
+			resource.VitalPools |= bit;
+		}
+
+		/// <summary>Stops <paramref name="resource"/> filling any pool of this controller.</summary>
+		private void UnbindVital(CharacterResourceAttribute resource)
+		{
+			if (resource is null || !ReferenceEquals(resource.VitalsOwner, this))
+			{
+				return;
+			}
+			resource.VitalPools = 0;
+			resource.VitalsOwner = null;
+		}
+
+		/// <summary>Copies each pool's presence and value from its resource: from then on the resources keep the values current.</summary>
+		private void MirrorVitals(ref CharacterVitals vitals)
+		{
+			RefreshValue(ref vitals.Health, vitalHealth);
+			RefreshValue(ref vitals.Mana, vitalMana);
+			RefreshValue(ref vitals.Stamina, vitalStamina);
+			vitalsMirrored = true;
+		}
+
+		/// <summary>
+		/// Brings <paramref name="vitals"/> up to date with the character before the rules step it at <paramref name="tick"/>:
+		/// each pool's value, the clock from this controller's fields, and, when a pulse can fire on <paramref name="tick"/>,
+		/// each pool's ceiling and regeneration rate and whether values are held to their ceiling yet. The resources are
+		/// resolved first (<see cref="EnsureVitalRefs"/>).
 		/// </summary>
 		/// <remarks>
 		/// The pulse inputs (ceilings, rates, lockout, the clamp) are read by the rules only inside a pulse
@@ -1993,22 +2199,9 @@ namespace FishMMO.Shared
 		/// <see cref="nextRegenTick"/>; on every other tick the rules note consumption from the values alone. Reading the
 		/// attributes' final values for all three pools every tick was most of this refresh.
 		/// </remarks>
-		private void RefreshVitals(uint tick)
+		private void RefreshVitals(ref CharacterVitals vitals, uint tick)
 		{
-			if (vitalRefsVersion != resourceStructureVersion || vitalRefsHealthID != HealthResourceTemplateID ||
-				vitalRefsManaID != ManaResourceTemplateID || vitalRefsStaminaID != StaminaResourceTemplateID)
-			{
-				vitalHealth = ResolveResource(HealthResourceTemplateID);
-				vitalMana = ResolveResource(ManaResourceTemplateID);
-				vitalStamina = ResolveResource(StaminaResourceTemplateID);
-				vitalRefsVersion = resourceStructureVersion;
-				vitalRefsHealthID = HealthResourceTemplateID;
-				vitalRefsManaID = ManaResourceTemplateID;
-				vitalRefsStaminaID = StaminaResourceTemplateID;
-			}
-			RefreshValue(ref vitals.Health, vitalHealth);
-			RefreshValue(ref vitals.Mana, vitalMana);
-			RefreshValue(ref vitals.Stamina, vitalStamina);
+			MirrorVitals(ref vitals);
 			vitals.RegenInterval = regenTickInterval;
 			vitals.NextRegenTick = nextRegenTick;
 			vitals.HasNextRegenTick = hasNextRegenTick ? (byte)1 : (byte)0;
@@ -2047,19 +2240,19 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Hands each pool the rules changed its new value: stored, marked for saving and announced, in pool order.</summary>
-		private void ApplyVitalChanges(VitalChanges changed)
+		private void ApplyVitalChanges(VitalChanges changed, float health, float mana, float stamina)
 		{
 			if ((changed & VitalChanges.Health) != 0)
 			{
-				vitalHealth?.ApplyRegenerated(vitals.Health.Current);
+				vitalHealth?.ApplyRegenerated(health);
 			}
 			if ((changed & VitalChanges.Mana) != 0)
 			{
-				vitalMana?.ApplyRegenerated(vitals.Mana.Current);
+				vitalMana?.ApplyRegenerated(mana);
 			}
 			if ((changed & VitalChanges.Stamina) != 0)
 			{
-				vitalStamina?.ApplyRegenerated(vitals.Stamina.Current);
+				vitalStamina?.ApplyRegenerated(stamina);
 			}
 		}
 
@@ -2309,12 +2502,19 @@ namespace FishMMO.Shared
 
 		public void ApplyResourceState(CharacterAttributeResourceState resourceState)
 		{
+			// The clock the stage moved on while this controller slept is the current one: the restore writes over it.
+			AdoptStagedClock();
+
 			// Restore the absolute next-regen tick from server state so the client fires
 			// at exactly the same tick as the server after reconcile replay.
 			// nextRegenTick == 0 means the server has not yet scheduled a pulse;
 			// hasNextRegenTick stays false until the first Regenerate() call.
 			nextRegenTick = resourceState.NextRegenTick;
 			hasNextRegenTick = nextRegenTick != 0u;
+			// A stage step not yet taken keeps the written schedule when it is taken.
+			VitalsStageRules.NoteScheduleWritten(ref Vitals, nextRegenTick, hasNextRegenTick);
+			// The schedule changed outside a step: the player-state stage leaves the vitals to the next one.
+			DisarmVitalsStage();
 
 			// Batch all notifications so listeners see fully-settled cross-resource values.
 			BeginPropagation();
@@ -2429,6 +2629,8 @@ namespace FishMMO.Shared
 		/// <returns>A snapshot of present resource values plus the regen schedule.</returns>
 		public CharacterAttributeResourceState GetResourceState()
 		{
+			// While this controller sleeps, the player-state stage moves the clock on in the vitals.
+			AdoptStagedClock();
 			var state = new CharacterAttributeResourceState
 			{
 				NextRegenTick = hasNextRegenTick ? nextRegenTick : 0u,
@@ -2481,6 +2683,7 @@ namespace FishMMO.Shared
 			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
 			if (timeManager is null)
 			{
+				hasBatchedCall = false;
 				return;
 			}
 
@@ -2488,13 +2691,28 @@ namespace FishMMO.Shared
 			// client and server cannot diverge after a tick-rate swap.
 			EnsureRegenIntervalCurrent(timeManager.TickDelta);
 
-			ProcessReplicateTick(input.GetTick(), state);
+			StepReplicate(input.GetTick(), state, timeManager.Tick);
+		}
+
+		/// <summary>
+		/// The body of <see cref="OnReplicate"/> after the TimeManager is read: regeneration, breath, and on a dedicated server's
+		/// batched step (<see cref="HandOffToStage"/> just asked) the decision to sleep until the next tick that needs this
+		/// controller (<see cref="SleepIfQuiet"/>).
+		/// </summary>
+		internal void StepReplicate(uint tick, ReplicateState state, uint serverTick)
+		{
+			bool batched = hasBatchedCall && batchedCallTick == tick;
+			hasBatchedCall = false;
+			// Called: awake from here on (its due tick came, an input asked for it, or it was never asleep).
+			ResumeFromStageSleep();
+
+			StepVitals(tick, state, serverTick, batched);
 
 			/* Breath is counted once per tick NUMBER, as regeneration is. On the server a tick with no input still runs
 			 * (numbered on from the last one), and the late inputs that follow carry those same numbers: stepped on both,
 			 * the breath ran down for the stall twice and the owner's bar snapped by its length. A replayed tick always
 			 * steps: the correction has just put the breath back to the tick before it. */
-			uint breathTick = input.GetTick();
+			uint breathTick = tick;
 			/* Not on a tick without input before the first input has run: its number is the server's estimate, which can be
 			 * ahead of the owner's real ticks, and anchored there the breath stopped until the owner's ticks passed it. */
 			bool created = state.ContainsCreated() || state.ContainsReplayed();
@@ -2510,6 +2728,187 @@ namespace FishMMO.Shared
 				hasLastBreathTick = true;
 			}
 			StepBreath(stepBreath);
+
+			if (batched)
+			{
+				SleepIfQuiet(tick);
+			}
+		}
+
+		/// <summary>
+		/// The regeneration part of a replicate at <paramref name="tick"/> on the server tick <paramref name="serverTick"/>:
+		/// the player-state stage's step when it made one for this tick (<see cref="FishMMO.Core.VitalsStageSystem"/>), else this
+		/// controller's own (<see cref="ProcessReplicateTick"/>); then the vitals are left ready for the next stage.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The stage steps only a dedicated server's batched live step: there it runs the same rules this controller runs on
+		/// every other peer, beats included once this controller has armed the beat's inputs on a batched step. What a beat
+		/// regenerated is stored and announced here, in this controller's place in the tick, in pool order, as its own step
+		/// stores it. What the step does besides regeneration is what <see cref="ProcessReplicateTick"/>'s live branch does.
+		/// </para>
+		/// <para>
+		/// The stage samples the pools when it runs: after every player's controllers ordered below this one, before any
+		/// player's from this one on. A change made in between (another player's ability) undoes the stage's step for this
+		/// tick, and this controller steps it itself (<see cref="VitalsStageTake.Undone"/>); while this controller sleeps, the
+		/// change is sampled next tick, as it already was whenever that player stepped after this one.
+		/// </para>
+		/// </remarks>
+		internal void StepVitals(uint tick, ReplicateState state, uint serverTick)
+		{
+			StepVitals(tick, state, serverTick, batched: false);
+		}
+
+		/// <summary>
+		/// <see cref="StepVitals(uint, ReplicateState, uint)"/>; on a batched step (<paramref name="batched"/>) the beat's inputs are
+		/// armed for the stage as well.
+		/// </summary>
+		internal void StepVitals(uint tick, ReplicateState state, uint serverTick, bool batched)
+		{
+			if (TakeStagedVitals(tick, serverTick))
+			{
+				// Accepted by the stage on the same rule, from the same flag: this records the replicate as before.
+				AcceptReplicateTick(state);
+				// What the stage's beat regenerated, stored and announced as this controller's own Regenerate would.
+				ApplyStagedChanges();
+				AnnounceChangesMadeDuringReplay();
+				PresentResourcesIfStale();
+			}
+			else
+			{
+				// Regenerated values of steps this controller never took (none while the sleep mirror is honest).
+				ApplyStagedChanges();
+				ProcessReplicateTick(tick, state);
+			}
+			ArmVitalsStage(batched);
+		}
+
+		/// <summary>Pools the stage regenerated that the controller has taken but not yet stored (<see cref="TakeStagedVitals"/>).</summary>
+		private VitalChanges stagedChanges;
+
+		/// <summary>
+		/// Takes a step the player-state stage made: the clock and the acceptance flag become this controller's again (the
+		/// stage moved them on, beats included), and what a beat regenerated is held for <see cref="ApplyStagedChanges"/>.
+		/// True when the step was this very tick and stands, so it is not stepped again.
+		/// </summary>
+		/// <remarks>
+		/// Also brings the per-tick bookkeeping of the ticks the stage stepped while this controller slept up to date: breath is
+		/// counted for each of those tick numbers (the breath itself was full and stayed full, the condition for sleeping), and
+		/// an environmental pulse on this server tick was taken by the slept step if the stage stepped this server tick.
+		/// </remarks>
+		private bool TakeStagedVitals(uint tick, uint serverTick)
+		{
+			ref CharacterVitals vitals = ref Vitals;
+			if (vitals.Stage.Stepped == 0)
+			{
+				clockAdoptPending = false;
+				return false;
+			}
+			// A beat stepped on the clamp the controller armed, while the loaded flag has moved since: not this tick's step.
+			if (vitals.Stage.StepServerTick == serverTick && vitals.Stage.StepTick == tick &&
+				(vitals.NextRegenTick != vitals.Undo.NextRegenTick || vitals.HasNextRegenTick != vitals.Undo.HasNextRegenTick) &&
+				(vitals.ClampToMax != 0) != IsCharacterLoaded())
+			{
+				VitalsStageRules.NoteTouched(ref vitals);
+			}
+			uint stepServerTick = vitals.Stage.StepServerTick;
+			VitalsStageTake take = VitalsStageRules.Take(ref vitals, serverTick, tick);
+			clockAdoptPending = false;
+			if (take == VitalsStageTake.None)
+			{
+				return false;
+			}
+			nextRegenTick = vitals.NextRegenTick;
+			hasNextRegenTick = vitals.HasNextRegenTick != 0;
+			lastProcessedRegenTick = vitals.LastProcessedRegenTick;
+			hasLastProcessedRegenTick = vitals.HasLastProcessedRegenTick != 0;
+			if (vitals.Stage.HasSeenCreated != 0)
+			{
+				hasSeenCreatedReplicate = true;
+			}
+			stagedChanges |= (VitalChanges)vitals.Stage.EarlierChanged;
+			vitals.Stage.EarlierChanged = 0;
+			if (take == VitalsStageTake.ThisStep)
+			{
+				stagedChanges |= (VitalChanges)vitals.Stage.Changed;
+				vitals.Stage.Changed = 0;
+			}
+			if (vitals.Stage.HasSlept != 0)
+			{
+				CatchUpSleptTicks(vitals.Stage.SleptTick, take == VitalsStageTake.Stale && stepServerTick == serverTick, serverTick);
+			}
+			return take == VitalsStageTake.ThisStep;
+		}
+
+		/// <summary>
+		/// Stores and announces, in pool order, the values the stage's beats regenerated (<see cref="stagedChanges"/>), as
+		/// <see cref="Regenerate"/> stores its own: every value read before any is stored.
+		/// </summary>
+		private void ApplyStagedChanges()
+		{
+			VitalChanges changed = stagedChanges;
+			if (changed == VitalChanges.None)
+			{
+				return;
+			}
+			stagedChanges = VitalChanges.None;
+			EnsureVitalRefs();
+			ref CharacterVitals vitals = ref Vitals;
+			ApplyVitalChanges(changed, vitals.Health.Current, vitals.Mana.Current, vitals.Stamina.Current);
+		}
+
+		/// <summary>True when the character has finished loading (values are held to their ceilings).</summary>
+		private bool IsCharacterLoaded()
+		{
+			ICharacter character = Character;
+			return character != null && character.Flags.IsFlagged(CharacterFlags.IsLoaded);
+		}
+
+		/// <summary>
+		/// The end of a step: the vitals get this controller's clock, beat interval and acceptance flag, each pool's value is
+		/// known to be current, and the player-state stage may step them until something changes an input without keeping
+		/// them in step (<see cref="DisarmVitalsStage"/>). On a batched step the beat's inputs (ceilings, rates, lockout, beat
+		/// length, the loaded clamp) are copied too, so the stage steps beats as well.
+		/// </summary>
+		/// <remarks>
+		/// Main thread, once per replicate, on a controller already in hand: a handful of stores. The pools' values are not
+		/// copied here; the resources keep them current (<see cref="MirrorVitalValue"/>), and a full copy is made only when
+		/// that is not yet known. The beat's inputs are read only on a batched step: only a batched player's next step can be
+		/// the stage's.
+		/// </remarks>
+		private void ArmVitalsStage(bool batched)
+		{
+			EnsureVitalRefs();
+			ref CharacterVitals vitals = ref Vitals;
+			if (!vitalsMirrored)
+			{
+				MirrorVitals(ref vitals);
+			}
+			if (batched)
+			{
+				RefreshPulseInputs(ref vitals.Health, vitalHealth, cachedHealthRegen);
+				RefreshPulseInputs(ref vitals.Mana, vitalMana, cachedManaRegen);
+				RefreshPulseInputs(ref vitals.Stamina, vitalStamina, cachedStaminaRegen);
+				vitals.LockoutTicks = regenConsumptionLockoutTicks;
+				vitals.RegenTickRate = regenTickRate;
+				vitals.ClampToMax = IsCharacterLoaded() ? (byte)1 : (byte)0;
+			}
+			VitalsStageRules.Arm(ref vitals, regenTickInterval, nextRegenTick, hasNextRegenTick,
+				lastProcessedRegenTick, hasLastProcessedRegenTick, hasSeenCreatedReplicate, pulseArmed: batched);
+			vitalsArmed = true;
+			clockAdoptPending = false;
+		}
+
+		/// <summary>
+		/// Something changed what the player-state stage would read without keeping the vitals in step (the schedule, the
+		/// resources, the graph): the next stage leaves the vitals to this controller's own step, which arms them again, and a
+		/// sleeping controller wakes for it.
+		/// </summary>
+		private void DisarmVitalsStage()
+		{
+			VitalsStageRules.Disarm(ref Vitals);
+			vitalsArmed = false;
+			WakeStage();
 		}
 
 		/// <summary>The newest tick number breath was stepped on, and whether there is one yet.</summary>
@@ -3655,6 +4054,11 @@ namespace FishMMO.Shared
 		/// <inheritdoc/>
 		public void OnServerTick()
 		{
+			// Asleep (or not yet run since): the clock the pushes forecast from is the stage's, and the sleep is checked.
+			if (stageAsleep || clockAdoptPending)
+			{
+				StageSleepHousekeeping();
+			}
 			/* Observers receive resources through their own rate-limited RPC rather than through
 			 * a reconcile, because the reconcile never reaches them with state forwarding off (and an
 			 * NPC builds none). Once per tick, server only, outside the step. */

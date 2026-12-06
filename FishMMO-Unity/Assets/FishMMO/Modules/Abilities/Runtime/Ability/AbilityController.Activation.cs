@@ -2154,12 +2154,12 @@ namespace FishMMO.Shared
 		private void EndBuffsBrokenByAction(ReplicateState state)
 		{
 			if (!base.IsServerStarted || state.ContainsReplayed() || Character == null ||
-				!Character.TryGet(out IBuffController buffs) || buffs.Buffs == null || buffs.Buffs.Count == 0)
+				!Character.TryGet(out IBuffController buffs) || BuffController.ReadBuffs(buffs) == null || BuffController.ReadBuffs(buffs).Count == 0)
 			{
 				return;
 			}
 			List<int> broken = null;
-			foreach (KeyValuePair<int, Buff> pair in buffs.Buffs)
+			foreach (KeyValuePair<int, Buff> pair in BuffController.ReadBuffs(buffs))
 			{
 				if (pair.Value?.Template != null && pair.Value.Template.BreaksOnAction)
 				{
@@ -2696,6 +2696,9 @@ namespace FishMMO.Shared
 			{
 				cachedAnimationController?.SetBlocking(false);
 			}
+
+			// Ended from outside a step (an interrupt, a stun, a reset) or inside one: either way the next batched step looks again.
+			NoteActivationChanged();
 		}
 
 		/// <summary>
@@ -2763,6 +2766,7 @@ namespace FishMMO.Shared
 				queuedAbilityID = consumable.ID;
 				localInputFlags.EnableBit(AbilityActivationFlags.IsConsumable);
 				predictionController?.WakeServerStep();
+				NoteActivationChanged();
 			}
 		}
 
@@ -2992,6 +2996,7 @@ namespace FishMMO.Shared
 			}
 			// A brain's cast is taken by its NPC's next step: one napping out of the tick (unseen, idle) steps again.
 			predictionController?.WakeServerStep();
+			NoteActivationChanged();
 			return true;
 		}
 

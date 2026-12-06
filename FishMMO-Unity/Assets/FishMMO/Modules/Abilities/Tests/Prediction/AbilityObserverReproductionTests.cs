@@ -318,6 +318,10 @@ namespace FishMMO.UnitTests
 
 		private static void SetPrivate(object target, string field, object value)
 		{
+			if (AbilityActivationFieldAccess.TrySet(target, field, value))
+			{
+				return;
+			}
 			Type t = target.GetType();
 			FieldInfo f = null;
 			while (t != null && f == null)
@@ -331,6 +335,10 @@ namespace FishMMO.UnitTests
 
 		private static object GetPrivate(object target, string field)
 		{
+			if (AbilityActivationFieldAccess.TryGet(target, field, out object activationValue))
+			{
+				return activationValue;
+			}
 			Type t = target.GetType();
 			FieldInfo f = null;
 			while (t != null && f == null)

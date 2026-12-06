@@ -51,6 +51,15 @@ namespace FishMMO.Shared
 		/// <summary>Chunk side, metres: collision comes and goes a chunk at a time.</summary>
 		public const float CellMetres = 32f;
 
+		/// <summary>
+		/// The name of the root object each scene's streamed colliders live under. Everything under it is this streamer's (each
+		/// a <see cref="ColliderName"/>), so a gathering of scene colliders that leaves those out can pass the root by whole.
+		/// </summary>
+		public const string RootName = "Streamed Prop Colliders";
+
+		/// <summary>The name of each streamed chunk collider's object.</summary>
+		public const string ColliderName = "Prop Chunk Collider";
+
 		/// <summary>How far round each character the server keeps prop collision, metres.</summary>
 		public static float ServerRadius = 96f;
 
@@ -301,7 +310,7 @@ namespace FishMMO.Shared
 				source.HasMeshData = true;
 			}
 			source.Ledger = new PropChunkLedger(CellMetres, new HashSet<long>(source.Cells.Keys));
-			var root = new GameObject("Streamed Prop Colliders") { hideFlags = HideFlags.DontSave };
+			var root = new GameObject(RootName) { hideFlags = HideFlags.DontSave };
 			SceneManager.MoveGameObjectToScene(root, source.Scene);
 			source.Root = root.transform;
 			sources.Add(source);
@@ -959,7 +968,7 @@ namespace FishMMO.Shared
 			}
 			else
 			{
-				var go = new GameObject("Prop Chunk Collider") { hideFlags = HideFlags.DontSave };
+				var go = new GameObject(ColliderName) { hideFlags = HideFlags.DontSave };
 				go.SetActive(false);
 				go.transform.SetParent(source.Root, false);
 				collider = go.AddComponent<MeshCollider>();

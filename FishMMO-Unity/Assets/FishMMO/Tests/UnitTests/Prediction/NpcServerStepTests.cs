@@ -49,17 +49,25 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void TheNpcStep_RunsTheControllers_WithoutReplicateOrReconcile()
 		{
-			string body = SourceScanPins.Body(SourceScanPins.ReadCode(ControllerPath), "private void SimulateOnServer()");
+			string code = SourceScanPins.ReadCode(ControllerPath);
+			string body = SourceScanPins.Body(code, "private bool SimulateOnServer(bool toStage)");
 			LogAssert.IsNotNull(body, "SimulateOnServer must exist.");
-			LogAssert.IsTrue(body.Contains(".OnReplicate(ref input, ServerStepState"), "each controller steps with the server's input");
-			LogAssert.IsTrue(body.Contains("RunServerTickHooks();"), "then pushes to observers");
-			LogAssert.IsTrue(body.Contains("TicksUntilControllersDue(tick)") && body.Contains("CanSkipServerStep("),
+			// The controllers run in their own loop (split around the NPC-state stage), the hooks in the step's end.
+			string run = SourceScanPins.Body(code, "private void RunServerStepControllers(int from, int until, ref CharacterReplicateData input, bool staged)");
+			string finish = SourceScanPins.Body(code, "private void FinishServerStep(uint tick)");
+			LogAssert.IsNotNull(run, "RunServerStepControllers must exist.");
+			LogAssert.IsNotNull(finish, "FinishServerStep must exist.");
+			LogAssert.IsTrue(run.Contains(".OnReplicate(ref input, ServerStepState"), "each controller steps with the server's input");
+			LogAssert.IsTrue(finish.Contains("RunServerTickHooks();"), "then pushes to observers");
+			LogAssert.IsTrue(finish.Contains("TicksUntilControllersDue(tick)") && body.Contains("CanSkipServerStep("),
 				"a quiet NPC whose controllers have nothing due is not stepped");
 			LogAssert.IsTrue(body.Contains("OnServerStepResumed(tick)"), "after a gap the controllers hear of it before they run");
 			int resumed = body.IndexOf("OnServerStepResumed(tick)", System.StringComparison.Ordinal);
-			int run = body.IndexOf(".OnReplicate(ref input, ServerStepState", System.StringComparison.Ordinal);
-			LogAssert.IsTrue(resumed < run, "before, not after");
-			LogAssert.IsTrue(body.Contains("nextServerStepDue ="), "the step tells the schedule how long it can sleep");
+			int runs = body.IndexOf("RunServerStepControllers(0,", System.StringComparison.Ordinal);
+			int finishes = body.IndexOf("FinishServerStep(tick);", System.StringComparison.Ordinal);
+			LogAssert.IsTrue(resumed >= 0 && runs > resumed, "before, not after");
+			LogAssert.IsTrue(finishes > runs, "the hooks after the controllers");
+			LogAssert.IsTrue(body.Contains("nextServerStepDue =") && finish.Contains("nextServerStepDue ="), "the step tells the schedule how long it can sleep");
 			int populate = body.IndexOf("PopulateInput", System.StringComparison.Ordinal);
 			int skip = body.IndexOf("CanSkipServerStep(", System.StringComparison.Ordinal);
 			LogAssert.IsTrue(populate >= 0 && skip > populate, "the brain's input is read before deciding, so a queued cast is never dropped");

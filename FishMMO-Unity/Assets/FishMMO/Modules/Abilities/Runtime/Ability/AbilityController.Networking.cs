@@ -525,6 +525,8 @@ namespace FishMMO.Shared
 			pendingActivationReferenceID = NO_ABILITY;
 			pendingActivationIsConsumable = false;
 			pendingActivationStartTick = 0u;
+			// A payload restates the seed (and, through the cooldowns, what may start): the next batched step looks again.
+			NoteActivationChanged();
 
 			/* Which shape follows. Only the owner's payload carries the deterministic RNG — see
 			 * WritePayload for why an observer must not be handed a peer's generator state. */

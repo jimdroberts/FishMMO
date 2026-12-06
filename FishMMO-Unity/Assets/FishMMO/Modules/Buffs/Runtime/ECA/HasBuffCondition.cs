@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
@@ -32,7 +33,9 @@ namespace FishMMO.Shared
 			if (BuffTemplate == null)
 				return false;
 			// Check if the buff controller contains the buff by template ID.
-			return buffController.Buffs != null && buffController.Buffs.ContainsKey(BuffTemplate.ID);
+			// A read: it does not count as a change to the buffs (BuffController.ReadBuffs).
+			SortedDictionary<int, Buff> buffs = BuffController.ReadBuffs(buffController);
+			return buffs != null && buffs.ContainsKey(BuffTemplate.ID);
 		}
 
 	}

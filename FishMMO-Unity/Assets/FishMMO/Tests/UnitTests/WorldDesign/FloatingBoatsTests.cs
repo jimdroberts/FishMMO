@@ -344,9 +344,11 @@ namespace FishMMO.UnitTests.WorldDesign
 				motor.Contains("TransientRotation = Quaternion.LookRotation(turnedForward.normalized, _characterUp);"),
 				"the turn goes on the motor's facing, as an attached PhysicsMover's rotation does");
 			string player = CodeOnly(ReadSource("Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCPlayer.cs"));
+			string kernel = CodeOnly(ReadSource("Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCMotorKernel.cs"));
 			Assert.IsTrue(player.Contains("out platformVelocity, out platformTurn, out ship);") &&
-				player.Contains("Motor.SetPlatformVelocity(platformVelocity, platformTurn);"),
-				"the replicate hands the ship's turn at the synced tick to the motor, live and in every replay");
+				player.Contains("PlatformVelocity = platformVelocity,") && player.Contains("PlatformTurn = platformTurn,") &&
+				kernel.Contains("motor.SetPlatformVelocity(platformVelocity, platformTurn);"),
+				"the replicate hands the ship's turn at the synced tick to the motor step, live and in every replay");
 			string input = CodeOnly(ReadSource("Assets/FishMMO/Client/Input/PlayerInputController.cs"));
 			Assert.IsTrue(input.Contains("FloatingBoats.TryGetDrawnYaw(ship, out float shipYaw)") &&
 				input.Contains("camera.Heading = planar.normalized;"),

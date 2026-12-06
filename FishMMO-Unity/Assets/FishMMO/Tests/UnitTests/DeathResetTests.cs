@@ -74,14 +74,22 @@ namespace FishMMO.UnitTests
 			string player = ProjectFiles.ReadAllText(Path.Combine(Scripts,
 				"Shared/Implementation/Entity/Prediction/KCC/KCCPlayer.cs"));
 
-			int gate = player.IndexOf("IsHealthDepleted(character, ref depletionSource, ref depletionDamage))", StringComparison.Ordinal);
+			int gate = player.IndexOf("IsHealthDepleted(character, ref depletionSource, ref depletionDamage, ref depletionHealth))", StringComparison.Ordinal);
 			int gateBody = player.IndexOf("controlsSuppressed = true;", gate, StringComparison.Ordinal);
-			int setInputs = player.IndexOf("CharacterController.SetInputs(ref kccInput, controlsSuppressed);", StringComparison.Ordinal);
+			// The input reaches the controller inside the motor step kernel, which the replicate hands the gate's answer.
+			int handOff = player.IndexOf("ControlsSuppressed = controlsSuppressed,", StringComparison.Ordinal);
+			int step = player.IndexOf("KCCMotorKernel.Step(Motor, CharacterController, step);", StringComparison.Ordinal);
+			string kernel = ProjectFiles.ReadAllText(Path.Combine(Scripts,
+				"Shared/Implementation/Entity/Prediction/KCC/KCCMotorKernel.cs"));
+			int setInputs = kernel.IndexOf("characterController.SetInputs(ref kccInput, controlsSuppressed);", StringComparison.Ordinal);
+			int stepped = kernel.IndexOf("motor.UpdatePhase1(step.DeltaTime);", StringComparison.Ordinal);
 
 			LogAssert.IsTrue(gate >= 0 && gateBody > gate && gateBody - gate < 200,
 				"the death/incapacitation gate must suppress controls rather than return");
-			LogAssert.IsTrue(setInputs > gateBody,
-				"the suppressed input must still reach the controller so the motor step runs");
+			LogAssert.IsTrue(handOff > gateBody && step > handOff,
+				"the suppressed input must still reach the step so the motor runs");
+			LogAssert.IsTrue(setInputs >= 0 && stepped > setInputs,
+				"the kernel applies the (suppressed) input to the controller, then steps the motor");
 
 			string controller = ProjectFiles.ReadAllText(Path.Combine(Scripts,
 				"Shared/Implementation/Entity/Prediction/KCC/KCCController.cs"));

@@ -353,7 +353,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			AIAbilityClassifier.CollectBeneficialBuffs(ability, buffScratch);
 			for (int i = 0; i < buffScratch.Count; ++i)
 			{
-				if (!buffController.Buffs.ContainsKey(buffScratch[i].ID))
+				if (!BuffController.ReadBuffs(buffController).ContainsKey(buffScratch[i].ID))
 				{
 					return true;
 				}

@@ -104,6 +104,9 @@ namespace FishMMO.Shared
 		private void ApplyBreathState(float seconds)
 		{
 			breath = Mathf.Max(0f, seconds);
+			// A restored breath may not be full: breath steps again every tick.
+			breathQuiet = false;
+			WakeStage();
 		}
 
 		private static DamageAttributeTemplate ResolveDamage(int id, int fallbackID)
@@ -124,12 +127,19 @@ namespace FishMMO.Shared
 		/// <param name="step">False on a tick number already stepped: the damage pulse still runs (it is on the server's own clock), the breath does not move.</param>
 		private void StepBreath(bool step = true)
 		{
-			if (Character == null || base.TimeManager == null)
+			/* Every player, every tick: the lookups that do not change between ticks are made once (the movement controller,
+			 * per character) and the clock is read once, by reference, as the replicate reads it (OnReplicate). The race is
+			 * only asked for in water or lava, the only places it changes anything. */
+			ICharacter character = Character;
+			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
+			// Nothing below changes per tick without a movement controller: quiet (see SleepIfQuiet).
+			breathQuiet = true;
+			if (character == null || timeManager is null)
 			{
 				return;
 			}
-			KCCController kcc = Character is IPlayerCharacter player && player.KCCPlayer != null ? player.KCCPlayer.CharacterController : null;
-			if (kcc == null || kcc.Motor == null)
+			KCCController kcc = BreathController(character);
+			if (kcc is null || kcc.Motor is null)
 			{
 				IsHoldingBreath = false;
 				return;
@@ -137,31 +147,41 @@ namespace FishMMO.Shared
 
 			WaterSample water = kcc.Water;
 			bool lava = water.Body == WaterBody.Lava;
-			RaceTemplate race = RaceTemplate.Of(Character);
-			DamageAttributeTemplate lavaDamage = lava ? ResolveDamage(LavaDamageTemplateID, DefaultLavaDamageID) : null;
-			bool lavaImmune = lava && race != null && race.IsImmuneTo(lavaDamage);
-			// A water-breather breathes water, not lava; a fire race breathes in its lava.
-			bool breathes = lava ? lavaImmune : race != null && race.BreathesWater;
-			bool holding = water.Present && kcc.HeadDepth > 0f && !breathes;
+			DamageAttributeTemplate lavaDamage = null;
+			bool lavaImmune = false;
+			bool holding = false;
+			if (lava || water.Present)
+			{
+				RaceTemplate race = RaceTemplate.Of(character);
+				lavaDamage = lava ? ResolveDamage(LavaDamageTemplateID, DefaultLavaDamageID) : null;
+				lavaImmune = lava && race != null && race.IsImmuneTo(lavaDamage);
+				// A water-breather breathes water, not lava; a fire race breathes in its lava.
+				bool breathes = lava ? lavaImmune : race != null && race.BreathesWater;
+				holding = water.Present && kcc.HeadDepth > 0f && !breathes;
+			}
 			IsHoldingBreath = holding;
 
 			float max = MaxBreathSeconds;
+			double tickDelta = timeManager.TickDelta;
 			if (step)
 			{
-				breath = BreathRules.Step(BreathSeconds, max, holding, (float)base.TimeManager.TickDelta);
+				breath = BreathRules.Step(BreathSeconds, max, holding, (float)tickDelta);
 			}
+			// Dry with a full breath: every later dry tick steps it to the same full breath and its pulse deals nothing.
+			breathQuiet = !lava && !water.Present && !holding && breath == max;
 
-			if (!base.IsServerStarted || !BreathRules.IsPulseTick(base.TimeManager.Tick, base.TimeManager.TickDelta) ||
-				!Character.TryGet(out ICharacterDamageController damage) || !damage.IsAlive)
+			uint serverTick = timeManager.Tick;
+			if (!base.IsServerStarted || !BreathRules.IsPulseTick(serverTick, tickDelta) ||
+				!character.TryGet(out ICharacterDamageController damage) || !damage.IsAlive)
 			{
 				return;
 			}
 			// Once per server tick: two of the owner's inputs run in one tick (a queue being drained) both see the pulse.
-			if (hasLastPulseTick && lastPulseTick == base.TimeManager.Tick)
+			if (hasLastPulseTick && lastPulseTick == serverTick)
 			{
 				return;
 			}
-			lastPulseTick = base.TimeManager.Tick;
+			lastPulseTick = serverTick;
 			hasLastPulseTick = true;
 			if (holding && breath <= 0f && TryGetHealthAttribute(out CharacterResourceAttribute health))
 			{
@@ -171,6 +191,37 @@ namespace FishMMO.Shared
 			{
 				damage.Damage(null, BreathRules.LavaDamagePerSecond, lavaDamage, ignoreAchievements: false, periodic: true);
 			}
+		}
+
+		/// <summary>The character <see cref="breathKcc"/> was found for, and whether the search is settled for it.</summary>
+		private ICharacter breathKccOf;
+		private bool breathKccSettled;
+		/// <summary>The player's movement controller breath reads the water from; null for a character without one.</summary>
+		private KCCController breathKcc;
+
+		/// <summary>
+		/// <paramref name="character"/>'s movement controller, found once: settled when found, or for a character that is not
+		/// a player (it never has one); a player whose controller is not wired yet is asked again next tick.
+		/// </summary>
+		private KCCController BreathController(ICharacter character)
+		{
+			if (breathKccSettled && ReferenceEquals(breathKccOf, character))
+			{
+				return breathKcc;
+			}
+			breathKccOf = character;
+			if (character is IPlayerCharacter player)
+			{
+				KCCPlayer kccPlayer = player.KCCPlayer;
+				breathKcc = kccPlayer != null ? kccPlayer.CharacterController : null;
+				breathKccSettled = breathKcc != null;
+			}
+			else
+			{
+				breathKcc = null;
+				breathKccSettled = true;
+			}
+			return breathKcc;
 		}
 	}
 }

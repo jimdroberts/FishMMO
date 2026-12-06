@@ -53,6 +53,9 @@ namespace FishMMO.Shared
 			{
 				FishMMO.Logging.Log.Warning("CoreWorldHost", Install.Problems[i]);
 			}
+			// Burst versions of the installed systems' loops, where this engine has one; each declines where Burst cannot
+			// run (the browser), and the system runs its managed loop.
+			CoreNativeKernels.Attach(Scheduler);
 		}
 
 		/// <summary>

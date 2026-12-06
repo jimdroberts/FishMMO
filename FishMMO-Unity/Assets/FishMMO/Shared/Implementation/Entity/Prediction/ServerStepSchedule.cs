@@ -39,6 +39,36 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
+	/// A member whose step can stop at the NPC-state stage (<see cref="CoreStages.NpcState"/>): the first half runs its
+	/// controllers up to the stage's point (those ordered below <see cref="FishMMO.Core.PlayerStepRules.ResumeOrder"/>) and
+	/// marks its <see cref="FishMMO.Core.NpcStep"/>; the schedule runs the stage once for every member that stopped there,
+	/// then each member's second half.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <see cref="IServerStepped.ServerStep"/> stays the whole step in one go, with nothing handed to the stage: the schedule
+	/// calls it for a member woken after the stage has run, and the member's own controllers then do all the work.
+	/// </para>
+	/// <para>
+	/// A first half that ends the step (the quiet test skipped it, or nothing was staged) returns false with the step's
+	/// answer; one that stops at the stage returns true, and its second half (<see cref="ServerStepFromStage"/>) gives the
+	/// answer. A second half with nothing pending (the member left and came back meanwhile) does nothing and returns 0.
+	/// </para>
+	/// </remarks>
+	internal interface IServerStepStaged : IServerStepped
+	{
+		/// <summary>
+		/// The step up to the NPC-state stage. True when the member stopped there (its second half is pending); false when
+		/// the step is already whole, with <paramref name="ticksUntilDue"/> what <see cref="IServerStepped.ServerStep"/>
+		/// would have returned.
+		/// </summary>
+		bool ServerStepToStage(out uint ticksUntilDue);
+
+		/// <summary>The rest of the step after the stage. Returns what <see cref="IServerStepped.ServerStep"/> returns.</summary>
+		uint ServerStepFromStage();
+	}
+
+	/// <summary>
 	/// Steps the server's NPCs from one tick subscription, and lets an NPC that has nothing due sleep out of the tick until
 	/// the tick it next has work, or until something wakes it.
 	/// </summary>
@@ -66,6 +96,18 @@ namespace FishMMO.Shared
 	/// <para>
 	/// <b>Membership changes during a pass</b> are safe: the awake list is walked by index, a member that leaves during its
 	/// own step does not advance the walk, and one woken mid-pass is appended and stepped in the same pass.
+	/// </para>
+	/// <para>
+	/// <b>The NPC-state stage.</b> While any member can stop at the stage (<see cref="IServerStepStaged"/>), a tick runs in
+	/// two passes: every awake member's first half (a staged member up to the stage, any other its whole step), then the
+	/// stage once (<see cref="CoreStages.NpcState"/>) when a member stopped there, then the second half of each member that
+	/// did, in the same order. Each NPC's own controllers still run in their order around the stage, exactly as a player's
+	/// do around the player-state stage; across NPCs, everyone's first half runs before anyone's second (an attacker's cast
+	/// lands after its target's movement, as it already did for the half of the pairs stepped in that order). Napping is
+	/// decided from the same answer as before, once the step is whole: a member that finished in its first half naps there,
+	/// one that stopped at the stage after its second half. A member woken or added after the stage has run steps whole, in
+	/// one go, in the same tick, as a member woken mid-pass always did. A member removed between its halves does not get a
+	/// second.
 	/// </para>
 	/// <para>
 	/// <b>No allocation per tick.</b> Sleepers sit in arrays indexed by timer handle; the arrays and the wheel grow only when
@@ -103,6 +145,27 @@ namespace FishMMO.Shared
 		private int freeCount;
 		private int handleCount;
 
+		/// <summary>Runs the NPC-state stage once (<see cref="CoreStages.NpcState"/>); null for none (a test's schedule).</summary>
+		private readonly Action runStage;
+
+		/// <summary>Members in the schedule that can stop at the stage (<see cref="IServerStepStaged"/>); 0 = the one-pass tick.</summary>
+		private int stagedMembers;
+
+		/// <summary>This tick's members that stopped at the stage, in the order they did.</summary>
+		private readonly List<IServerStepStaged> atStage = new List<IServerStepStaged>(InitialCapacity);
+
+		/// <summary>Members woken or added after this tick's stage ran: they step whole, after the second halves.</summary>
+		private readonly List<IServerStepped> afterStage = new List<IServerStepped>(InitialCapacity);
+
+		/// <summary>True from this tick's stage until its late members have stepped (wakes go to <see cref="afterStage"/>).</summary>
+		private bool pastStage;
+
+		/// <summary>NPC-state stage runs since the process started (for reports).</summary>
+		public static long StageRuns;
+
+		/// <summary>Of the NPC steps, those that stopped at the stage, since the process started (for reports).</summary>
+		public static long StagedSteps;
+
 		/// <summary>Members put to sleep since the process started (for reports).</summary>
 		public static long Naps;
 
@@ -112,9 +175,10 @@ namespace FishMMO.Shared
 		/// <summary>Members woken early by a request since the process started (for reports).</summary>
 		public static long Wakes;
 
-		internal ServerStepSchedule(Func<uint> tickSource)
+		internal ServerStepSchedule(Func<uint> tickSource, Action runStage = null)
 		{
 			this.tickSource = tickSource;
+			this.runStage = runStage;
 			wheel = new TimerWheel(WheelSlots, InitialCapacity, tickSource());
 		}
 
@@ -127,7 +191,13 @@ namespace FishMMO.Shared
 			}
 			if (!schedules.TryGetValue(timeManager, out ServerStepSchedule schedule))
 			{
-				schedule = new ServerStepSchedule(() => timeManager.LocalTick);
+				schedule = new ServerStepSchedule(() => timeManager.LocalTick, () =>
+				{
+					if (CoreWorldHost.TryGet(timeManager.NetworkManager, out CoreWorldHost host))
+					{
+						host.RunStage(CoreStages.NpcState);
+					}
+				});
 				schedules[timeManager] = schedule;
 				timeManager.OnPreTick += schedule.PreTick;
 				timeManager.OnTick += schedule.Tick;
@@ -175,6 +245,10 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			if (member is IServerStepStaged)
+			{
+				++stagedMembers;
+			}
 			AddAwake(member);
 		}
 
@@ -186,6 +260,10 @@ namespace FishMMO.Shared
 				return;
 			}
 			int slot = member.ScheduleSlot;
+			if (slot != Unscheduled && member is IServerStepStaged)
+			{
+				--stagedMembers;
+			}
 			if (slot == Awake)
 			{
 				RemoveAwakeAt(member.AwakeIndex);
@@ -249,6 +327,11 @@ namespace FishMMO.Shared
 		/// <summary>Every awake member steps; one with ticks to spare sleeps until it next has work, or until its look.</summary>
 		internal void Tick()
 		{
+			if (stagedMembers > 0)
+			{
+				TickStaged();
+				return;
+			}
 			uint tick = tickSource();
 			for (int i = 0; i < awake.Count;)
 			{
@@ -264,19 +347,116 @@ namespace FishMMO.Shared
 					++i;
 					continue;
 				}
-				RemoveAwakeAt(i);
-				uint wakeTick = SleepUntil(tick, member.NapPhase, untilDue, out bool timed);
-				int handle = AcquireHandle();
-				sleepers[handle] = member;
-				member.ScheduleSlot = handle;
-				wheel.Schedule(handle, wakeTick);
-				++Naps;
-				if (timed)
-				{
-					++TimedNaps;
-				}
-				member.OnNapped();
+				Nap(member, tick, untilDue);
 			}
+		}
+
+		/// <summary>
+		/// The two-pass tick (see the type's remarks): first halves, the NPC-state stage, second halves, then whole steps for
+		/// anyone woken after the stage.
+		/// </summary>
+		private void TickStaged()
+		{
+			uint tick = tickSource();
+			atStage.Clear();
+			afterStage.Clear();
+
+			// First halves. Walked by index as the one-pass tick is: a member that leaves during its own half does not advance
+			// the walk, and one woken meanwhile is appended and reached in this pass.
+			for (int i = 0; i < awake.Count;)
+			{
+				IServerStepped member = awake[i];
+				uint untilDue;
+				bool stopped = false;
+				if (member is IServerStepStaged staged)
+				{
+					stopped = staged.ServerStepToStage(out untilDue);
+					if (stopped)
+					{
+						atStage.Add(staged);
+					}
+				}
+				else
+				{
+					untilDue = member.ServerStep();
+				}
+				if (i >= awake.Count || !ReferenceEquals(awake[i], member))
+				{
+					continue;
+				}
+				if (stopped || untilDue < MinimumSleepTicks)
+				{
+					++i;
+					continue;
+				}
+				Nap(member, tick, untilDue);
+			}
+
+			if (atStage.Count == 0)
+			{
+				return;
+			}
+
+			pastStage = true;
+			try
+			{
+				StagedSteps += atStage.Count;
+				++StageRuns;
+				runStage?.Invoke();
+
+				// Second halves, in the order the first halves stopped. One that left between its halves gets none.
+				for (int k = 0; k < atStage.Count; k++)
+				{
+					IServerStepStaged member = atStage[k];
+					if (member.ScheduleSlot != Awake)
+					{
+						continue;
+					}
+					uint untilDue = member.ServerStepFromStage();
+					if (member.ScheduleSlot == Awake && untilDue >= MinimumSleepTicks)
+					{
+						Nap(member, tick, untilDue);
+					}
+				}
+
+				// Woken or added after the stage: the whole step, in one go, as a member woken mid-pass always got.
+				for (int k = 0; k < afterStage.Count; k++)
+				{
+					IServerStepped member = afterStage[k];
+					if (member.ScheduleSlot != Awake)
+					{
+						continue;
+					}
+					uint untilDue = member.ServerStep();
+					if (member.ScheduleSlot == Awake && untilDue >= MinimumSleepTicks)
+					{
+						Nap(member, tick, untilDue);
+					}
+				}
+			}
+			finally
+			{
+				pastStage = false;
+				atStage.Clear();
+				afterStage.Clear();
+			}
+		}
+
+		/// <summary>Takes an awake member out of the awake list and sleeps it until its due tick or its look.</summary>
+		private void Nap(IServerStepped member, uint tick, uint untilDue)
+		{
+			RemoveAwakeAt(member.AwakeIndex);
+			uint wakeTick = SleepUntil(tick, member.NapPhase, untilDue, out bool timed);
+			int handle = AcquireHandle();
+			sleepers[handle] = member;
+			member.ScheduleSlot = handle;
+			wheel.Schedule(handle, wakeTick);
+			++Naps;
+			if (timed)
+			{
+				++TimedNaps;
+			}
+			member.OnNapped();
 		}
 
 		private int AcquireHandle()
@@ -307,6 +487,10 @@ namespace FishMMO.Shared
 			member.ScheduleSlot = Awake;
 			member.AwakeIndex = awake.Count;
 			awake.Add(member);
+			if (pastStage)
+			{
+				afterStage.Add(member);
+			}
 		}
 
 		private void RemoveAwakeAt(int index)

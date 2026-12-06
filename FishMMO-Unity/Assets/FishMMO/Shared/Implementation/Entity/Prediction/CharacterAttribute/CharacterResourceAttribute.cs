@@ -9,15 +9,56 @@ namespace FishMMO.Shared
 	/// </summary>
 	public class CharacterResourceAttribute : CharacterAttribute
 	{
+		private float ownCurrentValue;
+
 		/// <summary>
 		/// The current value of the resource (e.g., current health or mana).
 		/// </summary>
-		private float currentValue;
+		/// <remarks>Its own field, or its slot in the flat graph's current values while it has one (see <see cref="CharacterAttribute.Graph"/>).</remarks>
+		private float currentValue
+		{
+			[MethodImpl(MethodImplOptions.AggressiveInlining)]
+			get { FishMMO.Core.AttributeValues v = graphValues; return v is null ? ownCurrentValue : v.Current[GraphSlot]; }
+			[MethodImpl(MethodImplOptions.AggressiveInlining)]
+			set { FishMMO.Core.AttributeValues v = graphValues; if (v is null) ownCurrentValue = value; else v.Current[GraphSlot] = value; }
+		}
+
+		/// <inheritdoc/>
+		private protected override void BindExtraGraphValues(FishMMO.Core.AttributeValues values, int slot)
+		{
+			values.Current[slot] = ownCurrentValue;
+		}
+
+		/// <inheritdoc/>
+		private protected override void UnbindExtraGraphValues(FishMMO.Core.AttributeValues values, int slot)
+		{
+			ownCurrentValue = values.Current[slot];
+		}
 
 		/// <summary>
 		/// Gets the current value of the resource.
 		/// </summary>
 		public float CurrentValue { get { return currentValue; } }
+
+		/// <summary>
+		/// The vital pools of <see cref="VitalsOwner"/> this resource fills (its health, mana or stamina bits; 0 for none):
+		/// each is told of every change to <see cref="CurrentValue"/> as it happens, so the character's vitals hold the
+		/// value without being refreshed every tick. Set by the owner when it resolves its resources.
+		/// </summary>
+		internal byte VitalPools;
+
+		/// <summary>The attribute controller whose vitals this resource fills; null while <see cref="VitalPools"/> is 0.</summary>
+		internal CharacterAttributeController VitalsOwner;
+
+		/// <summary>Tells the owner's vital pools the value just written. Every write to <see cref="currentValue"/> ends here.</summary>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		private void MirrorVitalValue()
+		{
+			if (VitalPools != 0)
+			{
+				VitalsOwner.MirrorVitalValue(VitalPools, currentValue);
+			}
+		}
 
 		/// <summary>
 		/// Returns a string representation of the resource attribute (e.g., "Health: 50/100").
@@ -52,6 +93,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			MirrorVitalValue();
 			MarkPersistenceDirty();
 			Internal_OnAttributeChanged(this);
 		}
@@ -72,6 +114,7 @@ namespace FishMMO.Shared
 			}
 
 			currentValue = clamped;
+			MirrorVitalValue();
 
 			/* Before the updateInternal branch, not inside it. That flag suppresses the change
 			 * NOTIFICATION, which callers turn off to avoid re-entrancy — it does not mean the
@@ -99,6 +142,7 @@ namespace FishMMO.Shared
 			}
 
 			currentValue = clamped;
+			MirrorVitalValue();
 			MarkPersistenceDirty();
 			//UnityEngine.Log.Debug($"Consumed {amount} {Template.Name} - [{currentValue}/{FinalValue}]");
 			Internal_OnAttributeChanged(this);
@@ -116,6 +160,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			currentValue = value;
+			MirrorVitalValue();
 			MarkPersistenceDirty();
 			Internal_OnAttributeChanged(this);
 		}
@@ -134,6 +179,7 @@ namespace FishMMO.Shared
 			}
 
 			currentValue = clamped;
+			MirrorVitalValue();
 			MarkPersistenceDirty();
 			Internal_OnAttributeChanged(this);
 		}
@@ -182,6 +228,7 @@ namespace FishMMO.Shared
 			currentValue = ClampCurrentValue(currentValue);
 			if (currentValue != before)
 			{
+				MirrorVitalValue();
 				MarkPersistenceDirty();
 			}
 			base.Internal_OnAttributeChanged(attribute);

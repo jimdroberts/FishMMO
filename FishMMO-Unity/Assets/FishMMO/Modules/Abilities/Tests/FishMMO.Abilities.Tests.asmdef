@@ -16,6 +16,7 @@
         "Unity.InputSystem",
         "FishMMO.Client.Input.Generated",
         "FishMMO.Abilities",
+        "FishMMO.Abilities.Core",
         "FishMMO.Abilities.Server",
         "FishMMO.Abilities.Client",
         "FishMMO.Combat",

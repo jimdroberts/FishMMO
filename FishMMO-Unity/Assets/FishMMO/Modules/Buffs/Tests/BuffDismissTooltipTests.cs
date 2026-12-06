@@ -458,7 +458,8 @@ namespace FishMMO.UnitTests
 				"public bool TryDismissByPlayer(int templateID)", "public static bool IsPersistedBuff(");
 			LogAssert.IsTrue(dismiss.Contains("CanBeDismissedByPlayer"),
 				"the handler must read the same rule the tooltip and the strip read");
-			LogAssert.IsTrue(dismiss.Contains("Buffs.TryGetValue(templateID"),
+			// The field or the getter: a read through the getter would count as a change and wake a sleeping controller.
+			LogAssert.IsTrue(dismiss.Contains("Buffs.TryGetValue(templateID") || dismiss.Contains("buffs.TryGetValue(templateID"),
 				"an id the sender does not hold must remove nothing");
 			LogAssert.IsTrue(dismiss.Contains("Remove(templateID)"),
 				"the removal must go through the controller, so the owner is reconciled");
