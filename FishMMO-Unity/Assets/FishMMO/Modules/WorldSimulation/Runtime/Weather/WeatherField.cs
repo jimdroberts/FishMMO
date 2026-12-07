@@ -332,10 +332,9 @@ namespace FishMMO.Shared.Weather
 			// were when the client joined.
 			double worldHours = worldSeconds / 3600.0;
 			SolarSystemProfile system = SolarSystemProfile.Active;
-			float localTime01 = system != null && weatherBody != null && timeline != null
-				? (float)CelestialMath.LocalTime01(system, weatherBody, worldHours, timeline.LongitudeDegrees)
-				: 0.5f;
-			float daylightShare = DaylightShare(system, weatherBody, worldHours, timeline != null ? timeline.LatitudeDegrees : 0f);
+			Sky sky = SkyAt(system, weatherBody, timeline, worldSeconds);
+			float localTime01 = sky.LocalTime01;
+			float daylightShare = sky.DaylightShare;
 			// The latitude the place's own climate is read at: its true one in a scene cut from the globe.
 			double climateLatitude = settings != null && (timeline == null || timeline.BodyOverride == null)
 				? settings.LatitudeAt(position)
@@ -353,7 +352,7 @@ namespace FishMMO.Shared.Weather
 				return false;
 			}
 
-			float season01 = CelestialMath.Season01(system, weatherBody, worldHours);
+			float season01 = sky.Season01;
 
 			// What is added to the air here: the scene's authored offsets, the runtime ones and any
 			// volume's. Their temperature is already in the climate reading (it is the climate's); a
@@ -409,6 +408,114 @@ namespace FishMMO.Shared.Weather
 			return true;
 		}
 
+		/// <summary>
+		/// What a moment has in common over a whole scene: its hour, how much of the day the sun is up, its season, and the
+		/// aurora over it. Worked out from the bodies' orbits, not from where in the scene it is asked.
+		/// </summary>
+		private struct Sky
+		{
+			public SolarSystemProfile System;
+			public WorldBody Body;
+			public bool HasTimeline;
+			public double Seconds;
+			public float Latitude, Longitude;
+			public uint Seed;
+
+			public float LocalTime01;
+			public float DaylightShare;
+			public float Season01;
+			/// <summary>The aurora (<see cref="AuroraAt"/>) once a full sample has asked for it, else NaN.</summary>
+			public float Aurora;
+		}
+
+		/// <summary>
+		/// True to keep the skies of the last few moments asked for. Every player of a scene samples the same moment, and each
+		/// worked the orbits out again for the same answer. For a running server, whose stars and bodies never change; off, the
+		/// orbits are read every time (an editor changes them between two samples of one moment).
+		/// </summary>
+		public static bool KeepSkies;
+
+		private const int SkiesKept = 8;
+		[System.ThreadStatic] private static Sky[] skies;
+		[System.ThreadStatic] private static int skiesNext;
+
+		/// <summary>Where a moment's sky is kept, or -1.</summary>
+		private static int KeptSky(SolarSystemProfile system, WorldBody body, bool hasTimeline, float latitude, float longitude, double worldSeconds)
+		{
+			Sky[] kept = skies;
+			if (kept == null || ReferenceEquals(body, null))
+			{
+				return -1;
+			}
+			for (int i = 0; i < kept.Length; i++)
+			{
+				ref Sky known = ref kept[i];
+				if (known.Seconds == worldSeconds && known.Latitude == latitude && known.Longitude == longitude &&
+					known.HasTimeline == hasTimeline && ReferenceEquals(known.System, system) && ReferenceEquals(known.Body, body) &&
+					known.Seed == WeatherDriver.WorldSeed)
+				{
+					return i;
+				}
+			}
+			return -1;
+		}
+
+		/// <summary>The aurora over a scene at a moment: the kept one, or worked out (and kept with its sky).</summary>
+		private static float AuroraOver(WeatherTimeline timeline, in OpenState state, double worldSeconds)
+		{
+			float latitude = timeline.LatitudeDegrees, longitude = timeline.LongitudeDegrees;
+			int at = KeepSkies ? KeptSky(state.System, state.Body, true, latitude, longitude, worldSeconds) : -1;
+			if (at >= 0 && !float.IsNaN(skies[at].Aurora))
+			{
+				return skies[at].Aurora;
+			}
+			float aurora = AuroraAt(state.System, state.Body, latitude, longitude, worldSeconds, state.Hours, state.Season01);
+			if (at >= 0)
+			{
+				skies[at].Aurora = aurora;
+			}
+			return aurora;
+		}
+
+		private static Sky SkyAt(SolarSystemProfile system, WorldBody body, WeatherTimeline timeline, double worldSeconds)
+		{
+			float latitude = timeline != null ? timeline.LatitudeDegrees : 0f;
+			float longitude = timeline != null ? timeline.LongitudeDegrees : 0f;
+			Sky[] kept = null;
+			if (KeepSkies)
+			{
+				kept = skies ??= new Sky[SkiesKept];
+				int at = KeptSky(system, body, timeline != null, latitude, longitude, worldSeconds);
+				if (at >= 0)
+				{
+					return kept[at];
+				}
+			}
+			double worldHours = worldSeconds / 3600.0;
+			var sky = new Sky
+			{
+				System = system,
+				Body = body,
+				HasTimeline = timeline != null,
+				Seconds = worldSeconds,
+				Latitude = latitude,
+				Longitude = longitude,
+				Seed = WeatherDriver.WorldSeed,
+				LocalTime01 = system != null && body != null && timeline != null
+					? (float)CelestialMath.LocalTime01(system, body, worldHours, longitude)
+					: 0.5f,
+				DaylightShare = DaylightShare(system, body, worldHours, latitude),
+				Season01 = CelestialMath.Season01(system, body, worldHours),
+				Aurora = float.NaN,
+			};
+			if (kept != null)
+			{
+				kept[skiesNext] = sky;
+				skiesNext = (skiesNext + 1) % kept.Length;
+			}
+			return sky;
+		}
+
 		/// <summary>How much of the day the sun is up at a latitude today, 0 … 1; -1 when the body has no day to share.</summary>
 		public static float DaylightShare(SolarSystemProfile system, WorldBody body, double worldHours, double latitude)
 		{
@@ -428,11 +535,7 @@ namespace FishMMO.Shared.Weather
 		private static WeatherSample Resolve(WeatherTimeline timeline, WorldSceneSettings settings, Scene scene, Vector3 position, double worldSeconds,
 			WeatherSample sample, in OpenState state)
 		{
-			WorldBody weatherBody = state.Body;
 			FishMMO.Shared.Celestial.AtmosphereKind atmosphere = state.Atmosphere;
-			SolarSystemProfile system = state.System;
-			double worldHours = state.Hours;
-			float season01 = state.Season01;
 			float kelvin = state.Kelvin;
 			PlanetAir planet = sample.Planet;
 			GroundTraits ground = sample.Ground;
@@ -448,7 +551,8 @@ namespace FishMMO.Shared.Weather
 
 			AirColumn open = sample.OpenColumn;
 			sample.Background = WeatherPhysics.Frame(air, open, planet, ground, sample.Temperature, 1f, steadyFallout, steadySubstance, out _);
-			AddAurora(ref sample.Background, timeline, system, weatherBody, worldSeconds, worldHours, season01);
+			float aurora = AuroraOver(timeline, state, worldSeconds);
+			AddAurora(ref sample.Background, aurora);
 			sample.Background = WeatherDriver.UnderAtmosphere(sample.Background, atmosphere);
 			StormsInHeavyRain(ref sample.Background, sample.Temperature);
 
@@ -470,7 +574,7 @@ namespace FishMMO.Shared.Weather
 			sample.Column = column;
 
 			WeatherFrame frame = WeatherPhysics.Frame(air, column, planet, ground, sample.Temperature, emission, fallout, falloutSubstance, out sample.Substance);
-			AddAurora(ref frame, timeline, system, weatherBody, worldSeconds, worldHours, season01);
+			AddAurora(ref frame, aurora);
 			frame = WeatherDriver.UnderAtmosphere(frame, atmosphere);
 			StormsInHeavyRain(ref frame, sample.Temperature);
 			float shelter = 0f;
@@ -493,17 +597,26 @@ namespace FishMMO.Shared.Weather
 		/// this latitude. How much of the star's output reaches this body stands in for how hard its
 		/// wind blows here.
 		/// </summary>
-		private static void AddAurora(ref WeatherFrame frame, WeatherTimeline timeline, SolarSystemProfile system, WorldBody body, double worldSeconds, double worldHours, float season01)
+		private static float AuroraAt(SolarSystemProfile system, WorldBody body, float latitude, float longitude, double worldSeconds, double worldHours, float season01)
 		{
 			if (system == null || body == null)
 			{
-				return;
+				return -1f;
 			}
 			float wind = (float)(CelestialMath.Insolation(system, body, worldHours) / System.Math.Max(1e-6, CelestialMath.MeanHomeInsolation(system)));
 			// At the MAGNETIC latitude: the ring is round the magnetic pole, which stands off the
 			// turning pole by the body's dipole tilt.
-			frame[WeatherChannel.Aurora] = WeatherDriver.Aurora(WeatherDriver.WorldSeed, worldSeconds,
-				body.MagneticLatitude(timeline.LatitudeDegrees, timeline.LongitudeDegrees), season01, body.MagneticField, wind);
+			return WeatherDriver.Aurora(WeatherDriver.WorldSeed, worldSeconds,
+				body.MagneticLatitude(latitude, longitude), season01, body.MagneticField, wind);
+		}
+
+		/// <summary>Puts a moment's aurora (<see cref="AuroraAt"/>) in a frame.</summary>
+		private static void AddAurora(ref WeatherFrame frame, float aurora)
+		{
+			if (aurora >= 0f)
+			{
+				frame[WeatherChannel.Aurora] = aurora;
+			}
 		}
 
 		/// <summary>

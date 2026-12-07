@@ -209,12 +209,9 @@ namespace FishMMO.Shared
 		/// <summary>True when <see cref="MaybePushObservedAttributes"/> would find a sheet its observers have not been given.</summary>
 		private bool ObservedAttributesPushPending()
 		{
-			if (attributes.Count == 0)
-			{
-				return false;
-			}
-			return attributeSnapshotDirty || cachedAttributeSnapshot == null ||
-				!ReferenceEquals(cachedAttributeSnapshot, lastPushedAttributes);
+			// The count last: asked of every player every tick, and nearly always settled by the fields here.
+			return (attributeSnapshotDirty || cachedAttributeSnapshot == null ||
+				!ReferenceEquals(cachedAttributeSnapshot, lastPushedAttributes)) && attributes.Count > 0;
 		}
 	}
 }

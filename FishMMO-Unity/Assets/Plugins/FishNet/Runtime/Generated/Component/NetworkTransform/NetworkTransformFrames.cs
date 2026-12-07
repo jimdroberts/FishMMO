@@ -158,6 +158,7 @@ namespace FishNet.Component.Transforming
         {
             if (!UseSlots || connection == null || !connection.IsValid)
                 return -1;
+            WaitForFanOut();
             if (!_slotsByConnection.TryGetValue(connection, out ConnectionSlots slots))
             {
                 PruneDeadSlotConnections();
@@ -185,6 +186,7 @@ namespace FishNet.Component.Transforming
         /// <summary>Frees <paramref name="objectId"/>'s slot for <paramref name="connection"/>, for reuse after the quarantine.</summary>
         internal static void ReleaseSlot(NetworkConnection connection, int objectId)
         {
+            WaitForFanOut();
             if (connection == null || !_slotsByConnection.TryGetValue(connection, out ConnectionSlots slots))
                 return;
             if (!slots.SlotByObject.Remove(objectId, out int slot))
@@ -236,6 +238,7 @@ namespace FishNet.Component.Transforming
         /// <summary>Drops every slot, both sides. For a server or client that stops.</summary>
         internal static void ClearSlots()
         {
+            WaitForFanOut();
             _slotsByConnection.Clear();
             _clientSlots.Clear();
         }
@@ -272,6 +275,9 @@ namespace FishNet.Component.Transforming
         /// <summary>Queues a stored payload for <paramref name="connection"/>'s frame this tick.</summary>
         internal static void Append(NetworkConnection connection, int objectId, byte componentIndex, int offset, int length)
         {
+            WaitForFanOut();
+            // Added behind a list a fan-out may have sorted already.
+            connection.FrameSortedFlush = 0;
             UpdatesQueued++;
             PayloadBytesQueued += length;
             // FISHMMO EDIT: the connection's own list, no lookup.
@@ -303,8 +309,9 @@ namespace FishNet.Component.Transforming
 
         private static void FlushFrames(TransportManager transportManager)
         {
-            // FISHMMO EDIT: the queued updates go to their observers first, on job workers (FanOut).
-            if (_pendingCount > 0)
+            // FISHMMO EDIT: the queued updates go to their observers first, on job workers (FanOut); usually begun already.
+            WaitForFanOut();
+            if (_pendingCount > _fanFrom)
                 FanOut(transportManager.OwningNetworkManager.ServerManager.Clients);
             if (_connections.Count == 0)
             {
@@ -504,6 +511,7 @@ namespace FishNet.Component.Transforming
         {
             if (connection == null || nob == null)
                 return;
+            WaitForFanOut();
             // Observed again without having stopped: a fresh start for the send filter, in the same place.
             if (connection.FrameObserved.TryGetValue(nob, out ObservedState old))
             {
@@ -523,6 +531,7 @@ namespace FishNet.Component.Transforming
         {
             if (connection == null || nob == null)
                 return;
+            WaitForFanOut();
             if (!connection.FrameObserved.Remove(nob, out ObservedState state))
                 return;
             List<ObservedState> list = connection.FrameObservedList;
@@ -541,6 +550,7 @@ namespace FishNet.Component.Transforming
         /// <summary>Called when a connection is reset: it observes nothing.</summary>
         internal static void ForgetConnection(NetworkConnection connection)
         {
+            WaitForFanOut();
             List<ObservedState> list = connection.FrameObservedList;
             for (int i = 0; i < list.Count; i++)
             {
@@ -559,6 +569,7 @@ namespace FishNet.Component.Transforming
         /// </summary>
         internal static void Queue(NetworkObject nob, IFramedObserverSendFilter filter, NetworkConnection skipOwner, byte componentIndex, ArraySegment<byte> payload, uint tick)
         {
+            WaitForFanOut();
             int offset = AddPayload(payload);
             if (_pendingCount == _pending.Length)
                 Array.Resize(ref _pending, _pending.Length * 2);
@@ -590,13 +601,60 @@ namespace FishNet.Component.Transforming
             public void Execute(int index) => FanOutAt(index);
         }
 
+        /// <summary>The fan-out begun ahead of the flush, while <see cref="_fanRunning"/>.</summary>
+        private static Unity.Jobs.JobHandle _fanHandle;
+        private static bool _fanRunning;
+        /// <summary>Queued updates before this one have been handed out already this flush.</summary>
+        private static int _fanFrom;
+        /// <summary>Fan-outs begun ahead of their flush.</summary>
+        public static long FanOutsBegunEarly;
+
+        /// <summary>
+        /// Begins this tick's fan-out on the workers, so it runs while the main thread writes the prediction states. Called once
+        /// every transform has queued its update for the tick, after OnPostTick. Whatever would change what the workers read
+        /// (an update queued, an observer added or removed, a slot given or freed) waits for them first; an update queued
+        /// after this is handed out at the flush.
+        /// </summary>
+        internal static void BeginFanOut(Dictionary<int, NetworkConnection> clients)
+        {
+            if (_fanRunning || !FanOutOnWorkers || _pendingCount <= _fanFrom)
+                return;
+            ListForFanOut(clients);
+            // Too few for the workers: left to the flush.
+            if (_fanCount < FanOutMinimumConnections)
+                return;
+            _fanHandle = Unity.Jobs.IJobParallelForExtensions.Schedule(new FanOutJob(), _fanCount, Math.Max(1, FanOutBatchSize));
+            Unity.Jobs.JobHandle.ScheduleBatchedJobs();
+            _fanRunning = true;
+            FanOutsBegunEarly++;
+        }
+
+        /// <summary>Waits for the fan-out begun ahead of the flush, if it is still running. Cheap when it is not.</summary>
+        internal static void WaitForFanOut()
+        {
+            if (!_fanRunning)
+                return;
+            _fanRunning = false;
+            _fanHandle.Complete();
+            _fanHandle = default;
+            FanOutsOnWorkers++;
+            NoteFanOut();
+        }
+
         /// <summary>Hands every queued update to each connection that observes its object; see <see cref="FanOutOnWorkers"/>.</summary>
         private static void FanOut(Dictionary<int, NetworkConnection> clients)
+        {
+            ListForFanOut(clients);
+            RunFanOut(FanOutOnWorkers && _fanCount >= FanOutMinimumConnections);
+        }
+
+        /// <summary>Lists the connections that observe anything, for the fan-out and for the flush.</summary>
+        private static void ListForFanOut(Dictionary<int, NetworkConnection> clients)
         {
             _fanCount = 0;
             foreach (NetworkConnection connection in clients.Values)
             {
-                if (connection == null || connection.FrameObserved.Count == 0)
+                if (connection is null || connection.FrameObservedList.Count == 0) // FISHMMO EDIT: the list holds the same objects
                     continue;
                 if (_fanCount == _fanConnections.Length)
                 {
@@ -613,7 +671,6 @@ namespace FishNet.Component.Transforming
                 }
                 _fanConnections[_fanCount++] = connection;
             }
-            RunFanOut(FanOutOnWorkers && _fanCount >= FanOutMinimumConnections);
         }
 
         private static void RunFanOut(bool onWorkers)
@@ -629,6 +686,13 @@ namespace FishNet.Component.Transforming
                     FanOutAt(i);
                 FanOutsOnMain++;
             }
+            NoteFanOut();
+        }
+
+        /// <summary>A finished fan-out: its counts, and the updates it covered.</summary>
+        private static void NoteFanOut()
+        {
+            _fanFrom = _pendingCount;
             for (int i = 0; i < _fanCount; i++)
             {
                 UpdatesQueued += _fanQueued[i];
@@ -646,6 +710,7 @@ namespace FishNet.Component.Transforming
             try
             {
                 uint flush = _flush;
+                int from = _fanFrom;
                 Pending[] pending = _pending;
                 ConnectionSlots slots = null;
                 if (_slotsByConnection.Count > 0)
@@ -658,7 +723,8 @@ namespace FishNet.Component.Transforming
                     NetworkObject nob = state.Object;
                     if (nob.FramePendingFlush != flush)
                         continue;
-                    for (int i = nob.FramePendingFirst; i >= 0; i = pending[i].Next)
+                    // Newest first: the ones before "from" went out with the fan-out begun ahead of the flush.
+                    for (int i = nob.FramePendingFirst; i >= from; i = pending[i].Next)
                     {
                         ref Pending update = ref pending[i];
                         if (update.SkipOwner != null && update.SkipOwner.Equals(connection))
@@ -701,6 +767,7 @@ namespace FishNet.Component.Transforming
             for (int i = 0; i < _pendingCount; i++)
                 _pending[i] = default;
             _pendingCount = 0;
+            _fanFrom = 0;
             _connections.Clear();
             _payloadLength = 0;
             if (++_flush == 0)
@@ -710,9 +777,11 @@ namespace FishNet.Component.Transforming
         /// <summary>
         /// For tests: fans the queued updates out to <paramref name="connections"/> (on the job workers or the main thread)
         /// and returns each connection's entries as (object id, component index, slot, payload), in frame order. Ends the flush.
+        /// What <see cref="BeginFanOut"/> handed out already is kept, as the flush keeps it.
         /// </summary>
         internal static List<List<(int ObjectId, byte ComponentIndex, int Slot, byte[] Payload)>> FanOutForTests(IList<NetworkConnection> connections, bool onWorkers)
         {
+            WaitForFanOut();
             _fanCount = 0;
             foreach (NetworkConnection connection in connections)
             {
@@ -722,12 +791,16 @@ namespace FishNet.Component.Transforming
                     Array.Resize(ref _fanQueued, _fanCount * 2);
                     Array.Resize(ref _fanBytes, _fanCount * 2);
                 }
-                connection.FrameListedFlush = _flush;
-                connection.FrameEntries.Clear();
-                _connections.Add(connection);
+                if (connection.FrameListedFlush != _flush)
+                {
+                    connection.FrameListedFlush = _flush;
+                    connection.FrameEntries.Clear();
+                    _connections.Add(connection);
+                }
                 _fanConnections[_fanCount++] = connection;
             }
-            RunFanOut(onWorkers);
+            if (_pendingCount > _fanFrom)
+                RunFanOut(onWorkers);
             var result = new List<List<(int, byte, int, byte[])>>();
             foreach (NetworkConnection connection in connections)
             {
@@ -760,6 +833,7 @@ namespace FishNet.Component.Transforming
         /// <summary>Drops anything queued; for a server that stops between a post tick and the flush.</summary>
         internal static void Clear()
         {
+            WaitForFanOut();
             for (int c = 0; c < _connections.Count; c++)
                 _connections[c].FrameEntries.Clear();
             EndFlush();

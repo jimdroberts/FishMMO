@@ -34,6 +34,7 @@ namespace FishMMO.Shared
 			{
 				GameObject target = eventData.Target;
 				target.SetActive(false);
+				ColliderSwitches.Note();
 				UnityEngine.Object.Destroy(target);
 			}
 			else

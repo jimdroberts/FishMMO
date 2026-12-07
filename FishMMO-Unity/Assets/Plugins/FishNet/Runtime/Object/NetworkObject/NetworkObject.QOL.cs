@@ -228,7 +228,7 @@ namespace FishNet.Object
 
         #region FISHMMO EDIT: scene this tick
         /// <summary>
-        /// FISHMMO EDIT: the scene this object stands in, read from the engine at most once per local tick. Reading
+        /// FISHMMO EDIT: the scene this object stands in, read from the engine once every few ticks. Reading
         /// <c>gameObject.scene</c> is two engine calls, and a player's scene was read by several systems every tick.
         /// </summary>
         /// <remarks>
@@ -244,7 +244,8 @@ namespace FishNet.Object
                 if (timeManager is null)
                     return gameObject.scene;
                 uint tick = timeManager.LocalTick;
-                if (!_sceneThisTickRead || tick != _sceneThisTickTick)
+                // Every move of a spawned object forgets it; reading it again now and then is for one that did not.
+                if (!_sceneThisTickRead || unchecked(tick - _sceneThisTickTick) >= SCENE_KEPT_TICKS)
                 {
                     if (_sceneThisTickObject is null)
                         _sceneThisTickObject = gameObject;
@@ -270,6 +271,7 @@ namespace FishNet.Object
 
         [NonSerialized] private UnityEngine.SceneManagement.Scene _sceneThisTick;
         [NonSerialized] private uint _sceneThisTickTick;
+        private const uint SCENE_KEPT_TICKS = 16;
         [NonSerialized] private bool _sceneThisTickRead;
         [NonSerialized] private GameObject _sceneThisTickObject;
         #endregion

@@ -185,6 +185,7 @@ namespace FishMMO.Shared
 			{
 				inactiveVisual.SetActive(!open);
 			}
+			ColliderSwitches.Note();
 			if (open && !float.IsPositiveInfinity(left))
 			{
 				Invoke(nameof(ApplyVisual), left + 0.05f);

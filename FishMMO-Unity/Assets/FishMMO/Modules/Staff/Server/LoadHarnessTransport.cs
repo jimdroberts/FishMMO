@@ -37,6 +37,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Connections open now.</summary>
 		public int Count => live.Count;
 
+		/// <summary>True while a closed connection's stop has not reached FishNet yet: it still counts as in its scene.</summary>
+		public bool StopsPending => pendingStops.Count > 0;
+
 		/// <summary>This transport's index in Multipass, or -1 before it is added.</summary>
 		public int Index => transportIndex;
 

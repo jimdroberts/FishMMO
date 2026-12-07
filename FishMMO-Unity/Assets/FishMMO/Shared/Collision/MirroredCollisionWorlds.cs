@@ -1281,6 +1281,20 @@ namespace FishMMO.Collision
 		private Unity.Collections.NativeArray<byte> poseChanged;
 		/// <summary>Each candidate's GameObject, read once when gathered rather than every check.</summary>
 		private readonly List<GameObject> candidateObjects = new List<GameObject>();
+		/// <summary>
+		/// Each candidate's <see cref="RootColliders.Driven"/>: those are asked every check whether they are solid. The rest are
+		/// asked when a switch is announced (<see cref="ColliderSwitches"/>), whenever their pose changes, and once in
+		/// <see cref="SceneryEvery"/> checks besides.
+		/// </summary>
+		private readonly List<bool> candidateDriven = new List<bool>();
+		/// <summary>Checks between asking plain scenery whether it is solid (a power of two).</summary>
+		private const int SceneryEvery = 8;
+		/// <summary>True for each candidate that is asked every check: driven, moving, or not asked yet.</summary>
+		private bool[] restless = System.Array.Empty<bool>();
+		/// <summary>The announced switches (<see cref="ColliderSwitches.Version"/>) seen by the last check.</summary>
+		private int switchesSeen;
+		/// <summary>Colliders asked every check, of all held (<see cref="Describe"/>).</summary>
+		private int drivenCount;
 		/// <summary>True when the candidates changed since <see cref="poseAccess"/> was made.</summary>
 		private bool poseAccessStale = true;
 		private readonly List<UnityEngine.Collider> previousCandidates = new List<UnityEngine.Collider>();
@@ -1339,15 +1353,50 @@ namespace FishMMO.Collision
 		/// <summary>Scratch lists for <see cref="Collect"/>: each scene's roots, and one root's colliders.</summary>
 		private readonly List<GameObject> rootBuffer = new List<GameObject>();
 		private readonly List<UnityEngine.Collider> colliderBuffer = new List<UnityEngine.Collider>();
+
+		/// <summary>What <see cref="Collect"/> knows of one root object of the copy.</summary>
+		private sealed class RootColliders
+		{
+			/// <summary>Holds no collider the worlds take, whatever is under it (see <see cref="Collect"/>): never searched.</summary>
+			public bool Passed;
+			/// <summary>Objects under the root when it was last searched.</summary>
+			public int Objects = -1;
+			/// <summary>Gatherings until it is searched again though nothing seems to have changed.</summary>
+			public int SearchIn;
+			/// <summary>The colliders the worlds take, in hierarchy order, and the object each is on.</summary>
+			public readonly List<UnityEngine.Collider> Colliders = new List<UnityEngine.Collider>();
+			public readonly List<GameObject> Owners = new List<GameObject>();
+			/// <summary>Whether each may be switched with no announcement (<see cref="ColliderSwitches.MayBeSwitchedSilently"/>).</summary>
+			public readonly List<bool> Driven = new List<bool>();
+
+			/// <summary>Keeps the first <paramref name="count"/> colliders.</summary>
+			public void CutAt(int count)
+			{
+				Colliders.RemoveRange(count, Colliders.Count - count);
+				Owners.RemoveRange(count, Owners.Count - count);
+				Driven.RemoveRange(count, Driven.Count - count);
+			}
+		}
+
 		/// <summary>
-		/// What <see cref="Collect"/> learnt of each root (by entity id: true for a root whose hierarchy it passes by: a character, the streamed prop colliders) and of
-		/// each collider (true for a streamed prop chunk collider), as of its last gathering; each gathering fills the spare with
-		/// the ones it met and swaps the two, so a root or collider that is gone is forgotten.
+		/// How many gatherings a root that looks unchanged (the same number of objects under it, none of its colliders gone) goes
+		/// between searches. Objects coming, going and changing root are seen at once; only a collider component added to, or a
+		/// layer changed on, an object already there waits this long, and nothing in the game does either.
 		/// </summary>
-		private Dictionary<ulong, bool> rootIsPassed = new Dictionary<ulong, bool>(FishMMO.Core.KeyComparers.ULong);
-		private Dictionary<ulong, bool> rootIsPassedSpare = new Dictionary<ulong, bool>(FishMMO.Core.KeyComparers.ULong);
-		private Dictionary<ulong, bool> colliderIsPropChunk = new Dictionary<ulong, bool>(FishMMO.Core.KeyComparers.ULong);
-		private Dictionary<ulong, bool> colliderIsPropChunkSpare = new Dictionary<ulong, bool>(FishMMO.Core.KeyComparers.ULong);
+		private const int SearchEvery = 6;
+
+		/// <summary>
+		/// The copy's roots by entity id as of the last gathering; each gathering fills the spare with the ones it met and swaps
+		/// the two, so a root that is gone is forgotten.
+		/// </summary>
+		private Dictionary<ulong, RootColliders> knownRoots = new Dictionary<ulong, RootColliders>(FishMMO.Core.KeyComparers.ULong);
+		private Dictionary<ulong, RootColliders> knownRootsSpare = new Dictionary<ulong, RootColliders>(FishMMO.Core.KeyComparers.ULong);
+		/// <summary>The roots with colliders, in the order the candidates were listed from; the spare is the gathering's scratch.</summary>
+		private List<RootColliders> gatheredRoots = new List<RootColliders>();
+		private List<RootColliders> gatheredRootsSpare = new List<RootColliders>();
+		private int rootsMet;
+		/// <summary>Roots searched for colliders so far (tests and <see cref="Describe"/>).</summary>
+		public long RootSearches { get; private set; }
 		private readonly ShapeCache shapes;
 		private readonly List<RigidBody> bodies = new List<RigidBody>();
 		private int refreshIn;
@@ -1396,10 +1445,24 @@ namespace FishMMO.Collision
 				new PoseChangeJob { Last = lastPose, Changed = poseChanged }.ScheduleReadOnly(poseAccess, 64).Complete();
 			}
 			bool anyMoving = false;
-			for (int i = 0; i < candidates.Count; ++i)
+			// A switch announced since the last check: everything is asked whether it is solid.
+			bool askAll = readAll || switchesSeen != ColliderSwitches.Version;
+			switchesSeen = ColliderSwitches.Version;
+			int held = candidates.Count;
+			if (restless.Length < held)
 			{
-				UnityEngine.Collider collider = candidates[i];
+				// Only with new candidates, so this check asks them all.
+				restless = new bool[held];
+			}
+			for (int i = 0; i < held; ++i)
+			{
+				if (!askAll && !restless[i] && poseChanged[i] == 0 && ((i + Rebuilds) & (SceneryEvery - 1)) != 0)
+				{
+					// As it was at the last check.
+					continue;
+				}
 				State state = states[i];
+				UnityEngine.Collider collider = candidates[i];
 				bool solid = collider != null && collider.enabled && !collider.isTrigger && candidateObjects[i].activeInHierarchy;
 				bool changed = state.Known && solid != state.Solid;
 				if (solid && (readAll || !state.Known || !state.Solid || poseChanged[i] != 0))
@@ -1429,6 +1492,7 @@ namespace FishMMO.Collision
 				settledChanged |= inSettled != state.InSettled;
 				state.InSettled = inSettled;
 				states[i] = state;
+				restless[i] = state.Moving || candidateDriven[i];
 			}
 			if (settledChanged)
 			{
@@ -1521,8 +1585,80 @@ namespace FishMMO.Collision
 		}
 
 		/// <summary>Gathers the copy's colliders again, keeping what was known of each; true when the settled set changed.</summary>
+		/// <remarks>
+		/// A root is searched when it is new or its hierarchy changed, and every <see cref="SearchEvery"/> gatherings besides.
+		/// With the same roots holding the same colliders nothing else is done: searching every town in ten copies and listing
+		/// the thousands of colliders again found the same ones nearly every time.
+		/// </remarks>
 		private bool Collect()
 		{
+			bool same = true;
+			Dictionary<ulong, RootColliders> known = knownRoots;
+			knownRoots = knownRootsSpare;
+			knownRootsSpare = known;
+			knownRoots.Clear();
+			gatheredRootsSpare.Clear();
+			foreach (Scene scene in scenes)
+			{
+				if (!scene.IsValid() || !scene.isLoaded)
+				{
+					continue;
+				}
+				scene.GetRootGameObjects(rootBuffer);
+				foreach (GameObject root in rootBuffer)
+				{
+					ulong rootId = unchecked((ulong)root.GetEntityId().GetRawData());
+					if (!known.TryGetValue(rootId, out RootColliders held))
+					{
+						/* Roots whose hierarchy holds no collider the worlds take are passed by whole, asked once per root:
+						 * - a character: its capsule is on the Player layer (BaseCharacter.Awake puts every character there, and
+						 *   ExcludedLayers leaves it out), and nothing adds colliders under it. Walking hundreds of players a copy
+						 *   (bones and dozens of parts each) found nothing.
+						 * - the streamed prop colliders' root: everything under it is a chunk collider, left out by name below,
+						 *   active and pooled alike, and with players spread over a copy it holds thousands. */
+						held = new RootColliders
+						{
+							Passed = root.TryGetComponent(out BaseCharacter _) || root.name == PropColliderStreamer.RootName,
+							// Spread out, so the roots of a scene are not all searched at the same gathering.
+							SearchIn = 1 + rootsMet++ % SearchEvery,
+						};
+					}
+					knownRoots[rootId] = held;
+					if (held.Passed)
+					{
+						continue;
+					}
+					int objects = root.transform.hierarchyCount;
+					if (objects != held.Objects || --held.SearchIn <= 0 || AnyGone(held.Colliders))
+					{
+						if (objects == held.Objects)
+						{
+							held.SearchIn = SearchEvery;
+						}
+						held.Objects = objects;
+						same &= !Search(root, held);
+					}
+					if (held.Colliders.Count > 0)
+					{
+						int at = gatheredRootsSpare.Count;
+						same &= at < gatheredRoots.Count && ReferenceEquals(gatheredRoots[at], held);
+						gatheredRootsSpare.Add(held);
+					}
+				}
+			}
+			rootBuffer.Clear();
+			same &= gatheredRootsSpare.Count == gatheredRoots.Count;
+			List<RootColliders> previous = gatheredRoots;
+			gatheredRoots = gatheredRootsSpare;
+			gatheredRootsSpare = previous;
+			gatheredRootsSpare.Clear();
+			// Kept only while in use: the spare would hold the objects of roots that are gone.
+			knownRootsSpare.Clear();
+			if (same)
+			{
+				return false;
+			}
+
 			carried.Clear();
 			for (int i = 0; i < candidates.Count; ++i)
 			{
@@ -1537,84 +1673,36 @@ namespace FishMMO.Collision
 			candidates.Clear();
 			states.Clear();
 			candidateObjects.Clear();
-			// What the last gathering learnt of each root and each collider, kept for the ones still here (see the fields).
-			Dictionary<ulong, bool> knownRoots = rootIsPassed;
-			rootIsPassed = rootIsPassedSpare;
-			rootIsPassedSpare = knownRoots;
-			rootIsPassed.Clear();
-			Dictionary<ulong, bool> knownChunks = colliderIsPropChunk;
-			colliderIsPropChunk = colliderIsPropChunkSpare;
-			colliderIsPropChunkSpare = knownChunks;
-			colliderIsPropChunk.Clear();
-			foreach (Scene scene in scenes)
+			candidateDriven.Clear();
+			drivenCount = 0;
+			foreach (RootColliders held in gatheredRoots)
 			{
-				if (!scene.IsValid() || !scene.isLoaded)
+				candidates.AddRange(held.Colliders);
+				candidateObjects.AddRange(held.Owners);
+				candidateDriven.AddRange(held.Driven);
+				foreach (bool driven in held.Driven)
 				{
-					continue;
+					drivenCount += driven ? 1 : 0;
 				}
-				scene.GetRootGameObjects(rootBuffer);
-				foreach (GameObject root in rootBuffer)
+				foreach (UnityEngine.Collider collider in held.Colliders)
 				{
-					/* Roots whose hierarchy holds no collider the worlds take are passed by whole, asked once per root:
-					 * - a character: its capsule is on the Player layer (BaseCharacter.Awake puts every character there, and
-					 *   ExcludedLayers leaves it out), and nothing adds colliders under it. Walking hundreds of players a copy
-					 *   (bones and dozens of parts each) found nothing.
-					 * - the streamed prop colliders' root: everything under it is a chunk collider, left out by name below,
-					 *   active and pooled alike, and with players spread over a copy it holds thousands. */
-					ulong rootId = unchecked((ulong)root.GetEntityId().GetRawData());
-					if (!knownRoots.TryGetValue(rootId, out bool passed))
+					if (carried.TryGetValue(collider, out State state))
 					{
-						passed = root.TryGetComponent(out BaseCharacter _) || root.name == PropColliderStreamer.RootName;
+						carried.Remove(collider);
 					}
-					rootIsPassed[rootId] = passed;
-					if (passed)
+					else
 					{
-						continue;
+						// New: settled from its first reading (scene colliders mostly never move); a later change moves it.
+						state = new State();
 					}
-					root.GetComponentsInChildren(true, colliderBuffer);
-					foreach (UnityEngine.Collider collider in colliderBuffer)
-					{
-						if (collider is UnityEngine.TerrainCollider || collider is CharacterController || collider is WheelCollider)
-						{
-							continue;
-						}
-						GameObject owner = collider.gameObject;
-						if (((1 << owner.layer) & ExcludedLayers) != 0)
-						{
-							continue;
-						}
-						// The streamer names its colliders when it makes them and never again: the name is read once per collider.
-						ulong colliderId = unchecked((ulong)collider.GetEntityId().GetRawData());
-						if (!knownChunks.TryGetValue(colliderId, out bool isChunk))
-						{
-							isChunk = owner.name == PropColliderStreamer.ColliderName;
-						}
-						colliderIsPropChunk[colliderId] = isChunk;
-						if (isChunk)
-						{
-							continue;
-						}
-						candidates.Add(collider);
-						candidateObjects.Add(owner);
-						if (carried.TryGetValue(collider, out State state))
-						{
-							carried.Remove(collider);
-						}
-						else
-						{
-							// New: settled from its first reading (scene colliders mostly never move); a later change moves it.
-							state = new State();
-						}
-						states.Add(state);
-					}
+					states.Add(state);
 				}
 			}
-			rootBuffer.Clear();
-			colliderBuffer.Clear();
 			foreach (State gone in carried.Values)
 			{
 				changed |= gone.InSettled;
 			}
+			carried.Clear();
 			if (!poseAccessStale)
 			{
 				if (previousCandidates.Count != candidates.Count)
@@ -1637,10 +1725,67 @@ namespace FishMMO.Collision
 			return changed;
 		}
 
+		private static bool AnyGone(List<UnityEngine.Collider> colliders)
+		{
+			for (int i = 0; i < colliders.Count; ++i)
+			{
+				if (colliders[i] == null)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>Searches a root for the colliders the worlds take; true when they are not the ones it held.</summary>
+		private bool Search(GameObject root, RootColliders held)
+		{
+			RootSearches++;
+			root.GetComponentsInChildren(true, colliderBuffer);
+			int kept = 0;
+			bool changed = false;
+			foreach (UnityEngine.Collider collider in colliderBuffer)
+			{
+				if (collider is UnityEngine.TerrainCollider || collider is CharacterController || collider is WheelCollider)
+				{
+					continue;
+				}
+				GameObject owner = collider.gameObject;
+				if (((1 << owner.layer) & ExcludedLayers) != 0)
+				{
+					continue;
+				}
+				if (kept < held.Colliders.Count && ReferenceEquals(held.Colliders[kept], collider))
+				{
+					kept++;
+					continue;
+				}
+				// The streamer names its colliders when it makes them and never again: one already held is not asked its name.
+				if (owner.name == PropColliderStreamer.ColliderName)
+				{
+					continue;
+				}
+				// From the first difference on, the list is written again.
+				held.CutAt(kept);
+				held.Colliders.Add(collider);
+				held.Owners.Add(owner);
+				held.Driven.Add(ColliderSwitches.MayBeSwitchedSilently(collider));
+				kept++;
+				changed = true;
+			}
+			if (held.Colliders.Count > kept)
+			{
+				held.CutAt(kept);
+				changed = true;
+			}
+			colliderBuffer.Clear();
+			return changed;
+		}
+
 		public string Describe() =>
 			$"settled {SettledColliders.Count} bodies rebuilt {SettledBuilds}x of {Rebuilds} ({SettledMilliseconds / System.Math.Max(1, Rebuilds):0.00} ms a check), " +
 			$"moving {(double)MovingBodies / System.Math.Max(1, Rebuilds):0.0} bodies ({MovingMilliseconds / System.Math.Max(1, Rebuilds):0.00} ms), " +
-			$"collect {CollectMilliseconds / System.Math.Max(1, Rebuilds):0.00} ms, {Unsupported} unsupported, " +
+			$"collect {CollectMilliseconds / System.Math.Max(1, Rebuilds):0.00} ms ({RootSearches} roots searched), {drivenCount} of {candidates.Count} colliders asked every check, {Unsupported} unsupported, " +
 			$"{MovingShapesCreated} shapes made for moving bodies; most often moving: {MostMoving(8)}";
 
 		private string MostMoving(int count)

@@ -338,5 +338,61 @@ namespace FishMMO.UnitTests
 			Assert.IsTrue(attribute.PersistenceDirty,
 				"An attribute with a save in flight is still one the database does not have.");
 		}
+
+		// --- The depletion watcher sees every write --------------------------------------------
+
+		private sealed class Watcher : IResourceDepletionWatcher
+		{
+			public bool Depleted;
+			public void NoteResourceDepleted(bool depleted) => Depleted = depleted;
+		}
+
+		/// <summary>
+		/// A player's movement gate asks "out of health?" every tick from what the resource last told it, so every way the value
+		/// changes must reach the watcher.
+		/// </summary>
+		[Test]
+		public void ADepletionWatcher_IsToldOfEveryChange()
+		{
+			CharacterResourceAttribute health = NewResource();
+			var watcher = new Watcher { Depleted = true };
+			Assert.IsTrue(health.Watch(watcher));
+			Assert.IsFalse(watcher.Depleted, "told at once");
+			Assert.IsFalse(health.Watch(new Watcher()), "one watcher at a time");
+			Assert.IsTrue(health.Watch(watcher), "the same one again");
+
+			void Expect(string what) => Assert.AreEqual(health.CurrentValue <= 0.0f, watcher.Depleted, what);
+			health.Consume(1000f);
+			Assert.IsTrue(watcher.Depleted, "consumed");
+			health.Gain(5f);
+			Assert.IsFalse(watcher.Depleted, "gained");
+			health.SetCurrentValue(0f, updateInternal: false);
+			Assert.IsTrue(watcher.Depleted, "set silently, as a reconcile does");
+			health.AddToCurrentValue(3f);
+			Assert.IsFalse(watcher.Depleted, "added");
+			health.AddToCurrentValue(-3f);
+			Assert.IsTrue(watcher.Depleted, "taken away");
+			health.ApplyRegenerated(2f);
+			Assert.IsFalse(watcher.Depleted, "regenerated");
+			var random = new System.Random(9);
+			for (int i = 0; i < 200; i++)
+			{
+				switch (random.Next(4))
+				{
+					case 0: health.Consume(random.Next(60)); break;
+					case 1: health.Gain(random.Next(30)); break;
+					case 2: health.SetCurrentValue(random.Next(3) * 10f, random.Next(2) == 0); break;
+					default: health.SetValue(random.Next(1, 100)); break;
+				}
+				Expect("change " + i);
+			}
+
+			health.Unwatch(watcher);
+			health.SetCurrentValue(50f);
+			watcher.Depleted = true;
+			health.Consume(1f);
+			Assert.IsTrue(watcher.Depleted, "no longer told");
+			Assert.IsTrue(health.Watch(new Watcher()), "free for another");
+		}
 	}
 }

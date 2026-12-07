@@ -147,6 +147,15 @@ namespace FishMMO.Shared
 				networkTrigger.OnEnter += NetworkCollider_OnEnter;
 				networkTrigger.OnStay += NetworkCollider_OnStay;
 				networkTrigger.OnExit += NetworkCollider_OnExit;
+
+				/* A region answers to players alone, and every character's body is on the Player layer (BaseCharacter.Awake).
+				 * Authored with Default as well, the overlap tested every prop in the region, every tick, and the props took
+				 * places among the hits that players needed. */
+				int players = Constants.Layers.Index.Player >= 0 ? 1 << Constants.Layers.Index.Player : 0;
+				if ((networkTrigger.GetLayers() & players) != 0)
+				{
+					networkTrigger.SetLayers(players);
+				}
 			}
 		}
 
@@ -201,7 +210,50 @@ namespace FishMMO.Shared
 
 		/// <summary>True while no player could be inside the region: none within it, plus a tick's travel, at the last recording pass.</summary>
 		private bool NoPlayerNear()
-			=> Collider == null || !LagCompensationRegistry.AnyPlayerWithin(serverScene, Collider.bounds, LagCompensationRegistry.RecordedSlack);
+			=> !LagCompensationRegistry.AnyPlayerIn(serverScene) ||
+				Collider == null || !LagCompensationRegistry.AnyPlayerWithin(serverScene, PolledBounds(), LagCompensationRegistry.RecordedSlack);
+
+		/// <summary>Reads of the collider's bounds before they are trusted to stay, and then how many ticks they are used for.</summary>
+		private const int BoundsSettleReads = 32;
+		private const int BoundsKeptFor = 16;
+
+		private Bounds polledBounds;
+		private int boundsReads;
+		private int boundsKept;
+		private bool boundsCanMove;
+
+		/// <summary>The collider's world bounds, asked of physics now and then rather than every tick for a region that stands still.</summary>
+		private Bounds PolledBounds()
+		{
+			if (boundsKept > 0)
+			{
+				boundsKept--;
+				return polledBounds;
+			}
+			polledBounds = Collider.bounds;
+			if (boundsReads < BoundsSettleReads)
+			{
+				// Just started or switched on: physics may not have its pose yet.
+				if (boundsReads++ == 0)
+				{
+					boundsCanMove = GetComponentInParent<Rigidbody>(true) != null || GetComponentInParent<ITickPosed>(true) != null ||
+						GetComponentInParent<FishNet.Component.Transforming.NetworkTransform>(true) != null ||
+						GetComponentInParent<FloatingBoats>(true) != null || GetComponentInParent<Animator>(true) != null;
+				}
+			}
+			else if (!boundsCanMove)
+			{
+				boundsKept = BoundsKeptFor;
+			}
+			return polledBounds;
+		}
+
+		/// <summary>The bounds are read afresh: a collider that was off had none.</summary>
+		private void OnEnable()
+		{
+			boundsReads = 0;
+			boundsKept = 0;
+		}
 
 		/// <inheritdoc />
 		public override void OnStopNetwork()
@@ -295,6 +347,11 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void NetworkCollider_OnStay(Collider other, uint tick)
 		{
+			// Most regions do nothing while someone stays: nothing to look the character up for.
+			if (OnRegionStay == null || OnRegionStay.Count == 0)
+			{
+				return;
+			}
 			IPlayerCharacter character = Resolve(other);
 			if (character == null)
 			{
@@ -406,6 +463,11 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void TimeManager_OnPostTick()
 		{
+			// Nobody in it and nobody owed an Exit: most regions, most ticks.
+			if (membership.RawCount == 0 && membership.EffectiveCount == 0)
+			{
+				return;
+			}
 			if (IsReconciling)
 			{
 				return;
@@ -587,6 +649,9 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			/* What a trigger does may move, spawn or remove something another region's overlap would find: the regions still to
+			 * be checked in this walk ask physics again (NetworkColliderPostPhysicsList.BatchServerQueries). */
+			FishNet.Component.Prediction.NetworkColliderPostPhysicsList.NoteWorldChanged();
 			bool reused = !fireEventInUse;
 			RegionEventData eventData;
 			if (reused)

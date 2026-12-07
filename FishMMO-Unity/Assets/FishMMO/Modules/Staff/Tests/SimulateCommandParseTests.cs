@@ -53,6 +53,19 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void Lean_LeavesOutTheRunsOwnCounting_AndSaysSo()
+		{
+			StaffSystem.SimulatedSettings settings = Parse("1000 120 connected copies:5 LEAN combat", out _);
+			LogAssert.IsTrue(settings.Lean);
+			LogAssert.AreEqual(5, settings.Copies);
+			LogAssert.AreEqual(Activity.Combat, settings.Activity);
+			LogAssert.IsTrue(settings.Describe().Contains("traffic not counted by type"), settings.Describe());
+			settings = Parse("1000 120 connected copies:5 combat", out _);
+			LogAssert.IsFalse(settings.Lean, "A run counts its traffic unless told not to.");
+			LogAssert.IsFalse(settings.Describe().Contains("not counted"), settings.Describe());
+		}
+
+		[Test]
 		public void Copies_DealTheRunAcrossStackedCopiesOfTheScene()
 		{
 			LogAssert.AreEqual(1, Parse("200 120 connected", out _).Copies, "One scene unless asked.");

@@ -47,6 +47,34 @@ namespace FishNet.Connection
         /// Bytes to reserve when resetting.
         /// </summary>
         private int _reserve;
+        /// <summary>
+        /// FISHMMO EDIT: the data as the intermediate layer sends it, worked out ahead of the send on a worker, and its length;
+        /// 0 when there is none (TransportManager.PrepareOutgoing). Anything written to the buffer discards it.
+        /// </summary>
+        private byte[] _prepared;
+        private int _preparedLength;
+
+        /// <summary>FISHMMO EDIT: has the layer work out what will be sent for the data as it stands. May run on a worker.</summary>
+        internal void Prepare(IntermediateLayer layer)
+        {
+            byte[] prepared = _prepared;
+            int length = layer.PrepareOutgoing(new(Data, 0, Length), ref prepared);
+            _prepared = prepared;
+            _preparedLength = length;
+        }
+
+        /// <summary>FISHMMO EDIT: what the layer worked out for this data, once; false when it did not.</summary>
+        internal bool TakePrepared(out ArraySegment<byte> segment)
+        {
+            if (_preparedLength <= 0)
+            {
+                segment = default;
+                return false;
+            }
+            segment = new(_prepared, 0, _preparedLength);
+            _preparedLength = 0;
+            return true;
+        }
 
         internal ByteBuffer(int size, int reserve = 0)
         {
@@ -71,6 +99,7 @@ namespace FishNet.Connection
         {
             Length = _reserve;
             HasData = false;
+            _preparedLength = 0; // FISHMMO EDIT
         }
 
         /// <summary>
@@ -103,6 +132,7 @@ namespace FishNet.Connection
             Buffer.BlockCopy(segment.Array, segment.Offset, Data, Length, segment.Count);
             Length += segment.Count;
             HasData = true;
+            _preparedLength = 0; // FISHMMO EDIT
         }
 
         /// <summary>
@@ -114,6 +144,7 @@ namespace FishNet.Connection
             Buffer.BlockCopy(segment.Array, segment.Offset, Data, Length, segment.Count);
             Length += segment.Count;
             HasData = true;
+            _preparedLength = 0; // FISHMMO EDIT
         }
     }
 
@@ -122,7 +153,7 @@ namespace FishNet.Connection
         /// <summary>
         /// True if data has been written.
         /// </summary>
-        internal bool HasData => _buffers[0].HasData || (!_isSendLastBundle && _sendLastBundle.HasData);
+        internal bool HasData => _first.HasData || (!_isSendLastBundle && _sendLastBundle.HasData);
         /// <summary>
         /// All buffers written. Collection is not cleared when reset but rather the index in which to write is.
         /// </summary>
@@ -131,6 +162,11 @@ namespace FishNet.Connection
         /// Buffer which is being written to.
         /// </summary>
         private int _bufferIndex;
+        /// <summary>
+        /// FISHMMO EDIT: the first buffer, and the one at _bufferIndex, held beside the list: every message to every client
+        /// starts with them, and going through the list for them was most of what writing one cost.
+        /// </summary>
+        private ByteBuffer _first, _writing;
         /// <summary>
         /// Maximum size packet the transport can handle.
         /// </summary>
@@ -177,7 +213,7 @@ namespace FishNet.Connection
             reserve += TransportManager.UNPACKED_TICK_LENGTH;
             _reserve = reserve;
             // Add buffer requires the right reserve so call after setting.
-            AddBuffer();
+            _first = AddBuffer();
 
             Reset(false);
         }
@@ -206,6 +242,7 @@ namespace FishNet.Connection
         internal void Reset(bool resetSendLast)
         {
             _bufferIndex = 0;
+            _writing = _first;
 
             for (int i = 0; i < _buffers.Count; i++)
                 _buffers[i].Reset();
@@ -244,7 +281,7 @@ namespace FishNet.Connection
 
             /* A buffer is added during initialization, so one
              * will always be present. */
-            ByteBuffer ba = _buffers[_bufferIndex];
+            ByteBuffer ba = _writing;
             uint tick = _networkManager.TimeManager.LocalTick;
             /* FISHMMO EDIT: buffers only span several ticks when outgoing data is flushed less often than every tick. Only
              * then is the tick marked, so a send interval of 1 writes exactly what FishNet does. */
@@ -287,6 +324,7 @@ namespace FishNet.Connection
                     ba = _buffers[_bufferIndex];
                     ba.Reset();
                 }
+                _writing = ba;
             }
 
             /* FISHMMO EDIT: the exact fit, checked before the copy. An empty buffer was never checked: it holds MTU bytes less
@@ -308,6 +346,18 @@ namespace FishNet.Connection
         /// </summary>
         /// <returns></returns>
         internal PacketBundle GetSendLastBundle() => _sendLastBundle;
+
+        /// <summary>FISHMMO EDIT: has the layer work out every written buffer ahead of the send, the send-last ones too. May run on a worker.</summary>
+        internal void Prepare(IntermediateLayer layer)
+        {
+            int written = WrittenBuffers;
+            for (int i = 0; i < written && i < _buffers.Count; i++)
+            {
+                if (_buffers[i].HasData)
+                    _buffers[i].Prepare(layer);
+            }
+            _sendLastBundle?.Prepare(layer);
+        }
 
         /// <summary>
         /// Gets a buffer for the specified index. Returns true and outputs the buffer if it was successfully found.

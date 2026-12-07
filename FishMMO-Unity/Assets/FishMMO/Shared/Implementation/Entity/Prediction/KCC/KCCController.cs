@@ -794,7 +794,15 @@ namespace FishMMO.Shared
 			{
 				Motor.SetCapsuleDimensions(Motor.CapsuleQueryRadius, FullCapsuleHeight, CapsuleBaseOffset);
 			}
+			// A plain reference and a number: this runs inside the motor step, which may be on a worker thread.
+			if (PositionHistory is not null)
+			{
+				PositionHistory.ForgetBodyReach();
+			}
 		}
+
+		/// <summary>The server's position history of this body, told when the body changes size; null on a client. Set by the history as it starts.</summary>
+		[System.NonSerialized] internal CharacterPositionHistory PositionHistory;
 
 		/// <summary>
 		/// Forces a full-radius ground probe on the next motor update, so a character that has just

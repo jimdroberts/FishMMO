@@ -479,8 +479,6 @@ namespace FishNet.Object
              * headers being written, or sending reliably and unreliable headers being written.
              * Using an extra byte to write length is more preferred than always forcing reliable
              * until properly resolved. */
-            const Channel rpcChannel = Channel.Reliable;
-
             PooledWriter methodWriter = WriterPool.Retrieve();
             /* Tick does not need to be written because it will always
              * be the localTick of the server. For the clients, this will
@@ -489,11 +487,41 @@ namespace FishNet.Object
              * The exception is for the owner, which we send the last replicate
              * tick so the owner knows which to roll back to. */
             #if FISHNET_DELTA_PREDICTION
+            // FISHMMO EDIT: held to be encoded on a worker and sent with the others before the states go out.
+            if (!stateForwarding && ReconcileEncodeBatch.StartEvery > 0 && Writer.HasDeltaSerializers<T>())
+            {
+                Reconcile_HoldDelta(hash, methodWriter, in reconcileData);
+                return;
+            }
             Reconcile_WriteDelta(methodWriter, ref lastReconcileData, reconcileData);
             #else
             methodWriter.WriteReconcile<T>(reconcileData);
             lastReconcileData = reconcileData;
             #endif
+
+            Server_SendWrittenReconcile(hash, methodWriter, Owner, stateForwarding);
+            methodWriter.Store();
+        }
+
+        /// <summary>
+        /// FISHMMO EDIT: sends a reconcile encoded by <see cref="ReconcileEncodeBatch"/>. False when the object stopped, its
+        /// reconcile history was cleared or its owner left since it was made: nobody is left to read it.
+        /// </summary>
+        internal bool Server_SendHeldReconcile(uint hash, IHeldReconcile held, PooledWriter methodWriter, NetworkConnection owner, uint tick)
+        {
+            if (!ReferenceEquals(_reconcileDeltaWriter, held) || !IsSpawned || !owner.IsValid)
+                return false;
+            if (held.LastWasFull)
+                _lastFullReconcileWriteTick = tick;
+            Server_SendWrittenReconcile(hash, methodWriter, owner, stateForwarding: false);
+            return true;
+        }
+
+        /// <summary>FISHMMO EDIT: puts a written reconcile in the state of whoever reads it. Split from Server_SendReconcileRpc.</summary>
+        private void Server_SendWrittenReconcile(uint hash, PooledWriter methodWriter, NetworkConnection owner, bool stateForwarding)
+        {
+            // See Server_SendReconcileRpc: reliable so that the length is written.
+            const Channel rpcChannel = Channel.Reliable;
 
             PooledWriter writer;
             #if DEVELOPMENT
@@ -512,7 +540,7 @@ namespace FishNet.Object
             // If state forwarding is not enabled then only send to owner.
             if (!stateForwarding)
             {
-                Owner.WriteState(writer);
+                owner.WriteState(writer);
             }
             // State forwarding, send to all.
             else
@@ -536,8 +564,30 @@ namespace FishNet.Object
             }
             #endif
 
-            methodWriter.Store();
             writer.Store();
+        }
+
+        /// <summary>
+        /// FISHMMO EDIT: hands a reconcile for the owner alone to <see cref="ReconcileEncodeBatch"/>, with what
+        /// <see cref="Reconcile_WriteDelta"/> would give the writer.
+        /// </summary>
+        private void Reconcile_HoldDelta<T>(uint hash, PooledWriter methodWriter, in T reconcileData) where T : IReconcileData
+        {
+            if (_reconcileDeltaWriter is not ReconcileDeltaWriter<T> deltaWriter)
+            {
+                deltaWriter = new ReconcileDeltaWriter<T>();
+                _reconcileDeltaWriter = deltaWriter;
+            }
+            // A second reconcile in one tick is a delta against what came before it: that one is finished first.
+            if (deltaWriter.IsHeld)
+                ReconcileEncodeBatch.Complete();
+
+            TimeManager timeManager = _networkObjectCache.TimeManager;
+            uint tick = timeManager.LocalTick;
+            uint fullInterval = Math.Min((uint)timeManager.TickRate, MAXIMUM_FULL_RECONCILE_INTERVAL);
+            uint refreshInterval = (uint)timeManager.TickRate * 10u;
+            deltaWriter.Hold(methodWriter, in reconcileData, tick, UseReconcileAcknowledgements, fullInterval, refreshInterval, _networkObjectCache.NetworkManager);
+            ReconcileEncodeBatch.Add(this, deltaWriter, methodWriter, Owner, hash, tick);
         }
 
         /// <summary>

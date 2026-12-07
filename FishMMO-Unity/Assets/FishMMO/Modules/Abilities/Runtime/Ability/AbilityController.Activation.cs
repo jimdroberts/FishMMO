@@ -233,7 +233,7 @@ namespace FishMMO.Shared
 				// Without the !ContainsReplayed gate, every reconcile replay would re-invoke
 				// the trigger graph, double-firing achievements, sound, or DB writes wired
 				// into onAbilityActivateTriggers.
-				if (base.IsServerStarted && !state.ContainsReplayed())
+				if (base.IsServerStarted && !state.ContainsReplayed() && Trigger.WouldDispatch(onAbilityActivateTriggers))
 				{
 					AbilityEventData aed = new AbilityEventData(Character, currentAbilityID);
 					aed.Add(new TickEventData(Character, activationData.GetPredictionTick(), state));
@@ -1975,7 +1975,7 @@ namespace FishMMO.Shared
 			AddCooldown(validatedAbility, activationData.GetPredictionTick());
 
 			// Server-side ECA triggers fire once per real tick; the server never replays.
-			if (!state.ContainsReplayed() && base.IsServerStarted)
+			if (!state.ContainsReplayed() && base.IsServerStarted && Trigger.WouldDispatch(onAbilityCompleteTriggers))
 			{
 				AbilityEventData aed = new AbilityEventData(Character, validatedAbility.ID);
 				aed.Add(new TickEventData(Character, activationData.GetPredictionTick(), state));

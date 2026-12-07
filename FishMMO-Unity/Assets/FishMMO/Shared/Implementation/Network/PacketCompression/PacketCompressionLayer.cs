@@ -23,6 +23,23 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc/>
+		/// <remarks>Reading the table here makes it, on the main thread, before any worker asks for it.</remarks>
+		public override bool CanPrepareOutgoing => PacketCompression.ToClients != null;
+
+		/// <inheritdoc/>
+		/// <remarks>The table is only read, and everything else is the caller's: safe on several threads.</remarks>
+		public override int PrepareOutgoing(ArraySegment<byte> src, ref byte[] destination)
+		{
+			int needed = src.Count + PacketCompression.MaximumGrowth;
+			if (destination == null || destination.Length < needed)
+			{
+				// Room for any packet of the size games send, so a buffer is made once.
+				destination = new byte[Math.Max(needed, 1280)];
+			}
+			return PacketCompression.Compress(PacketCompression.ToClients, src.AsSpan(), destination);
+		}
+
+		/// <inheritdoc/>
 		public override ArraySegment<byte> HandleIncoming(ArraySegment<byte> src, bool fromServer)
 		{
 			HuffmanCode code = fromServer ? PacketCompression.ToClients : PacketCompression.ToServer;

@@ -857,6 +857,7 @@ namespace FishMMO.Shared
 						collider.enabled = solid;
 					}
 				}
+				ColliderSwitches.Note();
 			}
 			if (state.Obstacle != null)
 			{
@@ -1006,6 +1007,7 @@ namespace FishMMO.Shared
 			if (boat != null && boat.gameObject.activeSelf != shown)
 			{
 				boat.gameObject.SetActive(shown);
+				ColliderSwitches.Note();
 			}
 		}
 

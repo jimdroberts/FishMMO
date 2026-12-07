@@ -423,6 +423,7 @@ namespace FishMMO.Shared
 					objects[i].SetActive(enable);
 				}
 			}
+			ColliderSwitches.Note();
 		}
 
 		private void UpdateDayNightFading()

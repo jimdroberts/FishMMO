@@ -576,6 +576,13 @@ namespace FishMMO.Shared
 			{
 				return 0;
 			}
+			if (count == 1)
+			{
+				// Nothing to order: no rank is made, which for scenery reads its name (a new string each time).
+				results.Add(gathered[0]);
+				gathered.Clear();
+				return results.Count;
+			}
 
 			ranks.Clear();
 			for (int i = 0; i < count; ++i)

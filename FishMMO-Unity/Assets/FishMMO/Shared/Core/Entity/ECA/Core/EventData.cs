@@ -322,8 +322,12 @@ namespace FishMMO.Shared.Core
 			streamRoot = this;
 			independentStreams?.Clear();
 			ConditionFilter = null;
-			eventDataDictionary.Clear();
-			eventDataDictionary[GetType()] = this;
+			own = this;
+			if (payloadCount > 0)
+			{
+				Array.Clear(payloads, 0, payloadCount);
+				payloadCount = 0;
+			}
 		}
 
 		/// <summary>
@@ -332,9 +336,44 @@ namespace FishMMO.Shared.Core
 		public override string ToString() => GetType().Name;
 
 		/// <summary>
-		/// Dictionary storing event data sub-payloads by their type.
+		/// What is held under this event's own concrete type: the event itself, or the event of the same type last merged in.
 		/// </summary>
-		private readonly Dictionary<Type, EventData> eventDataDictionary = new Dictionary<Type, EventData>();
+		private EventData own;
+
+		/// <summary>
+		/// The other sub-payloads, one per concrete type, in the order they were first added. An array, searched from the
+		/// start: an event carries a handful at most and often none, and every one made used to cost a dictionary.
+		/// </summary>
+		private EventData[] payloads;
+		private int payloadCount;
+
+		/// <summary>Holds <paramref name="data"/> under its concrete type, in the place of what was held under it.</summary>
+		private void Store(EventData data)
+		{
+			Type type = data.GetType();
+			if (own.GetType() == type)
+			{
+				own = data;
+				return;
+			}
+			for (int i = 0; i < payloadCount; ++i)
+			{
+				if (payloads[i].GetType() == type)
+				{
+					payloads[i] = data;
+					return;
+				}
+			}
+			if (payloads == null)
+			{
+				payloads = new EventData[4];
+			}
+			else if (payloadCount == payloads.Length)
+			{
+				Array.Resize(ref payloads, payloadCount * 2);
+			}
+			payloads[payloadCount++] = data;
+		}
 
 		/// <summary>
 		/// Constructs a new EventData with no target, optionally seeded with extra payloads.
@@ -345,7 +384,7 @@ namespace FishMMO.Shared.Core
 		{
 			Initiator = initiator;
 			streamRoot = this;
-			eventDataDictionary[GetType()] = this;
+			own = this;
 			AddRange(initialData);
 		}
 
@@ -493,7 +532,7 @@ namespace FishMMO.Shared.Core
 			{
 				return;
 			}
-			eventDataDictionary[data.GetType()] = data;
+			Store(data);
 		}
 
 		/// <summary>
@@ -524,19 +563,19 @@ namespace FishMMO.Shared.Core
 				return;
 			}
 
-			foreach (var kv in source.eventDataDictionary)
+			// Not the source's own entry while that is the source itself: it is registered last, below.
+			if (source.own != source)
 			{
-				// Skip the source's self-registration; only copy foreign payloads.
-				if (kv.Value == source)
-				{
-					continue;
-				}
-				eventDataDictionary[kv.Key] = kv.Value;
+				Store(source.own);
+			}
+			for (int i = 0; i < source.payloadCount; ++i)
+			{
+				Store(source.payloads[i]);
 			}
 
 			// Source itself is the carrier of its own concrete type — register it so
 			// downstream code can TryGet<SourceConcreteType> and find it.
-			eventDataDictionary[source.GetType()] = source;
+			Store(source);
 		}
 
 		/// <summary>
@@ -552,26 +591,26 @@ namespace FishMMO.Shared.Core
 		/// <returns>True if found; otherwise, false.</returns>
 		public bool TryGet<T>(out T data) where T : EventData
 		{
-			// Fast path: exact concrete type registered under typeof(T).
-			if (eventDataDictionary.TryGetValue(typeof(T), out EventData foundData) && foundData is T exact)
+			// The payload of exactly this type wins; else the first one assignable to it, so requests for a
+			// base type still match subclass payloads held under their concrete type.
+			data = own as T;
+			if (data != null && data.GetType() == typeof(T))
 			{
-				data = exact;
 				return true;
 			}
-
-			// Fallback: scan for the first payload assignable to T so requests for a base
-			// type still match subclass payloads keyed by their concrete type.
-			foreach (EventData candidate in eventDataDictionary.Values)
+			for (int i = 0; i < payloadCount; ++i)
 			{
-				if (candidate is T match)
+				if (payloads[i] is T match)
 				{
-					data = match;
-					return true;
+					if (match.GetType() == typeof(T))
+					{
+						data = match;
+						return true;
+					}
+					data ??= match;
 				}
 			}
-
-			data = default(T);
-			return false;
+			return data != null;
 		}
 
 		/// <summary>
@@ -582,13 +621,13 @@ namespace FishMMO.Shared.Core
 		/// <returns>True if found; otherwise, false.</returns>
 		public bool Contains<T>() where T : EventData
 		{
-			if (eventDataDictionary.ContainsKey(typeof(T)))
+			if (own is T)
 			{
 				return true;
 			}
-			foreach (EventData candidate in eventDataDictionary.Values)
+			for (int i = 0; i < payloadCount; ++i)
 			{
-				if (candidate is T)
+				if (payloads[i] is T)
 				{
 					return true;
 				}

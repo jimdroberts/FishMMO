@@ -37,6 +37,21 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static Dictionary<long, ICharacter> ClientCharacters = new Dictionary<long, ICharacter>(FishMMO.Core.KeyComparers.Long);
 #endif
+		private CharacterPredictionController predictionController;
+
+		/// <summary>The controller that runs this character's predicted ticks, or null while it has none. Looked for until it is found, then kept.</summary>
+		internal CharacterPredictionController PredictionController
+		{
+			get
+			{
+				if (predictionController is null && TryGetComponent(out CharacterPredictionController found))
+				{
+					predictionController = found;
+				}
+				return predictionController;
+			}
+		}
+
 		/// <summary>
 		/// Dictionary mapping behaviour interface types to their implementations for this character.
 		/// </summary>

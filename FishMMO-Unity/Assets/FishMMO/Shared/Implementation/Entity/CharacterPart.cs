@@ -301,7 +301,7 @@ namespace FishMMO.Shared
 				part.WritePayload(conn, writer);
 				writer.InsertUInt32Unpacked((uint)(writer.Position - start), start - 4);
 			}
-			parts.Clear();
+			Release(parts);
 		}
 
 		/// <summary>Reads what <see cref="WritePayload"/> wrote; a block for a part this peer does not have is skipped.</summary>
@@ -350,7 +350,7 @@ namespace FishMMO.Shared
 					reader.Position = end;
 				}
 			}
-			parts.Clear();
+			Release(parts);
 		}
 
 		/// <summary>
@@ -376,13 +376,23 @@ namespace FishMMO.Shared
 					Log.Error("CharacterParts", $"{part.GetType().Name} threw during a lifecycle call.", ex);
 				}
 			}
-			parts.Clear();
+			Release(parts);
 		}
 
 		private static List<CharacterPart> Scratch()
 		{
 			// Lifecycle calls can nest (a part spawning something); each level gets its own list.
-			return new List<CharacterPart>(4);
+			return scratchLists.Count > 0 ? scratchLists.Pop() : new List<CharacterPart>(16);
+		}
+
+		/// <summary>Lists handed back by <see cref="Release"/>, as many as calls have nested. Main thread only, as every caller is.</summary>
+		private static readonly Stack<List<CharacterPart>> scratchLists = new Stack<List<CharacterPart>>();
+
+		/// <summary>Hands back a list from <see cref="Scratch"/>. One a throwing part kept is simply collected.</summary>
+		private static void Release(List<CharacterPart> parts)
+		{
+			parts.Clear();
+			scratchLists.Push(parts);
 		}
 
 		private static List<Declaration> Declarations()

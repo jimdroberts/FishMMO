@@ -267,7 +267,7 @@ namespace FishMMO.UnitTests
 		{
 			Assert.IsFalse(FishNet.Object.Prediction.ReconcileOwnWrite<CharacterReconcileData>.Active, "not set outside a write");
 			string deltas = System.IO.File.ReadAllText("Assets/Plugins/FishNet/Runtime/Object/Prediction/ReconcileDeltas.cs");
-			int begin = deltas.IndexOf("ReconcileOwnWrite<T>.Begin(value);", StringComparison.Ordinal);
+			int begin = deltas.IndexOf("ReconcileOwnWrite<T>.Begin(this);", StringComparison.Ordinal);
 			int decode = deltas.IndexOf("decoded = reader.ReadDeltaReconcileBody(baselineValue, isFull);", StringComparison.Ordinal);
 			int end = deltas.IndexOf("ReconcileOwnWrite<T>.End();", StringComparison.Ordinal);
 			Assert.IsTrue(begin > 0 && decode > begin && end > decode, "begin, decode, end (in a finally)");

@@ -154,6 +154,9 @@ namespace FishMMO.Shared
 			/// <summary>Characters in the grid.</summary>
 			public int Count { get; private set; }
 
+			/// <summary>How many of them are players.</summary>
+			public int PlayerCount { get; private set; }
+
 			/// <summary>The recorded character at <paramref name="index"/>.</summary>
 			public CharacterPositionHistory HistoryAt(int index) => histories[index];
 
@@ -168,6 +171,7 @@ namespace FishMMO.Shared
 				}
 				System.Array.Clear(histories, 0, Count);
 				Count = 0;
+				PlayerCount = 0;
 				indexed = false;
 				reachesKnown = false;
 			}
@@ -278,6 +282,7 @@ namespace FishMMO.Shared
 				positions[index] = position;
 				histories[index] = history;
 				players[index] = player;
+				PlayerCount += player ? 1 : 0;
 				indexed = false;
 				reachesKnown = false;
 			}
@@ -483,6 +488,7 @@ namespace FishMMO.Shared
 					recorder = new Recorder { timeManager = timeManager };
 					byTimeManager[timeManager] = recorder;
 					timeManager.OnPostTick += recorder.PostTick;
+					ObserverStreamingRegistry.SetCompanion(timeManager, recorder.RecordOnce);
 					// The pass's hit poses step on the workers into the next tick's start, and are finished before it runs.
 					timeManager.OnPreTick += HitPoseBatch.Complete;
 				}
@@ -542,8 +548,36 @@ namespace FishMMO.Shared
 				history.RecorderRecordedIndex = -1;
 			}
 
+			/// <summary>
+			/// The recorder's turn in the post tick. When the visibility ranking still has its own turn to come, the pass is left
+			/// to run beside it, while the workers rank (<see cref="ObserverStreamingRegistry.SetCompanion"/>); the ranking's turn
+			/// always runs it. Nothing between the two turns reads what the pass records.
+			/// </summary>
 			private void PostTick()
 			{
+				if (!ObserverStreamingRegistry.RunsCompanionLater(timeManager))
+				{
+					RecordOnce();
+				}
+			}
+
+			private uint recordedOn;
+			private bool hasRecorded;
+
+			/// <summary>Records this tick, unless it has been recorded already.</summary>
+			private void RecordOnce()
+			{
+				if (timeManager is null)
+				{
+					return;
+				}
+				uint tick = timeManager.LocalTick;
+				if (hasRecorded && recordedOn == tick)
+				{
+					return;
+				}
+				hasRecorded = true;
+				recordedOn = tick;
 				// Timed as the lag-compensation spot of the tick (TickPhaseClock; inert while it is off).
 				FishNet.Managing.Timing.TickPhaseClock.Stamp recordStart = FishNet.Managing.Timing.TickPhaseClock.Now();
 				try
@@ -702,6 +736,13 @@ namespace FishMMO.Shared
 			}
 			Vector3 grow = new Vector3(margin, margin, margin);
 			return grid.Any(bounds.min - grow, bounds.max + grow, true, default, 0f);
+		}
+
+		/// <summary>True when a player was recorded in <paramref name="scene"/> at all at the last recording pass.</summary>
+		public static bool AnyPlayerIn(Scene scene)
+		{
+			RecordedGrid grid = GridOf(scene);
+			return grid != null && grid.PlayerCount > 0;
 		}
 
 		/// <summary>Clears the registry. For test teardown.</summary>

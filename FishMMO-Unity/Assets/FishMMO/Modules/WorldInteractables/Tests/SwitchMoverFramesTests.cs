@@ -95,6 +95,60 @@ namespace FishMMO.UnitTests
 			Assert.IsFalse(IsAwake(door));
 		}
 
+		private const double Delta = 1.0 / 30.0;
+
+		/// <summary>One tick's poses: on a server, which only goes forward, or on a client, which may replay.</summary>
+		private static void Tick(uint tick, bool server) =>
+			typeof(TickPoser).GetMethod("PoseAll", Hidden, null, new[] { typeof(uint), typeof(double), typeof(bool) }, null)
+				.Invoke(null, new object[] { tick, Delta, server });
+
+		private static bool IsPosed(SwitchTargetMover mover) =>
+			((List<ITickPosed>)typeof(TickPoser).GetField("all", Hidden).GetValue(null)).Contains(mover);
+
+		/// <summary>A server stops posing a door that rests, and poses it again from the tick after anything changes it.</summary>
+		[Test]
+		public void AServer_PosesADoorOnlyWhileItsStateIsChanging()
+		{
+			SwitchTargetMover door = Door();
+			Assert.IsTrue(IsPosed(door));
+			Tick(10u, true);
+			Assert.IsFalse(IsPosed(door), "shut since before anyone watched");
+
+			door.SetState(true, 20u, 0f, 0u);
+			Assert.IsTrue(IsPosed(door), "opened");
+			Tick(19u, true);
+			Assert.IsTrue(IsPosed(door), "the change is still ahead of this tick");
+			Tick(20u, true);
+			Assert.IsFalse(IsPosed(door), "open and at rest: an open door blocks nothing");
+
+			door.SetState(false, 30u, 1f, 0u);
+			Tick(30u, true);
+			Assert.IsTrue(IsPosed(door), "shut, but not yet found clear");
+			door.SetState(false, 30u, 1f, 33u);
+			Tick(32u, true);
+			Assert.IsTrue(IsPosed(door), "solid only from the next tick");
+			Tick(33u, true);
+			Assert.IsFalse(IsPosed(door));
+
+			door.SnapTo(true);
+			Assert.IsTrue(IsPosed(door), "snapped");
+		}
+
+		/// <summary>A client replays earlier ticks, so it keeps every door; and a process that was a server takes its resting ones back.</summary>
+		[Test]
+		public void AClient_PosesEveryDoorEveryTick()
+		{
+			SwitchTargetMover door = Door();
+			Tick(10u, false);
+			Tick(11u, false);
+			Assert.IsTrue(IsPosed(door));
+
+			Tick(12u, true);
+			Assert.IsFalse(IsPosed(door));
+			Tick(13u, false);
+			Assert.IsTrue(IsPosed(door));
+		}
+
 		[Test]
 		public void AReplayOfEarlierTicks_WakesASleepingDoor_AndTheNextFramePutsItBack()
 		{

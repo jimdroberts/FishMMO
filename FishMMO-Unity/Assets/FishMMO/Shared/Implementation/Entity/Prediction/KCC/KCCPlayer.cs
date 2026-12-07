@@ -16,7 +16,7 @@ namespace FishMMO.Shared
 	/// so that <see cref="CharacterPredictionController"/> drives replication and reconciliation
 	/// through a single unified pipeline.
 	/// </summary>
-	public class KCCPlayer : NetworkBehaviour, IPredictableController, IDeferredMotorStep, IMotorPoseSource
+	public class KCCPlayer : NetworkBehaviour, IPredictableController, IDeferredMotorStep, IMotorPoseSource, IResourceDepletionWatcher
 	{
 		/// <summary>
 		/// The character controller for movement and state logic.
@@ -1245,12 +1245,18 @@ namespace FishMMO.Shared
 		/// attacked. Same rule as <c>CharacterAttributeController.IsHealthDepleted</c>.
 		/// </para>
 		/// </remarks>
-		private static bool IsHealthDepleted(IPlayerCharacter character, ref IPlayerCharacter source, ref ICharacterDamageController damageController,
+		private bool IsHealthDepleted(IPlayerCharacter character, ref IPlayerCharacter source, ref ICharacterDamageController damageController,
 			ref CharacterResourceAttribute health)
 		{
+			// The health attribute tells this of every change: reading it every tick was three objects away, none of them at hand.
+			if (healthWatched && ReferenceEquals(source, character))
+			{
+				return healthDepleted;
+			}
 			// The damage controller is looked up once per character, not every tick (TryGet is a type search).
 			if (!ReferenceEquals(source, character))
 			{
+				StopWatchingHealth();
 				source = character;
 				damageController = character.TryGet(out ICharacterDamageController found) ? found : null;
 				health = null;
@@ -1262,7 +1268,21 @@ namespace FishMMO.Shared
 			{
 				health = damageController.ResourceInstance;
 			}
+			healthWatched = health != null && health.Watch(this);
 			return health != null && health.CurrentValue <= 0.0f;
+		}
+
+		/// <summary>True while <see cref="depletionHealth"/> tells this whether it is out (<see cref="healthDepleted"/>).</summary>
+		private bool healthWatched;
+		private bool healthDepleted;
+
+		/// <inheritdoc/>
+		void IResourceDepletionWatcher.NoteResourceDepleted(bool depleted) => healthDepleted = depleted;
+
+		private void StopWatchingHealth()
+		{
+			depletionHealth?.Unwatch(this);
+			healthWatched = false;
 		}
 
 		/// <summary>The character <see cref="depletionDamage"/> was looked up for, its damage controller (or null), and its health (or null).</summary>

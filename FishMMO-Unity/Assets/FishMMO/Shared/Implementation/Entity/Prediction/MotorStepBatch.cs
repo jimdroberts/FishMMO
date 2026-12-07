@@ -97,6 +97,18 @@ namespace FishMMO.Shared
 		public static int JobBatchSize = 4;
 
 		/// <summary>
+		/// Above 0, the workers are given the motors this many at a time as they are prepared, instead of all together once the
+		/// last one is. Preparing the first motor of a scene copy brings that copy's collision world up to date, so with many
+		/// copies the workers stood idle through every copy's turn while the first copy's motors were ready to step.
+		/// </summary>
+		/// <remarks>
+		/// For a server only, where a copy's world is brought up to date once a tick, by its first motor, and belongs to that copy
+		/// alone: preparing one copy's motors then changes nothing another copy's steps read. A client streams its world in as
+		/// its motors are prepared, so there every motor is prepared before any steps (0).
+		/// </remarks>
+		public static int StartEvery;
+
+		/// <summary>
 		/// True to write the stepped players' poses to their transforms in one transform job right after the batch
 		/// (<see cref="MotorPoseWriter"/>), instead of one engine call per player as each finishes. Off unless the server
 		/// turns it on, before its players spawn (a player takes a writer slot when it starts on the server).
@@ -217,7 +229,8 @@ namespace FishMMO.Shared
 			{
 				Array.Resize(ref parallel, steps.Length);
 			}
-			int jobs = 0;
+			int jobs = 0, started = 0, main = 0;
+			int every = StartEvery;
 			for (int i = 0; i < count; ++i)
 			{
 				IDeferredMotorStep step = steps[i];
@@ -237,6 +250,20 @@ namespace FishMMO.Shared
 				if (threadSafe)
 				{
 					parallel[jobs++] = step;
+					if (every > 0 && jobs - started >= every)
+					{
+						Start(ref started, jobs);
+						JobHandle.ScheduleBatchedJobs();
+					}
+				}
+				else if (started > 0)
+				{
+					// Workers are stepping: it waits its turn on the main thread until they are done.
+					if (mainThread.Length <= main)
+					{
+						Array.Resize(ref mainThread, Math.Max(16, mainThread.Length * 2));
+					}
+					mainThread[main++] = step;
 				}
 				else
 				{
@@ -246,7 +273,10 @@ namespace FishMMO.Shared
 			}
 			if (jobs > 0)
 			{
-				JobHandle handle = new StepJob().Schedule(jobs, Math.Max(1, JobBatchSize));
+				if (jobs > started)
+				{
+					Start(ref started, jobs);
+				}
 				Action whileStepping = WhileStepping;
 				if (whileStepping != null)
 				{
@@ -261,21 +291,51 @@ namespace FishMMO.Shared
 						UnityEngine.Debug.LogException(ex);
 					}
 				}
-				handle.Complete();
+				for (int i = 0; i < handleCount; ++i)
+				{
+					handles[i].Complete();
+					handles[i] = default;
+				}
+				handleCount = 0;
 				ParallelSteps += jobs;
 			}
+			for (int i = 0; i < main; ++i)
+			{
+				StepOne(mainThread[i]);
+				MainSteps++;
+			}
+			Array.Clear(mainThread, 0, main);
 			Array.Clear(parallel, 0, jobs);
+		}
+
+		/// <summary>The jobs of the pass under way, and the steps that wait for the main thread while they run.</summary>
+		private static JobHandle[] handles = new JobHandle[16];
+		private static int handleCount;
+		private static IDeferredMotorStep[] mainThread = Array.Empty<IDeferredMotorStep>();
+
+		/// <summary>Gives the prepared motors from <paramref name="started"/> up to <paramref name="end"/> to the workers.</summary>
+		private static void Start(ref int started, int end)
+		{
+			if (handleCount == handles.Length)
+			{
+				Array.Resize(ref handles, handles.Length * 2);
+			}
+			handles[handleCount++] = new StepJob { First = started }.Schedule(end - started, Math.Max(1, JobBatchSize));
+			started = end;
 		}
 
 		/// <summary>Steps one motor of the parallel pass, marked as off the main thread (even when the main thread runs it while it waits).</summary>
 		private struct StepJob : IJobParallelFor
 		{
+			/// <summary>Where this job's motors begin among the pass's.</summary>
+			public int First;
+
 			public void Execute(int index)
 			{
 				OffMain = true;
 				try
 				{
-					StepOne(parallel[index]);
+					StepOne(parallel[First + index]);
 				}
 				finally
 				{

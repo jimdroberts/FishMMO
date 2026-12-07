@@ -620,6 +620,9 @@ namespace FishMMO.Shared
 				timeManager = networkObject.TimeManager;
 				timeManager.OnPostTick += OnPostTick;
 				nextPassTick = timeManager.LocalTick;
+				// Subscribed in the middle of a post tick, its first turn is the next one: nothing is left to it on this one.
+				postTickRan = true;
+				postTickRanOn = nextPassTick;
 			}
 			return entry;
 		}
@@ -942,7 +945,92 @@ namespace FishMMO.Shared
 			batchClientIds.Clear();
 		}
 
+		/// <summary>The TimeManager whose post tick <see cref="companion"/> belongs to.</summary>
+		private static FishNet.Managing.Timing.TimeManager companionTimeManager;
+		private static System.Action companion;
+		/// <summary>The tick <see cref="OnPostTick"/> last ran on, and whether it has run at all.</summary>
+		private static uint postTickRanOn;
+		private static bool postTickRan;
+		/// <summary>What the companion took inside this post tick, taken off the pass's own time.</summary>
+		private static long companionWall, companionCpu;
+
+		/// <summary>Post ticks whose companion ran while the workers ranked.</summary>
+		public static long CompanionOverlaps;
+
+		/// <summary>
+		/// Main-thread work of the same post tick that runs while the job workers rank viewers, instead of before or after them:
+		/// the lag-compensation recording pass. It must do its work at most once a tick however often it is called, and
+		/// neither read what a ranking writes (pairs, intervals) nor write what one reads (the entries' cached state, observers,
+		/// combat state). While it is not called, its own post-tick turn does the work (<see cref="RunsCompanionLater"/>).
+		/// </summary>
+		internal static void SetCompanion(FishNet.Managing.Timing.TimeManager owner, System.Action work)
+		{
+			companionTimeManager = owner;
+			companion = work;
+		}
+
+		/// <summary>
+		/// True when this tick's <see cref="OnPostTick"/> has yet to run on <paramref name="owner"/> and will rank: the companion,
+		/// whose turn came first, leaves its work to be called from there. <see cref="OnPostTick"/> always calls it.
+		/// </summary>
+		internal static bool RunsCompanionLater(FishNet.Managing.Timing.TimeManager owner)
+		{
+			if (timeManager is null || !ReferenceEquals(owner, timeManager) || !ReferenceEquals(owner, companionTimeManager) || companion == null)
+			{
+				return false;
+			}
+			uint tick = owner.LocalTick;
+			return !(postTickRan && postTickRanOn == tick) && (passOpen || (int)(tick - nextPassTick) >= 0);
+		}
+
+		/// <summary>Does the companion's work for this tick, if it is still to do, and notes the time it took.</summary>
+		private static void RunCompanion()
+		{
+			if (companion == null)
+			{
+				return;
+			}
+			FishNet.Managing.Timing.TickPhaseClock.Stamp start = FishNet.Managing.Timing.TickPhaseClock.Now();
+			try
+			{
+				companion();
+			}
+			catch (System.Exception e)
+			{
+				Log.Error(LogTag, $"The work run beside the ranking threw: {e}");
+			}
+			FishNet.Managing.Timing.TickPhaseClock.Stamp end = FishNet.Managing.Timing.TickPhaseClock.Now();
+			if (start.Wall != 0 && end.Wall != 0)
+			{
+				companionWall += end.Wall - start.Wall;
+				companionCpu += end.Cpu - start.Cpu;
+			}
+		}
+
 		private static void OnPostTick()
+		{
+			FishNet.Managing.Timing.TimeManager owner = timeManager;
+			companionWall = companionCpu = 0;
+			if (owner is not null)
+			{
+				postTickRan = true;
+				postTickRanOn = owner.LocalTick;
+			}
+			try
+			{
+				PostTick();
+			}
+			finally
+			{
+				// Left to this turn and not called while ranking (too few viewers, or the registry emptied since).
+				if (owner is null || ReferenceEquals(owner, companionTimeManager))
+				{
+					RunCompanion();
+				}
+			}
+		}
+
+		private static void PostTick()
 		{
 			if (timeManager == null)
 			{
@@ -994,6 +1082,12 @@ namespace FishMMO.Shared
 		/// <summary>One tick's share of the visibility work: counted in the tick phases and as the longest step.</summary>
 		private static void NoteStepTime(long started, FishNet.Managing.Timing.TickPhaseClock.Stamp spotStart)
 		{
+			// The companion's work inside it is its own spot.
+			if (spotStart.Wall != 0)
+			{
+				spotStart = new FishNet.Managing.Timing.TickPhaseClock.Stamp(spotStart.Wall + companionWall, spotStart.Cpu != 0 ? spotStart.Cpu + companionCpu : 0);
+				started += companionWall;
+			}
 			FishNet.Managing.Timing.TickPhaseClock.AddSpot(FishNet.Managing.Timing.TickPhaseClock.Spot.ObserverPass, spotStart);
 			double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000d / System.Diagnostics.Stopwatch.Frequency;
 			if (milliseconds > LongestPassMilliseconds)
@@ -1512,7 +1606,14 @@ namespace FishMMO.Shared
 				batchCount >= System.Math.Max(1, ObserverStreamingPolicy.ParallelRankingMinimumViewers) &&
 				Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount > 0)
 			{
-				new RankJob().Schedule(batchCount, System.Math.Max(1, ObserverStreamingPolicy.ParallelRankingBatchSize)).Complete();
+				JobHandle ranking = new RankJob().Schedule(batchCount, System.Math.Max(1, ObserverStreamingPolicy.ParallelRankingBatchSize));
+				if (companion != null && ReferenceEquals(timeManager, companionTimeManager) && postTickRan && timeManager is not null && postTickRanOn == timeManager.LocalTick)
+				{
+					JobHandle.ScheduleBatchedJobs();
+					RunCompanion();
+					CompanionOverlaps++;
+				}
+				ranking.Complete();
 				ParallelRankedViewers += batchCount;
 			}
 			else

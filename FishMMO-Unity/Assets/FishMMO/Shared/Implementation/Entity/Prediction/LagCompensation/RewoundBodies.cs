@@ -186,7 +186,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private static void PlaceCaster(Scene liveScene, float radius, Vector3 rayDirection, float rayLength)
 		{
-			if (queryExclude == null || !queryExclude.TryGetComponent(out CharacterPositionHistory history))
+			if (queryExclude == null || !TryGetHistory(queryExclude, out CharacterPositionHistory history))
 			{
 				return;
 			}
@@ -212,6 +212,30 @@ namespace FishMMO.Shared
 				Place(placed.Count, capsule, position, rotation);
 				placed.Add(history);
 			}
+		}
+
+		/// <summary>The history on each caster's object once found: a component search per query, and it stays where it is.</summary>
+		private static readonly System.Collections.Generic.Dictionary<Transform, CharacterPositionHistory> casterHistories =
+			new System.Collections.Generic.Dictionary<Transform, CharacterPositionHistory>(FishMMO.Core.KeyComparers.For<Transform>());
+		private const int CasterHistoryLimit = 8192;
+
+		private static bool TryGetHistory(Transform caster, out CharacterPositionHistory history)
+		{
+			if (casterHistories.TryGetValue(caster, out history) && history != null)
+			{
+				return true;
+			}
+			if (!caster.TryGetComponent(out history))
+			{
+				return false;
+			}
+			// Cleared whole when it grows large, which also drops the casters that are gone.
+			if (casterHistories.Count >= CasterHistoryLimit)
+			{
+				casterHistories.Clear();
+			}
+			casterHistories[caster] = history;
+			return true;
 		}
 
 		private static RaycastHit[] rayBuffer = new RaycastHit[32];
@@ -536,8 +560,8 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			Transform body = history.transform;
-			return body != queryExclude && (body.position - queryCenter).sqrMagnitude <= queryReach * queryReach &&
+			Transform body = history.Body;
+			return !ReferenceEquals(body, queryExclude) && (body.position - queryCenter).sqrMagnitude <= queryReach * queryReach &&
 				history.TryResolve(queryTarget, out snapshot);
 		}
 

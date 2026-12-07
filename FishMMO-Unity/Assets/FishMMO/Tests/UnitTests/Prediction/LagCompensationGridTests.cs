@@ -78,6 +78,19 @@ namespace FishMMO.UnitTests
 			Assert.IsFalse(outOfReach, "...and not within 59 m.");
 		}
 
+		/// <summary>"Any player in this scene at all" counts players alone, and starts from nothing each pass.</summary>
+		[Test]
+		public void AnyPlayerIn_CountsPlayersOfTheLastPass()
+		{
+			Assert.IsFalse(LagCompensationRegistry.AnyPlayerIn(scene), "nobody recorded");
+			LagCompensationRegistry.NoteRecorded(npc, scene.handle, Vector3.zero);
+			Assert.IsFalse(LagCompensationRegistry.AnyPlayerIn(scene), "an NPC is not a player");
+			LagCompensationRegistry.NoteRecorded(player, scene.handle, new Vector3(9000f, 0f, 0f));
+			Assert.IsTrue(LagCompensationRegistry.AnyPlayerIn(scene), "wherever it stands");
+			LagCompensationRegistry.BeginRecordingPass();
+			Assert.IsFalse(LagCompensationRegistry.AnyPlayerIn(scene), "each pass starts from nothing");
+		}
+
 		[Test]
 		public void AnyWithin_FindsNeighboursAcrossCellBorders()
 		{

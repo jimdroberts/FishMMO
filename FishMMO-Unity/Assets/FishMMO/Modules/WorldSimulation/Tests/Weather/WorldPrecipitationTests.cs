@@ -169,6 +169,66 @@ namespace FishMMO.UnitTests.Weather
 			LogAssert.IsFalse(IsClear(sample.Frame), "and the same timeline makes weather there");
 		}
 
+		/// <summary>
+		/// The server keeps each moment's sky (WeatherField.KeepSkies): the hour, the daylight, the season and the aurora it
+		/// answers with are the ones worked out afresh, for moments, places and bodies asked in any order.
+		/// </summary>
+		[Test]
+		public void AKeptSky_IsTheOneWorkedOutAfresh()
+		{
+			string[] found = UnityEditor.AssetDatabase.FindAssets("t:SolarSystemProfile");
+			Assume.That(found.Length, Is.GreaterThan(0), "a solar system asset");
+			SolarSystemProfile system = UnityEditor.AssetDatabase.LoadAssetAtPath<SolarSystemProfile>(UnityEditor.AssetDatabase.GUIDToAssetPath(found[0]));
+			List<WorldBody> bodies = new List<WorldBody>();
+			foreach (CelestialBody body in system.Bodies)
+			{
+				if (body is WorldBody world && bodies.Count < 4)
+				{
+					bodies.Add(world);
+				}
+			}
+			Assume.That(bodies.Count, Is.GreaterThan(0), "a world in it");
+
+			const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+			System.Reflection.MethodInfo skyAt = typeof(WeatherField).GetMethod("SkyAt", hidden);
+			System.Reflection.MethodInfo auroraOver = typeof(WeatherField).GetMethod("AuroraOver", hidden);
+			System.Type stateType = auroraOver.GetParameters()[1].ParameterType.GetElementType();
+			string Ask(WorldBody body, WeatherTimeline timeline, double seconds)
+			{
+				object sky = skyAt.Invoke(null, new object[] { system, body, timeline, seconds });
+				object Field(string name) => sky.GetType().GetField(name).GetValue(sky);
+				object state = System.Activator.CreateInstance(stateType);
+				stateType.GetField("System").SetValue(state, system);
+				stateType.GetField("Body").SetValue(state, body);
+				stateType.GetField("Hours").SetValue(state, seconds / 3600.0);
+				stateType.GetField("Season01").SetValue(state, Field("Season01"));
+				float aurora = (float)auroraOver.Invoke(null, new[] { timeline, state, (object)seconds });
+				return $"{Field("LocalTime01"):R} {Field("DaylightShare"):R} {Field("Season01"):R} {aurora:R}";
+			}
+			try
+			{
+				var random = new System.Random(4);
+				var different = new HashSet<string>();
+				for (int i = 0; i < 400; i++)
+				{
+					WorldBody body = bodies[random.Next(bodies.Count)];
+					var timeline = new WeatherTimeline { LatitudeDegrees = random.Next(3) * 30f + 5f, LongitudeDegrees = random.Next(2) * 100f };
+					double seconds = random.Next(4) * 40000.0 + i / 40 * 1000.0;
+					WeatherField.KeepSkies = false;
+					string fresh = Ask(body, timeline, seconds);
+					WeatherField.KeepSkies = true;
+					LogAssert.AreEqual(fresh, Ask(body, timeline, seconds), $"asked the first time, {i}");
+					LogAssert.AreEqual(fresh, Ask(body, timeline, seconds), $"asked again, {i}");
+					different.Add(fresh);
+				}
+				LogAssert.IsTrue(different.Count > 20, "the moments differ");
+			}
+			finally
+			{
+				WeatherField.KeepSkies = false;
+			}
+		}
+
 		[Test]
 		public void NoStormFormsWithoutAirOrGravity()
 		{

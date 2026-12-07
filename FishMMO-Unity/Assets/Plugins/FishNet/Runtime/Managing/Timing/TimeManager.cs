@@ -69,6 +69,17 @@ namespace FishNet.Managing.Timing
         /// </summary>
         public event Action OnTick;
         /// <summary>
+        /// FISHMMO EDIT: called straight after every OnTick subscriber has run, before physics. For things made by what runs in
+        /// OnTick (projectiles) that are stepped from one list: one subscription, always after the characters, in place of one
+        /// each at the end of OnTick's, whose every add and remove copied the whole subscriber list.
+        /// </summary>
+        public event Action OnLateTick;
+        /// <summary>
+        /// FISHMMO EDIT: true while OnTick's subscribers run. A handler added then is first called on the next tick; a list run
+        /// from OnLateTick uses this to keep to that.
+        /// </summary>
+        public bool IsInvokingOnTick { get; private set; }
+        /// <summary>
         /// When using TimeManager for physics timing, this is called immediately before physics simulation will occur for the tick.
         /// While using Unity for physics timing, this is called during FixedUpdate.
         /// This may be useful if you wish to run physics differently for stacked scenes.
@@ -759,7 +770,11 @@ namespace FishNet.Managing.Timing
                     TickPhaseClock.AddPhase(TickPhaseClock.Phase.Reconcile, phaseStart);
 
                     phaseStart = TickPhaseClock.Now();
+                    IsInvokingOnTick = true; // FISHMMO EDIT (see OnLateTick).
                     try { using (_pm_OnTick.Auto()) OnTick?.Invoke(); }
+                    catch (Exception ex) { ReportPhaseException(TickPhaseClock.Phase.Tick, ex); }
+                    finally { IsInvokingOnTick = false; }
+                    try { OnLateTick?.Invoke(); }
                     catch (Exception ex) { ReportPhaseException(TickPhaseClock.Phase.Tick, ex); }
                     TickPhaseClock.AddPhase(TickPhaseClock.Phase.Tick, phaseStart);
 
@@ -785,6 +800,12 @@ namespace FishNet.Managing.Timing
                     TickPhaseClock.AddPhase(TickPhaseClock.Phase.PostTick, phaseStart);
                     // After post tick send states.
                     phaseStart = TickPhaseClock.Now();
+                    // FISHMMO EDIT: the workers hand this tick's movement frames out while the states are written (flushed in TryIterateData).
+                    if (isServer)
+                    {
+                        try { FishNet.Component.Transforming.NetworkTransformFrames.BeginFanOut(NetworkManager.ServerManager.Clients); }
+                        catch (Exception ex) { ReportPhaseException(TickPhaseClock.Phase.SendStates, ex); }
+                    }
                     try { NetworkManager.PredictionManager.SendStateUpdate(); }
                     catch (Exception ex) { ReportPhaseException(TickPhaseClock.Phase.SendStates, ex); }
                     TickPhaseClock.AddPhase(TickPhaseClock.Phase.SendStates, phaseStart);

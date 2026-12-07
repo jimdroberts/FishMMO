@@ -620,6 +620,59 @@ namespace FishNet.Managing.Transporting
             return serverDue && !HoldReliableToConnectionInterval && connection.HasReliableDataToSend;
         }
 
+        /// <summary>
+        /// The fewest connections with data for which the server has its intermediate layer work out their packets on the job
+        /// workers before sending them; 0 never does. Which packets are sent, their bytes and their order are the same.
+        /// </summary>
+        public static int PrepareOutgoingMinimum;
+
+        /// <summary>Flushes whose packets were worked out on the workers.</summary>
+        public static long OutgoingPrepared { get; private set; }
+
+        /// <summary>The manager and the layer a <see cref="PrepareOutgoingJob"/> works for while it runs.</summary>
+        private static TransportManager _preparing;
+        private static IntermediateLayer _preparingLayer;
+
+        /// <summary>Works out one connection's packets: the connections, and the rule for which are due, are those of the send.</summary>
+        private struct PrepareOutgoingJob : Unity.Jobs.IJobParallelFor
+        {
+            public bool PerConnection;
+            public uint LocalTick;
+
+            public void Execute(int index)
+            {
+                NetworkConnection conn = _preparing._dirtyToClients[index];
+                if (conn is null || !conn.IsValid)
+                    return;
+                if (PerConnection && !conn.Disconnecting && !_preparing.ShouldFlushConnection(conn, LocalTick))
+                    return;
+                for (byte channel = 0; channel < CHANNEL_COUNT; channel++)
+                {
+                    if (conn.GetPacketBundle(channel, out PacketBundle bundle))
+                        bundle.Prepare(_preparingLayer);
+                }
+            }
+        }
+
+        private void PrepareOutgoing(int dirtyCount, bool perConnection, uint localTick)
+        {
+            if (PrepareOutgoingMinimum <= 0 || dirtyCount < PrepareOutgoingMinimum || _intermediateLayer == null || !_intermediateLayer.CanPrepareOutgoing)
+                return;
+            _preparing = this;
+            _preparingLayer = _intermediateLayer;
+            try
+            {
+                PrepareOutgoingJob job = new() { PerConnection = perConnection, LocalTick = localTick };
+                Unity.Jobs.IJobParallelForExtensions.Schedule(job, dirtyCount, 8).Complete();
+                OutgoingPrepared++;
+            }
+            finally
+            {
+                _preparing = null;
+                _preparingLayer = null;
+            }
+        }
+
         /// <summary>Connections passed over by a scheduled flush, kept dirty for a later one.</summary>
         private readonly List<NetworkConnection> _heldDirtyClients = new();
         #endregion
@@ -848,6 +901,8 @@ namespace FishNet.Managing.Transporting
                     _networkManager.ServerManager.Objects.WriteDirtySyncTypes();
 
                 int dirtyCount = _dirtyToClients.Count;
+                // FISHMMO EDIT: the packets are compressed on the workers first, and sent below in the order they always were.
+                PrepareOutgoing(dirtyCount, perConnection, localTick);
 
                 // Run through all dirty connections to send data to.
                 for (int z = 0; z < dirtyCount; z++)
@@ -880,7 +935,9 @@ namespace FishNet.Managing.Transporting
                                         ArraySegment<byte> segment = new(bb.Data, 0, bb.Length);
                                         // FISHMMO EDIT: packet sampling.
                                         OnServerPacketObserved?.Invoke(segment, true);
-                                        if (HasIntermediateLayer)
+                                        if (bb.TakePrepared(out ArraySegment<byte> prepared)) // FISHMMO EDIT
+                                            segment = prepared;
+                                        else if (HasIntermediateLayer)
                                             segment = ProcessIntermediateOutgoing(segment, false);
                                         #if DEVELOPMENT
                                         if (latencySimulatorEnabled)

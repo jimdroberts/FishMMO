@@ -233,7 +233,9 @@ namespace FishMMO.Shared
 			 * nothing ever writes its ViewOffsetTicks and the zero check below would catch it — but
 			 * that is a property of the current prefabs, not a rule, and rewinding an NPC's targets
 			 * away from where its brain aimed is silent when it happens. */
-			if (nob.TryGetComponent(out NPC _))
+			// The character says what it is; only a stand-in for one (no component itself) has to be looked up.
+			BaseCharacter character = caster as BaseCharacter;
+			if (character is not null ? character is NPC : nob.TryGetComponent(out NPC _))
 			{
 				return false;
 			}
@@ -254,7 +256,8 @@ namespace FishMMO.Shared
 
 			byte claimedTicks = (byte)SpectatorInterpolationTicks;
 			byte claimedFraction = 0;
-			if (nob.TryGetComponent(out CharacterPredictionController predictionController))
+			CharacterPredictionController predictionController = character is not null ? character.PredictionController : nob.GetComponent<CharacterPredictionController>();
+			if (predictionController != null)
 			{
 				/* The exact claim first: the tick the client was drawing, as an offset from the running input's own tick.
 				 * It already contains everything the estimate below has to add up (round trip, batching, the client's

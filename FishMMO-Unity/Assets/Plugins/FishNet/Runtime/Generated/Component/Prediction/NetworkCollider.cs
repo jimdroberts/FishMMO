@@ -126,7 +126,125 @@ namespace FishNet.Component.Prediction
         /// FISHMMO EDIT: the server discards the previous tick's entries after each check, so any entry left means
         /// something was inside at the last check.
         /// </summary>
-        protected override bool HasEnteredColliders => _enteredColliders == null || _enteredColliders.Count > 0;
+        protected override bool HasEnteredColliders => _enteredColliders == null || _mayHaveEntered;
+
+        /// <summary>
+        /// FISHMMO EDIT: false only when no entry is left. Kept on this object so that the many triggers nothing is in are asked
+        /// without reading their dictionaries. Entries are only added in CheckColliders, which settles it; those removed
+        /// elsewhere leave it true until the next check.
+        /// </summary>
+        private bool _mayHaveEntered = true;
+
+        /// <summary>FISHMMO EDIT: what a batched walk does with a collider (<see cref="NetworkColliderPostPhysicsList.BatchServerQueries"/>).</summary>
+        internal enum ServerCheck : byte
+        {
+            /// <summary>It runs its own check.</summary>
+            Own,
+            /// <summary>Its check is skipped (<see cref="NetworkColliderBase.SkipEmptyServerCheck"/>).</summary>
+            Skip,
+            /// <summary>Its overlap is in the batch.</summary>
+            Asked,
+        }
+
+        /// <summary>FISHMMO EDIT: this collider's overlap in the batch of the walk under way.</summary>
+        private int _preparedQuery;
+
+        /// <summary>
+        /// FISHMMO EDIT: adds this collider's overlap to a walk's batch when it is a server's single box; anything else runs its
+        /// own check in its turn.
+        /// </summary>
+        internal ServerCheck PrepareServerCheck(NetworkColliderQueries queries)
+        {
+            if (IsStopping || !IsServerStarted)
+                return ServerCheck.Own;
+            if (SkipEmptyServerCheck != null && !HasEnteredColliders && SkipEmptyServerCheck())
+                return ServerCheck.Skip;
+            if (_colliders == null || _colliders.Length != 1 || _colliders[0] is not BoxCollider box || !TryPrepareColliderCheck(TimeManager.LocalTick))
+                return ServerCheck.Own;
+            if (!box.enabled || IsTrigger != box.isTrigger)
+                return ServerCheck.Own;
+
+            GetBoxQuery(box, out Vector3 center, out Vector3 halfExtents);
+            _preparedQuery = queries.Add(gameObject.scene.GetPhysicsScene(), center, halfExtents, transform.rotation, InteractableLayers);
+            return ServerCheck.Asked;
+        }
+
+        /// <summary>FISHMMO EDIT: the check, with what the batch found.</summary>
+        internal void RunPreparedCheck(NetworkColliderQueries queries)
+        {
+            // Stopped by a callback earlier in the walk.
+            if (IsStopping)
+                return;
+            uint localTick = TimeManager.LocalTick;
+            if (_hits.Length < queries.MaximumHits)
+                _hits = new Collider[queries.MaximumHits];
+            int hits = queries.Read(_preparedQuery, _hits);
+            if (hits < 0)
+            {
+                queries.ReadMore();
+                CheckColliders(localTick);
+                return;
+            }
+            if (TryStaySame(hits, localTick))
+                return;
+            HashSet<Collider> current = CollectionCaches<Collider>.RetrieveHashSet();
+            AddHits(current, _colliders[0], hits);
+            ApplyCheck(localTick, current);
+        }
+
+        /// <summary>
+        /// FISHMMO EDIT: the same colliders as at the last tick's check: everything stays. The last tick's set becomes this one's,
+        /// where a new one was filled and compared with it both ways. One overlap never finds a collider twice.
+        /// </summary>
+        private bool TryStaySame(int hits, uint localTick)
+        {
+            if (hits == 0 || localTick <= 1 || !_enteredColliders.TryGetValue(localTick - 1, out HashSet<Collider> last) || _enteredColliders.ContainsKey(localTick))
+                return false;
+            Collider self = _colliders[0];
+            int count = 0;
+            for (int i = 0; i < hits; i++)
+            {
+                Collider hit = _hits[i];
+                if (hit == null || hit == self)
+                    continue;
+                if (!last.Contains(hit))
+                    return false;
+                count++;
+            }
+            if (count == 0 || count != last.Count)
+                return false;
+
+            _enteredColliders.Remove(localTick - 1);
+            _enteredColliders[localTick] = last;
+            _mayHaveEntered = true;
+            if (OnStay != null)
+            {
+                foreach (Collider c in last)
+                    OnStay?.Invoke(c, localTick);
+            }
+            _mayHaveEntered = _enteredColliders.Count > 0;
+            return true;
+        }
+
+        /// <summary>FISHMMO EDIT: split from CheckColliders.</summary>
+        private void AddHits(HashSet<Collider> current, Collider col, int hits)
+        {
+            for (int i = 0; i < hits; i++)
+            {
+                Collider hit = _hits[i];
+                if (hit == null || hit == col)
+                    continue;
+
+                /* An object may be hit through several of its own colliders; it should only be
+                 * reported once. The collider with the lowest instanceId represents the object,
+                 * a stable choice across ticks so a single object never causes duplicate
+                 * enter/exit callbacks. */
+                // if (IsDuplicateObjectHit(hit, i, hits, col))
+                //     continue;
+
+                current.Add(hit);
+            }
+        }
 
         /// <summary>
         /// Checks for any collider changes;
@@ -165,23 +283,15 @@ namespace FishNet.Component.Prediction
                     hits = 0;
 
                 /* Check hits for enter/exit callbacks. */
-                for (int i = 0; i < hits; i++)
-                {
-                    Collider hit = _hits[i];
-                    if (hit == null || hit == col)
-                        continue;
-
-                    /* An object may be hit through several of its own colliders; it should only be
-                     * reported once. The collider with the lowest instanceId represents the object,
-                     * a stable choice across ticks so a single object never causes duplicate
-                     * enter/exit callbacks. */
-                    // if (IsDuplicateObjectHit(hit, i, hits, col))
-                    //     continue;
-
-                    current.Add(hit);
-                }
+                AddHits(current, col, hits);
             }
 
+            ApplyCheck(localTick, current);
+        }
+
+        /// <summary>FISHMMO EDIT: split from CheckColliders: raises the callbacks for what a check found.</summary>
+        private void ApplyCheck(uint localTick, HashSet<Collider> current)
+        {
             /* If the colliders already exist then the tick is being
              * run again, which would indicate this is being run during a reconcile.
              *
@@ -201,6 +311,7 @@ namespace FishNet.Component.Prediction
              * update enteredColliders for the tick. */
             if (current.Count > 0)
             {
+                _mayHaveEntered = true; // FISHMMO EDIT
                 _enteredColliders[localTick] = current;
 
                 /* If there were no colliders last tick
@@ -254,6 +365,7 @@ namespace FishNet.Component.Prediction
                     _enteredColliders.Remove(lastTick);
                 }
             }
+            _mayHaveEntered = _enteredColliders.Count > 0; // FISHMMO EDIT
         }
 
         /// <summary>
@@ -275,7 +387,12 @@ namespace FishNet.Component.Prediction
         {
             sphereCollider.GetSphereOverlapParams(out Vector3 center, out float radius);
             radius += AdditionalSize;
-            return gameObject.scene.GetPhysicsScene().OverlapSphere(center, radius, _hits, layerMask, QueryTriggerInteraction.UseGlobal);
+            // FISHMMO EDIT: asked again with more room while the answer fills the buffer (GrowHits).
+            int hits;
+            do
+                hits = gameObject.scene.GetPhysicsScene().OverlapSphere(center, radius, _hits, layerMask, QueryTriggerInteraction.UseGlobal);
+            while (GrowHits(hits));
+            return hits;
         }
 
         /// <summary>
@@ -286,7 +403,20 @@ namespace FishNet.Component.Prediction
         {
             capsuleCollider.GetCapsuleCastParams(out Vector3 start, out Vector3 end, out float radius);
             radius += AdditionalSize;
-            return gameObject.scene.GetPhysicsScene().OverlapCapsule(start, end, radius, _hits, layerMask, QueryTriggerInteraction.UseGlobal);
+            // FISHMMO EDIT: see GrowHits.
+            int hits;
+            do
+                hits = gameObject.scene.GetPhysicsScene().OverlapCapsule(start, end, radius, _hits, layerMask, QueryTriggerInteraction.UseGlobal);
+            while (GrowHits(hits));
+            return hits;
+        }
+
+        /// <summary>FISHMMO EDIT: the box asked for a collider, alone or in a batch.</summary>
+        private void GetBoxQuery(BoxCollider boxCollider, out Vector3 center, out Vector3 halfExtents)
+        {
+            boxCollider.GetBoxOverlapParams(out center, out halfExtents);
+            Vector3 additional = Vector3.one * AdditionalSize;
+            halfExtents += additional;
         }
 
         /// <summary>
@@ -295,10 +425,27 @@ namespace FishNet.Component.Prediction
         /// <returns>Number of colliders hit.</returns>
         private int GetBoxColliderHits(BoxCollider boxCollider, Quaternion rotation, int layerMask)
         {
-            boxCollider.GetBoxOverlapParams(out Vector3 center, out Vector3 halfExtents);
-            Vector3 additional = Vector3.one * AdditionalSize;
-            halfExtents += additional;
-            return gameObject.scene.GetPhysicsScene().OverlapBox(center, halfExtents, _hits, rotation, layerMask, QueryTriggerInteraction.UseGlobal);
+            GetBoxQuery(boxCollider, out Vector3 center, out Vector3 halfExtents);
+            // FISHMMO EDIT: see GrowHits.
+            int hits;
+            do
+                hits = gameObject.scene.GetPhysicsScene().OverlapBox(center, halfExtents, _hits, rotation, layerMask, QueryTriggerInteraction.UseGlobal);
+            while (GrowHits(hits));
+            return hits;
+        }
+
+        /// <summary>
+        /// FISHMMO EDIT: doubles the hit buffer when a query filled it; true when the query must be asked again. A full buffer
+        /// leaves out whoever the broadphase came to last, so the seventeenth player in a trigger was never in it, and one
+        /// near the limit entered and left as the order changed. MaximumSimultaneousHits is where the buffer starts.
+        /// </summary>
+        private bool GrowHits(int hits)
+        {
+            const int limit = 4096;
+            if (hits < _hits.Length || _hits.Length >= limit)
+                return false;
+            _hits = new Collider[_hits.Length * 2];
+            return true;
         }
 
         /// <summary>

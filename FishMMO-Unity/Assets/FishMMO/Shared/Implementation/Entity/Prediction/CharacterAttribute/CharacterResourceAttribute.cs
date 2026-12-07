@@ -3,6 +3,13 @@ using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
 {
+	/// <summary>Told when a resource it watches runs out, and when it no longer is (<see cref="CharacterResourceAttribute.Watch"/>).</summary>
+	internal interface IResourceDepletionWatcher
+	{
+		/// <summary>Whether the watched resource is out (at zero) now.</summary>
+		void NoteResourceDepleted(bool depleted);
+	}
+
 	/// <summary>
 	/// Represents a character resource attribute (e.g., health, mana, stamina) that can be consumed or regenerated.
 	/// Extends CharacterAttribute to add current value tracking and resource-specific logic.
@@ -50,10 +57,41 @@ namespace FishMMO.Shared
 		/// <summary>The attribute controller whose vitals this resource fills; null while <see cref="VitalPools"/> is 0.</summary>
 		internal CharacterAttributeController VitalsOwner;
 
-		/// <summary>Tells the owner's vital pools the value just written. Every write to <see cref="currentValue"/> ends here.</summary>
+		/// <summary>Told whenever the resource runs out or is no longer out (<see cref="Watch"/>).</summary>
+		private IResourceDepletionWatcher depletionWatcher;
+
+		/// <summary>
+		/// Has <paramref name="watcher"/> told now, and at every change, whether the resource is out, so it need not read the
+		/// value every tick. One watcher at a time: false when another is already told.
+		/// </summary>
+		internal bool Watch(IResourceDepletionWatcher watcher)
+		{
+			if (depletionWatcher != null && !ReferenceEquals(depletionWatcher, watcher))
+			{
+				return false;
+			}
+			depletionWatcher = watcher;
+			watcher.NoteResourceDepleted(currentValue <= 0.0f);
+			return true;
+		}
+
+		/// <summary>Stops telling <paramref name="watcher"/>.</summary>
+		internal void Unwatch(IResourceDepletionWatcher watcher)
+		{
+			if (ReferenceEquals(depletionWatcher, watcher))
+			{
+				depletionWatcher = null;
+			}
+		}
+
+		/// <summary>Tells the owner's vital pools, and the watcher, the value just written. Every write to <see cref="currentValue"/> ends here.</summary>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private void MirrorVitalValue()
 		{
+			if (depletionWatcher != null)
+			{
+				depletionWatcher.NoteResourceDepleted(currentValue <= 0.0f);
+			}
 			if (VitalPools != 0)
 			{
 				VitalsOwner.MirrorVitalValue(VitalPools, currentValue);

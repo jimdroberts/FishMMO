@@ -50,6 +50,62 @@ namespace FishMMO.UnitTests
 				"its derived streams restart exactly as a new event's do");
 		}
 
+		private class FirstPayload : EventData { public FirstPayload() : base(null) { } }
+		private sealed class DerivedPayload : FirstPayload { }
+		private sealed class Payload<T> : EventData { public Payload() : base(null) { } }
+
+		/// <summary>
+		/// Sub-payloads are held one per concrete type: a second of a type takes the first's place, the exact type is found
+		/// before one derived from it, and any number are held.
+		/// </summary>
+		[Test]
+		public void Payloads_AreHeldOnePerType_AndFoundByExactTypeFirst()
+		{
+			var carrier = new EventData(Character(1));
+			LogAssert.IsTrue(carrier.TryGet(out EventData self) && ReferenceEquals(self, carrier), "its own payload");
+			LogAssert.IsFalse(carrier.TryGet(out FirstPayload none) || none != null, "none of that type");
+
+			var derived = new DerivedPayload();
+			carrier.Add(derived);
+			LogAssert.IsTrue(carrier.TryGet(out FirstPayload found) && ReferenceEquals(found, derived), "a derived one answers for its base");
+			var exact = new FirstPayload();
+			carrier.Add(exact);
+			LogAssert.IsTrue(carrier.TryGet(out found) && ReferenceEquals(found, exact), "the exact type is preferred, though added later");
+			var second = new FirstPayload();
+			carrier.Add(second);
+			LogAssert.IsTrue(carrier.TryGet(out found) && ReferenceEquals(found, second), "a second of a type replaces the first");
+			LogAssert.IsTrue(carrier.TryGet(out DerivedPayload stillDerived) && ReferenceEquals(stillDerived, derived), "the other type is untouched");
+
+			carrier.AddRange(new EventData[] { new Payload<int>(), null, new Payload<long>(), new Payload<float>(), new Payload<byte>() });
+			LogAssert.IsTrue(carrier.Contains<Payload<int>>() && carrier.Contains<Payload<long>>() && carrier.Contains<Payload<float>>() &&
+				carrier.Contains<Payload<byte>>() && carrier.Contains<DerivedPayload>(), "all of them are held");
+			LogAssert.IsFalse(carrier.Contains<Payload<string>>(), "and no other");
+		}
+
+		/// <summary>A fork finds everything its source did, the source itself under the source's type, and nothing is left when it is handed back.</summary>
+		[Test]
+		public void Fork_CarriesEveryPayload_AndTheSourceUnderItsOwnType()
+		{
+			var source = new TickEventData(Character(1), new PredictionTick(5u), false);
+			var payload = new FirstPayload();
+			source.Add(payload);
+
+			EventData fork = source.Fork(null, Character(2));
+			LogAssert.IsTrue(fork.TryGet(out TickEventData tick) && ReferenceEquals(tick, source), "the source, under its type");
+			LogAssert.IsTrue(fork.TryGet(out FirstPayload carried) && ReferenceEquals(carried, payload), "its payload");
+
+			EventData again = fork.Fork(null, Character(3));
+			LogAssert.IsTrue(again.TryGet(out TickEventData tickAgain) && ReferenceEquals(tickAgain, source), "through a second fork");
+			LogAssert.IsTrue(again.TryGet(out EventData sameType) && ReferenceEquals(sameType, fork),
+				"under the type both share, the one merged in");
+
+			EventData rented = source.RentFork(null, Character(4));
+			EventData.ReturnFork(rented);
+			EventData next = new EventData(Character(5)).RentFork(null, Character(6));
+			LogAssert.IsFalse(next.Contains<FirstPayload>() || next.Contains<TickEventData>(), "nothing carried into the next use");
+			EventData.ReturnFork(next);
+		}
+
 		[Test]
 		public void TickEventData_Reused_MatchesNew()
 		{

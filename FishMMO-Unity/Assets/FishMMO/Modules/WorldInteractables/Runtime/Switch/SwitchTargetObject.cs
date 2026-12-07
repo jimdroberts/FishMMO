@@ -117,6 +117,7 @@ namespace FishMMO.Shared
 				}
 				target.SetActive(active);
 			}
+			ColliderSwitches.Note();
 		}
 	}
 }

@@ -59,6 +59,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			weatherHost = new WeatherHost(system.Server.NetworkWrapper, characterMapping);
 			weatherHost.Start();
+			// Every player of a scene samples the same moment: its orbits are worked out once. The server's bodies never change.
+			WeatherField.KeepSkies = true;
 			// Shared content — ECA actions on triggers, which both peers load — reaches the
 			// authoritative edits through here, because it cannot reference this assembly.
 			WeatherTimelines.Commands = weatherHost;
@@ -81,6 +83,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				WeatherTimelines.Commands = null;
 			}
+			WeatherField.KeepSkies = false;
 			weatherHost?.Stop();
 			weatherHost = null;
 		}

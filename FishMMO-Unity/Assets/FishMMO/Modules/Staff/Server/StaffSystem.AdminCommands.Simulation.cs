@@ -81,8 +81,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/// </summary>
 			public int Copies = 1;
 
+			/// <summary>
+			/// Leaves out the run's own counting of every message by type, player and spawn (lean): it runs on the main thread,
+			/// and its time counts as the server's. The report then has no traffic by type; the measured wire totals stay.
+			/// </summary>
+			public bool Lean;
+
 			public string Describe() =>
-				$"{(Connected ? (Activity == SimulatedActivity.Combat ? "connected players, walking and casting at each other" : "connected players, walking") : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}";
+				$"{(Connected ? (Activity == SimulatedActivity.Combat ? "connected players, walking and casting at each other" : "connected players, walking") : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}{(Lean ? ", traffic not counted by type" : string.Empty)}";
 		}
 
 		/// <summary>One simulated player the upkeep looks after: its team, its chatter, its replacement when it falls.</summary>
@@ -197,6 +203,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public double LongestFrame;
 			/// <summary>Garbage collections counted so far (per generation), to say whether the worst frame had one.</summary>
 			public int Gc0, Gc1, Gc2;
+			/// <summary>Which generation has collected in the frame now running; -1 for none. Its length is known a frame later.</summary>
+			public int CollectedThisFrame = -1;
 			/// <summary>Which generation collected in the worst frame; -1 for none.</summary>
 			public int WorstFrameGcGeneration = -1;
 			/// <summary>
@@ -739,10 +747,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				run.ReconcileAtStart = ReconcileWireStats.Take();
 				run.FramesAtStart = FrameCounters();
 				SpawnWireStats.Reset();
-				SpawnWireStats.Enabled = true;
-				run.Breakdown = ServerTrafficBreakdown.BeginWindow(networkManager);
-				run.Compression = new PacketCompressionSampler();
-				run.Compression.Start();
+				if (run.Settings == null || !run.Settings.Lean)
+				{
+					SpawnWireStats.Enabled = true;
+					run.Breakdown = ServerTrafficBreakdown.BeginWindow(networkManager);
+					run.Compression = new PacketCompressionSampler();
+					run.Compression.Start();
+				}
 				simulationRun = run;
 				Reply(character, $"Measuring {spawned} simulated player(s) for {seconds} s (spawned over {ramp:0.0} s, not measured); the report follows here and in the server log. /admin simclear ends it early.");
 				// The profiling watcher keys on "s simulation run of": keep that wording.
@@ -851,6 +862,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			SpawnPendingSimulatedPlayers();
 			UpkeepSimulatedMembers();
+			UnloadClosingCopies();
 			SimulationRun run = simulationRun;
 			if (run == null)
 			{
@@ -865,9 +877,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			run.Frames++;
 			run.FrameSeconds += deltaTime;
-			// A collection during this frame (counted since the last one), by the highest generation that ran.
+			/* A collection during the frame deltaTime measures, by the highest generation that ran. That frame is the one before
+			 * this: what has been counted since the last call ran in the frame still going, whose length the next call brings. */
 			int gc0 = GC.CollectionCount(0), gc1 = GC.CollectionCount(1), gc2 = GC.CollectionCount(2);
-			int collected = gc2 != run.Gc2 ? 2 : gc1 != run.Gc1 ? 1 : gc0 != run.Gc0 ? 0 : -1;
+			int collected = run.CollectedThisFrame;
+			run.CollectedThisFrame = gc2 != run.Gc2 ? 2 : gc1 != run.Gc1 ? 1 : gc0 != run.Gc0 ? 0 : -1;
 			run.Gc0 = gc0;
 			run.Gc1 = gc1;
 			run.Gc2 = gc2;
@@ -1153,7 +1167,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>
 		/// Reads what follows the count, in any order: up to two numbers (the run's seconds, 0 for untimed, then the radius in
-		/// metres) and the words <c>walk</c>, <c>combat</c>, <c>chat</c> and <c>wake</c>.
+		/// metres) and the words <c>walk</c>, <c>combat</c>, <c>chat</c>, <c>wake</c>, <c>connected</c>, <c>copies:N</c> and <c>lean</c>.
 		/// </summary>
 		internal static bool TryParseSimulationOptions(string[] words, out int seconds, out SimulatedSettings settings, out string problem)
 		{
@@ -1210,6 +1224,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					case "connected":
 						settings.Connected = true;
 						break;
+					case "lean":
+						settings.Lean = true;
+						break;
 					default:
 						if (word.StartsWith("copies:", StringComparison.Ordinal) &&
 							int.TryParse(word.Substring("copies:".Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int copies))
@@ -1230,7 +1247,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		private const string SimulationUsage =
-			"/admin simulate <count> [seconds, 0 untimed] [walk|combat] [radius m] [chat] [wake] [connected] [copies:N], e.g. /admin simulate 100 120 combat 150 chat. wake: they wake NPCs as players do. connected: real connections and player characters (up to 3000), walking only. copies:N (connected only): the players dealt across this scene and N - 1 stacked copies of it the run opens and closes.";
+			"/admin simulate <count> [seconds, 0 untimed] [walk|combat] [radius m] [chat] [wake] [connected] [copies:N] [lean], e.g. /admin simulate 100 120 combat 150 chat. wake: they wake NPCs as players do. connected: real connections and player characters (up to 3000), walking only. copies:N (connected only): the players dealt across this scene and N - 1 stacked copies of it the run opens and closes. lean: the traffic is not counted by message type, which costs main-thread time.";
 
 		/// <summary>
 		/// A point on the NavMesh within the radius of the origin, the ground's height found by the NavMesh rather than

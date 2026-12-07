@@ -105,6 +105,103 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
+		/// The box a rewind is culled by holds every position in the ring at every moment, whatever the ring's length, and lets
+		/// a position go within a block of it leaving the ring.
+		/// </summary>
+		[Test]
+		public void RecordedBox_HoldsEveryPositionInTheRing_AndLetsOldOnesGo()
+		{
+			foreach (int length in new[] { 5, 8, 16, 21, 48 })
+			{
+				Allocate(length);
+				LogAssert.IsFalse(history.TryGetRecordedBox(out _, out _), "an empty ring has no box");
+				var random = new System.Random(length);
+				var recorded = new System.Collections.Generic.List<Vector3>();
+				for (int i = 0; i < length * 4; i++)
+				{
+					// Walking steadily, so what has left the ring is behind the box.
+					var position = new Vector3(i + (float)random.NextDouble(), (float)random.NextDouble() * 9f - 4f, -i * 0.5f);
+					recorded.Add(position);
+					Record(100u + (uint)i, position);
+					LogAssert.IsTrue(history.TryGetRecordedBox(out Vector3 min, out Vector3 max), "recorded");
+					for (int j = System.Math.Max(0, i + 1 - length); j <= i; j++)
+					{
+						Vector3 p = recorded[j];
+						LogAssert.IsTrue(p.x >= min.x && p.y >= min.y && p.z >= min.z && p.x <= max.x && p.y <= max.y && p.z <= max.z,
+							$"ring of {length}, after {i + 1} records: position {j} is outside the box.");
+					}
+					int oldestKept = System.Math.Max(0, i + 1 - length - 8);
+					LogAssert.IsTrue(min.x >= oldestKept, $"ring of {length}, after {i + 1} records: the box still reaches back to {min.x}.");
+				}
+			}
+			Allocate(48);
+			LogAssert.IsFalse(history.TryGetRecordedBox(out _, out _), "a ring started again has no box");
+			Record(900u, new Vector3(7f, 7f, 7f));
+			LogAssert.IsTrue(history.TryGetRecordedBox(out Vector3 only, out Vector3 same) && only == same && only == new Vector3(7f, 7f, 7f),
+				"nothing of the last life is in the box");
+		}
+
+		/// <summary>How far a body reaches is read again when it is told the body changed, and by itself within a second or so.</summary>
+		[Test]
+		public void BodyReach_IsReadAgain_WhenTheBodyChangesSize()
+		{
+			// One capsule on the root, as every character is built.
+			UnityEngine.Object.DestroyImmediate(go.GetComponent<BoxCollider>());
+			CapsuleCollider capsule = go.AddComponent<CapsuleCollider>();
+			capsule.radius = 0.5f;
+			capsule.height = 2f;
+			float standing = history.BodyReach();
+			LogAssert.IsTrue(standing >= 1f && standing < 10f, $"a person's reach, got {standing}");
+
+			capsule.height = 6f;
+			history.ForgetBodyReach();
+			float tall = history.BodyReach();
+			LogAssert.IsTrue(tall > standing + 1f, "told of the change, it is read at once");
+
+			capsule.height = 2f;
+			float untold = tall;
+			for (int i = 0; i < 40; i++)
+			{
+				untold = history.BodyReach();
+			}
+			LogAssert.IsTrue(Mathf.Approximately(untold, standing), "untold, it is read again before long");
+		}
+
+		/// <summary>A crouch inside the motor step tells the history from a worker thread, where no engine call may be made.</summary>
+		[Test]
+		public void CrouchingOnAWorkerThread_TellsTheHistory()
+		{
+			KCCController controller = go.AddComponent<KCCController>();
+			controller.Motor = go.AddComponent<KinematicCharacterController.KinematicCharacterMotor>();
+			controller.PositionHistory = history;
+			FieldInfo held = typeof(KinematicCharacterController.KinematicCharacterMotor).GetField("_holdUnityWrites", BindingFlags.Instance | BindingFlags.NonPublic);
+			LogAssert.IsNotNull(held, "The motor holds its engine writes back while it is stepped off the main thread.");
+			held.SetValue(controller.Motor, true);
+			history.BodyReach();
+			FieldInfo uses = typeof(CharacterPositionHistory).GetField("bodyReachUses", BindingFlags.Instance | BindingFlags.NonPublic);
+			LogAssert.IsTrue((int)uses.GetValue(history) > 0, "the reach is kept");
+
+			MethodInfo resize = typeof(KCCController).GetMethod("ApplyCapsuleDimensions", BindingFlags.Instance | BindingFlags.NonPublic);
+			System.Exception thrown = null;
+			var worker = new System.Threading.Thread(() =>
+			{
+				try
+				{
+					resize.Invoke(controller, new object[] { true });
+				}
+				catch (System.Exception ex)
+				{
+					thrown = ex;
+				}
+			});
+			worker.Start();
+			worker.Join();
+			LogAssert.IsNull(thrown, $"off the main thread: {thrown}");
+			LogAssert.AreEqual(0, (int)uses.GetValue(history), "the next reach is read again");
+			held.SetValue(controller.Motor, false);
+		}
+
+		/// <summary>
 		/// A recorded tick resolves to the position that was recorded for it.
 		/// </summary>
 		[Test]

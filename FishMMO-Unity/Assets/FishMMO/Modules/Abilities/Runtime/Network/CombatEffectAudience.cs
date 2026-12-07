@@ -77,7 +77,7 @@ namespace FishMMO.Shared
 			{
 				return true;
 			}
-			return (viewer.transform.position - origin).sqrMagnitude <= range * range;
+			return (viewer.CachedTransform.position - origin).sqrMagnitude <= range * range;
 		}
 
 		/// <summary>
@@ -125,7 +125,11 @@ namespace FishMMO.Shared
 			if (audience.Connections.Count > 0)
 			{
 				recipients.Clear();
-				recipients.UnionWith(audience.Connections);
+				// One by one: UnionWith reads the other set through its interface, which boxes an enumerator.
+				foreach (NetworkConnection connection in audience.Connections)
+				{
+					recipients.Add(connection);
+				}
 				networkManager.ServerManager.Broadcast(recipients, message, true, channel);
 				recipients.Clear();
 			}

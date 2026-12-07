@@ -5,7 +5,6 @@ using FishNet.Managing.Timing;
 using FishNet.Object;
 using FishNet.Transporting;
 using Scene = UnityEngine.SceneManagement.Scene;
-using SceneManager = UnityEngine.SceneManagement.SceneManager;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
 
@@ -40,7 +39,7 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Represents a spawned ability object in the world, handling its lifetime, collision, and event triggers.
 	/// </summary>
-	public class AbilityObject : MonoBehaviour, IAbilityObject
+	public class AbilityObject : MonoBehaviour, IAbilityObject, ISwitchesOwnColliders
 	{
 		/// <summary>
 		/// Installs the core's access to ability objects (<see cref="AbilityObjects"/>): the generic ECA pieces the core keeps
@@ -264,9 +263,40 @@ namespace FishMMO.Shared
 		private RecordedSweep[] recordedSweeps;
 		private int recordedSweepNext;
 
+		/// <summary>Records and hit lists of objects that are gone, for the next ones. Main thread only.</summary>
+		private static readonly Stack<RecordedSweep[]> spareSweeps = new Stack<RecordedSweep[]>();
+		private static readonly Stack<List<AbilitySweepHit>> spareSweepHits = new Stack<List<AbilitySweepHit>>();
+
+		private static RecordedSweep[] RentSweeps()
+		{
+			if (spareSweeps.Count == 0)
+			{
+				return new RecordedSweep[RecordedSweepCount];
+			}
+			RecordedSweep[] sweeps = spareSweeps.Pop();
+			Array.Clear(sweeps, 0, sweeps.Length);
+			return sweeps;
+		}
+
+		/// <summary>Hands back what this object borrowed; it has none of it afterwards.</summary>
+		private void ReturnSweepBuffers()
+		{
+			if (recordedSweeps != null)
+			{
+				spareSweeps.Push(recordedSweeps);
+				recordedSweeps = null;
+			}
+			if (sweepHits != null)
+			{
+				sweepHits.Clear();
+				spareSweepHits.Push(sweepHits);
+				sweepHits = null;
+			}
+		}
+
 		private void RecordSweep(Vector3 from, Vector3 to)
 		{
-			recordedSweeps ??= new RecordedSweep[RecordedSweepCount];
+			recordedSweeps ??= RentSweeps();
 			recordedSweeps[recordedSweepNext] = new RecordedSweep
 			{
 				StepInputTick = StepInputTick,
@@ -1433,21 +1463,21 @@ namespace FishMMO.Shared
 		{
 			get
 			{
-				hitChainCanExtendHitCount ??= ChainCanExtendHitCount(OnHitEvents);
+				hitChainCanExtendHitCount ??= ChainCanExtendHitCount(OrderedOnHitEvents);
 				return hitChainCanExtendHitCount.Value;
 			}
 		}
 
 		/// <summary>Whether any OnHit event in the chain carries an <c>AbilityHitCountAction</c>.</summary>
-		/// <param name="hitEvents">The OnHit chain, or null.</param>
-		private static bool ChainCanExtendHitCount(IReadOnlyDictionary<int, AbilityOnHitEvent> hitEvents)
+		/// <param name="hitEvents">The OnHit chain in key order, or null: the array, not the sorted map, whose enumerator allocates.</param>
+		private static bool ChainCanExtendHitCount(AbilityOnHitEvent[] hitEvents)
 		{
 			if (hitEvents == null)
 			{
 				return false;
 			}
 
-			foreach (AbilityOnHitEvent hitEvent in hitEvents.Values)
+			foreach (AbilityOnHitEvent hitEvent in hitEvents)
 			{
 				if (hitEvent == null)
 				{
@@ -1628,7 +1658,7 @@ namespace FishMMO.Shared
 			UnregisterDetached();
 			ElapsedTicks = 0;
 			PreRedirectElapsedTicks = 0;
-			recordedSweeps = null;
+			ReturnSweepBuffers();
 			recordedSweepNext = 0;
 			casterController = null;
 			onPlaybackClock = false;
@@ -1642,24 +1672,30 @@ namespace FishMMO.Shared
 			heldSpawnEffects?.Clear();
 			lastSweepPosition = Transform != null ? Transform.position : transform.position;
 			hitTargets?.Clear();
-			sweepHits?.Clear();
+			StopTicking();
+		}
 
-			if (timeManager != null)
-			{
-				timeManager.OnTick -= OnTick;
-				timeManager = null;
-			}
+		/// <summary>This object's place on <see cref="AbilityObjectTickList"/>; -1 while it is on none.</summary>
+		internal int TickSlot = -1;
+		/// <summary>The list <see cref="TickSlot"/> is on.</summary>
+		internal AbilityObjectTickList TickList;
+
+		/// <summary>Takes the object off the tick and forgets the clock.</summary>
+		private void StopTicking()
+		{
+			TickList?.Leave(this);
+			timeManager = null;
 		}
 
 		/// <summary>
-		/// Called by <see cref="TimeManager.OnTick"/> once per network tick.
+		/// Called once per network tick, after the characters have run theirs (<see cref="AbilityObjectTickList"/>).
 		/// Handles lifetime countdown, tick-event dispatch, and orphan detection
 		/// with deterministic timing that matches across client and server.
 		/// Ability objects persist even if the caster disconnects or the Ability is detached.
 		/// They continue counting down lifetime but skip ECA events that require a live caster,
 		/// since <see cref="Trigger.Execute"/> rejects null initiators.
 		/// </summary>
-		private void OnTick()
+		internal void OnTick()
 		{
 			if (destroyed) return;
 			if (!isServer)
@@ -1736,7 +1772,7 @@ namespace FishMMO.Shared
 			// If the caster disconnected, the object keeps existing but skips ECA dispatching
 			// since Trigger.Execute rejects null initiators.
 			AbilityOnTickEvent[] tickEvents = ActiveOrderedOnTickEvents;
-			if (tickEvents != null && Caster != null && Caster.IsSpawned)
+			if (tickEvents != null && tickEvents.Length > 0 && Caster != null && Caster.IsSpawned)
 			{
 				// Recreate if null or if the Caster has changed (e.g., swapped to a
 				// SnapshotCharacter phantom after disconnect). EventData.Initiator is
@@ -1790,17 +1826,13 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Unity OnDestroy callback. Unsubscribes from <see cref="TimeManager.OnTick"/> to
-		/// prevent leaked subscriptions if the GameObject is destroyed externally
+		/// Unity OnDestroy callback. Leaves the tick list if the GameObject is destroyed externally
 		/// (e.g., scene unload) without going through <see cref="DestroyAbilityObjectInternal"/>.
 		/// </summary>
 		private void OnDestroy()
 		{
-			if (timeManager != null)
-			{
-				timeManager.OnTick -= OnTick;
-				timeManager = null;
-			}
+			StopTicking();
+			ReturnSweepBuffers();
 			// A scene teardown that never routed through DestroyAbilityObjectInternal must not
 			// leave a dead reference in the phantom registry.
 			UnregisterDetached();
@@ -1924,7 +1956,7 @@ namespace FishMMO.Shared
 			PhysicsScene physicsScene = scene.GetPhysicsScene();
 			LayerMask mask = AbilityObjectSweep.CollisionMaskForLayer(self.layer);
 
-			sweepHits ??= new List<AbilitySweepHit>(16);
+			sweepHits ??= spareSweepHits.Count > 0 ? spareSweepHits.Pop() : new List<AbilitySweepHit>(16);
 
 			int count;
 			/* Server only, and only for a caster whose view actually lagged. LagCompensationTick
@@ -2520,17 +2552,20 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>The collision payload <see cref="RunHitEvents"/> reuses for each OnHit event.</summary>
-		private AbilityCollisionEventData hitCollisionEvent;
+		/// <summary>
+		/// The collision payload <see cref="RunHitEvents"/> reuses for each OnHit event. One for every object, not one each: an
+		/// object is a new clone per cast and most hit once, so its own was made for a single use.
+		/// </summary>
+		private static AbilityCollisionEventData hitCollisionEvent;
 
 		/// <summary>The tick payload <see cref="hitCollisionEvent"/> carries.</summary>
-		private TickEventData hitTickEvent;
+		private static TickEventData hitTickEvent;
 
 		/// <summary>The single-target marker <see cref="hitCollisionEvent"/> carries for a late claim.</summary>
-		private SingleTargetEventData hitSingleTargetEvent;
+		private static SingleTargetEventData hitSingleTargetEvent;
 
 		/// <summary>True while the reused hit payloads are out.</summary>
-		private bool hitEventInUse;
+		private static bool hitEventInUse;
 
 		/// <summary>
 		/// Runs this object's OnHit chain for one resolved impact.
@@ -2578,9 +2613,9 @@ namespace FishMMO.Shared
 				 * from "I was told this". ApplyDamageAction and ApplyHealAction are what read
 				 * it; see AbilityCollisionEventData.IsAuthoritativeEcho.
 				 *
-				 * The three payloads are this object's own, reset for each event exactly as new ones would be (see
-				 * EventData.ResetEventData): a hit used to allocate them, with their dictionaries, for every OnHit event.
-				 * A hit dispatched from inside another on this object gets new ones. */
+				 * The three payloads are shared, and reset for each event exactly as new ones would be (see
+				 * EventData.ResetEventData): a hit used to allocate them for every OnHit event.
+				 * A hit dispatched from inside another, on this object or any other, gets new ones. */
 				bool reused = !hitEventInUse;
 				AbilityCollisionEventData collisionEvent;
 				TickEventData tickData;
@@ -3241,18 +3276,14 @@ namespace FishMMO.Shared
 				BroadcastDestroyedToObservers();
 			}
 
-			// Unsubscribe from tick events before cleanup.
-			if (timeManager != null)
-			{
-				timeManager.OnTick -= OnTick;
-				timeManager = null;
-			}
+			// Off the tick before cleanup.
+			StopTicking();
 
 			// Dispatch OnDestroy events if the caster is still valid.
 			AbilityOnDestroyEvent[] destroyEvents = dispatchDestroyEvents
 				? (Ability != null ? Ability.OrderedOnDestroyEvents : Snapshot?.OrderedOnDestroyEvents)
 				: null;
-			if (destroyEvents != null && Caster != null)
+			if (destroyEvents != null && destroyEvents.Length > 0 && Caster != null)
 			{
 				/* Carries the dying OBJECT, so an object-scoped action wired to OnDestroy can
 				 * resolve it — a bare EventData made every one of them a silent no-op, which is
@@ -3401,8 +3432,8 @@ namespace FishMMO.Shared
 				return null;
 			}
 
-			/* Claim the container BEFORE any setup. SetupCoreFields subscribes the object to
-			 * TimeManager.OnTick, and a duplicate spawn that is about to be abandoned must never
+			/* Claim the container BEFORE any setup. SetupCoreFields puts the object on the
+			 * tick list, and a duplicate spawn that is about to be abandoned must never
 			 * be wired up — it would tick once before being collected. */
 			if (!AbilityContainerAllocator.TryAllocate(ability, seed, spawnTick,
 					out int containerID,
@@ -3439,8 +3470,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Sets core fields, caches the <see cref="TimeManager"/>, and subscribes to
-		/// <see cref="TimeManager.OnTick"/> for deterministic simulation.
+		/// Sets core fields, caches the <see cref="TimeManager"/>, and joins
+		/// <see cref="AbilityObjectTickList"/> for deterministic simulation.
 		/// </summary>
 		private static void SetupCoreFields(
 			AbilityObject abilityObject,
@@ -3495,7 +3526,7 @@ namespace FishMMO.Shared
 			abilityObject.tickDelta = (float)timeManager.TickDelta;
 			abilityObject.isServer = timeManager.NetworkManager.IsServerStarted;
 			if (abilityObject.isServer) ServerObjectsSpawned++;
-			timeManager.OnTick += abilityObject.OnTick;
+			AbilityObjectTickList.Join(timeManager, abilityObject);
 			abilityObject.InitializePresentation();
 		}
 
@@ -3676,7 +3707,7 @@ namespace FishMMO.Shared
 
 			if (timeManager != null)
 			{
-				timeManager.OnTick += abilityObject.OnTick;
+				AbilityObjectTickList.Join(timeManager, abilityObject);
 			}
 			abilityObject.InitializePresentation();
 			// A fork is born on its source's clock, at the tick the source had reached.
@@ -3784,11 +3815,16 @@ namespace FishMMO.Shared
 				return null;
 			}
 
-			GameObject go = Instantiate(template.AbilityObjectPrefab);
-			SceneManager.MoveGameObjectToScene(go, caster.GameObject.scene);
 			AbilitySpawnPose resolvedPose = pose ?? ResolveSpawnPose(caster, ability, abilitySpawner, targetInfo, aimOrigin, aimDirection, launch);
-			go.transform.SetPositionAndRotation(resolvedPose.Position, resolvedPose.Rotation);
-			go.SetActive(false);
+			/* Made in the cast's scene, where it stands. A server that draws nothing copies the prefab's template without
+			 * its visuals, which is inactive already. */
+			GameObject source = AbilityServerTemplates.SourceFor(template.AbilityObjectPrefab, caster.NetworkObject?.NetworkManager);
+			GameObject go = Instantiate(source, resolvedPose.Position, resolvedPose.Rotation,
+				new InstantiateParameters { scene = caster.GameObject.scene });
+			if (go.activeSelf)
+			{
+				go.SetActive(false);
+			}
 
 			AbilityObject abilityObject = go.GetComponent<AbilityObject>();
 			if (abilityObject == null)

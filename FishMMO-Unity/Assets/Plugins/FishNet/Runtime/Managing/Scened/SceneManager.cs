@@ -630,6 +630,8 @@ namespace FishNet.Managing.Scened
              * unique since a client disconnect happens outside the manager, so there
              * isn't much code we can re-use to perform this operation. */
             List<Scene> scenesToUnload = new();
+            // FISHMMO EDIT: scenes this disconnect left without connections, whether or not they unload by themselves.
+            List<Scene> emptiedScenes = null;
             // Current active scene.
             Scene activeScene = UnitySceneManager.GetActiveScene();
             foreach (KeyValuePair<Scene, HashSet<NetworkConnection>> item in SceneConnections)
@@ -638,6 +640,8 @@ namespace FishNet.Managing.Scened
                 HashSet<NetworkConnection> hs = item.Value;
 
                 bool removed = hs.Remove(conn);
+                if (removed && hs.Count == 0)
+                    (emptiedScenes ??= new()).Add(scene);
 
                 /* Checks split for readability. */
 
@@ -658,12 +662,18 @@ namespace FishNet.Managing.Scened
                     scenesToUnload.Add(scene);
             }
 
+            /* FISHMMO EDIT: an emptied scene's entry goes with its last connection, as it does in RemoveConnectionsFromScene.
+             * It used to stay for a scene set to unload manually, and RemoveOccupiedScenes reads an entry as occupied: a
+             * scene whose last player disconnected could never be unloaded again. */
+            if (emptiedScenes != null)
+            {
+                foreach (Scene s in emptiedScenes)
+                    SceneConnections.Remove(s);
+            }
+
             // If scenes should be unloaded.
             if (scenesToUnload.Count > 0)
             {
-                foreach (Scene s in scenesToUnload)
-                    SceneConnections.Remove(s);
-
                 SceneUnloadData sud = new(SceneLookupData.CreateData(scenesToUnload));
                 UnloadConnectionScenes(Array.Empty<NetworkConnection>(), sud);
             }

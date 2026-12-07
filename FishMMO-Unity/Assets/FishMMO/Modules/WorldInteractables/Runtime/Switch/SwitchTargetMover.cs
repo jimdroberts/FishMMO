@@ -39,7 +39,7 @@ namespace FishMMO.Shared
 	/// in these fields while it is parked; the switch carries the copy in the parked row.
 	/// </para>
 	/// </remarks>
-	public class SwitchTargetMover : MonoBehaviour, ITimedSwitchTarget, IClearanceSwitchTarget, ITickPosed, IParkableSceneBehaviour
+	public class SwitchTargetMover : MonoBehaviour, ITimedSwitchTarget, IClearanceSwitchTarget, IRestingTickPosed, IParkableSceneBehaviour
 	{
 		[Tooltip("Transform to move. Defaults to this GameObject's own transform.")]
 		[SerializeField]
@@ -130,13 +130,25 @@ namespace FishMMO.Shared
 		/// <summary>Whether the component is enabled: only then may it join the frame list.</summary>
 		private bool listed;
 
-		/// <summary>Has the next frame step this mover; it leaves the list again once it is at rest.</summary>
+		/// <summary>Has the next frame step this mover and the next tick pose it; it leaves both lists again once it is at rest.</summary>
 		private void WakeFrames()
 		{
 			if (listed)
 			{
 				SwitchMoverFrames.Wake(this);
+				TickPoser.Add(this);
 			}
+		}
+
+		/// <inheritdoc />
+		public bool IsRestingFrom(uint tick, double tickDelta)
+		{
+			// A change stamped ahead of this tick, or a resting pose that turns solid at a later one, is still to come.
+			if (tick < changeTick || (solidTick != SolidSettled && tick < solidTick))
+			{
+				return false;
+			}
+			return IsAtRest(IsActivated, TravelAt(tick, tickDelta), solidWhenOpenToo, solidTick);
 		}
 
 		private void Awake()
@@ -481,7 +493,6 @@ namespace FishMMO.Shared
 
 		private void OnEnable()
 		{
-			TickPoser.Add(this);
 			listed = true;
 			WakeFrames();
 		}
@@ -509,6 +520,7 @@ namespace FishMMO.Shared
 					c.isTrigger = !blocks;
 				}
 			}
+			ColliderSwitches.Note();
 		}
 
 		/// <summary>

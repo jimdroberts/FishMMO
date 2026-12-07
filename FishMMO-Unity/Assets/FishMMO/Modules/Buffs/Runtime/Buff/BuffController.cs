@@ -769,7 +769,16 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private bool ObservedBuffWillLapse()
 		{
-			if (!hasObservedBuffBaseline || buffs.Count == 0)
+			if (!hasObservedBuffBaseline)
+			{
+				return false;
+			}
+			// Known already that none can lapse, and nothing has changed since: the usual answer, from this object alone.
+			if (lapseKnown && lapseNever && lapseKnownVersion == DueVersion && lapseKnownBaseline == observedBaselineVersion)
+			{
+				return false;
+			}
+			if (buffs.Count == 0)
 			{
 				return false;
 			}

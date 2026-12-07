@@ -53,6 +53,26 @@ namespace FishNet.Object.Prediction
         /// </summary>
         [ThreadStatic]
         public static bool ReadingWithoutBaseline;
+
+        /// <summary>
+        /// FISHMMO EDIT: the ReconcileDeltaWriter decoding its own write on this thread, or null (<see cref="ReconcileOwnWrite{T}"/>).
+        /// </summary>
+        [ThreadStatic]
+        internal static object OwnWriter;
+
+        /// <summary>FISHMMO EDIT: this thread's reader for a writer's own decode: the reader pool belongs to the main thread.</summary>
+        [ThreadStatic]
+        private static PooledReader _ownReader;
+
+        /// <summary>FISHMMO EDIT: a reader over what was just written, for use until the next call on this thread.</summary>
+        internal static PooledReader GetOwnReader(ArraySegment<byte> written, NetworkManager networkManager)
+        {
+            if (_ownReader == null)
+                _ownReader = new(written, networkManager, Reader.DataSource.Server);
+            else
+                _ownReader.Initialize(written, networkManager, Reader.DataSource.Server);
+            return _ownReader;
+        }
     }
 
     /// <summary>
@@ -61,26 +81,37 @@ namespace FishNet.Object.Prediction
     /// source and, where they are identical, return the source's own reference-typed members (arrays) rather than build
     /// equal copies. It must check: a lossy serializer decodes something else, and then the copy is the right answer.
     /// </summary>
-    /// <remarks>Main thread, set only around that decode. A generic static, so the value is never boxed.</remarks>
+    /// <remarks>
+    /// Set only around that decode, and only for the thread doing it: several writers encode at once on the job workers
+    /// (<see cref="ReconcileEncodeBatch"/>).
+    /// </remarks>
     public static class ReconcileOwnWrite<T>
     {
-        /// <summary>True while the writer decodes its own write.</summary>
-        public static bool Active { get; private set; }
+        /// <summary>True while a writer decodes its own write on this thread.</summary>
+        public static bool Active => ReconcileDeltas.OwnWriter is ReconcileDeltaWriter<T>;
 
         /// <summary>The value that was written, while <see cref="Active"/>.</summary>
-        public static T Source { get; private set; }
+        public static T Source => ReconcileDeltas.OwnWriter is ReconcileDeltaWriter<T> writer ? writer.Writing : default;
 
-        internal static void Begin(T source)
-        {
-            Source = source;
-            Active = true;
-        }
+        internal static void Begin(ReconcileDeltaWriter<T> writer) => ReconcileDeltas.OwnWriter = writer;
 
-        internal static void End()
-        {
-            Active = false;
-            Source = default;
-        }
+        internal static void End() => ReconcileDeltas.OwnWriter = null;
+    }
+
+    /// <summary>FISHMMO EDIT: a reconcile held by its writer until a worker encodes it (<see cref="ReconcileEncodeBatch"/>).</summary>
+    internal interface IHeldReconcile
+    {
+        /// <summary>Encodes the held reconcile. Touches nothing but its own writer, so several may run at once.</summary>
+        void EncodeHeld();
+
+        /// <summary>The held reconcile was sent or dropped.</summary>
+        void ReleaseHeld();
+
+        /// <summary>True if the last reconcile was written in full.</summary>
+        bool LastWasFull { get; }
+
+        /// <summary>Forgets everything written and acknowledged; the next reconcile is written in full.</summary>
+        void Reset();
     }
 
     /// <summary>FISHMMO EDIT: takes an owner's reconcile acknowledgements on the server.</summary>
@@ -103,7 +134,7 @@ namespace FishNet.Object.Prediction
     /// <summary>
     /// FISHMMO EDIT: the server's side of <see cref="ReconcileDeltas"/> for one reconcile stream.
     /// </summary>
-    public sealed class ReconcileDeltaWriter<T> : IReconcileAcknowledgementTarget
+    public sealed class ReconcileDeltaWriter<T> : IReconcileAcknowledgementTarget, IHeldReconcile
     {
         private readonly T[] _decoded = new T[ReconcileDeltas.IdCount];
         private readonly uint[] _ticks = new uint[ReconcileDeltas.IdCount];
@@ -139,9 +170,52 @@ namespace FishNet.Object.Prediction
 
         private uint _latestTick;
 
+        /// <summary>FISHMMO EDIT: the value being written (<see cref="ReconcileOwnWrite{T}.Source"/>).</summary>
+        internal T Writing { get; private set; }
+
+        /* FISHMMO EDIT: a reconcile held for a worker to encode. Nothing else here is touched until it is released. */
+        private bool _awaitingEncode;
+        private Writer _heldWriter;
+        private uint _heldTick, _heldFullInterval, _heldRefreshInterval;
+        private bool _heldUseAcknowledgements;
+        private NetworkManager _heldNetworkManager;
+
+        /// <summary>FISHMMO EDIT: true from <see cref="Hold"/> until the batch releases it.</summary>
+        internal bool IsHeld => _awaitingEncode;
+
+        /// <summary>
+        /// FISHMMO EDIT: takes what <see cref="Write"/> would be given, to be written by <see cref="EncodeHeld"/>. The value's
+        /// arrays must not change until then.
+        /// </summary>
+        internal void Hold(Writer writer, in T value, uint tick, bool useAcknowledgements, uint fullInterval, uint refreshInterval, NetworkManager networkManager)
+        {
+            Writing = value;
+            _heldWriter = writer;
+            _heldTick = tick;
+            _heldUseAcknowledgements = useAcknowledgements;
+            _heldFullInterval = fullInterval;
+            _heldRefreshInterval = refreshInterval;
+            _heldNetworkManager = networkManager;
+            _awaitingEncode = true;
+        }
+
+        /// <inheritdoc />
+        void IHeldReconcile.EncodeHeld() => WriteValue(_heldWriter, _heldTick, _heldUseAcknowledgements, _heldFullInterval, _heldRefreshInterval, forceFull: false, _heldNetworkManager);
+
+        /// <inheritdoc />
+        void IHeldReconcile.ReleaseHeld()
+        {
+            _awaitingEncode = false;
+            _heldWriter = null;
+            _heldNetworkManager = null;
+        }
+
         /// <inheritdoc />
         public void Acknowledge(byte id)
         {
+            // FISHMMO EDIT: a worker may be encoding against what this would change.
+            if (_awaitingEncode)
+                ReconcileEncodeBatch.Complete();
             int value = id & (ReconcileDeltas.IdCount - 1);
             if (!IsUsableBaseline(value, _latestTick))
                 return;
@@ -159,6 +233,16 @@ namespace FishNet.Object.Prediction
         /// </summary>
         public void Write(Writer writer, T value, uint tick, bool useAcknowledgements, uint fullInterval, uint refreshInterval, bool forceFull, NetworkManager networkManager = null)
         {
+            if (_awaitingEncode)
+                ReconcileEncodeBatch.Complete();
+            Writing = value;
+            WriteValue(writer, tick, useAcknowledgements, fullInterval, refreshInterval, forceFull, networkManager);
+        }
+
+        /// <summary>FISHMMO EDIT: writes <see cref="Writing"/>; on a worker for a held reconcile, so it uses nothing shared.</summary>
+        private void WriteValue(Writer writer, uint tick, bool useAcknowledgements, uint fullInterval, uint refreshInterval, bool forceFull, NetworkManager networkManager)
+        {
+            T value = Writing;
             _latestTick = tick;
             if (!Writer.HasDeltaSerializers<T>())
             {
@@ -197,10 +281,10 @@ namespace FishNet.Object.Prediction
              * what was written and keep that. */
             ArraySegment<byte> written = writer.GetArraySegment();
             written = new(written.Array, written.Offset + start, written.Count - start);
-            PooledReader reader = ReaderPool.Retrieve(written, networkManager, Reader.DataSource.Server);
+            PooledReader reader = ReconcileDeltas.GetOwnReader(written, networkManager); // FISHMMO EDIT: this thread's own.
             reader.ReadDeltaReconcileHeader(out bool isFull, out _, out _);
             T decoded;
-            ReconcileOwnWrite<T>.Begin(value); // FISHMMO EDIT: lets the decode reuse what it reproduces exactly.
+            ReconcileOwnWrite<T>.Begin(this); // FISHMMO EDIT: lets the decode reuse what it reproduces exactly.
             try
             {
                 decoded = reader.ReadDeltaReconcileBody(baselineValue, isFull);
@@ -209,7 +293,6 @@ namespace FishNet.Object.Prediction
             {
                 ReconcileOwnWrite<T>.End();
             }
-            ReaderPool.Store(reader);
 
             _decoded[id] = decoded;
             _ticks[id] = tick;
@@ -232,6 +315,7 @@ namespace FishNet.Object.Prediction
         /// <summary>Forgets everything written and acknowledged; the next reconcile is written in full.</summary>
         public void Reset()
         {
+            Writing = default; // FISHMMO EDIT
             Array.Clear(_held, 0, _held.Length);
             Array.Clear(_decoded, 0, _decoded.Length);
             _lastFullId = -1;

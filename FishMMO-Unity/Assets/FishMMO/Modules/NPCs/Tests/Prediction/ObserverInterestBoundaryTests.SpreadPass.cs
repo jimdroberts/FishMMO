@@ -161,6 +161,153 @@ namespace FishMMO.UnitTests
 			}
 		}
 
+		/// <summary>
+		/// The work that runs beside the ranking (the lag-compensation recording) is done exactly once on every tick, whichever of
+		/// the two has its turn first in the post tick, whether or not the workers rank, and on the ticks with nothing to rank.
+		/// </summary>
+		[TestCase(true, true)]
+		[TestCase(true, false)]
+		[TestCase(false, true)]
+		[TestCase(false, false)]
+		public void TheWorkBesideTheRanking_RunsOnceEveryTick(bool companionsTurnFirst, bool parallel)
+		{
+			bool parallelWas = ObserverStreamingPolicy.ParallelRanking;
+			int minimumWas = ObserverStreamingPolicy.ParallelRankingMinimumViewers;
+			FishNet.Managing.Timing.TimeManager clock = MakeClock(out FishNet.Managing.Timing.TimeManager otherClock);
+			try
+			{
+				ObserverStreamingPolicy.ParallelRanking = parallel;
+				ObserverStreamingPolicy.ParallelRankingMinimumViewers = 1;
+				uint tick = 100;
+				SetField(clock, "_localTick", tick);
+				uint workedOn = 0;
+				int worked = 0;
+				System.Action work = () =>
+				{
+					if (workedOn != clock.LocalTick)
+					{
+						workedOn = clock.LocalTick;
+						worked++;
+					}
+				};
+				System.Action turn = () =>
+				{
+					if (!ObserverStreamingRegistry.RunsCompanionLater(clock))
+					{
+						work();
+					}
+				};
+				ObserverStreamingRegistry.SetCompanion(clock, work);
+				LogAssert.IsFalse(ObserverStreamingRegistry.RunsCompanionLater(clock), "With nothing registered there is no later turn.");
+				if (companionsTurnFirst)
+				{
+					clock.OnPostTick += turn;
+				}
+				List<NetworkObject> viewers = new List<NetworkObject>();
+				for (int v = 0; v < 12; ++v)
+				{
+					NetworkObject nob = MakeObject($"CompanionViewer{v}", new Vector3(v * 3f, 0f, 0f), 9000 + v);
+					SetAutoProperty(nob, "TimeManager", clock);
+					SetField(nob, "_owner", new NetworkConnection { ClientId = 400 + v });
+					MakeViewer(ObserverStreamingRegistry.Register(nob, new MockCharacter(500 + v)));
+					viewers.Add(nob);
+				}
+				LogAssert.IsFalse(ObserverStreamingRegistry.RunsCompanionLater(clock),
+					"Registered in the middle of a tick, the ranking's first turn is the next tick's.");
+				if (!companionsTurnFirst)
+				{
+					clock.OnPostTick += turn;
+				}
+
+				long overlapsBefore = ObserverStreamingRegistry.CompanionOverlaps;
+				const int ticks = 60;
+				for (int i = 1; i <= ticks; ++i)
+				{
+					SetField(clock, "_localTick", ++tick);
+					LogAssert.IsFalse(ObserverStreamingRegistry.RunsCompanionLater(otherClock), "Another server's tick is not this one's.");
+					PostTick(clock);
+					LogAssert.AreEqual(i, worked, "Done by the end of every post tick, once.");
+					LogAssert.IsFalse(ObserverStreamingRegistry.RunsCompanionLater(clock), "The ranking has had its turn.");
+				}
+				long overlaps = ObserverStreamingRegistry.CompanionOverlaps - overlapsBefore;
+				LogAssert.AreEqual(parallel, overlaps > 0, $"It runs beside the workers when they rank; {overlaps} times.");
+
+				// The last character leaves between the two turns: the work left to the ranking is still done.
+				System.Action leave = () => viewers.ForEach(ObserverStreamingRegistry.Unregister);
+				clock.OnPostTick += leave;
+				SetField(clock, "_localTick", ++tick);
+				PostTick(clock);
+				SetField(clock, "_localTick", ++tick);
+				clock.OnPostTick -= leave;
+				PostTick(clock);
+				LogAssert.AreEqual(ticks + 2, worked, "...also on the tick the registry empties and the ones after it.");
+			}
+			finally
+			{
+				ObserverStreamingRegistry.SetCompanion(null, null);
+				ObserverStreamingPolicy.ParallelRanking = parallelWas;
+				ObserverStreamingPolicy.ParallelRankingMinimumViewers = minimumWas;
+			}
+		}
+
+		/// <summary>The characters all leave after the recorder has left its work to the ranking, and before the ranking's turn.</summary>
+		[Test]
+		public void TheWorkBesideTheRanking_IsDone_WhenTheRegistryEmptiesBeforeItsTurn()
+		{
+			FishNet.Managing.Timing.TimeManager clock = MakeClock(out _);
+			try
+			{
+				SetField(clock, "_localTick", 10u);
+				int worked = 0, left = 0;
+				NetworkObject nob = null;
+				ObserverStreamingRegistry.SetCompanion(clock, () => worked++);
+				clock.OnPostTick += () =>
+				{
+					if (ObserverStreamingRegistry.RunsCompanionLater(clock))
+					{
+						left++;
+						ObserverStreamingRegistry.Unregister(nob);
+					}
+				};
+				nob = MakeObject("CompanionLeaver", Vector3.zero, 9100);
+				SetAutoProperty(nob, "TimeManager", clock);
+				ObserverStreamingRegistry.Register(nob, new MockCharacter(600));
+				SetField(clock, "_localTick", 11u);
+				PostTick(clock);
+				LogAssert.AreEqual(1, left, "The work was left to the ranking's turn.");
+				LogAssert.AreEqual(1, worked, "...which did it although nothing is registered any more.");
+			}
+			finally
+			{
+				ObserverStreamingRegistry.SetCompanion(null, null);
+			}
+		}
+
+		/// <summary>A TimeManager whose tick the test sets (no server runs, so LocalTick is its own field), and another.</summary>
+		private FishNet.Managing.Timing.TimeManager MakeClock(out FishNet.Managing.Timing.TimeManager other)
+		{
+			FishNet.Managing.NetworkManager manager = (FishNet.Managing.NetworkManager)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(FishNet.Managing.NetworkManager));
+			SetAutoProperty(manager, "ServerManager", System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(FishNet.Managing.Server.ServerManager)));
+			FishNet.Managing.Timing.TimeManager Make(string name)
+			{
+				GameObject go = new GameObject(name);
+				created.Add(go);
+				FishNet.Managing.Timing.TimeManager clock = go.AddComponent<FishNet.Managing.Timing.TimeManager>();
+				SetAutoProperty(clock, "NetworkManager", manager);
+				return clock;
+			}
+			other = Make("OtherClock");
+			return Make("Clock");
+		}
+
+		private static void PostTick(FishNet.Managing.Timing.TimeManager clock)
+		{
+			System.Reflection.FieldInfo field = typeof(FishNet.Managing.Timing.TimeManager).GetField("OnPostTick",
+				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+			LogAssert.IsNotNull(field, "TimeManager.OnPostTick must exist.");
+			((System.Action)field.GetValue(clock))?.Invoke();
+		}
+
 		/// <summary>Everything a pass decided, per (viewer, object) pair and in all, as one comparable text.</summary>
 		private static string Decisions(List<ObserverStreamingEntry> entries, List<NetworkConnection> viewers, List<NetworkObject> objects)
 		{

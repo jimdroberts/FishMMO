@@ -108,6 +108,35 @@ namespace FishMMO.Shared
 		private int writeIndex;
 		private int count;
 
+		/// <summary>Records to a block of the ring that shares one box (<see cref="TryGetRecordedBox"/>).</summary>
+		private const int BoxBlock = 8;
+		/// <summary>The box round each block's records, as written this time round the ring.</summary>
+		private Vector3[] blockMin;
+		private Vector3[] blockMax;
+		/// <summary>The box the block now being written had the time before: some of its records are still in the ring.</summary>
+		private Vector3 replacedMin;
+		private Vector3 replacedMax;
+
+		/// <summary>Empties the ring.</summary>
+		private void EmptyRing()
+		{
+			count = 0;
+			writeIndex = 0;
+			int blocks = buffer != null ? (buffer.Length + BoxBlock - 1) / BoxBlock : 0;
+			if (blockMin == null || blockMin.Length != blocks)
+			{
+				blockMin = new Vector3[blocks];
+				blockMax = new Vector3[blocks];
+			}
+			for (int i = 0; i < blocks; i++)
+			{
+				blockMin[i] = Vector3.positiveInfinity;
+				blockMax[i] = Vector3.negativeInfinity;
+			}
+			replacedMin = Vector3.positiveInfinity;
+			replacedMax = Vector3.negativeInfinity;
+		}
+
 		/// <summary>Position and rotation to restore to after a rewind.</summary>
 		private Vector3 restorePosition;
 		private Quaternion restoreRotation;
@@ -143,6 +172,9 @@ namespace FishMMO.Shared
 		/// </summary>
 		private Transform cachedTransform;
 
+		/// <summary>The character's transform, read from the engine once.</summary>
+		internal Transform Body => !ReferenceEquals(cachedTransform, null) ? cachedTransform : transform;
+
 		/// <summary>
 		/// The physics scene of the scene this history is registered under (<see cref="registeredSceneHandle"/>): what a
 		/// player's hit-pose ground probe is cast in. Read from the engine only when the scene changes, instead of three
@@ -174,6 +206,12 @@ namespace FishMMO.Shared
 			recordedGrid = null;
 			hitboxBindTried = false;
 			LagCompensationRegistry.Register(this);
+			ForgetBodyReach();
+			KCCController controller = GetComponentInChildren<KCCController>(true);
+			if (controller != null)
+			{
+				controller.PositionHistory = this;
+			}
 
 			/* One shared pass per TimeManager instead of a tick subscription per character. A thousand-strong multicast cost a
 			 * call and a cache miss for every character every tick even when nearly all of them were out of sight and returned at
@@ -211,8 +249,8 @@ namespace FishMMO.Shared
 			/* The ring itself stays: a pooled character is started again with the same rewind window, and AllocateBuffer
 			 * reuses an array of the right length instead of making a new one on every spawn. Emptying it is enough, since
 			 * every read is bounded by count. */
-			count = 0;
-			writeIndex = 0;
+			EmptyRing();
+			ForgetBodyReach();
 			isRewound = false;
 			unobservedGap = false;
 			// The hit-pose row goes back to the shared rows; a pooled character binds a fresh one when it starts again.
@@ -301,8 +339,7 @@ namespace FishMMO.Shared
 			if (unobservedGap)
 			{
 				unobservedGap = false;
-				count = 0;
-				writeIndex = 0;
+				EmptyRing();
 				// The poses go with the positions: a body seen again is a fresh body to every observer.
 				hitboxes?.Reset();
 			}
@@ -315,7 +352,7 @@ namespace FishMMO.Shared
 			 * pose as of the motor's latest step, while the transform also carries a teleport, a reconcile or a carry made
 			 * after it, and an NPC has no motor state at all. Switching a player over is exact only once the read is shown to
 			 * equal the transform on every recorded tick (an equivalence test over the motor's write points). */
-			Transform t = !ReferenceEquals(cachedTransform, null) ? cachedTransform : transform;
+			Transform t = Body;
 			t.GetPositionAndRotation(out Vector3 position, out Quaternion rotation);
 			Record(tick, position, rotation);
 			RecordHitPose(tick, position, tickDelta);
@@ -494,6 +531,18 @@ namespace FishMMO.Shared
 		private void Record(uint tick, Vector3 position, Quaternion rotation)
 		{
 			buffer[writeIndex] = new Snapshot(tick, position, rotation);
+			int block = writeIndex / BoxBlock;
+			if (writeIndex % BoxBlock == 0)
+			{
+				replacedMin = blockMin[block];
+				replacedMax = blockMax[block];
+				blockMin[block] = blockMax[block] = position;
+			}
+			else
+			{
+				blockMin[block] = Vector3.Min(blockMin[block], position);
+				blockMax[block] = Vector3.Max(blockMax[block], position);
+			}
 			writeIndex = (writeIndex + 1) % buffer.Length;
 			if (count < buffer.Length)
 			{
@@ -509,8 +558,7 @@ namespace FishMMO.Shared
 			{
 				buffer = new Snapshot[length];
 			}
-			writeIndex = 0;
-			count = 0;
+			EmptyRing();
 			isRewound = false;
 		}
 
@@ -686,8 +734,11 @@ namespace FishMMO.Shared
 			isRewound = false;
 		}
 
-		/// <summary>The box round every position held. False when none is.</summary>
-		/// <remarks>Every pose this history resolves lies in it: one of the positions held, or a point between two of them.</remarks>
+		/// <summary>A box round every position held, and at most the last few let go. False when none is held.</summary>
+		/// <remarks>
+		/// Every pose this history resolves lies in it: one of the positions held, or a point between two of them. Put together
+		/// from the boxes of blocks of the ring, kept as the positions are written, rather than from every position again.
+		/// </remarks>
 		internal bool TryGetRecordedBox(out Vector3 min, out Vector3 max)
 		{
 			min = max = default;
@@ -695,11 +746,12 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			for (int i = 0; i < count; i++)
+			min = replacedMin;
+			max = replacedMax;
+			for (int i = 0; i < blockMin.Length; i++)
 			{
-				Vector3 p = buffer[(writeIndex - 1 - i + buffer.Length) % buffer.Length].Position;
-				min = i == 0 ? p : Vector3.Min(min, p);
-				max = i == 0 ? p : Vector3.Max(max, p);
+				min = Vector3.Min(min, blockMin[i]);
+				max = Vector3.Max(max, blockMax[i]);
 			}
 			return true;
 		}
@@ -728,7 +780,29 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>How far the body reaches from the character's position, however it is turned; no limit for one that is not a single capsule.</summary>
+		/// <remarks>
+		/// Worked out again every <see cref="BodyReachUses"/> asks (a tick each) and when the body changes size
+		/// (<see cref="ForgetBodyReach"/>): a crowd being shot at asked for everybody's, every tick, and it hardly ever changes.
+		/// </remarks>
 		internal float BodyReach()
+		{
+			if (bodyReachUses > 0)
+			{
+				bodyReachUses--;
+				return bodyReach;
+			}
+			bodyReachUses = BodyReachUses;
+			return bodyReach = ResolveBodyReach();
+		}
+
+		private const int BodyReachUses = 30;
+		private float bodyReach;
+		private int bodyReachUses;
+
+		/// <summary>The body changed size: the next <see cref="BodyReach"/> reads it again. Touches no engine object (a crouch calls it from a worker thread).</summary>
+		internal void ForgetBodyReach() => bodyReachUses = 0;
+
+		private float ResolveBodyReach()
 		{
 			CapsuleCollider capsule = SoleCapsule;
 			if (capsule == null)

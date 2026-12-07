@@ -2642,23 +2642,22 @@ namespace FishMMO.Shared
 				StaminaConsumedTick = LastConsumedTick(StaminaResourceTemplateID),
 			};
 
-			if (HealthResourceTemplateID != 0 &&
-				resourceAttributes.TryGetValue(HealthResourceTemplateID, out CharacterResourceAttribute health))
+			// Found once, not by a lookup each every tick.
+			EnsureVitalRefs();
+			if (vitalHealth is not null)
 			{
-				state.Health = health.CurrentValue;
-				state.MaxHealth = health.FinalValue;
+				state.Health = vitalHealth.CurrentValue;
+				state.MaxHealth = vitalHealth.FinalValue;
 			}
-			if (ManaResourceTemplateID != 0 &&
-				resourceAttributes.TryGetValue(ManaResourceTemplateID, out CharacterResourceAttribute mana))
+			if (vitalMana is not null)
 			{
-				state.Mana = mana.CurrentValue;
-				state.MaxMana = mana.FinalValue;
+				state.Mana = vitalMana.CurrentValue;
+				state.MaxMana = vitalMana.FinalValue;
 			}
-			if (StaminaResourceTemplateID != 0 &&
-				resourceAttributes.TryGetValue(StaminaResourceTemplateID, out CharacterResourceAttribute stamina))
+			if (vitalStamina is not null)
 			{
-				state.Stamina = stamina.CurrentValue;
-				state.MaxStamina = stamina.FinalValue;
+				state.Stamina = vitalStamina.CurrentValue;
+				state.MaxStamina = vitalStamina.FinalValue;
 			}
 			state.Breath = BreathSeconds;
 

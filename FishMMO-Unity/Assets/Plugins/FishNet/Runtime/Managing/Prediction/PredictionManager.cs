@@ -775,6 +775,9 @@ namespace FishNet.Managing.Predicting
         /// </summary>
         internal void SendStateUpdate()
         {
+            // FISHMMO EDIT: the tick's reconciles, encoded on the workers meanwhile, go into the states now.
+            FishNet.Object.Prediction.ReconcileEncodeBatch.Complete();
+
             byte stateInterpolation = StateInterpolation;
             TransportManager tm = _networkManager.TransportManager;
 

@@ -270,6 +270,75 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
+		/// Reconciles held and encoded on several threads at once (ReconcileEncodeBatch) are, byte for byte, the ones written
+		/// where they were made: deltas, the periodic full ones, acknowledgements lost and late, and the counters.
+		/// </summary>
+		[Test]
+		public void HeldReconciles_EncodedOnSeveralThreads_AreTheBytesWrittenInPlace()
+		{
+			const int streams = 32;
+			const uint ticks = 340;
+			const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+			Type writerType = typeof(ReconcileDeltaWriter<CharacterReconcileData>);
+			MethodInfo hold = writerType.GetMethod("Hold", hidden);
+			MethodInfo encode = Array.Find(writerType.GetMethods(hidden), m => m.Name.EndsWith("EncodeHeld", StringComparison.Ordinal));
+			MethodInfo release = Array.Find(writerType.GetMethods(hidden), m => m.Name.EndsWith("ReleaseHeld", StringComparison.Ordinal));
+			LogAssert.IsTrue(hold != null && encode != null && release != null, "ReconcileDeltaWriter holds a reconcile for a worker.");
+
+			var inPlace = new ReconcileDeltaWriter<CharacterReconcileData>[streams];
+			var held = new ReconcileDeltaWriter<CharacterReconcileData>[streams];
+			var encodes = new Action[streams];
+			var releases = new Action[streams];
+			var outputs = new Writer[streams];
+			var expected = new Writer[streams];
+			var values = new CharacterReconcileData[streams];
+			for (int i = 0; i < streams; i++)
+			{
+				inPlace[i] = new ReconcileDeltaWriter<CharacterReconcileData>();
+				held[i] = new ReconcileDeltaWriter<CharacterReconcileData>();
+				encodes[i] = (Action)Delegate.CreateDelegate(typeof(Action), held[i], encode);
+				releases[i] = (Action)Delegate.CreateDelegate(typeof(Action), held[i], release);
+				values[i] = MakeReconcileData();
+				values[i].Seed += i;
+				values[i].MotorState.Position += new Vector3(i * 3f, 0f, i);
+			}
+
+			var random = new System.Random(5);
+			int fulls = 0;
+			ReconcileWireStats.Snapshot before = ReconcileWireStats.Take();
+			for (uint tick = 1; tick <= ticks; tick++)
+			{
+				for (int i = 0; i < streams; i++)
+				{
+					values[i] = Advance(values[i], tick + (uint)i);
+					expected[i] = new Writer();
+					inPlace[i].Write(expected[i], values[i], tick, true, 30, 300, false);
+					outputs[i] = new Writer();
+					hold.Invoke(held[i], new object[] { outputs[i], values[i], tick, true, 30u, 300u, null });
+				}
+				System.Threading.Tasks.Parallel.For(0, streams, i => encodes[i]());
+				for (int i = 0; i < streams; i++)
+				{
+					releases[i]();
+					LogAssert.IsTrue(expected[i].GetArraySegment().AsSpan().SequenceEqual(outputs[i].GetArraySegment()), $"stream {i}, tick {tick}");
+					LogAssert.AreEqual(inPlace[i].LastWasFull, held[i].LastWasFull, $"stream {i}, tick {tick}: full");
+					fulls += held[i].LastWasFull ? 1 : 0;
+					// The owner acknowledges now and then, some ticks late, and some acknowledgements are lost.
+					if (tick > 6 && random.Next(3) == 0)
+					{
+						byte id = (byte)((tick - 1 - (uint)random.Next(5)) % ReconcileDeltas.IdCount);
+						inPlace[i].Acknowledge(id);
+						held[i].Acknowledge(id);
+					}
+				}
+			}
+			ReconcileWireStats.Snapshot after = ReconcileWireStats.Take();
+			LogAssert.AreEqual(2L * streams * ticks, after.FullCount - before.FullCount + after.DeltaCount - before.DeltaCount, "every write is counted, whatever thread made it");
+			LogAssert.AreEqual(2L * fulls, after.FullCount - before.FullCount, "full reconciles counted");
+			LogAssert.IsTrue(fulls >= streams * 2, "the first and the periodic full ones are among them");
+		}
+
+		/// <summary>
 		/// The swim flag and a climb out of the water (KinematicCharacterMotorState bits 14 and 15) reach the owner on
 		/// both the full reconcile and the deltas: a swimmer the server says is swimming replays as one.
 		/// </summary>

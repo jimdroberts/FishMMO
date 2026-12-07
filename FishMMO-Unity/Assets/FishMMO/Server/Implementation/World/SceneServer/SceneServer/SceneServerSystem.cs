@@ -517,6 +517,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			_ = Log.Info("SceneServerSystem", $"Player motors step {MotorStepBatch.Mode}.");
 			// The timed observer pass runs on the main thread while the workers step the motors, rather than in Update.
 			MotorStepBatch.WhileStepping = RunTimedObserversWhileMotorsStep;
+			// The workers begin on the motors already prepared while the main thread prepares the rest.
+			MotorStepBatch.StartEvery = 64;
+			// The players' reconciles are encoded on the workers while the main thread goes on with the tick. The reconcile's
+			// arrays are made anew when they change (ReconcileArrayReuse), and its serializers share nothing.
+			FishNet.Object.Prediction.ReconcileEncodeBatch.StartEvery = 32;
+			// Packets are compressed on the workers before they are sent.
+			FishNet.Managing.Transporting.TransportManager.PrepareOutgoingMinimum = 32;
+			// The regions' overlaps are asked together; a region says when its triggers may have changed the world (Region.Fire).
+			FishNet.Component.Prediction.NetworkColliderPostPhysicsList.BatchServerQueries = true;
 
 			_ = Log.Debug("SceneServerSystem", $"Initialized (ServerID={id}, Address={server.Address}:{server.Port}, CharacterCount={characterCount})");
 			return ServerComponentInitializationStatus.Initialized;
@@ -547,6 +556,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (MotorStepBatch.WhileStepping == (System.Action)RunTimedObserversWhileMotorsStep)
 			{
 				MotorStepBatch.WhileStepping = null;
+				MotorStepBatch.StartEvery = 0;
+				FishNet.Object.Prediction.ReconcileEncodeBatch.StartEvery = 0;
+				FishNet.Managing.Transporting.TransportManager.PrepareOutgoingMinimum = 0;
+				FishNet.Component.Prediction.NetworkColliderPostPhysicsList.BatchServerQueries = false;
 			}
 			if (Server == null)
 			{

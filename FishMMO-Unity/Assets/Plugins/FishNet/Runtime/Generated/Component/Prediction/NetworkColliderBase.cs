@@ -144,7 +144,7 @@ namespace FishNet.Component.Prediction
         private void TimeManager_OnPostPhysicsSimulation(float delta)
         {
             // FISHMMO EDIT: (upstream PR feat/networkcollider-skip-empty-server-check) see SkipEmptyServerCheck.
-            if (SkipEmptyServerCheck != null && IsServerStarted && !HasEnteredColliders && SkipEmptyServerCheck())
+            if (SkipEmptyServerCheck != null && !HasEnteredColliders && SkipEmptyServerCheck())
                 return;
             uint tick = IsServerStarted || !PredictionManager.IsReconciling ? TimeManager.LocalTick : PredictionManager.ClientReplayTick;
             CheckColliders(tick);
@@ -153,8 +153,8 @@ namespace FishNet.Component.Prediction
         /// <summary>
         /// FISHMMO EDIT: optional condition the server asks before a tick's check while nothing is inside. Returning true
         /// skips that check. An empty check invokes no callbacks, so skipping one is exact as long as true is returned only
-        /// when nothing could be inside. A check with something inside always runs, so exits are never missed. Not used on
-        /// clients, where checks are replayed with prediction.
+        /// when nothing could be inside. A check with something inside always runs, so exits are never missed. Set it when the
+        /// server starts and clear it when the server stops: it is not for clients, where checks are replayed with prediction.
         /// </summary>
         public System.Func<bool> SkipEmptyServerCheck { get; set; }
 

@@ -130,7 +130,7 @@ namespace FishMMO.UnitTests.AI
 				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/LagCompensation/LagCompensationTick.cs"));
 
 			Assert.That(prediction, Does.Contain("serverDrivenInput = GetComponent<NPC>() != null;"));
-			Assert.That(lagComp, Does.Contain("if (nob.TryGetComponent(out NPC _))"));
+			Assert.That(lagComp, Does.Contain("if (character is not null ? character is NPC : nob.TryGetComponent(out NPC _))"));
 			Assert.IsTrue(typeof(NPC).IsAssignableFrom(typeof(Pet)), "pets must count as server-driven");
 		}
 

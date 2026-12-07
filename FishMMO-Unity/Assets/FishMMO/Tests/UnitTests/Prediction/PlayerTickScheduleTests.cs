@@ -433,6 +433,66 @@ namespace FishMMO.UnitTests.Prediction
 			}
 		}
 
+		/// <summary>
+		/// Parallel, the workers given the motors a few at a time while the rest are prepared: each is still prepared and stepped
+		/// once, before any player finishes, and one that cannot leave the main thread steps there once the workers are done.
+		/// </summary>
+		[TestCase(1)]
+		[TestCase(8)]
+		[TestCase(50)]
+		[TestCase(500)]
+		public void Parallel_StartedInParts_StepsEveryMotorOnce(int every)
+		{
+			MotorStepBatch.Mode = MotorStepMode.Parallel;
+			int everyWas = MotorStepBatch.StartEvery;
+			Action whileWas = MotorStepBatch.WhileStepping;
+			try
+			{
+				MotorStepBatch.StartEvery = every;
+				int calls = 0;
+				MotorStepBatch.WhileStepping = () => calls++;
+				var players = new List<Player>();
+				for (int i = 0; i < 100; ++i)
+				{
+					players.Add(Add("p" + i));
+				}
+				Player first = players[0], middle = players[60];
+				first.ThreadSafe = middle.ThreadSafe = false;
+				players[30].ThrowInMotor = true;
+				int mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
+				for (int tick = 1; tick <= 3; ++tick)
+				{
+					log.Clear();
+					long parallelBefore = MotorStepBatch.ParallelSteps, mainBefore = MotorStepBatch.MainSteps;
+					schedule.Tick();
+					int firstFinish = log.FindIndex(l => l.StartsWith("finish ", StringComparison.Ordinal));
+					int lastMotor = log.FindLastIndex(l => l.StartsWith("motor ", StringComparison.Ordinal));
+					Assert.That(lastMotor, Is.LessThan(firstFinish), "every motor before any finish");
+					foreach (Player player in players)
+					{
+						Assert.AreEqual(tick, player.Steps, player.Name + " stepped once a tick");
+						Assert.AreEqual(tick, player.Prepared, player.Name + " prepared once a tick");
+						Assert.AreEqual(player != first && player != middle, player.SteppedOffMain, player.Name + " marked off the main thread");
+					}
+					Assert.AreEqual(mainThread, first.SteppedOnThread);
+					Assert.AreEqual(mainThread, middle.SteppedOnThread);
+					Assert.AreEqual(98, MotorStepBatch.ParallelSteps - parallelBefore);
+					Assert.AreEqual(2, MotorStepBatch.MainSteps - mainBefore);
+					Assert.AreEqual(tick, calls, "the main thread's own work runs once a pass");
+					if (every <= 8)
+					{
+						Assert.AreEqual(99, log.FindAll(l => l.StartsWith("motor ", StringComparison.Ordinal)).IndexOf("motor p60"),
+							"one that must stay on the main thread waits for the workers already stepping");
+					}
+				}
+			}
+			finally
+			{
+				MotorStepBatch.StartEvery = everyWas;
+				MotorStepBatch.WhileStepping = whileWas;
+			}
+		}
+
 		/// <summary>Parallel with a single held motor steps it in place, with no job.</summary>
 		[Test]
 		public void Parallel_OneMotor_StepsOnTheMainThread()

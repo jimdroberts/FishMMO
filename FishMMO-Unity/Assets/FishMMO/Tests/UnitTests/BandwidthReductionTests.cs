@@ -336,6 +336,67 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>The baked tables are complete codes for every byte and compress traffic shaped like what they were trained on.</summary>
+		/// <summary>
+		/// Packets worked out ahead of the send on several threads are the ones the layer makes at the send, and anything written
+		/// to a buffer after that discards what was worked out for it.
+		/// </summary>
+		[Test]
+		public void PacketsPreparedOnWorkers_AreTheOnesTheLayerSends()
+		{
+			const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+			var go = new GameObject("layer");
+			try
+			{
+				PacketCompressionLayer layer = go.AddComponent<PacketCompressionLayer>();
+				LogAssert.IsTrue(layer.CanPrepareOutgoing, "the tables are baked");
+				var random = new System.Random(21);
+				var packets = new byte[400][];
+				var prepared = new byte[packets.Length][];
+				var lengths = new int[packets.Length];
+				for (int i = 0; i < packets.Length; ++i)
+				{
+					packets[i] = new byte[random.Next(1, 1200)];
+					random.NextBytes(packets[i]);
+					for (int b = 0; i % 2 == 0 && b < packets[i].Length; ++b)
+					{
+						// Shaped like game traffic: mostly small values, which compress.
+						packets[i][b] = (byte)(packets[i][b] & 3);
+					}
+				}
+				System.Threading.Tasks.Parallel.For(0, packets.Length, i => lengths[i] = layer.PrepareOutgoing(new ArraySegment<byte>(packets[i]), ref prepared[i]));
+				for (int i = 0; i < packets.Length; ++i)
+				{
+					ArraySegment<byte> sent = layer.HandleOutgoing(new ArraySegment<byte>(packets[i]), false);
+					LogAssert.IsTrue(sent.AsSpan().SequenceEqual(new ReadOnlySpan<byte>(prepared[i], 0, lengths[i])), $"packet {i}");
+				}
+
+				Type bufferType = typeof(Writer).Assembly.GetType("FishNet.Connection.ByteBuffer");
+				object buffer = Activator.CreateInstance(bufferType, hidden, null, new object[] { 1200, 4 }, null);
+				System.Reflection.MethodInfo copy = bufferType.GetMethod("CopySegment", hidden, null, new[] { typeof(ArraySegment<byte>) }, null);
+				System.Reflection.MethodInfo prepare = bufferType.GetMethod("Prepare", hidden);
+				System.Reflection.MethodInfo take = bufferType.GetMethod("TakePrepared", hidden);
+				bool Take()
+				{
+					return (bool)take.Invoke(buffer, new object[] { default(ArraySegment<byte>) });
+				}
+				copy.Invoke(buffer, new object[] { new ArraySegment<byte>(new byte[] { 1, 2, 3 }) });
+				LogAssert.IsFalse(Take(), "nothing prepared");
+				prepare.Invoke(buffer, new object[] { layer });
+				LogAssert.IsTrue(Take(), "prepared");
+				LogAssert.IsFalse(Take(), "once");
+				prepare.Invoke(buffer, new object[] { layer });
+				copy.Invoke(buffer, new object[] { new ArraySegment<byte>(new byte[] { 4 }) });
+				LogAssert.IsFalse(Take(), "written to since");
+				prepare.Invoke(buffer, new object[] { layer });
+				bufferType.GetMethod("Reset", hidden).Invoke(buffer, null);
+				LogAssert.IsFalse(Take(), "emptied since");
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(go);
+			}
+		}
+
 		[Test]
 		public void TheBakedTables_AreCompleteAndCompress()
 		{

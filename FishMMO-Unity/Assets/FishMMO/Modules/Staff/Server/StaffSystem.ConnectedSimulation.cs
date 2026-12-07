@@ -52,6 +52,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>The scene copies the harness opened (copies:N); closed when the last connected player goes.</summary>
 		private readonly List<Scene> harnessCopies = new List<Scene>();
+		/// <summary>Copies to close once the players' disconnects have reached FishNet, which keeps an occupied scene loaded.</summary>
+		private readonly List<Scene> closingCopies = new List<Scene>();
 		private bool harnessCopyHandler;
 
 		/// <summary>Harness characters' ids count down from here: negative, so never a database row.</summary>
@@ -208,27 +210,39 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		/// <summary>Closes every scene copy the harness opened (their NPCs go with them).</summary>
+		/// <summary>
+		/// Closes every scene copy the harness opened (their NPCs go with them), from <see cref="UnloadClosingCopies"/>.
+		/// </summary>
 		private void CloseHarnessCopies()
 		{
-			if (harnessCopies.Count == 0)
+			closingCopies.AddRange(harnessCopies);
+			harnessCopies.Clear();
+		}
+
+		/// <summary>
+		/// Each frame: unloads the copies waiting to close, once no disconnect is still on its way. FishNet leaves an occupied
+		/// scene loaded, and the harness's players stay in theirs until the transport's next incoming pass.
+		/// </summary>
+		private void UnloadClosingCopies()
+		{
+			if (closingCopies.Count == 0 || (harnessTransport != null && harnessTransport.StopsPending))
 			{
 				return;
 			}
-			List<SceneLookupData> lookups = new List<SceneLookupData>(harnessCopies.Count);
-			for (int i = 0; i < harnessCopies.Count; ++i)
+			List<SceneLookupData> lookups = new List<SceneLookupData>(closingCopies.Count);
+			for (int i = 0; i < closingCopies.Count; ++i)
 			{
-				if (harnessCopies[i].IsValid())
+				if (closingCopies[i].IsValid())
 				{
-					lookups.Add(new SceneLookupData { Handle = harnessCopies[i].handle.GetRawData() });
+					lookups.Add(new SceneLookupData { Handle = closingCopies[i].handle.GetRawData() });
 				}
 			}
-			harnessCopies.Clear();
+			closingCopies.Clear();
 			FishNet.Managing.Scened.SceneManager sceneManager = Server?.NetworkWrapper?.NetworkManager?.SceneManager;
 			if (sceneManager != null && lookups.Count > 0)
 			{
 				sceneManager.UnloadConnectionScenes(new SceneUnloadData { SceneLookupDatas = lookups.ToArray() });
-				_ = Log.Info("SceneServerSystem", $"Closed {lookups.Count} scene cop{(lookups.Count == 1 ? "y" : "ies")} the simulation opened.");
+				_ = Log.Info("SceneServerSystem", $"Closing {lookups.Count} scene cop{(lookups.Count == 1 ? "y" : "ies")} the simulation opened.");
 			}
 		}
 

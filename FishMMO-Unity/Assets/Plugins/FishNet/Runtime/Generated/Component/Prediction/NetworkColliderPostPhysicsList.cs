@@ -93,17 +93,55 @@ namespace FishNet.Component.Prediction
             }
         }
 
+        /// <summary>
+        /// True to ask physics for every member's overlaps together, on the job workers, before any member runs, instead of
+        /// one at a time as each does. For a server whose collider callbacks call <see cref="NoteWorldChanged"/> when they do
+        /// anything that could change what a later overlap finds: the members after it then ask for themselves, as before.
+        /// </summary>
+        public static bool BatchServerQueries;
+
+        /// <summary>Overlaps answered by a batch, and members that asked for themselves in a batched walk.</summary>
+        public static long BatchedQueries { get; private set; }
+        /// <inheritdoc cref="BatchedQueries"/>
+        public static long UnbatchedChecks { get; private set; }
+
+        /// <summary>Raised by <see cref="NoteWorldChanged"/>: what a batch found before this is not used after it.</summary>
+        private static int _worldVersion;
+
+        /// <summary>A collider callback did something that may change what an overlap finds (see <see cref="BatchServerQueries"/>).</summary>
+        public static void NoteWorldChanged() => _worldVersion++;
+
+        /// <summary>What <see cref="NetworkCollider.PrepareServerCheck"/> made of each member, for the walk under way.</summary>
+        private NetworkCollider.ServerCheck[] _checks = Array.Empty<NetworkCollider.ServerCheck>();
+        private readonly NetworkColliderQueries _queries = new();
+
         private void Walk(float delta)
         {
             _walkDepth++;
             try
             {
                 int count = _members.Count;
+                int version = _worldVersion;
+                bool batched = BatchServerQueries && _walkDepth == 1;
+                if (batched)
+                    Prepare(count);
                 for (int i = 0; i < count; i++)
                 {
                     IMember member = _members[i];
-                    if (member is not null)
-                        member.InvokePostPhysicsSimulation(delta);
+                    if (member is null)
+                        continue;
+                    if (batched && version == _worldVersion && _checks[i] != NetworkCollider.ServerCheck.Own)
+                    {
+                        if (_checks[i] == NetworkCollider.ServerCheck.Asked)
+                        {
+                            BatchedQueries++;
+                            ((NetworkCollider)member).RunPreparedCheck(_queries);
+                        }
+                        continue;
+                    }
+                    if (batched)
+                        UnbatchedChecks++;
+                    member.InvokePostPhysicsSimulation(delta);
                 }
             }
             finally
@@ -117,6 +155,17 @@ namespace FishNet.Component.Prediction
             }
         }
 
+        /// <summary>Lists the overlaps of the members that are due and asks for them all.</summary>
+        private void Prepare(int count)
+        {
+            if (_checks.Length < count)
+                _checks = new NetworkCollider.ServerCheck[Math.Max(count, _checks.Length * 2)];
+            _queries.Begin();
+            for (int i = 0; i < count; i++)
+                _checks[i] = _members[i] is NetworkCollider collider ? collider.PrepareServerCheck(_queries) : NetworkCollider.ServerCheck.Own;
+            _queries.Run();
+        }
+
         /// <summary>
         /// Forgets every list when the domain is not reloaded between play sessions. Lists of a TimeManager from an
         /// earlier session are not reused.
@@ -124,6 +173,9 @@ namespace FishNet.Component.Prediction
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetRegistry()
         {
+            foreach (NetworkColliderPostPhysicsList list in _byTimeManager.Values)
+                list._queries.Dispose();
+            BatchServerQueries = false;
             _byTimeManager.Clear();
         }
     }

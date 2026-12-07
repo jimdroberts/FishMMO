@@ -952,7 +952,7 @@ namespace FishMMO.Shared
 			uint serverTick = 0u;
 			bool haveServerTick = false;
 
-			foreach (Ability ability in KnownAbilities.Values)
+			foreach (Ability ability in KnownAbilityList)
 			{
 				if (ability.Objects == null || ability.Objects.Count == 0)
 				{

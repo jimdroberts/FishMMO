@@ -30,6 +30,19 @@ namespace FishNet.Managing.Transporting
         public abstract ArraySegment<byte> HandleOutgoing(ArraySegment<byte> src, bool toServer);
 
         /// <summary>
+        /// FISHMMO EDIT: true when the server may have <see cref="PrepareOutgoing"/> work out its packets ahead of the send, several at
+        /// once on the job workers. Asked on the main thread before each such pass.
+        /// </summary>
+        public virtual bool CanPrepareOutgoing => false;
+
+        /// <summary>
+        /// FISHMMO EDIT: what <see cref="HandleOutgoing"/> gives for a packet to a client, written to <paramref name="destination"/>,
+        /// which is made or made larger when needed. Must use nothing that another call may be using.
+        /// </summary>
+        /// <returns>Bytes written; 0 to have the packet go through HandleOutgoing instead.</returns>
+        public virtual int PrepareOutgoing(ArraySegment<byte> src, ref byte[] destination) => 0;
+
+        /// <summary>
         /// Initializes this IntermediateLayer for use.
         /// </summary>
         public virtual void InitializeOnce(TransportManager manager) => TransportManager = manager;
