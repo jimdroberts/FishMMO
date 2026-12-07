@@ -316,21 +316,20 @@ namespace FishMMO.Shared
 			string.Equals(value?.Trim(), "size", System.StringComparison.OrdinalIgnoreCase) ? Il2CppCodeGeneration.OptimizeSize : Il2CppCodeGeneration.OptimizeSpeed;
 
 		/// <summary>
-		/// Environment variable that turns the incremental garbage collector back on for one server build: "on" builds the
-		/// server incremental; anything else (or unset) builds it with the stop-the-world collector, the server default.
+		/// Environment variable that turns the incremental garbage collector off for one server build: "off" builds the
+		/// server with the stop-the-world collector; anything else (or unset) builds it incremental, the server default.
 		/// </summary>
 		/// <remarks>
-		/// The incremental collector makes IL2CPP emit a write barrier for every managed reference stored to the heap,
-		/// and that barrier is a shared, contended call on the job workers. Without it the server's main thread and tick
-		/// are cheaper, and because the server allocates almost nothing per tick a collection is rare: measured at 1,000
-		/// simulated players, one collection after load, shorter than the worst frame the incremental build showed.
-		/// "on" is for measuring the other side. Client builds always build incremental.
+		/// A stop-the-world collection of a loaded scene server freezes it for many ticks, however rare it is, and a live
+		/// server has no quiet moment to collect in. The incremental collector works in slices between ticks instead. Its
+		/// price is a write barrier for every managed reference stored to the heap; <see cref="ServerCollectorPatch"/> takes
+		/// the contention out of it. "off" is for measuring the other side. Client builds always build incremental.
 		/// </remarks>
 		internal const string ServerIncrementalGCVariable = "FISHMMO_SERVER_INCREMENTAL_GC";
 
-		/// <summary>Whether the server builds with the incremental collector for <paramref name="value"/> of <see cref="ServerIncrementalGCVariable"/>; only for "on".</summary>
+		/// <summary>Whether the server builds with the incremental collector for <paramref name="value"/> of <see cref="ServerIncrementalGCVariable"/>; unless "off".</summary>
 		public static bool ServerIncrementalGC(string value) =>
-			string.Equals(value?.Trim(), "on", System.StringComparison.OrdinalIgnoreCase);
+			!string.Equals(value?.Trim(), "off", System.StringComparison.OrdinalIgnoreCase);
 
 		/// <summary>
 		/// Applies the dedicated-server scripting backend selected in the FishMMO Dashboard.

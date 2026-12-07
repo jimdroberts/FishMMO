@@ -40,7 +40,7 @@ namespace FishMMO.UnitTests
 			string staff = ProjectFiles.ReadAllText(ModuleFolder + "/Server/StaffSystem.cs");
 			LogAssert.IsTrue(staff.Contains("RegisterAdminCommands();") && staff.Contains("RegisterGameMasterCommands();") &&
 				staff.Contains("InitializeGameMasterPresence(characterSystem);") && staff.Contains("RegisterSupportCommands();") &&
-				staff.Contains("UpdateSimulationRun(deltaTime);"), "the staff system does");
+				staff.Contains("UpdateSimulationRun();"), "the staff system does");
 		}
 
 		[Test]

@@ -203,8 +203,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public double LongestFrame;
 			/// <summary>Garbage collections counted so far (per generation), to say whether the worst frame had one.</summary>
 			public int Gc0, Gc1, Gc2;
-			/// <summary>Which generation has collected in the frame now running; -1 for none. Its length is known a frame later.</summary>
-			public int CollectedThisFrame = -1;
+			/// <summary>When the last frame was timed, and the server's tick then.</summary>
+			public double LastFrameAt;
+			public uint LastFrameTick;
+			/// <summary>Frames after the load that ran more than one tick because the server had fallen behind, and the most ticks one ran.</summary>
+			public int CatchUpFrames;
+			public int MostTicksInFrame;
 			/// <summary>Which generation collected in the worst frame; -1 for none.</summary>
 			public int WorstFrameGcGeneration = -1;
 			/// <summary>
@@ -858,7 +862,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Each frame: the run's frame timing, and its end on the second.</summary>
-		private void UpdateSimulationRun(float deltaTime)
+		private void UpdateSimulationRun()
 		{
 			SpawnPendingSimulatedPlayers();
 			UpkeepSimulatedMembers();
@@ -873,19 +877,26 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				/* The window opened in this very call, and this delta timed the frame before it (the batch's last spawns):
 				 * frame timing starts with the next one. */
 				run.FrameTimingStarted = true;
+				run.LastFrameAt = MonotonicClock.NowSeconds;
+				run.LastFrameTick = ServerTick();
 				return;
 			}
+			/* Timed here from one call to the next: the engine's delta is capped, so a long freeze would read as a short one. What
+			 * has been collected and ticked since the last call belongs to this same stretch. */
+			double now = MonotonicClock.NowSeconds;
+			double frameSeconds = now - run.LastFrameAt;
+			run.LastFrameAt = now;
+			uint tick = ServerTick();
+			int ticks = unchecked((int)(tick - run.LastFrameTick));
+			run.LastFrameTick = tick;
 			run.Frames++;
-			run.FrameSeconds += deltaTime;
-			/* A collection during the frame deltaTime measures, by the highest generation that ran. That frame is the one before
-			 * this: what has been counted since the last call ran in the frame still going, whose length the next call brings. */
+			run.FrameSeconds += frameSeconds;
 			int gc0 = GC.CollectionCount(0), gc1 = GC.CollectionCount(1), gc2 = GC.CollectionCount(2);
-			int collected = run.CollectedThisFrame;
-			run.CollectedThisFrame = gc2 != run.Gc2 ? 2 : gc1 != run.Gc1 ? 1 : gc0 != run.Gc0 ? 0 : -1;
+			int collected = gc2 != run.Gc2 ? 2 : gc1 != run.Gc1 ? 1 : gc0 != run.Gc0 ? 0 : -1;
 			run.Gc0 = gc0;
 			run.Gc1 = gc1;
 			run.Gc2 = gc2;
-			if (!run.Settled && MonotonicClock.NowSeconds >= run.SettlesAt)
+			if (!run.Settled && now >= run.SettlesAt)
 			{
 				// The load is over: its worst frame and longest visibility pass are set aside, and both count afresh from here.
 				run.Settled = true;
@@ -896,21 +907,26 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				run.WorstFrameGcGeneration = -1;
 				ObserverStreamingRegistry.ResetLongestPass();
 			}
-			if (deltaTime > run.LongestFrame)
+			if (frameSeconds > run.LongestFrame)
 			{
-				run.LongestFrame = deltaTime;
+				run.LongestFrame = frameSeconds;
 				run.WorstFrameGcGeneration = collected;
 			}
 			if (run.Settled && collected >= 0)
 			{
 				run.GcFrames++;
-				run.LongestGcFrame = Math.Max(run.LongestGcFrame, deltaTime);
+				run.LongestGcFrame = Math.Max(run.LongestGcFrame, frameSeconds);
+			}
+			if (run.Settled && ticks > 1)
+			{
+				run.CatchUpFrames++;
+				run.MostTicksInFrame = Math.Max(run.MostTicksInFrame, ticks);
 			}
 			/* A connected run past what this server can carry stalls everyone else on it: one frame this long ends the run
 			 * (and removes its players) rather than let it run its length. */
-			if (run.HarnessConnections > 0 && deltaTime > HarnessAbortFrameSeconds)
+			if (run.HarnessConnections > 0 && frameSeconds > HarnessAbortFrameSeconds)
 			{
-				run.AbortReason = $"a {deltaTime:0.0} s frame (over {HarnessAbortFrameSeconds:0} s) ended the run early";
+				run.AbortReason = $"a {frameSeconds:0.0} s frame (over {HarnessAbortFrameSeconds:0} s) ended the run early";
 				FinishSimulationRun(early: true);
 				return;
 			}
@@ -983,7 +999,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				$"  UDP payload {udpBytes / seconds / 1000.0:0.0} kB/s, game data {appBytes / seconds / 1000.0:0.0} kB/s (overhead x{(appBytes > 0 ? (double)wireBytes / appBytes : 0):0.00}).",
 				$"Server ingress (measured): {wireRecvBytes / seconds / 1000.0:0.0} kB/s wire, {datagramsIn / seconds:0} packets/s; per real player {wireRecvBytes / seconds / wirePlayers / 1000.0:0.00} kB/s, {datagramsIn / seconds / wirePlayers:0} pkt/s.",
 				$"  UDP payload {udpRecvBytes / seconds / 1000.0:0.0} kB/s, game data {appRecvBytes / seconds / 1000.0:0.0} kB/s in {appRecvMessages / seconds / wirePlayers:0} msg/s per real player; the rest is QUIC acks and headers.",
-				$"Server CPU: {cpuText}; frames avg {1000.0 * run.FrameSeconds / Math.Max(1, run.Frames):0.0} ms, {DescribeWorstFrames(run)}.",
+				$"Server CPU: {cpuText}; frames avg {1000.0 * run.FrameSeconds / Math.Max(1, run.Frames):0.0} ms, {DescribeWorstFrames(run)}; {DescribeCatchUp(run.Settled, run.CatchUpFrames, run.MostTicksInFrame)}.",
 				FishMMO.Server.Implementation.ServerTickPhaseMeter.Describe(
 					FishNet.Managing.Timing.TickPhaseClock.Between(run.TickPhasesAtStart, FishNet.Managing.Timing.TickPhaseClock.Capture()), seconds) + ".",
 				$"Worst frame{(run.Settled ? " after load" : " (the load never settled)")}: {(run.WorstFrameGcGeneration >= 0 ? $"a gen-{run.WorstFrameGcGeneration} GC ran in it" : "no GC")}; " +
@@ -1129,6 +1145,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				? $"{fanOut} Hit poses: {poseSteps} stepped on the workers in {poseBatches} batches, {poseFaults} faults."
 				: fanOut;
 		}
+
+		/// <summary>The server's tick now; 0 without a network manager.</summary>
+		private uint ServerTick()
+		{
+			NetworkManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			return networkManager != null ? networkManager.TimeManager.Tick : 0u;
+		}
+
+		/// <summary>Whether the server fell behind its ticks after the load: a frame that runs several is making up for lost time.</summary>
+		internal static string DescribeCatchUp(bool settled, int frames, int mostTicks) =>
+			!settled ? "catching up not counted (the load never settled)"
+			: frames == 0 ? "never had to catch up"
+			: $"caught up in {frames} frames (at most {mostTicks} ticks in one)";
 
 		/// <summary>The run's worst frames: after the load settled, and the load's own worst beside it.</summary>
 		private static string DescribeWorstFrames(SimulationRun run) =>

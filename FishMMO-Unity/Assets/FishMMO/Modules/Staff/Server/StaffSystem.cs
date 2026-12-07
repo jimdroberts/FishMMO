@@ -82,7 +82,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		protected override void OnUpdate(float deltaTime)
 		{
 			DrainMainThreadQueue(drainAll: false);
-			UpdateSimulationRun(deltaTime);
+			UpdateSimulationRun();
 			PollSimulationRequest(deltaTime);
 		}
 

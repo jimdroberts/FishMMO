@@ -27,6 +27,7 @@ namespace FishMMO.Shared.CustomBuildTool.Config
 		private string originalWebCodeOptimization;
 		private bool originalWasm2023;
 		private bool originalIncrementalGC;
+		private string originalIl2CppArguments;
 
 		/// <summary>The web page template in Assets/WebGLTemplates used for player web builds.</summary>
 		private const string FishMMOWebGLTemplate = "PROJECT:FishMMO";
@@ -108,6 +109,7 @@ namespace FishMMO.Shared.CustomBuildTool.Config
 			originalWebCodeOptimization = WebAssemblyCodeOptimization.Current;
 			originalWasm2023 = PlayerSettings.WebGL.wasm2023;
 			originalIncrementalGC = PlayerSettings.gcIncremental;
+			originalIl2CppArguments = ServerCollectorPatch.Without(PlayerSettings.GetAdditionalIl2CppArgs());
 
 			// Switch active build target
 			BuildTargetGroup targetGroup = BuildPipeline.GetBuildTargetGroup(buildTarget);
@@ -202,10 +204,22 @@ namespace FishMMO.Shared.CustomBuildTool.Config
 			}
 
 			// The garbage collector setting is one value for every target, so each build sets it: incremental for
-			// clients; stop-the-world for servers unless FISHMMO_SERVER_INCREMENTAL_GC=on (see BuildEnvironmentOptions).
+			// clients, and for servers unless FISHMMO_SERVER_INCREMENTAL_GC=off (see BuildEnvironmentOptions).
 			PlayerSettings.gcIncremental = buildTarget == BuildTarget.WebGL || buildSubtarget != StandaloneBuildSubtarget.Server ||
 				BuildEnvironmentOptions.ServerIncrementalGC(System.Environment.GetEnvironmentVariable(BuildEnvironmentOptions.ServerIncrementalGCVariable));
 			Log.Debug("BuildConfigurator", $"Incremental GC: {PlayerSettings.gcIncremental}.");
+
+			// The Linux server compiles a changed garbage collector (see ServerCollectorPatch). The arguments are one value for
+			// every target too, so every other build gets them without it.
+			string il2CppArguments = originalIl2CppArguments;
+			if (buildTarget == BuildTarget.StandaloneLinux64 && buildSubtarget == StandaloneBuildSubtarget.Server &&
+				PlayerSettings.GetScriptingBackend(NamedBuildTarget.Server) == ScriptingImplementation.IL2CPP)
+			{
+				il2CppArguments += " " + ServerCollectorPatch.Prepare(
+					System.IO.Path.Combine(EditorApplication.applicationContentsPath, "il2cpp/external/bdwgc"), "Library/FishMMO/ServerCollector");
+				Log.Debug("BuildConfigurator", $"Server garbage collector: {il2CppArguments}");
+			}
+			PlayerSettings.SetAdditionalIl2CppArgs(il2CppArguments);
 
 			// Save PlayerSettings changes without forcing a reimport loop during builds.
 			AssetDatabase.SaveAssets();
@@ -231,6 +245,7 @@ namespace FishMMO.Shared.CustomBuildTool.Config
 			WebAssemblyCodeOptimization.Current = originalWebCodeOptimization;
 			PlayerSettings.WebGL.wasm2023 = originalWasm2023;
 			PlayerSettings.gcIncremental = originalIncrementalGC;
+			PlayerSettings.SetAdditionalIl2CppArgs(originalIl2CppArguments);
 
 			Log.Debug("BuildConfigurator", "Build target restored successfully.");
 		}

@@ -34,5 +34,13 @@ namespace FishMMO.UnitTests.Staff
 			string text = StaffSystem.DescribeWorstFrames(settled: false, settleSeconds: 10.0, steadyWorst: 0.0611, loadWorst: 0.0);
 			StringAssert.StartsWith("worst 61.1 ms, all of it in the load", text);
 		}
+
+		[Test]
+		public void Report_SaysWhetherTheServerHadToCatchUp()
+		{
+			Assert.AreEqual("never had to catch up", StaffSystem.DescribeCatchUp(settled: true, frames: 0, mostTicks: 0));
+			Assert.AreEqual("caught up in 4 frames (at most 3 ticks in one)", StaffSystem.DescribeCatchUp(settled: true, frames: 4, mostTicks: 3));
+			StringAssert.Contains("not counted", StaffSystem.DescribeCatchUp(settled: false, frames: 4, mostTicks: 3));
+		}
 	}
 }
