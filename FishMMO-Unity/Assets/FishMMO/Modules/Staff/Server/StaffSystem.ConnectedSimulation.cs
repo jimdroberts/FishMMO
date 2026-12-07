@@ -314,7 +314,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (input == null)
 				{
 					Log.Error("SceneServerSystem", "A connected simulated player's replicate queue was not found; it is removed.");
-					networkManager.ServerManager.Despawn(instance, DespawnType.Pool);
+					PersistentPool.Despawn(networkManager, instance);
 					harnessTransport.Disconnect(transportId);
 					return false;
 				}
@@ -347,7 +347,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Log.Error("SceneServerSystem", $"Connected simulated player {number} failed to join: {ex}");
 				if (instance != null && instance.IsSpawned)
 				{
-					networkManager.ServerManager.Despawn(instance, DespawnType.Pool);
+					PersistentPool.Despawn(networkManager, instance);
 				}
 				harnessTransport.Disconnect(transportId);
 				return false;
@@ -415,7 +415,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			if (player.Instance != null && player.Instance.IsSpawned && harnessNetworkManager != null)
 			{
-				harnessNetworkManager.ServerManager.Despawn(player.Instance, DespawnType.Pool);
+				PersistentPool.Despawn(harnessNetworkManager, player.Instance);
 			}
 			simulatedPlayers.Remove(player.Instance);
 			harnessTransport?.Disconnect(player.TransportId);

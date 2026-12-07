@@ -679,7 +679,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				if (n != null && n.IsSpawned && networkManager != null)
 				{
-					networkManager.ServerManager.Despawn(n, DespawnType.Pool);
+					PersistentPool.Despawn(networkManager, n);
 				}
 				simulatedPlayers.Remove(n);
 			}
@@ -797,7 +797,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					if (instance.IsSpawned)
 					{
-						networkManager.ServerManager.Despawn(instance, DespawnType.Pool);
+						PersistentPool.Despawn(networkManager, instance);
 					}
 					else
 					{
@@ -843,7 +843,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * and came back from the pool. */
 				if (instance != null && instance.IsSpawned && networkManager != null)
 				{
-					networkManager.ServerManager.Despawn(instance, DespawnType.Pool);
+					PersistentPool.Despawn(networkManager, instance);
 					removed++;
 				}
 			}

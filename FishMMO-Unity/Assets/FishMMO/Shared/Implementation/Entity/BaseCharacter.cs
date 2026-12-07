@@ -512,6 +512,7 @@ namespace FishMMO.Shared
 		void OnDestroy()
 		{
 			OnDestroying();
+			Region.Forget(Collider);
 			ReleaseCoreLink();
 
 #if !UNITY_SERVER

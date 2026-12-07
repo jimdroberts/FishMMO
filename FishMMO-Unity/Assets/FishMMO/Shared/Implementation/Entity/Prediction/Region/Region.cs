@@ -557,7 +557,19 @@ namespace FishMMO.Shared
 		/// <summary>Entries past which <see cref="resolvedColliders"/> is cleared.</summary>
 		private const int ResolvedColliderLimit = 16384;
 
-		private static IPlayerCharacter Resolve(Collider other)
+		/// <summary>
+		/// Forgets the collider of a character being destroyed: kept, the entry would hold the whole character in memory until
+		/// the limit is reached.
+		/// </summary>
+		internal static void Forget(Collider collider)
+		{
+			if (!ReferenceEquals(collider, null))
+			{
+				resolvedColliders.Remove(collider);
+			}
+		}
+
+		internal static IPlayerCharacter Resolve(Collider other)
 		{
 			if (ReferenceEquals(other, null))
 			{

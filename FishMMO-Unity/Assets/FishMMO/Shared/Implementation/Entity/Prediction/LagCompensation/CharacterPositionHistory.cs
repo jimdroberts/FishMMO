@@ -263,9 +263,13 @@ namespace FishMMO.Shared
 			base.OnStopServer();
 		}
 
-		/// <summary>Gives the hit-pose row back when the character is destroyed without its server stopping first.</summary>
+		/// <summary>
+		/// Gives the hit-pose row back when the character is destroyed without its server stopping first, and leaves the
+		/// casters remembered.
+		/// </summary>
 		private void OnDestroy()
 		{
+			RewoundBodies.Forget(transform);
 			hitboxes?.Release();
 		}
 

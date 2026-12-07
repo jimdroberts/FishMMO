@@ -219,7 +219,15 @@ namespace FishMMO.Shared
 			new System.Collections.Generic.Dictionary<Transform, CharacterPositionHistory>(FishMMO.Core.KeyComparers.For<Transform>());
 		private const int CasterHistoryLimit = 8192;
 
-		private static bool TryGetHistory(Transform caster, out CharacterPositionHistory history)
+		/// <summary>
+		/// Forgets a caster being destroyed: kept, the entry would hold the whole character in memory until the limit is reached.
+		/// </summary>
+		internal static void Forget(Transform caster) => casterHistories.Remove(caster);
+
+		/// <summary>Casters remembered, for tests.</summary>
+		internal static int RememberedCasters => casterHistories.Count;
+
+		internal static bool TryGetHistory(Transform caster, out CharacterPositionHistory history)
 		{
 			if (casterHistories.TryGetValue(caster, out history) && history != null)
 			{
