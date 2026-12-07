@@ -145,6 +145,9 @@ namespace FishMMO.Shared
 			/// <summary>True while the three above cover every character added.</summary>
 			private bool reachesKnown;
 
+			/// <summary>True when a stand-in can speak for every character here (<see cref="RewoundBodies"/>); as of <see cref="EnsureReaches"/>.</summary>
+			public bool EveryBodyStandsIn { get; private set; }
+
 			/// <summary>True while <see cref="heads"/> and <see cref="next"/> index every character added.</summary>
 			private bool indexed;
 
@@ -198,6 +201,7 @@ namespace FishMMO.Shared
 					reachMax = new Vector3[positions.Length];
 					bodyReach = new float[positions.Length];
 				}
+				EveryBodyStandsIn = true;
 				for (int i = 0; i < Count; i++)
 				{
 					CharacterPositionHistory history = histories[i];
@@ -208,6 +212,7 @@ namespace FishMMO.Shared
 						continue;
 					}
 					bodyReach[i] = history.BodyReach();
+					EveryBodyStandsIn &= RewoundBodies.StandsIn(history.SoleCapsule);
 				}
 				reachesKnown = true;
 			}
@@ -740,7 +745,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public static RewindScope Rewind(Scene scene, RewindTarget target, ICharacter exclude, Vector3 center, float radius)
 		{
-			if (scopeOpen)
+			if (scopeOpen || RewoundBodies.ViewOpen)
 			{
 				/* A nested rewind would capture already-displaced positions as the restore target
 				 * and strand every character in the past when the inner scope closed. Returning an

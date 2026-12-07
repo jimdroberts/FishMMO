@@ -226,10 +226,11 @@ namespace FishMMO.Shared
 		{
 			if (LagCompensatedQuery.TryResolveRewind(eventData, out ICharacter caster, out RewindTarget target))
 			{
-				/* A nested Rewind is refused by the registry rather than stacked, so a selector
-				 * invoked from inside somebody else's scope (a region action fanning out over several
-				 * characters in one tick) runs against that outer rewind instead of corrupting it. */
-				using (LagCompensationRegistry.Rewind(context.scene, target, caster))
+				/* A nested view is refused rather than stacked, so a selector invoked from inside
+				 * somebody else's (a condition with a selector of its own) runs against that outer past
+				 * instead of corrupting it. No collider is moved: the gathers ask through RewoundBodies,
+				 * never the physics scene directly, or they would be asking the present. */
+				using (RewoundBodies.OpenView(context.scene, target, caster, context))
 				{
 					gather(eventData, context, results);
 				}
@@ -296,6 +297,8 @@ namespace FishMMO.Shared
 		/// <returns>True when no conditions exist, or all conditions pass.</returns>
 		protected bool AreConditionsMet(GameObject target, EventData eventData)
 		{
+			// Whoever is asked about stands where the caster saw it, however the selector came by it (nothing outside a rewound gather).
+			RewoundBodies.PoseInView(target);
 			if (Conditions == null || Conditions.Count == 0)
 			{
 				return true;

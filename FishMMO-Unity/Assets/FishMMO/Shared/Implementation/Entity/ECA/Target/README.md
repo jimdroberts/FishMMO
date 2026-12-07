@@ -220,7 +220,8 @@ private void Gather(EventData eventData, GameObject context, List<GameObject> re
     int hitCount;
     while (true)
     {
-        hitCount = physicsScene.OverlapSphere(center, Radius, hits, TargetLayer, QueryTriggerInteraction.UseGlobal);
+        // Never physicsScene directly: only RewoundBodies answers in the past GatherRewound opened.
+        hitCount = RewoundBodies.OverlapSphere(context.scene, physicsScene, center, Radius, hits, TargetLayer, QueryTriggerInteraction.UseGlobal);
         if (!TargetOrdering.TryGrowQueryBuffer(ref hits, hitCount)) break;
     }
 
@@ -248,9 +249,13 @@ private void Gather(EventData eventData, GameObject context, List<GameObject> re
 two `yield return`s is the damage/ECA pipeline. Running that while the world is displaced by a
 rewind would apply effects against a world hundreds of milliseconds stale, so everything is
 materialised first and the scope closes before anything downstream runs. `GatherRewound` also
-means one scope for the whole gather rather than one per query — the registry refuses nested
-rewinds, so a selector invoked from inside somebody else's scope runs against that outer rewind
-instead of corrupting it.
+means one scope for the whole gather rather than one per query — nested scopes are refused, so a
+selector invoked from inside somebody else's runs against that outer past instead of corrupting it.
+
+**Why the query goes through `RewoundBodies`.** The scope moves no colliders (that needs
+`Physics.SyncTransforms`, which costs the whole process). Stand-in capsules answer for the characters,
+and a character that is returned, or that `AreConditionsMet` is asked about, has its transform in the
+past until the scope closes. A gather that asked the physics scene itself would get the present.
 
 ---
 

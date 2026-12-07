@@ -112,7 +112,7 @@ namespace FishMMO.Shared
 				int hitCount;
 				while (true)
 				{
-					hitCount = physicsScene.OverlapSphere(origin, Radius, hits, TargetLayer, QueryTriggerInteraction.UseGlobal);
+					hitCount = RewoundBodies.OverlapSphere(context.scene, physicsScene, origin, Radius, hits, TargetLayer, QueryTriggerInteraction.UseGlobal);
 					if (!TargetOrdering.TryGrowQueryBuffer(ref hits, hitCount))
 					{
 						break;

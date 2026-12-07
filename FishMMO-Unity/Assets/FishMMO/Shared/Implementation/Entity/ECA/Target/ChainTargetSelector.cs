@@ -93,9 +93,8 @@ namespace FishMMO.Shared
 			 * yielded. Two reasons, both learned the expensive way:
 			 *
 			 * 1. One scope, not one per link. Every link used to open its own rewind through
-			 *    LagCompensatedQuery — N links cost N x (displace every character + two
-			 *    Physics.SyncTransforms passes). The registry refuses nested scopes, so one outer
-			 *    scope here means the whole walk runs against a single consistent rewound world.
+			 *    LagCompensatedQuery. Nested scopes are refused, so one outer scope here means the
+			 *    whole walk runs against a single consistent rewound world.
 			 *
 			 * 2. No yields while the world is displaced. Selectors are iterators, and the
 			 *    consumer between yields is the damage/ECA pipeline — running that against
@@ -148,9 +147,8 @@ namespace FishMMO.Shared
 					 * EventData.SetTarget, and a chain is free to arc between scene objects. */
 					results.Add(current);
 					Vector3 center = current.transform.position;
-					// Direct query on purpose: the caller already holds the rewind scope, so routing
-					// through LagCompensatedQuery would just re-resolve the tick and be refused as a
-					// nested scope.
+					// Through RewoundBodies, as every gather: it answers in the past the caller opened, which
+					// the physics scene itself does not show.
 					/* Re-queried until the buffer stops coming back full. A non-allocating query returns
 					 * at most buffer.Length results and says nothing about how many it discarded, and the
 					 * ones it discarded were chosen by the broadphase — so the walk below would be
@@ -159,7 +157,7 @@ namespace FishMMO.Shared
 					int hitCount;
 					while (true)
 					{
-						hitCount = physicsScene.OverlapSphere(center, ChainRadius, hits, TargetLayer, QueryTriggerInteraction.UseGlobal);
+						hitCount = RewoundBodies.OverlapSphere(context.scene, physicsScene, center, ChainRadius, hits, TargetLayer, QueryTriggerInteraction.UseGlobal);
 						if (!TargetOrdering.TryGrowQueryBuffer(ref hits, hitCount))
 						{
 							break;

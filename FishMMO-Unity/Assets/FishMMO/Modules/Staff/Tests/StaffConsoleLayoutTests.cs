@@ -205,6 +205,8 @@ namespace FishMMO.UnitTests
 				LogAssert.IsTrue(line.Query(className: "staff-badge").ToList().Count > 0, "precondition: the row carries a badge");
 				AssertGaps(line, $"roster row {i}");
 			}
+			// Measured while the roster shows: its tab is hidden below, and a hidden element's bounds are not its layout.
+			float rosterIndent = rows[0].Q(className: "staff-row__line")[0].worldBound.xMin - rows[0].worldBound.xMin;
 
 			console.SelectTab(UITKStaffConsole.ConsoleTab.Tickets);
 			console.ApplyTicketQueue(new StaffTicketQueueBroadcast
@@ -227,8 +229,9 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(1, ticketRows.childCount, "precondition: one ticket row");
 			VisualElement ticketLine = ticketRows[0].Q(className: "staff-row__line");
 			AssertGaps(ticketLine, "ticket row");
-			LogAssert.IsTrue(ticketLine[0].worldBound.xMin - ticketRows[0].worldBound.xMin <= rows[0].Q(className: "staff-row__line")[0].worldBound.xMin - rows[0].worldBound.xMin + 0.5f,
-				"and the ticket number starts at the row's text edge, like a roster name");
+			float ticketIndent = ticketLine[0].worldBound.xMin - ticketRows[0].worldBound.xMin;
+			LogAssert.IsTrue(ticketIndent <= rosterIndent + 0.5f,
+				$"and the ticket number starts at the row's text edge, like a roster name ({ticketIndent}px against {rosterIndent}px)");
 		}
 
 		[UnityTest]

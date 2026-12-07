@@ -87,8 +87,8 @@ namespace FishMMO.Shared
 			{
 				Vector3 center = context.transform.position;
 				PhysicsScene physicsScene = context.scene.GetPhysicsScene();
-				// Direct query: the caller already holds the rewind scope, so going through
-				// LagCompensatedQuery would only re-resolve the tick and be refused as a nested scope.
+				// Through RewoundBodies, as every gather: it answers in the past the caller opened, which the
+				// physics scene itself does not show.
 				/* Re-queried until the buffer stops coming back full. A non-allocating query returns
 				 * at most buffer.Length results and says nothing about how many it discarded, and the
 				 * ones it discarded were chosen by the broadphase — so the ranking and the MaxHits cap
@@ -97,7 +97,7 @@ namespace FishMMO.Shared
 				int hitCount;
 				while (true)
 				{
-					hitCount = physicsScene.OverlapSphere(center, Radius, hits, TargetLayer, QueryTriggerInteraction.UseGlobal);
+					hitCount = RewoundBodies.OverlapSphere(context.scene, physicsScene, center, Radius, hits, TargetLayer, QueryTriggerInteraction.UseGlobal);
 					if (!TargetOrdering.TryGrowQueryBuffer(ref hits, hitCount))
 					{
 						break;

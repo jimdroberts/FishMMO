@@ -88,7 +88,7 @@ namespace FishMMO.Shared
 			 * the colliders around this character — the same trap TargetController documents. */
 			PhysicsScene physicsScene = initiatorObject.scene.GetPhysicsScene();
 
-			return !physicsScene.Raycast(eye, delta / distance, out _, distance,
+			return !RewoundBodies.IsBlocked(initiatorObject.scene, physicsScene, eye, delta / distance, distance,
 				Blockers, QueryTriggerInteraction.Ignore);
 		}
 	}

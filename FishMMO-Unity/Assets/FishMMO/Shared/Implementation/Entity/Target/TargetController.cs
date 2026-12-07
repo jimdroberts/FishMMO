@@ -653,7 +653,7 @@ namespace FishMMO.Shared
 			 * not try. TryResolve also declines for server-driven characters (an NPC brain aims at
 			 * live positions, so rewinding its targets would move them away from where it aimed) and
 			 * for connections whose tick bookkeeping is not established yet. */
-			if (base.IsServerInitialized &&
+			if (HasLength(direction, distance) && base.IsServerInitialized &&
 				LagCompensationTick.TryResolve(Character, base.TimeManager, out RewindTarget rewindTarget))
 			{
 				/* The caster is excluded: it aims from where it is now, not where it was. A nested
@@ -673,6 +673,12 @@ namespace FishMMO.Shared
 
 			return Trace(physicsScene, origin, direction, distance);
 		}
+
+		/// <summary>
+		/// Whether a ray can meet anything at all. One of no length (an ability with no range, cast on oneself) meets nobody in
+		/// the past or the present, so there is no past to look at for it.
+		/// </summary>
+		internal static bool HasLength(Vector3 direction, float distance) => distance > 0f && direction != Vector3.zero;
 
 		/// <summary>
 		/// Performs the acquisition trace and writes <see cref="Current"/>.

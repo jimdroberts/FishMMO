@@ -12,7 +12,7 @@ namespace FishMMO.UnitTests
 	/// A projectile's step answered by stand-in bodies (<see cref="RewoundBodies"/>) gives what it gave with every character
 	/// near it moved into the past and back: the same colliders, in the same order, at the same points.
 	/// </summary>
-	public class RewoundSweepEquivalenceTests
+	public partial class RewoundSweepEquivalenceTests
 	{
 		private const int Ticks = 15;
 		private const uint FirstTick = 1000u;
@@ -117,10 +117,11 @@ namespace FishMMO.UnitTests
 			}
 		}
 
-		private static List<AbilitySweepHit> Rewound(Scene scene, Collider shape, Transform t, Vector3 from, Vector3 to, RewindTarget target, float radius)
+		private static List<AbilitySweepHit> Rewound(Scene scene, Collider shape, Transform t, Vector3 from, Vector3 to, RewindTarget target, float radius,
+			Harness.StubCharacter caster = null)
 		{
 			var hits = new List<AbilitySweepHit>();
-			using (LagCompensationRegistry.Rewind(scene, target, null, (from + to) * 0.5f, radius))
+			using (LagCompensationRegistry.Rewind(scene, target, caster, (from + to) * 0.5f, radius))
 			{
 				AbilityObjectSweep.Sweep(scene.GetPhysicsScene(), shape, t, from, to, ~0, hits);
 				AbilityObjectSweep.RefineByHitboxes(hits, shape, t, from, to, 0.2f, target);
@@ -128,9 +129,10 @@ namespace FishMMO.UnitTests
 			return hits;
 		}
 
-		private static bool StandIns(Scene scene, Collider shape, Transform t, Vector3 from, Vector3 to, RewindTarget target, float radius, List<AbilitySweepHit> hits)
+		private static bool StandIns(Scene scene, Collider shape, Transform t, Vector3 from, Vector3 to, RewindTarget target, float radius, List<AbilitySweepHit> hits,
+			Harness.StubCharacter caster = null)
 		{
-			bool answered = AbilityObjectSweep.TrySweepRewound(scene, scene.GetPhysicsScene(), shape, t, from, to, ~0, target, null,
+			bool answered = AbilityObjectSweep.TrySweepRewound(scene, scene.GetPhysicsScene(), shape, t, from, to, ~0, target, caster,
 				(from + to) * 0.5f, radius, 0.2f, hits, out int count);
 			Assert.AreEqual(hits.Count, count);
 			return answered;
@@ -163,8 +165,10 @@ namespace FishMMO.UnitTests
 				Physics.SyncTransforms();
 				var target = new RewindTarget(FirstTick + (uint)random.Next(Ticks));
 
-				List<AbilitySweepHit> expected = Rewound(live, shape, projectile.transform, from, to, target, 2f);
-				Assert.IsTrue(StandIns(live, shape, projectile.transform, from, to, target, 2f, hits), $"Sweep {n} was not answered by stand-ins.");
+				Harness.StubCharacter caster = n % 2 == 0 ? null : StepACaster(from);
+				Assert.IsTrue(StandIns(live, shape, projectile.transform, from, to, target, 2f, hits, caster), $"Sweep {n} was not answered by stand-ins.");
+				Physics.SyncTransforms();
+				List<AbilitySweepHit> expected = Rewound(live, shape, projectile.transform, from, to, target, 2f, caster);
 
 				string what = $"Sweep {n} (shape {n % 4})";
 				Assert.AreEqual(expected.Count, hits.Count, $"{what}: hits.");
@@ -270,16 +274,18 @@ namespace FishMMO.UnitTests
 				if (n % 2 == 0)
 				{
 					caster = new Harness.StubCharacter { Transform = characters[random.Next(characters.Count)].transform };
+					caster = StepACaster(caster.Transform.position);
 					origin = caster.Transform.position + Vector3.up - direction * Range(1f, 4f);
 				}
+				Assert.IsTrue(RewoundBodies.TryPlaceAlongRay(live, target, caster, origin, direction, distance), $"Ray {n} was not answered by stand-ins.");
+				bool met = RewoundBodies.Raycast(physics, origin, direction, distance, ~0, out Collider collider, out Vector3 point, out float along);
+				Physics.SyncTransforms();
 				bool expected;
 				RaycastHit hit;
 				using (LagCompensationRegistry.Rewind(live, target, caster))
 				{
 					expected = physics.Raycast(origin, direction, out hit, distance, ~0);
 				}
-				Assert.IsTrue(RewoundBodies.TryPlaceAlongRay(live, target, caster, origin, direction, distance), $"Ray {n} was not answered by stand-ins.");
-				bool met = RewoundBodies.Raycast(physics, origin, direction, distance, ~0, out Collider collider, out Vector3 point, out float along);
 				Assert.AreEqual(expected, met, $"Ray {n}: met anything.");
 				if (!met)
 				{

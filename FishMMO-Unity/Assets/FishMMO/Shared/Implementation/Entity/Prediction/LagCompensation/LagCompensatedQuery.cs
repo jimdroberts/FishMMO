@@ -88,7 +88,7 @@ namespace FishMMO.Shared
 		private static Collider[] overlapBuffer = new Collider[TargetOrdering.QueryBufferSize(0)];
 
 		/// <summary>Raycast buffer, grown the same way.</summary>
-		private static RaycastHit[] rayBuffer = new RaycastHit[TargetOrdering.QueryBufferSize(0)];
+		private static SceneRayHit[] rayBuffer = new SceneRayHit[TargetOrdering.QueryBufferSize(0)];
 
 		/// <summary>Reused rank column, so an area query allocates nothing.</summary>
 		private static readonly List<TargetRank> ranks = new List<TargetRank>(64);
@@ -178,14 +178,14 @@ namespace FishMMO.Shared
 
 			if (TryResolveRewind(eventData, out ICharacter caster, out RewindTarget target))
 			{
-				using (LagCompensationRegistry.Rewind(context.scene, target, caster))
+				using (RewoundBodies.OpenView(context.scene, target, caster, null))
 				{
-					GatherNearest(physicsScene, center, radius, mask, maxHits, charactersOnly, results);
+					GatherNearest(context.scene, physicsScene, center, radius, mask, maxHits, charactersOnly, results);
 				}
 			}
 			else
 			{
-				GatherNearest(physicsScene, center, radius, mask, maxHits, charactersOnly, results);
+				GatherNearest(context.scene, physicsScene, center, radius, mask, maxHits, charactersOnly, results);
 			}
 
 			return results.Count;
@@ -195,7 +195,7 @@ namespace FishMMO.Shared
 		/// The body of <see cref="OverlapSphereNearest"/>, run under whatever scope the caller opened.
 		/// </summary>
 		private static void GatherNearest(
-			PhysicsScene physicsScene, Vector3 center, float radius,
+			UnityEngine.SceneManagement.Scene scene, PhysicsScene physicsScene, Vector3 center, float radius,
 			LayerMask mask, int maxHits, bool charactersOnly, List<CompensatedHit> results)
 		{
 			/* Grown until the query stops filling it. A full non-allocating query says nothing about
@@ -205,7 +205,7 @@ namespace FishMMO.Shared
 			int count;
 			while (true)
 			{
-				count = physicsScene.OverlapSphere(center, radius, overlapBuffer, mask, QueryTriggerInteraction.UseGlobal);
+				count = RewoundBodies.OverlapSphere(scene, physicsScene, center, radius, overlapBuffer, mask, QueryTriggerInteraction.UseGlobal);
 				if (!TargetOrdering.TryGrowQueryBuffer(ref overlapBuffer, count))
 				{
 					break;
@@ -278,7 +278,7 @@ namespace FishMMO.Shared
 				 * non-convex mesh collider rather than answering, and this is only ever an effect
 				 * position. The normal points back at the blast, which is the only honest answer an
 				 * overlap can give — the shape is already inside, so there is no surface crossing. */
-				Vector3 point = hit.bounds.ClosestPoint(center);
+				Vector3 point = RewoundBodies.BoundsOf(hit).ClosestPoint(center);
 				Vector3 away = point - center;
 				Vector3 normal = away.sqrMagnitude > 1e-8f ? away.normalized : Vector3.up;
 				results.Add(new CompensatedHit(hit, character, ranks[i].Distance, point, normal,
@@ -355,14 +355,14 @@ namespace FishMMO.Shared
 
 			if (TryResolveRewind(eventData, out ICharacter caster, out RewindTarget target))
 			{
-				using (LagCompensationRegistry.Rewind(context.scene, target, caster))
+				using (RewoundBodies.OpenView(context.scene, target, caster, null))
 				{
-					GatherAlongRay(physicsScene, origin, heading, distance, mask, maxHits, charactersOnly, results, ignoreRoot, target);
+					GatherAlongRay(context.scene, physicsScene, origin, heading, distance, mask, maxHits, charactersOnly, results, ignoreRoot, target);
 				}
 			}
 			else
 			{
-				GatherAlongRay(physicsScene, origin, heading, distance, mask, maxHits, charactersOnly, results, ignoreRoot, RewindTarget.None);
+				GatherAlongRay(context.scene, physicsScene, origin, heading, distance, mask, maxHits, charactersOnly, results, ignoreRoot, RewindTarget.None);
 			}
 
 			return results.Count;
@@ -379,7 +379,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		/// <param name="target">The tick the surrounding scope rewound to; <see cref="RewindTarget.None"/> for the present.</param>
 		private static void GatherAlongRay(
-			PhysicsScene physicsScene, Vector3 origin, Vector3 direction, float distance,
+			UnityEngine.SceneManagement.Scene scene, PhysicsScene physicsScene, Vector3 origin, Vector3 direction, float distance,
 			LayerMask mask, int maxHits, bool charactersOnly, List<CompensatedHit> results,
 			Transform ignoreRoot, RewindTarget target)
 		{
@@ -387,7 +387,7 @@ namespace FishMMO.Shared
 			int count;
 			while (true)
 			{
-				count = physicsScene.Raycast(origin, direction, rayBuffer, distance, mask, QueryTriggerInteraction.UseGlobal);
+				count = RewoundBodies.Raycast(scene, physicsScene, origin, direction, rayBuffer, distance, mask, QueryTriggerInteraction.UseGlobal);
 				if (!TargetOrdering.TryGrowQueryBuffer(ref rayBuffer, count))
 				{
 					break;
@@ -401,7 +401,7 @@ namespace FishMMO.Shared
 
 			/* Sorted in place by distance along the ray. Every value the ranking and the results need
 			 * — distance, point, normal — was measured by the query itself, inside the scope, and is
-			 * carried in the RaycastHit rather than recomputed from a transform. */
+			 * carried in the hit rather than recomputed from a transform. */
 			TargetOrdering.SortRaycastHits(rayBuffer, count);
 
 			keptKeys.Clear();
@@ -410,8 +410,8 @@ namespace FishMMO.Shared
 			int cap = maxHits > 0 ? maxHits : int.MaxValue;
 			for (int i = 0; i < count && results.Count < cap; ++i)
 			{
-				RaycastHit hit = rayBuffer[i];
-				GameObject key = TargetOrdering.ResolveHitKey(hit.collider, out ICharacter character);
+				SceneRayHit hit = rayBuffer[i];
+				GameObject key = TargetOrdering.ResolveHitKey(hit.Collider, out ICharacter character);
 				if (key == null)
 				{
 					continue;
@@ -422,7 +422,7 @@ namespace FishMMO.Shared
 				 * filtered it out AFTER this loop had already spent one of maxHits on it — and a
 				 * MaxHits of 1 then produced a shot that hit nothing at all. Children go with the
 				 * root, since a prefab is free to hang the visual's collider off one. */
-				if (ignoreRoot != null && hit.collider != null && hit.collider.transform.IsChildOf(ignoreRoot))
+				if (ignoreRoot != null && hit.Collider != null && hit.Collider.transform.IsChildOf(ignoreRoot))
 				{
 					continue;
 				}
@@ -446,9 +446,9 @@ namespace FishMMO.Shared
 					continue;
 				}
 
-				float hitDistance = hit.distance;
-				Vector3 hitPoint = hit.point;
-				Vector3 hitNormal = hit.normal;
+				float hitDistance = hit.Distance;
+				Vector3 hitPoint = hit.Point;
+				Vector3 hitNormal = hit.Normal;
 				if (character != null && HitboxQuery.PerBoneHits)
 				{
 					if (Contains(missedKeys, key))
@@ -472,7 +472,7 @@ namespace FishMMO.Shared
 				}
 
 				keptKeys.Add(key);
-				results.Add(new CompensatedHit(hit.collider, character, hitDistance, hitPoint, hitNormal,
+				results.Add(new CompensatedHit(hit.Collider, character, hitDistance, hitPoint, hitNormal,
 					ToBodyLocal(key, hitPoint)));
 			}
 

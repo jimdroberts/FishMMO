@@ -105,6 +105,8 @@ namespace FishMMO.Shared
 				yield break;
 			}
 
+			// Inside another selector's gather: where the caster saw it, as everything in there.
+			RewoundBodies.PoseInView(target.gameObject);
 			Vector3 casterPosition = caster.Transform.position;
 			Vector3 targetPosition = target.position;
 
@@ -143,7 +145,7 @@ namespace FishMMO.Shared
 			}
 
 			PhysicsScene physicsScene = caster.GameObject.scene.GetPhysicsScene();
-			return physicsScene.Raycast(eye, delta / distance, out _, distance,
+			return RewoundBodies.IsBlocked(caster.GameObject.scene, physicsScene, eye, delta / distance, distance,
 				LineOfSightBlockers, QueryTriggerInteraction.Ignore);
 		}
 

@@ -660,7 +660,7 @@ namespace FishMMO.Shared
 		/// reading a pierce or beam effect can act on. Unity guarantees no order at all for the
 		/// non-allocating overloads, so without this a two-hit pierce chose its victims arbitrarily.
 		/// </remarks>
-		public static void SortRaycastHits(RaycastHit[] hits, int count)
+		public static void SortRaycastHits(SceneRayHit[] hits, int count)
 		{
 			if (hits == null || count < 2)
 			{
@@ -674,7 +674,7 @@ namespace FishMMO.Shared
 			EnsureKeyBuffers(count);
 			for (int i = 0; i < count; ++i)
 			{
-				TargetRank rank = Rank(i, hits[i].collider != null ? hits[i].collider.gameObject : null, hits[i].distance);
+				TargetRank rank = Rank(i, hits[i].Collider != null ? hits[i].Collider.gameObject : null, hits[i].Distance);
 				keyObjectIds[i] = rank.ObjectId;
 				keyRanks[i] = rank;
 				keySecondary[i] = rank.SecondaryKey;
@@ -699,7 +699,7 @@ namespace FishMMO.Shared
 
 			for (int i = 1; i < count; ++i)
 			{
-				RaycastHit current = hits[i];
+				SceneRayHit current = hits[i];
 				int currentObjectId = keyObjectIds[i];
 				int currentName = keyNames[i];
 				int currentSecondary = keySecondary[i];

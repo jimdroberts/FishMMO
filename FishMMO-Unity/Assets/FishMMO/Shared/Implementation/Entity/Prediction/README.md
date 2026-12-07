@@ -539,8 +539,20 @@ positions.
 boundary, and an interpolated view does not sit on one. At 30 Hz and 6 m/s that is 20 cm — most of
 a capsule.
 
+### The view of the past
+
+Hits are resolved by `RewoundBodies`: stand-in capsules, in a physics scene of their own, placed where
+the characters near the query were. Nobody's collider moves, so nothing is synced. One query uses
+`TryPlace` or `TryPlaceAlongRay` (a projectile's step, the targeting ray); a whole selection opens a
+view with `OpenView` (`LagCompensatedQuery`, the target selectors) and asks through
+`RewoundBodies.OverlapSphere`, `Raycast` and `IsBlocked`. The characters returned have their transforms
+in the past until the view closes. The caster is not rewound; it has a stand-in at its present pose,
+since it has already moved this tick and its collider has not. The rules below hold for a view as they
+do for the rewind.
+
 ### The rewind scope
 
+The fallback, for a character that is not one solid capsule on its root.
 `LagCompensationRegistry.Rewind` displaces every registered character in the scene to its recorded
 pose, calls `Physics.SyncTransforms` (colliders follow transforms only at a sync point), and
 restores on `Dispose`. Rules that hold it together:
@@ -1107,7 +1119,9 @@ Prediction/
 │   └── KCCPredictionDeltaSerializers.cs        # Delta serializers for motor state + replicate data
 ├── LagCompensation/                            # Rewind-to-the-caster's-view (see "Lag compensation" above)
 │   ├── LagCompensationTick.cs                  # BOTH halves of the derivation, as pure functions: ResolveViewOffset (client) and ResolveAnchor (server)
-│   ├── LagCompensationRegistry.cs              # The rewind scope: displace every character, sync, restore. Refuses nesting.
+│   ├── RewoundBodies.cs                        # The view of the past: stand-in capsules, no collider moved, nothing synced. Refuses nesting.
+│   ├── SceneRayHit.cs                          # One thing a ray met, live or through a stand-in
+│   ├── LagCompensationRegistry.cs              # Who was recorded where, and the fallback rewind: displace every character, sync, restore. Refuses nesting.
 │   ├── CharacterPositionHistory.cs             # Per-character pose ring, sized from maximumRewindMilliseconds
 │   ├── LagCompensatedQuery.cs                  # OverlapSphereNearest / RaycastNearest — query, rank, dedupe and cap all inside ONE scope
 │   ├── RewindTarget.cs                         # A tick plus a sub-tick fraction, clamped

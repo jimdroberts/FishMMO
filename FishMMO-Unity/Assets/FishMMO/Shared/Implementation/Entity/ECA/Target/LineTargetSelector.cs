@@ -79,7 +79,7 @@ namespace FishMMO.Shared
 		/// <summary>Casts, orders along the ray and caps — inside the caller's rewind scope.</summary>
 		private void Gather(EventData eventData, GameObject context, List<GameObject> results)
 		{
-			RaycastHit[] hits = NewHitBuffer();
+			SceneRayHit[] hits = NewHitBuffer();
 			/* One key per body already pierced, so the cap counts BODIES rather than colliders. A ray
 			 * reports every collider it passes through, so a target rigged with two hitboxes consumed
 			 * two of a beam's pierce slots and the beam stopped short of a victim behind it. Streamed
@@ -100,7 +100,7 @@ namespace FishMMO.Shared
 				int hitCount;
 				while (true)
 				{
-					hitCount = physicsScene.Raycast(origin, direction, hits, Length, TargetLayer, QueryTriggerInteraction.UseGlobal);
+					hitCount = RewoundBodies.Raycast(context.scene, physicsScene, origin, direction, hits, Length, TargetLayer, QueryTriggerInteraction.UseGlobal);
 					if (!TargetOrdering.TryGrowQueryBuffer(ref hits, hitCount))
 					{
 						break;
@@ -121,7 +121,7 @@ namespace FishMMO.Shared
 				int cap = MaxHits > 0 ? MaxHits : int.MaxValue;
 				for (int i = 0; i < hitCount && kept < cap; i++)
 				{
-					Collider collider = hits[i].collider;
+					Collider collider = hits[i].Collider;
 					if (collider == null)
 					{
 						continue;
@@ -142,7 +142,7 @@ namespace FishMMO.Shared
 			finally
 			{
 				// Rented for this gather (see TargetSelector.Scratch): a selection runs on every hit.
-				Scratch<RaycastHit>.Return(hits);
+				Scratch<SceneRayHit>.Return(hits);
 				Scratch<GameObject>.Return(keptKeys);
 			}
 		}
@@ -167,6 +167,6 @@ namespace FishMMO.Shared
 		/// full.
 		/// </para>
 		/// </remarks>
-		private RaycastHit[] NewHitBuffer() => Scratch<RaycastHit>.RentArray(QueryBufferSize(MaxHits));
+		private SceneRayHit[] NewHitBuffer() => Scratch<SceneRayHit>.RentArray(QueryBufferSize(MaxHits));
 	}
 }

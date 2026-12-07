@@ -190,19 +190,19 @@ namespace FishMMO.UnitTests
 				"is total. Without it two entries the identity keys cannot separate compare EQUAL, " +
 				"and the result is whatever order the sort happened to leave them in.");
 
-			// Distances are the part a physics-free test can drive: RaycastHit.distance is settable.
-			RaycastHit[] hits = new RaycastHit[4];
-			hits[0].distance = 9f;
-			hits[1].distance = 1f;
-			hits[2].distance = 5f;
-			hits[3].distance = 3f;
+			// Distances are the part a physics-free test can drive: SceneRayHit.Distance is settable.
+			SceneRayHit[] hits = new SceneRayHit[4];
+			hits[0].Distance = 9f;
+			hits[1].Distance = 1f;
+			hits[2].Distance = 5f;
+			hits[3].Distance = 3f;
 
 			TargetOrdering.SortRaycastHits(hits, 4);
 
-			LogAssert.AreEqual(1f, hits[0].distance, "Nearest first — a ray is a sequence.");
-			LogAssert.AreEqual(3f, hits[1].distance, "...then the next along it.");
-			LogAssert.AreEqual(5f, hits[2].distance, "...and the next.");
-			LogAssert.AreEqual(9f, hits[3].distance, "...furthest last.");
+			LogAssert.AreEqual(1f, hits[0].Distance, "Nearest first — a ray is a sequence.");
+			LogAssert.AreEqual(3f, hits[1].Distance, "...then the next along it.");
+			LogAssert.AreEqual(5f, hits[2].Distance, "...and the next.");
+			LogAssert.AreEqual(9f, hits[3].Distance, "...furthest last.");
 		}
 
 		/// <summary>
@@ -218,16 +218,16 @@ namespace FishMMO.UnitTests
 		public void SortRaycastHits_IsIdempotent_AcrossABufferGrowth()
 		{
 			const int count = 70;
-			RaycastHit[] hits = new RaycastHit[count];
+			SceneRayHit[] hits = new SceneRayHit[count];
 			for (int i = 0; i < count; ++i)
 			{
-				hits[i].distance = count - i;
+				hits[i].Distance = count - i;
 			}
 
 			TargetOrdering.SortRaycastHits(hits, count);
 			for (int i = 1; i < count; ++i)
 			{
-				LogAssert.IsTrue(hits[i - 1].distance <= hits[i].distance,
+				LogAssert.IsTrue(hits[i - 1].Distance <= hits[i].Distance,
 					$"Entry {i} is out of order after the first sort; the key buffers did not grow " +
 					"in step with the hit count.");
 			}
@@ -235,7 +235,7 @@ namespace FishMMO.UnitTests
 			TargetOrdering.SortRaycastHits(hits, count);
 			for (int i = 1; i < count; ++i)
 			{
-				LogAssert.IsTrue(hits[i - 1].distance <= hits[i].distance,
+				LogAssert.IsTrue(hits[i - 1].Distance <= hits[i].Distance,
 					$"Entry {i} moved on a second sort of an already-sorted set — the comparator is " +
 					"not a consistent order.");
 			}
