@@ -48,13 +48,13 @@ namespace FishNet.Managing.Server
         /// <summary>
         /// Cached ObjectIds which may be used when exceeding available ObjectIds.
         /// </summary>
-        private Queue<int> _objectIdCache = new();
+        private AvailableObjectIds _objectIdCache = new(); // FISHMMO EDIT: was Queue<int>, searched whole for every Id given back.
 
         /// <summary>
         /// Returns the ObjectId cache.
         /// </summary>
         /// <returns></returns>
-        internal Queue<int> GetObjectIdCache() => _objectIdCache;
+        internal AvailableObjectIds GetObjectIdCache() => _objectIdCache; // FISHMMO EDIT
 
         /// <summary>
         /// NetworkBehaviours which have dirty SyncObjects.
@@ -281,7 +281,7 @@ namespace FishNet.Managing.Server
             // Build Id cache.
             int cacheCount = shuffledCache.Count;
             for (int i = 0; i < cacheCount; i++)
-                _objectIdCache.Enqueue(shuffledCache[i]);
+                _objectIdCache.TryEnqueue(shuffledCache[i]); // FISHMMO EDIT
         }
 
         /// <summary>
@@ -299,9 +299,7 @@ namespace FishNet.Managing.Server
         /// <param name = "id"></param>
         internal void CacheObjectId(int id)
         {
-            if (!_objectIdCache.Contains(id))
-                _objectIdCache.Enqueue(id);
-            else
+            if (!_objectIdCache.TryEnqueue(id)) // FISHMMO EDIT
                 NetworkManager.LogError($"Object Id [{id}] already exists within ObjectId Cache. Please report this error.");
         }
 

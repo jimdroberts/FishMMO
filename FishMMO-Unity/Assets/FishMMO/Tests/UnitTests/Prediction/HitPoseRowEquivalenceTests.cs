@@ -500,6 +500,92 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
+		/// The ground probes are cast on the workers with the steps waiting behind them: each row gets the footing its own probe
+		/// found, the managed twin's poses come out, and once the probes are finished the ground may move though the steps still run.
+		/// </summary>
+		[Test]
+		public void ProbedRows_TakeTheGroundAsItStood_WhenTheProbesWentOut()
+		{
+			const float Dt = 1f / 30f;
+			const int Characters = 40;
+			const int Ticks = 400;
+			Vector3 ground = new Vector3(7000f, 0f, -7000f);
+			GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+			bodies.Add(floor);
+			floor.transform.localScale = new Vector3(200f, 1f, 200f);
+			var legacy = new LegacyTracker[Characters];
+			var slots = new int[Characters];
+			var scripts = new ScriptTick[Characters][];
+			for (int c = 0; c < Characters; c++)
+			{
+				legacy[c] = new LegacyTracker();
+				legacy[c].Model.Configure(set);
+				slots[c] = RentConfigured(15);
+				scripts[c] = Script(9000 + c, Ticks, Dt);
+			}
+			PhysicsScene physics = Physics.defaultPhysicsScene;
+			string first = null;
+			int standing = 0, falling = 0;
+			for (int t = 0; t < Ticks && first == null; t++)
+			{
+				uint tick = 90_000u + (uint)t;
+				floor.transform.position = ground;
+				Physics.SyncTransforms();
+				HitPoseBatch.Begin(tick, Dt);
+				for (int c = 0; c < Characters; c++)
+				{
+					ScriptTick at = scripts[c][t];
+					if (at.Action != HitPoseAction.None)
+					{
+						HitPoseRows.Act(slots[c], at.Action);
+					}
+					standing += at.Grounded ? 1 : 0;
+					falling += at.Grounded ? 0 : 1;
+					// Over the floor, or a kilometre up: the probe answers what the script says. The flag says the opposite, so only the probe can.
+					Vector3 from = ground + new Vector3(c - 20f, at.Grounded ? 1f : 1000f, t % 50);
+					ScriptTick lied = at;
+					lied.Grounded = !at.Grounded;
+					HitPoseBatch.Add(new HitPoseStepInput
+					{
+						Slot = slots[c],
+						Position = at.Position,
+						Probe = HitPoseBatch.AddProbe(in physics, from, 2f, ~0),
+						Flags = FlagsOf(in lied),
+					});
+				}
+				HitPoseBatch.Schedule();
+				LogAssert.IsTrue(HitPoseBatch.ProbesOut, "the probes are on their way, and nobody has waited for them");
+				HitPoseBatch.FinishProbes();
+				LogAssert.IsFalse(HitPoseBatch.ProbesOut);
+				LogAssert.IsTrue(HitPoseBatch.Pending, "the steps are not waited for");
+				floor.transform.position = ground + new Vector3(0f, 999f, 0f);
+				Physics.SyncTransforms();
+				for (int c = 0; c < Characters; c++)
+				{
+					legacy[c].Step(tick, in scripts[c][t], Dt);
+				}
+				HitPoseBatch.Complete();
+				for (int c = 0; c < Characters && first == null; c++)
+				{
+					HitPoseKey expected = legacy[c].Model.Key;
+					HitPoseKey actual = HitPoseRows.Twins[slots[c]].Key;
+					if (!SameKey(in expected, in actual, out string why))
+					{
+						first = $"character {c}, tick {t}: {why}";
+					}
+				}
+			}
+			LogAssert.IsNull(first, "every probed row records the managed twin's pose; first difference: " + first);
+			LogAssert.IsTrue(standing > 100 && falling > 100, $"both footings came up ({standing} standing, {falling} falling)");
+			// Completing without finishing the probes first finishes both.
+			HitPoseBatch.Begin(99_000u, Dt);
+			HitPoseBatch.Add(new HitPoseStepInput { Slot = slots[0], Position = Vector3.zero, Probe = HitPoseBatch.AddProbe(in physics, ground, 2f, ~0) });
+			HitPoseBatch.Schedule();
+			HitPoseBatch.Complete();
+			LogAssert.IsFalse(HitPoseBatch.ProbesOut || HitPoseBatch.Pending, "nothing is left running");
+		}
+
+		/// <summary>
 		/// A tracker on a bare body (an NPC's footing: standing, no water) recorded through <see cref="CharacterHitboxTracker.Prepare"/>
 		/// and the batch, and another through <see cref="CharacterHitboxTracker.Record"/> on the main thread, against the managed
 		/// twin; both views of the ring agree with it.

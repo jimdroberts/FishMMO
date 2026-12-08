@@ -114,6 +114,135 @@ namespace FishMMO.UnitTests
 			return mesh;
 		}
 
+		/// <summary>
+		/// The server builds a scene's world a little each frame before it lets anyone in. Cut as finely as it can be, it must
+		/// be the world built at once: the same bodies in the same order, answering every ray the same.
+		/// </summary>
+		[Test]
+		public void BuiltALittleAtATime_IsTheWorldBuiltAtOnce()
+		{
+			using (SceneAssetCollisionWorld stepped = SceneAssetCollisionWorld.Begin(SceneManager.GetActiveScene()))
+			{
+				Assert.IsFalse(stepped.Ready);
+				int calls = 1;
+				while (!stepped.Step(0.0))
+				{
+					Assert.IsFalse(stepped.Ready, "not to be read before it is done");
+					Assert.Less(++calls, 1_000_000);
+					System.Threading.Thread.Yield();
+				}
+				Assert.IsTrue(stepped.Ready);
+				Assert.Greater(stepped.StepCalls, 10, "cut into pieces");
+				AssertSameWorld(stepped);
+			}
+		}
+
+		/// <summary>Someone may need the world before it is done: the rest is then built at once.</summary>
+		[Test]
+		public void FinishedEarly_IsTheWorldBuiltAtOnce()
+		{
+			using (SceneAssetCollisionWorld stepped = SceneAssetCollisionWorld.Begin(SceneManager.GetActiveScene()))
+			{
+				for (int i = 0; i < 8; ++i)
+				{
+					stepped.Step(0.0);
+				}
+				stepped.Finish();
+				Assert.IsTrue(stepped.Ready);
+				AssertSameWorld(stepped);
+			}
+		}
+
+		/// <summary>A scene can be unloaded at any point of the build: giving up must not throw, wherever it stands.</summary>
+		[Test]
+		public void GivenUpAtAnyPoint_LeavesNothingRunning()
+		{
+			for (int steps = 0; steps < 40; ++steps)
+			{
+				SceneAssetCollisionWorld stepped = SceneAssetCollisionWorld.Begin(SceneManager.GetActiveScene());
+				for (int i = 0; i < steps; ++i)
+				{
+					stepped.Step(0.0);
+				}
+				Assert.DoesNotThrow(() => stepped.Dispose(), $"given up after {steps} steps");
+			}
+		}
+
+		private void AssertSameWorld(SceneAssetCollisionWorld other)
+		{
+			CollectionAssert.AreEqual(whole.Keys, other.Keys);
+			Assert.AreEqual(whole.World.NumBodies, other.World.NumBodies);
+			Assert.AreEqual(whole.Props, other.Props);
+			Assert.AreEqual(whole.Terrains, other.Terrains);
+			var random = new System.Random(11);
+			int hits = 0;
+			for (int i = 0; i < 2000; ++i)
+			{
+				var from = new float3((float)random.NextDouble() * Field, 30f, (float)random.NextDouble() * Field);
+				float3 to = from + new float3((float)random.NextDouble() * 20f - 10f, -40f, (float)random.NextDouble() * 20f - 10f);
+				bool expected = Ray(whole, from, to, out float fraction, out int key);
+				Assert.AreEqual(expected, Ray(other, from, to, out float otherFraction, out int otherKey));
+				if (expected)
+				{
+					hits++;
+					Assert.AreEqual(key, otherKey);
+					Assert.AreEqual(fraction, otherFraction);
+				}
+			}
+			Assert.Greater(hits, 1500, "the rays meet the world");
+		}
+
+		/// <summary>Getting a scene ready ahead of its first character leaves that character nothing to wait for.</summary>
+		[Test]
+		public void APreparedScene_HasBothWorlds_AndClosingItFreesItsShapes()
+		{
+			MotorCollisionWorlds.DisposeAll();
+			var post = new GameObject("UnityPhysicsStreamedWorldTests Post", typeof(UnityEngine.BoxCollider));
+			var brief = new GameObject("UnityPhysicsStreamedWorldTests Brief", typeof(UnityEngine.SphereCollider));
+			var rockObject = new GameObject("UnityPhysicsStreamedWorldTests Boulder");
+			rockObject.AddComponent<UnityEngine.MeshCollider>().sharedMesh = rock;
+			try
+			{
+				Scene scene = SceneManager.GetActiveScene();
+				int calls = 0;
+				while (!MotorCollisionWorlds.Prepare(scene, 0.0))
+				{
+					Assert.Less(++calls, 1_000_000);
+					System.Threading.Thread.Yield();
+				}
+				SceneCopyCollisionWorld copy = MotorCollisionWorlds.ForScene(scene).Copy;
+				Assert.IsTrue(copy.Built);
+				CollectionAssert.Contains(copy.SettledColliders, post.GetComponent<UnityEngine.Collider>());
+				CollectionAssert.Contains(copy.SettledColliders, brief.GetComponent<UnityEngine.Collider>());
+				CollectionAssert.Contains(copy.SettledColliders, rockObject.GetComponent<UnityEngine.Collider>());
+				(int primitives, int meshes) held = MotorCollisionWorlds.CopyShapesHeld;
+				Assert.GreaterOrEqual(held.primitives, 2);
+				Assert.GreaterOrEqual(held.meshes, 1);
+
+				Object.DestroyImmediate(brief);
+				for (int i = 0; i < 12; ++i)
+				{
+					copy.Rebuild();
+				}
+				Assert.AreEqual(held.primitives - 1, MotorCollisionWorlds.CopyShapesHeld.primitives, "a destroyed collider's shape goes while the scene stays open");
+				CollectionAssert.Contains(copy.SettledColliders, post.GetComponent<UnityEngine.Collider>());
+				Assert.AreEqual(copy.SettledColliders.Count, copy.Settled.NumBodies);
+
+				copy.Dispose();
+				Assert.AreEqual((0, 0), MotorCollisionWorlds.CopyShapesHeld, "a closed copy keeps no shape");
+			}
+			finally
+			{
+				Object.DestroyImmediate(post);
+				Object.DestroyImmediate(rockObject);
+				if (brief != null)
+				{
+					Object.DestroyImmediate(brief);
+				}
+				MotorCollisionWorlds.DisposeAll();
+			}
+		}
+
 		private static bool Ray(SceneAssetCollisionWorld world, float3 from, float3 to, out float fraction, out int key)
 		{
 			var input = new RaycastInput { Start = from, End = to, Filter = CollisionFilter.Default };

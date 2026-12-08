@@ -92,6 +92,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		private readonly List<ConnectedSimulatedPlayer> connectedPlayers = new List<ConnectedSimulatedPlayer>();
+		/// <summary>Players of a run that has ended, still to be taken out (<see cref="ReleaseLeavingPlayers"/>).</summary>
+		private readonly Queue<ConnectedSimulatedPlayer> leavingPlayers = new Queue<ConnectedSimulatedPlayer>();
+		/// <summary>Milliseconds a frame spends taking the players of an ended run out.</summary>
+		private const double LeaveBudgetMilliseconds = 3d;
 		private LoadHarnessTransport harnessTransport;
 		private NetworkManager harnessNetworkManager;
 		private bool harnessTicking;
@@ -192,21 +196,33 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				Scene copy = args.LoadedScenes[i];
 				harnessCopies.Add(copy);
-				sceneServer?.AdoptHarnessCopy(copy);
-				if (batch != null && batch.CopiesLoading > 0)
+				if (sceneServer != null)
 				{
-					batch.Scenes.Add(copy);
-					if (--batch.CopiesLoading == 0)
-					{
-						// The spawn ramp starts once every copy is in.
-						batch.QueuedAt = MonotonicClock.NowSeconds;
-					}
+					sceneServer.AdoptHarnessCopy(copy, () => OpenHarnessCopy(batch, copy));
+				}
+				else
+				{
+					OpenHarnessCopy(batch, copy);
 				}
 			}
 			if (batch == null && ConnectedSimulatedCount == 0)
 			{
 				// Its batch was stopped while it loaded: nothing will use it.
 				CloseHarnessCopies();
+			}
+		}
+
+		/// <summary>A copy is ready to be entered: handed to the batch that waits for it.</summary>
+		private static void OpenHarnessCopy(PendingSimulatedSpawns batch, Scene copy)
+		{
+			if (batch != null && batch.CopiesLoading > 0)
+			{
+				batch.Scenes.Add(copy);
+				if (--batch.CopiesLoading == 0)
+				{
+					// The spawn ramp starts once every copy is in.
+					batch.QueuedAt = MonotonicClock.NowSeconds;
+				}
 			}
 		}
 
@@ -225,7 +241,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void UnloadClosingCopies()
 		{
-			if (closingCopies.Count == 0 || (harnessTransport != null && harnessTransport.StopsPending))
+			if (closingCopies.Count == 0 || leavingPlayers.Count > 0 || (harnessTransport != null && harnessTransport.StopsPending))
 			{
 				return;
 			}
@@ -409,6 +425,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			ConnectedSimulatedPlayer player = connectedPlayers[index];
 			connectedPlayers.RemoveAt(index);
+			ReleaseConnectedPlayer(player);
+		}
+
+		private void ReleaseConnectedPlayer(ConnectedSimulatedPlayer player)
+		{
 			if (player.Connection != null)
 			{
 				sceneServer?.UnscheduleHarnessPlayer(player.Connection);
@@ -421,24 +442,61 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			harnessTransport?.Disconnect(player.TransportId);
 		}
 
-		/// <summary>Releases the connected players of <paramref name="run"/>, or every one when it is null. Returns how many.</summary>
-		private int ReleaseConnectedPlayers(SimulationRun run)
+		/// <summary>
+		/// The connected players of <paramref name="run"/> stop playing now and leave over the next frames; players who
+		/// disconnect in numbers are taken out the same way (<see cref="FishNet.Transporting.PacedStops"/>).
+		/// </summary>
+		private void SendConnectedPlayersOff(SimulationRun run)
 		{
-			int released = 0;
 			for (int i = connectedPlayers.Count - 1; i >= 0; --i)
 			{
-				if (run == null || connectedPlayers[i].Run == run)
+				if (connectedPlayers[i].Run == run)
 				{
-					ReleaseConnectedPlayer(i);
-					released++;
+					leavingPlayers.Enqueue(connectedPlayers[i]);
+					connectedPlayers.RemoveAt(i);
 				}
 			}
+			StopHarnessTicksWhenEmpty();
+		}
+
+		/// <summary>Each frame: takes out players of an ended run, as many as fit in <see cref="LeaveBudgetMilliseconds"/>.</summary>
+		private void ReleaseLeavingPlayers()
+		{
+			if (leavingPlayers.Count == 0)
+			{
+				return;
+			}
+			double end = MonotonicClock.NowSeconds + LeaveBudgetMilliseconds / 1000d;
+			do
+			{
+				ReleaseConnectedPlayer(leavingPlayers.Dequeue());
+			}
+			while (leavingPlayers.Count > 0 && MonotonicClock.NowSeconds < end);
+		}
+
+		/// <summary>Releases every connected player at once (a clear, a shutdown). Returns how many.</summary>
+		private int ReleaseConnectedPlayers()
+		{
+			int released = connectedPlayers.Count + leavingPlayers.Count;
+			for (int i = connectedPlayers.Count - 1; i >= 0; --i)
+			{
+				ReleaseConnectedPlayer(i);
+			}
+			while (leavingPlayers.Count > 0)
+			{
+				ReleaseConnectedPlayer(leavingPlayers.Dequeue());
+			}
+			StopHarnessTicksWhenEmpty();
+			return released;
+		}
+
+		private void StopHarnessTicksWhenEmpty()
+		{
 			if (connectedPlayers.Count == 0 && harnessTicking && harnessNetworkManager != null)
 			{
 				harnessNetworkManager.TimeManager.OnPreTick -= Harness_OnPreTick;
 				harnessTicking = false;
 			}
-			return released;
 		}
 
 		/// <summary>The harness's line for a run's report: what the server wrote for its connections, per connection.</summary>

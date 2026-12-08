@@ -676,6 +676,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		protected override void OnUpdate(float deltaTime)
 		{
 			DrainMainThreadQueue(drainAll: false);
+			OpenLoadedScenes();
 			UpdateWorldClock(deltaTime);
 			UpdateModuleServices(deltaTime);
 		}
@@ -1845,8 +1846,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * ready needs to be ordered at all. Per-scene ordering is what matters here: it is
 				 * what keeps a ready write from overtaking a status write for the same row. */
 				/* EnqueuePersistence, not a main-thread fire-and-forget fallback: relief for a
-				 * saturated pool must not be unbounded work on the frame thread. */
-				EnqueuePersistence(() => SetSceneReadyAsync(readySceneId, runtimeData.ID, sceneData.WorldServerID, sceneName, sceneHandle), readySceneId);
+				 * saturated pool must not be unbounded work on the frame thread.
+				 *
+				 * Not yet: nobody is sent to the scene before its row is ready, so the row waits until what the
+				 * first player would otherwise stop the server for is done. See OpenLoadedScenes. */
+				openingScenes.Enqueue(new OpeningScene(scene, sceneName, () =>
+					EnqueuePersistence(() => SetSceneReadyAsync(readySceneId, runtimeData.ID, sceneData.WorldServerID, sceneName, sceneHandle), readySceneId)));
 			}
 		}
 
@@ -1983,6 +1988,69 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
+		/// <summary>Main-thread time a frame may spend on a scene that is loaded but not open yet, ms.</summary>
+		private const double SceneOpeningMilliseconds = 3.0;
+
+		/// <summary>A loaded scene nobody may enter yet, and what opens it.</summary>
+		private readonly struct OpeningScene
+		{
+			public readonly Scene Scene;
+			public readonly string Name;
+			public readonly Action Open;
+			public readonly double LoadedAt;
+
+			public OpeningScene(Scene scene, string name, Action open)
+			{
+				Scene = scene;
+				Name = name;
+				Open = open;
+				LoadedAt = MonotonicClock.NowSeconds;
+			}
+		}
+
+		private readonly Queue<OpeningScene> openingScenes = new Queue<OpeningScene>();
+
+		/// <summary>
+		/// Each frame: goes on getting the oldest loaded scene ready (its collision, which every character in it moves against),
+		/// and opens it once that is done. Built when the first character needed it, a large scene's collision took up to 400 ms
+		/// in one frame, and every player in every other scene of this process waited.
+		/// </summary>
+		private void OpenLoadedScenes()
+		{
+			if (openingScenes.Count == 0)
+			{
+				return;
+			}
+			OpeningScene opening = openingScenes.Peek();
+			if (!opening.Scene.IsValid() || !opening.Scene.isLoaded)
+			{
+				// Unloaded before it opened: there is nothing to send anyone to.
+				openingScenes.Dequeue();
+				Log.Warning("SceneServerSystem", $"Scene {opening.Name} was unloaded before it opened.");
+				return;
+			}
+			FishNet.Managing.Timing.TickPhaseClock.Stamp started = FishNet.Managing.Timing.TickPhaseClock.Now();
+			bool ready;
+			try
+			{
+				ready = !FishMMO.Collision.MotorCollisionWorlds.Enabled ||
+					FishMMO.Collision.MotorCollisionWorlds.Prepare(opening.Scene, SceneOpeningMilliseconds);
+			}
+			catch (Exception ex)
+			{
+				// Opened all the same: the first character to need it builds it, as it would have without this.
+				Log.Error("SceneServerSystem", $"Could not prepare the collision of scene {opening.Name}: {ex}");
+				ready = true;
+			}
+			FishNet.Managing.Timing.TickPhaseClock.AddSpot(FishNet.Managing.Timing.TickPhaseClock.Spot.SceneOpening, started);
+			if (ready)
+			{
+				openingScenes.Dequeue();
+				_ = Log.Info("SceneServerSystem", $"Scene {opening.Name} is open, {MonotonicClock.NowSeconds - opening.LoadedAt:0.0} s after it was loaded.");
+				opening.Open();
+			}
+		}
+
 		/// <summary>Marks a scene load the connected harness asked for itself (its ServerParams[0]); the load handler leaves it alone.</summary>
 		public static readonly object HarnessSceneCopy = new object();
 
@@ -1995,12 +2063,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// player is ever sent to it and the empty-instance sweep never closes it under a run.
 		/// </summary>
 		/// <param name="scene">The loaded copy.</param>
-		public void AdoptHarnessCopy(Scene scene)
+		/// <param name="open">Called once players may enter it, as an instance's row is made ready (see <see cref="OpenLoadedScenes"/>).</param>
+		public void AdoptHarnessCopy(Scene scene, Action open)
 		{
 			if (!scene.IsValid() || !harnessCopies.Add(scene.handle))
 			{
 				return;
 			}
+			openingScenes.Enqueue(new OpeningScene(scene, scene.name, open));
 			GameObject gob = new GameObject("PhysicsTicker");
 			gob.hideFlags = HideFlags.DontSave;
 			UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(gob, scene);

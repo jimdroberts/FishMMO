@@ -269,8 +269,11 @@ namespace FishMMO.Shared.Biomes
 				return false;
 			}
 			reach = Mathf.Clamp(reach, 0f, MaxReachMetres);
-			foreach (SceneHydrology.Lake lake in Hydrology.Lakes)
+			// Indexed, not enumerated: the server asks this for every character on every tick.
+			List<SceneHydrology.Lake> lakes = Hydrology.Lakes;
+			for (int l = 0, count = lakes.Count; l < count; l++)
 			{
+				SceneHydrology.Lake lake = lakes[l];
 				if (lake.Level > level && Holds(lake.Floor, height) && LakeCovers(lake, x, z, reach))
 				{
 					level = lake.Level;
@@ -290,8 +293,9 @@ namespace FishMMO.Shared.Biomes
 			// The nearest of each liquid's apart: a lava tube's river under a river on the hill is its own, and the higher answers.
 			float nearestWater = float.PositiveInfinity, water = float.NegativeInfinity;
 			float nearestLava = float.PositiveInfinity, molten = float.NegativeInfinity;
-			foreach (Segment segment in near)
+			for (int n = 0, count = near.Count; n < count; n++)
 			{
+				Segment segment = near[n];
 				if (segment.Jet)
 				{
 					continue;

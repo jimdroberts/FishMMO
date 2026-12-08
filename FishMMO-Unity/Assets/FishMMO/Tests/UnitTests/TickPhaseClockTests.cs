@@ -124,6 +124,45 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void ASlowFrame_IsHandedOver_WithWhatWasMeasuredInIt()
+		{
+			double threshold = TickPhaseClock.SlowFrameMilliseconds;
+			TickPhaseClock.SlowFrame? seen = null;
+			Action<TickPhaseClock.SlowFrame> handler = frame => seen = frame;
+			TickPhaseClock.OnSlowFrame += handler;
+			try
+			{
+				TickPhaseClock.Enabled = true;
+				TickPhaseClock.SlowFrameMilliseconds = 40;
+				long millisecond = Stopwatch.Frequency / 1000;
+				long now = Stopwatch.GetTimestamp();
+				// Before the frame: none of it may be counted in it.
+				TickPhaseClock.AddPhase(TickPhaseClock.Phase.Tick, new TickPhaseClock.Stamp(Stopwatch.GetTimestamp() - 500 * millisecond, 0));
+				TickPhaseClock.WatchFrame(now);
+				seen = null;
+				TickPhaseClock.WatchFrame(now + 39 * millisecond);
+				Assert.IsNull(seen, "39 ms is not slow");
+				TickPhaseClock.AddPhase(TickPhaseClock.Phase.Read, new TickPhaseClock.Stamp(Stopwatch.GetTimestamp() - 20 * millisecond, 0));
+				TickPhaseClock.AddSpot(TickPhaseClock.Spot.SceneOpening, new TickPhaseClock.Stamp(Stopwatch.GetTimestamp() - 10 * millisecond, 0));
+				TickPhaseClock.WatchFrame(now + 100 * millisecond);
+
+				Assert.IsNotNull(seen);
+				Assert.AreEqual(61.0, seen.Value.Milliseconds, 0.1);
+				Assert.That(seen.Value.Window.TotalMilliseconds, Is.InRange(20.0, 25.0), "only this frame's phases");
+				string line = ServerTickPhaseMeter.DescribeSlowFrame(seen.Value);
+				StringAssert.Contains("Slow frame: 61.0 ms", line);
+				Assert.Less(line.IndexOf("everything else", StringComparison.Ordinal), line.IndexOf("Read 2", StringComparison.Ordinal), "the longest part first");
+				StringAssert.Contains("opening a scene 1", line);
+				StringAssert.DoesNotContain("Tick ", line, "parts under a millisecond are left out");
+			}
+			finally
+			{
+				TickPhaseClock.OnSlowFrame -= handler;
+				TickPhaseClock.SlowFrameMilliseconds = threshold;
+			}
+		}
+
+		[Test]
 		public void EveryPhaseAndSpot_IsTimedWhereItRuns()
 		{
 			string timeManager = File.ReadAllText("Assets/Plugins/FishNet/Runtime/Managing/Timing/TimeManager.cs");

@@ -167,7 +167,9 @@ namespace FishMMO.Server.Implementation
 		protected void DrainMainThreadQueue<TQueue>(int maxActions, bool drainAll)
 			where TQueue : class, IMainThreadQueueData
 		{
+			FishNet.Managing.Timing.TickPhaseClock.Stamp started = FishNet.Managing.Timing.TickPhaseClock.Now();
 			MainThreadQueueHelper.Drain<TQueue>(Server, maxActions, drainAll);
+			FishNet.Managing.Timing.TickPhaseClock.AddSpot(FishNet.Managing.Timing.TickPhaseClock.Spot.MainThreadQueue, started);
 		}
 
 		/// <summary>

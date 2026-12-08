@@ -182,22 +182,27 @@ namespace FishMMO.UnitTests
 				SetField(clock, "_localTick", tick);
 				uint workedOn = 0;
 				int worked = 0;
+				// What the work leaves on the workers (its ground probes) is waited for before anything else has its turn.
+				bool jobsOut = false;
 				System.Action work = () =>
 				{
 					if (workedOn != clock.LocalTick)
 					{
 						workedOn = clock.LocalTick;
 						worked++;
+						jobsOut = true;
 					}
 				};
+				System.Action finish = () => jobsOut = false;
 				System.Action turn = () =>
 				{
 					if (!ObserverStreamingRegistry.RunsCompanionLater(clock))
 					{
 						work();
+						finish();
 					}
 				};
-				ObserverStreamingRegistry.SetCompanion(clock, work);
+				ObserverStreamingRegistry.SetCompanion(clock, work, finish);
 				LogAssert.IsFalse(ObserverStreamingRegistry.RunsCompanionLater(clock), "With nothing registered there is no later turn.");
 				if (companionsTurnFirst)
 				{
@@ -227,6 +232,7 @@ namespace FishMMO.UnitTests
 					LogAssert.IsFalse(ObserverStreamingRegistry.RunsCompanionLater(otherClock), "Another server's tick is not this one's.");
 					PostTick(clock);
 					LogAssert.AreEqual(i, worked, "Done by the end of every post tick, once.");
+					LogAssert.IsFalse(jobsOut, "...and whatever it left running is finished.");
 					LogAssert.IsFalse(ObserverStreamingRegistry.RunsCompanionLater(clock), "The ranking has had its turn.");
 				}
 				long overlaps = ObserverStreamingRegistry.CompanionOverlaps - overlapsBefore;
@@ -241,6 +247,7 @@ namespace FishMMO.UnitTests
 				clock.OnPostTick -= leave;
 				PostTick(clock);
 				LogAssert.AreEqual(ticks + 2, worked, "...also on the tick the registry empties and the ones after it.");
+				LogAssert.IsFalse(jobsOut, "...with nothing left running.");
 			}
 			finally
 			{
@@ -280,6 +287,53 @@ namespace FishMMO.UnitTests
 			finally
 			{
 				ObserverStreamingRegistry.SetCompanion(null, null);
+			}
+		}
+
+		/// <summary>
+		/// The distance condition asks a connection's only object without enumerating its set. Same answers as for a connection
+		/// that also owns something out of reach, which takes the long way: inside, outside, and in the band between.
+		/// </summary>
+		[Test]
+		public void TheDistanceCondition_AnswersAlike_ForOneObjectAndForSeveral()
+		{
+			NetworkObject target = MakeObject("DistanceTarget", Vector3.zero, 9200);
+			NetworkObject alone = MakeObject("DistanceAlone", Vector3.zero, 9201);
+			NetworkObject together = MakeObject("DistanceTogether", Vector3.zero, 9202);
+			NetworkObject elsewhere = MakeObject("DistanceElsewhere", new Vector3(9000f, 0f, 0f), 9203);
+			NetworkConnection one = new NetworkConnection { ClientId = 700 };
+			NetworkConnection several = new NetworkConnection { ClientId = 701 };
+			NetworkConnection none = new NetworkConnection { ClientId = 702 };
+			one.Objects.Add(alone);
+			one.SetFirstObject(alone);
+			several.Objects.Add(elsewhere);
+			several.Objects.Add(together);
+			several.SetFirstObject(elsewhere);
+			var condition = ScriptableObject.CreateInstance<FishNet.Component.Observing.DistanceCondition>();
+			try
+			{
+				condition.Initialize(target);
+				condition.SetMaximumDistance(50f);
+				int seen = 0, hidden = 0;
+				for (float x = 0f; x <= 70f; x += 0.5f)
+				{
+					alone.transform.position = together.transform.position = new Vector3(x, 3f, -x * 0.25f);
+					for (int added = 0; added < 2; ++added)
+					{
+						bool first = condition.ConditionMet(one, added == 1, out bool skippedOne);
+						bool second = condition.ConditionMet(several, added == 1, out bool skippedSeveral);
+						LogAssert.AreEqual(second, first, $"{x} m, currently seen {added == 1}");
+						LogAssert.IsFalse(skippedOne || skippedSeveral, "Both were processed.");
+						seen += first ? 1 : 0;
+						hidden += first ? 0 : 1;
+					}
+				}
+				LogAssert.IsTrue(seen > 0 && hidden > 0, $"Both answers came up ({seen} seen, {hidden} hidden).");
+				LogAssert.IsFalse(condition.ConditionMet(none, true, out _), "A connection with nothing of its own sees nothing.");
+			}
+			finally
+			{
+				Object.DestroyImmediate(condition);
 			}
 		}
 

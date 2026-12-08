@@ -774,15 +774,12 @@ namespace FishMMO.Shared
 				return false;
 			}
 			// Known already that none can lapse, and nothing has changed since: the usual answer, from this object alone.
-			if (lapseKnown && lapseNever && lapseKnownVersion == DueVersion && lapseKnownBaseline == observedBaselineVersion)
+			bool known = lapseKnown && lapseKnownVersion == DueVersion && lapseKnownBaseline == observedBaselineVersion;
+			// Counted only when something changed: a sorted dictionary's count walks through two objects.
+			if (known ? lapseNever : buffs.Count == 0)
 			{
 				return false;
 			}
-			if (buffs.Count == 0)
-			{
-				return false;
-			}
-
 			uint currentTick = GetCurrentDomainTick();
 			if (currentTick == TimeManager.UNSET_TICK)
 			{
@@ -792,7 +789,7 @@ namespace FishMMO.Shared
 			/* Every buff's answer is false until its observers' countdown is within the margin of empty, a tick known from the
 			 * buff and the baseline alone; so until the earliest of those, nothing below can answer true and the walk is
 			 * skipped. Found again whenever a buff or the baseline changes. */
-			if (!lapseKnown || lapseKnownVersion != DueVersion || lapseKnownBaseline != observedBaselineVersion)
+			if (!known)
 			{
 				uint version = DueVersion;
 				lapseNever = !ObservedLapseFrom(out lapseFromTick);

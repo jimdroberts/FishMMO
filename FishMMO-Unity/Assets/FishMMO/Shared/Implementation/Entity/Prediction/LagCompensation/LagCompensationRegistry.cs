@@ -488,7 +488,7 @@ namespace FishMMO.Shared
 					recorder = new Recorder { timeManager = timeManager };
 					byTimeManager[timeManager] = recorder;
 					timeManager.OnPostTick += recorder.PostTick;
-					ObserverStreamingRegistry.SetCompanion(timeManager, recorder.RecordOnce);
+					ObserverStreamingRegistry.SetCompanion(timeManager, recorder.RecordOnce, HitPoseBatch.FinishProbes);
 					// The pass's hit poses step on the workers into the next tick's start, and are finished before it runs.
 					timeManager.OnPreTick += HitPoseBatch.Complete;
 				}
@@ -557,7 +557,15 @@ namespace FishMMO.Shared
 			{
 				if (!ObserverStreamingRegistry.RunsCompanionLater(timeManager))
 				{
-					RecordOnce();
+					try
+					{
+						RecordOnce();
+					}
+					finally
+					{
+						// Whatever comes next in the post tick may move colliders.
+						HitPoseBatch.FinishProbes();
+					}
 				}
 			}
 

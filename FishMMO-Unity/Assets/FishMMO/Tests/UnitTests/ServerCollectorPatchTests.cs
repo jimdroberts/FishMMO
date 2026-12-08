@@ -54,6 +54,24 @@ namespace FishMMO.UnitTests
 			Assert.Greater(done, hook);
 		}
 
+		/// <summary>
+		/// A thread that leaves takes its own stack off the collector's list instead of finishing the collection under way. Both ways
+		/// out must do it before the thread is forgotten: a piece left on the list is read after the stack is gone, which crashes.
+		/// </summary>
+		[TestCase("GC_API int GC_CALL GC_unregister_my_thread(void)")]
+		[TestCase("GC_INNER_PTHRSTART void GC_thread_exit_proc(void *arg)")]
+		public void ALeavingThread_TakesItsStackOffTheListAndDoesNotWait(string way)
+		{
+			string source = ServerCollectorPatch.Apply("pthread_support.c", File.ReadAllText(Path.Combine(Collector, "pthread_support.c"))).Replace("\r\n", "\n");
+			int start = source.IndexOf(way, StringComparison.Ordinal);
+			Assert.Greater(start, 0);
+			string body = source.Substring(start, source.IndexOf("\n}", start, StringComparison.Ordinal) - start);
+			int forget = body.IndexOf("GC_forget_my_stack();", StringComparison.Ordinal);
+			Assert.Greater(forget, 0);
+			Assert.Greater(body.IndexOf("GC_unregister_my_thread_inner(", StringComparison.Ordinal), forget);
+			StringAssert.DoesNotContain("    GC_wait_for_gc_completion(", body);
+		}
+
 		[Test]
 		public void AnotherSource_StopsTheBuild()
 		{

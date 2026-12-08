@@ -74,6 +74,10 @@ namespace FishMMO.Collision
 			return ref data;
 		}
 
+		/// <summary>The copy's own colliders being gathered a little at a time (<see cref="MotorCollisionWorlds.Prepare"/>), and whether they all are.</summary>
+		internal SteppedWork Preparing;
+		internal bool Prepared;
+
 		/// <summary>True while the copy's scene is loaded.</summary>
 		public bool Alive => !Copy.Disposed;
 	}
@@ -223,6 +227,72 @@ namespace FishMMO.Collision
 			}
 		}
 
+		/// <summary>An unsaved scene has no path: its own world, never shared.</summary>
+		private static string AssetKey(Scene scene) => string.IsNullOrEmpty(scene.path) ? $"handle:{scene.handle}" : scene.path;
+
+		private static void Announce(Scene scene, SceneAssetCollisionWorld asset) =>
+			Debug.Log($"[MotorCollisionWorlds] Unity Physics world for '{scene.name}': {asset.Describe()}.");
+
+		/// <summary>Goes on building an asset's world (all of it for an infinite budget); one that fails is forgotten, so the next use starts again.</summary>
+		private static void StepAsset(Scene scene, string key, SceneAssetCollisionWorld asset, double budgetMilliseconds)
+		{
+			try
+			{
+				if (double.IsPositiveInfinity(budgetMilliseconds))
+				{
+					asset.Finish();
+				}
+				else if (!asset.Step(budgetMilliseconds))
+				{
+					return;
+				}
+			}
+			catch
+			{
+				assets.Remove(key);
+				asset.Dispose();
+				throw;
+			}
+			Announce(scene, asset);
+		}
+
+		/// <summary>
+		/// Does about <paramref name="budgetMilliseconds"/> of the work the first motor in <paramref name="scene"/> would otherwise
+		/// wait for, and returns true once none is left. Call it every frame from when the scene is loaded until it is true,
+		/// and let nobody in before: a large scene's world takes hundreds of milliseconds, and built at once it stops the server.
+		/// </summary>
+		public static bool Prepare(Scene scene, double budgetMilliseconds)
+		{
+			if (StreamRadius > 0f || !scene.IsValid() || !scene.isLoaded)
+			{
+				return true;
+			}
+			string key = AssetKey(scene);
+			if (!assets.TryGetValue(key, out SceneAssetCollisionWorld asset))
+			{
+				asset = SceneAssetCollisionWorld.Begin(scene);
+				assets[key] = asset;
+			}
+			if (!asset.Ready)
+			{
+				StepAsset(scene, key, asset, budgetMilliseconds);
+				return false;
+			}
+			SceneMotorWorlds worlds = ForScene(scene);
+			if (worlds.Copy.Built)
+			{
+				return true;
+			}
+			if (!worlds.Prepared)
+			{
+				worlds.Preparing ??= new SteppedWork(worlds.Copy.PrepareSteps());
+				worlds.Prepared = worlds.Preparing.Step(budgetMilliseconds);
+				return false;
+			}
+			worlds.Current();
+			return true;
+		}
+
 		/// <summary>The worlds of a loaded scene copy, built on first use.</summary>
 		public static SceneMotorWorlds ForScene(Scene scene)
 		{
@@ -238,13 +308,17 @@ namespace FishMMO.Collision
 			}
 			else
 			{
-				// An unsaved scene has no path: its own world, never shared.
-				string key = string.IsNullOrEmpty(scene.path) ? $"handle:{scene.handle}" : scene.path;
+				string key = AssetKey(scene);
 				if (!assets.TryGetValue(key, out asset))
 				{
 					asset = SceneAssetCollisionWorld.Build(scene);
 					assets[key] = asset;
-					Debug.Log($"[MotorCollisionWorlds] Unity Physics world for '{scene.name}': {asset.Describe()}.");
+					Announce(scene, asset);
+				}
+				else if (!asset.Ready)
+				{
+					// A motor came before it was prepared: the rest is done now.
+					StepAsset(scene, key, asset, double.PositiveInfinity);
 				}
 			}
 			var worlds = new SceneMotorWorlds(scene, asset, new SceneCopyCollisionWorld(scene, copyShapes), streamed);
@@ -257,6 +331,7 @@ namespace FishMMO.Collision
 		{
 			foreach (SceneMotorWorlds worlds in copies.Values)
 			{
+				worlds.Preparing?.Dispose();
 				worlds.Copy.Dispose();
 				if (worlds.OwnsAsset)
 				{
@@ -301,9 +376,25 @@ namespace FishMMO.Collision
 				streamed.Asset.Dispose();
 			}
 
+			// A world half built from the scene that is gone cannot go on; another copy of the scene starts it again.
+			string unfinished = null;
+			foreach (KeyValuePair<string, SceneAssetCollisionWorld> pair in assets)
+			{
+				if (pair.Value.IsBuildingFrom(scene))
+				{
+					unfinished = pair.Key;
+				}
+			}
+			if (unfinished != null)
+			{
+				assets[unfinished].Dispose();
+				assets.Remove(unfinished);
+			}
+
 			if (copies.TryGetValue(scene, out SceneMotorWorlds worlds))
 			{
 				copies.Remove(scene);
+				worlds.Preparing?.Dispose();
 				worlds.Copy.Dispose();
 				if (worlds.OwnsAsset)
 				{
@@ -312,10 +403,13 @@ namespace FishMMO.Collision
 			}
 		}
 
+		/// <summary>Shapes held for the copies' own colliders (tests, <see cref="Describe"/>): of single colliders, and of meshes.</summary>
+		public static (int primitives, int meshes) CopyShapesHeld => copyShapes.Held;
+
 		/// <summary>One report line: the worlds kept.</summary>
 		public static string Describe()
 		{
-			var text = new System.Text.StringBuilder($"Motor collision on Unity Physics: {assets.Count} scene asset world(s), {copies.Count} copy world(s), {physicsScenes.Count} streamed physics scene(s).");
+			var text = new System.Text.StringBuilder($"Motor collision on Unity Physics: {assets.Count} scene asset world(s), {copies.Count} copy world(s), {physicsScenes.Count} streamed physics scene(s), {copyShapes.Held.primitives} collider and {copyShapes.Held.meshes} mesh shapes for the copies.");
 			text.Append(DescribeNearQueries());
 			foreach (SceneMotorWorlds worlds in physicsScenes.Values)
 			{

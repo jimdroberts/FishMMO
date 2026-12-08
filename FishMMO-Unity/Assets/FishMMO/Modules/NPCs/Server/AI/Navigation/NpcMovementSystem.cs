@@ -25,7 +25,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	/// one tick behind its own step, which the NetworkTransform (sampled on the tick) cannot tell apart.
 	/// </para>
 	/// <para>
-	/// <b>Per tick.</b> (1) path searches advance under <see cref="NodesPerTick"/>, reusing a few query buffers;
+	/// <b>Per tick.</b> (1) path searches advance under <see cref="NodesPerTick"/>, reusing a few query buffers; the long ones
+	/// go on in jobs, side by side within the tick and then between this tick and the next (<see cref="ParallelSearches"/>);
 	/// (2) <see cref="NpcSteerJob"/> (Burst, parallel) keeps each corridor in step with the polygon underfoot, pulls the
 	/// next corners from portals stored when the path arrived, and steers; (3) one <c>NavWorld.MoveLocations</c> call moves
 	/// every body that moves along the NavMesh surface, on the main thread (the low-level world's calls are internal calls
@@ -97,12 +98,58 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		private readonly NavQueryBuffer[] queryBuffers = new NavQueryBuffer[QueryBufferCount];
 		private readonly PathFlight[] flights = new PathFlight[QueryBufferCount];
 
+		/// <summary>
+		/// Long searches run in jobs: those begun on the same tick side by side, and one that outlives its tick on the workers
+		/// until the next. Off, every search runs on the main thread, one after the other.
+		/// </summary>
+		/// <remarks>
+		/// A search visits the same nodes in the same order whoever runs it and however it is sliced, so it finds the same
+		/// path. It is never allowed fewer nodes by any tick than it was with the searches run in turn, so it never ends
+		/// later. The engine marks these calls thread-safe, and holds back changes to the NavMesh for the jobs it is told of
+		/// (<c>NavWorld.AddDependency</c>).
+		/// </remarks>
+		public bool ParallelSearches { get; set; } = true;
+
+		/// <summary>Nodes a new search visits on the main thread before it counts as long: most end within them.</summary>
+		public const int InlineSearchNodes = 256;
+
+		/// <summary>Long searches run beside another within a tick, and slices run between two ticks. Diagnostics.</summary>
+		public long SideBySideSearches { get; private set; }
+
+		/// <inheritdoc cref="SideBySideSearches"/>
+		public long BetweenTickSlices { get; private set; }
+
 		private struct PathFlight
 		{
 			public bool Busy;
+			/// <summary>A job is searching on: its buffer is not to be touched until that is complete.</summary>
+			public bool Searching;
+			/// <summary>Nodes a search begun on this tick may still visit on it.</summary>
+			public int Owed;
 			public NpcAgentHandle Owner;
 			public int Seq;
 			public NavLocation End;
+		}
+
+		private readonly JobHandle[] searches = new JobHandle[QueryBufferCount];
+		/// <summary>What each flight's job reports: the search's status, then the nodes it visited.</summary>
+		private readonly NativeArray<int>[] searchResults = new NativeArray<int>[QueryBufferCount];
+
+		/// <summary>One slice of a path search, on a worker. Not Burst: the calls into the NavMesh are engine internal calls.</summary>
+		private struct SearchJob : IJob
+		{
+			[ReadOnly]
+			public NavWorld World;
+			public NavQueryBuffer Buffer;
+			public int Nodes;
+			public NativeArray<int> Result;
+
+			public void Execute()
+			{
+				NavQueryStatus status = World.ContinueFindPath(Buffer, Nodes, out int visited);
+				Result[0] = (int)status;
+				Result[1] = visited;
+			}
 		}
 
 		private readonly NpcAgentSlots slots;
@@ -164,6 +211,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			linkVertices = new NativeArray<Vector3>(8, Allocator.Persistent);
 			linkNeighbours = new NativeArray<NavNode>(8, Allocator.Persistent);
 			linkEdges = new NativeArray<byte>(8, Allocator.Persistent);
+			for (int i = 0; i < QueryBufferCount; i++)
+			{
+				searchResults[i] = new NativeArray<int>(2, Allocator.Persistent);
+			}
 			Grow(InitialCapacity);
 			EnsureWorld();
 		}
@@ -266,6 +317,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 		/// <summary>An agent's state by dense index (from <see cref="TryGetIndex"/>).</summary>
 		internal NpcAgentState GetState(int dense) => states[dense];
+
+		/// <summary>The <paramref name="index"/>th node of an agent's corridor.</summary>
+		internal NavNode GetCorridorNode(int dense, int index) => corridor[dense * MaxCorridor + index];
 
 		/// <summary>Replaces an agent's state by dense index.</summary>
 		internal void SetState(int dense, in NpcAgentState state) => states[dense] = state;
@@ -376,6 +430,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			worldReady = false;
 			for (int i = 0; i < QueryBufferCount; i++)
 			{
+				if (flights[i].Searching)
+				{
+					searches[i].Complete();
+				}
 				if (flights[i].Busy && slots.TryGetDense(flights[i].Owner, out int d))
 				{
 					// Its search died with the buffer: ask again on the new one.
@@ -546,7 +604,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return;
 			}
 			NpcPathBudget budget = NpcPathBudget.ForTick(NodesPerTick);
-			for (int b = 0; b < QueryBufferCount && !budget.Exhausted; b++)
+			CollectSearches();
+			for (int b = 0; b < QueryBufferCount && !ParallelSearches && !budget.Exhausted; b++)
 			{
 				if (flights[b].Busy)
 				{
@@ -561,7 +620,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				int b = FreeFlight();
 				if (b < 0)
 				{
-					break;
+					// The long ones begun so far are searched on; those that end make room for the rest of the queue.
+					RunLongSearches(ref budget);
+					b = FreeFlight();
+					if (b < 0 || budget.Exhausted)
+					{
+						break;
+					}
 				}
 				NpcAgentHandle handle = Dequeue();
 				if (!slots.TryGetDense(handle, out int d))
@@ -586,7 +651,114 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				states[d] = s;
 				Begin(b, handle, d, ref budget);
 			}
+			RunLongSearches(ref budget);
 		}
+
+		/// <summary>Takes in what the searches reached between the last tick and this one. Waits for any still running.</summary>
+		private void CollectSearches()
+		{
+			for (int b = 0; b < QueryBufferCount; b++)
+			{
+				if (flights[b].Searching)
+				{
+					CompleteSearch(b);
+				}
+			}
+		}
+
+		/// <summary>Sends flight <paramref name="b"/>'s search to a worker for up to <paramref name="nodes"/> more nodes.</summary>
+		private void StartSearch(int b, int nodes)
+		{
+			// What stands if the job throws: the path fails, rather than being searched for ever.
+			NativeArray<int> result = searchResults[b];
+			result[0] = (int)NavQueryStatus.Failure;
+			result[1] = 0;
+			searches[b] = new SearchJob { World = world, Buffer = queryBuffers[b], Nodes = nodes, Result = result }.Schedule();
+			flights[b].Searching = true;
+			world.AddDependency(searches[b]);
+		}
+
+		/// <summary>Waits for flight <paramref name="b"/>'s job and finishes the path if its search ended. Returns the nodes visited.</summary>
+		private int CompleteSearch(int b)
+		{
+			searches[b].Complete();
+			flights[b].Searching = false;
+			int visited = searchResults[b][1];
+			var status = (NavQueryStatus)searchResults[b][0];
+			if (Ended(status))
+			{
+				Finish(b, status);
+			}
+			return visited;
+		}
+
+		/// <summary>
+		/// Searches on, side by side, the searches begun on this tick that were not short (<see cref="InlineSearchNodes"/>): the
+		/// last of them here and the others on the workers. The tick is charged for the longest, since that is what it waits for.
+		/// </summary>
+		private void RunLongSearches(ref NpcPathBudget budget)
+		{
+			int here = -1, owed = 0;
+			for (int b = 0; b < QueryBufferCount; b++)
+			{
+				if (flights[b].Owed <= 0)
+				{
+					continue;
+				}
+				if (here >= 0)
+				{
+					StartSearch(here, owed);
+					SideBySideSearches++;
+				}
+				here = b;
+				owed = flights[b].Owed;
+				flights[b].Owed = 0;
+			}
+			if (here < 0)
+			{
+				return;
+			}
+			JobHandle.ScheduleBatchedJobs();
+			NavQueryStatus status = world.ContinueFindPath(queryBuffers[here], owed, out int longest);
+			if (Ended(status))
+			{
+				Finish(here, status);
+			}
+			for (int b = 0; b < QueryBufferCount; b++)
+			{
+				if (flights[b].Searching)
+				{
+					longest = math.max(longest, CompleteSearch(b));
+				}
+			}
+			budget.Spend(longest);
+		}
+
+		/// <summary>Searches that outlive the tick go on while the rest of the server works, and are taken in by the next one.</summary>
+		private void SearchBetweenTicks()
+		{
+			if (!ParallelSearches || !worldReady)
+			{
+				return;
+			}
+			bool any = false;
+			for (int b = 0; b < QueryBufferCount; b++)
+			{
+				if (flights[b].Busy && !flights[b].Searching)
+				{
+					StartSearch(b, math.max(NodesPerTick, QueryBufferNodes));
+					BetweenTickSlices++;
+					any = true;
+				}
+			}
+			if (any)
+			{
+				JobHandle.ScheduleBatchedJobs();
+			}
+		}
+
+		private static bool Ended(NavQueryStatus status) =>
+			(status & NavQueryStatus.InProgress) == 0 || (status & (NavQueryStatus.Success | NavQueryStatus.Failure)) != 0;
 
 		private void Begin(int b, NpcAgentHandle handle, int d, ref NpcPathBudget budget)
 		{
@@ -619,13 +791,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 		private void Advance(int b, ref NpcPathBudget budget)
 		{
-			NavQueryStatus status = world.ContinueFindPath(queryBuffers[b], budget.Grant(), out int visited);
+			int granted = budget.Grant();
+			int slice = ParallelSearches ? math.min(granted, InlineSearchNodes) : granted;
+			NavQueryStatus status = world.ContinueFindPath(queryBuffers[b], slice, out int visited);
 			budget.Spend(visited);
-			if ((status & NavQueryStatus.InProgress) != 0 && (status & (NavQueryStatus.Success | NavQueryStatus.Failure)) == 0)
+			if (Ended(status))
 			{
+				Finish(b, status);
 				return;
 			}
-			Finish(b, status);
+			// A long one: whatever else it was granted is searched with the other long ones of this tick.
+			flights[b].Owed = granted - slice;
 		}
 
 		private void Finish(int b, NavQueryStatus status)
@@ -921,7 +1097,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			}
 			int tick = stepTick++;
 			ProcessPaths();
+			StepAgents(tick);
+			lastTick = tick;
+			SearchBetweenTicks();
+		}
 
+		/// <summary>Steers, moves, grounds and writes every agent submitted for <paramref name="tick"/>.</summary>
+		private void StepAgents(int tick)
+		{
 			int activeCount = 0;
 			for (int i = 0; i < submittedCount; i++)
 			{
@@ -941,7 +1124,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			LastMovedCount = 0;
 			if (activeCount == 0 || !worldReady)
 			{
-				lastTick = tick;
 				return;
 			}
 
@@ -1056,7 +1238,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				inFlight.Complete();
 				inFlight = default;
 			}
-			lastTick = tick;
 		}
 
 		/// <summary>Frees every native array, the transform array and the query buffers.</summary>
@@ -1097,6 +1278,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			DisposeArray(ref linkVertices);
 			DisposeArray(ref linkNeighbours);
 			DisposeArray(ref linkEdges);
+			for (int i = 0; i < QueryBufferCount; i++)
+			{
+				DisposeArray(ref searchResults[i]);
+			}
 		}
 
 		private static void DisposeArray<T>(ref NativeArray<T> array) where T : struct

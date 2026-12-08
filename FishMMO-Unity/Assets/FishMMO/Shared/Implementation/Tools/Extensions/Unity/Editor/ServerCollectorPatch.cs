@@ -9,7 +9,10 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Builds the Linux server with a changed copy of IL2CPP's garbage collector (bdwgc): marking on several threads, a cheaper
-	/// write barrier, and more passes before the world is stopped for good. Unity's own files are not touched: the changed ones
+	/// write barrier, more passes before the world is stopped for good, threads that leave without
+	/// finishing the collection under way (IL2CPP attaches and detaches a native thread for every call into managed code, so every
+	/// packet received), and a line in the log (<c>[Collector]</c>) for every
+	/// step that held the program up for <see cref="SlowStepMilliseconds"/> or longer. Unity's own files are not touched: the changed ones
 	/// are written under Library and laid over the originals by a compiler flag.
 	/// </summary>
 	/// <remarks>
@@ -44,6 +47,9 @@ namespace FishMMO.Shared
 		/// leaves less changed memory for the next, so the last stop is short; the collector's own default is 1.
 		/// </summary>
 		public const int FinishAttempts = 8;
+
+		/// <summary>Milliseconds a step of a collection may take before it is written to the log with what took the time.</summary>
+		public const int SlowStepMilliseconds = 8;
 
 		public static readonly IReadOnlyList<Edit> Edits = new[]
 		{
@@ -94,7 +100,10 @@ namespace FishMMO.Shared
         }
 ",
 @"          if (GC_mark_some(GC_approx_sp())) break;
+          if (changed == 0 && GC_mark_state == MS_ROOTS_PUSHED)
+            changed = GC_real_ms();
         }
+        marked = GC_real_ms();
 #       ifdef PARALLEL_MARK
           GC_mark_to_completion = FALSE;
 #       endif
@@ -120,7 +129,257 @@ namespace FishMMO.Shared
       return;
     async_set_pht_entry_from_index(GC_dirty_pages, index);
   }
-#endif")
+#endif"),
+			new Edit("alloc.c",
+@"#ifdef THREADS
+  GC_INNER word GC_total_stacksize = 0; /* updated on every push_all_stacks */
+#endif
+",
+@"#ifdef THREADS
+  GC_INNER word GC_total_stacksize = 0; /* updated on every push_all_stacks */
+#endif
+
+/* FISHMMO EDIT: how often the thread stacks were pushed on the mark stack, */
+/* and how often they had been when this thread was registered.             */
+static word GC_stacks_pushed = 1;
+static __thread word GC_stacks_pushed_at_registration = 0;
+
+/* FISHMMO EDIT: steps that hold the program up for GC_SLOW_STEP_MS or      */
+/* longer are written to stderr with what took the time.                    */
+#ifndef GC_SLOW_STEP_MS
+# define GC_SLOW_STEP_MS 10
+#endif
+#include <stdio.h>
+#include <time.h>
+static double GC_real_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec * 1000.0 + (double)t.tv_nsec / 1000000.0;
+}
+"),
+			new Edit("alloc.c",
+@"            GC_promote_black_lists();
+            (void)GC_reclaim_all((GC_stop_func)0, TRUE);
+            GC_notify_full_gc();
+            GC_clear_marks();
+",
+@"            {
+              double begun = GC_real_ms(), swept;
+              GC_promote_black_lists();
+              (void)GC_reclaim_all((GC_stop_func)0, TRUE);
+              swept = GC_real_ms();
+              GC_notify_full_gc();
+              GC_clear_marks();
+              if (GC_real_ms() - begun >= GC_SLOW_STEP_MS)
+                fprintf(stderr, ""[Collector] starting collection %lu: %.1f ms""
+                        "" (sweep %.1f, clear marks %.1f)\n"",
+                        (unsigned long)GC_gc_no + 1, GC_real_ms() - begun,
+                        swept - begun, GC_real_ms() - swept);
+            }
+"),
+			new Edit("alloc.c",
+@"    GC_ASSERT(I_HOLD_LOCK());
+#   if !defined(REDIRECT_MALLOC) && defined(USE_WINALLOC)
+        GC_add_current_malloc_heap();
+#   endif
+",
+@"    double stop_begun = GC_real_ms(), stopped, changed = 0, marked;
+
+    GC_ASSERT(I_HOLD_LOCK());
+#   if !defined(REDIRECT_MALLOC) && defined(USE_WINALLOC)
+        GC_add_current_malloc_heap();
+#   endif
+"),
+			new Edit("alloc.c",
+@"    STOP_WORLD();
+#   ifdef THREADS
+      if (GC_on_collection_event)
+        GC_on_collection_event(GC_EVENT_POST_STOP_WORLD);
+#   endif
+",
+@"    STOP_WORLD();
+    stopped = GC_real_ms();
+#   ifdef THREADS
+      if (GC_on_collection_event)
+        GC_on_collection_event(GC_EVENT_POST_STOP_WORLD);
+#   endif
+"),
+			new Edit("alloc.c",
+@"            /* TODO: Notify GC_EVENT_MARK_ABANDON */
+            return(FALSE);
+          }
+",
+@"            if (GC_real_ms() - stop_begun >= GC_SLOW_STEP_MS)
+              fprintf(stderr, ""[Collector] attempt %d at collection %lu given""
+                      "" up: %.1f ms (stopping threads %.1f, %lu steps)\n"",
+                      GC_n_attempts, (unsigned long)GC_gc_no + 1,
+                      GC_real_ms() - stop_begun, stopped - stop_begun,
+                      (unsigned long)i);
+            /* TODO: Notify GC_EVENT_MARK_ABANDON */
+            return(FALSE);
+          }
+"),
+			new Edit("alloc.c",
+@"      if (GC_on_collection_event)
+        GC_on_collection_event(GC_EVENT_POST_START_WORLD);
+#   endif
+
+#   ifndef NO_CLOCK
+      if (GC_PRINT_STATS_FLAG) {
+        unsigned long time_diff;
+",
+@"      if (GC_on_collection_event)
+        GC_on_collection_event(GC_EVENT_POST_START_WORLD);
+#   endif
+    if (GC_real_ms() - stop_begun >= GC_SLOW_STEP_MS)
+      fprintf(stderr, ""[Collector] last stop of collection %lu after %d""
+              "" attempts: %.1f ms (stopping threads %.1f, changed memory %.1f,""
+              "" marking %.1f%s)\n"",
+              (unsigned long)GC_gc_no, GC_n_attempts,
+              GC_real_ms() - stop_begun, stopped - stop_begun,
+              (changed == 0 ? marked : changed) - stopped,
+              changed == 0 ? 0.0 : marked - changed,
+              stop_func == GC_never_stop_func ? "", in parallel"" : """");
+
+#   ifndef NO_CLOCK
+      if (GC_PRINT_STATS_FLAG) {
+        unsigned long time_diff;
+"),
+			new Edit("alloc.c",
+@"      CLOCK_TYPE finalize_time = 0;
+#   endif
+
+    GC_ASSERT(I_HOLD_LOCK());
+",
+@"      CLOCK_TYPE finalize_time = 0;
+#   endif
+    double finish_begun = GC_real_ms(), finalized, swept, unmapped;
+    GC_bool was_full = GC_is_full_gc;
+
+    GC_ASSERT(I_HOLD_LOCK());
+"),
+			new Edit("alloc.c",
+@"#   ifndef GC_NO_FINALIZATION
+      GC_finalize();
+#   endif
+#   ifndef NO_CLOCK
+      if (GC_print_stats)
+        GET_TIME(finalize_time);
+",
+@"#   ifndef GC_NO_FINALIZATION
+      GC_finalize();
+#   endif
+    finalized = GC_real_ms();
+#   ifndef NO_CLOCK
+      if (GC_print_stats)
+        GET_TIME(finalize_time);
+"),
+			new Edit("alloc.c",
+@"    GC_start_reclaim(FALSE);
+    GC_DBGLOG",
+@"    GC_start_reclaim(FALSE);
+    swept = GC_real_ms();
+    GC_DBGLOG"),
+			new Edit("alloc.c",
+@"    IF_USE_MUNMAP(GC_unmap_old());
+
+",
+@"    IF_USE_MUNMAP(GC_unmap_old());
+    unmapped = GC_real_ms();
+    if (unmapped - finish_begun >= GC_SLOW_STEP_MS)
+      fprintf(stderr, ""[Collector] finishing collection %lu (%s): %.1f ms""
+              "" (finalizers %.1f, sweep lists %.1f, giving memory back %.1f),""
+              "" heap %lu MB\n"",
+              (unsigned long)GC_gc_no, was_full ? ""full"" : ""partial"",
+              unmapped - finish_begun, finalized - finish_begun,
+              swept - finalized, unmapped - swept,
+              (unsigned long)(GC_heapsize >> 20));
+
+"),
+			new Edit("pthread_stop_world.c",
+@"    pthread_t self = pthread_self();
+    word total_size = 0;
+
+    if (!EXPECT(GC_thr_initialized, TRUE))
+      GC_thr_init();
+",
+@"    pthread_t self = pthread_self();
+    word total_size = 0;
+
+    /* FISHMMO EDIT: see GC_forget_my_stack. */
+    GC_stacks_pushed++;
+    if (!EXPECT(GC_thr_initialized, TRUE))
+      GC_thr_init();
+"),
+			new Edit("pthread_support.c",
+@"STATIC void GC_unregister_my_thread_inner(GC_thread me)
+{
+",
+@"/* FISHMMO EDIT: a thread that leaves used to finish the collection under   */
+/* way, all of it, so that no part of its stack stays on the mark stack     */
+/* after it is unmapped. Every packet the server receives attaches and      */
+/* detaches a thread. The thread now takes its own stack off the mark stack */
+/* instead: what only it referred to is garbage, and the stacks of the      */
+/* threads that remain are pushed again before the collection ends.         */
+/* We hold the GC lock, so nobody is marking.                               */
+STATIC void GC_forget_my_stack(void)
+{
+    pthread_attr_t attr;
+    void *lowest = NULL;
+    size_t size = 0;
+    mse *from, *to;
+
+    GC_ASSERT(I_HOLD_LOCK());
+    if (!GC_incremental || !GC_collection_in_progress()
+        || GC_stacks_pushed_at_registration == GC_stacks_pushed)
+      return; /* no stack was pushed while this thread was registered */
+    if (pthread_getattr_np(pthread_self(), &attr) != 0) {
+      GC_wait_for_gc_completion(FALSE);
+      return;
+    }
+    if (pthread_attr_getstack(&attr, &lowest, &size) != 0)
+      size = 0;
+    (void)pthread_attr_destroy(&attr);
+    if (size == 0) {
+      GC_wait_for_gc_completion(FALSE);
+      return;
+    }
+    for (from = to = GC_mark_stack;
+         (word)from <= (word)GC_mark_stack_top; from++) {
+      if ((word)(from -> mse_start) - (word)lowest >= (word)size)
+        *to++ = *from;
+    }
+    GC_mark_stack_top = to - 1;
+}
+
+STATIC void GC_unregister_my_thread_inner(GC_thread me)
+{
+"),
+			new Edit("pthread_support.c",
+@"    /* Wait for any GC that may be marking from our stack to    */
+    /* complete before we remove this thread.                   */
+    GC_wait_for_gc_completion(FALSE);
+",
+@"    /* FISHMMO EDIT: was GC_wait_for_gc_completion(FALSE).      */
+    GC_forget_my_stack();
+"),
+			new Edit("pthread_support.c",
+@"    GC_wait_for_gc_completion(FALSE);
+    GC_unregister_my_thread_inner((GC_thread)arg);
+",
+@"    GC_forget_my_stack(); /* FISHMMO EDIT: as above. */
+    GC_unregister_my_thread_inner((GC_thread)arg);
+"),
+			new Edit("pthread_support.c",
+@"        me = GC_register_my_thread_inner(sb, self);
+        me -> flags |= DETACHED;
+          /* Treat as detached",
+@"        me = GC_register_my_thread_inner(sb, self);
+        /* FISHMMO EDIT: see GC_forget_my_stack. */
+        GC_stacks_pushed_at_registration = GC_stacks_pushed;
+        me -> flags |= DETACHED;
+          /* Treat as detached")
 		};
 
 		/// <summary><paramref name="source"/> with the edits for <paramref name="file"/>; throws when one does not match exactly once.</summary>
@@ -178,7 +437,7 @@ namespace FishMMO.Shared
 			{
 				throw new InvalidOperationException($"The server's garbage collector cannot be built from a path with a space in it: {overlay}");
 			}
-			return $"--compiler-flags=\"-DPARALLEL_MARK -DMAX_PRIOR_ATTEMPTS={FinishAttempts} -ivfsoverlay{overlay}\"";
+			return $"--compiler-flags=\"-DPARALLEL_MARK -DMAX_PRIOR_ATTEMPTS={FinishAttempts} -DGC_SLOW_STEP_MS={SlowStepMilliseconds} -ivfsoverlay{overlay}\"";
 		}
 
 		/// <summary>

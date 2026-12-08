@@ -948,6 +948,8 @@ namespace FishMMO.Shared
 		/// <summary>The TimeManager whose post tick <see cref="companion"/> belongs to.</summary>
 		private static FishNet.Managing.Timing.TimeManager companionTimeManager;
 		private static System.Action companion;
+		/// <summary>Waits for what the companion left running on the workers.</summary>
+		private static System.Action companionFinish;
 		/// <summary>The tick <see cref="OnPostTick"/> last ran on, and whether it has run at all.</summary>
 		private static uint postTickRanOn;
 		private static bool postTickRan;
@@ -963,10 +965,15 @@ namespace FishMMO.Shared
 		/// neither read what a ranking writes (pairs, intervals) nor write what one reads (the entries' cached state, observers,
 		/// combat state). While it is not called, its own post-tick turn does the work (<see cref="RunsCompanionLater"/>).
 		/// </summary>
-		internal static void SetCompanion(FishNet.Managing.Timing.TimeManager owner, System.Action work)
+		/// <param name="finish">
+		/// Waits for jobs the work leaves running that read the physics scenes. Called once the rankings are applied, which is
+		/// bookkeeping that touches no collider, and in any case before the registry's post tick returns.
+		/// </param>
+		internal static void SetCompanion(FishNet.Managing.Timing.TimeManager owner, System.Action work, System.Action finish = null)
 		{
 			companionTimeManager = owner;
 			companion = work;
+			companionFinish = finish;
 		}
 
 		/// <summary>
@@ -1026,6 +1033,7 @@ namespace FishMMO.Shared
 				if (owner is null || ReferenceEquals(owner, companionTimeManager))
 				{
 					RunCompanion();
+					companionFinish?.Invoke();
 				}
 			}
 		}
@@ -1632,6 +1640,8 @@ namespace FishMMO.Shared
 			}
 			batchCount = 0;
 			batchClientIds.Clear();
+			// The end of a pass, which may follow, is free to touch anything.
+			companionFinish?.Invoke();
 		}
 
 		/// <summary>Ranks one viewer of the batch (a managed job: it reads the batch through the registry's statics).</summary>

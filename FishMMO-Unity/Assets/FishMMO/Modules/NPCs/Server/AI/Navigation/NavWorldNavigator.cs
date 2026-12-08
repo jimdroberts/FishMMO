@@ -83,6 +83,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>The movement system this navigator's slots come from.</summary>
 		public NpcMovementSystem System => system;
 
+		/// <summary>The live slot's place in the system's arrays and its state, for tests; -1 and empty without one.</summary>
+		internal int Dense => TryIndex(out int d) ? d : -1;
+
+		/// <inheritdoc cref="Dense"/>
+		internal NpcAgentState State => TryIndex(out int d) ? system.GetState(d) : default;
+
 		/// <summary>True while the navigator holds a live slot.</summary>
 		public bool HasSlot => system != null && system.TryGetIndex(handle, out _);
 

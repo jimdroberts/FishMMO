@@ -393,5 +393,177 @@ namespace FishMMO.UnitTests.AI
 			Assert.That(system.LastMovedCount, Is.EqualTo(1), "the measured ticks moved the body");
 			Assert.That(allocated, Is.EqualTo(0), "the per-tick pipeline allocates no managed memory");
 		}
+
+		/// <summary>
+		/// Long searches run in jobs find exactly the paths the same searches run in turn on the main thread find, and none of
+		/// them ends later: over a wide floor full of pillars, from requests for many agents at once, with a budget that
+		/// covers a search only over many ticks, one that covers about one, and the server's own.
+		/// </summary>
+		[TestCase(48)]
+		[TestCase(1200)]
+		[TestCase(NpcNavigation.DefaultPathNodesPerTick)]
+		public void SearchesInJobs_FindTheSamePaths_AndNoneEndsLater(int nodesPerTick)
+		{
+			const float Side = 150f;
+			Vector3 field = new Vector3(0f, 0f, 600f);
+			AddPillaredField(field, Side);
+
+			const int Agents = 24;
+			using var inTurn = new NpcMovementSystem(TickDelta, nodesPerTick) { ParallelSearches = false };
+			using var inJobs = new NpcMovementSystem(TickDelta, nodesPerTick);
+			var random = new System.Random(nodesPerTick);
+			var turnAgents = new NavWorldNavigator[Agents];
+			var jobAgents = new NavWorldNavigator[Agents];
+			Vector3 Anywhere() => At(0f, 0f) + field + new Vector3((float)(random.NextDouble() - 0.5) * (Side - 8f), 0f, (float)(random.NextDouble() - 0.5) * (Side - 8f));
+			for (int i = 0; i < Agents; i++)
+			{
+				Vector3 from = Anywhere();
+				turnAgents[i] = AgentAt(inTurn, from);
+				jobAgents[i] = AgentAt(inJobs, from);
+			}
+
+			int compared = 0, sooner = 0, longest = 0;
+			for (int round = 0; round < 4; round++)
+			{
+				for (int i = 0; i < Agents; i++)
+				{
+					Vector3 goal = Anywhere();
+					Assert.That(turnAgents[i].SetDestination(goal), Is.True);
+					Assert.That(jobAgents[i].SetDestination(goal), Is.True);
+				}
+				// The bodies are never submitted, so both stand where they were put and only the searches run.
+				var turnEnded = new int[Agents];
+				var jobEnded = new int[Agents];
+				int left = Agents;
+				for (int tick = 1; tick <= 20000 && left > 0; tick++)
+				{
+					inTurn.Tick();
+					inJobs.Tick();
+					left = 0;
+					for (int i = 0; i < Agents; i++)
+					{
+						if (turnEnded[i] == 0 && !turnAgents[i].PathPending)
+						{
+							turnEnded[i] = tick;
+						}
+						if (jobEnded[i] == 0 && !jobAgents[i].PathPending)
+						{
+							jobEnded[i] = tick;
+						}
+						left += turnEnded[i] == 0 || jobEnded[i] == 0 ? 1 : 0;
+					}
+				}
+				Assert.That(left, Is.Zero, "every search ended");
+				for (int i = 0; i < Agents; i++)
+				{
+					Assert.That(jobEnded[i], Is.LessThanOrEqualTo(turnEnded[i]), $"agent {i}, round {round}: never later");
+					sooner += jobEnded[i] < turnEnded[i] ? 1 : 0;
+					longest = Math.Max(longest, AssertSamePath(inTurn, turnAgents[i], inJobs, jobAgents[i], $"agent {i}, round {round}"));
+					compared++;
+				}
+			}
+			TestContext.WriteLine($"{nodesPerTick} nodes a tick: {compared} paths compared, {sooner} ended sooner, longest corridor {longest}; " +
+				$"{inJobs.SideBySideSearches} searches side by side, {inJobs.BetweenTickSlices} slices between ticks");
+			Assert.That(inTurn.SideBySideSearches + inTurn.BetweenTickSlices, Is.Zero, "switched off, no job runs");
+			Assert.That(inJobs.SideBySideSearches + inJobs.BetweenTickSlices, Is.GreaterThan(0), "the jobs were used");
+			Assert.That(longest, Is.GreaterThan(10), "the field makes for long ways");
+		}
+
+		/// <summary>
+		/// A NavMesh that goes while a search runs between two ticks: the engine waits for the job, and the request then ends
+		/// one way or the other. The system can be thrown away with searches running.
+		/// </summary>
+		[Test]
+		public void ASearchBetweenTicks_OutlivesNeitherItsNavMeshNorItsSystem()
+		{
+			Vector3 field = new Vector3(0f, 0f, 600f);
+			AddPillaredField(field, 150f);
+			NavMeshDataInstance instance = navMeshes[navMeshes.Count - 1];
+			Vector3 from = At(-70f, -70f) + field, to = At(70f, 70f) + field;
+
+			using (var doomed = new NpcMovementSystem(TickDelta, 16))
+			{
+				Assert.That(AgentAt(doomed, from).SetDestination(to), Is.True);
+				doomed.Tick();
+				Assert.That(doomed.BetweenTickSlices, Is.EqualTo(1), "a search is out when the system goes");
+			}
+
+			using var searching = new NpcMovementSystem(TickDelta, 16);
+			NavWorldNavigator agent = AgentAt(searching, from);
+			Assert.That(agent.SetDestination(to), Is.True);
+			searching.Tick();
+			Assert.That(searching.BetweenTickSlices, Is.EqualTo(1));
+			navMeshes.RemoveAt(navMeshes.Count - 1);
+			NavMesh.RemoveNavMeshData(instance);
+			for (int i = 0; i < 4 && agent.PathPending; i++)
+			{
+				searching.Tick();
+			}
+			Assert.That(agent.PathPending, Is.False, "the request ended");
+			Assert.That(agent.SetDestination(to) && TickedOnce(searching) && agent.HasPath, Is.False, "there is nothing left to walk on");
+		}
+
+		private static bool TickedOnce(NpcMovementSystem ticked)
+		{
+			ticked.Tick();
+			return true;
+		}
+
+		private NavWorldNavigator AgentAt(NpcMovementSystem owner, Vector3 position)
+		{
+			var agentBody = new GameObject("NpcMovementSystemTests.Agent");
+			created.Add(agentBody);
+			var agent = new NavWorldNavigator(owner, null, agentBody.transform);
+			Assert.That(agent.Acquire(Physics.defaultPhysicsScene), Is.True);
+			// Inside a pillar there is no NavMesh within reach now and then: a few metres on there is.
+			for (int i = 0; i < 8 && !agent.Warp(position + new Vector3(i * 0.7f, 0f, 0f)); i++)
+			{
+			}
+			Assert.That(agent.IsOnNavMesh, Is.True);
+			agentBody.transform.position = agent.NextPosition;
+			return agent;
+		}
+
+		/// <summary>Compares two agents' paths node for node; the corridor's length.</summary>
+		private static int AssertSamePath(NpcMovementSystem a, NavWorldNavigator agentA, NpcMovementSystem b, NavWorldNavigator agentB, string which)
+		{
+			Assert.That(agentB.HasPath, Is.EqualTo(agentA.HasPath), which);
+			Assert.That(agentB.PathStatus, Is.EqualTo(agentA.PathStatus), which);
+			Assert.That(agentB.RemainingDistance, Is.EqualTo(agentA.RemainingDistance), which);
+			int count = agentA.State.CorridorCount;
+			Assert.That(agentB.State.CorridorCount, Is.EqualTo(count), which);
+			Assert.That((Vector3)agentB.State.PathEnd, Is.EqualTo((Vector3)agentA.State.PathEnd), which);
+			for (int n = 0; n < count; n++)
+			{
+				Assert.That(b.GetCorridorNode(agentB.Dense, n) == a.GetCorridorNode(agentA.Dense, n), Is.True, $"{which}: node {n} of {count}");
+			}
+			return count;
+		}
+
+		/// <summary>A wide floor with a grid of unevenly turned pillars: thousands of polygons, and no straight ways.</summary>
+		private void AddPillaredField(Vector3 centre, float side)
+		{
+			var sources = new List<NavMeshBuildSource>
+			{
+				new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Box, size = new Vector3(side, 1f, side), transform = Matrix4x4.identity, area = 0 },
+			};
+			for (float x = -side / 2f + 3f; x < side / 2f - 2f; x += 5f)
+			{
+				for (float z = -side / 2f + 3f; z < side / 2f - 2f; z += 5f)
+				{
+					sources.Add(new NavMeshBuildSource
+					{
+						shape = NavMeshBuildSourceShape.Box,
+						size = new Vector3(2.2f, 4f, 1.4f),
+						transform = Matrix4x4.TRS(new Vector3(x, 1.5f, z), Quaternion.Euler(0f, x * 37f + z * 53f, 0f), Vector3.one),
+						area = 1,
+					});
+				}
+			}
+			NavMeshData data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByID(0), sources,
+				new Bounds(Vector3.zero, new Vector3(side + 10f, 10f, side + 10f)), Vector3.zero, Quaternion.identity);
+			created.Add(data);
+			navMeshes.Add(NavMesh.AddNavMeshData(data, Origin + centre, Quaternion.identity));
+		}
 	}
 }

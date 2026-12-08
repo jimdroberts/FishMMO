@@ -450,6 +450,9 @@ namespace FishNet.Transporting.WebTransport.Server
 		/// <summary>Nesting depth of <see cref="DeliverIncomingData"/>; a nested delivery must not reuse <see cref="receiveBuffer"/>.</summary>
 		private int receiveDepth;
 
+		/// <summary>Closed connections FishNet has not been told about yet. Main thread only.</summary>
+		private readonly PacedStops stops = new PacedStops();
+
 		/// <summary>Queues a connection event for the main thread.</summary>
 		private void EnqueueIncoming(Action callback)
 		{
@@ -662,6 +665,7 @@ namespace FishNet.Transporting.WebTransport.Server
 				System.Threading.Interlocked.Decrement(ref this.incomingEventCount);
 				try { RunIncomingEvent(in incoming); } catch { /* swallow */ }
 			}
+			this.stops.RaiseAll(transport);
 			System.Threading.Interlocked.Exchange(ref this.incomingEventCount, 0);
 
 			if (this.serverHandle != null && !this.serverHandle.IsInvalid)
@@ -722,6 +726,7 @@ namespace FishNet.Transporting.WebTransport.Server
 				System.Threading.Interlocked.Decrement(ref this.incomingEventCount);
 				try { RunIncomingEvent(in incoming); } catch (System.Exception ex) { transport.NetworkManager?.LogWarning($"[WebTransport Server] Drain exception: {ex.ToString()}"); }
 			}
+			this.stops.RaiseAll(transport);
 			System.Threading.Interlocked.Exchange(ref this.incomingEventCount, 0);
 
 			if (!WebTransportNative.EnsureInitialized())
@@ -911,6 +916,7 @@ namespace FishNet.Transporting.WebTransport.Server
 				System.Threading.Interlocked.Decrement(ref this.incomingEventCount);
 				try { RunIncomingEvent(in incoming); } catch (System.Exception ex) { transport.NetworkManager?.LogWarning($"[WebTransport Server] Drain exception: {ex.ToString()}"); }
 			}
+			this.stops.RaiseAll(transport);
 			System.Threading.Interlocked.Exchange(ref this.incomingEventCount, 0);
 
 			ResetQueues();
@@ -1023,6 +1029,7 @@ namespace FishNet.Transporting.WebTransport.Server
 				System.Threading.Interlocked.Decrement(ref this.incomingEventCount);
 				try { RunIncomingEvent(in incoming); } catch (Exception e) { transport.NetworkManager?.LogError(e.ToString()); }
 			}
+			this.stops.Raise(transport);
 		}
 
 		/// <summary>
@@ -1457,12 +1464,9 @@ namespace FishNet.Transporting.WebTransport.Server
 		/// <param name="errorCode">Zero for clean disconnect; negative for error.</param>
 		private void HandleNativeDisconnect(IntPtr context, ulong nativeConnectionId, int errorCode)
 		{
-			if (System.Threading.Interlocked.Increment(ref this.incomingEventCount) > MaxIncomingEvents)
-			{
-				System.Threading.Interlocked.Decrement(ref this.incomingEventCount);
-				transport.NetworkManager?.LogWarning("[WebTransport Server] Incoming event queue full; dropping disconnect event.");
-				return;
-			}
+			/* Counted, never refused: a connection closes once, so these are bounded by the connections, and a
+			 * disconnect thrown away left its player in the world for good. */
+			System.Threading.Interlocked.Increment(ref this.incomingEventCount);
 
 			this.inboundBuckets.TryRemove(nativeConnectionId, out _);
 
@@ -1489,8 +1493,7 @@ namespace FishNet.Transporting.WebTransport.Server
 					this.outgoingPerConnection.Remove(fishNetId);
 					this.outboundKicked.Remove(fishNetId);
 
-					transport.HandleRemoteConnectionState(
-						new RemoteConnectionStateArgs(RemoteConnectionState.Stopped, fishNetId, transport.Index));
+					this.stops.Add(fishNetId, transport.Index);
 				}
 			});
 		}

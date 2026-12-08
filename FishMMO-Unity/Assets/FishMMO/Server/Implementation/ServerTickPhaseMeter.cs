@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
@@ -34,10 +35,20 @@ namespace FishMMO.Server.Implementation
 		private TickPhaseClock.Snapshot last;
 		private bool stopped;
 
+		/// <summary>A frame this long is logged on its own, with where its time went: a tick is due every 33 ms, so the server is about to fall behind.</summary>
+		public const double SlowFrameMilliseconds = 40.0;
+
+		/// <summary>Slow frames logged per report at most; the rest are counted.</summary>
+		public const int SlowFramesLogged = 10;
+
+		private readonly Action<TickPhaseClock.SlowFrame> onSlowFrame;
+		private int slowFrames;
+
 		private ServerTickPhaseMeter(IPeriodicUpdateSystem periodic)
 		{
 			this.periodic = periodic;
 			onReport = OnReport;
+			onSlowFrame = OnSlowFrame;
 		}
 
 		/// <summary>Starts the clock and the minute report on <paramref name="server"/>'s periodic system, or returns null when it has none.</summary>
@@ -49,6 +60,8 @@ namespace FishMMO.Server.Implementation
 			}
 			var meter = new ServerTickPhaseMeter(periodic);
 			TickPhaseClock.Enabled = true;
+			TickPhaseClock.SlowFrameMilliseconds = SlowFrameMilliseconds;
+			TickPhaseClock.OnSlowFrame += meter.onSlowFrame;
 			meter.last = TickPhaseClock.Capture();
 			TickPhaseClock.TakeWorstTickMilliseconds();
 			meter.windowStart = MonotonicClock.NowSeconds;
@@ -66,7 +79,67 @@ namespace FishMMO.Server.Implementation
 			}
 			stopped = true;
 			periodic?.UnregisterPeriodicCallback(onReport);
+			TickPhaseClock.OnSlowFrame -= onSlowFrame;
+			TickPhaseClock.SlowFrameMilliseconds = 0;
 			TickPhaseClock.Enabled = false;
+		}
+
+		private void OnSlowFrame(TickPhaseClock.SlowFrame frame)
+		{
+			if (++slowFrames <= SlowFramesLogged)
+			{
+				_ = Log.Info(LogCategory, DescribeSlowFrame(frame));
+			}
+		}
+
+		/// <summary>A slow frame's line: its length, how much of that the main thread ran, and every part that took a millisecond or more, longest first.</summary>
+		public static string DescribeSlowFrame(TickPhaseClock.SlowFrame frame)
+		{
+			var line = new StringBuilder(300);
+			line.Append($"Slow frame: {frame.Milliseconds:0.0} ms");
+			if (frame.CpuMilliseconds >= 0)
+			{
+				line.Append($" ({frame.CpuMilliseconds:0.0} ms of it run by the main thread)");
+			}
+			line.Append($", {frame.Window.NetworkTicks} tick(s)");
+			if (frame.Collections > 0)
+			{
+				line.Append(", a garbage collection finished in it");
+			}
+			double queue = frame.Window.SpotMilliseconds[(int)TickPhaseClock.Spot.MainThreadQueue];
+			double opening = frame.Window.SpotMilliseconds[(int)TickPhaseClock.Spot.SceneOpening];
+			var parts = new List<(double milliseconds, string name)>
+			{
+				(frame.Milliseconds - frame.Window.TotalMilliseconds - queue - opening, "everything else, waiting for the next frame included"),
+				(queue, "work handed to the main thread"),
+				(opening, "opening a scene"),
+			};
+			for (int i = 0; i < TickPhaseClock.PhaseCount; ++i)
+			{
+				parts.Add((frame.Window.PhaseMilliseconds[i], ((TickPhaseClock.Phase)i).ToString()));
+			}
+			Append(line, " | ", parts);
+			parts.Clear();
+			for (int i = 0; i < (int)TickPhaseClock.Spot.MainThreadQueue; ++i)
+			{
+				parts.Add((frame.Window.SpotMilliseconds[i], ((TickPhaseClock.Spot)i).ToString()));
+			}
+			Append(line, " | inside those: ", parts);
+			return line.Append('.').ToString();
+		}
+
+		private static void Append(StringBuilder line, string before, List<(double milliseconds, string name)> parts)
+		{
+			parts.Sort((a, b) => b.milliseconds.CompareTo(a.milliseconds));
+			foreach ((double milliseconds, string name) in parts)
+			{
+				if (milliseconds < 1.0)
+				{
+					break;
+				}
+				line.Append(before).Append($"{name} {milliseconds:0.0}");
+				before = ", ";
+			}
 		}
 
 		private void OnReport(float elapsed)
@@ -77,7 +150,9 @@ namespace FishMMO.Server.Implementation
 			TickPhaseClock.Snapshot current = TickPhaseClock.Capture();
 			TickPhaseClock.Window window = TickPhaseClock.Between(last, current);
 			last = current;
-			_ = Log.Info(LogCategory, Describe(window, seconds, TickPhaseClock.TakeWorstTickMilliseconds()));
+			string slow = slowFrames > 0 ? $", {slowFrames} frame(s) of {SlowFrameMilliseconds:0} ms or longer" : string.Empty;
+			slowFrames = 0;
+			_ = Log.Info(LogCategory, Describe(window, seconds, TickPhaseClock.TakeWorstTickMilliseconds()) + slow);
 		}
 
 		/// <summary>

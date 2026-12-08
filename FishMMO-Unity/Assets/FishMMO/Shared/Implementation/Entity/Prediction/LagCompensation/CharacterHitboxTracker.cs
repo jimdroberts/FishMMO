@@ -380,6 +380,9 @@ namespace FishMMO.Shared
 		private static int probeCount;
 		private static JobHandle running;
 		private static bool scheduled;
+		/// <summary>This pass's probes, and whether they may still be casting.</summary>
+		private static JobHandle casting;
+		private static bool probesOut;
 
 		private static uint passTick;
 		private static HitPoseRates passRates;
@@ -452,7 +455,10 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Casts this pass's probes (waiting for them) and starts the rows' steps on the workers. Main thread.</summary>
+		/// <summary>
+		/// Starts this pass's probes on the workers, and the rows' steps behind them. Main thread. The probes read the physics
+		/// scenes: whoever calls this calls <see cref="FinishProbes"/> before anything moves, adds or removes a collider.
+		/// </summary>
 		internal static void Schedule()
 		{
 			passOpen = false;
@@ -463,12 +469,17 @@ namespace FishMMO.Shared
 			}
 			Batches++;
 			Steps += count;
+			if (!hits.IsCreated)
+			{
+				EnsureProbeRoom();
+			}
+			casting = default;
 			if (probeCount > 0)
 			{
-				RaycastCommand.ScheduleBatch(probes.GetSubArray(0, probeCount), hits.GetSubArray(0, probeCount),
-					Math.Max(1, ProbesPerJob), 1, default(JobHandle)).Complete();
+				casting = RaycastCommand.ScheduleBatch(probes.GetSubArray(0, probeCount), hits.GetSubArray(0, probeCount),
+					Math.Max(1, ProbesPerJob), 1, default(JobHandle));
+				probesOut = true;
 			}
-			EnsureProbeRoom();
 			running = new StepJob
 			{
 				Inputs = inputs,
@@ -481,9 +492,27 @@ namespace FishMMO.Shared
 				RingStride = HitPoseRows.RingStride,
 				Tick = passTick,
 				Rates = passRates,
-			}.Schedule(count, Math.Max(1, JobBatchSize));
+			}.Schedule(count, Math.Max(1, JobBatchSize), casting);
 			scheduled = true;
 			JobHandle.ScheduleBatchedJobs();
+		}
+
+		/// <summary>True while a pass's probes may still be casting.</summary>
+		internal static bool ProbesOut => probesOut;
+
+		/// <summary>
+		/// Waits for the probes of the last <see cref="Schedule"/>, if any are out; the steps run on. From here the physics scenes
+		/// may change. Main thread.
+		/// </summary>
+		internal static void FinishProbes()
+		{
+			if (!probesOut)
+			{
+				return;
+			}
+			probesOut = false;
+			casting.Complete();
+			casting = default;
 		}
 
 		/// <summary>Waits for the running steps, if any, and empties the batch. Main thread; cheap when nothing runs.</summary>
@@ -494,6 +523,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			scheduled = false;
+			FinishProbes();
 			running.Complete();
 			running = default;
 			count = 0;

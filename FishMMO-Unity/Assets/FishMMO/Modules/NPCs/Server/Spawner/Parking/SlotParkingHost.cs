@@ -80,6 +80,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 
 		private ISpawnable[] viewBySlot;
 		private bool[] slotUsed;
+		/// <summary>Each spawner's slots, so one that stops frees its own without a look at every other's.</summary>
+		private SlotOwners slotOwners;
 		private int[] freeSlots;
 		private int freeSlotCount;
 		private readonly Dictionary<long, int> slotByView = new Dictionary<long, int>();
@@ -259,6 +261,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			this.liveCapacity = liveCapacity;
 			viewBySlot = new ISpawnable[slotCapacity];
 			slotUsed = new bool[slotCapacity];
+			slotOwners = new SlotOwners(slotCapacity);
 			slotLiveReserved = new bool[slotCapacity];
 			reservedLiveInUse = 0;
 			freeSlots = new int[slotCapacity];
@@ -409,17 +412,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				return;
 			}
 			int id = runtime.ParkingId;
-			for (int slot = 0; slot < slotUsed.Length; slot++)
+			for (int slot = slotOwners.First(id); slot >= 0; slot = slotOwners.First(id))
 			{
-				if (slotUsed[slot] && SpawnerOf(slot) == id)
+				ISpawnable view = viewBySlot[slot];
+				if (view != null)
 				{
-					ISpawnable view = viewBySlot[slot];
-					if (view != null)
-					{
-						slotByView.Remove(view.ID);
-					}
-					FreeSlot(slot);
+					slotByView.Remove(view.ID);
 				}
+				FreeSlot(slot);
 			}
 			viewers.Release(runtime.Scene);
 			runtimes[id] = null;
@@ -781,6 +781,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			tables.Get<SlotPosition>(entity) = new SlotPosition { X = position.x, Y = position.y, Z = position.z };
 			State.SlotEntities[slot] = entity;
 			slotUsed[slot] = true;
+			slotOwners.Add(runtime.ParkingId, slot);
 			if (parked)
 			{
 				(isStatic ? State.ParkedStatic : State.ParkedMoving).Set(slot, position.x, position.z, partition);
@@ -800,6 +801,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				return;
 			}
 			slotUsed[slot] = false;
+			slotOwners.Remove(slot);
 			Entity freed = State.SlotEntities[slot];
 			if (tables.TryGetLocation(freed, out Table freedTable, out int freedRow) && (freedTable == liveMoving || freedTable == liveStatic))
 			{
@@ -870,12 +872,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			{
 				reservedLiveByPartition[partition]--;
 			}
-		}
-
-		private int SpawnerOf(int slot)
-		{
-			Entity entity = State.SlotEntities[slot];
-			return tables.TryGetLocation(entity, out Table table, out int row) ? table.Column<SpawnSlot>()[row].Spawner : -1;
 		}
 
 		private SpawnerRuntime RuntimeOf(int id) => id >= 0 && id < runtimes.Count ? runtimes[id] : null;

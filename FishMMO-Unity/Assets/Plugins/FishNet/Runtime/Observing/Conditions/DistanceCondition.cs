@@ -90,6 +90,10 @@ namespace FishNet.Component.Observing
 
             float sqrMaximumDistance = currentlyAdded ? _sqrHideMaximumDistance : _sqrMaximumDistance;
             Vector3 thisPosition = NetworkObject.CachedTransform.position; // FISHMMO EDIT: cached transform.
+            // FISHMMO EDIT: a connection with one object is asked about that one, without enumerating the set.
+            if (connection.Objects.Count == 1 && connection.FirstObject is NetworkObject only)
+                return Vector3.SqrMagnitude(only.CachedTransform.position - thisPosition) <= sqrMaximumDistance;
+
             foreach (NetworkObject nob in connection.Objects)
             {
                 // If within distance.

@@ -678,14 +678,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Despawns a run's simulated players and stops looking after them. Allocates nothing.</summary>
 		private void DespawnRunPlayers(SimulationRun run, NetworkManager networkManager)
 		{
-			ReleaseConnectedPlayers(run);
-			foreach (NetworkObject n in run.Spawned)
+			SendConnectedPlayersOff(run);
+			// Connected players leave with their connections over the next frames (ReleaseLeavingPlayers).
+			if (!run.Settings.Connected)
 			{
-				if (n != null && n.IsSpawned && networkManager != null)
+				foreach (NetworkObject n in run.Spawned)
 				{
-					PersistentPool.Despawn(networkManager, n);
+					if (n != null && n.IsSpawned && networkManager != null)
+					{
+						PersistentPool.Despawn(networkManager, n);
+					}
+					simulatedPlayers.Remove(n);
 				}
-				simulatedPlayers.Remove(n);
 			}
 			for (int i = simulatedMembers.Count - 1; i >= 0; --i)
 			{
@@ -840,7 +844,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				FinishSimulationRun(early: true);
 			}
 			NetworkManager networkManager = Server?.NetworkWrapper?.NetworkManager;
-			int removed = ReleaseConnectedPlayers(null);
+			int removed = ReleaseConnectedPlayers();
 			foreach (NetworkObject instance in simulatedPlayers)
 			{
 				/* Only this command spawns the prefab, so a spawned instance in the list is still one of ours even if it died
@@ -866,6 +870,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			SpawnPendingSimulatedPlayers();
 			UpkeepSimulatedMembers();
+			ReleaseLeavingPlayers();
 			UnloadClosingCopies();
 			SimulationRun run = simulationRun;
 			if (run == null)

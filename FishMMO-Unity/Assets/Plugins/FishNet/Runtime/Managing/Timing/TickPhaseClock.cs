@@ -74,10 +74,14 @@ namespace FishNet.Managing.Timing
             TransformLod,
             /// <summary>Inside <see cref="CharacterPrediction"/>: the rest of every character's tick after the batched motors.</summary>
             CharacterFinish,
+            /// <summary>Outside the phases: work other threads handed to the main thread.</summary>
+            MainThreadQueue,
+            /// <summary>Outside the phases: getting a loaded scene ready for its first player.</summary>
+            SceneOpening,
         }
 
         public const int PhaseCount = (int)Phase.LateUpdate + 1;
-        public const int SpotCount = (int)Spot.CharacterFinish + 1;
+        public const int SpotCount = (int)Spot.SceneOpening + 1;
 
         /// <summary>True to measure. Off by default.</summary>
         public static bool Enabled;
@@ -177,7 +181,6 @@ namespace FishNet.Managing.Timing
                 _spotCpu[(int)spot] += ThreadCpuNanoseconds() - start.Cpu;
         }
 
-        /// <summary>A network tick begins (before its pre-tick).</summary>
         /// <summary>A wall-clock-only start for a spot timed per object (no thread CPU clock: that one is a system call); 0 while off.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static long NowWall() => Enabled ? Stopwatch.GetTimestamp() : 0;
@@ -190,6 +193,7 @@ namespace FishNet.Managing.Timing
             _spotTicks[(int)spot] += Stopwatch.GetTimestamp() - startWall;
         }
 
+        /// <summary>A network tick begins (before its pre-tick).</summary>
         internal static void BeginNetworkTick() => _tickStart = Enabled ? Stopwatch.GetTimestamp() : 0;
 
         /// <summary>A network tick ended (after its send): counts it and keeps the longest.</summary>
@@ -207,8 +211,75 @@ namespace FishNet.Managing.Timing
         /// <summary>A frame's update ran.</summary>
         internal static void CountFrame()
         {
-            if (Enabled)
-                _frames++;
+            if (!Enabled)
+            {
+                _frameStart = 0;
+                return;
+            }
+            _frames++;
+            if (SlowFrameMilliseconds > 0)
+                WatchFrame(Stopwatch.GetTimestamp());
+        }
+
+        /// <summary>
+        /// Frames this long or longer are handed to <see cref="OnSlowFrame"/>, in milliseconds; 0 watches none. A frame is timed
+        /// from one update to the next, so everything the main thread did is in it, not only the phases.
+        /// </summary>
+        public static double SlowFrameMilliseconds;
+
+        /// <summary>A slow frame ended. Raised on the main thread at the start of the next.</summary>
+        public static event Action<SlowFrame> OnSlowFrame;
+
+        /// <summary>One slow frame and what was measured inside it.</summary>
+        public readonly struct SlowFrame
+        {
+            public readonly double Milliseconds;
+            /// <summary>What the main thread ran in it, or -1 without the CPU clock: far less than the frame's length means it waited.</summary>
+            public readonly double CpuMilliseconds;
+            public readonly Window Window;
+            /// <summary>Garbage collections that finished in it.</summary>
+            public readonly int Collections;
+
+            public SlowFrame(double milliseconds, double cpuMilliseconds, Window window, int collections)
+            {
+                Milliseconds = milliseconds;
+                CpuMilliseconds = cpuMilliseconds;
+                Window = window;
+                Collections = collections;
+            }
+        }
+
+        private static long _frameStart, _frameStartCpu, _frameStartTicks;
+        private static int _frameStartCollections;
+        private static readonly long[] _frameStartPhases = new long[PhaseCount];
+        private static readonly long[] _frameStartPhasesCpu = new long[PhaseCount];
+        private static readonly long[] _frameStartSpots = new long[SpotCount];
+        private static readonly long[] _frameStartSpotsCpu = new long[SpotCount];
+
+        /// <summary>Ends the frame under watch and begins the next. Allocates only for a slow frame.</summary>
+        public static void WatchFrame(long now)
+        {
+            long cpu = ThreadCpuNanoseconds();
+            int collections = GC.CollectionCount(0);
+            if (_frameStart != 0)
+            {
+                double took = (now - _frameStart) * 1000.0 / Stopwatch.Frequency;
+                if (took >= SlowFrameMilliseconds && OnSlowFrame != null)
+                {
+                    Snapshot from = new Snapshot(_frameStartPhases, _frameStartPhasesCpu, _frameStartSpots, _frameStartSpotsCpu, _frameStartTicks, _frames - 1);
+                    Window window = Between(from, new Snapshot(_phaseTicks, _phaseCpu, _spotTicks, _spotCpu, _networkTicks, _frames));
+                    double ran = cpu != 0 && _frameStartCpu != 0 ? (cpu - _frameStartCpu) / 1_000_000.0 : -1;
+                    OnSlowFrame(new SlowFrame(took, ran, window, collections - _frameStartCollections));
+                }
+            }
+            _frameStart = now;
+            _frameStartCpu = cpu;
+            _frameStartTicks = _networkTicks;
+            _frameStartCollections = collections;
+            Array.Copy(_phaseTicks, _frameStartPhases, PhaseCount);
+            Array.Copy(_phaseCpu, _frameStartPhasesCpu, PhaseCount);
+            Array.Copy(_spotTicks, _frameStartSpots, SpotCount);
+            Array.Copy(_spotCpu, _frameStartSpotsCpu, SpotCount);
         }
 
         /// <summary>Running totals since the process started; two of them make a <see cref="Window"/>.</summary>

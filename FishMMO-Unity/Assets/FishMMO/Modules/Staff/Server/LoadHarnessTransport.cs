@@ -28,7 +28,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private int nextConnectionId;
 		private int mtu = 1024;
 		private readonly HashSet<int> live = new HashSet<int>();
-		private readonly List<int> pendingStops = new List<int>();
+		private readonly PacedStops pendingStops = new PacedStops();
 
 		/// <summary>Bytes and segments the server handed this transport for its connections, since it was added.</summary>
 		public long BytesSent { get; private set; }
@@ -87,26 +87,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			return id;
 		}
 
-		/// <summary>Closes a connection; FishNet hears of it on the next incoming pass.</summary>
+		/// <summary>Closes a connection; FishNet hears of it on one of the next incoming passes (<see cref="PacedStops"/>).</summary>
 		public void Disconnect(int id)
 		{
 			if (live.Remove(id))
 			{
-				pendingStops.Add(id);
+				pendingStops.Add(id, transportIndex);
 			}
 		}
 
 		public override void IterateIncoming(bool asServer)
 		{
-			if (!asServer || pendingStops.Count == 0)
+			if (asServer)
 			{
-				return;
+				pendingStops.Raise(this);
 			}
-			for (int i = 0; i < pendingStops.Count; ++i)
-			{
-				HandleRemoteConnectionState(new RemoteConnectionStateArgs(RemoteConnectionState.Stopped, pendingStops[i], transportIndex));
-			}
-			pendingStops.Clear();
 		}
 
 		public override void IterateOutgoing(bool asServer) { }
@@ -145,7 +140,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			foreach (int id in live)
 			{
-				pendingStops.Add(id);
+				pendingStops.Add(id, transportIndex);
 			}
 			live.Clear();
 			return true;
