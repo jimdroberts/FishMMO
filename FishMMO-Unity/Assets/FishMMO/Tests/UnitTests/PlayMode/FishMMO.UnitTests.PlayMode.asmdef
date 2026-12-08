@@ -7,7 +7,8 @@
         "FishMMO.TestHarness.Server",
         "FishMMO.Shared",
         "FishNet.Runtime",
-        "FishMMO.Abilities"
+        "FishMMO.Abilities",
+        "FishMMO.Combat"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

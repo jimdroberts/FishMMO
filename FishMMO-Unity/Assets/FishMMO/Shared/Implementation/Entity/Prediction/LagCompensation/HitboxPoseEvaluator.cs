@@ -27,24 +27,30 @@ namespace FishMMO.Shared
 		private const int J = HitboxTrackSet.MaxJoints;
 		private const int H = HitboxTrackSet.MaxHitboxes;
 
-		// One clip's sample.
-		private static readonly Vector3[] samplePositions = new Vector3[J];
-		private static readonly Quaternion[] sampleRotations = new Quaternion[J];
-		private static readonly Vector3[] sampleEnds = new Vector3[H];
+		/// <summary>
+		/// The work of one evaluation, one per thread: a hit in one scene copy may be worked out beside another copy's.
+		/// </summary>
+		private sealed class Scratch
+		{
+			// One clip's sample.
+			public readonly Vector3[] SamplePositions = new Vector3[J];
+			public readonly Quaternion[] SampleRotations = new Quaternion[J];
+			public readonly Vector3[] SampleEnds = new Vector3[H];
 
-		// The whole-body blend.
-		private static readonly Vector3[] positions = new Vector3[J];
-		private static readonly Vector4[] rotationSums = new Vector4[J];
-		private static readonly Quaternion[] rotations = new Quaternion[J];
-		private static readonly Vector3[] ends = new Vector3[H];
+			// The whole-body blend.
+			public readonly Vector3[] Positions = new Vector3[J];
+			public readonly Vector4[] RotationSums = new Vector4[J];
+			public readonly Quaternion[] Rotations = new Quaternion[J];
+			public readonly Vector3[] Ends = new Vector3[H];
 
-		// With the arms laid over it, and walked into the model's space.
-		private static readonly Vector3[] layeredPositions = new Vector3[J];
-		private static readonly Quaternion[] layeredRotations = new Quaternion[J];
-		private static readonly Vector3[] worldPositions = new Vector3[J];
-		private static readonly Quaternion[] worldRotations = new Quaternion[J];
+			// With the arms laid over it, and walked into the model's space.
+			public readonly Vector3[] LayeredPositions = new Vector3[J];
+			public readonly Quaternion[] LayeredRotations = new Quaternion[J];
+			public readonly Vector3[] WorldPositions = new Vector3[J];
+			public readonly Quaternion[] WorldRotations = new Quaternion[J];
 
-		private static readonly HitboxCapsule[] olderPose = new HitboxCapsule[MaxCapsules];
+			public readonly HitboxCapsule[] OlderPose = new HitboxCapsule[MaxCapsules];
+		}
 
 		/// <summary>
 		/// Writes the capsules <paramref name="key"/> names into <paramref name="into"/> (at least <see cref="MaxCapsules"/>
@@ -52,7 +58,12 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <returns>How many capsules were written; zero when the key or the set cannot answer (the whole body decides).</returns>
 		public static int Evaluate(HitboxTrackSet set, in HitPoseKey key, HitboxCapsule[] into)
+			=> Evaluate(CopyScratch<Scratch>.Value, set, key, into);
+
+		private static int Evaluate(Scratch work, HitboxTrackSet set, in HitPoseKey key, HitboxCapsule[] into)
 		{
+			Vector4[] rotationSums = work.RotationSums;
+			Quaternion[] rotations = work.Rotations;
 			if (set == null || !set.IsUsable || !key.IsKnown || into == null || into.Length < MaxCapsules)
 			{
 				return 0;
@@ -70,14 +81,14 @@ namespace FishMMO.Shared
 
 			int joints = set.Joints.Length;
 			int hitboxes = set.Hitboxes.Length;
-			Accumulate(set, first, key.Time0, w0, true);
+			Accumulate(work, set, first, key.Time0, w0, true);
 			if (second != null)
 			{
-				Accumulate(set, second, key.Time1, w1, false);
+				Accumulate(work, set, second, key.Time1, w1, false);
 			}
 			if (third != null)
 			{
-				Accumulate(set, third, key.Time2, w2, false);
+				Accumulate(work, set, third, key.Time2, w2, false);
 			}
 			for (int j = 0; j < joints; j++)
 			{
@@ -87,24 +98,24 @@ namespace FishMMO.Shared
 			}
 
 			HitboxClipTrack arms = key.Arms != HitPoseClip.None && key.ArmsWeight > 0f ? set.Track(key.Arms) : null;
-			LayArms(set, arms, key.ArmsTime, key.ArmsWeight);
-			Walk(set);
+			LayArms(work, set, arms, key.ArmsTime, key.ArmsWeight);
+			Walk(work, set);
 			int count = 0;
 			for (int h = 0; h < hitboxes; h++)
 			{
-				into[count++] = Capsule(set, h);
+				into[count++] = Capsule(work, set, h);
 			}
 
 			HitboxClipTrack alternate = arms != null && key.ArmsAlternate != HitPoseClip.None ? set.Track(key.ArmsAlternate) : null;
 			if (alternate != null)
 			{
 				// The other hand's punch, from the same body: appended, each still naming its own hitbox.
-				LayArms(set, alternate, key.ArmsTime, key.ArmsWeight);
-				Walk(set);
+				LayArms(work, set, alternate, key.ArmsTime, key.ArmsWeight);
+				Walk(work, set);
 				int[] armHitboxes = set.ArmHitboxes;
 				for (int i = 0; i < armHitboxes.Length; i++)
 				{
-					into[count++] = Capsule(set, armHitboxes[i]);
+					into[count++] = Capsule(work, set, armHitboxes[i]);
 				}
 			}
 			return count;
@@ -117,16 +128,18 @@ namespace FishMMO.Shared
 		/// <returns>How many capsules were written; zero when either pose is not covered.</returns>
 		public static int EvaluateBetween(HitboxTrackSet set, in HitPoseKey older, in HitPoseKey newer, float alpha, HitboxCapsule[] into)
 		{
+			Scratch work = CopyScratch<Scratch>.Value;
 			if (alpha >= 0.999f)
 			{
-				return Evaluate(set, newer, into);
+				return Evaluate(work, set, newer, into);
 			}
-			int newCount = Evaluate(set, newer, into);
+			int newCount = Evaluate(work, set, newer, into);
 			if (newCount == 0)
 			{
 				return 0;
 			}
-			int oldCount = Evaluate(set, older, olderPose);
+			HitboxCapsule[] olderPose = work.OlderPose;
+			int oldCount = Evaluate(work, set, older, olderPose);
 			if (oldCount == 0)
 			{
 				return 0;
@@ -167,8 +180,15 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Adds one clip's joint poses and end points, weighted, to the blend (the first starts it).</summary>
-		private static void Accumulate(HitboxTrackSet set, HitboxClipTrack track, float time, float weight, bool start)
+		private static void Accumulate(Scratch work, HitboxTrackSet set, HitboxClipTrack track, float time, float weight, bool start)
 		{
+			Vector3[] samplePositions = work.SamplePositions;
+			Quaternion[] sampleRotations = work.SampleRotations;
+			Vector3[] sampleEnds = work.SampleEnds;
+			Vector3[] positions = work.Positions;
+			Vector4[] rotationSums = work.RotationSums;
+			Quaternion[] rotations = work.Rotations;
+			Vector3[] ends = work.Ends;
 			set.SampleLocals(track, time, samplePositions, sampleRotations, sampleEnds);
 			int joints = set.Joints.Length;
 			for (int j = 0; j < joints; j++)
@@ -198,8 +218,14 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>The blended joints, with the arm joints eased toward <paramref name="arms"/>'s pose (none: unchanged).</summary>
-		private static void LayArms(HitboxTrackSet set, HitboxClipTrack arms, float time, float weight)
+		private static void LayArms(Scratch work, HitboxTrackSet set, HitboxClipTrack arms, float time, float weight)
 		{
+			Vector3[] samplePositions = work.SamplePositions;
+			Quaternion[] sampleRotations = work.SampleRotations;
+			Vector3[] positions = work.Positions;
+			Quaternion[] rotations = work.Rotations;
+			Vector3[] layeredPositions = work.LayeredPositions;
+			Quaternion[] layeredRotations = work.LayeredRotations;
 			int joints = set.Joints.Length;
 			for (int j = 0; j < joints; j++)
 			{
@@ -210,7 +236,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			set.SampleLocals(arms, time, samplePositions, sampleRotations, sampleEnds);
+			set.SampleLocals(arms, time, samplePositions, sampleRotations, work.SampleEnds);
 			for (int j = 0; j < joints; j++)
 			{
 				if (set.Joints[j].Arm)
@@ -222,8 +248,12 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Walks the chain from the root: every joint's pose in the model's space.</summary>
-		private static void Walk(HitboxTrackSet set)
+		private static void Walk(Scratch work, HitboxTrackSet set)
 		{
+			Vector3[] layeredPositions = work.LayeredPositions;
+			Quaternion[] layeredRotations = work.LayeredRotations;
+			Vector3[] worldPositions = work.WorldPositions;
+			Quaternion[] worldRotations = work.WorldRotations;
 			int joints = set.Joints.Length;
 			for (int j = 0; j < joints; j++)
 			{
@@ -240,13 +270,13 @@ namespace FishMMO.Shared
 			}
 		}
 
-		private static HitboxCapsule Capsule(HitboxTrackSet set, int h)
+		private static HitboxCapsule Capsule(Scratch work, HitboxTrackSet set, int h)
 		{
 			HitboxDefinition definition = set.Hitboxes[h];
-			Vector3 a = worldPositions[definition.FromJoint];
+			Vector3 a = work.WorldPositions[definition.FromJoint];
 			Vector3 b = definition.ToJoint >= 0
-				? worldPositions[definition.ToJoint]
-				: a + worldRotations[definition.FromJoint] * ends[h];
+				? work.WorldPositions[definition.ToJoint]
+				: a + work.WorldRotations[definition.FromJoint] * work.Ends[h];
 			return new HitboxCapsule(a, b, definition.Radius, h);
 		}
 	}

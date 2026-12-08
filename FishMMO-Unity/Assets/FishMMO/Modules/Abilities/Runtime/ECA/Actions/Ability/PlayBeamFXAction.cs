@@ -5,14 +5,15 @@ using FishMMO.Shared.Core;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Draws a beam (or a tracer) from the ability object along its heading to the first body or wall within
+	/// Draws a beam (or a tracer) from the caster's hand to the first body or wall on the ability object's heading within
 	/// <see cref="Range"/>, with <see cref="BeamPrefab"/> (a <see cref="LineRenderer"/> + <see cref="LightningArc"/>). Put it
 	/// on a spawn event beside the hitscan that does the damage: a held beam spawns every pulse, so the line is redrawn
 	/// every pulse and reads as one steady beam.
 	/// </summary>
 	/// <remarks>
 	/// Presentation only and on every client (the spawn chain runs on observers too); it decides nothing. Its own ray is
-	/// the same line the hitscan takes, from what this client sees, so it ends where the hit lands or near it.
+	/// the same line the hitscan takes, from what this client sees, so it ends where the hit lands or near it. That line runs
+	/// from the eye to what the crosshair is on (AbilityObject.ResolveSpawnPose); the beam is only drawn leaving the hand.
 	/// </remarks>
 	[Serializable]
 	public class PlayBeamFXAction : BaseAction
@@ -28,6 +29,9 @@ namespace FishMMO.Shared
 
 		/// <inheritdoc />
 		public override bool IsPresentation => true;
+
+		/// <summary>The farthest the drawn hand may be from the line's start, metres: further, the body is still catching up with a teleport.</summary>
+		private const float MaximumHandDistance = 3f;
 
 		private static readonly RaycastHit[] rayHits = new RaycastHit[16];
 
@@ -63,6 +67,11 @@ namespace FishMMO.Shared
 				to = rayHits[i].point;
 			}
 			Array.Clear(rayHits, 0, rayHits.Length);
+			if (eventData.TryGet(out AbilitySpawnEventData spawn) && spawn.AbilitySpawner != null &&
+				(spawn.AbilitySpawner.position - from).sqrMagnitude < MaximumHandDistance * MaximumHandDistance)
+			{
+				from = spawn.AbilitySpawner.position;
+			}
 			LightningArc.Spawn(BeamPrefab, from, to, scene, Seconds);
 		}
 	}

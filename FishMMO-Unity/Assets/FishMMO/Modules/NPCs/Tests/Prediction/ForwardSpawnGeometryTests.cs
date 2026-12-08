@@ -190,6 +190,70 @@ namespace FishMMO.UnitTests.Prediction
 			return go;
 		}
 
+		/// <summary>
+		/// A shot that is there at once goes where the crosshair is, at every range, whether the owner stated its launch line or
+		/// not (an NPC). It left the hand along the eye's direction, and passed the hand's height below the point aimed at.
+		/// </summary>
+		[TestCase("Projectile/Crossbow Shot")]
+		[TestCase("Beam/Searing Beam")]
+		public void AShotThatIsThereAtOnce_GoesThroughThePointAimedAt(string name)
+		{
+			Ability ability = Shipped(name);
+			SceneCaster caster = NewCaster("Shooter", 0.35f, 1.8f);
+			Transform hand = NewHand(caster);
+			Vector3 eye = new Vector3(0f, 1.65f, 0f);
+			foreach (float distance in new[] { 3f, 8f, 25f })
+			{
+				Vector3 aimedAt = new Vector3(distance * 0.3f, 0.9f, distance);
+				Vector3 aim = (aimedAt - eye).normalized;
+				// The third-person camera's line passes below the eye.
+				AimConvergence.AimLaunch stated = AimConvergence.EncodeLaunch(eye, eye + new Vector3(0.1f, -0.4f, 0f), aim, (aimedAt - eye).magnitude);
+				Assert.IsTrue(stated.IsGiven);
+				foreach (AimConvergence.AimLaunch launch in new[] { default, stated })
+				{
+					AbilitySpawnPose pose = AbilityObject.ResolveSpawnPose(caster, ability, hand, default, eye, aim, launch);
+					Vector3 heading = pose.Rotation * Vector3.forward;
+					float miss = Vector3.Cross(aimedAt - pose.Position, heading).magnitude;
+					Assert.Less(miss, 0.03f, $"{name} at {distance} m, line stated {launch.IsGiven}: how far it passes from the point aimed at");
+					Assert.Greater(Vector3.Dot(aimedAt - pose.Position, heading), 0f, "and it starts before it");
+				}
+			}
+		}
+
+		/// <summary>A flame held at the hand has no speed either, and stays at the hand.</summary>
+		[Test]
+		public void AFlameHeldAtTheHand_StaysThere()
+		{
+			SceneCaster caster = NewCaster("Holder", 0.35f, 1.8f);
+			Transform hand = NewHand(caster);
+			AbilitySpawnPose pose = AbilityObject.ResolveSpawnPose(caster, Shipped("Lesser Flame"), hand, default, new Vector3(0f, 1.65f, 0f), Vector3.forward);
+			Assert.Less((pose.Position - hand.position).magnitude, 1e-4f);
+		}
+
+		private static Ability Shipped(string name)
+		{
+			string path = ProjectFiles.Path("Assets/FishMMO/Modules/Abilities/Templates/Types/" + name + ".asset");
+			AbilityTemplate template = UnityEditor.AssetDatabase.LoadAssetAtPath<AbilityTemplate>(path);
+			Assert.IsNotNull(template, path);
+			Assert.AreEqual(AbilitySpawnTarget.SpawnerWithCameraRotation, template.AbilitySpawnTarget);
+			Assert.AreEqual(0f, template.Speed);
+			var ability = new Ability(1L, template);
+			foreach (AbilityOnSpawnEvent spawnEvent in template.OnSpawnEvents)
+			{
+				// By identity: an asset loaded outside the game has no id in the template cache.
+				ability.OnSpawnEvents[spawnEvent.ID] = spawnEvent;
+			}
+			return ability;
+		}
+
+		private static Transform NewHand(SceneCaster caster)
+		{
+			Transform hand = new GameObject("Hand").transform;
+			hand.SetParent(caster.Transform, false);
+			hand.localPosition = new Vector3(0.2f, 0.8f, 0.5f);
+			return hand;
+		}
+
 		private Ability NewForwardAbility(string name, GameObject prefab)
 		{
 			AbilityTemplate template = ScriptableObject.CreateInstance<AbilityTemplate>();

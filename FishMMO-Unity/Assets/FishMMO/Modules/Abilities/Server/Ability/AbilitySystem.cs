@@ -176,6 +176,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			ingressEntryTtlSeconds = Mathf.Max(1.0f, ingressEntryTtlSeconds);
 			ingressSweepMaxRemovals = Mathf.Max(1, ingressSweepMaxRemovals);
 
+			// How the casts are stepped (AbilityController.StepSplit), and whether their counting is worked out copy by copy first.
+			ServerSwitches.Add("AbilityStepSplit", () => AbilityController.StepSplit, value => AbilityController.StepSplit = value, Server.Configuration);
+			ServerSwitches.Add("AbilityPlanAhead", () => AbilityPlanPass.Enabled, value => AbilityPlanPass.Enabled = value, Server.Configuration);
+			// Whether a projectile's step is first asked if it can touch anything (AbilityObjectSweep.Pretest).
+			ServerSwitches.Add("AbilitySweepPretest", () => AbilityObjectSweep.Pretest, value => AbilityObjectSweep.Pretest = value, Server.Configuration);
+			ServerSwitches.AddCheck("AbilityStepSplit", () => AbilityController.StepsCounted, () => AbilityController.StepsDisagreed);
+			ServerSwitches.AddCheck("AbilitySweepPretest", () => AbilityObject.PretestsChecked, () =>
+			{
+				AbilityObject.PretestCounts(out _, out _, out long disagreed);
+				return disagreed;
+			});
+
 			Log.Debug("AbilitySystem", "Initialized");
 			return ServerComponentInitializationStatus.Initialized;
 		}

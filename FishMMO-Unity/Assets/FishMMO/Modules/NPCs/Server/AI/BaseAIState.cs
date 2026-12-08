@@ -37,15 +37,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public float DetectionRadius = 10;
 
 		/// <summary>
-		/// Bodies already accepted by the current <see cref="SweepForEnemies"/> pass.
+		/// Bodies already accepted by the <see cref="SweepForEnemies"/> pass running on this thread.
 		/// </summary>
 		/// <remarks>
-		/// Static and reused: the sweep is fully consumed inside one synchronous call, and AI runs
-		/// on the server's single thread. States are <c>ScriptableObject</c> assets shared by every
-		/// NPC that references them, so a per-instance field here would be shared anyway — cleared
-		/// on entry is what makes it safe either way.
+		/// One per thread and reused: the sweep is fully consumed inside one synchronous call. States
+		/// are <c>ScriptableObject</c> assets shared by every NPC that references them, so a
+		/// per-instance field here would be shared by every thread.
 		/// </remarks>
-		private static readonly List<GameObject> sweepKeys = new List<GameObject>(16);
+		private sealed class SweepScratch
+		{
+			public readonly List<GameObject> Keys = new List<GameObject>(16);
+		}
 
 		/// <summary>
 		/// The layers considered as enemies for detection.
@@ -273,6 +275,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			 * goes through the resolver as before. */
 			Collider ownCollider = controller.Character.Collider;
 			AIBrainHost host = controller.Host;
+			List<GameObject> sweepKeys = CopyScratch<SweepScratch>.Value.Keys;
 			sweepKeys.Clear();
 			for (int i = 0; i < overlapCount && i < controller.SweepHits.Length; ++i)
 			{

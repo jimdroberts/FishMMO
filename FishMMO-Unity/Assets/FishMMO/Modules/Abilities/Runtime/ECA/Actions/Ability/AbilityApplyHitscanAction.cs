@@ -118,30 +118,6 @@ namespace FishMMO.Shared
 		public bool BlockedByScenery = true;
 
 		/// <summary>
-		/// Reused result list, lent out for the duration of one <see cref="Execute"/>.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// Not static, because two different hitscan actions can be mid-fan-out at once. But an
-		/// instance field is not enough on its own either: an OnHit trigger fired from the loop below
-		/// is free to reach the SAME serialized action instance again — an ability whose hit event
-		/// re-enters itself — and the re-entrant call would clear the list the outer loop is still
-		/// walking. <see cref="inUse"/> is what closes that: the outer call owns the field, and any
-		/// nested one allocates its own.
-		/// </para>
-		/// <para>
-		/// The nested case is rare enough to be worth an allocation and common enough to be worth
-		/// surviving; the ordinary path still allocates once for the life of the asset.
-		/// </para>
-		/// </remarks>
-		[NonSerialized]
-		private List<LagCompensatedQuery.CompensatedHit> hits;
-
-		/// <summary>True while <see cref="hits"/> is lent to an <see cref="Execute"/> still running.</summary>
-		[NonSerialized]
-		private bool inUse;
-
-		/// <summary>
 		/// Resolves the ray and runs the ability's OnHit events for each character it found.
 		/// </summary>
 		/// <param name="initiator">The character that cast the ability.</param>
@@ -202,23 +178,16 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			/* Borrow the shared list, or allocate a private one when a nested execution already holds
-			 * it. See the remarks on `hits`. */
-			bool ownsSharedList = !inUse;
-			List<LagCompensatedQuery.CompensatedHit> hitBuffer;
-			if (ownsSharedList)
-			{
-				inUse = true;
-				hitBuffer = hits ??= new List<LagCompensatedQuery.CompensatedHit>(8);
-			}
-			else
-			{
-				hitBuffer = new List<LagCompensatedQuery.CompensatedHit>(8);
-			}
+			/* A result list of this run's own, reused. An OnHit trigger fired from the loop below is free to
+			 * reach this same serialized action again (an ability whose hit event re-enters itself), and a
+			 * second scene copy may be running the same asset on another thread, so neither the asset nor
+			 * the type can hold the list. See ThreadSpares. */
+			Stack<List<LagCompensatedQuery.CompensatedHit>> spareLists = ThreadSpares<List<LagCompensatedQuery.CompensatedHit>>.Here;
+			List<LagCompensatedQuery.CompensatedHit> hitBuffer = spareLists.Count > 0 ? spareLists.Pop() : new List<LagCompensatedQuery.CompensatedHit>(16);
 
 			/* try/finally around everything that touches the borrowed list: an OnHit trigger below
-			 * runs arbitrary authored actions and may throw, which would otherwise leave `inUse`
-			 * latched true for the life of the asset and make every later shot allocate. */
+			 * runs arbitrary authored actions and may throw, which would otherwise lose the
+			 * list and make the next shot allocate another. */
 			try
 			{
 				/* The object's own pose IS the aim. AbilityObject.ResolveSpawnPose builds it from the
@@ -319,10 +288,7 @@ namespace FishMMO.Shared
 			{
 				// Nothing holds a reference into the query's reusable buffers past this point.
 				hitBuffer.Clear();
-				if (ownsSharedList)
-				{
-					inUse = false;
-				}
+				spareLists.Push(hitBuffer);
 			}
 		}
 

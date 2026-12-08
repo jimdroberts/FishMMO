@@ -349,7 +349,8 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		public void OnCreateReconcile(ref CharacterReconcileData data)
 		{
-			if (equipmentSnapshotDirty || cachedEquipmentSnapshot == null)
+			// The flag alone, true from the start: with nothing worn the snapshot is null, and was worked out again on every reconcile.
+			if (equipmentSnapshotDirty)
 			{
 				BuildEquipmentSnapshot();
 			}
@@ -1078,6 +1079,9 @@ namespace FishMMO.Shared
 		public override void ResetState(bool asServer)
 		{
 			base.ResetState(asServer);
+			/* The base drops every subscriber, this controller's own among them, and a pooled character never wakes again: without
+			 * this the next character's load filled the slots unseen. */
+			OnSlotUpdated += MarkSnapshotDirty;
 
 			/* Detach silently first on a peer that never applied these modifiers.
 			 *

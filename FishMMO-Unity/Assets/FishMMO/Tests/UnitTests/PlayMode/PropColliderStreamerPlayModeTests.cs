@@ -81,5 +81,89 @@ namespace FishMMO.UnitTests.PlayMode
 			Assert.That(CollidersNear(Far + new Vector3(16f, 0f, 16f), 2f), Is.EqualTo(0), "left behind, back in the pool");
 			Assert.That(PropColliderStreamer.ActiveCount, Is.InRange(5, 9));
 		}
+
+		/// <summary>A second loaded copy of the scene: the same baked sets, its own physics.</summary>
+		private GameObject CopyOf(out Scene scene)
+		{
+			scene = SceneManager.CreateScene("Copy " + System.Guid.NewGuid().ToString("N"), new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+			var copy = new GameObject("Prop Colliders");
+			SceneManager.MoveGameObjectToScene(copy, scene);
+			copy.SetActive(false);
+			copy.AddComponent<ScenePropColliders>().Sets.Add(set);
+			copy.SetActive(true);
+			return copy;
+		}
+
+		private static int CollidersNear(Scene scene, Vector3 at, float radius)
+		{
+			return scene.GetPhysicsScene().OverlapSphere(at, radius, new Collider[8], ~0, QueryTriggerInteraction.UseGlobal);
+		}
+
+		[UnityTest]
+		public IEnumerator CopiesOfASceneShareTheirCollisionAndKeepTheirOwnColliders()
+		{
+			Vector3 at = Far + new Vector3(16f, 0f, 16f);
+			int layouts = PropColliderStreamer.LayoutCount, baked = PropColliderStreamer.BakedCount;
+			GameObject other = CopyOf(out Scene copy);
+			var visitor = new GameObject("Visitor");
+			visitor.transform.position = at;
+			SceneManager.MoveGameObjectToScene(visitor, copy);
+			Assert.That(PropColliderStreamer.LayoutCount, Is.EqualTo(layouts), "the copy uses the layout of the one already loaded");
+
+			focus.transform.position = at;
+			PropColliderStreamer.AddFocus(focus.transform, 40f);
+			int one = PropColliderStreamer.BakedCount - baked;
+			Assert.That(one, Is.GreaterThan(0));
+			Assert.That(CollidersNear(copy, at, 2f), Is.EqualTo(0), "nobody is in the copy yet");
+			PropColliderStreamer.AddFocus(visitor.transform, 40f);
+			Assert.That(CollidersNear(copy, at, 2f), Is.EqualTo(1), "its own collider, at once");
+			Assert.That(PropColliderStreamer.BakedCount - baked, Is.EqualTo(one), "cooked once for both");
+
+			// The first leaves: the copy's collision stands.
+			PropColliderStreamer.RemoveFocus(focus.transform);
+			yield return new WaitForSeconds(PropColliderStreamer.TickSeconds * 3f);
+			Assert.That(CollidersNear(at, 2f), Is.EqualTo(0));
+			Assert.That(CollidersNear(copy, at, 2f), Is.EqualTo(1));
+
+			// The scene the collision was first read for unloads: still nothing changes in the copy.
+			Object.DestroyImmediate(owner);
+			Assert.That(CollidersNear(copy, at, 2f), Is.EqualTo(1));
+			visitor.transform.position = Far + new Vector3(496f, 0f, 16f);
+			yield return new WaitForSeconds(PropColliderStreamer.TickSeconds * 3f);
+			Assert.That(CollidersNear(copy, Far + new Vector3(496f, 0f, 16f), 2f), Is.EqualTo(1), "and it goes on streaming");
+			Assert.That(CollidersNear(copy, at, 2f), Is.EqualTo(0));
+
+			PropColliderStreamer.RemoveFocus(visitor.transform);
+			Object.DestroyImmediate(other);
+			Assert.That(PropColliderStreamer.LayoutCount, Is.EqualTo(layouts - 1), "the last copy takes the layout with it");
+			yield return SceneManager.UnloadSceneAsync(copy);
+		}
+
+		[UnityTest]
+		public IEnumerator PropsInAnyOrderFillTheSameChunks()
+		{
+			// The bake writes props chunk by chunk; a set that does not (alternating ends, with a prop of no mesh between) is the same scenery.
+			ScenePropCollisionSet.Instance[] sorted = set.Instances;
+			var mixed = new List<ScenePropCollisionSet.Instance>();
+			for (int i = 0; i < sorted.Length / 2; i++)
+			{
+				mixed.Add(sorted[i]);
+				mixed.Add(new ScenePropCollisionSet.Instance { Prototype = 7, Position = sorted[i].Position, Rotation = Quaternion.identity, Scale = Vector3.one });
+				mixed.Add(sorted[sorted.Length - 1 - i]);
+			}
+			Object.DestroyImmediate(owner);
+			set.Instances = mixed.ToArray();
+			owner = new GameObject("Prop Colliders");
+			owner.SetActive(false);
+			owner.AddComponent<ScenePropColliders>().Sets.Add(set);
+			owner.SetActive(true);
+			focus.transform.position = Far + new Vector3(16f, 0f, 16f);
+			PropColliderStreamer.AddFocus(focus.transform, 2000f);
+			yield return new WaitForSeconds(PropColliderStreamer.TickSeconds * 6f);
+			for (int i = 0; i < sorted.Length; i++)
+			{
+				Assert.That(CollidersNear(sorted[i].Position, 2f), Is.EqualTo(1), "prop " + i);
+			}
+		}
 	}
 }

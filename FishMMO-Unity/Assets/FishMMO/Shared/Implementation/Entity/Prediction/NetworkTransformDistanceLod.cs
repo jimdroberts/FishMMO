@@ -392,9 +392,11 @@ namespace FishMMO.Shared
 				{
 					ObserverSlots.Refresh(timeManager.NetworkManager.ServerManager.Clients, timeManager.LocalTick);
 				}
+				// The clock read once for every member, which all joined from it: each read is a chain of network properties.
+				uint localTick = timeManager.LocalTick;
 				for (int i = 0; i < members.Count; i++)
 				{
-					members[i].TimeManager_OnPostTick();
+					members[i].PostTick(localTick);
 				}
 				TickPhaseClock.AddSpot(TickPhaseClock.Spot.TransformLod, start);
 			}
@@ -409,18 +411,18 @@ namespace FishMMO.Shared
 		/// this tick, so a band is chosen from where things actually are rather than from where
 		/// they were when the tick began.
 		/// </remarks>
-		private void TimeManager_OnPostTick()
+		/// <param name="localTick">The server's tick, read once for every member of the list.</param>
+		private void PostTick(uint localTick)
 		{
-			if (!base.IsServerStarted || bands == null || bands.Length < 1 || base.TimeManager == null)
-			{
-				return;
-			}
-
-			uint localTick = base.TimeManager.LocalTick;
 			/* Unsigned wrap-safe comparison: (int)(a - b) < 0 stays correct across uint overflow,
 			 * where `a < b` would stall the scheduler for the rest of the session at wrap. Same
 			 * form ObservedResourcePushScheduler uses. */
 			if (nextEvaluateTick != 0u && (int)(localTick - nextEvaluateTick) < 0)
+			{
+				return;
+			}
+			// Asked after the cadence, which on most ticks has already answered: nothing here changes while it waits.
+			if (bands == null || bands.Length < 1 || !base.IsServerStarted || base.TimeManager == null)
 			{
 				return;
 			}
@@ -525,7 +527,7 @@ namespace FishMMO.Shared
 		/// <remarks>Read on the job workers during the frame fan-out, while the main thread waits: reads only.</remarks>
 		private bool TryGetRecord(NetworkConnection connection, out ObserverLod lod)
 		{
-			if (connection != null && lodTable != null && ReferenceEquals(connection.ObserverSlotTable, lodTable))
+			if (connection is not null && lodTable != null && ReferenceEquals(connection.ObserverSlotTable, lodTable))
 			{
 				int slot = connection.ObserverSlot;
 				ObserverLod[] records = lodBySlot;

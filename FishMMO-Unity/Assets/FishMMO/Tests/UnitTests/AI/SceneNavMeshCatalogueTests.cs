@@ -115,10 +115,9 @@ namespace FishMMO.UnitTests.AI
 			Assert.That(host.GetComponent<BoxCollider>(), Is.Not.Null, "only the surface goes");
 		}
 
-		[Test]
-		public void ASceneNavMeshIsInTheWorldWhileAnyInstanceIsLoaded()
+		/// <summary>A catalogue of one scene, "Floor": a 20 m floor baked in memory, 1000 m out where no other test's NavMesh lies.</summary>
+		private SceneNavMeshes FloorNavMeshes(out Vector3 at)
 		{
-			// A 20 m floor, baked in memory and placed 1000 m out, where no other test's NavMesh lies.
 			var sources = new List<NavMeshBuildSource>
 			{
 				new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Box, size = new Vector3(20f, 1f, 20f), transform = Matrix4x4.identity, area = 0 },
@@ -127,9 +126,63 @@ namespace FishMMO.UnitTests.AI
 			created.Add(data);
 			var catalogue = ScriptableObject.CreateInstance<SceneNavMeshCatalogue>();
 			created.Add(catalogue);
-			var at = new Vector3(1000f, 0f, 1000f);
+			at = new Vector3(1000f, 0f, 1000f);
 			catalogue.Entries.Add(new SceneNavMeshCatalogue.Entry { SceneName = "Floor", Data = data, Position = at, Rotation = Quaternion.identity });
-			var navMeshes = new SceneNavMeshes(catalogue);
+			return new SceneNavMeshes(catalogue);
+		}
+
+		[Test]
+		public void ABegunNavMeshIsAddedByALaterAdvance()
+		{
+			SceneNavMeshes navMeshes = FloorNavMeshes(out Vector3 at);
+			try
+			{
+				Assert.That(navMeshes.Begin("Elsewhere"), Is.False, "a scene with no NavMesh waits for nothing");
+				Assert.That(SceneNavMeshes.IsPending("Elsewhere"), Is.False);
+				Assert.That(navMeshes.Begin("Floor"), Is.True);
+				Assert.That(navMeshes.Begin("Floor"), Is.True, "a second instance loaded before the first one's NavMesh was in");
+				Assert.That(SceneNavMeshes.IsPending("Floor"), Is.True);
+				Assert.That(NavMesh.SamplePosition(at + Vector3.up, out NavMeshHit hit, 2f, NavMesh.AllAreas), Is.False, "not in the frame the scene loaded");
+				navMeshes.Advance();
+				Assert.That(SceneNavMeshes.IsPending("Floor"), Is.False);
+				Assert.That(NavMesh.SamplePosition(at + Vector3.up, out hit, 2f, NavMesh.AllAreas), Is.True);
+				navMeshes.Remove("Floor");
+				Assert.That(navMeshes.IsLoaded("Floor"), Is.True, "both instances were counted");
+				navMeshes.Remove("Floor");
+				Assert.That(navMeshes.IsLoaded("Floor"), Is.False);
+			}
+			finally
+			{
+				navMeshes.Clear();
+			}
+		}
+
+		[Test]
+		public void ASceneUnloadedBeforeItsNavMeshWasInLeavesNothingBehind()
+		{
+			SceneNavMeshes navMeshes = FloorNavMeshes(out Vector3 at);
+			try
+			{
+				navMeshes.Begin("Floor");
+				navMeshes.Remove("Floor");
+				Assert.That(SceneNavMeshes.IsPending("Floor"), Is.False);
+				navMeshes.Advance();
+				Assert.That(navMeshes.IsLoaded("Floor"), Is.False);
+				Assert.That(NavMesh.SamplePosition(at + Vector3.up, out NavMeshHit _, 2f, NavMesh.AllAreas), Is.False);
+				navMeshes.Begin("Floor");
+				navMeshes.Clear();
+				Assert.That(SceneNavMeshes.IsPending("Floor"), Is.False, "the server stopped");
+			}
+			finally
+			{
+				navMeshes.Clear();
+			}
+		}
+
+		[Test]
+		public void ASceneNavMeshIsInTheWorldWhileAnyInstanceIsLoaded()
+		{
+			SceneNavMeshes navMeshes = FloorNavMeshes(out Vector3 at);
 			try
 			{
 				Assert.That(navMeshes.Add("Elsewhere"), Is.False, "a scene with no NavMesh adds nothing");

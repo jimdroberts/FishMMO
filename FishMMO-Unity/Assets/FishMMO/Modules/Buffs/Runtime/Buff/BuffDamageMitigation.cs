@@ -54,16 +54,14 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Scratch list of buffs a mitigation pass emptied, so they can be removed after the walk.
+		/// Scratch list of buffs a mitigation pass emptied, so they can be removed after the walk. One per thread
+		/// (<see cref="CopyScratch{T}"/>): two scene copies may each be working out a hit.
 		/// </summary>
 		/// <remarks>
+		/// <para>
 		/// Removing inside the loop would mutate the <see cref="SortedDictionary{TKey,TValue}"/>
 		/// being enumerated, so the ids are collected first and released afterwards.
-		/// </remarks>
-		private static readonly List<int> spentBuffs = new List<int>(4);
-
-		/// <summary>True while <see cref="spentBuffs"/> is lent to a pass still running.</summary>
-		/// <remarks>
+		/// </para>
 		/// <para>
 		/// Removing a buff is not a leaf operation: <c>BuffController.Remove</c> runs the template's
 		/// <c>OnRemove</c> and fires the buff-removed triggers, and authored content in those is
@@ -72,24 +70,43 @@ namespace FishMMO.Shared
 		/// </para>
 		/// <para>
 		/// The same shape <c>AbilityApplyAreaAction</c> uses for its hit list, and for the same
-		/// reason: the outer call owns the shared list, any nested one allocates its own. The
+		/// reason: the outer call owns the thread's list, any nested one allocates its own. The
 		/// nested case is rare enough to be worth an allocation and common enough to be worth
 		/// surviving.
 		/// </para>
 		/// </remarks>
-		private static bool spentBuffsInUse;
-
-		/// <summary>Borrows the shared spent-buff list, or a private one when it is already lent.</summary>
-		private static List<int> BorrowSpentBuffs(out bool ownsShared)
+		private sealed class SpentBuffs
 		{
-			ownsShared = !spentBuffsInUse;
-			if (!ownsShared)
+			public readonly List<int> Ids = new List<int>(4);
+
+			/// <summary>True while <see cref="Ids"/> is lent to a pass still running on this thread.</summary>
+			public bool InUse;
+		}
+
+		/// <summary>
+		/// Borrows this thread's spent-buff list, or a private one when it is already lent.
+		/// </summary>
+		/// <param name="lent">What to hand to <see cref="ReturnSpentBuffs"/>; null when the list is private.</param>
+		private static List<int> BorrowSpentBuffs(out SpentBuffs lent)
+		{
+			lent = CopyScratch<SpentBuffs>.Value;
+			if (lent.InUse)
 			{
+				lent = null;
 				return new List<int>(2);
 			}
-			spentBuffsInUse = true;
-			spentBuffs.Clear();
-			return spentBuffs;
+			lent.InUse = true;
+			lent.Ids.Clear();
+			return lent.Ids;
+		}
+
+		/// <summary>Ends the borrow <see cref="BorrowSpentBuffs"/> began.</summary>
+		private static void ReturnSpentBuffs(SpentBuffs lent)
+		{
+			if (lent != null)
+			{
+				lent.InUse = false;
+			}
 		}
 
 		/// <summary>
@@ -169,7 +186,7 @@ namespace FishMMO.Shared
 			}
 
 			// Pass 3: absorb pools, in template order, spending what is actually left.
-			List<int> spent = BorrowSpentBuffs(out bool ownsShared);
+			List<int> spent = BorrowSpentBuffs(out SpentBuffs lent);
 			try
 			{
 				for (int pairIndex = 0; pairIndex < orderedBuffs.Count; ++pairIndex)
@@ -219,10 +236,7 @@ namespace FishMMO.Shared
 			}
 			finally
 			{
-				if (ownsShared)
-				{
-					spentBuffsInUse = false;
-				}
+				ReturnSpentBuffs(lent);
 			}
 
 			return remaining < 0 ? 0 : remaining;
@@ -265,7 +279,7 @@ namespace FishMMO.Shared
 			Vector3 arrivalDirection = -incomingHeading;
 
 			bool deflected = false;
-			List<int> spent = BorrowSpentBuffs(out bool ownsShared);
+			List<int> spent = BorrowSpentBuffs(out SpentBuffs lent);
 			try
 			{
 				for (int pairIndex = 0; pairIndex < orderedBuffs.Count; ++pairIndex)
@@ -306,10 +320,7 @@ namespace FishMMO.Shared
 			}
 			finally
 			{
-				if (ownsShared)
-				{
-					spentBuffsInUse = false;
-				}
+				ReturnSpentBuffs(lent);
 			}
 
 			return deflected;
@@ -360,7 +371,7 @@ namespace FishMMO.Shared
 			}
 
 			bool blocked = false;
-			List<int> spent = BorrowSpentBuffs(out bool ownsShared);
+			List<int> spent = BorrowSpentBuffs(out SpentBuffs lent);
 			try
 			{
 				for (int pairIndex = 0; pairIndex < orderedBuffs.Count; ++pairIndex)
@@ -407,10 +418,7 @@ namespace FishMMO.Shared
 			}
 			finally
 			{
-				if (ownsShared)
-				{
-					spentBuffsInUse = false;
-				}
+				ReturnSpentBuffs(lent);
 			}
 
 			return blocked;
@@ -553,9 +561,13 @@ namespace FishMMO.Shared
 		/// controller's mirror (<see cref="BuffController.GetBuffsInOrder"/>), because enumerating a sorted dictionary
 		/// allocates and every hit walks the defender's buffs here; another controller (a test stub) is copied.
 		/// </summary>
+		/// <remarks>
+		/// Compared with <see cref="BuffController.ReadBuffs"/>, never the <c>Buffs</c> property: the property counts as a
+		/// change to the set, so asking it here woke the defender's sleeping buff step on every hit.
+		/// </remarks>
 		private static void BuffsInOrder(IBuffController controller, SortedDictionary<int, Buff> buffs, out List<int> keys, out List<Buff> values)
 		{
-			if (controller is BuffController concrete && ReferenceEquals(concrete.Buffs, buffs))
+			if (controller is BuffController concrete && ReferenceEquals(BuffController.ReadBuffs(concrete), buffs))
 			{
 				concrete.GetBuffsInOrder(out keys, out values);
 				return;

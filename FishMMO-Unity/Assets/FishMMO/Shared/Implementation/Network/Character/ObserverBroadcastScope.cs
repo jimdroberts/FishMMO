@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using FishNet.Broadcast;
 using FishNet.Connection;
@@ -26,8 +27,13 @@ namespace FishMMO.Shared
 	/// be removed; it is the thing that makes the call safe.
 	/// </para>
 	/// <para>
-	/// The scratch set is static and reused, which is safe because FishNet's server work is
-	/// single-threaded and the set is fully consumed inside the call.
+	/// The scratch set is static and reused, which is safe because only the main thread sends and the set is fully consumed
+	/// inside the call.
+	/// </para>
+	/// <para>
+	/// While a <see cref="CopyPass"/> works the character's scene copy, the send is posted to the copy's outbox and made on the
+	/// main thread after the pass, in the order asked for. Who observes the object does not change during a pass. An array the
+	/// message carries must then keep its contents until the outbox is emptied.
 	/// </para>
 	/// </remarks>
 	public static class ObserverBroadcastScope
@@ -98,9 +104,16 @@ namespace FishMMO.Shared
 		/// caller that fires during startup or teardown has no observers to reach anyway, and the
 		/// spawn payload is what carries state to anyone who arrives later.
 		/// </remarks>
-		/// <returns>True when the message was handed to at least one connection.</returns>
+		/// <returns>True when the message was handed to at least one connection, or posted for after the pass.</returns>
 		public static bool BroadcastToObserversExceptOwner<T>(NetworkObject networkObject, T message, Channel channel = Channel.Reliable) where T : struct, IBroadcast
 		{
+			SceneCopy copy = SceneCopy.Current;
+			if (copy != null)
+			{
+				copy.Outbox.Add(Posted<T>.Send, new Posted<T> { Object = networkObject, Message = message, Channel = channel });
+				return true;
+			}
+
 			if (networkObject == null || !networkObject.IsSpawned)
 			{
 				return false;
@@ -120,6 +133,16 @@ namespace FishMMO.Shared
 			nm.ServerManager.Broadcast(recipients, message, true, channel);
 			recipients.Clear();
 			return true;
+		}
+
+		/// <summary>A send waiting in an outbox.</summary>
+		private struct Posted<T> where T : struct, IBroadcast
+		{
+			public NetworkObject Object;
+			public T Message;
+			public Channel Channel;
+
+			public static readonly Action<Posted<T>> Send = posted => BroadcastToObserversExceptOwner(posted.Object, posted.Message, posted.Channel);
 		}
 	}
 }

@@ -39,12 +39,41 @@ namespace FishMMO.Shared
 		private static readonly Dictionary<SceneHandle, List<CharacterPositionHistory>> byScene
 			= new Dictionary<SceneHandle, List<CharacterPositionHistory>>(FishMMO.Core.KeyComparers.For<SceneHandle>());
 
-		/// <summary>Reused across rewinds so a hit resolution does not allocate.</summary>
-		private static readonly List<CharacterPositionHistory> rewound
-			= new List<CharacterPositionHistory>(64);
+		/* The open rewind, for the process and not for a thread: it moves the characters themselves and syncs every copy's
+		 * colliders, so it runs on the main thread with nothing beside it. */
+
+		/// <summary>Whom the open rewind moved; kept across rewinds so a hit resolution does not allocate.</summary>
+		private static readonly List<CharacterPositionHistory> rewound = new List<CharacterPositionHistory>(64);
 
 		/// <summary>True while a rewind scope is open. Nested rewinds are refused, not stacked.</summary>
 		private static bool scopeOpen;
+
+		/// <summary>
+		/// What is open on one thread: a view lasts for a block of the code that opened it, so whatever that block
+		/// calls finds it here, and another thread's work never does.
+		/// </summary>
+		internal sealed class OnThread
+		{
+			/// <summary>The copy's side whose view is open; null when none is.</summary>
+			public RewoundWorld View;
+
+			/// <summary>The copy's side asked last.</summary>
+			public RewoundWorld Asked;
+
+			/// <summary>For a ray cast in the present (<see cref="RewoundBodies"/>).</summary>
+			public RaycastHit[] Rays = new RaycastHit[32];
+
+			public void ForgetViews()
+			{
+				View = null;
+				Asked = null;
+			}
+		}
+
+		[ThreadStatic] private static OnThread here;
+
+		/// <summary>This thread's <see cref="OnThread"/>. A thread-static read: take it once at the top of an operation.</summary>
+		internal static OnThread Here => here ??= new OnThread();
 
 		/// <summary>Rewinds that moved somebody (and synced all physics twice) since the process started, for the simulate report.</summary>
 		public static long RewindsOpened { get; private set; }
@@ -179,6 +208,11 @@ namespace FishMMO.Shared
 			/// <summary>The place of <paramref name="history"/> in this grid; -1 when it was not recorded in the last pass.</summary>
 			public int IndexOf(CharacterPositionHistory history)
 			{
+				// Where it was put last, when that still holds; a history noted twice in a pass keeps its first place.
+				if (!(history is null) && (uint)history.RecordedGridIndex < (uint)Count && ReferenceEquals(histories[history.RecordedGridIndex], history))
+				{
+					return history.RecordedGridIndex;
+				}
 				for (int i = 0; i < Count; i++)
 				{
 					if (ReferenceEquals(histories[i], history))
@@ -312,6 +346,10 @@ namespace FishMMO.Shared
 					System.Array.Resize(ref next, size);
 				}
 				int index = Count++;
+				if (!(history is null) && !((uint)history.RecordedGridIndex < (uint)index && ReferenceEquals(histories[history.RecordedGridIndex], history)))
+				{
+					history.RecordedGridIndex = index;
+				}
 				positions[index] = position;
 				histories[index] = history;
 				players[index] = player;
@@ -476,8 +514,15 @@ namespace FishMMO.Shared
 			private static readonly Dictionary<FishNet.Managing.Timing.TimeManager, Recorder> byTimeManager
 				= new Dictionary<FishNet.Managing.Timing.TimeManager, Recorder>(FishMMO.Core.KeyComparers.For<FishNet.Managing.Timing.TimeManager>());
 
+			/* One that leaves only empties its place, and the gaps are closed in order before the next pass: the last one is
+			 * never moved into the gap. These lists hold every scene copy's characters, and the order a copy's are recorded in is
+			 * the order its queries meet them in, so a character leaving one copy would reorder another's. */
+
 			/// <summary>Every registered history: walked instead of <see cref="recorded"/> while a synthetic claim aims at anything.</summary>
 			private readonly List<CharacterPositionHistory> all = new List<CharacterPositionHistory>();
+
+			/// <summary>Empty places in <see cref="all"/> and in <see cref="recorded"/>.</summary>
+			private int allGaps, recordedGaps;
 
 			/// <summary>The histories a client can aim at: observed characters, and every player.</summary>
 			private readonly List<CharacterPositionHistory> recorded = new List<CharacterPositionHistory>();
@@ -549,11 +594,8 @@ namespace FishMMO.Shared
 				{
 					return;
 				}
-				int last = all.Count - 1;
-				CharacterPositionHistory moved = all[last];
-				all[index] = moved;
-				moved.RecorderAllIndex = index;
-				all.RemoveAt(last);
+				all[index] = null;
+				allGaps++;
 				history.RecorderAllIndex = -1;
 			}
 
@@ -573,13 +615,53 @@ namespace FishMMO.Shared
 				{
 					return;
 				}
-				int last = recorded.Count - 1;
-				CharacterPositionHistory moved = recorded[last];
-				recorded[index] = moved;
-				moved.RecorderRecordedIndex = index;
-				recorded.RemoveAt(last);
+				recorded[index] = null;
+				recordedGaps++;
 				history.RecorderRecordedIndex = -1;
 			}
+
+			/// <summary>Closes the gaps left since the last pass; those left keep their order. Never during a pass.</summary>
+			internal void CloseGaps()
+			{
+				if (allGaps > 0)
+				{
+					int kept = 0;
+					for (int i = 0; i < all.Count; i++)
+					{
+						CharacterPositionHistory history = all[i];
+						if (history is null)
+						{
+							continue;
+						}
+						all[kept] = history;
+						history.RecorderAllIndex = kept++;
+					}
+					all.RemoveRange(kept, all.Count - kept);
+					allGaps = 0;
+				}
+				if (recordedGaps > 0)
+				{
+					int kept = 0;
+					for (int i = 0; i < recorded.Count; i++)
+					{
+						CharacterPositionHistory history = recorded[i];
+						if (history is null)
+						{
+							continue;
+						}
+						recorded[kept] = history;
+						history.RecorderRecordedIndex = kept++;
+					}
+					recorded.RemoveRange(kept, recorded.Count - kept);
+					recordedGaps = 0;
+				}
+			}
+
+			/// <summary>The histories a pass would record, in its order, for tests.</summary>
+			internal IReadOnlyList<CharacterPositionHistory> Recorded => recorded;
+
+			/// <summary>Every history here, in order, for tests.</summary>
+			internal IReadOnlyList<CharacterPositionHistory> All => all;
 
 			/// <summary>
 			/// The recorder's turn in the post tick. When the visibility ranking still has its own turn to come, the pass is left
@@ -641,6 +723,7 @@ namespace FishMMO.Shared
 			{
 				// The last pass's poses are finished before this one records over them (the pre-tick normally has).
 				HitPoseBatch.Complete();
+				CloseGaps();
 				BeginRecordingPass();
 				BatchingPoses = HitPoseBatch.Parallel;
 				try
@@ -684,10 +767,8 @@ namespace FishMMO.Shared
 					{
 						if (history == null)
 						{
-							// Destroyed without its server stopping: it leaves the lists, and the slot is walked again for the
-							// history moved into it.
+							// Destroyed without its server stopping: it leaves the lists.
 							Remove(history);
-							i--;
 							continue;
 						}
 						Log.Error("LagCompensationRegistry", $"Recording a character's tick failed. {ex}");
@@ -827,7 +908,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public static RewindScope Rewind(Scene scene, RewindTarget target, ICharacter exclude, Vector3 center, float radius)
 		{
-			if (scopeOpen || RewoundBodies.ViewOpen)
+			if (scopeOpen || Here.View != null)
 			{
 				/* A nested rewind would capture already-displaced positions as the restore target
 				 * and strand every character in the past when the inner scope closed. Returning an

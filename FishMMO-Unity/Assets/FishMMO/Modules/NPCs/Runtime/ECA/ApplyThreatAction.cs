@@ -68,7 +68,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Safe to share: the sweep is fully consumed inside a single synchronous
+		/// One for each thread, and no more than that: the sweep is fully consumed inside a single synchronous
 		/// <see cref="Execute"/> call, and nothing in the loop below re-enters this action — it only
 		/// reads faction and writes threat.
 		/// </para>
@@ -86,19 +86,23 @@ namespace FishMMO.Shared
 		/// once-per-session saturation warning is the only thing that reports the case no ordering
 		/// downstream can repair, and a hand-rolled loop never reaches it.
 		/// </para>
+		/// <para>
+		/// The initializer fills it for the first thread only; <see cref="Execute"/> makes the others' on first use.
+		/// </para>
 		/// </remarks>
+		[ThreadStatic]
 		private static Collider[] hits = new Collider[TargetOrdering.QueryBufferSize(0)];
 
 		/// <summary>
 		/// Bodies already granted threat this sweep, so a multi-collider NPC is credited once.
 		/// </summary>
 		/// <remarks>
-		/// Shared for the same reason <see cref="hits"/> is: it is filled and consumed inside one
+		/// One for each thread, for the same reason <see cref="hits"/> is: it is filled and consumed inside one
 		/// synchronous <see cref="Execute"/> call, and the loop that uses it only reads faction and
 		/// writes threat — nothing in it can re-enter this action.
 		/// </remarks>
-		private static readonly System.Collections.Generic.List<GameObject> threatKeys =
-			new System.Collections.Generic.List<GameObject>(16);
+		[ThreadStatic]
+		private static System.Collections.Generic.List<GameObject> threatKeys;
 
 		/// <summary>
 		/// Applies threat to hostile NPCs around the initiator.
@@ -138,21 +142,25 @@ namespace FishMMO.Shared
 			 * decision: nothing here resolves whether a shot connected, the radius is authored in
 			 * tens of metres against a sub-metre error, and every candidate found is processed, so
 			 * neither the ordering nor a metre of staleness can change who ends up with threat. */
+			Collider[] buffer = hits ?? new Collider[TargetOrdering.QueryBufferSize(0)];
 			int count;
 			while (true)
 			{
 				count = physicsScene.OverlapSphere(
 					initiator.Transform.position,
 					Radius,
-					hits,
+					buffer,
 					NPCLayers,
 					QueryTriggerInteraction.Ignore);
 
-				if (!TargetOrdering.TryGrowQueryBuffer(ref hits, count))
+				if (!TargetOrdering.TryGrowQueryBuffer(ref buffer, count))
 				{
 					break;
 				}
 			}
+
+			// Kept at whatever size it grew to.
+			hits = buffer;
 
 			/* Keyed per BODY, through the same resolver every other hit-resolving path uses.
 			 *
@@ -162,10 +170,11 @@ namespace FishMMO.Shared
 			 * two colliders twice, so the threat it gains depends on how it happens to be rigged
 			 * rather than on what the caster did. TargetOrdering.ResolveHitKey walks to the
 			 * rigidbody (then the parents) and collapses both cases. See its remarks. */
-			threatKeys.Clear();
-			for (int i = 0; i < count && i < hits.Length; ++i)
+			System.Collections.Generic.List<GameObject> keys = threatKeys ??= new System.Collections.Generic.List<GameObject>(16);
+			keys.Clear();
+			for (int i = 0; i < count && i < buffer.Length; ++i)
 			{
-				Collider collider = hits[i];
+				Collider collider = buffer[i];
 				if (collider == null)
 				{
 					continue;
@@ -178,11 +187,11 @@ namespace FishMMO.Shared
 				}
 
 				// One body, one grant. The buffer reports every collider the body owns.
-				if (TargetOrdering.ContainsBody(threatKeys, key))
+				if (TargetOrdering.ContainsBody(keys, key))
 				{
 					continue;
 				}
-				threatKeys.Add(key);
+				keys.Add(key);
 
 				// Only hostiles care. An ally noticing your mana bar is not a threat mechanic.
 				if (!candidate.TryGet(out IFactionController candidateFaction) ||

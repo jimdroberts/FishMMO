@@ -526,6 +526,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			FishNet.Managing.Transporting.TransportManager.PrepareOutgoingMinimum = 32;
 			// The regions' overlaps are asked together; a region says when its triggers may have changed the world (Region.Fire).
 			FishNet.Component.Prediction.NetworkColliderPostPhysicsList.BatchServerQueries = true;
+			// Other ways of doing the same work, each a key of SceneServer.cfg by its name; a load test can compare two values.
+			ServerSwitches.Add("PlayerWalkOrder", () => PlayerWalk.Order, value => PlayerWalk.Order = value, Server.Configuration);
+			ServerSwitches.Add("PlayerCopyPassMode", () => PlayerCopyPasses.Mode, value => PlayerCopyPasses.Mode = value, Server.Configuration);
+			ServerSwitches.Add("HoldReconciles", () => CharacterPredictionController.HoldReconciles, value => CharacterPredictionController.HoldReconciles = value, Server.Configuration);
+			ServerSwitches.Add("HeldResourcePushes", () => CharacterAttributeController.HeldResourcePushes, value => CharacterAttributeController.HeldResourcePushes = value, Server.Configuration);
+			ServerSwitches.Add("CheckHeldReconciles", () => CharacterPredictionController.CheckHeldReconciles, value => CharacterPredictionController.CheckHeldReconciles = value, Server.Configuration);
+			ServerSwitches.AddCheck("HoldReconciles", () => CharacterPredictionController.HeldReconcilesChecked, () => CharacterPredictionController.HeldReconcilesChanged);
+			ServerSwitches.AddCheck("HeldResourcePushes", () => CharacterAttributeController.HeldPushesChecked, () => CharacterAttributeController.HeldPushDisagreements);
 
 			_ = Log.Debug("SceneServerSystem", $"Initialized (ServerID={id}, Address={server.Address}:{server.Port}, CharacterCount={characterCount})");
 			return ServerComponentInitializationStatus.Initialized;
@@ -2027,6 +2035,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				// Unloaded before it opened: there is nothing to send anyone to.
 				openingScenes.Dequeue();
 				Log.Warning("SceneServerSystem", $"Scene {opening.Name} was unloaded before it opened.");
+				return;
+			}
+			if (Navigation.SceneNavMeshes.IsPending(opening.Name))
+			{
 				return;
 			}
 			FishNet.Managing.Timing.TickPhaseClock.Stamp started = FishNet.Managing.Timing.TickPhaseClock.Now();

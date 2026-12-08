@@ -274,15 +274,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			}
 			if (pendingScenes.Count > 0)
 			{
+				int waiting = 0;
 				for (int i = 0; i < pendingScenes.Count; ++i)
 				{
 					Scene scene = pendingScenes[i];
-					if (scene.IsValid() && scene.isLoaded)
+					if (!scene.IsValid() || !scene.isLoaded)
 					{
-						QueueScene(scene);
+						continue;
 					}
+					if (FishMMO.Server.Implementation.World.SceneServer.Navigation.SceneNavMeshes.IsPending(scene.name))
+					{
+						// Its NPCs are placed on the NavMesh, which is in the world a frame or two after the scene.
+						pendingScenes[waiting++] = scene;
+						continue;
+					}
+					QueueScene(scene);
 				}
-				pendingScenes.Clear();
+				pendingScenes.RemoveRange(waiting, pendingScenes.Count - waiting);
 			}
 
 			AdvanceStarts(now);

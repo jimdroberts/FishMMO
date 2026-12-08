@@ -232,6 +232,32 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void TheGrid_WorkedOutAsItIsRead_IsTheGridWorkedOutAtOnce()
+		{
+			SolarSystemProfile system = MakeSystem(out WorldBody home);
+			var footprint = new AtlasFootprint(25.0, 40.0, 30f, new Vector2(6f, 4f));
+			ScenePlacementClimate atOnce = ScenePlacementClimate.For(system, home, footprint, 30.0, true);
+			ScenePlacementClimate asRead;
+			ScenePlacementClimate.FillOnDemand = true;
+			try
+			{
+				asRead = ScenePlacementClimate.For(system, home, footprint, 30.0, true);
+			}
+			finally
+			{
+				ScenePlacementClimate.FillOnDemand = false;
+			}
+			var rng = new System.Random(71);
+			for (int k = 0; k < 500; k++)
+			{
+				// Some of them outside the footprint, where the edge holds.
+				float x = (float)((rng.NextDouble() - 0.5) * 7000.0), z = (float)((rng.NextDouble() - 0.5) * 5000.0);
+				Assert.AreEqual(atOnce.MoistureAt(x, z), asRead.MoistureAt(x, z), $"moisture at {x}, {z}");
+				Assert.AreEqual(atOnce.ContinentalityAt(x, z), asRead.ContinentalityAt(x, z), $"continentality at {x}, {z}");
+			}
+		}
+
+		[Test]
 		public void AHandMadeScene_OnlyPlaced_KeepsItsAuthoredClimate()
 		{
 			SolarSystemProfile system = MakeSystem(out WorldBody home);

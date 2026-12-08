@@ -406,6 +406,29 @@ namespace FishMMO.Shared
 
 		int IPlayerStepped.PlayerScheduleIndex { get; set; } = PlayerTickSchedule.Unscheduled;
 
+		/// <summary>The scene it stands in, read from the engine once in a while (<see cref="NetworkObject.SceneThisTick"/>).</summary>
+		UnityEngine.SceneManagement.Scene IPlayerStepped.StepScene
+		{
+			get
+			{
+				NetworkObject networkObject = base.NetworkObject;
+				return networkObject is not null ? networkObject.SceneThisTick : gameObject.scene;
+			}
+		}
+
+		/// <summary>
+		/// Server, during the players' tick: true from the moment this player's controllers have run up to the player-state
+		/// stage until the rest of them run. What a per-copy pass asks of each of its players (<see cref="PlayerCopyPasses"/>);
+		/// false for one whose whole tick ran at once.
+		/// </summary>
+		public bool IsTickHeld => resumePending;
+
+		/// <summary>The input the held tick's remaining controllers run with; only while <see cref="IsTickHeld"/>.</summary>
+		public ref readonly CharacterReplicateData HeldInput => ref deferredInput;
+
+		/// <summary>The replicate state the held tick runs with; only while <see cref="IsTickHeld"/>.</summary>
+		public ReplicateState HeldState => deferredState;
+
 		/// <summary>The players' schedule's pre-tick for this character.</summary>
 		void IPlayerStepped.ScheduledPreTick() => TimeManager_OnPreTick();
 
@@ -439,6 +462,10 @@ namespace FishMMO.Shared
 			RunHeldControllers(from, until);
 			resumeFrom = until;
 			resumePending = true;
+			if (HoldReconciles)
+			{
+				TakeReconcileGate();
+			}
 		}
 
 		/// <summary>After the player-state stage: the rest of the held tick's controllers, then its reconcile.</summary>
@@ -453,8 +480,16 @@ namespace FishMMO.Shared
 			stepBatched = false;
 			ClearBatchedStep();
 			PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
+			if (reconcileGate.Taken)
+			{
+				BuildHeldReconcile();
+				return;
+			}
 			CreateReconcile();
 		}
+
+		/// <summary>The reconcile this tick built and held, judged and written (<see cref="HoldReconciles"/>); nothing without one.</summary>
+		void IPlayerStepped.ScheduledTickSend() => SendHeldReconcile();
 
 		/// <summary>True between the two halves of a held tick (<see cref="IPlayerStepped.ScheduledTickFinish"/>, then Resume).</summary>
 		private bool resumePending;
@@ -714,6 +749,9 @@ namespace FishMMO.Shared
 					stepBatched = false;
 					ClearBatchedStep();
 				}
+				reconcileGate = default;
+				// One already built is written, as it was when each was written where it was built.
+				SendHeldReconcile();
 			}
 			else if (base.TimeManager != null)
 			{
@@ -745,6 +783,8 @@ namespace FishMMO.Shared
 		public override void OnOwnershipServer(NetworkConnection prevOwner)
 		{
 			base.OnOwnershipServer(prevOwner);
+			// Judged with what was known of the owner it was built for, before that is forgotten.
+			SendHeldReconcile();
 			ClearViewOffset();
 			ClearQuietReconcileState();
 		}
@@ -754,7 +794,6 @@ namespace FishMMO.Shared
 		{
 			inertInputStreak = 0;
 			identicalReconcileSends = 0;
-			lastReconcileLength = -1;
 			lastReconcileSentTick = TimeManager.UNSET_TICK;
 			hasLastQuietData = false;
 		}
@@ -776,7 +815,9 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void TimeManager_OnPreTick()
 		{
-			if (base.TimeManager == null)
+			// Read once: each read of the clock is a chain of network property calls.
+			TimeManager timeManager = base.TimeManager;
+			if (timeManager == null)
 			{
 				CurrentLocalTickSnapshot = TimeManager.UNSET_TICK;
 				CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
@@ -785,9 +826,9 @@ namespace FishMMO.Shared
 			}
 
 			uint previousReplicateTick = CurrentReplicateTickSnapshot;
-			CurrentLocalTickSnapshot = base.TimeManager.LocalTick;
+			CurrentLocalTickSnapshot = timeManager.LocalTick;
 			CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
-			PendingReplicateTickSnapshot = ResolvePendingReplicateTick(previousReplicateTick);
+			PendingReplicateTickSnapshot = ResolvePendingReplicateTick(previousReplicateTick, timeManager);
 		}
 
 		/// <summary>
@@ -796,24 +837,21 @@ namespace FishMMO.Shared
 		/// For non-owners, uses the owner's replicate tick or extrapolates from the previous tick.
 		/// </summary>
 		/// <param name="previousReplicateTick">The replicate tick from the previous pass.</param>
+		/// <param name="timeManager">This object's clock, already checked by the caller.</param>
 		/// <returns>The resolved replicate tick, or <see cref="TimeManager.UNSET_TICK"/> if unavailable.</returns>
-		private uint ResolvePendingReplicateTick(uint previousReplicateTick)
+		private uint ResolvePendingReplicateTick(uint previousReplicateTick, TimeManager timeManager)
 		{
-			if (base.TimeManager == null)
-			{
-				return TimeManager.UNSET_TICK;
-			}
-
 			// Server-driven AI characters resolve against the server's own tick even when a
 			// client owns the NetworkObject, because the server is what produces their input.
 			if (base.IsController || (serverDrivenInput && base.IsServerStarted))
 			{
-				return base.TimeManager.LocalTick;
+				return timeManager.LocalTick;
 			}
 
-			if (base.Owner.IsValid && !base.Owner.ReplicateTick.IsUnset)
+			NetworkConnection owner = base.Owner;
+			if (owner.IsValid && !owner.ReplicateTick.IsUnset)
 			{
-				uint ownerReplicateTick = base.Owner.ReplicateTick.Value(base.TimeManager);
+				uint ownerReplicateTick = owner.ReplicateTick.Value(timeManager);
 				if (ownerReplicateTick != TimeManager.UNSET_TICK)
 				{
 					return ownerReplicateTick;
@@ -985,11 +1023,14 @@ namespace FishMMO.Shared
 			// Snapshot the local authoritative tick (TimeManager.LocalTick) before any controller runs.
 			// AbilityObject.OnTick callbacks subscribe to the same TimeManager.OnTick and may fire before
 			// or after this method. Using CurrentLocalTickSnapshot avoids one-tick subscription-order drift.
-			CurrentLocalTickSnapshot = base.TimeManager != null ? base.TimeManager.LocalTick : TimeManager.UNSET_TICK;
+			TimeManager timeManager = base.TimeManager;
+			CurrentLocalTickSnapshot = timeManager != null ? timeManager.LocalTick : TimeManager.UNSET_TICK;
 			CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
 
-			switch (ResolveTickMode(base.IsServerStarted, serverDrivenInput, base.IsOwner,
-				base.NetworkObject != null && base.NetworkObject.EnableStateForwarding))
+			// Read once, and a reference test for the object: this runs inside that object's own tick.
+			bool isServer = base.IsServerStarted;
+			NetworkObject nob = base.NetworkObject;
+			switch (ResolveTickMode(isServer, serverDrivenInput, base.IsOwner, nob is not null && nob.EnableStateForwarding))
 			{
 				case TickMode.ServerSimulated:
 					SimulateOnServer();
@@ -1010,7 +1051,7 @@ namespace FishMMO.Shared
 				KeepIdleViewClaim(ref input);
 			}
 			// The schedule's first pass on the server: this tick's first input may hold its motor back for the batch.
-			mayDeferMotor = MotorStepBatch.Collecting && base.IsServerStarted;
+			mayDeferMotor = MotorStepBatch.Collecting && isServer;
 			Replicate(input);
 			mayDeferMotor = false;
 			MotorStepBatch.DeferAllowed = false;
@@ -1456,6 +1497,8 @@ namespace FishMMO.Shared
 
 		/// <summary>Whether a replicate failure has been logged yet.</summary>
 		private bool replicateFailureLogged;
+		/// <summary>The failure last reported: what a replayed fight that stops for one says it was.</summary>
+		private Exception replicateFailure;
 
 		/// <summary>Number of replicate failures since the last one logged.</summary>
 		private int suppressedReplicateFailures;
@@ -1470,6 +1513,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			replicateFailureLogged = true;
+			replicateFailure = ex;
 			lastReplicateFailureLogTick = now;
 			string repeats = suppressedReplicateFailures > 0 ? $" ({suppressedReplicateFailures} more since the last report)" : string.Empty;
 			suppressedReplicateFailures = 0;
@@ -1563,23 +1607,174 @@ namespace FishMMO.Shared
 				{
 					return;
 				}
-				/* Only a reconcile with an owner goes anywhere (state forwarding is off), so only those are judged and counted:
-				 * an NPC's is written for FishNet's bookkeeping and dropped unsent, and judging it would serialise it every
-				 * tick for nothing. */
-				if (base.Owner.IsValid)
+				if (ShouldWriteReconcile(ref data, tick))
 				{
-					if (IsQuietReconcile(ref data, tick))
-					{
-						QuietReconcilesSkipped++;
-						return;
-					}
-					ReconcilesSent++;
+					// FishNet decides full vs delta and names the delta's baseline when the reconcile is
+					// actually written, so a tick whose send is skipped does not disturb the delta baseline.
+					// Called from here and not from a method of ours: FishNet's code generator looks for the call in this one.
+					Reconcile(data);
 				}
-				// FishNet decides full vs delta and names the delta's baseline when the reconcile is
-				// actually written, so a tick whose send is skipped does not disturb the delta baseline.
-				Reconcile(data);
 			}
 		}
+
+		/// <summary>Judges a built reconcile: false when it would tell its owner nothing and is not written (main thread).</summary>
+		private bool ShouldWriteReconcile(ref CharacterReconcileData data, uint tick)
+		{
+			/* Only a reconcile with an owner goes anywhere (state forwarding is off), so only those are judged and counted:
+			 * an NPC's is written for FishNet's bookkeeping and dropped unsent, and judging it would compare it every
+			 * tick for nothing. */
+			if (base.Owner.IsValid)
+			{
+				if (IsQuietReconcile(ref data, tick))
+				{
+					QuietReconcilesSkipped++;
+					return false;
+				}
+				ReconcilesSent++;
+			}
+			return true;
+		}
+
+		#region Held reconciles
+		/// <summary>
+		/// True to keep each held tick's reconcile when it is built and write them all once every player's tick is over, in the
+		/// order they would have been written; false (the default) writes each as it is built.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The build then calls nothing of FishNet's: what it asks of it (the tick, the owner's send interval, whether the
+		/// object is spawned) is taken on the main thread before the player-state stage, and the writing waits for the main
+		/// thread. That is what lets a copy's players finish their ticks on a worker. On the main thread it saves nothing.
+		/// </para>
+		/// <para>
+		/// The build itself stays where it is, right after the player's own controllers. Built once everyone has acted, a
+		/// reconcile would already carry what later players did to its owner this tick: other bytes than today.
+		/// </para>
+		/// <para>
+		/// What can change between the build and the writing, and why the bytes do not: the value is kept whole, and its arrays
+		/// are never changed once made (<see cref="ReconcileArrayReuse"/>; <see cref="CheckHeldReconciles"/> checks both); the
+		/// count of reconciles still to send is renewed only by the player's own step; a player that stops or changes owner
+		/// meanwhile has its reconcile written first. States go out at the end of the tick either way, and each owner reads
+		/// only its own.
+		/// </para>
+		/// </remarks>
+		public static bool HoldReconciles;
+
+		/// <summary>True to compare every held reconcile, field by field, with a copy made as it was built. Allocates: for checking only.</summary>
+		public static bool CheckHeldReconciles;
+
+		/// <summary>Reconciles held, those compared by <see cref="CheckHeldReconciles"/>, and those found changed.</summary>
+		public static long HeldReconciles;
+		/// <inheritdoc cref="HeldReconciles"/>
+		public static long HeldReconcilesChecked;
+		/// <inheritdoc cref="HeldReconciles"/>
+		public static long HeldReconcilesChanged;
+
+		/// <summary>What the build asks of FishNet, taken before it (<see cref="TakeReconcileGate"/>).</summary>
+		private struct ReconcileGate
+		{
+			public bool Taken;
+			/// <summary>Whether the object is spawned on a running server: nothing is built otherwise.</summary>
+			public bool Open;
+			public byte SendInterval;
+			public uint Tick;
+		}
+
+		private ReconcileGate reconcileGate;
+		/// <summary>The reconcile built and not yet written.</summary>
+		private CharacterReconcileData heldReconcile;
+		private bool hasHeldReconcile;
+		private uint heldReconcileTick;
+		/// <summary><see cref="CheckHeldReconciles"/>: the held reconcile as it was built, with arrays of its own.</summary>
+		private CharacterReconcileData heldReconcileCopy;
+		private bool hasHeldReconcileCopy;
+
+		/// <summary>Takes what the held tick's build needs of FishNet and the engine (main thread).</summary>
+		private void TakeReconcileGate()
+		{
+			reconcileGate.Taken = true;
+			reconcileGate.Open = base.IsServerStarted && base.IsSpawned;
+			if (!reconcileGate.Open)
+			{
+				return;
+			}
+			reconcileGate.Tick = base.TimeManager.LocalTick;
+			reconcileGate.SendInterval = base.NetworkManager.TransportManager.GetSendInterval(base.Owner);
+			ResolveReportSource();
+		}
+
+		/// <summary>
+		/// <see cref="CreateReconcile"/> up to the writing, on the values of <see cref="reconcileGate"/>: the decision, the
+		/// controllers' state and their once-a-tick work, in the same order.
+		/// </summary>
+		private void BuildHeldReconcile()
+		{
+			ReconcileGate gate = reconcileGate;
+			reconcileGate = default;
+			if (!gate.Open)
+			{
+				return;
+			}
+			if (!ShouldSendReconcile(ReconcileReportFlags(), gate.Tick, gate.SendInterval))
+			{
+				RunServerTickHooks();
+				System.Threading.Interlocked.Increment(ref ReconcileBuildsSkipped);
+				return;
+			}
+			heldReconcile = default;
+			for (int i = 0; i < controllers.Length; i++)
+			{
+				controllers[i].OnCreateReconcile(ref heldReconcile);
+			}
+			heldReconcileTick = gate.Tick;
+			hasHeldReconcile = ShouldSendReconcile(heldReconcile.UnpackFlags, gate.Tick, gate.SendInterval);
+			hasHeldReconcileCopy = hasHeldReconcile && CheckHeldReconciles;
+			if (hasHeldReconcileCopy)
+			{
+				heldReconcileCopy = ReconcileDataCompare.DeepCopy(in heldReconcile);
+			}
+			RunServerTickHooks();
+		}
+
+		/// <summary>Writes the held reconcile, when there is one (main thread).</summary>
+		private void SendHeldReconcile()
+		{
+			if (!hasHeldReconcile)
+			{
+				return;
+			}
+			hasHeldReconcile = false;
+			HeldReconciles++;
+			if (hasHeldReconcileCopy)
+			{
+				CheckHeldReconcile();
+			}
+			if (ShouldWriteReconcile(ref heldReconcile, heldReconcileTick))
+			{
+				Reconcile(heldReconcile);
+			}
+			// Its arrays belong to the controllers and the writer now.
+			heldReconcile = default;
+		}
+
+		private void CheckHeldReconcile()
+		{
+			hasHeldReconcileCopy = false;
+			HeldReconcilesChecked++;
+			string changed = ReconcileDataCompare.FirstDifference(in heldReconcile, in heldReconcileCopy);
+			heldReconcileCopy = default;
+			if (changed == null)
+			{
+				return;
+			}
+			long n = ++HeldReconcilesChanged;
+			if ((n & (n - 1)) == 0)
+			{
+				FishMMO.Logging.Log.Error("CharacterPredictionController",
+					$"{gameObject.name}: a held reconcile's {changed} changed between its build and its writing ({n} so far).");
+			}
+		}
+		#endregion
 
 		/// <summary>Reconciles not built because the tick was not flushed and no one-shot report rode it (simulate report).</summary>
 		public static long ReconcileBuildsSkipped;
@@ -1593,12 +1788,18 @@ namespace FishMMO.Shared
 		/// </summary>
 		private int ReconcileReportFlags()
 		{
+			ResolveReportSource();
+			return reportSource != null ? reportSource.AdvanceReconcileReports() : 0;
+		}
+
+		/// <summary>Finds the report source once (main thread the first time).</summary>
+		private void ResolveReportSource()
+		{
 			if (!reportSourceResolved)
 			{
 				reportSourceResolved = true;
 				reportSource = GetComponent<IReconcileReportSource>();
 			}
-			return reportSource != null ? reportSource.AdvanceReconcileReports() : 0;
 		}
 
 		#region Quiet reconciles
@@ -1622,7 +1823,10 @@ namespace FishMMO.Shared
 		/// <summary>What changed in an idle owner's reconcile that therefore could not be skipped (index = <see cref="QuietMissNames"/>).</summary>
 		public static readonly long[] QuietMissCounts = new long[QuietMissNames.Length];
 
-		/// <summary>The reconcile last judged for an idle owner, to say what changed in the next one.</summary>
+		/// <summary>
+		/// The last reconcile written while the owner was idle: what the next is compared with, and what says what changed in it.
+		/// Its arrays are never changed once made (<see cref="ReconcileArrayReuse"/>), so it still is what was written.
+		/// </summary>
 		private CharacterReconcileData lastQuietData;
 		private bool hasLastQuietData;
 
@@ -1692,9 +1896,6 @@ namespace FishMMO.Shared
 		private int identicalReconcileSends;
 		/// <summary>Server tick of the last reconcile written.</summary>
 		private uint lastReconcileSentTick = TimeManager.UNSET_TICK;
-		/// <summary>Full serialization of the last reconcile written while the owner was idle; length -1 when none.</summary>
-		private byte[] lastReconcileBytes = new byte[256];
-		private int lastReconcileLength = -1;
 
 		/// <summary>
 		/// Opts the character input into FishNet's held idle input (FISHMMO EDIT, ReplicateIdle): an owner standing still
@@ -1750,12 +1951,8 @@ namespace FishMMO.Shared
 		{
 			get
 			{
-				if (!castSourceResolved)
-				{
-					castSourceResolved = true;
-					castSource = GetComponent<IAbilityController>();
-				}
-				return castSource != null && castSource.HasLiveObjects;
+				IAbilityController source = Abilities;
+				return source != null && source.HasLiveObjects;
 			}
 		}
 
@@ -1776,12 +1973,25 @@ namespace FishMMO.Shared
 		{
 			get
 			{
+				IAbilityController source = Abilities;
+				return source != null && source.IsActivating;
+			}
+		}
+
+		/// <summary>
+		/// This character's ability controller, or null. Looked up on first use, on the main thread; a per-copy pass asks for
+		/// it once there (<see cref="IPlayerCopyPass.Begin"/>) before its work reads it on a worker.
+		/// </summary>
+		public IAbilityController Abilities
+		{
+			get
+			{
 				if (!castSourceResolved)
 				{
 					castSourceResolved = true;
 					castSource = GetComponent<IAbilityController>();
 				}
-				return castSource != null && castSource.IsActivating;
+				return castSource;
 			}
 		}
 
@@ -1865,30 +2075,15 @@ namespace FishMMO.Shared
 			if (!QuietReconciles || oneShot || inertInputStreak == 0)
 			{
 				identicalReconcileSends = 0;
-				lastReconcileLength = -1;
 				lastReconcileSentTick = tick;
 				hasLastQuietData = false;
 				return false;
 			}
 
-			PooledWriter writer = WriterPool.Retrieve();
-			// Serialized only to compare with the last one sent: not a wire write for the simulate report's counters.
-			ReconcileWireStats.NotOnTheWire++;
-			try
-			{
-				writer.WriteCharacterReconcileData(data);
-			}
-			finally
-			{
-				ReconcileWireStats.NotOnTheWire--;
-			}
-			ArraySegment<byte> bytes = writer.GetArraySegment();
-			bool same = lastReconcileLength == bytes.Count &&
-				bytes.AsSpan().SequenceEqual(new ReadOnlySpan<byte>(lastReconcileBytes, 0, lastReconcileLength));
+			bool same = hasLastQuietData && SameOnTheWire(in data, in lastQuietData);
 			uint sinceSent = lastReconcileSentTick == TimeManager.UNSET_TICK ? uint.MaxValue : tick - lastReconcileSentTick;
 			if (ShouldSkipQuietReconcile(false, inertInputStreak, identicalReconcileSends, same, sinceSent))
 			{
-				WriterPool.Store(writer);
 				return true;
 			}
 			// An idle owner's reconcile that has to go because the state moved: note what moved (simulate report).
@@ -1900,15 +2095,45 @@ namespace FishMMO.Shared
 			hasLastQuietData = true;
 
 			identicalReconcileSends = same ? identicalReconcileSends + 1 : 1;
-			if (lastReconcileBytes.Length < bytes.Count)
-			{
-				lastReconcileBytes = new byte[Math.Max(bytes.Count, lastReconcileBytes.Length * 2)];
-			}
-			System.Buffer.BlockCopy(bytes.Array, bytes.Offset, lastReconcileBytes, 0, bytes.Count);
-			lastReconcileLength = bytes.Count;
 			lastReconcileSentTick = tick;
-			WriterPool.Store(writer);
 			return false;
+		}
+
+		/// <summary>
+		/// Whether two reconciles' full serializations are the same bytes: from their values where those settle it, which is
+		/// nearly always, else by writing both (main thread).
+		/// </summary>
+		internal static bool SameOnTheWire(in CharacterReconcileData a, in CharacterReconcileData b)
+		{
+			switch (ReconcileDataCompare.CompareWire(in a, in b))
+			{
+				case ReconcileDataCompare.Wire.Same:
+					return true;
+				case ReconcileDataCompare.Wire.Different:
+					return false;
+			}
+			return SameBytes(in a, in b);
+		}
+
+		/// <summary>Writes both reconciles in full and compares the bytes.</summary>
+		internal static bool SameBytes(in CharacterReconcileData a, in CharacterReconcileData b)
+		{
+			PooledWriter first = WriterPool.Retrieve();
+			PooledWriter second = WriterPool.Retrieve();
+			// Serialized only to compare: not a wire write for the simulate report's counters.
+			ReconcileWireStats.NotOnTheWire++;
+			try
+			{
+				first.WriteCharacterReconcileData(a);
+				second.WriteCharacterReconcileData(b);
+				return first.GetArraySegment().AsSpan().SequenceEqual(second.GetArraySegment().AsSpan());
+			}
+			finally
+			{
+				ReconcileWireStats.NotOnTheWire--;
+				WriterPool.Store(first);
+				WriterPool.Store(second);
+			}
 		}
 		#endregion
 

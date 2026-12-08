@@ -671,7 +671,14 @@ namespace FishMMO.Shared
 				count = hits.Length;
 			}
 
-			EnsureKeyBuffers(count);
+			RayHitKeys keys = CopyScratch<RayHitKeys>.Value;
+			keys.Ensure(count);
+			int[] keyObjectIds = keys.ObjectIds;
+			int[] keyNames = keys.Names;
+			TargetRank[] keyRanks = keys.Ranks;
+			int[] keySecondary = keys.Secondary;
+			float[] keyDistance = keys.Distance;
+			int[] keyIndex = keys.Index;
 			for (int i = 0; i < count; ++i)
 			{
 				TargetRank rank = Rank(i, hits[i].Collider != null ? hits[i].Collider.gameObject : null, hits[i].Distance);
@@ -728,38 +735,44 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Reusable key columns, so a per-hit sort allocates nothing.</summary>
-		private static int[] keyObjectIds = new int[32];
-		private static int[] keyNames = new int[32];
-		/// <summary>The ranks behind the key columns, held until their name keys are resolved.</summary>
-		private static TargetRank[] keyRanks = new TargetRank[32];
-		private static int[] keySecondary = new int[32];
-		private static float[] keyDistance = new float[32];
-
 		/// <summary>
-		/// The candidate's position in the buffer the query returned, carried so
-		/// <see cref="CompareKeys"/> is a TOTAL order rather than one that leans on the sort being
-		/// stable. See the remarks there.
+		/// The sort's key columns, reused so a sort per hit allocates nothing. One set for each thread: the sort runs no
+		/// authored content, so it never runs inside itself.
 		/// </summary>
-		private static int[] keyIndex = new int[32];
-
-		private static void EnsureKeyBuffers(int count)
+		private sealed class RayHitKeys
 		{
-			if (keyObjectIds.Length >= count)
+			public int[] ObjectIds = new int[32];
+			public int[] Names = new int[32];
+			/// <summary>The ranks behind the key columns, held until their name keys are resolved.</summary>
+			public TargetRank[] Ranks = new TargetRank[32];
+			public int[] Secondary = new int[32];
+			public float[] Distance = new float[32];
+
+			/// <summary>
+			/// The candidate's position in the buffer the query returned, carried so
+			/// <see cref="CompareKeys"/> is a TOTAL order rather than one that leans on the sort being
+			/// stable. See the remarks there.
+			/// </summary>
+			public int[] Index = new int[32];
+
+			public void Ensure(int count)
 			{
-				return;
+				if (ObjectIds.Length >= count)
+				{
+					return;
+				}
+				int size = ObjectIds.Length;
+				while (size < count)
+				{
+					size *= 2;
+				}
+				ObjectIds = new int[size];
+				Names = new int[size];
+				Ranks = new TargetRank[size];
+				Secondary = new int[size];
+				Distance = new float[size];
+				Index = new int[size];
 			}
-			int size = keyObjectIds.Length;
-			while (size < count)
-			{
-				size *= 2;
-			}
-			keyObjectIds = new int[size];
-			keyNames = new int[size];
-			keyRanks = new TargetRank[size];
-			keySecondary = new int[size];
-			keyDistance = new float[size];
-			keyIndex = new int[size];
 		}
 
 		/// <summary>

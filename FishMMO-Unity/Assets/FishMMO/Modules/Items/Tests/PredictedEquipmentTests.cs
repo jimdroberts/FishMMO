@@ -131,6 +131,38 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(0, fullReader.Remaining, "full serializer: no trailing bytes");
 		}
 
+		// ── The snapshot the reconcile carries ─────────────────────────────
+
+		/// <summary>
+		/// A pooled character's next load fills the slots directly: the reconcile must carry them although one was already built
+		/// with nothing worn, and after every later change.
+		/// </summary>
+		[Test]
+		public void TheSnapshot_FollowsDirectSlotWrites_AlsoAfterThePool([Values(0, 1, 2)] int timesPooled)
+		{
+			for (int i = 0; i < timesPooled; i++)
+			{
+				equipment.ResetState(true);
+			}
+			CharacterReconcileData data = default;
+			equipment.OnCreateReconcile(ref data);
+			LogAssert.IsTrue(data.Equipment == null, "nothing worn");
+
+			Item first = new Item(100, 0, sword, 1);
+			LogAssert.IsTrue(equipment.SetItemSlot(first, PrimarySocket), "loaded straight into its slot");
+			equipment.OnCreateReconcile(ref data);
+			LogAssert.AreEqual(1, data.Equipment != null ? data.Equipment.Length : 0, "the loaded item is in the reconcile");
+			LogAssert.AreEqual(100L, data.Equipment[0].ItemID, "and it is that item");
+
+			EquipmentReconcileEntry[] before = data.Equipment;
+			equipment.OnCreateReconcile(ref data);
+			LogAssert.IsTrue(ReferenceEquals(before, data.Equipment), "unchanged, it is not built again");
+
+			LogAssert.IsTrue(equipment.SetItemSlot(null, PrimarySocket), "taken off");
+			equipment.OnCreateReconcile(ref data);
+			LogAssert.IsTrue(data.Equipment == null, "nothing worn again");
+		}
+
 		// ── Prediction ─────────────────────────────────────────────────────
 
 		[Test]

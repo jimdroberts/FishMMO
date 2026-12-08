@@ -590,6 +590,20 @@ namespace FishMMO.Collision
 			job = world.CollisionWorld.ScheduleBuildBroadphaseJobs(ref world, 1f / 30f, Gravity, buildStaticTree.AsReadOnly(), default, multiThreaded: false);
 			return world;
 		}
+
+		/// <summary>
+		/// With Unity's safety checks (the editor), an array a finished job wrote stays marked as that job's until the main
+		/// thread next reads it, and a worker that reads it first is refused. One ray through the first body reads them all.
+		/// </summary>
+		[System.Diagnostics.Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
+		public static void LetWorkersRead(in PhysicsWorld world)
+		{
+			if (world.NumStaticBodies > 0)
+			{
+				Aabb first = world.StaticBodies[0].CalculateAabb();
+				world.CollisionWorld.CastRay(new RaycastInput { Start = first.Min, End = first.Max, Filter = CollisionFilter.Default });
+			}
+		}
 	}
 
 	/// <summary>
@@ -1281,6 +1295,7 @@ namespace FishMMO.Collision
 				nextUnused = true;
 				yield return tree;
 				tree.Complete();
+				WorldBuilder.LetWorkersRead(in next);
 				if (built)
 				{
 					World.Dispose();

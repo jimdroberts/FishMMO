@@ -19,7 +19,7 @@ namespace FishMMO.Shared
 	/// </remarks>
 	public static class HitboxTrackLibrary
 	{
-		private static readonly Dictionary<string, HitboxTrackSet> byModel = new Dictionary<string, HitboxTrackSet>();
+		private static readonly Dictionary<string, HitboxTrackSet> byModel = new Dictionary<string, HitboxTrackSet>(FishMMO.Core.KeyComparers.For<string>());
 		private static HitboxTrackSet defaultHumanoid;
 
 		/// <summary>The set characters with an unnamed humanoid model use, or null.</summary>
@@ -32,6 +32,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			set.EnsureIndex();
 			if (!string.IsNullOrEmpty(set.ModelKey))
 			{
 				byModel[set.ModelKey] = set;

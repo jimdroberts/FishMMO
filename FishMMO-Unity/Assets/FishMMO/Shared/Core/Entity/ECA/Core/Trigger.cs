@@ -775,8 +775,8 @@ namespace FishMMO.Shared.Core
 	/// </remarks>
 	internal struct TargetWalk : System.IDisposable
 	{
-		/// <summary>Lists handed back by finished walks. Main thread only, as ECA is; nested walks each take their own.</summary>
-		private static readonly Stack<List<GameObject>> spareLists = new Stack<List<GameObject>>();
+		/// <summary>Where <see cref="list"/> goes back to: this thread's spares. Nested walks each take their own list.</summary>
+		private Stack<List<GameObject>> spareLists;
 
 		private List<GameObject> list;
 		private IEnumerator<GameObject> lazy;
@@ -788,6 +788,8 @@ namespace FishMMO.Shared.Core
 		{
 			TargetWalk walk = default;
 			walk.index = -1;
+			Stack<List<GameObject>> spareLists = ThreadSpares<List<GameObject>>.Here;
+			walk.spareLists = spareLists;
 			List<GameObject> filled = spareLists.Count > 0 ? spareLists.Pop() : new List<GameObject>();
 			if (selector.TryFillTargets(eventData, filled))
 			{

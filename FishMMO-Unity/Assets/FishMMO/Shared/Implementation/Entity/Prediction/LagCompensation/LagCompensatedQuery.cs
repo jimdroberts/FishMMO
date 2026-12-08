@@ -84,29 +84,35 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Query buffer, grown on demand and reused. See <see cref="TargetOrdering.TryGrowQueryBuffer{T}"/>.</summary>
-		private static Collider[] overlapBuffer = new Collider[TargetOrdering.QueryBufferSize(0)];
-
-		/// <summary>Raycast buffer, grown the same way.</summary>
-		private static SceneRayHit[] rayBuffer = new SceneRayHit[TargetOrdering.QueryBufferSize(0)];
-
-		/// <summary>Reused rank column, so an area query allocates nothing.</summary>
-		private static readonly List<TargetRank> ranks = new List<TargetRank>(64);
-
 		/// <summary>
-		/// Dedupe keys for the hits already kept, parallel to the caller's results list.
+		/// What one query works in, one per thread. A query never runs inside another: nothing it calls is game content.
 		/// </summary>
-		/// <remarks>
-		/// Held alongside rather than re-derived from each kept <see cref="CompensatedHit"/>. The key for a
-		/// body with no character is its ROOT — the rigidbody's GameObject — which cannot be recovered
-		/// from the kept collider without walking to the rigidbody again, and a re-derivation that
-		/// walked only as far as <c>Collider.gameObject</c> would fail to match the second child
-		/// collider of the same body. Keeping the key that was actually used removes the question.
-		/// </remarks>
-		private static readonly List<GameObject> keptKeys = new List<GameObject>(16);
+		private sealed class Scratch
+		{
+			/// <summary>Query buffer, grown on demand and reused. See <see cref="TargetOrdering.TryGrowQueryBuffer{T}"/>.</summary>
+			public Collider[] Overlap = new Collider[TargetOrdering.QueryBufferSize(0)];
 
-		/// <summary>Bodies the ray crossed whole but whose bones it missed, so their other colliders are not tested again.</summary>
-		private static readonly List<GameObject> missedKeys = new List<GameObject>(8);
+			/// <summary>Raycast buffer, grown the same way.</summary>
+			public SceneRayHit[] Rays = new SceneRayHit[TargetOrdering.QueryBufferSize(0)];
+
+			/// <summary>Reused rank column, so an area query allocates nothing.</summary>
+			public readonly List<TargetRank> Ranks = new List<TargetRank>(64);
+
+			/// <summary>
+			/// Dedupe keys for the hits already kept, parallel to the caller's results list.
+			/// </summary>
+			/// <remarks>
+			/// Held alongside rather than re-derived from each kept <see cref="CompensatedHit"/>. The key for a
+			/// body with no character is its ROOT — the rigidbody's GameObject — which cannot be recovered
+			/// from the kept collider without walking to the rigidbody again, and a re-derivation that
+			/// walked only as far as <c>Collider.gameObject</c> would fail to match the second child
+			/// collider of the same body. Keeping the key that was actually used removes the question.
+			/// </remarks>
+			public readonly List<GameObject> KeptKeys = new List<GameObject>(16);
+
+			/// <summary>Bodies the ray crossed whole but whose bones it missed, so their other colliders are not tested again.</summary>
+			public readonly List<GameObject> MissedKeys = new List<GameObject>(8);
+		}
 
 		/// <summary>
 		/// The characters nearest <paramref name="center"/>, resolved against the caster's view of the
@@ -198,6 +204,11 @@ namespace FishMMO.Shared
 			UnityEngine.SceneManagement.Scene scene, PhysicsScene physicsScene, Vector3 center, float radius,
 			LayerMask mask, int maxHits, bool charactersOnly, List<CompensatedHit> results)
 		{
+			Scratch work = CopyScratch<Scratch>.Value;
+			List<TargetRank> ranks = work.Ranks;
+			List<GameObject> keptKeys = work.KeptKeys;
+			RewoundWorld view = RewoundBodies.OpenNow;
+
 			/* Grown until the query stops filling it. A full non-allocating query says nothing about
 			 * how many results it discarded, and the ones it discarded were chosen by the broadphase —
 			 * so a cap or a sort applied to a truncated buffer is ordering an arbitrary subset. The
@@ -205,8 +216,8 @@ namespace FishMMO.Shared
 			int count;
 			while (true)
 			{
-				count = RewoundBodies.OverlapSphere(scene, physicsScene, center, radius, overlapBuffer, mask, QueryTriggerInteraction.UseGlobal);
-				if (!TargetOrdering.TryGrowQueryBuffer(ref overlapBuffer, count))
+				count = RewoundBodies.OverlapSphere(scene, physicsScene, center, radius, work.Overlap, mask, QueryTriggerInteraction.UseGlobal);
+				if (!TargetOrdering.TryGrowQueryBuffer(ref work.Overlap, count))
 				{
 					break;
 				}
@@ -217,6 +228,7 @@ namespace FishMMO.Shared
 				return;
 			}
 
+			Collider[] overlapBuffer = work.Overlap;
 			ranks.Clear();
 			for (int i = 0; i < count; ++i)
 			{
@@ -278,7 +290,7 @@ namespace FishMMO.Shared
 				 * non-convex mesh collider rather than answering, and this is only ever an effect
 				 * position. The normal points back at the blast, which is the only honest answer an
 				 * overlap can give — the shape is already inside, so there is no surface crossing. */
-				Vector3 point = RewoundBodies.BoundsOf(hit).ClosestPoint(center);
+				Vector3 point = (view != null ? view.BoundsOf(hit) : hit.bounds).ClosestPoint(center);
 				Vector3 away = point - center;
 				Vector3 normal = away.sqrMagnitude > 1e-8f ? away.normalized : Vector3.up;
 				results.Add(new CompensatedHit(hit, character, ranks[i].Distance, point, normal,
@@ -383,12 +395,16 @@ namespace FishMMO.Shared
 			LayerMask mask, int maxHits, bool charactersOnly, List<CompensatedHit> results,
 			Transform ignoreRoot, RewindTarget target)
 		{
+			Scratch work = CopyScratch<Scratch>.Value;
+			List<GameObject> keptKeys = work.KeptKeys;
+			List<GameObject> missedKeys = work.MissedKeys;
+
 			// Grown until the query stops filling it, for the same reason as the overlap above.
 			int count;
 			while (true)
 			{
-				count = RewoundBodies.Raycast(scene, physicsScene, origin, direction, rayBuffer, distance, mask, QueryTriggerInteraction.UseGlobal);
-				if (!TargetOrdering.TryGrowQueryBuffer(ref rayBuffer, count))
+				count = RewoundBodies.Raycast(scene, physicsScene, origin, direction, work.Rays, distance, mask, QueryTriggerInteraction.UseGlobal);
+				if (!TargetOrdering.TryGrowQueryBuffer(ref work.Rays, count))
 				{
 					break;
 				}
@@ -402,6 +418,7 @@ namespace FishMMO.Shared
 			/* Sorted in place by distance along the ray. Every value the ranking and the results need
 			 * — distance, point, normal — was measured by the query itself, inside the scope, and is
 			 * carried in the hit rather than recomputed from a transform. */
+			SceneRayHit[] rayBuffer = work.Rays;
 			TargetOrdering.SortRaycastHits(rayBuffer, count);
 
 			keptKeys.Clear();

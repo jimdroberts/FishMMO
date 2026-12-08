@@ -320,6 +320,7 @@ namespace FishMMO.Shared.Core
 			TargetCharacter = null;
 			rng = null;
 			streamRoot = this;
+			forkSpares = null;
 			independentStreams?.Clear();
 			ConditionFilter = null;
 			own = this;
@@ -467,19 +468,26 @@ namespace FishMMO.Shared.Core
 			return ForkInto(new EventData(Initiator), target, targetCharacter);
 		}
 
-		/// <summary>Forks retired by <see cref="ReturnFork"/>, ready for <see cref="RentFork"/>. Main thread only, as ECA is.</summary>
-		private static readonly Stack<EventData> spareForks = new Stack<EventData>();
+		/// <summary>
+		/// For a fork from <see cref="RentFork"/>, the spares it goes back to: those of the thread that rented it. Null on every
+		/// other event. Never kept on an event that outlives the call, which another thread may run next time.
+		/// </summary>
+		private Stack<EventData> forkSpares;
 
 		/// <summary>
 		/// <see cref="Fork"/>, into a reused instance: what it returns is exactly what <see cref="Fork"/> would. A trigger
 		/// forks once per selected target and a selector once per candidate it tests, on every hit; hand it back with
 		/// <see cref="ReturnFork"/> once the call it was made for has returned (see <see cref="ResetEventData"/> for why
-		/// nothing holds one longer). Nested forks each get their own instance.
+		/// nothing holds one longer). Nested forks each get their own instance, and each thread reuses its own
+		/// (<see cref="ThreadSpares{T}"/>).
 		/// </summary>
 		public EventData RentFork(GameObject target, ICharacter targetCharacter = null)
 		{
-			EventData scoped = spareForks.Count > 0 ? spareForks.Pop() : new EventData(Initiator);
+			// A fork of a fork is made on the thread that rented the outer one, so its spares are already at hand.
+			Stack<EventData> spares = forkSpares ?? ThreadSpares<EventData>.Here;
+			EventData scoped = spares.Count > 0 ? spares.Pop() : new EventData(Initiator);
 			scoped.ResetEventData(Initiator);
+			scoped.forkSpares = spares;
 			return ForkInto(scoped, target, targetCharacter);
 		}
 
@@ -490,8 +498,9 @@ namespace FishMMO.Shared.Core
 			{
 				return;
 			}
+			Stack<EventData> spares = fork.forkSpares ?? ThreadSpares<EventData>.Here;
 			fork.ResetEventData(null);
-			spareForks.Push(fork);
+			spares.Push(fork);
 		}
 
 		/// <summary>The body of <see cref="Fork"/>, filling <paramref name="scoped"/>: a base event data fresh for this initiator.</summary>

@@ -42,59 +42,87 @@ namespace FishMMO.Shared
 	/// <b>When it declines</b> (<see cref="TryPlace"/> false) the caller rewinds as before: inside an open rewind, for a
 	/// character built of anything but one capsule on its root, or where no scene can be made for the stand-ins.
 	/// </para>
-	/// <para>Main thread only, as every physics query here is. One query at a time: placing starts the next one.</para>
+	/// <para>
+	/// <b>Each scene copy has its own</b> stand-ins, query and view (<see cref="RewoundWorld"/>). This class finds the one a call
+	/// is for: the copy of the scene asked about, or the one whose view is open on this thread, which everything asked inside it
+	/// sees. A call that names no scene answers for the query this thread placed last.
+	/// </para>
+	/// <para>Main thread only, as every physics query here is. One query at a time in a copy: placing starts the next one.</para>
 	/// </remarks>
 	public static class RewoundBodies
 	{
 		private const string SceneName = "RewoundBodies";
 
-		/// <summary>Added to every reach compared, metres: above any rounding in the comparisons.</summary>
-		private const float Margin = 0.05f;
-
-		private struct StandIn
-		{
-			public GameObject Object;
-			public Rigidbody Body;
-			public CapsuleCollider Capsule;
-			public int Layer;
-			public Vector3 Center;
-			public float Radius;
-			public float Height;
-			public int Direction;
-		}
-
+		/// <summary>The scene tests gave for the stand-ins; the copies' own are in their rooms (<see cref="StandInRoom"/>).</summary>
 		private static Scene scene;
-		private static bool sceneGiven;
-		private static PhysicsScene physicsScene;
-		private static readonly List<StandIn> standIns = new List<StandIn>(16);
-		/// <summary>Who each of the first stand-ins is, for the query placed last.</summary>
-		private static readonly List<CharacterPositionHistory> placed = new List<CharacterPositionHistory>(16);
-		/// <summary>The characters whose transforms are posed in the past now (<see cref="Pose"/>).</summary>
-		private static readonly List<CharacterPositionHistory> posed = new List<CharacterPositionHistory>(8);
+		private static readonly List<StandInRoom> given = new List<StandInRoom>();
 
-		private static LagCompensationRegistry.RecordedGrid queryGrid;
-		private static RewindTarget queryTarget;
-		private static Transform queryExclude;
-		/// <summary>The caster of the query, when its own stand-in speaks for it (<see cref="PlaceCaster"/>); else null.</summary>
-		private static CharacterPositionHistory casterBody;
-		private static Vector3 queryCenter;
-		private static float queryReach;
+		/// <summary>Every copy's side that is alive, and what those gone had counted. Locked: a copy's side may be made by the thread working it.</summary>
+		private static readonly List<RewoundWorld> worlds = new List<RewoundWorld>();
+		private static long goneQueries, gonePlacements, goneDeclined;
+
+		/// <summary>Rooms whose copy unloaded, for the next copy.</summary>
+		private static readonly Stack<StandInRoom> spareRooms = new Stack<StandInRoom>();
+		private static int roomsMade;
+
+		/// <summary>For a scene that is not loaded: there is no copy to keep its side in.</summary>
+		private static RewoundWorld nowhere;
 
 		/// <summary>False rewinds every query as before (tests compare the two).</summary>
 		public static bool Enabled = true;
 
 		/// <summary>Queries answered by stand-ins, stand-ins placed for them, and queries that had to rewind instead.</summary>
-		public static long Queries { get; private set; }
+		public static long Queries => Total(goneQueries, world => world.Queries);
 		/// <inheritdoc cref="Queries"/>
-		public static long Placements { get; private set; }
+		public static long Placements => Total(gonePlacements, world => world.Placements);
 		/// <inheritdoc cref="Queries"/>
-		public static long Declined { get; private set; }
+		public static long Declined => Total(goneDeclined, world => world.Declined);
+
+		private static long Total(long gone, System.Func<RewoundWorld, long> of)
+		{
+			lock (worlds)
+			{
+				for (int i = 0; i < worlds.Count; i++)
+				{
+					gone += of(worlds[i]);
+				}
+			}
+			return gone;
+		}
 
 		/// <summary>The stand-ins' physics, for the query placed last.</summary>
-		public static PhysicsScene Physics => physicsScene;
+		public static PhysicsScene Physics => LagCompensationRegistry.Here.Asked?.Physics ?? default;
 
 		/// <summary>Stand-ins placed for the last query: none means nobody's past touches it, and only the live scene need be asked.</summary>
-		public static int Count => placed.Count;
+		public static int Count => LagCompensationRegistry.Here.Asked?.Count ?? 0;
+
+		/// <summary>
+		/// The side a query of <paramref name="scene"/> goes to: the one whose view is open on this thread, else the scene's own.
+		/// A thread-static read and a lookup: take it once for a query and ask it directly.
+		/// </summary>
+		internal static RewoundWorld Of(Scene scene)
+		{
+			LagCompensationRegistry.OnThread here = LagCompensationRegistry.Here;
+			return here.Asked = here.View ?? OwnOf(scene);
+		}
+
+		/// <summary>The side whose view is open on this thread; null when none is.</summary>
+		internal static RewoundWorld OpenNow => LagCompensationRegistry.Here.View;
+
+		private static RewoundWorld OwnOf(Scene scene)
+		{
+			if (SceneCopy.TryGet(scene.handle, out SceneCopy copy))
+			{
+				return copy.Part<RewoundWorld>();
+			}
+			return scene.IsValid() ? SceneCopy.For(scene).Part<RewoundWorld>() : nowhere ??= new RewoundWorld();
+		}
+
+		/// <summary>
+		/// Makes a copy's side and its stand-ins' scene now rather than at its first query, so no later query of it makes a
+		/// scene. False where none can be made. Main thread only.
+		/// </summary>
+		internal static bool Prepare(SceneCopy copy) => copy.Part<RewoundWorld>().Prepare();
 
 		/// <summary>
 		/// Places stand-ins for a query within <paramref name="radius"/> of <paramref name="center"/> (the whole of its shape,
@@ -107,171 +135,35 @@ namespace FishMMO.Shared
 		/// <param name="radius">How far from there the query can touch anything.</param>
 		/// <param name="rewindRadius">The radius the rewind this replaces was given: it decides who is rewound at all.</param>
 		public static bool TryPlace(Scene liveScene, RewindTarget target, ICharacter exclude, Vector3 center, float radius, float rewindRadius)
-			=> TryPlace(liveScene, target, exclude, center, radius, rewindRadius, default, 0f);
-
-		/// <summary>The stand-ins of a query round a centre, or (with <paramref name="rayLength"/> above zero) along a ray from it.</summary>
-		private static bool TryPlace(Scene liveScene, RewindTarget target, ICharacter exclude, Vector3 center, float radius, float rewindRadius,
-			Vector3 rayDirection, float rayLength)
-		{
-			placed.Clear();
-			queryGrid = null;
-			casterBody = null;
-			if (viewOpen)
-			{
-				// As a rewind inside a rewind: the outer one is the world everything in it sees.
-				target = viewTarget;
-				exclude = viewExclude;
-				rewindRadius = float.PositiveInfinity;
-			}
-			if (!Enabled || LagCompensationRegistry.ScopeOpen || !EnsureScene())
-			{
-				Declined++;
-				return false;
-			}
-			LagCompensationRegistry.RecordedGrid grid = viewOpen && liveScene != viewScene ? null : LagCompensationRegistry.GridOf(liveScene);
-			queryGrid = grid;
-			queryTarget = target;
-			queryExclude = exclude?.Transform;
-			queryCenter = center;
-			queryReach = rewindRadius + LagCompensationRegistry.RewindReach;
-			PlaceCaster(liveScene, radius, rayDirection, rayLength);
-			if (grid == null)
-			{
-				// Nothing recorded: the rewind would have moved nobody.
-				Queries++;
-				Placements += placed.Count;
-				return true;
-			}
-			grid.EnsureReaches();
-			bool alongRay = rayLength > 0f;
-			for (int i = 0; i < grid.Count; i++)
-			{
-				if (alongRay)
-				{
-					if (!grid.ReachTouchesRay(i, center, rayDirection, rayLength, Margin))
-					{
-						continue;
-					}
-				}
-				else if ((i = grid.NextTouched(i, center, radius + Margin)) >= grid.Count)
-				{
-					break;
-				}
-				CharacterPositionHistory history = grid.HistoryAt(i);
-				if (!Rewinds(history, grid.PositionAt(i), out CharacterPositionHistory.Snapshot snapshot))
-				{
-					continue;
-				}
-				CapsuleCollider capsule = history.SoleCapsule;
-				// A trigger is found by some queries and not by others: the rewind knows which.
-				if (!StandsIn(capsule))
-				{
-					placed.Clear();
-					casterBody = null;
-					Declined++;
-					return false;
-				}
-				if (capsule == null || !capsule.enabled || !capsule.gameObject.activeInHierarchy)
-				{
-					// Not there for a query, then or now.
-					continue;
-				}
-				Place(placed.Count, capsule, snapshot.Position, snapshot.Rotation);
-				placed.Add(history);
-			}
-			Queries++;
-			Placements += placed.Count;
-			return true;
-		}
-
-		/// <summary>Whether a stand-in can speak for a character whose body is <paramref name="soleCapsule"/> (<see cref="CharacterPositionHistory.SoleCapsule"/>).</summary>
-		internal static bool StandsIn(CapsuleCollider soleCapsule) =>
-			!ReferenceEquals(soleCapsule, null) && (soleCapsule == null || !soleCapsule.isTrigger);
-
-		/// <summary>
-		/// The caster's stand-in, at the pose it has now: its motor stepped earlier in this tick and its collider follows only at
-		/// the next sync. One that is not a single capsule, or not in this scene, is left to the live scene.
-		/// </summary>
-		private static void PlaceCaster(Scene liveScene, float radius, Vector3 rayDirection, float rayLength)
-		{
-			if (queryExclude == null || !TryGetHistory(queryExclude, out CharacterPositionHistory history))
-			{
-				return;
-			}
-			CapsuleCollider capsule = history.SoleCapsule;
-			if (capsule == null || capsule.isTrigger || queryExclude.gameObject.scene != liveScene)
-			{
-				return;
-			}
-			casterBody = history;
-			if (!capsule.enabled || !capsule.gameObject.activeInHierarchy)
-			{
-				return;
-			}
-			queryExclude.GetPositionAndRotation(out Vector3 position, out Quaternion rotation);
-			Vector3 nearest = queryCenter;
-			if (rayLength > 0f)
-			{
-				nearest += rayDirection * Mathf.Clamp(Vector3.Dot(position - queryCenter, rayDirection), 0f, rayLength);
-			}
-			float reach = radius + history.BodyReach() + Margin;
-			if ((position - nearest).sqrMagnitude <= reach * reach)
-			{
-				Place(placed.Count, capsule, position, rotation);
-				placed.Add(history);
-			}
-		}
-
-		/// <summary>The history on each caster's object once found: a component search per query, and it stays where it is.</summary>
-		private static readonly System.Collections.Generic.Dictionary<Transform, CharacterPositionHistory> casterHistories =
-			new System.Collections.Generic.Dictionary<Transform, CharacterPositionHistory>(FishMMO.Core.KeyComparers.For<Transform>());
-		private const int CasterHistoryLimit = 8192;
+			=> Of(liveScene).TryPlace(liveScene, target, exclude, center, radius, rewindRadius);
 
 		/// <summary>
 		/// Forgets a caster being destroyed: kept, the entry would hold the whole character in memory until the limit is reached.
+		/// Every copy is asked, since a character may have cast in more than one.
 		/// </summary>
-		internal static void Forget(Transform caster) => casterHistories.Remove(caster);
-
-		/// <summary>Casters remembered, for tests.</summary>
-		internal static int RememberedCasters => casterHistories.Count;
-
-		internal static bool TryGetHistory(Transform caster, out CharacterPositionHistory history)
+		internal static void Forget(Transform caster)
 		{
-			if (casterHistories.TryGetValue(caster, out history) && history != null)
+			lock (worlds)
 			{
-				return true;
+				for (int i = 0; i < worlds.Count; i++)
+				{
+					worlds[i].Forget(caster);
+				}
 			}
-			if (!caster.TryGetComponent(out history))
-			{
-				return false;
-			}
-			// Cleared whole when it grows large, which also drops the casters that are gone.
-			if (casterHistories.Count >= CasterHistoryLimit)
-			{
-				casterHistories.Clear();
-			}
-			casterHistories[caster] = history;
-			return true;
 		}
 
-		private static RaycastHit[] rayBuffer = new RaycastHit[32];
+		/// <summary>Casters remembered, for tests.</summary>
+		internal static int RememberedCasters => (int)Total(0, world => world.RememberedCasters);
+
+		internal static bool TryGetHistory(Transform caster, out CharacterPositionHistory history) =>
+			OwnOf(caster.gameObject.scene).TryGetHistory(caster, out history);
 
 		/// <summary>
 		/// Places stand-ins for rays from <paramref name="origin"/> along <paramref name="direction"/> against the whole scene at
 		/// <paramref name="target"/>; <see cref="Raycast"/> then asks any part of that line. False when the caller must rewind.
 		/// </summary>
 		public static bool TryPlaceAlongRay(Scene liveScene, RewindTarget target, ICharacter exclude, Vector3 origin, Vector3 direction, float distance)
-		{
-			Vector3 heading = direction.normalized;
-			if (heading == Vector3.zero || !(distance > 0f))
-			{
-				placed.Clear();
-				queryGrid = null;
-				casterBody = null;
-				return false;
-			}
-			return TryPlace(liveScene, target, exclude, origin, 0f, float.PositiveInfinity, heading, distance);
-		}
+			=> Of(liveScene).TryPlaceAlongRay(liveScene, target, exclude, origin, direction, distance);
 
 		/// <summary>
 		/// The first thing a ray meets in the world <see cref="TryPlaceAlongRay"/> placed: the live scene without whoever was
@@ -279,72 +171,29 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <param name="collider">What was met: a character's own collider when its stand-in was.</param>
 		public static bool Raycast(PhysicsScene live, Vector3 origin, Vector3 direction, float distance, int mask, out Collider collider, out Vector3 point, out float along)
-		{
-			collider = null;
-			point = default;
-			along = float.PositiveInfinity;
-			int count = CastAll(live, origin, direction, distance, mask, QueryTriggerInteraction.UseGlobal);
-			for (int i = 0; i < count; i++)
-			{
-				if (rayBuffer[i].distance < along && !IsRewoundAway(rayBuffer[i].collider))
-				{
-					collider = rayBuffer[i].collider;
-					point = rayBuffer[i].point;
-					along = rayBuffer[i].distance;
-				}
-			}
-			count = placed.Count > 0 ? CastAll(physicsScene, origin, direction, distance, mask, QueryTriggerInteraction.UseGlobal) : 0;
-			for (int i = 0; i < count; i++)
-			{
-				Collider body = rayBuffer[i].distance < along ? BodyOf(rayBuffer[i].collider, out _) : null;
-				if (body != null)
-				{
-					collider = body;
-					point = rayBuffer[i].point;
-					along = rayBuffer[i].distance;
-				}
-			}
-			return !ReferenceEquals(collider, null);
-		}
-
-		private static int CastAll(PhysicsScene physics, Vector3 origin, Vector3 direction, float distance, int mask, QueryTriggerInteraction triggers)
-		{
-			int count;
-			do
-			{
-				count = physics.Raycast(origin, direction, rayBuffer, distance, mask, triggers);
-			}
-			while (TargetOrdering.TryGrowQueryBuffer(ref rayBuffer, count));
-			return count;
-		}
-
-		private static bool viewOpen;
-		private static Scene viewScene;
-		private static RewindTarget viewTarget;
-		private static ICharacter viewExclude;
-		private static LagCompensationRegistry.RecordedGrid viewGrid;
+			=> (LagCompensationRegistry.Here.Asked ?? (nowhere ??= new RewoundWorld())).Raycast(live, origin, direction, distance, mask, out collider, out point, out along);
 
 		/// <summary>True while a view of the past is open: a rewind asked for inside it is refused, as inside another rewind.</summary>
-		internal static bool ViewOpen => viewOpen;
+		internal static bool ViewOpen => LagCompensationRegistry.Here.View != null;
 
 		/// <summary>Holds a view of the past open for the duration of a <see langword="using"/> block.</summary>
 		public readonly struct View : System.IDisposable
 		{
-			private readonly bool open;
+			private readonly RewoundWorld world;
 			private readonly LagCompensationRegistry.RewindScope rewind;
 
-			internal View(bool open, LagCompensationRegistry.RewindScope rewind)
+			internal View(RewoundWorld world, LagCompensationRegistry.RewindScope rewind)
 			{
-				this.open = open;
+				this.world = world;
 				this.rewind = rewind;
 			}
 
 			/// <summary>Puts back everyone posed in the past.</summary>
 			public void Dispose()
 			{
-				if (open)
+				if (world != null)
 				{
-					CloseView();
+					Close(world);
 				}
 				rewind.Dispose();
 			}
@@ -362,70 +211,46 @@ namespace FishMMO.Shared
 		/// <param name="context">What the selection is made from, posed at once; null when it reads no transform of its own.</param>
 		public static View OpenView(Scene scene, RewindTarget target, ICharacter exclude, GameObject context)
 		{
-			if (viewOpen)
+			LagCompensationRegistry.OnThread here = LagCompensationRegistry.Here;
+			if (here.View != null)
 			{
-				PoseInView(context);
+				here.View.PoseInView(context);
 				return default;
 			}
 			if (LagCompensationRegistry.ScopeOpen)
 			{
 				return default;
 			}
-			LagCompensationRegistry.RecordedGrid grid = LagCompensationRegistry.GridOf(scene);
-			if (grid != null)
+			RewoundWorld world = OwnOf(scene);
+			here.Asked = world;
+			if (!world.TryOpenView(scene, target, exclude))
 			{
-				grid.EnsureReaches();
+				return new View(null, LagCompensationRegistry.Rewind(scene, target, exclude));
 			}
-			if (!Enabled || !EnsureScene() || (grid != null && !grid.EveryBodyStandsIn))
-			{
-				Declined++;
-				return new View(false, LagCompensationRegistry.Rewind(scene, target, exclude));
-			}
-			viewOpen = true;
-			viewScene = scene;
-			viewTarget = target;
-			viewExclude = exclude;
-			viewGrid = grid;
+			here.View = world;
 			try
 			{
-				PoseInView(context);
+				world.PoseInView(context);
 			}
 			catch
 			{
-				CloseView();
+				Close(world);
 				throw;
 			}
-			return new View(true, default);
+			return new View(world, default);
 		}
 
-		private static void CloseView()
+		private static void Close(RewoundWorld world)
 		{
-			viewOpen = false;
-			viewScene = default;
-			viewExclude = null;
-			viewGrid = null;
-			Unpose();
+			LagCompensationRegistry.Here.View = null;
+			world.CloseView();
 		}
 
 		/// <summary>
 		/// In an open view, puts the character <paramref name="target"/> belongs to where it was, so that whoever reads its
 		/// transform (a condition, a ranking) reads the world the query did. Nothing otherwise, and nothing for the caster.
 		/// </summary>
-		public static void PoseInView(GameObject target)
-		{
-			if (!viewOpen || viewGrid == null || target == null)
-			{
-				return;
-			}
-			CharacterPositionHistory history = target.GetComponentInParent<CharacterPositionHistory>(true);
-			if (history != null && viewGrid.IndexOf(history) >= 0)
-			{
-				PoseAt(history, viewTarget, viewExclude?.Transform);
-			}
-		}
-
-		private static Collider[] overlapBuffer = new Collider[32];
-		private static Collider[] liveBuffer = new Collider[256];
+		public static void PoseInView(GameObject target) => LagCompensationRegistry.Here.View?.PoseInView(target);
 
 		/// <summary>
 		/// <c>PhysicsScene.OverlapSphere</c>, in the open view's past when there is one; the live scene otherwise. As there, a
@@ -435,51 +260,10 @@ namespace FishMMO.Shared
 		/// <param name="scene">The scene <paramref name="physics"/> belongs to.</param>
 		public static int OverlapSphere(Scene scene, PhysicsScene physics, Vector3 center, float radius, Collider[] results, int mask, QueryTriggerInteraction triggers)
 		{
-			if (!viewOpen || !TryPlace(scene, viewTarget, viewExclude, center, radius, float.PositiveInfinity))
-			{
-				return physics.OverlapSphere(center, radius, results, mask, triggers);
-			}
-			/* Into a buffer with no limit of its own. The callers' stops growing at MaximumQueryBufferSize, and what
-			 * the live scene fills it with there includes everybody who is about to be taken out again. */
-			int live;
-			while ((live = physics.OverlapSphere(center, radius, liveBuffer, mask, triggers)) >= liveBuffer.Length)
-			{
-				liveBuffer = new Collider[liveBuffer.Length * 2];
-			}
-			int staying = 0;
-			for (int i = 0; i < live; i++)
-			{
-				if (!IsRewoundAway(liveBuffer[i]))
-				{
-					liveBuffer[staying++] = liveBuffer[i];
-				}
-			}
-			if (overlapBuffer.Length < standIns.Count)
-			{
-				// One collider each: never full.
-				overlapBuffer = new Collider[standIns.Count * 2];
-			}
-			int kept = 0;
-			int count = placed.Count > 0 ? physicsScene.OverlapSphere(center, radius, overlapBuffer, mask, triggers) : 0;
-			for (int i = 0; i < count; i++)
-			{
-				Collider body = BodyOf(overlapBuffer[i], out CharacterPositionHistory history);
-				if (body == null)
-				{
-					continue;
-				}
-				if (kept == results.Length)
-				{
-					return kept;
-				}
-				Pose(history);
-				results[kept++] = body;
-			}
-			for (int i = 0; i < staying && kept < results.Length; i++)
-			{
-				results[kept++] = liveBuffer[i];
-			}
-			return kept;
+			RewoundWorld view = LagCompensationRegistry.Here.View;
+			return view != null
+				? view.OverlapSphere(scene, physics, center, radius, results, mask, triggers)
+				: physics.OverlapSphere(center, radius, results, mask, triggers);
 		}
 
 		/// <summary>
@@ -489,96 +273,34 @@ namespace FishMMO.Shared
 		/// <param name="scene">The scene <paramref name="physics"/> belongs to.</param>
 		public static int Raycast(Scene scene, PhysicsScene physics, Vector3 origin, Vector3 direction, SceneRayHit[] results, float distance, int mask, QueryTriggerInteraction triggers)
 		{
-			bool past = viewOpen && TryPlaceAlongRay(scene, viewTarget, viewExclude, origin, direction, distance);
-			int kept = 0;
-			int count = CastAll(physics, origin, direction, distance, mask, triggers);
+			LagCompensationRegistry.OnThread here = LagCompensationRegistry.Here;
+			if (here.View != null)
+			{
+				return here.View.Raycast(scene, physics, origin, direction, results, distance, mask, triggers);
+			}
+			int count = Mathf.Min(RewoundWorld.CastAll(ref here.Rays, physics, origin, direction, distance, mask, triggers), results.Length);
 			for (int i = 0; i < count; i++)
 			{
-				Collider collider = rayBuffer[i].collider;
-				if (past && IsRewoundAway(collider))
-				{
-					continue;
-				}
-				if (kept == results.Length)
-				{
-					return kept;
-				}
-				results[kept++] = new SceneRayHit(collider, in rayBuffer[i]);
+				results[i] = new SceneRayHit(here.Rays[i].collider, in here.Rays[i]);
 			}
-			if (!past || placed.Count == 0)
-			{
-				return kept;
-			}
-			count = CastAll(physicsScene, origin, direction, distance, mask, triggers);
-			for (int i = 0; i < count; i++)
-			{
-				Collider body = BodyOf(rayBuffer[i].collider, out CharacterPositionHistory history);
-				if (body == null)
-				{
-					continue;
-				}
-				if (kept == results.Length)
-				{
-					return kept;
-				}
-				Pose(history);
-				results[kept++] = new SceneRayHit(body, in rayBuffer[i]);
-			}
-			return kept;
+			return count;
 		}
 
 		/// <summary>Whether anything on <paramref name="mask"/> stands on a ray, in the open view's past when there is one.</summary>
 		/// <param name="scene">The scene <paramref name="physics"/> belongs to.</param>
 		public static bool IsBlocked(Scene scene, PhysicsScene physics, Vector3 origin, Vector3 direction, float distance, int mask, QueryTriggerInteraction triggers)
 		{
-			if (!viewOpen || !TryPlaceAlongRay(scene, viewTarget, viewExclude, origin, direction, distance))
-			{
-				return physics.Raycast(origin, direction, out _, distance, mask, triggers);
-			}
-			int count = CastAll(physics, origin, direction, distance, mask, triggers);
-			for (int i = 0; i < count; i++)
-			{
-				if (!IsRewoundAway(rayBuffer[i].collider))
-				{
-					return true;
-				}
-			}
-			count = placed.Count > 0 ? CastAll(physicsScene, origin, direction, distance, mask, triggers) : 0;
-			for (int i = 0; i < count; i++)
-			{
-				if (BodyOf(rayBuffer[i].collider, out _) != null)
-				{
-					return true;
-				}
-			}
-			return false;
+			RewoundWorld view = LagCompensationRegistry.Here.View;
+			return view != null
+				? view.IsBlocked(scene, physics, origin, direction, distance, mask, triggers)
+				: physics.Raycast(origin, direction, out _, distance, mask, triggers);
 		}
 
 		/// <summary>The bounds of something the view's last query returned: its stand-in's, for a character that has one.</summary>
 		public static Bounds BoundsOf(Collider body)
 		{
-			for (int i = 0; viewOpen && i < placed.Count; i++)
-			{
-				if (ReferenceEquals(placed[i].SoleCapsule, body))
-				{
-					return standIns[i].Capsule.bounds;
-				}
-			}
-			return body.bounds;
-		}
-
-		/// <summary>Whether the rewind would have moved <paramref name="history"/> for this query, and to where.</summary>
-		private static bool Rewinds(CharacterPositionHistory history, Vector3 recorded, out CharacterPositionHistory.Snapshot snapshot)
-		{
-			snapshot = default;
-			float recordedReach = queryReach + LagCompensationRegistry.RecordedSlack;
-			if ((recorded - queryCenter).sqrMagnitude > recordedReach * recordedReach || history == null)
-			{
-				return false;
-			}
-			Transform body = history.Body;
-			return !ReferenceEquals(body, queryExclude) && (body.position - queryCenter).sqrMagnitude <= queryReach * queryReach &&
-				history.TryResolve(queryTarget, out snapshot);
+			RewoundWorld view = LagCompensationRegistry.Here.View;
+			return view != null ? view.BoundsOf(body) : body.bounds;
 		}
 
 		/// <summary>
@@ -587,36 +309,15 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static bool IsRewoundAway(Collider live)
 		{
-			if ((queryGrid == null && casterBody is null) || live == null)
-			{
-				return false;
-			}
-			CharacterPositionHistory history = live.GetComponentInParent<CharacterPositionHistory>();
-			if (history == null)
-			{
-				return false;
-			}
-			if (ReferenceEquals(history, casterBody))
-			{
-				return true;
-			}
-			int index = queryGrid == null ? -1 : queryGrid.IndexOf(history);
-			return index >= 0 && Rewinds(history, queryGrid.PositionAt(index), out _);
+			RewoundWorld asked = LagCompensationRegistry.Here.Asked;
+			return asked != null && asked.IsRewoundAway(live);
 		}
 
 		/// <summary>The character's own collider for a stand-in a query of <see cref="Physics"/> answered with; null for one left from an earlier query.</summary>
 		public static Collider BodyOf(Collider standIn, out CharacterPositionHistory history)
 		{
-			for (int i = 0; i < placed.Count; i++)
-			{
-				if (ReferenceEquals(standIns[i].Capsule, standIn))
-				{
-					history = placed[i];
-					return history.SoleCapsule;
-				}
-			}
 			history = null;
-			return null;
+			return LagCompensationRegistry.Here.Asked?.BodyOf(standIn, out history);
 		}
 
 		/// <summary>
@@ -624,69 +325,14 @@ namespace FishMMO.Shared
 		/// bones, its order among the hits). Its collider does not follow: nothing is synced. <see cref="Unpose"/> puts it back. The
 		/// caster stays as it is.
 		/// </summary>
-		public static void Pose(CharacterPositionHistory history) => PoseAt(history, queryTarget, queryExclude);
-
-		private static void PoseAt(CharacterPositionHistory history, RewindTarget target, Transform exclude)
-		{
-			if (history.transform != exclude && history.Rewind(target))
-			{
-				posed.Add(history);
-			}
-		}
+		public static void Pose(CharacterPositionHistory history) => LagCompensationRegistry.Here.Asked?.Pose(history);
 
 		/// <summary>Puts back everyone <see cref="Pose"/> moved; in an open view, left to its end.</summary>
-		public static void Unpose()
-		{
-			if (viewOpen)
-			{
-				return;
-			}
-			for (int i = 0; i < posed.Count; i++)
-			{
-				// Each on its own: one that cannot be put back must not leave the rest in the past.
-				try
-				{
-					if (posed[i] != null)
-					{
-						posed[i].Restore();
-					}
-				}
-				catch (System.Exception ex)
-				{
-					FishMMO.Logging.Log.Error("RewoundBodies", $"Failed to restore a posed character; it may be left displaced. {ex}");
-				}
-			}
-			posed.Clear();
-		}
+		public static void Unpose() => LagCompensationRegistry.Here.Asked?.Unpose();
 
-		private static void Place(int index, CapsuleCollider source, Vector3 position, Quaternion rotation)
-		{
-			Vector3 scale = ScaleOf(source.transform);
-			CapsuleInWorld(source, scale, out Vector3 center, out float radius, out float height);
-			if (index == standIns.Count)
-			{
-				standIns.Add(Make());
-			}
-			StandIn standIn = standIns[index];
-			int layer = source.gameObject.layer;
-			int direction = source.direction;
-			if (standIn.Layer != layer || standIn.Radius != radius || standIn.Height != height || standIn.Center != center || standIn.Direction != direction)
-			{
-				standIn.Object.layer = layer;
-				standIn.Capsule.direction = direction;
-				standIn.Capsule.radius = radius;
-				standIn.Capsule.height = height;
-				standIn.Capsule.center = center;
-				standIn.Layer = layer;
-				standIn.Radius = radius;
-				standIn.Height = height;
-				standIn.Center = center;
-				standIn.Direction = direction;
-				standIns[index] = standIn;
-			}
-			standIn.Body.position = position;
-			standIn.Body.rotation = rotation;
-		}
+		/// <summary>Whether a stand-in can speak for a character whose body is <paramref name="soleCapsule"/> (<see cref="CharacterPositionHistory.SoleCapsule"/>).</summary>
+		internal static bool StandsIn(CapsuleCollider soleCapsule) =>
+			!ReferenceEquals(soleCapsule, null) && (soleCapsule == null || !soleCapsule.isTrigger);
 
 		/// <summary>A body's scale in the world, the same whichever way it faces.</summary>
 		/// <remarks>
@@ -711,52 +357,98 @@ namespace FishMMO.Shared
 			height = capsule.height * along;
 		}
 
-		private static StandIn Make()
+		/// <summary>Adds a copy's side to the counts.</summary>
+		internal static void Join(RewoundWorld world)
 		{
-			// No DontSave: that would keep it after play mode, without the physics scene its collider is in, and the editor
-			// crashes on closing.
-			var go = new GameObject("StandIn");
-			SceneManager.MoveGameObjectToScene(go, scene);
-			var body = go.AddComponent<Rigidbody>();
-			body.isKinematic = true;
-			body.useGravity = false;
-			body.interpolation = RigidbodyInterpolation.None;
-			return new StandIn { Object = go, Body = body, Capsule = go.AddComponent<CapsuleCollider>(), Layer = -1 };
+			lock (worlds)
+			{
+				worlds.Add(world);
+			}
 		}
 
-		/// <summary>The stand-ins' scene, made on first use (and again if it was unloaded). Only a running game makes one.</summary>
-		private static bool EnsureScene()
+		/// <summary>Takes a copy's side out, keeping what it counted and the room it leaves.</summary>
+		internal static void Leave(RewoundWorld world, StandInRoom room)
 		{
-			if (scene.IsValid() && scene.isLoaded)
+			lock (worlds)
 			{
-				return true;
+				if (!worlds.Remove(world))
+				{
+					return;
+				}
+				goneQueries += world.Queries;
+				gonePlacements += world.Placements;
+				goneDeclined += world.Declined;
 			}
-			standIns.Clear();
-			if (sceneGiven || !Application.isPlaying)
+			if (room != null && !room.Given && room.IsLoaded)
 			{
-				return false;
+				spareRooms.Push(room);
 			}
-			scene = SceneManager.CreateScene(SceneName, new CreateSceneParameters(LocalPhysicsMode.Physics3D));
-			physicsScene = scene.GetPhysicsScene();
-			return scene.IsValid();
+		}
+
+		/// <summary>A scene for a copy's stand-ins: one a copy left behind, or a new one. Only a running game makes one; null elsewhere.</summary>
+		internal static StandInRoom TakeRoom()
+		{
+			if (given.Count > 0)
+			{
+				StandInRoom next = given[0];
+				if (given.Count > 1)
+				{
+					given.RemoveAt(0);
+				}
+				return next.IsLoaded ? next : null;
+			}
+			if (!Application.isPlaying)
+			{
+				return null;
+			}
+			while (spareRooms.Count > 0)
+			{
+				StandInRoom spare = spareRooms.Pop();
+				if (spare.IsLoaded)
+				{
+					return spare;
+				}
+			}
+			// A name of its own each: the engine refuses one in use.
+			Scene made = SceneManager.CreateScene(SceneName + roomsMade++, new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+			return made.IsValid() ? new StandInRoom(made, false) : null;
 		}
 
 		/// <summary>Tests: the scene to place stand-ins in (edit mode cannot make one this way); default to forget it.</summary>
-		internal static void UseScene(Scene given)
+		internal static void UseScene(Scene given) => UseScenes(given);
+
+		/// <summary>Tests: a scene for each copy's stand-ins, in the order the copies first ask; the last serves every copy after it.</summary>
+		internal static void UseScenes(params Scene[] scenes)
 		{
-			standIns.Clear();
-			placed.Clear();
-			posed.Clear();
-			queryGrid = null;
-			queryExclude = null;
-			casterBody = null;
-			viewOpen = false;
-			viewScene = default;
-			viewExclude = null;
-			viewGrid = null;
-			scene = given;
-			sceneGiven = given.IsValid();
-			physicsScene = sceneGiven ? given.GetPhysicsScene() : default;
+			lock (worlds)
+			{
+				for (int i = 0; i < worlds.Count; i++)
+				{
+					Unload(worlds[i].Reset());
+				}
+			}
+			while (spareRooms.Count > 0)
+			{
+				Unload(spareRooms.Pop());
+			}
+			LagCompensationRegistry.Here.ForgetViews();
+			given.Clear();
+			for (int i = 0; i < scenes.Length; i++)
+			{
+				if (scenes[i].IsValid())
+				{
+					given.Add(new StandInRoom(scenes[i], true));
+				}
+			}
+			scene = given.Count > 0 ? given[0].Scene : default;
+		}
+
+		private static void Unload(StandInRoom room)
+		{
+			if (room != null && !room.Given && Application.isPlaying && room.IsLoaded)
+			{
+				SceneManager.UnloadSceneAsync(room.Scene);
+			}
 		}
 
 		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

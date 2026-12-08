@@ -52,8 +52,10 @@ namespace FishMMO.Shared
 	{
 		/// <summary>The objects posed every tick.</summary>
 		private static readonly List<ITickPosed> all = new List<ITickPosed>();
+		/// <summary>The same objects, to ask whether one is among them: a loading scene registers hundreds of doors in one frame.</summary>
+		private static readonly HashSet<ITickPosed> posing = new HashSet<ITickPosed>();
 		/// <summary>The objects a server has left out because they rest.</summary>
-		private static readonly List<ITickPosed> resting = new List<ITickPosed>();
+		private static readonly HashSet<ITickPosed> resting = new HashSet<ITickPosed>();
 
 		/// <summary>How many objects are posed every tick (tests).</summary>
 		internal static int PosedCount => all.Count;
@@ -65,7 +67,7 @@ namespace FishMMO.Shared
 		/// <summary>Registers an object (OnEnable), or has one at rest posed again (its state changed).</summary>
 		public static void Add(ITickPosed posed)
 		{
-			if (posed != null && !all.Contains(posed))
+			if (posed != null && posing.Add(posed))
 			{
 				resting.Remove(posed);
 				all.Add(posed);
@@ -76,7 +78,11 @@ namespace FishMMO.Shared
 		/// <summary>Unregisters an object (OnDisable).</summary>
 		public static void Remove(ITickPosed posed)
 		{
-			if (!all.Remove(posed))
+			if (posing.Remove(posed))
+			{
+				all.Remove(posed);
+			}
+			else
 			{
 				resting.Remove(posed);
 			}
@@ -170,6 +176,7 @@ namespace FishMMO.Shared
 			{
 				// This process was a server and is now a client.
 				all.AddRange(resting);
+				posing.UnionWith(resting);
 				resting.Clear();
 			}
 			bool changed = false;
@@ -179,12 +186,14 @@ namespace FishMMO.Shared
 				if (posed == null || (posed is Object unityObject && unityObject == null))
 				{
 					all.RemoveAt(i);
+					posing.Remove(posed);
 					continue;
 				}
 				changed |= posed.PoseForTick(tick, tickDelta);
 				if (forwardOnly && posed is IRestingTickPosed rests && rests.IsRestingFrom(tick, tickDelta))
 				{
 					all.RemoveAt(i);
+					posing.Remove(posed);
 					resting.Add(posed);
 				}
 			}

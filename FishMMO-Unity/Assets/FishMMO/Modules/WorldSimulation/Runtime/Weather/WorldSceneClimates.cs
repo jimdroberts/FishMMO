@@ -341,10 +341,33 @@ namespace FishMMO.Shared
 			SolarSystemProfile system = SolarSystemProfile.Active;
 			if (state.PlacementClimate == null || !state.PlacementClimate.Matches(system, entry))
 			{
-				state.PlacementClimate = ScenePlacementClimate.For(system, entry);
+				state.PlacementClimate = PlacementOf(system, entry);
 			}
 			return state.PlacementClimate;
 		}
+
+		/// <summary>The placement climate last built for each scene entry, in play: the copies of a scene all read one.</summary>
+		private static readonly System.Collections.Generic.Dictionary<WorldAtlasScene, ScenePlacementClimate> placements =
+			new System.Collections.Generic.Dictionary<WorldAtlasScene, ScenePlacementClimate>(FishMMO.Core.KeyComparers.For<WorldAtlasScene>());
+
+		private static ScenePlacementClimate PlacementOf(SolarSystemProfile system, WorldAtlasScene entry)
+		{
+			if (!Application.isPlaying)
+			{
+				return ScenePlacementClimate.For(system, entry);
+			}
+			lock (placements)
+			{
+				if (!placements.TryGetValue(entry, out ScenePlacementClimate placement) || !placement.Matches(system, entry))
+				{
+					placements[entry] = placement = ScenePlacementClimate.For(system, entry);
+				}
+				return placement;
+			}
+		}
+
+		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+		private static void ForgetPlacements() => placements.Clear();
 
 		/// <summary>
 		/// The climate at a normalised height and a position across the biome map given as

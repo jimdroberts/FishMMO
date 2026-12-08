@@ -45,6 +45,13 @@ namespace FishMMO.Shared
 	/// <b>Each collider in its own scene.</b> Colliders are created in the prop's scene, so a server running each
 	/// world scene in its own physics scene finds them in the right one.
 	/// </para>
+	/// <para>
+	/// <b>Copies share what is the same.</b> The props of two loaded copies of one scene stand in the same places, so the
+	/// copies share one <see cref="Layout"/> (which props are in which chunk) and one cooked mesh per chunk
+	/// (<see cref="Baked"/>), kept while any copy uses it. Each copy's own colliders point at them. Sorting a large scene's
+	/// props again for every copy took a third of the frame the copy loaded in, and a character appearing in a copy waited
+	/// for collision that another copy had already cooked.
+	/// </para>
 	/// </remarks>
 	public static class PropColliderStreamer
 	{
@@ -89,14 +96,35 @@ namespace FishMMO.Shared
 		private static readonly ProfilerMarker BudgetMarker = new ProfilerMarker("PropColliderStreamer.Budget");
 		private static readonly ProfilerMarker StartMarker = new ProfilerMarker("PropColliderStreamer.StartChunk");
 
-		private sealed class Source
+		/// <summary>Props of one set standing next to each other in its list and in one chunk: <see cref="Count"/> from <see cref="First"/>.</summary>
+		private readonly struct Run
 		{
-			public ScenePropColliders Owner;
-			public Scene Scene;
-			public SceneHandle SceneHandle;
-			public Transform Root;
-			/// <summary>Per chunk, its collidable props: (set, instance).</summary>
-			public readonly Dictionary<long, List<(int set, int index)>> Cells = new Dictionary<long, List<(int, int)>>();
+			public readonly int Set;
+			public readonly int First;
+			public readonly int Count;
+
+			public Run(int set, int first, int count)
+			{
+				Set = set;
+				First = first;
+				Count = count;
+			}
+		}
+
+		/// <summary>
+		/// What every loaded copy of a scene shares: which of its props stand in which chunk, the collision meshes they are made
+		/// of, and the chunks cooked from them. Known by the sets themselves, which the copies of a scene have in common.
+		/// </summary>
+		private sealed class Layout
+		{
+			/// <summary>The sets, by their place in <see cref="ScenePropColliders.Sets"/>; a missing one is null.</summary>
+			public ScenePropCollisionSet[] Sets;
+			/// <summary>Loaded copies using this.</summary>
+			public int Uses;
+			/// <summary>Per chunk, its collidable props in set order, each set's in its own order.</summary>
+			public readonly Dictionary<long, List<Run>> Cells = new Dictionary<long, List<Run>>(FishMMO.Core.KeyComparers.Long);
+			/// <summary>The chunks of <see cref="Cells"/>.</summary>
+			public HashSet<long> PropCells;
 			/// <summary>The distinct collision meshes, read once for the merge jobs.</summary>
 			public readonly List<Mesh> Meshes = new List<Mesh>();
 			/// <summary>Per entry of <see cref="Meshes"/>, how many triangles the merge copies from it.</summary>
@@ -106,23 +134,45 @@ namespace FishMMO.Shared
 			/// <summary>Per set and prototype, its mesh's index in <see cref="Meshes"/> (-1 for none) and its layer.</summary>
 			public int[][] MeshOf;
 			public int[][] LayerOf;
+			/// <summary>The chunks some copy has, cooked or on their way.</summary>
+			public readonly Dictionary<long, Baked> Baked = new Dictionary<long, Baked>(FishMMO.Core.KeyComparers.Long);
+		}
+
+		private sealed class Source
+		{
+			public ScenePropColliders Owner;
+			public Scene Scene;
+			public SceneHandle SceneHandle;
+			public Transform Root;
+			public Layout Layout;
 			/// <summary>Which chunks the foci want.</summary>
 			public PropChunkLedger Ledger;
 			/// <summary>Every wanted chunk, building or built.</summary>
-			public readonly Dictionary<long, Chunk> Chunks = new Dictionary<long, Chunk>();
+			public readonly Dictionary<long, Chunk> Chunks = new Dictionary<long, Chunk>(FishMMO.Core.KeyComparers.Long);
 			/// <summary>Wanted chunks not started yet, with the distance that orders them (nearest first).</summary>
-			public readonly Dictionary<long, float> Pending = new Dictionary<long, float>();
+			public readonly Dictionary<long, float> Pending = new Dictionary<long, float>(FishMMO.Core.KeyComparers.Long);
 			/// <summary>Started chunks that are not live yet: the only ones the per-frame advance looks at.</summary>
 			public readonly List<Chunk> Building = new List<Chunk>();
 			/// <summary>Idle colliders, mesh cleared.</summary>
 			public readonly Stack<MeshCollider> Idle = new Stack<MeshCollider>();
 		}
 
+		/// <summary>One copy's chunk: the shared collision, and this copy's colliders of it.</summary>
 		private sealed class Chunk
+		{
+			public Baked Baked;
+			public bool Live;
+			/// <summary>Per build of <see cref="Baked"/>, this copy's collider; null until the build is cooked.</summary>
+			public readonly List<MeshCollider> Colliders = new List<MeshCollider>();
+		}
+
+		/// <summary>A chunk's collision, one build per collision layer, shared by every copy that has the chunk.</summary>
+		private sealed class Baked
 		{
 			public long Cell;
 			public int Props;
-			public bool Live;
+			/// <summary>Copies that have this chunk; the last one to let go takes it down.</summary>
+			public int Uses;
 			public readonly List<Build> Builds = new List<Build>();
 		}
 
@@ -141,7 +191,8 @@ namespace FishMMO.Shared
 			public Mesh Mesh;
 			public JobHandle Bake;
 			public bool Baking;
-			public MeshCollider Collider;
+			/// <summary>Cooked: a collider can take <see cref="Mesh"/>.</summary>
+			public bool Cooked;
 		}
 
 		/// <summary>A point collision is kept round: a character's transform, or the client's camera.</summary>
@@ -161,6 +212,7 @@ namespace FishMMO.Shared
 		}
 
 		private static readonly List<Source> sources = new List<Source>();
+		private static readonly List<Layout> layouts = new List<Layout>();
 		private static readonly List<Focus> foci = new List<Focus>();
 		private static readonly Dictionary<Transform, Focus> fociByTransform = new Dictionary<Transform, Focus>();
 		private static Focus cameraFocus;
@@ -171,6 +223,7 @@ namespace FishMMO.Shared
 
 		// Pools: a chunk's merge inputs, its bookkeeping and its per-layer grouping are reused, not reallocated per chunk.
 		private static readonly Stack<Chunk> chunkPool = new Stack<Chunk>();
+		private static readonly Stack<Baked> bakedPool = new Stack<Baked>();
 		private static readonly Stack<Build> buildPool = new Stack<Build>();
 		private static readonly Stack<List<(int mesh, Matrix4x4 matrix, int origin)>> pieceListPool = new Stack<List<(int, Matrix4x4, int)>>();
 		private static readonly Dictionary<int, List<(int mesh, Matrix4x4 matrix, int origin)>> byLayer = new Dictionary<int, List<(int, Matrix4x4, int)>>();
@@ -188,6 +241,23 @@ namespace FishMMO.Shared
 
 		/// <summary>Chunk colliders in physics, across every scene.</summary>
 		public static int ActiveChunks { get; private set; }
+
+		/// <summary>Different scenes' prop layouts held now (loaded copies of one scene share theirs), for tests.</summary>
+		public static int LayoutCount => layouts.Count;
+
+		/// <summary>Chunks with cooked or cooking meshes, each counted once however many copies use it, for tests.</summary>
+		public static int BakedCount
+		{
+			get
+			{
+				int count = 0;
+				for (int i = 0; i < layouts.Count; i++)
+				{
+					count += layouts[i].Baked.Count;
+				}
+				return count;
+			}
+		}
 
 		/// <summary>
 		/// Every focus being kept, with where it stands, its radius, scene and how many chunks it holds: for a test or a
@@ -221,10 +291,12 @@ namespace FishMMO.Shared
 		private static void ResetStatics()
 		{
 			sources.Clear();
+			layouts.Clear();
 			foci.Clear();
 			fociByTransform.Clear();
 			cameraFocus = null;
 			chunkPool.Clear();
+			bakedPool.Clear();
 			buildPool.Clear();
 			pieceListPool.Clear();
 			byLayer.Clear();
@@ -247,69 +319,9 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			var source = new Source { Owner = owner, Scene = owner.gameObject.scene };
+			var source = new Source { Owner = owner, Scene = owner.gameObject.scene, Layout = TakeLayout(owner.Sets) };
 			source.SceneHandle = source.Scene.handle;
-			var meshIndex = new Dictionary<Mesh, int>();
-			source.MeshOf = new int[owner.Sets.Count][];
-			source.LayerOf = new int[owner.Sets.Count][];
-			for (int s = 0; s < owner.Sets.Count; s++)
-			{
-				ScenePropCollisionSet set = owner.Sets[s];
-				if (set == null)
-				{
-					continue;
-				}
-				source.MeshOf[s] = new int[set.Prototypes.Length];
-				source.LayerOf[s] = new int[set.Prototypes.Length];
-				for (int p = 0; p < set.Prototypes.Length; p++)
-				{
-					Mesh mesh = set.Prototypes[p].Mesh;
-					int index = -1;
-					// The merge reads the meshes on worker threads: only readable ones can be read there.
-					if (mesh != null && mesh.isReadable && !meshIndex.TryGetValue(mesh, out index))
-					{
-						meshIndex[mesh] = index = source.Meshes.Count;
-						source.Meshes.Add(mesh);
-					}
-					else if (mesh != null && !mesh.isReadable)
-					{
-						Debug.LogWarning($"[Props] '{mesh.name}' is not readable, so {set.Source} prototype {p} has no collision.");
-					}
-					source.MeshOf[s][p] = index;
-					source.LayerOf[s][p] = set.Prototypes[p].Layer;
-				}
-				for (int i = 0; i < set.Instances.Length; i++)
-				{
-					int prototype = set.Instances[i].Prototype;
-					if (prototype < 0 || prototype >= set.Prototypes.Length || source.MeshOf[s][prototype] < 0)
-					{
-						continue;
-					}
-					long cell = CellOf(set.Instances[i].Position);
-					if (!source.Cells.TryGetValue(cell, out List<(int, int)> list))
-					{
-						source.Cells[cell] = list = new List<(int, int)>();
-					}
-					list.Add((s, i));
-				}
-			}
-			source.MeshTriangles = new int[source.Meshes.Count];
-			for (int m = 0; m < source.Meshes.Count; m++)
-			{
-				// Every sub-mesh, as the merge copies them all into its one.
-				long indices = 0;
-				for (int sub = 0; sub < source.Meshes[m].subMeshCount; sub++)
-				{
-					indices += source.Meshes[m].GetIndexCount(sub);
-				}
-				source.MeshTriangles[m] = (int)(indices / 3);
-			}
-			if (source.Meshes.Count > 0)
-			{
-				source.MeshData = Mesh.AcquireReadOnlyMeshData(source.Meshes);
-				source.HasMeshData = true;
-			}
-			source.Ledger = new PropChunkLedger(CellMetres, new HashSet<long>(source.Cells.Keys));
+			source.Ledger = new PropChunkLedger(CellMetres, source.Layout.PropCells);
 			var root = new GameObject(RootName) { hideFlags = HideFlags.DontSave };
 			SceneManager.MoveGameObjectToScene(root, source.Scene);
 			source.Root = root.transform;
@@ -367,6 +379,150 @@ namespace FishMMO.Shared
 			}
 		}
 
+		/// <summary>The layout of <paramref name="sets"/>: another loaded copy's when it has the same sets, else a new one.</summary>
+		private static Layout TakeLayout(List<ScenePropCollisionSet> sets)
+		{
+			for (int i = 0; i < layouts.Count; i++)
+			{
+				if (IsLayoutOf(layouts[i], sets))
+				{
+					layouts[i].Uses++;
+					return layouts[i];
+				}
+			}
+			Layout layout = MakeLayout(sets);
+			layout.Uses = 1;
+			layouts.Add(layout);
+			return layout;
+		}
+
+		private static bool IsLayoutOf(Layout layout, List<ScenePropCollisionSet> sets)
+		{
+			if (layout.Sets.Length != sets.Count)
+			{
+				return false;
+			}
+			for (int i = 0; i < sets.Count; i++)
+			{
+				if (!ReferenceEquals(layout.Sets[i], sets[i]))
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/// <summary>A copy let go of its layout; the last one frees it. Its chunks are gone by then, so no merge still reads it.</summary>
+		private static void ReturnLayout(Layout layout)
+		{
+			if (--layout.Uses > 0)
+			{
+				return;
+			}
+			if (layout.HasMeshData)
+			{
+				layout.MeshData.Dispose();
+				layout.HasMeshData = false;
+			}
+			layouts.Remove(layout);
+		}
+
+		/// <summary>Sorts the sets' props into chunks and reads their collision meshes.</summary>
+		private static Layout MakeLayout(List<ScenePropCollisionSet> sets)
+		{
+			var layout = new Layout { Sets = sets.ToArray(), MeshOf = new int[sets.Count][], LayerOf = new int[sets.Count][] };
+			var meshIndex = new Dictionary<Mesh, int>(FishMMO.Core.KeyComparers.For<Mesh>());
+			for (int s = 0; s < sets.Count; s++)
+			{
+				ScenePropCollisionSet set = sets[s];
+				if (set == null)
+				{
+					continue;
+				}
+				int[] meshOf = layout.MeshOf[s] = new int[set.Prototypes.Length];
+				layout.LayerOf[s] = new int[set.Prototypes.Length];
+				for (int p = 0; p < set.Prototypes.Length; p++)
+				{
+					Mesh mesh = set.Prototypes[p].Mesh;
+					int index = -1;
+					// The merge reads the meshes on worker threads: only readable ones can be read there.
+					if (mesh != null && mesh.isReadable && !meshIndex.TryGetValue(mesh, out index))
+					{
+						meshIndex[mesh] = index = layout.Meshes.Count;
+						layout.Meshes.Add(mesh);
+					}
+					else if (mesh != null && !mesh.isReadable)
+					{
+						Debug.LogWarning($"[Props] '{mesh.name}' is not readable, so {set.Source} prototype {p} has no collision.");
+					}
+					meshOf[p] = index;
+					layout.LayerOf[s][p] = set.Prototypes[p].Layer;
+				}
+				AddRuns(layout, s, set.Instances, meshOf);
+			}
+			layout.PropCells = new HashSet<long>(layout.Cells.Keys);
+			layout.MeshTriangles = new int[layout.Meshes.Count];
+			for (int m = 0; m < layout.Meshes.Count; m++)
+			{
+				// Every sub-mesh, as the merge copies them all into its one.
+				long indices = 0;
+				for (int sub = 0; sub < layout.Meshes[m].subMeshCount; sub++)
+				{
+					indices += layout.Meshes[m].GetIndexCount(sub);
+				}
+				layout.MeshTriangles[m] = (int)(indices / 3);
+			}
+			if (layout.Meshes.Count > 0)
+			{
+				layout.MeshData = Mesh.AcquireReadOnlyMeshData(layout.Meshes);
+				layout.HasMeshData = true;
+			}
+			return layout;
+		}
+
+		/// <summary>
+		/// Adds one set's props to their chunks. The bake writes them chunk by chunk, so a run ends only where the chunk changes
+		/// (or at a prop with no collision), and the chunk is looked up once per run instead of once per prop. Props in any other
+		/// order only make more runs: a chunk's props come out in the same order either way.
+		/// </summary>
+		private static void AddRuns(Layout layout, int set, ScenePropCollisionSet.Instance[] instances, int[] meshOf)
+		{
+			long cell = 0;
+			int first = 0, count = 0;
+			for (int i = 0; i < instances.Length; i++)
+			{
+				int prototype = instances[i].Prototype;
+				if (prototype < 0 || prototype >= meshOf.Length || meshOf[prototype] < 0)
+				{
+					continue;
+				}
+				long at = CellOf(instances[i].Position);
+				if (count > 0 && at == cell && first + count == i)
+				{
+					count++;
+					continue;
+				}
+				AddRun(layout, cell, new Run(set, first, count));
+				cell = at;
+				first = i;
+				count = 1;
+			}
+			AddRun(layout, cell, new Run(set, first, count));
+		}
+
+		private static void AddRun(Layout layout, long cell, Run run)
+		{
+			if (run.Count == 0)
+			{
+				return;
+			}
+			if (!layout.Cells.TryGetValue(cell, out List<Run> runs))
+			{
+				layout.Cells[cell] = runs = new List<Run>(1);
+			}
+			runs.Add(run);
+		}
+
 		/// <summary>A scene's prop collision left play: every job is finished, every chunk and pool of it destroyed.</summary>
 		public static void Remove(ScenePropColliders owner)
 		{
@@ -380,11 +536,7 @@ namespace FishMMO.Shared
 			{
 				Empty(source, cell);
 			}
-			if (source.HasMeshData)
-			{
-				source.MeshData.Dispose();
-				source.HasMeshData = false;
-			}
+			ReturnLayout(source.Layout);
 			if (source.Root != null)
 			{
 				Object.Destroy(source.Root.gameObject);
@@ -747,117 +899,167 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Starts merging a chunk's props, one job per collision layer present. Null when it has nothing to merge.</summary>
+		/// <summary>
+		/// Gives a copy a chunk: the collision another copy has already cooked or started, else its props' merge started now.
+		/// Null when it has nothing to merge.
+		/// </summary>
 		private static Chunk Start(Source source, long cell)
 		{
-			if (!source.HasMeshData || source.Chunks.ContainsKey(cell) || !source.Cells.TryGetValue(cell, out List<(int set, int index)> props))
+			Layout layout = source.Layout;
+			if (!layout.HasMeshData || source.Chunks.ContainsKey(cell) || !layout.Cells.TryGetValue(cell, out List<Run> props))
 			{
 				return null;
 			}
 			using (StartMarker.Auto())
 			{
 				source.Pending.Remove(cell);
-				// Grouped by layer in first-seen order, each layer's pieces in prop order: the merged meshes are as before.
-				layerOrder.Clear();
-				foreach ((int s, int i) in props)
+				if (!layout.Baked.TryGetValue(cell, out Baked baked))
 				{
-					ScenePropCollisionSet.Instance instance = source.Owner.Sets[s].Instances[i];
-					int mesh = source.MeshOf[s][instance.Prototype];
-					int layer = source.LayerOf[s][instance.Prototype];
+					layout.Baked[cell] = baked = StartBaking(layout, cell, props);
+				}
+				baked.Uses++;
+				Chunk chunk = chunkPool.Count > 0 ? chunkPool.Pop() : new Chunk();
+				chunk.Baked = baked;
+				chunk.Live = false;
+				for (int i = 0; i < baked.Builds.Count; i++)
+				{
+					chunk.Colliders.Add(null);
+				}
+				source.Chunks[cell] = chunk;
+				source.Building.Add(chunk);
+				return chunk;
+			}
+		}
+
+		/// <summary>Starts merging a chunk's props, one job per collision layer present.</summary>
+		private static Baked StartBaking(Layout layout, long cell, List<Run> props)
+		{
+			Baked baked = bakedPool.Count > 0 ? bakedPool.Pop() : new Baked();
+			baked.Cell = cell;
+			baked.Props = 0;
+			baked.Uses = 0;
+			// Grouped by layer in first-seen order, each layer's pieces in prop order: the merged meshes are the same everywhere.
+			layerOrder.Clear();
+			for (int r = 0; r < props.Count; r++)
+			{
+				Run run = props[r];
+				ScenePropCollisionSet.Instance[] instances = layout.Sets[run.Set].Instances;
+				baked.Props += run.Count;
+				for (int i = run.First; i < run.First + run.Count; i++)
+				{
+					ScenePropCollisionSet.Instance instance = instances[i];
+					int mesh = layout.MeshOf[run.Set][instance.Prototype];
+					int layer = layout.LayerOf[run.Set][instance.Prototype];
 					if (!byLayer.TryGetValue(layer, out List<(int, Matrix4x4, int)> pieces))
 					{
 						pieces = pieceListPool.Count > 0 ? pieceListPool.Pop() : new List<(int, Matrix4x4, int)>();
 						byLayer[layer] = pieces;
 						layerOrder.Add(layer);
 					}
-					pieces.Add((mesh, Matrix4x4.TRS(instance.Position, instance.Rotation, instance.Scale), (s << 20) | instance.Prototype));
+					pieces.Add((mesh, Matrix4x4.TRS(instance.Position, instance.Rotation, instance.Scale), (run.Set << 20) | instance.Prototype));
 				}
-				Chunk chunk = chunkPool.Count > 0 ? chunkPool.Pop() : new Chunk();
-				chunk.Cell = cell;
-				chunk.Props = props.Count;
-				chunk.Live = false;
-				for (int l = 0; l < layerOrder.Count; l++)
-				{
-					List<(int mesh, Matrix4x4 matrix, int origin)> pieces = byLayer[layerOrder[l]];
-					Build build = buildPool.Count > 0 ? buildPool.Pop() : new Build();
-					build.Layer = layerOrder[l];
-					build.PieceMesh = meshIndexPool.Take(pieces.Count);
-					build.PieceMatrix = matrixPool.Take(pieces.Count);
-					build.Output = Mesh.AllocateWritableMeshData(1);
-					build.PieceStarts.Clear();
-					build.PieceOrigins.Clear();
-					int triangles = 0;
-					for (int k = 0; k < pieces.Count; k++)
-					{
-						build.PieceMesh[k] = pieces[k].mesh;
-						build.PieceMatrix[k] = pieces[k].matrix;
-						build.PieceStarts.Add(triangles);
-						build.PieceOrigins.Add(pieces[k].origin);
-						triangles += source.MeshTriangles[pieces[k].mesh];
-					}
-					build.Merge = new MergeJob
-					{
-						Sources = source.MeshData,
-						PieceMesh = build.PieceMesh,
-						PieceMatrix = build.PieceMatrix,
-						Count = pieces.Count,
-						Output = build.Output,
-					}.Schedule();
-					build.Merging = true;
-					chunk.Builds.Add(build);
-					pieces.Clear();
-					pieceListPool.Push(pieces);
-				}
-				byLayer.Clear();
-				source.Chunks[cell] = chunk;
-				source.Building.Add(chunk);
-				JobHandle.ScheduleBatchedJobs();
-				return chunk;
 			}
+			for (int l = 0; l < layerOrder.Count; l++)
+			{
+				List<(int mesh, Matrix4x4 matrix, int origin)> pieces = byLayer[layerOrder[l]];
+				Build build = buildPool.Count > 0 ? buildPool.Pop() : new Build();
+				build.Layer = layerOrder[l];
+				build.Cooked = false;
+				build.PieceMesh = meshIndexPool.Take(pieces.Count);
+				build.PieceMatrix = matrixPool.Take(pieces.Count);
+				build.Output = Mesh.AllocateWritableMeshData(1);
+				build.PieceStarts.Clear();
+				build.PieceOrigins.Clear();
+				int triangles = 0;
+				for (int k = 0; k < pieces.Count; k++)
+				{
+					build.PieceMesh[k] = pieces[k].mesh;
+					build.PieceMatrix[k] = pieces[k].matrix;
+					build.PieceStarts.Add(triangles);
+					build.PieceOrigins.Add(pieces[k].origin);
+					triangles += layout.MeshTriangles[pieces[k].mesh];
+				}
+				build.Merge = new MergeJob
+				{
+					Sources = layout.MeshData,
+					PieceMesh = build.PieceMesh,
+					PieceMatrix = build.PieceMatrix,
+					Count = pieces.Count,
+					Output = build.Output,
+				}.Schedule();
+				build.Merging = true;
+				baked.Builds.Add(build);
+				pieces.Clear();
+				pieceListPool.Push(pieces);
+			}
+			byLayer.Clear();
+			JobHandle.ScheduleBatchedJobs();
+			return baked;
 		}
 
 		/// <summary>
-		/// Moves a chunk's builds on as far as their jobs allow (all the way, waiting on them, when
-		/// <paramref name="force"/>): merged data applied to a mesh and its cooking started, then the cooked mesh handed
-		/// to a collider. The chunk is live once every build has its collider.
+		/// Moves a chunk on as far as its jobs allow (all the way, waiting on them, when <paramref name="force"/>): its builds'
+		/// cooking (<see cref="Cook"/>), then this copy's collider for each cooked one. The chunk is live once every build has
+		/// its collider here.
 		/// </summary>
 		private static void Advance(Source source, Chunk chunk, bool force)
 		{
 			bool all = true;
-			foreach (Build build in chunk.Builds)
+			List<Build> builds = chunk.Baked.Builds;
+			for (int i = 0; i < builds.Count; i++)
 			{
-				if (build.Merging && (force || build.Merge.IsCompleted))
+				if (chunk.Colliders[i] != null)
 				{
-					build.Merge.Complete();
-					build.Merging = false;
-					ReturnPieces(build);
-					// A fresh mesh per chunk, not a pooled one: a reused mesh would have to give up its earlier cooking to the
-					// new data, which a stale cook would not show until something walked through the wrong collision.
-					build.Mesh = new Mesh { name = "Prop Chunk Collision", hideFlags = HideFlags.DontSave };
-					Mesh.ApplyAndDisposeWritableMeshData(build.Output, build.Mesh, MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers);
-					build.Mesh.RecalculateBounds();
-					build.Bake = new BakeJob { MeshId = build.Mesh.GetEntityId() }.Schedule();
-					build.Baking = true;
-					JobHandle.ScheduleBatchedJobs();
+					continue;
 				}
-				if (build.Baking && (force || build.Bake.IsCompleted))
+				Build build = builds[i];
+				if (!Cook(build, force))
 				{
-					build.Bake.Complete();
-					build.Baking = false;
-					build.Collider = Take(source, build.Layer);
-					// Cooked already, with the collider's own options: assigning only links it.
-					build.Collider.sharedMesh = build.Mesh;
-					build.Collider.gameObject.SetActive(true);
-					liveColliders[build.Collider] = (source, build);
+					all = false;
+					continue;
 				}
-				all &= build.Collider != null;
+				MeshCollider collider = Take(source, build.Layer);
+				// Cooked already, with the collider's own options: assigning only links it.
+				collider.sharedMesh = build.Mesh;
+				collider.gameObject.SetActive(true);
+				chunk.Colliders[i] = collider;
+				liveColliders[collider] = (source, build);
 			}
 			if (all && !chunk.Live)
 			{
 				chunk.Live = true;
-				ActiveCount += chunk.Props;
-				ActiveChunks += chunk.Builds.Count;
+				ActiveCount += chunk.Baked.Props;
+				ActiveChunks += builds.Count;
 			}
+		}
+
+		/// <summary>
+		/// Moves a build on as far as its jobs allow, or to the end when <paramref name="force"/>: its merged data applied to a
+		/// mesh and the cooking started, then the cooking seen done. True once its mesh is cooked.
+		/// </summary>
+		private static bool Cook(Build build, bool force)
+		{
+			if (build.Merging && (force || build.Merge.IsCompleted))
+			{
+				build.Merge.Complete();
+				build.Merging = false;
+				ReturnPieces(build);
+				// A fresh mesh per chunk, not a pooled one: a reused mesh would have to give up its earlier cooking to the
+				// new data, which a stale cook would not show until something walked through the wrong collision.
+				build.Mesh = new Mesh { name = "Prop Chunk Collision", hideFlags = HideFlags.DontSave };
+				Mesh.ApplyAndDisposeWritableMeshData(build.Output, build.Mesh, MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers);
+				build.Mesh.RecalculateBounds();
+				build.Bake = new BakeJob { MeshId = build.Mesh.GetEntityId() }.Schedule();
+				build.Baking = true;
+				JobHandle.ScheduleBatchedJobs();
+			}
+			if (build.Baking && (force || build.Bake.IsCompleted))
+			{
+				build.Bake.Complete();
+				build.Baking = false;
+				build.Cooked = true;
+			}
+			return build.Cooked;
 		}
 
 		/// <summary>A build's merge inputs, back to their pools once the merge that read them is complete.</summary>
@@ -869,14 +1071,54 @@ namespace FishMMO.Shared
 			build.PieceMatrix = default;
 		}
 
-		/// <summary>Takes a chunk out of physics: its jobs finished, its meshes destroyed, its colliders back in the pool.</summary>
+		/// <summary>
+		/// Takes a copy's chunk out of physics, its colliders back in the pool. The last copy to let go of the chunk takes its
+		/// collision down too: its jobs finished, its meshes destroyed.
+		/// </summary>
 		private static void Empty(Source source, long cell)
 		{
 			if (!source.Chunks.TryGetValue(cell, out Chunk chunk))
 			{
 				return;
 			}
-			foreach (Build build in chunk.Builds)
+			for (int i = 0; i < chunk.Colliders.Count; i++)
+			{
+				MeshCollider collider = chunk.Colliders[i];
+				if (!ReferenceEquals(collider, null))
+				{
+					liveColliders.Remove(collider);
+				}
+				if (collider != null)
+				{
+					collider.sharedMesh = null;
+					collider.gameObject.SetActive(false);
+					source.Idle.Push(collider);
+				}
+			}
+			Baked baked = chunk.Baked;
+			if (chunk.Live)
+			{
+				ActiveCount -= baked.Props;
+				ActiveChunks -= baked.Builds.Count;
+			}
+			// A chunk finished by force this tick can still be in the building list; it must not be advanced once pooled.
+			source.Building.Remove(chunk);
+			source.Chunks.Remove(cell);
+			chunk.Colliders.Clear();
+			chunk.Baked = null;
+			chunk.Live = false;
+			chunkPool.Push(chunk);
+			if (--baked.Uses == 0)
+			{
+				source.Layout.Baked.Remove(cell);
+				TakeDown(baked);
+			}
+		}
+
+		/// <summary>Finishes a chunk's jobs and destroys its meshes; no copy has it any more.</summary>
+		private static void TakeDown(Baked baked)
+		{
+			foreach (Build build in baked.Builds)
 			{
 				if (build.Merging)
 				{
@@ -890,34 +1132,18 @@ namespace FishMMO.Shared
 					build.Bake.Complete();
 					build.Baking = false;
 				}
-				if (build.Collider != null)
-				{
-					liveColliders.Remove(build.Collider);
-					build.Collider.sharedMesh = null;
-					build.Collider.gameObject.SetActive(false);
-					source.Idle.Push(build.Collider);
-					build.Collider = null;
-				}
 				if (build.Mesh != null)
 				{
 					Object.Destroy(build.Mesh);
-					build.Mesh = null;
 				}
+				build.Mesh = null;
+				build.Cooked = false;
 				build.Merge = default;
 				build.Bake = default;
 				buildPool.Push(build);
 			}
-			if (chunk.Live)
-			{
-				ActiveCount -= chunk.Props;
-				ActiveChunks -= chunk.Builds.Count;
-			}
-			// A chunk finished by force this tick can still be in the building list; it must not be advanced once pooled.
-			source.Building.Remove(chunk);
-			source.Chunks.Remove(cell);
-			chunk.Builds.Clear();
-			chunk.Live = false;
-			chunkPool.Push(chunk);
+			baked.Builds.Clear();
+			bakedPool.Push(baked);
 		}
 
 		/// <summary>
@@ -931,7 +1157,7 @@ namespace FishMMO.Shared
 			set = null;
 			prototype = null;
 			if (!(collider is MeshCollider mesh) || triangleIndex < 0 || !liveColliders.TryGetValue(mesh, out (Source source, Build build) live)
-				|| live.build.Collider != mesh || live.source.Owner == null || live.build.PieceStarts.Count == 0)
+				|| live.source.Owner == null || live.build.PieceStarts.Count == 0)
 			{
 				return false;
 			}

@@ -73,7 +73,7 @@ namespace FishMMO.Shared
 
 			/// <summary>The slot <paramref name="connection"/> holds in this table, or -1.</summary>
 			public int SlotOf(NetworkConnection connection) =>
-				connection != null && ReferenceEquals(connection.ObserverSlotTable, this) ? connection.ObserverSlot : -1;
+				connection is not null && ReferenceEquals(connection.ObserverSlotTable, this) ? connection.ObserverSlot : -1;
 
 			internal void Grow(int needed)
 			{
@@ -210,7 +210,7 @@ namespace FishMMO.Shared
 
 			foreach (NetworkConnection connection in clients.Values)
 			{
-				if (connection == null)
+				if (connection is null)
 				{
 					continue;
 				}

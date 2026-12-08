@@ -2,6 +2,17 @@ using System.Runtime.CompilerServices;
 
 namespace FishMMO.Shared
 {
+	/// <summary>How a resource change waiting for its rate limit is looked at (<see cref="CharacterAttributeController.HeldResourcePushes"/>).</summary>
+	public enum HeldResourcePushMode
+	{
+		/// <summary>Evaluated again on every tick until it goes.</summary>
+		EveryTick = 0,
+		/// <summary>Left alone until it may go, the resources move again, or the character enters or leaves combat.</summary>
+		Wait = 1,
+		/// <summary>As <see cref="EveryTick"/>, counting the looks <see cref="Wait"/> would have left out and any that sent something.</summary>
+		Check = 2,
+	}
+
 	/// <summary>
 	/// When the observer pushes (<see cref="OnServerTick"/>) have nothing to do: a character whose resources and attributes
 	/// have not moved since they were last looked at is not looked at again until its next scan or confirmation is due.
@@ -17,6 +28,11 @@ namespace FishMMO.Shared
 	/// <b>What is sent, and when, is unchanged.</b> A moved value is evaluated on the tick it moved; a change the rate limit
 	/// holds back is evaluated every tick until it goes (so entering combat still releases it at once); a confirmation goes on
 	/// its tick; the interest scan keeps its interval. The look is never put off past <see cref="ResourceInterestScanTicks"/>.
+	/// </para>
+	/// <para>
+	/// <b>A held change</b> is the one thing left that a fight evaluates on every tick: a spent tenth of mana or stamina waits up
+	/// to a second, and the whole resource state was built again on each of those ticks to find it still waiting. With
+	/// <see cref="HeldResourcePushMode.Wait"/> it is left alone while nothing that decides it has moved.
 	/// </para>
 	/// </remarks>
 	public partial class CharacterAttributeController
@@ -42,18 +58,58 @@ namespace FishMMO.Shared
 		private bool ObservedResourcesUnmoved =>
 			!observedResourcesMoved && vitalsMirrored && resourcePushScheduler.HasPushed && !resourcePushScheduler.ChangeHeld;
 
+		/// <summary>How a change held back by the rate limit is looked at while it waits.</summary>
+		public static HeldResourcePushMode HeldResourcePushes = HeldResourcePushMode.EveryTick;
+
+		/// <summary>
+		/// With <see cref="HeldResourcePushMode.Check"/>: the evaluations waiting would have left out, and those of them that did
+		/// anything but hold the same change back again. The second must stay 0.
+		/// </summary>
+		public static long HeldPushesChecked;
+		/// <inheritdoc cref="HeldPushesChecked"/>
+		public static long HeldPushDisagreements;
+
+		/// <summary>
+		/// True when an evaluation on <paramref name="tick"/> could only hold the same change back again: the resources have not
+		/// moved since the last one, its deadline is ahead, and the character is in or out of combat as it was then (entering
+		/// combat releases a held change at once).
+		/// </summary>
+		private bool ObservedResourcesStillHeld(uint tick) =>
+			!observedResourcesMoved && vitalsMirrored && resourcePushScheduler.StillHeld(tick) &&
+			lastObservedResourceCombatState.HasValue && lastObservedResourceCombatState.Value == IsInCombatForObservedResources;
+
+		/// <summary>Counts an evaluation that <see cref="HeldResourcePushMode.Wait"/> would have left out.</summary>
+		private static void CountHeldPushCheck(bool agreed)
+		{
+			System.Threading.Interlocked.Increment(ref HeldPushesChecked);
+			if (!agreed)
+			{
+				System.Threading.Interlocked.Increment(ref HeldPushDisagreements);
+			}
+		}
+
 		/// <summary>True when evaluating the resources on <paramref name="tick"/> could ask for a send.</summary>
 		private bool ObservedResourcesMayPush(uint tick) => !ObservedResourcesUnmoved || resourcePushScheduler.ConfirmDue(tick);
 
 		/// <summary>True when neither push has anything to do this tick.</summary>
 		private bool ObservedPushesQuiet()
 		{
-			if (!hasObservedQuietUntil || !ObservedResourcesUnmoved || ObservedAttributesPushPending())
+			if (!hasObservedQuietUntil)
+			{
+				return false;
+			}
+			bool unmoved = ObservedResourcesUnmoved;
+			if ((!unmoved && HeldResourcePushes != HeldResourcePushMode.Wait) || ObservedAttributesPushPending())
 			{
 				return false;
 			}
 			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
-			return timeManager is not null && (int)(timeManager.LocalTick - observedQuietUntil) < 0;
+			if (timeManager is null)
+			{
+				return false;
+			}
+			uint tick = timeManager.LocalTick;
+			return (int)(tick - observedQuietUntil) < 0 && (unmoved || ObservedResourcesStillHeld(tick));
 		}
 
 		/// <summary>After the pushes ran: when they next need to, if nothing moves before.</summary>

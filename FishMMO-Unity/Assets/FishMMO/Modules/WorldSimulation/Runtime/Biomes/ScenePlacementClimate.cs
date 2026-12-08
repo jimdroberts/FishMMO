@@ -52,8 +52,8 @@ namespace FishMMO.Shared.Biomes
 		/// <remarks>
 		/// 33: a scene cut at a small atlas radius spans several degrees of its globe, enough for a
 		/// coastline or a rain shadow's edge to cross it, and 32 cells across keeps such an edge within
-		/// a thirty-second of the scene of where the generator drew it. Building it is 1,089 moisture
-		/// walks — a few milliseconds, once per scene load.
+		/// a thirty-second of the scene of where the generator drew it. The whole grid is 1,089 moisture
+		/// walks, several milliseconds: in play each point is worked out when it is first read.
 		/// </remarks>
 		public const int GridSize = 33;
 
@@ -116,17 +116,39 @@ namespace FishMMO.Shared.Biomes
 
 			moisture = new float[GridSize * GridSize];
 			continentality = new float[GridSize * GridSize];
-			for (int j = 0; j < GridSize; j++)
+			for (int n = 0; n < moisture.Length; n++)
 			{
-				for (int i = 0; i < GridSize; i++)
+				moisture[n] = float.NaN;
+				continentality[n] = float.NaN;
+			}
+			if (!FillOnDemand && !Application.isPlaying)
+			{
+				// A designer may edit the body while this is held, and all of it must be of the body it was built from.
+				for (int n = 0; n < moisture.Length; n++)
 				{
-					NodeKm(i, j, out double xKm, out double zKm);
-					Vector3 direction = AtlasGeometry.SceneToUnit(footprint, xKm, zKm, radiusKm).ToVector3().normalized;
-					// The latitude and direction PlanetClimateField.At(direction, altitude) itself takes.
-					moisture[j * GridSize + i] = field.Moisture.Anomaly(PlanetClimateField.LatitudeOf(direction), direction);
-					continentality[j * GridSize + i] = field.ContinentalityAt(PlanetClimateField.LatitudeOf(direction), direction);
+					Fill(moisture, n);
+					Fill(continentality, n);
 				}
 			}
+		}
+
+		/// <summary>Tests: works the grid out as it is read, as in play.</summary>
+		internal static bool FillOnDemand;
+
+		/// <summary>Works out one point of a grid. Two threads that do so at once write the same number.</summary>
+		private float Fill(float[] grid, int n)
+		{
+			NodeKm(n % GridSize, n / GridSize, out double xKm, out double zKm);
+			Vector3 direction = AtlasGeometry.SceneToUnit(footprint, xKm, zKm, radiusKm).ToVector3().normalized;
+			// The latitude and direction PlanetClimateField.At(direction, altitude) itself takes.
+			double latitude = PlanetClimateField.LatitudeOf(direction);
+			return grid[n] = ReferenceEquals(grid, moisture) ? field.Moisture.Anomaly(latitude, direction) : field.ContinentalityAt(latitude, direction);
+		}
+
+		private float Node(float[] grid, int n)
+		{
+			float value = grid[n];
+			return float.IsNaN(value) ? Fill(grid, n) : value;
 		}
 
 		/// <summary>
@@ -347,7 +369,7 @@ namespace FishMMO.Shared.Biomes
 			int i = Mathf.Min((int)u, GridSize - 2), j = Mathf.Min((int)v, GridSize - 2);
 			float fu = u - i, fv = v - j;
 			int n00 = j * GridSize + i, n10 = n00 + 1, n01 = n00 + GridSize, n11 = n01 + 1;
-			return Mathf.Lerp(Mathf.Lerp(grid[n00], grid[n10], fu), Mathf.Lerp(grid[n01], grid[n11], fu), fv);
+			return Mathf.Lerp(Mathf.Lerp(Node(grid, n00), Node(grid, n10), fu), Mathf.Lerp(Node(grid, n01), Node(grid, n11), fu), fv);
 		}
 
 		public void NodeKm(int i, int j, out double xKm, out double zKm)

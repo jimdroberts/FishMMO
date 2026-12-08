@@ -90,9 +90,9 @@ namespace FishMMO.Shared
 		/// <summary>Metres above the feet to play both effects.</summary>
 		public float FXHeight = 1f;
 
-		/// <summary>Scratch for the headroom test; only whether anything is there is read.</summary>
-		[NonSerialized]
-		private static readonly Collider[] headroomHits = new Collider[1];
+		/// <summary>Scratch for the headroom test, one for each thread; only whether anything is there is read.</summary>
+		[ThreadStatic]
+		private static Collider[] headroomHits;
 
 		/// <summary>The order sides are tried in when the wanted one has no room.</summary>
 		private static readonly BlinkPlacement[] Fallbacks = { BlinkPlacement.Behind, BlinkPlacement.Left, BlinkPlacement.Right, BlinkPlacement.InFront };
@@ -191,7 +191,7 @@ namespace FishMMO.Shared
 				Vector3 over = targetFeet + Vector3.up * (targetHeight + Mathf.Max(0.1f, distance * 0.25f));
 				if (!physics.IsValid() ||
 					physics.OverlapCapsule(over + Vector3.up * radius, over + Vector3.up * Mathf.Max(radius, height - radius), radius * 0.95f,
-						headroomHits, layers, QueryTriggerInteraction.Ignore) == 0)
+						headroomHits ??= new Collider[1], layers, QueryTriggerInteraction.Ignore) == 0)
 				{
 					return over;
 				}

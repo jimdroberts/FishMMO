@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using FishMMO.Core;
 using FishMMO.Shared.Core;
 using FishMMO.Shared;
 using FishMMO.Server.Core.World.SceneServer;
@@ -45,8 +46,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>
 		/// Threat state by owning character, for O(1) damage dispatch.
 		/// </summary>
+		/// <remarks>
+		/// Changed only when an NPC spawns or goes, on the main thread, so hits resolved on several threads may read it.
+		/// </remarks>
 		private static readonly Dictionary<ICharacter, AggressionState> statesByCharacter =
-			new Dictionary<ICharacter, AggressionState>();
+			new Dictionary<ICharacter, AggressionState>(KeyComparers.For<ICharacter>());
 
 		/* There is deliberately no list of every registered state any more. It existed for the
 		 * heal and kill walks, which now go through the reverse index below, and its removal was a
@@ -61,27 +65,50 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// removal are linear scans of a handful of entries. Emptied lists go back to
 		/// <see cref="trackerListPool"/> rather than to the garbage collector, because entries come
 		/// and go with every engagement.
+		/// <para>
+		/// Read and changed under <see cref="trackerLock"/>: a first hit adds to it, so scene copies fighting on several
+		/// threads all reach it. One character's list holds the NPCs fighting it, which stand in its own copy, so the order of
+		/// a list does not depend on how the copies' threads fell out.
+		/// </para>
 		/// </remarks>
 		private static readonly Dictionary<long, List<AggressionState>> trackersByCharacter =
-			new Dictionary<long, List<AggressionState>>();
+			new Dictionary<long, List<AggressionState>>(KeyComparers.Long);
+
+		/// <summary>Held while combat events read or change <see cref="trackersByCharacter"/> and its spare lists, never while a handler runs.</summary>
+		private static readonly object trackerLock = new object();
 
 		/// <summary>Recycled lists for <see cref="trackersByCharacter"/>.</summary>
 		private static readonly Stack<List<AggressionState>> trackerListPool = new Stack<List<AggressionState>>();
 
 		/// <summary>
-		/// Scratch buffer so a handler can mutate the registry or the index (an NPC entering combat
+		/// Lists to dispatch from, so a handler can mutate the registry or the index (an NPC entering combat
 		/// may be despawned by the same event chain, and forgetting a victim edits the very list
 		/// being dispatched from) without invalidating the iteration.
 		/// </summary>
-		private static readonly List<AggressionState> dispatchBuffer = new List<AggressionState>();
+		/// <remarks>
+		/// One set per thread, and one list per dispatch under way on it: a handler that heals or kills in turn dispatches
+		/// from its own list instead of emptying the one still being walked.
+		/// </remarks>
+		private sealed class DispatchBuffers
+		{
+			private readonly Stack<List<AggressionState>> spare = new Stack<List<AggressionState>>();
+
+			public List<AggressionState> Rent() => spare.Count > 0 ? spare.Pop() : new List<AggressionState>();
+
+			public void Return(List<AggressionState> buffer)
+			{
+				buffer.Clear();
+				spare.Push(buffer);
+			}
+		}
 
 		/// <summary>Each linked pet's owner.</summary>
 		private static readonly Dictionary<ICharacter, ICharacter> ownerByPet =
-			new Dictionary<ICharacter, ICharacter>();
+			new Dictionary<ICharacter, ICharacter>(KeyComparers.For<ICharacter>());
 
 		/// <summary>Each owner's linked pets.</summary>
 		private static readonly Dictionary<ICharacter, List<ICharacter>> petsByOwner =
-			new Dictionary<ICharacter, List<ICharacter>>();
+			new Dictionary<ICharacter, List<ICharacter>>(KeyComparers.For<ICharacter>());
 
 		/// <summary>
 		/// True once the single global subscription has been taken.
@@ -155,8 +182,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public static void Clear()
 		{
 			statesByCharacter.Clear();
-			trackersByCharacter.Clear();
-			dispatchBuffer.Clear();
+			lock (trackerLock)
+			{
+				trackersByCharacter.Clear();
+			}
 			ownerByPet.Clear();
 			petsByOwner.Clear();
 		}
@@ -177,14 +206,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return;
 			}
 
-			if (!trackersByCharacter.TryGetValue(characterId, out List<AggressionState> trackers))
+			lock (trackerLock)
 			{
-				trackers = trackerListPool.Count > 0 ? trackerListPool.Pop() : new List<AggressionState>(2);
-				trackersByCharacter[characterId] = trackers;
-			}
-			if (!trackers.Contains(state))
-			{
-				trackers.Add(state);
+				if (!trackersByCharacter.TryGetValue(characterId, out List<AggressionState> trackers))
+				{
+					trackers = trackerListPool.Count > 0 ? trackerListPool.Pop() : new List<AggressionState>(2);
+					trackersByCharacter[characterId] = trackers;
+				}
+				if (!trackers.Contains(state))
+				{
+					trackers.Add(state);
+				}
 			}
 		}
 
@@ -208,25 +240,28 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <param name="state">The NPC state that owns the table.</param>
 		internal static void UntrackCharacter(long characterId, AggressionState state)
 		{
-			if (!trackersByCharacter.TryGetValue(characterId, out List<AggressionState> trackers))
+			lock (trackerLock)
 			{
-				return;
-			}
+				if (!trackersByCharacter.TryGetValue(characterId, out List<AggressionState> trackers))
+				{
+					return;
+				}
 
-			int index = trackers.IndexOf(state);
-			if (index < 0)
-			{
-				return;
-			}
+				int index = trackers.IndexOf(state);
+				if (index < 0)
+				{
+					return;
+				}
 
-			int last = trackers.Count - 1;
-			trackers[index] = trackers[last];
-			trackers.RemoveAt(last);
+				int last = trackers.Count - 1;
+				trackers[index] = trackers[last];
+				trackers.RemoveAt(last);
 
-			if (trackers.Count == 0)
-			{
-				trackersByCharacter.Remove(characterId);
-				trackerListPool.Push(trackers);
+				if (trackers.Count == 0)
+				{
+					trackersByCharacter.Remove(characterId);
+					trackerListPool.Push(trackers);
+				}
 			}
 		}
 
@@ -244,30 +279,33 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <returns>How many states were appended.</returns>
 		internal static int CollectTrackers(long characterId, List<AggressionState> into)
 		{
-			if (!trackersByCharacter.TryGetValue(characterId, out List<AggressionState> trackers))
+			lock (trackerLock)
 			{
-				return 0;
-			}
-
-			int start = into.Count;
-			for (int i = 0; i < trackers.Count; ++i)
-			{
-				AggressionState state = trackers[i];
-				bool present = false;
-				for (int j = 0; j < start; ++j)
+				if (!trackersByCharacter.TryGetValue(characterId, out List<AggressionState> trackers))
 				{
-					if (ReferenceEquals(into[j], state))
+					return 0;
+				}
+
+				int start = into.Count;
+				for (int i = 0; i < trackers.Count; ++i)
+				{
+					AggressionState state = trackers[i];
+					bool present = false;
+					for (int j = 0; j < start; ++j)
 					{
-						present = true;
-						break;
+						if (ReferenceEquals(into[j], state))
+						{
+							present = true;
+							break;
+						}
+					}
+					if (!present)
+					{
+						into.Add(state);
 					}
 				}
-				if (!present)
-				{
-					into.Add(state);
-				}
+				return into.Count - start;
 			}
-			return into.Count - start;
 		}
 
 		#endregion
@@ -513,6 +551,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// Reads the reverse index, so it considers only the NPCs actually tracking the subject.
 		/// The caller's <paramref name="accept"/> applies its own rules — alive, in range, hostile —
 		/// before an entry can win, so a distant grudge does not send the pet across the map.
+		/// Main thread, with no copies fighting on others: the rule it is handed may ask the engine, so the index is not
+		/// held while it runs.
 		/// </para>
 		/// </remarks>
 		/// <param name="subject">The character the threat is measured against.</param>
@@ -645,19 +685,26 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 			/* Only an NPC tracking the healed or the healer can turn this heal into threat —
 			 * HandleHealed applies exactly that rule — so those are the only ones asked. */
-			dispatchBuffer.Clear();
-			if (healed != null)
+			DispatchBuffers buffers = CopyScratch<DispatchBuffers>.Value;
+			List<AggressionState> dispatch = buffers.Rent();
+			try
 			{
-				CollectTrackers(healed.ID, dispatchBuffer);
-			}
-			CollectTrackers(healer.ID, dispatchBuffer);
+				if (healed != null)
+				{
+					CollectTrackers(healed.ID, dispatch);
+				}
+				CollectTrackers(healer.ID, dispatch);
 
-			int count = dispatchBuffer.Count;
-			for (int i = 0; i < count; ++i)
-			{
-				dispatchBuffer[i].HandleHealed(healer, healed, amount);
+				int count = dispatch.Count;
+				for (int i = 0; i < count; ++i)
+				{
+					dispatch[i].HandleHealed(healer, healed, amount);
+				}
 			}
-			EndDispatch();
+			finally
+			{
+				buffers.Return(dispatch);
+			}
 		}
 
 		/// <summary>
@@ -674,21 +721,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 			/* Copied out of the index before dispatch: forgetting the victim removes each state
 			 * from the very list this came from. */
-			dispatchBuffer.Clear();
-			int count = CollectTrackers(victim.ID, dispatchBuffer);
-			for (int i = 0; i < count; ++i)
+			DispatchBuffers buffers = CopyScratch<DispatchBuffers>.Value;
+			List<AggressionState> dispatch = buffers.Rent();
+			try
 			{
-				dispatchBuffer[i].HandleKilled(victim);
+				int count = CollectTrackers(victim.ID, dispatch);
+				for (int i = 0; i < count; ++i)
+				{
+					dispatch[i].HandleKilled(victim);
+				}
 			}
-			EndDispatch();
-		}
-
-		/// <summary>
-		/// Releases the dispatch buffer.
-		/// </summary>
-		private static void EndDispatch()
-		{
-			dispatchBuffer.Clear();
+			finally
+			{
+				buffers.Return(dispatch);
+			}
 		}
 	}
 }

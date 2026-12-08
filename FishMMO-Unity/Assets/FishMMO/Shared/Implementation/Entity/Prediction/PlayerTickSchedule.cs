@@ -30,6 +30,12 @@ namespace FishMMO.Shared
 		/// <summary>The member's place in its schedule, or <see cref="PlayerTickSchedule.Unscheduled"/>.</summary>
 		int PlayerScheduleIndex { get; set; }
 
+		/// <summary>
+		/// The scene it stands in now, whose copy it is grouped with (<see cref="PlayerCopy"/>); an invalid scene puts it with
+		/// the players of no copy. Main thread.
+		/// </summary>
+		UnityEngine.SceneManagement.Scene StepScene => default;
+
 		/// <summary>Its pre-tick work.</summary>
 		void ScheduledPreTick();
 
@@ -47,6 +53,34 @@ namespace FishMMO.Shared
 		/// <see cref="FishMMO.Core.PlayerStepRules.ResumeOrder"/> on, and the tick's reconcile; nothing when the tick was not held.
 		/// </summary>
 		void ScheduledTickResume();
+
+		/// <summary>
+		/// After every player's <see cref="ScheduledTickResume"/>, when reconciles are held
+		/// (<see cref="CharacterPredictionController.HoldReconciles"/>): writes the one this tick built. Main thread.
+		/// </summary>
+		void ScheduledTickSend() { }
+	}
+
+	/// <summary>The order each phase of the players' tick walks them in (<see cref="PlayerWalk.Order"/>).</summary>
+	public enum PlayerWalkOrder
+	{
+		/// <summary>The order they joined in, whatever copy each is in.</summary>
+		Joined = 0,
+		/// <summary>
+		/// One scene copy after another (<see cref="SceneCopy.Number"/>), each copy's players in the order they joined: the
+		/// order the copies' work has when it runs side by side.
+		/// </summary>
+		ByCopy = 1,
+	}
+
+	/// <summary>How the server walks its players each tick.</summary>
+	public static class PlayerWalk
+	{
+		/// <summary>
+		/// The order the phases walk the players in: the order they joined unless the server says otherwise. Inside one copy
+		/// it is the same either way; between copies, only what reaches outside a copy can tell.
+		/// </summary>
+		public static PlayerWalkOrder Order = PlayerWalkOrder.Joined;
 	}
 
 	/// <summary>The players' tick schedule; see the type's remarks above.</summary>
@@ -139,6 +173,88 @@ namespace FishMMO.Shared
 			members[--count] = null;
 		}
 
+		/// <summary>The players grouped by scene copy; gathered only when something walks them by copy.</summary>
+		private readonly PlayerCopyGroups groups = new PlayerCopyGroups();
+
+		/// <summary>The groups as last gathered (tests).</summary>
+		internal PlayerCopyGroups Groups => groups;
+
+		/// <summary>
+		/// Groups the players below <paramref name="end"/> by the copy each stands in now, gaps left out, each copy's players in
+		/// the order they joined (main thread).
+		/// </summary>
+		internal PlayerCopyGroups GatherCopies(int end)
+		{
+			groups.Gather(members, end);
+			return groups;
+		}
+
+		/// <summary>The parts of the players' tick, each walked over every player before the next begins.</summary>
+		private enum Phase : byte { PreTick, Tick, Finish, Resume, Send }
+
+		/// <summary>
+		/// Walks one phase over the players below <paramref name="end"/>. One that leaves during the walk is not stepped after
+		/// it, one that joins waits for the next tick, and one that changes copy during it is stepped once, where the walk's
+		/// start found it.
+		/// </summary>
+		private void Walk(Phase phase, int end)
+		{
+			if (PlayerWalk.Order == PlayerWalkOrder.Joined)
+			{
+				for (stepping = 0; stepping < end; ++stepping)
+				{
+					Step(phase, members[stepping]);
+				}
+				return;
+			}
+			// Marked before the gathering: a member leaving from here on leaves a gap, so the places gathered stay true.
+			stepping = 0;
+			List<PlayerCopy> copies = GatherCopies(end).Copies;
+			for (int c = 0; c < copies.Count; ++c)
+			{
+				PlayerCopy copy = copies[c];
+				for (int i = 0; i < copy.Count; ++i)
+				{
+					// By its place, not the player gathered: one that left meanwhile has cleared it.
+					Step(phase, members[copy.PlaceOf(i)]);
+				}
+			}
+		}
+
+		/// <summary>One player's part of a phase; its fault costs the others nothing.</summary>
+		private static void Step(Phase phase, IPlayerStepped member)
+		{
+			if (member == null)
+			{
+				return;
+			}
+			try
+			{
+				switch (phase)
+				{
+					case Phase.PreTick:
+						member.ScheduledPreTick();
+						break;
+					case Phase.Tick:
+						member.ScheduledTick();
+						break;
+					case Phase.Finish:
+						member.ScheduledTickFinish();
+						break;
+					case Phase.Resume:
+						member.ScheduledTickResume();
+						break;
+					case Phase.Send:
+						member.ScheduledTickSend();
+						break;
+				}
+			}
+			catch (Exception ex)
+			{
+				ReportFailure(member, ex);
+			}
+		}
+
 		/// <summary>Closes the gaps left by members that left during a loop, keeping order.</summary>
 		private void Compact()
 		{
@@ -206,22 +322,7 @@ namespace FishMMO.Shared
 
 		internal void PreTick()
 		{
-			int end = count;
-			for (stepping = 0; stepping < end; ++stepping)
-			{
-				IPlayerStepped member = members[stepping];
-				if (member != null)
-				{
-					try
-					{
-						member.ScheduledPreTick();
-					}
-					catch (Exception ex)
-					{
-						ReportFailure(member, ex);
-					}
-				}
-			}
+			Walk(Phase.PreTick, count);
 			stepping = -1;
 			Compact();
 		}
@@ -260,21 +361,7 @@ namespace FishMMO.Shared
 				// Batched: every tick up to its motor, then every motor, then the rest of every tick (MotorStepBatch).
 				MotorStepBatch.Collecting = batched;
 				int end = count;
-				for (stepping = 0; stepping < end; ++stepping)
-				{
-					IPlayerStepped member = members[stepping];
-					if (member != null)
-					{
-						try
-						{
-							member.ScheduledTick();
-						}
-						catch (Exception ex)
-						{
-							ReportFailure(member, ex);
-						}
-					}
-				}
+				Walk(Phase.Tick, end);
 				MotorStepBatch.Collecting = false;
 				if (batched)
 				{
@@ -284,36 +371,19 @@ namespace FishMMO.Shared
 					 * batched player's state together, on the workers), then the rest of every held tick. Each player's own
 					 * controllers still run in their order; across players, everyone's state steps before anyone's
 					 * abilities (an attacker acts after its victim's regeneration, as already happened for half the pairs). */
-					for (stepping = 0; stepping < end; ++stepping)
-					{
-						IPlayerStepped member = members[stepping];
-						if (member != null)
-						{
-							try
-							{
-								member.ScheduledTickFinish();
-							}
-							catch (Exception ex)
-							{
-								ReportFailure(member, ex);
-							}
-						}
-					}
+					Walk(Phase.Finish, end);
 					RunPlayerStateStage();
-					for (stepping = 0; stepping < end; ++stepping)
+					// What can be worked out copy by copy before anyone acts (PlayerCopyPasses); nothing unless registered.
+					if (PlayerCopyPasses.Count > 0)
 					{
-						IPlayerStepped member = members[stepping];
-						if (member != null)
-						{
-							try
-							{
-								member.ScheduledTickResume();
-							}
-							catch (Exception ex)
-							{
-								ReportFailure(member, ex);
-							}
-						}
+						PlayerCopyPasses.Run(GatherCopies(end));
+					}
+					bool holdReconciles = CharacterPredictionController.HoldReconciles;
+					Walk(Phase.Resume, end);
+					// Asked again, so a reconcile held by a setting changed meanwhile is still written.
+					if (holdReconciles || CharacterPredictionController.HoldReconciles)
+					{
+						Walk(Phase.Send, end);
 					}
 					TickPhaseClock.AddSpot(TickPhaseClock.Spot.CharacterFinish, finishStart);
 				}
@@ -323,6 +393,7 @@ namespace FishMMO.Shared
 				MotorStepBatch.Clear();
 				stepping = -1;
 				Compact();
+				groups.Forget();
 				TickPhaseClock.AddSpot(TickPhaseClock.Spot.CharacterPrediction, start);
 				// After the spot: the shadow's batches are a check, not part of stepping players.
 				KinematicCharacterController.MotorQueryShadow.EndTick();

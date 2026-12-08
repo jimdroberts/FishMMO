@@ -650,7 +650,8 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public void SetInterval(NetworkConnection connection, byte interval, IntervalOrigin origin)
 		{
-			if (connection == null)
+			// A connection compares equal to null only when it is null: the plain test, once per limited pair.
+			if (connection is null)
 			{
 				return;
 			}
@@ -700,7 +701,7 @@ namespace FishMMO.Shared
 		/// <remarks>Read on the job workers during the frame fan-out, while the main thread waits: reads only.</remarks>
 		private bool TryGetCap(NetworkConnection connection, out CapInterval assigned)
 		{
-			if (connection != null && intervalTable != null && ReferenceEquals(connection.ObserverSlotTable, intervalTable))
+			if (connection is not null && intervalTable != null && ReferenceEquals(connection.ObserverSlotTable, intervalTable))
 			{
 				int slot = connection.ObserverSlot;
 				CapInterval[] records = intervalsBySlot;
@@ -813,7 +814,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		public bool ShouldSendFramed(NetworkObject networkObject, NetworkConnection connection, bool firstSend, uint tick)
 		{
-			if (connection == null)
+			if (connection is null)
 			{
 				return true;
 			}

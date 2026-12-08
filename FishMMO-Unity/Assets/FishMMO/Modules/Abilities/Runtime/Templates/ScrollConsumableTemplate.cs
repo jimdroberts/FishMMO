@@ -146,19 +146,9 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Sends a message to the character's owning connection, when it has one.
 		/// </summary>
-		/// <remarks>
-		/// The same shape as <c>BaseAction.SendToOwner</c>, which the lore object's grant uses. It
-		/// lives there as a protected helper on the ECA action base and this is an item template,
-		/// so the four lines are repeated rather than made a dependency between the two.
-		/// </remarks>
 		private static void SendToOwner<T>(ICharacter character, T message) where T : struct, IBroadcast
 		{
-			FishNet.Connection.NetworkConnection owner = character?.Owner;
-			if (owner == null || !owner.IsActive)
-			{
-				return;
-			}
-			owner.Broadcast(message);
+			OwnerSends.Send(character?.Owner, message);
 		}
 	}
 }

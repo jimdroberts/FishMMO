@@ -428,16 +428,18 @@ namespace FishMMO.Shared
 
 			ICharacter caster = buff.Caster;
 
-			/* This template's own event data, reset for each tick exactly as a new one would be (see
+			/* This thread's event data, reset for each tick exactly as a new one would be (see
 			 * EventData.ResetEventData): every periodic buff on every character allocated one per tick. A tick
-			 * dispatched from inside another of this template's gets a new one. */
-			bool reused = !tickEventInUse;
+			 * dispatched from inside another gets a new one. Not a field of the template: the template is shared by every
+			 * scene copy, and two copies may tick the same buff at once. */
+			TickEventScratch scratch = CopyScratch<TickEventScratch>.Value;
+			bool reused = !scratch.InUse;
 			BuffEventData eventData;
 			if (reused)
 			{
-				eventData = tickEventData ??= new BuffEventData(caster ?? target, buff);
+				eventData = scratch.Data ??= new BuffEventData(caster ?? target, buff);
 				eventData.Reuse(caster ?? target, buff);
-				tickEventInUse = true;
+				scratch.InUse = true;
 			}
 			else
 			{
@@ -461,18 +463,19 @@ namespace FishMMO.Shared
 			{
 				if (reused)
 				{
-					tickEventInUse = false;
+					scratch.InUse = false;
 				}
 			}
 		}
 
-		/// <summary>The event data <see cref="InvokeTickEvents"/> reuses for this template's ticks.</summary>
-		[System.NonSerialized]
-		private BuffEventData tickEventData;
+		/// <summary>The event data <see cref="InvokeTickEvents"/> reuses, one per thread.</summary>
+		private sealed class TickEventScratch
+		{
+			public BuffEventData Data;
 
-		/// <summary>True while <see cref="tickEventData"/> is out.</summary>
-		[System.NonSerialized]
-		private bool tickEventInUse;
+			/// <summary>True while <see cref="Data"/> is out.</summary>
+			public bool InUse;
+		}
 
 		/// <summary>
 		/// Applies one round of periodic resource changes, routing health through the damage

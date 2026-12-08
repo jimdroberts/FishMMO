@@ -61,16 +61,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// Current recursion depth of the evaluation in progress.
 		/// </summary>
 		/// <remarks>
-		/// Static because evaluation is single-threaded and strictly nested — one NPC's tree is
-		/// fully evaluated before the next NPC's begins, on the server's main thread.
+		/// Static because evaluation is strictly nested — one NPC's tree is fully evaluated before
+		/// the next NPC's begins on the same thread — and kept per thread.
 		/// </remarks>
+		[System.ThreadStatic]
 		private static int evaluationDepth;
 
 		/// <summary>
 		/// True when the evaluation in progress has descended past
 		/// <see cref="MAX_EVALUATION_DEPTH"/>, which means the tree contains a cycle.
 		/// </summary>
-		public static bool DepthExceeded { get; private set; }
+		public static bool DepthExceeded
+		{
+			get => depthExceeded;
+			private set => depthExceeded = value;
+		}
+
+		/// <summary><see cref="DepthExceeded"/> for this thread's evaluation.</summary>
+		[System.ThreadStatic]
+		private static bool depthExceeded;
 
 		/// <summary>
 		/// Resets the depth counter at the start of a tree evaluation.

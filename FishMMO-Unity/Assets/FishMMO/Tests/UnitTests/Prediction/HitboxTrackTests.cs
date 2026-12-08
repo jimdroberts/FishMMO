@@ -356,6 +356,68 @@ namespace FishMMO.UnitTests
 			}, "a per-bone ray against a rewound pose");
 		}
 
+		/// <summary>Poses worked out on several threads at once are those worked out on one: each thread works in arrays of its own.</summary>
+		[Test]
+		public void Evaluating_OnSeveralThreads_GivesWhatOneGives()
+		{
+			const int poses = 400;
+			set.EnsureIndex();
+			HitPoseKey KeyOf(int thread, int i) => new HitPoseKey
+			{
+				Base0 = (thread + i) % 2 == 0 ? HitPoseClip.Idle : HitPoseClip.Walk,
+				Time0 = (i * 37 + thread * 11) % 100 / 100f,
+			};
+			HitboxCapsule[] Work(int thread)
+			{
+				var results = new HitboxCapsule[poses * 2];
+				var capsules = new HitboxCapsule[HitboxPoseEvaluator.MaxCapsules];
+				for (int i = 0; i < poses; i++)
+				{
+					HitPoseKey key = KeyOf(thread, i);
+					HitboxPoseEvaluator.Evaluate(set, key, capsules);
+					results[i * 2] = capsules[0];
+					results[i * 2 + 1] = capsules[1];
+				}
+				return results;
+			}
+			var together = new HitboxCapsule[4][];
+			var thrown = new System.Exception[4];
+			var threads = new System.Threading.Thread[4];
+			for (int t = 0; t < 4; t++)
+			{
+				int thread = t;
+				threads[t] = new System.Threading.Thread(() =>
+				{
+					try
+					{
+						together[thread] = Work(thread);
+					}
+					catch (System.Exception ex)
+					{
+						thrown[thread] = ex;
+					}
+				});
+			}
+			foreach (System.Threading.Thread thread in threads)
+			{
+				thread.Start();
+			}
+			foreach (System.Threading.Thread thread in threads)
+			{
+				thread.Join();
+			}
+			for (int t = 0; t < 4; t++)
+			{
+				LogAssert.IsNull(thrown[t], $"off the main thread: {thrown[t]}");
+				HitboxCapsule[] alone = Work(t);
+				for (int i = 0; i < alone.Length; i++)
+				{
+					LogAssert.IsTrue(alone[i].A.Equals(together[t][i].A) && alone[i].B.Equals(together[t][i].B) && alone[i].Hitbox == together[t][i].Hitbox,
+						$"thread {t}, capsule {i}");
+				}
+			}
+		}
+
 		[Test]
 		public void PoseModel_Step_AllocatesNothing()
 		{

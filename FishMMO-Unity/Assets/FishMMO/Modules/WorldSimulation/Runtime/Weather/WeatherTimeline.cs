@@ -50,6 +50,15 @@ namespace FishMMO.Shared.Weather
 		/// </remarks>
 		public readonly List<AirOffsetEntry> AirHistory = new List<AirOffsetEntry>();
 		/// <summary>
+		/// The timelines of every copy of this scene's file this server runs, this one among them; null elsewhere. What copies
+		/// of one file work out from the world clock alone is worked out once (<see cref="StormSchedule"/>, <see cref="GroundCover"/>).
+		/// Main thread only, as the server's weather is.
+		/// </summary>
+		public IReadOnlyList<WeatherTimeline> Copies;
+
+		/// <summary>True while nobody has added to this scene's air and it stands on its own body: another copy's weather is then its own.</summary>
+		internal bool AirAsAuthored => AirHistory.Count == 0 && ReferenceEquals(BodyOverride, null) && StormSchedule.SameAir(Air, default);
+		/// <summary>
 		/// How far back the air is ever read: the ground's memory (<see cref="GroundCover.MemorySeconds"/>) and a
 		/// generation of margin for the forcing it is rebuilt from.
 		/// </summary>

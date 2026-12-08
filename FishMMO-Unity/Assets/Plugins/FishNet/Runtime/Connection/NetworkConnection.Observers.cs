@@ -100,7 +100,7 @@ namespace FishNet.Connection
             if (_hashGrid is null || _hashGrid == null) // FISHMMO EDIT: a plain null first (no grid in use), per pair.
                 return;
 
-            float unscaledTime = Time.unscaledTime;
+            float unscaledTime = FishNet.Managing.Server.ServerObjects.PassTime; // FISHMMO EDIT: read once for the timed pass, per pair.
             // Not enough time has passed to update.
             if (!force && unscaledTime < _nextHashGridUpdateTime)
                 return;

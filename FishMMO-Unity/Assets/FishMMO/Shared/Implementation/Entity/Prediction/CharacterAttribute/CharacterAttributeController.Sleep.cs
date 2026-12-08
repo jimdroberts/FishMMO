@@ -54,6 +54,12 @@ namespace FishMMO.Shared
 		/// <summary>Batched steps since the process started, by <see cref="StageSleepOutcome"/> (the simulate report).</summary>
 		public static readonly long[] StageSleepOutcomes = new long[(int)StageSleepOutcome.Count];
 
+		/// <summary>Counts an outcome. Atomic: steps of several scene copies may end at once.</summary>
+		private static void CountSleepOutcome(StageSleepOutcome outcome)
+		{
+			System.Threading.Interlocked.Increment(ref StageSleepOutcomes[(int)outcome]);
+		}
+
 		/// <summary>This controller's sleep handle on its character's prediction controller; null until bound.</summary>
 		private PlayerStateWake stageWake;
 
@@ -190,37 +196,37 @@ namespace FishMMO.Shared
 			PlayerStateWake wake = stageWake;
 			if (wake is null || !vitalsArmed)
 			{
-				StageSleepOutcomes[(int)StageSleepOutcome.NotArmed]++;
+				CountSleepOutcome(StageSleepOutcome.NotArmed);
 				return;
 			}
 			if (!breathQuiet)
 			{
-				StageSleepOutcomes[(int)StageSleepOutcome.Breath]++;
+				CountSleepOutcome(StageSleepOutcome.Breath);
 				return;
 			}
 			if (!hasSeenCreatedReplicate || !hasCreatedBreathTick || !hasLastBreathTick || regenTickInterval == 0u ||
 				!hasNextRegenTick || !hasLastProcessedRegenTick)
 			{
-				StageSleepOutcomes[(int)StageSleepOutcome.NoClock]++;
+				CountSleepOutcome(StageSleepOutcome.NoClock);
 				return;
 			}
 			if (propagationDepth != 0 || suppressNotifications || pendingNotifications.Count != 0 || unannouncedChanges.Count != 0 ||
 				stagedChanges != VitalChanges.None)
 			{
-				StageSleepOutcomes[(int)StageSleepOutcome.Announcing]++;
+				CountSleepOutcome(StageSleepOutcome.Announcing);
 				return;
 			}
 			ref CharacterVitals vitals = ref Vitals;
 			if (vitals.Stage.Ready == 0 || vitals.Stage.PulseArmed == 0)
 			{
-				StageSleepOutcomes[(int)StageSleepOutcome.StageNotReady]++;
+				CountSleepOutcome(StageSleepOutcome.StageNotReady);
 				return;
 			}
 			// Only a loaded character: loading ends with values held to their ceilings, which a sleeping controller would
 			// not see until its next tick (the loaded flag tells no one; see StageSleepHousekeeping).
 			if (vitals.ClampToMax == 0 || !IsCharacterLoaded())
 			{
-				StageSleepOutcomes[(int)StageSleepOutcome.NotLoaded]++;
+				CountSleepOutcome(StageSleepOutcome.NotLoaded);
 				return;
 			}
 			bool indefinitely = !VitalsRules.BeatCanChange(in vitals);
@@ -233,7 +239,7 @@ namespace FishMMO.Shared
 			stageAsleep = true;
 			stageSleepsIndefinitely = indefinitely;
 			clockAdoptPending = true;
-			StageSleepOutcomes[(int)(indefinitely ? StageSleepOutcome.UntilWoken : StageSleepOutcome.UntilBeat)]++;
+			CountSleepOutcome(indefinitely ? StageSleepOutcome.UntilWoken : StageSleepOutcome.UntilBeat);
 		}
 
 		/// <summary>

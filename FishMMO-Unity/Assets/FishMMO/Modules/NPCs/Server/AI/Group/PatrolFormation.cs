@@ -19,8 +19,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	/// and when it leaves, the first member that joined takes over the loop where the leader was heading.
 	/// </para>
 	/// <para>
-	/// Computed on demand by the members' patrol updates, at most once a frame for the facing and the lag; a handful of
-	/// riders, no allocation.
+	/// Computed on demand by the members' patrol updates, at most once a server tick for the facing and the lag, both by the
+	/// server's tick count and not the engine's clock; a handful of riders, no allocation.
 	/// </para>
 	/// </remarks>
 	public sealed class PatrolFormation
@@ -40,13 +40,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		private bool assignedMounted;
 		private Vector3 heading;
 		private bool hasHeading;
-		private float headingTime;
-		private int frameUpdated = -1;
+		private uint headingTick;
+		private uint tickUpdated;
+		private bool updatedOnce;
 
 		/// <summary>The loop index the leader is riding toward: where a new leader takes over. -1 before anyone has led.</summary>
 		public int RouteIndex { get; private set; } = -1;
 
-		/// <summary>The furthest any follower (not lost) is from its slot this frame, metres.</summary>
+		/// <summary>The furthest any follower (not lost) is from its slot this tick, metres.</summary>
 		public float WorstLagMetres { get; private set; }
 
 		/// <summary>How many are patrolling together, the leader included.</summary>
@@ -174,10 +175,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return;
 			}
 
-			int frame = Time.frameCount;
-			if (frame != frameUpdated || leaderChanged)
+			FishNet.Managing.Timing.TimeManager clock = leader.TimeManager;
+			uint tick = clock != null ? clock.LocalTick : 0u;
+			bool due = !updatedOnce || tick != tickUpdated;
+			if (due || leaderChanged)
 			{
-				UpdateHeading();
+				UpdateHeading(tick, clock != null ? (float)clock.TickDelta : 0f);
 			}
 
 			bool mounted = leader.IsMounted;
@@ -188,9 +191,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				Reassign(mounted);
 			}
 
-			if (frame != frameUpdated)
+			if (due)
 			{
-				frameUpdated = frame;
+				updatedOnce = true;
+				tickUpdated = tick;
 				UpdateLag();
 			}
 		}
@@ -203,7 +207,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		}
 
 		/// <summary>Turns the facing toward the leader's motion (or toward its next loop point while it stands), at most <see cref="PatrolFormationRules.TurnDegreesPerSecond"/>.</summary>
-		private void UpdateHeading()
+		private void UpdateHeading(uint tick, float tickSeconds)
 		{
 			Vector3 at = leader.Character.Transform.position;
 			Vector3 target = leader.Navigator != null ? leader.Navigator.Velocity : Vector3.zero;
@@ -225,13 +229,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				}
 				else
 				{
-					headingTime = Time.time;
+					headingTick = tick;
 					return;
 				}
 			}
 			target.Normalize();
 
-			float now = Time.time;
 			if (!hasHeading)
 			{
 				heading = target;
@@ -239,12 +242,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			}
 			else
 			{
-				float dt = Mathf.Clamp(now - headingTime, 0f, 1f);
+				float dt = Mathf.Clamp((tick - headingTick) * tickSeconds, 0f, 1f);
 				heading = Vector3.RotateTowards(heading, target, PatrolFormationRules.TurnDegreesPerSecond * Mathf.Deg2Rad * dt, 0f);
 				heading.y = 0f;
 				heading.Normalize();
 			}
-			headingTime = now;
+			headingTick = tick;
 		}
 
 		/// <summary>Lays out the shape for the riders now, and gives each follower the slot on its side.</summary>

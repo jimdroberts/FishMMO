@@ -32,9 +32,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	/// (<see cref="IsFriend"/>).
 	/// </para>
 	/// <para>
-	/// Static and single-threaded, like the healer's ally sweep: every call runs to completion
-	/// inside one synchronous AI tick, which is what lets the filters below share one scratch
-	/// recipient instead of allocating a closure per pick.
+	/// Static, with its scratch kept per thread, like the healer's ally sweep: every call runs to
+	/// completion inside one synchronous AI tick, which is what lets the filters below share one
+	/// scratch recipient instead of allocating a closure per pick.
 	/// </para>
 	/// </remarks>
 	public static class PetSupport
@@ -75,16 +75,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			Moving,
 		}
 
-		/// <summary>Colliders from the friend sweep. Grown when a query comes back full.</summary>
-		private static Collider[] allyHits = new Collider[TargetOrdering.QueryBufferSize(20)];
+		/// <summary>One thread's scratch for the friend sweep and the buff filter.</summary>
+		private sealed class SupportScratch
+		{
+			/// <summary>Colliders from the friend sweep. Grown when a query comes back full.</summary>
+			public Collider[] Hits = new Collider[TargetOrdering.QueryBufferSize(20)];
 
-		/// <summary>Scratch for the buffs one ability applies.</summary>
-		private static readonly List<BaseBuffTemplate> buffScratch = new List<BaseBuffTemplate>();
+			/// <summary>The buffs one ability applies.</summary>
+			public readonly List<BaseBuffTemplate> Buffs = new List<BaseBuffTemplate>();
+		}
 
-		/// <summary>The recipient the filters below are judging for. See the class remarks.</summary>
+		/// <summary>The recipient the filters below are judging for on this thread. See the class remarks.</summary>
+		[System.ThreadStatic]
 		private static ICharacter filterRecipient;
 
 		/// <summary>Whether <see cref="filterRecipient"/> is the pet itself.</summary>
+		[System.ThreadStatic]
 		private static bool filterRecipientIsSelf;
 
 		/// <summary><see cref="IsHealForRecipient"/> as a delegate, built once.</summary>
@@ -340,15 +346,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return false;
 			}
 			AIAbilityIntent intent = AIAbilityClassifier.Classify(ability);
+			ICharacter recipient = filterRecipient;
 			if (!intent.HasAny(AIAbilityIntent.Buff) ||
 				intent.IsOffensive() ||
 				!AimsAtRecipient(ability.Template.AbilitySpawnTarget) ||
-				filterRecipient == null ||
-				!filterRecipient.TryGet(out IBuffController buffController))
+				recipient == null ||
+				!recipient.TryGet(out IBuffController buffController))
 			{
 				return false;
 			}
 
+			List<BaseBuffTemplate> buffScratch = CopyScratch<SupportScratch>.Value.Buffs;
 			buffScratch.Clear();
 			AIAbilityClassifier.CollectBeneficialBuffs(ability, buffScratch);
 			for (int i = 0; i < buffScratch.Count; ++i)
@@ -446,6 +454,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return;
 			}
 
+			SupportScratch scratch = CopyScratch<SupportScratch>.Value;
+			Collider[] allyHits = scratch.Hits;
 			int count;
 			while (true)
 			{
@@ -460,6 +470,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 					break;
 				}
 			}
+			scratch.Hits = allyHits;
 
 			ICharacter owner = pet.PetOwner;
 			for (int i = 0; i < count && i < allyHits.Length; ++i)

@@ -109,7 +109,7 @@ namespace FishMMO.Shared
 		[Tooltip("One track per clip slot the body can show.")]
 		public HitboxClipTrack[] Clips = Array.Empty<HitboxClipTrack>();
 
-		/// <summary>Track index per <see cref="HitPoseClip"/>, -1 for none; built on first use.</summary>
+		/// <summary>Track index per <see cref="HitPoseClip"/>, -1 for none; built as the set is registered, or on first use.</summary>
 		[NonSerialized]
 		private int[] trackOf;
 
@@ -153,7 +153,11 @@ namespace FishMMO.Shared
 			armHitboxes = null;
 		}
 
-		private void EnsureIndex()
+		/// <summary>
+		/// Builds the lookup over <see cref="Clips"/> and <see cref="Hitboxes"/> when it is not built: called as the set loads
+		/// (<see cref="HitboxTrackLibrary.Register"/>), so nothing fills it in the middle of work shared among threads.
+		/// </summary>
+		internal void EnsureIndex()
 		{
 			if (trackOf != null)
 			{

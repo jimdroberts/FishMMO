@@ -157,6 +157,12 @@ namespace FishMMO.Shared
 			entries.Clear();
 		}
 
+		/// <summary>Moves every merged entry, in order, into <paramref name="other"/>, which must be empty.</summary>
+		public void MoveTo(CombatEventCoalescer other)
+		{
+			Flush(other.entries);
+		}
+
 		/// <summary>Drops everything without reporting it.</summary>
 		public void Clear()
 		{

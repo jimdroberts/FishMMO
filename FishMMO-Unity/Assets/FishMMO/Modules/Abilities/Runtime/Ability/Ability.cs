@@ -212,6 +212,34 @@ namespace FishMMO.Shared
 		/// <summary><see cref="OnSpawnEvents"/> in key order (see <see cref="Ordered{T}"/>). Read once per cast.</summary>
 		internal AbilityOnSpawnEvent[] OrderedOnSpawnEvents => Ordered(OnSpawnEvents, ref orderedOnSpawnEvents);
 
+		/// <summary>The spawn events <see cref="hitsAtOnce"/> was read from; another array means the ability has changed.</summary>
+		private AbilityOnSpawnEvent[] hitsAtOnceOf;
+		private bool hitsAtOnce;
+
+		/// <summary>True when its shot is there the moment it is fired: a spawn event of it resolves a ray (<see cref="AbilityApplyHitscanAction"/>).</summary>
+		internal bool HitsAtOnce
+		{
+			get
+			{
+				AbilityOnSpawnEvent[] events = OrderedOnSpawnEvents;
+				if (!ReferenceEquals(events, hitsAtOnceOf))
+				{
+					bool found = false;
+					for (int i = 0; i < events.Length && !found; ++i)
+					{
+						List<BaseAction> actions = events[i] != null ? events[i].OnConditionsMetActions : null;
+						for (int a = 0; actions != null && a < actions.Count && !found; ++a)
+						{
+							found = actions[a] is AbilityApplyHitscanAction;
+						}
+					}
+					hitsAtOnce = found;
+					hitsAtOnceOf = events;
+				}
+				return hitsAtOnce;
+			}
+		}
+
 		/// <summary><see cref="OnDestroyEvents"/> in key order (see <see cref="Ordered{T}"/>). Read once per ability object.</summary>
 		internal AbilityOnDestroyEvent[] OrderedOnDestroyEvents => Ordered(OnDestroyEvents, ref orderedOnDestroyEvents);
 

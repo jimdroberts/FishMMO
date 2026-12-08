@@ -469,7 +469,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Exact-length copies of a buffer, reused: a push copied its lists into new arrays (the strip, the changes, the
 		/// removals) for every buff event on every character. The arrays are read within the push and kept by nothing
-		/// (the baseline copies the entries out; the broadcast is serialised on the spot), so each length's array serves
+		/// (the baseline copies the entries out; the broadcast is serialised before they are handed back), so each length's array serves
 		/// every push. A copy asked for while the last is still out — a push reached again from inside its own — is a new
 		/// array, as before.
 		/// </summary>
@@ -1082,7 +1082,7 @@ namespace FishMMO.Shared
 				}
 				finally
 				{
-					observedEntriesCopies.Release(entriesLeased);
+					ReleaseObservedCopies(entriesLeased, false);
 				}
 				return;
 			}
@@ -1110,8 +1110,33 @@ namespace FishMMO.Shared
 			}
 			finally
 			{
-				observedEntriesCopies.Release(changedLeased);
-				observedRemovedCopies.Release(removedLeased);
+				ReleaseObservedCopies(changedLeased, removedLeased);
+			}
+		}
+
+		/// <summary>Arrays a push leased, to be handed back once its broadcast has been made.</summary>
+		private struct ObservedCopiesLease
+		{
+			public BuffController Of;
+			public bool Entries;
+			public bool Removed;
+		}
+
+		private static readonly System.Action<ObservedCopiesLease> releaseObservedCopies = lease =>
+		{
+			lease.Of.observedEntriesCopies.Release(lease.Entries);
+			lease.Of.observedRemovedCopies.Release(lease.Removed);
+		};
+
+		/// <summary>
+		/// Hands back a push's arrays: now, or behind the broadcast that carries them when a pass put it in the copy's outbox
+		/// (<see cref="ObserverBroadcastScope"/>).
+		/// </summary>
+		private void ReleaseObservedCopies(bool entries, bool removed)
+		{
+			if (entries || removed)
+			{
+				CopyOutbox.Post(releaseObservedCopies, new ObservedCopiesLease { Of = this, Entries = entries, Removed = removed });
 			}
 		}
 

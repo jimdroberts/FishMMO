@@ -90,9 +90,6 @@ namespace FishMMO.Shared
 	/// <summary>Evaluates an ability's modifiers: its template's and every event's.</summary>
 	public static class AbilityModifiers
 	{
-		/// <summary>Reused: evaluations run on the main thread, one at a time.</summary>
-		private static readonly AbilityModifierContext context = new AbilityModifierContext();
-
 		/// <summary>The product of every rule on <paramref name="ability"/> that scales <paramref name="target"/>; 1 when none does.</summary>
 		public static float Multiplier(Ability ability, NetworkBehaviour behaviour, ICharacter character, uint inputTick, AbilityScalingTarget target)
 		{
@@ -121,15 +118,17 @@ namespace FishMMO.Shared
 				return 1f;
 			}
 
+			// Reused, one for each thread: a rule is a pure function of the context, so one evaluation never starts another.
+			AbilityModifierContext context = CopyScratch<AbilityModifierContext>.Value;
 			context.Begin(ability, behaviour, character, inputTick);
 			try
 			{
-				float product = Product(ability.Template?.Modifiers, target);
+				float product = Product(ability.Template?.Modifiers, target, context);
 				if (events != null)
 				{
 					for (int i = 0; i < events.Length; ++i)
 					{
-						product *= Product(events[i]?.Modifiers, target);
+						product *= Product(events[i]?.Modifiers, target, context);
 					}
 				}
 				return Mathf.Max(0f, product);
@@ -157,7 +156,7 @@ namespace FishMMO.Shared
 			return false;
 		}
 
-		private static float Product(List<IAbilityModifier> rules, AbilityScalingTarget target)
+		private static float Product(List<IAbilityModifier> rules, AbilityScalingTarget target, AbilityModifierContext context)
 		{
 			if (rules == null || rules.Count == 0)
 			{

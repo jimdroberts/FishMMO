@@ -13,12 +13,24 @@ namespace FishMMO.Shared
 		/// <summary>
 	/// Internal cache mapping ability template IDs to their prefab Collider components.
 	/// </summary>
-	private static readonly Dictionary<int, Collider> Cache = new Dictionary<int, Collider>();
+	private static readonly Dictionary<int, Collider> Cache = new Dictionary<int, Collider>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>
 		/// Clears the cache. Call after addressable bundle reloads to prevent stale collider references.
 		/// </summary>
 		public static void Clear() => Cache.Clear();
+
+		/// <summary>
+		/// Finds a template's prefab collider ahead of its first cast, so nothing is added to the cache while work shared among
+		/// threads reads it. Main thread only.
+		/// </summary>
+		public static void Prepare(AbilityTemplate template)
+		{
+			if (template != null && template.AbilityObjectPrefab != null)
+			{
+				GetPrefabCollider(template);
+			}
+		}
 
 		/// <summary>
 		/// Returns the cached Collider from the ability's prefab, or null if none exists.

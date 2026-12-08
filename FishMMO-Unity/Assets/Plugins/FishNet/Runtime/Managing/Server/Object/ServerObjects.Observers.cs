@@ -156,12 +156,32 @@ namespace FishNet.Managing.Server
             /* FISHMMO EDIT: scene-scoped timed observer pass. Each object is tested only against the connections
              * that can observe it: its scene's connections when it has a SceneCondition, every authenticated
              * connection otherwise. */
-            RebuildTimedObservers(nobCache);
+            /* FISHMMO EDIT: the frame's time, read once for the whole pass: every pair asks whether its object and its
+             * connection are due a new grid position, and each asked the engine. One frame, so one answer. */
+            TimedPassTime = UnityEngine.Time.unscaledTime;
+            try
+            {
+                RebuildTimedObservers(nobCache);
+            }
+            finally
+            {
+                TimedPassTime = float.NaN;
+            }
 
             CollectionCaches<NetworkObject>.Store(nobCache);
         }
 
         #region FISHMMO EDIT: scene-scoped timed observer pass.
+        /// <summary>
+        /// Time.unscaledTime while the timed observer pass runs, otherwise not a number. Main thread only.
+        /// </summary>
+        internal static float TimedPassTime = float.NaN;
+
+        /// <summary>
+        /// Time.unscaledTime, without asking the engine during the timed observer pass.
+        /// </summary>
+        internal static float PassTime => float.IsNaN(TimedPassTime) ? UnityEngine.Time.unscaledTime : TimedPassTime;
+
         /// <summary>
         /// Runs the timed rebuild for this tick's slice of timed objects.
         /// </summary>

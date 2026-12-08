@@ -574,6 +574,7 @@ namespace FishMMO.Shared
 
 			KnownAbilities.Clear();
 			knownAbilityListDirty = true;
+			ForgetCastSettings();
 			KnownBaseAbilities.Clear();
 			KnownAbilityEvents.Clear();
 			KnownAbilityOnTickEvents.Clear();

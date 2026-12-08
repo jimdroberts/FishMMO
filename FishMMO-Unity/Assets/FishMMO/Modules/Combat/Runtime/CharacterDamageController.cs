@@ -14,7 +14,7 @@ namespace FishMMO.Shared
 	/// calculation, ECA trigger dispatch, immortal state, combat state transitions,
 	/// and combat-escape prevention via the <see cref="CharacterFlags.IsInCombat"/> flag.
 	/// </summary>
-	public class CharacterDamageController : CharacterPart, ICharacterDamageController
+	public partial class CharacterDamageController : CharacterPart, ICharacterDamageController
 	{
 		/* A part, not a NetworkBehaviour (the Combat module): the character adds it as it wakes, players and NPCs
 		 * alike, so the module's removal leaves every prefab whole. Its trigger lists are no longer authored per prefab: a
@@ -171,9 +171,13 @@ namespace FishMMO.Shared
 		private HashSet<CharacterDamageController> contributionTargets;
 
 		/// <summary>
-		/// Scratch buffer for iterating <see cref="contributionTargets"/> while recording into it.
+		/// Scratch for iterating <see cref="contributionTargets"/> while recording into it, one per thread. Recording calls
+		/// nothing that could come back here.
 		/// </summary>
-		private static readonly List<CharacterDamageController> contributionIterationBuffer = new List<CharacterDamageController>();
+		private sealed class ContributionScratch
+		{
+			public readonly List<CharacterDamageController> Victims = new List<CharacterDamageController>();
+		}
 
 		/// <summary>
 		/// Gets whether this character is currently in combat (within the combat duration window).
@@ -359,7 +363,7 @@ namespace FishMMO.Shared
 		/// <summary>Per-tick merge buffer for events landing on this character. Server only.</summary>
 		private readonly CombatEventCoalescer combatEvents = new CombatEventCoalescer();
 
-		/// <summary>Scratch list for <see cref="FlushCombatEvents"/>. Server work is single threaded.</summary>
+		/// <summary>Scratch list for <see cref="FlushCombatEvents"/>, which only the main thread runs.</summary>
 		private static readonly List<CombatEventCoalescer.Entry> combatEventFlushBuffer = new List<CombatEventCoalescer.Entry>();
 
 		/// <summary>True once the shared client handler has been registered on this process.</summary>
@@ -534,7 +538,8 @@ namespace FishMMO.Shared
 		private void FlushCombatEvents()
 		{
 			// The count first: it is a field read, and nearly every character has nothing to flush on nearly every tick.
-			if (combatEvents.Count < 1 || !base.IsServerStarted)
+			CombatEventCoalescer events = takenCombatEvents ?? combatEvents;
+			if (events.Count < 1 || !base.IsServerStarted)
 			{
 				return;
 			}
@@ -542,12 +547,12 @@ namespace FishMMO.Shared
 			FishNet.Object.NetworkObject nob = base.NetworkObject;
 			if (nob == null || !nob.IsSpawned || nob.NetworkManager == null)
 			{
-				combatEvents.Clear();
+				events.Clear();
 				return;
 			}
 
 			combatEventFlushBuffer.Clear();
-			combatEvents.Flush(combatEventFlushBuffer);
+			events.Flush(combatEventFlushBuffer);
 
 			/* Copied before sending — the same discipline ObserverBroadcastScope documents. The
 			 * sends below must not iterate the live observer set while FishNet is free to mutate it. */
@@ -627,7 +632,66 @@ namespace FishMMO.Shared
 			combatEventFlushBuffer.Clear();
 		}
 
-		/// <summary>Scratch copy of the observer set for <see cref="FlushCombatEvents"/>. Server work is single threaded.</summary>
+		/// <summary>
+		/// The events <see cref="FlushCombatEvents"/> reports when a copy's pass took them earlier
+		/// (<see cref="ReportCombatEvents"/>); null when it reports <see cref="combatEvents"/> themselves.
+		/// </summary>
+		private CombatEventCoalescer takenCombatEvents;
+
+		/// <summary>
+		/// Reports this tick's events: at once, or after the pass when one is working this copy. Taken now in either case, so
+		/// a blow that lands later in the pass is the next tick's report, as it would have been.
+		/// </summary>
+		private void ReportCombatEvents()
+		{
+			if (combatEvents.Count < 1)
+			{
+				return;
+			}
+			SceneCopy copy = SceneCopy.Current;
+			if (copy == null)
+			{
+				FlushCombatEvents();
+				return;
+			}
+			CombatEventReports reports = copy.Part<CombatEventReports>();
+			CombatEventCoalescer taken = reports.Spare.Count > 0 ? reports.Spare.Pop() : new CombatEventCoalescer();
+			combatEvents.MoveTo(taken);
+			copy.Outbox.Add(sendTakenCombatEvents, new TakenCombatEvents { Victim = this, Events = taken, Reports = reports });
+		}
+
+		/// <summary>A copy's emptied reports, for its next ones.</summary>
+		private sealed class CombatEventReports
+		{
+			public readonly Stack<CombatEventCoalescer> Spare = new Stack<CombatEventCoalescer>();
+		}
+
+		/// <summary>One character's events on their way through the outbox.</summary>
+		private struct TakenCombatEvents
+		{
+			public CharacterDamageController Victim;
+			public CombatEventCoalescer Events;
+			public CombatEventReports Reports;
+		}
+
+		private static readonly Action<TakenCombatEvents> sendTakenCombatEvents = SendTakenCombatEvents;
+
+		private static void SendTakenCombatEvents(TakenCombatEvents taken)
+		{
+			taken.Victim.takenCombatEvents = taken.Events;
+			try
+			{
+				taken.Victim.FlushCombatEvents();
+			}
+			finally
+			{
+				taken.Victim.takenCombatEvents = null;
+				taken.Events.Clear();
+				taken.Reports.Spare.Push(taken.Events);
+			}
+		}
+
+		/// <summary>Scratch copy of the observer set for <see cref="FlushCombatEvents"/>, which only the main thread runs.</summary>
 		private static readonly List<FishNet.Connection.NetworkConnection> combatEventObserverBuffer = new List<FishNet.Connection.NetworkConnection>();
 
 		/// <summary>Scratch recipient set for the reliable half of one combat entry: the source's owner.</summary>
@@ -811,128 +875,6 @@ namespace FishMMO.Shared
 		// ───── Combat Timer ─────────────────────────────────────────────────
 
 		/// <summary>
-		/// The server's characters with combat work to do on a tick: events to report or a combat timer running.
-		/// </summary>
-		/// <remarks>
-		/// Every character used to hold its own tick subscription for this, on both peers, and nearly all of them found
-		/// nothing to do on nearly every tick: with two world scenes loaded and empty, the empty flush was the scene
-		/// server's single largest cost. A character joins when an event is queued or it enters combat, and leaves on the
-		/// first tick it has neither. Server only: a client never queues an event or starts the timer.
-		/// Members run in the order they joined: one that leaves leaves a gap, closed before the next tick without moving
-		/// anyone past anyone else, so a fight in one copy of a scene never reorders another copy's.
-		/// </remarks>
-		private sealed class CombatTickList
-		{
-			private static readonly Dictionary<TimeManager, CombatTickList> lists = new Dictionary<TimeManager, CombatTickList>();
-
-			/// <summary>In the order they joined; null where one left since the last tick began.</summary>
-			private readonly List<CharacterDamageController> members = new List<CharacterDamageController>();
-			private bool gaps;
-
-			/// <summary>Adds <paramref name="controller"/> to its TimeManager's list if it is not on it.</summary>
-			public static void Join(CharacterDamageController controller)
-			{
-				if (controller.combatTickList != null || !controller.IsServerStarted)
-				{
-					return;
-				}
-				TimeManager timeManager = controller.TimeManager;
-				if (timeManager == null)
-				{
-					return;
-				}
-				if (!lists.TryGetValue(timeManager, out CombatTickList list))
-				{
-					list = new CombatTickList();
-					lists[timeManager] = list;
-					timeManager.OnTick += list.Tick;
-				}
-				controller.combatTickList = list;
-				controller.combatTickIndex = list.members.Count;
-				list.members.Add(controller);
-			}
-
-			/// <summary>Takes <paramref name="controller"/> off its list, if it is on one.</summary>
-			public static void Leave(CharacterDamageController controller)
-			{
-				CombatTickList list = controller.combatTickList;
-				if (list == null)
-				{
-					return;
-				}
-				controller.combatTickList = null;
-				list.members[controller.combatTickIndex] = null;
-				list.gaps = true;
-			}
-
-			private void CloseGaps()
-			{
-				if (!gaps)
-				{
-					return;
-				}
-				gaps = false;
-				int to = 0;
-				for (int from = 0; from < members.Count; from++)
-				{
-					CharacterDamageController member = members[from];
-					if (ReferenceEquals(member, null))
-					{
-						continue;
-					}
-					members[to] = member;
-					member.combatTickIndex = to++;
-				}
-				members.RemoveRange(to, members.Count - to);
-			}
-
-			private void Tick()
-			{
-				CloseGaps();
-				for (int i = 0; i < members.Count; i++)
-				{
-					CharacterDamageController member = members[i];
-					if (ReferenceEquals(member, null))
-					{
-						continue;
-					}
-					bool stay;
-					try
-					{
-						stay = member.RunCombatTick();
-					}
-					catch (Exception ex)
-					{
-						// One character's failure stays its own, as the per-character subscriptions kept it.
-						Log.Error("CharacterDamageController", $"{(member != null ? member.name : "<destroyed>")}: combat tick failed.", ex);
-						stay = false;
-					}
-					// One that left during its own tick, and perhaps joined again further on, has nothing here to take off.
-					if (!stay && ReferenceEquals(members[i], member))
-					{
-						Leave(member);
-					}
-				}
-			}
-		}
-
-		/// <summary>The list this character is on (<see cref="CombatTickList"/>), or null.</summary>
-		private CombatTickList combatTickList;
-
-		/// <summary>Where it stands on <see cref="combatTickList"/>.</summary>
-		private int combatTickIndex;
-
-		/// <summary>
-		/// One tick of combat work: reports queued events, then runs the combat timer. Returns whether there is still
-		/// work for the next tick.
-		/// </summary>
-		private bool RunCombatTick()
-		{
-			CombatTick();
-			return combatEvents.Count > 0 || combatTimerActive;
-		}
-
-		/// <summary>
 		/// Tick-aligned combat timer, run on the server for a character on the <see cref="CombatTickList"/>.
 		/// Clears the <see cref="CharacterFlags.IsInCombat"/> flag when the combat duration
 		/// has elapsed since the last combat action.
@@ -942,7 +884,7 @@ namespace FishMMO.Shared
 			/* Ahead of the combat-timer early return: events are queued by damage that may have
 			 * landed on a character whose combat timer is not running (a heal out of combat, a
 			 * hazard that does not engage), and those numbers still have to be reported. */
-			FlushCombatEvents();
+			ReportCombatEvents();
 
 			if (!combatTimerActive || Character == null)
 			{
@@ -1053,11 +995,13 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private uint ResolveCurrentCombatTick()
 		{
-			if (base.TimeManager != null)
+			// By reference: read for every blow and every ending fight, and a character never outlives its server's clock.
+			TimeManager timeManager = base.TimeManager;
+			if (timeManager is not null)
 			{
-				return base.TimeManager.LocalTick;
+				return timeManager.LocalTick;
 			}
-			if (predictionController != null &&
+			if (predictionController is not null &&
 				predictionController.CurrentLocalTickSnapshot != TimeManager.UNSET_TICK)
 			{
 				return predictionController.CurrentLocalTickSnapshot;
@@ -1233,12 +1177,13 @@ namespace FishMMO.Shared
 			 * contributionTargets rather than this one, so the collection being walked is not the
 			 * one being mutated — but that is a property of the current call graph rather than of
 			 * the data structure, and a buffered walk costs nothing to make it unconditional. */
-			contributionIterationBuffer.Clear();
-			contributionIterationBuffer.AddRange(contributionTargets);
+			List<CharacterDamageController> victims = CopyScratch<ContributionScratch>.Value.Victims;
+			victims.Clear();
+			victims.AddRange(contributionTargets);
 
-			for (int i = 0; i < contributionIterationBuffer.Count; ++i)
+			for (int i = 0; i < victims.Count; ++i)
 			{
-				CharacterDamageController victim = contributionIterationBuffer[i];
+				CharacterDamageController victim = victims[i];
 				if (victim == null)
 				{
 					continue;
@@ -1246,7 +1191,7 @@ namespace FishMMO.Shared
 				victim.RecordCombatContribution(supporter, CombatContributionKind.Healing);
 			}
 
-			contributionIterationBuffer.Clear();
+			victims.Clear();
 		}
 
 		/// <inheritdoc />
@@ -1347,6 +1292,22 @@ namespace FishMMO.Shared
 		/// <param name="inCombat">True on entering combat, false on leaving.</param>
 		private void BroadcastCombatState(bool inCombat)
 		{
+			// After the pass when a pass is working this copy: nothing in a copy's tick listens to the announcement.
+			CopyOutbox.Post(announceCombatState, new StateAnnouncement { Of = this, On = inCombat });
+		}
+
+		/// <summary>A combat or death state on its way to this character's observers.</summary>
+		private struct StateAnnouncement
+		{
+			public CharacterDamageController Of;
+			public bool On;
+		}
+
+		private static readonly Action<StateAnnouncement> announceCombatState = state => state.Of.AnnounceCombatState(state.On);
+		private static readonly Action<StateAnnouncement> sendDeathState = state => state.Of.SendDeathState(state.On);
+
+		private void AnnounceCombatState(bool inCombat)
+		{
 			ICharacterDamageController.OnCombatStateChanged?.Invoke(Character, inCombat);
 
 			if (base.NetworkManager == null || base.NetworkObject == null || !base.IsServerStarted)
@@ -1396,7 +1357,11 @@ namespace FishMMO.Shared
 		private void BroadcastDeathState(bool dead)
 		{
 			ApplyDeathState(dead);
+			CopyOutbox.Post(sendDeathState, new StateAnnouncement { Of = this, On = dead });
+		}
 
+		private void SendDeathState(bool dead)
+		{
 			if (base.NetworkManager == null || base.NetworkObject == null || !base.IsServerStarted)
 			{
 				return;
@@ -1532,6 +1497,20 @@ namespace FishMMO.Shared
 			return amount;
 		}
 
+		/// <summary>A blow for the streaming registry, which every copy shares.</summary>
+		private struct Blow
+		{
+			public NetworkObject Attacker;
+			public NetworkObject Victim;
+		}
+
+		/// <summary>
+		/// Records a blow with the registry. Posted: the registry acts on it in its post tick, and the only thing that reads it
+		/// sooner, who wants a character's live resources, is asked from the outbox too
+		/// (<c>CharacterAttributeController.SendObservedResources</c>), behind every blow posted before it.
+		/// </summary>
+		private static readonly Action<Blow> noteBlow = blow => ObserverStreamingRegistry.NoteBlow(blow.Attacker, blow.Victim);
+
 		/// <summary>
 		/// Applies damage to this character from an attacker. Handles resistance calculation,
 		/// kill detection, combat state, and ECA trigger dispatch. Does nothing if the character
@@ -1632,7 +1611,7 @@ namespace FishMMO.Shared
 				EnterCombat();
 				if (attacker != null && base.IsServerStarted)
 				{
-					ObserverStreamingRegistry.NoteBlow(attacker.NetworkObject, base.NetworkObject);
+					CopyOutbox.Post(noteBlow, new Blow { Attacker = attacker.NetworkObject, Victim = base.NetworkObject });
 				}
 				if (attacker != null &&
 					attacker.TryGet(out ICharacterDamageController blockedAttackerDamageController))
@@ -1661,7 +1640,7 @@ namespace FishMMO.Shared
 			 * attacker spawned on this server's next post tick rather than at the next visibility pass. */
 			if (attacker != null && base.IsServerStarted)
 			{
-				ObserverStreamingRegistry.NoteBlow(attacker.NetworkObject, base.NetworkObject);
+				CopyOutbox.Post(noteBlow, new Blow { Attacker = attacker.NetworkObject, Victim = base.NetworkObject });
 			}
 
 			/* Queued for this tick's observer message before the local event, because the local

@@ -178,7 +178,36 @@ namespace FishMMO.Shared.Weather
 			}
 			forcing.Sunlight = SceneTime.IsDaylight(settings, seconds / 3600.0) ? 1f : 0f;
 			cache.Steps[step] = forcing;
+			StepsWorkedOut++;
 			return forcing;
+		}
+
+		/// <summary>Steps' weather worked out so far, for tests.</summary>
+		internal static long StepsWorkedOut { get; private set; }
+
+		/// <summary>
+		/// Works out, a little at every step of the enumerator, the storms and the weather the ground at
+		/// <paramref name="seconds"/> is made from: some twenty milliseconds for a scene nobody has asked about, which a server
+		/// spreads over many frames. The answers are the same with or without it.
+		/// </summary>
+		public static IEnumerator<bool> Prepare(WeatherTimeline timeline, WorldSceneSettings settings, Scene scene, double seconds)
+		{
+			if (timeline == null || timeline.SceneMode != WeatherSceneMode.Own)
+			{
+				yield break;
+			}
+			// One step past those CoverPoints asks for: the moment moves on while this runs.
+			long first = StartStep(GenerationOf(seconds) - 1), last = StepOf(seconds) + 2;
+			IEnumerator<bool> storms = StormSchedule.Prepare(timeline, settings, scene, first * StepSeconds, last * StepSeconds);
+			while (storms.MoveNext())
+			{
+				yield return true;
+			}
+			for (long step = first; step <= last; step++)
+			{
+				ForcingAt(timeline, settings, scene, step);
+				yield return true;
+			}
 		}
 
 		/// <summary>
@@ -507,7 +536,8 @@ namespace FishMMO.Shared.Weather
 			// The area middle's climate for the snowpack (GroundCover.PackAt): NaN until read, again whenever the cache resets.
 			public float PackMiddle = float.NaN, PackShare, PackSeaLevel, PackLapse, PackGravity;
 			public double PackYearSeconds;
-			public readonly Dictionary<long, Forcing> Steps = new Dictionary<long, Forcing>(FishMMO.Core.KeyComparers.Long);
+			/// <summary>Replaced, never emptied, when what it was worked out from changes: another copy of the scene may hold it too.</summary>
+			public Dictionary<long, Forcing> Steps = new Dictionary<long, Forcing>(FishMMO.Core.KeyComparers.Long);
 		}
 
 		private static readonly ConditionalWeakTable<WeatherTimeline, Cache> caches = new ConditionalWeakTable<WeatherTimeline, Cache>();
@@ -528,7 +558,6 @@ namespace FishMMO.Shared.Weather
 				|| cache.Longitude != timeline.LongitudeDegrees || cache.Body != timeline.BodyOverride || cache.SentCells != sent
 				|| !SameAir(cache.Air, air))
 			{
-				cache.Steps.Clear();
 				cache.Settings = settings;
 				cache.Generation = timeline.Generation;
 				cache.Seed = timeline.Seed;
@@ -542,8 +571,34 @@ namespace FishMMO.Shared.Weather
 				cache.Air = air;
 				cache.PackMiddle = float.NaN;
 				cache.Version++;
+				cache.Steps = StepsOfACopy(timeline, sent) ?? new Dictionary<long, Forcing>(FishMMO.Core.KeyComparers.Long);
 			}
 			return cache;
+		}
+
+		/// <summary><see cref="SentFingerprint"/> of a timeline nobody started a storm in.</summary>
+		private const long NothingSent = 17;
+
+		/// <summary>The steps another copy of this scene has, when they are worked out from the same things; else null.</summary>
+		private static Dictionary<long, Forcing> StepsOfACopy(WeatherTimeline timeline, long sent)
+		{
+			if (timeline.Copies == null || sent != NothingSent || !timeline.AirAsAuthored)
+			{
+				return null;
+			}
+			for (int i = 0; i < timeline.Copies.Count; i++)
+			{
+				WeatherTimeline other = timeline.Copies[i];
+				if (!ReferenceEquals(other, timeline) && other.AirAsAuthored && StormSchedule.SameScene(timeline, other) && SentFingerprint(other) == NothingSent
+					&& caches.TryGetValue(other, out Cache cache) && cache.SentCells == NothingSent
+					&& cache.Seed == timeline.Seed && cache.Area == timeline.Area && cache.Director == timeline.Director && cache.Mode == timeline.SceneMode
+					&& cache.Latitude == timeline.LatitudeDegrees && cache.Longitude == timeline.LongitudeDegrees
+					&& ReferenceEquals(cache.Body, null) && SameAir(cache.Air, default))
+				{
+					return cache.Steps;
+				}
+			}
+			return null;
 		}
 
 		/// <summary>The storms an admin or a script started, as one number: any edit to them changes it.</summary>
@@ -551,7 +606,7 @@ namespace FishMMO.Shared.Weather
 		{
 			unchecked
 			{
-				long h = 17;
+				long h = NothingSent;
 				for (int i = 0; i < timeline.Cells.Count; i++)
 				{
 					StormCell c = timeline.Cells[i];

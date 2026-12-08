@@ -239,7 +239,7 @@ namespace FishMMO.Shared
 
 		#region Hit claims
 		/// <summary>One step's sweep, as the server ran it: the segment, and the caster's input tick the step paired with.</summary>
-		private struct RecordedSweep
+		internal struct RecordedSweep
 		{
 			public uint StepInputTick;
 			/// <summary>The server tick the step was swept on: where an estimated (not exact) view claim is counted back from.</summary>
@@ -263,40 +263,31 @@ namespace FishMMO.Shared
 		private RecordedSweep[] recordedSweeps;
 		private int recordedSweepNext;
 
-		/// <summary>Records and hit lists of objects that are gone, for the next ones. Main thread only.</summary>
-		private static readonly Stack<RecordedSweep[]> spareSweeps = new Stack<RecordedSweep[]>();
-		private static readonly Stack<List<AbilitySweepHit>> spareSweepHits = new Stack<List<AbilitySweepHit>>();
-
-		private static RecordedSweep[] RentSweeps()
-		{
-			if (spareSweeps.Count == 0)
-			{
-				return new RecordedSweep[RecordedSweepCount];
-			}
-			RecordedSweep[] sweeps = spareSweeps.Pop();
-			Array.Clear(sweeps, 0, sweeps.Length);
-			return sweeps;
-		}
+		/// <summary>
+		/// What this object shares with the others of its scene copy: where its records and hit lists come from and go back to.
+		/// Found as it joins the tick, and kept for its life.
+		/// </summary>
+		internal AbilityObjectCopy Copy => inCopy ??= AbilityObjectCopy.Of(gameObject);
+		private AbilityObjectCopy inCopy;
 
 		/// <summary>Hands back what this object borrowed; it has none of it afterwards.</summary>
 		private void ReturnSweepBuffers()
 		{
 			if (recordedSweeps != null)
 			{
-				spareSweeps.Push(recordedSweeps);
+				Copy.Return(recordedSweeps);
 				recordedSweeps = null;
 			}
 			if (sweepHits != null)
 			{
-				sweepHits.Clear();
-				spareSweepHits.Push(sweepHits);
+				Copy.Return(sweepHits);
 				sweepHits = null;
 			}
 		}
 
 		private void RecordSweep(Vector3 from, Vector3 to)
 		{
-			recordedSweeps ??= RentSweeps();
+			recordedSweeps ??= Copy.RentSweeps(RecordedSweepCount);
 			recordedSweeps[recordedSweepNext] = new RecordedSweep
 			{
 				StepInputTick = StepInputTick,
@@ -351,18 +342,19 @@ namespace FishMMO.Shared
 				return false;
 			}
 			Vector3 direction = span / distance;
+			CoverScratch cover = CopyScratch<CoverScratch>.Value;
 			int count;
 			while (true)
 			{
-				count = physicsScene.Raycast(from, direction, coverHits, distance, mask, QueryTriggerInteraction.Ignore);
-				if (!TargetOrdering.TryGrowQueryBuffer(ref coverHits, count))
+				count = physicsScene.Raycast(from, direction, cover.Hits, distance, mask, QueryTriggerInteraction.Ignore);
+				if (!TargetOrdering.TryGrowQueryBuffer(ref cover.Hits, count))
 				{
 					break;
 				}
 			}
 			for (int i = 0; i < count; ++i)
 			{
-				Collider struck = coverHits[i].collider;
+				Collider struck = cover.Hits[i].collider;
 				/* Not a moving body (a ship's hull, a lift, a platform): it is read where it stands NOW, against a victim pose
 				 * up to half a second old, so on a moving deck the deck itself came between them and refused an honest claim. */
 				if (struck == null || struck.attachedRigidbody != null)
@@ -1223,11 +1215,12 @@ namespace FishMMO.Shared
 			}
 			Vector3 direction = span / distance;
 			PhysicsScene physicsScene = self.scene.GetPhysicsScene();
+			CoverScratch cover = CopyScratch<CoverScratch>.Value;
 			int count;
 			while (true)
 			{
-				count = physicsScene.Raycast(from, direction, coverHits, distance, mask, QueryTriggerInteraction.Ignore);
-				if (!TargetOrdering.TryGrowQueryBuffer(ref coverHits, count))
+				count = physicsScene.Raycast(from, direction, cover.Hits, distance, mask, QueryTriggerInteraction.Ignore);
+				if (!TargetOrdering.TryGrowQueryBuffer(ref cover.Hits, count))
 				{
 					break;
 				}
@@ -1235,7 +1228,7 @@ namespace FishMMO.Shared
 			float nearest = distance;
 			for (int i = 0; i < count; ++i)
 			{
-				Collider struck = coverHits[i].collider;
+				Collider struck = cover.Hits[i].collider;
 				if (struck == null || struck.transform.IsChildOf(root))
 				{
 					continue;
@@ -1245,9 +1238,9 @@ namespace FishMMO.Shared
 				{
 					continue;
 				}
-				if (coverHits[i].distance < nearest)
+				if (cover.Hits[i].distance < nearest)
 				{
-					nearest = coverHits[i].distance;
+					nearest = cover.Hits[i].distance;
 				}
 			}
 			return from + direction * nearest;
@@ -1659,6 +1652,7 @@ namespace FishMMO.Shared
 			ElapsedTicks = 0;
 			PreRedirectElapsedTicks = 0;
 			ReturnSweepBuffers();
+			inCopy = null;
 			recordedSweepNext = 0;
 			casterController = null;
 			onPlaybackClock = false;
@@ -1677,8 +1671,10 @@ namespace FishMMO.Shared
 
 		/// <summary>This object's place on <see cref="AbilityObjectTickList"/>; -1 while it is on none.</summary>
 		internal int TickSlot = -1;
-		/// <summary>The list <see cref="TickSlot"/> is on.</summary>
+		/// <summary>The list this object is on.</summary>
 		internal AbilityObjectTickList TickList;
+		/// <summary>Its copy's part of <see cref="TickList"/>, which <see cref="TickSlot"/> counts in.</summary>
+		internal AbilityObjectTickList.Lane TickLane;
 
 		/// <summary>Takes the object off the tick and forgets the clock.</summary>
 		private void StopTicking()
@@ -1703,6 +1699,7 @@ namespace FishMMO.Shared
 				TickObject();
 				return;
 			}
+			AbilityObjectCopy copy = Copy;
 			long started = System.Diagnostics.Stopwatch.GetTimestamp();
 			try
 			{
@@ -1710,18 +1707,40 @@ namespace FishMMO.Shared
 			}
 			finally
 			{
-				ServerObjectSteps++;
-				serverStepTimestamps += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+				copy.Steps++;
+				copy.Timestamps += System.Diagnostics.Stopwatch.GetTimestamp() - started;
 			}
 		}
 
 		/// <summary>Ability objects' server ticks since the process started, and the objects that made them (the simulate report).</summary>
-		public static long ServerObjectSteps { get; private set; }
+		public static long ServerObjectSteps
+		{
+			get
+			{
+				AbilityObjectCopy.Total(out long steps, out _, out _);
+				return steps;
+			}
+		}
+
 		/// <inheritdoc cref="ServerObjectSteps"/>
-		public static long ServerObjectsSpawned { get; private set; }
+		public static long ServerObjectsSpawned
+		{
+			get
+			{
+				AbilityObjectCopy.Total(out _, out long spawned, out _);
+				return spawned;
+			}
+		}
+
 		/// <summary>The main-thread time of <see cref="ServerObjectSteps"/>: movement, sweeps and the hits they resolved.</summary>
-		public static double ServerStepMilliseconds => serverStepTimestamps * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-		private static long serverStepTimestamps;
+		public static double ServerStepMilliseconds
+		{
+			get
+			{
+				AbilityObjectCopy.Total(out _, out _, out long timestamps);
+				return timestamps * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+			}
+		}
 
 		/// <summary><see cref="OnTick"/> for a live object.</summary>
 		private void TickObject()
@@ -1956,9 +1975,8 @@ namespace FishMMO.Shared
 			PhysicsScene physicsScene = scene.GetPhysicsScene();
 			LayerMask mask = AbilityObjectSweep.CollisionMaskForLayer(self.layer);
 
-			sweepHits ??= spareSweepHits.Count > 0 ? spareSweepHits.Pop() : new List<AbilitySweepHit>(16);
-
 			int count;
+			bool passOver = false;
 			/* Server only, and only for a caster whose view actually lagged. LagCompensationTick
 			 * declines for a server-driven character (an NPC brain aims at live positions) and for a
 			 * connection whose tick bookkeeping is not established, in which case the query runs
@@ -1975,6 +1993,16 @@ namespace FishMMO.Shared
 				// Per-bone, in the same rewound world, when the switch is on and the target has baked tracks (HitboxQuery).
 				float shapeRadius = Mathf.Max(sweepHalfExtents.x, Mathf.Max(sweepHalfExtents.y, sweepHalfExtents.z));
 				Vector3 sweepCenter = (from + to) * 0.5f;
+				if (AbilityObjectSweep.Pretest != AbilitySweepPretest.Off)
+				{
+					passOver = AbilityObjectSweep.TouchesNothing(scene, physicsScene, sweepShape, shapeTransform, from, to, mask, Caster,
+						true, rewindTarget, sweepCenter, sweepRadius, hitTargets, StrikesCharactersOnly);
+					if (PassesOver(passOver))
+					{
+						return;
+					}
+				}
+				sweepHits ??= Copy.RentHits();
 				// Against stand-ins where the characters were, moving nobody; the rewind is what it falls back on.
 				if (!AbilityObjectSweep.TrySweepRewound(scene, physicsScene, sweepShape, shapeTransform, from, to, mask, rewindTarget, Caster,
 					sweepCenter, sweepRadius, shapeRadius, sweepHits, out count))
@@ -1988,7 +2016,22 @@ namespace FishMMO.Shared
 			}
 			else
 			{
+				if (isServer && AbilityObjectSweep.Pretest != AbilitySweepPretest.Off)
+				{
+					passOver = AbilityObjectSweep.TouchesNothing(scene, physicsScene, sweepShape, shapeTransform, from, to, mask, Caster,
+						false, default, default, 0f, hitTargets, StrikesCharactersOnly);
+					if (PassesOver(passOver))
+					{
+						return;
+					}
+				}
+				sweepHits ??= Copy.RentHits();
 				count = AbilityObjectSweep.Sweep(physicsScene, sweepShape, shapeTransform, from, to, mask, sweepHits);
+			}
+
+			if (passOver && AbilityObjectSweep.AnyCounts(sweepHits, Caster, hitTargets, StrikesCharactersOnly))
+			{
+				NotePretestWrong(from, to);
 			}
 
 			for (int i = 0; i < count; ++i)
@@ -2007,6 +2050,43 @@ namespace FishMMO.Shared
 
 			sweepHits.Clear();
 		}
+
+		/// <summary>Counts what the test before a sweep said, and says whether the sweep is passed over for it.</summary>
+		private bool PassesOver(bool touchesNothing)
+		{
+			AbilityObjectCopy copy = Copy;
+			if (!touchesNothing)
+			{
+				copy.Swept++;
+				return false;
+			}
+			copy.PassedOver++;
+			if (AbilityObjectSweep.Pretest == AbilitySweepPretest.On)
+			{
+				return true;
+			}
+			System.Threading.Interlocked.Increment(ref PretestsChecked);
+			return false;
+		}
+
+		/// <summary>With <see cref="AbilitySweepPretest.Check"/>: the steps the test would have passed over, whose sweep was run and compared.</summary>
+		public static long PretestsChecked;
+
+		/// <summary>Checking: the test said this step touches nothing, and its sweep hit something. The sweep's hits stand.</summary>
+		private void NotePretestWrong(Vector3 from, Vector3 to)
+		{
+			if (++Copy.Disagreed > 10)
+			{
+				// Counted from here on: ten say what is wrong, and a wrong test would fill the log.
+				return;
+			}
+			Log.Error("AbilityObject",
+				$"The sweep pretest passed over a step that hits '{sweepHits[0].Collider.name}': {from:F4} to {to:F4}, shape {(sweepShape != null ? sweepShape.GetType().Name : "none")}.");
+		}
+
+		/// <summary>The steps the test before a sweep passed over, the steps it left to the sweep, and those it was wrong about (<see cref="AbilityObjectSweep.Pretest"/>).</summary>
+		public static void PretestCounts(out long passedOver, out long swept, out long disagreed) =>
+			AbilityObjectCopy.TotalPretest(out passedOver, out swept, out disagreed);
 
 		/// <summary>
 		/// Runs the OnHit events for one swept hit and applies its cost to <see cref="HitCount"/>.
@@ -2553,19 +2633,20 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The collision payload <see cref="RunHitEvents"/> reuses for each OnHit event. One for every object, not one each: an
-		/// object is a new clone per cast and most hit once, so its own was made for a single use.
+		/// The payloads <see cref="RunHitEvents"/> reuses for each OnHit event. One set for every object, not one each: an
+		/// object is a new clone per cast and most hit once, so its own was made for a single use. One set per thread, so a hit
+		/// in one scene copy never meets another copy's.
 		/// </summary>
-		private static AbilityCollisionEventData hitCollisionEvent;
-
-		/// <summary>The tick payload <see cref="hitCollisionEvent"/> carries.</summary>
-		private static TickEventData hitTickEvent;
-
-		/// <summary>The single-target marker <see cref="hitCollisionEvent"/> carries for a late claim.</summary>
-		private static SingleTargetEventData hitSingleTargetEvent;
-
-		/// <summary>True while the reused hit payloads are out.</summary>
-		private static bool hitEventInUse;
+		private sealed class HitPayloads
+		{
+			public AbilityCollisionEventData Collision;
+			/// <summary>The tick payload <see cref="Collision"/> carries.</summary>
+			public TickEventData Tick;
+			/// <summary>The single-target marker <see cref="Collision"/> carries for a late claim.</summary>
+			public SingleTargetEventData Single;
+			/// <summary>True while the set is out: a hit dispatched from inside another makes its own.</summary>
+			public bool InUse;
+		}
 
 		/// <summary>
 		/// Runs this object's OnHit chain for one resolved impact.
@@ -2604,6 +2685,7 @@ namespace FishMMO.Shared
 			}
 
 			uint collisionTick = GetCurrentAuthoritativeTick();
+			HitPayloads payloads = CopyScratch<HitPayloads>.Value;
 
 			for (int h = 0; h < hitEvents.Length; ++h)
 			{
@@ -2616,14 +2698,14 @@ namespace FishMMO.Shared
 				 * The three payloads are shared, and reset for each event exactly as new ones would be (see
 				 * EventData.ResetEventData): a hit used to allocate them for every OnHit event.
 				 * A hit dispatched from inside another, on this object or any other, gets new ones. */
-				bool reused = !hitEventInUse;
+				bool reused = !payloads.InUse;
 				AbilityCollisionEventData collisionEvent;
 				TickEventData tickData;
 				if (reused)
 				{
-					collisionEvent = hitCollisionEvent ??= new AbilityCollisionEventData(Caster, hitCharacter, this, point, normal, RNG, isAuthoritativeEcho);
+					collisionEvent = payloads.Collision ??= new AbilityCollisionEventData(Caster, hitCharacter, this, point, normal, RNG, isAuthoritativeEcho);
 					collisionEvent.Reuse(Caster, hitCharacter, this, point, normal, RNG, isAuthoritativeEcho);
-					tickData = hitTickEvent ??= new TickEventData(Caster, collisionTick);
+					tickData = payloads.Tick ??= new TickEventData(Caster, collisionTick);
 					tickData.ReuseServerTick(Caster, collisionTick);
 				}
 				else
@@ -2638,7 +2720,7 @@ namespace FishMMO.Shared
 					SingleTargetEventData single;
 					if (reused)
 					{
-						single = hitSingleTargetEvent ??= new SingleTargetEventData(Caster);
+						single = payloads.Single ??= new SingleTargetEventData(Caster);
 						single.Reuse(Caster);
 					}
 					else
@@ -2647,7 +2729,7 @@ namespace FishMMO.Shared
 					}
 					collisionEvent.Add(single);
 				}
-				hitEventInUse |= reused;
+				payloads.InUse |= reused;
 				try
 				{
 					hitEvent.Execute(collisionEvent);
@@ -2656,7 +2738,7 @@ namespace FishMMO.Shared
 				{
 					if (reused)
 					{
-						hitEventInUse = false;
+						payloads.InUse = false;
 					}
 				}
 			}
@@ -3525,7 +3607,7 @@ namespace FishMMO.Shared
 			abilityObject.timeManager = timeManager;
 			abilityObject.tickDelta = (float)timeManager.TickDelta;
 			abilityObject.isServer = timeManager.NetworkManager.IsServerStarted;
-			if (abilityObject.isServer) ServerObjectsSpawned++;
+			if (abilityObject.isServer) abilityObject.Copy.Spawned++;
 			AbilityObjectTickList.Join(timeManager, abilityObject);
 			abilityObject.InitializePresentation();
 		}
@@ -3589,7 +3671,9 @@ namespace FishMMO.Shared
 			/* Effects the chain plays are held on the root of the cast until its visuals are drawn (TryHoldSpawnEffect).
 			 * A member spawned inside this chain dispatches its own chain inside this one: the outer root keeps holding. */
 			AbilityObject outerHolder = spawnEffectHolder;
-			if (outerHolder == null && abilityObject != null && !abilityObject.isServer)
+			// Never on a server, which holds no effects: there this shared field is only read.
+			bool holds = outerHolder == null && abilityObject != null && !abilityObject.isServer;
+			if (holds)
 			{
 				spawnEffectHolder = abilityObject;
 			}
@@ -3617,7 +3701,10 @@ namespace FishMMO.Shared
 			}
 			finally
 			{
-				spawnEffectHolder = outerHolder;
+				if (holds)
+				{
+					spawnEffectHolder = outerHolder;
+				}
 			}
 		}
 
@@ -3688,7 +3775,7 @@ namespace FishMMO.Shared
 			abilityObject.ElapsedTicks = 0;
 			abilityObject.Snapshot = source.Snapshot;
 			abilityObject.isServer = source.isServer;
-			if (abilityObject.isServer) ServerObjectsSpawned++;
+			if (abilityObject.isServer) abilityObject.Copy.Spawned++;
 			// Snapshot is lazily initialized — children share the parent's lifecycle
 			// and don't need their own eagerly-created snapshot.
 
@@ -4057,8 +4144,11 @@ namespace FishMMO.Shared
 		/// </summary>
 		public const float LaunchLead = 0.5f;
 
-		/// <summary>Hit buffer for <see cref="ApplyCover"/>, grown as needed.</summary>
-		private static RaycastHit[] coverHits = new RaycastHit[TargetOrdering.QueryBufferSize(0)];
+		/// <summary>Hit buffer for <see cref="ApplyCover"/> and <see cref="SceneryBetween"/>, grown as needed; one per thread.</summary>
+		private sealed class CoverScratch
+		{
+			public RaycastHit[] Hits = new RaycastHit[TargetOrdering.QueryBufferSize(0)];
+		}
 
 		/// <summary>
 		/// Cover between the caster and the launch line: if the way from the eye to where the visuals join the line is
@@ -4105,11 +4195,12 @@ namespace FishMMO.Shared
 			}
 
 			PhysicsScene physicsScene = caster.GameObject.scene.GetPhysicsScene();
+			CoverScratch cover = CopyScratch<CoverScratch>.Value;
 			int count;
 			while (true)
 			{
-				count = physicsScene.Raycast(eye, direction, coverHits, distance, mask, QueryTriggerInteraction.Ignore);
-				if (!TargetOrdering.TryGrowQueryBuffer(ref coverHits, count))
+				count = physicsScene.Raycast(eye, direction, cover.Hits, distance, mask, QueryTriggerInteraction.Ignore);
+				if (!TargetOrdering.TryGrowQueryBuffer(ref cover.Hits, count))
 				{
 					break;
 				}
@@ -4118,7 +4209,7 @@ namespace FishMMO.Shared
 			bool blocked = false;
 			for (int i = 0; i < count; ++i)
 			{
-				TargetOrdering.ResolveHitRoot(coverHits[i].collider, out ICharacter hitCharacter);
+				TargetOrdering.ResolveHitRoot(cover.Hits[i].collider, out ICharacter hitCharacter);
 				if (hitCharacter == null)
 				{
 					blocked = true;
@@ -4263,16 +4354,19 @@ namespace FishMMO.Shared
 					break;
 				case AbilitySpawnTarget.SpawnerWithCameraRotation:
 					{
-						if (ability.Speed <= 0f)
+						if (ability.Speed <= 0f && !ability.HitsAtOnce)
 						{
 							/* Something that stays where it is cast (a flame held at the hand): at the spawner as the
-							 * simulation has it, facing the aim. It never travels, so there is no line to put it on. */
+							 * simulation has it, facing the aim. It never travels, so there is no line to put it on.
+							 * A shot that is there at once has no speed either, and does have a line: its ray. Cast from the
+							 * hand along the eye's direction, that ray ran beside the aimed one, the hand's height below it
+							 * at every range, and passed under what the crosshair was on. */
 							SimulatedSpawnerPose(caster, abilitySpawner, out position, out _);
 							rotation = Quaternion.LookRotation(aimDirection.sqrMagnitude > 1e-8f ? aimDirection.normalized : Vector3.forward);
 							break;
 						}
 
-						/* A projectile is SIMULATED on the launch line: the line through the crosshair (for a player; the
+						/* A projectile, or the ray of a shot that is there at once, is SIMULATED on the launch line: the line through the crosshair (for a player; the
 						 * aim from the eye for an NPC), which is where the player aimed it, at every range. It is only
 						 * DRAWN leaving the spawner, by the presentation layer, which starts the visuals at the hand, wand
 						 * or staff as that client draws it and brings them onto this line within HandBlendSeconds.

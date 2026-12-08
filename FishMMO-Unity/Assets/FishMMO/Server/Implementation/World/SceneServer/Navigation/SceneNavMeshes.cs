@@ -25,6 +25,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 	/// disagree and no bake is needed for them.
 	/// </para>
 	/// <para>
+	/// <b>In a frame of its own.</b> Putting a large scene's NavMesh into the world is one engine call of many milliseconds.
+	/// <see cref="Begin"/> only starts reading the asset, and <see cref="Advance"/> adds it on a later frame than the one the
+	/// scene's objects woke in, at most one scene's per frame. Until then the scene <see cref="IsPending"/>: its spawners
+	/// wait, and the server lets nobody in.
+	/// </para>
+	/// <para>
 	/// A plain class rather than part of <see cref="NavMeshSystem"/>, so tests can drive it without FishNet.
 	/// </para>
 	/// </remarks>
@@ -45,6 +51,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 			public AsyncOperationHandle<NavMeshData> Handle;
 			public readonly List<NavMeshLinkInstance> Links = new List<NavMeshLinkInstance>();
 		}
+
+		/// <summary>A NavMesh being read, for the loaded instances of its scene.</summary>
+		private sealed class Reading
+		{
+			public string SceneName;
+			public SceneNavMeshCatalogue.Entry Entry;
+			public IReadOnlyList<SceneClimbable> Climbables;
+			public int Count;
+			public AsyncOperationHandle<NavMeshData> Handle;
+		}
+
+		/// <summary>The NavMeshes being read, in the order their scenes loaded.</summary>
+		private readonly List<Reading> reading = new List<Reading>();
+
+		/// <summary>The scenes of every <see cref="reading"/> list.</summary>
+		private static readonly HashSet<string> pending = new HashSet<string>();
+
+		/// <summary>True while a loaded scene's NavMesh is on its way: nothing that stands on it may start there yet.</summary>
+		public static bool IsPending(string sceneName) => pending.Count > 0 && sceneName != null && pending.Contains(sceneName);
 
 		private readonly Dictionary<string, Loaded> byScene = new Dictionary<string, Loaded>();
 
@@ -98,6 +123,82 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 			AddClimbLinks(climbables, added.Links);
 			byScene[sceneName] = added;
 			return true;
+		}
+
+		/// <summary>
+		/// An instance of <paramref name="sceneName"/> loaded, as <see cref="Add"/>, but its NavMesh is added by a later
+		/// <see cref="Advance"/>. Returns false when the scene has no NavMesh.
+		/// </summary>
+		public bool Begin(string sceneName, IReadOnlyList<SceneClimbable> climbables = null)
+		{
+			if (string.IsNullOrEmpty(sceneName))
+			{
+				return false;
+			}
+			if (byScene.TryGetValue(sceneName, out Loaded loaded))
+			{
+				loaded.Count++;
+				return true;
+			}
+			int at = ReadingOf(sceneName);
+			if (at >= 0)
+			{
+				reading[at].Count++;
+				return true;
+			}
+			if (Catalogue == null || !Catalogue.TryGet(sceneName, out SceneNavMeshCatalogue.Entry entry))
+			{
+				return false;
+			}
+			var begun = new Reading { SceneName = sceneName, Entry = entry, Climbables = climbables, Count = 1 };
+#if !UNITY_EDITOR
+			if (entry.RuntimeData == null && entry.DataReference != null && entry.DataReference.RuntimeKeyIsValid())
+			{
+				begun.Handle = Addressables.LoadAssetAsync<NavMeshData>(entry.DataReference.RuntimeKey);
+			}
+#endif
+			reading.Add(begun);
+			pending.Add(sceneName);
+			return true;
+		}
+
+		/// <summary>Puts the first NavMesh that has been read into the world. Once per frame; does nothing while none waits.</summary>
+		public void Advance()
+		{
+			for (int i = 0; i < reading.Count; i++)
+			{
+				Reading next = reading[i];
+				if (next.Handle.IsValid() && !next.Handle.IsDone)
+				{
+					continue;
+				}
+				EndReading(i);
+				// Read already, so this takes the same asset without waiting; Begin's own hold on it is let go after.
+				if (Add(next.SceneName, next.Climbables))
+				{
+					byScene[next.SceneName].Count = next.Count;
+				}
+				Release(next.Handle);
+				return;
+			}
+		}
+
+		private int ReadingOf(string sceneName)
+		{
+			for (int i = 0; i < reading.Count; i++)
+			{
+				if (reading[i].SceneName == sceneName)
+				{
+					return i;
+				}
+			}
+			return -1;
+		}
+
+		private void EndReading(int index)
+		{
+			pending.Remove(reading[index].SceneName);
+			reading.RemoveAt(index);
 		}
 
 		/// <summary>One two-way link per valid climbable, for every agent type the project has.</summary>
@@ -199,7 +300,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 		/// <summary>An instance of <paramref name="sceneName"/> unloaded; the last one takes its NavMesh out.</summary>
 		public void Remove(string sceneName)
 		{
-			if (sceneName == null || !byScene.TryGetValue(sceneName, out Loaded loaded))
+			if (sceneName == null)
+			{
+				return;
+			}
+			int at = ReadingOf(sceneName);
+			if (at >= 0)
+			{
+				// Unloaded before its NavMesh was in the world.
+				if (--reading[at].Count == 0)
+				{
+					Release(reading[at].Handle);
+					EndReading(at);
+				}
+				return;
+			}
+			if (!byScene.TryGetValue(sceneName, out Loaded loaded))
 			{
 				return;
 			}
@@ -216,6 +332,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 		/// <summary>Takes every NavMesh out.</summary>
 		public void Clear()
 		{
+			for (int i = reading.Count - 1; i >= 0; i--)
+			{
+				Release(reading[i].Handle);
+				EndReading(i);
+			}
 			foreach (Loaded loaded in byScene.Values)
 			{
 				RemoveLinks(loaded);

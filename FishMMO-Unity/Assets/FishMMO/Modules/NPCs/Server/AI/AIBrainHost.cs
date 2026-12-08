@@ -180,7 +180,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>
 		/// Each ticking brain's place in <see cref="legacy"/> or the tier tables, and in its scene's member list.
 		/// </summary>
-		private readonly Dictionary<AIController, Membership> slots = new Dictionary<AIController, Membership>();
+		private readonly Dictionary<AIController, Membership> slots = new Dictionary<AIController, Membership>(KeyComparers.For<AIController>());
 
 		/// <summary>
 		/// The NPC bodies of one physics scene and the grid separation reads them from.
@@ -200,7 +200,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>
 		/// Body grids by physics scene. See <see cref="GetBodyGrid"/>.
 		/// </summary>
-		private readonly Dictionary<PhysicsScene, SceneBodies> bodiesByScene = new Dictionary<PhysicsScene, SceneBodies>();
+		private readonly Dictionary<PhysicsScene, SceneBodies> bodiesByScene = new Dictionary<PhysicsScene, SceneBodies>(KeyComparers.For<PhysicsScene>());
 
 		/// <summary>
 		/// Every collider on every ticking NPC, to the brain that drives it.
@@ -210,7 +210,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// rigidbody read and an interface component lookup. NPCs share the character layer with
 		/// players, so in a camp most of what a sweep touches is other NPCs.
 		/// </remarks>
-		private readonly Dictionary<Collider, AIController> brainsByCollider = new Dictionary<Collider, AIController>();
+		private readonly Dictionary<Collider, AIController> brainsByCollider = new Dictionary<Collider, AIController>(KeyComparers.For<Collider>());
 
 		/// <summary>
 		/// Fault logs for brains whose tick has thrown, created on first failure. Empty while every

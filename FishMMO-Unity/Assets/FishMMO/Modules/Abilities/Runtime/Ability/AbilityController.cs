@@ -492,6 +492,8 @@ namespace FishMMO.Shared
 			// OnCreateReconcile, and ResetState paths all observe the same seed.
 			// Without this, lazy initialization races could produce a one-tick seed mismatch.
 			EnsureAbilitySeedGenerator();
+
+			ListStepped();
 		}
 
 		/// <summary>
@@ -500,6 +502,8 @@ namespace FishMMO.Shared
 		public override void OnStopNetwork()
 		{
 			base.OnStopNetwork();
+
+			UnlistStepped();
 
 			// Release cached component references.
 			cachedBuffController = null;
@@ -577,6 +581,7 @@ namespace FishMMO.Shared
 			KnownAbilities.Clear();
 			longestKnownAbilityRangeDirty = true;
 			knownAbilityListDirty = true;
+			ForgetCastSettings();
 			KnownBaseAbilities.Clear();
 			KnownAbilityEvents.Clear();
 			KnownAbilityOnTickEvents.Clear();
@@ -822,11 +827,11 @@ namespace FishMMO.Shared
 				// It ended on this very victim: the server made the hit itself. Otherwise gone, or it ended on somebody else.
 				if (EndedOnThisVictim(spawnTick, input.HitClaimObject, input.HitClaimVictim - 1))
 				{
-					HitClaimsAgreed++;
+					System.Threading.Interlocked.Increment(ref HitClaimsAgreed);
 				}
 				else
 				{
-					HitClaimsRefused++;
+					System.Threading.Interlocked.Increment(ref HitClaimsRefused);
 				}
 				return;
 			}
@@ -839,7 +844,7 @@ namespace FishMMO.Shared
 			}
 			if (victim == null || ReferenceEquals(victim, Character))
 			{
-				HitClaimsRefused++;
+				System.Threading.Interlocked.Increment(ref HitClaimsRefused);
 				return;
 			}
 
@@ -847,11 +852,11 @@ namespace FishMMO.Shared
 			{
 				if (ended.TryApplyEndedClaim(victim, input.GetTick()))
 				{
-					HitClaimsGranted++;
+					System.Threading.Interlocked.Increment(ref HitClaimsGranted);
 				}
 				else
 				{
-					HitClaimsRefused++;
+					System.Threading.Interlocked.Increment(ref HitClaimsRefused);
 				}
 				return;
 			}
@@ -859,16 +864,16 @@ namespace FishMMO.Shared
 			if (claimed.HasHit(victim))
 			{
 				// The server's own sweep made this hit already: the two agree, which is the usual case.
-				HitClaimsAgreed++;
+				System.Threading.Interlocked.Increment(ref HitClaimsAgreed);
 				return;
 			}
 			if (claimed.TryApplyClaimedHit(victim, input.GetTick()))
 			{
-				HitClaimsGranted++;
+				System.Threading.Interlocked.Increment(ref HitClaimsGranted);
 			}
 			else
 			{
-				HitClaimsRefused++;
+				System.Threading.Interlocked.Increment(ref HitClaimsRefused);
 			}
 		}
 
@@ -1171,6 +1176,13 @@ namespace FishMMO.Shared
 		/// <inheritdoc/>
 		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
 		{
+			// A server's tick that only counts is stepped as arithmetic (AbilityController.StepSplit); off unless switched on.
+			if (StepSplit != AbilityStepSplit.Off && TrySplitStep(ref input, state))
+			{
+				SettleStageSleep(input.GetTick());
+				return;
+			}
+
 			ReplicateInternal(ref input, state);
 
 			/* Record what this tick's simulation left behind, on every pass including replays —
@@ -1283,11 +1295,11 @@ namespace FishMMO.Shared
 				serverTickWasBlank = true;
 				if (IsActivating)
 				{
-					BlankCastTicks++;
+					System.Threading.Interlocked.Increment(ref BlankCastTicks);
 					if (++blankTicksInCast > BlankTicksAllowedInCast)
 					{
 						blankTicksInCast = 0;
-						BlankCastCancels++;
+						System.Threading.Interlocked.Increment(ref BlankCastCancels);
 						Cancel(state);
 						// Nothing renews the reconcile on a tick without input: the owner has to be told now, not when
 						// its input comes back, by which time it has launched what the server cancelled.
@@ -1433,14 +1445,14 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			base.NetworkManager.ServerManager.Broadcast(base.Owner, new InventorySetItemBroadcast()
+			OwnerSends.Send(base.Owner, new InventorySetItemBroadcast()
 			{
 				InstanceID = item.ID,
 				TemplateID = item.Template.ID,
 				Slot = item.Slot,
 				Seed = item.IsGenerated ? item.Generator.Seed : 0,
 				StackSize = item.IsStackable ? item.Stackable.Amount : 0,
-			}, true, Channel.Reliable);
+			});
 		}
 
 		/// <summary>

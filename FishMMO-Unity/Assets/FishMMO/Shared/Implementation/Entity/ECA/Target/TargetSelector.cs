@@ -356,16 +356,16 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Reusable scratch for the selectors' gathers: lists, sets and query buffers rented for one gather and handed
 		/// back at its end. Nested selections (a candidate's conditions running a selector of their own) each rent their
-		/// own. Main thread only, as ECA is.
+		/// own, and each thread has its own spares (<see cref="ThreadSpares{T}"/>).
 		/// </summary>
 		protected static class Scratch<T>
 		{
-			private static readonly Stack<List<T>> lists = new Stack<List<T>>();
-			private static readonly Stack<HashSet<T>> sets = new Stack<HashSet<T>>();
-			private static readonly Stack<T[]> arrays = new Stack<T[]>();
-
 			/// <summary>An empty list.</summary>
-			public static List<T> RentList() => lists.Count > 0 ? lists.Pop() : new List<T>();
+			public static List<T> RentList()
+			{
+				Stack<List<T>> lists = ThreadSpares<List<T>>.Here;
+				return lists.Count > 0 ? lists.Pop() : new List<T>();
+			}
 
 			/// <summary>Empties and keeps <paramref name="list"/>.</summary>
 			public static void Return(List<T> list)
@@ -373,12 +373,16 @@ namespace FishMMO.Shared
 				if (list != null)
 				{
 					list.Clear();
-					lists.Push(list);
+					ThreadSpares<List<T>>.Here.Push(list);
 				}
 			}
 
 			/// <summary>An empty set.</summary>
-			public static HashSet<T> RentSet() => sets.Count > 0 ? sets.Pop() : new HashSet<T>();
+			public static HashSet<T> RentSet()
+			{
+				Stack<HashSet<T>> sets = ThreadSpares<HashSet<T>>.Here;
+				return sets.Count > 0 ? sets.Pop() : new HashSet<T>();
+			}
 
 			/// <summary>Empties and keeps <paramref name="set"/>.</summary>
 			public static void Return(HashSet<T> set)
@@ -386,7 +390,7 @@ namespace FishMMO.Shared
 				if (set != null)
 				{
 					set.Clear();
-					sets.Push(set);
+					ThreadSpares<HashSet<T>>.Here.Push(set);
 				}
 			}
 
@@ -397,6 +401,7 @@ namespace FishMMO.Shared
 			/// </summary>
 			public static T[] RentArray(int minimumLength)
 			{
+				Stack<T[]> arrays = ThreadSpares<T[]>.Here;
 				while (arrays.Count > 0)
 				{
 					T[] spare = arrays.Pop();
@@ -414,7 +419,7 @@ namespace FishMMO.Shared
 				if (array != null)
 				{
 					Array.Clear(array, 0, array.Length);
-					arrays.Push(array);
+					ThreadSpares<T[]>.Here.Push(array);
 				}
 			}
 		}

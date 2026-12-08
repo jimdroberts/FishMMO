@@ -52,6 +52,17 @@ namespace FishMMO.Shared
 		}
 	}
 
+	/// <summary>Whether a server step is first asked if it can touch anything at all (<see cref="AbilityObjectSweep.Pretest"/>).</summary>
+	public enum AbilitySweepPretest
+	{
+		/// <summary>Every step runs its full sweep.</summary>
+		Off = 0,
+		/// <summary>A step that certainly touches nothing that counts runs no sweep.</summary>
+		On = 1,
+		/// <summary>Every step runs its full sweep, and one the test would have passed over that hit something is counted and logged.</summary>
+		Check = 2,
+	}
+
 	/// <summary>
 	/// The swept shape query an <see cref="AbilityObject"/> resolves its hits with, in place of
 	/// Unity's collision callbacks.
@@ -98,18 +109,40 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public const float MinimumSweepDistance = 1e-4f;
 
-		/// <summary>Largest buffer the query is allowed to grow to before results are truncated.</summary>
+		/// <summary>
+		/// Whether the server asks <see cref="TouchesNothing"/> before a step's sweep. Off: every step sweeps, as always.
+		/// </summary>
+		public static AbilitySweepPretest Pretest = AbilitySweepPretest.Off;
 
-		private static RaycastHit[] castBuffer = new RaycastHit[32];
-		private static Collider[] overlapBuffer = new Collider[32];
+		/// <summary>
+		/// Added to the shape's reach in <see cref="TouchesNothing"/>, metres: far above any rounding in the engine's queries or
+		/// in the comparisons, and small beside the space round an object in flight.
+		/// </summary>
+		private const float PretestMargin = 0.05f;
 
-		/// <summary>Reused rank column so ordering a hit set allocates nothing.</summary>
-		private static readonly List<TargetRank> ranks = new List<TargetRank>(64);
+		/// <summary>
+		/// What one sweep works in, one per thread: copies' sweeps may run beside each other, and one never runs inside another
+		/// (nothing a sweep calls is game content).
+		/// </summary>
+		private sealed class Scratch
+		{
+			public RaycastHit[] Cast = new RaycastHit[32];
+			public Collider[] Overlap = new Collider[32];
 
-		/// <summary>Unordered hits, gathered from both queries before they are ranked.</summary>
-		private static readonly List<AbilitySweepHit> gathered = new List<AbilitySweepHit>(64);
+			/// <summary>Reused rank column so ordering a hit set allocates nothing.</summary>
+			public readonly List<TargetRank> Ranks = new List<TargetRank>(64);
 
-		/// <summary>Collision-matrix row per layer, built on first use.</summary>
+			/// <summary>Unordered hits, gathered from both queries before they are ranked.</summary>
+			public readonly List<AbilitySweepHit> Gathered = new List<AbilitySweepHit>(64);
+
+			/// <summary>Which physics the gather running now reads.</summary>
+			public Source Source;
+
+			/// <summary>The copy's stand-ins, while <see cref="Source"/> is one side of a rewound query.</summary>
+			public RewoundWorld Past;
+		}
+
+		/// <summary>Collision-matrix row per layer, built on first use or by <see cref="EnsureLayerMasks"/>.</summary>
 		private static readonly int[] layerMasks = new int[32];
 		private static bool layerMasksBuilt;
 
@@ -129,11 +162,17 @@ namespace FishMMO.Shared
 			{
 				return 0;
 			}
+			EnsureLayerMasks();
+			return layerMasks[layer];
+		}
+
+		/// <summary>Reads the collision matrix now, when it is not held: afterwards a mask is a plain read on any thread. Main thread only.</summary>
+		public static void EnsureLayerMasks()
+		{
 			if (!layerMasksBuilt)
 			{
 				BuildLayerMasks();
 			}
-			return layerMasks[layer];
 		}
 
 		private static void BuildLayerMasks()
@@ -208,7 +247,8 @@ namespace FishMMO.Shared
 				return 0;
 			}
 
-			gathered.Clear();
+			Scratch work = CopyScratch<Scratch>.Value;
+			work.Gathered.Clear();
 
 			Vector3 delta = to - from;
 			float distance = delta.magnitude;
@@ -218,22 +258,18 @@ namespace FishMMO.Shared
 			 * anchored at `from`: the cast covers the segment travelled, and the overlap covers the
 			 * point the cast is blind at. Anything sitting at `to` and nowhere else is reached by the
 			 * cast; if it arrived there after the object did, the next tick's overlap catches it. */
-			GatherOverlap(physicsScene, shape, shapeTransform, from, direction, mask);
+			GatherOverlap(work, physicsScene, shape, shapeTransform, from, direction, mask);
 
 			if (distance >= MinimumSweepDistance)
 			{
-				GatherCast(physicsScene, shape, shapeTransform, from, direction, distance, mask);
+				GatherCast(work, physicsScene, shape, shapeTransform, from, direction, distance, mask);
 			}
 
-
-			return Order(results);
+			return Order(work, results);
 		}
 
 		/// <summary>Which physics a gather reads: the world as it is, the live side of a rewound query, or its stand-ins.</summary>
 		private enum Source { World, LiveOfRewound, StandIns }
-
-		/// <summary>The gather running now. Static, like the buffers it fills.</summary>
-		private static Source source;
 
 		/// <summary>
 		/// <see cref="Sweep"/> then <see cref="RefineByHitboxes"/> against the world at <paramref name="target"/>, without moving
@@ -275,71 +311,201 @@ namespace FishMMO.Shared
 			float distance = delta.magnitude;
 			// Everything the shape can touch from one end of the step to the other, however it is turned.
 			float touch = distance * 0.5f + ShapeReach(shape, shapeTransform) + CenterOffset(shape, shapeTransform).magnitude;
-			if (!RewoundBodies.TryPlace(scene, target, caster, rewindCenter, touch, rewindRadius))
+			RewoundWorld past = RewoundBodies.Of(scene);
+			if (!past.TryPlace(scene, target, caster, rewindCenter, touch, rewindRadius))
 			{
 				return false;
 			}
 
-			gathered.Clear();
+			Scratch work = CopyScratch<Scratch>.Value;
+			work.Gathered.Clear();
+			work.Past = past;
 			Vector3 direction = distance >= MinimumSweepDistance ? delta / distance : Vector3.zero;
 			try
 			{
-				source = Source.LiveOfRewound;
-				GatherOverlap(physicsScene, shape, shapeTransform, from, direction, mask);
+				work.Source = Source.LiveOfRewound;
+				GatherOverlap(work, physicsScene, shape, shapeTransform, from, direction, mask);
 				if (distance >= MinimumSweepDistance)
 				{
-					GatherCast(physicsScene, shape, shapeTransform, from, direction, distance, mask);
+					GatherCast(work, physicsScene, shape, shapeTransform, from, direction, distance, mask);
 				}
-				if (RewoundBodies.Count > 0)
+				if (past.Count > 0)
 				{
-					source = Source.StandIns;
-					GatherOverlap(RewoundBodies.Physics, shape, shapeTransform, from, direction, mask);
+					work.Source = Source.StandIns;
+					GatherOverlap(work, past.Physics, shape, shapeTransform, from, direction, mask);
 					if (distance >= MinimumSweepDistance)
 					{
-						GatherCast(RewoundBodies.Physics, shape, shapeTransform, from, direction, distance, mask);
+						GatherCast(work, past.Physics, shape, shapeTransform, from, direction, distance, mask);
 					}
 				}
 				// The characters hit are still posed in the past, as the order and the bones read them.
-				Order(results);
+				Order(work, results);
 				count = RefineByHitboxes(results, shape, shapeTransform, from, to, shapeRadius, target);
 				return true;
 			}
 			finally
 			{
-				source = Source.World;
-				gathered.Clear();
-				ranks.Clear();
-				RewoundBodies.Unpose();
+				work.Source = Source.World;
+				work.Past = null;
+				work.Gathered.Clear();
+				work.Ranks.Clear();
+				past.Unpose();
 			}
 		}
 
 		/// <summary>
-		/// The collider a raw answer stands for under <see cref="source"/>, or null when it does not count: a live character the
+		/// Whether a step's full sweep would certainly find nothing that counts. False says only that it has to be run.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <b>Why.</b> Most steps of a projectile touch nothing, and the sweep finds that out by placing a stand-in for everybody
+		/// whose last half second passed near and asking two physics scenes two questions each. Here the recorded poses are
+		/// compared as plain numbers, and the live scene is asked one question.
+		/// </para>
+		/// <para>
+		/// <b>Why it is safe.</b> Both tests are of a capsule round the whole step, wider than the shape however it is turned
+		/// (<see cref="PretestMargin"/> more), so whatever either query of the sweep can touch is inside it. It is asked at the
+		/// object's own turn, immediately before the sweep it stands for: there is no moment between the two in which somebody can be
+		/// knocked back, teleported, spawned or revived. What it sets aside is what a hit on changes nothing:
+		/// the object itself, its caster, a body it has hit already, scenery for an object that passes through it, and a live body the
+		/// rewind would have moved away. Anything else, or any doubt, runs the sweep, which alone decides who is hit.
+		/// </para>
+		/// <para>
+		/// <b>Not asked for all objects at once before the walk.</b> An object's hit moves, ends and makes others' colliders, and a
+		/// single sync of transforms moves every copy's, so answers gathered beforehand would hold only until the first object
+		/// that did anything; the one query left costs less than keeping track of that.
+		/// </para>
+		/// </remarks>
+		/// <param name="scene">The object's scene.</param>
+		/// <param name="caster">The caster, hits on whom are dropped.</param>
+		/// <param name="rewound">True when the step is swept against the world at <paramref name="target"/>; false for the present.</param>
+		/// <param name="spent">What the object has hit already; may be null.</param>
+		/// <param name="charactersOnly">True for an object that passes through everything that is not a character.</param>
+		internal static bool TouchesNothing(
+			UnityEngine.SceneManagement.Scene scene,
+			PhysicsScene physicsScene,
+			Collider shape,
+			Transform shapeTransform,
+			Vector3 from,
+			Vector3 to,
+			LayerMask mask,
+			FishMMO.Shared.Core.ICharacter caster,
+			bool rewound,
+			RewindTarget target,
+			Vector3 rewindCenter,
+			float rewindRadius,
+			HashSet<GameObject> spent,
+			bool charactersOnly)
+		{
+			if (shapeTransform == null || mask.value == 0)
+			{
+				return true;
+			}
+			Vector3 offset = CenterOffset(shape, shapeTransform);
+			float shapeReach = ShapeReach(shape, shapeTransform);
+			float length = (to - from).magnitude;
+			float reach = shapeReach + PretestMargin;
+			Vector3 start = from + offset, end = to + offset;
+			if (!(start.sqrMagnitude + end.sqrMagnitude < 1e10f) || !(reach < 1e3f))
+			{
+				// So far out, or so large, that rounding is no longer small beside the margin; or not a number.
+				return false;
+			}
+
+			RewoundWorld past = null;
+			if (rewound)
+			{
+				past = RewoundBodies.Of(scene);
+				// The same reach TrySweepRewound places by, so the same bodies are looked at.
+				float touch = length * 0.5f + shapeReach + offset.magnitude;
+				if (!past.PastIsClear(scene, target, caster, rewindCenter, touch, rewindRadius, start, end, reach, spent))
+				{
+					return false;
+				}
+			}
+
+			Scratch work = CopyScratch<Scratch>.Value;
+			Collider[] near = work.Overlap;
+			int count = length < MinimumSweepDistance
+				? physicsScene.OverlapSphere(start, reach + length, near, mask, QueryTriggerInteraction.Ignore)
+				: physicsScene.OverlapCapsule(start, end, reach, near, mask, QueryTriggerInteraction.Ignore);
+			if (count >= near.Length)
+			{
+				// There may be more that did not fit.
+				return false;
+			}
+			for (int i = 0; i < count; ++i)
+			{
+				Collider hit = near[i];
+				if (hit == null || hit.transform.IsChildOf(shapeTransform))
+				{
+					continue;
+				}
+				GameObject root = TargetOrdering.ResolveHitRoot(hit, out FishMMO.Shared.Core.ICharacter character);
+				if (character == null)
+				{
+					if (charactersOnly || (spent != null && spent.Contains(root)))
+					{
+						continue;
+					}
+				}
+				else if (ReferenceEquals(character, caster) || (spent != null && spent.Contains(character.GameObject)))
+				{
+					continue;
+				}
+				if (past == null || !past.IsRewoundAway(hit))
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/// <summary>
+		/// Whether anything a sweep found counts: the rule <see cref="TouchesNothing"/> sets bodies aside by, for checking it.
+		/// </summary>
+		internal static bool AnyCounts(List<AbilitySweepHit> hits, FishMMO.Shared.Core.ICharacter caster, HashSet<GameObject> spent, bool charactersOnly)
+		{
+			for (int i = 0; i < hits.Count; ++i)
+			{
+				GameObject root = TargetOrdering.ResolveHitRoot(hits[i].Collider, out FishMMO.Shared.Core.ICharacter character);
+				GameObject key = character != null ? character.GameObject : root;
+				bool ignored = character == null ? charactersOnly : ReferenceEquals(character, caster);
+				if (!ignored && key != null && (spent == null || !spent.Contains(key)))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>
+		/// The collider a raw answer stands for under <see cref="Scratch.Source"/>, or null when it does not count: a live character the
 		/// rewind would have moved, or a stand-in left from an earlier query. A character hit through its stand-in is posed in
 		/// the past from here until the query ends.
 		/// </summary>
-		private static Collider Resolve(Collider hit, Transform shapeTransform)
+		private static Collider Resolve(Scratch work, Collider hit, Transform shapeTransform)
 		{
-			switch (source)
+			switch (work.Source)
 			{
 				case Source.LiveOfRewound:
-					return Accept(hit, shapeTransform) && !RewoundBodies.IsRewoundAway(hit) ? hit : null;
+					return Accept(work.Gathered, hit, shapeTransform) && !work.Past.IsRewoundAway(hit) ? hit : null;
 				case Source.StandIns:
-					Collider body = RewoundBodies.BodyOf(hit, out CharacterPositionHistory history);
-					if (body == null || !Accept(body, shapeTransform))
+					Collider body = work.Past.BodyOf(hit, out CharacterPositionHistory history);
+					if (body == null || !Accept(work.Gathered, body, shapeTransform))
 					{
 						return null;
 					}
-					RewoundBodies.Pose(history);
+					work.Past.Pose(history);
 					return body;
 				default:
-					return Accept(hit, shapeTransform) ? hit : null;
+					return Accept(work.Gathered, hit, shapeTransform) ? hit : null;
 			}
 		}
 
-		/// <summary>Fills <see cref="gathered"/> with colliders overlapping the shape at the segment start.</summary>
+		/// <summary>Fills <see cref="Scratch.Gathered"/> with colliders overlapping the shape at the segment start.</summary>
 		private static void GatherOverlap(
-			PhysicsScene physicsScene, Collider shape, Transform t, Vector3 from, Vector3 direction, LayerMask mask)
+			Scratch work, PhysicsScene physicsScene, Collider shape, Transform t, Vector3 from, Vector3 direction, LayerMask mask)
 		{
 			Vector3 origin = from + CenterOffset(shape, t);
 			int count;
@@ -349,16 +515,16 @@ namespace FishMMO.Shared
 				switch (shape)
 				{
 					case SphereCollider sphere:
-						count = physicsScene.OverlapSphere(origin, WorldRadius(sphere, t), overlapBuffer, mask, QueryTriggerInteraction.Ignore);
+						count = physicsScene.OverlapSphere(origin, WorldRadius(sphere, t), work.Overlap, mask, QueryTriggerInteraction.Ignore);
 						break;
 					case CapsuleCollider capsule:
 						{
 							ResolveCapsule(capsule, t, origin, out Vector3 point0, out Vector3 point1, out float radius);
-							count = physicsScene.OverlapCapsule(point0, point1, radius, overlapBuffer, mask, QueryTriggerInteraction.Ignore);
+							count = physicsScene.OverlapCapsule(point0, point1, radius, work.Overlap, mask, QueryTriggerInteraction.Ignore);
 						}
 						break;
 					case BoxCollider box:
-						count = physicsScene.OverlapBox(origin, WorldHalfExtents(box, t), overlapBuffer, t.rotation, mask, QueryTriggerInteraction.Ignore);
+						count = physicsScene.OverlapBox(origin, WorldHalfExtents(box, t), work.Overlap, t.rotation, mask, QueryTriggerInteraction.Ignore);
 						break;
 					default:
 						/* A ray has no volume, so there is no overlap test that corresponds to it.
@@ -372,7 +538,7 @@ namespace FishMMO.Shared
 				 * saturated query — TargetOrdering.WarnQueryBufferSaturated. A sweep that filled its
 				 * buffer used to truncate in broadphase order and say nothing, while every other
 				 * spatial query in the project said so once per session. */
-				if (!TargetOrdering.TryGrowQueryBuffer(ref overlapBuffer, count))
+				if (!TargetOrdering.TryGrowQueryBuffer(ref work.Overlap, count))
 				{
 					break;
 				}
@@ -381,11 +547,12 @@ namespace FishMMO.Shared
 			// The reverse of travel is the only normal an overlap can honestly report: the shape is
 			// already inside, so there is no surface crossing to take one from.
 			Vector3 normal = direction == Vector3.zero ? Vector3.up : -direction;
+			Collider[] overlapped = work.Overlap;
 
 			for (int i = 0; i < count; ++i)
 			{
-				Collider hit = overlapBuffer[i];
-				Collider body = Resolve(hit, t);
+				Collider hit = overlapped[i];
+				Collider body = Resolve(work, hit, t);
 				if (body is null)
 				{
 					continue;
@@ -394,13 +561,13 @@ namespace FishMMO.Shared
 				 * non-convex mesh collider rather than answering, and this is only ever an effect
 				 * position. */
 				Vector3 overlapPoint = hit.bounds.ClosestPoint(origin);
-				gathered.Add(new AbilitySweepHit(body, overlapPoint, normal, 0f, ToBodyLocal(body, overlapPoint)));
+				work.Gathered.Add(new AbilitySweepHit(body, overlapPoint, normal, 0f, ToBodyLocal(body, overlapPoint)));
 			}
 		}
 
-		/// <summary>Fills <see cref="gathered"/> with colliders the shape crossed along the segment.</summary>
+		/// <summary>Fills <see cref="Scratch.Gathered"/> with colliders the shape crossed along the segment.</summary>
 		private static void GatherCast(
-			PhysicsScene physicsScene, Collider shape, Transform t, Vector3 from, Vector3 direction, float distance, LayerMask mask)
+			Scratch work, PhysicsScene physicsScene, Collider shape, Transform t, Vector3 from, Vector3 direction, float distance, LayerMask mask)
 		{
 			Vector3 origin = from + CenterOffset(shape, t);
 			int count;
@@ -410,38 +577,39 @@ namespace FishMMO.Shared
 				switch (shape)
 				{
 					case SphereCollider sphere:
-						count = physicsScene.SphereCast(origin, WorldRadius(sphere, t), direction, castBuffer, distance, mask, QueryTriggerInteraction.Ignore);
+						count = physicsScene.SphereCast(origin, WorldRadius(sphere, t), direction, work.Cast, distance, mask, QueryTriggerInteraction.Ignore);
 						break;
 					case CapsuleCollider capsule:
 						{
 							ResolveCapsule(capsule, t, origin, out Vector3 point0, out Vector3 point1, out float radius);
-							count = physicsScene.CapsuleCast(point0, point1, radius, direction, castBuffer, distance, mask, QueryTriggerInteraction.Ignore);
+							count = physicsScene.CapsuleCast(point0, point1, radius, direction, work.Cast, distance, mask, QueryTriggerInteraction.Ignore);
 						}
 						break;
 					case BoxCollider box:
-						count = physicsScene.BoxCast(origin, WorldHalfExtents(box, t), direction, castBuffer, t.rotation, distance, mask, QueryTriggerInteraction.Ignore);
+						count = physicsScene.BoxCast(origin, WorldHalfExtents(box, t), direction, work.Cast, t.rotation, distance, mask, QueryTriggerInteraction.Ignore);
 						break;
 					default:
-						count = physicsScene.Raycast(origin, direction, castBuffer, distance, mask, QueryTriggerInteraction.Ignore);
+						count = physicsScene.Raycast(origin, direction, work.Cast, distance, mask, QueryTriggerInteraction.Ignore);
 						break;
 				}
 
 				// The shared grow-on-full helper, for the same reason as the overlap above.
-				if (!TargetOrdering.TryGrowQueryBuffer(ref castBuffer, count))
+				if (!TargetOrdering.TryGrowQueryBuffer(ref work.Cast, count))
 				{
 					break;
 				}
 			}
+			RaycastHit[] crossed = work.Cast;
 
 			for (int i = 0; i < count; ++i)
 			{
-				RaycastHit hit = castBuffer[i];
-				Collider body = Resolve(hit.collider, t);
+				RaycastHit hit = crossed[i];
+				Collider body = Resolve(work, hit.collider, t);
 				if (body is null)
 				{
 					continue;
 				}
-				gathered.Add(new AbilitySweepHit(body, hit.point, hit.normal, hit.distance,
+				work.Gathered.Add(new AbilitySweepHit(body, hit.point, hit.normal, hit.distance,
 					ToBodyLocal(body, hit.point)));
 			}
 		}
@@ -463,7 +631,7 @@ namespace FishMMO.Shared
 		/// the overlap already gathered.
 		/// </para>
 		/// </remarks>
-		private static bool Accept(Collider hit, Transform shapeTransform)
+		private static bool Accept(List<AbilitySweepHit> gathered, Collider hit, Transform shapeTransform)
 		{
 			if (hit == null || hit.transform.IsChildOf(shapeTransform))
 			{
@@ -568,9 +736,11 @@ namespace FishMMO.Shared
 			return results.Count;
 		}
 
-		/// <summary>Writes <see cref="gathered"/> into <paramref name="results"/> in sweep order.</summary>
-		private static int Order(List<AbilitySweepHit> results)
+		/// <summary>Writes <see cref="Scratch.Gathered"/> into <paramref name="results"/> in sweep order.</summary>
+		private static int Order(Scratch work, List<AbilitySweepHit> results)
 		{
+			List<AbilitySweepHit> gathered = work.Gathered;
+			List<TargetRank> ranks = work.Ranks;
 			int count = gathered.Count;
 			if (count == 0)
 			{

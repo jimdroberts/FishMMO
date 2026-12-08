@@ -45,12 +45,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// Attackers currently engaging each target, in claim order. Position in the list is the
 		/// slot index.
 		/// </summary>
-		private static readonly Dictionary<long, List<long>> ringsByTarget = new Dictionary<long, List<long>>();
+		private static readonly Dictionary<long, List<long>> ringsByTarget = new Dictionary<long, List<long>>(FishMMO.Core.KeyComparers.Long);
 
 		/// <summary>
 		/// Reverse lookup so an attacker can release its slot without knowing its target.
 		/// </summary>
-		private static readonly Dictionary<long, long> targetByAttacker = new Dictionary<long, long>();
+		private static readonly Dictionary<long, long> targetByAttacker = new Dictionary<long, long>(FishMMO.Core.KeyComparers.Long);
 
 		/// <summary>
 		/// Minimum multiple of an agent's diameter between neighbouring slots.

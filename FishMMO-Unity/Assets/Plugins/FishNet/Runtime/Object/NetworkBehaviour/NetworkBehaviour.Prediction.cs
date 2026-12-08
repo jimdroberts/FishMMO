@@ -829,9 +829,12 @@ namespace FishNet.Object
                     return;
             }
             /* FISHMMO EDIT: held idle input. Input arrived, but not for the next tick: the owner skipped the ticks between
-             * because they repeated a holdable input. Hold through them so the arrival runs on its own number. */
-            if (isServerStarted && !_replicateHolding && replicatesQueue.Count > 0 && LastRunIsHoldable() &&
-                (int)(replicatesQueue.Peek().Data.GetTick() - (_lastCreatedRunTick + 1)) > 0)
+             * because they repeated a holdable input. Hold through them so the arrival runs on its own number.
+             *
+             * FISHMMO EDIT: the gap is asked before the holdable test. Neither changes anything, so the answer is the same, and
+             * almost every input arrives for the very next tick: the gap is two numbers, the other test asks the game. */
+            if (isServerStarted && !_replicateHolding && replicatesQueue.Count > 0 &&
+                (int)(replicatesQueue.Peek().Data.GetTick() - (_lastCreatedRunTick + 1)) > 0 && LastRunIsHoldable())
             {
                 if (TryStartHolding(requireRepeat: false))
                     return;

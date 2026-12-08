@@ -61,6 +61,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				periodicSystem.RegisterPeriodicCallback(30f, OnPeriodicRespawnResurrectSweep);
 			}
 
+			ServerSwitches.Add("CombatTickRun", () => CharacterDamageController.CombatTickRun, value => CharacterDamageController.CombatTickRun = value, Server.Configuration);
+
 			Log.Debug("CombatSystem", "Initialized");
 			return ServerComponentInitializationStatus.Initialized;
 		}
@@ -166,8 +168,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 
 				// Send the death broadcast to the owning client so the death dialog appears.
-				Server.NetworkWrapper.Broadcast(playerCharacter.Owner,
-					new DeathBroadcast(), true, FishNet.Transporting.Channel.Reliable);
+				CopyOutbox.Post(tellDeath, new DeathNotice { System = this, To = playerCharacter.Owner });
 			}
 			else
 			{
@@ -212,6 +213,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 			}
 		}
+
+		/// <summary>A death on its way to the dead player's client.</summary>
+		private struct DeathNotice
+		{
+			public CombatSystem System;
+			public NetworkConnection To;
+		}
+
+		/// <summary>The send alone: everything a death does to the world has been done by the time it is posted.</summary>
+		private static readonly Action<DeathNotice> tellDeath = notice =>
+			notice.System.Server.NetworkWrapper.Broadcast(notice.To, new DeathBroadcast(), true, FishNet.Transporting.Channel.Reliable);
 
 		/// <summary>
 		/// Handles a dead player asking to respawn at its bind point: revived at full health and moved there. Rate-limited per
@@ -407,16 +419,39 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			pendingResurrectOffers[player.ID] = new PendingResurrectOffer
+			CopyOutbox.Post(recordResurrectOffer, new ResurrectOfferNotice
 			{
-				ResurrectorID = initiator.ID,
-				Amount = amount,
-				ExpiresAt = MonotonicClock.NowSeconds + ResurrectOfferLifetime.TotalSeconds,
-			};
-
-			Server.NetworkWrapper.Broadcast(player.Owner,
-				new ResurrectOfferBroadcast { ResurrectorID = initiator.ID }, true, FishNet.Transporting.Channel.Reliable);
+				System = this,
+				To = player.Owner,
+				PlayerID = player.ID,
+				Offer = new PendingResurrectOffer
+				{
+					ResurrectorID = initiator.ID,
+					Amount = amount,
+					ExpiresAt = MonotonicClock.NowSeconds + ResurrectOfferLifetime.TotalSeconds,
+				},
+			});
 		}
+
+		/// <summary>A resurrect offer to record and tell its target's client of.</summary>
+		private struct ResurrectOfferNotice
+		{
+			public CombatSystem System;
+			public NetworkConnection To;
+			public long PlayerID;
+			public PendingResurrectOffer Offer;
+		}
+
+		/// <summary>
+		/// Posted as one: the offers are shared by every scene copy, and only the clients' answers and the sweep read them,
+		/// never the tick an offer is made in.
+		/// </summary>
+		private static readonly Action<ResurrectOfferNotice> recordResurrectOffer = notice =>
+		{
+			notice.System.pendingResurrectOffers[notice.PlayerID] = notice.Offer;
+			notice.System.Server.NetworkWrapper.Broadcast(notice.To,
+				new ResurrectOfferBroadcast { ResurrectorID = notice.Offer.ResurrectorID }, true, FishNet.Transporting.Channel.Reliable);
+		};
 
 		/// <summary>Ingress guard for the respawn and resurrect broadcasts, against rate-limit spam.</summary>
 		private readonly IngressGuard respawnResurrectGuard = new IngressGuard();

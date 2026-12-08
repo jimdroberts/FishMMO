@@ -487,8 +487,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>The tick number of the last input a running cast was counted on, and whether there is one.</summary>
-		private uint lastCastTick;
-		private bool hasLastCastTick;
+		private ref uint lastCastTick => ref castCount.LastTick;
+		private ref bool hasLastCastTick => ref castCount.HasLastTick;
 
 		/// <summary>
 		/// The most ticks of a cast that are made up for inputs that never arrived. Enough for a burst of loss that takes
@@ -511,44 +511,11 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private bool AccountMissedCastTicks(uint inputTick)
 		{
-			missedHoldTicks = 0u;
-			if (!hasLastCastTick)
-			{
-				hasLastCastTick = true;
-				lastCastTick = inputTick;
-				missedTicksBudget = MaximumMissedCastTicks;
-				return true;
-			}
-			int delta = unchecked((int)(inputTick - lastCastTick));
-			if (delta <= 0)
-			{
-				return false;
-			}
-			lastCastTick = inputTick;
-			uint missed = (uint)(delta - 1);
-			/* A budget for the CAST, not a limit per input: the tick is the owner's own counter, and a modified client that
-			 * stamped every input a few ticks past the last took that many ticks off its cast each time (a three second
-			 * cast finished in under half a second). An honest one loses a handful of inputs in a cast at most. */
-			if (missed > missedTicksBudget)
-			{
-				missed = missedTicksBudget;
-			}
-			missedTicksBudget -= missed;
-			if (missed > 0u)
-			{
-				uint taken = remainingTicks < missed ? remainingTicks : missed;
-				remainingTicks -= taken;
-				// Whatever the countdown had no room for falls in the hold that follows it (a charged ability at full charge).
-				missedHoldTicks = missed - taken;
-			}
-			return true;
+			return FishMMO.Abilities.AbilityStepRules.CountInput(ref remainingTicks, ref castCount, inputTick, MaximumMissedCastTicks);
 		}
 
-		/// <summary>The made-up ticks a cast may still take (see <see cref="AccountMissedCastTicks"/>).</summary>
-		private uint missedTicksBudget;
-
 		/// <summary>Made-up ticks of the last input that fell past the countdown, into a charged hold.</summary>
-		private uint missedHoldTicks;
+		private ref uint missedHoldTicks => ref castCount.MissedHoldTicks;
 
 		/// <summary>
 		/// Updates an ability that is still activating (remainingTicks > 0). Handles UI updates,
@@ -563,7 +530,8 @@ namespace FishMMO.Shared
 			// remainingTicks was locked at cast start. If speed changed mid-cast the
 			// bar progress will drift. To fix, cache totalTicks in TryStartAbility
 			// and use (remainingTicks / (float)totalTicks) * totalTime here.
-			if (state.IsTickedCreated())
+			// Only for a listener: a server has none, and the total is read from the attributes and the weather.
+			if (OnUpdate != null && state.IsTickedCreated())
 			{
 				float tickDelta = (float)base.TimeManager.TickDelta;
 				/* Scaled too, or the bar would be drawn against the ability's unmodified time and
@@ -576,7 +544,7 @@ namespace FishMMO.Shared
 				float totalTime = validatedAbility.ActivationTime
 					* CalculateSpeedReduction(GetActivationAttributeTemplate(validatedAbility))
 					* WeatherScaling(validatedAbility, activationData.GetTick(), AbilityScalingTarget.ActivationTime);
-				OnUpdate?.Invoke(validatedAbility.Name, remainingTicks * tickDelta, totalTime);
+				OnUpdate.Invoke(validatedAbility.Name, remainingTicks * tickDelta, totalTime);
 			}
 
 			/* A STAGED CHARGE fires on release, at the stage reached, where any other held cast released early is cancelled
@@ -1909,7 +1877,7 @@ namespace FishMMO.Shared
 		/// Delegates to <see cref="ResolveTargetAndSpawn"/> which handles replay skipping and seed advance.
 		/// </summary>
 		/// <summary>The cast's length in ticks when it started: a held pulse counts its pulses from it.</summary>
-		private uint heldPulseStartTicks;
+		private ref uint heldPulseStartTicks => ref castCount.PulseStartTicks;
 
 		/// <summary>
 		/// One tick of a held, pulsed ability (a beam, <see cref="AbilityTemplate.PulseSeconds"/>): on a pulse tick it pays its
@@ -1922,8 +1890,8 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private bool PulseHeldAbility(Ability validatedAbility, AbilityActivationReplicateData activationData, ReplicateState state)
 		{
-			uint pulseTicks = (uint)Math.Max(1, (int)Math.Ceiling(validatedAbility.Template.PulseSeconds / (double)base.TimeManager.TickDelta));
-			uint elapsed = heldPulseStartTicks >= remainingTicks ? heldPulseStartTicks - remainingTicks : 0u;
+			uint pulseTicks = ComputePulseTicks(validatedAbility, base.TimeManager.TickDelta);
+			uint elapsed = FishMMO.Abilities.AbilityStepRules.PulseElapsed(heldPulseStartTicks, remainingTicks);
 			if (elapsed % pulseTicks != 0u)
 			{
 				return true;

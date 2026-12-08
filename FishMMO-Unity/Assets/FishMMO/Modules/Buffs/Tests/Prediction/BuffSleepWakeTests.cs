@@ -258,6 +258,104 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void AHitThatSpendsNothing_LeavesTheBuffStepAsleep_AndOneThatSpendsWakesIt()
+		{
+			BaseBuffTemplate forever = MakeTemplate("HitForever", duration: 0f, tickRate: 0f, maxStacks: 0u, permanent: true);
+			DamageNegationBuffTemplate shield = MakeShield("HitShield", 100, duration: 60f);
+			const uint start = 4000u;
+			var character = new StubCharacter();
+			BuffController controller = MakeController("Hit", character, start);
+			character.Behaviour = controller;
+			var harness = new Harness(controller);
+			controller.ApplyAuthoritative(forever, start);
+			uint tick = SleepAgain(controller, harness, start);
+
+			LogAssert.AreEqual(25, DamageMitigation.Negate(character, null, 25, mutate: true), "nothing stops it");
+			LogAssert.IsFalse(DamageMitigation.TryDeflect(character, Vector3.forward, Vector3.back, true, out Vector3 _));
+			LogAssert.IsFalse(DamageMitigation.TryBlockAtVolume(character, Vector3.zero, true));
+			DamageMitigation.CollectShieldVolumes(character, new List<ShieldVolume>());
+			LogAssert.IsTrue(controller.IsSleeping && harness.IsAsleep, "a hit that changes no buff wakes nothing");
+
+			controller.ApplyAuthoritative(shield, tick);
+			SleepAgain(controller, harness, tick);
+			LogAssert.AreEqual(0, DamageMitigation.Negate(character, null, 25, mutate: false));
+			LogAssert.IsTrue(controller.IsSleeping && harness.IsAsleep, "asking what a shield would take wakes nothing");
+			LogAssert.AreEqual(0, DamageMitigation.Negate(character, null, 25, mutate: true));
+			LogAssert.IsFalse(controller.IsSleeping || harness.IsAsleep, "a shield spent is a change");
+			LogAssert.AreEqual(75, Held(controller, shield.ID).RemainingCharges);
+		}
+
+		/// <summary>
+		/// Buffs applied, stacked, renewed, dispelled and expired while the character is hit: a step that sleeps through the hits
+		/// against one called every tick whose set is handed out on every hit, as a hit used to do.
+		/// </summary>
+		[TestCase(11, 2000u)]
+		[TestCase(12, uint.MaxValue - 2500u)]
+		public void HitsDuringLongSequences_TakeTheSameFromTheSameShields_AsWithEveryHitWaking(int seed, uint start)
+		{
+			var random = new System.Random(seed);
+			BaseBuffTemplate[] kinds =
+			{
+				MakeTemplate("HitsTicking", duration: 3f, tickRate: 0.5f, maxStacks: 3u),
+				MakeTemplate("HitsPlain", duration: 2f, tickRate: 0f, maxStacks: 0u),
+				MakeTemplate("HitsAura", duration: 0f, tickRate: 1f, maxStacks: 2u, permanent: true),
+				MakeShield("HitsStacking", 60, duration: 6f, maxStacks: 3u),
+				MakeShield("HitsSmall", 15, duration: 4f),
+				MakeShield("HitsReduce", 30, duration: 2f, mode: DamageNegationMode.Reduce),
+			};
+			var referenceCharacter = new StubCharacter();
+			var stagedCharacter = new StubCharacter();
+			BuffController reference = MakeController("HitsReference", referenceCharacter, start);
+			BuffController staged = MakeController("HitsStaged", stagedCharacter, start);
+			referenceCharacter.Behaviour = reference;
+			stagedCharacter.Behaviour = staged;
+			var harness = new Harness(staged);
+
+			int skipped = 0;
+			int hits = 0;
+			int stopped = 0;
+			int sleptThrough = 0;
+			uint tick = start;
+			for (int n = 0; n < 4000; n++)
+			{
+				tick++;
+				clock = tick;
+				harness.MarkBatched(tick);
+				CharacterReplicateData input = Input(tick);
+				reference.OnReplicate(ref input, Live, Channel.Unreliable);
+				if (!harness.Step(tick))
+				{
+					skipped++;
+				}
+				harness.RunStage(tick);
+				if (random.Next(14) == 0)
+				{
+					Change(random, kinds, tick, reference, staged);
+				}
+				staged.TrySleep();
+				harness.EndStep();
+
+				if (random.Next(5) == 0)
+				{
+					int amount = random.Next(1, 40);
+					bool asleep = harness.IsAsleep;
+					SortedDictionary<int, Buff> handed = reference.Buffs;
+					int expected = DamageMitigation.Negate(referenceCharacter, null, amount, mutate: true);
+					LogAssert.AreEqual(expected, DamageMitigation.Negate(stagedCharacter, null, amount, mutate: true), $"tick {tick}: what the hit leaves");
+					hits++;
+					stopped += expected < amount ? 1 : 0;
+					sleptThrough += asleep && harness.IsAsleep ? 1 : 0;
+				}
+				AssertSame(reference, staged, tick);
+			}
+
+			CollectionAssert.AreEqual(Fired(referenceCharacter), Fired(stagedCharacter), "every periodic effect on the same tick");
+			CollectionAssert.AreEqual(Events(reference), Events(staged), "every add and remove event on the same tick");
+			LogAssert.IsTrue(hits > 500 && stopped > 40, $"shields took part ({hits} hits, {stopped} stopped in part)");
+			LogAssert.IsTrue(skipped > 500 && sleptThrough > 50, $"steps were slept through ({skipped}), hits too ({sleptThrough})");
+		}
+
+		[Test]
 		public void ItSleeps_OnlyWhenTheSkippedStepWouldWriteNothing()
 		{
 			BaseBuffTemplate forever = MakeTemplate("OnlyForever", duration: 0f, tickRate: 0f, maxStacks: 0u, permanent: true);
@@ -285,8 +383,9 @@ namespace FishMMO.UnitTests
 			LogAssert.IsFalse(harness.IsAsleep, "announcements owed keep it awake");
 			AnnouncementsPendingField.SetValue(controller, false);
 
-			// Before the first replicate the step translates earlier buffs.
+			// Before the first replicate the step translates earlier buffs. (One that has not had it has not slept either.)
 			LastReplicateTickField.SetValue(controller, TimeManager.UNSET_TICK);
+			typeof(BuffController).GetField("slept", Private).SetValue(controller, false);
 			controller.TrySleep();
 			LogAssert.IsFalse(harness.IsAsleep, "no replicate yet, no sleep");
 			LastReplicateTickField.SetValue(controller, tick);
@@ -732,6 +831,22 @@ namespace FishMMO.UnitTests
 			template.AddToCache(template.name);
 			templates.Add(template);
 			return template;
+		}
+
+		/// <summary>A shield that works from every side: no transform is needed to ask it.</summary>
+		private DamageNegationBuffTemplate MakeShield(string name, int amount, float duration, uint maxStacks = 0u,
+			DamageNegationMode mode = DamageNegationMode.Absorb)
+		{
+			DamageNegationBuffTemplate shield = ScriptableObject.CreateInstance<DamageNegationBuffTemplate>();
+			shield.name = "BuffSleepWake_" + name;
+			shield.Mode = mode;
+			shield.Amount = amount;
+			shield.RequiresFacing = false;
+			shield.Duration = duration;
+			shield.MaxStacks = maxStacks;
+			shield.AddToCache(shield.name);
+			templates.Add(shield);
+			return shield;
 		}
 
 		/// <summary>An unspawned controller on <paramref name="character"/>, ticking at 30 Hz, its replicate tick latched at <paramref name="tick"/>.</summary>

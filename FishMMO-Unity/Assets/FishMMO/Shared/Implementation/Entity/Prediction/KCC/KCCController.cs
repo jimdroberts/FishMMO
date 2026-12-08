@@ -1019,6 +1019,8 @@ namespace FishMMO.Shared
 			public float ClimbRate;
 		}
 		private PendingAnimation pendingAnimation;
+		/// <summary>True while <see cref="pendingAnimation"/> holds something: one flag to read at the end of a step, not the whole record.</summary>
+		private bool animationPending;
 
 		/// <summary>
 		/// Reads everything the motor step needs from Unity objects (the scene, the transform pose) before the step runs,
@@ -1081,6 +1083,7 @@ namespace FishMMO.Shared
 
 		private void SetAnimationCrouching(bool crouching)
 		{
+			animationPending = true;
 			pendingAnimation.HasCrouching = true;
 			pendingAnimation.Crouching = crouching;
 			AnimationSet();
@@ -1088,6 +1091,7 @@ namespace FishMMO.Shared
 
 		private void SetAnimationGrounded(bool grounded)
 		{
+			animationPending = true;
 			pendingAnimation.HasGrounded = true;
 			pendingAnimation.Grounded = grounded;
 			AnimationSet();
@@ -1095,6 +1099,7 @@ namespace FishMMO.Shared
 
 		private void SetAnimationSpeed(float speed)
 		{
+			animationPending = true;
 			pendingAnimation.HasSpeed = true;
 			pendingAnimation.Speed = speed;
 			AnimationSet();
@@ -1102,6 +1107,7 @@ namespace FishMMO.Shared
 
 		private void SetAnimationSwimming(bool swimming, float pitch)
 		{
+			animationPending = true;
 			pendingAnimation.HasSwimming = true;
 			pendingAnimation.Swimming = swimming;
 			pendingAnimation.SwimPitch = pitch;
@@ -1110,6 +1116,7 @@ namespace FishMMO.Shared
 
 		private void SetAnimationClimbing(bool climbing, float rate)
 		{
+			animationPending = true;
 			pendingAnimation.HasClimbing = true;
 			pendingAnimation.Climbing = climbing;
 			pendingAnimation.ClimbRate = rate;
@@ -1128,12 +1135,13 @@ namespace FishMMO.Shared
 		/// <summary>Hands the held parameters to the animator in the order the step wrote them, then clears them.</summary>
 		private void FlushAnimation()
 		{
-			PendingAnimation pending = pendingAnimation;
-			pendingAnimation = default;
-			if (!(pending.HasCrouching || pending.HasGrounded || pending.HasSpeed || pending.HasSwimming || pending.HasClimbing))
+			if (!animationPending)
 			{
 				return;
 			}
+			animationPending = false;
+			PendingAnimation pending = pendingAnimation;
+			pendingAnimation = default;
 			EnsureCached();
 			if (cachedAnimationController == null)
 			{

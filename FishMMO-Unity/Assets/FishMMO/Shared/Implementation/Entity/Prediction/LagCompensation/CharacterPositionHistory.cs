@@ -160,6 +160,12 @@ namespace FishMMO.Shared
 		/// <summary>This history's place in its recorder's recorded list (observed, or a player); -1 when not in it.</summary>
 		internal int RecorderRecordedIndex = -1;
 
+		/// <summary>This history's place in the grid it was noted in last (<see cref="LagCompensationRegistry.RecordedGrid.IndexOf"/> checks it still holds).</summary>
+		internal int RecordedGridIndex = -1;
+
+		/// <summary>True once a copy's queries have kept this history for its caster (<see cref="RewoundBodies.Forget"/> has something to do).</summary>
+		internal bool RememberedAsCaster;
+
 		/// <summary>The shared recorder this history is in, or null.</summary>
 		private LagCompensationRegistry.Recorder recorder;
 
@@ -269,7 +275,10 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void OnDestroy()
 		{
-			RewoundBodies.Forget(transform);
+			if (RememberedAsCaster)
+			{
+				RewoundBodies.Forget(transform);
+			}
 			hitboxes?.Release();
 		}
 
@@ -804,16 +813,49 @@ namespace FishMMO.Shared
 		private int bodyReachUses;
 
 		/// <summary>The body changed size: the next <see cref="BodyReach"/> reads it again. Touches no engine object (a crouch calls it from a worker thread).</summary>
-		internal void ForgetBodyReach() => bodyReachUses = 0;
+		internal void ForgetBodyReach()
+		{
+			bodyReachUses = 0;
+			capsuleKnown = false;
+		}
+
+		/// <summary>The body's capsule as plain numbers, about the character's position and before its rotation: kept with <see cref="bodyReach"/>.</summary>
+		private Vector3 capsuleCenter, capsuleHalfAxis;
+		private float capsuleRadius;
+		private bool capsuleKnown;
+
+		/// <summary>
+		/// The body's capsule at a pose: the two ends of its middle line, and its radius. False for a body that is not a single
+		/// capsule. An engine read only when the size is not held (<see cref="ForgetBodyReach"/>).
+		/// </summary>
+		internal bool TryGetCapsuleAt(in Snapshot pose, out Vector3 end0, out Vector3 end1, out float radius)
+		{
+			if (!capsuleKnown)
+			{
+				ResolveBodyReach();
+			}
+			Vector3 center = pose.Position + pose.Rotation * capsuleCenter;
+			Vector3 along = pose.Rotation * capsuleHalfAxis;
+			end0 = center - along;
+			end1 = center + along;
+			radius = capsuleRadius;
+			return capsuleKnown;
+		}
 
 		private float ResolveBodyReach()
 		{
+			capsuleKnown = false;
 			CapsuleCollider capsule = SoleCapsule;
 			if (capsule == null)
 			{
 				return float.PositiveInfinity;
 			}
 			RewoundBodies.CapsuleInWorld(capsule, RewoundBodies.ScaleOf(transform), out Vector3 center, out float radius, out float height);
+			capsuleCenter = center;
+			capsuleRadius = radius;
+			int direction = capsule.direction;
+			capsuleHalfAxis = (direction == 0 ? Vector3.right : direction == 1 ? Vector3.up : Vector3.forward) * Mathf.Max(0f, height * 0.5f - radius);
+			capsuleKnown = true;
 			return center.magnitude + Mathf.Max(radius, height * 0.5f);
 		}
 

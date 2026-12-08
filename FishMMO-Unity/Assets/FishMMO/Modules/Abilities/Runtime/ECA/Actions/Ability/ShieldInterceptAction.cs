@@ -77,43 +77,33 @@ namespace FishMMO.Shared
 		[Min(0)]
 		public int MaxIntercepts = 0;
 
-		/// <summary>Reused sweep buffer, grown on demand. See <see cref="inUse"/>.</summary>
-		/// <remarks>
-		/// Lent out by <see cref="inUse"/> exactly like the two lists below, and it has to be: the
-		/// loop that walks it destroys ability objects, whose OnDestroy events are authored content
-		/// that can re-enter this same serialized instance. A nested pass re-querying into this
-		/// array left the outer loop walking another sweep's colliders under its own stale count.
-		/// The lists were given the borrow and this was missed — the identical oversight
-		/// <c>AreaTargetSelector.NewHitBuffer</c> records for the selectors.
-		/// </remarks>
-		[NonSerialized]
-		private Collider[] hits;
-
-		/// <summary>Reused list of the volumes this pass is sweeping.</summary>
-		[NonSerialized]
-		private List<ShieldVolume> volumes;
-
-		/// <summary>Bodies already stopped this pass, so a multi-collider object costs one intercept.</summary>
-		[NonSerialized]
-		private List<GameObject> keptKeys;
-
-		/// <summary>Reused rank column, so ordering one sweep's candidates allocates nothing.</summary>
-		[NonSerialized]
-		private List<TargetRank> ranks;
-
-		/// <summary>Reused candidate column, parallel to <see cref="ranks"/>.</summary>
-		[NonSerialized]
-		private List<AbilityObject> candidates;
-
-		/// <summary>True while the buffers above are lent to an <see cref="Execute"/> still running.</summary>
+		/// <summary>
+		/// What one pass works in, reused through <see cref="ThreadSpares{T}"/>.
+		/// </summary>
 		/// <remarks>
 		/// An intercept destroys an ability object, which dispatches its OnDestroy events — arbitrary
 		/// authored content that is free to reach this same serialized action instance again, since
-		/// one asset serves every character that casts the ability. The same borrow-or-allocate shape
-		/// <c>AbilityApplyAreaAction</c> uses, and for the same reason.
+		/// one asset serves every character that casts the ability, in every scene copy. So each pass
+		/// takes a whole set of its own, the query array included: a nested pass re-querying into a
+		/// shared array left the outer loop walking another sweep's colliders under its own stale count.
 		/// </remarks>
-		[NonSerialized]
-		private bool inUse;
+		private sealed class Pass
+		{
+			/// <summary>The sweep buffer, grown on demand.</summary>
+			public Collider[] hits;
+
+			/// <summary>The volumes this pass is sweeping.</summary>
+			public readonly List<ShieldVolume> Volumes = new List<ShieldVolume>(2);
+
+			/// <summary>Bodies already stopped this pass, so a multi-collider object costs one intercept.</summary>
+			public readonly List<GameObject> KeptKeys = new List<GameObject>(8);
+
+			/// <summary>Rank column, so ordering one sweep's candidates allocates nothing.</summary>
+			public readonly List<TargetRank> Ranks = new List<TargetRank>(8);
+
+			/// <summary>Candidate column, parallel to <see cref="Ranks"/>.</summary>
+			public readonly List<AbilityObject> Candidates = new List<AbilityObject>(8);
+		}
 
 		/// <summary>
 		/// Sweeps the shield and destroys the ability objects inside it.
@@ -153,32 +143,19 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			/* Every scratch buffer is borrowed together, the query array included. A nested Execute
+			/* Every scratch buffer is taken together, the query array included. A nested Execute
 			 * — reached through an intercepted object's OnDestroy events — must touch none of the
 			 * outer pass's state. */
-			bool ownsShared = !inUse;
-			List<ShieldVolume> shieldBuffer;
-			List<GameObject> keyBuffer;
-			List<TargetRank> rankBuffer;
-			List<AbilityObject> candidateBuffer;
-			Collider[] hitBuffer;
-			if (ownsShared)
-			{
-				inUse = true;
-				shieldBuffer = volumes ??= new List<ShieldVolume>(2);
-				keyBuffer = keptKeys ??= new List<GameObject>(8);
-				rankBuffer = ranks ??= new List<TargetRank>(8);
-				candidateBuffer = candidates ??= new List<AbilityObject>(8);
-				hitBuffer = hits ??= new Collider[TargetOrdering.QueryBufferSize(MaxIntercepts)];
-			}
-			else
-			{
-				shieldBuffer = new List<ShieldVolume>(2);
-				keyBuffer = new List<GameObject>(8);
-				rankBuffer = new List<TargetRank>(8);
-				candidateBuffer = new List<AbilityObject>(8);
-				hitBuffer = new Collider[TargetOrdering.QueryBufferSize(MaxIntercepts)];
-			}
+			Stack<Pass> sparePasses = ThreadSpares<Pass>.Here;
+			Pass pass = sparePasses.Count > 0 ? sparePasses.Pop() : new Pass();
+			List<ShieldVolume> shieldBuffer = pass.Volumes;
+			List<GameObject> keyBuffer = pass.KeptKeys;
+			List<TargetRank> rankBuffer = pass.Ranks;
+			List<AbilityObject> candidateBuffer = pass.Candidates;
+			/* Another asset's pass may have left this buffer, sized for another cap. The size decides nothing: the query is
+			 * re-run until its buffer is not full. */
+			pass.hits ??= new Collider[TargetOrdering.QueryBufferSize(MaxIntercepts)];
+			Collider[] hitBuffer = pass.hits;
 
 			try
 			{
@@ -215,15 +192,12 @@ namespace FishMMO.Shared
 				keyBuffer.Clear();
 				rankBuffer.Clear();
 				candidateBuffer.Clear();
-				if (ownsShared)
-				{
-					/* Keep whatever the query grew to. TryGrowQueryBuffer replaces the array rather
-					 * than resizing it, so without this write-back every pass would start from the
-					 * original size and re-grow — the reallocate-on-mismatch shape that silently
-					 * undoes the previous query's growth. */
-					hits = hitBuffer;
-					inUse = false;
-				}
+				/* Keep whatever the query grew to. TryGrowQueryBuffer replaces the array rather
+				 * than resizing it, so without this write-back every pass would start from the
+				 * original size and re-grow — the reallocate-on-mismatch shape that silently
+				 * undoes the previous query's growth. */
+				pass.hits = hitBuffer;
+				sparePasses.Push(pass);
 			}
 		}
 

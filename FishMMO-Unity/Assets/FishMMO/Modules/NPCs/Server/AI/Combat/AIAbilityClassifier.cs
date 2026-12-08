@@ -54,7 +54,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// hashes to the same value as every other, and they would silently share a cache entry.
 		/// The instance ID is unique per object by construction.
 		/// </remarks>
-		private static readonly Dictionary<EntityId, AIAbilityIntent> cache = new Dictionary<EntityId, AIAbilityIntent>();
+		private static readonly Dictionary<EntityId, AIAbilityIntent> cache = new Dictionary<EntityId, AIAbilityIntent>(FishMMO.Core.KeyComparers.For<EntityId>());
 
 		/// <summary>
 		/// Clears the cache. Call when ability templates are reloaded in the editor.

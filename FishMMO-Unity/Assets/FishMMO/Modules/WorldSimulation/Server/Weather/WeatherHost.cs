@@ -78,6 +78,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 			public readonly SceneCover Cover = new SceneCover();
 			public WeatherDeltaBroadcast Pending;
 			public bool HasPending;
+			/// <summary>The scene's storms and ground being worked out for the first time (<see cref="PrepareScenes"/>); null before and after.</summary>
+			public IEnumerator<bool> Preparing;
+			public bool Prepared;
 			/// <summary>When, on the host's clock, this scene's pass last ran (or it was added).</summary>
 			public double LastPassAt;
 			/// <summary>Set when the scene unloads, so a flush already queued for it is dropped.</summary>
@@ -94,6 +97,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 
 		/// <summary>The scenes in the order their passes take turns.</summary>
 		private readonly List<SceneWeather> rotation = new List<SceneWeather>();
+
+		/// <summary>The timelines of each scene file's copies (<see cref="WeatherTimeline.Copies"/>), by its path.</summary>
+		private readonly Dictionary<string, List<WeatherTimeline>> copies = new Dictionary<string, List<WeatherTimeline>>(FishMMO.Core.KeyComparers.For<string>());
+
+		/// <summary>The most a frame spends on <see cref="PrepareScenes"/>, milliseconds.</summary>
+		public const double PrepareMilliseconds = 2.0;
 
 		/// <summary>The next scene in <see cref="rotation"/> to run its pass.</summary>
 		private int rotationCursor;
@@ -145,6 +154,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 			networkManager.SceneManager.OnUnloadEnd -= SceneManager_OnUnloadEnd;
 			networkManager.ServerManager.UnregisterBroadcast<WeatherResyncRequestBroadcast>(OnResyncRequest);
 			scenes.Clear();
+			copies.Clear();
 			rotation.Clear();
 			rotationCursor = 0;
 			passCredits = 0f;
@@ -178,6 +188,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 					WeatherTimelines.Unregister(sw.Scene);
 					scenes.Remove(SceneHandle.FromRawData(unloaded.Handle));
 					RemoveFromRotation(sw);
+					RemoveCopy(sw.Timeline);
 					sw.Removed = true;
 					flushList.Remove(sw);
 				}
@@ -218,10 +229,34 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 				Rng = new DeterministicRNG(unchecked((int)seed)),
 			};
 			sw.LastPassAt = clock;
+			if (!string.IsNullOrEmpty(scene.path))
+			{
+				if (!copies.TryGetValue(scene.path, out List<WeatherTimeline> sameFile))
+				{
+					copies[scene.path] = sameFile = new List<WeatherTimeline>();
+				}
+				sameFile.Add(timeline);
+				timeline.Copies = sameFile;
+			}
 			scenes[scene.handle] = sw;
 			rotation.Add(sw);
 			WeatherTimelines.Register(scene, timeline);
 			_ = Log.Debug("WeatherHost", $"Weather for {scene.name} (handle {scene.handle}): {mode}, director {(timeline.Director ? "on" : "off")}.");
+		}
+
+		private void RemoveCopy(WeatherTimeline timeline)
+		{
+			foreach (KeyValuePair<string, List<WeatherTimeline>> file in copies)
+			{
+				if (file.Value.Remove(timeline))
+				{
+					if (file.Value.Count == 0)
+					{
+						copies.Remove(file.Key);
+					}
+					return;
+				}
+			}
 		}
 
 		// ── Clients ───────────────────────────────────────────────────
@@ -395,6 +430,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 		public void Tick(float deltaTime)
 		{
 			clock += deltaTime;
+			PrepareScenes();
 
 			int passes = ScenePassesThisFrame(ref passCredits, rotation.Count, deltaTime);
 			for (int i = 0; i < passes && rotation.Count > 0; i++)
@@ -455,6 +491,64 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 		}
 
 		/// <summary>
+		/// Works a new scene's storms and ground out a little each frame, before its passes ask for them.
+		/// </summary>
+		/// <remarks>
+		/// Both look hours back, and the first pass worked all of it out at once: some twenty milliseconds on one frame, with
+		/// other scenes' players waiting. A further copy of a scene finds the first one's work (<see cref="WeatherTimeline.Copies"/>).
+		/// Until it is done the scene has no storms and bare ground, as it had until its first pass.
+		/// </remarks>
+		private void PrepareScenes()
+		{
+			if (!WorldClock.Shared.HasAnchor)
+			{
+				// No world time to work anything out for yet.
+				return;
+			}
+			long started = System.Diagnostics.Stopwatch.GetTimestamp();
+			long until = started + (long)(PrepareMilliseconds / 1000.0 * System.Diagnostics.Stopwatch.Frequency);
+			for (int i = 0; i < rotation.Count; i++)
+			{
+				SceneWeather sw = rotation[i];
+				if (sw.Prepared)
+				{
+					continue;
+				}
+				try
+				{
+					if (sw.Preparing == null)
+					{
+						if (sw.Settings == null)
+						{
+							sw.Prepared = true;
+							continue;
+						}
+						uint now = NowTick;
+						DriveWeather(sw, now, WorldClock.Shared.WorldHoursAt(now));
+						sw.Preparing = GroundCover.Prepare(sw.Timeline, sw.Settings, sw.Scene, sw.Timeline.WorldSecondsAt(now));
+					}
+					// Every new scene is begun, so that no pass runs ahead of this; they are worked on in turn.
+					while (System.Diagnostics.Stopwatch.GetTimestamp() < until)
+					{
+						if (!sw.Preparing.MoveNext())
+						{
+							sw.Preparing = null;
+							sw.Prepared = true;
+							break;
+						}
+					}
+				}
+				catch (Exception ex)
+				{
+					// Its passes work it out themselves, and report what is wrong if it still is.
+					sw.Preparing = null;
+					sw.Prepared = true;
+					_ = Log.Warning("WeatherHost", $"Preparing the weather of {sw.Timeline.SceneName} (handle {sw.Scene.handle}) failed: {ex}");
+				}
+			}
+		}
+
+		/// <summary>
 		/// One scene's pass: prune, climate, driver, its own storms and its cover, at the world's
 		/// time now. A throw is reported to the scene's own fault log.
 		/// </summary>
@@ -473,6 +567,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 				sw.Timeline.Prune(now);
 				SceneClimate.Apply(sw.Settings, sw.Timeline, nowSeconds);
 				DriveWeather(sw, now, worldHours);
+				if (sw.Preparing != null)
+				{
+					return;
+				}
 				if (sw.Timeline.SceneMode != WeatherSceneMode.None)
 				{
 					// The scene's own storms of this moment, as every client works them out: nothing is sent.

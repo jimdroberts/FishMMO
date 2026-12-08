@@ -231,12 +231,7 @@ namespace FishMMO.Shared.Core
 		/// <param name="message">The broadcast to send.</param>
 		protected static void SendToOwner<T>(ICharacter character, T message) where T : struct, IBroadcast
 		{
-			NetworkConnection owner = character?.Owner;
-			if (owner == null || !owner.IsActive)
-			{
-				return;
-			}
-			owner.Broadcast(message);
+			OwnerSends.Send(character?.Owner, message);
 		}
 
 		/// <summary>

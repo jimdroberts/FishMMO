@@ -18,7 +18,7 @@ namespace FishMMO.Shared
 		public int CachedID => this is ICachedObject cached ? cached.ID : 0;
 
 		/// <summary>Every cached template by its ID, whatever its type (IDs are hashes of the type's name and the asset's).</summary>
-		private static readonly Dictionary<int, CachedScriptableObject> byID = new Dictionary<int, CachedScriptableObject>();
+		private static readonly Dictionary<int, CachedScriptableObject> byID = new Dictionary<int, CachedScriptableObject>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>
 		/// The cached template with <paramref name="id"/>, of whatever type: for core code holding a module template's ID it
@@ -102,7 +102,8 @@ namespace FishMMO.Shared
 		/// </list>
 		/// This dictionary is `readonly` to ensure it's initialized once and not reassigned.
 		/// </summary>
-		private static readonly Dictionary<Type, Dictionary<int, T>> resourceCache = new Dictionary<Type, Dictionary<int, T>>();
+		private static readonly Dictionary<Type, Dictionary<int, T>> resourceCache =
+			new Dictionary<Type, Dictionary<int, T>>(FishMMO.Core.KeyComparers.For<Type>());
 
 		/// <summary>
 		/// Adds this ScriptableObject instance to the static cache.
@@ -132,7 +133,7 @@ namespace FishMMO.Shared
 				{
 					// If no inner dictionary exists for this specific type, create a new one
 					// and add it to the main 'resourceCache'.
-					resources = new Dictionary<int, T>();
+					resources = new Dictionary<int, T>(FishMMO.Core.KeyComparers.Int);
 					resourceCache.Add(currentType, resources);
 				}
 

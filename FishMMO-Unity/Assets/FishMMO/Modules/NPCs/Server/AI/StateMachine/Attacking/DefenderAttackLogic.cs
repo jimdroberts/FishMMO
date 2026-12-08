@@ -15,8 +15,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	/// <para>
 	/// <b>Nothing on the asset.</b> The defender used to build a taunt-ID set and a filter delegate lazily on its asset,
 	/// shared by every NPC using it and never rebuilt after an edit. The filter is now one static delegate, and the asset's
-	/// override list is handed to it for the length of one pick (<see cref="tauntOverride"/>): the AI runs on the server's
-	/// main thread, and a pick is one synchronous call, so no two picks overlap; it is restored afterwards all the same.
+	/// override list is handed to it for the length of one pick (<see cref="tauntOverride"/>), which each thread
+	/// keeps for itself: a pick is one synchronous call, so no two picks overlap; it is restored afterwards all the same.
 	/// The list is a handful of IDs at most, scanned rather than hashed.
 	/// </para>
 	/// <para>
@@ -27,7 +27,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	/// </remarks>
 	public static class DefenderAttackLogic
 	{
-		/// <summary>The override list of the asset whose pick is running; null between picks.</summary>
+		/// <summary>The override list of the asset whose pick is running on this thread; null between picks.</summary>
+		[System.ThreadStatic]
 		private static List<int> tauntOverride;
 
 		/// <summary><see cref="IsTauntForPick"/> as a delegate, built once.</summary>

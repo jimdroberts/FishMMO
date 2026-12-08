@@ -142,6 +142,16 @@ namespace FishMMO.Shared
 		/// </summary>
 		public bool ChangeHeld;
 
+		/// <summary>The tick the change held back may go on (<see cref="ChangeHeld"/>): its own kind's deadline.</summary>
+		public uint HeldUntil;
+
+		/// <summary>
+		/// True when evaluating again on <paramref name="tick"/> could only hold the same change back again: one is held, its
+		/// deadline is still ahead, and (the caller's to know) neither the state nor the deadlines have been touched since.
+		/// A held change also comes before a confirmation, so a confirmation falling due does not matter while this is true.
+		/// </summary>
+		public readonly bool StillHeld(uint tick) => ChangeHeld && (int)(tick - HeldUntil) < 0;
+
 		/// <summary>True when the confirmation is due on <paramref name="tick"/>.</summary>
 		public readonly bool ConfirmDue(uint tick) => ConfirmPending && (int)(tick - ConfirmTick) >= 0;
 
@@ -183,6 +193,7 @@ namespace FishMMO.Shared
 				if (HasPushed && (int)(tick - deadline) < 0)
 				{
 					ChangeHeld = true;
+					HeldUntil = deadline;
 					return Decision.None;
 				}
 

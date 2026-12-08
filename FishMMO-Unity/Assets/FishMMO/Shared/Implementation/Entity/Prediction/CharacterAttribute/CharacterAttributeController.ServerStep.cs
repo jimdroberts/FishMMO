@@ -199,7 +199,7 @@ namespace FishMMO.Shared
 			{
 				due = ServerStepDue.Min(due, ServerStepDue.Until(tick, resourcePushScheduler.ConfirmTick));
 			}
-			if (resourceStaleObservers.Count > 0 && ObserverStreamingPolicy.ResourceInterest && hasSentObservedResources)
+			if ((resourceStaleObservers.Count > 0 || resourceWorkWaiting > 0) && ObserverStreamingPolicy.ResourceInterest && hasSentObservedResources)
 			{
 				due = ServerStepDue.Min(due, ServerStepDue.Until(tick, nextResourceInterestScanTick));
 			}

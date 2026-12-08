@@ -40,8 +40,12 @@ namespace FishMMO.TestHarness
 	/// Each copy's record stands alone: copies are compared with their own record, never with each other, and the order of
 	/// events between copies is not part of the transcript.
 	/// </para>
+	/// <para>
+	/// Players either fight at random (<see cref="Settings.Radius"/> and what follows it) or go through scripted scenes
+	/// whose outcome is known (<see cref="Settings.Drills"/>).
+	/// </para>
 	/// </remarks>
-	public sealed class FightReplay
+	public sealed partial class FightReplay
 	{
 		public sealed class Settings
 		{
@@ -66,8 +70,34 @@ namespace FishMMO.TestHarness
 			public bool Live;
 			/// <summary>With <see cref="Live"/>: false keeps the same batches on the main thread.</summary>
 			public bool Workers = true;
+			/// <summary>
+			/// The switches this fight is run with, each at its first value, or at its second with <see cref="SecondValues"/>. Set
+			/// before the server starts and again after <see cref="Live"/>'s own; put back by <see cref="Shutdown"/>, however the
+			/// fight ended.
+			/// </summary>
+			public IReadOnlyList<FightSwitch> Switches = Array.Empty<FightSwitch>();
+			public bool SecondValues;
 			/// <summary>Set by a test to turn a server switch on or off once the server runs and before anyone joins.</summary>
 			public Action<NetworkManager> Configure;
+			/// <summary>
+			/// The players go through these scenes instead of fighting at random, each copy beginning at another one, and
+			/// <see cref="Ticks"/> is as long as that takes. Needs <see cref="FightDrill.Team"/> players in each copy.
+			/// </summary>
+			public IReadOnlyList<FightDrill> Drills;
+			/// <summary>
+			/// The copies are loaded from one scene file, and have its terrain and baked props, so with <see cref="Live"/> they
+			/// share one static collision world as the live server's copies do. Without it each is made empty and has its own.
+			/// </summary>
+			public bool SharedScenery;
+			/// <summary>Packets are compressed before they are sent, as on the live server; what is recorded is what went out.</summary>
+			public bool Compress;
+			/// <summary>How many of <see cref="NpcsPerCopy"/> ride a loop together instead of standing round the fight.</summary>
+			public int PatrolRiders;
+			/// <summary>
+			/// Something listens to <see cref="IBuffController.OnBuffTick"/>, as a client's buff bar does. No live server has a
+			/// listener, and with one the buffs take every step the long way: for comparing the two.
+			/// </summary>
+			public bool HearBuffTicks;
 			/// <summary>When set, the raw bytes sent in this tick are kept.</summary>
 			public uint KeepTick = uint.MaxValue;
 			/// <summary>When set, the first player loses a tenth of a point of health on this tick: proof that a comparison sees it.</summary>
@@ -82,6 +112,7 @@ namespace FishMMO.TestHarness
 
 		private sealed class Player
 		{
+			/// <summary>Its number on its team; one who came later is numbered after everybody else, as its place in the transcript.</summary>
 			public int Copy, Number;
 			public NetworkConnection Connection;
 			public NetworkObject Instance;
@@ -97,12 +128,24 @@ namespace FishMMO.TestHarness
 			public uint NextCastTick, AimUntilTick, RetargetTick, ReviveTick;
 			public ICharacter Opponent;
 			public Vector3 Target;
+			public IBuffController Buffs;
+			public Action Interrupted;
+			/// <summary>What was seen after the last tick, to tell what changed in the next.</summary>
+			public long LastCast;
+			public readonly SortedDictionary<int, SeenBuff> SeenBuffs = new SortedDictionary<int, SeenBuff>();
+			public readonly List<SeenObject> SeenObjects = new List<SeenObject>();
+			public int ObjectsSeen;
+			/// <summary>In a drill: the casts asked of it, and where it was put.</summary>
+			public readonly List<DrillCast> Casts = new List<DrillCast>();
+			public Vector3 Mark;
+			public bool OnMark;
 		}
 
 		private sealed class Monster
 		{
 			public int Copy, Number;
 			public NPC Npc;
+			public AIController Brain;
 			public ICharacterDamageController Damage;
 			public bool Gone;
 		}
@@ -116,6 +159,15 @@ namespace FishMMO.TestHarness
 		private readonly List<Player> players = new List<Player>();
 		private readonly Dictionary<ICharacter, Player> byCharacter = new Dictionary<ICharacter, Player>();
 		private readonly List<Scene> scenes = new List<Scene>();
+		/// <summary>The bodies of players who left, waiting in the pool for another player to take them.</summary>
+		private readonly List<NetworkObject> departed = new List<NetworkObject>();
+		private readonly FightSwitch.Held switches = new FightSwitch.Held();
+		private readonly List<PatrolFormation> patrols = new List<PatrolFormation>();
+		private List<RaceTemplate> races;
+		private List<AbilityTemplate> roster;
+		private int joined;
+		/// <summary>Shut down: a scene that finishes loading from now on is not wanted.</summary>
+		private bool over;
 		private Settings settings;
 		private FightTranscript transcript;
 		private NetworkManager networkManager;
@@ -123,7 +175,7 @@ namespace FishMMO.TestHarness
 		private RecordingTransport transport;
 		private FieldInfo elapsedTickTime;
 		private MethodInfo tickUpdate, tickLateUpdate;
-		private FieldInfo activation, activationSeed, replicateFailed;
+		private FieldInfo activation, activationSeed, replicateFailed, replicateFailure;
 
 		/// <summary>The finished record; null while the fight runs or when it could not start.</summary>
 		public FightTranscript Result { get; private set; }
@@ -133,6 +185,8 @@ namespace FishMMO.TestHarness
 		{
 			settings = wanted;
 			Result = null;
+			switches.Keep(wanted.Switches);
+			switches.Set(wanted.SecondValues);
 			ForgetEarlierFights();
 			PinRandomness(wanted.Seed);
 			yield return server.Boot(manifest, parent, 0, UseRecordingTransport, StopTheClock);
@@ -144,10 +198,12 @@ namespace FishMMO.TestHarness
 			transport.KeepTick = wanted.KeepTick;
 			// Templates loaded by the boot may have drawn from the generators.
 			PinRandomness(wanted.Seed);
-			transcript = new FightTranscript(wanted.Copies, wanted.PlayersPerCopy, wanted.NpcsPerCopy);
+			transcript = new FightTranscript(wanted.Copies, wanted.PlayersPerCopy, wanted.NpcsPerCopy, VisitsPerCopy());
 			if (wanted.Live)
 			{
 				UseLiveSettings(wanted.Workers);
+				// Some of them may be among the switches.
+				switches.Set(wanted.SecondValues);
 			}
 			if (wanted.SeeAtOnce)
 			{
@@ -158,7 +214,15 @@ namespace FishMMO.TestHarness
 			wanted.Configure?.Invoke(networkManager);
 			for (int copy = 0; copy < wanted.Copies; copy++)
 			{
-				scenes.Add(BuildCopy(copy));
+				if (wanted.SharedScenery)
+				{
+					yield return LoadCopy();
+				}
+				else
+				{
+					scenes.Add(UnityEngine.SceneManagement.SceneManager.CreateScene($"FightReplay{copy}", new CreateSceneParameters(LocalPhysicsMode.Physics3D)));
+				}
+				Furnish(scenes[copy]);
 			}
 			Physics.SyncTransforms();
 			yield return null;
@@ -170,12 +234,16 @@ namespace FishMMO.TestHarness
 				}
 			}
 
-			List<RaceTemplate> races = PlayableRaces();
+			AssertSharedWorld();
+
+			races = PlayableRaces();
+			roster = manifest.Roster;
 			for (int copy = 0; copy < wanted.Copies; copy++)
 			{
 				for (int number = 0; number < wanted.PlayersPerCopy; number++)
 				{
-					Join(races, manifest.Roster, copy, number);
+					float angle = 2f * Mathf.PI * number / wanted.PlayersPerCopy;
+					Join(copy, number, OnGround(new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (wanted.Radius * 0.6f)));
 				}
 			}
 			if (wanted.NpcsPerCopy > 0)
@@ -192,14 +260,18 @@ namespace FishMMO.TestHarness
 			}
 			Subscribe(true);
 			timeManager.OnPreTick += QueueInputs;
-			long workerSteps = MotorStepBatch.ParallelSteps;
-			for (int tick = 0; tick < wanted.Ticks; tick++)
+			long workerSteps = MotorStepBatch.ParallelSteps, prepared = TransportManager.OutgoingPrepared;
+			int ticks = wanted.Drills != null ? BeginDrills() : wanted.Ticks;
+			for (int tick = 0; tick < ticks; tick++)
 			{
 				yield return null;
+				Direct();
 				Step();
 				RecordState();
 			}
+			Direct();
 			transcript.WorkerSteps = MotorStepBatch.ParallelSteps - workerSteps;
+			transcript.PreparedFlushes = TransportManager.OutgoingPrepared - prepared;
 			transcript.Sent = transport.Sent;
 			transcript.Kept = transport.Kept;
 			Result = transcript;
@@ -208,38 +280,59 @@ namespace FishMMO.TestHarness
 		/// <summary>Undoes everything <see cref="Run"/> made. Safe to call twice, and after a run that failed half way.</summary>
 		public void Shutdown()
 		{
-			Subscribe(false);
-			if (timeManager != null)
+			over = true;
+			try
 			{
-				timeManager.OnPreTick -= QueueInputs;
-			}
-			brains?.Stop();
-			brains = null;
-			monsters.Clear();
-			monsterByCharacter.Clear();
-			if (navMesh.valid)
-			{
-				NavMesh.RemoveNavMeshData(navMesh);
-			}
-			server.Shutdown();
-			UsePlainSettings();
-			foreach (Player player in players)
-			{
-				if (player.Instance != null)
+				Subscribe(false);
+				if (timeManager != null)
 				{
-					UnityEngine.Object.Destroy(player.Instance.gameObject);
+					timeManager.OnPreTick -= QueueInputs;
 				}
-			}
-			players.Clear();
-			byCharacter.Clear();
-			foreach (Scene scene in scenes)
-			{
-				if (scene.IsValid() && scene.isLoaded)
+				brains?.Stop();
+				brains = null;
+				monsters.Clear();
+				monsterByCharacter.Clear();
+				patrols.Clear();
+				if (navMesh.valid)
 				{
-					UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+					NavMesh.RemoveNavMeshData(navMesh);
 				}
+				server.Shutdown();
 			}
-			scenes.Clear();
+			finally
+			{
+				// Whatever else failed, the next test finds the switches as it expects them.
+				UsePlainSettings();
+				switches.Restore();
+				foreach (Player player in players)
+				{
+					DestroyBody(player.Instance);
+				}
+				foreach (NetworkObject body in departed)
+				{
+					DestroyBody(body);
+				}
+				departed.Clear();
+				players.Clear();
+				byCharacter.Clear();
+				foreach (Scene scene in scenes)
+				{
+					if (scene.IsValid() && scene.isLoaded)
+					{
+						UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+					}
+				}
+				scenes.Clear();
+				DestroyScenery();
+			}
+		}
+
+		private static void DestroyBody(NetworkObject body)
+		{
+			if (body != null)
+			{
+				UnityEngine.Object.Destroy(body.gameObject);
+			}
 		}
 
 		// ── The server ──────────────────────────────────────────────────────────────
@@ -286,6 +379,11 @@ namespace FishMMO.TestHarness
 			elapsedTickTime = HiddenField(typeof(TimeManager), "_elapsedTickTime");
 			tickUpdate = typeof(TimeManager).GetMethod("TickUpdate", Hidden);
 			tickLateUpdate = typeof(TimeManager).GetMethod("TickLateUpdate", Hidden);
+			// Here as on the live server: after the manager wakes and before the server starts.
+			if (settings.Compress && !PacketCompression.TryInstall(network.GetComponent<NetworkManager>()))
+			{
+				throw new InvalidOperationException("Packet compression could not be installed: no trained tables, or the server had started.");
+			}
 		}
 
 		/// <summary>Exactly one network tick.</summary>
@@ -355,12 +453,10 @@ namespace FishMMO.TestHarness
 			CallHidden(frames, "ClearSlots");
 			CallHidden(typeof(LagCompensationRegistry), "Clear");
 			CallHidden(typeof(MotorStepBatch), "Clear");
-			var standIns = (Scene)HiddenField(typeof(RewoundBodies), "scene").GetValue(null);
+			// The static worlds are kept by scene file: the last fight's was made of a terrain that is gone.
+			MotorCollisionWorlds.DisposeAll();
+			// Unloads every copy's stand-ins as well.
 			CallHidden(typeof(RewoundBodies), "ResetOnLoad");
-			if (standIns.IsValid() && standIns.isLoaded)
-			{
-				UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(standIns);
-			}
 			CallHidden(typeof(AbilityObject), "ClearDetachedRegistryOnDomainReload");
 			AggressionDispatcher.Clear();
 			CombatEffectAudience.Clear();
@@ -395,7 +491,7 @@ namespace FishMMO.TestHarness
 		private void BuildNavMesh()
 		{
 			var sources = new List<NavMeshBuildSource>();
-			foreach ((string _, Vector3 position, Vector3 size) in Arena)
+			foreach ((string _, Vector3 position, Vector3 size) in Boxes())
 			{
 				sources.Add(new NavMeshBuildSource
 				{
@@ -404,6 +500,7 @@ namespace FishMMO.TestHarness
 					size = size,
 				});
 			}
+			AddTerrainSource(sources);
 			NavMeshData data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByID(0), sources,
 				new Bounds(Vector3.zero, new Vector3(90f, 10f, 90f)), Vector3.zero, Quaternion.identity);
 			navMesh = NavMesh.AddNavMeshData(data);
@@ -413,15 +510,21 @@ namespace FishMMO.TestHarness
 		{
 			float angle = 2f * Mathf.PI * (number + 0.5f) / settings.NpcsPerCopy;
 			var position = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (settings.Radius + 3f);
-			GameObject clone = server.Spawn(prefab, position, Quaternion.LookRotation(-position), scenes[copy],
+			bool rides = number >= settings.NpcsPerCopy - settings.PatrolRiders;
+			if (rides)
+			{
+				position = PatrolLoop[0] + new Vector3(0f, 0f, 2f * (settings.NpcsPerCopy - number));
+			}
+			position = OnGround(position);
+			GameObject clone = server.Spawn(prefab, position, Quaternion.LookRotation(new Vector3(-position.x, 0f, -position.z)), scenes[copy],
 				go => go.GetComponent<NPC>().SpawnSeedOverride = 1 + settings.Seed * 31 + copy * 1009 + number,
 				go =>
 				{
 					// Before the brain, as every live spawn does: the brain keeps the physics scene it is prepared in.
 					UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, scenes[copy]);
-					Prepare(go.GetComponent<NPC>(), position, 1 + copy * 1009 + number);
+					Prepare(go.GetComponent<NPC>(), position, 1 + copy * 1009 + number, rides ? PatrolOf(copy) : null);
 				});
-			var monster = new Monster { Copy = copy, Number = number, Npc = clone.GetComponent<NPC>() };
+			var monster = new Monster { Copy = copy, Number = number, Npc = clone.GetComponent<NPC>(), Brain = clone.GetComponent<AIController>() };
 			if (!monster.Npc.TryGet(out monster.Damage))
 			{
 				throw new InvalidOperationException($"{prefab.name} cannot be hurt.");
@@ -434,7 +537,7 @@ namespace FishMMO.TestHarness
 		/// The live preparation, with the brain's identity taken from the monster's place in the fight. It is otherwise hashed
 		/// from Unity's object id, new in every fight, and decides which ticks the brain runs on and when its checks begin.
 		/// </summary>
-		private void Prepare(NPC npc, Vector3 home, int identity)
+		private void Prepare(NPC npc, Vector3 home, int identity, PatrolFormation patrol)
 		{
 			if (!npc.TryGetComponent(out AIController brain))
 			{
@@ -445,23 +548,47 @@ namespace FishMMO.TestHarness
 			uint key = AIController.MixIdentity(identity);
 			typeof(AIController).GetProperty(nameof(AIController.IdentityKey)).SetValue(brain, key);
 			typeof(AIController).GetField("staggerID", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(brain, (int)(key & 0x7FFFFFFFU));
-			brains.Prepare(npc, home);
+			if (patrol == null)
+			{
+				brains.Prepare(npc, home);
+				return;
+			}
+			// A settlement's perimeter patrol, as its spawner prepares it.
+			brains.Prepare(npc, home, null, PatrolLoop, PatrolWard, patrol);
 		}
 
-		private Scene BuildCopy(int copy)
+		/// <summary>What stands in every copy, and what steps its physics.</summary>
+		private void Furnish(Scene scene)
 		{
-			Scene scene = UnityEngine.SceneManagement.SceneManager.CreateScene($"FightReplay{copy}", new CreateSceneParameters(LocalPhysicsMode.Physics3D));
-			foreach ((string name, Vector3 position, Vector3 size) in Arena)
+			foreach ((string name, Vector3 position, Vector3 size) in Boxes())
 			{
 				var box = new GameObject(name);
 				UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(box, scene);
 				box.transform.position = position;
 				box.AddComponent<BoxCollider>().size = size;
 			}
+			if (settings.SharedScenery)
+			{
+				AddScenery(scene);
+			}
 			var ticker = new GameObject("PhysicsTicker");
 			UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(ticker, scene);
 			ticker.AddComponent<PhysicsTicker>().InitializeOnce(scene.GetPhysicsScene(), timeManager);
-			return scene;
+		}
+
+		/// <summary>The arena's boxes: without its flat ground where a terrain takes its place, and with the drills' wall where there are drills.</summary>
+		private List<(string Name, Vector3 Position, Vector3 Size)> Boxes()
+		{
+			var boxes = new List<(string, Vector3, Vector3)>(Arena);
+			if (settings.SharedScenery)
+			{
+				boxes.RemoveAt(0);
+			}
+			if (settings.Drills != null)
+			{
+				boxes.Add(FightDrill.Wall);
+			}
+			return boxes;
 		}
 
 		private static List<RaceTemplate> PlayableRaces()
@@ -482,20 +609,21 @@ namespace FishMMO.TestHarness
 			return races;
 		}
 
-		private void Join(List<RaceTemplate> races, List<AbilityTemplate> roster, int copy, int number)
+		/// <summary>A new connection and its character, at <paramref name="position"/> in a copy.</summary>
+		private Player Join(int copy, int number, Vector3 position)
 		{
-			int index = copy * settings.PlayersPerCopy + number;
+			int index = joined++;
 			Scene scene = scenes[copy];
 			int id = transport.Connect();
+			transcript.Connections.Add((copy, number));
 			NetworkConnection connection = networkManager.ServerManager.Clients[id];
 			typeof(FishNet.Managing.Server.ServerManager).GetMethod("ClientAuthenticated", Hidden).Invoke(networkManager.ServerManager, new object[] { connection });
 			connection.SetLoadedStartScenesWithoutNotice();
 			networkManager.SceneManager.AddConnectionToScene(connection, scene);
 
 			RaceTemplate race = races[number % races.Count];
-			float angle = 2f * Mathf.PI * number / settings.PlayersPerCopy;
-			var position = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (settings.Radius * 0.6f);
-			Quaternion rotation = Quaternion.LookRotation(-position);
+			var inward = new Vector3(-position.x, 0f, -position.z);
+			Quaternion rotation = Quaternion.LookRotation(inward.sqrMagnitude > 0.0001f ? inward : Vector3.forward);
 			NetworkObject instance = networkManager.GetPooledInstantiated(race.Prefab, position, rotation, true);
 			IPlayerCharacter character = instance.GetComponent<IPlayerCharacter>();
 			if (!CharacterLinks.TryCreate(networkManager, FishMMO.Core.SimulationSide.Server, FishMMO.Core.Archetypes.Player, character, out FishMMO.Core.EntityLink link))
@@ -531,13 +659,17 @@ namespace FishMMO.TestHarness
 			};
 			character.TryGet(out player.Damage);
 			character.TryGet(out player.Attributes);
-			if (player.Input == null || player.Damage == null || player.Attributes == null || player.Casting == null)
+			character.TryGet(out player.Buffs);
+			if (player.Input == null || player.Damage == null || player.Attributes == null || player.Casting == null || player.Buffs == null)
 			{
-				throw new InvalidOperationException($"{race.name} has no input queue, damage, attributes or abilities.");
+				throw new InvalidOperationException($"{race.name} has no input queue, damage, attributes, buffs or abilities.");
 			}
 			replicateFailed ??= HiddenField(typeof(CharacterPredictionController), "replicateFailureLogged");
+			replicateFailure ??= HiddenField(typeof(CharacterPredictionController), "replicateFailure");
 			activation ??= HiddenField(typeof(AbilityController), "activation");
 			activationSeed ??= HiddenField(activation.FieldType, "Seed");
+			currentAbility ??= HiddenField(activation.FieldType, "AbilityId");
+			endedOnCharacter ??= HiddenField(typeof(AbilityObject), "endedOnCharacter");
 			if (character.TryGet(out IAbilityKnowledgeController knowledge))
 			{
 				foreach (AbilityTemplate template in roster)
@@ -559,6 +691,21 @@ namespace FishMMO.TestHarness
 			player.NextCastTick = timeManager.LocalTick + (uint)player.Script.Next(5, settings.CastEveryTo);
 			players.Add(player);
 			byCharacter[character] = player;
+			player.Interrupted = () => Note("interrupt", player.Character, null, "");
+			player.Casting.OnInterrupt += player.Interrupted;
+			return player;
+		}
+
+		/// <summary>The character goes back to the pool, as when a player logs out, and its connection closes.</summary>
+		private void Leave(Player player)
+		{
+			transcript.Event(player.Copy, transport.CurrentTick, player.Number, "leave", Name(player.Character));
+			departed.Add(player.Instance);
+			PersistentPool.Despawn(networkManager, player.Instance);
+			player.Casting.OnInterrupt -= player.Interrupted;
+			players.Remove(player);
+			byCharacter.Remove(player.Character);
+			player.Connection.Disconnect(true);
 		}
 
 		// ── The script ──────────────────────────────────────────────────────────────
@@ -578,7 +725,12 @@ namespace FishMMO.TestHarness
 				{
 					player.ReviveTick = 0u;
 					player.Damage.Revive(null, settings.Health > 0f ? Mathf.RoundToInt(settings.Health) : player.Damage.ResourceInstance.FinalValue);
-					transcript.Event(player.Copy, tick, "rise", $"{player.Copy}.{player.Number}");
+					transcript.Event(player.Copy, tick, player.Number, "rise", $"{player.Copy}.{player.Number}");
+				}
+				if (settings.Drills != null)
+				{
+					QueueDrillInput(player, tick, inputTick);
+					continue;
 				}
 				Vector3 position = player.Character.Transform.position;
 				Vector3 toTarget = player.Target - position;
@@ -600,10 +752,15 @@ namespace FishMMO.TestHarness
 					ActivationFlags = 1 << (int)AbilityActivationFlags.IsActualData,
 				};
 				Fight(player, position, tick, ref data);
-				player.Input.Enqueue(data, inputTick);
-				player.Connection.LocalTick.Update(timeManager, inputTick, EstimatedTick.OldTickOption.Discard);
-				player.Connection.PacketTick.Update(timeManager, inputTick, EstimatedTick.OldTickOption.SetLastRemoteTick);
+				Queue(player, data, inputTick);
 			}
+		}
+
+		private void Queue(Player player, in CharacterReplicateData data, uint inputTick)
+		{
+			player.Input.Enqueue(data, inputTick);
+			player.Connection.LocalTick.Update(timeManager, inputTick, EstimatedTick.OldTickOption.Discard);
+			player.Connection.PacketTick.Update(timeManager, inputTick, EstimatedTick.OldTickOption.SetLastRemoteTick);
 		}
 
 		private void Fight(Player player, Vector3 position, uint tick, ref CharacterReplicateData data)
@@ -670,122 +827,6 @@ namespace FishMMO.TestHarness
 				}
 			}
 			return best;
-		}
-
-		// ── The record ──────────────────────────────────────────────────────────────
-
-		private bool subscribed;
-
-		private void Subscribe(bool on)
-		{
-			if (on == subscribed)
-			{
-				return;
-			}
-			subscribed = on;
-			if (on)
-			{
-				ICharacterDamageController.OnDamaged += OnDamaged;
-				ICharacterDamageController.OnAttackAbsorbed += OnAbsorbed;
-				ICharacterDamageController.OnHealed += OnHealed;
-				ICharacterDamageController.OnKilled += OnKilled;
-				IBuffController.OnAddBuff += OnAddBuff;
-				IBuffController.OnAddDebuff += OnAddBuff;
-				IBuffController.OnRemoveBuff += OnRemoveBuff;
-				IBuffController.OnRemoveDebuff += OnRemoveBuff;
-				IBuffController.OnBuffTick += OnBuffTick;
-				Trigger.OnExecuted += OnExecuted;
-			}
-			else
-			{
-				ICharacterDamageController.OnDamaged -= OnDamaged;
-				ICharacterDamageController.OnAttackAbsorbed -= OnAbsorbed;
-				ICharacterDamageController.OnHealed -= OnHealed;
-				ICharacterDamageController.OnKilled -= OnKilled;
-				IBuffController.OnAddBuff -= OnAddBuff;
-				IBuffController.OnAddDebuff -= OnAddBuff;
-				IBuffController.OnRemoveBuff -= OnRemoveBuff;
-				IBuffController.OnRemoveDebuff -= OnRemoveBuff;
-				IBuffController.OnBuffTick -= OnBuffTick;
-				Trigger.OnExecuted -= OnExecuted;
-			}
-		}
-
-		private string Name(ICharacter character) =>
-			character == null ? "nobody" : byCharacter.TryGetValue(character, out Player player) ? $"{player.Copy}.{player.Number}" :
-			monsterByCharacter.TryGetValue(character, out Monster monster) ? $"{monster.Copy}.npc{monster.Number}" : "stranger";
-
-		/// <summary>Files an event under the copy of the first of the two that is a player of this fight.</summary>
-		private void Note(string kind, ICharacter subject, ICharacter other, string detail)
-		{
-			if ((subject != null && byCharacter.TryGetValue(subject, out Player player)) || (other != null && byCharacter.TryGetValue(other, out player)))
-			{
-				transcript.Event(player.Copy, timeManager.LocalTick, kind, $"{Name(subject)} {Name(other)} {detail}");
-			}
-			else if (subject != null && monsterByCharacter.TryGetValue(subject, out Monster monster))
-			{
-				transcript.Event(monster.Copy, timeManager.LocalTick, "npc " + kind, $"{Name(subject)} {Name(other)} {detail}");
-			}
-		}
-
-		private void OnDamaged(ICharacter attacker, ICharacter defender, int amount, DamageAttributeTemplate type) =>
-			Note("damage", defender, attacker, $"{amount} {(type != null ? type.name : "-")}");
-		private void OnAbsorbed(ICharacter attacker, ICharacter defender) => Note("absorb", defender, attacker, "");
-		private void OnHealed(ICharacter healer, ICharacter target, int amount) => Note("heal", target, healer, amount.ToString());
-		private void OnAddBuff(IBuffController controller, Buff buff) => Note("buff+", controller?.Character, null, $"{buff?.Template?.name} x{buff?.Stacks} until {buff?.ExpiryTick}");
-		private void OnRemoveBuff(IBuffController controller, Buff buff) => Note("buff-", controller?.Character, null, buff?.Template?.name);
-		private void OnBuffTick(IBuffController controller, Buff buff, uint tick) => Note("bufftick", controller?.Character, null, $"{buff?.Template?.name} {tick}");
-		private void OnExecuted(Trigger trigger, EventData data) => Note("trigger", data?.Initiator, null, trigger != null ? trigger.name : "-");
-
-		private void OnKilled(ICharacter killer, ICharacter victim)
-		{
-			Note("kill", victim, killer, "");
-			// The server's death rules, without the ones that need a database: buffs end; the dead rise again a moment later.
-			if (victim.TryGet(out IBuffController buffs))
-			{
-				buffs.RemoveAll();
-			}
-			if (byCharacter.TryGetValue(victim, out Player player))
-			{
-				player.ReviveTick = timeManager.LocalTick + ReviveAfterTicks;
-			}
-			else if (monsterByCharacter.TryGetValue(victim, out Monster monster))
-			{
-				transcript.Event(monster.Copy, timeManager.LocalTick, "npc death", Name(victim));
-				monster.Gone = true;
-				monster.Npc.Despawn();
-			}
-		}
-
-		private void RecordState()
-		{
-			foreach (Player player in players)
-			{
-				// The server logs a controller that throws and carries on: two fights in which nobody can move are the same too.
-				if ((bool)replicateFailed.GetValue(player.Prediction))
-				{
-					throw new InvalidOperationException($"A controller of player {player.Copy}.{player.Number} threw in its tick (CharacterPredictionController.ReportReplicateFailure).");
-				}
-				Transform body = player.Character.Transform;
-				player.Attributes.TryGetManaAttribute(out CharacterResourceAttribute mana);
-				transcript.State(player.Copy, player.Number, new FightTranscript.PlayerState
-				{
-					Position = body.position,
-					Rotation = body.rotation,
-					Health = player.Damage.ResourceInstance.CurrentValue,
-					Mana = mana != null ? mana.CurrentValue : 0f,
-					Seed = (int)activationSeed.GetValue(activation.GetValue(player.Casting)),
-				});
-			}
-			foreach (Monster monster in monsters)
-			{
-				transcript.State(monster.Copy, settings.PlayersPerCopy + monster.Number, monster.Gone ? default : new FightTranscript.PlayerState
-				{
-					Position = monster.Npc.Transform.position,
-					Rotation = monster.Npc.Transform.rotation,
-					Health = monster.Damage.ResourceInstance.CurrentValue,
-				});
-			}
 		}
 	}
 }

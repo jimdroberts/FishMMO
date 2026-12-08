@@ -163,7 +163,8 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private void CatchUpSleptTicks()
 		{
-			if (!slept || lastReplicateTick == TimeManager.UNSET_TICK || !TryGetLastBatchedTick(out uint batchedTick))
+			// No test for an unset tick: it was set when the sleep began, and is 0 again only as the counter passes 0.
+			if (!slept || !TryGetLastBatchedTick(out uint batchedTick))
 			{
 				return;
 			}

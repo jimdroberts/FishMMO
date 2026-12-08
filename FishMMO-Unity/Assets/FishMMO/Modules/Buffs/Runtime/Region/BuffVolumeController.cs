@@ -223,7 +223,8 @@ namespace FishMMO.Shared
 		private bool listedAsSleeper;
 
 		/// <summary>
-		/// Every controller that slept with no volume in its scene, woken all at once when a volume registers. Main thread.
+		/// Every controller that slept with no volume in its scene, woken all at once when a volume registers. Guarded by
+		/// itself: players of several scene copies may fall asleep at once. A character does so once, not every tick.
 		/// </summary>
 		private static readonly List<BuffVolumeController> sleepers = new List<BuffVolumeController>();
 
@@ -253,7 +254,10 @@ namespace FishMMO.Shared
 			if (!listedAsSleeper)
 			{
 				listedAsSleeper = true;
-				sleepers.Add(this);
+				lock (sleepers)
+				{
+					sleepers.Add(this);
+				}
 			}
 		}
 
@@ -269,16 +273,19 @@ namespace FishMMO.Shared
 		/// </summary>
 		internal static void WakeSleepers()
 		{
-			for (int i = 0; i < sleepers.Count; i++)
+			lock (sleepers)
 			{
-				BuffVolumeController sleeper = sleepers[i];
-				if (sleeper is not null)
+				for (int i = 0; i < sleepers.Count; i++)
 				{
-					sleeper.listedAsSleeper = false;
-					sleeper.Wake();
+					BuffVolumeController sleeper = sleepers[i];
+					if (sleeper is not null)
+					{
+						sleeper.listedAsSleeper = false;
+						sleeper.Wake();
+					}
 				}
+				sleepers.Clear();
 			}
-			sleepers.Clear();
 		}
 
 		/// <inheritdoc />
@@ -286,7 +293,10 @@ namespace FishMMO.Shared
 		{
 			if (listedAsSleeper)
 			{
-				sleepers.Remove(this);
+				lock (sleepers)
+				{
+					sleepers.Remove(this);
+				}
 				listedAsSleeper = false;
 			}
 			base.OnDestroying();

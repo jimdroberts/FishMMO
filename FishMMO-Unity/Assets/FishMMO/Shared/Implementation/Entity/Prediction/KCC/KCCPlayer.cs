@@ -98,6 +98,12 @@ namespace FishMMO.Shared
 		public int Order => 80;
 
 		/// <summary>
+		/// True while <see cref="currentPlatform"/> is a platform that still exists. Almost nobody rides one, and the plain
+		/// reference test answers for them; only a rider asks the engine whether its platform has been destroyed.
+		/// </summary>
+		private bool RidesPlatform => currentPlatform is not null && currentPlatform != null;
+
+		/// <summary>
 		/// Sets the current platform and snapshots its position for velocity calculation.
 		/// </summary>
 		/// <param name="platform">The platform to set, or null to clear.</param>
@@ -210,12 +216,27 @@ namespace FishMMO.Shared
 				return;
 			}
 			publishedMovementMode = mode;
-			base.NetworkManager.ServerManager.Broadcast(base.NetworkObject, new CharacterMovementModeBroadcast
-			{
-				CharacterObjectID = base.NetworkObject.ObjectId,
-				Mode = mode,
-			}, true, Channel.Reliable);
+			// Posted: sent here and now on the main thread, after the copies' work when a pass is working this one.
+			CopyOutbox.Post(SendMovementMode, new MovementModeChange { Player = this, Mode = mode });
 		}
+
+		/// <summary>One character's new movement mode, on its way to its observers.</summary>
+		private struct MovementModeChange
+		{
+			public KCCPlayer Player;
+			public byte Mode;
+		}
+
+		/// <summary>Tells a character's observers its movement mode (main thread). Kept as one delegate, so posting allocates nothing.</summary>
+		private static readonly Action<MovementModeChange> SendMovementMode = change =>
+		{
+			NetworkObject nob = change.Player.NetworkObject;
+			change.Player.NetworkManager.ServerManager.Broadcast(nob, new CharacterMovementModeBroadcast
+			{
+				CharacterObjectID = nob.ObjectId,
+				Mode = change.Mode,
+			}, true, Channel.Reliable);
+		};
 
 #if !UNITY_SERVER
 		/// <summary>
@@ -614,7 +635,7 @@ namespace FishMMO.Shared
 			float deltaTime = (float)carryTime.TickDelta;
 			Vector3 velocity;
 			float turn = 0f;
-			if (currentPlatform != null)
+			if (RidesPlatform)
 			{
 				velocity = currentPlatform.LastCompletedTickVelocity;
 			}
@@ -782,7 +803,7 @@ namespace FishMMO.Shared
 			 * movement while the server refused it, and the reconcile snapped the character back on
 			 * every tick for the stun's whole duration. What the player saw was rubber-banding
 			 * rather than a stun — the correction was real, but the feedback was wrong. */
-			if (CharacterController != null &&
+			if (CharacterController is not null &&
 				CharacterController.Character != null)
 			{
 				IPlayerCharacter character = CharacterController.Character;
@@ -921,7 +942,7 @@ namespace FishMMO.Shared
 				Vector3 platformVelocity = Vector3.zero;
 				float platformTurn = 0f;
 				FloatingBoats.ShipRef ship = default;
-				if (currentPlatform != null)
+				if (RidesPlatform)
 				{
 					/* Use the platform's per-tick velocity ring rather than differencing its transform:
 					 * FishNet promises no tick order across NetworkObjects, so this rider cannot know
@@ -1158,14 +1179,16 @@ namespace FishMMO.Shared
 
 			/* The rush stops a predicted hit made (KCCController.EndMotionFromHit) follow the movement step they followed the
 			 * first time; only the owner replays, so only the owner remembers them. */
-			CharacterController.NoteSimulatedTick(inputTick, base.IsOwner && !base.IsServerStarted);
+			// Asked once, the server first: there the second half, a longer chain of network properties, is never reached.
+			bool predictingOwner = !base.IsServerStarted && base.IsOwner;
+			CharacterController.NoteSimulatedTick(inputTick, predictingOwner);
 			if (replayed)
 			{
 				CharacterController.ReapplyPredictedRushStop(inputTick);
 			}
 
 			// The owner's latest prediction for this tick (first pass or replay), for measuring the server's correction of it.
-			if (base.IsOwner && !base.IsServerStarted)
+			if (predictingOwner)
 			{
 				predictedPositions[inputTick % PredictedPositionRing] = (inputTick, Motor.TransientPosition);
 			}
@@ -1298,7 +1321,7 @@ namespace FishMMO.Shared
 		public void OnCreateReconcile(ref CharacterReconcileData reconcileData)
 		{
 			KinematicCharacterMotorState motorState = CharacterController.GetState();
-			motorState.CurrentPlatformID = currentPlatform != null ? currentPlatform.ID : 0;
+			motorState.CurrentPlatformID = RidesPlatform ? currentPlatform.ID : 0;
 			reconcileData.MotorState = motorState;
 		}
 
@@ -1391,7 +1414,8 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private void TryResolvePendingPlatform()
 		{
-			if (currentPlatform != null || pendingPlatformID == 0)
+			// The pending number first: with none there is nothing to resolve, whatever is ridden.
+			if (pendingPlatformID == 0 || RidesPlatform)
 			{
 				return;
 			}

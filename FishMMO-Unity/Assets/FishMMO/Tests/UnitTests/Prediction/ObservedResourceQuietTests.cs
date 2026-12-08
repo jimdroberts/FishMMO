@@ -97,6 +97,103 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(skipped > 10000, $"Ticks were skipped ({skipped}), or this proves nothing.");
 		}
 
+		/// <summary>
+		/// A change its rate limit holds back, left alone until it may go (<see cref="HeldResourcePushMode.Wait"/>), against one
+		/// evaluated on every tick: the same sends, on the same ticks, with the same values.
+		/// </summary>
+		[Test]
+		public void LeavingAHeldChangeAlone_SendsTheSameThingsOnTheSameTicks()
+		{
+			var random = new Random(131);
+			int sends = 0;
+			int waited = 0;
+			int enteredWhileHeld = 0;
+			for (int run = 0; run < 20; run++)
+			{
+				var everyTick = new ObservedResourcePushScheduler();
+				var waiting = new ObservedResourcePushScheduler();
+				bool? combatEvery = null, combatWaiting = null;
+				var state = new CharacterAttributeResourceState { Health = 80f, MaxHealth = 100, Mana = 50f, MaxMana = 50, Stamina = 60f, MaxStamina = 60 };
+				bool moved = true, inCombat = false;
+				uint tick = uint.MaxValue - 900u;
+				for (int i = 0; i < 3000; i++, tick++)
+				{
+					int roll = random.Next(100);
+					if (roll < 4)
+					{
+						state.Health = Math.Max(0f, Math.Min(state.MaxHealth, state.Health + random.Next(-30, 30) * 0.4f));
+						moved = true;
+					}
+					else if (roll < 10)
+					{
+						state.Stamina = Math.Max(0f, Math.Min(state.MaxStamina, state.Stamina + random.Next(-16, 16)));
+						moved = true;
+					}
+					else if (roll < 14)
+					{
+						state.Mana = Math.Max(0f, Math.Min(state.MaxMana, state.Mana + random.Next(-12, 12)));
+						moved = true;
+					}
+					// Entered and left at any moment, also while a change is held.
+					if (random.Next(40) == 0)
+					{
+						inCombat = !inCombat;
+						enteredWhileHeld += inCombat && waiting.ChangeHeld ? 1 : 0;
+					}
+
+					ObservedResourcePushScheduler.Decision expected = Evaluate(ref everyTick, ref combatEvery, tick, state, inCombat);
+					var actual = ObservedResourcePushScheduler.Decision.None;
+					if (!moved && waiting.StillHeld(tick) && combatWaiting.HasValue && combatWaiting.Value == inCombat)
+					{
+						waited++;
+					}
+					else
+					{
+						moved = false;
+						actual = Evaluate(ref waiting, ref combatWaiting, tick, state, inCombat);
+					}
+
+					LogAssert.AreEqual(expected, actual, $"run {run}, tick {tick}");
+					LogAssert.AreEqual(everyTick.ChangeHeld, waiting.ChangeHeld, $"run {run}, tick {tick}: held in both");
+					if (expected != ObservedResourcePushScheduler.Decision.None)
+					{
+						sends++;
+						LogAssert.AreEqual(everyTick.LastPushed.Health, waiting.LastPushed.Health, "the same health");
+						LogAssert.AreEqual(everyTick.LastPushed.Mana, waiting.LastPushed.Mana, "the same mana");
+						LogAssert.AreEqual(everyTick.LastPushed.Stamina, waiting.LastPushed.Stamina, "the same stamina");
+					}
+				}
+			}
+			LogAssert.IsTrue(sends > 500, $"Pushes were sent ({sends}), or this proves nothing.");
+			LogAssert.IsTrue(waited > 3000, $"Evaluations were left out ({waited}), or this proves nothing.");
+			LogAssert.IsTrue(enteredWhileHeld > 20, $"Fights began while a change was held ({enteredWhileHeld}), or this proves nothing.");
+		}
+
+		[Test]
+		public void AHeldChangeIsLeftAloneUntilItsOwnDeadline_AcrossTheCountersWrap()
+		{
+			var scheduler = new ObservedResourcePushScheduler();
+			LogAssert.IsFalse(scheduler.StillHeld(5u), "nothing is held to begin with");
+			var state = new CharacterAttributeResourceState { Health = 80f, MaxHealth = 100, Mana = 50f, MaxMana = 50, Stamina = 60f, MaxStamina = 60 };
+			uint tick = uint.MaxValue - 4u;
+			var schedule = new ObservedResourcePushScheduler.Schedule(Primary, Secondary, 0u, false);
+			LogAssert.AreEqual(ObservedResourcePushScheduler.Decision.Push, scheduler.Evaluate(tick, state, schedule));
+			LogAssert.IsFalse(scheduler.StillHeld(tick + 1u), "a change that went is not held");
+
+			state.Health = 10f;
+			LogAssert.AreEqual(ObservedResourcePushScheduler.Decision.None, scheduler.Evaluate(tick + 1u, state, schedule));
+			LogAssert.IsTrue(scheduler.StillHeld(tick + 2u));
+			LogAssert.IsTrue(scheduler.StillHeld(tick + Primary - 1u), "held to the tick before its deadline");
+			LogAssert.IsFalse(scheduler.StillHeld(tick + Primary), "and looked at on it");
+			LogAssert.AreEqual(ObservedResourcePushScheduler.Decision.Push, scheduler.Evaluate(tick + Primary, state, schedule));
+		}
+
+		[Test]
+		public void TheShippedChoiceLooksAtAHeldChangeEveryTick()
+		{
+			LogAssert.AreEqual(HeldResourcePushMode.EveryTick, CharacterAttributeController.HeldResourcePushes);
+		}
+
 		/// <summary>One evaluation as <c>MaybePushObservedResources</c> makes it.</summary>
 		private static ObservedResourcePushScheduler.Decision Evaluate(ref ObservedResourcePushScheduler scheduler, ref bool? lastCombat, uint tick,
 			in CharacterAttributeResourceState state, bool inCombat)

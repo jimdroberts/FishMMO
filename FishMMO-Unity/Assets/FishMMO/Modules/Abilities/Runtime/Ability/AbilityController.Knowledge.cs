@@ -297,6 +297,7 @@ namespace FishMMO.Shared
 			KnownAbilities[ability.ID] = ability;
 			longestKnownAbilityRangeDirty = true;
 			knownAbilityListDirty = true;
+			ForgetCastSettings();
 
 			// Update reverse index for O(1) KnowsLearnedAbility lookups.
 			if (ability.Template != null)
@@ -378,6 +379,7 @@ namespace FishMMO.Shared
 			templateToAbilityID[template.ID] = abilityID;
 			longestKnownAbilityRangeDirty = true;
 			knownAbilityListDirty = true;
+			ForgetCastSettings();
 		}
 
 		/// <summary>
@@ -418,6 +420,7 @@ namespace FishMMO.Shared
 			KnownAbilities.TryGetValue(referenceID, out Ability removedAbility);
 			longestKnownAbilityRangeDirty = true;
 			knownAbilityListDirty = true;
+			ForgetCastSettings();
 			if (!KnownAbilities.Remove(referenceID))
 			{
 				// Nothing was bound to that ID; do not raise a removal nobody can act on.

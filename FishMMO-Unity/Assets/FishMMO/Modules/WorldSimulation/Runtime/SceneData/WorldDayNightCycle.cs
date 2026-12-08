@@ -377,10 +377,19 @@ namespace FishMMO.Shared
 			return networkManager != null && networkManager.IsServerStarted;
 		}
 
+		/// <summary>
+		/// The running network manager: one in this scene first (a test scene), else the first. A manager wakes before anything
+		/// else in its scene, so the list holds it by now. Searching every object in the process for it cost a server with
+		/// many copies loaded 8 ms each time another one loaded; that is left for when none is running.
+		/// </summary>
 		private NetworkManager FindSceneNetworkManager()
 		{
-			NetworkManager[] networkManagers = FindObjectsByType<NetworkManager>(FindObjectsInactive.Include);
-			for (int i = 0; i < networkManagers.Length; i++)
+			IReadOnlyList<NetworkManager> networkManagers = NetworkManager.Instances;
+			if (networkManagers.Count == 0)
+			{
+				networkManagers = FindObjectsByType<NetworkManager>(FindObjectsInactive.Include);
+			}
+			for (int i = 0; i < networkManagers.Count; i++)
 			{
 				NetworkManager candidate = networkManagers[i];
 				if (candidate != null && candidate.gameObject.scene == gameObject.scene)
@@ -389,7 +398,7 @@ namespace FishMMO.Shared
 				}
 			}
 			// Scene servers and clients keep their NetworkManager in their bootstrap scene.
-			return networkManagers.Length > 0 ? networkManagers[0] : null;
+			return networkManagers.Count > 0 ? networkManagers[0] : null;
 		}
 
 		private void UpdateDayNightState(bool daylight, bool ignoreCurrentState = false)

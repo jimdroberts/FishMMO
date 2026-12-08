@@ -87,8 +87,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/// </summary>
 			public bool Lean;
 
+			/// <summary>
+			/// Server switches to compare within the run (ab:Name=first/second, as often as wanted; timed runs only): its slices take
+			/// turns with all the first values and all the second (<see cref="SwitchTrial"/>).
+			/// </summary>
+			public readonly List<(string Name, string First, string Second)> Compared = new List<(string, string, string)>();
+
+			internal string DescribeCompared(bool second) =>
+				string.Join(" ", Compared.ConvertAll(c => $"{c.Name}={(second ? c.Second : c.First)}"));
+
 			public string Describe() =>
-				$"{(Connected ? (Activity == SimulatedActivity.Combat ? "connected players, walking and casting at each other" : "connected players, walking") : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}{(Lean ? ", traffic not counted by type" : string.Empty)}";
+				$"{(Connected ? (Activity == SimulatedActivity.Combat ? "connected players, walking and casting at each other" : "connected players, walking") : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}{(Lean ? ", traffic not counted by type" : string.Empty)}{(Compared.Count > 0 ? $", comparing {DescribeCompared(false)} with {DescribeCompared(true)}" : string.Empty)}";
 		}
 
 		/// <summary>One simulated player the upkeep looks after: its team, its chatter, its replacement when it falls.</summary>
@@ -159,6 +168,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public double EndsAt;
 			public int Seconds;
 			public SimulatedSettings Settings;
+			/// <summary>The comparison of switches under way, or null, and the values they had before it.</summary>
+			public SwitchTrial Trial;
+			public List<string> SwitchesBefore;
 			/// <summary>Combat upkeep and chatter over the window: pairings made, deaths, replacements, chat lines said.</summary>
 			public long Pairings, Deaths, Respawns, ChatLines;
 			public int RealPlayersAtStart;
@@ -390,6 +402,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (settings.Copies > 1 && !settings.Connected)
 			{
 				Reply(character, "copies:N is for connected players: add connected.");
+				return;
+			}
+			string switchProblem = CheckComparedSwitches(settings);
+			if (switchProblem != null)
+			{
+				Reply(character, switchProblem);
 				return;
 			}
 			string countProblem = CheckSimulateCount(requested, seconds);
@@ -912,6 +930,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				run.WorstFrameGcGeneration = -1;
 				ObserverStreamingRegistry.ResetLongestPass();
 			}
+			UpdateSwitchTrial(run, now);
 			if (frameSeconds > run.LongestFrame)
 			{
 				run.LongestFrame = frameSeconds;
@@ -953,6 +972,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
+			EndSwitchTrial(run);
 			double seconds = Math.Max(1.0, MonotonicClock.NowSeconds - run.StartedAt);
 			TransportTraffic.Capture(out TransportTrafficSnapshot end);
 			string cpuText = run.CpuAtStart.HasValue && TryReadProcessCpuTime(out TimeSpan cpuEnd)
@@ -1022,6 +1042,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				$"Hit claims: {claimsAgreed} agreed (the server had made the hit), {claimsGranted} granted, {claimsRefused} refused; inputs refused by the tick guard {tickGuardRefused}; casts held for late input on {blankCastTicks} tick(s), {blankCastCancels} cancelled for input that never came.",
 				$"Byte budget {(ObserverStreamingPolicy.ByteBudget > 0 ? $"{ObserverStreamingPolicy.ByteBudget} B/s per viewer" : "off")}; last pass left out {ObserverStreamingRegistry.LastPassByteEvicted}, slowed {ObserverStreamingRegistry.LastPassByteSlowed}.",
 			};
+			if (run.Settings != null && run.Settings.Compared.Count > 0)
+			{
+				lines.Add(run.Trial != null
+					? run.Trial.Describe(run.Settings.DescribeCompared(false), run.Settings.DescribeCompared(true))
+					: "Switches compared: the load never settled.");
+			}
+			string checkLine = ServerSwitches.DescribeChecks();
+			if (checkLine != null)
+			{
+				lines.Add(checkLine);
+			}
 			string harnessLine = DescribeHarnessTraffic(run, seconds);
 			if (harnessLine != null)
 			{
@@ -1201,7 +1232,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>
 		/// Reads what follows the count, in any order: up to two numbers (the run's seconds, 0 for untimed, then the radius in
-		/// metres) and the words <c>walk</c>, <c>combat</c>, <c>chat</c>, <c>wake</c>, <c>connected</c>, <c>copies:N</c> and <c>lean</c>.
+		/// metres) and the words <c>walk</c>, <c>combat</c>, <c>chat</c>, <c>wake</c>, <c>connected</c>, <c>copies:N</c>, <c>lean</c> and <c>ab:Name=first/second</c>.
 		/// </summary>
 		internal static bool TryParseSimulationOptions(string[] words, out int seconds, out SimulatedSettings settings, out string problem)
 		{
@@ -1273,15 +1304,89 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							settings.Copies = copies;
 							break;
 						}
+						if (word.StartsWith("ab:", StringComparison.Ordinal))
+						{
+							int equals = word.IndexOf('='), slash = word.IndexOf('/');
+							if (equals <= "ab:".Length || slash <= equals + 1 || slash == word.Length - 1)
+							{
+								problem = "ab:Name=first/second compares two values of a server switch.";
+								return false;
+							}
+							settings.Compared.Add((word.Substring("ab:".Length, equals - "ab:".Length), word.Substring(equals + 1, slash - equals - 1), word.Substring(slash + 1)));
+							break;
+						}
 						problem = SimulationUsage;
 						return false;
 				}
 			}
+			if (settings.Compared.Count > 0 && seconds <= 0)
+			{
+				problem = "ab: compares within a timed run: give the run's seconds.";
+				return false;
+			}
 			return true;
 		}
 
+		/// <summary>Why a run's switches cannot be compared, or null when they can. Leaves them as they were.</summary>
+		private static string CheckComparedSwitches(SimulatedSettings settings)
+		{
+			if (settings.Compared.Count > 0 && !SwitchTrial.TryReadMainThread(out _))
+			{
+				return "This system does not tell the main thread's processor time, so switches cannot be compared.";
+			}
+			foreach ((string name, string first, string second) in settings.Compared)
+			{
+				string before = ServerSwitches.Get(name);
+				bool known = ServerSwitches.TrySet(name, first, out string problem) && ServerSwitches.TrySet(name, second, out problem);
+				if (before != null)
+				{
+					ServerSwitches.TrySet(name, before, out _);
+				}
+				if (!known)
+				{
+					return problem;
+				}
+			}
+			return null;
+		}
+
+		private static double MainThreadSeconds() => SwitchTrial.TryReadMainThread(out double seconds) ? seconds : 0.0;
+		private static readonly Func<double> mainThreadSeconds = MainThreadSeconds;
+
+		/// <summary>The next frame of the run's comparison, begun once the load has settled.</summary>
+		private static void UpdateSwitchTrial(SimulationRun run, double now)
+		{
+			if (!run.Settled || run.Settings == null || run.Settings.Compared.Count == 0)
+			{
+				return;
+			}
+			if (run.Trial == null)
+			{
+				run.SwitchesBefore = run.Settings.Compared.ConvertAll(c => ServerSwitches.Get(c.Name));
+				SimulatedSettings settings = run.Settings;
+				run.Trial = new SwitchTrial(second =>
+				{
+					foreach ((string name, string one, string other) in settings.Compared)
+					{
+						ServerSwitches.TrySet(name, second ? other : one, out _);
+					}
+				});
+			}
+			run.Trial.Update(now, mainThreadSeconds);
+		}
+
+		/// <summary>Puts the compared switches back as the run found them, the last first (one may be named twice).</summary>
+		private static void EndSwitchTrial(SimulationRun run)
+		{
+			for (int i = run.SwitchesBefore != null ? run.SwitchesBefore.Count - 1 : -1; i >= 0; --i)
+			{
+				ServerSwitches.TrySet(run.Settings.Compared[i].Name, run.SwitchesBefore[i], out _);
+			}
+			run.SwitchesBefore = null;
+		}
+
 		private const string SimulationUsage =
-			"/admin simulate <count> [seconds, 0 untimed] [walk|combat] [radius m] [chat] [wake] [connected] [copies:N] [lean], e.g. /admin simulate 100 120 combat 150 chat. wake: they wake NPCs as players do. connected: real connections and player characters (up to 3000), walking only. copies:N (connected only): the players dealt across this scene and N - 1 stacked copies of it the run opens and closes. lean: the traffic is not counted by message type, which costs main-thread time.";
+			"/admin simulate <count> [seconds, 0 untimed] [walk|combat] [radius m] [chat] [wake] [connected] [copies:N] [lean] [ab:Name=first/second], e.g. /admin simulate 100 120 combat 150 chat. wake: they wake NPCs as players do. connected: real connections and player characters (up to 3000), walking only. copies:N (connected only): the players dealt across this scene and N - 1 stacked copies of it the run opens and closes. lean: the traffic is not counted by message type, which costs main-thread time. ab: a timed run takes turns with two values of a server switch and reports what each costs the main thread.";
 
 		/// <summary>
 		/// A point on the NavMesh within the radius of the origin, the ground's height found by the NavMesh rather than

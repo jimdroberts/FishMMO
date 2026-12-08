@@ -846,7 +846,7 @@ namespace FishMMO.Shared
 			lastPushedAttributes = current == null || current.Length == 0 ? System.Array.Empty<AttributeReconcileEntry>() : current;
 		}
 
-		/// <summary>Scratch for <see cref="SortedKeys{T}"/> in <see cref="WritePayload(Writer, bool)"/>; main thread only.</summary>
+		/// <summary>Scratch for <see cref="SortedKeys{T}"/> in <see cref="WritePayload(Writer, bool)"/>, which only a spawn runs: main thread.</summary>
 		private static readonly List<int> payloadKeyScratch = new List<int>(64);
 
 		/// <summary>
@@ -3251,8 +3251,11 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private AttributeReconcileEntry[] lastPushedAttributes;
 
-		/// <summary>Scratch list of changed entries. Server work is single threaded.</summary>
-		private static readonly List<AttributeReconcileEntry> attributePushBuffer = new List<AttributeReconcileEntry>();
+		/// <summary>Scratch list of changed entries, one per thread.</summary>
+		private sealed class AttributePushScratch
+		{
+			public readonly List<AttributeReconcileEntry> Changed = new List<AttributeReconcileEntry>();
+		}
 
 		/// <summary>
 		/// Sends this character's resources to observers, rate limited and change gated.
@@ -3326,12 +3329,13 @@ namespace FishMMO.Shared
 			 * so a differing length means the character was rebuilt, not that one attribute moved. */
 			bool fullSet = lastPushedAttributes == null || lastCount != currentCount;
 
-			attributePushBuffer.Clear();
+			List<AttributeReconcileEntry> changed = CopyScratch<AttributePushScratch>.Value.Changed;
+			changed.Clear();
 			if (fullSet)
 			{
 				for (int i = 0; i < currentCount; ++i)
 				{
-					attributePushBuffer.Add(current[i]);
+					changed.Add(current[i]);
 				}
 			}
 			else
@@ -3340,7 +3344,7 @@ namespace FishMMO.Shared
 				{
 					if (!current[i].Equals(lastPushedAttributes[i]))
 					{
-						attributePushBuffer.Add(current[i]);
+						changed.Add(current[i]);
 					}
 				}
 			}
@@ -3348,13 +3352,13 @@ namespace FishMMO.Shared
 			/* The snapshot was rebuilt but every value landed where it already was — a modifier
 			 * added and removed inside one tick, most often. Adopt the new array as the baseline so
 			 * the reference test above starts exiting early again, and send nothing. */
-			if (attributePushBuffer.Count > 0)
+			if (changed.Count > 0)
 			{
 				ObserverBroadcastScope.BroadcastToObserversExceptOwner(base.NetworkObject, new CharacterAttributesBroadcast()
 				{
 					CharacterObjectID = base.NetworkObject != null ? base.NetworkObject.ObjectId : 0,
 					IsFullSet = fullSet,
-					Attributes = attributePushBuffer.ToArray(),
+					Attributes = changed.ToArray(),
 				}, Channel.Reliable);
 			}
 
@@ -3367,12 +3371,14 @@ namespace FishMMO.Shared
 			 * tick to discover it had nothing to send. */
 			lastPushedAttributes = currentCount == 0 ? System.Array.Empty<AttributeReconcileEntry>() : current;
 
-			attributePushBuffer.Clear();
+			changed.Clear();
 		}
 
 		private void MaybePushObservedResources()
 		{
-			if (!base.IsServerStarted || base.TimeManager == null)
+			// By reference: a character never outlives its server's clock, and every moving character asks.
+			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
+			if (!base.IsServerStarted || timeManager is null)
 			{
 				return;
 			}
@@ -3382,16 +3388,22 @@ namespace FishMMO.Shared
 			{
 				if (resourceInterestRecording)
 				{
-					StopRecordingResourceInterest();
+					CopyOutbox.Post(stopRecordingResourceInterest, this);
 				}
 				return;
 			}
 
-			uint tick = base.TimeManager.LocalTick;
+			uint tick = timeManager.LocalTick;
 			ScanResourceInterest(tick);
 			if (!ObservedResourcesMayPush(tick))
 			{
 				// The state is the one last evaluated, which owed nothing: evaluating it again would answer the same.
+				return;
+			}
+			HeldResourcePushMode heldMode = HeldResourcePushes;
+			bool stillHeld = heldMode != HeldResourcePushMode.EveryTick && ObservedResourcesStillHeld(tick);
+			if (stillHeld && heldMode == HeldResourcePushMode.Wait)
+			{
 				return;
 			}
 			observedResourcesMoved = false;
@@ -3437,6 +3449,10 @@ namespace FishMMO.Shared
 				regenTickInterval != 0u && hasNextRegenTick && hasLastProcessedRegenTick);
 
 			ObservedResourcePushScheduler.Decision decision = resourcePushScheduler.Evaluate(tick, state, schedule);
+			if (stillHeld)
+			{
+				CountHeldPushCheck(decision == ObservedResourcePushScheduler.Decision.None && resourcePushScheduler.ChangeHeld);
+			}
 			if (decision == ObservedResourcePushScheduler.Decision.None)
 			{
 				return;
@@ -3551,7 +3567,7 @@ namespace FishMMO.Shared
 
 			/* Observers only. The owner holds these values authoritatively through the reconcile,
 			 * at full precision and every tick, and its client discarded this message on arrival. */
-			SendObservedResources(message, reliable);
+			PostResourceWork(new ResourceWork { Of = this, Message = message, Reliable = reliable });
 
 			/* The baseline is the message as SENT, including fields the mask left out — those were
 			 * left out precisely because they equal what the receiver already holds, so recording
@@ -3573,6 +3589,8 @@ namespace FishMMO.Shared
 		/// the interest scan exists for. While there are none, a sleeping NPC need not wake for the scan (TicksUntilServerStepDue).
 		/// </summary>
 		private readonly HashSet<NetworkConnection> resourceStaleObservers = new HashSet<NetworkConnection>();
+
+		/* Scratch of SendObservedResources and the interest scan, which only the main thread runs (PostResourceWork). */
 		private static readonly HashSet<NetworkConnection> resourceDeltaRecipients = new HashSet<NetworkConnection>();
 		private static readonly HashSet<NetworkConnection> resourceFullRecipients = new HashSet<NetworkConnection>();
 		private static readonly List<NetworkConnection> resourceSyncedScratch = new List<NetworkConnection>();
@@ -3587,6 +3605,52 @@ namespace FishMMO.Shared
 		private uint resourceObserversPrunedAt;
 		private bool resourceObserversPruned;
 		private uint nextResourceInterestScanTick;
+
+		/// <summary>
+		/// A resource send, or an interest scan, with what it needs of this character as it stood when it was asked for. Both ask
+		/// the streaming registry who is interested and both send, so during a <see cref="CopyPass"/> they wait in the copy's
+		/// outbox; outside one they run at once.
+		/// </summary>
+		private struct ResourceWork
+		{
+			public CharacterAttributeController Of;
+
+			/// <summary>The message to send; for a scan, the last one sent.</summary>
+			public CharacterResourcesBroadcast Message;
+			public bool Reliable;
+			public bool Scan;
+
+			/// <summary>For a scan: whether anything had been sent yet.</summary>
+			public bool HasSent;
+		}
+
+		private static readonly System.Action<ResourceWork> runResourceWork = RunResourceWork;
+		private static readonly System.Action<CharacterAttributeController> stopRecordingResourceInterest = of => of.StopRecordingResourceInterest();
+
+		/// <summary>
+		/// Resource work posted and not yet run. Until it has, <see cref="resourceStaleObservers"/> may be about to gain an
+		/// observer, so an NPC choosing how long to sleep counts on one (<c>ObserverPushTicksUntilDue</c>).
+		/// </summary>
+		private int resourceWorkWaiting;
+
+		private static void PostResourceWork(ResourceWork work)
+		{
+			work.Of.resourceWorkWaiting++;
+			CopyOutbox.Post(runResourceWork, work);
+		}
+
+		private static void RunResourceWork(ResourceWork work)
+		{
+			work.Of.resourceWorkWaiting--;
+			if (work.Scan)
+			{
+				work.Of.RunResourceInterestScan(work.HasSent, work.Message);
+			}
+			else
+			{
+				work.Of.SendObservedResources(work.Message, work.Reliable);
+			}
+		}
 
 		/// <summary>Sends a resource message to the interested observers: the message to those in sync, a full one to the rest.</summary>
 		private void SendObservedResources(CharacterResourcesBroadcast message, bool reliable)
@@ -3682,7 +3746,7 @@ namespace FishMMO.Shared
 			{
 				if (resourceInterestRecording)
 				{
-					StopRecordingResourceInterest();
+					CopyOutbox.Post(stopRecordingResourceInterest, this);
 				}
 				return;
 			}
@@ -3691,6 +3755,15 @@ namespace FishMMO.Shared
 				return;
 			}
 			nextResourceInterestScanTick = tick + ResourceInterestScanTicks;
+			// The baseline as it stands now: the push that follows on this tick may replace it.
+			PostResourceWork(new ResourceWork { Of = this, Message = lastSentObservedResources, HasSent = hasSentObservedResources, Scan = true });
+		}
+
+		/// <summary>The scan itself, on the main thread, against the baseline as it stood when the scan came due.</summary>
+		/// <param name="hasSent">Whether anything had been sent to observers.</param>
+		/// <param name="lastSent">The last message sent to them.</param>
+		private void RunResourceInterestScan(bool hasSent, CharacterResourcesBroadcast lastSent)
+		{
 			NetworkObject nob = base.NetworkObject;
 			if (nob == null || !nob.IsSpawned || base.NetworkManager == null)
 			{
@@ -3740,7 +3813,7 @@ namespace FishMMO.Shared
 				resourceInterestRecording = true;
 				ObserverStreamingRegistry.ListenForResourceWants(resourceWantListenID);
 			}
-			if (!hasSentObservedResources)
+			if (!hasSent)
 			{
 				// Nothing sent yet: every observer holds the spawn payload's values, and the first push sends every field.
 				TakeResourceCandidates(nob);
@@ -3780,7 +3853,7 @@ namespace FishMMO.Shared
 			}
 			if (resourceFullRecipients.Count > 0)
 			{
-				CharacterResourcesBroadcast full = lastSentObservedResources;
+				CharacterResourcesBroadcast full = lastSent;
 				full.Mask = CharacterResourcesMask.All;
 				base.NetworkManager.ServerManager.Broadcast(resourceFullRecipients, full, true, Channel.Reliable);
 				resourceFullRecipients.Clear();

@@ -88,8 +88,12 @@ namespace FishMMO.Shared.Weather
 				return;
 			}
 			Cache cache = CacheFor(timeline, settings, scene);
-			long first = (long)Math.Floor((from - LongestLifeSeconds) / SlotSeconds) - 1;
+			long first = FirstSlot(from);
 			long last = (long)Math.Floor(to / SlotSeconds);
+			if (cache.Slots.Count > MaxSlots)
+			{
+				Trim(cache, first);
+			}
 			for (long k = first; k <= last; k++)
 			{
 				if (!TryKept(cache, timeline, settings, scene, k, out StormCell cell))
@@ -228,14 +232,22 @@ namespace FishMMO.Shared.Weather
 			public float Latitude, Longitude;
 			public WorldBody Body;
 			public AirOffsetEntry Air;
-			public readonly Dictionary<long, Candidate> Slots = new Dictionary<long, Candidate>(FishMMO.Core.KeyComparers.Long);
+			/// <summary>Replaced, never emptied, when what it was worked out from changes: another copy of the scene may hold it too.</summary>
+			public Dictionary<long, Candidate> Slots = new Dictionary<long, Candidate>(FishMMO.Core.KeyComparers.Long);
 		}
 
 		private static readonly ConditionalWeakTable<WeatherTimeline, Cache> caches = new ConditionalWeakTable<WeatherTimeline, Cache>();
 		private static readonly List<StormCell> presentScratch = new List<StormCell>();
 
+		private static readonly List<long> trimScratch = new List<long>();
+
 		/// <summary>Slots are forgotten past this many; the oldest go first.</summary>
 		private const int MaxSlots = 8192;
+		/// <summary>Slots kept before the one asked for when the rest are forgotten: the ground's memory and what its storms look back on, with room.</summary>
+		private const int SlotsKept = 2048;
+
+		/// <summary>Slots worked out so far, for tests.</summary>
+		internal static long SlotsWorkedOut { get; private set; }
 
 		private static Cache CacheFor(WeatherTimeline timeline, WorldSceneSettings settings, Scene scene)
 		{
@@ -244,7 +256,6 @@ namespace FishMMO.Shared.Weather
 				|| cache.Mode != timeline.SceneMode || cache.Latitude != timeline.LatitudeDegrees || cache.Longitude != timeline.LongitudeDegrees
 				|| cache.Body != timeline.BodyOverride || !SameAir(cache.Air, timeline.Air))
 			{
-				cache.Slots.Clear();
 				cache.Settings = settings;
 				cache.Seed = timeline.Seed;
 				cache.Area = timeline.Area;
@@ -254,12 +265,87 @@ namespace FishMMO.Shared.Weather
 				cache.Longitude = timeline.LongitudeDegrees;
 				cache.Body = timeline.BodyOverride;
 				cache.Air = timeline.Air;
+				cache.Slots = SlotsOfACopy(timeline) ?? new Dictionary<long, Candidate>(FishMMO.Core.KeyComparers.Long);
 			}
-			else if (cache.Slots.Count > MaxSlots)
+			return cache;
+		}
+
+		/// <summary>The slots another copy of this scene has, when they are worked out from the same things; else null.</summary>
+		private static Dictionary<long, Candidate> SlotsOfACopy(WeatherTimeline timeline)
+		{
+			if (timeline.Copies == null || !timeline.AirAsAuthored)
+			{
+				return null;
+			}
+			for (int i = 0; i < timeline.Copies.Count; i++)
+			{
+				WeatherTimeline other = timeline.Copies[i];
+				if (!ReferenceEquals(other, timeline) && other.AirAsAuthored && SameScene(timeline, other) && caches.TryGetValue(other, out Cache cache)
+					&& cache.Seed == timeline.Seed && cache.Area == timeline.Area && cache.Director == timeline.Director && cache.Mode == timeline.SceneMode
+					&& cache.Latitude == timeline.LatitudeDegrees && cache.Longitude == timeline.LongitudeDegrees
+					&& ReferenceEquals(cache.Body, null) && SameAir(cache.Air, default))
+				{
+					return cache.Slots;
+				}
+			}
+			return null;
+		}
+
+		/// <summary>Whether two timelines describe the same place under the same rules: all the scene's own weather is worked out from but the air added to it.</summary>
+		internal static bool SameScene(WeatherTimeline a, WeatherTimeline b)
+		{
+			return a.Seed == b.Seed && a.Area == b.Area && a.Director == b.Director && a.SceneMode == b.SceneMode && a.Driver == b.Driver
+				&& a.LatitudeDegrees == b.LatitudeDegrees && a.LongitudeDegrees == b.LongitudeDegrees;
+		}
+
+		/// <summary>Forgets the slots long before <paramref name="asked"/>, and all of them when that leaves too many (a clock set back and forth).</summary>
+		private static void Trim(Cache cache, long asked)
+		{
+			trimScratch.Clear();
+			foreach (long k in cache.Slots.Keys)
+			{
+				if (k < asked - SlotsKept)
+				{
+					trimScratch.Add(k);
+				}
+			}
+			foreach (long k in trimScratch)
+			{
+				cache.Slots.Remove(k);
+			}
+			if (cache.Slots.Count > MaxSlots)
 			{
 				cache.Slots.Clear();
 			}
-			return cache;
+		}
+
+		/// <summary>The first slot whose storm may still be alive at <paramref name="from"/>.</summary>
+		private static long FirstSlot(double from) => (long)Math.Floor((from - LongestLifeSeconds) / SlotSeconds) - 1;
+
+		/// <summary>How many slots before its own a storm's keeping is decided by (<see cref="OlderAlive"/>).</summary>
+		private static long SlotsLookedBack => (long)Math.Ceiling(LongestLifeSeconds / SlotSeconds) + 1;
+
+		/// <summary>
+		/// Works out, a little at every step of the enumerator, all that <see cref="CellsBetween"/> will ask for between two
+		/// moments. The answers are the same with or without it.
+		/// </summary>
+		internal static IEnumerator<bool> Prepare(WeatherTimeline timeline, WorldSceneSettings settings, Scene scene, double from, double to)
+		{
+			if (!Runs(timeline) || !(to >= from))
+			{
+				yield break;
+			}
+			long first = FirstSlot(from), last = (long)Math.Floor(to / SlotSeconds);
+			for (long k = first - SlotsLookedBack; k <= last; k++)
+			{
+				Get(CacheFor(timeline, settings, scene), timeline, settings, scene, k);
+				yield return true;
+			}
+			for (long k = first; k <= last; k++)
+			{
+				TryKept(CacheFor(timeline, settings, scene), timeline, settings, scene, k, out _);
+				yield return true;
+			}
 		}
 
 		/// <summary>Whether slot <paramref name="k"/>'s storm is kept, and its real life if it is.</summary>
@@ -293,7 +379,7 @@ namespace FishMMO.Shared.Weather
 		private static int OlderAlive(Cache cache, WeatherTimeline timeline, WorldSceneSettings settings, Scene scene, long k, double birth)
 		{
 			int alive = 0;
-			long first = k - (long)Math.Ceiling(LongestLifeSeconds / SlotSeconds) - 1;
+			long first = k - SlotsLookedBack;
 			for (long j = first; j < k; j++)
 			{
 				Candidate older = Get(cache, timeline, settings, scene, j);
@@ -313,6 +399,7 @@ namespace FishMMO.Shared.Weather
 			}
 			candidate = new Candidate();
 			cache.Slots[k] = candidate;
+			SlotsWorkedOut++;
 			Rect area = timeline.Area;
 			float squareKm = area.width * area.height / 1_000_000f;
 			uint h = Hash(Hash(timeline.Seed, 0x5707A11u), unchecked((uint)k ^ (uint)(k >> 32)));
@@ -416,7 +503,7 @@ namespace FishMMO.Shared.Weather
 				&& a.DecaySeconds == b.DecaySeconds && a.OriginX == b.OriginX && a.OriginZ == b.OriginZ;
 		}
 
-		private static bool SameAir(in AirOffsetEntry a, in AirOffsetEntry b)
+		internal static bool SameAir(in AirOffsetEntry a, in AirOffsetEntry b)
 		{
 			return a.StartSeconds == b.StartSeconds && a.EndSeconds == b.EndSeconds && SameOffsets(a.From, b.From) && SameOffsets(a.To, b.To);
 		}

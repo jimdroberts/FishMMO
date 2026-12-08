@@ -15,7 +15,7 @@ namespace FishMMO.Shared
 	/// </remarks>
 	internal static class AbilityServerTemplates
 	{
-		private static readonly Dictionary<GameObject, GameObject> byPrefab = new Dictionary<GameObject, GameObject>();
+		private static readonly Dictionary<GameObject, GameObject> byPrefab = new Dictionary<GameObject, GameObject>(FishMMO.Core.KeyComparers.For<GameObject>());
 		private static GameObject holder;
 
 		/// <summary>What to copy for <paramref name="prefab"/> on this peer: its template on a server without graphics, the prefab itself anywhere that draws.</summary>
@@ -25,6 +25,18 @@ namespace FishMMO.Shared
 				SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null
 				? TemplateOf(prefab)
 				: prefab;
+		}
+
+		/// <summary>
+		/// Makes a prefab's template ahead of its first cast where this peer copies templates, so no cast in the middle of a
+		/// fight makes one. Main thread only.
+		/// </summary>
+		public static void Prepare(GameObject prefab, NetworkManager networkManager)
+		{
+			if (prefab != null)
+			{
+				SourceFor(prefab, networkManager);
+			}
 		}
 
 		/// <summary>The prefab's template, made the first time it is asked for.</summary>

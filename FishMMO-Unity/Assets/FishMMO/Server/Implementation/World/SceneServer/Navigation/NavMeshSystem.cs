@@ -11,8 +11,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 	/// </summary>
 	/// <remarks>
 	/// Scenes never carry their NavMesh data (see <see cref="SceneNavMeshCatalogue"/>); this is the only thing that
-	/// adds it, on FishNet's server-side load and unload. Spawners start a scene one update after it loads, so its
-	/// NavMesh is in place before the first NPC is warped onto it.
+	/// adds it, on FishNet's server-side load and unload. A scene's spawners start, and players are let in, only once its
+	/// NavMesh is in place (<see cref="SceneNavMeshes.IsPending"/>), so it is there before the first NPC is warped onto it.
 	/// </remarks>
 	[CreateAssetMenu(fileName = "NavMeshSystem", menuName = "FishMMO/Server/Scene Server/NavMesh System", order = 1)]
 	public class NavMeshSystem : ServerBehaviour
@@ -73,9 +73,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 				// The scene's climbables are registered by now (its objects enabled as it loaded): they become its NavMesh's links.
 				UnityEngine.SceneManagement.Scene scene = args.LoadedScenes[i];
 				SceneClimbables.TryGetAll(scene, out IReadOnlyList<SceneClimbable> climbables);
-				NavMeshes.Add(scene.name, climbables);
+				NavMeshes.Begin(scene.name, climbables);
 			}
 		}
+
+		protected override void OnUpdate(float deltaTime) => NavMeshes?.Advance();
 
 		private void OnUnloadEnd(SceneUnloadEndEventArgs args)
 		{

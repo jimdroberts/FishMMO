@@ -24,7 +24,7 @@ namespace FishMMO.Shared
 	/// and the server's answer corrects a predicted hit it rejects as it corrects any other.
 	/// </para>
 	/// <para>
-	/// <b>Allocates nothing.</b> One static capsule buffer, sized once for the largest set.
+	/// <b>Allocates nothing.</b> One capsule buffer per thread, sized once for the largest set.
 	/// </para>
 	/// </remarks>
 	public static class HitboxQuery
@@ -40,7 +40,10 @@ namespace FishMMO.Shared
 		/// <remarks>Also what makes the server record poses at all; off, the cost is a branch per recorded character.</remarks>
 		public static bool PerBoneHits = true;
 
-		private static readonly HitboxCapsule[] world = new HitboxCapsule[HitboxPoseEvaluator.MaxCapsules];
+		private sealed class Scratch
+		{
+			public readonly HitboxCapsule[] World = new HitboxCapsule[HitboxPoseEvaluator.MaxCapsules];
+		}
 
 		/// <summary>The tracker of the character whose body is <paramref name="body"/>, or null.</summary>
 		public static CharacterHitboxTracker TrackerOf(ICharacter character)
@@ -76,7 +79,12 @@ namespace FishMMO.Shared
 			float maxDistance, float inflate, out HitboxHit hit)
 		{
 			hit = default;
-			if (tracker == null || !tracker.TryGetWorldCapsules(target, world, out int count))
+			if (tracker == null)
+			{
+				return HitboxTestResult.NoTracks;
+			}
+			HitboxCapsule[] world = CopyScratch<Scratch>.Value.World;
+			if (!tracker.TryGetWorldCapsules(target, world, out int count))
 			{
 				return HitboxTestResult.NoTracks;
 			}

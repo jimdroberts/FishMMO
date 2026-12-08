@@ -1,6 +1,10 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using FishMMO.Shared;
 using FishMMO.TestHarness;
+using FishNet.Managing.Transporting;
+using FishNet.Object.Prediction;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -28,17 +32,23 @@ namespace FishMMO.UnitTests.PlayMode
 			replay = null;
 			if (host != null)
 			{
-				Object.Destroy(host);
+				UnityEngine.Object.Destroy(host);
 				host = null;
 			}
 			yield return null;
 			yield return null;
 		}
 
-		private IEnumerator Fight(FightReplay.Settings settings, System.Action<FightTranscript> done)
+		private static CombatSimManifest Manifest()
 		{
 			var manifest = UnityEditor.AssetDatabase.LoadAssetAtPath<CombatSimManifest>("Assets/FishMMO/Tests/TestHarness/Combat/CombatSimManifest.asset");
 			Assert.IsNotNull(manifest, "the combat simulation's manifest");
+			return manifest;
+		}
+
+		private IEnumerator Fight(FightReplay.Settings settings, Action<FightTranscript> done)
+		{
+			CombatSimManifest manifest = Manifest();
 			host = new GameObject("FightReplayUnderTest");
 			replay = new FightReplay();
 			yield return replay.Run(manifest, host.transform, settings);
@@ -104,14 +114,14 @@ namespace FishMMO.UnitTests.PlayMode
 		private static void AssertMonstersFought(FightTranscript fight)
 		{
 			int hurt = 0, hit = 0;
-			foreach ((uint _, string text) in fight.Events[0])
+			foreach (FightTranscript.Record record in fight.Events[0])
 			{
-				// "damage defender attacker amount type"
-				string[] words = text.Split(' ');
-				if (words[0] == "damage")
+				if (record.Kind == "damage")
 				{
-					hurt += words[1].Contains("npc") ? 1 : 0;
-					hit += words[2].Contains("npc") ? 1 : 0;
+					// "defender attacker amount type"
+					string[] words = record.Text.Split(' ');
+					hurt += words[0].Contains("npc") ? 1 : 0;
+					hit += words[1].Contains("npc") ? 1 : 0;
 				}
 			}
 			Debug.Log($"[FightReplay] monsters of copy 0: hurt {hurt} times, hit {hit} times");
@@ -217,6 +227,332 @@ namespace FishMMO.UnitTests.PlayMode
 			string difference = plain.FirstDifference(changed);
 			Assert.IsNotNull(difference, "a changed fight passed as the same");
 			StringAssert.Contains("player 0", difference);
+			StringAssert.Contains("First difference: tick 120, copy 0, player 0, health", difference);
+		}
+
+		// ── Scripted scenes ─────────────────────────────────────────────────────────
+
+		/// <summary>The drills as the live server would run them: live settings, copies of one scene file, compressed packets.</summary>
+		private static FightReplay.Settings Drills(FightDrill[] drills, int copies) => new FightReplay.Settings
+		{
+			Copies = copies,
+			PlayersPerCopy = FightDrill.Team,
+			Drills = drills,
+			Live = true,
+			SharedScenery = true,
+			Compress = true,
+		};
+
+		/// <summary>Everything the scripts say must happen happened, in every copy or not at all; and what else did is written to the log.</summary>
+		private static void AssertDrillsDidTheirPart(FightTranscript fight, FightDrill[] drills, int copies)
+		{
+			var text = new System.Text.StringBuilder("[FightReplay] counted, not asserted:");
+			var failed = new System.Text.StringBuilder();
+			foreach (FightDrill drill in drills)
+			{
+				foreach (string kind in drill.Counted)
+				{
+					text.Append($"\n    {drill.Name}: {kind} {fight.Count(drill.Name + "/" + kind)}");
+				}
+				bool held = true;
+				foreach (FightDrill.Expectation expected in drill.Expected)
+				{
+					int count = fight.Count(drill.Name + "/" + expected.Kind);
+					bool enough = count >= expected.Least * copies, few = expected.Most == int.MaxValue || count <= expected.Most * copies;
+					if (!enough || !few)
+					{
+						held = false;
+						string most = expected.Most == int.MaxValue ? "" : $" and at most {expected.Most * copies}";
+						failed.Append($"{drill.Name}: {count} of \"{expected.Kind}\" in {copies} copies, not at least {expected.Least * copies}{most}.\n");
+					}
+				}
+				if (!held)
+				{
+					failed.Append($"  What happened in it in copy 0:{fight.DrillList(0, drill.Name)}\n");
+				}
+			}
+			Debug.Log(text.ToString());
+			Assert.AreEqual(0, failed.Length, failed.ToString());
+		}
+
+		/// <summary>One copy, once: the scripts do what they say. The quickest look at every ability the other tests rely on.</summary>
+		[UnityTest]
+		[Timeout(600000)]
+		public IEnumerator Drills_EachDoesItsPart()
+		{
+			FightDrill[] drills = FightDrill.All();
+			FightTranscript fight = null;
+			yield return Fight(Drills(drills, 1), t => fight = t);
+			Debug.Log($"[FightReplay] drills: {fight}");
+			AssertDrillsDidTheirPart(fight, drills, 1);
+			Assert.AreEqual(1, fight.Count("leave") - fight.Count("goings/leave"), "the visitor went again");
+			Assert.AreEqual(1, fight.Count("join") - fight.Count("goings/join"), "the player who changed copy came in to the next");
+		}
+
+		/// <summary>Three copies of one scene file, each at another drill, with players leaving, coming back and changing copy.</summary>
+		[UnityTest]
+		[Timeout(1200000)]
+		public IEnumerator Drills_TheSameTwice_IsTheSame()
+		{
+			FightDrill[] drills = FightDrill.All();
+			FightTranscript first = null, second = null;
+			yield return Fight(Drills(drills, 3), t => first = t);
+			Debug.Log($"[FightReplay] drills in three copies: {first}");
+			yield return Fight(Drills(drills, 3), t => second = t);
+			string difference = first.FirstDifference(second);
+			Assert.IsNull(difference, difference);
+			AssertDrillsDidTheirPart(first, drills, 3);
+		}
+
+		/// <summary>
+		/// The live server has nothing listening to the buffs' ticks, and then skips the steps in which no buff has anything to
+		/// do. With a listener it takes every one of them: the same buffs, and the same bytes.
+		/// </summary>
+		[UnityTest]
+		[Timeout(600000)]
+		public IEnumerator BuffTicks_HeardOrNot_IsTheSame()
+		{
+			FightDrill[] drills = FightDrill.WithBuffs();
+			FightReplay.Settings settings = Drills(drills, 2);
+			FightTranscript quiet = null, heard = null;
+			yield return Fight(settings, t => quiet = t);
+			settings.HearBuffTicks = true;
+			yield return Fight(settings, t => heard = t);
+			string difference = quiet.FirstDifference(heard);
+			Assert.IsNull(difference, difference);
+			AssertDrillsDidTheirPart(quiet, drills, 2);
+		}
+
+		// ── Monsters and a patrol on shared ground ──────────────────────────────────
+
+		private const int Riders = 3;
+
+		private static FightReplay.Settings WithPatrol()
+		{
+			FightReplay.Settings settings = WithMonsters(3);
+			settings.NpcsPerCopy += Riders;
+			settings.PatrolRiders = Riders;
+			settings.SharedScenery = true;
+			settings.Compress = true;
+			return settings;
+		}
+
+		/// <summary>Monsters, hills, baked props and a perimeter patrol in copies that share one static collision world.</summary>
+		[UnityTest]
+		[Timeout(1200000)]
+		public IEnumerator MonstersAndAPatrol_OnSharedGround_TheSameFightTwice_IsTheSame()
+		{
+			FightTranscript first = null, second = null;
+			yield return Fight(WithPatrol(), t => first = t);
+			Debug.Log($"[FightReplay] with a patrol, on shared ground: {first}");
+			yield return Fight(WithPatrol(), t => second = t);
+			string difference = first.FirstDifference(second);
+			Assert.IsNull(difference, difference);
+			Assert.Greater(first.Count("patrol steps"), 0, "nobody patrolled");
+			Assert.Greater(first.Count("damage"), 0, "nobody was hurt");
+		}
+
+		// ── Switches that must change nothing ───────────────────────────────────────
+
+		/// <summary>
+		/// Every way of doing the same work that can be turned on and off, by name: one line each. The same fights are run with
+		/// the first values and with the second, and must come out the same to the last byte.
+		/// </summary>
+		/// <remarks>A switch this assembly cannot name: <c>FightSwitch.Hidden("Namespace.Type", "Member", false, true)</c>.</remarks>
+		private static readonly Dictionary<string, Func<FightSwitch[]>> Switches = new Dictionary<string, Func<FightSwitch[]>>
+		{
+			["StandInBodies"] = () => new[] { FightSwitch.Of("RewoundBodies.Enabled", () => RewoundBodies.Enabled, on => RewoundBodies.Enabled = on, true, false) },
+			["JobWorkers"] = () => new[]
+			{
+				FightSwitch.Of("MotorStepBatch.Mode", () => MotorStepBatch.Mode, mode => MotorStepBatch.Mode = mode, MotorStepMode.Parallel, MotorStepMode.Batched),
+				FightSwitch.Of("MotorStepBatch.StartEvery", () => MotorStepBatch.StartEvery, every => MotorStepBatch.StartEvery = every, 4, 0),
+				FightSwitch.Of("ReconcileEncodeBatch.StartEvery", () => ReconcileEncodeBatch.StartEvery, every => ReconcileEncodeBatch.StartEvery = every, 4, 0),
+				FightSwitch.Of("TransportManager.PrepareOutgoingMinimum", () => TransportManager.PrepareOutgoingMinimum, least => TransportManager.PrepareOutgoingMinimum = least, 1, 0),
+			},
+			["CastsCounted"] = () => new[] { SplitCasts() },
+			["CastsPlannedAhead"] = () => new[]
+			{
+				SplitCasts(),
+				FightSwitch.Of("AbilityPlanPass.Enabled", () => AbilityPlanPass.Enabled, on => AbilityPlanPass.Enabled = on, false, true),
+				OnWorkers(),
+				FightSwitch.Of("PlayerCopyPasses.ParallelMinimum", () => PlayerCopyPasses.ParallelMinimum, least => PlayerCopyPasses.ParallelMinimum = least, 32, 1),
+			},
+			["SweepsAskedFirst"] = () => new[]
+			{
+				FightSwitch.Of("AbilityObjectSweep.Pretest", () => AbilityObjectSweep.Pretest, mode => AbilityObjectSweep.Pretest = mode, AbilitySweepPretest.Off, AbilitySweepPretest.On),
+			},
+			["PlayersByCopy"] = () => new[] { FightSwitch.Of("PlayerWalk.Order", () => PlayerWalk.Order, order => PlayerWalk.Order = order, PlayerWalkOrder.Joined, PlayerWalkOrder.ByCopy) },
+			["ReconcilesHeld"] = () => new[]
+			{
+				FightSwitch.Of("CharacterPredictionController.HoldReconciles", () => CharacterPredictionController.HoldReconciles, on => CharacterPredictionController.HoldReconciles = on, false, true),
+			},
+			["ResourcePushesWait"] = () => new[]
+			{
+				FightSwitch.Of("CharacterAttributeController.HeldResourcePushes", () => CharacterAttributeController.HeldResourcePushes,
+					mode => CharacterAttributeController.HeldResourcePushes = mode, HeldResourcePushMode.EveryTick, HeldResourcePushMode.Wait),
+			},
+			["CombatTicksPosted"] = () => new[] { CombatTicks(CombatTickRun.CopiesOnMain) },
+			["CombatTicksOnWorkers"] = () => new[] { CombatTicks(CombatTickRun.CopiesOnWorkers) },
+		};
+
+		private static FightSwitch SplitCasts() => FightSwitch.Of("AbilityController.StepSplit", () => AbilityController.StepSplit,
+			split => AbilityController.StepSplit = split, AbilityStepSplit.Off, AbilityStepSplit.On);
+
+		private static FightSwitch OnWorkers() => FightSwitch.Of("PlayerCopyPasses.Mode", () => PlayerCopyPasses.Mode,
+			mode => PlayerCopyPasses.Mode = mode, CopyPassMode.Main, CopyPassMode.Parallel);
+
+		private static FightSwitch CombatTicks(CombatTickRun second) => FightSwitch.Of("CharacterDamageController.CombatTickRun",
+			() => CharacterDamageController.CombatTickRun, run => CharacterDamageController.CombatTickRun = run, CombatTickRun.Direct, second);
+
+		/// <summary>
+		/// The checks the switched parts carry themselves: the old way decides, the new one is worked out beside it, and not one
+		/// answer may differ over a whole fight.
+		/// </summary>
+		[UnityTest]
+		[Timeout(1200000)]
+		public IEnumerator TheNewWaysAgree_WithTheOld_ThroughAFight()
+		{
+			long steps = AbilityController.StepsCounted, stepsWrong = AbilityController.StepsDisagreed;
+			long pushes = CharacterAttributeController.HeldPushesChecked, pushesWrong = CharacterAttributeController.HeldPushDisagreements;
+			long reconciles = CharacterPredictionController.HeldReconcilesChecked, reconcilesWrong = CharacterPredictionController.HeldReconcilesChanged;
+			AbilityObject.PretestCounts(out long passedOver, out _, out long sweepsWrong);
+			FightDrill[] drills = FightDrill.All();
+			FightReplay.Settings settings = Drills(drills, 3);
+			settings.Switches = new[]
+			{
+				FightSwitch.Of("AbilityObjectSweep.Pretest", () => AbilityObjectSweep.Pretest, mode => AbilityObjectSweep.Pretest = mode, AbilitySweepPretest.Check, AbilitySweepPretest.Check),
+				FightSwitch.Of("AbilityController.StepSplit", () => AbilityController.StepSplit, split => AbilityController.StepSplit = split, AbilityStepSplit.Check, AbilityStepSplit.Check),
+				FightSwitch.Of("CharacterAttributeController.HeldResourcePushes", () => CharacterAttributeController.HeldResourcePushes,
+					mode => CharacterAttributeController.HeldResourcePushes = mode, HeldResourcePushMode.Check, HeldResourcePushMode.Check),
+				FightSwitch.Of("CharacterPredictionController.HoldReconciles", () => CharacterPredictionController.HoldReconciles, on => CharacterPredictionController.HoldReconciles = on, true, true),
+				FightSwitch.Of("CharacterPredictionController.CheckHeldReconciles", () => CharacterPredictionController.CheckHeldReconciles, on => CharacterPredictionController.CheckHeldReconciles = on, true, true),
+			};
+			yield return Fight(settings, _ => { });
+			Assert.AreEqual(0L, AbilityController.StepsDisagreed - stepsWrong, "cast steps counted wrongly");
+			Assert.AreEqual(0L, CharacterAttributeController.HeldPushDisagreements - pushesWrong, "resource pushes that would have been left out wrongly");
+			Assert.AreEqual(0L, CharacterPredictionController.HeldReconcilesChanged - reconcilesWrong, "reconciles changed while held");
+			AbilityObject.PretestCounts(out long passedOverNow, out _, out long sweepsWrongNow);
+			Assert.AreEqual(0L, sweepsWrongNow - sweepsWrong, "sweeps that hit something the test before them passed over");
+			Assert.Greater(passedOverNow - passedOver, 10L, "sweeps the test passed over");
+			Assert.Greater(AbilityController.StepsCounted - steps, 100L, "cast steps compared");
+			Assert.Greater(CharacterAttributeController.HeldPushesChecked - pushes, 10L, "held pushes compared");
+			Assert.Greater(CharacterPredictionController.HeldReconcilesChecked - reconciles, 100L, "held reconciles compared");
+		}
+
+		private static string[] SwitchNames()
+		{
+			var names = new string[Switches.Count];
+			Switches.Keys.CopyTo(names, 0);
+			return names;
+		}
+
+		/// <summary>
+		/// Switches whose two ways differ in the last digits. Without stand-ins a character is moved into the past and back, which
+		/// rounds where it stands, and a hit's point is measured on the moved body: everything that happens is still the same,
+		/// on the same tick, and everybody stands within a tenth of a millimetre; what is sent is not compared.
+		/// Moving somebody also told physics where everybody is now, in every copy, and a monster's swing, which is not judged in
+		/// the past, then met them there and not where the tick found them. Both fights are told once a tick, before the walk.
+		/// </summary>
+		private static readonly HashSet<string> Rounded = new HashSet<string> { "StandInBodies" };
+
+		/// <summary>The same fight with every switch at its first value and then at its second.</summary>
+		private IEnumerator EitherWay(FightReplay.Settings settings, string name, Action<FightTranscript, FightTranscript> both)
+		{
+			FightTranscript first = null, second = null;
+			FightSwitch[] switches = Switches[name]();
+			bool rounded = Rounded.Contains(name);
+			settings.Switches = switches;
+			// The timed observer pass runs inside a worker batch and after a main thread one: here after both, or a spawn is a tick apart.
+			settings.Configure = manager =>
+			{
+				MotorStepBatch.WhileStepping = null;
+				if (rounded)
+				{
+					// Before the ability objects are walked, in both fights.
+					manager.TimeManager.OnLateTick += Physics.SyncTransforms;
+				}
+			};
+			settings.SecondValues = false;
+			yield return Fight(settings, t => first = t);
+			settings.SecondValues = true;
+			yield return Fight(settings, t => second = t);
+			string difference = first.FirstDifference(second, bytes: !rounded, within: rounded ? 1e-4f : 0f);
+			Assert.IsNull(difference, $"{string.Join("; ", (object[])switches)}\n{difference}");
+			both(first, second);
+		}
+
+		[UnityTest]
+		[Timeout(1200000)]
+		public IEnumerator ASwitch_ChangesNothing_InTheDrills([ValueSource(nameof(SwitchNames))] string name)
+		{
+			FightDrill[] drills = FightDrill.All();
+			yield return EitherWay(Drills(drills, 3), name, (first, second) =>
+			{
+				AssertDrillsDidTheirPart(first, drills, 3);
+				if (name == "JobWorkers")
+				{
+					Assert.Greater(first.WorkerSteps, 0L, "the workers stepped the motors");
+					Assert.AreEqual(0L, second.WorkerSteps, "the main thread stepped the motors");
+					Assert.Greater(first.PreparedFlushes, 0L, "the workers compressed the packets");
+					Assert.AreEqual(0L, second.PreparedFlushes, "the main thread compressed the packets");
+				}
+			});
+		}
+
+		[UnityTest]
+		[Timeout(1200000)]
+		public IEnumerator ASwitch_ChangesNothing_AmongMonsters([ValueSource(nameof(SwitchNames))] string name)
+		{
+			yield return EitherWay(WithPatrol(), name, (first, _) => Assert.Greater(first.Count("damage"), 0, "nobody was hurt"));
+		}
+
+		/// <summary>A fight that is broken off leaves the switches as it found them.</summary>
+		[UnityTest]
+		[Timeout(600000)]
+		public IEnumerator SwitchesArePutBack_WhenAFightFails()
+		{
+			bool standIns = RewoundBodies.Enabled;
+			MotorStepMode mode = MotorStepBatch.Mode;
+			bool setDuring = false;
+			var settings = new FightReplay.Settings
+			{
+				Live = true,
+				Switches = new[]
+				{
+					FightSwitch.Of("RewoundBodies.Enabled", () => RewoundBodies.Enabled, on => RewoundBodies.Enabled = on, !standIns, standIns),
+					FightSwitch.Hidden("FishMMO.Shared.MotorStepBatch", "Mode", MotorStepMode.Batched, MotorStepMode.Inline),
+				},
+				Configure = _ =>
+				{
+					setDuring = RewoundBodies.Enabled == !standIns && MotorStepBatch.Mode == MotorStepMode.Batched;
+					throw new InvalidOperationException("broken off");
+				},
+			};
+			host = new GameObject("FightReplayUnderTest");
+			replay = new FightReplay();
+			IEnumerator run = replay.Run(Manifest(), host.transform, settings);
+			bool threw = false;
+			while (!threw)
+			{
+				try
+				{
+					if (!run.MoveNext())
+					{
+						break;
+					}
+				}
+				catch (InvalidOperationException exception)
+				{
+					Assert.AreEqual("broken off", exception.Message);
+					threw = true;
+				}
+				yield return threw ? null : run.Current;
+			}
+			yield return End();
+			Assert.IsTrue(threw, "the fight was meant to fail");
+			Assert.IsTrue(setDuring, "the switches were set for the fight, after the live settings");
+			Assert.AreEqual(standIns, RewoundBodies.Enabled);
+			Assert.AreEqual(mode, MotorStepBatch.Mode);
 		}
 	}
 }

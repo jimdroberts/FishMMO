@@ -207,7 +207,12 @@ namespace FishMMO.Shared
 			internal bool Splash;
 		}
 
-		private static AttackScope currentAttack;
+		/// <summary>
+		/// The hit being applied on this thread. Per thread because scene copies' fights may run side by side, and one copy's
+		/// hit must never be counted against another's; hits nest inside one thread, which <see cref="BeginAttack"/> handles.
+		/// Only marking a hit and a refusal read it, so an allowed blow never pays for it.
+		/// </summary>
+		[ThreadStatic] private static AttackScope currentAttack;
 
 		/// <summary>
 		/// Marks the effects applied until <see cref="EndAttack"/> as one hit of the cast <paramref name="castKey"/> on
@@ -232,8 +237,12 @@ namespace FishMMO.Shared
 
 		private static void NoteRefusal(ICharacter attacker, ICharacter defender, IHarmRelation refusedBy)
 		{
+			if (refusedBy == null)
+			{
+				return;
+			}
 			AttackScope attack = currentAttack;
-			if (refusedBy == null || !attack.Active || attack.Splash || attacker == null || defender == null || !ReferenceEquals(defender, attack.Target))
+			if (!attack.Active || attack.Splash || attacker == null || defender == null || !ReferenceEquals(defender, attack.Target))
 			{
 				return;
 			}

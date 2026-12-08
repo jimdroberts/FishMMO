@@ -21,9 +21,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	/// built or cached on the shared asset.
 	/// </para>
 	/// <para>
-	/// <b>The ally scan's buffer</b> (<see cref="allyHits"/>) is static and shared: a scan fills it and reads it to the end
-	/// inside one synchronous call on the main thread, keeping only a single best candidate, so no two NPCs are ever
-	/// mid-scan at once and nothing of it outlives the call. It is grown, never truncated
+	/// <b>The ally scan's buffer</b> (<see cref="ScanScratch"/>) is one per thread: a scan fills it and reads it to the end
+	/// inside one synchronous call, keeping only a single best candidate, so no two NPCs are ever mid-scan in the same
+	/// buffer and nothing of it outlives the call. It is grown, never truncated
 	/// (<see cref="TargetOrdering.TryGrowQueryBuffer{T}"/>): a fixed buffer let the broadphase choose which allies a
 	/// healer could see at all.
 	/// </para>
@@ -33,13 +33,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>Random score jitter applied when choosing between heal abilities.</summary>
 		public const float HEAL_ABILITY_JITTER = 30f;
 
-		/// <summary>
-		/// The ally scan's overlap buffer. Not readonly: <see cref="TargetOrdering.TryGrowQueryBuffer{T}"/> replaces the
-		/// array when a query comes back full.
-		/// </summary>
-		private static Collider[] allyHits = new Collider[TargetOrdering.QueryBufferSize(20)];
+		/// <summary>One thread's overlap buffer for the ally scan.</summary>
+		private sealed class ScanScratch
+		{
+			/// <summary>Not readonly: <see cref="TargetOrdering.TryGrowQueryBuffer{T}"/> replaces the array when a query comes back full.</summary>
+			public Collider[] Hits = new Collider[TargetOrdering.QueryBufferSize(20)];
+		}
 
-		/// <summary>The override list of the asset whose pick is running; null between picks.</summary>
+		/// <summary>The override list of the asset whose pick is running on this thread; null between picks.</summary>
+		[System.ThreadStatic]
 		private static List<int> healOverride;
 
 		/// <summary><see cref="IsDamageAbilityForPick"/> as a delegate, built once.</summary>
@@ -253,6 +255,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			/* Re-queried until the buffer stops coming back full, the same loop every other spatial query in the project
 			 * uses: a non-allocating overlap returns at most buffer.Length results and says nothing about how many it
 			 * discarded, and the broadphase chose which ones. */
+			ScanScratch scratch = CopyScratch<ScanScratch>.Value;
+			Collider[] allyHits = scratch.Hits;
 			int overlapCount;
 			while (true)
 			{
@@ -268,6 +272,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 					break;
 				}
 			}
+			scratch.Hits = allyHits;
 
 			for (int i = 0; i < overlapCount && i < allyHits.Length; i++)
 			{
@@ -295,7 +300,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				}
 			}
 
-			// Allies' references are not kept past the scan: the buffer is shared by every healer.
+			// Allies' references are not kept past the scan: the buffer is shared by every healer on this thread.
 			System.Array.Clear(allyHits, 0, Mathf.Min(overlapCount, allyHits.Length));
 
 			return bestAlly;
