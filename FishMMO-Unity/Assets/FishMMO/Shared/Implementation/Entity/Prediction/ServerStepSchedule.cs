@@ -94,8 +94,13 @@ namespace FishMMO.Shared
 	/// unseen NPC with nothing due keeps it rather than sleeping longer.
 	/// </para>
 	/// <para>
-	/// <b>Membership changes during a pass</b> are safe: the awake list is walked by index, a member that leaves during its
-	/// own step does not advance the walk, and one woken mid-pass is appended and stepped in the same pass.
+	/// <b>Membership changes during a pass</b> are safe: the awake list is walked by index, a member that leaves leaves a gap
+	/// the walk passes over, and one woken mid-pass is appended and stepped in the same pass.
+	/// </para>
+	/// <para>
+	/// <b>Order.</b> Awake members step in the order they woke. The gaps are closed between passes without moving anyone past
+	/// anyone else, so the order within one copy of a scene depends on that copy alone: filling a gap with the last member
+	/// would let an NPC falling asleep in one copy reorder the fight in another.
 	/// </para>
 	/// <para>
 	/// <b>The NPC-state stage.</b> While any member can stop at the stage (<see cref="IServerStepStaged"/>), a tick runs in
@@ -135,7 +140,9 @@ namespace FishMMO.Shared
 
 		private static readonly Dictionary<TimeManager, ServerStepSchedule> schedules = new Dictionary<TimeManager, ServerStepSchedule>();
 
+		/// <summary>The awake members in the order they woke; null where one left since <see cref="CloseGaps"/>.</summary>
 		private readonly List<IServerStepped> awake = new List<IServerStepped>();
+		private int gaps;
 		private readonly Func<uint> tickSource;
 		private readonly TimerWheel wheel;
 		private readonly List<int> fired = new List<int>(InitialCapacity);
@@ -206,7 +213,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Members stepped every tick.</summary>
-		public int AwakeCount => awake.Count;
+		public int AwakeCount => awake.Count - gaps;
 
 		/// <summary>Members asleep.</summary>
 		public int NappingCount => wheel.Count;
@@ -295,6 +302,7 @@ namespace FishMMO.Shared
 		/// <summary>The sleepers due this tick (their own tick, or their look) wake, then every awake member's pre-tick runs.</summary>
 		internal void PreTick()
 		{
+			CloseGaps();
 			fired.Clear();
 			wheel.Advance(tickSource(), fired);
 			woken.Clear();
@@ -320,34 +328,33 @@ namespace FishMMO.Shared
 
 			for (int i = 0; i < awake.Count; i++)
 			{
-				awake[i].ServerPreTick();
+				awake[i]?.ServerPreTick();
 			}
 		}
 
 		/// <summary>Every awake member steps; one with ticks to spare sleeps until it next has work, or until its look.</summary>
 		internal void Tick()
 		{
+			CloseGaps();
 			if (stagedMembers > 0)
 			{
 				TickStaged();
 				return;
 			}
 			uint tick = tickSource();
-			for (int i = 0; i < awake.Count;)
+			for (int i = 0; i < awake.Count; i++)
 			{
 				IServerStepped member = awake[i];
+				if (member == null)
+				{
+					continue;
+				}
 				uint untilDue = member.ServerStep();
-				if (i >= awake.Count || !ReferenceEquals(awake[i], member))
+				// A member that left during its own step has nothing here to put to sleep.
+				if (untilDue >= MinimumSleepTicks && ReferenceEquals(awake[i], member))
 				{
-					// It left (or was moved) during its own step: whatever sits at i now has not stepped yet.
-					continue;
+					Nap(member, tick, untilDue);
 				}
-				if (untilDue < MinimumSleepTicks)
-				{
-					++i;
-					continue;
-				}
-				Nap(member, tick, untilDue);
 			}
 		}
 
@@ -361,11 +368,15 @@ namespace FishMMO.Shared
 			atStage.Clear();
 			afterStage.Clear();
 
-			// First halves. Walked by index as the one-pass tick is: a member that leaves during its own half does not advance
-			// the walk, and one woken meanwhile is appended and reached in this pass.
-			for (int i = 0; i < awake.Count;)
+			// First halves. Walked by index as the one-pass tick is: gaps are passed over, and a member woken meanwhile is
+			// appended and reached in this pass.
+			for (int i = 0; i < awake.Count; i++)
 			{
 				IServerStepped member = awake[i];
+				if (member == null)
+				{
+					continue;
+				}
 				uint untilDue;
 				bool stopped = false;
 				if (member is IServerStepStaged staged)
@@ -380,16 +391,10 @@ namespace FishMMO.Shared
 				{
 					untilDue = member.ServerStep();
 				}
-				if (i >= awake.Count || !ReferenceEquals(awake[i], member))
+				if (!stopped && untilDue >= MinimumSleepTicks && ReferenceEquals(awake[i], member))
 				{
-					continue;
+					Nap(member, tick, untilDue);
 				}
-				if (stopped || untilDue < MinimumSleepTicks)
-				{
-					++i;
-					continue;
-				}
-				Nap(member, tick, untilDue);
 			}
 
 			if (atStage.Count == 0)
@@ -495,18 +500,38 @@ namespace FishMMO.Shared
 
 		private void RemoveAwakeAt(int index)
 		{
-			if (index < 0 || index >= awake.Count)
+			if (index < 0 || index >= awake.Count || awake[index] == null)
 			{
 				return;
 			}
-			int last = awake.Count - 1;
-			if (index != last)
+			awake[index] = null;
+			++gaps;
+		}
+
+		/// <summary>Closes the gaps left since the last pass, keeping the order. Never called while the list is walked.</summary>
+		private void CloseGaps()
+		{
+			if (gaps == 0)
 			{
-				IServerStepped moved = awake[last];
-				awake[index] = moved;
-				moved.AwakeIndex = index;
+				return;
 			}
-			awake.RemoveAt(last);
+			int to = 0;
+			for (int from = 0; from < awake.Count; from++)
+			{
+				IServerStepped member = awake[from];
+				if (member == null)
+				{
+					continue;
+				}
+				if (to != from)
+				{
+					awake[to] = member;
+					member.AwakeIndex = to;
+				}
+				++to;
+			}
+			awake.RemoveRange(to, awake.Count - to);
+			gaps = 0;
 		}
 	}
 }

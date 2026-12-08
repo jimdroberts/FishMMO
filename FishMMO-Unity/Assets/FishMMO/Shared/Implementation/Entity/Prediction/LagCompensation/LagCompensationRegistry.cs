@@ -268,6 +268,39 @@ namespace FishMMO.Shared
 				return x * x + y * y + z * z <= reach * reach;
 			}
 
+			/// <summary>
+			/// The first body from <paramref name="index"/> on that <see cref="ReachTouches"/> says yes to; <see cref="Count"/>
+			/// when none is left. Most bodies are out of reach along one axis already, and are passed on that alone.
+			/// </summary>
+			public int NextTouched(int index, Vector3 center, float radius)
+			{
+				Vector3[] low = reachMin, high = reachMax;
+				float[] bodies = bodyReach;
+				int count = Count;
+				float cx = center.x, cz = center.z;
+				for (; index < count; index++)
+				{
+					float reach = bodies[index] + radius;
+					float lowX = low[index].x, highX = high[index].x;
+					float x = cx < lowX ? lowX - cx : cx > highX ? cx - highX : 0f;
+					if (x * x > reach * reach)
+					{
+						continue;
+					}
+					float lowZ = low[index].z, highZ = high[index].z;
+					float z = cz < lowZ ? lowZ - cz : cz > highZ ? cz - highZ : 0f;
+					if (z * z > reach * reach)
+					{
+						continue;
+					}
+					if (ReachTouches(index, center, radius))
+					{
+						break;
+					}
+				}
+				return index;
+			}
+
 			public void Add(CharacterPositionHistory history, Vector3 position, bool player)
 			{
 				if (Count == positions.Length)

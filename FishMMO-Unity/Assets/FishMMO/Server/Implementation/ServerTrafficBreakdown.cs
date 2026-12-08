@@ -47,6 +47,11 @@ namespace FishMMO.Server.Implementation
 		private const string LogCategory = "TrafficBreakdown";
 		private const string ConfigKey = "TrafficBreakdownSeconds";
 		private const int TopRowsPerConnection = 14;
+		/// <summary>
+		/// Connections a report lists one by one; the rest are only in its totals. A thousand of them made a report of 15,000
+		/// lines, and writing it froze the server for over 100 ms.
+		/// </summary>
+		internal const int MaximumListedConnections = 16;
 
 		private readonly struct Category : IEquatable<Category>
 		{
@@ -214,7 +219,10 @@ namespace FishMMO.Server.Implementation
 						sum.Bytes += t.Value.Bytes;
 						sum.Messages += t.Value.Messages;
 					}
-					summary.Add($"  {Who(pair.Key)}: {total / seconds:0} B/s game data, {messages / seconds:0.0} msg/s");
+					if (summary.Count < MaximumListedConnections)
+					{
+						summary.Add($"  {Who(pair.Key)}: {total / seconds:0} B/s game data, {messages / seconds:0.0} msg/s");
+					}
 				}
 				var rows = new List<KeyValuePair<Category, Tally>>(all);
 				rows.Sort((a, b) => b.Value.Bytes.CompareTo(a.Value.Bytes));
@@ -401,11 +409,16 @@ namespace FishMMO.Server.Implementation
 		private string BuildReport(double seconds)
 		{
 			var all = new Dictionary<Category, Tally>();
+			int listed = 0;
 			text.Clear();
 			text.Append($"Outbound game data by message type over {seconds:0} s (before bundling and transport headers):");
 			foreach (KeyValuePair<NetworkConnection, ConnectionTallies> pair in byConnection)
 			{
-				AppendConnection(pair.Key, pair.Value.ByCategory, seconds);
+				if (listed < MaximumListedConnections)
+				{
+					listed++;
+					AppendConnection(pair.Key, pair.Value.ByCategory, seconds);
+				}
 				foreach (KeyValuePair<Category, Tally> t in pair.Value.ByCategory)
 				{
 					if (!all.TryGetValue(t.Key, out Tally sum))
@@ -416,6 +429,10 @@ namespace FishMMO.Server.Implementation
 					sum.Messages += t.Value.Messages;
 					sum.ReliableBytes += t.Value.ReliableBytes;
 				}
+			}
+			if (byConnection.Count > listed)
+			{
+				text.Append($"\n  ({byConnection.Count - listed} more connections, counted in the totals)");
 			}
 			if (byConnection.Count > 1)
 			{

@@ -94,6 +94,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			movementMoved += moved;
 		}
 
+		/// <summary>The path searches of the interval, set before <see cref="Summarize"/>.</summary>
+		public NpcMovementSystem.PathCounts Paths;
+
 		/// <summary>Adds the time of one pack tick.</summary>
 		public void AddPacks(long ticks) => packTicks += ticks;
 
@@ -185,7 +188,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 					.Append(" ms (").Append(PerTick(movementStepped)).Append(" stepped, ").Append(PerTick(movementMoved))
 					.Append(" moved), packs ").Append(PerCall(packTicks))
 					.Append(" ms, host ").Append(PerCall(hostTicks)).Append(" ms avg, ")
-					.Append((hostWorstTicks * MillisecondsPerTick).ToString("F2")).Append(" ms worst");
+					.Append((hostWorstTicks * MillisecondsPerTick).ToString("F2")).Append(" ms worst")
+					.Append(" | paths: ").Append(((Paths.Complete + Paths.Partial + Paths.Failed) / seconds).ToString("F1")).Append("/s (")
+					.Append(Paths.Partial).Append(" part way, ").Append(Paths.Failed).Append(" failed, ").Append(Paths.Long)
+					.Append(" long), nodes per tick ").Append(PerTick(Paths.NodesInTick)).Append(" in the tick, ")
+					.Append(PerTick(Paths.NodesBetweenTicks)).Append(" between ticks, ").Append(PerTick(Paths.NodesUnreached))
+					.Append(" for goals not reached");
 				result = line.ToString();
 			}
 

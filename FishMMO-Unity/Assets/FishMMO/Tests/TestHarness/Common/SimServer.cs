@@ -31,7 +31,10 @@ namespace FishMMO.TestHarness
 		/// <param name="manifest">Supplies the NetworkManager prefab and the mock assets to cache.</param>
 		/// <param name="parent">Transform to hang the network object off, for tidy cleanup.</param>
 		/// <param name="port">Tugboat listen port. Nothing ever connects; it just has to be free.</param>
-		public IEnumerator Boot(CombatSimManifest manifest, Transform parent, ushort port)
+		/// <param name="configure">Runs on the network object before it wakes: where a test swaps the transport.</param>
+		/// <param name="activated">Runs right after it wakes and before the server starts.</param>
+		public IEnumerator Boot(CombatSimManifest manifest, Transform parent, ushort port,
+			System.Action<GameObject> configure = null, System.Action<GameObject> activated = null)
 		{
 			if (manifest == null || manifest.NetworkPrefab == null)
 			{
@@ -67,9 +70,15 @@ namespace FishMMO.TestHarness
 			GameObject netGo = Object.Instantiate(manifest.NetworkPrefab);
 			netGo.name = "SimNetwork";
 			netGo.transform.SetParent(parent, false);
-			netGo.GetComponent<Tugboat>().SetPort(port);
+			configure?.Invoke(netGo);
+			Tugboat tugboat = netGo.GetComponent<Tugboat>();
+			if (tugboat != null)
+			{
+				tugboat.SetPort(port);
+			}
 			NetworkManager = netGo.GetComponent<NetworkManager>();
 			netGo.SetActive(true);
+			activated?.Invoke(netGo);
 			NetworkManager.ServerManager.StartConnection();
 			yield return new WaitUntil(() => NetworkManager.ServerManager.Started);
 		}

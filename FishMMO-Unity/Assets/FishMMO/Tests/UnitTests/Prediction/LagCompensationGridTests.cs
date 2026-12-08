@@ -127,6 +127,55 @@ namespace FishMMO.UnitTests
 			Assert.IsFalse(LagCompensationRegistry.AnyPlayerWithin(scene, region, 4f), "Height counts for a region: 25 m above.");
 		}
 
+		/// <summary>The scan that passes bodies on one axis visits exactly those the whole check says yes to, in the same order.</summary>
+		[Test]
+		public void NextTouched_VisitsExactlyWhatReachTouchesAccepts()
+		{
+			var grid = new LagCompensationRegistry.RecordedGrid();
+			const int bodies = 60;
+			for (int i = 0; i < bodies; i++)
+			{
+				grid.Add(npc, Vector3.zero, false);
+			}
+			const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+			System.Type type = typeof(LagCompensationRegistry.RecordedGrid);
+			var low = (Vector3[])type.GetField("reachMin", hidden).GetValue(grid);
+			var high = (Vector3[])type.GetField("reachMax", hidden).GetValue(grid);
+			var reach = (float[])type.GetField("bodyReach", hidden).GetValue(grid);
+			var random = new System.Random(7);
+			float Next(float span) => ((float)random.NextDouble() - 0.5f) * span;
+			int touched = 0, passed = 0;
+			for (int round = 0; round < 300; round++)
+			{
+				for (int i = 0; i < bodies; i++)
+				{
+					low[i] = new Vector3(Next(40f), Next(10f), Next(40f));
+					high[i] = low[i] + new Vector3(Mathf.Abs(Next(6f)), Mathf.Abs(Next(2f)), Mathf.Abs(Next(6f)));
+					reach[i] = i % 11 == 0 ? float.NegativeInfinity : Mathf.Abs(Next(4f));
+				}
+				var center = new Vector3(Next(40f), Next(10f), Next(40f));
+				float radius = round % 10 == 0 ? float.PositiveInfinity : round % 7 == 0 ? -1f : Mathf.Abs(Next(16f));
+				int next = grid.NextTouched(0, center, radius);
+				for (int i = 0; i < bodies; i++)
+				{
+					bool expected = grid.ReachTouches(i, center, radius);
+					Assert.AreEqual(expected, next == i, $"round {round}, body {i}");
+					if (expected)
+					{
+						touched++;
+						next = grid.NextTouched(i + 1, center, radius);
+					}
+					else
+					{
+						passed++;
+					}
+				}
+				Assert.AreEqual(bodies, next, "none left");
+			}
+			Assert.Greater(touched, 500);
+			Assert.Greater(passed, 500);
+		}
+
 		[Test]
 		public void TheGridGrows_PastItsFirstCapacity()
 		{

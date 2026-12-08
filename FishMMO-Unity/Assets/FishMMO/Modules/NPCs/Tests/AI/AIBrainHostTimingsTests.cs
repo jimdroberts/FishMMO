@@ -58,12 +58,19 @@ namespace FishMMO.UnitTests.AI
 			}
 			timings.CountThink(true, 20);
 			timings.AddHostTick(50);
+			timings.Paths = new NpcMovementSystem.PathCounts
+			{
+				Complete = 90, Partial = 25, Failed = 5, Long = 11,
+				NodesInTick = 1800 * 40, NodesBetweenTicks = 1800 * 30, NodesUnreached = 1800 * 20,
+			};
 
 			string line = timings.Summarize(new[] { 3, 4, 5, 6 }, 2);
 			StringAssert.Contains("AI brains: 20 (active 3, nearby 4, far 5, dormant 6)", line);
 			StringAssert.Contains("self-scheduled 2, agents parked 7", line);
 			StringAssert.Contains("body steps 10/s", line);
 			StringAssert.Contains("brain runs 0/s", line);
+			StringAssert.Contains("paths: 2.0/s (25 part way, 5 failed, 11 long)", line);
+			StringAssert.Contains("for goals not reached", line);
 
 			timings.Advance(1f);
 			string next = timings.Summarize(new[] { 1, 0, 0, 0 }, 0);

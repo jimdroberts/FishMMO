@@ -813,7 +813,7 @@ namespace FishMMO.Shared
 			{
 				return float.PositiveInfinity;
 			}
-			RewoundBodies.CapsuleInWorld(capsule, transform.lossyScale, out Vector3 center, out float radius, out float height);
+			RewoundBodies.CapsuleInWorld(capsule, RewoundBodies.ScaleOf(transform), out Vector3 center, out float radius, out float height);
 			return center.magnitude + Mathf.Max(radius, height * 0.5f);
 		}
 

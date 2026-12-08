@@ -143,11 +143,19 @@ namespace FishMMO.Shared
 				return true;
 			}
 			grid.EnsureReaches();
+			bool alongRay = rayLength > 0f;
 			for (int i = 0; i < grid.Count; i++)
 			{
-				if (rayLength > 0f ? !grid.ReachTouchesRay(i, center, rayDirection, rayLength, Margin) : !grid.ReachTouches(i, center, radius + Margin))
+				if (alongRay)
 				{
-					continue;
+					if (!grid.ReachTouchesRay(i, center, rayDirection, rayLength, Margin))
+					{
+						continue;
+					}
+				}
+				else if ((i = grid.NextTouched(i, center, radius + Margin)) >= grid.Count)
+				{
+					break;
 				}
 				CharacterPositionHistory history = grid.HistoryAt(i);
 				if (!Rewinds(history, grid.PositionAt(i), out CharacterPositionHistory.Snapshot snapshot))
@@ -653,7 +661,7 @@ namespace FishMMO.Shared
 
 		private static void Place(int index, CapsuleCollider source, Vector3 position, Quaternion rotation)
 		{
-			Vector3 scale = source.transform.lossyScale;
+			Vector3 scale = ScaleOf(source.transform);
 			CapsuleInWorld(source, scale, out Vector3 center, out float radius, out float height);
 			if (index == standIns.Count)
 			{
@@ -680,6 +688,13 @@ namespace FishMMO.Shared
 			standIn.Body.rotation = rotation;
 		}
 
+		/// <summary>A body's scale in the world, the same whichever way it faces.</summary>
+		/// <remarks>
+		/// <c>lossyScale</c> is worked out from the rotated matrix, so a character of scale 1 reads 1.0000001 at some headings
+		/// and its stand-in was built again for that. A character has no parent: its own scale is the exact answer.
+		/// </remarks>
+		internal static Vector3 ScaleOf(Transform body) => body.parent == null ? body.localScale : body.lossyScale;
+
 		/// <summary>A capsule collider's size as the engine builds it under <paramref name="scale"/>, in unscaled units.</summary>
 		internal static void CapsuleInWorld(CapsuleCollider capsule, Vector3 scale, out Vector3 center, out float radius, out float height)
 		{
@@ -698,7 +713,9 @@ namespace FishMMO.Shared
 
 		private static StandIn Make()
 		{
-			var go = new GameObject("StandIn") { hideFlags = HideFlags.DontSave };
+			// No DontSave: that would keep it after play mode, without the physics scene its collider is in, and the editor
+			// crashes on closing.
+			var go = new GameObject("StandIn");
 			SceneManager.MoveGameObjectToScene(go, scene);
 			var body = go.AddComponent<Rigidbody>();
 			body.isKinematic = true;

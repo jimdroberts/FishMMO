@@ -324,5 +324,24 @@ namespace FishMMO.UnitTests
 			Assert.IsTrue(RewoundBodies.IsRewoundAway(other.GetComponent<Collider>()));
 			Assert.IsFalse(RewoundBodies.TryPlaceAlongRay(live, new RewindTarget(FirstTick), null, Vector3.up, Vector3.zero, 20f), "No direction: left to the old path.");
 		}
+
+		[Test]
+		public void ABodysScale_IsTheSameWhicheverWayItFaces()
+		{
+			Transform body = AddCharacter(Vector3.zero, Vector3.zero, false).transform;
+			var own = new Vector3(1.1f, 0.95f, 1.1f);
+			body.localScale = own;
+			var holder = new GameObject("Holder");
+			SceneManager.MoveGameObjectToScene(holder, live);
+			holder.transform.localScale = Vector3.one * 2f;
+			for (int degrees = 0; degrees < 360; degrees++)
+			{
+				body.rotation = Quaternion.Euler(0f, degrees, 0f);
+				Vector3 scale = RewoundBodies.ScaleOf(body);
+				Assert.IsTrue(scale.x.Equals(own.x) && scale.y.Equals(own.y) && scale.z.Equals(own.z), $"{scale:R} at {degrees} degrees");
+			}
+			body.SetParent(holder.transform, false);
+			Assert.AreEqual(own.y * 2f, RewoundBodies.ScaleOf(body).y, 1e-5f, "A parent's scale counts.");
+		}
 	}
 }

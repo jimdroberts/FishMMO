@@ -818,12 +818,16 @@ namespace FishMMO.Shared
 		/// nothing to do on nearly every tick: with two world scenes loaded and empty, the empty flush was the scene
 		/// server's single largest cost. A character joins when an event is queued or it enters combat, and leaves on the
 		/// first tick it has neither. Server only: a client never queues an event or starts the timer.
+		/// Members run in the order they joined: one that leaves leaves a gap, closed before the next tick without moving
+		/// anyone past anyone else, so a fight in one copy of a scene never reorders another copy's.
 		/// </remarks>
 		private sealed class CombatTickList
 		{
 			private static readonly Dictionary<TimeManager, CombatTickList> lists = new Dictionary<TimeManager, CombatTickList>();
 
+			/// <summary>In the order they joined; null where one left since the last tick began.</summary>
 			private readonly List<CharacterDamageController> members = new List<CharacterDamageController>();
+			private bool gaps;
 
 			/// <summary>Adds <paramref name="controller"/> to its TimeManager's list if it is not on it.</summary>
 			public static void Join(CharacterDamageController controller)
@@ -844,6 +848,7 @@ namespace FishMMO.Shared
 					timeManager.OnTick += list.Tick;
 				}
 				controller.combatTickList = list;
+				controller.combatTickIndex = list.members.Count;
 				list.members.Add(controller);
 			}
 
@@ -856,20 +861,41 @@ namespace FishMMO.Shared
 					return;
 				}
 				controller.combatTickList = null;
-				int index = list.members.IndexOf(controller);
-				if (index >= 0)
+				list.members[controller.combatTickIndex] = null;
+				list.gaps = true;
+			}
+
+			private void CloseGaps()
+			{
+				if (!gaps)
 				{
-					int last = list.members.Count - 1;
-					list.members[index] = list.members[last];
-					list.members.RemoveAt(last);
+					return;
 				}
+				gaps = false;
+				int to = 0;
+				for (int from = 0; from < members.Count; from++)
+				{
+					CharacterDamageController member = members[from];
+					if (ReferenceEquals(member, null))
+					{
+						continue;
+					}
+					members[to] = member;
+					member.combatTickIndex = to++;
+				}
+				members.RemoveRange(to, members.Count - to);
 			}
 
 			private void Tick()
 			{
-				for (int i = 0; i < members.Count;)
+				CloseGaps();
+				for (int i = 0; i < members.Count; i++)
 				{
 					CharacterDamageController member = members[i];
+					if (ReferenceEquals(member, null))
+					{
+						continue;
+					}
 					bool stay;
 					try
 					{
@@ -881,26 +907,20 @@ namespace FishMMO.Shared
 						Log.Error("CharacterDamageController", $"{(member != null ? member.name : "<destroyed>")}: combat tick failed.", ex);
 						stay = false;
 					}
-					if (i >= members.Count || !ReferenceEquals(members[i], member))
+					// One that left during its own tick, and perhaps joined again further on, has nothing here to take off.
+					if (!stay && ReferenceEquals(members[i], member))
 					{
-						// It left during its own tick: whatever sits at i now has not run yet.
-						continue;
+						Leave(member);
 					}
-					if (stay)
-					{
-						++i;
-						continue;
-					}
-					member.combatTickList = null;
-					int last = members.Count - 1;
-					members[i] = members[last];
-					members.RemoveAt(last);
 				}
 			}
 		}
 
 		/// <summary>The list this character is on (<see cref="CombatTickList"/>), or null.</summary>
 		private CombatTickList combatTickList;
+
+		/// <summary>Where it stands on <see cref="combatTickList"/>.</summary>
+		private int combatTickIndex;
 
 		/// <summary>
 		/// One tick of combat work: reports queued events, then runs the combat timer. Returns whether there is still

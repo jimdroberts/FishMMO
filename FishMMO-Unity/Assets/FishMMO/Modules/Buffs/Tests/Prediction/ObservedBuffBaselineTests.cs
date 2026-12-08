@@ -279,6 +279,30 @@ namespace FishMMO.UnitTests
 				"deadline to beat, and a push here would repeat forever.");
 		}
 
+		/// <summary>"No buffs, none can lapse" is remembered, so the first buff after it must be noticed.</summary>
+		[Test]
+		public void NoBuffs_IsRemembered_UntilABuffArrives()
+		{
+			ProbeBuff aura = MakeTemplate("Baseline_AfterNone", duration: 10f);
+
+			BuffController server = MakeController("AfterNone");
+			SetDomainTick(server, 100);
+			Push(server);
+			typeof(BuffController).GetField("hasObservedBuffBaseline", Private).SetValue(server, true);
+			LogAssert.IsFalse(WillLapse(server), "Nothing is held.");
+			LogAssert.IsTrue((bool)typeof(BuffController).GetField("lapseKnown", Private).GetValue(server),
+				"The answer is remembered, so the next tick does not count the buffs again.");
+
+			ApplyObserved(server, Entry(aura, stacks: 0, remaining: 10f));
+			Push(server);
+			uint observerExpiry = 100 + 10 * TicksPerSecond;
+			// Renewed on the server; the observers still count the first duration.
+			SetDomainTick(server, 250);
+			ApplyObserved(server, Entry(aura, stacks: 0, remaining: 10f));
+			SetDomainTick(server, observerExpiry - MarginTicks);
+			LogAssert.IsTrue(WillLapse(server), "The buff that came after the remembered answer is watched like any other.");
+		}
+
 		// ── Provenance: what the SERVER stated ───────────────────────────────────────
 
 		/// <summary>What each message shape does and does not say about a template.</summary>

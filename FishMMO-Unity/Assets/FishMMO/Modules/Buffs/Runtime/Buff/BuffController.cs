@@ -775,9 +775,17 @@ namespace FishMMO.Shared
 			}
 			// Known already that none can lapse, and nothing has changed since: the usual answer, from this object alone.
 			bool known = lapseKnown && lapseKnownVersion == DueVersion && lapseKnownBaseline == observedBaselineVersion;
-			// Counted only when something changed: a sorted dictionary's count walks through two objects.
-			if (known ? lapseNever : buffs.Count == 0)
+			if (known && lapseNever)
 			{
+				return false;
+			}
+			// Counted only when something changed: a sorted dictionary's count walks through two objects. No buffs, none to lapse.
+			if (!known && buffs.Count == 0)
+			{
+				lapseNever = true;
+				lapseKnown = true;
+				lapseKnownVersion = DueVersion;
+				lapseKnownBaseline = observedBaselineVersion;
 				return false;
 			}
 			uint currentTick = GetCurrentDomainTick();

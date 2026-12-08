@@ -27,7 +27,13 @@ namespace FishMMO.UnitTests.Prediction
 			public Func<uint> Clock;
 			public Action DuringStep;
 
-			public void ServerPreTick() => ++PreTicks;
+			public Action DuringPreTick;
+
+			public void ServerPreTick()
+			{
+				++PreTicks;
+				DuringPreTick?.Invoke();
+			}
 
 			public uint ServerStep()
 			{
@@ -180,6 +186,77 @@ namespace FishMMO.UnitTests.Prediction
 			LogAssert.AreEqual(1, c.Steps);
 			LogAssert.AreEqual(2, schedule.AwakeCount);
 			LogAssert.AreEqual(ServerStepSchedule.Unscheduled, a.ScheduleSlot);
+		}
+
+		[Test]
+		public void AMemberRemovedDuringThePreTick_DoesNotCostAnotherItsPreTick()
+		{
+			var first = new Member();
+			var second = new Member();
+			var third = new Member();
+			schedule.Add(first);
+			schedule.Add(second);
+			schedule.Add(third);
+			first.DuringPreTick = () => schedule.Remove(first);
+			RunTick();
+			LogAssert.AreEqual(1, second.PreTicks);
+			LogAssert.AreEqual(1, third.PreTicks);
+			LogAssert.AreEqual(2, schedule.AwakeCount);
+		}
+
+		/// <summary>The order one copy's members step in, while they sleep, wake and leave: with and without another copy's beside them.</summary>
+		[Test]
+		public void TheOrderWithinACopy_DoesNotDependOnAnotherCopysMembers()
+		{
+			List<string> alone = StepOrderOfOneCopy(false);
+			List<string> beside = StepOrderOfOneCopy(true);
+			Assert.Greater(alone.Count, 1000);
+			CollectionAssert.AreEqual(alone, beside);
+		}
+
+		private List<string> StepOrderOfOneCopy(bool withAnother)
+		{
+			SetUp();
+			var order = new List<string>();
+			var mine = new List<Member>();
+			var theirs = new List<Member>();
+			var myChoices = new System.Random(5);
+			var theirChoices = new System.Random(9);
+			for (int i = 0; i < 12; i++)
+			{
+				int number = i;
+				var member = new Member { NapPhase = i * 7 };
+				member.DuringStep = () => order.Add($"{tick}:{number}");
+				mine.Add(member);
+				schedule.Add(member);
+				if (withAnother)
+				{
+					var other = new Member { NapPhase = i * 5 };
+					theirs.Add(other);
+					schedule.Add(other);
+				}
+			}
+			for (int t = 0; t < 400; t++)
+			{
+				Stir(mine, myChoices);
+				Stir(theirs, theirChoices);
+				RunTick();
+			}
+			return order;
+		}
+
+		private void Stir(List<Member> members, System.Random choices)
+		{
+			foreach (Member member in members)
+			{
+				switch (choices.Next(12))
+				{
+					case 0: member.Idle = true; member.Due = (uint)choices.Next(2, 40); break;
+					case 1: member.Idle = false; schedule.Wake(member); break;
+					case 2: schedule.Remove(member); break;
+					case 3: schedule.Add(member); break;
+				}
+			}
 		}
 
 		[Test]

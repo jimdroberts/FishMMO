@@ -1686,11 +1686,12 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			ClearLimitsOf(clientId);
+			List<LimitedPair> limited = ClearLimitsOf(clientId);
 			List<(ObserverStreamingEntry Entry, byte Interval, ObserverStreamingEntry.IntervalOrigin Origin)> limits = ranking.Limits;
-			for (int i = 0; i < limits.Count; ++i)
+			for (int i = 0, count = limits.Count; i < count; ++i)
 			{
-				Limit(limits[i].Entry, ranking.Connection, limits[i].Interval, limits[i].Origin);
+				(ObserverStreamingEntry entry, byte interval, ObserverStreamingEntry.IntervalOrigin origin) = limits[i];
+				Limit(entry, ranking.Connection, interval, origin, ref limited);
 			}
 
 			bool nearCombat = ranking.NearCombat ||
@@ -1788,11 +1789,12 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Clears every send interval the viewer's last ranking set, ahead of ranking it again (or when it is gone).</summary>
-		private static void ClearLimitsOf(int clientId)
+		/// <returns>The viewer's list, emptied; null when it has none.</returns>
+		private static List<LimitedPair> ClearLimitsOf(int clientId)
 		{
 			if (!limitedByClientId.TryGetValue(clientId, out List<LimitedPair> limited))
 			{
-				return;
+				return null;
 			}
 			for (int i = 0; i < limited.Count; ++i)
 			{
@@ -1800,17 +1802,20 @@ namespace FishMMO.Shared
 				pair.Entry.ClearInterval(pair.Slot, pair.Stamp);
 			}
 			limited.Clear();
+			return limited;
 		}
 
 		/// <summary>Sets one observer's send interval on an entry and remembers it, so the viewer's next ranking clears it.</summary>
-		private static void Limit(ObserverStreamingEntry entry, NetworkConnection viewerConnection, byte interval, ObserverStreamingEntry.IntervalOrigin origin)
+		/// <param name="limited">The viewer's list, looked up once for all its pairs; made and filed here when it has none yet.</param>
+		private static void Limit(ObserverStreamingEntry entry, NetworkConnection viewerConnection, byte interval, ObserverStreamingEntry.IntervalOrigin origin,
+			ref List<LimitedPair> limited)
 		{
 			entry.SetInterval(viewerConnection, interval, origin);
 			if (interval <= 1 || origin == ObserverStreamingEntry.IntervalOrigin.None)
 			{
 				return;
 			}
-			if (!limitedByClientId.TryGetValue(viewerConnection.ClientId, out List<LimitedPair> limited))
+			if (limited == null)
 			{
 				limitedByClientId[viewerConnection.ClientId] = limited = new List<LimitedPair>();
 			}

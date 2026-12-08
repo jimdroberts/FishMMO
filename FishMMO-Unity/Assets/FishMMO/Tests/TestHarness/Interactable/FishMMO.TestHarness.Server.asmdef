@@ -13,7 +13,11 @@
         "FishMMO.NPCs",
         "FishMMO.NPCs.Server",
         "FishMMO.Combat",
-        "FishMMO.Buffs"
+        "FishMMO.Buffs",
+        "FishMMO.Core",
+        "FishMMO.Collision",
+        "KinematicCharacterController",
+        "GameKit.Dependencies"
     ],
     "includePlatforms": [
         "Editor",

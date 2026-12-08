@@ -119,8 +119,33 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <inheritdoc cref="SideBySideSearches"/>
 		public long BetweenTickSlices { get; private set; }
 
+		/// <summary>What the path searches did since it was last taken (<see cref="TakePathCounts"/>).</summary>
+		internal struct PathCounts
+		{
+			/// <summary>Searches that ended, by what they found: the whole way, as near as the ground allows, or nothing.</summary>
+			public int Complete, Partial, Failed;
+			/// <summary>Searches that went past <see cref="InlineSearchNodes"/>.</summary>
+			public int Long;
+			/// <summary>Nodes visited while the main thread searched or waited, and on the workers between ticks.</summary>
+			public long NodesInTick, NodesBetweenTicks;
+			/// <summary>Of all nodes, those of searches that found no whole way: they look everywhere before they settle.</summary>
+			public long NodesUnreached;
+		}
+
+		private PathCounts pathCounts;
+
+		/// <summary>The counts so far, begun again from nothing.</summary>
+		internal PathCounts TakePathCounts()
+		{
+			PathCounts taken = pathCounts;
+			pathCounts = default;
+			return taken;
+		}
+
 		private struct PathFlight
 		{
+			/// <summary>Nodes visited so far.</summary>
+			public int Visited;
 			public bool Busy;
 			/// <summary>A job is searching on: its buffer is not to be touched until that is complete.</summary>
 			public bool Searching;
@@ -661,7 +686,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			{
 				if (flights[b].Searching)
 				{
-					CompleteSearch(b);
+					pathCounts.NodesBetweenTicks += CompleteSearch(b);
 				}
 			}
 		}
@@ -684,6 +709,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			searches[b].Complete();
 			flights[b].Searching = false;
 			int visited = searchResults[b][1];
+			flights[b].Visited += visited;
 			var status = (NavQueryStatus)searchResults[b][0];
 			if (Ended(status))
 			{
@@ -710,6 +736,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 					StartSearch(here, owed);
 					SideBySideSearches++;
 				}
+				pathCounts.Long++;
 				here = b;
 				owed = flights[b].Owed;
 				flights[b].Owed = 0;
@@ -720,6 +747,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			}
 			JobHandle.ScheduleBatchedJobs();
 			NavQueryStatus status = world.ContinueFindPath(queryBuffers[here], owed, out int longest);
+			flights[here].Visited += longest;
 			if (Ended(status))
 			{
 				Finish(here, status);
@@ -731,6 +759,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 					longest = math.max(longest, CompleteSearch(b));
 				}
 			}
+			pathCounts.NodesInTick += longest;
 			budget.Spend(longest);
 		}
 
@@ -794,6 +823,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			int granted = budget.Grant();
 			int slice = ParallelSearches ? math.min(granted, InlineSearchNodes) : granted;
 			NavQueryStatus status = world.ContinueFindPath(queryBuffers[b], slice, out int visited);
+			flights[b].Visited += visited;
+			pathCounts.NodesInTick += visited;
 			budget.Spend(visited);
 			if (Ended(status))
 			{
@@ -808,6 +839,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		{
 			PathFlight flight = flights[b];
 			flights[b] = default;
+			if ((status & NavQueryStatus.Failure) != 0)
+			{
+				pathCounts.Failed++;
+				pathCounts.NodesUnreached += flight.Visited;
+			}
+			else if ((status & NavQueryStatus.PartialResult) != 0)
+			{
+				pathCounts.Partial++;
+				pathCounts.NodesUnreached += flight.Visited;
+			}
+			else
+			{
+				pathCounts.Complete++;
+			}
 			if (!slots.TryGetDense(flight.Owner, out int d))
 			{
 				return;

@@ -1563,6 +1563,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				tiers = tierRowCounts;
 				timings.ActiveCapped = lod.CappedLastPass;
 			}
+			timings.Paths = movement != null ? movement.TakePathCounts() : default;
 			string summary = timings.Summarize(tiers, legacy.Count);
 			if (summary != null)
 			{

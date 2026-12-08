@@ -82,5 +82,20 @@ namespace FishMMO.UnitTests
 			CollectionAssert.AreEquivalent(new Dictionary<(NetworkConnection, ushort), (long, long, long)> { [(connections[1], 9)] = (4, 1, 4) }, Counts(breakdown),
 				"a new window starts from nothing");
 		}
+
+		[Test]
+		public void AReport_ListsAFewConnections_AndCountsThemAll()
+		{
+			object breakdown = Breakdown();
+			MethodInfo queued = typeof(ServerTrafficBreakdown).GetMethod("OnMessageQueued", Hidden);
+			const int connections = ServerTrafficBreakdown.MaximumListedConnections + 5;
+			for (int i = 0; i < connections; i++)
+			{
+				queued.Invoke(breakdown, new object[] { (byte)Channel.Reliable, new ArraySegment<byte>(new byte[] { (byte)PacketId.Broadcast, 0, 9, 0 }), Connection(i) });
+			}
+			string report = (string)typeof(ServerTrafficBreakdown).GetMethod("BuildReport", Hidden).Invoke(breakdown, new object[] { 1.0 });
+			StringAssert.Contains("(5 more connections, counted in the totals)", report);
+			StringAssert.Contains($"ALL {connections} connections:", report);
+		}
 	}
 }

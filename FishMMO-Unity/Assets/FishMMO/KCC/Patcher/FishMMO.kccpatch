@@ -215,7 +215,7 @@ whole
 end
 file Core/KinematicCharacterMotor.cs
 from Core/KinematicCharacterMotor.cs
-sha256 753d9a7b71f393c93ffbcd610447dcf76d6084fcf442ab8d32c541483a9ee90c
+sha256 bce3e6bae3db51a7736b12e6990d22c24f079123422c6db5a211d155ac383172
 indent tabs
 eol lf
 bom 1
@@ -535,6 +535,10 @@ copy 161 1
 text 1
 		public void CaptureStepPose()
 copy 57 1
+copy 577 1
+text 1
+			CheckScale();
+copy 583 1
 text 3
 			_transform.GetPositionAndRotation(out _stepStartPosition, out _stepStartRotation);
 			_stepPoseCaptured = true;
@@ -575,10 +579,28 @@ text 14
 		/// <summary>Queries the character controller makes around the motor (floor checks, carry casts).</summary>
 		public static long StatOther;
 copy 3 1
+copy 577 1
+text 1
+		private void CheckScale()
+copy 57 1
+copy 780 1
+copy 487 1
+copy 581 1
+copy 489 1
+copy 60 1
+copy 583 1
+copy 3 1
 copy 767 2
 text 1
 			System.Threading.Interlocked.Increment(ref StatSteps);
-copy 769 22
+copy 769 11
+text 2
+			// FISHMMO EDIT: a step whose pose was captured may run on a worker, where a transform cannot be read; CaptureStepPose checked.
+			if (!_stepPoseCaptured)
+copy 781 1
+text 1
+				CheckScale();
+copy 783 8
 text 1
 			if (_stepPoseCaptured)
 copy 487 1

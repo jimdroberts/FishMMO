@@ -3804,10 +3804,14 @@ namespace FishMMO.Shared
 		private void TakeResourceCandidates(NetworkObject nob)
 		{
 			List<NetworkConnection> added = nob.ObserverAdditions;
-			resourceCandidates.AddRange(added);
-			added.Clear();
+			// Usually nothing was recorded, and adding an empty list still costs a type check.
+			if (added.Count > 0)
+			{
+				resourceCandidates.AddRange(added);
+				added.Clear();
+			}
 			List<NetworkConnection> wanted = ObserverStreamingRegistry.ResourceWantAdditions(resourceWantListenID);
-			if (wanted != null)
+			if (wanted != null && wanted.Count > 0)
 			{
 				resourceCandidates.AddRange(wanted);
 				wanted.Clear();
