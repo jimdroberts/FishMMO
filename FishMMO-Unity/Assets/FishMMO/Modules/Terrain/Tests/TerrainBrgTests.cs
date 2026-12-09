@@ -413,27 +413,26 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
-		/// The WebGPU graphics-state warm-up leaves the indirect twins to their draws: created outside a draw, before the scene
-		/// binds their globals, some of their layouts were refused by the browser. Every shader it leaves is a twin, both
-		/// indirect twins are left, and the recording is filtered before the first warm-up call.
+		/// The WebGPU graphics-state warm-up warms the indirect twins too: nothing drops them from the recording, the stand-ins of
+		/// the real kind go on before the first state is created, and come off when the warm-up ends or is cut short.
 		/// </summary>
 		[Test]
-		public void GraphicsStateWarmupLeavesIndirectTwinsToTheirDraws()
+		public void GraphicsStateWarmupWarmsTheTwins_WithStandInsOfTheRealKind()
 		{
-			foreach (string name in GraphicsStateWarmup.DrawOnlyShaders)
-			{
-				Assert.That(FishMMO.Shared.CustomBuildTool.ClientShaderBuildProcessor.IsBrgTwin(name), Is.True, name);
-			}
-			Assert.That(GraphicsStateWarmup.IsDrawOnly("FishMMO/Vegetation Indirect"), Is.True);
-			Assert.That(GraphicsStateWarmup.IsDrawOnly("FishMMO/Weather Lit Indirect"), Is.True);
-			Assert.That(GraphicsStateWarmup.IsDrawOnly("FishMMO/Weather Lit"), Is.False, "the MeshRenderer shaders still warm");
-			Assert.That(GraphicsStateWarmup.IsDrawOnly(null), Is.False);
-
 			string code = SourceScanPins.ReadCode("Assets/FishMMO/Client/Rendering/GraphicsStateWarmup.cs");
-			SourceScanPins.HoldsAndFires("warm-up filter", code,
-				s => SourceScanPins.InOrder(s, "collection = done.Result;", "DropDrawOnlyVariants(collection);", "warmed = collection.isWarmedUp;"),
-				SourceScanPins.Replace("int dropped = DropDrawOnlyVariants(collection);", "int dropped = 0;"),
-				"the recording warmed with the twins still in it");
+			Assert.That(code, Does.Not.Contain("DropDrawOnlyVariants"), "the twins stay in the recording");
+			SourceScanPins.HoldsAndFires("stand-ins before the first state", code,
+				s => SourceScanPins.InOrder(SourceScanPins.Body(s, "private void Update()"), "WarmupStandIns.PutOn();", "collection.WarmUpProgressively("),
+				SourceScanPins.Replace("int standIns = WarmupStandIns.PutOn();", "int standIns = 0;"),
+				"the twins warmed with their globals unbound");
+			SourceScanPins.HoldsAndFires("stand-ins off at the end", code,
+				s => SourceScanPins.InOrder(SourceScanPins.Body(s, "private void Finish()"), "warmed = true;", "WarmupStandIns.TakeOff();"),
+				SourceScanPins.RegexReplaceFirst(@"(private void Finish\(\)\s*\{\s*warmed = true;\s*)WarmupStandIns\.TakeOff\(\);", "$1"),
+				"stand-ins left bound after the warm-up");
+			SourceScanPins.HoldsAndFires("stand-ins off when cut short", code,
+				s => SourceScanPins.InOrder(SourceScanPins.Body(s, "private void Unload()"), "WarmupStandIns.TakeOff();", "collection = null;"),
+				SourceScanPins.RegexReplaceFirst(@"(private void Unload\(\)\s*\{\s*)WarmupStandIns\.TakeOff\(\);", "$1"),
+				"stand-ins left bound after a warm-up cut short");
 		}
 
 		/// <summary>

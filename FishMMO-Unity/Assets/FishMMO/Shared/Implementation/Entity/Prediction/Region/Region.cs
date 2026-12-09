@@ -280,6 +280,7 @@ namespace FishMMO.Shared
 		void OnDestroy()
 		{
 			ClearMembersWithExit();
+			Gone?.Invoke(this);
 
 			if (networkTrigger != null)
 			{
@@ -644,7 +645,19 @@ namespace FishMMO.Shared
 			{
 				attributeController.ClearModifierSource(ModifierSource.Region(base.NetworkObject.ObjectId));
 			}
+			// What modules keyed to this region (a buff its action put on) end with the membership, on the same paths.
+			ServerMembershipEnded?.Invoke(this, character);
 		}
+
+		/// <summary>
+		/// Server: <paramref name="character"/> stopped being a member of the region, on any path that ends membership (the
+		/// paths <see cref="ReleaseAttributeContributions"/> covers). For module state keyed to a region, which this assembly
+		/// cannot see: the buffs <c>ApplyRegionBuffAction</c> put on.
+		/// </summary>
+		public static event System.Action<Region, IPlayerCharacter> ServerMembershipEnded;
+
+		/// <summary>A region is going away: module state keyed to it can be forgotten (members that raised no exit included).</summary>
+		public static event System.Action<Region> Gone;
 
 		/// <summary>Reused by <see cref="Fire"/>: a stay trigger fires for every member every tick. See <see cref="EventData.ResetEventData"/>.</summary>
 		private RegionEventData fireEvent;

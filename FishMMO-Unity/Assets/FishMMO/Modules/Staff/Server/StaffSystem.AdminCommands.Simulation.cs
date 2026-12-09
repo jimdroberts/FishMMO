@@ -191,6 +191,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public long[] ControllerStatsAtStart;
 			/// <summary>Casts and ability objects at the start (<see cref="FightStats"/>).</summary>
 			public long[] FightStatsAtStart;
+			/// <summary>Combat's timed parts when the window opened (<see cref="CombatPartClock"/>, on for the window).</summary>
+			public long[] CombatPartsAtStart;
 			/// <summary>Hit claims granted and refused, and casts held or cancelled for missing input, when the window opened.</summary>
 			public long HitClaimsGrantedAtStart, HitClaimsRefusedAtStart, HitClaimsAgreedAtStart, TickGuardRefusedAtStart, BlankCastTicksAtStart, BlankCastCancelsAtStart;
 			/// <summary>Main-thread time per tick phase when the window opened (TickPhaseClock running totals).</summary>
@@ -762,6 +764,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				run.MotorStatsAtStart = MotorStats();
 				run.ControllerStatsAtStart = ControllerStats();
 				run.FightStatsAtStart = FightStats();
+				CombatPartClock.Enabled = true;
+				run.CombatPartsAtStart = CombatPartClock.Snapshot();
 				run.HitClaimsGrantedAtStart = AbilityController.HitClaimsGranted;
 				run.HitClaimsAgreedAtStart = AbilityController.HitClaimsAgreed;
 				run.TickGuardRefusedAtStart = FishNet.Object.Prediction.ReplicateTickGuard.Refused;
@@ -1047,11 +1051,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				DescribeMotorQueries(run.MotorStatsAtStart) + DescribeStoppedPlayers(run, run.MotorStatsAtStart),
 				DescribeControllerSleep(run.ControllerStatsAtStart),
 				DescribeFight(run.FightStatsAtStart, seconds),
+				CombatPartClock.Describe(run.CombatPartsAtStart, CombatPartClock.Snapshot(), seconds),
 				KinematicCharacterController.MotorQueryShadow.Describe() ?? "Batch shadow: off (SceneServer.cfg MotorQueryShadowEveryTicks).",
 				// Granted = a hit the owner saw that the server's own rewound sweep had not made; refused = outside what it could have seen.
 				$"Hit claims: {claimsAgreed} agreed (the server had made the hit), {claimsGranted} granted, {claimsRefused} refused; inputs refused by the tick guard {tickGuardRefused}; casts held for late input on {blankCastTicks} tick(s), {blankCastCancels} cancelled for input that never came.",
 				$"Byte budget {(ObserverStreamingPolicy.ByteBudget > 0 ? $"{ObserverStreamingPolicy.ByteBudget} B/s per viewer" : "off")}; last pass left out {ObserverStreamingRegistry.LastPassByteEvicted}, slowed {ObserverStreamingRegistry.LastPassByteSlowed}.",
 			};
+			// Timed for the window only.
+			CombatPartClock.Enabled = false;
 			if (run.Settings != null && run.Settings.Compared.Count > 0)
 			{
 				lines.Add(run.Trial != null

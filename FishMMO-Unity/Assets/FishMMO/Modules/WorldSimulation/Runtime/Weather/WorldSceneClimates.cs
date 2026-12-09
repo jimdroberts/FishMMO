@@ -44,7 +44,20 @@ namespace FishMMO.Shared
 
 		private static readonly ConditionalWeakTable<WorldSceneSettings, State> states = new ConditionalWeakTable<WorldSceneSettings, State>();
 
-		private static State StateOf(WorldSceneSettings settings) => states.GetValue(settings, _ => new State());
+		private static State StateOf(WorldSceneSettings settings)
+		{
+			// The one the table holds for it, kept on the settings while the atlas is kept (WorldAtlasScene.KeepEntries).
+			if (WorldAtlasScene.KeepEntries && settings.ClimateStateMemo is State kept)
+			{
+				return kept;
+			}
+			State state = states.GetValue(settings, _ => new State());
+			if (WorldAtlasScene.KeepEntries)
+			{
+				settings.ClimateStateMemo = state;
+			}
+			return state;
+		}
 
 		/// <summary>The scene's own <see cref="WorldSceneClimate"/>, or null. Looked up once in play; live in the editor.</summary>
 		private static WorldSceneClimate Own(WorldSceneSettings settings)

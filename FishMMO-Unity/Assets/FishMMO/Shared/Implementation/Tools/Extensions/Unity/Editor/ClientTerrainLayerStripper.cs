@@ -82,7 +82,7 @@ namespace FishMMO.Shared
 	public sealed class ClientTerrainLayerStripper : IProcessSceneWithReport
 	{
 		/// <summary>The name suffix that marks a copy as the client's in the build log and the memory profiler.</summary>
-		public const string CopySuffix = " (client)";
+		public const string CopySuffix = SceneTerrainCopies.ClientSuffix;
 
 		public int callbackOrder => 10;
 

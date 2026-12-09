@@ -11,7 +11,8 @@ namespace FishMMO.Shared
 	/// Builds the Linux server with a changed copy of IL2CPP's garbage collector (bdwgc): marking on several threads, a cheaper
 	/// write barrier, more passes before the world is stopped for good, threads that leave without
 	/// finishing the collection under way (IL2CPP attaches and detaches a native thread for every call into managed code, so every
-	/// packet received), and a line in the log (<c>[Collector]</c>) for every
+	/// packet received), steps that stop the world kept <see cref="StopGapMilliseconds"/> apart, and a line in the log
+	/// (<c>[Collector]</c>) for every
 	/// step that held the program up for <see cref="SlowStepMilliseconds"/> or longer. Unity's own files are not touched: the changed ones
 	/// are written under Library and laid over the originals by a compiler flag.
 	/// </summary>
@@ -50,6 +51,17 @@ namespace FishMMO.Shared
 
 		/// <summary>Milliseconds a step of a collection may take before it is written to the log with what took the time.</summary>
 		public const int SlowStepMilliseconds = 8;
+
+		/// <summary>
+		/// Least milliseconds between two steps that stop the world to end a collection: an attempt to finish, and the last stop
+		/// (with the finishing work that must follow it at once). A little over one 30 Hz tick, so two of them never land in one
+		/// frame, where an attempt given up, the last stop and the finishing work once made a single 67.7 ms frame. Marking goes on
+		/// in between; a mark that is done inside the gap waits, with nothing left to mark, for the first step after it. The start
+		/// of a collection is not held back: held, the heap grows instead of being collected. Only a stop of
+		/// <see cref="SlowStepMilliseconds"/> or more is followed by a gap: a shorter one cannot make a long frame, and every gap
+		/// is time in which the heap grows.
+		/// </summary>
+		public const int StopGapMilliseconds = 34;
 
 		public static readonly IReadOnlyList<Edit> Edits = new[]
 		{
@@ -216,6 +228,9 @@ static double GC_real_ms(void)
                       GC_n_attempts, (unsigned long)GC_gc_no + 1,
                       GC_real_ms() - stop_begun, stopped - stop_begun,
                       (unsigned long)i);
+            /* FISHMMO EDIT: see GC_stop_too_soon. */
+            GC_last_stop_ms = GC_real_ms();
+            GC_last_stop_cost_ms = GC_last_stop_ms - stop_begun;
             /* TODO: Notify GC_EVENT_MARK_ABANDON */
             return(FALSE);
           }
@@ -241,6 +256,7 @@ static double GC_real_ms(void)
               (changed == 0 ? marked : changed) - stopped,
               changed == 0 ? 0.0 : marked - changed,
               stop_func == GC_never_stop_func ? "", in parallel"" : """");
+    GC_last_stop_cost_ms = GC_real_ms() - stop_begun; /* FISHMMO EDIT */
 
 #   ifndef NO_CLOCK
       if (GC_PRINT_STATS_FLAG) {
@@ -295,7 +311,69 @@ static double GC_real_ms(void)
               unmapped - finish_begun, finalized - finish_begun,
               swept - finalized, unmapped - swept,
               (unsigned long)(GC_heapsize >> 20));
+    /* FISHMMO EDIT: see GC_stop_too_soon. */
+    GC_last_stop_ms = GC_real_ms();
+    GC_last_stop_cost_ms += GC_last_stop_ms - finish_begun;
+    GC_finish_pending = FALSE;
 
+"),
+			new Edit("alloc.c",
+@"GC_INNER void GC_collect_a_little_inner(int n)
+{
+",
+@"/* FISHMMO EDIT: the steps that stop the world to end a collection (an    */
+/* attempt to finish, the last stop with the finishing work it needs at   */
+/* once) are kept GC_STOP_GAP_MS apart from each other and from the last  */
+/* stop, so two never land in one frame. The start of a collection is not */
+/* held back: held, the heap grows instead. Marking goes on in between.   */
+/* Only a long stop (GC_SLOW_STEP_MS or more, finishing work included)    */
+/* is followed by a gap: a short one cannot make a long frame, and every  */
+/* gap is time in which the heap grows rather than being collected. A     */
+/* mark that is done inside the gap                                       */
+/* waits for the first step after it (GC_finish_pending): the state is    */
+/* the one the last stop always starts from, a finished incremental mark, */
+/* and every other path that meets it (a full collection, a leaving       */
+/* thread) treats it as no collection under way, as it would have.       */
+#ifndef GC_STOP_GAP_MS
+# define GC_STOP_GAP_MS 0
+#endif
+static double GC_last_stop_ms = 0, GC_last_stop_cost_ms = 0;
+static GC_bool GC_finish_pending = FALSE;
+static GC_bool GC_stop_too_soon(void)
+{
+    return GC_STOP_GAP_MS > 0 && GC_last_stop_cost_ms >= GC_SLOW_STEP_MS
+           && GC_real_ms() - GC_last_stop_ms < GC_STOP_GAP_MS;
+}
+
+GC_INNER void GC_collect_a_little_inner(int n)
+{
+"),
+			new Edit("alloc.c",
+@"    DISABLE_CANCEL(cancel_state);
+    if (GC_incremental && GC_collection_in_progress()) {
+        int i;
+        int max_deficit = GC_rate * n;
+
+        for (i = GC_deficit; i < max_deficit; i++) {
+            if (GC_mark_some((ptr_t)0)) {
+                if (GC_dont_gc) break;
+",
+@"    DISABLE_CANCEL(cancel_state);
+    /* FISHMMO EDIT: only a finished mark waits; see GC_stop_too_soon. */
+    if (GC_collection_in_progress())
+      GC_finish_pending = FALSE;
+    if (GC_incremental && (GC_collection_in_progress() || GC_finish_pending)) {
+        int i;
+        int max_deficit = GC_rate * n;
+
+        for (i = GC_deficit; i < max_deficit; i++) {
+            if (GC_finish_pending || GC_mark_some((ptr_t)0)) {
+                if (GC_dont_gc) break;
+                if (GC_stop_too_soon()) {
+                  GC_finish_pending = TRUE;
+                  break;
+                }
+                GC_finish_pending = FALSE;
 "),
 			new Edit("pthread_stop_world.c",
 @"    pthread_t self = pthread_self();
@@ -437,7 +515,7 @@ STATIC void GC_unregister_my_thread_inner(GC_thread me)
 			{
 				throw new InvalidOperationException($"The server's garbage collector cannot be built from a path with a space in it: {overlay}");
 			}
-			return $"--compiler-flags=\"-DPARALLEL_MARK -DMAX_PRIOR_ATTEMPTS={FinishAttempts} -DGC_SLOW_STEP_MS={SlowStepMilliseconds} -ivfsoverlay{overlay}\"";
+			return $"--compiler-flags=\"-DPARALLEL_MARK -DMAX_PRIOR_ATTEMPTS={FinishAttempts} -DGC_SLOW_STEP_MS={SlowStepMilliseconds} -DGC_STOP_GAP_MS={StopGapMilliseconds} -ivfsoverlay{overlay}\"";
 		}
 
 		/// <summary>

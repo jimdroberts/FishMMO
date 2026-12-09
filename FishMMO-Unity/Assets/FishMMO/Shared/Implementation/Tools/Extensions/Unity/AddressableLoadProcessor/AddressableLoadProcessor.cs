@@ -1463,6 +1463,8 @@ namespace FishMMO.Shared
 				return;
 			}
 
+			// What a build wrote into the scene's own file outlives the scene: freed once it has closed (SceneTerrainCopies).
+			List<UnityEngine.Object> ownTerrain = handle.Status == AsyncOperationStatus.Succeeded ? SceneTerrainCopies.OwnedBy(handle.Result.Scene) : null;
 			AsyncOperationHandle unloadHandle = Addressables.UnloadSceneAsync(handle, true);
 
 			unloadHandle.Completed += (op) =>
@@ -1479,6 +1481,7 @@ namespace FishMMO.Shared
 					}
 					return;
 				}
+				SceneTerrainCopies.Free(ownTerrain);
 
 				try
 				{

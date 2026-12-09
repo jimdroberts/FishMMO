@@ -23,7 +23,8 @@ Assets/FishMMO/Modules/Buffs/
 │                                                BuffTooltip, BuffDamageMitigation, Template/ (BaseBuffTemplate and the
 │                                                seven kinds, BuffTickEvent)); ECA/ (ApplyBuffAction, ApplyDispelAction,
 │                                                ApplyRegionBuffAction, HasBuffCondition, BuffEventData); Region/
-│                                                (BuffVolume, BuffVolumeController)
+│                                                (BuffVolume, BuffVolumeController, RegionBuffCredits: the buffs a
+│                                                region's ApplyRegionBuffAction put on, taken off when membership ends)
 ├── Core/                 FishMMO.Buffs.Core     Engine-free: BuffTimerRules (when a buff fires or expires), BuffDue (the
 │                                                quiet-step proof on every player's and NPC's Core entity) and its rules,
 │                                                BuffTimerSet (the buffs' timers as rows on the same entity) and

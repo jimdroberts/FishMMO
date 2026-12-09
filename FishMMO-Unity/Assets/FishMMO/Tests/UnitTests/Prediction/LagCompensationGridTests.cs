@@ -203,6 +203,66 @@ namespace FishMMO.UnitTests
 			Assert.Greater(passed, 500);
 		}
 
+		/// <summary>The ray scan that passes bodies on their boxes visits exactly those the full ray test says yes to, in the same order.</summary>
+		[Test]
+		public void NextTouchedByRay_VisitsExactlyWhatReachTouchesRayAccepts()
+		{
+			var grid = new LagCompensationRegistry.RecordedGrid();
+			const int bodies = 60;
+			for (int i = 0; i < bodies; i++)
+			{
+				grid.Add(npc, Vector3.zero, false);
+			}
+			const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+			System.Type type = typeof(LagCompensationRegistry.RecordedGrid);
+			var low = (Vector3[])type.GetField("reachMin", hidden).GetValue(grid);
+			var high = (Vector3[])type.GetField("reachMax", hidden).GetValue(grid);
+			var reach = (float[])type.GetField("bodyReach", hidden).GetValue(grid);
+			var random = new System.Random(11);
+			float Next(float span) => ((float)random.NextDouble() - 0.5f) * span;
+			int touched = 0, passed = 0;
+			for (int round = 0; round < 600; round++)
+			{
+				// Far from the origin on some rounds, where rounding is largest.
+				Vector3 offset = round % 3 == 0 ? new Vector3(1800f, 120f, -1900f) : Vector3.zero;
+				for (int i = 0; i < bodies; i++)
+				{
+					low[i] = offset + new Vector3(Next(60f), Next(10f), Next(60f));
+					high[i] = low[i] + new Vector3(Mathf.Abs(Next(6f)), Mathf.Abs(Next(2f)), Mathf.Abs(Next(6f)));
+					reach[i] = i % 11 == 0 ? float.NegativeInfinity : Mathf.Abs(Next(4f));
+				}
+				Vector3 origin = offset + new Vector3(Next(60f), Next(10f), Next(60f));
+				// Some along an axis exactly, where the full test takes its parallel branch.
+				Vector3 direction = round % 5 == 0 ? Vector3.right : round % 5 == 1 ? Vector3.back
+					: new Vector3(Next(2f), Next(0.5f), Next(2f)).normalized;
+				if (direction == Vector3.zero)
+				{
+					direction = Vector3.forward;
+				}
+				float distance = Mathf.Abs(Next(80f)) + 0.1f;
+				float margin = round % 7 == 0 ? 0f : 0.25f;
+				int next = grid.NextTouchedByRay(0, origin, direction, distance, margin);
+				for (int i = 0; i < bodies; i++)
+				{
+					bool expected = grid.ReachTouchesRay(i, origin, direction, distance, margin);
+					Assert.AreEqual(expected, next == i, $"round {round}, body {i}");
+					if (expected)
+					{
+						touched++;
+						next = grid.NextTouchedByRay(i + 1, origin, direction, distance, margin);
+					}
+					else
+					{
+						passed++;
+					}
+				}
+				Assert.AreEqual(bodies, next, "none left");
+			}
+			// Rays are thin: a few hundred touches in all (216 with this seed), every one checked against the full test.
+			Assert.Greater(touched, 100);
+			Assert.Greater(passed, 500);
+		}
+
 		[Test]
 		public void TheGridGrows_PastItsFirstCapacity()
 		{

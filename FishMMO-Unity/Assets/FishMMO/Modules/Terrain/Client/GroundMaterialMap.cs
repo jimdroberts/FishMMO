@@ -333,6 +333,8 @@ namespace FishMMO.Client
 			}
 			// Never left unbound: the shaders declare it an unsigned-integer array, which Unity's default would not be.
 			Shader.SetGlobalTexture(IndexId, BlankIndex());
+			// Nor the heights, for the layout's sake (BlankHeights).
+			Shader.SetGlobalTexture(HeightsId, BlankHeights());
 		}
 
 		/// <summary>A one-slice index array of unpainted ground, bound while nothing is copied.</summary>
@@ -348,6 +350,36 @@ namespace FishMMO.Client
 				clear.Release();
 			}
 			return blankIndex;
+		}
+
+		private static Texture2DArray blankHeights;
+
+		/// <summary>
+		/// A one-texel heights array of the real one's format and filter (<see cref="EnsureHeights"/>), bound whenever no
+		/// terrain is copied. Nothing reads it (<c>_FishGroundInfo.x</c> is 0 then); it is bound for the pipelines' sake.
+		/// </summary>
+		/// <remarks>
+		/// Unity's WebGPU backend lays a pipeline out from what is bound when it draws: a texture's sample type (filterable or
+		/// not) and its sampler's (filtering or not) are part of the layout. Left unbound, the slot took Unity's default, a
+		/// filterable texture; the real heights (RG8 or RFloat, read by loads, point-filtered when packed) are laid out
+		/// otherwise. Every batch-group shader that reads them (the vegetation and rock indirect twins, half a megabyte of WGSL
+		/// each) was then built twice on a page's first load, once with each layout, at about a quarter of a second a pipeline
+		/// in the browser's GPU process. Bound to a stand-in of the same kind from start-up, the layout never changes.
+		/// </remarks>
+		internal static Texture2DArray BlankHeights()
+		{
+			GraphicsFormat format = HeightsFormat;
+			if (blankHeights == null || blankHeights.graphicsFormat != format)
+			{
+				if (blankHeights != null)
+				{
+					Object.Destroy(blankHeights);
+				}
+				blankHeights = EnsureHeights(null, 1, 1);
+				blankHeights.name = "Ground heights (none)";
+				blankHeights.Apply(false, true);
+			}
+			return blankHeights;
 		}
 
 		/// <summary>The index array (R32G32_UInt, a slice per terrain), reused when it already fits.</summary>
@@ -415,6 +447,11 @@ namespace FishMMO.Client
 		{
 			r16Samplable = -1;
 			_ = R16Samplable;
+			// The heights slot laid out as the real heights will be from the first draw on (BlankHeights).
+			if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+			{
+				Shader.SetGlobalTexture(HeightsId, BlankHeights());
+			}
 		}
 
 		/// <summary>

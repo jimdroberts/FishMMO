@@ -141,6 +141,44 @@ namespace FishMMO.UnitTests
 				"nothing of the last life is in the box");
 		}
 
+		/// <summary>The box kept between asks is exactly the one put together from the blocks, after every record and every ask pattern.</summary>
+		[Test]
+		public void RecordedBox_Kept_IsExactlyTheBoxOfTheBlocks()
+		{
+			const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+			FieldInfo blockMinField = typeof(CharacterPositionHistory).GetField("blockMin", hidden);
+			FieldInfo blockMaxField = typeof(CharacterPositionHistory).GetField("blockMax", hidden);
+			FieldInfo replacedMinField = typeof(CharacterPositionHistory).GetField("replacedMin", hidden);
+			FieldInfo replacedMaxField = typeof(CharacterPositionHistory).GetField("replacedMax", hidden);
+			foreach (int length in new[] { 5, 8, 16, 21, 48 })
+			{
+				Allocate(length);
+				var random = new System.Random(length * 3);
+				for (int i = 0; i < length * 5; i++)
+				{
+					var position = new Vector3((float)random.NextDouble() * 200f - 100f, (float)random.NextDouble() * 20f, (float)random.NextDouble() * 200f - 100f);
+					Record(100u + (uint)i, position);
+					// Asked on some records only, so the kept box is grown across records it was not asked about too.
+					if (random.Next(3) == 0)
+					{
+						continue;
+					}
+					var blockMin = (Vector3[])blockMinField.GetValue(history);
+					var blockMax = (Vector3[])blockMaxField.GetValue(history);
+					Vector3 expectedMin = (Vector3)replacedMinField.GetValue(history);
+					Vector3 expectedMax = (Vector3)replacedMaxField.GetValue(history);
+					for (int b = 0; b < blockMin.Length; b++)
+					{
+						expectedMin = Vector3.Min(expectedMin, blockMin[b]);
+						expectedMax = Vector3.Max(expectedMax, blockMax[b]);
+					}
+					LogAssert.IsTrue(history.TryGetRecordedBox(out Vector3 min, out Vector3 max), "recorded");
+					LogAssert.IsTrue(min == expectedMin && max == expectedMax && min.Equals(expectedMin) && max.Equals(expectedMax),
+						$"ring of {length}, after {i + 1} records: kept {min}..{max}, blocks {expectedMin}..{expectedMax}.");
+				}
+			}
+		}
+
 		/// <summary>How far a body reaches is read again when it is told the body changed, and by itself within a second or so.</summary>
 		[Test]
 		public void BodyReach_IsReadAgain_WhenTheBodyChangesSize()

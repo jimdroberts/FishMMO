@@ -154,6 +154,15 @@ namespace FishMMO.Shared
 		private Scene ownScene;
 		private string ownSceneName;
 
+		/// <summary>
+		/// Kept here by the world modules, so reading it costs a field rather than a lookup: what this scene's atlas lookup last
+		/// answered, and against what. Theirs to read and write; never serialised.
+		/// </summary>
+		[System.NonSerialized] public object AtlasEntryMemo;
+
+		/// <summary>Kept here by the world modules: the runtime climate state they hold for this scene. Theirs; never serialised.</summary>
+		[System.NonSerialized] public object ClimateStateMemo;
+
 		/// <summary>Reads the scene this component is in, and its name.</summary>
 		private void ResolveOwnScene()
 		{

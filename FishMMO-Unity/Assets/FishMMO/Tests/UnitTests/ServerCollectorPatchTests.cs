@@ -24,6 +24,7 @@ namespace FishMMO.UnitTests
 				string folder = Directory.GetDirectories(output)[0].Replace('\\', '/');
 
 				StringAssert.Contains("-DPARALLEL_MARK ", arguments);
+				StringAssert.Contains($"-DGC_STOP_GAP_MS={ServerCollectorPatch.StopGapMilliseconds} ", arguments);
 				StringAssert.Contains("-ivfsoverlay" + folder + "/overlay.yaml", arguments);
 				string overlay = File.ReadAllText(folder + "/overlay.yaml");
 				foreach (ServerCollectorPatch.Edit edit in ServerCollectorPatch.Edits)
@@ -72,6 +73,69 @@ namespace FishMMO.UnitTests
 			StringAssert.DoesNotContain("    GC_wait_for_gc_completion(", body);
 		}
 
+		/// <summary>The collector's alloc.c with every edit, line ends as LF.</summary>
+		private static string PatchedAlloc() =>
+			ServerCollectorPatch.Apply("alloc.c", File.ReadAllText(Path.Combine(Collector, "alloc.c"))).Replace("\r\n", "\n");
+
+		/// <summary>The body of the C function that starts with <paramref name="signature"/>.</summary>
+		private static string Body(string source, string signature)
+		{
+			int start = source.IndexOf(signature + "\n{", StringComparison.Ordinal);
+			Assert.Greater(start, 0, signature);
+			return source.Substring(start, source.IndexOf("\n}", start, StringComparison.Ordinal) - start);
+		}
+
+		/// <summary>
+		/// An attempt to finish and the last stop wait for the gap after a long stop; a mark done inside it is held as pending, and
+		/// both kinds of stop are put off by the same test, ahead of either. A collection under way is never pending, or the stop
+		/// after it would start marking from the wrong state.
+		/// </summary>
+		[Test]
+		public void TheStopsThatEndACollection_WaitForTheGap()
+		{
+			string body = Body(PatchedAlloc(), "GC_INNER void GC_collect_a_little_inner(int n)");
+			int clear = body.IndexOf("if (GC_collection_in_progress())\n      GC_finish_pending = FALSE;", StringComparison.Ordinal);
+			int gate = body.IndexOf("if (GC_stop_too_soon()) {\n                  GC_finish_pending = TRUE;\n                  break;", StringComparison.Ordinal);
+			int attempt = body.IndexOf("GC_stopped_mark(GC_timeout_stop_func)", StringComparison.Ordinal);
+			int last = body.IndexOf("GC_stopped_mark(GC_never_stop_func)", StringComparison.Ordinal);
+			Assert.Greater(clear, 0);
+			Assert.Greater(gate, clear);
+			Assert.Greater(attempt, gate);
+			Assert.Greater(last, gate);
+			StringAssert.Contains("if (GC_finish_pending || GC_mark_some((ptr_t)0)) {", body);
+		}
+
+		/// <summary>Held back, the start of a collection lets the heap grow instead: only the end is paced.</summary>
+		[Test]
+		public void TheStartOfACollection_IsNotHeldBack()
+		{
+			string body = Body(PatchedAlloc(), "GC_INNER void GC_collect_a_little_inner(int n)");
+			StringAssert.Contains("} else if (!GC_dont_gc) {\n        GC_maybe_gc();", body);
+		}
+
+		/// <summary>
+		/// Every stop that can end a collection is timed for the gap: an attempt given up, and the last stop with its finishing
+		/// work, which also ends any wait. Only a long one starts a gap.
+		/// </summary>
+		[Test]
+		public void EveryStopThatEndsACollection_StartsTheGapWhenLong()
+		{
+			string source = PatchedAlloc();
+			string mark = Body(source, "STATIC GC_bool GC_stopped_mark(GC_stop_func stop_func)");
+			int givenUp = mark.IndexOf("given\"\n                      \" up", StringComparison.Ordinal);
+			Assert.Greater(givenUp, 0);
+			Assert.Greater(mark.IndexOf("GC_last_stop_cost_ms = GC_last_stop_ms - stop_begun;", givenUp, StringComparison.Ordinal), givenUp);
+			StringAssert.Contains("GC_last_stop_cost_ms = GC_real_ms() - stop_begun;", mark);
+
+			string finish = Body(source, "STATIC void GC_finish_collection(void)");
+			StringAssert.Contains("GC_last_stop_cost_ms += GC_last_stop_ms - finish_begun;", finish);
+			StringAssert.Contains("GC_finish_pending = FALSE;", finish);
+
+			string tooSoon = Body(source, "static GC_bool GC_stop_too_soon(void)");
+			StringAssert.Contains("GC_last_stop_cost_ms >= GC_SLOW_STEP_MS", tooSoon);
+			StringAssert.Contains("GC_real_ms() - GC_last_stop_ms < GC_STOP_GAP_MS", tooSoon);
+		}
+
 		[Test]
 		public void AnotherSource_StopsTheBuild()
 		{
@@ -84,7 +148,7 @@ namespace FishMMO.UnitTests
 		[TestCase("")]
 		public void WhatAKilledBuildLeft_IsTakenOutOfTheArguments(string arguments)
 		{
-			string left = arguments + " --compiler-flags=\"-DPARALLEL_MARK -DMAX_PRIOR_ATTEMPTS=8 -ivfsoverlay/project/overlay.yaml\"";
+			string left = arguments + " --compiler-flags=\"-DPARALLEL_MARK -DMAX_PRIOR_ATTEMPTS=8 -DGC_STOP_GAP_MS=34 -ivfsoverlay/project/overlay.yaml\"";
 			Assert.AreEqual(arguments, ServerCollectorPatch.Without(left));
 			Assert.AreEqual(arguments, ServerCollectorPatch.Without(arguments));
 		}

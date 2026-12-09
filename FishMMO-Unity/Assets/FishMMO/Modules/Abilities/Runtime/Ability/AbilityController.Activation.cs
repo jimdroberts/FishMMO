@@ -619,15 +619,19 @@ namespace FishMMO.Shared
 					 * AIController, which disables itself off the server, so every client traced
 					 * from a default-initialised controller — origin at the world origin, direction
 					 * +Z — and NPC shots went nowhere near their targets. */
+					long partStart = CombatPartClock.Start();
 					TargetInfo targetInfo = cachedTargetController.UpdateTarget(replicatedAimOrigin,
 																			replicatedAimDirection,
 																			ability.Range);
+					CombatPartClock.Stop(CombatPartClock.Part.CasterTarget, partStart);
 
 					/* Told to observers BEFORE the spawn, not after it. The spawn runs the ability's spawn chain, and a hitscan or
 					 * area action in it publishes its hits as it resolves them (AbilityObject.PublishActionHit): sent ahead of the
 					 * activation on the same ordered channel, each reached observers before the copy it belonged to existed, and
 					 * was dropped. The activation needs nothing from the spawned object. */
+					partStart = CombatPartClock.Start();
 					BroadcastAbilityActivated(ability, targetInfo, activationData.GetPredictionTick(), isChannelTick);
+					CombatPartClock.Stop(CombatPartClock.Part.CasterBroadcast, partStart);
 
 					AbilityObject spawned = AbilityObject.Spawn(ability, Character, AbilitySpawner, targetInfo,
 						replicatedAimOrigin, replicatedAimDirection, currentSeed, activationData.GetPredictionTick(),
@@ -1935,6 +1939,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private void FinishAbility(Ability validatedAbility, AbilityActivationReplicateData activationData, ReplicateState state)
 		{
+			using CombatPartClock.Scope timing = CombatPartClock.Time(CombatPartClock.Part.CasterFinish);
 			// Spawn the final ability object (skipped during replay; seed still advanced).
 			ResolveTargetAndSpawn(validatedAbility, activationData, state);
 

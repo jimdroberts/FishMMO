@@ -1176,6 +1176,7 @@ namespace FishMMO.Shared
 		/// <inheritdoc/>
 		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
 		{
+			using CombatPartClock.Scope timing = CombatPartClock.Time(CombatPartClock.Part.CasterReplicate);
 			// A server's tick that only counts is stepped as arithmetic (AbilityController.StepSplit); off unless switched on.
 			if (StepSplit != AbilityStepSplit.Off && TrySplitStep(ref input, state))
 			{
@@ -1266,7 +1267,9 @@ namespace FishMMO.Shared
 			 * (AimConvergence), so it is the only origin from which the shot reaches that point. The
 			 * eye after the move, read here, put the shot on a parallel line one tick of movement away.
 			 * An NPC has no KCCPlayer and keeps the eye as it stands. */
+			long partStart = CombatPartClock.Start();
 			replicatedAimOrigin = ResolveTickAimOrigin(input.GetTick());
+			CombatPartClock.Stop(CombatPartClock.Part.CasterAim, partStart);
 			replicatedLaunch = new AimConvergence.AimLaunch(input.ConvergenceDistance, input.AimOriginRight, input.AimOriginUp);
 			replicatedAimDirection = input.AimDirection.sqrMagnitude > 1e-12f
 				? input.AimDirection
@@ -1275,7 +1278,9 @@ namespace FishMMO.Shared
 				// slightly different from the one the owner committed to. See the remarks on it.
 				: AimDirectionCompression.QuantizedFallbackDirection;
 
+			partStart = CombatPartClock.Start();
 			HandlePrediction(ref activationData, state);
+			CombatPartClock.Stop(CombatPartClock.Part.CasterPrediction, partStart);
 
 			bool hasActualData = activationData.ActivationFlags.IsFlagged(AbilityActivationFlags.IsActualData);
 
@@ -1314,7 +1319,9 @@ namespace FishMMO.Shared
 			blankTicksInCast = 0;
 			serverTickWasBlank = false;
 
+			partStart = CombatPartClock.Start();
 			ApplyHitClaim(ref input);
+			CombatPartClock.Stop(CombatPartClock.Part.CasterHitClaim, partStart);
 
 			// Off the server a tick without input is an observer's (state forwarding): held state carries over.
 			if (!hasActualData)
@@ -1369,7 +1376,9 @@ namespace FishMMO.Shared
 				}
 				else
 				{
+					partStart = CombatPartClock.Start();
 					started = TryStartAbility(activationData, state);
+					CombatPartClock.Stop(CombatPartClock.Part.CasterStart, partStart);
 				}
 
 				// Server tracks denial so OnCreateReconcile can set the Denied flag.
@@ -1404,7 +1413,9 @@ namespace FishMMO.Shared
 				}
 				else
 				{
+					partStart = CombatPartClock.Start();
 					ProcessActiveAbility(activationData, state, deltaTime);
+					CombatPartClock.Stop(CombatPartClock.Part.CasterActive, partStart);
 				}
 			}
 		}

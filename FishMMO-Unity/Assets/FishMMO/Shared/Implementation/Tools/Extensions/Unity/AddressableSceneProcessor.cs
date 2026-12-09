@@ -138,7 +138,7 @@ namespace FishMMO.Shared
 			}
 
 			//Log.Warning($"AddressableSceneProcessor Unloading Scene: {scene.name}|{scene.handle}");
-			List<UnityEngine.TerrainData> ownTerrain = SceneTerrainCopies.OwnedBy(scene);
+			List<UnityEngine.Object> ownTerrain = SceneTerrainCopies.OwnedBy(scene);
 			AsyncOperationHandle<SceneInstance> unloadHandle = Addressables.UnloadSceneAsync(loadHandle, false);
 			currentAsyncOperation = unloadHandle;
 

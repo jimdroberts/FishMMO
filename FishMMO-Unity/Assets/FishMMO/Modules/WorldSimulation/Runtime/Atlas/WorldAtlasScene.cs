@@ -131,6 +131,16 @@ namespace FishMMO.Shared.Atlas
 
 		private static readonly Dictionary<string, WorldAtlasScene> byName = new Dictionary<string, WorldAtlasScene>(StringComparer.Ordinal);
 
+		/// <summary>
+		/// True to let each scene keep what its atlas lookup answered (<see cref="WorldSceneAtlas.AtlasEntry"/>), until an entry
+		/// is loaded or unloaded (<see cref="RegistryVersion"/>). For a running server: every weather sample read the scene's
+		/// entry by name a dozen times over. Off, every read looks it up by name.
+		/// </summary>
+		public static bool KeepEntries;
+
+		/// <summary>Moves on whenever what <see cref="Find"/> can answer changes: an entry loaded or unloaded, the editor's lookup rebuilt.</summary>
+		internal static int RegistryVersion { get; private set; }
+
 		public override void OnLoad(string typeName, string resourceName, int resourceID)
 		{
 			base.OnLoad(typeName, resourceName, resourceID);
@@ -138,6 +148,7 @@ namespace FishMMO.Shared.Atlas
 			{
 				byName[SceneName] = this;
 			}
+			RegistryVersion++;
 		}
 
 		public override void OnUnload(string typeName, string resourceName, int resourceID)
@@ -147,6 +158,7 @@ namespace FishMMO.Shared.Atlas
 			{
 				byName.Remove(SceneName);
 			}
+			RegistryVersion++;
 		}
 
 		/// <summary>
@@ -184,7 +196,11 @@ namespace FishMMO.Shared.Atlas
 				UnityEditor.EditorApplication.projectChanged += Invalidate;
 			}
 
-			public static void Invalidate() => map = null;
+			public static void Invalidate()
+			{
+				map = null;
+				RegistryVersion++;
+			}
 
 			public static WorldAtlasScene Find(string sceneName)
 			{

@@ -116,6 +116,14 @@ namespace FishMMO.Shared
 		/// <summary>The box the block now being written had the time before: some of its records are still in the ring.</summary>
 		private Vector3 replacedMin;
 		private Vector3 replacedMax;
+		/// <summary>
+		/// The whole box <see cref="TryGetRecordedBox"/> answers, while <see cref="recordedBoxKnown"/>: grown with each record
+		/// inside a block, worked out again from the blocks only when a block starts over (once in <see cref="BoxBlock"/> records).
+		/// Minimum and maximum pick one of their inputs, so the order they are taken in changes nothing.
+		/// </summary>
+		private Vector3 recordedBoxMin;
+		private Vector3 recordedBoxMax;
+		private bool recordedBoxKnown;
 
 		/// <summary>Empties the ring.</summary>
 		private void EmptyRing()
@@ -135,6 +143,7 @@ namespace FishMMO.Shared
 			}
 			replacedMin = Vector3.positiveInfinity;
 			replacedMax = Vector3.negativeInfinity;
+			recordedBoxKnown = false;
 		}
 
 		/// <summary>Position and rotation to restore to after a rewind.</summary>
@@ -550,11 +559,18 @@ namespace FishMMO.Shared
 				replacedMin = blockMin[block];
 				replacedMax = blockMax[block];
 				blockMin[block] = blockMax[block] = position;
+				// A block's old records left the box: worked out again when next asked.
+				recordedBoxKnown = false;
 			}
 			else
 			{
 				blockMin[block] = Vector3.Min(blockMin[block], position);
 				blockMax[block] = Vector3.Max(blockMax[block], position);
+				if (recordedBoxKnown)
+				{
+					recordedBoxMin = Vector3.Min(recordedBoxMin, position);
+					recordedBoxMax = Vector3.Max(recordedBoxMax, position);
+				}
 			}
 			writeIndex = (writeIndex + 1) % buffer.Length;
 			if (count < buffer.Length)
@@ -750,7 +766,8 @@ namespace FishMMO.Shared
 		/// <summary>A box round every position held, and at most the last few let go. False when none is held.</summary>
 		/// <remarks>
 		/// Every pose this history resolves lies in it: one of the positions held, or a point between two of them. Put together
-		/// from the boxes of blocks of the ring, kept as the positions are written, rather than from every position again.
+		/// from the boxes of blocks of the ring, kept as the positions are written, rather than from every position again; and
+		/// kept whole between the starts of blocks, so most asks read two vectors.
 		/// </remarks>
 		internal bool TryGetRecordedBox(out Vector3 min, out Vector3 max)
 		{
@@ -759,13 +776,21 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			min = replacedMin;
-			max = replacedMax;
-			for (int i = 0; i < blockMin.Length; i++)
+			if (!recordedBoxKnown)
 			{
-				min = Vector3.Min(min, blockMin[i]);
-				max = Vector3.Max(max, blockMax[i]);
+				min = replacedMin;
+				max = replacedMax;
+				for (int i = 0; i < blockMin.Length; i++)
+				{
+					min = Vector3.Min(min, blockMin[i]);
+					max = Vector3.Max(max, blockMax[i]);
+				}
+				recordedBoxMin = min;
+				recordedBoxMax = max;
+				recordedBoxKnown = true;
 			}
+			min = recordedBoxMin;
+			max = recordedBoxMax;
 			return true;
 		}
 

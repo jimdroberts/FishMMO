@@ -127,7 +127,9 @@ namespace FishMMO.Shared
 			queryExclude = exclude?.Transform;
 			queryCenter = center;
 			queryReach = rewindRadius + LagCompensationRegistry.RewindReach;
+			long partStart = CombatPartClock.Start();
 			PlaceCaster(liveScene, radius, rayDirection, rayLength);
+			CombatPartClock.Stop(CombatPartClock.Part.PlaceCaster, partStart);
 			if (grid == null)
 			{
 				// Nothing recorded: the rewind would have moved nobody.
@@ -135,15 +137,17 @@ namespace FishMMO.Shared
 				placements += placed.Count;
 				return true;
 			}
+			// The search, moves included (PlaceMove is those alone); a ray's apart.
+			long searchStart = CombatPartClock.Start();
 			grid.EnsureReaches();
 			bool alongRay = rayLength > 0f;
 			for (int i = 0; i < grid.Count; i++)
 			{
 				if (alongRay)
 				{
-					if (!grid.ReachTouchesRay(i, center, rayDirection, rayLength, Margin))
+					if ((i = grid.NextTouchedByRay(i, center, rayDirection, rayLength, Margin)) >= grid.Count)
 					{
-						continue;
+						break;
 					}
 				}
 				else if ((i = grid.NextTouched(i, center, radius + Margin)) >= grid.Count)
@@ -151,7 +155,10 @@ namespace FishMMO.Shared
 					break;
 				}
 				CharacterPositionHistory history = grid.HistoryAt(i);
-				if (!Rewinds(history, grid.PositionAt(i), out CharacterPositionHistory.Snapshot snapshot))
+				long candidateStart = CombatPartClock.Start();
+				bool rewinds = Rewinds(history, grid.PositionAt(i), out CharacterPositionHistory.Snapshot snapshot);
+				CombatPartClock.Stop(CombatPartClock.Part.PlaceCandidate, candidateStart);
+				if (!rewinds)
 				{
 					continue;
 				}
@@ -169,9 +176,12 @@ namespace FishMMO.Shared
 					// Not there for a query, then or now.
 					continue;
 				}
+				long moveStart = CombatPartClock.Start();
 				Place(placed.Count, capsule, snapshot.Position, snapshot.Rotation);
+				CombatPartClock.Stop(CombatPartClock.Part.PlaceMove, moveStart);
 				placed.Add(history);
 			}
+			CombatPartClock.Stop(alongRay ? CombatPartClock.Part.PlaceRaySearch : CombatPartClock.Part.PlaceSearch, searchStart);
 			queries++;
 			placements += placed.Count;
 			return true;

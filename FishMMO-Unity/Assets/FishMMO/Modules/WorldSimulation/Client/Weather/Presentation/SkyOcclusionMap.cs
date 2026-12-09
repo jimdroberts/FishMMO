@@ -33,6 +33,48 @@ namespace FishMMO.Client
 		public static readonly int RangeId = Shader.PropertyToID("_FishOcclusionRange");
 		public static readonly int WaterId = Shader.PropertyToID("_FishOcclusionWater");
 
+		private static Texture2D blank;
+
+		/// <summary>
+		/// A one-texel map of the real one's format and filter (RGBA32, linear, point), bound whenever no map is: nothing
+		/// reads it (<c>_FishOcclusionRange.z</c> is 0 then); it is bound for the pipelines' sake.
+		/// </summary>
+		/// <remarks>
+		/// Unity's WebGPU backend lays a pipeline out from what is bound when it draws, the sampler's kind included: the real
+		/// map's point filter makes its sampler a non-filtering one, while Unity's default for an unbound slot filters. Every
+		/// shader that takes the weather (the vegetation and rock indirect twins among them, half a megabyte of WGSL each) was
+		/// built again when the first map arrived, at about a quarter of a second a pipeline in the browser's GPU process.
+		/// </remarks>
+		internal static Texture2D Blank
+		{
+			get
+			{
+				if (blank == null)
+				{
+					blank = new Texture2D(1, 1, TextureFormat.RGBA32, false, true)
+					{
+						name = "Sky Occlusion (none)",
+						filterMode = FilterMode.Point,
+						wrapMode = TextureWrapMode.Clamp,
+						hideFlags = HideFlags.DontSave,
+					};
+					blank.SetPixel(0, 0, new Color32(0, 0, 0, 255));
+					blank.Apply(false, true);
+				}
+				return blank;
+			}
+		}
+
+		/// <summary>The slot laid out as the real map will be from the first draw on (<see cref="Blank"/>).</summary>
+		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+		private static void BindBlank()
+		{
+			if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+			{
+				Shader.SetGlobalTexture(TextureId, Blank);
+			}
+		}
+
 		private const float CastAbove = 250f;
 		private const float CastDistance = 800f;
 
@@ -281,6 +323,7 @@ namespace FishMMO.Client
 		{
 			if (texture == null)
 			{
+				Shader.SetGlobalTexture(TextureId, Blank);
 				Shader.SetGlobalVector(RangeId, Vector4.zero);
 				return;
 			}
@@ -345,6 +388,9 @@ namespace FishMMO.Client
 					Object.DestroyImmediate(texture);
 				}
 				texture = null;
+				// Not left pointing at a destroyed map (Blank), and not read: no map is valid now.
+				Shader.SetGlobalTexture(TextureId, Blank);
+				Shader.SetGlobalVector(RangeId, Vector4.zero);
 			}
 			valid = false;
 		}

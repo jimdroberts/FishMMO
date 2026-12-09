@@ -312,7 +312,10 @@ namespace FishMMO.Shared
 			// Everything the shape can touch from one end of the step to the other, however it is turned.
 			float touch = distance * 0.5f + ShapeReach(shape, shapeTransform) + CenterOffset(shape, shapeTransform).magnitude;
 			RewoundWorld past = RewoundBodies.Of(scene);
-			if (!past.TryPlace(scene, target, caster, rewindCenter, touch, rewindRadius))
+			long placeStart = CombatPartClock.Start();
+			bool placed = past.TryPlace(scene, target, caster, rewindCenter, touch, rewindRadius);
+			CombatPartClock.Stop(CombatPartClock.Part.ObjectPlace, placeStart);
+			if (!placed)
 			{
 				return false;
 			}
@@ -323,24 +326,30 @@ namespace FishMMO.Shared
 			Vector3 direction = distance >= MinimumSweepDistance ? delta / distance : Vector3.zero;
 			try
 			{
+				long partStart = CombatPartClock.Start();
 				work.Source = Source.LiveOfRewound;
 				GatherOverlap(work, physicsScene, shape, shapeTransform, from, direction, mask);
 				if (distance >= MinimumSweepDistance)
 				{
 					GatherCast(work, physicsScene, shape, shapeTransform, from, direction, distance, mask);
 				}
+				CombatPartClock.Stop(CombatPartClock.Part.ObjectLiveQueries, partStart);
 				if (past.Count > 0)
 				{
+					partStart = CombatPartClock.Start();
 					work.Source = Source.StandIns;
 					GatherOverlap(work, past.Physics, shape, shapeTransform, from, direction, mask);
 					if (distance >= MinimumSweepDistance)
 					{
 						GatherCast(work, past.Physics, shape, shapeTransform, from, direction, distance, mask);
 					}
+					CombatPartClock.Stop(CombatPartClock.Part.ObjectStandInQueries, partStart);
 				}
 				// The characters hit are still posed in the past, as the order and the bones read them.
+				partStart = CombatPartClock.Start();
 				Order(work, results);
 				count = RefineByHitboxes(results, shape, shapeTransform, from, to, shapeRadius, target);
+				CombatPartClock.Stop(CombatPartClock.Part.ObjectOrder, partStart);
 				return true;
 			}
 			finally
@@ -349,7 +358,9 @@ namespace FishMMO.Shared
 				work.Past = null;
 				work.Gathered.Clear();
 				work.Ranks.Clear();
+				long unposeStart = CombatPartClock.Start();
 				past.Unpose();
+				CombatPartClock.Stop(CombatPartClock.Part.ObjectUnpose, unposeStart);
 			}
 		}
 
@@ -486,6 +497,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private static Collider Resolve(Scratch work, Collider hit, Transform shapeTransform)
 		{
+			using CombatPartClock.Scope timing = CombatPartClock.Time(CombatPartClock.Part.QueryResolve);
 			switch (work.Source)
 			{
 				case Source.LiveOfRewound:
@@ -660,6 +672,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private static Vector3 ToBodyLocal(Collider hit, Vector3 worldPoint)
 		{
+			using CombatPartClock.Scope timing = CombatPartClock.Time(CombatPartClock.Part.QueryBodyLocal);
 			GameObject root = TargetOrdering.ResolveHitRoot(hit, out FishMMO.Shared.Core.ICharacter _);
 			return root != null ? root.transform.InverseTransformPoint(worldPoint) : Vector3.zero;
 		}

@@ -557,6 +557,80 @@ namespace FishMMO.Shared
 			}
 		}
 
+		private static bool warmedUp;
+
+		/// <summary>
+		/// Runs the path the first chunk of a process takes, once, on a throwaway triangle: the merge job, the mesh it fills, the
+		/// cooking job and a mesh collider taking the result. A server calls it at start, so the first player to arrive does not
+		/// pay for the runtime setting up those types and methods (about 30 ms on a scene server, in the frame they arrived).
+		/// </summary>
+		/// <remarks>
+		/// Leaves nothing behind and touches no world: the collider is on an object made inactive before it had one, so it
+		/// never enters a physics scene, and everything made here is destroyed before it returns. The pools it borrows from
+		/// get back what they lent.
+		/// </remarks>
+		public static void WarmUp()
+		{
+			if (warmedUp || !Application.isPlaying)
+			{
+				return;
+			}
+			warmedUp = true;
+			RunWarmUp();
+		}
+
+		/// <summary>The body of <see cref="WarmUp"/>, every time it is called (the tests run it outside play).</summary>
+		internal static void RunWarmUp()
+		{
+			var triangle = new Mesh { name = "Prop Collision Warm-up Source", hideFlags = HideFlags.HideAndDontSave };
+			triangle.vertices = new[] { Vector3.zero, Vector3.forward, Vector3.right };
+			triangle.triangles = new[] { 0, 1, 2 };
+			Mesh cooked = null;
+			GameObject holder = null;
+			Mesh.MeshDataArray sources = Mesh.AcquireReadOnlyMeshData(new List<Mesh> { triangle });
+			NativeArray<int> pieceMesh = meshIndexPool.Take(1);
+			NativeArray<Matrix4x4> pieceMatrix = matrixPool.Take(1);
+			try
+			{
+				pieceMesh[0] = 0;
+				pieceMatrix[0] = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, Vector3.one);
+				Mesh.MeshDataArray output = Mesh.AllocateWritableMeshData(1);
+				new MergeJob
+				{
+					Sources = sources,
+					PieceMesh = pieceMesh,
+					PieceMatrix = pieceMatrix,
+					Count = 1,
+					Output = output,
+				}.Schedule().Complete();
+				cooked = new Mesh { name = "Prop Collision Warm-up", hideFlags = HideFlags.HideAndDontSave };
+				Mesh.ApplyAndDisposeWritableMeshData(output, cooked, MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers);
+				cooked.RecalculateBounds();
+				new BakeJob { MeshId = cooked.GetEntityId() }.Schedule().Complete();
+				holder = new GameObject("Prop Collision Warm-up") { hideFlags = HideFlags.HideAndDontSave };
+				holder.SetActive(false);
+				MeshCollider collider = holder.AddComponent<MeshCollider>();
+				collider.convex = false;
+				collider.sharedMesh = cooked;
+				collider.sharedMesh = null;
+			}
+			finally
+			{
+				sources.Dispose();
+				meshIndexPool.Return(pieceMesh);
+				matrixPool.Return(pieceMatrix);
+				if (holder != null)
+				{
+					Object.DestroyImmediate(holder);
+				}
+				if (cooked != null)
+				{
+					Object.DestroyImmediate(cooked);
+				}
+				Object.DestroyImmediate(triangle);
+			}
+		}
+
 		/// <summary>Keeps prop collision within <paramref name="radius"/> of <paramref name="transform"/>; the chunks right round it are built now.</summary>
 		public static void AddFocus(Transform transform, float radius)
 		{

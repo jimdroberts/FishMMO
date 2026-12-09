@@ -326,6 +326,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			ApplyObserverStreamingConfiguration();
 			ApplyPlacementConfiguration();
 			ApplyNetworkScheduleConfiguration();
+			// The first chunk of prop collision sets up its types and methods here, not in the frame the first player arrives.
+			PropColliderStreamer.WarmUp();
 
 			if (!Server.DataContainerRegistry.TryGet<ISceneServerSystemMainThreadQueueData>(out _))
 			{

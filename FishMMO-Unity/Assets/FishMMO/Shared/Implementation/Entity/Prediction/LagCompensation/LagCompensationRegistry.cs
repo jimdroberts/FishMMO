@@ -262,6 +262,7 @@ namespace FishMMO.Shared
 				{
 					return;
 				}
+				using CombatPartClock.Scope timing = CombatPartClock.Time(CombatPartClock.Part.PlaceReaches);
 				if (reachMin.Length < positions.Length)
 				{
 					reachMin = new Vector3[positions.Length];
@@ -314,6 +315,46 @@ namespace FishMMO.Shared
 					}
 				}
 				return true;
+			}
+
+			/// <summary>
+			/// Slack on the box round a ray in <see cref="NextTouchedByRay"/>, metres: far more than the rounding of
+			/// <see cref="ReachTouchesRay"/> at any world coordinate, so the box never passes a body that test says yes to.
+			/// </summary>
+			internal const float RayBoxSlack = 0.05f;
+
+			/// <summary>
+			/// The first body from <paramref name="index"/> on that <see cref="ReachTouchesRay"/> says yes to; <see cref="Count"/>
+			/// when none is left. A body whose reach box misses the box round the ray (with <see cref="RayBoxSlack"/>) cannot
+			/// touch the ray, and is passed without the full test.
+			/// </summary>
+			public int NextTouchedByRay(int index, Vector3 origin, Vector3 direction, float distance, float margin)
+			{
+				Vector3 end = origin + direction * distance;
+				float minX = Mathf.Min(origin.x, end.x) - RayBoxSlack, maxX = Mathf.Max(origin.x, end.x) + RayBoxSlack;
+				float minY = Mathf.Min(origin.y, end.y) - RayBoxSlack, maxY = Mathf.Max(origin.y, end.y) + RayBoxSlack;
+				float minZ = Mathf.Min(origin.z, end.z) - RayBoxSlack, maxZ = Mathf.Max(origin.z, end.z) + RayBoxSlack;
+				Vector3[] low = reachMin, high = reachMax;
+				float[] bodies = bodyReach;
+				int count = Count;
+				for (; index < count; index++)
+				{
+					float reach = bodies[index] + margin;
+					if (!(reach > 0f))
+					{
+						continue;
+					}
+					Vector3 a = low[index], b = high[index];
+					if (a.x - reach > maxX || b.x + reach < minX || a.z - reach > maxZ || b.z + reach < minZ || a.y - reach > maxY || b.y + reach < minY)
+					{
+						continue;
+					}
+					if (ReachTouchesRay(index, origin, direction, distance, margin))
+					{
+						break;
+					}
+				}
+				return index;
 			}
 
 			/// <summary>Whether the body at <paramref name="index"/> can have been within <paramref name="radius"/> of <paramref name="center"/> at any recorded moment.</summary>

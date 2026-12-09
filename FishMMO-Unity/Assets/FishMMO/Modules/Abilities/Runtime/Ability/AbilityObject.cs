@@ -1814,10 +1814,12 @@ namespace FishMMO.Shared
 				// same instance — no new allocation on this hot path.
 				cachedTickEventData.RNG = RNG;
 
+				long eventsStart = CombatPartClock.Start();
 				for (int i = 0; i < tickEvents.Length; ++i)
 				{
 					tickEvents[i].Execute(cachedTickEventData);
 				}
+				CombatPartClock.Stop(CombatPartClock.Part.ObjectEvents, eventsStart);
 			}
 			else
 			{
@@ -1832,7 +1834,9 @@ namespace FishMMO.Shared
 			// until destroyed by other means (e.g., HitCount exhaustion).
 			if (totalLifeTime > 0.0f && RemainingLifeTime <= 0.0f)
 			{
+				long expiryStart = CombatPartClock.Start();
 				DestroyAbilityObjectInternal();
+				CombatPartClock.Stop(CombatPartClock.Part.ObjectExpiry, expiryStart);
 				return;
 			}
 
@@ -2007,6 +2011,7 @@ namespace FishMMO.Shared
 				if (!AbilityObjectSweep.TrySweepRewound(scene, physicsScene, sweepShape, shapeTransform, from, to, mask, rewindTarget, Caster,
 					sweepCenter, sweepRadius, shapeRadius, sweepHits, out count))
 				{
+					using CombatPartClock.Scope fallbackTiming = CombatPartClock.Time(CombatPartClock.Part.ObjectRewindFallback);
 					using (LagCompensationRegistry.Rewind(scene, rewindTarget, Caster, sweepCenter, sweepRadius))
 					{
 						count = AbilityObjectSweep.Sweep(physicsScene, sweepShape, shapeTransform, from, to, mask, sweepHits);
@@ -2034,6 +2039,7 @@ namespace FishMMO.Shared
 				NotePretestWrong(from, to);
 			}
 
+			long hitsStart = count > 0 ? CombatPartClock.Start() : 0L;
 			for (int i = 0; i < count; ++i)
 			{
 				Vector3 hitPoint = sweepHits[i].Point;
@@ -2047,6 +2053,7 @@ namespace FishMMO.Shared
 					break;
 				}
 			}
+			CombatPartClock.Stop(CombatPartClock.Part.ObjectHits, hitsStart);
 
 			sweepHits.Clear();
 		}
@@ -3834,6 +3841,8 @@ namespace FishMMO.Shared
 			Vector3 aimOrigin, Vector3 aimDirection, int seed, PredictionTick spawnTick, AbilitySpawnPose? pose = null,
 			AimConvergence.AimLaunch launch = default)
 		{
+			// A spawn inside a spawn (a fork's children) counts in both.
+			using CombatPartClock.Scope timing = CombatPartClock.Time(CombatPartClock.Part.ObjectSpawn);
 			AbilityTemplate template = ability.Template;
 			if (template == null)
 			{

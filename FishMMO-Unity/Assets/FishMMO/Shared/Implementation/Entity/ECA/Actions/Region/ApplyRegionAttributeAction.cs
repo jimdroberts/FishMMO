@@ -13,7 +13,8 @@ namespace FishMMO.Shared
 	/// <para>
 	/// <b>Two different operations, chosen by the attribute.</b> A RESOURCE gets a one-shot change to
 	/// its current value — a drain or a regeneration, safe on <c>OnRegionStay</c> and with nothing to
-	/// reverse. A non-resource ATTRIBUTE gets a region-owned modifier that lasts while the character
+	/// reverse. HEALTH is the exception: it is damaged or healed (<see cref="ICharacterDamageController"/>), so a drain
+	/// can kill. A non-resource ATTRIBUTE gets a region-owned modifier that lasts while the character
 	/// is inside and is released when it leaves.
 	/// </para>
 	/// <para>
@@ -78,6 +79,35 @@ namespace FishMMO.Shared
 		[Tooltip("Only needed when one region has two of these actions modifying the same attribute. Give them different values so their bonuses sum instead of overwriting each other.")]
 		public int EntryIndex = 0;
 
+		/// <summary>
+		/// When <paramref name="resource"/> is the character's <paramref name="health"/>: damages it by a negative
+		/// <paramref name="value"/> or heals it by a positive one (true damage, credited to nobody, periodic), and says so.
+		/// False for any other resource, a zero value, or a character with nothing to take the damage or the heal.
+		/// </summary>
+		internal static bool TryChangeHealth(CharacterResourceAttribute resource, CharacterResourceAttribute health,
+			IDamageable damageable, IHealable healable, int value)
+		{
+			if (value == 0 || resource == null || !ReferenceEquals(resource, health))
+			{
+				return false;
+			}
+			if (value < 0)
+			{
+				if (damageable == null)
+				{
+					return false;
+				}
+				damageable.Damage(null, -value, null, ignoreAchievements: false, periodic: true);
+				return true;
+			}
+			if (healable == null)
+			{
+				return false;
+			}
+			healable.Heal(null, value, ignoreAchievements: false, periodic: true);
+			return true;
+		}
+
 		/// <inheritdoc />
 		public override void Execute(ICharacter initiator, EventData eventData)
 		{
@@ -100,6 +130,16 @@ namespace FishMMO.Shared
 
 			if (attributeController.TryGetResourceAttribute(Attribute, out CharacterResourceAttribute r))
 			{
+				/* HEALTH is not just a resource: moved directly, a drain left the character standing at zero, never killed, and a
+				 * regeneration showed no heal. It goes through the damage and heal path instead, as ApplyRegionDamageAction does:
+				 * death at zero, the combat report, the numbers. True damage (no type), credited to nobody, periodic. */
+				attributeController.TryGetHealthAttribute(out CharacterResourceAttribute health);
+				initiator.TryGet(out ICharacterDamageController damageController);
+				if (TryChangeHealth(r, health, damageController, damageController, Value))
+				{
+					return;
+				}
+
 				/* A resource delta is one-shot and has nothing to reverse: it moves CurrentValue,
 				 * which is depletable state the server reconciles and broadcasts outright. Safe on
 				 * an OnRegionStay trigger, where it is a drain or a regeneration. */
