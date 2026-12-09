@@ -32,7 +32,7 @@ namespace FishMMO.UnitTests
 	public class UnequipSlotAgreementTests
 	{
 		private const string BroadcastPath =
-			"Assets/FishMMO/Shared/Implementation/Network/Character/Inventory/EquipmentBroadcasts.cs";
+			"Assets/FishMMO/Modules/Items/Runtime/EquipmentBroadcasts.cs";
 
 		private const string ControllerPath =
 			"Assets/FishMMO/Modules/Items/Runtime/EquipmentController.cs";

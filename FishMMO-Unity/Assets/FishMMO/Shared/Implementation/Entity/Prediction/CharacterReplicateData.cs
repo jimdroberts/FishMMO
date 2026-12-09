@@ -223,7 +223,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// An equip or unequip the owner asked for on this tick, packed by
-		/// <see cref="EquipmentReplicateInput"/>: the kind of request, the container it names and
+		/// <c>EquipmentReplicateInput</c>: the kind of request, the container it names and
 		/// the equipment socket. Zero on every tick that carries no request, which is almost all
 		/// of them.
 		/// </summary>

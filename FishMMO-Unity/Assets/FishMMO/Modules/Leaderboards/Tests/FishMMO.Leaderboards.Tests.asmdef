@@ -15,7 +15,8 @@
         "FishMMO.Leaderboards",
         "FishMMO.Leaderboards.Server",
         "FishMMO.Leaderboards.Client",
-        "FishMMO.Achievements"
+        "FishMMO.Achievements",
+        "FishMMO.Matchmaking"
     ],
     "includePlatforms": [
         "Editor"

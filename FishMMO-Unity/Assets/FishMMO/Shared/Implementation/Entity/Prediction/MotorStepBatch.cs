@@ -145,6 +145,13 @@ namespace FishMMO.Shared
 		private static IDeferredMotorStep[] parallel = new IDeferredMotorStep[256];
 		public static double Milliseconds;
 
+		/// <summary>
+		/// Where a parallel pass's time went on the main thread, in Stopwatch ticks: preparing the motors (and stepping those
+		/// that cannot leave it before the workers start), <see cref="WhileStepping"/>, waiting for the workers, and stepping
+		/// the motors kept on the main thread after them. Only the waiting is time the main thread could give other work.
+		/// </summary>
+		public static long PrepareTicks, WhileSteppingTicks, WaitTicks, AfterTicks;
+
 		/// <summary>True on a worker thread while it steps a motor: shared lists are read, never trimmed.</summary>
 		[ThreadStatic]
 		public static bool OffMain;
@@ -229,6 +236,7 @@ namespace FishMMO.Shared
 			{
 				Array.Resize(ref parallel, steps.Length);
 			}
+			long passStart = System.Diagnostics.Stopwatch.GetTimestamp();
 			int jobs = 0, started = 0, main = 0;
 			int every = StartEvery;
 			for (int i = 0; i < count; ++i)
@@ -271,6 +279,8 @@ namespace FishMMO.Shared
 					MainSteps++;
 				}
 			}
+			long mark = System.Diagnostics.Stopwatch.GetTimestamp();
+			PrepareTicks += mark - passStart;
 			if (jobs > 0)
 			{
 				if (jobs > started)
@@ -290,6 +300,9 @@ namespace FishMMO.Shared
 						Interlocked.Increment(ref WhileSteppingFaults);
 						UnityEngine.Debug.LogException(ex);
 					}
+					long ran = System.Diagnostics.Stopwatch.GetTimestamp();
+					WhileSteppingTicks += ran - mark;
+					mark = ran;
 				}
 				for (int i = 0; i < handleCount; ++i)
 				{
@@ -298,12 +311,16 @@ namespace FishMMO.Shared
 				}
 				handleCount = 0;
 				ParallelSteps += jobs;
+				long waited = System.Diagnostics.Stopwatch.GetTimestamp();
+				WaitTicks += waited - mark;
+				mark = waited;
 			}
 			for (int i = 0; i < main; ++i)
 			{
 				StepOne(mainThread[i]);
 				MainSteps++;
 			}
+			AfterTicks += System.Diagnostics.Stopwatch.GetTimestamp() - mark;
 			Array.Clear(mainThread, 0, main);
 			Array.Clear(parallel, 0, jobs);
 		}

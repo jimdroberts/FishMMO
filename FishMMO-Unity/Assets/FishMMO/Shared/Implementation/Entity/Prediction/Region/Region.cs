@@ -668,6 +668,24 @@ namespace FishMMO.Shared
 		/// <summary>True while <see cref="fireEvent"/> is out; a nested fire on this region gets new instances.</summary>
 		private bool fireEventInUse;
 
+		/// <summary>Which of this region's lists <paramref name="triggers"/> is.</summary>
+		internal RegionPhase PhaseOf(List<Trigger> triggers)
+		{
+			if (triggers == null)
+			{
+				return RegionPhase.Unknown;
+			}
+			if (ReferenceEquals(triggers, OnRegionEnter))
+			{
+				return RegionPhase.Enter;
+			}
+			if (ReferenceEquals(triggers, OnRegionExit))
+			{
+				return RegionPhase.Exit;
+			}
+			return ReferenceEquals(triggers, OnRegionStay) ? RegionPhase.Stay : RegionPhase.Unknown;
+		}
+
 		private void Fire(List<Trigger> triggers, IPlayerCharacter character)
 		{
 			if (triggers == null || triggers.Count == 0 || IsDestroyed(character))
@@ -678,15 +696,16 @@ namespace FishMMO.Shared
 			 * be checked in this walk ask physics again (NetworkColliderPostPhysicsList.BatchServerQueries). */
 			FishNet.Component.Prediction.NetworkColliderPostPhysicsList.NoteWorldChanged();
 			bool reused = !fireEventInUse;
+			RegionPhase phase = PhaseOf(triggers);
 			RegionEventData eventData;
 			if (reused)
 			{
-				eventData = fireEvent ??= new RegionEventData(character, this, false);
-				eventData.Reuse(character, this, false);
+				eventData = fireEvent ??= new RegionEventData(character, this, false, phase);
+				eventData.Reuse(character, this, false, phase);
 			}
 			else
 			{
-				eventData = new RegionEventData(character, this, false);
+				eventData = new RegionEventData(character, this, false, phase);
 			}
 			// Attach the local tick for callers that need timing context. On the server this is the
 			// authoritative tick; on a client it is the client's own local (predicted) tick. Either way

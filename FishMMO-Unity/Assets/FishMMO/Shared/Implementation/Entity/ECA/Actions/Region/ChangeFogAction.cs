@@ -8,6 +8,11 @@ namespace FishMMO.Shared
 	/// ECA action that changes fog settings when a character enters/exits a region.
 	/// Client-only: suppressed on server and during prediction reconciliation.
 	/// </summary>
+	/// <remarks>
+	/// What is shown goes through the local player's <see cref="RegionFogStack"/>: leaving one of two overlapping fog
+	/// regions shows the other's fog rather than clearing it, and a region that goes away while the player is in it is
+	/// taken out of the stack.
+	/// </remarks>
 	[Serializable]
 	public class ChangeFogAction : BaseAction
 	{
@@ -21,6 +26,26 @@ namespace FishMMO.Shared
 		/// </summary>
 		[Tooltip("The fog settings to apply when this action executes.")]
 		public FogSettings FogSettings;
+
+		/// <summary>The local player's fog regions (only the owner's actions get this far).</summary>
+		internal static readonly RegionFogStack Stack = new RegionFogStack();
+
+		static ChangeFogAction()
+		{
+#if !UNITY_SERVER
+			Region.Gone += OnRegionGone;
+#endif
+		}
+
+		/// <summary>A region went away: if its fog was the one shown, show the one below it, or no region fog.</summary>
+		internal static void OnRegionGone(Region region)
+		{
+			FogSettings shown = Stack.Forget(region);
+			if (shown != null)
+			{
+				OnChangeFog?.Invoke(shown);
+			}
+		}
 
 		/// <inheritdoc />
 		public override void Execute(ICharacter initiator, EventData eventData)
@@ -37,14 +62,19 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			if (eventData != null &&
-				eventData.TryGet(out RegionEventData regionData) &&
-				regionData.IsReconciling)
+			RegionEventData regionData = null;
+			if (eventData != null && eventData.TryGet(out regionData) && regionData.IsReconciling)
 			{
 				return;
 			}
 
-			OnChangeFog?.Invoke(FogSettings);
+			FogSettings shown = regionData != null
+				? Stack.Apply(initiator, regionData.Region, regionData.Phase, FogSettings)
+				: FogSettings;
+			if (shown != null)
+			{
+				OnChangeFog?.Invoke(shown);
+			}
 #endif
 		}
 	}

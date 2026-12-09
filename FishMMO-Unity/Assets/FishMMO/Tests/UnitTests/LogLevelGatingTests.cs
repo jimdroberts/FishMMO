@@ -418,7 +418,7 @@ namespace FishMMO.UnitTests
 	public class CanUseItemConditionScopeTests
 	{
 		private const string ConditionPath =
-			"Assets/FishMMO/Shared/Implementation/Entity/ECA/Conditions/Character/Inventory/CanUseItemCondition.cs";
+			"Assets/FishMMO/Modules/Items/Runtime/ECA/Inventory/CanUseItemCondition.cs";
 
 		private const string PresenceReturn = "return inventoryController.ContainsItem(RequiredItem);";
 		private const string LimitationPhrase = "checks inventory presence and nothing else";

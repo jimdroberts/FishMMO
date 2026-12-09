@@ -9,6 +9,7 @@ namespace FishMMO.Shared
 	/// Server-only execution.
 	/// </summary>
 	[Serializable]
+	[UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "FishMMO.Shared", sourceAssembly: "FishMMO.Shared")]
 	public class GiveItemAction : BaseAction
 	{
 		/// <summary>

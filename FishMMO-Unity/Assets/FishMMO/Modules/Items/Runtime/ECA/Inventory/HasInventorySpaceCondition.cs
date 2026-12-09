@@ -8,6 +8,7 @@ namespace FishMMO.Shared
 	/// Condition that checks if a character has at least a specified number of free inventory slots.
 	/// </summary>
 	[Serializable]
+	[UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "FishMMO.Shared", sourceAssembly: "FishMMO.Shared")]
 	public class HasInventorySpaceCondition : BaseCondition
 	{
 		/// <summary>

@@ -40,12 +40,6 @@ namespace FishMMO.Client
 	/// them behind the same screen.
 	/// </para>
 	/// <para>
-	/// <b>The terrain renderer's BatchRendererGroup twins are warmed too.</b> On WebGPU a pipeline is laid out from what is
-	/// bound when it is created, and the warm-up runs before the scene binds the twins' globals, which gave layouts the browser
-	/// refused or the draws did not reuse. <see cref="WarmupStandIns"/> binds stand-ins of the real kind where nothing is bound
-	/// for the length of the warm-up, so the twins' warmed pipelines are the ones their first draws use.
-	/// </para>
-	/// <para>
 	/// <b>Checking a recording.</b> A development build traces the states drawn that the warm-up had not created and logs
 	/// them every <see cref="MissReportSeconds"/> s ("[Graphics warm-up] … drawn that the warm-up had not created"): what to
 	/// record next. <c>fishMMOSaveGraphicsStateMisses()</c> in the browser console downloads them as a recording, which
@@ -182,15 +176,6 @@ namespace FishMMO.Client
 			if (started < 0f)
 			{
 				started = Time.realtimeSinceStartup;
-				if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.WebGPU)
-				{
-					// The twins' globals of the real kind, where nothing is bound yet: their warmed pipelines are their draws' (WarmupStandIns).
-					int standIns = WarmupStandIns.PutOn();
-					if (standIns > 0)
-					{
-						Debug.Log($"[Graphics warm-up] {standIns} global(s) bound with a stand-in of the real kind for the warm-up (WebGPU).");
-					}
-				}
 			}
 			var clock = Stopwatch.StartNew();
 			while (!collection.isWarmedUp && clock.Elapsed.TotalMilliseconds < SliceMilliseconds)
@@ -251,6 +236,11 @@ namespace FishMMO.Client
 						return;
 					}
 					collection = done.Result;
+					int dropped = DropDrawOnlyVariants(collection);
+					if (dropped > 0)
+					{
+						Debug.Log($"[Graphics warm-up] left {dropped} BatchRendererGroup twin variant(s) to their draws (WebGPU).");
+					}
 					int targetless = DropTargetlessStates(collection);
 					if (targetless > 0)
 					{
@@ -262,6 +252,48 @@ namespace FishMMO.Client
 					Debug.Log($"[Graphics warm-up] recording {name}: {collection.variantCount} shader variants, {collection.totalGraphicsStateCount} states.");
 				};
 			};
+		}
+
+		/// <summary>
+		/// Shaders the warm-up must not create states for on WebGPU: the terrain renderer's BatchRendererGroup twins.
+		/// </summary>
+		/// <remarks>
+		/// The web backend lays a pipeline out from what is bound when it creates it. A warm-up entry is created outside any
+		/// draw, before the scene has bound the twins' globals (the flora palette, the moss, the rock list), so some of their
+		/// layouts came out unfilterable or read-write where the shader samples or only reads: the browser refused those
+		/// pipelines ("CreateRenderPipeline Validation Error" while the login backdrop loads). The BatchRendererGroup draws
+		/// create their own pipelines with the real bindings whether or not these were warmed, so warming them saved nothing.
+		/// The editor's ShaderVariantCollection warm-up of the same shaders is skipped on WebGPU for the same reason
+		/// (TerrainGpuRenderer.TryCreate). Dropped when loaded rather than from the recordings, so a new recording cannot
+		/// bring them back.
+		/// </remarks>
+		public static readonly string[] DrawOnlyShaders = { "FishMMO/Vegetation Indirect", "FishMMO/Weather Lit Indirect" };
+
+		/// <summary>Whether <paramref name="shaderName"/> is one of <see cref="DrawOnlyShaders"/>.</summary>
+		public static bool IsDrawOnly(string shaderName)
+		{
+			return shaderName != null && System.Array.IndexOf(DrawOnlyShaders, shaderName) >= 0;
+		}
+
+		/// <summary>Removes <see cref="DrawOnlyShaders"/>' variants from a WebGPU recording; the number removed.</summary>
+		private static int DropDrawOnlyVariants(GraphicsStateCollection recording)
+		{
+			if (recording == null || SystemInfo.graphicsDeviceType != GraphicsDeviceType.WebGPU)
+			{
+				return 0;
+			}
+			variants.Clear();
+			recording.GetVariants(variants);
+			int dropped = 0;
+			foreach (GraphicsStateCollection.ShaderVariant variant in variants)
+			{
+				if (variant.shader != null && IsDrawOnly(variant.shader.name) && recording.RemoveVariant(variant.shader, variant.passId, variant.keywords))
+				{
+					dropped++;
+				}
+			}
+			variants.Clear();
+			return dropped;
 		}
 
 		/// <summary>
@@ -342,8 +374,6 @@ namespace FishMMO.Client
 		private void Finish()
 		{
 			warmed = true;
-			// Every stand-in still bound comes off: draws see what their owners bind, as before the warm-up.
-			WarmupStandIns.TakeOff();
 			variants.Clear();
 			collection.GetVariants(variants);
 			int resolved = 0;
@@ -411,8 +441,6 @@ namespace FishMMO.Client
 		/// <summary>Drops the loaded recording (the states it created stay in Unity's cache).</summary>
 		private void Unload()
 		{
-			// A warm-up cut short (another quality level's recording) leaves no stand-in behind.
-			WarmupStandIns.TakeOff();
 			if (collection != null && collection.isTracingCacheMisses)
 			{
 				collection.cacheMissCollection?.EndTrace();

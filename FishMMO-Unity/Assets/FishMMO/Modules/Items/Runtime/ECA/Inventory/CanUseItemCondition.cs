@@ -52,6 +52,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// </remarks>
 	[Serializable]
+	[UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "FishMMO.Shared", sourceAssembly: "FishMMO.Shared")]
 	public class CanUseItemCondition : BaseCondition
 	{
 		/// <summary>

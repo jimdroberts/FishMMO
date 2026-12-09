@@ -9,6 +9,7 @@ namespace FishMMO.Shared
 	/// Condition that checks if a character is in a guild, with optional inversion.
 	/// </summary>
 	[Serializable]
+	[UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "FishMMO.Shared", sourceAssembly: "FishMMO.Shared")]
 	public class HasGuildCondition : BaseCondition
 	{
 		/// <inheritdoc />

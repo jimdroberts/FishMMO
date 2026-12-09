@@ -9,6 +9,7 @@ namespace FishMMO.Shared
 	/// Requires an <see cref="ItemEventData"/> in the <see cref="EventData"/>, or checks by <see cref="EquippableItemTemplate"/> and slot.
 	/// </summary>
 	[Serializable]
+	[UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "FishMMO.Shared", sourceAssembly: "FishMMO.Shared")]
 	public class HasEquippedItemCondition : BaseCondition
 	{
 		/// <summary>

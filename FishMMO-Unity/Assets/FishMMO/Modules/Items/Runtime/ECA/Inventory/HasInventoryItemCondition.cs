@@ -9,6 +9,7 @@ namespace FishMMO.Shared
 	/// Condition that checks if a character has a required amount of each specified item in their inventory.
 	/// </summary>
 	[Serializable]
+	[UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "FishMMO.Shared", sourceAssembly: "FishMMO.Shared")]
 	public class HasInventoryItemCondition : BaseCondition
 	{
 		/// <summary>

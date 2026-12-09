@@ -65,7 +65,7 @@ namespace FishMMO.UnitTests
 		{
 			/* The type itself is gone, so a future panel cannot reach for it. The unequip message
 			 * survives, server-to-owner only, to report where the item landed. */
-			string source = ReadSource("Assets/FishMMO/Shared/Implementation/Network/Character/Inventory/EquipmentBroadcasts.cs");
+			string source = ReadSource("Assets/FishMMO/Modules/Items/Runtime/EquipmentBroadcasts.cs");
 			LogAssert.IsFalse(source.Contains("struct EquipmentEquipItemBroadcast"),
 				"the equip acknowledgement must not come back; see the file's remarks");
 			LogAssert.IsTrue(source.Contains("struct EquipmentUnequipItemBroadcast"),

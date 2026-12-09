@@ -1166,6 +1166,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			KCCPlayer.TicksHeldTeleporting,
 			KCCPlayer.TicksHeldNotLoaded,
 			KCCPlayer.TicksWithoutInput,
+			MotorStepBatch.PrepareTicks,
+			MotorStepBatch.WhileSteppingTicks,
+			MotorStepBatch.WaitTicks,
+			MotorStepBatch.AfterTicks,
 		};
 
 		/// <summary>Physics queries per character step during the run, by kind: what batching the motor's queries would batch.</summary>
@@ -1180,9 +1184,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			double per(int i) => (double)(now[i] - atStart[i]) / steps;
 			long batches = now[6] - atStart[6];
 			string batching = batches > 0
-				? $" Motors {MotorStepBatch.Mode}: {batches} batches, {(now[10] - atStart[10]) / 1000.0 / batches:0.000} ms each; {now[7] - atStart[7]} stepped on the workers, {now[8] - atStart[8]} kept on the main thread, {now[9] - atStart[9]} faults."
+				? $" Motors {MotorStepBatch.Mode}: {batches} batches, {(now[10] - atStart[10]) / 1000.0 / batches:0.000} ms each; {now[7] - atStart[7]} stepped on the workers, {now[8] - atStart[8]} kept on the main thread, {now[9] - atStart[9]} faults.{DescribeMotorWait(atStart, now, batches)}"
 				: $" Motors {MotorStepBatch.Mode}.";
 			return $"Motor queries per character step ({steps} steps): {per(1) + per(2) + per(3) + per(4) + per(5):0.00} in all; overlaps {per(1):0.00}, sweeps {per(2):0.00}, ground sweeps {per(3):0.00}, raycasts {per(4):0.00}, controller {per(5):0.00}.{batching}{DescribeRanking(atStart, now)}";
+		}
+
+		/// <summary>
+		/// The main thread's share of a parallel motor pass, per batch: preparing, the work run while the workers step, waiting
+		/// on them, and the motors kept on the main thread after them. Only the waiting could be given to other work.
+		/// </summary>
+		private static string DescribeMotorWait(long[] atStart, long[] now, long batches)
+		{
+			double ms(int i) => (now[i] - atStart[i]) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / batches;
+			return now.Length > 26 && batches > 0
+				? $" Main thread per batch: preparing {ms(23):0.000} ms, alongside the workers {ms(24):0.000} ms, waiting {ms(25):0.000} ms, after them {ms(26):0.000} ms."
+				: "";
 		}
 
 		/// <summary>Where the visibility pass ranked its viewers during the run: on the job workers or on the main thread.</summary>

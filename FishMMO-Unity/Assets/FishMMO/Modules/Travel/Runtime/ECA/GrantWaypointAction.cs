@@ -15,6 +15,7 @@ namespace FishMMO.Shared
 	/// and the world scene details cache rebuild is where authoring mistakes are caught.
 	/// </remarks>
 	[Serializable]
+	[UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "FishMMO.Shared", sourceAssembly: "FishMMO.Shared")]
 	public class GrantWaypointAction : BaseAction, IAbortableAction
 	{
 		[Tooltip("The scene the waypoint stands in.")]

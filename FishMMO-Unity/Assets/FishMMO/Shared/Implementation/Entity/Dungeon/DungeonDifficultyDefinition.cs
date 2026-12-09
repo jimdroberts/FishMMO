@@ -87,7 +87,7 @@ namespace FishMMO.Shared
 		/// <remarks>
 		/// Never below <see cref="MinimumPartySize"/> — the finder cannot form a group the dungeon
 		/// would refuse — and never below two, because a group of one is not a group. See
-		/// <see cref="GroupFinderRules.ResolveGroupSize"/> for the exact resolution.
+		/// <c>GroupFinderRules.ResolveGroupSize</c> (Matchmaking) for the exact resolution.
 		/// </remarks>
 		[Tooltip("Players the group finder waits for before opening a run. 0 fills to capacity.")]
 		[Min(0)]

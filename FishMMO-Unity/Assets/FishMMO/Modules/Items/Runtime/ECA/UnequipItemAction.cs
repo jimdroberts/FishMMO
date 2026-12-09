@@ -12,6 +12,7 @@ namespace FishMMO.Shared
 	/// between containers and must never run during client prediction replay.
 	/// </summary>
 	[Serializable]
+	[UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "FishMMO.Shared", sourceAssembly: "FishMMO.Shared")]
 	public class UnequipItemAction : BaseAction
 	{
 		/// <summary>

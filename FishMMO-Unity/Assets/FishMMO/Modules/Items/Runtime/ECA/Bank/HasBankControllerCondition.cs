@@ -8,6 +8,7 @@ namespace FishMMO.Shared
 	/// Condition that checks if a character has a bank controller component.
 	/// </summary>
 	[Serializable]
+	[UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "FishMMO.Shared", sourceAssembly: "FishMMO.Shared")]
 	public class HasBankControllerCondition : BaseCondition
 	{
 		/// <summary>
