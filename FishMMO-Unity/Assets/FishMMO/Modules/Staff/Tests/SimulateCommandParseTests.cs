@@ -53,6 +53,19 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void At_SetsThePlace_AndSaysSo()
+		{
+			LogAssert.IsFalse(Parse("1000 120 connected combat", out _).At.HasValue, "Round whoever asked, unless told otherwise.");
+			StaffSystem.SimulatedSettings settings = Parse("1000 120 connected at:1060.5/17/-824 combat", out _);
+			LogAssert.AreEqual(new UnityEngine.Vector3(1060.5f, 17f, -824f), settings.At.Value);
+			LogAssert.IsTrue(settings.Describe().Contains("within 25 m of 1060.5/17/-824"), settings.Describe());
+			AssertRefused("1000 120 connected at:1060/17");
+			AssertRefused("1000 120 connected at:here/17/0");
+			AssertRefused("1000 120 connected at:nan/17/0");
+			AssertRefused("1000 120 connected at:9999999/17/0");
+		}
+
+		[Test]
 		public void Lean_LeavesOutTheRunsOwnCounting_AndSaysSo()
 		{
 			StaffSystem.SimulatedSettings settings = Parse("1000 120 connected copies:5 LEAN combat", out _);

@@ -40,6 +40,33 @@ namespace FishMMO.UnitTests
 			Object.DestroyImmediate(playerGo);
 		}
 
+		/// <summary>Every copy opened has a handle of its own: what is kept for one must go when it closes.</summary>
+		[Test]
+		public void AClosedScene_IsForgotten_AndTheOthersKept()
+		{
+			Scene closing = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+			try
+			{
+				LagCompensationRegistry.Register(npc);
+				LagCompensationRegistry.NoteRecorded(npc, scene.handle, Vector3.zero);
+				SceneManager.MoveGameObjectToScene(playerGo, closing);
+				LagCompensationRegistry.Register(player);
+				LagCompensationRegistry.NoteRecorded(player, closing.handle, Vector3.zero);
+				Assert.AreEqual((2, 2), LagCompensationRegistry.ScenesHeld);
+
+				LagCompensationRegistry.Forget(closing.handle);
+				Assert.AreEqual((1, 1), LagCompensationRegistry.ScenesHeld);
+				Assert.IsFalse(LagCompensationRegistry.AnyPlayerIn(closing));
+				Assert.AreEqual(1, LagCompensationRegistry.RegisteredIn(scene));
+				Assert.IsTrue(LagCompensationRegistry.AnyWithin(scene, Vector3.zero, 1f));
+			}
+			finally
+			{
+				SceneManager.MoveGameObjectToScene(playerGo, scene);
+				UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(closing);
+			}
+		}
+
 		[Test]
 		public void AnyWithin_FindsARecordedCharacterInReach_AndNothingBeyond()
 		{

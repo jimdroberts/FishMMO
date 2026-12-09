@@ -93,11 +93,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/// </summary>
 			public readonly List<(string Name, string First, string Second)> Compared = new List<(string, string, string)>();
 
+			/// <summary>
+			/// Where the players gather (at:x/y/z), instead of round whoever asked: a place decides much of what a crowd costs,
+			/// so runs are only comparable on the same one.
+			/// </summary>
+			public Vector3? At;
+
 			internal string DescribeCompared(bool second) =>
 				string.Join(" ", Compared.ConvertAll(c => $"{c.Name}={(second ? c.Second : c.First)}"));
 
 			public string Describe() =>
-				$"{(Connected ? (Activity == SimulatedActivity.Combat ? "connected players, walking and casting at each other" : "connected players, walking") : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}{(Lean ? ", traffic not counted by type" : string.Empty)}{(Compared.Count > 0 ? $", comparing {DescribeCompared(false)} with {DescribeCompared(true)}" : string.Empty)}";
+				$"{(Connected ? (Activity == SimulatedActivity.Combat ? "connected players, walking and casting at each other" : "connected players, walking") : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(At.HasValue ? FormattableString.Invariant($" of {At.Value.x:0.#}/{At.Value.y:0.#}/{At.Value.z:0.#}") : string.Empty)}{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}{(Lean ? ", traffic not counted by type" : string.Empty)}{(Compared.Count > 0 ? $", comparing {DescribeCompared(false)} with {DescribeCompared(true)}" : string.Empty)}";
 		}
 
 		/// <summary>One simulated player the upkeep looks after: its team, its chatter, its replacement when it falls.</summary>
@@ -163,6 +169,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public IPlayerCharacter Admin;
 			public string AdminName;
 			public string SceneName;
+			/// <summary>Where the players gathered.</summary>
+			public Vector3 Middle;
 			public readonly List<NetworkObject> Spawned = new List<NetworkObject>();
 			public double StartedAt;
 			public double EndsAt;
@@ -404,6 +412,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Reply(character, "copies:N is for connected players: add connected.");
 				return;
 			}
+			origin = settings.At ?? origin;
 			string switchProblem = CheckComparedSwitches(settings);
 			if (switchProblem != null)
 			{
@@ -482,6 +491,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Admin = character,
 				AdminName = requester,
 				SceneName = scene.name,
+				Middle = origin,
 				Seconds = seconds,
 				Settings = settings,
 			} : null;
@@ -1017,7 +1027,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			var lines = new List<string>
 			{
-				$"Simulation {(early ? "ended early" : "done")}{(run.AbortReason != null ? $" ({run.AbortReason})" : string.Empty)}: {run.Spawned.Count} simulated ({alive} still up; {run.Settings?.Describe()}), {(players != wirePlayers ? $"{players} connections ({wirePlayers} real clients)" : $"{players} real player(s)")}, {seconds:0} s in '{run.SceneName}'.",
+				$"Simulation {(early ? "ended early" : "done")}{(run.AbortReason != null ? $" ({run.AbortReason})" : string.Empty)}: {run.Spawned.Count} simulated ({alive} still up; {run.Settings?.Describe()}), {(players != wirePlayers ? $"{players} connections ({wirePlayers} real clients)" : $"{players} real player(s)")}, {seconds:0} s in '{run.SceneName}', round {run.Middle.x:0}/{run.Middle.y:0}/{run.Middle.z:0}.",
 				$"Window: opened the frame after the last spawn (spawned over {run.RampSeconds:0.0} s, not measured); every rate, the CPU and the frame times below cover only the {seconds:0} s after it, and the worst frame only what follows the first {run.SettleSeconds:0} s (the load settling).",
 				$"Simulated activity: {run.Pairings} pairings, {run.Deaths} fell, {run.Respawns} replaced; {run.ChatLines} chat lines ({run.ChatLines / seconds:0.00}/s).",
 				$"Server egress (measured): {wireBytes / seconds / 1000.0:0.0} kB/s wire, {datagrams / seconds:0} packets/s; per real player {wireBytes / seconds / wirePlayers / 1000.0:0.00} kB/s, {datagrams / seconds / wirePlayers:0} pkt/s.",
@@ -1034,7 +1044,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				$"Reconciles: {reconcilesSent / seconds / players:0.0}/s per player sent, {quietSkipped / seconds / players:0.0}/s skipped as quiet, {buildsSkipped / seconds / players:0.0}/s not built (no flush, no report); " +
 					$"players on the idle send interval {(playerTicks > 0 ? 100.0 * idleTicks / playerTicks : 0):0}% of the time.",
 				$"Idle players' reconciles that changed anyway, by what changed: {DescribeQuietMisses(run.QuietMissAtStart)}.",
-				DescribeMotorQueries(run.MotorStatsAtStart),
+				DescribeMotorQueries(run.MotorStatsAtStart) + DescribeStoppedPlayers(run, run.MotorStatsAtStart),
 				DescribeControllerSleep(run.ControllerStatsAtStart),
 				DescribeFight(run.FightStatsAtStart, seconds),
 				KinematicCharacterController.MotorQueryShadow.Describe() ?? "Batch shadow: off (SceneServer.cfg MotorQueryShadowEveryTicks).",
@@ -1146,6 +1156,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			HitPoseBatch.Batches,
 			HitPoseBatch.Steps,
 			HitPoseBatch.Faults,
+			KCCPlayer.TicksHeldTeleporting,
+			KCCPlayer.TicksHeldNotLoaded,
+			KCCPlayer.TicksWithoutInput,
 		};
 
 		/// <summary>Physics queries per character step during the run, by kind: what batching the motor's queries would batch.</summary>
@@ -1232,7 +1245,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>
 		/// Reads what follows the count, in any order: up to two numbers (the run's seconds, 0 for untimed, then the radius in
-		/// metres) and the words <c>walk</c>, <c>combat</c>, <c>chat</c>, <c>wake</c>, <c>connected</c>, <c>copies:N</c>, <c>lean</c> and <c>ab:Name=first/second</c>.
+		/// metres) and the words <c>walk</c>, <c>combat</c>, <c>chat</c>, <c>wake</c>, <c>connected</c>, <c>copies:N</c>, <c>at:x/y/z</c>, <c>lean</c> and <c>ab:Name=first/second</c>.
 		/// </summary>
 		internal static bool TryParseSimulationOptions(string[] words, out int seconds, out SimulatedSettings settings, out string problem)
 		{
@@ -1304,6 +1317,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							settings.Copies = copies;
 							break;
 						}
+						if (word.StartsWith("at:", StringComparison.Ordinal))
+						{
+							string[] place = word.Substring("at:".Length).Split('/');
+							if (place.Length != 3 || !TryParseMetres(place[0], out float x) || !TryParseMetres(place[1], out float y) || !TryParseMetres(place[2], out float z))
+							{
+								problem = "at:x/y/z is a place in the scene, in metres.";
+								return false;
+							}
+							settings.At = new Vector3(x, y, z);
+							break;
+						}
 						if (word.StartsWith("ab:", StringComparison.Ordinal))
 						{
 							int equals = word.IndexOf('='), slash = word.IndexOf('/');
@@ -1326,6 +1350,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			return true;
 		}
+
+		/// <summary>A coordinate: a plain number no scene is too small for.</summary>
+		private static bool TryParseMetres(string text, out float metres) =>
+			float.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out metres) && Mathf.Abs(metres) <= 100_000f;
 
 		/// <summary>Why a run's switches cannot be compared, or null when they can. Leaves them as they were.</summary>
 		private static string CheckComparedSwitches(SimulatedSettings settings)
@@ -1386,7 +1414,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		private const string SimulationUsage =
-			"/admin simulate <count> [seconds, 0 untimed] [walk|combat] [radius m] [chat] [wake] [connected] [copies:N] [lean] [ab:Name=first/second], e.g. /admin simulate 100 120 combat 150 chat. wake: they wake NPCs as players do. connected: real connections and player characters (up to 3000), walking only. copies:N (connected only): the players dealt across this scene and N - 1 stacked copies of it the run opens and closes. lean: the traffic is not counted by message type, which costs main-thread time. ab: a timed run takes turns with two values of a server switch and reports what each costs the main thread.";
+			"/admin simulate <count> [seconds, 0 untimed] [walk|combat] [radius m] [chat] [wake] [connected] [copies:N] [at:x/y/z] [lean] [ab:Name=first/second], e.g. /admin simulate 100 120 combat 150 chat. wake: they wake NPCs as players do. connected: real connections and player characters (up to 3000), walking only. copies:N (connected only): the players dealt across this scene and N - 1 stacked copies of it the run opens and closes. at:x/y/z: they gather there instead of round you. lean: the traffic is not counted by message type, which costs main-thread time. ab: a timed run takes turns with two values of a server switch and reports what each costs the main thread.";
 
 		/// <summary>
 		/// A point on the NavMesh within the radius of the origin, the ground's height found by the NavMesh rather than

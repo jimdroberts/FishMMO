@@ -218,12 +218,14 @@ namespace FishNet.Managing.Timing
             }
             _frames++;
             if (SlowFrameMilliseconds > 0)
-                WatchFrame(Stopwatch.GetTimestamp());
+                WatchFrame(Stopwatch.GetTimestamp(), UnityEngine.Time.unscaledDeltaTime * 1000.0);
         }
 
         /// <summary>
         /// Frames this long or longer are handed to <see cref="OnSlowFrame"/>, in milliseconds; 0 watches none. A frame is timed
-        /// from one update to the next, so everything the main thread did is in it, not only the phases.
+        /// from one update to the next, so everything the main thread did is in it, not only the phases; and as the engine times it,
+        /// from the start of one frame to the next, whichever is longer: work before the update (a collection's slice) would
+        /// otherwise split one long frame into two that look short.
         /// </summary>
         public static double SlowFrameMilliseconds;
 
@@ -251,20 +253,27 @@ namespace FishNet.Managing.Timing
 
         private static long _frameStart, _frameStartCpu, _frameStartTicks;
         private static int _frameStartCollections;
+        private static bool _lastWasSlow;
         private static readonly long[] _frameStartPhases = new long[PhaseCount];
         private static readonly long[] _frameStartPhasesCpu = new long[PhaseCount];
         private static readonly long[] _frameStartSpots = new long[SpotCount];
         private static readonly long[] _frameStartSpotsCpu = new long[SpotCount];
 
         /// <summary>Ends the frame under watch and begins the next. Allocates only for a slow frame.</summary>
-        public static void WatchFrame(long now)
+        /// <param name="now">The update's time stamp.</param>
+        /// <param name="engineMilliseconds">How long the engine says the frame was; 0 goes by the stamps alone.</param>
+        public static void WatchFrame(long now, double engineMilliseconds = 0)
         {
             long cpu = ThreadCpuNanoseconds();
             int collections = GC.CollectionCount(0);
             if (_frameStart != 0)
             {
                 double took = (now - _frameStart) * 1000.0 / Stopwatch.Frequency;
-                if (took >= SlowFrameMilliseconds && OnSlowFrame != null)
+                // A stall before the update shows in this frame by the stamps and in the next by the engine: told once.
+                bool slow = took >= SlowFrameMilliseconds || (engineMilliseconds >= SlowFrameMilliseconds && !_lastWasSlow);
+                _lastWasSlow = slow;
+                took = Math.Max(took, engineMilliseconds);
+                if (slow && OnSlowFrame != null)
                 {
                     Snapshot from = new Snapshot(_frameStartPhases, _frameStartPhasesCpu, _frameStartSpots, _frameStartSpotsCpu, _frameStartTicks, _frames - 1);
                     Window window = Between(from, new Snapshot(_phaseTicks, _phaseCpu, _spotTicks, _spotCpu, _networkTicks, _frames));

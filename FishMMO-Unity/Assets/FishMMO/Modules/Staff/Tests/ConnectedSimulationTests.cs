@@ -158,6 +158,25 @@ namespace FishMMO.UnitTests.Staff
 		}
 
 		[Test]
+		public void APlayerThatWalksIntoAGate_WalksOn()
+		{
+			string harness = File.ReadAllText(StaffServer + "StaffSystem.ConnectedSimulation.cs");
+			int tick = harness.IndexOf("private void Harness_OnPreTick()", StringComparison.Ordinal);
+			int release = harness.IndexOf("player.Character.TeleporterName = string.Empty;", tick, StringComparison.Ordinal);
+			Assert.Greater(release, tick);
+			Assert.Less(release, harness.IndexOf("player.Input.Enqueue(data, inputTick);", tick, StringComparison.Ordinal), "before its input for the tick");
+		}
+
+		[Test]
+		public void APlayerItsInputNoLongerMoves_CountsAsStopped()
+		{
+			Assert.IsFalse(StaffSystem.IsStopped(1000u, 1003u), "the few ticks its queue holds");
+			Assert.IsFalse(StaffSystem.IsStopped(1003u, 1000u));
+			Assert.IsTrue(StaffSystem.IsStopped(1000u, 1100u));
+			Assert.IsTrue(StaffSystem.IsStopped(KCCPlayer.NoTickAimOrigin, 1000u), "never stepped");
+		}
+
+		[Test]
 		public void TheSimulateRun_SpawnsAndReleasesConnectedPlayers()
 		{
 			string simulation = File.ReadAllText(StaffServer + "StaffSystem.AdminCommands.Simulation.cs");

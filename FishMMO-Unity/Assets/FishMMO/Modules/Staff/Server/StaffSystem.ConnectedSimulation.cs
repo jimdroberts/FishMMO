@@ -393,6 +393,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					ReleaseConnectedPlayer(i);
 					continue;
 				}
+				/* It walked into a gate. The hand-off moves only characters the character system keeps, and it keeps none of
+				 * these (no database row), so it drops them, and a character waiting for one is not moved: it stood in the
+				 * gate for the rest of the run, costing less than a player does. It walks on instead. */
+				if (player.Character.IsTeleporting)
+				{
+					player.Character.TeleporterName = string.Empty;
+				}
 				Vector3 position = player.Character.Transform.position;
 				Vector3 toTarget = player.Target - position;
 				toTarget.y = 0f;
@@ -419,6 +426,45 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				player.Connection.PacketTick.Update(timeManager, inputTick, EstimatedTick.OldTickOption.SetLastRemoteTick);
 			}
 		}
+
+		/// <summary>Ticks behind its newest input after which a player counts as stopped: far more than the input queue holds.</summary>
+		private const uint HarnessStoppedTicks = 15;
+
+		/// <summary>
+		/// The run's connected players whose input arrives and who are not moved by it: how many at the end, the first few of
+		/// them, and every player tick of the run that was not stepped, by why. Nothing when every tick was stepped.
+		/// </summary>
+		private string DescribeStoppedPlayers(SimulationRun run, long[] atStart)
+		{
+			if (atStart == null || harnessNetworkManager == null)
+			{
+				return string.Empty;
+			}
+			long teleporting = KCCPlayer.TicksHeldTeleporting - atStart[20], notLoaded = KCCPlayer.TicksHeldNotLoaded - atStart[21],
+				withoutInput = KCCPlayer.TicksWithoutInput - atStart[22];
+			uint newest = harnessNetworkManager.TimeManager.LocalTick + HarnessInputLeadTicks;
+			int stopped = 0;
+			var examples = new System.Text.StringBuilder();
+			foreach (ConnectedSimulatedPlayer player in connectedPlayers)
+			{
+				KCCPlayer movement = player.Run == run && player.Instance != null && player.Instance.IsSpawned ? player.Character.KCCPlayer : null;
+				if (movement == null || !IsStopped(movement.LastSteppedInputTick, newest))
+				{
+					continue;
+				}
+				if (stopped++ < 6)
+				{
+					Vector3 at = player.Character.Transform.position;
+					examples.Append(FormattableString.Invariant(
+						$" [{player.Character.CharacterName} scene {player.Scene} at {at.x:0} {at.y:0} {at.z:0}, {(at - player.Origin).magnitude:0} m from the middle: stepped {newest - movement.LastSteppedInputTick} ticks ago, input run {newest - movement.TickAimOriginTick} ago, flags 0x{player.Character.Flags:X}, teleporter '{player.Character.TeleporterName}']"));
+				}
+			}
+			return stopped == 0 && teleporting == 0 && notLoaded == 0 && withoutInput == 0 ? string.Empty :
+				$" Not moved: {stopped} player(s) at the end; player ticks held for a teleport {teleporting}, not loaded {notLoaded}, without input {withoutInput}.{examples}";
+		}
+
+		/// <summary>Whether a player last stepped on <paramref name="stepped"/> (a huge number before its first) is stopped at <paramref name="newest"/>.</summary>
+		internal static bool IsStopped(uint stepped, uint newest) => stepped == KCCPlayer.NoTickAimOrigin || newest > stepped && newest - stepped > HarnessStoppedTicks;
 
 		/// <summary>Takes one connected player out: off the send schedule, despawned to the pool, its connection closed.</summary>
 		private void ReleaseConnectedPlayer(int index)

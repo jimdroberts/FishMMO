@@ -250,6 +250,38 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
+		/// A closed connection keeps no slots and nothing keeps the connection: its client id, which it hashes by, is -1 from then
+		/// on, so a table keyed by connection can never let it go.
+		/// </summary>
+		[Test]
+		public void AClosedConnection_IsLetGo_AndItsClientIdStartsAgain()
+		{
+			const BindingFlags hidden = BindingFlags.Static | BindingFlags.NonPublic;
+			MethodInfo assign = Frames.GetMethod("AssignSlot", hidden);
+			FieldInfo slots = typeof(FishNet.Connection.NetworkConnection).GetField("FrameSlots", BindingFlags.Instance | BindingFlags.NonPublic);
+			var viewer = new FishNet.Connection.NetworkConnection { ClientId = 73 };
+			Assert.AreEqual(0, (int)assign.Invoke(null, new object[] { viewer, 40 }));
+			Assert.AreEqual(1, (int)assign.Invoke(null, new object[] { viewer, 41 }));
+			Assert.IsNotNull(slots.GetValue(viewer));
+
+			// As NetworkConnection.ResetState does: the id first.
+			viewer.ClientId = -1;
+			Frames.GetMethod("ForgetConnection", hidden).Invoke(null, new object[] { viewer });
+			Assert.IsNull(slots.GetValue(viewer));
+			Assert.AreEqual(-1, (int)assign.Invoke(null, new object[] { viewer, 42 }), "a closed connection is given none");
+
+			var next = new FishNet.Connection.NetworkConnection { ClientId = 73 };
+			Assert.AreEqual(0, (int)assign.Invoke(null, new object[] { next, 41 }), "the next client with the id starts from 0");
+
+			foreach (FieldInfo field in Frames.GetFields(hidden | BindingFlags.Public))
+			{
+				Type type = field.FieldType;
+				Assert.IsFalse(type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Dictionary<,>) &&
+					type.GetGenericArguments()[0] == typeof(FishNet.Connection.NetworkConnection), field.Name);
+			}
+		}
+
+		/// <summary>
 		/// Each observer numbers the objects it sees from 0, lowest free first, the same object always the same number, and a
 		/// freed number is not handed out again until the quarantine has passed, so an update in flight for the object that
 		/// left can never be read as the one that replaced it.

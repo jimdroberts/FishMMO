@@ -8,6 +8,7 @@
         "FishMMO.Shared",
         "FishMMO.Client",
         "FishMMO.Server",
+        "FishMMO.HeapReport",
         "FishNet.Runtime",
         "Unity.Addressables",
         "Unity.Addressables.Editor",

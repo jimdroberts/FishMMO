@@ -75,8 +75,8 @@ namespace FishMMO.Shared
 		/// <summary>The smallest detail grid: one patch of the smallest patch size. There are no layers in it.</summary>
 		public const int MinimumDetailResolution = 8;
 
-		/// <summary>The name suffix that marks a copy as the server's in the build log and the memory profiler.</summary>
-		public const string CopySuffix = " (server)";
+		/// <summary>The name suffix that marks a copy as the server's: a closing scene frees its own by it (<see cref="SceneTerrainCopies"/>).</summary>
+		public const string CopySuffix = SceneTerrainCopies.ServerSuffix;
 
 		public int callbackOrder => 10;
 

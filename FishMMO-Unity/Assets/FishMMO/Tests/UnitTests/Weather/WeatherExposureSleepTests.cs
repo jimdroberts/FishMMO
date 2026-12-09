@@ -94,6 +94,58 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
+		public void TheScheduleAgreesWithTheHandOff_ForEveryPhase()
+		{
+			const double tickDelta = 1.0 / 30.0;
+			int[] keys = { 1, 2, 15, 29, 30, 77 };
+			var controllers = new WeatherExposureController[keys.Length];
+			var schedule = new WeatherExposureWakeSchedule();
+			for (int i = 0; i < keys.Length; i++)
+			{
+				controllers[i] = SleepingController("Phase" + keys[i], 1f);
+				controllers[i].SamplePhaseKey = keys[i];
+				uint interval = FishMMO.Core.WeatherExposureRules.SampleInterval(1f, tickDelta);
+				schedule.Add(controllers[i], interval, FishMMO.Core.WeatherExposureRules.SamplePhase(keys[i], interval));
+			}
+			for (uint tick = 4_000u; tick < 4_000u + 90u; tick++)
+			{
+				int woken = 0;
+				for (int i = 0; i < controllers.Length; i++)
+				{
+					RebindAsleep(controllers[i]);
+				}
+				schedule.WakeDue(tick);
+				for (int i = 0; i < controllers.Length; i++)
+				{
+					bool awake = !controllers[i].IsAsleepOnStage;
+					LogAssert.AreEqual(!controllers[i].SkipsServerTick(tick, tickDelta), awake,
+						$"tick {tick}, key {keys[i]}: woken exactly when its step is not handed over");
+					woken += awake ? 1 : 0;
+				}
+				LogAssert.IsTrue(woken <= 1, $"tick {tick}: these ids all have different phases, so at most one is due");
+			}
+		}
+
+		[Test]
+		public void ANewPhase_MovesTheControllerToItsGroup()
+		{
+			WeatherExposureController a = SleepingController("A");
+			var schedule = new WeatherExposureWakeSchedule();
+			schedule.Add(a, 30u, 4u);
+			LogAssert.AreEqual(4u, a.WakePhase, "listed under its phase");
+			schedule.WakeDue(26u);
+			LogAssert.IsFalse(a.IsAsleepOnStage, "woken on 26: 26 + 4 is a boundary");
+			RebindAsleep(a);
+			schedule.WakeDue(30u);
+			LogAssert.IsTrue(a.IsAsleepOnStage, "not on the boundary itself");
+			schedule.Remove(a);
+			LogAssert.AreEqual(0u, a.WakePhase, "no phase once off the list");
+			schedule.Add(a, 30u, 34u);
+			LogAssert.AreEqual(4u, a.WakePhase, "a phase is taken within the interval");
+			LogAssert.AreEqual(1, schedule.Count, "listed once");
+		}
+
+		[Test]
 		public void LeavingTheSchedule_MovesTheLastMemberIntoThePlace()
 		{
 			WeatherExposureController a = SleepingController("A");

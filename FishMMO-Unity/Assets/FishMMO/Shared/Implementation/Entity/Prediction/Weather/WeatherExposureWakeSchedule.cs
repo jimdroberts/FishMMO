@@ -13,8 +13,9 @@ namespace FishMMO.Shared
 	/// <para>
 	/// A controller lists itself when it goes to sleep (<see cref="WeatherExposureController.HandOffToStage"/>) and stays
 	/// listed while it is spawned; it leaves on a reset or a stop. Controllers are grouped by sample interval, which is the
-	/// prefab's setting over the tick rate, so there is one group in practice: a tick that is no group's boundary costs one
-	/// modulo per group, and a sample tick one array write per listed controller.
+	/// prefab's setting over the tick rate, and by phase within it (<see cref="FishMMO.Core.WeatherExposureRules.SamplePhase"/>),
+	/// so there is one group per phase in practice and each tick wakes the one whose turn it is: a tick costs one modulo per
+	/// group, and one array write per controller woken.
 	/// </para>
 	/// <para>
 	/// The tick is the server's own (<see cref="TimeManager.Tick"/>, the same during the pre-tick as during the tick), which
@@ -28,6 +29,7 @@ namespace FishMMO.Shared
 		private sealed class Group
 		{
 			public uint Interval;
+			public uint Phase;
 			public WeatherExposureController[] Members = new WeatherExposureController[16];
 			public int Count;
 		}
@@ -73,8 +75,14 @@ namespace FishMMO.Shared
 			return schedule;
 		}
 
-		/// <summary>Lists <paramref name="controller"/> under <paramref name="interval"/> (at least 1); it must not be listed already.</summary>
-		internal void Add(WeatherExposureController controller, uint interval)
+		/// <summary>Lists <paramref name="controller"/> under <paramref name="interval"/> (at least 1) with no phase.</summary>
+		internal void Add(WeatherExposureController controller, uint interval) => Add(controller, interval, 0u);
+
+		/// <summary>
+		/// Lists <paramref name="controller"/> under <paramref name="interval"/> (at least 1) and <paramref name="phase"/> (taken
+		/// within the interval); it must not be listed already.
+		/// </summary>
+		internal void Add(WeatherExposureController controller, uint interval, uint phase)
 		{
 			if (controller is null)
 			{
@@ -84,10 +92,11 @@ namespace FishMMO.Shared
 			{
 				interval = 1u;
 			}
+			phase %= interval;
 			Group group = null;
 			for (int i = 0; i < groups.Count; i++)
 			{
-				if (groups[i].Interval == interval)
+				if (groups[i].Interval == interval && groups[i].Phase == phase)
 				{
 					group = groups[i];
 					break;
@@ -95,7 +104,7 @@ namespace FishMMO.Shared
 			}
 			if (group is null)
 			{
-				group = new Group { Interval = interval };
+				group = new Group { Interval = interval, Phase = phase };
 				groups.Add(group);
 			}
 			if (group.Count == group.Members.Length)
@@ -103,6 +112,7 @@ namespace FishMMO.Shared
 				Array.Resize(ref group.Members, group.Members.Length * 2);
 			}
 			controller.WakeInterval = interval;
+			controller.WakePhase = phase;
 			controller.WakeIndex = group.Count;
 			group.Members[group.Count++] = controller;
 		}
@@ -118,7 +128,8 @@ namespace FishMMO.Shared
 			{
 				Group group = groups[i];
 				int index = controller.WakeIndex;
-				if (group.Interval != controller.WakeInterval || index >= group.Count || !ReferenceEquals(group.Members[index], controller))
+				if (group.Interval != controller.WakeInterval || group.Phase != controller.WakePhase || index >= group.Count
+					|| !ReferenceEquals(group.Members[index], controller))
 				{
 					continue;
 				}
@@ -133,6 +144,7 @@ namespace FishMMO.Shared
 			}
 			controller.WakeIndex = -1;
 			controller.WakeInterval = 0u;
+			controller.WakePhase = 0u;
 		}
 
 		private void PreTick()
@@ -140,14 +152,14 @@ namespace FishMMO.Shared
 			WakeDue(timeManager.Tick);
 		}
 
-		/// <summary>Wakes every controller listed under an interval <paramref name="serverTick"/> is a sample tick of.</summary>
+		/// <summary>Wakes every controller listed under an interval and phase <paramref name="serverTick"/> is a sample tick of.</summary>
 		internal void WakeDue(uint serverTick)
 		{
 			uint weatherTick = FishMMO.Core.WeatherExposureRules.ServerWeatherTick(serverTick);
 			for (int i = 0; i < groups.Count; i++)
 			{
 				Group group = groups[i];
-				if (group.Count == 0 || !FishMMO.Core.WeatherExposureRules.IsSampleTick(weatherTick, group.Interval))
+				if (group.Count == 0 || !FishMMO.Core.WeatherExposureRules.IsSampleTick(weatherTick, group.Interval, group.Phase))
 				{
 					continue;
 				}

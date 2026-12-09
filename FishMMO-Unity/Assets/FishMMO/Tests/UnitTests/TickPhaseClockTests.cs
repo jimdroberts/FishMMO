@@ -124,6 +124,41 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void AFrameTheEngineFoundLong_IsHandedOver_Once()
+		{
+			double threshold = TickPhaseClock.SlowFrameMilliseconds;
+			var seen = new System.Collections.Generic.List<double>();
+			Action<TickPhaseClock.SlowFrame> handler = frame => seen.Add(frame.Milliseconds);
+			TickPhaseClock.OnSlowFrame += handler;
+			try
+			{
+				TickPhaseClock.Enabled = true;
+				TickPhaseClock.SlowFrameMilliseconds = 40;
+				long millisecond = Stopwatch.Frequency / 1000;
+				long now = Stopwatch.GetTimestamp();
+				TickPhaseClock.WatchFrame(now);
+				TickPhaseClock.WatchFrame(now += 17 * millisecond, 17);
+				seen.Clear();
+				// 68 ms by the engine, half of it before the update: 34 ms from this update to the last, 34 to the next.
+				TickPhaseClock.WatchFrame(now += 34 * millisecond, 17);
+				TickPhaseClock.WatchFrame(now += 34 * millisecond, 68);
+				CollectionAssert.AreEqual(new[] { 68.0 }, seen);
+				// All of it before the update: long by the stamps first, by the engine one frame later.
+				TickPhaseClock.WatchFrame(now += 17 * millisecond, 17);
+				seen.Clear();
+				TickPhaseClock.WatchFrame(now += 60 * millisecond, 17);
+				TickPhaseClock.WatchFrame(now += 17 * millisecond, 60);
+				Assert.AreEqual(1, seen.Count);
+				Assert.AreEqual(60.0, seen[0], 0.1);
+			}
+			finally
+			{
+				TickPhaseClock.OnSlowFrame -= handler;
+				TickPhaseClock.SlowFrameMilliseconds = threshold;
+			}
+		}
+
+		[Test]
 		public void ASlowFrame_IsHandedOver_WithWhatWasMeasuredInIt()
 		{
 			double threshold = TickPhaseClock.SlowFrameMilliseconds;

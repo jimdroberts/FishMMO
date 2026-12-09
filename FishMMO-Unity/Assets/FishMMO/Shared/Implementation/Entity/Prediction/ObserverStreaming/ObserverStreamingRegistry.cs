@@ -935,7 +935,7 @@ namespace FishMMO.Shared
 			BlowClockOverride = null;
 			ComputeSceneOverride = null;
 			passOpen = false;
-			passGroups.Clear();
+			ForgetPassGroups();
 			passGroupIndex = 0;
 			passViewerIndex = 0;
 			passViewersLeft = 0;
@@ -1781,11 +1781,28 @@ namespace FishMMO.Shared
 			LastPassQuietScenes = passQuietScenes;
 			LastPassEntriesStamped = passEntriesStamped;
 
-			passGroups.Clear();
+			ForgetPassGroups();
 			passGroupIndex = 0;
 			passViewerIndex = 0;
 			passViewersLeft = 0;
 			passOpen = false;
+		}
+
+		/// <summary>
+		/// Lets go of what a pass prepared its scenes with. A scene nobody is in is not prepared again, and an emptied one waits to
+		/// be used for another: either kept the characters of its last pass after they were destroyed.
+		/// </summary>
+		private static void ForgetPassGroups()
+		{
+			for (int i = 0; i < passGroups.Count; ++i)
+			{
+				SceneGroup group = passGroups[i];
+				group.GridEntries.Clear();
+				group.GridPositions.Clear();
+				group.WideEntries.Clear();
+				group.Viewers.Clear();
+			}
+			passGroups.Clear();
 		}
 
 		/// <summary>Clears every send interval the viewer's last ranking set, ahead of ranking it again (or when it is gone).</summary>

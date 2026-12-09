@@ -329,9 +329,11 @@ namespace FishMMO.Shared
 			// Sampled on a tick boundary derived from the WEATHER tick, so the server and the owner
 			// sample on exactly the same ticks and a replay repeats the same ones. A wall clock, or
 			// a counter of this controller's own, would drift between the two and put the buff on at
-			// a different moment on each.
+			// a different moment on each. Shifted by this character's phase, which both peers derive
+			// from its object id, so a scene's characters do not all sample on one tick.
 			uint interval = FishMMO.Core.WeatherExposureRules.SampleInterval(SampleSeconds, tickDelta);
-			if (!FishMMO.Core.WeatherExposureRules.IsSampleTick(weatherTick, interval))
+			uint phase = FishMMO.Core.WeatherExposureRules.SamplePhase(SamplePhaseKey, interval);
+			if (!FishMMO.Core.WeatherExposureRules.IsSampleTick(weatherTick, interval, phase))
 			{
 				return;
 			}
@@ -397,14 +399,39 @@ namespace FishMMO.Shared
 			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
 			double tickDelta = timeManager is not null ? timeManager.TickDelta : FishMMO.Core.WeatherExposureRules.DefaultTickDelta;
 			// Asleep from the next tick; this one still runs below when it samples.
-			SleepUntilNextSample(timeManager, FishMMO.Core.WeatherExposureRules.SampleInterval(SampleSeconds, tickDelta));
+			uint interval = FishMMO.Core.WeatherExposureRules.SampleInterval(SampleSeconds, tickDelta);
+			SleepUntilNextSample(timeManager, interval, FishMMO.Core.WeatherExposureRules.SamplePhase(SamplePhaseKey, interval));
 			return SkipsServerTick(timeManager is not null ? timeManager.Tick : WeatherExposureTick.Unset, tickDelta);
 		}
 
 		/// <summary>The schedule that wakes this controller on its sample ticks while it sleeps, and the interval it is listed under.</summary>
 		private WeatherExposureWakeSchedule wakeSchedule;
 		internal uint WakeInterval;
+		internal uint WakePhase;
 		internal int WakeIndex = -1;
+
+		/// <summary>A key set by tests in place of the object id; negative reads the object's own.</summary>
+		private int samplePhaseKeyOverride = -1;
+
+		/// <summary>
+		/// What this character's sample phase is taken from (<see cref="FishMMO.Core.WeatherExposureRules.SamplePhase"/>): its
+		/// network object id, the same on the server and every client; zero while it is not spawned.
+		/// </summary>
+		internal int SamplePhaseKey
+		{
+			get
+			{
+				if (samplePhaseKeyOverride >= 0)
+				{
+					return samplePhaseKeyOverride;
+				}
+				FishNet.Object.NetworkObject networkObject = base.NetworkObject;
+				return networkObject is not null && networkObject.ObjectId != FishNet.Object.NetworkObject.UNSET_OBJECTID_VALUE
+					? networkObject.ObjectId
+					: 0;
+			}
+			set => samplePhaseKeyOverride = value;
+		}
 
 		/// <summary>True while the controller sleeps on the batched step (tests).</summary>
 		internal bool IsAsleepOnStage => stageWake is not null && stageWake.IsAsleep;
@@ -413,14 +440,14 @@ namespace FishMMO.Shared
 		/// Sleeps until the schedule wakes it on the next sample tick of <paramref name="interval"/>; stays awake when there is
 		/// no clock to schedule by (it is then called every tick, as before).
 		/// </summary>
-		private void SleepUntilNextSample(FishNet.Managing.Timing.TimeManager timeManager, uint interval)
+		private void SleepUntilNextSample(FishNet.Managing.Timing.TimeManager timeManager, uint interval, uint phase)
 		{
 			if (stageWake is null)
 			{
 				return;
 			}
-			// Listed once; again only when the interval changes (the setting or the tick rate did).
-			if (wakeSchedule is null || interval != WakeInterval || WakeIndex < 0)
+			// Listed once; again only when the interval or the phase changes (the setting, the tick rate or the object id did).
+			if (wakeSchedule is null || interval != WakeInterval || phase != WakePhase || WakeIndex < 0)
 			{
 				WeatherExposureWakeSchedule schedule = WeatherExposureWakeSchedule.For(timeManager);
 				if (schedule is null)
@@ -428,7 +455,7 @@ namespace FishMMO.Shared
 					return;
 				}
 				LeaveWakeSchedule();
-				schedule.Add(this, interval);
+				schedule.Add(this, interval, phase);
 				wakeSchedule = schedule;
 			}
 			stageWake.SleepUntil(PlayerStateWake.NoDueTick);
@@ -468,7 +495,8 @@ namespace FishMMO.Shared
 		{
 			uint weatherTick = FishMMO.Core.WeatherExposureRules.ServerWeatherTick(serverTick);
 			uint interval = FishMMO.Core.WeatherExposureRules.SampleInterval(SampleSeconds, tickDelta);
-			return !FishMMO.Core.WeatherExposureRules.IsSampleTick(weatherTick, interval);
+			return !FishMMO.Core.WeatherExposureRules.IsSampleTick(weatherTick, interval,
+				FishMMO.Core.WeatherExposureRules.SamplePhase(SamplePhaseKey, interval));
 		}
 
 		/// <summary>

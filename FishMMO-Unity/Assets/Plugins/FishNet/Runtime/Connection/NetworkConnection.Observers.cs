@@ -32,6 +32,8 @@ namespace FishNet.Connection
         internal readonly System.Collections.Generic.List<FishNet.Component.Transforming.NetworkTransformFrames.ObservedState> FrameObservedList = new();
         /// <summary>This tick's frame updates for this connection.</summary>
         internal readonly System.Collections.Generic.List<FishNet.Component.Transforming.NetworkTransformFrames.Entry> FrameEntries = new();
+        /// <summary>The numbers this connection knows the objects it observes by; null until the first, and once reset.</summary>
+        internal FishNet.Component.Transforming.NetworkTransformFrames.ConnectionSlots FrameSlots;
         /// <summary>The flush this connection was last listed for frames in (NetworkTransformFrames).</summary>
         internal uint FrameListedFlush;
         /// <summary>The flush whose fan-out sorted this connection's entries (NetworkTransformFrames).</summary>

@@ -2352,6 +2352,37 @@ namespace FishMMO.Collision
 				built = false;
 			}
 			shapes.Release(usedPrimitives, usedMeshes);
+			ForgetColliders();
+		}
+
+		/// <summary>Lets go of every collider and object: a pooled character's motor holds the worlds it last moved in until it is used again.</summary>
+		private void ForgetColliders()
+		{
+			SettledColliders.Clear();
+			MovingColliders.Clear();
+			SettledSlots.Clear();
+			MovingSlots.Clear();
+			SettledFlags.Clear();
+			MovingFlags.Clear();
+			slotOf.Clear();
+			slots.Clear();
+			settledIndexOfSlot.Clear();
+			movingIndexOfSlot.Clear();
+			movingSeen.Clear();
+			candidates.Clear();
+			candidateObjects.Clear();
+			candidateDriven.Clear();
+			states.Clear();
+			previousCandidates.Clear();
+			carried.Clear();
+			goneColliders.Clear();
+			knownRoots.Clear();
+			knownRootsSpare.Clear();
+			gatheredRoots.Clear();
+			gatheredRootsSpare.Clear();
+			rootBuffer.Clear();
+			colliderBuffer.Clear();
+			bodies.Clear();
 		}
 	}
 }

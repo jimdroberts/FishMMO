@@ -14,7 +14,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// <summary>
 	/// A simulate run requested without a player: the operator (or the bot fleet tool) writes the /admin simulate
 	/// arguments into <see cref="SimulationRequestFileName"/> beside the server executable, and the scene server runs them
-	/// in the hosted scene with the most players, the report going to the log.
+	/// in the hosted scene with the most players, the report going to the log. The word <c>heap</c> asks for a heap report instead.
 	/// </summary>
 	/// <remarks>
 	/// Lets a load test with bot clients measure itself with nobody logged in. Only someone who can write into the
@@ -73,6 +73,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			if (!TryTakeSimulationRequest(SimulationRequestPath(), out string arguments))
 			{
+				return;
+			}
+			if (string.Equals(arguments, HeapReportRequest, StringComparison.OrdinalIgnoreCase))
+			{
+				StartHeapReport();
 				return;
 			}
 			if (!TryGetBusiestScene(out Scene scene, out Vector3 origin, out int players))

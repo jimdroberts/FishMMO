@@ -67,6 +67,29 @@ namespace FishMMO.UnitTests
 
 		private bool Holds(Collider collider) => world.SettledColliders.Contains(collider) || world.MovingColliders.Contains(collider);
 
+		/// <summary>A pooled character's motor holds the worlds it last moved in, long after their scene has closed.</summary>
+		[Test]
+		public void ADisposedWorld_HoldsNoColliderOrObject()
+		{
+			BoxCollider house = Box("house");
+			Box("shed", house.transform);
+			BoxCollider cart = Box("cart");
+			Rebuild(1);
+			cart.transform.position += Vector3.right;
+			Rebuild(1);
+			Assert.IsTrue(Holds(house) && Holds(cart));
+
+			world.Dispose();
+			foreach (FieldInfo field in typeof(SceneCopyCollisionWorld).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+			{
+				// The scenes are handles: they hold nothing.
+				if (field.Name != "scenes" && field.GetValue(world) is System.Collections.ICollection held && !(held is Array))
+				{
+					Assert.AreEqual(0, held.Count, field.Name);
+				}
+			}
+		}
+
 		[Test]
 		public void ObjectsComingAndGoing_AreSeenAtTheNextGathering()
 		{

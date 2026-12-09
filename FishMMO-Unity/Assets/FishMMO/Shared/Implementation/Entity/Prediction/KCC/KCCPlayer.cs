@@ -781,6 +781,15 @@ namespace FishMMO.Shared
 		/// <summary>No tick recorded yet: never a real input tick, so a reader can tell a stale origin from a current one.</summary>
 		public const uint NoTickAimOrigin = uint.MaxValue;
 
+		/// <summary>The last input tick the movement was stepped on; an owner whose input runs and this does not move on is held still.</summary>
+		public uint LastSteppedInputTick { get; private set; } = NoTickAimOrigin;
+
+		/// <summary>
+		/// Server: player ticks that did not step the movement, by why (a diagnostic for the simulate report): the character
+		/// was teleporting, was not loaded, or the tick had no input.
+		/// </summary>
+		public static long TicksHeldTeleporting, TicksHeldNotLoaded, TicksWithoutInput;
+
 		/// <inheritdoc/>
 		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
 		{
@@ -842,6 +851,7 @@ namespace FishMMO.Shared
 					(character.IsTeleporting ||
 					 !character.IsFlagged(CharacterFlags.IsLoaded)))
 				{
+					System.Threading.Interlocked.Increment(ref (character.IsTeleporting ? ref TicksHeldTeleporting : ref TicksHeldNotLoaded));
 					return;
 				}
 			}
@@ -899,6 +909,10 @@ namespace FishMMO.Shared
 
 			if (!kccInput.MoveFlags.IsFlagged(KCCMoveFlags.IsActualData))
 			{
+				if (isServer)
+				{
+					System.Threading.Interlocked.Increment(ref TicksWithoutInput);
+				}
 				/* Only a tick the server RAN WITHOUT INPUT (default data, which is never Created). A created input without
 				 * the data flag is the owner's own (built before its handler was bound): the owner does not carry on it, so
 				 * neither may the server. */
@@ -925,6 +939,7 @@ namespace FishMMO.Shared
 			CharacterController.WaterTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, stepTime, isServer, kccInput.GetTick());
 
 			float deltaTime = (float)stepTime.TickDelta;
+			LastSteppedInputTick = kccInput.GetTick();
 
 			/* Unity-object reads before the step and writes after it, so the step itself runs on plain data. Taken before the
 			 * carry, which needs the position under the feet: the pose the step starts from is that position, read from the
@@ -1403,6 +1418,7 @@ namespace FishMMO.Shared
 			hasLastCreatedData = false;
 			TickAimOrigin = Vector3.zero;
 			TickAimOriginTick = NoTickAimOrigin;
+			LastSteppedInputTick = NoTickAimOrigin;
 			currentPlatform = null;
 			pendingPlatformID = 0;
 			ShipAboard = default;

@@ -90,9 +90,19 @@ namespace FishNet.Component.Transforming
         /// <summary>How long a freed slot is kept from reuse, so no update still in flight for its old object finds a new one.</summary>
         public const double SlotQuarantineSeconds = 5d;
 
-        /// <summary>One observer's slots, on the server.</summary>
-        private sealed class ConnectionSlots
+        /// <summary>
+        /// One observer's slots, on the server. Held by the connection itself (NetworkConnection.FrameSlots) and let go of when
+        /// the connection is reset.
+        /// </summary>
+        /// <remarks>
+        /// They were in a dictionary keyed by connection, which never let a closed one go: a connection hashes by its client
+        /// id, and closing sets that to -1, so removing it looked in the wrong place. Every connection ever closed stayed, with
+        /// its lists.
+        /// </remarks>
+        internal sealed class ConnectionSlots
         {
+            /// <summary>The <see cref="_slotsGeneration"/> these were made in; of an older one they count for nothing.</summary>
+            public int Generation;
             public readonly Dictionary<int, int> SlotByObject = new(IntKeyEqualityComparer.Instance); // FISHMMO EDIT: comparer
             /// <summary>
             /// FISHMMO EDIT: free slots as a binary min-heap. A SortedSet allocated a node on every Add and walked the tree
@@ -144,8 +154,15 @@ namespace FishNet.Component.Transforming
             public int Next;
         }
 
-        private static readonly Dictionary<NetworkConnection, ConnectionSlots> _slotsByConnection = new(NetworkConnectionEqualityComparer.Instance); // FISHMMO EDIT: comparer
-        private static readonly List<NetworkConnection> _deadSlotConnections = new();
+        /// <summary>Rises when every slot is dropped (<see cref="ClearSlots"/>).</summary>
+        private static int _slotsGeneration;
+
+        /// <summary>The connection's slots, or null when it has been given none.</summary>
+        private static ConnectionSlots SlotsOf(NetworkConnection connection)
+        {
+            ConnectionSlots slots = connection.FrameSlots;
+            return slots != null && slots.Generation == _slotsGeneration ? slots : null;
+        }
 
         /// <summary>The client's transform for each slot it was given.</summary>
         private static readonly Dictionary<int, NetworkTransform> _clientSlots = new(IntKeyEqualityComparer.Instance); // FISHMMO EDIT: comparer
@@ -159,11 +176,11 @@ namespace FishNet.Component.Transforming
             if (!UseSlots || connection == null || !connection.IsValid)
                 return -1;
             WaitForFanOut();
-            if (!_slotsByConnection.TryGetValue(connection, out ConnectionSlots slots))
+            ConnectionSlots slots = SlotsOf(connection);
+            if (slots == null)
             {
-                PruneDeadSlotConnections();
-                slots = new ConnectionSlots();
-                _slotsByConnection[connection] = slots;
+                slots = new ConnectionSlots { Generation = _slotsGeneration };
+                connection.FrameSlots = slots;
             }
             if (slots.SlotByObject.TryGetValue(objectId, out int existing))
                 return existing;
@@ -187,7 +204,8 @@ namespace FishNet.Component.Transforming
         internal static void ReleaseSlot(NetworkConnection connection, int objectId)
         {
             WaitForFanOut();
-            if (connection == null || !_slotsByConnection.TryGetValue(connection, out ConnectionSlots slots))
+            ConnectionSlots slots = connection is null ? null : SlotsOf(connection);
+            if (slots == null)
                 return;
             if (!slots.SlotByObject.Remove(objectId, out int slot))
                 return;
@@ -198,8 +216,6 @@ namespace FishNet.Component.Transforming
         /// <summary>Frees every slot the object holds, for each connection in <paramref name="connections"/>.</summary>
         internal static void ReleaseSlots(HashSet<NetworkConnection> connections, int objectId) // FISHMMO EDIT: HashSet, not IEnumerable — the interface boxed the observer set's enumerator on every despawn.
         {
-            if (_slotsByConnection.Count == 0)
-                return;
             foreach (NetworkConnection connection in connections)
                 ReleaseSlot(connection, objectId);
         }
@@ -207,22 +223,8 @@ namespace FishNet.Component.Transforming
         private static bool TryGetSlot(NetworkConnection connection, int objectId, out int slot)
         {
             slot = -1;
-            return _slotsByConnection.Count > 0 && _slotsByConnection.TryGetValue(connection, out ConnectionSlots slots) &&
-                slots.SlotByObject.TryGetValue(objectId, out slot);
-        }
-
-        /// <summary>Forgets connections that are gone.</summary>
-        private static void PruneDeadSlotConnections()
-        {
-            _deadSlotConnections.Clear();
-            foreach (NetworkConnection connection in _slotsByConnection.Keys)
-            {
-                if (connection == null || !connection.IsValid || !connection.IsActive)
-                    _deadSlotConnections.Add(connection);
-            }
-            foreach (NetworkConnection connection in _deadSlotConnections)
-                _slotsByConnection.Remove(connection);
-            _deadSlotConnections.Clear();
+            ConnectionSlots slots = SlotsOf(connection);
+            return slots != null && slots.SlotByObject.TryGetValue(objectId, out slot);
         }
 
         /// <summary>On a client: <paramref name="networkTransform"/> is known by <paramref name="slot"/> from now on.</summary>
@@ -239,7 +241,7 @@ namespace FishNet.Component.Transforming
         internal static void ClearSlots()
         {
             WaitForFanOut();
-            _slotsByConnection.Clear();
+            _slotsGeneration++;
             _clientSlots.Clear();
         }
         #endregion
@@ -332,14 +334,7 @@ namespace FishNet.Component.Transforming
             body.Store();
             message.Store();
             EndFlush();
-            if (_slotsByConnection.Count > 0 && ++_flushesSincePrune >= 300)
-            {
-                _flushesSincePrune = 0;
-                PruneDeadSlotConnections();
-            }
         }
-
-        private static int _flushesSincePrune;
 
         /// <summary>
         /// One connection's entries as frame messages: slotted updates by slot, then the rest by object, split before a frame
@@ -561,6 +556,7 @@ namespace FishNet.Component.Transforming
             connection.FrameObserved.Clear();
             connection.FrameEntries.Clear();
             connection.FrameListedFlush = 0;
+            connection.FrameSlots = null;
         }
 
         /// <summary>
@@ -712,9 +708,7 @@ namespace FishNet.Component.Transforming
                 uint flush = _flush;
                 int from = _fanFrom;
                 Pending[] pending = _pending;
-                ConnectionSlots slots = null;
-                if (_slotsByConnection.Count > 0)
-                    _slotsByConnection.TryGetValue(connection, out slots);
+                ConnectionSlots slots = SlotsOf(connection);
                 // By index into locals: no reference is written per object (see NetworkConnection.FrameObservedList).
                 List<ObservedState> observedList = connection.FrameObservedList;
                 for (int o = 0; o < observedList.Count; o++)

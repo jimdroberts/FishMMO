@@ -7,7 +7,8 @@ namespace FishMMO.Core
 	/// <remarks>
 	/// <para>
 	/// Exposure samples the weather once every <see cref="SampleInterval"/> weather ticks, on a boundary of the weather tick
-	/// itself, so the server and the owner sample on the same ticks and a replay repeats the same ones. Every other tick
+	/// shifted by the character's own phase (<see cref="SamplePhase"/>), so the server and the owner sample on the same ticks,
+	/// a replay repeats the same ones, and a scene's characters do not all sample on one tick. Every other tick
 	/// does nothing at all, which is what lets the server's batched step skip the controller on those ticks without asking
 	/// anything else (<see cref="IsSampleTick"/>).
 	/// </para>
@@ -37,8 +38,40 @@ namespace FishMMO.Core
 			return (uint)(1 > rounded ? 1 : rounded);
 		}
 
-		/// <summary>True when <paramref name="weatherTick"/> is a tick the exposure is sampled and stepped on.</summary>
-		public static bool IsSampleTick(uint weatherTick, uint interval) => weatherTick % interval == 0u;
+		/// <summary>True when <paramref name="weatherTick"/> is a tick the exposure is sampled and stepped on, with no phase.</summary>
+		public static bool IsSampleTick(uint weatherTick, uint interval) => IsSampleTick(weatherTick, interval, 0u);
+
+		/// <summary>
+		/// True when <paramref name="weatherTick"/> is a tick a character whose phase is <paramref name="phase"/>
+		/// (<see cref="SamplePhase"/>) samples and steps its exposure on: one tick in every <paramref name="interval"/>, that
+		/// many ticks before a boundary of the weather tick.
+		/// </summary>
+		/// <remarks>
+		/// The phase spreads a scene's characters over the interval: with one phase for all, every character sampled the
+		/// weather on the same tick, once a second, and that one tick carried a second's worth of weather for the whole
+		/// scene. The sum wraps with the tick, the same on every peer.
+		/// </remarks>
+		public static bool IsSampleTick(uint weatherTick, uint interval, uint phase)
+		{
+			if (interval <= 1u)
+			{
+				return true;
+			}
+			return unchecked(weatherTick + phase) % interval == 0u;
+		}
+
+		/// <summary>
+		/// The phase of a character's exposure samples within <paramref name="interval"/>: its network object id, which the
+		/// server and every client already hold, so the phase is never sent. Zero for an object not spawned (a negative id).
+		/// </summary>
+		public static uint SamplePhase(int objectId, uint interval)
+		{
+			if (interval <= 1u || objectId <= 0)
+			{
+				return 0u;
+			}
+			return (uint)objectId % interval;
+		}
 
 		/// <summary>
 		/// The weather tick of a server's replicate: its own clock's tick. The server is the authority on when "now" is,

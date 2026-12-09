@@ -160,6 +160,8 @@ namespace FishMMO.Shared
 		private static void Forget(Scene scene)
 		{
 			terrains.Remove(scene.handle);
+			// By collider, not by scene: the answers for the copies still open are found again when asked.
+			caveRock.Clear();
 		}
 	}
 }

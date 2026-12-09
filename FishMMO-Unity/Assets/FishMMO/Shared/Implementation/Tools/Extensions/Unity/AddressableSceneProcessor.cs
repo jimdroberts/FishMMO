@@ -138,6 +138,7 @@ namespace FishMMO.Shared
 			}
 
 			//Log.Warning($"AddressableSceneProcessor Unloading Scene: {scene.name}|{scene.handle}");
+			List<UnityEngine.TerrainData> ownTerrain = SceneTerrainCopies.OwnedBy(scene);
 			AsyncOperationHandle<SceneInstance> unloadHandle = Addressables.UnloadSceneAsync(loadHandle, false);
 			currentAsyncOperation = unloadHandle;
 
@@ -151,6 +152,7 @@ namespace FishMMO.Shared
 
 					loadedScenes.Remove(unloadedScene);
 					loadedScenesByHandle.Remove(unloadedScene.handle);
+					SceneTerrainCopies.Free(ownTerrain);
 
 					// Try to release the load handle if it's still valid for some reason.
 					if (loadHandle.IsValid())

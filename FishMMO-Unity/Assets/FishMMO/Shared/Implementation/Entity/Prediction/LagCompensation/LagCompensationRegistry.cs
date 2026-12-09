@@ -92,6 +92,7 @@ namespace FishMMO.Shared
 			SceneHandle handle = history.gameObject.scene.handle;
 			if (!byScene.TryGetValue(handle, out List<CharacterPositionHistory> list))
 			{
+				ListenForUnloads();
 				list = new List<CharacterPositionHistory>();
 				byScene[handle] = list;
 			}
@@ -118,6 +119,34 @@ namespace FishMMO.Shared
 				pair.Value.Remove(history);
 			}
 		}
+
+		private static bool listeningForUnloads;
+
+		private static void ListenForUnloads()
+		{
+			if (!listeningForUnloads)
+			{
+				listeningForUnloads = true;
+				SceneManager.sceneUnloaded += scene => Forget(scene.handle);
+			}
+		}
+
+		/// <summary>
+		/// Forgets a scene that has closed. Its handle is never used again, so without this every copy ever opened kept its list
+		/// and its grid, and every recording pass emptied them all.
+		/// </summary>
+		internal static void Forget(SceneHandle scene)
+		{
+			byScene.Remove(scene);
+			if (gridByScene.Remove(scene, out RecordedGrid grid))
+			{
+				// A pooled character may still hold it.
+				grid.Clear();
+			}
+		}
+
+		/// <summary>Scenes with a list of characters, and with a grid of recorded ones (tests).</summary>
+		internal static (int lists, int grids) ScenesHeld => (byScene.Count, gridByScene.Count);
 
 		/// <summary>Number of characters registered in a scene. For diagnostics and tests.</summary>
 		public static int RegisteredIn(Scene scene)
@@ -489,12 +518,13 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// The scene's grid, made when it has none: a history keeps the one it was given and asks again only when its scene or
-		/// <see cref="GridGeneration"/> changes (grids are only ever dropped all at once, by <see cref="Clear"/>).
+		/// <see cref="GridGeneration"/> changes (a grid is dropped only with its scene, or with all the others by <see cref="Clear"/>).
 		/// </summary>
 		internal static RecordedGrid GridFor(SceneHandle scene)
 		{
 			if (!gridByScene.TryGetValue(scene, out RecordedGrid grid))
 			{
+				ListenForUnloads();
 				grid = new RecordedGrid();
 				gridByScene[scene] = grid;
 			}

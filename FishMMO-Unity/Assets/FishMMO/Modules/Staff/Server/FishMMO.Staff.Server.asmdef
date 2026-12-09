@@ -5,6 +5,7 @@
         "FishMMO.Core",
         "FishMMO.Shared",
         "FishMMO.Server",
+        "FishMMO.HeapReport",
         "FishMMO.Staff",
         "FishNet.Runtime",
         "GameKit.Dependencies",

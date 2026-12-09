@@ -111,7 +111,32 @@ namespace FishNet.Managing.Scened
                     }
                 }
 
+                // FISHMMO EDIT: its own entry goes too. It stayed, so a client that left while loading was kept for good.
+                _clientsWithPendingLoads.Remove(conn);
+
                 return emptyScenes;
+            }
+
+            /// <summary>
+            /// FISHMMO EDIT: Removes a client that is leaving from every table. Called while its ClientId is still valid: a
+            /// connection is looked up by that id, so once the id is reset no entry of it can be found again.
+            /// </summary>
+            internal void ForgetClient(NetworkConnection conn)
+            {
+                RemoveClientFromAllScenes(conn);
+                _clientsWithDefaultLoad.Remove(conn);
+            }
+
+            /// <summary>FISHMMO EDIT: Clients held in any table, for tests.</summary>
+            internal int ClientsHeld
+            {
+                get
+                {
+                    int held = _clientsWithPendingLoads.Count + _clientsWithDefaultLoad.Count;
+                    foreach (HashSet<NetworkConnection> connections in _scenesWithPendingLoads.Values)
+                        held += connections.Count;
+                    return held;
+                }
             }
 
             /// <summary>
@@ -623,7 +648,8 @@ namespace FishNet.Managing.Scened
         /// // finish.
         private void ClientDisconnected(NetworkConnection conn)
         {
-            _pendingClientSceneLoads.RemoveClientFromAllScenes(conn);
+            // FISHMMO EDIT: the default load too; a client that left before it confirmed its start scenes was kept for good.
+            _pendingClientSceneLoads.ForgetClient(conn);
             /* Remove connection from all scenes. While doing so check
              * if scene should be unloaded provided there are no more clients
              * in the scene, and it's set to automatically unload. This situation is a bit
