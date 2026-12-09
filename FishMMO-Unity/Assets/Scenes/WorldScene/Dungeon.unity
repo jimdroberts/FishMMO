@@ -436,12 +436,22 @@ MonoBehaviour:
     FocusTargeting: 1
     TacticOrbitRadius: 5
     KiteRotationSpeed: 30
+  KeepOutCircles: []
+  Parking: 0
+  Ward:
+    Enabled: 0
+    WardId: -1
+    WardName: 
+    Centre: {x: 0, y: 0, z: 0}
+    Radius: 0
+    Duty: 0
+  PatrolRoute: []
   GizmoColor: {r: 1, g: 0, b: 0, a: 1}
   references:
     version: 2
     RefIds:
     - rid: 4707557207935025161
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.Server}
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f69ceb06ce90da94fbf1cbff95f3b7f0, type: 3}
         MinimumRespawnTime: 0
@@ -457,10 +467,11 @@ MonoBehaviour:
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
         PackRole: 3
+        Mount: {fileID: 0}
         MinimumScale: 1
         MaximumScale: 1
     - rid: 4707557207935025162
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.Server}
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: ecf1db3ea5ffe04438c0c425adb9bb32, type: 3}
         MinimumRespawnTime: 0
@@ -476,10 +487,11 @@ MonoBehaviour:
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
         PackRole: 3
+        Mount: {fileID: 0}
         MinimumScale: 1
         MaximumScale: 1
     - rid: 4707557207935025163
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.Server}
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: a7364fafb6a45174babebcc6a5fbdce4, type: 3}
         MinimumRespawnTime: 0
@@ -495,6 +507,7 @@ MonoBehaviour:
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
         PackRole: 3
+        Mount: {fileID: 0}
         MinimumScale: 1
         MaximumScale: 1
 --- !u!4 &352688523
@@ -2117,12 +2130,22 @@ MonoBehaviour:
     FocusTargeting: 1
     TacticOrbitRadius: 5
     KiteRotationSpeed: 30
+  KeepOutCircles: []
+  Parking: 0
+  Ward:
+    Enabled: 0
+    WardId: -1
+    WardName: 
+    Centre: {x: 0, y: 0, z: 0}
+    Radius: 0
+    Duty: 0
+  PatrolRoute: []
   GizmoColor: {r: 1, g: 0, b: 0, a: 1}
   references:
     version: 2
     RefIds:
     - rid: 4707557207935025158
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.Server}
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f69ceb06ce90da94fbf1cbff95f3b7f0, type: 3}
         MinimumRespawnTime: 0
@@ -2138,10 +2161,11 @@ MonoBehaviour:
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
         PackRole: 3
+        Mount: {fileID: 0}
         MinimumScale: 1
         MaximumScale: 1
     - rid: 4707557207935025159
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.Server}
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: ecf1db3ea5ffe04438c0c425adb9bb32, type: 3}
         MinimumRespawnTime: 0
@@ -2157,10 +2181,11 @@ MonoBehaviour:
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
         PackRole: 3
+        Mount: {fileID: 0}
         MinimumScale: 1
         MaximumScale: 1
     - rid: 4707557207935025160
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.Server}
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: a7364fafb6a45174babebcc6a5fbdce4, type: 3}
         MinimumRespawnTime: 0
@@ -2176,6 +2201,7 @@ MonoBehaviour:
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
         PackRole: 3
+        Mount: {fileID: 0}
         MinimumScale: 1
         MaximumScale: 1
 --- !u!4 &1149952039
@@ -2350,133 +2376,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1163096556}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1327666852
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1327666855}
-  - component: {fileID: 1327666854}
-  - component: {fileID: 1327666853}
-  - component: {fileID: 1327666856}
-  m_Layer: 7
-  m_Name: Terrain
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 2147483647
-  m_IsActive: 1
---- !u!154 &1327666853
-TerrainCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1327666852}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_TerrainData: {fileID: 15600000, guid: dd202fa0a3b7de04ab1143a8d66afd98, type: 2}
-  m_EnableTreeColliders: 1
---- !u!218 &1327666854
-Terrain:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1327666852}
-  m_Enabled: 1
-  serializedVersion: 6
-  m_TerrainData: {fileID: 15600000, guid: dd202fa0a3b7de04ab1143a8d66afd98, type: 2}
-  m_TreeDistance: 5000
-  m_TreeBillboardDistance: 50
-  m_TreeCrossFadeLength: 5
-  m_TreeMaximumFullLODCount: 50
-  m_DetailObjectDistance: 80
-  m_DetailObjectDensity: 1
-  m_HeightmapPixelError: 5
-  m_SplatMapDistance: 1000
-  m_HeightmapMinimumLODSimplification: 0
-  m_HeightmapMaximumLOD: 0
-  m_ShadowCastingMode: 2
-  m_DrawHeightmap: 1
-  m_DrawInstanced: 0
-  m_DrawTreesAndFoliage: 1
-  m_StaticShadowCaster: 0
-  m_IgnoreQualitySettings: 0
-  m_ReflectionProbeUsage: 1
-  m_MaterialTemplate: {fileID: 2100000, guid: 545226bc09f1e4c3795b4370bdecfd77, type: 2}
-  m_BakeLightProbesForTrees: 1
-  m_PreserveTreePrototypeLayers: 0
-  m_DeringLightProbesForTrees: 1
-  m_ReceiveGI: 1
-  m_ScaleInLightmap: 0.0256
-  m_LightmapParameters: {fileID: 15203, guid: 0000000000000000f000000000000000, type: 0}
-  m_GroupingID: 0
-  m_RenderingLayerMask: 1
-  m_AllowAutoConnect: 1
-  m_EnableHeightmapRayTracing: 1
-  m_EnableTreesAndDetailsRayTracing: 0
-  m_EnableHeightmapLODFrustumCulling: 1
-  m_TreeMotionVectorModeOverride: 3
---- !u!4 &1327666855
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1327666852}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -256, y: -35, z: -256}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1327666856
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1327666852}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7a5ac11cc976e418e8d13136b07e1f52, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  m_SerializedVersion: 0
-  m_AgentTypeID: 0
-  m_CollectObjects: 0
-  m_Size: {x: 10, y: 10, z: 10}
-  m_Center: {x: 0, y: 2, z: 0}
-  m_LayerMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_UseGeometry: 1
-  m_DefaultArea: 0
-  m_GenerateLinks: 1
-  m_IgnoreNavMeshAgent: 1
-  m_IgnoreNavMeshObstacle: 1
-  m_OverrideTileSize: 0
-  m_TileSize: 256
-  m_OverrideVoxelSize: 0
-  m_VoxelSize: 0.16666667
-  m_MinRegionArea: 2
-  m_NavMeshData: {fileID: 23800000, guid: c43b6eb487815084ca437ada41086fa4, type: 2}
-  m_BuildHeightMesh: 1
 --- !u!1 &1332135101
 GameObject:
   m_ObjectHideFlags: 0
@@ -2623,10 +2522,6 @@ MonoBehaviour:
   MapDefinition: {fileID: 0}
   SceneTransitionImage: {fileID: 21300000, guid: 41f73c28208285445b37a7980665ead3, type: 3}
   ClientBackdrop: 0
-  climate: {fileID: 0}
-  biomeMap: {fileID: 0}
-  RuntimeTemperatureOffset: 0
-  RuntimeHumidityOffset: 0
 --- !u!4 &1334146826
 Transform:
   m_ObjectHideFlags: 0
@@ -3135,12 +3030,22 @@ MonoBehaviour:
     FocusTargeting: 1
     TacticOrbitRadius: 5
     KiteRotationSpeed: 30
+  KeepOutCircles: []
+  Parking: 0
+  Ward:
+    Enabled: 0
+    WardId: -1
+    WardName: 
+    Centre: {x: 0, y: 0, z: 0}
+    Radius: 0
+    Duty: 0
+  PatrolRoute: []
   GizmoColor: {r: 1, g: 0, b: 0, a: 1}
   references:
     version: 2
     RefIds:
     - rid: 4707557207935025164
-      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.Server}
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
         MinimumRespawnTime: 300
@@ -3602,7 +3507,7 @@ MonoBehaviour:
   _networkObjectCache: {fileID: 1959955019}
   Parent: {fileID: 0}
   Collider: {fileID: 0}
-  Terrain: {fileID: 1327666854}
+  Terrain: {fileID: 0}
   OnRegionEnter:
   - {fileID: 0}
   OnRegionStay: []
@@ -4031,6 +3936,5 @@ SceneRoots:
   - {fileID: 988490051}
   - {fileID: 1427581219}
   - {fileID: 700411445}
-  - {fileID: 1327666855}
   - {fileID: 1546672591}
   - {fileID: 570178887}

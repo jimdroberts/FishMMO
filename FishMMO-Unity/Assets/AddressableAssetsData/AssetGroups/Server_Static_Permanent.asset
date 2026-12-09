@@ -764,12 +764,6 @@ MonoBehaviour:
     - Server_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: c43b6eb487815084ca437ada41086fa4
-    m_Address: Assets/Scenes/WorldScene/Dungeon/NavMesh-Terrain.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: c47bc815eee5671ef6c3b054ba8accd5
     m_Address: Enemy - Crowd Controller
     m_ReadOnly: 0

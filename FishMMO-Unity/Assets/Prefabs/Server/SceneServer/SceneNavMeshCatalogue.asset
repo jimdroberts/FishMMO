@@ -22,15 +22,6 @@ MonoBehaviour:
       m_EditorAssetChanged: 1
     Position: {x: 0, y: 0, z: 0}
     Rotation: {x: 0, y: 0, z: 0, w: 1}
-  - SceneName: Dungeon
-    DataReference:
-      m_AssetGUID: c43b6eb487815084ca437ada41086fa4
-      m_SubObjectName: 
-      m_SubObjectType: 
-      m_SubObjectGUID: 
-      m_EditorAssetChanged: 0
-    Position: {x: -256, y: -35, z: -256}
-    Rotation: {x: 0, y: 0, z: 0, w: 1}
   - SceneName: Galris 1
     DataReference:
       m_AssetGUID: 37b79cefd7bee57f3b0ad533ca570851
