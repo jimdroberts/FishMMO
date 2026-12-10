@@ -58,8 +58,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>Corridor nodes left ahead of the body when a truncated corridor is searched on.</summary>
 		public const int ReplanAheadNodes = 8;
 
-		/// <summary>Ticks between the automatic re-searches of one agent (pushed off its corridor, or near a truncated end).</summary>
-		public const int ReplanIntervalTicks = 15;
+		/// <summary>Seconds between the automatic re-searches of one agent (pushed off its corridor, or near a truncated end).</summary>
+		public const float ReplanIntervalSeconds = 0.5f;
 
 		/// <summary>Slots made at first; the arrays double from here as NPCs are prepared.</summary>
 		public const int InitialCapacity = 64;
@@ -74,6 +74,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 		/// <summary>Seconds per network tick.</summary>
 		public float TickDelta { get; }
+
+		/// <summary><see cref="ReplanIntervalSeconds"/> in network ticks: 15 at 30 ticks a second, 10 at 20.</summary>
+		public int ReplanIntervalTicks { get; }
+
+		/// <summary><see cref="ReplanIntervalSeconds"/> in network ticks of <paramref name="tickDelta"/> seconds.</summary>
+		public static int ReplanIntervalTicksAt(float tickDelta) => FishMMO.Shared.TickTime.SecondsToTicks(ReplanIntervalSeconds, tickDelta);
 
 		/// <summary>True once disposed: every navigator over it then reads as gone.</summary>
 		public bool IsDisposed { get; private set; }
@@ -229,7 +235,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public NpcMovementSystem(float tickDelta, int nodesPerTick)
 		{
 			TickDelta = tickDelta > 0f ? tickDelta : 1f / 30f;
-			NodesPerTick = nodesPerTick > 0 ? nodesPerTick : NpcNavigation.DefaultPathNodesPerTick;
+			NodesPerTick = nodesPerTick > 0 ? nodesPerTick : NpcNavigation.PathNodesPerTickFor(NpcNavigation.DefaultPathNodesPerSecond, TickDelta);
+			ReplanIntervalTicks = ReplanIntervalTicksAt(TickDelta);
 			slots = new NpcAgentSlots(InitialCapacity);
 			bodies = new TransformAccessArray(InitialCapacity);
 			counts = new NativeArray<int>(2, Allocator.Persistent);

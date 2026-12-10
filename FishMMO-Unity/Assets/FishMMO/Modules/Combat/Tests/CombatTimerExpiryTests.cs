@@ -19,7 +19,29 @@ namespace FishMMO.UnitTests
 	[TestFixture]
 	public class CombatTimerExpiryTests
 	{
-		private const uint CombatDurationTicks = 600; // 20s at 30 tick/s, the shipped default.
+		/// <summary>The shipped combat duration counted at 30 ticks a second: 600.</summary>
+		private static readonly uint CombatDurationTicks =
+			CharacterDamageController.CombatDurationToTicks(CharacterDamageController.DefaultCombatDurationSeconds, 1.0 / 30.0);
+
+		/// <summary>
+		/// The combat window is authored in seconds: twenty of them are 600 ticks at 30 a second, as the window always was,
+		/// and 400 at 20 a second, the same length of time.
+		/// </summary>
+		[TestCase(30, 600u)]
+		[TestCase(20, 400u)]
+		public void ShippedDuration_IsTwentySeconds_AtEitherTickRate(int ticksPerSecond, uint expectedTicks)
+		{
+			Assert.AreEqual(20f, CharacterDamageController.DefaultCombatDurationSeconds);
+			Assert.AreEqual(expectedTicks,
+				CharacterDamageController.CombatDurationToTicks(CharacterDamageController.DefaultCombatDurationSeconds, 1.0 / ticksPerSecond));
+		}
+
+		/// <summary>A clock not yet running counts as 30 ticks a second, so the window is never zero.</summary>
+		[Test]
+		public void NoClock_CountsTheWindowAtThirtyTicksASecond()
+		{
+			Assert.AreEqual(600u, CharacterDamageController.CombatDurationToTicks(20f, 0d));
+		}
 
 		/// <summary>
 		/// The headline guarantee: after a period of not fighting, combat ends.

@@ -15,6 +15,8 @@ namespace FishMMO.UnitTests
 		private const uint Primary = 12u;
 		private const uint PrimaryInCombat = 3u;
 		private const uint Secondary = 30u;
+		/// <summary>One interest scan interval at 30 ticks a second.</summary>
+		private const uint ScanTicks = 3u;
 
 		[Test]
 		public void SkippingQuietTicks_SendsTheSameThingsOnTheSameTicks()
@@ -79,7 +81,7 @@ namespace FishMMO.UnitTests
 							moved = false;
 							actual = Evaluate(ref whenNeeded, ref combatNeeded, tick, state, inCombat);
 						}
-						until = (uint)quietUntil.Invoke(null, new object[] { tick, 0u, false, whenNeeded.ConfirmPending, whenNeeded.ConfirmTick });
+						until = (uint)quietUntil.Invoke(null, new object[] { tick, 0u, false, whenNeeded.ConfirmPending, whenNeeded.ConfirmTick, ScanTicks });
 						hasQuiet = true;
 					}
 
@@ -211,7 +213,7 @@ namespace FishMMO.UnitTests
 		{
 			MethodInfo method = typeof(CharacterAttributeController).GetMethod("ObservedQuietUntil", BindingFlags.NonPublic | BindingFlags.Static);
 			uint Until(uint tick, uint scan, bool scans, bool confirm, uint confirmTick) =>
-				(uint)method.Invoke(null, new object[] { tick, scan, scans, confirm, confirmTick });
+				(uint)method.Invoke(null, new object[] { tick, scan, scans, confirm, confirmTick, ScanTicks });
 
 			LogAssert.AreEqual(103u, Until(100u, 0u, false, false, 0u), "nothing pending: never put off further than a scan interval");
 			LogAssert.AreEqual(101u, Until(100u, 101u, true, false, 0u), "the scan keeps its tick");

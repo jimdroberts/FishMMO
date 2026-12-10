@@ -359,5 +359,42 @@ namespace FishMMO.UnitTests
 			Assert.AreEqual(2, state.BlankTicksInCast);
 			Assert.AreEqual(20u, state.RemainingTicks, "a blank tick never counts a cast down");
 		}
+
+		/// <summary>
+		/// The two cheating bounds of a cast are authored in seconds: at 30 ticks a second they are the 6 made-up ticks and
+		/// 15 blank ticks they always were, at 20 a second two thirds of that, the same fifth and half of a second.
+		/// </summary>
+		[TestCase(30, 6u, 15)]
+		[TestCase(20, 4u, 10)]
+		public void CastBounds_AreTheSameSecondsAtEitherTickRate(int ticksPerSecond, uint missedTicks, int blankTicks)
+		{
+			float tickDelta = 1f / ticksPerSecond;
+			Assert.AreEqual(missedTicks, FishMMO.Shared.AbilityController.MaximumMissedCastTicks(tickDelta), "made-up ticks");
+			Assert.AreEqual(blankTicks, FishMMO.Shared.AbilityController.MaximumBlankTicksInCast(tickDelta), "blank ticks");
+		}
+
+		/// <summary>No clock yet counts both bounds at 30 ticks a second, never as nothing.</summary>
+		[Test]
+		public void CastBounds_WithNoClock_AreThoseOfThirtyTicksASecond()
+		{
+			Assert.AreEqual(6u, FishMMO.Shared.AbilityController.MaximumMissedCastTicks(0f));
+			Assert.AreEqual(15, FishMMO.Shared.AbilityController.MaximumBlankTicksInCast(0f));
+		}
+
+		/// <summary>
+		/// At 20 ticks a second a counter stepped well forward still takes off no more than a fifth of a second of the cast:
+		/// four ticks.
+		/// </summary>
+		[Test]
+		public void AtTwentyTicksASecond_ACounterSteppedForward_TakesOffAFifthOfASecondAtMost()
+		{
+			uint budget = FishMMO.Shared.AbilityController.MaximumMissedCastTicks(1f / 20f);
+			uint remaining = 60u;
+			AbilityCastCount count = default;
+			Assert.IsTrue(AbilityStepRules.CountInput(ref remaining, ref count, 100u, budget));
+			Assert.IsTrue(AbilityStepRules.CountInput(ref remaining, ref count, 120u, budget));
+			Assert.AreEqual(56u, remaining, "nineteen ticks skipped, four made up");
+			Assert.AreEqual(0u, count.MissedBudget, "and the budget is spent");
+		}
 	}
 }

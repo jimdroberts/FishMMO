@@ -3032,48 +3032,48 @@ namespace FishMMO.Shared
 		#region Observed resources.
 
 		/// <summary>
-		/// Ticks between pushes of this character's resources to observers.
+		/// Seconds between pushes of this character's resources to observers.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Peer health does not need the tick rate. A health bar is read by a human, and six ticks
-		/// at 30&#160;Hz is five updates a second — faster than anyone can perceive a bar moving,
-		/// and a fifth of what streaming it through reconcile costs.
+		/// Peer health does not need the tick rate. A health bar is read by a human, and a fifth of
+		/// a second is five updates a second — faster than anyone can perceive a bar moving, and a
+		/// fifth of what streaming it through reconcile costs.
 		/// </para>
 		/// <para>
 		/// This is a rate limit, not a schedule: a push only happens when a value actually changed,
 		/// so an idle character at full health sends nothing at all.
 		/// </para>
 		/// </remarks>
-		[Tooltip("Ticks between resource pushes to observers while in combat. 6 at tick rate 30 is five updates a second.")]
-		[Range(1, 30)]
+		[Tooltip("Seconds between resource pushes to observers while in combat. 0.2 is five updates a second.")]
+		[Range(0.01f, 1f)]
 		[SerializeField]
-		private byte observedResourcePushInterval = 6;
+		private float observedResourcePushSeconds = DefaultObservedResourcePushSeconds;
 
 		/// <summary>
-		/// Ticks between pushes of this character's resources to observers while OUT of combat.
+		/// Seconds between pushes of this character's resources to observers while OUT of combat.
 		/// </summary>
 		/// <remarks>
 		/// <para>
 		/// Out of combat the only thing moving a bar is regeneration, which is a slow ramp nobody
 		/// is reading closely — and it is the common case for most characters in a scene most of
-		/// the time. Twelve ticks at 30&#160;Hz is still two and a half updates a second.
+		/// the time. Two fifths of a second is still two and a half updates a second.
 		/// </para>
 		/// <para>
 		/// This does NOT delay the reaction to being hit. Entering combat clears the rate limit
 		/// through <see cref="ObservedResourcePushScheduler.AllowImmediatePush"/>, so the first
 		/// damage of a fight goes out on the tick it lands rather than waiting out an interval that
 		/// was sized for an idle character. Without that, widening this interval would have shown
-		/// observers an eleven-tick-stale health bar at exactly the moment it matters most.
+		/// observers a health bar most of an interval stale at exactly the moment it matters most.
 		/// </para>
 		/// </remarks>
-		[Tooltip("Ticks between resource pushes to observers while out of combat. Entering combat takes effect immediately.")]
-		[Range(1, 60)]
+		[Tooltip("Seconds between resource pushes to observers while out of combat. Entering combat takes effect immediately.")]
+		[Range(0.01f, 2f)]
 		[SerializeField]
-		private byte observedResourceOutOfCombatPushInterval = 12;
+		private float observedResourceOutOfCombatPushSeconds = DefaultObservedResourceOutOfCombatPushSeconds;
 
 		/// <summary>
-		/// Ticks between pushes driven by mana or stamina ALONE.
+		/// Seconds between pushes driven by mana or stamina ALONE.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -3098,10 +3098,69 @@ namespace FishMMO.Shared
 		/// kind. This interval only bounds how often mana or stamina may cause a push by itself.
 		/// </para>
 		/// </remarks>
-		[Tooltip("Ticks between resource pushes caused by mana or stamina alone. 30 at tick rate 30 is once a second.")]
-		[Range(1, 120)]
+		[Tooltip("Seconds between resource pushes caused by mana or stamina alone. 1 is once a second.")]
+		[Range(0.01f, 4f)]
 		[SerializeField]
-		private byte observedResourceSecondaryPushInterval = 30;
+		private float observedResourceSecondaryPushSeconds = DefaultObservedResourceSecondaryPushSeconds;
+
+		/// <summary>The shipped in-combat push interval: five pushes a second.</summary>
+		internal const float DefaultObservedResourcePushSeconds = 0.2f;
+
+		/// <summary>The shipped out-of-combat push interval: two and a half pushes a second.</summary>
+		internal const float DefaultObservedResourceOutOfCombatPushSeconds = 0.4f;
+
+		/// <summary>The shipped interval for pushes caused by mana or stamina alone: once a second.</summary>
+		internal const float DefaultObservedResourceSecondaryPushSeconds = 1f;
+
+		/// <summary>
+		/// The observed-resource spans above, and the confirmation delay and interest scan, as whole ticks of the server's
+		/// clock: counted again only when the tick length changes (<see cref="EnsureObservedResourceTicksCurrent"/>), since
+		/// every moving character asks on every tick.
+		/// </summary>
+		private ObservedResourceTicks observedResourceTicks;
+
+		/// <summary>The tick length <see cref="observedResourceTicks"/> was counted at; zero before the first count.</summary>
+		private double observedResourceTicksSourceDelta;
+
+		/// <summary>The observed-resource spans of one character, in ticks of one tick length.</summary>
+		internal struct ObservedResourceTicks
+		{
+			/// <summary>Ticks between pushes in combat.</summary>
+			public uint PushInCombat;
+			/// <summary>Ticks between pushes out of combat.</summary>
+			public uint PushOutOfCombat;
+			/// <summary>Ticks between pushes caused by mana or stamina alone.</summary>
+			public uint SecondaryPush;
+			/// <summary>Ticks after a push before its confirmation (<see cref="ObservedResourcePushScheduler.ConfirmDelaySeconds"/>).</summary>
+			public uint ConfirmDelay;
+			/// <summary>Ticks between interest scans (<see cref="ResourceInterestScanSeconds"/>).</summary>
+			public uint InterestScan;
+
+			/// <summary>Counts every span at <paramref name="tickDelta"/> (no clock counts as 30 ticks a second).</summary>
+			public static ObservedResourceTicks Count(float pushInCombatSeconds, float pushOutOfCombatSeconds, float secondaryPushSeconds, double tickDelta)
+			{
+				float delta = (float)tickDelta;
+				return new ObservedResourceTicks
+				{
+					PushInCombat = TickTime.SecondsToTicksUnsigned(pushInCombatSeconds, delta),
+					PushOutOfCombat = TickTime.SecondsToTicksUnsigned(pushOutOfCombatSeconds, delta),
+					SecondaryPush = TickTime.SecondsToTicksUnsigned(secondaryPushSeconds, delta),
+					ConfirmDelay = ObservedResourcePushScheduler.ConfirmDelayTicks(delta),
+					InterestScan = ResourceInterestScanTicks(delta),
+				};
+			}
+		}
+
+		/// <summary>Counts <see cref="observedResourceTicks"/> again if the tick length changed since they were last counted.</summary>
+		private void EnsureObservedResourceTicksCurrent(double tickDelta)
+		{
+			if (observedResourceTicksSourceDelta == 0d || Math.Abs(tickDelta - observedResourceTicksSourceDelta) > 1e-10)
+			{
+				observedResourceTicks = ObservedResourceTicks.Count(observedResourcePushSeconds, observedResourceOutOfCombatPushSeconds,
+					observedResourceSecondaryPushSeconds, tickDelta);
+				observedResourceTicksSourceDelta = tickDelta;
+			}
+		}
 
 		/// <summary>
 		/// Combat state as of the last observer resource evaluation, so the transition INTO combat
@@ -3394,6 +3453,7 @@ namespace FishMMO.Shared
 			}
 
 			uint tick = timeManager.LocalTick;
+			EnsureObservedResourceTicksCurrent(timeManager.TickDelta);
 			ScanResourceInterest(tick);
 			if (!ObservedResourcesMayPush(tick))
 			{
@@ -3424,7 +3484,7 @@ namespace FishMMO.Shared
 			 * nothing at all for a character whose resources are not moving. */
 			/* Combat picks the interval, and the transition INTO it clears the outstanding rate
 			 * limit. The limit is stored as an absolute "earliest next push" tick, so a character
-			 * that was idling on the twelve-tick interval carries a deadline set under the old rate;
+			 * that was idling on the out-of-combat interval carries a deadline set under the old rate;
 			 * without this, the first hit of a fight would be held until that deadline expired. */
 			bool inCombat = IsInCombatForObservedResources;
 			if (lastObservedResourceCombatState.HasValue && inCombat && !lastObservedResourceCombatState.Value)
@@ -3433,7 +3493,7 @@ namespace FishMMO.Shared
 			}
 			lastObservedResourceCombatState = inCombat;
 
-			byte pushInterval = inCombat ? observedResourcePushInterval : observedResourceOutOfCombatPushInterval;
+			uint pushInterval = inCombat ? observedResourceTicks.PushInCombat : observedResourceTicks.PushOutOfCombat;
 
 			/* The regeneration forecast, translated out of the replicate tick domain.
 			 *
@@ -3444,9 +3504,10 @@ namespace FishMMO.Shared
 			 * replicate this controller processed. See ObservedResourcePushScheduler.TicksUntil. */
 			ObservedResourcePushScheduler.Schedule schedule = new ObservedResourcePushScheduler.Schedule(
 				pushInterval,
-				observedResourceSecondaryPushInterval,
+				observedResourceTicks.SecondaryPush,
 				tick + ObservedResourcePushScheduler.TicksUntil(lastProcessedRegenTick, nextRegenTick),
-				regenTickInterval != 0u && hasNextRegenTick && hasLastProcessedRegenTick);
+				regenTickInterval != 0u && hasNextRegenTick && hasLastProcessedRegenTick,
+				observedResourceTicks.ConfirmDelay);
 
 			ObservedResourcePushScheduler.Decision decision = resourcePushScheduler.Evaluate(tick, state, schedule);
 			if (stillHeld)
@@ -3595,8 +3656,11 @@ namespace FishMMO.Shared
 		private static readonly HashSet<NetworkConnection> resourceFullRecipients = new HashSet<NetworkConnection>();
 		private static readonly List<NetworkConnection> resourceSyncedScratch = new List<NetworkConnection>();
 
-		/// <summary>Ticks between scans for observers that became interested in a character whose resources are not moving.</summary>
-		private const uint ResourceInterestScanTicks = 3;
+		/// <summary>Seconds between scans for observers that became interested in a character whose resources are not moving.</summary>
+		internal const float ResourceInterestScanSeconds = 0.1f;
+
+		/// <summary><see cref="ResourceInterestScanSeconds"/> as whole ticks of <paramref name="tickDelta"/>, at least one.</summary>
+		internal static uint ResourceInterestScanTicks(float tickDelta) => TickTime.SecondsToTicksUnsigned(ResourceInterestScanSeconds, tickDelta);
 
 		/// <summary>
 		/// The object's <see cref="NetworkObject.ObserverRemovals"/> when the synced and stale sets were last checked against
@@ -3729,7 +3793,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Brings observers that became interested since the last push up to date with the last message sent (every field,
-		/// reliable), and forgets those that stopped observing. Runs every <see cref="ResourceInterestScanTicks"/> ticks, so a
+		/// reliable), and forgets those that stopped observing. Runs every <see cref="ResourceInterestScanSeconds"/>, so a
 		/// character whose bar is not moving still reaches a viewer that has just targeted it.
 		/// </summary>
 		/// <remarks>
@@ -3754,7 +3818,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			nextResourceInterestScanTick = tick + ResourceInterestScanTicks;
+			nextResourceInterestScanTick = tick + observedResourceTicks.InterestScan;
 			// The baseline as it stands now: the push that follows on this tick may replace it.
 			PostResourceWork(new ResourceWork { Of = this, Message = lastSentObservedResources, HasSent = hasSentObservedResources, Scan = true });
 		}

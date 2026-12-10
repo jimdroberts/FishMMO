@@ -385,7 +385,7 @@ advances on it:
   A cast is counted in the owner's INPUTS, because that is how the owner predicts it; counting blank
   ticks too finished it early on the server, left the owner without its projectile (a replayed tick
   does not spawn), and fired a cast that ended ON the blank tick with no aim. A cast that waits more
-  than `MaximumBlankTicksInCast` ticks in a row is cancelled.
+  than `MaximumBlankSecondsInCast` (half a second, in whole ticks) in a row is cancelled.
 - **FISHMMO EDIT in `PredictionManager.SendStateUpdate`:** while input is late, a state update is
   stamped with the tick of the last input the server RAN for the connection
   (`ReplicateTick.RemoteTick`), not that tick carried forward by the server ticks since. Upstream's
@@ -446,7 +446,7 @@ The rules below are the record of it; `PredictionAuditFixTests` states each one 
 
 **Casts count in tick numbers.** `AbilityController.AccountMissedCastTicks` takes the ticks between the last
 input counted and this one off the countdown first, so both peers finish on the same INPUT even when one before
-it never arrived (made up for at most `MaximumMissedCastTicks`), and a number run twice counts once.
+it never arrived (made up for at most `MaximumMissedCastSeconds`, a fifth of a second in whole ticks), and a number run twice counts once.
 
 **The tick on an input is bounded** (`ReplicateTickGuard`, FishNet). Cooldowns, buff durations and
 regeneration are timed on the owner's own tick counter, so the server bounds how far it may run AHEAD:

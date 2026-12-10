@@ -21,6 +21,9 @@ namespace FishMMO.UnitTests
 	[TestFixture]
 	public class ObserverResourceChannelTests
 	{
+		/// <summary>The confirmation delay of a schedule built without a clock (counted at 30 ticks a second): 15 ticks.</summary>
+		private static readonly uint ClocklessConfirmDelay = ObservedResourcePushScheduler.ConfirmDelayTicks(0f);
+
 		private const string ControllerPath =
 			"Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterAttribute/CharacterAttributeController.cs";
 
@@ -241,23 +244,68 @@ namespace FishMMO.UnitTests
 			CharacterAttributeResourceState dead = State(health: 0.0f);
 			Assert.AreEqual(ObservedResourcePushScheduler.Decision.Push, scheduler.Evaluate(0, dead, schedule));
 
-			for (uint tick = 1; tick < Pulse + ObservedResourcePushScheduler.ConfirmDelayTicks; ++tick)
+			for (uint tick = 1; tick < Pulse + ClocklessConfirmDelay; ++tick)
 			{
 				Assert.AreEqual(ObservedResourcePushScheduler.Decision.None, scheduler.Evaluate(tick, dead, schedule),
 					$"Nothing may be sent on tick {tick}: the confirmation is deferred behind the forecast pulse.");
 			}
 
 			Assert.AreEqual(ObservedResourcePushScheduler.Decision.Confirm,
-				scheduler.Evaluate(Pulse + ObservedResourcePushScheduler.ConfirmDelayTicks, dead, schedule),
+				scheduler.Evaluate(Pulse + ClocklessConfirmDelay, dead, schedule),
 				"One delay past the pulse that changed nothing, the repair fires after all.");
 			Assert.AreEqual(0.0f, scheduler.LastPushed.Health, "And it repeats the value that was last sent.");
+		}
+
+		/// <summary>
+		/// The observer resource spans are authored in seconds: at 30 ticks a second they are the tick counts they always were
+		/// (6, 12 and 30 between pushes, 15 to the confirmation, 3 between interest scans), at 20 a second two thirds of them.
+		/// </summary>
+		[TestCase(30, 6u, 12u, 30u, 15u, 3u)]
+		[TestCase(20, 4u, 8u, 20u, 10u, 2u)]
+		public void ObservedResourceSpans_AreTheSameSecondsAtEitherTickRate(int ticksPerSecond,
+			uint pushInCombat, uint pushOutOfCombat, uint secondaryPush, uint confirmDelay, uint interestScan)
+		{
+			double tickDelta = 1.0 / ticksPerSecond;
+			CharacterAttributeController.ObservedResourceTicks ticks = CharacterAttributeController.ObservedResourceTicks.Count(
+				CharacterAttributeController.DefaultObservedResourcePushSeconds,
+				CharacterAttributeController.DefaultObservedResourceOutOfCombatPushSeconds,
+				CharacterAttributeController.DefaultObservedResourceSecondaryPushSeconds,
+				tickDelta);
+
+			Assert.AreEqual(pushInCombat, ticks.PushInCombat, "in combat");
+			Assert.AreEqual(pushOutOfCombat, ticks.PushOutOfCombat, "out of combat");
+			Assert.AreEqual(secondaryPush, ticks.SecondaryPush, "mana or stamina alone");
+			Assert.AreEqual(confirmDelay, ticks.ConfirmDelay, "confirmation");
+			Assert.AreEqual(confirmDelay, ObservedResourcePushScheduler.ConfirmDelayTicks((float)tickDelta), "confirmation, from the scheduler");
+			Assert.AreEqual(interestScan, ticks.InterestScan, "interest scan");
+			Assert.AreEqual(interestScan, CharacterAttributeController.ResourceInterestScanTicks((float)tickDelta), "interest scan, on its own");
+		}
+
+		/// <summary>The schedule confirms one of its own delays after a push, whatever delay its caller's clock gave it.</summary>
+		[TestCase(30, 15u)]
+		[TestCase(20, 10u)]
+		public void TheConfirmationFollowsTheSchedulesOwnDelay(int ticksPerSecond, uint delay)
+		{
+			uint confirmDelay = ObservedResourcePushScheduler.ConfirmDelayTicks(1f / ticksPerSecond);
+			Assert.AreEqual(delay, confirmDelay);
+			var schedule = new ObservedResourcePushScheduler.Schedule(4u, 20u, 0u, false, confirmDelay);
+			Assert.AreEqual(100u + delay, ObservedResourcePushScheduler.ResolveConfirmTick(100u, schedule));
+
+			ObservedResourcePushScheduler scheduler = default;
+			CharacterAttributeResourceState state = State(health: 50.0f);
+			Assert.AreEqual(ObservedResourcePushScheduler.Decision.Push, scheduler.Evaluate(0u, state, schedule));
+			for (uint tick = 1; tick < delay; ++tick)
+			{
+				Assert.AreEqual(ObservedResourcePushScheduler.Decision.None, scheduler.Evaluate(tick, state, schedule), $"tick {tick}");
+			}
+			Assert.AreEqual(ObservedResourcePushScheduler.Decision.Confirm, scheduler.Evaluate(delay, state, schedule));
 		}
 
 		/// <summary>The confirmation rule, stated directly as a truth table.</summary>
 		[Test]
 		public void ConfirmTickTruthTable()
 		{
-			const uint Delay = ObservedResourcePushScheduler.ConfirmDelayTicks;
+			uint Delay = ClocklessConfirmDelay;
 
 			// No forecast at all: the unconditional schedule, unchanged.
 			Assert.AreEqual(100u + Delay,

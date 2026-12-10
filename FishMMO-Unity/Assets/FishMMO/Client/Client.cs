@@ -1391,7 +1391,10 @@ namespace FishMMO.Client
 
 			this.worldReadyPending = false;
 			this.sceneHandshakePending = false;
-			Client.Broadcast(new ClientValidatedSceneBroadcast(), Channel.Reliable);
+			Client.Broadcast(new ClientValidatedSceneBroadcast
+			{
+				ClientTickRate = NetworkManager.TimeManager != null ? NetworkManager.TimeManager.TickRate : (ushort)0,
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
@@ -1457,6 +1460,18 @@ namespace FishMMO.Client
 		/// </summary>
 		private void OnNetworkSchedule(NetworkScheduleBroadcast msg, Channel ch)
 		{
+			/* FishNet does not synchronize the tick rate: a client stepping at another rate than the server mispredicts every
+			 * tick. Told once per scene server entry; on a mismatch leave at once with a clear message instead of playing on. */
+			ushort clientTickRate = NetworkManager.TimeManager != null ? NetworkManager.TimeManager.TickRate : (ushort)0;
+			if (NetworkSendSchedule.IsTickRateMismatch(msg.ServerTickRate, clientTickRate))
+			{
+				Log.Error("Client", NetworkSendSchedule.DescribeTickRateMismatch(msg.ServerTickRate, clientTickRate));
+				// The dialog is opened after the teardown: QuitToLogin's panels would close one opened before it.
+				this.pendingDisconnectNotice = null;
+				QuitToLogin();
+				ShowInfoDialog($"This client runs at {clientTickRate} ticks a second but the server runs at {msg.ServerTickRate}.\nPlease update the game client.");
+				return;
+			}
 			NetworkSendSchedule.Apply(NetworkManager, msg.ServerSendInterval, msg.ClientSendInterval, asServer: false);
 			Log.Info("Client", $"Network schedule from the scene server: it sends every {NetworkSendSchedule.Clamp(msg.ServerSendInterval)} tick(s), this client every {NetworkSendSchedule.Clamp(msg.ClientSendInterval)}.");
 		}

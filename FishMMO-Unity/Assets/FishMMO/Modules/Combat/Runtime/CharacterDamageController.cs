@@ -123,10 +123,21 @@ namespace FishMMO.Shared
 		// ───── Combat State ─────────────────────────────────────────────────
 
 		[Header("Combat")]
-		[Tooltip("Duration in ticks before combat ends after the last combat action. Default 600 = 20s at 30 tick/s.")]
-		/// <summary>Duration in ticks before combat ends after the last combat action.</summary>
+		[Tooltip("Seconds without a combat action before combat ends.")]
+		/// <summary>Seconds without a combat action before combat ends.</summary>
 		[SerializeField]
-		private uint combatDurationTicks = 600;
+		[Min(0f)]
+		private float combatDurationSeconds = DefaultCombatDurationSeconds;
+
+		/// <summary>The shipped combat duration: twenty seconds.</summary>
+		internal const float DefaultCombatDurationSeconds = 20f;
+
+		/// <summary>
+		/// <see cref="combatDurationSeconds"/> as whole ticks of the server's clock (<see cref="CombatDurationToTicks"/>), counted
+		/// when the character starts on the network, so the window is the same length in seconds at any tick rate. The combat
+		/// ticks read this rather than the clock: every fighter asks on every tick.
+		/// </summary>
+		private uint combatDurationTicks = CombatDurationToTicks(DefaultCombatDurationSeconds, 0d);
 
 		/// <summary>
 		/// The replicate-domain tick of the last combat action (damage dealt/received, or healing an in-combat ally).
@@ -190,9 +201,25 @@ namespace FishMMO.Shared
 		public uint LastCombatTick => lastCombatTick;
 
 		/// <summary>
-		/// Gets the configured combat duration in ticks.
+		/// Gets the configured combat duration in ticks of the current tick rate (<see cref="combatDurationSeconds"/>).
 		/// </summary>
 		public uint CombatDurationTicks => combatDurationTicks;
+
+		/// <summary>The configured combat duration in seconds.</summary>
+		public float CombatDurationSeconds => combatDurationSeconds;
+
+		/// <summary>
+		/// A combat duration of <paramref name="seconds"/> as whole ticks of <paramref name="tickDelta"/>, rounded up
+		/// (<see cref="TickTime.SecondsToTicks"/>; no clock counts as 30 ticks a second).
+		/// </summary>
+		internal static uint CombatDurationToTicks(float seconds, double tickDelta) =>
+			TickTime.SecondsToTicksUnsigned(seconds, (float)tickDelta);
+
+		/// <summary>Counts <see cref="combatDurationTicks"/> again from the authored seconds and the server's tick length.</summary>
+		private void RefreshCombatDurationTicks(TimeManager timeManager)
+		{
+			combatDurationTicks = CombatDurationToTicks(combatDurationSeconds, timeManager is not null ? timeManager.TickDelta : 0d);
+		}
 
 		/// <summary>
 		/// Returns true if the character is alive (resource attribute's current value is above zero).
@@ -301,6 +328,7 @@ namespace FishMMO.Shared
 			}
 
 			predictionController = GetComponent<CharacterPredictionController>();
+			RefreshCombatDurationTicks(base.TimeManager);
 
 			/* Register the shared death-state handler the first time any character starts on this
 			 * client. Never unregistered: ClientManager does not clear handlers on stop, so a

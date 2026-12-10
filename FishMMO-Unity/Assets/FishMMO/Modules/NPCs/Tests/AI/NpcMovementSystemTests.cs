@@ -42,7 +42,7 @@ namespace FishMMO.UnitTests.AI
 			AddFloor(new Vector3(15f, 0f, 0f));
 			Physics.SyncTransforms();
 
-			system = new NpcMovementSystem(TickDelta, NpcNavigation.DefaultPathNodesPerTick);
+			system = new NpcMovementSystem(TickDelta, NpcNavigation.PathNodesPerTickFor(NpcNavigation.DefaultPathNodesPerSecond, TickDelta));
 			body = new GameObject("NpcMovementSystemTests.Body");
 			created.Add(body);
 			navigator = new NavWorldNavigator(system, null, body.transform);
@@ -95,6 +95,66 @@ namespace FishMMO.UnitTests.AI
 		}
 
 		private static Vector3 At(float x, float z) => Origin + new Vector3(x, Top, z);
+
+		/// <summary>
+		/// The default path budget is per second, spread over the ticks of a second: 4096 nodes a tick at 30 ticks a second
+		/// (the budget it always was) and 6144 at 20, the same 122,880 a second.
+		/// </summary>
+		[Test]
+		public void ThePathBudget_IsPerSecond_AtAnyTickRate()
+		{
+			Assert.AreEqual(4096, NpcNavigation.PathNodesPerTickFor(NpcNavigation.DefaultPathNodesPerSecond, 1f / 30f));
+			Assert.AreEqual(6144, NpcNavigation.PathNodesPerTickFor(NpcNavigation.DefaultPathNodesPerSecond, 1f / 20f));
+			Assert.AreEqual(4096, NpcNavigation.PathNodesPerTickFor(0, 0f), "no budget and no clock: the default at 30 ticks a second");
+			Assert.AreEqual(1, NpcNavigation.PathNodesPerTickFor(1, 1f / 30f), "never below a node a tick");
+			Assert.AreEqual(4096, system.NodesPerTick, "the server's own budget at 30 ticks a second");
+
+			using (var at20 = new NpcMovementSystem(1f / 20f, 0))
+			{
+				Assert.AreEqual(6144, at20.NodesPerTick, "no budget given: the default per second at the system's tick rate");
+			}
+		}
+
+		/// <summary>
+		/// A configured per-second budget is spread over the ticks of a second; the older per-tick key, when it is set and the
+		/// per-second one is not, stays a fixed budget per tick, as it always was.
+		/// </summary>
+		[Test]
+		public void AConfiguredPathBudget_PerSecondOrTheOlderPerTick()
+		{
+			int perSecond = NpcNavigation.PathNodesPerSecond;
+			int perTick = NpcNavigation.PathNodesPerTick;
+			try
+			{
+				NpcNavigation.PathNodesPerSecond = 60000;
+				NpcNavigation.PathNodesPerTick = 0;
+				Assert.AreEqual(2000, NpcNavigation.ResolvePathNodesPerTick(1f / 30f));
+				Assert.AreEqual(3000, NpcNavigation.ResolvePathNodesPerTick(1f / 20f));
+
+				NpcNavigation.PathNodesPerTick = 4096;
+				Assert.AreEqual(4096, NpcNavigation.ResolvePathNodesPerTick(1f / 30f), "the per-tick key is honoured per tick");
+				Assert.AreEqual(4096, NpcNavigation.ResolvePathNodesPerTick(1f / 20f), "whatever the tick rate");
+			}
+			finally
+			{
+				NpcNavigation.PathNodesPerSecond = perSecond;
+				NpcNavigation.PathNodesPerTick = perTick;
+			}
+		}
+
+		/// <summary>An agent's automatic re-search waits half a second at any tick rate: 15 ticks at 30 a second, 10 at 20.</summary>
+		[Test]
+		public void TheReplanInterval_IsHalfASecond_AtAnyTickRate()
+		{
+			Assert.AreEqual(15, NpcMovementSystem.ReplanIntervalTicksAt(1f / 30f));
+			Assert.AreEqual(10, NpcMovementSystem.ReplanIntervalTicksAt(1f / 20f));
+			Assert.AreEqual(15, system.ReplanIntervalTicks, "the system's own interval at 30 ticks a second");
+
+			using (var at20 = new NpcMovementSystem(1f / 20f, 0))
+			{
+				Assert.AreEqual(10, at20.ReplanIntervalTicks);
+			}
+		}
 
 		/// <summary>One tick as the brain's body step drives it.</summary>
 		private void Step()
@@ -401,7 +461,7 @@ namespace FishMMO.UnitTests.AI
 		/// </summary>
 		[TestCase(48)]
 		[TestCase(1200)]
-		[TestCase(NpcNavigation.DefaultPathNodesPerTick)]
+		[TestCase(NpcNavigation.DefaultPathNodesPerSecond / 30)]
 		public void SearchesInJobs_FindTheSamePaths_AndNoneEndsLater(int nodesPerTick)
 		{
 			const float Side = 150f;

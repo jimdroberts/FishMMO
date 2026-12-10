@@ -95,10 +95,10 @@ namespace FishMMO.UnitTests
 			casting.AbilityId = abilityId;
 			casting.RemainingTicks = remaining;
 			Set(caster.Controller, "activation", casting);
-			Set(caster.Controller, "castCount", new AbilityCastCount { HasLastTick = true, LastTick = 100u, MissedBudget = AbilityController.MaximumMissedCastTicks });
+			Set(caster.Controller, "castCount", new AbilityCastCount { HasLastTick = true, LastTick = 100u, MissedBudget = AbilityController.MaximumMissedCastTicks((float)TickDelta) });
 
 			AbilityCastSettings settings = AbilityController.DescribeCast(caster.Ability, null, null, TickDelta);
-			settings.BlankTicksAllowed = AbilityController.MaximumBlankTicksInCast;
+			settings.BlankTicksAllowed = AbilityController.MaximumBlankTicksInCast((float)TickDelta);
 			Set(caster.Controller, "castSettings", settings);
 			Set(caster.Controller, "castSettingsAbility", caster.Ability);
 			Set(caster.Controller, "castSettingsVersion", caster.Ability.Version);

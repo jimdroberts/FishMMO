@@ -163,6 +163,23 @@ namespace FishMMO.UnitTests
 				"inputs arriving in pairs need one more tick of queue, or a late pair empties it and default input runs");
 		}
 
+		/// <summary>
+		/// FishNet does not synchronize the tick rate, so a client built at another rate than its scene server leaves: a
+		/// mismatch is two known, different rates; 0 means a peer that did not say.
+		/// </summary>
+		[Test]
+		public void ATickRateMismatch_IsTwoKnownDifferentRates()
+		{
+			LogAssert.IsFalse(NetworkSendSchedule.IsTickRateMismatch(20, 20), "same rate");
+			LogAssert.IsFalse(NetworkSendSchedule.IsTickRateMismatch(30, 30), "same rate");
+			LogAssert.IsTrue(NetworkSendSchedule.IsTickRateMismatch(20, 30), "a 30 Hz client on a 20 Hz server");
+			LogAssert.IsTrue(NetworkSendSchedule.IsTickRateMismatch(30, 20), "a 20 Hz client on a 30 Hz server");
+			LogAssert.IsFalse(NetworkSendSchedule.IsTickRateMismatch(0, 30), "a server that did not say");
+			LogAssert.IsFalse(NetworkSendSchedule.IsTickRateMismatch(20, 0), "a client that did not say");
+			StringAssert.Contains("20 Hz", NetworkSendSchedule.DescribeTickRateMismatch(20, 30));
+			StringAssert.Contains("30 Hz", NetworkSendSchedule.DescribeTickRateMismatch(20, 30));
+		}
+
 		private static string Read(string relative) =>
 			ProjectFiles.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(), "Assets/Plugins/FishNet/Runtime", relative));
 

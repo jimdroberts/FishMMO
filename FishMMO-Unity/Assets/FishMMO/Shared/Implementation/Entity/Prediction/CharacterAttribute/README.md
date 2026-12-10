@@ -257,8 +257,8 @@ different things:
   only path that carries the authoritative residual.
 - **Observers** receive `CharacterAttributesBroadcast` and `CharacterResourcesBroadcast` — real
   broadcasts, never RPCs, sent to the observer set except the owner. Resources are pushed on a
-  scheduler rather than per tick: `observedResourcePushInterval` (6 ticks) in combat and
-  `observedResourceOutOfCombatPushInterval` (12 ticks) out of it, and only when something changed.
+  scheduler rather than per tick: `observedResourcePushSeconds` (0.2 s) in combat and
+  `observedResourceOutOfCombatPushSeconds` (0.4 s) out of it, and only when something changed.
 
 Derived and diagnostic values stay server-side; an observer is sent what it must display, not the
 state that produced it.
@@ -348,7 +348,7 @@ layout did not change.
 its observers. The observer resource stream is unreliable and change-gated, so one lost packet
 leaves every observer holding a stale bar until the next change — which for a creature that has just
 died or just been topped up may be never. The scheduler queues a single confirmation re-send of the
-last pushed state `ConfirmDelayTicks` (15 ticks, half a second at 30 Hz) later, provided the state
+last pushed state `ConfirmDelaySeconds` (half a second) later, provided the state
 is still what was pushed; a new change replaces the pending confirmation rather than stacking.
 
 Not every resource earns the same schedule. Health and every maximum are `ChangeKind.Primary` and
@@ -408,7 +408,7 @@ its negation, which is the failure the ledger exists to end.
 | Regeneration tick | Wait `regenTickRate` seconds (default **1.0**) in Play mode with regen attributes set | Resource `CurrentValue` increases by one pulse's share |
 | Network sync (owner)    | Modify any attribute server-side          | Owner receives the change in the next `CharacterReconcileData` (resources via `ResourceState`, others via `Attributes[]`) |
 | Network sync (observer) | Modify another character's attribute      | Observer receives `CharacterAttributesBroadcast`; resources arrive as `CharacterResourcesBroadcast` on the `ObservedResourcePushScheduler` cadence. State forwarding is off, so the reconcile never reaches an observer |
-| Observer resource confirmation | Push a resource change, then drop the packet | The scheduler re-sends the last pushed state `ConfirmDelayTicks` (15) later, provided the state is still what was pushed |
+| Observer resource confirmation | Push a resource change, then drop the packet | The scheduler re-sends the last pushed state `ConfirmDelaySeconds` (0.5 s) later, provided the state is still what was pushed |
 | Predicted combat number | Land a predicted hit whose report never arrives | `PredictedCombatEvents.Sweep` fires `OnPredictionRejected` after `ConfirmationWindowSeconds` (1.0 s) |
 | Reconciliation | Simulate prediction mismatch | `ApplyResourceState()` corrects client resource values |
 | Immortality flag | Set `Immortal = true`, apply damage | No health change, no `OnDamaged` event |

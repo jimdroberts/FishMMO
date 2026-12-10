@@ -141,7 +141,7 @@ namespace FishMMO.UnitTests
 			int framedReconcile = deltaBytes + RpcHeaderBytes;
 
 			/* The replacement channel: resources on change, rate limited to 5Hz by
-			 * CharacterAttributeController.observedResourcePushInterval.
+			 * CharacterAttributeController.observedResourcePushSeconds.
 			 *
 			 * Measured through the REAL serializer, not a hand-rolled imitation of it. This used to
 			 * model the three current values as WriteSingle and omit both the sequence and the mask,

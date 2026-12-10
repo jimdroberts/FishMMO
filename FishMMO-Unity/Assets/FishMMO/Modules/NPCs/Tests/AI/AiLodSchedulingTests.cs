@@ -74,11 +74,12 @@ namespace FishMMO.UnitTests.AI
 			}
 		}
 
-		[Test]
-		public void APopulation_SpreadsOverEveryTickOfTheCycle()
+		[TestCase(1f / 30f)]
+		[TestCase(1f / 20f)]
+		public void APopulation_SpreadsOverEveryTickOfTheCycle(float tickDelta)
 		{
-			// Default 8 Hz brains on a 30 Hz tick (4 network ticks per AI tick), the shipped intervals 1 / 3 / 10.
-			const int T = 4;
+			// Default 8 Hz brains (4 network ticks per AI tick at 30 Hz, 3 at 20 Hz), the shipped intervals 1 / 3 / 10.
+			int T = AIController.ResolveTicksPerAiUpdate(AIController.DEFAULT_AI_TICK_RATE, tickDelta);
 			foreach (int interval in new[] { 1, 3, 10 })
 			{
 				int period = T * interval;
@@ -102,6 +103,41 @@ namespace FishMMO.UnitTests.AI
 					Assert.That(perTick[tick], Is.InRange(share * 0.7, share * 1.3), $"interval {interval}: tick {tick} of the cycle carries its share");
 				}
 			}
+		}
+
+		/// <summary>
+		/// The default 8 Hz brain is every 4th tick at 30 Hz (7.5 Hz, as it always was) and every 3rd at 20 Hz (6.67 Hz):
+		/// the tick count rounds up, so a slower network tick never makes brains think more often than asked.
+		/// </summary>
+		[Test]
+		public void TheDefaultBrainRate_NeverRunsFasterThanAsked()
+		{
+			Assert.AreEqual(4, AIController.ResolveTicksPerAiUpdate(AIController.DEFAULT_AI_TICK_RATE, 1f / 30f), "30 Hz: 7.5 Hz brains");
+			Assert.AreEqual(3, AIController.ResolveTicksPerAiUpdate(AIController.DEFAULT_AI_TICK_RATE, 1f / 20f), "20 Hz: 6.67 Hz brains, not 10");
+			Assert.AreEqual(4, AIController.ResolveTicksPerAiUpdate(AIController.DEFAULT_AI_TICK_RATE, 0f), "no clock yet counts as 30 Hz");
+		}
+
+		/// <summary>
+		/// An interval that divides the network tick exactly stays exact, the rest round up, and the brain never runs
+		/// faster than the network tick or slower than a tenth of a hertz.
+		/// </summary>
+		[TestCase(7.5f, 30, 4)]
+		[TestCase(10f, 30, 3)]
+		[TestCase(15f, 30, 2)]
+		[TestCase(30f, 30, 1)]
+		[TestCase(60f, 30, 1)]
+		[TestCase(6f, 30, 5)]
+		[TestCase(5f, 20, 4)]
+		[TestCase(10f, 20, 2)]
+		[TestCase(20f, 20, 1)]
+		[TestCase(8f, 20, 3)]
+		[TestCase(7f, 20, 3)]
+		[TestCase(0.01f, 20, 200)]
+		public void TicksPerAiUpdate_RoundUp_ExceptAnExactDivision(float aiTickRate, int networkRate, int expected)
+		{
+			int ticks = AIController.ResolveTicksPerAiUpdate(aiTickRate, 1f / networkRate);
+			Assert.AreEqual(expected, ticks);
+			Assert.LessOrEqual((float)networkRate / ticks, Mathf.Max(aiTickRate, 0.1f) + 1e-3f, "never faster than asked");
 		}
 
 		[Test]

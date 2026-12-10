@@ -55,6 +55,11 @@ namespace FishMMO.Shared
 		[Header("Ground")]
 		/// <summary>How quickly velocity on the ground follows the input (higher is snappier).</summary>
 		public float StableMovementSharpness = 20f;
+		/// <summary>
+		/// The most, metres, the motor's ground probe is lengthened for a fast mover cresting a slope (see
+		/// <see cref="CrestProbeExtension"/>). The playable characters' step height; zero keeps the motor's fixed probe.
+		/// </summary>
+		public float CrestProbeCap = 0.25f;
 
 		[Header("Facing")]
 		/// <summary>Which way the character turns to face.</summary>
@@ -239,6 +244,14 @@ namespace FishMMO.Shared
 		// Crouch held while flying: sink. Rebuilt from the input every tick.
 		private bool descendInputDown;
 		private byte climbOutTicks = 0;
+		// The length of the step running now, seconds: set as it starts, for the callbacks the motor makes without it (OnMovementHit).
+		private float stepDeltaTime;
+		/* The second half of this step's gravity, added after the motor's move (BeginGravityStep, FinishGravityStep). Set and
+		 * spent inside one step, so it is never reconciled. */
+		private Vector3 gravityAfterMove;
+		// The motor's authored GroundDetectionExtraDistance, read once from the motor it belongs to (AdaptGroundProbe).
+		private float authoredGroundExtra;
+		private KinematicCharacterMotor authoredGroundExtraMotor;
 		// The climb, reconciled through Climbable, ClimbPhase and ClimbTicks.
 		private ClimbState climb = ClimbState.Free;
 		private readonly List<int> climbCandidates = new List<int>(4);
@@ -1160,6 +1173,9 @@ namespace FishMMO.Shared
 		/// </summary>
 		public void BeforeCharacterUpdate(float deltaTime)
 		{
+			stepDeltaTime = deltaTime;
+			gravityAfterMove = Vector3.zero;
+
 			/* Before this tick's move the motor still holds the last tick's solved velocity and grounding, both reconciled
 			 * motor state, so a replay reads exactly what the first run read: no field of its own on the wire. */
 			motionSlowedLastTick = motionTicks > 0 && IsMotionSlowed(Motor.BaseVelocity, Motor.GroundingStatus);
@@ -1174,6 +1190,8 @@ namespace FishMMO.Shared
 			}
 			// The mount, and the slope it walks up, before the motor solves the ground this tick.
 			RefreshMount();
+			// The ground probe's reach for the speed the last move went at, over the slope just set.
+			AdaptGroundProbe(deltaTime);
 			// In flight there is no water to swim in and nothing to take hold of.
 			if (isFlying)
 			{
@@ -1185,6 +1203,82 @@ namespace FishMMO.Shared
 				ReleaseClimb(Constants.Character.ClimbRegrabSeconds, deltaTime);
 			}
 			UpdateClimbAttach(deltaTime);
+		}
+
+		/// <summary>
+		/// Sets how far past its fixed reach the motor's ground probe looks this step: the authored
+		/// <see cref="KinematicCharacterMotor.GroundDetectionExtraDistance"/>, plus <see cref="CrestProbeExtension"/> for a
+		/// character that stood on stable ground at the start of the last step and is not leaving it.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <b>Why.</b> The motor probes for ground once a step, from where the last move ended, a fixed distance (the larger of
+		/// the capsule radius and the step height, plus the extra distance). A move goes along the ground it started on, so over
+		/// a crest it ends above the ground falling away beyond: up to the horizontal distance moved times the slope's tangent.
+		/// That grows with the step's length, so at a slower tick rate a fast mover lost the ground on gentler crests. The probe
+		/// now reaches as far as the steepest stable slope falls under the last move's horizontal speed, in seconds, so a crest
+		/// is followed alike at any rate.
+		/// </para>
+		/// <para>
+		/// <b>Ledges.</b> The extra distance lengthens only this probe (the ledge and step checks have their own lengths), and
+		/// only while the last step stood on stable ground with snapping allowed and nothing is forcing the character off it (a
+		/// jump, a climb). A ledge whose edge the capsule still meets is a ledge to the motor (its drop is deeper than the step
+		/// height), and moving toward its open side never snaps; the reach matters only to a mover that clears the edge within
+		/// one step, which then snaps down a drop no deeper than the fixed reach plus <see cref="CrestProbeCap"/> and falls from
+		/// any deeper one.
+		/// </para>
+		/// <para>
+		/// <b>Deterministic.</b> Reads only reconciled motor state (velocity, grounding, the unground timer), the motor's
+		/// settings and the step's length, so the server, the owner and every replay probe alike. The authored value is read
+		/// once and never compounded.
+		/// </para>
+		/// </remarks>
+		private void AdaptGroundProbe(float deltaTime)
+		{
+			if (!ReferenceEquals(authoredGroundExtraMotor, Motor))
+			{
+				authoredGroundExtraMotor = Motor;
+				authoredGroundExtra = Motor.GroundDetectionExtraDistance;
+			}
+			float extra = authoredGroundExtra;
+			if (Motor.GroundingStatus.IsStableOnGround && !Motor.GroundingStatus.SnappingPrevented && !Motor.MustUnground())
+			{
+				// The motor's own reach for a character that stood on stable ground (KinematicCharacterMotor.UpdatePhase1).
+				float fixedReach = (Motor.StepHandling != StepHandlingMethod.None
+					? Mathf.Max(Motor.CapsuleQueryRadius, Motor.MaxStepHeight)
+					: Motor.CapsuleQueryRadius) + authoredGroundExtra;
+				float horizontalSpeed = Vector3.ProjectOnPlane(Motor.BaseVelocity, Motor.CharacterUp).magnitude;
+				extra += CrestProbeExtension(horizontalSpeed, deltaTime, Motor.MaxStableSlopeAngle, fixedReach, CrestProbeCap);
+			}
+			Motor.GroundDetectionExtraDistance = extra;
+		}
+
+		/// <summary>
+		/// How much further than <paramref name="fixedReach"/> a ground probe must look to find a stable slope falling away
+		/// under a character that moved <paramref name="horizontalSpeed"/> × <paramref name="deltaTime"/> across it:
+		/// that distance times the tangent of <paramref name="maxStableSlopeDegrees"/>, less what the fixed reach already
+		/// covers, never below zero nor above <paramref name="cap"/>.
+		/// </summary>
+		/// <param name="horizontalSpeed">The last move's speed across the ground, metres per second.</param>
+		/// <param name="deltaTime">The step's length, seconds.</param>
+		/// <param name="maxStableSlopeDegrees">The steepest slope the character stands on, degrees.</param>
+		/// <param name="fixedReach">How far the probe looks already, metres.</param>
+		/// <param name="cap">The most it is lengthened, metres.</param>
+		/// <returns>Metres to add to the probe.</returns>
+		internal static float CrestProbeExtension(float horizontalSpeed, float deltaTime, float maxStableSlopeDegrees, float fixedReach, float cap)
+		{
+			if (!(horizontalSpeed > 0f) || !(deltaTime > 0f) || !(cap > 0f))
+			{
+				return 0f;
+			}
+			float fall = horizontalSpeed * deltaTime * Mathf.Tan(Mathf.Clamp(maxStableSlopeDegrees, 0f, 89f) * Mathf.Deg2Rad);
+			return Mathf.Clamp(fall - fixedReach, 0f, cap);
+		}
+
+		/// <summary>The whole ticks a climb out of the water lasts at <paramref name="tickDelta"/> (<see cref="Constants.Character.SwimClimbOutSeconds"/>, rounded up), as the reconciled byte holds it.</summary>
+		internal static byte SwimClimbOutTicks(float tickDelta)
+		{
+			return (byte)Mathf.Clamp(TickTime.SecondsToTicks(Constants.Character.SwimClimbOutSeconds, tickDelta), 1, byte.MaxValue);
 		}
 
 		/// <summary>
@@ -1351,7 +1445,7 @@ namespace FishMMO.Shared
 		/// climb as it slows a walk. The floor probe going down is a ray in the character's own physics scene (world
 		/// scenes load with local physics), against the fixed ground layers: the same answer on every peer.
 		/// </remarks>
-		private void UpdateClimbMovement(ref Vector3 currentVelocity, float deltaTime)
+		private void UpdateClimbMovement(ref Vector3 currentVelocity, AbilityType abilityType, float deltaTime)
 		{
 			TickJumpRequestTimer(deltaTime);
 			if (!TryGetClimbable(out SceneClimbable climbable))
@@ -1392,6 +1486,8 @@ namespace FishMMO.Shared
 				if (step.Jumped)
 				{
 					Motor.ForceUnground();
+					// The push off starts a flight: this step's move already takes the first half of its gravity, as a jump's does.
+					BeginGravityStep(ref currentVelocity, AirGravity(abilityType), deltaTime);
 				}
 			}
 		}
@@ -1619,7 +1715,7 @@ namespace FishMMO.Shared
 
 						if (climb.IsClimbing)
 						{
-							UpdateClimbMovement(ref currentVelocity, deltaTime);
+							UpdateClimbMovement(ref currentVelocity, abilityType, deltaTime);
 							break;
 						}
 
@@ -1662,6 +1758,7 @@ namespace FishMMO.Shared
 							abilityType == AbilityType.AerialMagic)
 						{
 							currentVelocity.y = 0.0f;
+							gravityAfterMove = Vector3.zero;
 						}
 
 						break;
@@ -1684,7 +1781,8 @@ namespace FishMMO.Shared
 			else
 			{
 				float vertical = Vector3.Dot(currentVelocity, Motor.CharacterUp);
-				currentVelocity = direction * speed + Motor.CharacterUp * vertical + Constants.Character.Gravity * deltaTime;
+				currentVelocity = direction * speed + Motor.CharacterUp * vertical;
+				BeginGravityStep(ref currentVelocity, Constants.Character.Gravity, deltaTime);
 			}
 		}
 
@@ -1774,8 +1872,18 @@ namespace FishMMO.Shared
 			Vector3 targetMovementVelocity = slopeInput * targetSpeed;
 
 			// Smooth movement Velocity
-			currentVelocity = Vector3.Lerp(currentVelocity, targetMovementVelocity, StableMovementSharpness * deltaTime);
+			currentVelocity = Vector3.Lerp(currentVelocity, targetMovementVelocity, Ease(StableMovementSharpness, deltaTime));
 			currentVelocity = SettleVelocity(currentVelocity, targetMovementVelocity);
+		}
+
+		/// <summary>
+		/// The share of the way an exponential easing at <paramref name="sharpness"/> closes in <paramref name="deltaTime"/>
+		/// seconds: 1 - e^(-sharpness × deltaTime). Steps of any length compound to the same share over the same time, so an
+		/// easing reaches the same place in the same seconds at any tick rate; a very large sharpness is instant.
+		/// </summary>
+		internal static float Ease(float sharpness, float deltaTime)
+		{
+			return 1f - Mathf.Exp(-sharpness * deltaTime);
 		}
 
 		/// <summary>One cached attribute lookup: whose attribute set, which template, at which structure version, and what it found.</summary>
@@ -1922,30 +2030,72 @@ namespace FishMMO.Shared
 					MaxAirMoveSpeed, Motor.GroundingStatus.FoundAnyGround, Motor.GroundingStatus.GroundNormal);
 			}
 
-			if (cachedAttributeController != null)
-			{
-				// Gravity is not applied while an aerial attack is activating
-				if (abilityType != AbilityType.AerialPhysical &&
-					abilityType != AbilityType.AerialMagic &&
-					CachedAttribute(ref gravitySlot, cachedAttributeController, GravityTemplate) is CharacterAttribute gravityModifier)
-				{
-					currentVelocity += Constants.Character.Gravity * gravityModifier.FinalValueAsPct * deltaTime;
-				}
-
-				// Fast Fall
-				if (isCrouching &&
-					CachedAttribute(ref fastFallSlot, cachedAttributeController, FastFallSpeedTemplate) is CharacterAttribute fastFallModifier)
-				{
-					currentVelocity.y += Constants.Character.Gravity.y * fastFallModifier.FinalValueAsPct * deltaTime;
-				}
-			}
-			else
-			{
-				// Default Gravity
-				currentVelocity += Constants.Character.Gravity * deltaTime;
-			}
+			BeginGravityStep(ref currentVelocity, AirGravity(abilityType), deltaTime);
 
 			currentVelocity *= DragFactor(AirDrag, deltaTime);
+		}
+
+		/// <summary>
+		/// The acceleration an airborne character falls with, metres per second squared: gravity scaled by the Gravity
+		/// attribute (none while an aerial attack is activating), plus Fast Fall while crouched. A body with no attributes
+		/// falls at plain gravity.
+		/// </summary>
+		private Vector3 AirGravity(AbilityType abilityType)
+		{
+			if (cachedAttributeController == null)
+			{
+				return Constants.Character.Gravity;
+			}
+			Vector3 gravity = Vector3.zero;
+			if (abilityType != AbilityType.AerialPhysical &&
+				abilityType != AbilityType.AerialMagic &&
+				CachedAttribute(ref gravitySlot, cachedAttributeController, GravityTemplate) is CharacterAttribute gravityModifier)
+			{
+				gravity += Constants.Character.Gravity * gravityModifier.FinalValueAsPct;
+			}
+			// Fast Fall
+			if (isCrouching &&
+				CachedAttribute(ref fastFallSlot, cachedAttributeController, FastFallSpeedTemplate) is CharacterAttribute fastFallModifier)
+			{
+				gravity.y += Constants.Character.Gravity.y * fastFallModifier.FinalValueAsPct;
+			}
+			return gravity;
+		}
+
+		/// <summary>
+		/// Starts a step of falling under <paramref name="gravity"/>: half the step's change of velocity now, so the motor's
+		/// move goes at the step's mean velocity, and the other half after the move (<see cref="FinishGravityStep"/>).
+		/// </summary>
+		/// <remarks>
+		/// Velocity Verlet: under constant gravity every step's end lies on the true parabola, so a jump peaks at v²/(2g) (to
+		/// within a few millimetres, where the peak falls between two steps) at any tick rate. Adding all of it before the move
+		/// put the peak v·Δt/2 higher, more the longer the step. A flight's first step (a jump, a push off a ladder, a leap out
+		/// of the water) calls this too, as it launches. Calling it again in the same step replaces the half still to come.
+		/// </remarks>
+		private void BeginGravityStep(ref Vector3 currentVelocity, Vector3 gravity, float deltaTime)
+		{
+			Vector3 half = gravity * (0.5f * deltaTime);
+			currentVelocity += half;
+			gravityAfterMove = half;
+		}
+
+		/// <summary>
+		/// Adds the second half of the step's gravity (<see cref="BeginGravityStep"/>) to the velocity the move left, unless the
+		/// move came down on ground it stands on: that ground stopped the fall and takes the rest.
+		/// </summary>
+		private void FinishGravityStep()
+		{
+			if (gravityAfterMove == Vector3.zero)
+			{
+				return;
+			}
+			Vector3 half = gravityAfterMove;
+			gravityAfterMove = Vector3.zero;
+			if (Motor.LastMovementIterationFoundAnyGround)
+			{
+				return;
+			}
+			Motor.BaseVelocity += half;
 		}
 
 		/// <summary>
@@ -2107,7 +2257,7 @@ namespace FishMMO.Shared
 			if (climbOutTicks > 0)
 			{
 				// Up the ledge and over it: high enough in the climb's ticks, and forward onto the top.
-				float climbSpeed = (Constants.Character.SwimClimbOutLedgeMetres + 0.6f) / (Constants.Character.SwimClimbOutTicks * deltaTime);
+				float climbSpeed = (Constants.Character.SwimClimbOutLedgeMetres + 0.6f) / (SwimClimbOutTicks(deltaTime) * deltaTime);
 				currentVelocity = Vector3.up * climbSpeed + Motor.CharacterForward * 1.5f;
 				return;
 			}
@@ -2172,6 +2322,8 @@ namespace FishMMO.Shared
 				SpendStamina(Constants.Character.JumpStaminaCost);
 				currentVelocity.y = Constants.Character.JumpUpSpeed * 0.75f;
 				currentVelocity += moveInputVector * JumpScalableForwardSpeed;
+				// A leap out starts a flight, as a jump does (BeginGravityStep).
+				BeginGravityStep(ref currentVelocity, AirGravity(abilityType), deltaTime);
 				jumpRequested = false;
 				ExitSwimming();
 				Motor.ForceUnground();
@@ -2275,6 +2427,10 @@ namespace FishMMO.Shared
 					{
 						currentVelocity += Vector3.ClampMagnitude(moveInputVector, 1f) * mountMotion.LeapSpeed;
 					}
+					/* The launch starts the flight: this step's move rises on the first half of its gravity like every step in the
+					 * air, so the jump peaks at v²/(2g) at any tick rate. A jump off ground too steep to stand on (CanJumpWhileSliding)
+					 * went through the air movement, whose half the jump's speed has just replaced; this takes it again. */
+					BeginGravityStep(ref currentVelocity, AirGravity(abilityType), deltaTime);
 
 					// Consume stamina when jumping
 					SpendStamina(Constants.Character.JumpStaminaCost);
@@ -2290,6 +2446,8 @@ namespace FishMMO.Shared
 		/// </summary>
 		public void AfterCharacterUpdate(float deltaTime)
 		{
+			// The second half of the step's gravity, on the velocity the move left (before anything below reads it).
+			FinishGravityStep();
 			// The wait before taking hold again runs down while not climbing (swimming or not): reconciled, so a replay counts alike.
 			ClimbingRules.TickCooldown(ref climb);
 			// An ability rush counts down (and stops when blocked) on every peer that simulates the motor.
@@ -2518,7 +2676,7 @@ namespace FishMMO.Shared
 				top.Point.y > water.Surface - 0.2f &&
 				Vector3.Angle(top.Normal, Vector3.up) <= Motor.MaxStableSlopeAngle)
 			{
-				climbOutTicks = (byte)Constants.Character.SwimClimbOutTicks;
+				climbOutTicks = SwimClimbOutTicks(stepDeltaTime);
 			}
 		}
 

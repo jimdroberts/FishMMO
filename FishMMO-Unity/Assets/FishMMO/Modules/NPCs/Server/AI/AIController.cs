@@ -649,10 +649,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Rounded to the nearest whole divisor of the FishNet tick rate, so the brain always
-		/// lands on network ticks and never drifts against them. At the project's 30 Hz network
-		/// tick, 8 Hz resolves to every 4th tick — 7.5 Hz exactly, forever, on any hardware.
-		/// <see cref="EffectiveAiTickRate"/> reports what a requested rate actually resolved to.
+		/// Resolved to a whole number of network ticks, rounded up so a brain never runs faster
+		/// than asked, so the brain always lands on network ticks and never drifts against them.
+		/// At a 30 Hz network tick, 8 Hz resolves to every 4th tick (7.5 Hz); at 20 Hz, to every
+		/// 3rd tick (6.67 Hz). <see cref="EffectiveAiTickRate"/> reports what a requested rate
+		/// actually resolved to.
 		/// </para>
 		/// <para>
 		/// 5-10 Hz is the useful band for an MMO brain. Decisions below about 5 Hz start to read
@@ -661,7 +662,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// </para>
 		/// </remarks>
 		[Header("Tick Rate")]
-		[Tooltip("Brain updates per second. 5-10 is the useful band. Rounded to a divisor of the network tick rate.")]
+		[Tooltip("Brain updates per second. 5-10 is the useful band. Resolved to a whole number of network ticks, never faster than asked.")]
 		[Range(1f, 30f)]
 		public float AiTickRate = DEFAULT_AI_TICK_RATE;
 
@@ -1173,7 +1174,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// Converts the requested <see cref="AiTickRate"/> into a whole number of network ticks.
 		/// </summary>
 		/// <remarks>
-		/// Rounding to a divisor is what keeps the brain phase-locked to the network tick. A
+		/// A whole number of ticks is what keeps the brain phase-locked to the network tick. A
 		/// fractional interval would mean the brain drifts across tick boundaries and its real
 		/// rate wobbles, which is the problem this whole change exists to remove.
 		/// </remarks>
@@ -1185,6 +1186,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			}
 
 			ticksPerAiUpdate = ResolveTicksPerAiUpdate(AiTickRate, networkTickDelta);
+			parkAfterIdleTicks = ParkAfterIdleTicksAt(networkTickDelta);
+			dormantWalkLimitTicks = DormantWalkLimitTicksAt(networkTickDelta);
 
 			// Stagger the very first brain update so a wave of NPCs spawned together does not all
 			// think on the same tick for the rest of their lives.
@@ -1192,10 +1195,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		}
 
 		/// <summary>
-		/// Network ticks per AI tick for a requested brain rate: the nearest whole divisor of the
-		/// network tick. Pure, and shared with the packs <see cref="AIBrainHost"/> ticks, so a pack
-		/// thinks on the same cadence as its members.
+		/// How far over a whole tick count an interval may come out and still round down to it: float error in the tick
+		/// delta, not a real fraction of a tick.
 		/// </summary>
+		private const double TicksPerAiUpdateTolerance = 1e-4;
+
+		/// <summary>
+		/// Network ticks per AI tick for a requested brain rate: the network ticks in one brain
+		/// interval, rounded up, so the brain never runs faster than requested and its cost per
+		/// second does not grow when the network tick slows. Pure, and shared with the packs
+		/// <see cref="AIBrainHost"/> ticks, so a pack thinks on the same cadence as its members.
+		/// </summary>
+		/// <remarks>
+		/// An interval that divides exactly stays exact (7.5 Hz on a 30 Hz tick is 4 ticks, not 5): a
+		/// small tolerance absorbs the float error in the tick delta. The default 8 Hz brain is every
+		/// 4th tick (7.5 Hz) at 30 Hz and every 3rd tick (6.67 Hz) at 20 Hz.
+		/// </remarks>
 		/// <param name="aiTickRate">The requested rate, in hertz.</param>
 		/// <param name="networkTickDelta">Seconds per network tick; 1/30 when not positive.</param>
 		/// <returns>Network ticks between AI ticks, at least 1.</returns>
@@ -1206,9 +1221,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				networkTickDelta = 1f / 30f;
 			}
 
-			float networkTickRate = 1f / networkTickDelta;
-			float requested = Mathf.Clamp(aiTickRate, 0.1f, networkTickRate);
-			return Mathf.Max(1, Mathf.RoundToInt(networkTickRate / requested));
+			double networkTickRate = 1.0 / networkTickDelta;
+			double requested = System.Math.Min(System.Math.Max(aiTickRate, 0.1), networkTickRate);
+			double ticks = System.Math.Ceiling(networkTickRate / requested - TicksPerAiUpdateTolerance);
+			return ticks < 1.0 ? 1 : ticks > int.MaxValue ? int.MaxValue : (int)ticks;
 		}
 
 		/// <summary>
@@ -2997,22 +3013,40 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>Consecutive network ticks a Dormant NPC has spent walking out the path it had.</summary>
 		private int dormantWalkTicks;
 
-		/// <summary>Two seconds resting and idle before the agent is parked, so a stray query cannot make it thrash.</summary>
-		public const int ParkAfterIdleTicks = 60;
+		/// <summary>Seconds resting and idle before the agent is parked, so a stray query cannot make it thrash.</summary>
+		public const float ParkAfterIdleSeconds = 2f;
 
-		/// <summary>Thirty seconds: long enough for any wander or walk home, short enough that a stuck walker stops.</summary>
-		public const int DormantWalkLimitTicks = 900;
+		/// <summary>Seconds a dormant walk may last: long enough for any wander or walk home, short enough that a stuck walker stops.</summary>
+		public const float DormantWalkLimitSeconds = 30f;
 
-		/// <summary>Whether a Dormant NPC's agent should leave the crowd. Pure, so the rule can be pinned without an agent.</summary>
-		public static bool ShouldParkAgent(bool dormant, bool hasSomewhereToGo, int dormantIdleTicks)
+		/// <summary><see cref="ParkAfterIdleSeconds"/> in network ticks of <paramref name="tickDelta"/> seconds.</summary>
+		public static int ParkAfterIdleTicksAt(float tickDelta) => TickTime.SecondsToTicks(ParkAfterIdleSeconds, tickDelta);
+
+		/// <summary><see cref="DormantWalkLimitSeconds"/> in network ticks of <paramref name="tickDelta"/> seconds.</summary>
+		public static int DormantWalkLimitTicksAt(float tickDelta) => TickTime.SecondsToTicks(DormantWalkLimitSeconds, tickDelta);
+
+		/// <summary><see cref="ParkAfterIdleSeconds"/> at this brain's network tick, resolved with its tick rate.</summary>
+		private int parkAfterIdleTicks = ParkAfterIdleTicksAt(1f / 30f);
+
+		/// <summary><see cref="DormantWalkLimitSeconds"/> at this brain's network tick, resolved with its tick rate.</summary>
+		private int dormantWalkLimitTicks = DormantWalkLimitTicksAt(1f / 30f);
+
+		/// <summary>
+		/// Whether a Dormant NPC's agent should leave the crowd, after <paramref name="parkAfterIdleTicks"/> idle ticks
+		/// (<see cref="ParkAfterIdleTicksAt"/>). Pure, so the rule can be pinned without an agent.
+		/// </summary>
+		public static bool ShouldParkAgent(bool dormant, bool hasSomewhereToGo, int dormantIdleTicks, int parkAfterIdleTicks)
 		{
-			return dormant && !hasSomewhereToGo && dormantIdleTicks >= ParkAfterIdleTicks;
+			return dormant && !hasSomewhereToGo && dormantIdleTicks >= parkAfterIdleTicks;
 		}
 
-		/// <summary>Whether a Dormant NPC has walked long enough to give up its path (stuck, or a partial path it never ends).</summary>
-		public static bool ShouldEndDormantWalk(bool dormant, bool hasSomewhereToGo, int dormantWalkTicks)
+		/// <summary>
+		/// Whether a Dormant NPC has walked long enough to give up its path (stuck, or a partial path it never ends): after
+		/// <paramref name="dormantWalkLimitTicks"/> ticks of walking (<see cref="DormantWalkLimitTicksAt"/>).
+		/// </summary>
+		public static bool ShouldEndDormantWalk(bool dormant, bool hasSomewhereToGo, int dormantWalkTicks, int dormantWalkLimitTicks)
 		{
-			return dormant && hasSomewhereToGo && dormantWalkTicks >= DormantWalkLimitTicks;
+			return dormant && hasSomewhereToGo && dormantWalkTicks >= dormantWalkLimitTicks;
 		}
 
 		/// <summary>
@@ -3042,7 +3076,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				dormantIdleTicks = 0;
 				/* Only a Dormant walk is cut short: its brain no longer runs to end it. A resting Far NPC's brain still
 				 * does, and clearing its path would fight the wander it just chose. */
-				if (dormant && ShouldEndDormantWalk(dormant, hasSomewhereToGo, ++dormantWalkTicks) && !IsClimbingLink)
+				if (dormant && ShouldEndDormantWalk(dormant, hasSomewhereToGo, ++dormantWalkTicks, dormantWalkLimitTicks) && !IsClimbingLink)
 				{
 					ClearPath();
 					dormantWalkTicks = 0;
@@ -3055,7 +3089,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			{
 				return;
 			}
-			if (ShouldParkAgent(resting, hasSomewhereToGo, ++dormantIdleTicks))
+			if (ShouldParkAgent(resting, hasSomewhereToGo, ++dormantIdleTicks, parkAfterIdleTicks))
 			{
 				ParkAgent();
 			}

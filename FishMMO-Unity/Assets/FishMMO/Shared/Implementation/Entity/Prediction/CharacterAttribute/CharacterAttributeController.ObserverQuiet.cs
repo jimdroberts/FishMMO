@@ -27,7 +27,8 @@ namespace FishMMO.Shared
 	/// <para>
 	/// <b>What is sent, and when, is unchanged.</b> A moved value is evaluated on the tick it moved; a change the rate limit
 	/// holds back is evaluated every tick until it goes (so entering combat still releases it at once); a confirmation goes on
-	/// its tick; the interest scan keeps its interval. The look is never put off past <see cref="ResourceInterestScanTicks"/>.
+	/// its tick; the interest scan keeps its interval. The look is never put off past one scan interval
+	/// (<see cref="ResourceInterestScanSeconds"/>).
 	/// </para>
 	/// <para>
 	/// <b>A held change</b> is the one thing left that a fight evaluates on every tick: a spent tenth of mana or stamina waits up
@@ -122,16 +123,17 @@ namespace FishMMO.Shared
 				return;
 			}
 			observedQuietUntil = ObservedQuietUntil(timeManager.LocalTick, nextResourceInterestScanTick, ObserverStreamingPolicy.ResourceInterest,
-				resourcePushScheduler.ConfirmPending, resourcePushScheduler.ConfirmTick);
+				resourcePushScheduler.ConfirmPending, resourcePushScheduler.ConfirmTick, ResourceInterestScanTicks((float)timeManager.TickDelta));
 		}
 
 		/// <summary>
 		/// The first tick after <paramref name="tick"/> the pushes have something to do on their own: the next scan, the pending
-		/// confirmation, or <see cref="ResourceInterestScanTicks"/> from now, whichever is first.
+		/// confirmation, or <paramref name="scanTicks"/> (one scan interval, <see cref="ResourceInterestScanTicks"/>) from now,
+		/// whichever is first.
 		/// </summary>
-		internal static uint ObservedQuietUntil(uint tick, uint nextScan, bool scans, bool confirmPending, uint confirmTick)
+		internal static uint ObservedQuietUntil(uint tick, uint nextScan, bool scans, bool confirmPending, uint confirmTick, uint scanTicks)
 		{
-			uint until = tick + ResourceInterestScanTicks;
+			uint until = tick + scanTicks;
 			if (scans && (int)(nextScan - until) < 0)
 			{
 				until = nextScan;

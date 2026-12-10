@@ -351,10 +351,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 			/* NPC movement for this process: the batched movement system unless the configuration fell back to the
 			 * NavMeshAgent crowd. Brains take a slot in it as they are prepared. */
-			NpcNavigation.LogChoiceOnce();
+			NpcNavigation.LogChoiceOnce(tickDelta);
 			if (NpcNavigation.UseNavWorld && movement == null)
 			{
-				movement = new NpcMovementSystem(tickDelta, NpcNavigation.PathNodesPerTick);
+				movement = new NpcMovementSystem(tickDelta, NpcNavigation.ResolvePathNodesPerTick(tickDelta));
 			}
 
 			NPC.OnServerSpawned += OnNPCSpawned;

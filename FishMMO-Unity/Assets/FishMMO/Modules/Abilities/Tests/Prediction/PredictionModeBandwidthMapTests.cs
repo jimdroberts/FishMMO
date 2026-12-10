@@ -624,8 +624,8 @@ namespace FishMMO.UnitTests
 			Record("bc.resourcesHealthOnly", Bytes(w => WriteResourcesBroadcast(w, resources)));
 			resources.Mask = CharacterResourcesMask.All;
 			Record("bc.resources", Bytes(w => WriteResourcesBroadcast(w, resources)));
-			Record("bc.resourcesHzMax", TickRate / 6.0); // observedResourcePushInterval = 6
-			Record("bc.resourceConfirmDelayTicks", (int)ObservedResourcePushScheduler.ConfirmDelayTicks);
+			Record("bc.resourcesHzMax", TickRate / 6.0); // observedResourcePushSeconds = 0.2, six ticks at 30 Hz
+			Record("bc.resourceConfirmDelayTicks", (int)ObservedResourcePushScheduler.ConfirmDelayTicks(1f / (float)TickRate));
 
 			// CharacterAttributeController → attributes. Real hand-written serializer.
 			Record("bc.attributes1", Bytes(w => w.WriteCharacterAttributesBroadcast(new CharacterAttributesBroadcast

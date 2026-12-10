@@ -158,6 +158,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			uint tick = scheduleTimeManager.LocalTick;
+			uint holdTicks = NetworkSendSchedule.EngagedHoldTicks(scheduleTimeManager.TickDelta);
 			scheduledPlayerScratch.Clear();
 			scheduledPlayerScratch.AddRange(scheduledPlayers.Keys);
 			for (int i = 0; i < scheduledPlayerScratch.Count; ++i)
@@ -179,7 +180,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					engagedTick = tick;
 					scheduledPlayers[connection] = (character, engagedTick);
 				}
-				byte interval = NetworkSendSchedule.ResolveConnectionInterval(idleNetworkSendInterval, tick, engagedTick);
+				byte interval = NetworkSendSchedule.ResolveConnectionInterval(idleNetworkSendInterval, tick, engagedTick, holdTicks);
 				if (connection.SendInterval != interval)
 				{
 					connection.SetSendInterval(interval);
@@ -211,6 +212,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				ServerSendInterval = networkSendInterval,
 				ClientSendInterval = clientNetworkSendInterval,
+				ServerTickRate = Server.NetworkWrapper.NetworkManager != null ? Server.NetworkWrapper.NetworkManager.TimeManager.TickRate : (ushort)0,
 			}, true, Channel.Reliable);
 			if (idleNetworkSendInterval > 0 && character != null && scheduleTimeManager != null)
 			{

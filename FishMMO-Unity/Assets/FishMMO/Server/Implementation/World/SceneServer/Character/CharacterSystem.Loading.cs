@@ -1874,6 +1874,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 				validatedSceneLastTimeByClientId[conn.ClientId] = now2;
 
+				// Logged once per entry; the client leaves on its own when the schedule broadcast tells it the server's rate.
+				ushort serverTickRate = Server.NetworkWrapper.NetworkManager != null ? Server.NetworkWrapper.NetworkManager.TimeManager.TickRate : (ushort)0;
+				if (NetworkSendSchedule.IsTickRateMismatch(serverTickRate, msg.ClientTickRate))
+				{
+					Log.Warning("CharacterSystem", $"Client {conn.ClientId}: {NetworkSendSchedule.DescribeTickRateMismatch(serverTickRate, msg.ClientTickRate)}");
+				}
+
 				/* Destroyed while the client loaded (IsGone, not == null: the interface comparison misses a destroyed
 				 * object). Activating it threw, the exception got the connection kicked, and the teardown then threw on
 				 * the same object before releasing the claim, so the player was locked out until a restart. Take it out

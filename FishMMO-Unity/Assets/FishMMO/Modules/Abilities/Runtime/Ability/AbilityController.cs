@@ -1209,25 +1209,40 @@ namespace FishMMO.Shared
 		/// <summary>Ticks, since the server started, on which a cast waited because its caster's input had not arrived.</summary>
 		public static long BlankCastTicks;
 
-		/// <summary>Casts, since the server started, cancelled because input stayed missing past <see cref="MaximumBlankTicksInCast"/>.</summary>
+		/// <summary>Casts, since the server started, cancelled because input stayed missing past <see cref="MaximumBlankSecondsInCast"/>.</summary>
 		public static long BlankCastCancels;
 
 		/// <summary>
-		/// How many ticks in a row a cast waits for input the server does not have before the server cancels it: half a
-		/// second at 30 Hz.
+		/// How long, in seconds, a cast waits for input the server does not have before the server cancels it: half a
+		/// second, counted in whole ticks by <see cref="MaximumBlankTicksInCast"/>.
 		/// </summary>
 		/// <remarks>
 		/// Long enough for any stall a playable connection produces (the input queue and the adaptive timing absorb far
 		/// less than this), short enough that withholding input cannot bank a finished cast to release later. The owner
 		/// learns of the cancel from the reconcile, like any other.
 		/// </remarks>
-		internal const int MaximumBlankTicksInCast = 15;
+		internal const float MaximumBlankSecondsInCast = 0.5f;
 
 		/// <summary>
-		/// Ticks without input a cast waits out before it is cancelled: <see cref="MaximumBlankTicksInCast"/>, plus the queue's
-		/// own start delay, which runs default data after an underrun with the input already waiting and so is not the owner's.
+		/// <see cref="MaximumBlankSecondsInCast"/> as whole ticks of <paramref name="tickDelta"/>, rounded up (no clock counts as
+		/// 30 ticks a second): the ticks in a row a cast waits for missing input.
 		/// </summary>
-		internal int BlankTicksAllowedInCast => MaximumBlankTicksInCast + (base.PredictionManager != null ? base.PredictionManager.StateInterpolation : 0);
+		internal static int MaximumBlankTicksInCast(float tickDelta) => TickTime.SecondsToTicks(MaximumBlankSecondsInCast, tickDelta);
+
+		/// <summary>
+		/// Ticks without input a cast waits out before it is cancelled: <see cref="MaximumBlankTicksInCast"/> at this
+		/// character's clock, plus the queue's own start delay, which runs default data after an underrun with the input
+		/// already waiting and so is not the owner's.
+		/// </summary>
+		internal int BlankTicksAllowedInCast
+		{
+			get
+			{
+				TimeManager timeManager = base.TimeManager;
+				return MaximumBlankTicksInCast(timeManager is not null ? (float)timeManager.TickDelta : 0f) +
+					(base.PredictionManager != null ? base.PredictionManager.StateInterpolation : 0);
+			}
+		}
 
 		/// <summary>True where a tick without input freezes the ability state machine: the server, for anything it does not drive itself.</summary>
 		internal static bool FreezesOnBlankTick(bool isServerStarted) => isServerStarted;
@@ -1294,7 +1309,7 @@ namespace FishMMO.Shared
 			 * none: due north. Movement already waits out a blank tick (KCCPlayer.OnReplicate); now the cast does too,
 			 * and finishes on the same input on both peers however late that input is.
 			 *
-			 * An input that never comes does not hold a cast for ever: see MaximumBlankTicksInCast. */
+			 * An input that never comes does not hold a cast for ever: see MaximumBlankSecondsInCast. */
 			if (!hasActualData && FreezesOnBlankTick(IsServerStartedOnTick))
 			{
 				serverTickWasBlank = true;

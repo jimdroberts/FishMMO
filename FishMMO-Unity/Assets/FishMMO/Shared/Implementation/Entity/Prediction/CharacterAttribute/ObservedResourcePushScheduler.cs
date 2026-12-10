@@ -11,7 +11,7 @@ namespace FishMMO.Shared
 	/// changes and then never again. Lose that one packet and every observer holds a stale bar
 	/// until the next change — which for a creature that has just died, or has just been topped
 	/// up to full, may be never. This schedules a single confirmation re-send of the last pushed
-	/// state <see cref="ConfirmDelayTicks"/> later, provided the state is still what was pushed.
+	/// state <see cref="ConfirmDelaySeconds"/> later, provided the state is still what was pushed.
 	/// One confirmation is pending at most; a new change replaces it rather than stacking.
 	/// </para>
 	/// <para>
@@ -28,13 +28,20 @@ namespace FishMMO.Shared
 	/// <para>
 	/// Pure state machine with no network dependency so the schedule is unit tested. The owner
 	/// of this struct decides what "changed" means (whole units, for a bar) and passes in the
-	/// intervals plus, for the confirmation rule, when its next PERIODIC change is due.
+	/// intervals and the confirmation delay, in ticks of its clock, plus, for the confirmation
+	/// rule, when its next PERIODIC change is due.
 	/// </para>
 	/// </remarks>
 	public struct ObservedResourcePushScheduler
 	{
-		/// <summary>Ticks after a push before its confirmation re-send. 15 at tick rate 30 is half a second.</summary>
-		public const uint ConfirmDelayTicks = 15;
+		/// <summary>Seconds after a push before its confirmation re-send: half a second.</summary>
+		public const float ConfirmDelaySeconds = 0.5f;
+
+		/// <summary>
+		/// <see cref="ConfirmDelaySeconds"/> as whole ticks of <paramref name="tickDelta"/>, rounded up
+		/// (<see cref="TickTime.SecondsToTicks"/>; no clock counts as 30 ticks a second).
+		/// </summary>
+		public static uint ConfirmDelayTicks(float tickDelta) => TickTime.SecondsToTicksUnsigned(ConfirmDelaySeconds, tickDelta);
 
 		/// <summary>
 		/// Buckets the span between empty and full is divided into for a secondary resource.
@@ -100,9 +107,22 @@ namespace FishMMO.Shared
 			/// <summary>False when the caller has no periodic change to forecast.</summary>
 			public readonly bool HasPeriodicChange;
 
-			/// <summary>Builds a schedule. <paramref name="secondaryInterval"/> is floored at <paramref name="primaryInterval"/>.</summary>
+			/// <summary>Ticks after a push before its confirmation re-send (<see cref="ConfirmDelayTicks"/> of the caller's clock).</summary>
+			public readonly uint ConfirmDelay;
+
+			/// <summary>
+			/// Builds a schedule with the confirmation delay counted with no clock, at 30 ticks a second
+			/// (<see cref="ConfirmDelayTicks"/> of zero): the shape tests use. A caller with a clock passes its own delay.
+			/// </summary>
 			public Schedule(uint primaryInterval, uint secondaryInterval, uint nextPeriodicChangeTick, bool hasPeriodicChange)
+				: this(primaryInterval, secondaryInterval, nextPeriodicChangeTick, hasPeriodicChange, ConfirmDelayTicks(0f))
 			{
+			}
+
+			/// <summary>Builds a schedule. <paramref name="secondaryInterval"/> is floored at <paramref name="primaryInterval"/>.</summary>
+			public Schedule(uint primaryInterval, uint secondaryInterval, uint nextPeriodicChangeTick, bool hasPeriodicChange, uint confirmDelay)
+			{
+				ConfirmDelay = confirmDelay;
 				PrimaryInterval = primaryInterval;
 				/* A secondary interval below the primary one would be a rate limit that does not
 				 * limit: the coarse gate would be free to push more often than the fine one. */
@@ -111,7 +131,7 @@ namespace FishMMO.Shared
 				HasPeriodicChange = hasPeriodicChange;
 			}
 
-			/// <summary>One interval for everything and no periodic forecast — the shape tests use.</summary>
+			/// <summary>One interval for everything, no periodic forecast and the clockless confirmation delay — the shape tests use.</summary>
 			public static Schedule Simple(uint interval)
 			{
 				return new Schedule(interval, interval, 0u, false);
@@ -277,10 +297,10 @@ namespace FishMMO.Shared
 		/// next push is a few ticks away and carries the same field again.
 		/// </para>
 		/// <para>
-		/// Regeneration made "a burst that stops" untrue. It pulses once a second — thirty ticks,
-		/// against a fifteen-tick confirmation delay — so every character below full on any
+		/// Regeneration made "a burst that stops" untrue. It pulses once a second, against a
+		/// half-second confirmation delay, so every character below full on any
 		/// resource sat in a two-message steady state forever: an unreliable push on the pulse,
-		/// then a reliable confirmation fifteen ticks later repeating a value that the next pulse
+		/// then a reliable confirmation half a second later repeating a value that the next pulse
 		/// was about to replace. The confirmation was repairing a value with a successor already
 		/// scheduled, which is precisely what it is not for.
 		/// </para>
@@ -301,7 +321,7 @@ namespace FishMMO.Shared
 		/// <para>
 		/// The cost is that a burst which ends between two pulses waits for the pulse before it is
 		/// repaired: one pulse period plus one delay, rather than one delay. At the authored
-		/// one-second regeneration cadence that is at most 45 ticks against 15. A packet lost at the
+		/// one-second regeneration cadence that is at most a second and a half against half a second. A packet lost at the
 		/// end of a fight is therefore repaired a second later than it used to be, which is the price
 		/// of not sending a reliable repeat every single second of every character's life.
 		/// </para>
@@ -311,7 +331,7 @@ namespace FishMMO.Shared
 		/// <returns>The tick <see cref="Decision.Confirm"/> becomes due on.</returns>
 		public static uint ResolveConfirmTick(uint pushTick, in Schedule schedule)
 		{
-			uint due = pushTick + ConfirmDelayTicks;
+			uint due = pushTick + schedule.ConfirmDelay;
 
 			if (!schedule.HasPeriodicChange)
 			{
@@ -325,7 +345,7 @@ namespace FishMMO.Shared
 				return due;
 			}
 
-			uint deferred = schedule.NextPeriodicChangeTick + ConfirmDelayTicks;
+			uint deferred = schedule.NextPeriodicChangeTick + schedule.ConfirmDelay;
 
 			/* Never EARLIER than the unconditional schedule. A pulse due on this very tick has
 			 * already been folded into the state being pushed, so it must not pull the repair

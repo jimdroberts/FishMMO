@@ -370,7 +370,7 @@ namespace FishMMO.UnitTests
 
 			Record("bc.resources", resources);
 			Record("bc.resourcesFloatForm", resourcesFloatForm);
-			Record("bc.resourcesHzMax", TickRate / 6.0); // observedResourcePushInterval = 6
+			Record("bc.resourcesHzMax", TickRate / 6.0); // observedResourcePushSeconds = 0.2, six ticks at 30 Hz
 			Record("bc.activationCamera", activation);
 			Record("bc.activationPosed", activationPosed);
 			Record("bc.buffs1", buffs1);

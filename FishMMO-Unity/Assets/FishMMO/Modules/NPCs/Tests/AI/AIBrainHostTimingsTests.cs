@@ -22,17 +22,18 @@ namespace FishMMO.UnitTests.AI
 			Assert.AreEqual(10, sampled);
 		}
 
-		[Test]
-		public void ASummary_IsDueAfterAMinuteOfTicks()
+		[TestCase(30, 1795, 1800)]
+		[TestCase(20, 1195, 1200)]
+		public void ASummary_IsDueAfterAMinuteOfTicks(int ticksPerSecond, int fewest, int most)
 		{
 			var timings = new AIBrainHostTimings();
 			int ticks = 0;
-			while (!timings.Advance(1f / 30f))
+			while (!timings.Advance(1f / ticksPerSecond))
 			{
 				ticks++;
 				Assert.Less(ticks, 2000, "never came due");
 			}
-			Assert.That(ticks, Is.InRange(1795, 1800));
+			Assert.That(ticks, Is.InRange(fewest, most), "a minute in seconds, whatever the tick rate");
 		}
 
 		[Test]

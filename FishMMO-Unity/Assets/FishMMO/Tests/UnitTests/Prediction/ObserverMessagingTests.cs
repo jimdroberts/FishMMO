@@ -20,6 +20,9 @@ namespace FishMMO.UnitTests
 	[TestFixture]
 	public class ObserverMessagingTests
 	{
+		/// <summary>The confirmation delay of a schedule built without a clock (counted at 30 ticks a second): 15 ticks.</summary>
+		private static readonly uint ClocklessConfirmDelay = ObservedResourcePushScheduler.ConfirmDelayTicks(0f);
+
 		// ── ObserverBroadcastScope ──────────────────────────────────────
 
 		/// <summary>
@@ -142,16 +145,16 @@ namespace FishMMO.UnitTests
 				"The first evaluation always pushes: no observer has been told anything yet.");
 
 			// Up to but not including the confirmation, an unchanged character says nothing.
-			for (uint tick = 1; tick < ObservedResourcePushScheduler.ConfirmDelayTicks; ++tick)
+			for (uint tick = 1; tick < ClocklessConfirmDelay; ++tick)
 			{
 				Assert.AreEqual(ObservedResourcePushScheduler.Decision.None, scheduler.Evaluate(tick, state, 6));
 			}
 
 			Assert.AreEqual(ObservedResourcePushScheduler.Decision.Confirm,
-				scheduler.Evaluate(ObservedResourcePushScheduler.ConfirmDelayTicks, state, 6),
+				scheduler.Evaluate(ClocklessConfirmDelay, state, 6),
 				"One confirmation repeats the last value so a dropped unreliable packet is repaired.");
 
-			for (uint tick = ObservedResourcePushScheduler.ConfirmDelayTicks + 1; tick < 200; ++tick)
+			for (uint tick = ClocklessConfirmDelay + 1; tick < 200; ++tick)
 			{
 				Assert.AreEqual(ObservedResourcePushScheduler.Decision.None, scheduler.Evaluate(tick, state, 6),
 					"After the single confirmation an idle character must go completely quiet.");
@@ -176,7 +179,7 @@ namespace FishMMO.UnitTests
 			Assert.AreEqual(ObservedResourcePushScheduler.Decision.Push, scheduler.Evaluate(6, dead, 6));
 
 			ObservedResourcePushScheduler.Decision confirm = ObservedResourcePushScheduler.Decision.None;
-			for (uint tick = 7; tick <= 6 + ObservedResourcePushScheduler.ConfirmDelayTicks; ++tick)
+			for (uint tick = 7; tick <= 6 + ClocklessConfirmDelay; ++tick)
 			{
 				confirm = scheduler.Evaluate(tick, dead, 6);
 				if (confirm != ObservedResourcePushScheduler.Decision.None)
@@ -292,7 +295,7 @@ namespace FishMMO.UnitTests
 			Assert.IsTrue(scheduler.ConfirmPending,
 				"The confirmation scheduled by the last push must survive; it is the loss repair.");
 			Assert.AreEqual(ObservedResourcePushScheduler.Decision.Confirm,
-				scheduler.Evaluate(ObservedResourcePushScheduler.ConfirmDelayTicks, Resources(100.0f), 6),
+				scheduler.Evaluate(ClocklessConfirmDelay, Resources(100.0f), 6),
 				"The confirmation must still fire on its original schedule.");
 		}
 

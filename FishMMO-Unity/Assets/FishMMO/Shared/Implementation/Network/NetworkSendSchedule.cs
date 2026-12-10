@@ -39,13 +39,17 @@ namespace FishMMO.Shared
 		/// The largest idle interval (a player not in a fight, including one watching someone else's). Observed characters are
 		/// drawn on the playback clock, whose adaptive delay (up to 8 ticks) absorbs the extra ticks (NetworkTransform timed
 		/// playback), and lag compensation uses the exact view tick the client claims, so the extra delay costs no accuracy;
-		/// at 4 a watched fight arrives every 133 ms instead of 67 ms. The player is back on the server's interval the tick it
+		/// at 4 a watched fight arrives every 133 ms instead of 67 ms at 30 ticks a second
+		/// (200 ms instead of 100 ms at 20). The player is back on the server's interval the tick it
 		/// deals or takes damage.
 		/// </summary>
 		public const byte MaximumIdleInterval = 4;
 
-		/// <summary>How long a player stays at the full rate after its last sign of a fight, in ticks (3 s at 30 Hz).</summary>
-		public const uint EngagedHoldTicks = 90;
+		/// <summary>How long a player stays at the full rate after its last sign of a fight, in seconds.</summary>
+		public const float EngagedHoldSeconds = 3f;
+
+		/// <summary><see cref="EngagedHoldSeconds"/> as whole ticks of <paramref name="tickDelta"/> (rounded up).</summary>
+		public static uint EngagedHoldTicks(double tickDelta) => TickTime.SecondsToTicksUnsigned(EngagedHoldSeconds, (float)tickDelta);
 
 		/// <summary>The idle interval: 0 (off) unless it is above the server's own interval, at most <see cref="MaximumIdleInterval"/>.</summary>
 		public static byte ClampIdle(int idleInterval, byte serverInterval)
@@ -64,16 +68,33 @@ namespace FishMMO.Shared
 		public static bool IsEngaged(bool inCombat, bool nearCombat) => inCombat || nearCombat;
 
 		/// <summary>
-		/// The connection's own interval: 0 (the server's) while engaged or within <see cref="EngagedHoldTicks"/> of it, else
-		/// <paramref name="idleInterval"/>.
+		/// The connection's own interval: 0 (the server's) while engaged or within <paramref name="holdTicks"/> of it (the
+		/// hold, <see cref="EngagedHoldTicks"/>), else <paramref name="idleInterval"/>.
 		/// </summary>
-		public static byte ResolveConnectionInterval(byte idleInterval, uint tick, uint lastEngagedTick)
+		public static byte ResolveConnectionInterval(byte idleInterval, uint tick, uint lastEngagedTick, uint holdTicks)
 		{
 			if (idleInterval == 0)
 			{
 				return 0;
 			}
-			return tick - lastEngagedTick < EngagedHoldTicks ? (byte)0 : idleInterval;
+			return tick - lastEngagedTick < holdTicks ? (byte)0 : idleInterval;
+		}
+
+		/// <summary>
+		/// True when both tick rates are known (non-zero; zero means a peer that did not say) and differ. FishNet does not
+		/// synchronize the tick rate, so a client stepping at another rate than its scene server would mispredict every tick:
+		/// the client leaves instead (<see cref="NetworkScheduleBroadcast.ServerTickRate"/>).
+		/// </summary>
+		public static bool IsTickRateMismatch(ushort serverTickRate, ushort clientTickRate)
+		{
+			return serverTickRate != 0 && clientTickRate != 0 && serverTickRate != clientTickRate;
+		}
+
+		/// <summary>The log line for a tick rate mismatch (both peers word it the same).</summary>
+		public static string DescribeTickRateMismatch(ushort serverTickRate, ushort clientTickRate)
+		{
+			return $"Tick rate mismatch: the scene server runs at {serverTickRate} Hz, the client at {clientTickRate} Hz. " +
+				"Client and server must be built with the same tick rate; the client leaves the scene server.";
 		}
 
 		private static byte baseStateInterpolation;
@@ -157,5 +178,10 @@ namespace FishMMO.Shared
 		public byte ServerSendInterval;
 		/// <summary>The interval the client must flush at, in ticks.</summary>
 		public byte ClientSendInterval;
+		/// <summary>
+		/// The server's TimeManager tick rate, in ticks a second (0 = not sent). The client compares its own and leaves on a
+		/// mismatch (<see cref="NetworkSendSchedule.IsTickRateMismatch"/>).
+		/// </summary>
+		public ushort ServerTickRate;
 	}
 }

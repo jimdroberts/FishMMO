@@ -5,11 +5,17 @@ using FishNet.Managing.Scened;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Broadcast indicating that the client has validated the current scene.
-	/// No additional data required.
+	/// Broadcast indicating that the client has validated the current scene. The server sends it to start the client's
+	/// load and the client sends it back when the load is done.
 	/// </summary>
 	public struct ClientValidatedSceneBroadcast : IBroadcast
 	{
+		/// <summary>
+		/// Client to server only: the client's TimeManager tick rate, in ticks a second (0 = not sent), so the scene server can
+		/// log a client built at another rate (<see cref="NetworkSendSchedule.IsTickRateMismatch"/>). The client leaves on its
+		/// own when it sees the server's rate (<see cref="NetworkScheduleBroadcast.ServerTickRate"/>).
+		/// </summary>
+		public ushort ClientTickRate;
 	}
 
 	/// <summary>

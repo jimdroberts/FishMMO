@@ -234,13 +234,24 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(NetworkSendSchedule.MaximumIdleInterval, NetworkSendSchedule.ClampIdle(9, 2), "Capped.");
 
 			uint engaged = 1000;
-			LogAssert.AreEqual(0, NetworkSendSchedule.ResolveConnectionInterval(3, engaged, engaged), "Engaged: the server's interval.");
-			LogAssert.AreEqual(0, NetworkSendSchedule.ResolveConnectionInterval(3, engaged + NetworkSendSchedule.EngagedHoldTicks - 1, engaged), "Within the hold.");
-			LogAssert.AreEqual(3, NetworkSendSchedule.ResolveConnectionInterval(3, engaged + NetworkSendSchedule.EngagedHoldTicks, engaged), "Idle after the hold.");
-			LogAssert.AreEqual(0, NetworkSendSchedule.ResolveConnectionInterval(0, engaged + 10000, engaged), "Off stays off.");
+			uint hold = NetworkSendSchedule.EngagedHoldTicks(1d / 30d);
+			LogAssert.AreEqual(0, NetworkSendSchedule.ResolveConnectionInterval(3, engaged, engaged, hold), "Engaged: the server's interval.");
+			LogAssert.AreEqual(0, NetworkSendSchedule.ResolveConnectionInterval(3, engaged + hold - 1, engaged, hold), "Within the hold.");
+			LogAssert.AreEqual(3, NetworkSendSchedule.ResolveConnectionInterval(3, engaged + hold, engaged, hold), "Idle after the hold.");
+			LogAssert.AreEqual(0, NetworkSendSchedule.ResolveConnectionInterval(0, engaged + 10000, engaged, hold), "Off stays off.");
 			LogAssert.IsTrue(NetworkSendSchedule.IsEngaged(true, false), "In combat.");
 			LogAssert.IsTrue(NetworkSendSchedule.IsEngaged(false, true), "Near combat.");
 			LogAssert.IsFalse(NetworkSendSchedule.IsEngaged(false, false), "Neither.");
+		}
+
+		/// <summary>The hold after a fight is three seconds at any tick rate.</summary>
+		[Test]
+		public void EngagedHold_IsThreeSecondsAtAnyTickRate()
+		{
+			LogAssert.AreEqual(90u, NetworkSendSchedule.EngagedHoldTicks(1d / 30d), "30 Hz: 90 ticks.");
+			LogAssert.AreEqual(60u, NetworkSendSchedule.EngagedHoldTicks(1d / 20d), "20 Hz: 60 ticks.");
+			LogAssert.AreEqual(0, NetworkSendSchedule.ResolveConnectionInterval(3, 1000 + 59, 1000, NetworkSendSchedule.EngagedHoldTicks(1d / 20d)), "20 Hz: still held at 59 ticks.");
+			LogAssert.AreEqual(3, NetworkSendSchedule.ResolveConnectionInterval(3, 1000 + 60, 1000, NetworkSendSchedule.EngagedHoldTicks(1d / 20d)), "20 Hz: idle at 60 ticks (3 s).");
 		}
 
 		/// <summary>

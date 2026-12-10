@@ -574,7 +574,10 @@ namespace FishMMO.Shared
 			/// <summary>
 			/// Upward velocity applied when jumping.
 			/// </summary>
-			/// <remarks>Upward velocity in meters per second.</remarks>
+			/// <remarks>
+			/// Upward velocity in meters per second. The jump peaks at JumpUpSpeed² / (2 × |Gravity|), about 1.51 m before air
+			/// drag, at any tick rate: the controller integrates gravity half before and half after each move.
+			/// </remarks>
 			public const float JumpUpSpeed = 6.5f;
 
 			/// <summary>
@@ -607,8 +610,11 @@ namespace FishMMO.Shared
 			/// <summary>Looking further down than this, degrees, while moving dives.</summary>
 			public const float SwimDiveLookDegrees = 20f;
 
-			/// <summary>Ticks a climb out of the water lasts.</summary>
-			public const int SwimClimbOutTicks = 12;
+			/// <summary>
+			/// Seconds a climb out of the water lasts. Counted in whole ticks at the tick rate (<c>KCCController.SwimClimbOutTicks</c>,
+			/// rounded up: 12 at 30 Hz, 8 at 20 Hz), since the count is reconciled state.
+			/// </summary>
+			public const float SwimClimbOutSeconds = 0.4f;
 
 			/// <summary>How high a ledge over the water a swimmer can climb out onto, metres.</summary>
 			public const float SwimClimbOutLedgeMetres = 1.3f;

@@ -187,7 +187,7 @@ namespace FishMMO.Shared
 
 		private bool Count(ref AbilityActivation next, ref AbilityCastCount nextCount, in AbilityStepInput asked, bool activating) =>
 			AbilityStepRules.TryCount(ref next, ref nextCount, in castSettings, in asked,
-				next.Flags.IsFlagged(AbilityActivationFlags.IsHeld), activating && asked.HasData && CastMayGoOn(in castSettings), MaximumMissedCastTicks);
+				next.Flags.IsFlagged(AbilityActivationFlags.IsHeld), activating && asked.HasData && CastMayGoOn(in castSettings), MissedCastBudget);
 
 		/// <summary>
 		/// Works out the counting of one scene copy's players ahead of their steps. On any thread, while nothing else touches

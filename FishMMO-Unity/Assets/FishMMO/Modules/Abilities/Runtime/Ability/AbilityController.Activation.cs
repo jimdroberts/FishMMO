@@ -491,11 +491,29 @@ namespace FishMMO.Shared
 		private ref bool hasLastCastTick => ref castCount.HasLastTick;
 
 		/// <summary>
-		/// The most ticks of a cast that are made up for inputs that never arrived. Enough for a burst of loss that takes
-		/// every packet an input travelled in; small, because the tick is the owner's own counter and making up more would
-		/// let a counter stepped forward shorten a cast by as much.
+		/// The most of a cast, in seconds, that is made up for inputs that never arrived. Enough for a burst of loss that
+		/// takes every packet an input travelled in; small, because the tick is the owner's own counter and making up more
+		/// would let a counter stepped forward shorten a cast by as much.
 		/// </summary>
-		internal const uint MaximumMissedCastTicks = 6;
+		internal const float MaximumMissedCastSeconds = 0.2f;
+
+		/// <summary>
+		/// <see cref="MaximumMissedCastSeconds"/> as whole ticks of <paramref name="tickDelta"/>, rounded up (no clock counts
+		/// as 30 ticks a second): the budget of made-up ticks a cast starts with. Both peers count it from the same tick
+		/// length, so the budget kept in the cast's count is the same on each.
+		/// </summary>
+		internal static uint MaximumMissedCastTicks(float tickDelta) => TickTime.SecondsToTicksUnsigned(MaximumMissedCastSeconds, tickDelta);
+
+		/// <summary><see cref="MaximumMissedCastTicks"/> at this character's clock.</summary>
+		internal uint MissedCastBudget
+		{
+			get
+			{
+				// By reference: a field read, safe on the thread that plans the count.
+				FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
+				return MaximumMissedCastTicks(timeManager is not null ? (float)timeManager.TickDelta : 0f);
+			}
+		}
 
 		/// <summary>
 		/// Counts a running cast in TICK NUMBERS, not in how many inputs happened to be run: the ticks between the last
@@ -511,7 +529,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private bool AccountMissedCastTicks(uint inputTick)
 		{
-			return FishMMO.Abilities.AbilityStepRules.CountInput(ref remainingTicks, ref castCount, inputTick, MaximumMissedCastTicks);
+			return FishMMO.Abilities.AbilityStepRules.CountInput(ref remainingTicks, ref castCount, inputTick, MissedCastBudget);
 		}
 
 		/// <summary>Made-up ticks of the last input that fell past the countdown, into a charged hold.</summary>

@@ -52,7 +52,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				{
 					NpcNavigation.UseNavWorld = useNavWorld != 0;
 				}
-				if (Server.Configuration.TryGetInt(NpcNavigation.PathNodesPerTickKey, out int nodesPerTick) && nodesPerTick > 0)
+				/* The path search budget: per second (spread over the ticks of each second, so a change of tick rate keeps
+				 * it), or the older fixed per-tick key when no per-second budget is set. */
+				if (Server.Configuration.TryGetInt(NpcNavigation.PathNodesPerSecondKey, out int nodesPerSecond) && nodesPerSecond > 0)
+				{
+					NpcNavigation.PathNodesPerSecond = nodesPerSecond;
+					NpcNavigation.PathNodesPerTick = 0;
+				}
+				else if (Server.Configuration.TryGetInt(NpcNavigation.PathNodesPerTickKey, out int nodesPerTick) && nodesPerTick > 0)
 				{
 					NpcNavigation.PathNodesPerTick = nodesPerTick;
 				}
