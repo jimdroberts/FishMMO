@@ -1126,6 +1126,11 @@ namespace FishMMO.Shared
 
 		bool IDeferredMotorStep.PrepareParallel()
 		{
+			// Taken here too, so players who started before the server turned BatchPoseWrites on (a load test's trial) join it.
+			if (MotorStepBatch.BatchPoseWrites && poseSlot < 0 && base.IsServerStarted)
+			{
+				poseSlot = MotorPoseWriter.Register(this, OwnTransform);
+			}
 			IMotorCollision collision = Motor.Collision;
 			collision.PrepareForStep();
 			return collision.ThreadSafe;

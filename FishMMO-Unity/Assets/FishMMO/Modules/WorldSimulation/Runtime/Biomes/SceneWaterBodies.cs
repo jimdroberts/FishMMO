@@ -48,6 +48,17 @@ namespace FishMMO.Shared.Biomes
 		private readonly Dictionary<long, List<Segment>> index = new Dictionary<long, List<Segment>>(FishMMO.Core.KeyComparers.Long);
 		private bool built;
 
+		/// <summary>
+		/// The lakes whose bounds, widened by <see cref="MaxReachMetres"/>, touch each cell, in the order of
+		/// <see cref="SceneHydrology.Lakes"/>: a lake missing from a cell cannot cover a point in it at any reach, and the order
+		/// keeps which of two lakes at one level answers. Asked for every character on every tick on the server.
+		/// </summary>
+		private readonly Dictionary<long, List<int>> lakeIndex = new Dictionary<long, List<int>>(FishMMO.Core.KeyComparers.Long);
+		/// <summary>The number of lakes <see cref="lakeIndex"/> was built over; -1 when it was not, and every lake is asked.</summary>
+		private int indexedLakes = -1;
+		/// <summary>A lake spanning more cells than this leaves the lakes unindexed (a sea-sized one would only fill the index).</summary>
+		private const long MaxLakeCells = 65536;
+
 		public float Level => float.NegativeInfinity;
 		public float WaveHeight => 0f;
 
@@ -68,11 +79,14 @@ namespace FishMMO.Shared.Biomes
 		public void Build()
 		{
 			index.Clear();
+			lakeIndex.Clear();
+			indexedLakes = -1;
 			built = true;
 			if (Hydrology == null)
 			{
 				return;
 			}
+			BuildLakeIndex();
 			for (int r = 0; r < Hydrology.Rivers.Count; r++)
 			{
 				SceneHydrology.River river = Hydrology.Rivers[r];
@@ -116,6 +130,89 @@ namespace FishMMO.Shared.Biomes
 					list.Add(segment);
 				}
 			}
+		}
+
+		/// <summary>Fills <see cref="lakeIndex"/>; leaves it empty (every lake asked) when a lake's bounds are not finite or too wide.</summary>
+		private void BuildLakeIndex()
+		{
+			List<SceneHydrology.Lake> lakes = Hydrology.Lakes;
+			if (lakes == null)
+			{
+				return;
+			}
+			for (int l = 0; l < lakes.Count; l++)
+			{
+				SceneHydrology.Lake lake = lakes[l];
+				if (lake == null)
+				{
+					lakeIndex.Clear();
+					return;
+				}
+				Rect bounds = lake.Bounds;
+				float xMin = bounds.xMin - MaxReachMetres, xMax = bounds.xMax + MaxReachMetres;
+				float zMin = bounds.yMin - MaxReachMetres, zMax = bounds.yMax + MaxReachMetres;
+				if (!IsFinite(xMin) || !IsFinite(xMax) || !IsFinite(zMin) || !IsFinite(zMax))
+				{
+					lakeIndex.Clear();
+					return;
+				}
+				int x0 = Mathf.FloorToInt(xMin / IndexCell), x1 = Mathf.FloorToInt(xMax / IndexCell);
+				int z0 = Mathf.FloorToInt(zMin / IndexCell), z1 = Mathf.FloorToInt(zMax / IndexCell);
+				if (x1 < x0 || z1 < z0)
+				{
+					continue;
+				}
+				if ((long)(x1 - x0 + 1) * (z1 - z0 + 1) > MaxLakeCells)
+				{
+					lakeIndex.Clear();
+					return;
+				}
+				for (int z = z0; z <= z1; z++)
+				{
+					for (int x = x0; x <= x1; x++)
+					{
+						long key = ((long)x << 32) ^ (uint)z;
+						if (!lakeIndex.TryGetValue(key, out List<int> list))
+						{
+							list = new List<int>(2);
+							lakeIndex[key] = list;
+						}
+						list.Add(l);
+					}
+				}
+			}
+			indexedLakes = lakes.Count;
+		}
+
+		/// <summary>Whether the lakes are asked through the index (tests).</summary>
+		internal bool LakesIndexed => built && Hydrology != null && Hydrology.Lakes != null && indexedLakes == Hydrology.Lakes.Count;
+
+		/// <summary>Drops the lake index until the next <see cref="Build"/>, so every lake is asked (tests compare the two).</summary>
+		internal void ForgetLakeIndex()
+		{
+			lakeIndex.Clear();
+			indexedLakes = -1;
+		}
+
+		private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+		/// <summary>
+		/// The lakes that may cover (x, z) at a reach up to <see cref="MaxReachMetres"/>, in list order, or null for none;
+		/// <paramref name="indexed"/> false when there is no index for the lakes as they are now (ask every lake).
+		/// </summary>
+		private List<int> LakesNear(float x, float z, int lakeCount, out bool indexed)
+		{
+			if (!built)
+			{
+				Build();
+			}
+			indexed = indexedLakes >= 0 && indexedLakes == lakeCount;
+			if (!indexed)
+			{
+				return null;
+			}
+			long key = ((long)Mathf.FloorToInt(x / IndexCell) << 32) ^ (uint)Mathf.FloorToInt(z / IndexCell);
+			return lakeIndex.TryGetValue(key, out List<int> list) ? list : null;
 		}
 
 		private static float Shore(float[] shore, int i) => shore != null && i < shore.Length ? Mathf.Max(0f, shore[i]) : 0f;
@@ -271,9 +368,10 @@ namespace FishMMO.Shared.Biomes
 			reach = Mathf.Clamp(reach, 0f, MaxReachMetres);
 			// Indexed, not enumerated: the server asks this for every character on every tick.
 			List<SceneHydrology.Lake> lakes = Hydrology.Lakes;
-			for (int l = 0, count = lakes.Count; l < count; l++)
+			List<int> lakesNear = LakesNear(x, z, lakes.Count, out bool indexed);
+			for (int n = 0, count = indexed ? (lakesNear != null ? lakesNear.Count : 0) : lakes.Count; n < count; n++)
 			{
-				SceneHydrology.Lake lake = lakes[l];
+				SceneHydrology.Lake lake = lakes[indexed ? lakesNear[n] : n];
 				if (lake.Level > level && Holds(lake.Floor, height) && LakeCovers(lake, x, z, reach))
 				{
 					level = lake.Level;

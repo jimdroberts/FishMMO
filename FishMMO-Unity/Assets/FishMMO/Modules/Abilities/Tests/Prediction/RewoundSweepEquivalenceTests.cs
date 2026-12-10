@@ -326,6 +326,57 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void ARay_PlacesOnlyWhoItCanMeet_AndRewindsAwayEveryoneItAsked()
+		{
+			CharacterPositionHistory onLine = AddCharacter(new Vector3(0f, 0f, 5f), Vector3.zero, false);
+			CharacterPositionHistory aside = AddCharacter(new Vector3(4f, 0f, 8f), Vector3.zero, false);
+			Physics.SyncTransforms();
+			Assert.IsTrue(RewoundBodies.TryPlaceAlongRay(live, new RewindTarget(FirstTick), null, Vector3.up, Vector3.forward, 20f));
+			Assert.AreEqual(1, RewoundBodies.Count, "Only the one the ray can meet gets a stand-in.");
+			Assert.IsTrue(RewoundBodies.IsRewoundAway(onLine.GetComponent<Collider>()));
+			Assert.IsTrue(RewoundBodies.IsRewoundAway(aside.GetComponent<Collider>()), "One off the line is still taken out of the live scene.");
+		}
+
+		[Test]
+		public void RayMayMeet_IsNeverFalseWhereTheEngineMeetsTheStandIn()
+		{
+			GameObject go = InLive("Capsule", Vector3.zero, Quaternion.identity);
+			var capsule = go.AddComponent<CapsuleCollider>();
+			int met = 0, refused = 0;
+			for (int n = 0; n < 20000; n++)
+			{
+				var position = new Vector3(Range(-5f, 5f), Range(-1f, 2f), Range(-5f, 5f));
+				Quaternion rotation = Quaternion.Euler(Range(-30f, 30f), Range(0f, 360f), Range(-30f, 30f));
+				var center = new Vector3(Range(-0.3f, 0.3f), Range(0f, 1.5f), Range(-0.3f, 0.3f));
+				float radius = Range(0.1f, 0.8f), height = Range(0.1f, 3f);
+				int direction = random.Next(3);
+				capsule.center = center;
+				capsule.radius = radius;
+				capsule.height = height;
+				capsule.direction = direction;
+				go.transform.SetPositionAndRotation(position, rotation);
+				Physics.SyncTransforms();
+				var origin = new Vector3(Range(-12f, 12f), Range(-1f, 3f), Range(-12f, 12f));
+				Vector3 toward = (position + new Vector3(Range(-2f, 2f), Range(-1f, 2f), Range(-2f, 2f)) - origin).normalized;
+				Vector3 heading = n % 7 == 0 ? Vector3.forward : toward;
+				float length = Range(0.5f, 30f);
+				bool engine = live.GetPhysicsScene().Raycast(origin, heading, out _, length, ~0);
+				bool mayMeet = RewoundWorld.RayMayMeet(position, rotation, center, radius, height, direction, origin, heading, length);
+				if (engine)
+				{
+					met++;
+					Assert.IsTrue(mayMeet, $"Case {n}: the engine met a capsule the test passed over.");
+				}
+				else if (!mayMeet)
+				{
+					refused++;
+				}
+			}
+			Assert.Greater(met, 1000, "Enough rays met the capsule.");
+			Assert.Greater(refused, 2000, "Enough were passed over.");
+		}
+
+		[Test]
 		public void ABodysScale_IsTheSameWhicheverWayItFaces()
 		{
 			Transform body = AddCharacter(Vector3.zero, Vector3.zero, false).transform;

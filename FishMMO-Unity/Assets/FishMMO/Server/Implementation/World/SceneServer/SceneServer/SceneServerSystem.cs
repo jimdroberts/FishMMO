@@ -529,6 +529,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// The regions' overlaps are asked together; a region says when its triggers may have changed the world (Region.Fire).
 			FishNet.Component.Prediction.NetworkColliderPostPhysicsList.BatchServerQueries = true;
 			// Other ways of doing the same work, each a key of SceneServer.cfg by its name; a load test can compare two values.
+			// Off: it changes one read (a buff tick's attack direction from a later-finishing attacker), see BatchPoseWrites.
+			ServerSwitches.Add("MotorBatchPoseWrites", () => MotorStepBatch.BatchPoseWrites, value => MotorStepBatch.BatchPoseWrites = value, Server.Configuration);
 			ServerSwitches.Add("PlayerWalkOrder", () => PlayerWalk.Order, value => PlayerWalk.Order = value, Server.Configuration);
 			ServerSwitches.Add("PlayerCopyPassMode", () => PlayerCopyPasses.Mode, value => PlayerCopyPasses.Mode = value, Server.Configuration);
 			ServerSwitches.Add("HoldReconciles", () => CharacterPredictionController.HoldReconciles, value => CharacterPredictionController.HoldReconciles = value, Server.Configuration);

@@ -177,9 +177,18 @@ namespace FishMMO.Shared
 					continue;
 				}
 				long moveStart = CombatPartClock.Start();
-				Place(placed.Count, capsule, snapshot.Position, snapshot.Rotation);
+				// A ray meets only the stand-ins on its line: the rest are rewound away from the live scene all the same
+				// (IsRewoundAway asks Rewinds, not this list), and a stand-in left unplaced is one BodyOf never answers for.
+				bool placedHere = !alongRay || PlaceIfOnRay(placed.Count, capsule, snapshot.Position, snapshot.Rotation, center, rayDirection, rayLength);
+				if (!alongRay)
+				{
+					Place(placed.Count, capsule, snapshot.Position, snapshot.Rotation);
+				}
 				CombatPartClock.Stop(CombatPartClock.Part.PlaceMove, moveStart);
-				placed.Add(history);
+				if (placedHere)
+				{
+					placed.Add(history);
+				}
 			}
 			CombatPartClock.Stop(alongRay ? CombatPartClock.Part.PlaceRaySearch : CombatPartClock.Part.PlaceSearch, searchStart);
 			queries++;
@@ -675,9 +684,51 @@ namespace FishMMO.Shared
 
 		private void Place(int index, CapsuleCollider source, Vector3 position, Quaternion rotation)
 		{
-			List<StandInRoom.StandIn> standIns = room.StandIns;
 			Vector3 scale = RewoundBodies.ScaleOf(source.transform);
 			RewoundBodies.CapsuleInWorld(source, scale, out Vector3 center, out float radius, out float height);
+			PlaceShape(index, source, position, rotation, center, radius, height);
+		}
+
+		/// <summary>
+		/// <see cref="Place"/> for a ray's query, when the stand-in can meet the ray: false, and nothing moved, when its capsule
+		/// lies further from the ray than <see cref="RayMayMeet"/> allows. Its size is read as <see cref="Place"/> reads it.
+		/// </summary>
+		private bool PlaceIfOnRay(int index, CapsuleCollider source, Vector3 position, Quaternion rotation,
+			Vector3 origin, Vector3 direction, float length)
+		{
+			Vector3 scale = RewoundBodies.ScaleOf(source.transform);
+			RewoundBodies.CapsuleInWorld(source, scale, out Vector3 center, out float radius, out float height);
+			if (!RayMayMeet(position, rotation, center, radius, height, source.direction, origin, direction, length))
+			{
+				return false;
+			}
+			PlaceShape(index, source, position, rotation, center, radius, height);
+			return true;
+		}
+
+		/// <summary>Slack on the test of <see cref="RayMayMeet"/>, metres: far above the rounding of either test along any ray.</summary>
+		internal const float RaySlack = 0.25f;
+
+		/// <summary>
+		/// False only when a capsule stand-in placed at <paramref name="position"/>, <paramref name="rotation"/> with the given
+		/// shape (center, radius and height as <see cref="RewoundBodies.CapsuleInWorld"/> gives them) lies further from the ray
+		/// than its radius and <see cref="RaySlack"/>: a ray there cannot meet it. True for any number that is not one.
+		/// </summary>
+		internal static bool RayMayMeet(Vector3 position, Quaternion rotation, Vector3 center, float radius, float height, int direction,
+			Vector3 origin, Vector3 rayDirection, float length)
+		{
+			Vector3 middle = position + rotation * center;
+			Vector3 axis = direction == 0 ? Vector3.right : direction == 1 ? Vector3.up : Vector3.forward;
+			Vector3 half = rotation * axis * Mathf.Max(0f, height * 0.5f - radius);
+			float reach = Mathf.Abs(radius) + RaySlack;
+			float apart = SegmentDistanceSquared(origin, origin + rayDirection * length, middle - half, middle + half);
+			// The other way round, so that a distance or reach that is not a number counts as near.
+			return !(apart > reach * reach);
+		}
+
+		private void PlaceShape(int index, CapsuleCollider source, Vector3 position, Quaternion rotation, Vector3 center, float radius, float height)
+		{
+			List<StandInRoom.StandIn> standIns = room.StandIns;
 			if (index == standIns.Count)
 			{
 				standIns.Add(room.Make());
