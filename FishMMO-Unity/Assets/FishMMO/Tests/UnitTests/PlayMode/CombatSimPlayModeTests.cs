@@ -43,7 +43,10 @@ namespace FishMMO.UnitTests.PlayMode
 			host = new GameObject("CombatSimUnderTest");
 			CombatSimBootstrap sim = host.AddComponent<CombatSimBootstrap>();
 			sim.AutoSweep = false;
-			sim.ClaimMs = 500; // the cap — the deepest claim the live game accepts
+			/* The fight first runs with no claim at all, as NPCs fight in the game: a brain aims at live bodies, and under any
+			 * claim (even 0 ms, which still rewinds by the interpolation ticks and the server's queue) a strafing target is
+			 * missed by the rewound check, so whether damage flows would be luck. The cap's rewind is checked after. */
+			sim.ClaimMs = CombatSimBootstrap.NoClaim;
 			sim.TeamSize = 2;
 
 			/* The finally matters: a failed assert must still tear the harness down, or its
@@ -61,13 +64,9 @@ namespace FishMMO.UnitTests.PlayMode
 				Assert.IsTrue(sim.Ready, "the sim never finished loading templates / starting its server");
 				Assert.Greater(sim.AliveFighters, 0, "no fighters spawned");
 
-				// Let the director cycle the roster for a while at the latency cap.
-				float combatDeadline = Time.realtimeSinceStartup + 30f;
-				while (Time.realtimeSinceStartup < combatDeadline)
-				{
-					yield return null;
-				}
-
+				// Let the director cycle the roster for a while.
+				yield return Fight(30f);
+				Report(sim, "no claim");
 				Assert.Greater(sim.CastsStarted, 0, "the director never cast anything");
 				Assert.Greater(sim.DamageEvents, 0,
 					"no damage flowed — the offensive abilities are not resolving hits server-side");
@@ -75,20 +74,23 @@ namespace FishMMO.UnitTests.PlayMode
 					"no heals flowed — the restorative abilities are not resolving server-side");
 				Assert.Greater(sim.BuffAdds, 0,
 					"no buffs applied — the buff/debuff abilities are not resolving server-side");
-				Assert.Greater(sim.ClaimsConsulted, 0,
+
+				// The cap: the deepest claim the live game accepts.
+				sim.ClaimMs = 500;
+				long claimsBefore = sim.ClaimsConsulted, rewindsBefore = sim.RewindsResolved, castsBefore = sim.CastsStarted;
+				yield return Fight(10f);
+				Report(sim, "500 ms claim");
+				Assert.Greater(sim.ClaimsConsulted, claimsBefore,
 					"the synthetic latency claim was never consulted — the rewind path is not engaging");
-				Assert.Greater(sim.RewindsResolved, 0,
+				Assert.Greater(sim.RewindsResolved, rewindsBefore,
 					"no rewind target ever resolved at a 500ms claim — lag compensation is not " +
 					"reconstructing past poses from the position history ring");
+				Assert.Greater(sim.CastsStarted, castsBefore, "combat stalled under the 500ms claim");
 
 				// Drop the claim to zero and make sure the sim keeps running consistently.
 				sim.ClaimMs = 0;
 				long castsAtZeroStart = sim.CastsStarted;
-				float zeroDeadline = Time.realtimeSinceStartup + 8f;
-				while (Time.realtimeSinceStartup < zeroDeadline)
-				{
-					yield return null;
-				}
+				yield return Fight(8f);
 				Assert.Greater(sim.CastsStarted, castsAtZeroStart,
 					"combat stalled after dropping the latency claim to 0ms");
 			}
@@ -97,6 +99,21 @@ namespace FishMMO.UnitTests.PlayMode
 				Object.DestroyImmediate(host);
 			}
 			yield return null;
+		}
+
+		private static IEnumerator Fight(float seconds)
+		{
+			float deadline = Time.realtimeSinceStartup + seconds;
+			while (Time.realtimeSinceStartup < deadline)
+			{
+				yield return null;
+			}
+		}
+
+		private static void Report(CombatSimBootstrap sim, string phase)
+		{
+			Debug.Log($"[CombatSim] {phase}: casts {sim.CastsStarted} | damage {sim.DamageEvents} | heals {sim.HealEvents} | buffs {sim.BuffAdds} " +
+				$"| kills {sim.Kills} | claims {sim.ClaimsConsulted} | rewinds {sim.RewindsResolved}\n{sim.DescribeFighters()}");
 		}
 	}
 }

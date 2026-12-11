@@ -71,11 +71,12 @@ namespace FishMMO.Shared
 	/// <see cref="MaximumCompensationTicks"/> bounds it here as a first line, and
 	/// <c>CharacterPositionHistory.TryResolve</c> resolves anything still older than its recording to
 	/// the oldest sample it holds. The ceiling on how far into the past anybody can shoot is
-	/// therefore <c>CharacterPositionHistory.MaximumRewindMilliseconds</c>, which is the one number
-	/// to weigh when deciding how long a victim may have been behind cover and still be hit.
-	/// Clamping rather than refusing costs nothing in that ceiling — an attacker maximises rewind by
-	/// claiming a value just INSIDE the window, which was always accepted — and it removes the cliff
-	/// that gave a 380&#160;ms player no compensation at all while a 360&#160;ms player got the lot.
+	/// therefore the recording, sized from <c>CharacterPositionHistory.MaximumRoundTripMilliseconds</c>
+	/// at the server's tick rate, which is the one number to weigh when deciding how long a victim
+	/// may have been behind cover and still be hit. Clamping rather than refusing costs nothing in
+	/// that ceiling — an attacker maximises rewind by claiming a value just INSIDE the window, which
+	/// was always accepted — and it removes the cliff that gave a player just past the window no
+	/// compensation at all while one just inside it got the lot.
 	/// </para>
 	/// </remarks>
 	public static class LagCompensationTick
@@ -98,25 +99,26 @@ namespace FishMMO.Shared
 		/// <para>
 		/// The claim arrives in the replicate input, so it is attacker-controlled. This bounds it
 		/// before it reaches the history, which independently clamps anything still older to the
-		/// oldest sample it holds — two limits rather than one, because the history window is a
-		/// serialized field somebody may widen for a legitimate reason.
+		/// oldest sample it holds — two limits rather than one, because the history window comes from a
+		/// serialized round trip somebody may widen for a legitimate reason.
 		/// </para>
 		/// <para>
 		/// <b>Not the security ceiling.</b> That is
-		/// <c>CharacterPositionHistory.MaximumRewindMilliseconds</c>, which is what actually bounds
-		/// how far into the past a shot can reach; this constant sits above it (30 ticks is a second
-		/// at the shipped tick rate, against a 500&#160;ms recording) and only stops an absurd claim
-		/// reaching the history at all. It applies BEFORE the server's replicate queue term is added,
+		/// the recorded window (<c>CharacterPositionHistory.MaximumRoundTripMilliseconds</c> at the
+		/// server's tick rate), which is what actually bounds how far into the past a shot can reach;
+		/// this constant sits above every honest claim (a 500&#160;ms round trip claims 17 ticks at
+		/// 30&#160;Hz, 12 at 20&#160;Hz, 9.5 at 15&#160;Hz) and only stops an absurd claim reaching the
+		/// history at all. It applies BEFORE the server's replicate queue term is added,
 		/// so the queue depth is never something a client can inflate.
 		/// </para>
 		/// <para>
 		/// <b>The gap between the two is deliberate and settled.</b> 500&#160;ms RTT is the worst case
-		/// this game designs for, and the shipped 500&#160;ms recording covers it; past that the
+		/// this game designs for, and the recording is sized to cover it at any tick rate; past that the
 		/// history clamps to its oldest sample, which is the safe direction because it returns a pose
 		/// that was actually recorded rather than falling through to a live one. Do not lower this
 		/// constant to match the ring — a claim capped BELOW the recorded window would be the real
 		/// defect. If the worst case moves, widen
-		/// <c>CharacterPositionHistory.maximumRewindMilliseconds</c> on the prefab instead.
+		/// <c>CharacterPositionHistory.maximumRoundTripMilliseconds</c> on the prefab instead.
 		/// </para>
 		/// </remarks>
 		public const uint MaximumCompensationTicks = 30;

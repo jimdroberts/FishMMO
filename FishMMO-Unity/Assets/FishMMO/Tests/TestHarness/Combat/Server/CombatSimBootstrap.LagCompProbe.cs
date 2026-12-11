@@ -48,12 +48,18 @@ namespace FishMMO.TestHarness
 	/// <item>aimed where a lagged client saw the victim, with that client's claim: the rewind must put the victim in
 	/// the attack and the hit must land, though the live body is metres clear;</item>
 	/// <item>the identical shot and world with no claim: the attack meets only the live body's side, and must miss;</item>
-	/// <item>aimed at the live body with no claim: must hit (so a miss above is the rewind's absence, not a broken
-	/// attack).</item>
+	/// <item>aimed at the body with no claim: must hit (so a miss above is the rewind's absence, not a broken attack).
+	/// With no claim the server still rewinds by its own replicate queue, so "the body" is the pose that depth
+	/// resolves to.</item>
 	/// </list>
 	/// <para>
 	/// Positions at the decisive sweep are read from the real resolver and the real ring on that very tick, so the
 	/// offsets reported are the ones the sweep used.
+	/// </para>
+	/// <para>
+	/// The schedule is counted in ticks, so every tick it is off by moves the victim a whole tick's travel (0.35 m at
+	/// 20 Hz): rewind depths are measured inside the tick, as a sweep sees them, and an ability object's first sweep is
+	/// counted on the tick after its cast.
 	/// </para>
 	/// </remarks>
 	public sealed partial class CombatSimBootstrap
@@ -64,6 +70,10 @@ namespace FishMMO.TestHarness
 		private const float ProbeVictimSpeed = 7f;
 		private const float PunchLineDistance = 1.4f;
 		private const float ProjectileLineDistance = 9f;
+		/// <summary>Ticks a projectile's flight outlasts the claim's rewind by (see where the projectile's line is placed).</summary>
+		private const int ProjectileFlightMarginTicks = 4;
+		/// <summary>An ability object first sweeps on the tick after the one its cast ran in.</summary>
+		private const int FirstSweepTicksAfterCast = 1;
 
 		public IEnumerator RunLagCompProbe(LagCompProbeResult result, AbilityTemplate punchTemplate, AbilityTemplate projectileTemplate,
 			int claimMs)
@@ -96,8 +106,6 @@ namespace FishMMO.TestHarness
 			Ability punch = Teach(shooter.Abilities, punchTemplate);
 			Ability projectile = Teach(shooter.Abilities, projectileTemplate, keep: punch);
 
-			// The ability's object ring (private) and the recorded-sweep struct, read by reflection: test tooling only.
-			FieldInfo ringField = typeof(AbilityObject).GetField("recordedSweeps", BindingFlags.Instance | BindingFlags.NonPublic);
 
 			// Both stand on the arena; the shooter at the centre facing +x, the victim on a line across its fire.
 			Vector3 origin = new Vector3(0f, shooter.Npc.Transform.position.y, 0f);
@@ -114,6 +122,7 @@ namespace FishMMO.TestHarness
 			AbilityObject tracked = null;
 			Action<uint> fireAtTick = null;
 			uint fireTick = 0;
+			double tickDepth = double.NaN;    // the resolver's rewind depth as a sweep on this tick sees it
 			int hits = 0;
 			uint hitTick = 0;
 
@@ -140,16 +149,20 @@ namespace FishMMO.TestHarness
 				{
 					rewound = snap.Position.z;
 				}
+				tickDepth = LagCompensationTick.TryResolve(shooter.Character, time, out RewindTarget depthTarget)
+					? now - depthTarget.AsFractionalTick
+					: double.NaN;
 				trace[now] = (victim.Npc.Transform.position.z, rewound);
-				if (tracked != null && ringField?.GetValue(tracked) is Array ring)
+			}
+
+			/* Every sweep the shooter's probed ability records, as it is recorded: an instant (Punch) ends inside its own input
+			 * and hands its sweep ring back before a tick callback could read it. */
+			Ability probed = null;
+			void OnSweep(AbilityObject sweeping, uint serverTick, Vector3 from, Vector3 to)
+			{
+				if (probed != null && sweeping.Ability == probed && sweeping.Caster == shooter.Character)
 				{
-					foreach (object boxed in ring)
-					{
-						Type t = boxed.GetType();
-						if (!(bool)t.GetField("Valid").GetValue(boxed)) continue;
-						uint st = (uint)t.GetField("ServerTick").GetValue(boxed);
-						sweeps[st] = ((Vector3)t.GetField("From").GetValue(boxed), (Vector3)t.GetField("To").GetValue(boxed));
-					}
+					sweeps[serverTick] = (from, to);
 				}
 			}
 
@@ -172,6 +185,7 @@ namespace FishMMO.TestHarness
 			}
 
 			time.OnTick += OnTick;
+			AbilityObject.SweepRecorded += OnSweep;
 			ICharacterDamageController.OnDamaged += OnHit;
 			uint inputTick = time.LocalTick + 3000000u;
 			try
@@ -181,28 +195,43 @@ namespace FishMMO.TestHarness
 				{
 					bool isPunch = template == punchTemplate;
 					Ability ability = isPunch ? punch : projectile;
-					lineX = isPunch ? PunchLineDistance : ProjectileLineDistance;
+					probed = ability;
 
-					// The rewind depth for the lagged claim, measured once from the real resolver.
+					/* The rewind depths for the lagged claim and for none, measured once from the real resolver inside the
+					 * tick: between ticks the server tick has already moved on and reads one deeper than any sweep sees. */
 					ClaimMs = claimMs;
 					RefreshClaims();
 					yield return WaitTicks(time, 2);
-					double lagTicks = MeasureRewindTicks(shooter, time);
+					double lagTicks = tickDepth;
 					ClaimMs = 0;
 					RefreshClaims();
 					yield return WaitTicks(time, 2);
-					double zeroClaimTicks = MeasureRewindTicks(shooter, time);
-					if (lagTicks < 1d)
+					double zeroClaimTicks = tickDepth;
+					if (double.IsNaN(lagTicks) || double.IsNaN(zeroClaimTicks) || lagTicks < 1d)
 					{
 						result.Error = $"the resolver gave no rewind for a {claimMs} ms claim (depth {lagTicks:F2} ticks)";
 						yield break;
+					}
+
+					/* The projectile's schedule is refined at launch, from where it actually spawned; the pose a sweep is
+					 * rewound to has to be recorded after that, so the flight has to outlast the rewind. At a deep claim
+					 * (500 ms is 14 ticks at 20 Hz) a fixed line is reached before then, so the line moves out with it. */
+					lineX = PunchLineDistance;
+					if (!isPunch)
+					{
+						lineX = Mathf.Max(ProjectileLineDistance, ability.Speed * dt * (float)(lagTicks + ProjectileFlightMarginTicks) + PunchLineDistance);
+						if (ability.LifeTime > 0f && lineX > ability.Speed * ability.LifeTime)
+						{
+							result.Error = $"'{ability.Name}' flies {ability.Speed * ability.LifeTime:F1} m, short of the {lineX:F1} m a {claimMs} ms claim needs";
+							yield break;
+						}
 					}
 
 					(string mode, int claim, bool aimedAtLive, bool expect)[] cases =
 					{
 						("aimed at the lagged view, claim " + claimMs + " ms", claimMs, false, true),
 						("same shot and world, no claim", 0, false, false),
-						("aimed at the live body, no claim", 0, true, true),
+						("aimed at the body, no claim", 0, true, true),
 					};
 					foreach ((string mode, int claim, bool aimedAtLive, bool expect) in cases)
 					{
@@ -225,14 +254,14 @@ namespace FishMMO.TestHarness
 						};
 						LagCompStatus = $"{template.Name}: {mode}";
 
-						/* The decisive moment: the punch sweeps on (or one tick after) the tick it is cast; the projectile
-						 * reaches the victim's line a flight time later. The schedule puts the victim at z = 0 on the
-						 * lagged claim's rewound tick for the first two cases (same world for both), on the live tick for
-						 * the third. */
+						/* The decisive moment: the punch sweeps on the tick after it is cast; the projectile reaches the
+						 * victim's line a flight time after that. The schedule puts the victim at z = 0 on the lagged
+						 * claim's rewound tick for the first two cases (same world for both), on the no-claim rewound tick
+						 * for the third. */
 						uint now = LagCompensationTick.ServerTickDomain(time);
 						fireTick = now + (uint)Math.Ceiling(lagTicks) + 10u;
-						double contactTick = fireTick; // refined at launch for the projectile
-						double schedule = aimedAtLive ? 0d : lagTicks;
+						double contactTick = fireTick + FirstSweepTicksAfterCast; // refined at launch for the projectile
+						double schedule = aimedAtLive ? zeroClaimTicks : lagTicks;
 						zeroTick = contactTick - schedule;
 						moving = true;
 						Physics.SyncTransforms();
@@ -275,7 +304,7 @@ namespace FishMMO.TestHarness
 								Vector3 half = AbilityPrefabColliderCache.ResolveShapeHalfExtents(tracked.GetComponentInChildren<Collider>(true));
 								float distance = lineX + origin.x - bodyRadius - half.x - tracked.Transform.position.x;
 								double flightTicks = distance / (tracked.Speed * dt);
-								contactTick = tick + flightTicks;
+								contactTick = tick + FirstSweepTicksAfterCast + flightTicks;
 								zeroTick = contactTick - schedule;
 							}
 						};
@@ -327,6 +356,7 @@ namespace FishMMO.TestHarness
 			finally
 			{
 				time.OnTick -= OnTick;
+				AbilityObject.SweepRecorded -= OnSweep;
 				ICharacterDamageController.OnDamaged -= OnHit;
 				moving = false;
 				DirectorPaused = false;
@@ -389,15 +419,6 @@ namespace FishMMO.TestHarness
 				}
 			}
 			return ability;
-		}
-
-		private double MeasureRewindTicks(Fighter shooter, TimeManager time)
-		{
-			if (!LagCompensationTick.TryResolve(shooter.Character, time, out RewindTarget target))
-			{
-				return 0d;
-			}
-			return LagCompensationTick.ServerTickDomain(time) - target.AsFractionalTick;
 		}
 
 		private static AbilityObject NewestRoot(Ability ability)

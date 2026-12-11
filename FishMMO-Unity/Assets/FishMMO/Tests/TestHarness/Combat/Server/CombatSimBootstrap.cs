@@ -43,9 +43,17 @@ namespace FishMMO.TestHarness
 		[Range(1, 4)]
 		public int TeamSize = 2;
 
-		[Tooltip("Synthetic round-trip claim, in ms, applied to every caster (the live cap is 500).")]
-		[Range(0, 500)]
+		[Tooltip("Synthetic round-trip claim, in ms, applied to every caster (the live cap is 500). -1: no claim at all, " +
+			"so every cast resolves on the live path, as an NPC's does in the game.")]
+		[Range(NoClaim, 500)]
 		public int ClaimMs = 250;
+
+		/// <summary>
+		/// <see cref="ClaimMs"/> for no claim at all. A claim of 0 ms still rewinds (the interpolation ticks and the server's
+		/// queue), and a brain aims at live bodies, so under any claim a strafing target is missed by the rewound check:
+		/// what a fight does with no claim is what an NPC's does in the game.
+		/// </summary>
+		public const int NoClaim = -1;
 
 		[Tooltip("Step the claim 0→500 in 100ms increments every 15 seconds.")]
 		public bool AutoSweep = true;
@@ -82,6 +90,7 @@ namespace FishMMO.TestHarness
 			public GameObject RewindGhost;
 			public LineRenderer Trail;
 			public string LastCast = "";
+
 		}
 
 		private readonly List<Fighter> fighters = new List<Fighter>();
@@ -99,7 +108,7 @@ namespace FishMMO.TestHarness
 		private long castsStarted;
 		private long claimsConsulted;
 		private long rewindsResolved;
-		private int appliedClaimMs = -1;
+		private int appliedClaimMs = int.MinValue;
 		private float sweepClock;
 		private float startClock;
 		private bool ready;
@@ -143,6 +152,7 @@ namespace FishMMO.TestHarness
 
 			// 4. The synthetic latency claim — the door into the real rewind path.
 			LagCompensationTick.ClaimOverride = ResolveClaim;
+			AbilityObject.SweepRecorded += OnSimSweep;
 
 			/* 5. Death wiring + HUD counters. In production the DB-backed CharacterSystem owns
 			 * the OnKilled → strip buffs → corpse chain; the harness replays those two calls. */
@@ -171,6 +181,7 @@ namespace FishMMO.TestHarness
 		private void OnDestroy()
 		{
 			LagCompensationTick.ClaimOverride = null;
+			AbilityObject.SweepRecorded -= OnSimSweep;
 			ICharacterDamageController.OnDamaged -= OnDamaged;
 			ICharacterDamageController.OnHealed -= OnHealed;
 			ICharacterDamageController.OnKilled -= OnKilled;
@@ -199,6 +210,7 @@ namespace FishMMO.TestHarness
 					Destroy(abilityObject.gameObject);
 				}
 			}
+			ArenaTeamRegistry.Unpublish(gameObject.scene.handle);
 			server.Shutdown();
 		}
 
@@ -294,13 +306,6 @@ namespace FishMMO.TestHarness
 			};
 			npc.TryGet(out fighter.Damage);
 
-			/* Both teams are clones of ONE NPC, so of one faction, and the harm rule (HarmRule) lets a character
-			 * damage only its enemies. Every fighter has its aggression turned on, which is the game's own way to strike
-			 * a neutral; without it every hit in the sim resolves and does no damage. */
-			if (npc.TryGet(out IFactionController faction))
-			{
-				faction.TrySetAggression(true, out _);
-			}
 			fighter.RosterOrder = ShuffledIndices(Manifest.Roster.Count);
 			/* The first scripted cast is a buff on the caster itself. The order is shuffled and the scripted casts are
 			 * sparse, so a run could go its whole length without one of the buff abilities coming up, and "no buffs
@@ -319,7 +324,30 @@ namespace FishMMO.TestHarness
 			abilities.OnUpdate += (name, remaining, total) => fighter.LastCast = name;
 			BuildFighterVisual(fighter, clone.transform, team);
 			fighters.Add(fighter);
+			SeatTeams();
 			RefreshClaims();
+		}
+
+		/// <summary>
+		/// Seats the fighters as a live arena match, red against blue.
+		/// </summary>
+		/// <remarks>
+		/// Both teams are clones of ONE NPC, so of one faction, and two NPCs of one faction are one side whatever their
+		/// aggression (FactionController.ResolveAllianceLevel): every ability whose hit reaches only enemies and neutrals
+		/// would resolve its hit and apply nothing. An arena roster is the game's own rule for two teams of anybody: the
+		/// teams are enemies, each team its own allies. Republished on every spawn, so a respawned fighter takes its seat.
+		/// </remarks>
+		private void SeatTeams()
+		{
+			Dictionary<long, int> teams = new Dictionary<long, int>(fighters.Count);
+			foreach (Fighter seated in fighters)
+			{
+				if (seated.Character != null)
+				{
+					teams[seated.Character.ID] = seated.Team;
+				}
+			}
+			ArenaTeamRegistry.Publish(gameObject.scene.handle, teams, live: true);
 		}
 
 
@@ -417,12 +445,16 @@ namespace FishMMO.TestHarness
 				return;
 			}
 			claims.Clear();
+			appliedClaimMs = ClaimMs;
+			if (ClaimMs < 0)
+			{
+				return;
+			}
 			LagCompensationTick.ResolveViewOffset(ClaimMs, tm.TickDelta, out byte ticks, out byte fraction);
 			foreach (Fighter fighter in fighters)
 			{
 				claims[fighter.Character] = (ticks, fraction);
 			}
-			appliedClaimMs = ClaimMs;
 		}
 
 		// ── Death and events ────────────────────────────────────────────────────────
@@ -796,8 +828,8 @@ namespace FishMMO.TestHarness
 			}
 
 			GUILayout.BeginHorizontal();
-			GUILayout.Label($"Latency claim: {ClaimMs} ms", GUILayout.Width(150));
-			ClaimMs = (int)GUILayout.HorizontalSlider(ClaimMs, 0, 500, GUILayout.Width(200));
+			GUILayout.Label(ClaimMs < 0 ? "Latency claim: none" : $"Latency claim: {ClaimMs} ms", GUILayout.Width(150));
+			ClaimMs = (int)GUILayout.HorizontalSlider(ClaimMs, NoClaim, 500, GUILayout.Width(200));
 			AutoSweep = GUILayout.Toggle(AutoSweep, "sweep");
 			GUILayout.EndHorizontal();
 
@@ -845,6 +877,38 @@ namespace FishMMO.TestHarness
 		// ── Accessors for the PlayMode suite ────────────────────────────────────────
 
 		public bool Ready => ready;
+		// Test diagnostics: how many sweeps the fight's ability objects made.
+		private long simSweeps;
+
+		private void OnSimSweep(AbilityObject sweeping, uint serverTick, Vector3 from, Vector3 to)
+		{
+			if (sweeping != null && sweeping.gameObject.scene == gameObject.scene)
+			{
+				++simSweeps;
+			}
+		}
+
+		/// <summary>One line per fighter (test diagnostics): where it is, what its brain is doing, what it knows and last cast.</summary>
+		public string DescribeFighters()
+		{
+			System.Text.StringBuilder sb = new System.Text.StringBuilder();
+			int objects = 0;
+			foreach (AbilityObject abilityObject in FindObjectsByType<AbilityObject>(FindObjectsInactive.Exclude))
+			{
+				if (abilityObject != null && abilityObject.gameObject.scene == gameObject.scene) ++objects;
+			}
+			sb.Append($"ability objects live {objects} | sweeps {simSweeps}");
+			foreach (Fighter fighter in fighters)
+			{
+				string state = fighter.Ai != null && fighter.Ai.CurrentState != null ? fighter.Ai.CurrentState.name : "-";
+				string target = fighter.Ai != null && fighter.Ai.Target != null ? fighter.Ai.Target.name : "-";
+				Vector3 at = fighter.Npc != null ? fighter.Npc.Transform.position : Vector3.zero;
+				sb.Append($"\n  team {fighter.Team} alive {fighter.Alive} at {at} state {state} target {target} " +
+					$"known {fighter.Abilities?.KnownAbilities.Count} activating {fighter.Abilities?.IsActivating} last '{fighter.LastCast}'");
+			}
+			return sb.ToString();
+		}
+
 		public long DamageEvents => damageEvents;
 		public long HealEvents => healEvents;
 		public long BuffAdds => buffAdds;

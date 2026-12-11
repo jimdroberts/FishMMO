@@ -11,13 +11,18 @@ namespace FishMMO.UnitTests.PlayMode
 	/// <summary>
 	/// The shipped Punch and Lesser Fireball, fired on the combat sim's real server at a strafing victim: a hit aimed at
 	/// a lagged client's view lands only BECAUSE of the rewind (the same shot with no claim misses), and the same
-	/// attack aimed at the live body lands with no claim. See <see cref="CombatSimBootstrap.RunLagCompProbe"/>.
+	/// attack aimed at the body lands with no claim. See <see cref="CombatSimBootstrap.RunLagCompProbe"/>.
 	/// </summary>
 	public class LagCompProbePlayModeTests
 	{
 		public const string PunchPath = "Assets/FishMMO/Modules/Abilities/Templates/Types/Punch.asset";
 		public const string ProjectilePath = "Assets/FishMMO/Modules/Abilities/Templates/Types/Lesser Fireball.asset";
-		public const int ClaimMs = 350;
+		/// <summary>
+		/// The lagged client's claim: the worst round trip the game designs for
+		/// (CharacterPositionHistory.MaximumRoundTripMilliseconds), the deepest rewind the recording is sized to answer
+		/// exactly at any tick rate, so the shot reaches the ring's oldest sample.
+		/// </summary>
+		public const int ClaimMs = 500;
 
 		private GameObject host;
 

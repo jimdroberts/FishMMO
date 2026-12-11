@@ -285,18 +285,26 @@ namespace FishMMO.Shared
 			}
 		}
 
+		/// <summary>
+		/// Test tooling: told of each sweep the server records (object, server tick, from, to). An object that ends inside
+		/// its own input hands its ring back before anything outside can read it. Null in the game.
+		/// </summary>
+		internal static Action<AbilityObject, uint, Vector3, Vector3> SweepRecorded;
+
 		private void RecordSweep(Vector3 from, Vector3 to)
 		{
+			uint serverTick = timeManager != null ? timeManager.LocalTick : 0u;
 			recordedSweeps ??= Copy.RentSweeps(RecordedSweepCount);
 			recordedSweeps[recordedSweepNext] = new RecordedSweep
 			{
 				StepInputTick = StepInputTick,
-				ServerTick = timeManager != null ? timeManager.LocalTick : 0u,
+				ServerTick = serverTick,
 				From = from,
 				To = to,
 				Valid = true,
 			};
 			recordedSweepNext = (recordedSweepNext + 1) % RecordedSweepCount;
+			SweepRecorded?.Invoke(this, serverTick, from, to);
 		}
 
 		/// <summary>

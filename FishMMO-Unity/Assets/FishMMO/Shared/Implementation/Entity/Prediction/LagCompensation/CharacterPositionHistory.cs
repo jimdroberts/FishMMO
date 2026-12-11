@@ -53,7 +53,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// How far back the server is willing to rewind, in milliseconds.
+		/// The longest client round trip compensated in full, in milliseconds. The recorded window is derived from it.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -64,19 +64,51 @@ namespace FishMMO.Shared
 		/// for why refusing never actually lowered this ceiling.
 		/// </para>
 		/// <para>
-		/// The number to weigh is "how long can a victim have been behind cover and still be shot".
-		/// 500&#160;ms at the shipped tick rate is 15 samples, 420&#160;bytes per character, and
-		/// covers a round trip of roughly 370&#160;ms plus the interpolation buffer. Players past that
-		/// are compensated as far as the recording reaches rather than being cut off.
+		/// <b>A round trip, not a window, because the window depends on the tick rate.</b> A shot rewinds by the round trip
+		/// plus the ticks a client renders its peers behind (<see cref="LagCompensationTick.SpectatorInterpolationTicks"/>)
+		/// plus the server's replicate queue, and the last two are counted in ticks: a fixed window in milliseconds covered a
+		/// 370&#160;ms round trip at 30&#160;Hz and only 300&#160;ms at 20&#160;Hz. <see cref="WindowTicks"/> sizes the ring
+		/// for this round trip at whatever rate the server runs: 500&#160;ms is 19 samples at 30&#160;Hz (633&#160;ms),
+		/// 14 at 20&#160;Hz (700&#160;ms) and 12 at 15&#160;Hz (800&#160;ms), 28 bytes each.
+		/// </para>
+		/// <para>
+		/// The number to weigh is "how long can a victim have been behind cover and still be shot". Players past it are
+		/// compensated as far as the recording reaches rather than being cut off.
 		/// </para>
 		/// </remarks>
-		[Tooltip("Maximum rewind window in milliseconds. Also bounds how far a client can claim to have seen into the past.")]
+		[Tooltip("The longest client round trip, in milliseconds, compensated in full. The recorded window is sized from it at the server's tick rate (plus the interpolation and queue ticks), and it bounds how far into the past a client can claim to have seen.")]
 		[Range(100f, 1000f)]
 		[SerializeField]
-		private float maximumRewindMilliseconds = 500f;
+		[UnityEngine.Serialization.FormerlySerializedAs("maximumRewindMilliseconds")]
+		private float maximumRoundTripMilliseconds = 500f;
 
-		/// <summary>Maximum rewind window, in milliseconds.</summary>
-		public float MaximumRewindMilliseconds => maximumRewindMilliseconds;
+		/// <summary>The longest client round trip compensated in full, in milliseconds.</summary>
+		public float MaximumRoundTripMilliseconds => maximumRoundTripMilliseconds;
+
+		/// <summary>How far back the recording reaches, in milliseconds, at the tick rate it was sized for (0 before then).</summary>
+		public float MaximumRewindMilliseconds => buffer != null ? (float)(buffer.Length * recordedTickDelta * 1000d) : 0f;
+
+		/// <summary>The tick length the ring was sized at.</summary>
+		private double recordedTickDelta;
+
+		/// <summary>
+		/// Samples the ring needs so that a client with a round trip of <paramref name="roundTripMilliseconds"/> is rewound
+		/// exactly, at a tick of <paramref name="tickDelta"/> seconds: the deepest rewind such a client asks for is the round
+		/// trip plus the interpolation ticks plus the queue (<see cref="LagCompensationTick.ResolveViewOffset"/> and
+		/// <c>ResolveAnchor</c>), and a ring of N samples reaches N ticks back, since a query runs before its own tick is
+		/// recorded. A round trip that is not a whole number of ticks rewinds to a fraction between two samples, so the round
+		/// trip's ticks are rounded up.
+		/// </summary>
+		public static int WindowTicks(double roundTripMilliseconds, double tickDelta, uint interpolationTicks, uint queueTicks)
+		{
+			if (tickDelta <= 0d)
+			{
+				return 2;
+			}
+			/* Rounded up past float noise only: 500 ms at 20 Hz is exactly 10 ticks, not 11. */
+			int roundTripTicks = (int)System.Math.Ceiling(roundTripMilliseconds / 1000d / tickDelta - 1e-6);
+			return System.Math.Max(2, roundTripTicks + (int)interpolationTicks + (int)queueTicks);
+		}
 
 		[Header("Per-bone hitboxes")]
 		[Tooltip("The model this character wears, by its Humanoid avatar's name: which baked hitbox tracks it is hit by. Written by the lag-compensation wiring tool; empty reads the live model, or the default humanoid for a player.")]
@@ -211,7 +243,9 @@ namespace FishMMO.Shared
 			base.OnStartServer();
 
 			double tickDelta = base.TimeManager != null ? base.TimeManager.TickDelta : 1.0 / 30.0;
-			AllocateBuffer(Mathf.CeilToInt(maximumRewindMilliseconds / 1000f / (float)tickDelta));
+			recordedTickDelta = tickDelta;
+			AllocateBuffer(WindowTicks(maximumRoundTripMilliseconds, tickDelta, LagCompensationTick.SpectatorInterpolationTicks,
+				LagCompensationTick.ResolveReplicateQueueTicks(base.NetworkObject)));
 
 			IsPlayer = GetComponent<IPlayerCharacter>() != null;
 			cachedTransform = transform;
@@ -665,13 +699,14 @@ namespace FishMMO.Shared
 				 *
 				 * Clamping the near case, because refusing it was a cliff and not a defence. The
 				 * ceiling on how far into the past anybody can shoot is the RECORDING, which is
-				 * bounded by maximumRewindMilliseconds either way; an attacker reaches that ceiling
+				 * bounded by maximumRoundTripMilliseconds either way; an attacker reaches that ceiling
 				 * by claiming a value just INSIDE the window, which refusal always accepted.
 				 * Refusing only rejected claims that overshot, and an overshooting claim buys
 				 * strictly less than one sitting at the edge — so it deterred nobody and penalised
 				 * exactly one population: honest clients whose real latency exceeds the window. With
-				 * the view offset corrected to a full round trip that population starts at roughly
-				 * 370 ms, and it got full compensation at 360 ms and none at all at 380 ms.
+				 * the view offset corrected to a full round trip that population starts past
+				 * maximumRoundTripMilliseconds, and it got full compensation just inside the window and
+				 * none at all just outside it.
 				 *
 				 * Refusing the far case, because it is not a latency claim at all. The only thing
 				 * that produces a tick thousands out is a TICK DOMAIN error — a target built from

@@ -184,12 +184,13 @@ namespace FishMMO.TestHarness
 			sb.Append("<b>").Append(title).Append("</b>\n");
 			TimeManager tm = NetTime;
 			string claim = "";
-			if (tm != null)
+			if (tm != null && ClaimMs >= 0)
 			{
 				LagCompensationTick.ResolveViewOffset(ClaimMs, tm.TickDelta, out byte ticks, out byte fraction);
 				claim = $" = {ticks} ticks + {fraction}/256";
 			}
-			sb.Append($"latency claim <b>{ClaimMs} ms</b>{claim}   t={Time.time - startClock:F1}s\n");
+			sb.Append(ClaimMs < 0 ? "latency claim <b>none</b>" : $"latency claim <b>{ClaimMs} ms</b>{claim}");
+			sb.Append($"   t={Time.time - startClock:F1}s\n");
 			sb.Append($"casts {castsStarted}  damage {damageEvents} ({totalDamage})  heals {healEvents}  buffs +{buffAdds}/-{buffRemoves}  kills {kills}\n");
 			sb.Append($"claims consulted {claimsConsulted}  rewinds resolved {rewindsResolved}  ability objects {CaptureAbilityObjectsSeen}  sweeps drawn {CaptureSweepsDrawn}\n");
 			foreach (Fighter fighter in fighters)

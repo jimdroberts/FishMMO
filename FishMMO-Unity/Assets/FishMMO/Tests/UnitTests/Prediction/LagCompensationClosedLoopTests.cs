@@ -409,8 +409,8 @@ namespace FishMMO.UnitTests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The ring holds <c>maximumRewindMilliseconds</c> of history (500&#160;ms authored, 15
-		/// ticks at 30&#160;Hz), while <see cref="LagCompensationTick.MaximumCompensationTicks"/>
+		/// The ring holds the history a <c>maximumRoundTripMilliseconds</c> client needs (500&#160;ms
+		/// authored; see <see cref="CharacterPositionHistory.WindowTicks"/>), while <see cref="LagCompensationTick.MaximumCompensationTicks"/>
 		/// caps a CLAIM at 30. The two are deliberately different: the cap stops an inflated claim
 		/// reaching for a window that does not exist, and
 		/// <see cref="CharacterPositionHistory.TryResolve(uint, out CharacterPositionHistory.Snapshot)"/>
