@@ -77,10 +77,61 @@ namespace FishMMO.TestHarness
 				tugboat.SetPort(port);
 			}
 			NetworkManager = netGo.GetComponent<NetworkManager>();
+			ApplyTickRateOverride(netGo);
 			netGo.SetActive(true);
+			ApplyReplicateQueueOverride(NetworkManager);
 			activated?.Invoke(netGo);
 			NetworkManager.ServerManager.StartConnection();
 			yield return new WaitUntil(() => NetworkManager.ServerManager.Started);
+		}
+
+		/// <summary>
+		/// Set to a whole number of ticks per second to run every simulation at that rate instead of the network prefab's,
+		/// so one test can be compared at two tick rates. Unset (or not a positive number) keeps the prefab's rate.
+		/// </summary>
+		public const string TickRateVariable = "FISHMMO_SIM_TICK_RATE";
+
+		/// <summary>The rate <see cref="TickRateVariable"/> asks for, or 0 when it asks for none.</summary>
+		public static ushort TickRateOverride =>
+			ushort.TryParse(System.Environment.GetEnvironmentVariable(TickRateVariable), out ushort rate) && rate > 0 ? rate : (ushort)0;
+
+		/// <summary>Before the network object wakes: the TimeManager reads its rate then.</summary>
+		private static void ApplyTickRateOverride(GameObject netGo)
+		{
+			ushort rate = TickRateOverride;
+			if (rate == 0)
+			{
+				return;
+			}
+			FishNet.Managing.Timing.TimeManager timeManager = netGo.GetComponent<FishNet.Managing.Timing.TimeManager>();
+			if (timeManager == null)
+			{
+				Debug.LogError($"[SimServer] {TickRateVariable}={rate} asked for, but the network prefab has no TimeManager.");
+				return;
+			}
+			timeManager.SetTickRate(rate);
+			Debug.Log($"[SimServer] tick rate {rate} Hz ({TickRateVariable})");
+		}
+
+		/// <summary>
+		/// With <see cref="TickRateVariable"/> set: the same half second of queued client input at any rate, as the live
+		/// scenes hold it (15 at 30 Hz). After the network object wakes, which is when FishNet adds its PredictionManager.
+		/// </summary>
+		private static void ApplyReplicateQueueOverride(NetworkManager networkManager)
+		{
+			ushort rate = TickRateOverride;
+			FishNet.Managing.Predicting.PredictionManager prediction = rate == 0 || networkManager == null ? null :
+				networkManager.GetComponent<FishNet.Managing.Predicting.PredictionManager>();
+			if (prediction == null)
+			{
+				if (rate != 0)
+				{
+					Debug.LogWarning($"[SimServer] {TickRateVariable}={rate}: no PredictionManager, the replicate queue keeps its default.");
+				}
+				return;
+			}
+			prediction.SetMaximumServerReplicates((byte)Mathf.Clamp(Mathf.RoundToInt(rate * 0.5f), 1, 255));
+			Debug.Log($"[SimServer] server replicate queue {prediction.GetMaximumServerReplicates()} ({TickRateVariable}={rate})");
 		}
 
 		/// <summary>Every clone <see cref="Spawn"/> made, destroyed by <see cref="Shutdown"/>.</summary>

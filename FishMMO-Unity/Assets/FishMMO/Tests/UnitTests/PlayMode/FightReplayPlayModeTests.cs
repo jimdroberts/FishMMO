@@ -107,6 +107,107 @@ namespace FishMMO.UnitTests.PlayMode
 			Assert.Greater(first.Count("rise"), 0, "nobody rose again");
 		}
 
+		/// <summary>
+		/// The fight to the death timed in seconds rather than ticks, at three seeds (or FISHMMO_FIGHT_SEEDS): run once as it is and once with
+		/// <see cref="SimServer.TickRateVariable"/> set to compare what a tick rate does to the fighting. Asserts only that
+		/// blows landed; the counts are written to the log.
+		/// </summary>
+		[UnityTest]
+		[Timeout(1800000)]
+		public IEnumerator LiveSettings_ToTheDeath_ThirtySeconds_CountsLogged()
+		{
+			int rate = SimServer.TickRateOverride != 0 ? SimServer.TickRateOverride : 30;
+			// FISHMMO_FIGHT_SEEDS runs more of them, for a closer comparison.
+			int seeds = int.TryParse(Environment.GetEnvironmentVariable("FISHMMO_FIGHT_SEEDS"), out int asked) && asked > 0 ? asked : 3;
+			for (int seed = 1; seed <= seeds; seed++)
+			{
+				FightReplay.Settings settings = ToTheDeath();
+				settings.Seed = seed;
+				settings.Ticks = 30 * rate;
+				// 0.67 to 2 seconds between one player's casts, as 20 to 60 ticks are at 30 Hz.
+				settings.CastEveryFrom = Mathf.RoundToInt(rate * 2f / 3f);
+				settings.CastEveryTo = 2 * rate;
+				host = new GameObject("FightReplayUnderTest");
+				replay = new FightReplay();
+				yield return replay.Run(Manifest(), host.transform, settings);
+				FightTranscript fight = replay.Result;
+				Assert.IsNotNull(fight, "the fight did not finish");
+				var swings = new System.Text.StringBuilder();
+				foreach (FightReplay.MeleeSwing swing in replay.Swings)
+				{
+					swings.Append($"\n[Swing] {rate} {seed} {swing.Ability.Replace(' ', '_')} {swing.Distance:F3} {swing.DistanceAtEnd:F3} {swing.Angle:F1} {swing.End.Replace(' ', '_')}");
+				}
+				int swingCount = replay.Swings.Count;
+				// Metres a player covers on the ground per second, over every recorded tick: walking and standing alike.
+				double metres = 0d;
+				long steps = 0;
+				foreach (List<FightTranscript.PlayerState>[] copy in fight.States)
+				{
+					foreach (List<FightTranscript.PlayerState> states in copy)
+					{
+						for (int i = 1; states != null && i < states.Count; i++)
+						{
+							Vector3 step = states[i].Position - states[i - 1].Position;
+							step.y = 0f;
+							// A rise or a change of copy moves a player far in one tick: not walking.
+							if (step.sqrMagnitude < 1f)
+							{
+								metres += step.magnitude;
+								steps++;
+							}
+						}
+					}
+				}
+				Debug.Log($"[FightReplay] {rate} Hz, seed {seed}, ground speed {(steps > 0 ? metres / steps * rate : 0d):F3} m/s over {steps} steps");
+				yield return End();
+				Debug.Log($"[FightReplay] {rate} Hz, seed {seed}, {swingCount} swings:{swings}");
+				Debug.Log($"[FightReplay] {rate} Hz, seed {seed}, 30 s to the death: {fight}");
+				Debug.Log($"[FightReplay] {rate} Hz, seed {seed}, by ability:{ByAbility(fight)}");
+				Assert.Greater(fight.Count("damage"), 0, "nobody was hurt");
+			}
+		}
+
+		private static readonly System.Text.RegularExpressions.Regex AbilityName =
+			new System.Text.RegularExpressions.Regex(@"^\S+ (.+?) #\d+");
+
+		/// <summary>How each ability's objects ended, over every copy: "ability|kind count" lines.</summary>
+		private static string ByAbility(FightTranscript fight)
+		{
+			string[] kinds = { "launch", "fork", "strike", "scenery", "flew past", "shielded", "removed" };
+			var counts = new SortedDictionary<string, int[]>(StringComparer.Ordinal);
+			foreach (List<FightTranscript.Record> events in fight.Events)
+			{
+				foreach (FightTranscript.Record record in events)
+				{
+					int kind = Array.IndexOf(kinds, record.Kind);
+					if (kind < 0 || record.Text == null)
+					{
+						continue;
+					}
+					System.Text.RegularExpressions.Match match = AbilityName.Match(record.Text);
+					if (!match.Success)
+					{
+						continue;
+					}
+					if (!counts.TryGetValue(match.Groups[1].Value, out int[] row))
+					{
+						counts[match.Groups[1].Value] = row = new int[kinds.Length];
+					}
+					row[kind]++;
+				}
+			}
+			var text = new System.Text.StringBuilder();
+			foreach (KeyValuePair<string, int[]> entry in counts)
+			{
+				text.Append($"\n    {entry.Key}|");
+				for (int i = 0; i < kinds.Length; i++)
+				{
+					text.Append($"{kinds[i]} {entry.Value[i]};");
+				}
+			}
+			return text.ToString();
+		}
+
 		private static FightReplay.Settings WithMonsters(int copies) =>
 			new FightReplay.Settings { Copies = copies, PlayersPerCopy = 16, NpcsPerCopy = 12, Ticks = 900, Radius = 12f, Health = 40f, Live = true };
 

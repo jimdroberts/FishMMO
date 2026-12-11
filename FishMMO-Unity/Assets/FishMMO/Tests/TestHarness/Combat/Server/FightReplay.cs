@@ -104,10 +104,19 @@ namespace FishMMO.TestHarness
 			public uint NudgeHealthAtTick = uint.MaxValue;
 		}
 
-		private const uint InputLeadTicks = 3;
-		private const byte ViewOffsetTicks = 6;
+		/* The players' timings are held in seconds, so that the same fight can be run at any tick rate: 3, 6 and 45
+		 * ticks at 30 Hz, as they were when they were counted in ticks. */
+		private const float InputLeadSeconds = 0.1f;
+		private const float ViewOffsetSeconds = 0.2f;
+		private const float AimAfterCastSeconds = 0.2f;
+		private const float ReviveAfterSeconds = 1.5f;
 		private const long FirstCharacterId = -1_000_000_000L;
-		private const int ReviveAfterTicks = 45;
+		private uint InputLeadTicks => SecondsToTicks(InputLeadSeconds);
+		/// <summary>How far behind the server the players see: what the server rewinds their hits by.</summary>
+		private byte ViewOffsetTicks => (byte)Mathf.Min(255u, SecondsToTicks(ViewOffsetSeconds));
+		private uint AimAfterCastTicks => SecondsToTicks(AimAfterCastSeconds);
+		private uint ReviveAfterTicks => SecondsToTicks(ReviveAfterSeconds);
+		private uint SecondsToTicks(float seconds) => (uint)Mathf.Max(1, Mathf.RoundToInt(seconds * (timeManager != null ? timeManager.TickRate : 30)));
 		private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
 		private sealed class Player
@@ -739,7 +748,7 @@ namespace FishMMO.TestHarness
 				{
 					double angle = player.Script.NextDouble() * Math.PI * 2.0, reach = Math.Sqrt(player.Script.NextDouble()) * settings.Radius;
 					player.Target = new Vector3((float)(Math.Cos(angle) * reach), 0f, (float)(Math.Sin(angle) * reach));
-					player.RetargetTick = tick + (uint)player.Script.Next(60, 180);
+					player.RetargetTick = tick + (uint)player.Script.Next((int)SecondsToTicks(2f), (int)SecondsToTicks(6f));
 					toTarget = player.Target - position;
 					toTarget.y = 0f;
 				}
@@ -772,7 +781,7 @@ namespace FishMMO.TestHarness
 				Ability attack = player.Attacks[player.NextAttack];
 				player.NextAttack = (player.NextAttack + 1) % player.Attacks.Count;
 				data.QueuedAbilityID = attack.ID;
-				player.AimUntilTick = tick + 6u + (uint)Mathf.CeilToInt(Mathf.Clamp(attack.ActivationTime, 0f, 3f) * timeManager.TickRate);
+				player.AimUntilTick = tick + AimAfterCastTicks + (uint)Mathf.CeilToInt(Mathf.Clamp(attack.ActivationTime, 0f, 3f) * timeManager.TickRate);
 				if (player.Attributes.TryGetManaAttribute(out CharacterResourceAttribute mana) && mana.CurrentValue < mana.FinalValue * 0.5f)
 				{
 					mana.SetCurrentValue(mana.FinalValue);

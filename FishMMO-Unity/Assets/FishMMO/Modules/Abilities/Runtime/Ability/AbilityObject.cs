@@ -1834,6 +1834,17 @@ namespace FishMMO.Shared
 			// until destroyed by other means (e.g., HitCount exhaustion).
 			if (totalLifeTime > 0.0f && RemainingLifeTime <= 0.0f)
 			{
+				/* An object whose whole life is no longer than one tick still strikes once. A melee swing lives 0.05 s:
+				 * two ticks at 30 Hz, so it sweeps on the first and ends on the second; at 20 Hz it is one tick, and
+				 * ending before the sweep would make every swing miss. Longer lives are untouched at any rate. */
+				if (totalLifeTime <= tickDelta * 1.0001f)
+				{
+					ResolveSweptHits();
+					if (destroyed)
+					{
+						return;
+					}
+				}
 				long expiryStart = CombatPartClock.Start();
 				DestroyAbilityObjectInternal();
 				CombatPartClock.Stop(CombatPartClock.Part.ObjectExpiry, expiryStart);

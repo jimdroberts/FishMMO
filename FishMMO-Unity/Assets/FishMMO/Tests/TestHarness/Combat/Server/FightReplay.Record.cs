@@ -32,6 +32,43 @@ namespace FishMMO.TestHarness
 			public string Name;
 			public int HitCount;
 			public uint TurnedAt;
+			/// <summary>A swing that lives no longer than a few hundredths of a second: noted in <see cref="Swings"/>.</summary>
+			public bool Swing;
+			public ICharacter Opponent;
+			public string AbilityName;
+			public float Distance, Angle;
+		}
+
+		/// <summary>A melee swing as it was launched and as it ended, for comparing what decides whether swings land.</summary>
+		public struct MeleeSwing
+		{
+			public string Ability;
+			/// <summary>From the swinger to its opponent on the ground, metres, when the swing was first seen and when it ended.</summary>
+			public float Distance, DistanceAtEnd;
+			/// <summary>Between where the swinger faced and where its opponent stood, degrees, when the swing was first seen.</summary>
+			public float Angle;
+			public string End;
+		}
+
+		/// <summary>Every melee swing of the fight and how it ended.</summary>
+		public readonly List<MeleeSwing> Swings = new List<MeleeSwing>();
+
+		private static bool IsSwing(AbilityObject one) => one.Ability != null && one.Ability.Speed <= 0f && one.Ability.LifeTime > 0f && one.Ability.LifeTime <= 0.06f;
+
+		private static void Measure(Player player, ICharacter opponent, out float distance, out float angle)
+		{
+			distance = -1f;
+			angle = -1f;
+			if (opponent == null || opponent.Transform == null || player.Character == null)
+			{
+				return;
+			}
+			Vector3 to = opponent.Transform.position - player.Character.Transform.position;
+			to.y = 0f;
+			distance = to.magnitude;
+			Vector3 facing = player.Character.Transform.forward;
+			facing.y = 0f;
+			angle = to.sqrMagnitude > 0.0001f && facing.sqrMagnitude > 0.0001f ? Vector3.Angle(facing, to) : 0f;
 		}
 
 		private FieldInfo endedOnCharacter, currentAbility;
@@ -324,6 +361,13 @@ namespace FishMMO.TestHarness
 					HitCount = one.HitCount,
 					TurnedAt = one.PreRedirectElapsedTicks,
 				};
+				if (IsSwing(one))
+				{
+					seen.Swing = true;
+					seen.Opponent = player.Opponent;
+					seen.AbilityName = one.Ability.Template.name;
+					Measure(player, seen.Opponent, out seen.Distance, out seen.Angle);
+				}
 				player.SeenObjects.Add(seen);
 				NoteSeen(player, one.IsForkChild ? "fork" : "launch", $"{seen.Name} at {Exact(one.SpawnPosition)}");
 			}
@@ -374,6 +418,18 @@ namespace FishMMO.TestHarness
 			bool onCharacter = (bool)endedOnCharacter.GetValue(one);
 			string end = one.HitCount < 1 ? (onCharacter ? "strike" : "scenery") : onCharacter ? "shielded" : one.RemainingLifeTime <= 0f ? "flew past" : "removed";
 			NoteSeen(player, end, $"{seen.Name} after {one.PreRedirectElapsedTicks + one.ElapsedTicks} steps");
+			if (seen.Swing)
+			{
+				Measure(player, seen.Opponent, out float distanceAtEnd, out _);
+				Swings.Add(new MeleeSwing
+				{
+					Ability = seen.AbilityName,
+					Distance = seen.Distance,
+					DistanceAtEnd = distanceAtEnd,
+					Angle = seen.Angle,
+					End = end,
+				});
+			}
 			return false;
 		}
 

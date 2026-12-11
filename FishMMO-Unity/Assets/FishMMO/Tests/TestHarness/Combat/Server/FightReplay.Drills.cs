@@ -229,7 +229,7 @@ namespace FishMMO.TestHarness
 						Press = press,
 						Release = press + hold,
 						// Until it has left the hand, and a moment longer.
-						AimUntil = press + Math.Max(hold, ToTicks(ability.ActivationTime)) + 6u,
+						AimUntil = press + Math.Max(hold, ToTicks(ability.ActivationTime)) + AimAfterCastTicks,
 						Target = target,
 						Direction = direction,
 					};
