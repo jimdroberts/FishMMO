@@ -105,6 +105,39 @@ namespace FishMMO.Shared
 				resourceWantAdditions[objectId] = list;
 			}
 			list.Add(viewer);
+			CountResourceWant(objectId);
+		}
+
+		/// <summary>Wants recorded per object id (<see cref="ResourceWantsRecorded"/>), by id; grown as ids appear.</summary>
+		private static uint[] resourceWantsRecorded = new uint[256];
+
+		/// <summary>
+		/// How many wants have been recorded for <paramref name="objectId"/> since the process started. Unchanged since a reader
+		/// emptied its list (<see cref="ResourceWantAdditions"/>), nothing was recorded since: the list is still empty, which is
+		/// known from one array read instead of a lookup.
+		/// </summary>
+		public static uint ResourceWantsRecorded(int objectId)
+		{
+			uint[] counts = resourceWantsRecorded;
+			return (uint)objectId < (uint)counts.Length ? counts[objectId] : 0u;
+		}
+
+		private static void CountResourceWant(int objectId)
+		{
+			if (objectId < 0)
+			{
+				return;
+			}
+			if (objectId >= resourceWantsRecorded.Length)
+			{
+				int size = resourceWantsRecorded.Length;
+				while (size <= objectId)
+				{
+					size *= 2;
+				}
+				System.Array.Resize(ref resourceWantsRecorded, size);
+			}
+			unchecked { resourceWantsRecorded[objectId]++; }
 		}
 
 		/// <summary>

@@ -369,8 +369,9 @@ namespace FishMMO.UnitTests
 
 			foreach (System.Type type in AssemblyTypes(typeof(KnownAbilityAddBroadcast)))
 			{
-				if (!type.IsValueType)
+				if (!type.IsValueType || type.ContainsGenericParameters)
 				{
+					/* An open generic struct is never on the wire itself, only its closed forms. */
 					continue;
 				}
 

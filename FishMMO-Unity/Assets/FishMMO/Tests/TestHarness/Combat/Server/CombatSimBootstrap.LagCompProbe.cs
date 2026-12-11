@@ -94,7 +94,7 @@ namespace FishMMO.TestHarness
 			shooter.Abilities.Cancel();
 
 			Ability punch = Teach(shooter.Abilities, punchTemplate);
-			Ability projectile = Teach(shooter.Abilities, projectileTemplate);
+			Ability projectile = Teach(shooter.Abilities, projectileTemplate, keep: punch);
 
 			// The ability's object ring (private) and the recorded-sweep struct, read by reflection: test tooling only.
 			FieldInfo ringField = typeof(AbilityObject).GetField("recordedSweeps", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -245,7 +245,9 @@ namespace FishMMO.TestHarness
 						{
 							/* An instant (Punch: no cast time) completes and spawns inside its first input, so "not still
 							 * activating" is not a refusal: what was spawned is the test. */
-							if (StartCast(shooter.Abilities, ability, ref inputTick, aim))
+							uint castTick = inputTick;
+							bool started = StartCast(shooter.Abilities, ability, ref inputTick, aim);
+							if (started)
 							{
 								RunToFinish(shooter.Abilities, ref inputTick, aim, blankBeforeEach: false, ability, out _, out _, out _);
 							}
@@ -263,7 +265,7 @@ namespace FishMMO.TestHarness
 							launched = tracked != null || hits > 0;
 							if (!launched)
 							{
-								launchError = $"'{ability.Name}' spawned nothing";
+								launchError = $"'{ability.Name}' spawned nothing (cast {(started ? "started" : "refused: " + CastRefusal(shooter.Abilities, ability, castTick))})";
 								return;
 							}
 							if (!isPunch && tracked != null)
@@ -331,15 +333,61 @@ namespace FishMMO.TestHarness
 			}
 		}
 
-		private static Ability Teach(AbilityController abilities, AbilityTemplate template)
+		/// <summary>Which of AbilityController.CanActivate's gates turns a cast of <paramref name="ability"/> away (test diagnostics).</summary>
+		private static string CastRefusal(AbilityController abilities, Ability ability, uint tick)
+		{
+			const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+			List<string> refused = new List<string>();
+			if (!abilities.KnownAbilities.TryGetValue(ability.ID, out Ability known) || known != ability) refused.Add("not known");
+			if (!abilities.CanManipulate()) refused.Add("cannot manipulate");
+			if (typeof(AbilityController).GetField("cachedDamageController", Hidden)?.GetValue(abilities) is not ICharacterDamageController damage) refused.Add("no damage controller");
+			else if (!damage.IsAlive) refused.Add("dead");
+			if (typeof(AbilityController).GetField("cachedCooldownController", Hidden)?.GetValue(abilities) is ICooldownController cooldowns &&
+				cooldowns.IsOnCooldown(ability.ID, tick)) refused.Add("on cooldown");
+			if (typeof(AbilityController).GetMethod("PassesGroundingCheck", Hidden)?.Invoke(abilities, new object[] { ability.EffectiveType }) is bool grounded && !grounded)
+				refused.Add("grounding");
+			if (!ability.HasResource(abilities.Character, abilities.BloodResourceConversionTemplate)) refused.Add("resources");
+			return refused.Count > 0 ? string.Join(", ", refused) : "every gate passes (activation conditions or a press override)";
+		}
+
+		/// <summary>
+		/// Makes sure the caster knows <paramref name="template"/> and returns the ability to cast. An NPC may already know it
+		/// under another id, and LearnAbility refuses an NPC holding NpcStorageCaps.MaxAbilities: then one kit ability the probe
+		/// does not cast (never <paramref name="keep"/>) makes room.
+		/// </summary>
+		private static Ability Teach(AbilityController abilities, AbilityTemplate template, Ability keep = null)
 		{
 			long id = template.ID;
 			if (abilities.KnownAbilities.TryGetValue(id, out Ability known))
 			{
 				return known;
 			}
+			foreach (Ability learned in abilities.KnownAbilities.Values)
+			{
+				if (learned != null && learned.Template == template)
+				{
+					return learned;
+				}
+			}
 			Ability ability = new Ability(id, template);
 			abilities.LearnAbility(ability);
+			if (!abilities.KnownAbilities.ContainsKey(id))
+			{
+				long spare = AbilityController.NO_ABILITY;
+				foreach (KeyValuePair<long, Ability> entry in abilities.KnownAbilities)
+				{
+					if (entry.Value != keep)
+					{
+						spare = entry.Key;
+						break;
+					}
+				}
+				if (spare != AbilityController.NO_ABILITY)
+				{
+					abilities.RemoveAbility(spare);
+					abilities.LearnAbility(ability);
+				}
+			}
 			return ability;
 		}
 

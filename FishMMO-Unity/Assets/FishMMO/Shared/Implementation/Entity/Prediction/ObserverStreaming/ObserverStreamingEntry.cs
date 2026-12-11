@@ -632,6 +632,55 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
+		/// True when <see cref="SetIntervalAt"/> sets an interval for the holder of <paramref name="slot"/> in
+		/// <paramref name="table"/> exactly as <see cref="SetInterval(NetworkConnection, byte, IntervalOrigin)"/> would for it:
+		/// this entry is in the table's scene, its records are indexed by that table and have room for the slot. Otherwise
+		/// <see cref="SetInterval(NetworkConnection, byte, IntervalOrigin)"/> would give the observer a slot, index the records
+		/// anew or grow them, which only the main thread may do.
+		/// </summary>
+		internal bool TakesIntervalAt(ObserverSlots.Table table, int slot) =>
+			SceneHandle == table.Scene && ReferenceEquals(intervalTable, table) && (uint)slot < (uint)intervalsBySlot.Length;
+
+		/// <summary>True when this entry's records are indexed by <paramref name="table"/>.</summary>
+		internal bool IsIndexedBy(ObserverSlots.Table table) => ReferenceEquals(intervalTable, table);
+
+		/// <summary>
+		/// <see cref="SetInterval(NetworkConnection, byte, IntervalOrigin)"/> for an observer that holds <paramref name="slot"/>
+		/// (stamped <paramref name="stamp"/>) in the table this entry is indexed by, when <see cref="TakesIntervalAt"/> said so.
+		/// Safe on a job worker while other workers set other slots of this entry: it writes only its own slot's record, and
+		/// counts with interlocked steps.
+		/// </summary>
+		internal void SetIntervalAt(int slot, uint stamp, byte interval, IntervalOrigin origin)
+		{
+			ref CapInterval record = ref intervalsBySlot[slot];
+			if (interval <= 1 || origin == IntervalOrigin.None)
+			{
+				if (record.Stamp != 0u)
+				{
+					record = default;
+					System.Threading.Interlocked.Decrement(ref limitedCount);
+				}
+				return;
+			}
+			if (record.Stamp == 0u)
+			{
+				System.Threading.Interlocked.Increment(ref limitedCount);
+			}
+			record = new CapInterval { Stamp = stamp, Interval = interval, Origin = origin };
+		}
+
+		/// <summary><see cref="ClearInterval"/> with an interlocked count, for a job worker (see <see cref="SetIntervalAt"/>).</summary>
+		internal void ClearIntervalAt(int slot, uint stamp)
+		{
+			CapInterval[] records = intervalsBySlot;
+			if (stamp != 0u && (uint)slot < (uint)records.Length && records[slot].Stamp == stamp)
+			{
+				records[slot] = default;
+				System.Threading.Interlocked.Decrement(ref limitedCount);
+			}
+		}
+
+		/// <summary>
 		/// Sets the send interval for one observer as a RELEVANCE CAP interval. An interval of 1
 		/// removes the limit.
 		/// </summary>

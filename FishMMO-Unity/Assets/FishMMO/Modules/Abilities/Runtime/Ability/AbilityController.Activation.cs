@@ -677,6 +677,7 @@ namespace FishMMO.Shared
 						 * ticks match — see ShouldFlagNoSpawn for why a mismatch must be dropped
 						 * rather than reported against whatever tick the reconcile ends up on. */
 						serverSpawnedNothingTick = activationData.GetPredictionTick().Value;
+						NoteReconcileReport();
 					}
 
 					/* Tell observers what happened, as one message per cast.

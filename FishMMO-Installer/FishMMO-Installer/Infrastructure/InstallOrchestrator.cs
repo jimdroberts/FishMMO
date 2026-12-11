@@ -29,6 +29,7 @@ namespace FishMMO.Installer
                 ["letsencrypt"] = 6,
                 ["dev-certificates"] = 6,
                 ["firewall"] = 7,
+                ["swappiness"] = 7,
                 ["systemd-services"] = 8,
                 ["unity-hub"] = 9,
                 ["unity-editor"] = 10,
@@ -130,6 +131,7 @@ namespace FishMMO.Installer
                         return true;
                     }),
                     "firewall" => await FirewallInstaller.OpenPortsAsync(FirewallPortsFor(manifest), prompt: false),
+                    "swappiness" => await RunSwappinessAsync(manifest),
                     "systemd-services" => await SystemdServiceInstaller.InstallAllAsync(
                         InstallationConstants.FishMMOMonorepoRoot, WebServersFor(manifest)),
                     "create-migration" => await FromVoidAsync("create-migration", async () =>
@@ -154,6 +156,17 @@ namespace FishMMO.Installer
         /// <summary>The manifest's firewall rules, or HTTPS plus the UDP game range when it names none.</summary>
         private static IReadOnlyList<FirewallPortSpec> FirewallPortsFor(InstallManifest? manifest) =>
             manifest is { FirewallPorts.Count: > 0 } ? manifest.FirewallPorts : FirewallInstaller.DefaultPorts;
+
+        /// <summary>
+        /// Runs the swappiness component without prompts, with the manifest's value, else
+        /// <c>FISHMMO_SWAPPINESS</c>, else the default.
+        /// </summary>
+        private static async Task<InstallResult> RunSwappinessAsync(InstallManifest? manifest)
+        {
+            if (!SwappinessInstaller.TryResolveConfiguredValue(manifest, out int value, out string? error))
+                return InstallResult.Fail(SwappinessInstaller.ComponentName, error);
+            return await SwappinessInstaller.ApplyAsync(value, interactive: false);
+        }
 
         /// <summary>The manifest's web server selection, or null (all servers) when it names none.</summary>
         private static IReadOnlyList<string>? WebServersFor(InstallManifest? manifest) =>
@@ -211,6 +224,9 @@ namespace FishMMO.Installer
                     {
                         "firewall" => $" (ports: {string.Join(", ", FirewallPortsFor(manifest))})",
                         "systemd-services" => $" (servers: {string.Join(", ", WebServersFor(manifest) ?? new[] { "all" })})",
+                        "swappiness" => SwappinessInstaller.TryResolveConfiguredValue(manifest, out int swappiness, out string? swappinessError)
+                            ? $" (vm.swappiness = {swappiness})"
+                            : $" ({swappinessError})",
                         _ => string.Empty,
                     };
                     await Log.Info("FishMMOInstaller", $"[DRY-RUN] Would install: {name}{detail}");
@@ -306,9 +322,10 @@ namespace FishMMO.Installer
         /// </summary>
         private static async Task<InstallResult> RunAllComponentsAsync(AppSettings appSettings, InstallManifest? manifest)
         {
-            // Development CA trust must be explicitly selected, never installed by "all".
+            // Development CA trust and kernel tuning must be explicitly selected, never installed by "all".
             var allComponents = DependencyOrder
-                .Where(kv => !kv.Key.Equals("dev-certificates", StringComparison.OrdinalIgnoreCase))
+                .Where(kv => !kv.Key.Equals("dev-certificates", StringComparison.OrdinalIgnoreCase)
+                             && !kv.Key.Equals("swappiness", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(kv => kv.Value)
                 .Select(kv => kv.Key)
                 .ToList();

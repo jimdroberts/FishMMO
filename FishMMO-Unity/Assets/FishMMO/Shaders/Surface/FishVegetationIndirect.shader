@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (Shaders/Lit.shader).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // FishMMO/Vegetation for GPU-driven draws: the terrain's trees and details drawn by
 // TerrainTreeInstancing (FishMMO.Client/World/Terrain) with Graphics.RenderMeshIndirect, culled on the
 // GPU. Each instance's transform and LOD fade come from compute-written buffers through a procedural

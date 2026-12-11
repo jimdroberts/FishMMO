@@ -13,6 +13,7 @@
 #ifndef FISHMMO_STRUCTURE_WEATHERING_INCLUDED
 #define FISHMMO_STRUCTURE_WEATHERING_INCLUDED
 
+// Dave Hoskins' Hash without Sine (MIT, Copyright (c) 2014 David Hoskins).
 float FishWearHash(float2 p)
 {
     p = frac(p * float2(0.1031, 0.1030));

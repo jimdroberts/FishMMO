@@ -16,7 +16,7 @@ namespace FishMMO.Shared
 	/// so that <see cref="CharacterPredictionController"/> drives replication and reconciliation
 	/// through a single unified pipeline.
 	/// </summary>
-	public class KCCPlayer : NetworkBehaviour, IPredictableController, IDeferredMotorStep, IMotorPoseSource, IResourceDepletionWatcher
+	public class KCCPlayer : NetworkBehaviour, IPredictableController, IDeferredMotorStep, IMotorPoseSource, IResourceDepletionWatcher, IKernelMotorStep
 	{
 		/// <summary>
 		/// The character controller for movement and state logic.
@@ -1135,6 +1135,43 @@ namespace FishMMO.Shared
 			collision.PrepareForStep();
 			return collision.ThreadSafe;
 		}
+
+		KinematicCharacterMotor IKernelMotorStep.KernelMotor => Motor;
+		KCCController IKernelMotorStep.KernelController => CharacterController;
+		float IKernelMotorStep.KernelDeltaTime => deferredStep.DeltaTime;
+
+		bool IKernelMotorStep.KernelBegin()
+		{
+			try
+			{
+				KCCMotorKernel.Begin(Motor, CharacterController, deferredStep);
+				return true;
+			}
+			catch (Exception ex)
+			{
+				deferredMotorFault = ex;
+				deferredMotor = DeferredMotor.Stepped;
+				return false;
+			}
+		}
+
+		void IKernelMotorStep.KernelFinishManaged()
+		{
+			try
+			{
+				KCCMotorKernel.Finish(Motor, deferredStep);
+			}
+			catch (Exception ex)
+			{
+				deferredMotorFault = ex;
+			}
+			finally
+			{
+				deferredMotor = DeferredMotor.Stepped;
+			}
+		}
+
+		void IKernelMotorStep.KernelDone() => deferredMotor = DeferredMotor.Stepped;
 
 		void IDeferredMotorStep.FinishDeferredMotor()
 		{

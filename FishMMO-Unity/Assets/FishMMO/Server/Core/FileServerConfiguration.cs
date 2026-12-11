@@ -39,6 +39,24 @@ namespace FishMMO.Server.Core
 				config.Set("ServerType", serverType);
 				config.Save();
 			}
+			ApplyEnvironmentOverrides();
+		}
+
+		/// <summary>
+		/// Replaces the keys this process's environment names (<see cref="ServerInstance.OverridePrefix"/>), after the file is
+		/// loaded and any defaults saved, so the file on disk stays the shared one. See <see cref="ServerInstance"/>.
+		/// </summary>
+		private void ApplyEnvironmentOverrides()
+		{
+			foreach (var pair in ServerInstance.Overrides(System.Environment.GetEnvironmentVariables()))
+			{
+				config.Set(pair.Key, pair.Value);
+				_ = FishMMO.Logging.Log.Info("Server", $"Configuration key '{pair.Key}' set by the environment to '{pair.Value}'.");
+			}
+			if (ServerInstance.Name.Length > 0)
+			{
+				_ = FishMMO.Logging.Log.Info("Server", $"Server instance '{ServerInstance.Name}'.");
+			}
 		}
 
 		/// <summary>

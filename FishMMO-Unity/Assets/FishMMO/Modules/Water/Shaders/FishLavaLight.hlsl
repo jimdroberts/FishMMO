@@ -67,6 +67,7 @@ float3 FishLavaSceneNormal(float2 screenUV, float3 centre, float rawCentre)
 
 // ── Fume density ───────────────────────────────────────────────────────
 
+// Dave Hoskins' Hash without Sine (MIT, Copyright (c) 2014 David Hoskins).
 float FishLavaHash13(float3 p)
 {
 	p = frac(p * 0.1031);

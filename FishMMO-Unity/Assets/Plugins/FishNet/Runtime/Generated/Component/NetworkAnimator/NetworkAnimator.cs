@@ -121,10 +121,7 @@ namespace FishNet.Component.Animating
             /// </summary>
             public ClientAuthoritativeUpdate()
             {
-                // Start buffers off at 8 bytes nad grow them as needed.
-                for (int i = 0; i < MAXIMUM_BUFFER_COUNT; i++)
-                    _buffers.Add(new byte[MAXIMUM_DATA_SIZE]);
-
+                // Buffers are allocated as needed in AddToBuffer.
                 _bufferLengths = new int[MAXIMUM_BUFFER_COUNT];
             }
 
@@ -156,9 +153,11 @@ namespace FishNet.Component.Animating
             /// </summary>
             private const int MAXIMUM_DATA_SIZE = 1000;
             /// <summary>
-            /// Maximum number of allowed buffers.
+            /// Maximum number of allowed buffers. Clients send at most one update per tick, so this
+            /// only needs to cover updates arriving bunched together after a stall or jitter.
+            /// Exceeding it falls back to ForceAll, which drops relayed triggers and state changes.
             /// </summary>
-            public const int MAXIMUM_BUFFER_COUNT = 2;
+            public const int MAXIMUM_BUFFER_COUNT = 16;
             #endregion
 
             public void AddToBuffer(ref ArraySegment<byte> data)
@@ -178,6 +177,8 @@ namespace FishNet.Component.Animating
                 }
 
                 /* If here, can write to buffer. */
+                if (BufferCount == _buffers.Count)
+                    _buffers.Add(new byte[MAXIMUM_DATA_SIZE]);
                 byte[] buffer = _buffers[BufferCount];
                 Buffer.BlockCopy(data.Array, data.Offset, buffer, 0, dataCount);
                 _bufferLengths[BufferCount] = dataCount;
@@ -610,7 +611,9 @@ namespace FishNet.Component.Animating
             {
                 if (!_canSynchronizeAnimator)
                 {
-                    _fromServerBuffer.Clear();
+                    while (_fromServerBuffer.Count > 0)
+                        _fromServerBuffer.Dequeue().Dispose();
+                    _startTick = 0;
                     return;
                 }
                 //Disabled/cannot start.
@@ -1766,13 +1769,25 @@ namespace FishNet.Component.Animating
                 return;
             }
 
-            /* Server does not need to apply interpolation.
-             * Even as clientHost when CSP is being used the
-             * clientHost will always be on the latest tick.
-             * Spectators on the other hand will remain behind
-             * a little depending on their components interpolation. */
-            ApplyParametersUpdated(ref data);
+            ApplyReceivedClientUpdate(ref data);
             _clientAuthoritativeUpdates.AddToBuffer(ref data);
+        }
+
+        /// <summary>
+        /// Applies an update received from a client authoritative owner.
+        /// </summary>
+        /// <remarks>A dedicated server applies immediately, as NetworkTransform snaps there. A clientHost renders the object, so the update is buffered by the same interpolation NetworkTransform uses on clientHost; otherwise the animation plays ahead of movement.</remarks>
+        private void ApplyReceivedClientUpdate(ref ArraySegment<byte> data)
+        {
+            if (!IsClientStarted)
+            {
+                ApplyParametersUpdated(ref data);
+                return;
+            }
+
+            _fromServerBuffer.Enqueue(new(data));
+            if (_startTick == 0)
+                _startTick = TimeManager.LocalTick + _interpolation;
         }
 
         /// <summary>
@@ -1855,7 +1870,7 @@ namespace FishNet.Component.Animating
                 return;
             }
 
-            ApplyParametersUpdated(ref data);
+            ApplyReceivedClientUpdate(ref data);
             _clientAuthoritativeUpdates.AddToBuffer(ref data);
         }
         #endregion
@@ -1996,10 +2011,7 @@ namespace FishNet.Component.Animating
             /// </summary>
             public ClientAuthoritativeUpdate()
             {
-                // Start buffers off at 8 bytes nad grow them as needed.
-                for (int i = 0; i < MAXIMUM_BUFFER_COUNT; i++)
-                    _buffers.Add(new byte[MAXIMUM_DATA_SIZE]);
-
+                // Buffers are allocated as needed in AddToBuffer.
                 _bufferLengths = new int[MAXIMUM_BUFFER_COUNT];
             }
 
@@ -2031,9 +2043,11 @@ namespace FishNet.Component.Animating
             /// </summary>
             private const int MAXIMUM_DATA_SIZE = 1000;
             /// <summary>
-            /// Maximum number of allowed buffers.
+            /// Maximum number of allowed buffers. Clients send at most one update per tick, so this
+            /// only needs to cover updates arriving bunched together after a stall or jitter.
+            /// Exceeding it falls back to ForceAll, which drops relayed triggers and state changes.
             /// </summary>
-            public const int MAXIMUM_BUFFER_COUNT = 2;
+            public const int MAXIMUM_BUFFER_COUNT = 16;
             #endregion
 
             public void AddToBuffer(ref ArraySegment<byte> data)
@@ -2053,6 +2067,8 @@ namespace FishNet.Component.Animating
                 }
 
                 /* If here, can write to buffer. */
+                if (BufferCount == _buffers.Count)
+                    _buffers.Add(new byte[MAXIMUM_DATA_SIZE]);
                 byte[] buffer = _buffers[BufferCount];
                 Buffer.BlockCopy(data.Array, data.Offset, buffer, 0, dataCount);
                 _bufferLengths[BufferCount] = dataCount;
@@ -2456,7 +2472,9 @@ namespace FishNet.Component.Animating
             {
                 if (!_canSynchronizeAnimator)
                 {
-                    _fromServerBuffer.Clear();
+                    while (_fromServerBuffer.Count > 0)
+                        _fromServerBuffer.Dequeue().Dispose();
+                    _startTick = 0;
                     return;
                 }
                 //Disabled/cannot start.
@@ -3410,13 +3428,25 @@ namespace FishNet.Component.Animating
                 return;
             }
 
-            /* Server does not need to apply interpolation.
-             * Even as clientHost when CSP is being used the
-             * clientHost will always be on the latest tick.
-             * Spectators on the other hand will remain behind
-             * a little depending on their components interpolation. */
-            ApplyParametersUpdated(ref data);
+            ApplyReceivedClientUpdate(ref data);
             _clientAuthoritativeUpdates.AddToBuffer(ref data);
+        }
+
+        /// <summary>
+        /// Applies an update received from a client authoritative owner.
+        /// </summary>
+        /// <remarks>A dedicated server applies immediately, as NetworkTransform snaps there. A clientHost renders the object, so the update is buffered by the same interpolation NetworkTransform uses on clientHost; otherwise the animation plays ahead of movement.</remarks>
+        private void ApplyReceivedClientUpdate(ref ArraySegment<byte> data)
+        {
+            if (!IsClientStarted)
+            {
+                ApplyParametersUpdated(ref data);
+                return;
+            }
+
+            _fromServerBuffer.Enqueue(new(data));
+            if (_startTick == 0)
+                _startTick = TimeManager.LocalTick + _interpolation;
         }
         #endregion
 

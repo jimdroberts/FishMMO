@@ -524,10 +524,11 @@ namespace FishNet.Object
             const Channel rpcChannel = Channel.Reliable;
 
             PooledWriter writer;
+            // FISHMMO EDIT: the link is looked up once and kept (TryGetReconcileRpcLink).
             #if DEVELOPMENT
-            if (!NetworkManager.DebugManager.DisableReconcileRpcLinks && _rpcLinks.TryGetValueIL2CPP(hash, out RpcLinkType link))
+            if (!NetworkManager.DebugManager.DisableReconcileRpcLinks && TryGetReconcileRpcLink(hash, out RpcLinkType link))
                 #else
-            if (_rpcLinks.TryGetValueIL2CPP(hash, out RpcLinkType link))
+            if (TryGetReconcileRpcLink(hash, out RpcLinkType link))
                 #endif
                 writer = CreateLinkedRpc(link, methodWriter, rpcChannel);
             else

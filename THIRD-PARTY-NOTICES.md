@@ -26,22 +26,22 @@ information and still need checking against the upstream source.
 
 Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 
-### FishNet: Networking Evolved 4.7.3
+### FishNet: Networking Evolved 4.7.5
 
 - Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `LicenseRef-FishNet`
-- Copyright (c) Benjamin Berwick (FirstGearGames)
-- Licence text: [FishNet License](#text-fishnet)
-- Note: Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO carries local fixes to FishNet; see FishNet's own third-party notice for its bundled components.
+- Licence: `Apache-2.0`
+- Copyright 2021-2026 First Gear Games
+- Licence text: [Apache License 2.0](#text-apache-2.0), [FishNet NOTICE (Apache 2.0 section 4(d))](#text-fishnet-notice)
+- Note: Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO modifies FishNet: each changed file is marked FISHMMO EDIT where it was changed. See FishNet's NOTICE (reproduced below) and its own third-party notice for its bundled components.
 
-### GameKit (bundled with FishNet) 4.7.3
+### GameKit (bundled with FishNet) 4.7.5
 
 - Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `BSD-2-Clause`
-- Copyright (c) Benjamin Berwick
-- Licence text: [GameKit (BSD 2-Clause), as published in FishNet's third-party notice](#text-bsd-2-clause-gamekit)
+- Licence: `MIT`
+- Copyright (c) First Gear Games
+- Licence text: [MIT License](#text-mit)
 
-### LiteNetLib (bundled with FishNet, Tugboat transport) as bundled with FishNet 4.7.3
+### LiteNetLib (bundled with FishNet, Tugboat transport) as bundled with FishNet 4.7.5
 
 - Upstream: <https://github.com/RevenantX/LiteNetLib>
 - Licence: `MIT`
@@ -49,7 +49,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Copyright (c) 2021, Benjamin Berwick
 - Licence text: [MIT License](#text-mit)
 
-### FishNet.CodeAnalysis (Roslyn analyzer) as bundled with FishNet 4.7.3
+### FishNet.CodeAnalysis (Roslyn analyzer) as bundled with FishNet 4.7.5
 
 - Upstream: <https://github.com/Abdelfattah-Radwan/FishNet.CodeAnalysis>
 - Licence: `MIT`
@@ -110,6 +110,24 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Bullet Continuous Collision Detection and Physics Library, http://bulletphysics.org
 - Licence text: [Bullet Physics SDK (zlib License), from render-pipelines.core's third-party notices](#text-zlib-bullet)
 - Note: Listed in the package's THIRD PARTY NOTICES.md, which gives the zlib licence without a copyright line; reproduced as Unity gives it.
+
+### SLEEF (in Burst-compiled code) as built into the Burst compiler of Unity 6000.6
+
+- Upstream: <https://github.com/shibatch/sleef>
+- Licence: `BSL-1.0`
+- Copyright Naoki Shibata and contributors 2010 - 2025
+- Licence text: [Boost Software License 1.0](#text-bsl-1.0)
+- Note: Burst compiles SLEEF's vectorized math functions (sin, cos, tan, pow) into lib_burst_generated and the WebGL wasm. The Boost licence asks for no notice on machine code; listed for completeness.
+
+### libdecor (libdecor-0.so.0, libdecor-cairo.so) as shipped with Unity 6000.6's Linux player
+
+- Upstream: <https://gitlab.freedesktop.org/libdecor/libdecor>
+- Licence: `MIT`
+- Copyright (c) 2017-2018 Red Hat Inc.
+- Copyright (c) 2018 Jonas Ådahl
+- Copyright (c) 2019 Christian Rauch
+- Licence text: [MIT License](#text-mit)
+- Note: Window decorations for Wayland; Unity's Linux player ships both libraries next to the executable, so every Linux build carries them.
 
 ### MsQuic (in libfishmmo_webtransport; msquic.dll on Windows) 2.5.9
 
@@ -315,28 +333,52 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Copyright (c) .NET Foundation and Contributors
 - Licence text: [MIT License](#text-mit), [dotnet/runtime 5.0.0 third-party notices (shipped in the Microsoft 5.0.x packages)](#text-dotnet-runtime-5.0.0-tpn)
 
+### Universal Render Pipeline shader code (adapted in FishMMO shaders) 17.6.0
+
+- Upstream: <https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/manual/index.html>
+- Licence: `LicenseRef-Unity-Companion-License`
+- com.unity.render-pipelines.universal copyright © 2020 Unity Technologies ApS
+- Licence text: [Unity Companion License v1.4](#text-unity-companion-license)
+- Note: Several FishMMO shaders adapt URP's shader code; each such file says so in its header. Those parts are under the Unity Companion License, not FishMMO's MIT licence.
+
+### Hash without Sine (shader hash functions) as published
+
+- Upstream: <https://www.shadertoy.com/view/4djSRW>
+- Licence: `MIT`
+- Copyright (c) 2014 David Hoskins
+- Licence text: [MIT License](#text-mit)
+- Note: Used in FishMMO's lava, water, heat shimmer, weathering and ground path shaders.
+
+### TestHuman character model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-TestHuman-Permission`
+- Made by Ungh (Discord) with Tripo
+- Licence text: [TestHuman model: used with the creator's permission](#text-testhuman-permission)
+- Note: Generated with Tripo; used with the creator's permission.
+
 <a id="webgl"></a>
 
 ## Game client (WebGL / WebGPU, browser)
 
 Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 
-### FishNet: Networking Evolved 4.7.3
+### FishNet: Networking Evolved 4.7.5
 
 - Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `LicenseRef-FishNet`
-- Copyright (c) Benjamin Berwick (FirstGearGames)
-- Licence text: [FishNet License](#text-fishnet)
-- Note: Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO carries local fixes to FishNet; see FishNet's own third-party notice for its bundled components.
+- Licence: `Apache-2.0`
+- Copyright 2021-2026 First Gear Games
+- Licence text: [Apache License 2.0](#text-apache-2.0), [FishNet NOTICE (Apache 2.0 section 4(d))](#text-fishnet-notice)
+- Note: Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO modifies FishNet: each changed file is marked FISHMMO EDIT where it was changed. See FishNet's NOTICE (reproduced below) and its own third-party notice for its bundled components.
 
-### GameKit (bundled with FishNet) 4.7.3
+### GameKit (bundled with FishNet) 4.7.5
 
 - Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `BSD-2-Clause`
-- Copyright (c) Benjamin Berwick
-- Licence text: [GameKit (BSD 2-Clause), as published in FishNet's third-party notice](#text-bsd-2-clause-gamekit)
+- Licence: `MIT`
+- Copyright (c) First Gear Games
+- Licence text: [MIT License](#text-mit)
 
-### LiteNetLib (bundled with FishNet, Tugboat transport) as bundled with FishNet 4.7.3
+### LiteNetLib (bundled with FishNet, Tugboat transport) as bundled with FishNet 4.7.5
 
 - Upstream: <https://github.com/RevenantX/LiteNetLib>
 - Licence: `MIT`
@@ -344,7 +386,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Copyright (c) 2021, Benjamin Berwick
 - Licence text: [MIT License](#text-mit)
 
-### FishNet.CodeAnalysis (Roslyn analyzer) as bundled with FishNet 4.7.3
+### FishNet.CodeAnalysis (Roslyn analyzer) as bundled with FishNet 4.7.5
 
 - Upstream: <https://github.com/Abdelfattah-Radwan/FishNet.CodeAnalysis>
 - Licence: `MIT`
@@ -405,6 +447,14 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Bullet Continuous Collision Detection and Physics Library, http://bulletphysics.org
 - Licence text: [Bullet Physics SDK (zlib License), from render-pipelines.core's third-party notices](#text-zlib-bullet)
 - Note: Listed in the package's THIRD PARTY NOTICES.md, which gives the zlib licence without a copyright line; reproduced as Unity gives it.
+
+### SLEEF (in Burst-compiled code) as built into the Burst compiler of Unity 6000.6
+
+- Upstream: <https://github.com/shibatch/sleef>
+- Licence: `BSL-1.0`
+- Copyright Naoki Shibata and contributors 2010 - 2025
+- Licence text: [Boost Software License 1.0](#text-bsl-1.0)
+- Note: Burst compiles SLEEF's vectorized math functions (sin, cos, tan, pow) into lib_burst_generated and the WebGL wasm. The Boost licence asks for no notice on machine code; listed for completeness.
 
 ### BouncyCastle.Cryptography 2.6.2
 
@@ -584,28 +634,52 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Copyright (c) .NET Foundation and Contributors
 - Licence text: [MIT License](#text-mit), [dotnet/runtime 5.0.0 third-party notices (shipped in the Microsoft 5.0.x packages)](#text-dotnet-runtime-5.0.0-tpn)
 
+### Universal Render Pipeline shader code (adapted in FishMMO shaders) 17.6.0
+
+- Upstream: <https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/manual/index.html>
+- Licence: `LicenseRef-Unity-Companion-License`
+- com.unity.render-pipelines.universal copyright © 2020 Unity Technologies ApS
+- Licence text: [Unity Companion License v1.4](#text-unity-companion-license)
+- Note: Several FishMMO shaders adapt URP's shader code; each such file says so in its header. Those parts are under the Unity Companion License, not FishMMO's MIT licence.
+
+### Hash without Sine (shader hash functions) as published
+
+- Upstream: <https://www.shadertoy.com/view/4djSRW>
+- Licence: `MIT`
+- Copyright (c) 2014 David Hoskins
+- Licence text: [MIT License](#text-mit)
+- Note: Used in FishMMO's lava, water, heat shimmer, weathering and ground path shaders.
+
+### TestHuman character model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-TestHuman-Permission`
+- Made by Ungh (Discord) with Tripo
+- Licence text: [TestHuman model: used with the creator's permission](#text-testhuman-permission)
+- Note: Generated with Tripo; used with the creator's permission.
+
 <a id="server"></a>
 
 ## Game servers (Login, World and Scene servers)
 
 Shipped as `Licenses/THIRD-PARTY-NOTICES-Server.txt`.
 
-### FishNet: Networking Evolved 4.7.3
+### FishNet: Networking Evolved 4.7.5
 
 - Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `LicenseRef-FishNet`
-- Copyright (c) Benjamin Berwick (FirstGearGames)
-- Licence text: [FishNet License](#text-fishnet)
-- Note: Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO carries local fixes to FishNet; see FishNet's own third-party notice for its bundled components.
+- Licence: `Apache-2.0`
+- Copyright 2021-2026 First Gear Games
+- Licence text: [Apache License 2.0](#text-apache-2.0), [FishNet NOTICE (Apache 2.0 section 4(d))](#text-fishnet-notice)
+- Note: Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO modifies FishNet: each changed file is marked FISHMMO EDIT where it was changed. See FishNet's NOTICE (reproduced below) and its own third-party notice for its bundled components.
 
-### GameKit (bundled with FishNet) 4.7.3
+### GameKit (bundled with FishNet) 4.7.5
 
 - Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `BSD-2-Clause`
-- Copyright (c) Benjamin Berwick
-- Licence text: [GameKit (BSD 2-Clause), as published in FishNet's third-party notice](#text-bsd-2-clause-gamekit)
+- Licence: `MIT`
+- Copyright (c) First Gear Games
+- Licence text: [MIT License](#text-mit)
 
-### LiteNetLib (bundled with FishNet, Tugboat transport) as bundled with FishNet 4.7.3
+### LiteNetLib (bundled with FishNet, Tugboat transport) as bundled with FishNet 4.7.5
 
 - Upstream: <https://github.com/RevenantX/LiteNetLib>
 - Licence: `MIT`
@@ -613,7 +687,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Server.txt`.
 - Copyright (c) 2021, Benjamin Berwick
 - Licence text: [MIT License](#text-mit)
 
-### FishNet.CodeAnalysis (Roslyn analyzer) as bundled with FishNet 4.7.3
+### FishNet.CodeAnalysis (Roslyn analyzer) as bundled with FishNet 4.7.5
 
 - Upstream: <https://github.com/Abdelfattah-Radwan/FishNet.CodeAnalysis>
 - Licence: `MIT`
@@ -674,6 +748,24 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Server.txt`.
 - Bullet Continuous Collision Detection and Physics Library, http://bulletphysics.org
 - Licence text: [Bullet Physics SDK (zlib License), from render-pipelines.core's third-party notices](#text-zlib-bullet)
 - Note: Listed in the package's THIRD PARTY NOTICES.md, which gives the zlib licence without a copyright line; reproduced as Unity gives it.
+
+### SLEEF (in Burst-compiled code) as built into the Burst compiler of Unity 6000.6
+
+- Upstream: <https://github.com/shibatch/sleef>
+- Licence: `BSL-1.0`
+- Copyright Naoki Shibata and contributors 2010 - 2025
+- Licence text: [Boost Software License 1.0](#text-bsl-1.0)
+- Note: Burst compiles SLEEF's vectorized math functions (sin, cos, tan, pow) into lib_burst_generated and the WebGL wasm. The Boost licence asks for no notice on machine code; listed for completeness.
+
+### libdecor (libdecor-0.so.0, libdecor-cairo.so) as shipped with Unity 6000.6's Linux player
+
+- Upstream: <https://gitlab.freedesktop.org/libdecor/libdecor>
+- Licence: `MIT`
+- Copyright (c) 2017-2018 Red Hat Inc.
+- Copyright (c) 2018 Jonas Ådahl
+- Copyright (c) 2019 Christian Rauch
+- Licence text: [MIT License](#text-mit)
+- Note: Window decorations for Wayland; Unity's Linux player ships both libraries next to the executable, so every Linux build carries them.
 
 ### MsQuic (in libfishmmo_webtransport; msquic.dll on Windows) 2.5.9
 
@@ -1135,7 +1227,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Web.txt`.
 - Copyright (c) 2008 - 2011 Novell, Inc.
 - Licence text: [MIT License](#text-mit)
 
-### FishNet CodeGen helpers as bundled with FishNet 4.7.3
+### FishNet CodeGen helpers as bundled with FishNet 4.7.5
 
 - Upstream: <https://github.com/FirstGearGames/FishNet>
 - Licence: `MIT`
@@ -1387,83 +1479,56 @@ SOFTWARE.
    END OF TERMS AND CONDITIONS
 ````
 
-<a id="text-fishnet"></a>
+<a id="text-fishnet-notice"></a>
 
-### FishNet License
-
-````text
-0.a Definitions.
-
-0.b "FishNet" means FishNet, FishNetworking, Fish-Networking, networking for Unity Engine.
-
-0.c "Repository Service" means the respository service through which Fish-Net is made available.
-
-0.d “Software” means the software (including code in source or object format as applicable) of Fish-Net that accompanies this License.
-
-0.e "FirstGearGames" means Benjamin Berwick.
-
-0.f "FishNet-Pro" means pro versions of FishNet acquired directly from FirstGearGames or through purchase at FirstGearGames managed profiles such as Patreon or GitHub Sponsors.
-
-0.g "Purchaser" is a single individual which has acquired FishNet-Pro.
-
-1.a License Grant to the Software. FirstGearGames grants to you a worldwide, non-exclusive, no-charge, and royalty-free license to reproduce, modify, and use the Software for developed game, or other content with Software.
-
-2.a Exclusions. Other products of like Software (explicitly networking solutions) may not use, reverse engineer, or implement Software in part or full.
-
-2.b Products not of like Software as outlined in 2.a, such as add-ons, tools, or assets, may include or be created for Software in it's original, unmodified form.
-
-2.c Exclusions do not apply to parts of Software which are governed by a third-party license, nor to games developed with Software.
-
-3.a FishNet-Pro License. FishNet-Pro uses this license.
-
-3.b Distribution: Purchasers may distribute FishNet-Pro to their organization, or team of 20 or fewer members. Purchasers may distribute FishNet-Pro to their physical classroom environments with no member count restrictions.
-
-4.a Third-Party License Notice. Software may contain third-party licenses. If the Software is accompanied by a “third-party notices” or similar file, you acknowledge and agree that software identified in that file is governed exclusively by those separate license terms.
-
-5.a Termination. This License will terminate immediately (i) on any breach by you of this License; and (ii) if you commence any form of patent litigation, including a cross-claim or counterclaim, against anyone wherein you allege that the Software constitutes direct or secondary/indirect patent infringement.
-
-6.a Governing Law and Venue. This License is governed by and construed in accordance with the laws of Florida, United States. You and FirstGearGames agree to submit to the personal and exclusive jurisdiction of and venue in the state and federal courts located in Flagler County, Florida concerning any dispute arising out of this License (“Dispute”).
-
-7.a Disclaimer, Limitation of Liability. Software is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and noninfringement. In no event shall the authors or copyright holders be liable for any claim, damages or other liability, whether in action of contract, tort or otherwise, arising from, out of or in connection with Software or the use or other dealings in Software.
-
-8.a You agree by submitting content of any kind to Software within Repository Service does not grant you ownership to Software nor additional rights to Software.
-
-8.b By submitting to Repository Service you are granting FirstGearGames with a no-charge, and royalty-free license to reproduce, modify, and use submitted content.
-````
-
-<a id="text-bsd-2-clause-gamekit"></a>
-
-### GameKit (BSD 2-Clause), as published in FishNet's third-party notice
+### FishNet NOTICE (Apache 2.0 section 4(d))
 
 ````text
-Component Name: GameKit
-License Type: BSD 2-Clause
-Copyright (c) Benjamin Berwick
+Fish-Networking (FishNet)
+Copyright 2021-2026 First Gear Games
 
-Paths:	FishNet\GameKit
+This product is Fish-Networking, networking for the Unity engine, originally
+developed by First Gear Games.
 
-This software was designed for Fish-Networking on Unity https://github.com/FirstGearGames/FishNet
+Original source: https://github.com/FirstGearGames/FishNet
+Documentation:   https://fish-networking.gitbook.io/docs/
 
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
+Licensed under the Apache License, Version 2.0. See LICENSE.txt.
 
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer.
+Under section 4(d) of the Apache License, Version 2.0, this NOTICE file must
+be included in any redistribution of this software or of a work derived from
+it, including forks, and its attribution must be displayed in at least one of
+the places that section describes.
 
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
+-------------------------------------------------------------------------------
+Third-party components
+-------------------------------------------------------------------------------
 
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+This product includes software developed by third parties, each under its own
+license. Full license texts are in "THIRD PARTY NOTICE.md" and in the LICENSE
+file inside each component's folder.
+
+- GameKit (MIT)
+  Copyright (c) First Gear Games
+  FishNet/Runtime/Plugins/GameKit
+
+- LiteNetLib (MIT)
+  Copyright (c) 2020 Ruslan Pyrch
+  FishNet/Runtime/Transporting/Transports/Tugboat/LiteNetLib
+
+- Mono.Cecil (MIT)
+  Copyright (c) 2008-2015 Jb Evain
+  Copyright (c) 2008-2011 Novell, Inc.
+  FishNet/CodeGenerating/cecil-0.11.4
+
+- CodeGen helpers (MIT)
+  Copyright (c) 2015 Unity Technologies
+  Copyright (c) 2019 vis2k, Paul and Contributors
+  FishNet/CodeGenerating/Helpers
+
+- CodeAnalysis (MIT)
+  Copyright (c) 2022 Abdelfattah-Radwan
+  FishNet/Runtime/Plugins/CodeAnalysis
 ````
 
 <a id="text-bsd-2-clause-xxhash"></a>
@@ -4535,4 +4600,67 @@ This library is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 Lesser General Public License for more details.
+````
+
+<a id="text-unity-companion-license"></a>
+
+### Unity Companion License v1.4
+
+````text
+Unity Companion License ("License")
+v1.4
+Unity Technologies SF (“Unity”) grants to you a worldwide, non-exclusive, no-charge, and royalty-free copyright license to reproduce, prepare derivative works of, publicly display, publicly perform, and distribute the work of authorship that accompanies this License (“Work”), subject to the following terms and conditions:
+1. Unity Companion Use. Exercise of the license granted herein is permitted as long as it is in connection with the authoring and/or distribution of applications, software, or other content under a valid Unity content authoring and rendering engine software license (“Engine License”). That means, for example, as long as you authored content using the Work under an Engine License, you may distribute the Work in connection with that content as you see fit under this License. No other exercise of the license granted herein is permitted, and in no event may the Work be used for competitive analysis or to develop a competing product or service.
+2. No Modification of Engine License. Neither this License nor any exercise of the license granted herein modifies the Engine License in any way.
+3. Ownership; Derivative Works.
+3.1 You own your content. In this License, “derivative works” means derivatives of the Work itself--works derived only from the Work by you under this License (for example, modifying the code of the Work itself to improve its efficacy); “derivative works” of the Work do not include, for example, games, apps, or content that you create with the Work. You keep all right, title, and interest in your own content.
+3.2 Unity owns its content. While you keep all right, title, and interest to your own content per the above, as between Unity and you, Unity will own all right, title, and interest to all intellectual property rights (including patent, trademark, and copyright) in the Work and derivative works of the Work, and you hereby assign and agree to assign all such rights in those derivative works to Unity. Should assignment be invalid for any reason, you grant to Unity an irrevocable, perpetual, worldwide, non-exclusive, no-charge, and royalty-free license (with the right to grant sublicenses) under those intellectual property rights to those derivative works. You also agree to waive or refrain from asserting any author’s right, moral rights, or like rights to the extent necessary to permit exploitation as contemplated under this License.
+3.3 Your right to use derivative works. You will always have the right to use derivative works of the Work you create, consonant with this License.
+4. Trademarks. You are not granted any right or license under this License to use any trademarks, service marks, trade names, products names, or branding of Unity or its affiliates (“Trademarks”). Descriptive uses of Trademarks are permitted; see, for example, Unity’s Trademark Guidelines athttps://unity.com/legal/branding_trademarks.
+5. Notices & Third-Party Rights. This License, including the copyright notice associated with the Work, must be provided in all substantial portions of the Work and derivative works thereof (or, if that is impracticable, in any other location where such notices are customarily placed). Further, if the Work is accompanied by a Unity “third-party notices” or similar file, you acknowledge and agree that software or content identified in that file is governed by those separate license terms.
+6. DISCLAIMER, LIMITATION OF LIABILITY. THE Work AND ANY DERIVATIVE WORKS THEREOF IS PROVIDED ON AN "AS IS" BASIS, AND IS PROVIDED WITHOUT WARRANTY OF ANY KIND, WHETHER EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND/OR NON-INFRINGEMENT. IN NO EVENT SHALL ANY COPYRIGHT HOLDER OR AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES (WHETHER DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL, INCLUDING PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES, LOSS OF USE, DATA, OR PROFITS, AND BUSINESS INTERRUPTION), OR OTHER LIABILITY WHATSOEVER, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM OR OUT OF, OR IN CONNECTION WITH, THE Work OR ANY DERIVATIVE WORKS THEREOF OR THE USE OF OR OTHER DEALINGS IN SAME, EVEN WHERE ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+7. USE IS ACCEPTANCE and License Versions. Your access to and use of the Work constitutes your acceptance of this License and its terms and conditions. This License may be modified or updated; upon any such modification or update, you will comply with the terms of the updated License for any use of any of the Work under the updated License.
+8. Use in Compliance with Law and Termination. Your exercise of the license granted herein will at all times be in compliance with applicable law and will not infringe any proprietary rights (including intellectual property rights); this License will terminate immediately (i) on any breach by you of this License; and (ii) if you commence any form of patent litigation, including a cross-claim or counterclaim, against anyone wherein you allege that the Work constitutes direct or secondary/indirect patent infringement.
+9. Severability. If any provision of this License is held to be unenforceable or invalid, that provision will be enforced to the maximum extent possible and the other provisions will remain in full force and effect.
+10. Governing Law and Venue. This License is governed by and construed in accordance with the laws of the United States and the state of California, except for its conflict of laws rules; the United Nations Convention on Contracts for the International Sale of Goods will not apply. You and Unity agree to submit to the personal and exclusive jurisdiction of and venue in the state and federal courts located in San Francisco County, California concerning any dispute arising out of this License.
+````
+
+<a id="text-testhuman-permission"></a>
+
+### TestHuman model: used with the creator's permission
+
+````text
+The TestHuman character model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/TestHuman) were made by
+Ungh (Discord) with Tripo (https://www.tripo3d.ai). Ungh gave FishMMO permission to use, modify and distribute them
+without restriction.
+````
+
+<a id="text-bsl-1.0"></a>
+
+### Boost Software License 1.0
+
+````text
+Boost Software License - Version 1.0 - August 17th, 2003
+
+Permission is hereby granted, free of charge, to any person or organization
+obtaining a copy of the software and accompanying documentation covered by
+this license (the "Software") to use, reproduce, display, distribute,
+execute, and transmit the Software, and to prepare derivative works of the
+Software, and to permit third-parties to whom the Software is furnished to
+do so, all subject to the following:
+
+The copyright notices in the Software and this entire statement, including
+the above license grant, this restriction and the following disclaimer,
+must be included in all copies of the Software, in whole or in part, and
+all derivative works of the Software, unless such copies or derivative
+works are solely in the form of machine-executable object code generated by
+a source language processor.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
+SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
+FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 ````

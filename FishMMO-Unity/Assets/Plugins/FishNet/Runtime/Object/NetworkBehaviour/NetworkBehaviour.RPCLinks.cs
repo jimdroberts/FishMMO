@@ -5,6 +5,7 @@ using FishNet.Managing.Server;
 using FishNet.Object.Helping;
 using FishNet.Serializing;
 using FishNet.Transporting;
+using GameKit.Dependencies.Utilities;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -19,6 +20,17 @@ namespace FishNet.Object
         /// Link indexes for RPCs.
         /// </summary>
         private Dictionary<uint, RpcLinkType> _rpcLinks = new(FishNet.Connection.UIntKeyEqualityComparer.Instance); // FISHMMO EDIT: kept comparer (see KeyEqualityComparers).
+        /// <summary>
+        /// FISHMMO EDIT: changed whenever <see cref="_rpcLinks"/> is, so the reconcile's link, looked up once, can be kept
+        /// (<see cref="TryGetReconcileRpcLink"/>).
+        /// </summary>
+        private uint _rpcLinksVersion;
+        /// <summary>FISHMMO EDIT: the reconcile's link as last looked up, and for which hash and <see cref="_rpcLinksVersion"/>.</summary>
+        private RpcLinkType _reconcileRpcLink;
+        private uint _reconcileRpcLinkHash;
+        private uint _reconcileRpcLinkVersion;
+        private bool _reconcileRpcLinkFound;
+        private bool _reconcileRpcLinkKept;
         #endregion
 
         #region Consts.
@@ -78,6 +90,8 @@ namespace FishNet.Object
                 if (serverManager.GetRpcLink(out ushort linkIndex))
                 {
                     _rpcLinks[rpcHash] = new(rpcHash, packetId, linkIndex);
+                    // FISHMMO EDIT: a kept link lookup is stale now.
+                    unchecked { _rpcLinksVersion++; }
                     // FISHMMO EDIT: who holds the link, for ServerManager.TryGetRpcLinkOwner.
                     serverManager.NoteRpcLinkOwner(linkIndex, this, packetId);
                     return true;
@@ -140,6 +154,26 @@ namespace FishNet.Object
 
             ServerManager?.StoreRpcLinks(_rpcLinks);
             _rpcLinks.Clear();
+            // FISHMMO EDIT: a kept link lookup is stale now.
+            unchecked { _rpcLinksVersion++; }
+        }
+
+        /// <summary>
+        /// FISHMMO EDIT: <see cref="_rpcLinks"/>' answer for the reconcile's hash, looked up again only when the links or the
+        /// hash changed. Every reconcile written asked the dictionary for the same link (a server writes one per player on
+        /// every flush tick).
+        /// </summary>
+        private bool TryGetReconcileRpcLink(uint hash, out RpcLinkType link)
+        {
+            if (!_reconcileRpcLinkKept || _reconcileRpcLinkVersion != _rpcLinksVersion || _reconcileRpcLinkHash != hash)
+            {
+                _reconcileRpcLinkFound = _rpcLinks.TryGetValueIL2CPP(hash, out _reconcileRpcLink);
+                _reconcileRpcLinkHash = hash;
+                _reconcileRpcLinkVersion = _rpcLinksVersion;
+                _reconcileRpcLinkKept = true;
+            }
+            link = _reconcileRpcLink;
+            return _reconcileRpcLinkFound;
         }
 
         /// <summary>

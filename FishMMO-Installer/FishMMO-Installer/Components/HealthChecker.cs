@@ -65,6 +65,19 @@ namespace FishMMO.Installer
                 }
             }
 
+            // Kernel swappiness (Linux only): the value, and whether the FishMMO files are present
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+            {
+                try
+                {
+                    results.Add(await SwappinessInstaller.CheckHealthAsync());
+                }
+                catch (Exception ex)
+                {
+                    results.Add(new HealthCheckResult("Kernel swappiness", false, $"Could not be read: {ex.Message}"));
+                }
+            }
+
             // Database connectivity
             if (appSettings?.Npgsql != null
                 && !string.IsNullOrWhiteSpace(appSettings.Npgsql.Host)

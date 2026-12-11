@@ -594,7 +594,7 @@ namespace FishMMO.Installer
             }
         }
 
-        /// <summary>Web Server sub-menu: NGINX, Let's Encrypt, Firewall, Services.</summary>
+        /// <summary>Web Server sub-menu: NGINX, Let's Encrypt, Firewall, Services, host kernel tuning.</summary>
         private static async Task WebServerMenu()
         {
             while (true)
@@ -609,6 +609,7 @@ namespace FishMMO.Installer
                 Console.WriteLine("5 : Register FishMMO Web Servers as Services");
                 Console.WriteLine("6 : Install/Renew Local Development Certificates (Linux)");
                 Console.WriteLine("7 : Point DNS Records at This Host (Porkbun)");
+                Console.WriteLine("8 : Kernel Memory Tuning: swappiness (Linux; keeps game servers in RAM)");
                 Console.WriteLine("0 : Back");
 
                 ConsoleKeyInfo key = Console.ReadKey(true);
@@ -639,6 +640,10 @@ namespace FishMMO.Installer
                     case ConsoleKey.D7:
                     case ConsoleKey.NumPad7:
                         await LetsEncryptInstaller.PointDnsRecordsAsync();
+                        break;
+                    case ConsoleKey.D8:
+                    case ConsoleKey.NumPad8:
+                        _ = await SwappinessInstaller.ApplyAsync(configuredValue: null, interactive: true);
                         break;
                     case ConsoleKey.D0:
                     case ConsoleKey.NumPad0:
@@ -764,6 +769,7 @@ namespace FishMMO.Installer
                 Console.WriteLine();
                 Console.WriteLine("1 : Uninstall PostgreSQL completely (DELETES EVERY ACCOUNT AND CHARACTER!)");
                 Console.WriteLine("2 : Delete Secrets & Environment File (every FishMMO process loses its credentials)");
+                Console.WriteLine("3 : Remove Kernel Memory Tuning (swappiness returns to the distribution's value)");
                 Console.WriteLine("0 : Back");
 
                 ConsoleKeyInfo key = Console.ReadKey(true);
@@ -776,6 +782,9 @@ namespace FishMMO.Installer
                         break;
                     case ConsoleKey.D2:
                         await UninstallInstaller.DeleteSecretsFile();
+                        break;
+                    case ConsoleKey.D3:
+                        await UninstallInstaller.RemoveSwappinessTuning();
                         break;
                     case ConsoleKey.D0:
                     case ConsoleKey.NumPad0:

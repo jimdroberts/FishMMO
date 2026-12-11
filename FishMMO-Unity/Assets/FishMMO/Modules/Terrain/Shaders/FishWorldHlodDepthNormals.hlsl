@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (Shaders/LitDepthNormalsPass.hlsl).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // URP LitDepthNormalsPass with HLOD look rows forwarded to the fragment. Keep in sync on URP upgrades.
 #ifndef UNIVERSAL_FORWARD_LIT_DEPTH_NORMALS_PASS_INCLUDED
 #define UNIVERSAL_FORWARD_LIT_DEPTH_NORMALS_PASS_INCLUDED

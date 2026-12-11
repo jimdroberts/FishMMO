@@ -25,7 +25,7 @@ namespace FishMMO.Shared
 	/// <c>BaseCharacter.Awake</c> takes part (the Items module's equipment). Components added
 	/// later than that do not participate in the prediction pipeline.
 	/// </remarks>
-	public class CharacterPredictionController : NetworkBehaviour, IServerStepStaged, IServerStepWaker, IPlayerStepped
+	public partial class CharacterPredictionController : NetworkBehaviour, IServerStepStaged, IServerStepWaker, IPlayerStepped
 	{
 		/// <summary>
 		/// Snapshot of the current LocalTick (TimeManager.LocalTick) captured at the start of the
@@ -247,10 +247,15 @@ namespace FishMMO.Shared
 				npcStaged[i] = controllers[i] as INpcStateStaged;
 				npcStagedAny |= npcStaged[i] is not null;
 			}
+			deferMask = 0u;
 			for (int i = 0; i < controllers.Length; i++)
 			{
 				staged[i] = controllers[i] as IPlayerStateStaged;
 				defers[i] = controllers[i] is IDeferredMotorStep;
+				if (defers[i] && i < PlayerStateSleepSet.MaxControllers)
+				{
+					deferMask |= 1u << i;
+				}
 				staged[i]?.BindWake(new PlayerStateWake(sleeps, i));
 			}
 			for (int i = 0; i < controllers.Length; i++)
@@ -290,6 +295,12 @@ namespace FishMMO.Shared
 
 		/// <summary>True for the controller that may hold its motor back (<see cref="MotorStepBatch"/>); only it is asked.</summary>
 		private bool[] defers = Array.Empty<bool>();
+
+		/// <summary>
+		/// <see cref="defers"/> as bits, for the first <see cref="PlayerStateSleepSet.MaxControllers"/> controllers: read every tick
+		/// from a field of this object rather than from a second array the replicate would otherwise load only for this.
+		/// </summary>
+		private uint deferMask;
 
 		/// <summary>Each controller as an <see cref="INpcStateStaged"/>, or null (an NPC's step around the NPC-state stage).</summary>
 		private INpcStateStaged[] npcStaged = Array.Empty<INpcStateStaged>();
@@ -439,7 +450,10 @@ namespace FishMMO.Shared
 		/// The players' schedule's finishing pass: a tick whose motor was held back for the batch finishes its motor and runs
 		/// its controllers up to the player-state stage; <see cref="IPlayerStepped.ScheduledTickResume"/> runs the rest.
 		/// </summary>
-		void IPlayerStepped.ScheduledTickFinish()
+		void IPlayerStepped.ScheduledTickFinish() => FinishHeldTick();
+
+		/// <summary>The finishing pass of a held tick (<see cref="IPlayerStepped.ScheduledTickFinish"/>); nothing when none is held.</summary>
+		private void FinishHeldTick()
 		{
 			if (deferredController < 0)
 			{
@@ -449,7 +463,7 @@ namespace FishMMO.Shared
 			deferredController = -1;
 			try
 			{
-				((IDeferredMotorStep)controllers[index]).FinishDeferredMotor();
+				heldMotor.FinishDeferredMotor();
 			}
 			catch (Exception ex)
 			{
@@ -469,7 +483,10 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>After the player-state stage: the rest of the held tick's controllers, then its reconcile.</summary>
-		void IPlayerStepped.ScheduledTickResume()
+		void IPlayerStepped.ScheduledTickResume() => ResumeHeldTick();
+
+		/// <summary>The second half of a held tick (<see cref="IPlayerStepped.ScheduledTickResume"/>); nothing when none is pending.</summary>
+		private void ResumeHeldTick()
 		{
 			if (!resumePending)
 			{
@@ -507,6 +524,7 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
+			RememberPlayerStep(store, index);
 			ref PlayerStep step = ref store.At(index);
 			step.ServerTick = base.TimeManager.Tick;
 			step.Tick = tick;
@@ -526,6 +544,12 @@ namespace FishMMO.Shared
 		/// <summary>Ends the step's batched mark once the tick is finished, so nothing later reads it as current.</summary>
 		private void ClearBatchedStep()
 		{
+			// The step found when it was marked, while the store has not changed shape since (PlayerWalk.Rows).
+			if (TryRememberedPlayerStep(out ComponentStore<PlayerStep> remembered, out int at))
+			{
+				remembered.At(at).Batched = 0;
+				return;
+			}
 			if (TryGetPlayerStep(out ComponentStore<PlayerStep> store, out int index))
 			{
 				store.At(index).Batched = 0;
@@ -549,6 +573,11 @@ namespace FishMMO.Shared
 
 		/// <summary>The controller whose motor step is held back (<see cref="MotorStepBatch"/>), or -1.</summary>
 		private int deferredController = -1;
+		/// <summary>
+		/// That controller as the held step, taken when it holds (while it is at hand) so the finish needs no type test; only
+		/// read while <see cref="deferredController"/> is set.
+		/// </summary>
+		private IDeferredMotorStep heldMotor;
 		/// <summary>The replicate the held controllers finish with. Plain values: left as it is once used, and replaced by the next.</summary>
 		private CharacterReplicateData deferredInput;
 		private ReplicateState deferredState;
@@ -566,7 +595,7 @@ namespace FishMMO.Shared
 			deferredController = -1;
 			try
 			{
-				((IDeferredMotorStep)controllers[index]).FinishDeferredMotor();
+				heldMotor.FinishDeferredMotor();
 			}
 			catch (Exception ex)
 			{
@@ -663,12 +692,13 @@ namespace FishMMO.Shared
 				{
 					ReportReplicateFailure(controllers[i], ex);
 				}
-				if (defers[i] && MotorStepBatch.TakeRequest())
+				if ((i < PlayerStateSleepSet.MaxControllers ? ((deferMask >> i) & 1u) != 0u : defers[i]) && MotorStepBatch.TakeRequest())
 				{
 					// Its motor is held for the batch: the rest of this replicate runs once the batch has stepped.
 					MotorStepBatch.DeferAllowed = false;
 					mayDeferMotor = false;
 					deferredController = i;
+					heldMotor = (IDeferredMotorStep)controllers[i];
 					deferredInput = input;
 					deferredState = state;
 					deferredChannel = channel;
@@ -783,6 +813,8 @@ namespace FishMMO.Shared
 		public override void OnOwnershipServer(NetworkConnection prevOwner)
 		{
 			base.OnOwnershipServer(prevOwner);
+			// The players' schedule keeps each player's owner for its pre-tick (PlayerTickSchedule.PreTickRows).
+			playerSchedule?.NoteOwner(this);
 			// Judged with what was known of the owner it was built for, before that is forgotten.
 			SendHeldReconcile();
 			ClearViewOffset();
@@ -796,6 +828,7 @@ namespace FishMMO.Shared
 			identicalReconcileSends = 0;
 			lastReconcileSentTick = TimeManager.UNSET_TICK;
 			hasLastQuietData = false;
+			ForgetKeptReconcile();
 		}
 
 		/// <summary>Resets the latched view offset to "nothing to compensate".</summary>
@@ -848,22 +881,12 @@ namespace FishMMO.Shared
 				return timeManager.LocalTick;
 			}
 
-			NetworkConnection owner = base.Owner;
-			if (owner.IsValid && !owner.ReplicateTick.IsUnset)
+			// Shared with the players' schedule, which works the same answer out for each player from its own rows.
+			if (TryOwnerReplicateTick(base.Owner, timeManager, out uint ownerReplicateTick))
 			{
-				uint ownerReplicateTick = owner.ReplicateTick.Value(timeManager);
-				if (ownerReplicateTick != TimeManager.UNSET_TICK)
-				{
-					return ownerReplicateTick;
-				}
+				return ownerReplicateTick;
 			}
-
-			if (previousReplicateTick != TimeManager.UNSET_TICK)
-			{
-				return unchecked(previousReplicateTick + 1u);
-			}
-
-			return TimeManager.UNSET_TICK;
+			return NextReplicateTick(previousReplicateTick);
 		}
 
 		/// <summary>
@@ -1598,10 +1621,7 @@ namespace FishMMO.Shared
 					return;
 				}
 				CharacterReconcileData data = default;
-				for (int i = 0; i < controllers.Length; i++)
-				{
-					controllers[i].OnCreateReconcile(ref data);
-				}
+				BuildReconcileParts(ref data);
 				RunServerTickHooks();
 				if (!ShouldSendReconcile(data.UnpackFlags, tick, sendInterval))
 				{
@@ -1722,10 +1742,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			heldReconcile = default;
-			for (int i = 0; i < controllers.Length; i++)
-			{
-				controllers[i].OnCreateReconcile(ref heldReconcile);
-			}
+			BuildReconcileParts(ref heldReconcile);
 			heldReconcileTick = gate.Tick;
 			hasHeldReconcile = ShouldSendReconcile(heldReconcile.UnpackFlags, gate.Tick, gate.SendInterval);
 			hasHeldReconcileCopy = hasHeldReconcile && CheckHeldReconciles;
@@ -1786,7 +1803,7 @@ namespace FishMMO.Shared
 		/// Server: this tick's one-shot report flags, advancing their bookkeeping (<see cref="IReconcileReportSource"/>).
 		/// A character with no report source (no abilities) reports nothing.
 		/// </summary>
-		private int ReconcileReportFlags()
+		private int AskReconcileReports()
 		{
 			ResolveReportSource();
 			return reportSource != null ? reportSource.AdvanceReconcileReports() : 0;

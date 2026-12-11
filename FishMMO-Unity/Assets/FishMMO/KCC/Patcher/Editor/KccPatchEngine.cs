@@ -18,7 +18,14 @@ namespace FishMMO.KCCPatch
 	/// (<see cref="KccPatchFile"/>): for every file FishMMO needs, a list of "copy these lines of the original" and
 	/// "insert these lines of FishMMO's own" steps, with SHA-256 checks of the original and of the result. A line that
 	/// appears anywhere in the original is always copied from it, never written into the patch, so the patch carries
-	/// FishMMO's changes and none of KCC's own text.
+	/// FishMMO's changes and none of KCC's own text. A line FishMMO changed a little (a renamed field, another type) is
+	/// copied too and edited: runs of its characters kept or dropped and FishMMO's own characters put in, so the patch
+	/// holds only FishMMO's characters of it.
+	/// </para>
+	/// <para>
+	/// Some of FishMMO's own files outside KCC's folder are made from KCC's code too (<see cref="Generated"/>: the compiled
+	/// motor step follows the motor's methods line for line). They are built the same way, from lines of any of the
+	/// package's scripts. Git ignores those files: an apply writes them.
 	/// </para>
 	/// <para>
 	/// This file uses nothing but the base class library: Unity's editor tool and the FishMMO-Installer (which links this
@@ -27,8 +34,15 @@ namespace FishMMO.KCCPatch
 	/// </remarks>
 	public static class KccPatch
 	{
-		/// <summary>The patch format this engine reads and writes.</summary>
-		public const int Format = 1;
+		/// <summary>
+		/// The newest patch format this engine reads and writes. Format 2 adds files outside KCC's folder
+		/// (<see cref="Generated"/>), copies from several originals in one file ("use") and edited lines ("edit"); a patch
+		/// without them is still written as format 1.
+		/// </summary>
+		public const int Format = 2;
+
+		/// <summary>The oldest patch format this engine reads.</summary>
+		public const int OldestFormat = 1;
 
 		/// <summary>Where the package puts KCC (paths in a patch are relative to it).</summary>
 		public const string PackageRoot = "Assets/KinematicCharacterController";
@@ -106,6 +120,17 @@ namespace FishMMO.KCCPatch
 			(ClipFolder + "HumanoidWalkTurnSharp.fbx", ClipFolder + "HumanoidWalkTurnSharp.fbx", true),
 		};
 
+		/// <summary>
+		/// FishMMO's files made from KCC's code that live outside KCC's folder (paths relative to the Unity project; git
+		/// ignores them): <see cref="Build"/> matches each against all of the package's scripts, and an apply writes it (and
+		/// its .meta, FishMMO's own, so its GUID stays) from the user's download.
+		/// </summary>
+		public static readonly string[] Generated =
+		{
+			// The compiled (Burst) motor step: the motor's and the controller's methods, ported line for line.
+			"Assets/FishMMO/Shared/Collision/MotorKernel.cs",
+		};
+
 		// ── Applying ───────────────────────────────────────────────────────────────
 
 		/// <summary>
@@ -116,13 +141,14 @@ namespace FishMMO.KCCPatch
 		/// </summary>
 		public static ApplyResult Apply(KccPatchFile patch, KccSource source, string installRoot)
 		{
+			RequireProjectLayout(patch, installRoot);
 			var built = BuildOutputs(patch, source);
 			var result = new ApplyResult();
 			// Every .meta first: a Unity editor that sees a file before its meta gives it a new GUID.
 			built.Sort((a, b) => IsMeta(b.Entry.Path).CompareTo(IsMeta(a.Entry.Path)));
 			foreach (var output in built)
 			{
-				string path = Target(installRoot, output.Entry.Path);
+				string path = Target(installRoot, output.Entry);
 				Directory.CreateDirectory(Path.GetDirectoryName(path));
 				(WriteIfDifferent(path, output.Bytes) ? result.Written : result.Unchanged).Add(output.Entry.Path);
 			}
@@ -133,8 +159,44 @@ namespace FishMMO.KCCPatch
 
 		private static bool IsMeta(string path) => path.EndsWith(".meta", StringComparison.Ordinal);
 
-		/// <summary>An entry's file under <paramref name="installRoot"/>.</summary>
+		/// <summary>A path under <paramref name="installRoot"/>.</summary>
 		private static string Target(string installRoot, string path) => Path.Combine(installRoot, path);
+
+		/// <summary>
+		/// Where an entry's file goes: under <paramref name="installRoot"/>, or (a generated file of FishMMO's own) under the
+		/// Unity project that holds it (<see cref="ProjectRoot"/>).
+		/// </summary>
+		public static string Target(string installRoot, KccPatchFile.Entry entry) =>
+			entry.Project ? Path.Combine(ProjectRoot(installRoot), entry.Path) : Target(installRoot, entry.Path);
+
+		/// <summary>The Unity project holding <paramref name="installRoot"/> (which is <see cref="InstallRoot"/> in it).</summary>
+		public static string ProjectRoot(string installRoot)
+		{
+			string root = Path.GetFullPath(installRoot).TrimEnd('/', '\\');
+			for (int i = 0; i < InstallRoot.Split('/').Length; ++i)
+			{
+				root = Path.GetDirectoryName(root);
+			}
+			return root;
+		}
+
+		/// <summary>
+		/// Generated files go into the Unity project, found from <paramref name="installRoot"/>: refuses an install folder
+		/// that is not a project's <see cref="InstallRoot"/>, so a patch never writes outside a project.
+		/// </summary>
+		private static void RequireProjectLayout(KccPatchFile patch, string installRoot)
+		{
+			bool project = false;
+			foreach (KccPatchFile.Entry entry in patch.Entries)
+			{
+				project |= entry.Project;
+			}
+			string full = Path.GetFullPath(installRoot).TrimEnd('/', '\\').Replace('\\', '/');
+			if (project && !full.EndsWith("/" + InstallRoot, StringComparison.OrdinalIgnoreCase))
+			{
+				throw new KccPatchException($"The patch writes files into the Unity project, so it must be applied to a project's {InstallRoot}, not to {installRoot}.");
+			}
+		}
 
 		/// <summary>Deletes what the package's sample folders hold, except the patch's own files (and their folders).</summary>
 		private static void RemoveSamples(KccPatchFile patch, string installRoot, List<string> removed)
@@ -197,10 +259,16 @@ namespace FishMMO.KCCPatch
 				}
 				else
 				{
-					if (!lines.TryGetValue((entry.From ?? "", entry.Indent, entry.Crlf), out string[] from))
+					// The original's lines as this entry reads them; an op may name another original ("use").
+					string[] LinesOf(string path)
 					{
-						from = original.Length == 0 ? Array.Empty<string>() : SourceLines(original, entry.Indent, entry.Crlf);
-						lines[(entry.From ?? "", entry.Indent, entry.Crlf)] = from;
+						if (!lines.TryGetValue((path ?? "", entry.Indent, entry.Crlf), out string[] read))
+						{
+							byte[] bytes = path == null ? Array.Empty<byte>() : path == entry.From ? original : RequireSource(patch, source, path, checkedSources);
+							read = bytes.Length == 0 ? Array.Empty<string>() : SourceLines(bytes, entry.Indent, entry.Crlf);
+							lines[(path ?? "", entry.Indent, entry.Crlf)] = read;
+						}
+						return read;
 					}
 					var text = new List<string>();
 					foreach (KccPatchFile.Op op in entry.Ops)
@@ -210,18 +278,22 @@ namespace FishMMO.KCCPatch
 							text.AddRange(op.Literal);
 							continue;
 						}
+						string fromPath = op.Source ?? entry.From;
+						string[] from = LinesOf(fromPath);
 						if (op.Indent != null)
 						{
 							if (op.Start < 0 || op.Start >= from.Length)
 							{
-								throw new KccPatchException($"The patch re-indents line {op.Start + 1} of {entry.From}, which has {from.Length}: the patch is damaged.");
+								throw new KccPatchException($"The patch re-indents line {op.Start + 1} of {fromPath}, which has {from.Length}: the patch is damaged.");
 							}
-							text.Add(op.Indent + Core(from[op.Start]) + op.Trail);
+							// An edited line: the original line's text, runs of it kept or dropped and FishMMO's own characters put in.
+							string core = op.Edit != null ? ApplyEdit(Core(from[op.Start]), op.Edit) : Core(from[op.Start]);
+							text.Add(op.Indent + core + op.Trail);
 							continue;
 						}
 						if (op.Start < 0 || op.Count < 0 || op.Start + op.Count > from.Length)
 						{
-							throw new KccPatchException($"The patch copies lines {op.Start + 1}-{op.Start + op.Count} of {entry.From}, which has {from.Length}: the patch is damaged.");
+							throw new KccPatchException($"The patch copies lines {op.Start + 1}-{op.Start + op.Count} of {fromPath}, which has {from.Length}: the patch is damaged.");
 						}
 						for (int i = 0; i < op.Count; ++i)
 						{
@@ -288,7 +360,7 @@ namespace FishMMO.KCCPatch
 			bool missing = false;
 			foreach (KccPatchFile.Entry entry in patch.Entries)
 			{
-				string path = Target(installRoot, entry.Path);
+				string path = Target(installRoot, entry);
 				if (!File.Exists(path))
 				{
 					missing = true;
@@ -312,9 +384,11 @@ namespace FishMMO.KCCPatch
 			// The files are what the last apply wrote, so the patch moved on (a pull brought a new one): apply again.
 			// Otherwise they were edited here: a maintainer's change that the patch does not hold yet.
 			Dictionary<string, string> stamped = ReadStamp(installRoot);
-			foreach (string path in differing)
+			foreach (KccPatchFile.Entry entry in patch.Entries)
 			{
-				if (!stamped.TryGetValue(path, out string hash) || hash != Sha256(File.ReadAllBytes(Target(installRoot, path))))
+				string path = entry.Path;
+				if (differing.Contains(path) &&
+					(!stamped.TryGetValue(path, out string hash) || hash != Sha256(File.ReadAllBytes(Target(installRoot, entry)))))
 				{
 					return KccStatus.EditedLocally;
 				}
@@ -359,18 +433,21 @@ namespace FishMMO.KCCPatch
 		/// Makes the patch that turns <paramref name="source"/> into FishMMO's files under <paramref name="installRoot"/>
 		/// (every entry of <paramref name="outputs"/>, <see cref="Outputs"/> unless given, with its .meta and the .meta of
 		/// each folder it sits in), and proves it by applying it in memory. A .meta equal to the package's is copied whole;
-		/// one FishMMO changed is copied line by line like a source file.
+		/// one FishMMO changed is copied line by line like a source file. Then every file of <paramref name="generated"/>
+		/// (<see cref="Generated"/> unless given, none when <paramref name="outputs"/> is given), relative to the project
+		/// holding <paramref name="installRoot"/>: matched against all of the package's scripts (<see cref="PlanGenerated"/>),
+		/// its .meta held as FishMMO's own lines.
 		/// </summary>
 		public static KccPatchFile Build(KccSource source, string installRoot, string upstreamVersion,
-			IReadOnlyList<(string Path, string From, bool Whole)> outputs = null)
+			IReadOnlyList<(string Path, string From, bool Whole)> outputs = null, IReadOnlyList<string> generated = null)
 		{
 			var patch = new KccPatchFile { UpstreamVersion = upstreamVersion };
-			var all = new List<(string Path, string From, bool Whole)>();
+			var all = new List<(string Path, string From, bool Whole, bool Project)>();
 			var folders = new SortedSet<string>(StringComparer.Ordinal);
 			foreach ((string path, string from, bool whole) in outputs ?? Outputs)
 			{
-				all.Add((path, from, whole));
-				all.Add((path + ".meta", from != null && source.TryGet(from + ".meta", out _) ? from + ".meta" : null, false));
+				all.Add((path, from, whole, false));
+				all.Add((path + ".meta", from != null && source.TryGet(from + ".meta", out _) ? from + ".meta" : null, false, false));
 				for (int slash = path.LastIndexOf('/'); slash > 0; slash = path.LastIndexOf('/', slash - 1))
 				{
 					folders.Add(path.Substring(0, slash));
@@ -381,10 +458,21 @@ namespace FishMMO.KCCPatch
 				// A folder's .meta only keeps its GUID steady; Unity makes one where there is none.
 				if (File.Exists(Target(installRoot, folder + ".meta")))
 				{
-					all.Add((folder + ".meta", source.TryGet(folder + ".meta", out _) ? folder + ".meta" : null, false));
+					all.Add((folder + ".meta", source.TryGet(folder + ".meta", out _) ? folder + ".meta" : null, false, false));
 				}
 			}
-			foreach ((string path, string from, bool requestedWhole) in all)
+			foreach (string path in generated ?? (outputs == null ? Generated : Array.Empty<string>()))
+			{
+				if (!KccPatchFile.IsProjectPath(path))
+				{
+					throw new KccPatchException($"{path} is not a path in the Unity project's Assets folder.");
+				}
+				// Its .meta first, as an apply writes it: FishMMO's own (it keeps the GUID Unity gave the file).
+				all.Add((path + ".meta", null, false, true));
+				all.Add((path, null, false, true));
+			}
+			ScriptIndex index = null;
+			foreach ((string path, string from, bool requestedWhole, bool project) in all)
 			{
 				byte[] original = Array.Empty<byte>();
 				if (from != null)
@@ -395,7 +483,7 @@ namespace FishMMO.KCCPatch
 					}
 					patch.SourceHashes[from] = Sha256(original);
 				}
-				string target = Target(installRoot, path);
+				string target = project ? Path.Combine(ProjectRoot(installRoot), path) : Target(installRoot, path);
 				if (!File.Exists(target))
 				{
 					throw new KccPatchException($"{target} is missing: build the patch from a working copy that has every KCC file.");
@@ -407,9 +495,34 @@ namespace FishMMO.KCCPatch
 					Path = path,
 					From = from,
 					Whole = whole,
+					Project = project,
 					Sha256 = Sha256(ours),
 				};
-				if (whole)
+				if (project && !IsMeta(path))
+				{
+					entry.Bom = HasBom(ours);
+					string[] wanted = Lines(ours);
+					index ??= ScriptIndex.Of(source);
+					// Which line of the package each line comes from (the lines' text is the same however they are read).
+					GeneratedLine[] plan = PlanGenerated(index, wanted);
+					List<KccPatchFile.Op> best = null;
+					foreach (IndentMode mode in new[] { IndentMode.Keep, IndentMode.Tabs })
+					{
+						foreach (bool crlf in new[] { false, true })
+						{
+							List<KccPatchFile.Op> ops = GeneratedOps(Read(source, index.Paths, mode, crlf), plan, wanted);
+							// The lines matched are the same in every mode; the fewest steps win (copies in runs, not re-indents).
+							if (best == null || ops.Count < best.Count)
+							{
+								best = ops;
+								entry.Indent = mode;
+								entry.Crlf = crlf;
+							}
+						}
+					}
+					entry.Ops = best;
+				}
+				else if (whole)
 				{
 					if (!ours.AsSpan().SequenceEqual(original))
 					{
@@ -439,6 +552,19 @@ namespace FishMMO.KCCPatch
 						}
 					}
 					entry.Ops = best;
+					if (from != null && path.EndsWith(".cs", StringComparison.Ordinal))
+					{
+						// A line FishMMO changed a little is copied and edited, not written out.
+						index ??= ScriptIndex.Of(source);
+						entry.Ops = EditOwnLines(best, from, index);
+					}
+				}
+				foreach (KccPatchFile.Op op in entry.Ops)
+				{
+					if (op.Source != null && !patch.SourceHashes.ContainsKey(op.Source))
+					{
+						patch.SourceHashes[op.Source] = Sha256(source.Get(op.Source));
+					}
 				}
 				patch.Entries.Add(entry);
 			}
@@ -623,6 +749,584 @@ namespace FishMMO.KCCPatch
 				match[head + cy] = head + cx;
 			}
 			return match;
+		}
+
+		// ── Matching against all of the package's scripts (maintainers) ────────────
+
+		/// <summary>Lines the package has in a row are copied as a run from this many lines up.</summary>
+		internal const int MinRunLines = 3;
+
+		/// <summary>A shorter run (a single line too) is copied when its first line has this much text.</summary>
+		internal const int MinCopyChars = 10;
+
+		/// <summary>A line with this much text that the package does not have is copied and edited from its most alike line...</summary>
+		internal const int MinEditChars = 10;
+
+		/// <summary>...when the edit keeps at least this share of the two lines' characters (2 × kept / both lengths).</summary>
+		internal const double MinEditShare = 0.6;
+
+		/// <summary>An edit keeps runs of the original's characters this long or longer; shorter ones are written as FishMMO's.</summary>
+		internal const int MinKeptRun = 3;
+
+		/// <summary>Where one line of a generated file comes from: a line of a package script (edited, or not), or the patch (File -1).</summary>
+		internal struct GeneratedLine
+		{
+			public int File;
+			public int Line;
+			public string Edit;
+		}
+
+		/// <summary>The package's scripts (.cs files, in ordinal order of their paths): each line's text and where each text sits.</summary>
+		internal sealed class ScriptIndex
+		{
+			public readonly List<string> Paths = new List<string>();
+			/// <summary>Each script's lines without the whitespace around them.</summary>
+			public readonly List<string[]> Cores = new List<string[]>();
+			/// <summary>Every place (script, line) of each text, in script and line order.</summary>
+			public readonly Dictionary<string, List<(int File, int Line)>> Places = new Dictionary<string, List<(int File, int Line)>>(StringComparer.Ordinal);
+			private readonly AlikeLines alike;
+
+			public ScriptIndex(IReadOnlyList<(string Path, string[] Lines)> scripts)
+			{
+				for (int f = 0; f < scripts.Count; ++f)
+				{
+					Paths.Add(scripts[f].Path);
+					string[] lines = scripts[f].Lines;
+					var cores = new string[lines.Length];
+					for (int i = 0; i < lines.Length; ++i)
+					{
+						string core = Core(lines[i]);
+						cores[i] = core;
+						if (core.Length == 0)
+						{
+							continue;
+						}
+						if (!Places.TryGetValue(core, out List<(int File, int Line)> list))
+						{
+							list = new List<(int File, int Line)>();
+							Places[core] = list;
+						}
+						list.Add((f, i));
+					}
+					Cores.Add(cores);
+				}
+				alike = new AlikeLines(Places.Keys);
+			}
+
+			public static ScriptIndex Of(KccSource source) => new ScriptIndex(Read(source, Scripts(source), IndentMode.Keep, false));
+
+			/// <summary>
+			/// Orders places for a tie: the one that carries on from <paramref name="lastFile"/>'s line
+			/// <paramref name="lastEnd"/> first, then the same script nearest it, then the first script and line.
+			/// </summary>
+			public static (int, int, int, int, int) Key((int File, int Line) place, int lastFile, int lastEnd) => (
+				place.File == lastFile && place.Line == lastEnd ? 0 : 1,
+				place.File == lastFile ? 0 : 1,
+				place.File == lastFile ? Math.Abs(place.Line - lastEnd) : 0,
+				place.File,
+				place.Line);
+
+			/// <summary>
+			/// The package's line most like <paramref name="core"/> (text of <see cref="MinEditChars"/> or more that the package
+			/// does not have) and the edit that makes it, when the edit keeps <see cref="MinEditShare"/> or more.
+			/// </summary>
+			public bool TryEdit(string core, int lastFile, int lastEnd, out int file, out int line, out string edit)
+			{
+				bool found = false;
+				(int File, int Line) chosen = default;
+				edit = null;
+				if (core.Length >= MinEditChars)
+				{
+					foreach ((string text, string script) in alike.Find(core))
+					{
+						foreach ((int File, int Line) place in Places[text])
+						{
+							if (!found || Key(place, lastFile, lastEnd).CompareTo(Key(chosen, lastFile, lastEnd)) < 0)
+							{
+								found = true;
+								chosen = place;
+								edit = script;
+							}
+						}
+					}
+				}
+				file = chosen.File;
+				line = chosen.Line;
+				return found;
+			}
+		}
+
+		/// <summary>The package's scripts (.cs files), in ordinal order of their paths.</summary>
+		private static List<string> Scripts(KccSource source)
+		{
+			var scripts = new List<string>();
+			foreach (string path in source.Paths)
+			{
+				if (path.EndsWith(".cs", StringComparison.Ordinal))
+				{
+					scripts.Add(path);
+				}
+			}
+			return scripts;
+		}
+
+		private static List<(string Path, string[] Lines)> Read(KccSource source, List<string> scripts, IndentMode mode, bool crlf)
+		{
+			var read = new List<(string Path, string[] Lines)>();
+			foreach (string script in scripts)
+			{
+				read.Add((script, SourceLines(source.Get(script), mode, crlf)));
+			}
+			return read;
+		}
+
+		/// <summary>
+		/// Where each line of <paramref name="wanted"/> comes from in the package's scripts: longest runs of lines whose
+		/// text the package has in a row (<see cref="MinRunLines"/>, <see cref="MinCopyChars"/>), then for each other line
+		/// with enough text the package's most alike line, edited (<see cref="MinEditShare"/>); else the line is
+		/// FishMMO's own. Ties go to the place nearest the line before's (same script, next line), then to the first
+		/// script and line, so a build is repeatable.
+		/// </summary>
+		internal static GeneratedLine[] PlanGenerated(ScriptIndex index, string[] wanted)
+		{
+			var wantedCores = new string[wanted.Length];
+			for (int j = 0; j < wanted.Length; ++j)
+			{
+				wantedCores[j] = Core(wanted[j]);
+			}
+			var plan = new GeneratedLine[wanted.Length];
+			int lastFile = -1, lastEnd = 0;
+			for (int j = 0; j < wanted.Length;)
+			{
+				string core = wantedCores[j];
+				int runLength = 0;
+				(int File, int Line) run = default;
+				if (core.Length > 0 && index.Places.TryGetValue(core, out List<(int File, int Line)> at))
+				{
+					foreach ((int File, int Line) place in at)
+					{
+						string[] cores = index.Cores[place.File];
+						int length = 1;
+						while (j + length < wanted.Length && place.Line + length < cores.Length && cores[place.Line + length] == wantedCores[j + length])
+						{
+							length++;
+						}
+						if (length > runLength ||
+							(length == runLength && ScriptIndex.Key(place, lastFile, lastEnd).CompareTo(ScriptIndex.Key(run, lastFile, lastEnd)) < 0))
+						{
+							runLength = length;
+							run = place;
+						}
+					}
+				}
+				if (runLength >= MinRunLines || (runLength > 0 && core.Length >= MinCopyChars))
+				{
+					for (int k = 0; k < runLength; ++k)
+					{
+						plan[j + k] = new GeneratedLine { File = run.File, Line = run.Line + k };
+					}
+					lastFile = run.File;
+					lastEnd = run.Line + runLength;
+					j += runLength;
+					continue;
+				}
+				if (index.TryEdit(core, lastFile, lastEnd, out int file, out int line, out string edit))
+				{
+					plan[j] = new GeneratedLine { File = file, Line = line, Edit = edit };
+					lastFile = file;
+					lastEnd = line + 1;
+				}
+				else
+				{
+					plan[j] = new GeneratedLine { File = -1 };
+				}
+				j++;
+			}
+			return plan;
+		}
+
+		/// <summary>
+		/// The steps that make <paramref name="wanted"/> by <paramref name="plan"/>, from <paramref name="scripts"/> as an
+		/// entry reads them: copies in runs, re-indented and edited lines naming their script ("use"), and FishMMO's own lines.
+		/// </summary>
+		internal static List<KccPatchFile.Op> GeneratedOps(IReadOnlyList<(string Path, string[] Lines)> scripts, GeneratedLine[] plan, string[] wanted)
+		{
+			var ops = new List<KccPatchFile.Op>();
+			List<string> literal = null;
+			for (int j = 0; j < wanted.Length; ++j)
+			{
+				GeneratedLine from = plan[j];
+				if (from.File < 0)
+				{
+					literal ??= new List<string>();
+					literal.Add(wanted[j]);
+					continue;
+				}
+				if (literal != null)
+				{
+					ops.Add(new KccPatchFile.Op { Literal = literal.ToArray() });
+					literal = null;
+				}
+				string source = scripts[from.File].Path;
+				string line = scripts[from.File].Lines[from.Line];
+				if (from.Edit == null && line == wanted[j])
+				{
+					KccPatchFile.Op last = ops.Count > 0 ? ops[ops.Count - 1] : null;
+					if (last != null && last.Literal == null && last.Indent == null && last.Source == source && last.Start + last.Count == from.Line)
+					{
+						last.Count++;
+					}
+					else
+					{
+						ops.Add(new KccPatchFile.Op { Source = source, Start = from.Line, Count = 1 });
+					}
+					continue;
+				}
+				(string indent, string trail) = Whitespace(wanted[j]);
+				ops.Add(new KccPatchFile.Op { Source = source, Start = from.Line, Count = 1, Indent = indent, Trail = trail, Edit = from.Edit });
+			}
+			if (literal != null)
+			{
+				ops.Add(new KccPatchFile.Op { Literal = literal.ToArray() });
+			}
+			return ops;
+		}
+
+		/// <summary>
+		/// Turns each of FishMMO's own lines in <paramref name="ops"/> (an entry made from the original
+		/// <paramref name="from"/>) that the package has a line much like into that line, edited: so a line FishMMO changed
+		/// a little is not written out. The edit's original is <paramref name="from"/> where it ties.
+		/// </summary>
+		internal static List<KccPatchFile.Op> EditOwnLines(List<KccPatchFile.Op> ops, string from, ScriptIndex index)
+		{
+			int fromFile = index.Paths.IndexOf(from);
+			var result = new List<KccPatchFile.Op>();
+			int lastEnd = 0;
+			foreach (KccPatchFile.Op op in ops)
+			{
+				if (op.Literal == null)
+				{
+					result.Add(op);
+					lastEnd = op.Start + op.Count;
+					continue;
+				}
+				var literal = new List<string>();
+				foreach (string text in op.Literal)
+				{
+					if (!index.TryEdit(Core(text), fromFile, lastEnd, out int file, out int line, out string edit))
+					{
+						literal.Add(text);
+						continue;
+					}
+					if (literal.Count > 0)
+					{
+						result.Add(new KccPatchFile.Op { Literal = literal.ToArray() });
+						literal.Clear();
+					}
+					(string indent, string trail) = Whitespace(text);
+					result.Add(new KccPatchFile.Op
+					{
+						Source = file == fromFile ? null : index.Paths[file],
+						Start = line, Count = 1, Indent = indent, Trail = trail, Edit = edit,
+					});
+					if (file == fromFile)
+					{
+						lastEnd = line + 1;
+					}
+				}
+				if (literal.Count > 0)
+				{
+					result.Add(new KccPatchFile.Op { Literal = literal.ToArray() });
+				}
+			}
+			return result;
+		}
+
+		/// <summary>The whitespace before and after a line's text (all of it before, for a line with none).</summary>
+		private static (string Indent, string Trail) Whitespace(string line)
+		{
+			string core = Core(line);
+			if (core.Length == 0)
+			{
+				return (line, "");
+			}
+			int at = line.IndexOf(core, StringComparison.Ordinal);
+			return (line.Substring(0, at), line.Substring(at + core.Length));
+		}
+
+		/// <summary>
+		/// The edit that makes <paramref name="to"/> from <paramref name="from"/>: "=n" keeps the next n characters of the
+		/// original, "-n" drops them, "+n:text" puts in n characters of FishMMO's own; steps separated by one space. Runs kept
+		/// are a longest common subsequence's, those shorter than <see cref="MinKeptRun"/> written out instead (so the edit
+		/// reads as kept runs and FishMMO's own text). <paramref name="kept"/>: the characters kept.
+		/// </summary>
+		public static string EditScript(string from, string to, out int kept)
+		{
+			int n = from.Length, m = to.Length, w = m + 1;
+			// suffix[i, j]: the longest common subsequence of from[i..] and to[j..].
+			var suffix = new int[(n + 1) * w];
+			for (int i = n - 1; i >= 0; --i)
+			{
+				for (int j = m - 1; j >= 0; --j)
+				{
+					suffix[i * w + j] = from[i] == to[j] ? suffix[(i + 1) * w + j + 1] + 1 : Math.Max(suffix[(i + 1) * w + j], suffix[i * w + j + 1]);
+				}
+			}
+			// Each step: 'k' keep, 'd' drop a character of the original, 'i' put in one of FishMMO's.
+			var steps = new List<char>(n + m);
+			for (int i = 0, j = 0; i < n || j < m;)
+			{
+				if (i < n && j < m && from[i] == to[j] && suffix[i * w + j] == suffix[(i + 1) * w + j + 1] + 1)
+				{
+					steps.Add('k');
+					i++;
+					j++;
+				}
+				else if (i < n && (j >= m || suffix[(i + 1) * w + j] >= suffix[i * w + j + 1]))
+				{
+					steps.Add('d');
+					i++;
+				}
+				else
+				{
+					steps.Add('i');
+					j++;
+				}
+			}
+			// Short kept runs become a drop and a put-in.
+			for (int s = 0; s < steps.Count;)
+			{
+				int end = s;
+				while (end < steps.Count && steps[end] == steps[s])
+				{
+					end++;
+				}
+				if (steps[s] == 'k' && end - s < MinKeptRun)
+				{
+					var replaced = new List<char>();
+					for (int r = s; r < end; ++r)
+					{
+						replaced.Add('d');
+					}
+					for (int r = s; r < end; ++r)
+					{
+						replaced.Add('i');
+					}
+					steps.RemoveRange(s, end - s);
+					steps.InsertRange(s, replaced);
+					end = s + replaced.Count;
+				}
+				s = end;
+			}
+			var script = new StringBuilder();
+			kept = 0;
+			int fi = 0, ti = 0;
+			for (int s = 0; s < steps.Count;)
+			{
+				if (script.Length > 0)
+				{
+					script.Append(' ');
+				}
+				if (steps[s] == 'k')
+				{
+					int count = 0;
+					while (s < steps.Count && steps[s] == 'k')
+					{
+						count++;
+						s++;
+					}
+					script.Append('=').Append(count);
+					kept += count;
+					fi += count;
+					ti += count;
+					continue;
+				}
+				// A change: every drop and put-in up to the next kept run.
+				int drop = 0;
+				var put = new StringBuilder();
+				while (s < steps.Count && steps[s] != 'k')
+				{
+					if (steps[s] == 'd')
+					{
+						drop++;
+						fi++;
+					}
+					else
+					{
+						put.Append(to[ti++]);
+					}
+					s++;
+				}
+				if (drop > 0)
+				{
+					script.Append('-').Append(drop);
+				}
+				if (put.Length > 0)
+				{
+					if (drop > 0)
+					{
+						script.Append(' ');
+					}
+					script.Append('+').Append(put.Length).Append(':').Append(put);
+				}
+			}
+			return script.ToString();
+		}
+
+		/// <summary>Makes a line from the text of an original line by an edit (<see cref="EditScript"/>).</summary>
+		public static string ApplyEdit(string from, string edit)
+		{
+			var text = new StringBuilder();
+			int at = 0;
+			for (int i = 0; i < edit.Length;)
+			{
+				char step = edit[i++];
+				int count = 0, digits = 0;
+				while (i < edit.Length && edit[i] >= '0' && edit[i] <= '9' && digits < 9)
+				{
+					count = count * 10 + (edit[i++] - '0');
+					digits++;
+				}
+				if (digits == 0)
+				{
+					throw new KccPatchException($"The edit '{edit}' has a step without a count: the patch is damaged.");
+				}
+				switch (step)
+				{
+					case '=':
+					case '-':
+						if (at + count > from.Length)
+						{
+							throw new KccPatchException($"The edit '{edit}' runs past the end of its line: the patch is damaged.");
+						}
+						if (step == '=')
+						{
+							text.Append(from, at, count);
+						}
+						at += count;
+						break;
+					case '+':
+						if (i >= edit.Length || edit[i] != ':' || i + 1 + count > edit.Length)
+						{
+							throw new KccPatchException($"The edit '{edit}' has a bad put-in: the patch is damaged.");
+						}
+						text.Append(edit, i + 1, count);
+						i += 1 + count;
+						break;
+					default:
+						throw new KccPatchException($"The edit '{edit}' has an unknown step '{step}': the patch is damaged.");
+				}
+				if (i < edit.Length && edit[i++] != ' ')
+				{
+					throw new KccPatchException($"The edit '{edit}' has steps run together: the patch is damaged.");
+				}
+			}
+			if (at != from.Length)
+			{
+				throw new KccPatchException($"The edit '{edit}' leaves part of its line unread: the patch is damaged.");
+			}
+			return text.ToString();
+		}
+
+		/// <summary>The package's lines by text, searched for the one most like a line of FishMMO's.</summary>
+		private sealed class AlikeLines
+		{
+			private readonly string[] texts;
+			// Each text's characters as (character, count) pairs, for a quick upper bound on what two lines share.
+			private readonly (char Char, int Count)[][] counts;
+
+			public AlikeLines(IEnumerable<string> lines)
+			{
+				var sorted = new List<string>();
+				foreach (string line in lines)
+				{
+					if (line.Length >= MinKeptRun)
+					{
+						sorted.Add(line);
+					}
+				}
+				sorted.Sort(StringComparer.Ordinal);
+				texts = sorted.ToArray();
+				counts = new (char, int)[texts.Length][];
+				for (int t = 0; t < texts.Length; ++t)
+				{
+					counts[t] = Count(texts[t]);
+				}
+			}
+
+			private static (char Char, int Count)[] Count(string text)
+			{
+				var tally = new SortedDictionary<char, int>();
+				foreach (char c in text)
+				{
+					tally.TryGetValue(c, out int count);
+					tally[c] = count + 1;
+				}
+				var result = new (char, int)[tally.Count];
+				int i = 0;
+				foreach (KeyValuePair<char, int> pair in tally)
+				{
+					result[i++] = (pair.Key, pair.Value);
+				}
+				return result;
+			}
+
+			/// <summary>The package's texts that an edit makes <paramref name="line"/> from keeping the largest share (with the edits); empty when none reaches <see cref="MinEditShare"/>.</summary>
+			public List<(string Text, string Edit)> Find(string line)
+			{
+				var mine = new Dictionary<char, int>();
+				foreach (char c in line)
+				{
+					mine.TryGetValue(c, out int count);
+					mine[c] = count + 1;
+				}
+				// Every text that could reach the share, by its upper bound (shared characters, ignoring order), best first.
+				var candidates = new List<(double Bound, int Index)>();
+				for (int t = 0; t < texts.Length; ++t)
+				{
+					int total = texts[t].Length + line.Length;
+					if (2.0 * Math.Min(texts[t].Length, line.Length) / total < MinEditShare)
+					{
+						continue;
+					}
+					int shared = 0;
+					foreach ((char c, int count) in counts[t])
+					{
+						if (mine.TryGetValue(c, out int have))
+						{
+							shared += Math.Min(have, count);
+						}
+					}
+					double bound = 2.0 * shared / total;
+					if (bound >= MinEditShare)
+					{
+						candidates.Add((bound, t));
+					}
+				}
+				candidates.Sort((a, b) => a.Bound != b.Bound ? b.Bound.CompareTo(a.Bound) : a.Index.CompareTo(b.Index));
+				var best = new List<(string Text, string Edit)>();
+				double bestShare = MinEditShare;
+				foreach ((double bound, int index) in candidates)
+				{
+					if (bound < bestShare)
+					{
+						break;
+					}
+					string edit = EditScript(texts[index], line, out int kept);
+					double share = 2.0 * kept / (texts[index].Length + line.Length);
+					if (share < bestShare)
+					{
+						continue;
+					}
+					if (share > bestShare)
+					{
+						best.Clear();
+						bestShare = share;
+					}
+					best.Add((texts[index], edit));
+				}
+				return best;
+			}
 		}
 
 		// ── Text ───────────────────────────────────────────────────────────────────
@@ -818,7 +1522,13 @@ namespace FishMMO.KCCPatch
 		/// <summary>One file of FishMMO's copy.</summary>
 		public sealed class Entry
 		{
+			/// <summary>Relative to <see cref="KccPatch.PackageRoot"/>, or to the Unity project when <see cref="Project"/>.</summary>
 			public string Path;
+			/// <summary>
+			/// A file of FishMMO's own outside KCC's folder, made from KCC's code (<see cref="KccPatch.Generated"/>): its
+			/// steps name their originals ("use"). Patch format 2.
+			/// </summary>
+			public bool Project;
 			public string From;
 			/// <summary>Copied byte for byte.</summary>
 			public bool Whole;
@@ -832,17 +1542,61 @@ namespace FishMMO.KCCPatch
 
 		/// <summary>
 		/// Copy <see cref="Count"/> lines of the original from <see cref="Start"/>; or copy the text of line
-		/// <see cref="Start"/> between FishMMO's own whitespace (<see cref="Indent"/> before, <see cref="Trail"/> after);
-		/// or insert <see cref="Literal"/>.
+		/// <see cref="Start"/> between FishMMO's own whitespace (<see cref="Indent"/> before, <see cref="Trail"/> after),
+		/// edited by <see cref="Edit"/> when set; or insert <see cref="Literal"/>.
 		/// </summary>
 		public sealed class Op
 		{
+			/// <summary>The original copied from (a path under <see cref="KccPatch.PackageRoot"/>); null: the entry's own.</summary>
+			public string Source;
 			public int Start;
 			public int Count;
 			public string Indent;
 			/// <summary>With <see cref="Indent"/>: the whitespace after the copied line's text.</summary>
 			public string Trail = "";
+			/// <summary>With <see cref="Indent"/>: what to keep, drop and put in on the copied text (<see cref="KccPatch.EditScript"/>). Patch format 2.</summary>
+			public string Edit;
 			public string[] Literal;
+		}
+
+		/// <summary>A path a generated file may have: in the project's Assets folder, without "." or ".." parts.</summary>
+		public static bool IsProjectPath(string path)
+		{
+			if (string.IsNullOrEmpty(path) || !path.StartsWith("Assets/", StringComparison.Ordinal) || path.IndexOf('\\') >= 0 || path.IndexOf(':') >= 0)
+			{
+				return false;
+			}
+			foreach (string part in path.Split('/'))
+			{
+				if (part.Length == 0 || part == "." || part == "..")
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/// <summary>The oldest format that holds this patch: 2 for generated files, other originals named, or edits; else 1.</summary>
+		public int RequiredFormat
+		{
+			get
+			{
+				foreach (Entry entry in Entries)
+				{
+					if (entry.Project)
+					{
+						return 2;
+					}
+					foreach (Op op in entry.Ops)
+					{
+						if (op.Source != null || op.Edit != null)
+						{
+							return 2;
+						}
+					}
+				}
+				return 1;
+			}
 		}
 
 		private const string Magic = "FISHMMO-KCC-PATCH";
@@ -854,10 +1608,16 @@ namespace FishMMO.KCCPatch
 		public string Write()
 		{
 			var w = new StringBuilder();
-			w.Append(Magic).Append(' ').Append(KccPatch.Format).Append('\n');
+			int format = RequiredFormat;
+			w.Append(Magic).Append(' ').Append(format).Append('\n');
 			w.Append("# FishMMO's changes to the Kinematic Character Controller (Asset Store, Philippe St-Amand). It holds no\n");
 			w.Append("# line of KCC itself: every original line is copied from the user's own download. Made by\n");
 			w.Append("# FishMMO > Kinematic Character Controller > Build Patch From Working Copy; do not edit by hand.\n");
+			if (format >= 2)
+			{
+				w.Append("# \"generate\" files are FishMMO's own, outside KCC's folder, made the same way from lines of KCC's scripts;\n");
+				w.Append("# \"edit\" keeps (=n) or drops (-n) runs of a copied line's characters and puts in (+n:) FishMMO's own.\n");
+			}
 			w.Append("upstream-version ").Append(UpstreamVersion).Append('\n');
 			foreach (KeyValuePair<string, string> source in SourceHashes)
 			{
@@ -865,7 +1625,7 @@ namespace FishMMO.KCCPatch
 			}
 			foreach (Entry entry in Entries)
 			{
-				w.Append("file ").Append(entry.Path).Append('\n');
+				w.Append(entry.Project ? "generate " : "file ").Append(entry.Path).Append('\n');
 				// "-": a file of FishMMO's own, with no original.
 				w.Append("from ").Append(entry.From ?? "-").Append('\n');
 				w.Append("sha256 ").Append(entry.Sha256).Append('\n');
@@ -881,11 +1641,22 @@ namespace FishMMO.KCCPatch
 				}
 				if (!entry.Whole)
 				{
+					string source = null;
 					foreach (Op op in entry.Ops)
 					{
+						if (op.Literal == null && op.Source != source)
+						{
+							// The original the steps below copy from ("-": the entry's own).
+							source = op.Source;
+							w.Append("use ").Append(source ?? "-").Append('\n');
+						}
 						if (op.Literal != null)
 						{
 							AppendLines(w, "text", op.Literal);
+						}
+						else if (op.Edit != null)
+						{
+							w.Append("edit ").Append(op.Start).Append(' ').Append(Spell(op.Indent)).Append(' ').Append(Spell(op.Trail)).Append(' ').Append(op.Edit).Append('\n');
 						}
 						else if (op.Indent != null)
 						{
@@ -961,12 +1732,18 @@ namespace FishMMO.KCCPatch
 			{
 				throw new KccPatchException("Not a FishMMO KCC patch.");
 			}
-			if (version != KccPatch.Format.ToString())
+			if (!int.TryParse(version, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int format) ||
+				format < KccPatch.OldestFormat || format > KccPatch.Format)
 			{
-				throw new KccPatchException($"The patch is format {version}; this tool reads format {KccPatch.Format}. Update FishMMO.");
+				throw new KccPatchException($"The patch is format {version}; this tool reads formats {KccPatch.OldestFormat} to {KccPatch.Format}. Update FishMMO.");
 			}
 			var patch = new KccPatchFile();
 			Entry entry = null;
+			// The original the next copy, line or edit reads ("use"; null: the entry's own).
+			string source = null;
+			Entry Format2(Entry of, string directive) => format >= 2
+				? Require(of)
+				: throw new KccPatchException($"'{directive}' needs patch format 2, but the patch says format {format}: it is damaged.");
 			while (at < lines.Length)
 			{
 				string line = Next();
@@ -986,6 +1763,19 @@ namespace FishMMO.KCCPatch
 						break;
 					case "file":
 						entry = new Entry { Path = rest };
+						source = null;
+						break;
+					case "generate":
+						if (format < 2 || !IsProjectPath(rest))
+						{
+							throw new KccPatchException($"'{line}' is not a file in the project's Assets folder (or needs patch format 2): the patch is damaged.");
+						}
+						entry = new Entry { Path = rest, Project = true };
+						source = null;
+						break;
+					case "use":
+						Format2(entry, directive);
+						source = rest == "-" ? null : rest.Length > 0 ? rest : throw new KccPatchException($"'{line}' names no original: the patch is damaged.");
 						break;
 					case "from":
 						Require(entry).From = rest;
@@ -1011,15 +1801,26 @@ namespace FishMMO.KCCPatch
 					case "line":
 						(string index, string spaces) = Split(rest);
 						(string indent, string trail) = Split(spaces);
-						Require(entry).Ops.Add(new Op { Start = Count(index), Count = 1, Indent = Unspell(indent, line), Trail = Unspell(trail, line) });
+						Require(entry).Ops.Add(new Op { Source = source, Start = Count(index), Count = 1, Indent = Unspell(indent, line), Trail = Unspell(trail, line) });
+						break;
+					case "edit":
+						(string editIndex, string editRest) = Split(rest);
+						(string editIndent, string editAfter) = Split(editRest);
+						(string editTrail, string edit) = Split(editAfter);
+						Format2(entry, directive).Ops.Add(new Op
+						{
+							Source = source, Start = Count(editIndex), Count = 1,
+							Indent = Unspell(editIndent, line), Trail = Unspell(editTrail, line),
+							Edit = edit.Length > 0 ? edit : throw new KccPatchException($"'{line}' has no edit: the patch is damaged."),
+						});
 						break;
 					case "copy":
 						(string start, string count) = Split(rest);
-						Require(entry).Ops.Add(new Op { Start = Count(start), Count = Count(count) });
+						Require(entry).Ops.Add(new Op { Source = source, Start = Count(start), Count = Count(count) });
 						break;
 					case "end":
 						Entry done = Require(entry);
-						if (done.From == null || done.Sha256 == null || (done.Whole && done.From == "-"))
+						if (done.From == null || done.Sha256 == null || (done.Whole && (done.From == "-" || done.Project)))
 						{
 							throw new KccPatchException($"The patch's entry for {done.Path} is incomplete: it is damaged.");
 						}
@@ -1067,6 +1868,20 @@ namespace FishMMO.KCCPatch
 
 		/// <summary>The original file at <paramref name="path"/> (relative to <see cref="KccPatch.PackageRoot"/>).</summary>
 		public bool TryGet(string path, out byte[] bytes) => files.TryGetValue(path, out bytes);
+
+		/// <summary>The original file at <paramref name="path"/>; throws when the source has none.</summary>
+		public byte[] Get(string path) => TryGet(path, out byte[] bytes) ? bytes : throw new KccPatchException($"{Description} has no {KccPatch.PackageRoot}/{path}.");
+
+		/// <summary>Every file's path (relative to <see cref="KccPatch.PackageRoot"/>, .meta files too), in ordinal order.</summary>
+		public List<string> Paths
+		{
+			get
+			{
+				var paths = new List<string>(files.Keys);
+				paths.Sort(StringComparer.Ordinal);
+				return paths;
+			}
+		}
 
 		/// <summary>A .unitypackage file, or a folder holding the imported KCC (its Core folder inside).</summary>
 		public static KccSource Open(string path) => Directory.Exists(path) ? FromFolder(path) : FromUnityPackage(path);

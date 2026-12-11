@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (Shaders/Lit.shader).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // The rock seam fillets (RockFillets, FishMMO.Client/World/Terrain; built by FishRockFillets.compute): the smooth surfaces
 // that fill the seams where rocks meet, drawn with Graphics.RenderPrimitivesIndirect, one call per rock look. Each look's
 // material is a runtime copy of that rock's own material (Material.CopyPropertiesFromMaterial), so the property names are

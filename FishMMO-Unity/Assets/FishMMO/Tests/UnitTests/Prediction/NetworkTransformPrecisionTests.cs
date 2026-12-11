@@ -81,8 +81,8 @@ namespace FishMMO.UnitTests
 			PooledWriter writer = WriterPool.Retrieve();
 			try
 			{
-				// The third parameter (TransformData dataToUpdate, optional) is FishNet 4.7's; null skips the update.
-				serialize.Invoke(nt, new[] { Enum.ToObject(changedDelta, changedMask), writer, null });
+				// The optional parameters (TransformData dataToUpdate, byte levelOfDetailIndex) must be passed through reflection: null skips the update, 0 is the full level of detail.
+				serialize.Invoke(nt, new object[] { Enum.ToObject(changedDelta, changedMask), writer, null, (byte)0 });
 				ArraySegment<byte> seg = writer.GetArraySegment();
 				byte[] copy = new byte[seg.Count];
 				Array.Copy(seg.Array, seg.Offset, copy, 0, seg.Count);

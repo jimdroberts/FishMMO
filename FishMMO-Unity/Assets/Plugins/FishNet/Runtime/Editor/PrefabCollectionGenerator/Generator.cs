@@ -97,8 +97,15 @@ namespace FishNet.Editing.PrefabCollectionGenerator
 
         internal static string[] GetProjectFiles(string startingPath, string fileExtension, List<string> excludedPaths, bool recursive)
         {
+            /* Excluded paths may use either separator, a trailing separator, or different
+             * casing, such as when the config was saved on another platform. Normalize them
+             * so they match the paths Directory.GetDirectories returns. */
+            HashSet<string> excluded = new(StringComparer.OrdinalIgnoreCase);
+            foreach (string path in excludedPaths)
+                excluded.Add(GetNormalizedFolderPath(path));
+
             // starting path is excluded.
-            if (excludedPaths.Contains(startingPath))
+            if (excluded.Contains(GetNormalizedFolderPath(startingPath)))
                 return new string[0];
 
             // Folders remaining to be iterated.
@@ -114,7 +121,7 @@ namespace FishNet.Editing.PrefabCollectionGenerator
                     {
                         string current = allFolders[z];
                         // Not excluded.
-                        if (!excludedPaths.Contains(current))
+                        if (!excluded.Contains(GetNormalizedFolderPath(current)))
                             enumeratedCollection.Add(current);
                     }
                 }
@@ -245,6 +252,7 @@ namespace FishNet.Editing.PrefabCollectionGenerator
             _lastUpdatedNamePaths = changedNobPaths;
             _lastUpdatedLengths = assetsLength;
 
+            // FISHMMO EDIT: the collection is only dirtied and saved when it changed.
             if (dirtied)
             {
                 EditorUtility.SetDirty(prefabCollection);
@@ -493,6 +501,17 @@ namespace FishNet.Editing.PrefabCollectionGenerator
         }
 
         /// <summary>
+        /// Returns a folder path using platform separators and without a trailing separator.
+        /// </summary>
+        private static string GetNormalizedFolderPath(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+                return path;
+
+            return GetPlatformPath(path).TrimEnd(Path.DirectorySeparatorChar);
+        }
+
+        /// <summary>
         /// Returns the DefaultPrefabObjects file.
         /// </summary>
         internal static DefaultPrefabObjects GetDefaultPrefabObjects(PrefabGeneratorConfigurations settings = null)
@@ -579,7 +598,7 @@ namespace FishNet.Editing.PrefabCollectionGenerator
         {
             if (!_retryRefreshDefaultPrefabs)
                 return;
-            // Retry once the build has finished.
+            // FISHMMO EDIT: Retry once the build has finished.
             if (BuildPipeline.isBuildingPlayer)
                 return;
 
@@ -605,6 +624,7 @@ namespace FishNet.Editing.PrefabCollectionGenerator
              * to start over, which causes the generator to run again, which... you get the idea. */
             if (EditorApplication.isCompiling)
                 return;
+            // FISHMMO EDIT: no regeneration while a player is building.
             /* Assets imported while a player is building, such as by build callbacks, must not
              * change the collection the build is already using. */
             if (BuildPipeline.isBuildingPlayer)

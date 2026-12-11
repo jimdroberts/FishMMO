@@ -237,6 +237,14 @@ namespace FishMMO.Shared
 				Array.Resize(ref parallel, steps.Length);
 			}
 			long passStart = System.Diagnostics.Stopwatch.GetTimestamp();
+			if (MotorKernelBatch.Active)
+			{
+				MotorKernelBatch.Runner.EnsureCapacity(count);
+				if (MotorKernelBatch.Pass.Length < count)
+				{
+					Array.Resize(ref MotorKernelBatch.Pass, Math.Max(count, MotorKernelBatch.Pass.Length * 2));
+				}
+			}
 			int jobs = 0, started = 0, main = 0;
 			int every = StartEvery;
 			for (int i = 0; i < count; ++i)
@@ -323,6 +331,7 @@ namespace FishMMO.Shared
 			AfterTicks += System.Diagnostics.Stopwatch.GetTimestamp() - mark;
 			Array.Clear(mainThread, 0, main);
 			Array.Clear(parallel, 0, jobs);
+			Array.Clear(MotorKernelBatch.Pass, 0, Math.Min(jobs, MotorKernelBatch.Pass.Length));
 		}
 
 		/// <summary>The jobs of the pass under way, and the steps that wait for the main thread while they run.</summary>
@@ -337,8 +346,33 @@ namespace FishMMO.Shared
 			{
 				Array.Resize(ref handles, handles.Length * 2);
 			}
-			handles[handleCount++] = new StepJob { First = started }.Schedule(end - started, Math.Max(1, JobBatchSize));
+			handles[handleCount++] = TryScheduleKernel(started, end, out JobHandle kernel)
+				? kernel
+				: new StepJob { First = started }.Schedule(end - started, Math.Max(1, JobBatchSize));
 			started = end;
+		}
+
+		/// <summary>
+		/// With the compiled motor step on (<see cref="MotorKernelBatch"/>), hands the motors from <paramref name="started"/> up to
+		/// <paramref name="end"/> to it; false (nothing scheduled) when it is off or any of them cannot be taken apart.
+		/// </summary>
+		private static bool TryScheduleKernel(int started, int end, out JobHandle handle)
+		{
+			handle = default;
+			if (!MotorKernelBatch.Active || MotorKernelBatch.Pass.Length < end)
+			{
+				return false;
+			}
+			for (int i = started; i < end; ++i)
+			{
+				if (!(parallel[i] is IKernelMotorStep kernelStep))
+				{
+					return false;
+				}
+				MotorKernelBatch.Pass[i] = kernelStep;
+			}
+			handle = MotorKernelBatch.Runner.Schedule(started, end - started, Math.Max(1, JobBatchSize));
+			return true;
 		}
 
 		/// <summary>Steps one motor of the parallel pass, marked as off the main thread (even when the main thread runs it while it waits).</summary>

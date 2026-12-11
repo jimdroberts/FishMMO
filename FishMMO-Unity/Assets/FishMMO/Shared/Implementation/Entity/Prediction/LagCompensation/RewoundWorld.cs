@@ -36,6 +36,18 @@ namespace FishMMO.Shared
 
 		private long queries, placements, declined;
 
+		/// <summary>
+		/// The step an ability object's query sweeps, while <see cref="TryPlaceForSweep"/> places for it: the line its shape's centre
+		/// travels and how far the shape reaches from that line. <see cref="sweepMode"/> is All at every other time.
+		/// </summary>
+		private SweepStandInMode sweepMode;
+		private Vector3 sweepStart, sweepEnd;
+		private float sweepReach;
+
+		/// <summary>With <see cref="SweepStandInMode.Check"/>: the stand-ins of the query placed last that the swept shape could not meet.</summary>
+		private readonly List<int> farStandIns = new List<int>(8);
+		private long farChecked, farMet;
+
 		private RaycastHit[] rayBuffer = new RaycastHit[32];
 		private Collider[] overlapBuffer = new Collider[32];
 		private Collider[] liveBuffer = new Collider[256];
@@ -54,6 +66,12 @@ namespace FishMMO.Shared
 		public long Placements => placements;
 		/// <inheritdoc cref="RewoundBodies.Queries"/>
 		public long Declined => declined;
+
+		/// <inheritdoc cref="RewoundBodies.SweepStandInsChecked"/>
+		public long FarChecked => farChecked;
+
+		/// <inheritdoc cref="RewoundBodies.SweepStandInsWrong"/>
+		public long FarMet => farMet;
 
 		/// <inheritdoc cref="RewoundBodies.Physics"/>
 		public PhysicsScene Physics => room != null ? room.Physics : default;
@@ -76,6 +94,7 @@ namespace FishMMO.Shared
 			room = null;
 			placed.Clear();
 			posed.Clear();
+			farStandIns.Clear();
 			queryGrid = null;
 			queryExclude = null;
 			casterBody = null;
@@ -107,6 +126,7 @@ namespace FishMMO.Shared
 			Vector3 rayDirection = default, float rayLength = 0f)
 		{
 			placed.Clear();
+			farStandIns.Clear();
 			queryGrid = null;
 			casterBody = null;
 			if (viewOpen)
@@ -179,8 +199,17 @@ namespace FishMMO.Shared
 				long moveStart = CombatPartClock.Start();
 				// A ray meets only the stand-ins on its line: the rest are rewound away from the live scene all the same
 				// (IsRewoundAway asks Rewinds, not this list), and a stand-in left unplaced is one BodyOf never answers for.
-				bool placedHere = !alongRay || PlaceIfOnRay(placed.Count, capsule, snapshot.Position, snapshot.Rotation, center, rayDirection, rayLength);
-				if (!alongRay)
+				// A swept step likewise, when it is asked to (TryPlaceForSweep).
+				bool placedHere = true;
+				if (alongRay)
+				{
+					placedHere = PlaceIfOnRay(placed.Count, capsule, snapshot.Position, snapshot.Rotation, center, rayDirection, rayLength);
+				}
+				else if (sweepMode != SweepStandInMode.All)
+				{
+					placedHere = PlaceForSweep(placed.Count, capsule, snapshot.Position, snapshot.Rotation);
+				}
+				else
 				{
 					Place(placed.Count, capsule, snapshot.Position, snapshot.Rotation);
 				}
@@ -197,17 +226,51 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Whether nobody's past comes near a small query, worked out from the recorded poses alone: nobody is placed and no
-		/// physics is asked. Never true when a stand-in <see cref="TryPlace"/> would place for anyone but the caster and those in
-		/// <paramref name="spent"/> could touch the query. False also whenever <see cref="TryPlace"/> might decline: its rewind
-		/// moves colliders, which the rest of the tick sees. After a true answer <see cref="IsRewoundAway"/> speaks for this query.
+		/// <see cref="TryPlace"/> for an ability object's swept step: the shape's centre travels from <paramref name="sweepFrom"/> to
+		/// <paramref name="sweepTo"/> and reaches <paramref name="shapeReach"/> from that line however it is turned. With
+		/// <see cref="SweepStandInMode.MeetOnly"/> a stand-in the shape cannot meet where it is put is not placed
+		/// (<see cref="SweepMayMeet"/>); everyone else is placed as by <see cref="TryPlace"/>, and who is rewound away is unchanged.
 		/// </summary>
+		/// <remarks>
+		/// <b>The same hits.</b> A stand-in the shape cannot meet is hit by neither of the step's queries of the stand-ins, so leaving
+		/// it out changes no answer; it is left where an earlier query put it, where <see cref="BodyOf"/> answers for nobody, as
+		/// a ray's are. The characters a query hits are told apart by their own identities when ordered, never by the order
+		/// the engine listed them in, so the stand-ins left where they were cannot reorder anything either.
+		/// </remarks>
+		public bool TryPlaceForSweep(Scene liveScene, RewindTarget target, ICharacter exclude, Vector3 center, float radius, float rewindRadius,
+			Vector3 sweepFrom, Vector3 sweepTo, float shapeReach, SweepStandInMode mode)
+		{
+			sweepMode = mode;
+			sweepStart = sweepFrom;
+			sweepEnd = sweepTo;
+			sweepReach = shapeReach;
+			try
+			{
+				return TryPlace(liveScene, target, exclude, center, radius, rewindRadius);
+			}
+			finally
+			{
+				sweepMode = SweepStandInMode.All;
+			}
+		}
+
+		/// <summary>
+		/// Whether nobody's past comes near a small query, worked out from the recorded poses alone: nobody is placed and no
+		/// physics is asked. Never true when a stand-in <see cref="TryPlace"/> would place for anyone but the caster could touch
+		/// the query. False also whenever <see cref="TryPlace"/> might decline: its rewind moves colliders, which the rest of the
+		/// tick sees. After a true answer <see cref="IsRewoundAway"/> speaks for this query.
+		/// </summary>
+		/// <remarks>
+		/// <b>A body already hit is no exception.</b> A hit on its stand-in counts for nothing, but the query that meets it still
+		/// poses the character in the past and puts it back (<see cref="Pose"/>): two writes to its transform, which the next
+		/// physics sync takes up again and which are exact only for a body with no parent. A step that passed over it would leave
+		/// them out.
+		/// </remarks>
 		/// <param name="from">One end of the line the query's shape travels.</param>
 		/// <param name="to">The other end.</param>
 		/// <param name="reach">How far the shape reaches from that line, with room for rounding.</param>
-		/// <param name="spent">Characters a touch of which counts for nothing; may be null.</param>
 		public bool PastIsClear(Scene liveScene, RewindTarget target, ICharacter exclude, Vector3 center, float radius, float rewindRadius,
-			Vector3 from, Vector3 to, float reach, HashSet<GameObject> spent)
+			Vector3 from, Vector3 to, float reach)
 		{
 			if (viewOpen || !RewoundBodies.Enabled || LagCompensationRegistry.ScopeOpen || !Prepare())
 			{
@@ -247,10 +310,7 @@ namespace FishMMO.Shared
 						continue;
 					}
 				}
-				if (spent == null || !spent.Contains(history.gameObject))
-				{
-					return false;
-				}
+				return false;
 			}
 			return true;
 		}
@@ -326,6 +386,15 @@ namespace FishMMO.Shared
 			float reach = radius + history.BodyReach() + Margin;
 			if ((position - nearest).sqrMagnitude <= reach * reach)
 			{
+				// A swept step's own test as well, when it is asked to (TryPlaceForSweep): the caster is a body like any other there.
+				if (sweepMode != SweepStandInMode.All && rayLength <= 0f)
+				{
+					if (PlaceForSweep(placed.Count, capsule, position, rotation))
+					{
+						placed.Add(history);
+					}
+					return;
+				}
 				Place(placed.Count, capsule, position, rotation);
 				placed.Add(history);
 			}
@@ -639,11 +708,27 @@ namespace FishMMO.Shared
 				if (ReferenceEquals(standIns[i].Capsule, standIn))
 				{
 					history = placed[i];
+					if (farStandIns.Count > 0 && farStandIns.Contains(i))
+					{
+						NoteFarMet(history);
+					}
 					return history.SoleCapsule;
 				}
 			}
 			history = null;
 			return null;
+		}
+
+		/// <summary>Checking: a query met a stand-in its swept shape could not meet by <see cref="SweepMayMeet"/>. The hit stands.</summary>
+		private void NoteFarMet(CharacterPositionHistory history)
+		{
+			if (++farMet > 10)
+			{
+				// Counted from here on: ten say what is wrong, and a wrong test would fill the log.
+				return;
+			}
+			FishMMO.Logging.Log.Error("RewoundBodies",
+				$"A swept step met the stand-in of '{(history != null ? history.name : "?")}', which the test of who it can meet left out: {sweepStart:F4} to {sweepEnd:F4}, reach {sweepReach:F4}.");
 		}
 
 		/// <inheritdoc cref="RewoundBodies.Pose"/>
@@ -704,6 +789,47 @@ namespace FishMMO.Shared
 			}
 			PlaceShape(index, source, position, rotation, center, radius, height);
 			return true;
+		}
+
+		/// <summary>
+		/// <see cref="Place"/> for a swept step's query (<see cref="TryPlaceForSweep"/>): with <see cref="SweepStandInMode.MeetOnly"/>,
+		/// false and nothing moved when the step's shape cannot meet the stand-in (<see cref="SweepMayMeet"/>); with
+		/// <see cref="SweepStandInMode.Check"/> it is placed all the same and noted, for <see cref="BodyOf"/> to count a meeting.
+		/// Its size is read as <see cref="Place"/> reads it.
+		/// </summary>
+		private bool PlaceForSweep(int index, CapsuleCollider source, Vector3 position, Quaternion rotation)
+		{
+			Vector3 scale = RewoundBodies.ScaleOf(source.transform);
+			RewoundBodies.CapsuleInWorld(source, scale, out Vector3 center, out float radius, out float height);
+			if (!SweepMayMeet(position, rotation, center, radius, height, source.direction, sweepStart, sweepEnd, sweepReach))
+			{
+				if (sweepMode == SweepStandInMode.MeetOnly)
+				{
+					return false;
+				}
+				farStandIns.Add(index);
+				farChecked++;
+			}
+			PlaceShape(index, source, position, rotation, center, radius, height);
+			return true;
+		}
+
+		/// <summary>
+		/// False only when a capsule stand-in placed at <paramref name="position"/>, <paramref name="rotation"/> with the given
+		/// shape (center, radius and height as <see cref="RewoundBodies.CapsuleInWorld"/> gives them) lies further from the line
+		/// <paramref name="from"/> to <paramref name="to"/> than its radius, <paramref name="shapeReach"/> and <see cref="RaySlack"/>:
+		/// a shape that reaches no further than that from any point of the line cannot meet it. True for any number that is not one.
+		/// </summary>
+		internal static bool SweepMayMeet(Vector3 position, Quaternion rotation, Vector3 center, float radius, float height, int direction,
+			Vector3 from, Vector3 to, float shapeReach)
+		{
+			Vector3 middle = position + rotation * center;
+			Vector3 axis = direction == 0 ? Vector3.right : direction == 1 ? Vector3.up : Vector3.forward;
+			Vector3 half = rotation * axis * Mathf.Max(0f, height * 0.5f - radius);
+			float reach = Mathf.Abs(radius) + Mathf.Abs(shapeReach) + RaySlack;
+			float apart = SegmentDistanceSquared(from, to, middle - half, middle + half);
+			// The other way round, so that a distance or reach that is not a number counts as near.
+			return !(apart > reach * reach);
 		}
 
 		/// <summary>Slack on the test of <see cref="RayMayMeet"/>, metres: far above the rounding of either test along any ray.</summary>

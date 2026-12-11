@@ -80,6 +80,7 @@ VS Build Tools installs the **`.NET desktop development`** and **`Desktop develo
 | 5 | Register FishMMO Web Servers as systemd Services (Linux: IPFetch, Patcher, WebGL, Control Panel) |
 | 6 | Install / Renew Local Development Certificates (Linux) |
 | 7 | Point DNS Records at This Host (Porkbun): `A` records for `api`, `play`, `game`, `panel` via `porkbun-dns-hook.py records`, with a dry run and confirmation first |
+| 8 | Kernel Memory Tuning: `vm.swappiness` for game servers (Linux only; see [Kernel memory tuning](#kernel-memory-tuning-swappiness)) |
 
 The menu entry always opens the two default TCP ports. Port ranges and UDP rules — the
 game servers' `7770-7999/udp` in particular — are expressed in `install-config.json`'s
@@ -90,6 +91,43 @@ On **Windows** NGINX runs as a Windows service managed by NSSM `2.24` and TLS is
 On **Linux** NGINX is managed by systemd and TLS is automated via certbot.
 
 The web server service registration (menu 3-5) registers systemd units on Linux, with environment variables set to `Production` (configurable via `FISHMMO_SERVICE_ENVIRONMENT`). On Windows it only logs a reminder: an NSSM registration path exists in `SystemdServiceInstaller.InstallWindowsServicesAsync` but nothing calls it yet.
+
+#### Kernel memory tuning (swappiness)
+
+Menu 3-8 and the `swappiness` component (`SwappinessInstaller`) set `vm.swappiness` on a
+game-server host. A high value lets the kernel swap out memory a busy game server is still
+using; reading it back stalls the server for up to seconds at a time, which players see as
+frozen frames. A low value keeps that memory in RAM. The cost: under real memory pressure the
+kernel drops file cache first, so disk reads may rise. The default is `10`; any value from `0`
+to `200` can be entered. On Windows and macOS the component reports "not applicable" and succeeds.
+
+It first lists every place that sets the value: the live `/proc/sys/vm/swappiness`; sysctl files
+in `/etc/sysctl.d`, `/run/sysctl.d`, `/usr/local/lib/sysctl.d`, `/usr/lib/sysctl.d`,
+`/lib/sysctl.d` and `/etc/sysctl.conf` (in the order they are applied, masked files marked);
+udev rules with `SYSCTL{vm.swappiness}` in `/etc/udev/rules.d`, `/run/udev/rules.d`,
+`/usr/local/lib/udev/rules.d`, `/usr/lib/udev/rules.d`, `/lib/udev/rules.d`; the active `tuned`
+profile; and zram swap in `/proc/swaps`. After confirmation it writes:
+
+| File | When |
+|---|---|
+| `/etc/sysctl.d/99-fishmmo.conf` | Always. Renamed (`99-zz-fishmmo.conf`, `zz-fishmmo.conf`, ...) when another sysctl.d file that sets swappiness would sort after it, so it is applied last. |
+| `/etc/udev/rules.d/<same name>` | For each udev rule that sets a different value: the original text with only the value changed. A rule already in `/etc/udev/rules.d` is edited in place instead, its original kept as `<name>.pre-fishmmo.bak`. |
+| `/etc/sysctl.conf` | Only when it sets a different value (`sysctl --system` applies it after every sysctl.d file, so no name can sort after it): edited in place, original kept as `sysctl.conf.pre-fishmmo.bak`. |
+
+Then it runs `sudo sysctl --system` (falling back to `sysctl -w vm.swappiness=N` if that reports
+an error), `sudo udevadm control --reload` when rules changed, and reads the live value back. If
+the value did not take, the result is a failure that names the source most likely to have won.
+Every file written carries a `# fishmmo-managed` comment; Uninstall → 3 removes them and
+restores any backup.
+
+| Distribution | What sets swappiness | What the component does |
+|---|---|---|
+| CachyOS | `/usr/lib/sysctl.d/70-cachyos-settings.conf` sets `100`; `/usr/lib/udev/rules.d/30-zram.rules` sets `150` when zram starts, after boot-time sysctl | `99-fishmmo.conf` plus an `/etc/udev/rules.d/30-zram.rules` override that keeps the rule's other action (disabling zswap) |
+| Arch | Usually nothing (kernel default `60`) | `99-fishmmo.conf` only |
+| Debian / Ubuntu | Kernel default `60`; `/etc/sysctl.conf` when set by hand, which `sysctl --system` applies last and `/etc/sysctl.d/99-sysctl.conf` links to | The drop-in becomes `99-zz-fishmmo.conf` (sorts after `99-sysctl.conf`); `/etc/sysctl.conf` is edited in place when it sets another value |
+| Fedora / RHEL | Kernel default `60`, or a `tuned` profile (`virtual-guest` sets `30`) | `99-fishmmo.conf`. tuned is never changed: with its default `reapply_sysctl = 1` it re-applies the sysctl files after its profile, so the drop-in wins. When that is off and the profile sets another value, the component prints how to add an `/etc/tuned/fishmmo` profile that includes the active one and sets the value. |
+
+Swap already used stays where it is until it is touched; the change stops new swap-outs.
 
 ### 4 — Unity & Build
 
@@ -160,6 +198,16 @@ All secrets files set the same environment variable format. .NET IConfiguration 
 
 > **Note:** These env-var secrets files contain **database credentials and web server configuration only**. Application secrets (gate secret, connection token HMAC key, signing key KEK) are **never stored in env files** — they are generated by the SecurityKeyInstaller and stored directly in the PostgreSQL database. Client-side `.generated.cs` files (`ClientApiSecret.generated.cs`, `CertificatePins.generated.cs`, `HostConfig.generated.cs`) are written from within the Unity Editor, in **FishMMO > FishMMO Dashboard > Game Settings** (*Write Host Config*, *Fetch Pins* → *Write Pins to File*, *Write Secret to File*). See [`FishMMO-Unity/GeneratedFileTemplates/README.md`](../FishMMO-Unity/GeneratedFileTemplates/README.md).
 
+### 6 — Uninstall
+
+Every entry takes a typed confirmation.
+
+| Option | Description |
+|---|---|
+| 1 | Uninstall PostgreSQL completely (cluster data included), with an optional dump first |
+| 2 | Delete the secrets & environment file, and the exported shell snippets that keep setting it |
+| 3 | Remove kernel memory tuning: deletes the FishMMO swappiness drop-in and udev overrides, restores any file edited in place, and re-applies the remaining sysctl files |
+
 ---
 
 ## CLI / Non-Interactive Mode
@@ -226,6 +274,7 @@ report a blocking error in a CLI mode other than `--validate`.
 | `appsettings` | Configure appsettings.json + secrets |
 | `create-migration` | Create a new EF Core database migration |
 | `firewall` | Configure host firewall rules |
+| `swappiness` | Kernel memory tuning: `vm.swappiness` for game servers (Linux; other OSes report not applicable). Value from the manifest's `swappiness`, else `FISHMMO_SWAPPINESS`, else `10`. Not part of `all`: select it by name |
 | `systemd-services` | Register FishMMO web servers as systemd services (Linux) |
 | `all` | Run every component in dependency order |
 
@@ -288,7 +337,8 @@ The installer runs pre-flight checks at startup in all modes. In non-interactive
 | File | Responsibility |
 |---|---|
 | `Components/FirewallInstaller.cs` | Host firewall rule creation from `FirewallPortSpec` values (ufw preferred then firewalld on Linux, netsh on Windows). Exposes `DefaultPorts` (`443/tcp`, `7770-7999/udp`; never `80/tcp`) — the list used by the menu and by any manifest that names no ports |
-| `Components/HealthChecker.cs` | Post-install validation — .NET SDK, ASP.NET Runtime, PostgreSQL, NGINX, PgBouncer, systemd services, database connectivity, disk space |
+| `Components/HealthChecker.cs` | Post-install validation — .NET SDK, ASP.NET Runtime, PostgreSQL, NGINX, PgBouncer, systemd services, kernel swappiness (Linux), database connectivity, disk space |
+| `Components/SwappinessInstaller.cs` | Kernel memory tuning (Linux): finds every source of `vm.swappiness`, writes the FishMMO sysctl drop-in and udev overrides through sudo, applies and verifies the value, reports it to the health check, and removes it for Uninstall → 3 |
 | `Components/SystemdServiceInstaller.cs` | Cross-platform service installation — systemd unit files on Linux, NSSM Windows services on Windows. Covers web servers (IPFetch, Patcher, WebGL) and the AppHealthMonitor daemon |
 
 ### Infrastructure (shared services)
@@ -302,13 +352,14 @@ The installer runs pre-flight checks at startup in all modes. In non-interactive
 | `Infrastructure/LinuxPackageManagerHelper.cs` | Package manager detection and command generation (pacman, apt-get, dnf, yum) |
 | `Infrastructure/PlatformAbstractions.cs` | `IPlatform` interface + Windows/Linux implementations with `PlatformFactory` singleton |
 | `Infrastructure/PreFlightChecker.cs` | System readiness checks (internet, disk, RAM, admin access, port conflicts) |
+| `Infrastructure/SwappinessPlanner.cs` | Pure text logic behind `SwappinessInstaller`: sysctl and udev parsing, file precedence and ordering, the drop-in name, value rewriting. Tested by `tests/SwappinessTests` (`dotnet run --project tests/SwappinessTests` from this folder; also run by `tests/test_swappiness_planner.py`) |
 
 ### Models (data transfer objects)
 
 | File | Responsibility |
 |---|---|
 | `Models/CliCommand.cs` | Parsed CLI command record (Help, Version, NonInteractive, DryRun, Validate, GenerateChecksums, Quickstart, AcceptDefaults, ListComponents, LogFilePath, ComponentName, ConfigFilePath) |
-| `Models/InstallManifest.cs` | Deserialized `install-config.json` model for non-interactive installations |
+| `Models/InstallManifest.cs` | Deserialized `install-config.json` model for non-interactive installations (includes the optional `swappiness` value) |
 | `Models/InstallResult.cs` | Single component installation result (Success, ComponentName, ErrorMessage, Duration) |
 
 ---
@@ -344,6 +395,7 @@ When running in non-interactive mode (`--non-interactive` or `--component`), som
 | `FISHMMO_UNITY_EXE` | `build-unity` | Path to Unity Editor executable (skips auto-detection) |
 | `FISHMMO_KCC_PACKAGE` | `kcc` | Path to the downloaded `Kinematic Character Controller.unitypackage` (or an imported KCC folder); skips the search of Unity's Asset Store download folder |
 | `FISHMMO_SERVICE_ENVIRONMENT` | service installers | Override the environment name set in systemd/NSSM service units (default: `Production`) |
+| `FISHMMO_SWAPPINESS` | `swappiness` | `vm.swappiness` (`0`-`200`) when the install config gives no `swappiness`, e.g. for `--component swappiness` (default: `10`) |
 | `FISHMMO_CLIENT_GATE_SECRET` | `--configure-server-secrets` | Pre-populate the gate secret for DB storage (if unset, SecurityKeyInstaller generates one automatically). Not read directly by web servers — they load it from the DB at startup. |
 | `FISHMMO_SIGNING_KEY_KEK_BASE64` | `--configure-server-secrets` | Pre-populate the signing key KEK for DB storage (if unset, SecurityKeyInstaller generates one automatically). |
 
@@ -529,6 +581,7 @@ For non-interactive mode, create an `install-config.json`:
 | `firewallPorts` | `(int \| string)[]` | Ports to open. A bare number is a single TCP port; a string may carry a range and protocol: `"443/tcp"`, `"7770-7999/udp"` (ranges inclusive, protocol defaults to `tcp`). Defaults to `[443, "7770-7999/udp"]` if empty. Add `80` only for the Let's Encrypt HTTP challenge. |
 | `registerSystemdServices` | `bool` | Register `webServers` as systemd services after the components finish (Linux only). Redundant when `systemd-services` (or `all`) is in `components`, which already uses `webServers`; the post-install pass is then skipped. |
 | `webServers` | `string[]` | Web server names to register (`ipfetch`, `patcher`, `webgl` or `fishmmo-ipfetch` etc). When empty or omitted, all three are registered. |
+| `swappiness` | `int` | `vm.swappiness` for the `swappiness` component, `0`-`200`. When omitted, `FISHMMO_SWAPPINESS`, else `10`. |
 | `validateAfterInstall` | `bool` | Run health checks after installation completes |
 | `dryRun` | `bool` | Simulate without making changes |
 
@@ -624,7 +677,7 @@ Services are configured with `ASPNETCORE_ENVIRONMENT`, `DOTNET_ENVIRONMENT`, and
 FishMMO-Installer --validate
 ```
 
-This checks: .NET SDK, ASP.NET Core Runtime, PostgreSQL, NGINX, PgBouncer, systemd services, database connectivity, and available disk space.
+This checks: .NET SDK, ASP.NET Core Runtime, PostgreSQL, NGINX, PgBouncer, systemd services, kernel swappiness (Linux: the live value, and whether the FishMMO files are present and in effect; not installed is a pass), database connectivity, and available disk space.
 
 ---
 

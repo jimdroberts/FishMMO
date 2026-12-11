@@ -49,6 +49,17 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>Main thread only, as every physics query here is. One query at a time in a copy: placing starts the next one.</para>
 	/// </remarks>
+	/// <summary>Which stand-ins an ability object's swept query places (<see cref="RewoundBodies.SweepStandIns"/>).</summary>
+	public enum SweepStandInMode
+	{
+		/// <summary>Everybody whose recorded past comes near the step, as always.</summary>
+		All = 0,
+		/// <summary>Only those whose stand-in the swept shape can meet, at the pose it is placed at.</summary>
+		MeetOnly = 1,
+		/// <summary>Everybody, as <see cref="All"/>; a stand-in <see cref="MeetOnly"/> would have left out that is hit anyway is counted and logged.</summary>
+		Check = 2,
+	}
+
 	public static class RewoundBodies
 	{
 		private const string SceneName = "RewoundBodies";
@@ -59,7 +70,7 @@ namespace FishMMO.Shared
 
 		/// <summary>Every copy's side that is alive, and what those gone had counted. Locked: a copy's side may be made by the thread working it.</summary>
 		private static readonly List<RewoundWorld> worlds = new List<RewoundWorld>();
-		private static long goneQueries, gonePlacements, goneDeclined;
+		private static long goneQueries, gonePlacements, goneDeclined, goneFarChecked, goneFarMet;
 
 		/// <summary>Rooms whose copy unloaded, for the next copy.</summary>
 		private static readonly Stack<StandInRoom> spareRooms = new Stack<StandInRoom>();
@@ -70,6 +81,19 @@ namespace FishMMO.Shared
 
 		/// <summary>False rewinds every query as before (tests compare the two).</summary>
 		public static bool Enabled = true;
+
+		/// <summary>
+		/// Which stand-ins an ability object's step places (<see cref="RewoundWorld.TryPlaceForSweep"/>). All, as always: everybody
+		/// whose recorded past comes near the step. MeetOnly leaves out those the swept shape cannot meet where they are put, as a
+		/// target ray already does: the same hits, fewer bodies moved, and no query of the stand-ins at all when none is left.
+		/// </summary>
+		public static SweepStandInMode SweepStandIns = SweepStandInMode.All;
+
+		/// <summary>With <see cref="SweepStandInMode.Check"/>: stand-ins placed that <see cref="SweepStandInMode.MeetOnly"/> would have left out.</summary>
+		public static long SweepStandInsChecked => Total(goneFarChecked, world => world.FarChecked);
+
+		/// <summary>With <see cref="SweepStandInMode.Check"/>: of <see cref="SweepStandInsChecked"/>, those a query met all the same. Must stay zero.</summary>
+		public static long SweepStandInsWrong => Total(goneFarMet, world => world.FarMet);
 
 		/// <summary>Queries answered by stand-ins, stand-ins placed for them, and queries that had to rewind instead.</summary>
 		public static long Queries => Total(goneQueries, world => world.Queries);
@@ -378,6 +402,8 @@ namespace FishMMO.Shared
 				goneQueries += world.Queries;
 				gonePlacements += world.Placements;
 				goneDeclined += world.Declined;
+				goneFarChecked += world.FarChecked;
+				goneFarMet += world.FarMet;
 			}
 			if (room != null && !room.Given && room.IsLoaded)
 			{

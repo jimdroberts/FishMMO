@@ -1962,7 +1962,7 @@ namespace FishMMO.Shared
 		/// <inheritdoc/>
 		public void MarkBuffStateDirty()
 		{
-			snapshotDirty = true;
+			MarkSnapshotDirty();
 			WakeStage();
 		}
 
@@ -2548,7 +2548,7 @@ namespace FishMMO.Shared
 					buff.NextTickTick = AddSignedTickOffset(buff.NextTickTick, tickOffset);
 				}
 			}
-			snapshotDirty = true;
+			MarkSnapshotDirty();
 		}
 
 		/// <summary>
@@ -2663,7 +2663,7 @@ namespace FishMMO.Shared
 			WakeStage();
 			RemoveAll(ignoreInvokeRemove: true, includePermanent: true, preserveFX: true);
 			cachedSnapshot = null;
-			snapshotDirty = true;
+			MarkSnapshotDirty();
 			MarkObservedBuffsDirty();
 
 			uint payloadReferenceTick = reader.ReadUInt32();
@@ -3048,7 +3048,7 @@ namespace FishMMO.Shared
 				if (buff.TryTick(Character, currentTick, tickDelta, isReplayingTick, IsAuthoritativePeer))
 				{
 					// NextTickTick, TickCount, and CumulativeTickMultiplier changed.
-					snapshotDirty = true;
+					MarkSnapshotDirty();
 				}
 
 				if (buff.HasExpired(currentTick))
@@ -3056,7 +3056,7 @@ namespace FishMMO.Shared
 					if (buff.Stacks > 0)
 					{
 						// Structural change: topmost stack removed, duration reset to full.
-						snapshotDirty = true;
+						MarkSnapshotDirty();
 						MarkObservedBuffsDirty();
 						buff.RemoveStack(Character);
 						buff.ResetDuration(currentTick, tickDelta);
@@ -3318,7 +3318,7 @@ namespace FishMMO.Shared
 
 			if (structuralChange || timingChange)
 			{
-				snapshotDirty = true;
+				MarkSnapshotDirty();
 			}
 			if (structuralChange)
 			{
@@ -3444,7 +3444,7 @@ namespace FishMMO.Shared
 				}
 				buff.ApplicationOrder = ++applicationSequence;
 
-				snapshotDirty = true;
+				MarkSnapshotDirty();
 				MarkObservedBuffsDirty();
 
 				/* Tracked everywhere, APPLIED only where this peer simulates. An observer holds the
@@ -3500,7 +3500,7 @@ namespace FishMMO.Shared
 			if (buffs.TryGetValue(buffID, out Buff buffInstance))
 			{
 				WakeStage();
-				snapshotDirty = true;
+				MarkSnapshotDirty();
 				MarkObservedBuffsDirty();
 				BaseBuffTemplate template = buffInstance.Template;
 
@@ -3605,7 +3605,7 @@ namespace FishMMO.Shared
 		public void RemoveAll(bool ignoreInvokeRemove = false, bool includePermanent = false, bool preserveFX = false)
 		{
 			WakeStage();
-			snapshotDirty = true;
+			MarkSnapshotDirty();
 			MarkObservedBuffsDirty();
 			preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
 			// Use a dedicated buffer so that a RemoveAll() triggered from within a Tick() OnTick
@@ -3899,7 +3899,7 @@ namespace FishMMO.Shared
 
 			if (changed)
 			{
-				snapshotDirty = true;
+				MarkSnapshotDirty();
 				MarkObservedBuffsDirty();
 			}
 

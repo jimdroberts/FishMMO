@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (Shaders/Terrain/TerrainLitPasses.hlsl).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 
 // A copy of URP's TerrainLitPasses.hlsl, with the FishMMO edits marked below. URP offers no hook for this, so
 // the file is copied. On a URP upgrade, diff it against

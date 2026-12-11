@@ -12,6 +12,7 @@ namespace GameKit.Dependencies.Utilities
         /// Lookup of interactable layers for each layer.
         /// </summary>
         private static Dictionary<int, int> _interactablesLayers;
+        // FISHMMO EDIT: 2D interactable layers, from the 2D collision matrix.
         /// <summary>
         /// Lookup of interactable layers for each layer using the 2D collision matrix.
         /// </summary>
@@ -41,6 +42,7 @@ namespace GameKit.Dependencies.Utilities
             }
         }
 
+        // FISHMMO EDIT: 2D interactable layers.
         /// <summary>
         /// Tries to initializes InteractableLayers2D.
         /// </summary>
@@ -74,6 +76,7 @@ namespace GameKit.Dependencies.Utilities
             return _interactablesLayers[layer];
         }
 
+        // FISHMMO EDIT: 2D interactable layers.
         /// <summary>
         /// Returns interactable layers value for layer using the 2D collision matrix.
         /// </summary>

@@ -100,6 +100,7 @@ namespace FishMMO.Shared
 			{
 				list.Add(history);
 			}
+			CharacterContacts.Registered(history);
 		}
 
 		/// <summary>Removes a character's history from every scene bucket it may be in.</summary>
@@ -117,6 +118,20 @@ namespace FishMMO.Shared
 			foreach (KeyValuePair<SceneHandle, List<CharacterPositionHistory>> pair in byScene)
 			{
 				pair.Value.Remove(history);
+			}
+			CharacterContacts.Unregistered(history);
+		}
+
+		/// <summary>Calls <paramref name="action"/> for every registered character, scene by scene. Main thread; the action must not register or unregister.</summary>
+		internal static void ForEachRegistered(Action<CharacterPositionHistory> action)
+		{
+			foreach (KeyValuePair<SceneHandle, List<CharacterPositionHistory>> pair in byScene)
+			{
+				List<CharacterPositionHistory> list = pair.Value;
+				for (int i = 0; i < list.Count; i++)
+				{
+					action(list[i]);
+				}
 			}
 		}
 
@@ -203,8 +218,42 @@ namespace FishMMO.Shared
 			/// <summary>True while the three above cover every character added.</summary>
 			private bool reachesKnown;
 
-			/// <summary>True when a stand-in can speak for every character here (<see cref="RewoundBodies"/>); as of <see cref="EnsureReaches"/>.</summary>
-			public bool EveryBodyStandsIn { get; private set; }
+			/// <summary>
+			/// True when a stand-in can speak for every character here (<see cref="RewoundBodies"/>): every character
+			/// <see cref="EnsureReaches"/> found a recording for.
+			/// </summary>
+			/// <remarks>
+			/// Worked out when first asked in a pass, not by <see cref="EnsureReaches"/>: only a view or the sweep pretest asks, and the
+			/// answer reads every character's collider (an engine read each), which a pass with neither spent for nothing. A
+			/// character's collider is made a trigger by nothing that runs in a fight, so the answer is the same whenever it is read.
+			/// </remarks>
+			public bool EveryBodyStandsIn
+			{
+				get
+				{
+					EnsureReaches();
+					if (!standsInKnown)
+					{
+						everyBodyStandsIn = true;
+						for (int i = 0; i < Count; i++)
+						{
+							CharacterPositionHistory history = histories[i];
+							// Those EnsureReaches found no recording for are never reached, so never stood in for.
+							if (bodyReach[i] == float.NegativeInfinity || history == null)
+							{
+								continue;
+							}
+							everyBodyStandsIn &= RewoundBodies.StandsIn(history.SoleCapsule);
+						}
+						standsInKnown = true;
+					}
+					return everyBodyStandsIn;
+				}
+			}
+
+			private bool everyBodyStandsIn;
+			/// <summary>True while <see cref="everyBodyStandsIn"/> covers every character added; cleared with <see cref="reachesKnown"/>.</summary>
+			private bool standsInKnown;
 
 			/// <summary>True while <see cref="heads"/> and <see cref="next"/> index every character added.</summary>
 			private bool indexed;
@@ -269,7 +318,7 @@ namespace FishMMO.Shared
 					reachMax = new Vector3[positions.Length];
 					bodyReach = new float[positions.Length];
 				}
-				EveryBodyStandsIn = true;
+				standsInKnown = false;
 				for (int i = 0; i < Count; i++)
 				{
 					CharacterPositionHistory history = histories[i];
@@ -280,7 +329,6 @@ namespace FishMMO.Shared
 						continue;
 					}
 					bodyReach[i] = history.BodyReach();
-					EveryBodyStandsIn &= RewoundBodies.StandsIn(history.SoleCapsule);
 				}
 				reachesKnown = true;
 			}
@@ -942,6 +990,7 @@ namespace FishMMO.Shared
 		internal static void Clear()
 		{
 			byScene.Clear();
+			CharacterContacts.Clear();
 			gridByScene.Clear();
 			GridGeneration++;
 			rewound.Clear();

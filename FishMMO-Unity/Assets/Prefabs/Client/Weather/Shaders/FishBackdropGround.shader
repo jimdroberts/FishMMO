@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (Shaders/Terrain/TerrainLit.shader).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // FishMMO/Backdrop Ground — the ground past a generated scene's edge (SceneBackdrop), drawn with the scene's
 // own terrain arrays so the textures run on across the edge, fading to the backdrop's colour bake with distance.
 //

@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (Shaders/Terrain/TerrainLitInput.hlsl).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // Inputs for FishMMO/Weather Terrain Array: the terrain engine's own inputs (heightmap instancing, holes,
 // per-pixel normals — the same declarations FishWeatherTerrainInput.hlsl carries, itself a copy of URP's
 // TerrainLitInput.hlsl), plus what the array renderer reads instead of four splat textures.

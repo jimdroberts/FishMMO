@@ -35,13 +35,9 @@
    "title": "Apache License 2.0",
    "file": "texts/Apache-2.0.txt"
   },
-  "FishNet": {
-   "title": "FishNet License",
-   "file": "texts/FishNet-License.txt"
-  },
-  "BSD-2-Clause-GameKit": {
-   "title": "GameKit (BSD 2-Clause), as published in FishNet's third-party notice",
-   "file": "texts/BSD-2-Clause-GameKit.txt"
+  "FishNet-NOTICE": {
+   "title": "FishNet NOTICE (Apache 2.0 section 4(d))",
+   "file": "texts/FishNet-NOTICE.txt"
   },
   "BSD-2-Clause-xxHash": {
    "title": "xxHash (BSD 2-Clause), from the dotnet/runtime third-party notices",
@@ -90,37 +86,50 @@
   "MinGW-w64-runtime": {
    "title": "MinGW-w64 runtime licensing (the notice mingw-w64 provides for statically linked binaries)",
    "file": "texts/MinGW-w64-runtime.txt"
+  },
+  "Unity-Companion-License": {
+   "title": "Unity Companion License v1.4",
+   "file": "texts/Unity-Companion-License.txt"
+  },
+  "TestHuman-Permission": {
+   "title": "TestHuman model: used with the creator's permission",
+   "file": "texts/TestHuman-Permission.txt"
+  },
+  "BSL-1.0": {
+   "title": "Boost Software License 1.0",
+   "file": "texts/BSL-1.0.txt"
   }
  },
  "components": [
   {
    "name": "FishNet: Networking Evolved",
-   "version": "4.7.3",
+   "version": "4.7.5",
    "url": "https://github.com/FirstGearGames/FishNet",
-   "license": "LicenseRef-FishNet",
+   "license": "Apache-2.0",
    "copyright": [
-    "Copyright (c) Benjamin Berwick (FirstGearGames)"
+    "Copyright 2021-2026 First Gear Games"
    ],
    "texts": [
-    "FishNet"
+    "Apache-2.0",
+    "FishNet-NOTICE"
    ],
    "products": [
     "client",
     "webgl",
     "server"
    ],
-   "notes": "Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO carries local fixes to FishNet; see FishNet's own third-party notice for its bundled components."
+   "notes": "Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO modifies FishNet: each changed file is marked FISHMMO EDIT where it was changed. See FishNet's NOTICE (reproduced below) and its own third-party notice for its bundled components."
   },
   {
    "name": "GameKit (bundled with FishNet)",
-   "version": "4.7.3",
+   "version": "4.7.5",
    "url": "https://github.com/FirstGearGames/FishNet",
-   "license": "BSD-2-Clause",
+   "license": "MIT",
    "copyright": [
-    "Copyright (c) Benjamin Berwick"
+    "Copyright (c) First Gear Games"
    ],
    "texts": [
-    "BSD-2-Clause-GameKit"
+    "MIT"
    ],
    "products": [
     "client",
@@ -130,7 +139,7 @@
   },
   {
    "name": "LiteNetLib (bundled with FishNet, Tugboat transport)",
-   "version": "as bundled with FishNet 4.7.3",
+   "version": "as bundled with FishNet 4.7.5",
    "url": "https://github.com/RevenantX/LiteNetLib",
    "license": "MIT",
    "copyright": [
@@ -148,7 +157,7 @@
   },
   {
    "name": "FishNet.CodeAnalysis (Roslyn analyzer)",
-   "version": "as bundled with FishNet 4.7.3",
+   "version": "as bundled with FishNet 4.7.5",
    "url": "https://github.com/Abdelfattah-Radwan/FishNet.CodeAnalysis",
    "license": "MIT",
    "copyright": [
@@ -287,6 +296,43 @@
     "server"
    ],
    "notes": "Listed in the package's THIRD PARTY NOTICES.md, which gives the zlib licence without a copyright line; reproduced as Unity gives it."
+  },
+  {
+   "name": "SLEEF (in Burst-compiled code)",
+   "version": "as built into the Burst compiler of Unity 6000.6",
+   "url": "https://github.com/shibatch/sleef",
+   "license": "BSL-1.0",
+   "copyright": [
+    "Copyright Naoki Shibata and contributors 2010 - 2025"
+   ],
+   "texts": [
+    "BSL-1.0"
+   ],
+   "products": [
+    "client",
+    "webgl",
+    "server"
+   ],
+   "notes": "Burst compiles SLEEF's vectorized math functions (sin, cos, tan, pow) into lib_burst_generated and the WebGL wasm. The Boost licence asks for no notice on machine code; listed for completeness."
+  },
+  {
+   "name": "libdecor (libdecor-0.so.0, libdecor-cairo.so)",
+   "version": "as shipped with Unity 6000.6's Linux player",
+   "url": "https://gitlab.freedesktop.org/libdecor/libdecor",
+   "license": "MIT",
+   "copyright": [
+    "Copyright (c) 2017-2018 Red Hat Inc.",
+    "Copyright (c) 2018 Jonas Ådahl",
+    "Copyright (c) 2019 Christian Rauch"
+   ],
+   "texts": [
+    "MIT"
+   ],
+   "products": [
+    "client",
+    "server"
+   ],
+   "notes": "Window decorations for Wayland; Unity's Linux player ships both libraries next to the executable, so every Linux build carries them."
   },
   {
    "name": "MsQuic (in libfishmmo_webtransport; msquic.dll on Windows)",
@@ -1115,7 +1161,7 @@
   },
   {
    "name": "FishNet CodeGen helpers",
-   "version": "as bundled with FishNet 4.7.3",
+   "version": "as bundled with FishNet 4.7.5",
    "url": "https://github.com/FirstGearGames/FishNet",
    "license": "MIT",
    "copyright": [
@@ -1193,6 +1239,57 @@
     "build"
    ],
    "notes": "devDependency of FishMMO-WebServers/Tools/SecurityHeaders.Tests, installed by npm and neither vendored nor shipped. Its NOTICE states that it contains code derived from Puppeteer (Apache-2.0)."
+  },
+  {
+   "name": "Universal Render Pipeline shader code (adapted in FishMMO shaders)",
+   "version": "17.6.0",
+   "url": "https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/manual/index.html",
+   "license": "LicenseRef-Unity-Companion-License",
+   "copyright": [
+    "com.unity.render-pipelines.universal copyright © 2020 Unity Technologies ApS"
+   ],
+   "texts": [
+    "Unity-Companion-License"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Several FishMMO shaders adapt URP's shader code; each such file says so in its header. Those parts are under the Unity Companion License, not FishMMO's MIT licence."
+  },
+  {
+   "name": "Hash without Sine (shader hash functions)",
+   "version": "as published",
+   "url": "https://www.shadertoy.com/view/4djSRW",
+   "license": "MIT",
+   "copyright": [
+    "Copyright (c) 2014 David Hoskins"
+   ],
+   "texts": [
+    "MIT"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Used in FishMMO's lava, water, heat shimmer, weathering and ground path shaders."
+  },
+  {
+   "name": "TestHuman character model",
+   "version": "n/a",
+   "url": "https://www.tripo3d.ai",
+   "license": "LicenseRef-TestHuman-Permission",
+   "copyright": [
+    "Made by Ungh (Discord) with Tripo"
+   ],
+   "texts": [
+    "TestHuman-Permission"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Generated with Tripo; used with the creator's permission."
   }
  ]
 }

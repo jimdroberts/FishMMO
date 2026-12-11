@@ -771,6 +771,23 @@ namespace FishNet.Managing.Predicting
         }
 
         /// <summary>
+        /// FISHMMO EDIT: true to send states only to the connections a state was written for this tick, in the order they were
+        /// first written for (<see cref="NoteStateWritten"/>); false (the default) walks every client, as FishNet does.
+        /// </summary>
+        /// <remarks>
+        /// Each connection is sent the same states with the same header either way; only the order the connections are taken in
+        /// differs, and each connection's packets are its own. With a send interval above 1 most ticks write no state at all,
+        /// and the walk asked every client for its replicate tick to send nothing.
+        /// </remarks>
+        public static bool SendWrittenStatesOnly;
+
+        /// <summary>FISHMMO EDIT: connections given their first state writer this tick, in that order (kept whatever the switch says).</summary>
+        private readonly List<NetworkConnection> _stateWrittenConnections = new();
+
+        /// <summary>FISHMMO EDIT: records a connection whose first state of the tick was just written (NetworkConnection.WriteState).</summary>
+        internal void NoteStateWritten(NetworkConnection connection) => _stateWrittenConnections.Add(connection);
+
+        /// <summary>
         /// Sends written states for clients.
         /// </summary>
         internal void SendStateUpdate()
@@ -785,80 +802,31 @@ namespace FishNet.Managing.Predicting
             int headersWritten = 0;
             #endif
 
-            foreach (NetworkConnection nc in _networkManager.ServerManager.Clients.Values)
+            // FISHMMO EDIT: only the connections written to, when asked (SendWrittenStatesOnly).
+            if (SendWrittenStatesOnly)
             {
-                uint lastReplicateTick;
-                // If client has performed a replicate recently.
-                if (!nc.ReplicateTick.IsUnset)
+                List<NetworkConnection> writtenTo = _stateWrittenConnections;
+                for (int i = 0; i < writtenTo.Count; i++)
                 {
-                    /* FISHMMO EDIT: on a tick the connection's queue was empty, the tick of the last input the server RAN, when
-                     * its input is only late; the estimate (that tick carried forward by the server ticks since) when the
-                     * client has stopped sending.
-                     *
-                     * The two are the same on every tick that runs one of the connection's inputs. On a tick that ran none the
-                     * estimate still answers one tick later than before, which is right for a client that stopped sending: it
-                     * only stops once its input is default, and the default data the server runs in its place IS the client's
-                     * next tick. It is wrong when the input is late. The state then says "this is where you were at your NEXT
-                     * tick" about a state that input has not reached; the owner rolls back to it and replays one input fewer,
-                     * and is pulled back a tick of its own movement for every such tick (the queue's start delay adds
-                     * StateInterpolation more of them), then snaps forward when the late inputs are run and stamped with their
-                     * own ticks.
-                     *
-                     * Which it is can be told from the last input run. A client whose input turns default sends that default
-                     * input before it goes quiet (RedundancyCount sends from the last input that was not default, so this
-                     * needs a count above 1). A queue that runs dry straight after input that was NOT default therefore ran dry
-                     * because input is late, and the true tick is used: the newest state the server has is still the one for
-                     * the last input it ran, the owner keeps its prediction, and is confirmed input by input as they arrive.
-                     * For a second at most (TickRate ticks): past that the client replays more than it is worth, and the
-                     * estimate takes over. */
-                    TimeManager timeManager = _networkManager.TimeManager;
-                    bool inputExpected = RedundancyCount > 1 && nc.LastInputReplicateLocalTick >= nc.ReplicateTick.LocalTick;
-                    lastReplicateTick = GetStateClientTick(nc.ReplicateTick.RemoteTick, nc.ReplicateTick.Value(), nc.ReplicateTick.LocalTickDifference(timeManager), inputExpected, timeManager.TickRate);
+                    NetworkConnection nc = writtenTo[i];
+                    // One reset since (it left, ResetState) gave its writers back with it, and is passed over below.
+                    #if DEVELOPMENT && !UNITY_SERVER
+                    headersWritten +=
+                    #endif
+                    SendConnectionStates(nc, stateInterpolation, tm);
                 }
-                /* If not then use what is estimated to be the clients
-                 * current tick along with desired interpolation.
-                 * This should be just about the same as if the client used replicate recently. */
-                else
-                {
-                    uint ncLocalTick = nc.LocalTick.Value();
-                    uint interpolationDifference = (uint)stateInterpolation * 2;
-                    if (ncLocalTick < interpolationDifference)
-                        ncLocalTick = 0;
-
-                    lastReplicateTick = ncLocalTick;
-                }
-                
-                foreach (PooledWriter writer in nc.PredictionStateWriters)
+            }
+            else
+            {
+                foreach (NetworkConnection nc in _networkManager.ServerManager.Clients.Values)
                 {
                     #if DEVELOPMENT && !UNITY_SERVER
-                    headersWritten++;
+                    headersWritten +=
                     #endif
-
-                    /* Packet is sent as follows...
-                     * PacketId.
-                     * LastReplicateTick of receiver.
-                     * Length of packet.
-                     * Data. */
-                    ArraySegment<byte> segment = writer.GetArraySegment();
-                    writer.Position = 0;
-                    writer.WritePacketIdUnpacked(PacketId.StateUpdate);
-                    writer.WriteTickUnpacked(lastReplicateTick);
-
-                    /* Send the full length of the writer excluding
-                     * the reserve count of the header. The header reserve
-                     * count will always be the same so that can be parsed
-                     * off immediately upon receiving. */
-                    int dataLength = segment.Count - STATE_HEADER_RESERVE_LENGTH;
-                    // Write length.
-                    writer.WriteInt32Unpacked(dataLength);
-                    // Channel is defaulted to unreliable.
-                    Channel channel = Channel.Unreliable;
-
-                    tm.SendToClient((byte)channel, segment, nc);
+                    SendConnectionStates(nc, stateInterpolation, tm);
                 }
-
-                nc.StorePredictionStateWriters();
             }
+            _stateWrittenConnections.Clear();
 
             #if DEVELOPMENT && !UNITY_SERVER
             if (_networkTrafficStatistics != null)
@@ -867,6 +835,88 @@ namespace FishNet.Managing.Predicting
                 _networkTrafficStatistics.AddOutboundPacketIdData(PacketId.StateUpdate, string.Empty, written, gameObject: null, asServer: true);
             }
             #endif
+        }
+
+        /// <summary>FISHMMO EDIT: one connection's part of <see cref="SendStateUpdate"/>, split out unchanged. Returns the states sent.</summary>
+        private int SendConnectionStates(NetworkConnection nc, byte stateInterpolation, TransportManager tm)
+        {
+            // FISHMMO EDIT: nothing written for it this tick, nothing to send; what follows only reads, so it is passed over.
+            List<PooledWriter> writers = nc.PredictionStateWriters;
+            if (writers.Count == 0)
+                return 0;
+
+            uint lastReplicateTick;
+            // If client has performed a replicate recently.
+            if (!nc.ReplicateTick.IsUnset)
+            {
+                /* FISHMMO EDIT: on a tick the connection's queue was empty, the tick of the last input the server RAN, when
+                 * its input is only late; the estimate (that tick carried forward by the server ticks since) when the
+                 * client has stopped sending.
+                 *
+                 * The two are the same on every tick that runs one of the connection's inputs. On a tick that ran none the
+                 * estimate still answers one tick later than before, which is right for a client that stopped sending: it
+                 * only stops once its input is default, and the default data the server runs in its place IS the client's
+                 * next tick. It is wrong when the input is late. The state then says "this is where you were at your NEXT
+                 * tick" about a state that input has not reached; the owner rolls back to it and replays one input fewer,
+                 * and is pulled back a tick of its own movement for every such tick (the queue's start delay adds
+                 * StateInterpolation more of them), then snaps forward when the late inputs are run and stamped with their
+                 * own ticks.
+                 *
+                 * Which it is can be told from the last input run. A client whose input turns default sends that default
+                 * input before it goes quiet (RedundancyCount sends from the last input that was not default, so this
+                 * needs a count above 1). A queue that runs dry straight after input that was NOT default therefore ran dry
+                 * because input is late, and the true tick is used: the newest state the server has is still the one for
+                 * the last input it ran, the owner keeps its prediction, and is confirmed input by input as they arrive.
+                 * For a second at most (TickRate ticks): past that the client replays more than it is worth, and the
+                 * estimate takes over. */
+                TimeManager timeManager = _networkManager.TimeManager;
+                bool inputExpected = RedundancyCount > 1 && nc.LastInputReplicateLocalTick >= nc.ReplicateTick.LocalTick;
+                lastReplicateTick = GetStateClientTick(nc.ReplicateTick.RemoteTick, nc.ReplicateTick.Value(), nc.ReplicateTick.LocalTickDifference(timeManager), inputExpected, timeManager.TickRate);
+            }
+            /* If not then use what is estimated to be the clients
+             * current tick along with desired interpolation.
+             * This should be just about the same as if the client used replicate recently. */
+            else
+            {
+                uint ncLocalTick = nc.LocalTick.Value();
+                uint interpolationDifference = (uint)stateInterpolation * 2;
+                if (ncLocalTick < interpolationDifference)
+                    ncLocalTick = 0;
+
+                lastReplicateTick = ncLocalTick;
+            }
+
+            // FISHMMO EDIT: by index (the list's enumerator was a measured cost per client per tick); nothing here changes the list.
+            int sent = writers.Count;
+            for (int i = 0; i < sent; i++)
+            {
+                PooledWriter writer = writers[i];
+
+                /* Packet is sent as follows...
+                 * PacketId.
+                 * LastReplicateTick of receiver.
+                 * Length of packet.
+                 * Data. */
+                ArraySegment<byte> segment = writer.GetArraySegment();
+                writer.Position = 0;
+                writer.WritePacketIdUnpacked(PacketId.StateUpdate);
+                writer.WriteTickUnpacked(lastReplicateTick);
+
+                /* Send the full length of the writer excluding
+                 * the reserve count of the header. The header reserve
+                 * count will always be the same so that can be parsed
+                 * off immediately upon receiving. */
+                int dataLength = segment.Count - STATE_HEADER_RESERVE_LENGTH;
+                // Write length.
+                writer.WriteInt32Unpacked(dataLength);
+                // Channel is defaulted to unreliable.
+                Channel channel = Channel.Unreliable;
+
+                tm.SendToClient((byte)channel, segment, nc);
+            }
+
+            nc.StorePredictionStateWriters();
+            return sent;
         }
 
         /// <summary>

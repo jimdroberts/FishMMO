@@ -44,6 +44,7 @@ struct FishPathSample
     bool found;
 };
 
+// Dave Hoskins' Hash without Sine (MIT, Copyright (c) 2014 David Hoskins).
 float FishPathHash(float2 p)
 {
     p = frac(p * float2(0.1031, 0.1030));

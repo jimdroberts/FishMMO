@@ -31,6 +31,7 @@ namespace FishNet.Serializing
             bool isGenerated = value.Method.Name.StartsWith(UtilityConstants.GeneratedReaderPrefix);
 
             //If not generated then unset any generated delta serializer.
+            // FISHMMO EDIT: condition inverted (was HasCustomSerializer).
             if (!isGenerated && !GenericDeltaReader<T>.HasCustomSerializer)
                 GenericDeltaReader<T>.Read = null;
 

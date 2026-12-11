@@ -34,6 +34,13 @@ namespace FishMMO.Installer
         [JsonPropertyName("webServers")]
         public List<string> WebServers { get; init; } = new();
 
+        /// <summary>
+        /// <c>vm.swappiness</c> for the <c>swappiness</c> component (0-200). When omitted, the
+        /// component uses <c>FISHMMO_SWAPPINESS</c>, then 10.
+        /// </summary>
+        [JsonPropertyName("swappiness")]
+        public int? Swappiness { get; init; }
+
         /// <summary>Run health checks after installation completes.</summary>
         [JsonPropertyName("validateAfterInstall")]
         public bool ValidateAfterInstall { get; init; }

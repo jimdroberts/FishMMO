@@ -217,6 +217,9 @@ namespace FishMMO.Shared
 		/// <summary>Tick the next evaluation pass is due on.</summary>
 		private uint nextEvaluateTick;
 
+		/// <summary>This component's transform, once asked for (<see cref="Evaluate"/>).</summary>
+		private Transform ownTransform;
+
 		private uint pass;
 
 		public override void OnStartServer()
@@ -452,7 +455,13 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			Vector3 position = transform.position;
+			// The component's own transform, kept: asking for it is an engine call, and it never changes.
+			Transform own = ownTransform;
+			if (own is null)
+			{
+				own = ownTransform = transform;
+			}
+			Vector3 position = own.position;
 			NetworkConnection owner = nob.Owner;
 			bool hasOwner = owner != null && owner.IsValid;
 			Vector3[] positions = table.Positions;

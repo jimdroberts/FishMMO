@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (ShaderLibrary/GlobalIllumination.hlsl).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 #ifndef FISHMMO_LIGHT_TABLE_LIGHTING_INCLUDED
 #define FISHMMO_LIGHT_TABLE_LIGHTING_INCLUDED
 // WebGPU: every URP function that reads a per-light array, as a copy reading the light table (FishLightTable.hlsl), and a

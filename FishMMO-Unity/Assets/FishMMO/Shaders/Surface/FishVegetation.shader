@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (Shaders/Lit.shader).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // Grass, leaves, bark and tree billboards for the generated biome art. Alpha-clipped, optionally
 // two-sided, GPU instanced (terrain detail prototypes need that), and weather-aware through the
 // client's shader globals only: wind bends it, snow buries and whitens it, rain darkens it, and the

@@ -144,6 +144,10 @@ crashlytics-build.properties
 # the patcher, the assembly definitions, the notice) live in Assets/FishMMO/KCC and are tracked.
 /Assets/KinematicCharacterController/
 /Assets/KinematicCharacterController.meta
+# The compiled motor step follows KCC's motor line for line, so it is not published either: the same patch makes it from
+# the user's KCC download (see Assets/FishMMO/KCC/LICENSE.md). Its .meta comes from the patch too (it keeps the GUID).
+/Assets/FishMMO/Shared/Collision/MotorKernel.cs
+/Assets/FishMMO/Shared/Collision/MotorKernel.cs.meta
 
 # Burst's WebGL output, rewritten by every WebGL build.
 /Data/Plugins/lib_burst_generated.wasm

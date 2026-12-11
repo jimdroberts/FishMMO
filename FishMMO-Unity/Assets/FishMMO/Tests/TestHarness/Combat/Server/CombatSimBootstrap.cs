@@ -607,7 +607,9 @@ namespace FishMMO.TestHarness
 						}
 						fighter.Targeting.UpdateTarget(origin, aim, 30f);
 
-						long id = next.ID;
+						/* An NPC knows at most NpcStorageCaps.MaxAbilities, fewer than the roster: its kit is cut at spawn, so the
+						 * director teaches each entry as it comes round (one the fighter will not cast next makes room). */
+						long id = Teach(fighter.Abilities, next).ID;
 						bool held = fighter.Abilities.RequiresHeld(id);
 						fighter.Abilities.Activate(id, held);
 						castsStarted++;

@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (ShaderLibrary/Input.hlsl).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // A copy of URP 17.6's ShaderLibrary/Input.hlsl, with one FishMMO edit (marked below), used only by DXC (Vulkan) variants
 // with DOTS_INSTANCING_ON; FishDxcDotsCore.hlsl includes it in place of URP's. URP offers no hook between the two lines
 // the edit sits between, so the file is copied. On a URP upgrade, diff it against

@@ -4,6 +4,7 @@ using FishNet.Object;
 using FishNet.Utility.Extension;
 using GameKit.Dependencies.Utilities;
 using System.Collections.Generic;
+// FISHMMO EDIT: for RemoveOrAddDefineForAllBuildTargets.
 using System.Reflection;
 using FishNet.Configuring.EditorCloning;
 using UnityEditor;
@@ -90,6 +91,7 @@ namespace FishNet.Editing
             return modified;
         }
 
+        // FISHMMO EDIT: sets a define for every build target.
         /// <summary>
         /// Adds or removes a define for every build target rather than only the selected one.
         /// </summary>

@@ -63,6 +63,12 @@ namespace FishNet.Object
         /// <summary>FISHMMO EDIT: when set, <see cref="AddObserver"/> records each new observer in <see cref="ObserverAdditions"/>.</summary>
         [NonSerialized]
         public bool LogObserverAdditions;
+        /// <summary>
+        /// FISHMMO EDIT: counts the connections recorded in <see cref="ObserverAdditions"/>. Unchanged since a reader emptied the
+        /// list, nothing was recorded since: the list is still empty, which is known without reading it.
+        /// </summary>
+        [NonSerialized]
+        public uint ObserverAdditionsLogged;
         #endregion
 
         #region Internal.
@@ -286,7 +292,10 @@ namespace FishNet.Object
                 FishNet.Component.Transforming.NetworkTransformFrames.NoteObserverAdded(connection, this);
                 // FISHMMO EDIT: see ObserverAdditions.
                 if (LogObserverAdditions)
+                {
                     ObserverAdditions.Add(connection);
+                    unchecked { ObserverAdditionsLogged++; }
+                }
 
                 if (startCount == 0)
                     ObserversActiveChanged();        
@@ -306,10 +315,6 @@ namespace FishNet.Object
         /// <param name = "connection"></param>
         internal bool RemoveObserver(NetworkConnection connection)
         {
-            RemoveObserverLevelOfDetail(connection);
-
-            int startCount = Observers.Count;
-
             bool removed = Observers.Remove(connection);
             // FISHMMO EDIT: frame slots. The connection's slot for this object is freed.
             if (removed)
@@ -323,7 +328,8 @@ namespace FishNet.Object
             //Like with clear, remove before calling ObserversActiveChange.
             RemoveObserverLevelOfDetail(connection);
             
-            if (removed && startCount == 1)
+            //Mirrors AddObserver: notify when the last observer leaves (1 -> 0).
+            if (removed && Observers.Count == 0)
                 ObserversActiveChanged();
 
             return removed;
@@ -357,8 +363,11 @@ namespace FishNet.Object
             {
                 /* Just remove from observers since connection isn't active
                  * and return unchanged because nothing should process
-                 * given the connection isnt active. */
-                RemoveObserver(connection);
+                 * given the connection isnt active. Despawn callbacks
+                 * still run, since the disconnect will no longer find
+                 * this connection among observers. */
+                if (RemoveObserver(connection))
+                    InvokeOnServerDespawn(connection);
                 return ObserverStateChange.Unchanged;
             }
 

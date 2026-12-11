@@ -57,6 +57,10 @@ namespace FishNet.Connection
             PooledWriter stateWriter;
             int writerCount = PredictionStateWriters.Count;
 
+            // FISHMMO EDIT: the first state of the tick for this connection: it is among those the states go to.
+            if (writerCount == 0)
+                NetworkManager.PredictionManager.NoteStateWritten(this);
+
             //If there are no writers then get a new writer.
             if (writerCount == 0 || data.Length > mtu)
             {

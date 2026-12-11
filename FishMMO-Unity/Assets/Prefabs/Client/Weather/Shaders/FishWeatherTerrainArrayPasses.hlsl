@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (Shaders/Terrain/TerrainLitPasses.hlsl).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // Passes for FishMMO/Weather Terrain Array. The lighting, GI, shadow, depth and selection code is URP's
 // TerrainLitPasses.hlsl as FishWeatherTerrainPasses.hlsl carries it; what differs is where the surface comes
 // from — FishSampleArraySurface (FishWeatherTerrainArrayInput.hlsl) instead of four splat textures — and that

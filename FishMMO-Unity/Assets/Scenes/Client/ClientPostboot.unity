@@ -416,7 +416,7 @@ MonoBehaviour:
   _timingType: 0
   _allowTickDropping: 0
   _maximumFrameTicks: 2
-  _tickRate: 30
+  _tickRate: 20
   _pingInterval: 1
   _physicsMode: 1
 --- !u!4 &6353428961920071697
@@ -452,7 +452,7 @@ MonoBehaviour:
   _stateInterpolation: 2
   _stateOrder: 1
   _dropExcessiveReplicates: 1
-  _maximumServerReplicates: 15
+  _maximumServerReplicates: 10
 --- !u!114 &6776049995475983710
 MonoBehaviour:
   m_ObjectHideFlags: 0

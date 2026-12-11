@@ -18,7 +18,7 @@ namespace FishMMO.UnitTests.Prediction
 		{
 			string body = SourceScanPins.Body(SourceScanPins.ReadCode(ControllerPath), "public override void CreateReconcile()");
 			int decide = body.IndexOf("ShouldSendReconcile(ReconcileReportFlags(), tick, sendInterval)", System.StringComparison.Ordinal);
-			int build = body.IndexOf("controllers[i].OnCreateReconcile(ref data);", System.StringComparison.Ordinal);
+			int build = body.IndexOf("BuildReconcileParts(ref data);", System.StringComparison.Ordinal);
 			LogAssert.IsTrue(decide >= 0, "the reports are asked first");
 			LogAssert.IsTrue(build > decide, "nothing is built before the decision");
 			int skipped = body.IndexOf("ReconcileBuildsSkipped++", System.StringComparison.Ordinal);

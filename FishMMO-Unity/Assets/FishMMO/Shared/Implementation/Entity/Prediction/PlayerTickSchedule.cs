@@ -59,6 +59,15 @@ namespace FishMMO.Shared
 		/// (<see cref="CharacterPredictionController.HoldReconciles"/>): writes the one this tick built. Main thread.
 		/// </summary>
 		void ScheduledTickSend() { }
+
+		/// <summary>
+		/// False only when <see cref="ScheduledTickFinish"/> would do nothing now: asked right after the member's tick, while it
+		/// is at hand, so a walk from the schedule's rows (<see cref="PlayerWalk.Rows"/>) can pass over it. True by default.
+		/// </summary>
+		bool HasTickToFinish => true;
+
+		/// <summary>As <see cref="HasTickToFinish"/>, for <see cref="ScheduledTickResume"/>; asked right after the finishing pass.</summary>
+		bool HasTickToResume => true;
 	}
 
 	/// <summary>The order each phase of the players' tick walks them in (<see cref="PlayerWalk.Order"/>).</summary>
@@ -73,6 +82,23 @@ namespace FishMMO.Shared
 		ByCopy = 1,
 	}
 
+	/// <summary>How the players' tick walks use the schedule's own rows (<see cref="PlayerWalk.Rows"/>).</summary>
+	public enum PlayerTickRowsMode
+	{
+		/// <summary>Every phase calls every player through <see cref="IPlayerStepped"/>.</summary>
+		Off = 0,
+		/// <summary>
+		/// The pre-tick is worked out from the schedule's rows without calling the players; the other phases call each player
+		/// directly, and the finishing and resuming passes call only those their rows say have work.
+		/// </summary>
+		On = 1,
+		/// <summary>
+		/// As <see cref="Off"/>, with the rows kept and asked beside it: every answer they would have given is compared with
+		/// what the players did (<see cref="PlayerWalk.RowsChecked"/>, <see cref="PlayerWalk.RowsDisagreed"/>).
+		/// </summary>
+		Check = 2,
+	}
+
 	/// <summary>How the server walks its players each tick.</summary>
 	public static class PlayerWalk
 	{
@@ -81,6 +107,40 @@ namespace FishMMO.Shared
 		/// it is the same either way; between copies, only what reaches outside a copy can tell.
 		/// </summary>
 		public static PlayerWalkOrder Order = PlayerWalkOrder.Joined;
+
+		/// <summary>
+		/// Whether the walks use the schedule's rows (<see cref="PlayerTickRowsMode"/>); off unless the server says otherwise.
+		/// Read once at the start of each pre-tick and each tick.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <b>Why.</b> At two thousand players every walk paid for reaching each player again: its object, then its network
+		/// object, then its clock, each a cache miss, before any work. The pre-tick did nothing else; the finishing and resuming
+		/// passes called players with nothing held.
+		/// </para>
+		/// <para>
+		/// <b>What it changes: nothing a player or a connection can see.</b> The pre-tick's three values are worked out from
+		/// the owner the schedule keeps for each player and written to the player in the same order, with the same answer
+		/// (<see cref="CharacterPredictionController.TryResolveServerPlayerPendingTick"/>; only on a dedicated server, in join
+		/// order, otherwise the players' own pre-ticks run). A pass is left out only for a player whose own state, read right
+		/// after its previous pass, said that pass would return at once; every other is called as before, in the same order.
+		/// A held tick clears the mark on its player-state step at the place it found the step when it set the mark, while the
+		/// store has kept its shape, instead of looking the step up again through the character's link.
+		/// </para>
+		/// <para>
+		/// <b>What it rests on.</b> Only a player's own tick holds its motor and only its own finishing pass leaves the rest of
+		/// its tick pending, so the marks read from its state then cannot miss work; a player's owner changes only through its
+		/// network object's ownership change, which tells the schedule (<see cref="PlayerTickSchedule.NoteOwner"/>).
+		/// <see cref="PlayerTickRowsMode.Check"/> compares every one of these answers through a run.
+		/// </para>
+		/// </remarks>
+		public static PlayerTickRowsMode Rows = PlayerTickRowsMode.Off;
+
+		/// <summary>
+		/// <see cref="PlayerTickRowsMode.Check"/>: answers compared (a pre-tick worked out from the rows, or a pass the rows would
+		/// have left out), and those that differed from what the player did. Main thread.
+		/// </summary>
+		public static long RowsChecked, RowsDisagreed;
 	}
 
 	/// <summary>The players' tick schedule; see the type's remarks above.</summary>
@@ -97,6 +157,22 @@ namespace FishMMO.Shared
 		private static readonly Dictionary<TimeManager, PlayerTickSchedule> schedules = new Dictionary<TimeManager, PlayerTickSchedule>();
 
 		private IPlayerStepped[] members = new IPlayerStepped[InitialCapacity];
+
+		/* The schedule's rows, by place, kept beside members (moved, grown and cleared with them, whatever the mode). */
+		/// <summary>Each member as a prediction controller, or null (a test's member): the direct calls of <see cref="PlayerWalk.Rows"/>.</summary>
+		private CharacterPredictionController[] players = new CharacterPredictionController[InitialCapacity];
+		/// <summary>Each player's owner, as its network object holds it: kept up to date by <see cref="NoteOwner"/>.</summary>
+		private FishNet.Connection.NetworkConnection[] owners = new FishNet.Connection.NetworkConnection[InitialCapacity];
+		/// <summary>The passes each member may have work in (<see cref="FinishWork"/>, <see cref="ResumeWork"/>).</summary>
+		private byte[] work = new byte[InitialCapacity];
+
+		private const byte FinishWork = 1, ResumeWork = 2, AllWork = FinishWork | ResumeWork;
+
+		/// <summary>The rows mode of the tick under way (read once at its start).</summary>
+		private PlayerTickRowsMode rows;
+		/// <summary>True while the last tick kept the work marks; a tick that starts using them without it marks everyone.</summary>
+		private bool workKept;
+
 		private int count;
 		private int stepping = -1;
 		private bool holes;
@@ -131,9 +207,30 @@ namespace FishMMO.Shared
 			if (count == members.Length)
 			{
 				System.Array.Resize(ref members, members.Length * 2);
+				System.Array.Resize(ref players, members.Length);
+				System.Array.Resize(ref owners, members.Length);
+				System.Array.Resize(ref work, members.Length);
 			}
 			member.PlayerScheduleIndex = count;
+			CharacterPredictionController player = member as CharacterPredictionController;
+			players[count] = player;
+			owners[count] = player is not null ? player.ScheduleOwner : null;
+			// Every pass until its own state says otherwise.
+			work[count] = AllWork;
 			members[count++] = member;
+		}
+
+		/// <summary>
+		/// Keeps the owner of <paramref name="player"/> its rows hold up to date: called by the player whenever its network
+		/// object changes owner on the server (main thread).
+		/// </summary>
+		internal void NoteOwner(CharacterPredictionController player)
+		{
+			int index = player is not null ? ((IPlayerStepped)player).PlayerScheduleIndex : Unscheduled;
+			if (index >= 0 && index < count && ReferenceEquals(members[index], player))
+			{
+				owners[index] = player.ScheduleOwner;
+			}
 		}
 
 		/// <summary>Removes a player. During a loop its slot is cleared and the array compacted after the loop.</summary>
@@ -152,6 +249,8 @@ namespace FishMMO.Shared
 			if (stepping >= 0)
 			{
 				members[index] = null;
+				players[index] = null;
+				owners[index] = null;
 				holes = true;
 				return;
 			}
@@ -165,12 +264,17 @@ namespace FishMMO.Shared
 			{
 				IPlayerStepped moved = members[i];
 				members[i - 1] = moved;
+				players[i - 1] = players[i];
+				owners[i - 1] = owners[i];
+				work[i - 1] = work[i];
 				if (moved != null)
 				{
 					moved.PlayerScheduleIndex = i - 1;
 				}
 			}
 			members[--count] = null;
+			players[count] = null;
+			owners[count] = null;
 		}
 
 		/// <summary>The players grouped by scene copy; gathered only when something walks them by copy.</summary>
@@ -199,6 +303,11 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void Walk(Phase phase, int end)
 		{
+			if (rows != PlayerTickRowsMode.Off && phase != Phase.PreTick)
+			{
+				WalkRows(phase, end);
+				return;
+			}
 			if (PlayerWalk.Order == PlayerWalkOrder.Joined)
 			{
 				for (stepping = 0; stepping < end; ++stepping)
@@ -255,6 +364,212 @@ namespace FishMMO.Shared
 			}
 		}
 
+		// ───── The schedule's rows (PlayerWalk.Rows) ─────────────────────────
+
+		/// <summary>
+		/// True when this pre-tick may be worked out from the rows: a schedule on a dedicated server's clock (no client of its
+		/// own started, so no player is the server's own), walking in join order.
+		/// </summary>
+		private bool PreTickFromRows()
+		{
+			TimeManager clock = timeManager;
+			return clock is not null && PlayerWalk.Order == PlayerWalkOrder.Joined && clock.NetworkManager is not null &&
+				!clock.NetworkManager.IsClientStarted;
+		}
+
+		/// <summary>
+		/// Every player's pre-tick, worked out from its row: the server's tick and, from the owner the row keeps, the pending
+		/// replicate tick (<see cref="CharacterPredictionController.TryResolveServerPlayerPendingTick"/>), written to the player in
+		/// join order. A member that is not a prediction controller takes its own pre-tick. <paramref name="check"/>: each
+		/// player takes its own pre-tick as before, and the rows' answer, worked out just before it, is compared with it.
+		/// </summary>
+		private void PreTickRows(int end, bool check)
+		{
+			TimeManager clock = timeManager;
+			uint localTick = clock.LocalTick;
+			for (stepping = 0; stepping < end; ++stepping)
+			{
+				CharacterPredictionController player = players[stepping];
+				if (player is null)
+				{
+					Step(Phase.PreTick, members[stepping]);
+					continue;
+				}
+				try
+				{
+					if (!CharacterPredictionController.TryResolveServerPlayerPendingTick(owners[stepping], clock, localTick, out uint pending))
+					{
+						// An owner whose replicate tick is not known yet: the tick after the player's last, which only it holds.
+						pending = CharacterPredictionController.NextReplicateTick(player.CurrentReplicateTickSnapshot);
+					}
+					if (check)
+					{
+						player.StepScheduledPreTick();
+						PlayerWalk.RowsChecked++;
+						if (player.CurrentLocalTickSnapshot != localTick ||
+							player.CurrentReplicateTickSnapshot != TimeManager.UNSET_TICK ||
+							player.PendingReplicateTickSnapshot != pending)
+						{
+							PlayerWalk.RowsDisagreed++;
+						}
+					}
+					else
+					{
+						player.ApplyScheduledPreTick(localTick, pending);
+					}
+				}
+				catch (Exception ex)
+				{
+					ReportFailure(player, ex);
+				}
+			}
+		}
+
+		/// <summary>
+		/// Takes the rows mode for the tick about to run. Marks every member for every pass when the marks were not kept
+		/// through the tick before (the first tick with rows on), so none is passed over on marks nobody wrote.
+		/// </summary>
+		private void BeginRows(PlayerTickRowsMode mode)
+		{
+			rows = mode;
+			if (mode == PlayerTickRowsMode.Off)
+			{
+				workKept = false;
+				return;
+			}
+			if (!workKept)
+			{
+				for (int i = 0; i < count; ++i)
+				{
+					work[i] = AllWork;
+				}
+				workKept = true;
+			}
+		}
+
+		/// <summary>
+		/// <see cref="Walk"/> with the rows: in the same order, each member by its place (<see cref="StepAt"/>).
+		/// </summary>
+		private void WalkRows(Phase phase, int end)
+		{
+			if (PlayerWalk.Order == PlayerWalkOrder.Joined)
+			{
+				for (stepping = 0; stepping < end; ++stepping)
+				{
+					StepAt(phase, stepping);
+				}
+				return;
+			}
+			stepping = 0;
+			List<PlayerCopy> copies = GatherCopies(end).Copies;
+			for (int c = 0; c < copies.Count; ++c)
+			{
+				PlayerCopy copy = copies[c];
+				for (int i = 0; i < copy.Count; ++i)
+				{
+					StepAt(phase, copy.PlaceOf(i));
+				}
+			}
+		}
+
+		/// <summary>The work mark a phase reads (0: the phase calls every member).</summary>
+		private static byte WorkOf(Phase phase)
+		{
+			return phase == Phase.Finish ? FinishWork : phase == Phase.Resume ? ResumeWork : (byte)0;
+		}
+
+		/// <summary>
+		/// The member at <paramref name="place"/>'s part of a phase, with the rows: passed over in a finishing or resuming pass
+		/// its mark says has nothing for it (<see cref="PlayerTickRowsMode.On"/>), called directly when it is a prediction
+		/// controller; then the mark of its next pass is set from its own state, read while it is at hand.
+		/// <see cref="PlayerTickRowsMode.Check"/> calls everyone through the interface, as with the rows off, and counts a
+		/// member that had work in a pass its mark would have left out.
+		/// </summary>
+		private void StepAt(Phase phase, int place)
+		{
+			IPlayerStepped member = members[place];
+			if (member == null)
+			{
+				return;
+			}
+			bool check = rows == PlayerTickRowsMode.Check;
+			byte mark = WorkOf(phase);
+			if (mark != 0)
+			{
+				if ((work[place] & mark) == 0)
+				{
+					if (!check)
+					{
+						return;
+					}
+					PlayerWalk.RowsChecked++;
+					if (phase == Phase.Finish ? member.HasTickToFinish : member.HasTickToResume)
+					{
+						PlayerWalk.RowsDisagreed++;
+					}
+				}
+				work[place] &= (byte)~mark;
+			}
+			CharacterPredictionController player = players[place];
+			if (player is not null && !check)
+			{
+				StepDirect(phase, player);
+			}
+			else
+			{
+				Step(phase, member);
+			}
+			// The member may have left during its own step (its slot is cleared then): nothing more to mark.
+			if (!ReferenceEquals(members[place], member))
+			{
+				return;
+			}
+			if (phase == Phase.Tick)
+			{
+				if (player is not null ? player.HasHeldMotor : member.HasTickToFinish)
+				{
+					work[place] |= FinishWork;
+				}
+			}
+			else if (phase == Phase.Finish)
+			{
+				if (player is not null ? player.IsTickHeld : member.HasTickToResume)
+				{
+					work[place] |= ResumeWork;
+				}
+			}
+		}
+
+		/// <summary><see cref="Step"/> for a prediction controller, called directly rather than through the interface.</summary>
+		private static void StepDirect(Phase phase, CharacterPredictionController player)
+		{
+			try
+			{
+				switch (phase)
+				{
+					case Phase.PreTick:
+						player.StepScheduledPreTick();
+						break;
+					case Phase.Tick:
+						player.StepScheduledTick();
+						break;
+					case Phase.Finish:
+						player.StepScheduledFinish();
+						break;
+					case Phase.Resume:
+						player.StepScheduledResume();
+						break;
+					case Phase.Send:
+						player.StepScheduledSend();
+						break;
+				}
+			}
+			catch (Exception ex)
+			{
+				ReportFailure(player, ex);
+			}
+		}
+
 		/// <summary>Closes the gaps left by members that left during a loop, keeping order.</summary>
 		private void Compact()
 		{
@@ -272,12 +587,17 @@ namespace FishMMO.Shared
 					continue;
 				}
 				members[write] = member;
+				players[write] = players[read];
+				owners[write] = owners[read];
+				work[write] = work[read];
 				member.PlayerScheduleIndex = write;
 				++write;
 			}
 			for (int i = write; i < count; ++i)
 			{
 				members[i] = null;
+				players[i] = null;
+				owners[i] = null;
 			}
 			count = write;
 		}
@@ -322,7 +642,15 @@ namespace FishMMO.Shared
 
 		internal void PreTick()
 		{
-			Walk(Phase.PreTick, count);
+			PlayerTickRowsMode mode = PlayerWalk.Rows;
+			if (mode != PlayerTickRowsMode.Off && PreTickFromRows())
+			{
+				PreTickRows(count, mode == PlayerTickRowsMode.Check);
+			}
+			else
+			{
+				Walk(Phase.PreTick, count);
+			}
 			stepping = -1;
 			Compact();
 		}
@@ -356,6 +684,7 @@ namespace FishMMO.Shared
 			// A collision backend that mirrors moving colliders refreshes its world on the first query of a new tick.
 			KinematicCharacterController.MotorCollisionTick.Current++;
 			bool batched = MotorStepBatch.Mode != MotorStepMode.Inline;
+			BeginRows(PlayerWalk.Rows);
 			try
 			{
 				// Batched: every tick up to its motor, then every motor, then the rest of every tick (MotorStepBatch).

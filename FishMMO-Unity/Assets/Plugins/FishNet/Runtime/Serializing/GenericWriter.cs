@@ -29,6 +29,7 @@ namespace FishNet.Serializing
             bool isGenerated = value.Method.Name.StartsWith(UtilityConstants.GeneratedWriterPrefix);
 
             // If not generated then unset any generated delta serializer.
+            // FISHMMO EDIT: condition inverted (was HasCustomSerializer).
             if (!isGenerated && !GenericDeltaWriter<T>.HasCustomSerializer)
                 GenericDeltaWriter<T>.Write = null;
 

@@ -41,7 +41,7 @@ namespace FishMMO.Shared
 	/// Kinematic Character Controller wrapper that implements <see cref="ICharacterController"/>.
 	/// Handles movement, jumping, crouching, sprinting, and state transitions.
 	/// </summary>
-	public class KCCController : MonoBehaviour, ICharacterController
+	public partial class KCCController : MonoBehaviour, ICharacterController
 	{
 		/// <summary>
 		/// The player character this controller belongs to.
@@ -576,7 +576,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void Awake()
 		{
-			// Handle initial state
+			// Every character starts in the default state.
 			TransitionToState(KCCCharacterState.Default);
 		}
 
@@ -687,7 +687,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Handles movement state transitions and enter/exit callbacks
+		/// Moves to <paramref name="newState"/>, running the old state's exit and the new state's enter.
 		/// </summary>
 		public void TransitionToState(KCCCharacterState newState)
 		{
@@ -698,7 +698,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Event when entering a state
+		/// Runs when <paramref name="state"/> begins, coming from <paramref name="fromState"/>.
 		/// </summary>
 		public void OnStateEnter(KCCCharacterState state, KCCCharacterState fromState)
 		{
@@ -712,7 +712,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Event when exiting a state
+		/// Runs when <paramref name="state"/> ends, going to <paramref name="toState"/>.
 		/// </summary>
 		public void OnStateExit(KCCCharacterState state, KCCCharacterState toState)
 		{
@@ -1871,7 +1871,7 @@ namespace FishMMO.Shared
 
 			Vector3 targetMovementVelocity = slopeInput * targetSpeed;
 
-			// Smooth movement Velocity
+			// Ease the grounded velocity toward the target, then settle it once close enough.
 			currentVelocity = Vector3.Lerp(currentVelocity, targetMovementVelocity, Ease(StableMovementSharpness, deltaTime));
 			currentVelocity = SettleVelocity(currentVelocity, targetMovementVelocity);
 		}
@@ -2340,13 +2340,17 @@ namespace FishMMO.Shared
 		/// reconcile (120 B/s per player) to express "still much greater than the grace window".
 		/// The only reader compares it against JumpBufferTime, so anything past that
 		/// is indistinguishable; parking it at MaxValue restores the quiet state.
+		/// The limit is cast to float on purpose: the editor's Mono may keep <c>JumpBufferTime + 1f</c> in double precision,
+		/// where players (IL2CPP) and the compiled server step round it to a float, and the timer's sums of a tick land
+		/// exactly on that float (twenty-two 0.05 s ticks make 1.1 to the bit), so without the cast the editor parked the
+		/// timer one tick before a player did.
 		/// </remarks>
 		private void TickJumpRequestTimer(float deltaTime)
 		{
 			if (timeSinceJumpRequested < float.MaxValue)
 			{
 				timeSinceJumpRequested += deltaTime;
-				if (timeSinceJumpRequested > JumpBufferTime + 1f)
+				if (timeSinceJumpRequested > (float)(JumpBufferTime + 1f))
 				{
 					timeSinceJumpRequested = float.MaxValue;
 				}
@@ -2396,7 +2400,7 @@ namespace FishMMO.Shared
 			TickJumpRequestTimer(deltaTime);
 			if (jumpRequested)
 			{
-				// See if we actually are allowed to jump
+				// A jump needs stamina, no ability in progress and solid footing (or the grace window).
 				if (HasStamina(Constants.Character.JumpStaminaCost) &&
 					abilityType == AbilityType.None &&
 					StandsWhereJumpAllowed &&
@@ -2410,7 +2414,7 @@ namespace FishMMO.Shared
 					// Leave the ground now: otherwise the next step's ground probe snaps the character back down.
 					Motor.ForceUnground();
 
-					// Add to the return velocity and reset jump state
+					// Launch: add the jump speed (with its attribute bonus) to the velocity.
 					float jumpSpeed = Constants.Character.JumpUpSpeed;
 					if (CachedAttribute(ref jumpSpeedSlot, cachedAttributeController, JumpSpeedTemplate) is CharacterAttribute jumpSpeedModifier)
 					{

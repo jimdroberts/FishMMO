@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (Shaders/Lit.shader).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // Per-instance LOD fade (FishLodFade.hlsl): `_FishLodFade`, an instanced float in its own
 // instancing buffer (FishLodFadeProps, INSTANCING_ON variants only — UnityPerMaterial and the SRP
 // Batcher are untouched). Set by TerrainTreeInstancing (FishMMO.Client/World/Terrain) as a

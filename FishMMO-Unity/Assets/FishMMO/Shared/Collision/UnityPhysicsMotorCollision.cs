@@ -17,7 +17,7 @@ namespace FishMMO.Collision
 	/// with its holes, baked props; shared by every stacked copy of the asset) and the copy's own colliders (doors, boats,
 	/// rock), brought up to date on the first query of each tick.
 	/// </summary>
-	public sealed class SceneMotorWorlds
+	public sealed partial class SceneMotorWorlds
 	{
 		public readonly Scene Scene;
 		public readonly SceneAssetCollisionWorld Asset;
@@ -70,9 +70,13 @@ namespace FishMMO.Collision
 					Settled = Copy.Settled.CollisionWorld,
 					Moving = Copy.Moving.CollisionWorld,
 				};
+				dataVersion++;
 			}
 			return ref data;
 		}
+
+		/// <summary>Bumped whenever <see cref="Current"/> made its worlds again (what the compiled step's copy of them is checked against).</summary>
+		private int dataVersion;
 
 		/// <summary>The copy's own colliders being gathered a little at a time (<see cref="MotorCollisionWorlds.Prepare"/>), and whether they all are.</summary>
 		internal SteppedWork Preparing;
@@ -108,6 +112,7 @@ namespace FishMMO.Collision
 		private static readonly List<Scene> sceneList = new List<Scene>();
 		private static readonly List<PhysicsScene> gone = new List<PhysicsScene>();
 		private static readonly ShapeCache copyShapes = new ShapeCache();
+		private static readonly MotorKernelRunner kernelRunner = new MotorKernelRunner();
 
 		/// <summary>
 		/// Every motor made from now on (and every motor given a scene again) answers its queries with Unity Physics; see
@@ -122,6 +127,11 @@ namespace FishMMO.Collision
 			Enabled = true;
 			StreamRadius = math.max(0f, streamRadius);
 			KinematicCharacterMotor.CollisionFactory = Create;
+			if (StreamRadius <= 0f)
+			{
+				// Whole worlds (the server): the parallel motor pass may step its motors as compiled code (MotorKernelBatch.Mode).
+				FishMMO.Shared.MotorKernelBatch.Runner = kernelRunner;
+			}
 			SceneManager.sceneUnloaded += OnSceneUnloaded;
 			SceneManager.sceneLoaded += OnSceneLoaded;
 		}
@@ -329,9 +339,11 @@ namespace FishMMO.Collision
 		/// <summary>Disposes every world (tests; a server shutting down).</summary>
 		public static void DisposeAll()
 		{
+			kernelRunner.Dispose();
 			foreach (SceneMotorWorlds worlds in copies.Values)
 			{
 				worlds.Preparing?.Dispose();
+				worlds.DisposeKernel();
 				worlds.Copy.Dispose();
 				if (worlds.OwnsAsset)
 				{
@@ -341,6 +353,7 @@ namespace FishMMO.Collision
 			copies.Clear();
 			foreach (SceneMotorWorlds worlds in physicsScenes.Values)
 			{
+				worlds.DisposeKernel();
 				worlds.Copy.Dispose();
 				worlds.Asset.Dispose();
 			}
@@ -372,6 +385,7 @@ namespace FishMMO.Collision
 			{
 				SceneMotorWorlds streamed = physicsScenes[physicsScene];
 				physicsScenes.Remove(physicsScene);
+				streamed.DisposeKernel();
 				streamed.Copy.Dispose();
 				streamed.Asset.Dispose();
 			}
@@ -395,6 +409,7 @@ namespace FishMMO.Collision
 			{
 				copies.Remove(scene);
 				worlds.Preparing?.Dispose();
+				worlds.DisposeKernel();
 				worlds.Copy.Dispose();
 				if (worlds.OwnsAsset)
 				{
@@ -411,6 +426,10 @@ namespace FishMMO.Collision
 		{
 			var text = new System.Text.StringBuilder($"Motor collision on Unity Physics: {assets.Count} scene asset world(s), {copies.Count} copy world(s), {physicsScenes.Count} streamed physics scene(s), {copyShapes.Held.primitives} collider and {copyShapes.Held.meshes} mesh shapes for the copies.");
 			text.Append(DescribeNearQueries());
+			if (FishMMO.Shared.MotorKernelBatch.Mode != FishMMO.Shared.MotorKernelMode.Off || FishMMO.Shared.MotorKernelBatch.KernelSteps > 0)
+			{
+				text.Append(' ').Append(FishMMO.Shared.MotorKernelBatch.Describe());
+			}
 			foreach (SceneMotorWorlds worlds in physicsScenes.Values)
 			{
 				text.Append($" streamed '{worlds.Scene.name}' and the scenes loaded with it: {worlds.Asset.Describe()}; copy {worlds.Copy.Describe()}.");
@@ -634,12 +653,18 @@ namespace FishMMO.Collision
 		/// the editor hides that by running the managed method instead; only the player build fails.
 		/// </remarks>
 		[BurstCompile]
-		public static unsafe void Run(ref MotorWorldsData worlds, ref MotorQuery q, ref WorldHits output, System.IntPtr scratch)
+		public static unsafe void Run(ref MotorWorldsData worlds, ref MotorQuery q, ref WorldHits output, System.IntPtr scratch) =>
+			RunWith(ref worlds, ref q, (PhysicsCollider*)q.Shape.GetUnsafePtr(), ref output, (BodyHits*)scratch);
+
+		/// <summary>
+		/// <see cref="Run"/> with the query's shape given as a pointer (<paramref name="shape"/>; unused by a raycast): the
+		/// compiled motor step builds its query capsules on the stack (<see cref="MotorKernel"/>).
+		/// </summary>
+		internal static unsafe void RunWith(ref MotorWorldsData worlds, ref MotorQuery q, PhysicsCollider* shape, ref WorldHits output, BodyHits* found)
 		{
 			output.Hits.Clear();
 			output.Overflow = 0;
 			float3 middle = (q.A + q.B) * 0.5f;
-			BodyHits* found = (BodyHits*)scratch;
 			for (int world = 0; world < 3; ++world)
 			{
 				ref CollisionWorld collisionWorld = ref (world == 0 ? ref worlds.Static : ref (world == 1 ? ref worlds.Settled : ref worlds.Moving));
@@ -657,14 +682,16 @@ namespace FishMMO.Collision
 				{
 					case 0:
 					{
-						var input = new ColliderDistanceInput(q.Shape, 0f, new RigidTransform(quaternion.identity, middle));
+						var input = new ColliderDistanceInput(default, 0f, new RigidTransform(quaternion.identity, middle));
+						input.Collider = shape;
 						var collector = new MotorDistanceCollector { Hits = found };
 						collisionWorld.CalculateDistance(input, ref collector);
 						break;
 					}
 					case 1:
 					{
-						var input = new ColliderCastInput(q.Shape, middle, middle + q.Direction * q.Distance, quaternion.identity);
+						var input = new ColliderCastInput(default, middle, middle + q.Direction * q.Distance, quaternion.identity);
+						input.Collider = shape;
 						var collector = new MotorCastCollector { Hits = found, World = worldPointer, Direction = q.Direction };
 						collisionWorld.CastCollider(input, ref collector);
 						break;
@@ -712,10 +739,19 @@ namespace FishMMO.Collision
 		/// </summary>
 		[BurstCompile]
 		public static unsafe void RunNear(ref MotorWorldsData worlds, ref MotorQuery q, ref WorldHits output, System.IntPtr scratch,
-			System.IntPtr region, ref QueryContextOffsets offsets, int assetVersion, int copyVersion, float margin)
+			System.IntPtr region, ref QueryContextOffsets offsets, int assetVersion, int copyVersion, float margin) =>
+			RunNearWith(ref worlds, ref q, (PhysicsCollider*)q.Shape.GetUnsafePtr(), ref output, (BodyHits*)scratch, (MotorRegion*)region,
+				ref offsets, assetVersion, copyVersion, margin);
+
+		/// <summary>True when <see cref="RunNear"/> would gather the bodies round the motor again before answering the query.</summary>
+		internal static unsafe bool WouldGather(ref MotorQuery q, PhysicsCollider* shape, MotorRegion* near, int assetVersion, int copyVersion) =>
+			near->Gathered == 0 || near->AssetVersion != assetVersion || near->CopyVersion != copyVersion || !near->Bounds.Contains(QueryBox(ref q, shape));
+
+		/// <summary><see cref="RunNear"/> with the query's shape given as a pointer (see <see cref="RunWith"/>).</summary>
+		internal static unsafe void RunNearWith(ref MotorWorldsData worlds, ref MotorQuery q, PhysicsCollider* shape, ref WorldHits output, BodyHits* found,
+			MotorRegion* near, ref QueryContextOffsets offsets, int assetVersion, int copyVersion, float margin)
 		{
-			MotorRegion* near = (MotorRegion*)region;
-			Aabb box = QueryBox(ref q);
+			Aabb box = QueryBox(ref q, shape);
 			if (near->Gathered == 0 || near->AssetVersion != assetVersion || near->CopyVersion != copyVersion || !near->Bounds.Contains(box))
 			{
 				Gather(ref worlds, near, box, margin);
@@ -725,14 +761,13 @@ namespace FishMMO.Collision
 			if (near->Overflow != 0)
 			{
 				near->Far++;
-				Run(ref worlds, ref q, ref output, scratch);
+				RunWith(ref worlds, ref q, shape, ref output, found);
 				return;
 			}
 			near->Near++;
 			output.Hits.Clear();
 			output.Overflow = 0;
 			float3 middle = (q.A + q.B) * 0.5f;
-			BodyHits* found = (BodyHits*)scratch;
 			for (int world = 0; world < 3; ++world)
 			{
 				ref CollisionWorld collisionWorld = ref (world == 0 ? ref worlds.Static : ref (world == 1 ? ref worlds.Settled : ref worlds.Moving));
@@ -758,7 +793,8 @@ namespace FishMMO.Collision
 					{
 						case 0:
 						{
-							var input = new ColliderDistanceInput(q.Shape, 0f, new RigidTransform(quaternion.identity, middle));
+							var input = new ColliderDistanceInput(default, 0f, new RigidTransform(quaternion.identity, middle));
+							input.Collider = shape;
 							input.Scale = 1f;
 							AsBroadphaseAsks(&input, offsets.Distance, ref offsets, candidate.Body);
 							var collector = new MotorDistanceCollector { Hits = found };
@@ -767,7 +803,8 @@ namespace FishMMO.Collision
 						}
 						case 1:
 						{
-							var input = new ColliderCastInput(q.Shape, middle, middle + q.Direction * q.Distance, quaternion.identity);
+							var input = new ColliderCastInput(default, middle, middle + q.Direction * q.Distance, quaternion.identity);
+							input.Collider = shape;
 							input.QueryColliderScale = 1f;
 							AsBroadphaseAsks(&input, offsets.Cast, ref offsets, candidate.Body);
 							var collector = new MotorCastCollector { Hits = found, World = worldPointer, Direction = q.Direction };
@@ -811,7 +848,7 @@ namespace FishMMO.Collision
 		/// Bounds every body the query could meet touches: the ray's segment, or the capsule where it starts and (a sweep)
 		/// where it ends, with room for the queries' contact tolerances.
 		/// </summary>
-		private static Aabb QueryBox(ref MotorQuery q)
+		private static unsafe Aabb QueryBox(ref MotorQuery q, PhysicsCollider* shape)
 		{
 			Aabb box;
 			if (q.Kind == 2)
@@ -821,7 +858,7 @@ namespace FishMMO.Collision
 			}
 			else
 			{
-				box = q.Shape.Value.CalculateAabb(new RigidTransform(quaternion.identity, (q.A + q.B) * 0.5f));
+				box = shape->CalculateAabb(new RigidTransform(quaternion.identity, (q.A + q.B) * 0.5f));
 				if (q.Kind == 1)
 				{
 					float3 sweep = q.Direction * q.Distance;
@@ -877,6 +914,11 @@ namespace FishMMO.Collision
 		/// <summary>1 when the capsule at <paramref name="pose"/> penetrates the body, with the way out and how far.</summary>
 		[BurstCompile]
 		public static unsafe int Penetrate(ref MotorWorldsData worlds, int world, int body, ref BlobAssetReference<PhysicsCollider> capsule,
+			ref RigidTransform pose, ref QueryContextOffsets offsets, out float3 direction, out float distance) =>
+			PenetrateWith(ref worlds, world, body, (PhysicsCollider*)capsule.GetUnsafePtr(), ref pose, ref offsets, out direction, out distance);
+
+		/// <summary><see cref="Penetrate"/> with the motor's capsule given as a pointer (the compiled motor step).</summary>
+		internal static unsafe int PenetrateWith(ref MotorWorldsData worlds, int world, int body, PhysicsCollider* capsule,
 			ref RigidTransform pose, ref QueryContextOffsets offsets, out float3 direction, out float distance)
 		{
 			direction = float3.zero;
@@ -887,7 +929,8 @@ namespace FishMMO.Collision
 				return 0;
 			}
 			var collector = new PenetrationCollector { Body = body, CheckHoles = world == 0, Holes = worlds.Holes, HoleCells = worlds.HoleCells };
-			var input = new ColliderDistanceInput(capsule, 0f, pose);
+			var input = new ColliderDistanceInput(default, 0f, pose);
+			input.Collider = capsule;
 			if (offsets.Found != 0)
 			{
 				// The body alone, asked as the broadphase asks it (QueryContextOffsets): the public per-body query leaves the
@@ -918,17 +961,21 @@ namespace FishMMO.Collision
 	/// </summary>
 	public sealed class UnityPhysicsMotorCollision : IMotorCollision
 	{
-		private const ulong AssetTag = 1UL << 62;
-		private const ulong CopyTag = 2UL << 62;
-		private const ulong TagMask = 3UL << 62;
+		private const ulong AssetTag = MotorBodyIds.AssetTag;
+		private const ulong CopyTag = MotorBodyIds.CopyTag;
+		private const ulong TagMask = MotorBodyIds.TagMask;
 
 		public readonly SceneMotorWorlds Worlds;
 		private WorldHits hits;
-		/// <summary>Each world's hits during a query (MotorQueries.Run), kept so it is never zeroed or copied whole.</summary>
-		private BodyHits scratch;
+		/// <summary>
+		/// Each world's hits during a query (MotorQueries.Run), kept so it is never zeroed or copied whole. Outside the managed
+		/// heap, as <see cref="region"/> is, so the compiled motor step (<see cref="MotorKernel"/>) can reach both through
+		/// pointers while a job runs; freed with this object.
+		/// </summary>
+		private readonly unsafe BodyHits* scratch;
 
 		/// <summary>The bodies near this motor (<see cref="MotorRegion"/>), kept between its queries and steps.</summary>
-		private MotorRegion region;
+		private readonly unsafe MotorRegion* region;
 
 		/// <summary>
 		/// True: queries are answered from the bodies gathered round each motor (<see cref="MotorRegion"/>); false: every query
@@ -984,9 +1031,26 @@ namespace FishMMO.Collision
 		private readonly Dictionary<(float radius, float height, float3 center), BlobAssetReference<PhysicsCollider>> ownMotorCapsules =
 			new Dictionary<(float, float, float3), BlobAssetReference<PhysicsCollider>>(MotorKeyComparer.Instance);
 
-		public UnityPhysicsMotorCollision(SceneMotorWorlds worlds)
+		public unsafe UnityPhysicsMotorCollision(SceneMotorWorlds worlds)
 		{
 			Worlds = worlds;
+			scratch = (BodyHits*)Unity.Collections.LowLevel.Unsafe.UnsafeUtility.Malloc(sizeof(BodyHits), 16, Allocator.Persistent);
+			Unity.Collections.LowLevel.Unsafe.UnsafeUtility.MemClear(scratch, sizeof(BodyHits));
+			region = (MotorRegion*)Unity.Collections.LowLevel.Unsafe.UnsafeUtility.Malloc(sizeof(MotorRegion), 16, Allocator.Persistent);
+			Unity.Collections.LowLevel.Unsafe.UnsafeUtility.MemClear(region, sizeof(MotorRegion));
+		}
+
+		/// <summary>Frees the query scratch and the near bodies (nothing else holds them once the motor is gone).</summary>
+		unsafe ~UnityPhysicsMotorCollision()
+		{
+			if (scratch != null)
+			{
+				Unity.Collections.LowLevel.Unsafe.UnsafeUtility.Free(scratch, Allocator.Persistent);
+			}
+			if (region != null)
+			{
+				Unity.Collections.LowLevel.Unsafe.UnsafeUtility.Free(region, Allocator.Persistent);
+			}
 		}
 
 		/// <summary>A whole (unstreamed) world with no interactive bodies: the queries read only data made before the step.</summary>
@@ -997,6 +1061,56 @@ namespace FishMMO.Collision
 			if (Worlds.Alive)
 			{
 				Worlds.Current();
+				if (FishMMO.Shared.MotorKernelBatch.Active && ThreadSafe)
+				{
+					Worlds.RefreshKernel();
+				}
+			}
+		}
+
+
+		/// <summary>
+		/// What the compiled motor step needs of this motor's collision: the worlds as of this tick's preparation, the bodies
+		/// gathered round the motor and the query scratch (the very ones its managed queries use), and the motor's capsule
+		/// shape for <paramref name="radius"/>, <paramref name="height"/> and <paramref name="center"/>. False when the step
+		/// cannot be compiled here (a streamed world, interactive bodies, worlds gone or not prepared, ids that do not lead
+		/// back to their bodies).
+		/// </summary>
+		internal unsafe bool TryKernelHandles(float radius, float height, Vector3 center, out KernelWorlds* worlds, out MotorRegion* near,
+			out BodyHits* found, out PhysicsCollider* motorShape)
+		{
+			worlds = null;
+			near = null;
+			found = null;
+			motorShape = null;
+			if (!Worlds.Alive || !ThreadSafe)
+			{
+				return false;
+			}
+			KernelWorlds* kernel = Worlds.Kernel;
+			if (kernel == null || kernel->Valid == 0 || kernel->AssetVersion != Worlds.Asset.Version || kernel->CopyVersion != Worlds.Copy.WorldsVersion)
+			{
+				return false;
+			}
+			BlobAssetReference<PhysicsCollider> shape = MotorShape(new MotorCapsule { Radius = radius, Height = height, Center = center });
+			worlds = kernel;
+			near = region;
+			found = scratch;
+			motorShape = (PhysicsCollider*)shape.GetUnsafePtr();
+			return true;
+		}
+
+		/// <summary>Counts queries the compiled step answered from this motor's near bodies, as its managed queries count theirs.</summary>
+		internal void NoteKernelQueries(int count)
+		{
+			if (count <= 0)
+			{
+				return;
+			}
+			unreported += count;
+			if (unreported >= 256)
+			{
+				ReportNearCounts();
 			}
 		}
 
@@ -1057,45 +1171,39 @@ namespace FishMMO.Collision
 			Worlds.Cover(query.A);
 			ref MotorWorldsData worlds = ref Worlds.Current();
 			QueryContextOffsets offsets = ContextOffsets;
-			fixed (BodyHits* scratchPointer = &scratch)
+			if (NearQueries && offsets.Found != 0)
 			{
-				if (NearQueries && offsets.Found != 0)
+				MotorQueries.RunNear(ref worlds, ref query, ref hits, (System.IntPtr)scratch, (System.IntPtr)region,
+					ref offsets, Worlds.Asset.Version, Worlds.Copy.WorldsVersion, NearMargin);
+				if (++unreported >= 256)
 				{
-					fixed (MotorRegion* regionPointer = &region)
-					{
-						MotorQueries.RunNear(ref worlds, ref query, ref hits, (System.IntPtr)scratchPointer, (System.IntPtr)regionPointer,
-							ref offsets, Worlds.Asset.Version, Worlds.Copy.WorldsVersion, NearMargin);
-					}
-					if (++unreported >= 256)
-					{
-						ReportNearCounts();
-					}
+					ReportNearCounts();
 				}
-				else
-				{
-					MotorQueries.Run(ref worlds, ref query, ref hits, (System.IntPtr)scratchPointer);
-				}
+			}
+			else
+			{
+				MotorQueries.Run(ref worlds, ref query, ref hits, (System.IntPtr)scratch);
 			}
 			return hits.Hits.Length;
 		}
 
 		/// <summary>Adds this motor's near-query counts to the shared ones.</summary>
-		private void ReportNearCounts()
+		private unsafe void ReportNearCounts()
 		{
 			unreported = 0;
-			if (region.Gathers != 0)
+			if (region->Gathers != 0)
 			{
-				System.Threading.Interlocked.Add(ref NearGathers, region.Gathers);
+				System.Threading.Interlocked.Add(ref NearGathers, region->Gathers);
 			}
-			if (region.Near != 0)
+			if (region->Near != 0)
 			{
-				System.Threading.Interlocked.Add(ref NearAnswered, region.Near);
+				System.Threading.Interlocked.Add(ref NearAnswered, region->Near);
 			}
-			if (region.Far != 0)
+			if (region->Far != 0)
 			{
-				System.Threading.Interlocked.Add(ref NearWalked, region.Far);
+				System.Threading.Interlocked.Add(ref NearWalked, region->Far);
 			}
-			region.Gathers = region.Near = region.Far = 0;
+			region->Gathers = region->Near = region->Far = 0;
 		}
 
 		private MotorBody BodyOf(in WorldHit hit, out MotorBodyFlags flags)
@@ -1104,7 +1212,7 @@ namespace FishMMO.Collision
 			if (hit.World == 0)
 			{
 				List<int> keys = Worlds.Asset.Keys;
-				return hit.Body >= 0 && hit.Body < keys.Count ? new MotorBody(AssetTag | (uint)(keys[hit.Body] + 1)) : MotorBody.None;
+				return hit.Body >= 0 && hit.Body < keys.Count ? new MotorBody(MotorBodyIds.Asset(keys[hit.Body])) : MotorBody.None;
 			}
 			SceneCopyCollisionWorld copy = Worlds.Copy;
 			List<int> slots = hit.World == 1 ? copy.SettledSlots : copy.MovingSlots;
@@ -1114,7 +1222,7 @@ namespace FishMMO.Collision
 				return MotorBody.None;
 			}
 			flags = bodyFlags[hit.Body];
-			return new MotorBody(CopyTag | (uint)(slots[hit.Body] + 1));
+			return new MotorBody(MotorBodyIds.Copy(slots[hit.Body]));
 		}
 
 		/// <summary>The body's world and index this tick; false when it is not in a world now.</summary>

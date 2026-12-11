@@ -126,5 +126,23 @@ namespace FishMMO.Shared
 			motor.UpdatePhase1(step.DeltaTime);
 			motor.UpdatePhase2(step.DeltaTime);
 		}
+
+		/// <summary>
+		/// The first part of <see cref="Step"/> taken apart: <see cref="ApplyInput"/> and the head of the motor's first phase
+		/// (<see cref="KinematicCharacterMotor.RunPreStep"/>: the NaN guards and the controller's <c>BeforeCharacterUpdate</c>).
+		/// <see cref="Finish"/> after it does the rest: together, every call of <see cref="Step"/> once, in its order.
+		/// </summary>
+		public static void Begin(KinematicCharacterMotor motor, KCCController characterController, in KCCMotorStepInput step)
+		{
+			ApplyInput(motor, characterController, step);
+			motor.RunPreStep(step.DeltaTime);
+		}
+
+		/// <summary>The rest of a step begun with <see cref="Begin"/>: the motor's two phases (the first without its head).</summary>
+		public static void Finish(KinematicCharacterMotor motor, in KCCMotorStepInput step)
+		{
+			motor.UpdatePhase1(step.DeltaTime);
+			motor.UpdatePhase2(step.DeltaTime);
+		}
 	}
 }

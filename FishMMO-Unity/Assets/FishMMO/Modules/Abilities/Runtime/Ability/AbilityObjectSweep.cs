@@ -310,10 +310,16 @@ namespace FishMMO.Shared
 			Vector3 delta = to - from;
 			float distance = delta.magnitude;
 			// Everything the shape can touch from one end of the step to the other, however it is turned.
-			float touch = distance * 0.5f + ShapeReach(shape, shapeTransform) + CenterOffset(shape, shapeTransform).magnitude;
+			float shapeReach = ShapeReach(shape, shapeTransform);
+			Vector3 centerOffset = CenterOffset(shape, shapeTransform);
+			float touch = distance * 0.5f + shapeReach + centerOffset.magnitude;
 			RewoundWorld past = RewoundBodies.Of(scene);
 			long placeStart = CombatPartClock.Start();
-			bool placed = past.TryPlace(scene, target, caster, rewindCenter, touch, rewindRadius);
+			SweepStandInMode standIns = RewoundBodies.SweepStandIns;
+			// The line both queries' shape travels: the overlap sits at its start, and the cast runs its length.
+			bool placed = standIns == SweepStandInMode.All
+				? past.TryPlace(scene, target, caster, rewindCenter, touch, rewindRadius)
+				: past.TryPlaceForSweep(scene, target, caster, rewindCenter, touch, rewindRadius, from + centerOffset, to + centerOffset, shapeReach, standIns);
 			CombatPartClock.Stop(CombatPartClock.Part.ObjectPlace, placeStart);
 			if (!placed)
 			{
@@ -382,6 +388,12 @@ namespace FishMMO.Shared
 		/// rewind would have moved away. Anything else, or any doubt, runs the sweep, which alone decides who is hit.
 		/// </para>
 		/// <para>
+		/// <b>Not a past body already hit.</b> Its stand-in counts for nothing either, but the sweep that meets it poses the character
+		/// in the past and back (<see cref="RewoundWorld.Pose"/>): two writes to its transform, which the next physics sync takes up
+		/// again and which are exact only for a body with no parent. A step passed over would leave them out. So any past body
+		/// near the step but the caster's runs the sweep (<see cref="RewoundWorld.PastIsClear"/>).
+		/// </para>
+		/// <para>
 		/// <b>Not asked for all objects at once before the walk.</b> An object's hit moves, ends and makes others' colliders, and a
 		/// single sync of transforms moves every copy's, so answers gathered beforehand would hold only until the first object
 		/// that did anything; the one query left costs less than keeping track of that.
@@ -429,7 +441,7 @@ namespace FishMMO.Shared
 				past = RewoundBodies.Of(scene);
 				// The same reach TrySweepRewound places by, so the same bodies are looked at.
 				float touch = length * 0.5f + shapeReach + offset.magnitude;
-				if (!past.PastIsClear(scene, target, caster, rewindCenter, touch, rewindRadius, start, end, reach, spent))
+				if (!past.PastIsClear(scene, target, caster, rewindCenter, touch, rewindRadius, start, end, reach))
 				{
 					return false;
 				}

@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (ShaderLibrary/Lighting.hlsl).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // The ground's lighting: URP's UniversalFragmentPBR and GlobalIllumination with one change, the curve that says
 // how much of the sky a surface reflects (used by both terrain shaders, FishWeatherTerrainPasses.hlsl and
 // FishWeatherTerrainArrayPasses.hlsl, after URP's Lighting.hlsl).

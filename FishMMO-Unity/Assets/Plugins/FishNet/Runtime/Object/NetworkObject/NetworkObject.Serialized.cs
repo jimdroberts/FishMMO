@@ -56,6 +56,7 @@ namespace FishNet.Object
         /// </summary>
         [field: SerializeField]
         [field: HideInInspector]
+        // FISHMMO EDIT: keeps SceneId values serialized under the old backing-field name.
         [UnityEngine.Serialization.FormerlySerializedAs("<SceneId>k__BackingField")]
         internal ulong SceneId;
         /// <summary>

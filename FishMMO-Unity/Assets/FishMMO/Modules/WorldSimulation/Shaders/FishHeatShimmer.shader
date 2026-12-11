@@ -101,6 +101,7 @@ Shader "Hidden/FishMMO/Weather/HeatShimmer"
 
             // ── Noise ──────────────────────────────────────────────────────
 
+            // Dave Hoskins' Hash without Sine (MIT, Copyright (c) 2014 David Hoskins).
             float HeatHash(float3 p)
             {
                 p = frac(p * 0.1031);

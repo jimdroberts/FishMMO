@@ -163,16 +163,38 @@ namespace FishMMO.UnitTests
 			StringAssert.Contains("stay", alone);
 		}
 
-		private static string Callbacks(bool batched, out long batchedQueries)
+		/// <summary>
+		/// A batched check whose overlap found the same colliders, in the same order, as the tick before keeps its set without
+		/// reading them (NetworkCollider.RepeatedHits), and raises what reading them all raises: through people staying still,
+		/// entering, leaving, switched off and destroyed, and a callback that changes the world under the triggers after it.
+		/// </summary>
+		[Test]
+		public void RepeatedHits_RaiseWhatReadingThemRaises()
+		{
+			string read = Callbacks(batched: true, out _);
+			long compared = NetworkCollider.RepeatedHitsChecked, wrong = NetworkCollider.RepeatedHitsWrong;
+			string kept = Callbacks(batched: true, out _, NetworkCollider.RepeatedHitsMode.On);
+			string checkedBothWays = Callbacks(batched: true, out _, NetworkCollider.RepeatedHitsMode.Check);
+			Assert.AreEqual(read, kept, "kept without reading");
+			Assert.AreEqual(read, checkedBothWays, "read, and compared with what would have been kept");
+			Assert.AreEqual(0L, NetworkCollider.RepeatedHitsWrong - wrong, "sets the ids said would stay that a full check did not keep");
+			Assert.Greater(NetworkCollider.RepeatedHitsChecked - compared, 20L, "overlaps that found what they found the tick before");
+			StringAssert.Contains("stay", read);
+		}
+
+		private static string Callbacks(bool batched, out long batchedQueries,
+			NetworkCollider.RepeatedHitsMode repeatedHits = NetworkCollider.RepeatedHitsMode.Off)
 		{
 			Scene scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
 			System.Type listType = typeof(NetworkColliderPostPhysicsList);
 			object list = System.Activator.CreateInstance(listType, true);
 			object queries = listType.GetField("_queries", Hidden).GetValue(list);
 			long before = NetworkColliderPostPhysicsList.BatchedQueries;
+			NetworkCollider.RepeatedHitsMode repeatedBefore = NetworkCollider.RepeatedHits;
 			try
 			{
 				NetworkColliderPostPhysicsList.BatchServerQueries = batched;
+				NetworkCollider.RepeatedHits = repeatedHits;
 				var serverManager = (FishNet.Managing.Server.ServerManager)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(FishNet.Managing.Server.ServerManager));
 				var networkManager = (FishNet.Managing.NetworkManager)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(FishNet.Managing.NetworkManager));
 				var timeManager = (FishNet.Managing.Timing.TimeManager)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(FishNet.Managing.Timing.TimeManager));
@@ -273,6 +295,7 @@ namespace FishMMO.UnitTests
 			{
 				batchedQueries = NetworkColliderPostPhysicsList.BatchedQueries - before;
 				NetworkColliderPostPhysicsList.BatchServerQueries = false;
+				NetworkCollider.RepeatedHits = repeatedBefore;
 				((System.IDisposable)queries).Dispose();
 				UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
 			}

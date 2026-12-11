@@ -482,19 +482,112 @@ namespace FishMMO.UnitTests.PlayMode
 			{
 				FightSwitch.Of("AbilityObjectSweep.Pretest", () => AbilityObjectSweep.Pretest, mode => AbilityObjectSweep.Pretest = mode, AbilitySweepPretest.Off, AbilitySweepPretest.On),
 			},
+			["SweepStandInsMet"] = () => new[]
+			{
+				FightSwitch.Of("RewoundBodies.SweepStandIns", () => RewoundBodies.SweepStandIns, mode => RewoundBodies.SweepStandIns = mode, SweepStandInMode.All, SweepStandInMode.MeetOnly),
+			},
 			["PlayersByCopy"] = () => new[] { FightSwitch.Of("PlayerWalk.Order", () => PlayerWalk.Order, order => PlayerWalk.Order = order, PlayerWalkOrder.Joined, PlayerWalkOrder.ByCopy) },
+			["PlayerTickRows"] = () => new[] { PlayerRows(PlayerTickRowsMode.On) },
+			["PlayerTickRowsByCopy"] = () => new[]
+			{
+				PlayerRows(PlayerTickRowsMode.On),
+				FightSwitch.Of("PlayerWalk.Order", () => PlayerWalk.Order, order => PlayerWalk.Order = order, PlayerWalkOrder.ByCopy, PlayerWalkOrder.ByCopy),
+			},
 			["ReconcilesHeld"] = () => new[]
 			{
 				FightSwitch.Of("CharacterPredictionController.HoldReconciles", () => CharacterPredictionController.HoldReconciles, on => CharacterPredictionController.HoldReconciles = on, false, true),
+			},
+			["FramesEncodedOnWorkers"] = () => new[]
+			{
+				FightSwitch.Of("NetworkTransformFrames.EncodeOnWorkers", () => FishNet.Component.Transforming.NetworkTransformFrames.EncodeOnWorkers,
+					on => FishNet.Component.Transforming.NetworkTransformFrames.EncodeOnWorkers = on, false, true),
+				FightSwitch.Of("NetworkTransformFrames.EncodeMinimumConnections", () => FishNet.Component.Transforming.NetworkTransformFrames.EncodeMinimumConnections,
+					least => FishNet.Component.Transforming.NetworkTransformFrames.EncodeMinimumConnections = least, 1, 1),
+			},
+			["TimedObserversReadOnce"] = () => new[]
+			{
+				FightSwitch.Of("ServerObjects.CacheTimedPassReads", () => FishNet.Managing.Server.ServerObjects.CacheTimedPassReads,
+					on => FishNet.Managing.Server.ServerObjects.CacheTimedPassReads = on, false, true),
+			},
+			["RankingSetsIntervals"] = () => new[]
+			{
+				FightSwitch.Of("ObserverStreamingRegistry.ApplyLimitsOnWorkers", () => ObserverStreamingRegistry.ApplyLimitsOnWorkers,
+					on => ObserverStreamingRegistry.ApplyLimitsOnWorkers = on, false, true),
+				FightSwitch.Of("ObserverStreamingPolicy.ParallelRankingMinimumViewers", () => ObserverStreamingPolicy.ParallelRankingMinimumViewers,
+					least => ObserverStreamingPolicy.ParallelRankingMinimumViewers = least, 1, 1),
 			},
 			["ResourcePushesWait"] = () => new[]
 			{
 				FightSwitch.Of("CharacterAttributeController.HeldResourcePushes", () => CharacterAttributeController.HeldResourcePushes,
 					mode => CharacterAttributeController.HeldResourcePushes = mode, HeldResourcePushMode.EveryTick, HeldResourcePushMode.Wait),
 			},
+			["StatesToWrittenOnly"] = () => new[] { StatesToWrittenOnly() },
+			["ReconcilePartsKept"] = () => new[] { ReconcilePartsKept() },
+			["ReportsWhileOneMayRide"] = () => new[] { ReportsWhileOneMayRide() },
+			["ResourceScansCutShort"] = () => new[] { ResourceScansCutShort() },
+			["ReconcileRows"] = () => new[] { StatesToWrittenOnly(), ReconcilePartsKept(), ReportsWhileOneMayRide(), ResourceScansCutShort() },
 			["CombatTicksPosted"] = () => new[] { CombatTicks(CombatTickRun.CopiesOnMain) },
 			["CombatTicksOnWorkers"] = () => new[] { CombatTicks(CombatTickRun.CopiesOnWorkers) },
+			// Both fights step physics as the live server does; only there are characters kept out of contact pairs.
+			["CharacterContactsDropped"] = () => new[] { FightReplay.SyncOnlyPhysics(), CharacterContactsAre(CharacterContactMode.Dropped) },
+			["RepeatedRegionHits"] = () => new[] { RepeatedRegionHits(FishNet.Component.Prediction.NetworkCollider.RepeatedHitsMode.On) },
+			[KernelCheckRow] = () => new[]
+			{
+				FightSwitch.Of("MotorStepBatch.Mode", () => MotorStepBatch.Mode, mode => MotorStepBatch.Mode = mode, MotorStepMode.Parallel, MotorStepMode.Parallel),
+				FightSwitch.Of("MotorKernelBatch.Mode", () => MotorKernelBatch.Mode, mode => MotorKernelBatch.Mode = mode, MotorKernelMode.Off, MotorKernelMode.Check),
+			},
 		};
+
+		private static FightSwitch CharacterContactsAre(CharacterContactMode second) => FightSwitch.Of("CharacterContacts.Mode",
+			() => CharacterContacts.Mode, mode => CharacterContacts.Mode = mode, CharacterContactMode.Kept, second);
+
+		private static FightSwitch RepeatedRegionHits(FishNet.Component.Prediction.NetworkCollider.RepeatedHitsMode second) =>
+			FightSwitch.Of("NetworkCollider.RepeatedHits", () => FishNet.Component.Prediction.NetworkCollider.RepeatedHits,
+				mode => FishNet.Component.Prediction.NetworkCollider.RepeatedHits = mode, FishNet.Component.Prediction.NetworkCollider.RepeatedHitsMode.Off, second);
+
+		/// <summary>
+		/// Characters kept out of contact pairs are found where they stand by every query a check asks through a whole fight
+		/// on the live server's physics step, and a region's overlap kept without reading its hits is kept by the full check too.
+		/// </summary>
+		[UnityTest]
+		[Timeout(1200000)]
+		public IEnumerator CharactersOutOfContactPairs_AreFound_ThroughAFight()
+		{
+			long asked = CharacterContacts.Checked, missed = CharacterContacts.Missed;
+			long regions = FishNet.Component.Prediction.NetworkCollider.RepeatedHitsChecked;
+			long regionsWrong = FishNet.Component.Prediction.NetworkCollider.RepeatedHitsWrong;
+			FightReplay.Settings settings = Drills(FightDrill.All(), 3);
+			settings.Switches = new[]
+			{
+				FightReplay.SyncOnlyPhysics(),
+				FightSwitch.Of("CharacterContacts.Mode", () => CharacterContacts.Mode, mode => CharacterContacts.Mode = mode, CharacterContactMode.Check, CharacterContactMode.Check),
+				RepeatedRegionHits(FishNet.Component.Prediction.NetworkCollider.RepeatedHitsMode.Check),
+			};
+			yield return Fight(settings, _ => { });
+			Assert.AreEqual(0L, CharacterContacts.Missed - missed, "characters a query did not find where they stood");
+			Assert.Greater(CharacterContacts.Checked - asked, 100L, "characters asked for");
+			Assert.AreEqual(0L, FishNet.Component.Prediction.NetworkCollider.RepeatedHitsWrong - regionsWrong, "region sets the ids said would stay that the full check did not keep");
+			Debug.Log($"[FightReplay] region overlaps that found what they found the tick before: {FishNet.Component.Prediction.NetworkCollider.RepeatedHitsChecked - regions}");
+		}
+
+		private static FightSwitch StatesToWrittenOnly() => FightSwitch.Of("PredictionManager.SendWrittenStatesOnly",
+			() => FishNet.Managing.Predicting.PredictionManager.SendWrittenStatesOnly,
+			on => FishNet.Managing.Predicting.PredictionManager.SendWrittenStatesOnly = on, false, true);
+
+		private static FightSwitch ReconcilePartsKept() => FightSwitch.Of("CharacterPredictionController.ReconcileParts",
+			() => CharacterPredictionController.ReconcileParts, mode => CharacterPredictionController.ReconcileParts = mode,
+			KeptReconcileParts.Off, KeptReconcileParts.On);
+
+		private static FightSwitch ReportsWhileOneMayRide() => FightSwitch.Of("CharacterPredictionController.ReconcileReports",
+			() => CharacterPredictionController.ReconcileReports, asking => CharacterPredictionController.ReconcileReports = asking,
+			ReconcileReportAsking.EveryTick, ReconcileReportAsking.WhileOneMayRide);
+
+		private static FightSwitch ResourceScansCutShort() => FightSwitch.Of("CharacterAttributeController.ResourceScanQuickOut",
+			() => CharacterAttributeController.ResourceScanQuickOut, mode => CharacterAttributeController.ResourceScanQuickOut = mode,
+			ResourceScanQuickOutMode.Off, ResourceScanQuickOutMode.On);
+
+		private static FightSwitch PlayerRows(PlayerTickRowsMode second) => FightSwitch.Of("PlayerWalk.Rows", () => PlayerWalk.Rows,
+			mode => PlayerWalk.Rows = mode, PlayerTickRowsMode.Off, second);
 
 		private static FightSwitch SplitCasts() => FightSwitch.Of("AbilityController.StepSplit", () => AbilityController.StepSplit,
 			split => AbilityController.StepSplit = split, AbilityStepSplit.Off, AbilityStepSplit.On);
@@ -513,31 +606,54 @@ namespace FishMMO.UnitTests.PlayMode
 		[Timeout(1200000)]
 		public IEnumerator TheNewWaysAgree_WithTheOld_ThroughAFight()
 		{
+			long parts = CharacterPredictionController.ReconcilePartsChecked, partsWrong = CharacterPredictionController.ReconcilePartsDisagreed;
+			long reports = CharacterPredictionController.ReconcileReportsChecked, reportsMissed = CharacterPredictionController.ReconcileReportsMissed;
+			long scans = CharacterAttributeController.ResourceScanQuickOutsChecked, scansWrong = CharacterAttributeController.ResourceScanQuickOutDisagreements;
 			long steps = AbilityController.StepsCounted, stepsWrong = AbilityController.StepsDisagreed;
 			long pushes = CharacterAttributeController.HeldPushesChecked, pushesWrong = CharacterAttributeController.HeldPushDisagreements;
 			long reconciles = CharacterPredictionController.HeldReconcilesChecked, reconcilesWrong = CharacterPredictionController.HeldReconcilesChanged;
+			long rowsChecked = PlayerWalk.RowsChecked, rowsWrong = PlayerWalk.RowsDisagreed;
 			AbilityObject.PretestCounts(out long passedOver, out _, out long sweepsWrong);
+			long farStandIns = RewoundBodies.SweepStandInsChecked, farStandInsMet = RewoundBodies.SweepStandInsWrong;
 			FightDrill[] drills = FightDrill.All();
 			FightReplay.Settings settings = Drills(drills, 3);
 			settings.Switches = new[]
 			{
 				FightSwitch.Of("AbilityObjectSweep.Pretest", () => AbilityObjectSweep.Pretest, mode => AbilityObjectSweep.Pretest = mode, AbilitySweepPretest.Check, AbilitySweepPretest.Check),
+				FightSwitch.Of("RewoundBodies.SweepStandIns", () => RewoundBodies.SweepStandIns, mode => RewoundBodies.SweepStandIns = mode, SweepStandInMode.Check, SweepStandInMode.Check),
 				FightSwitch.Of("AbilityController.StepSplit", () => AbilityController.StepSplit, split => AbilityController.StepSplit = split, AbilityStepSplit.Check, AbilityStepSplit.Check),
 				FightSwitch.Of("CharacterAttributeController.HeldResourcePushes", () => CharacterAttributeController.HeldResourcePushes,
 					mode => CharacterAttributeController.HeldResourcePushes = mode, HeldResourcePushMode.Check, HeldResourcePushMode.Check),
 				FightSwitch.Of("CharacterPredictionController.HoldReconciles", () => CharacterPredictionController.HoldReconciles, on => CharacterPredictionController.HoldReconciles = on, true, true),
 				FightSwitch.Of("CharacterPredictionController.CheckHeldReconciles", () => CharacterPredictionController.CheckHeldReconciles, on => CharacterPredictionController.CheckHeldReconciles = on, true, true),
+				FightSwitch.Of("PlayerWalk.Rows", () => PlayerWalk.Rows, mode => PlayerWalk.Rows = mode, PlayerTickRowsMode.Check, PlayerTickRowsMode.Check),
+				FightSwitch.Of("CharacterPredictionController.ReconcileParts", () => CharacterPredictionController.ReconcileParts,
+					mode => CharacterPredictionController.ReconcileParts = mode, KeptReconcileParts.Check, KeptReconcileParts.Check),
+				FightSwitch.Of("CharacterPredictionController.ReconcileReports", () => CharacterPredictionController.ReconcileReports,
+					asking => CharacterPredictionController.ReconcileReports = asking, ReconcileReportAsking.Check, ReconcileReportAsking.Check),
+				FightSwitch.Of("CharacterAttributeController.ResourceScanQuickOut", () => CharacterAttributeController.ResourceScanQuickOut,
+					mode => CharacterAttributeController.ResourceScanQuickOut = mode, ResourceScanQuickOutMode.Check, ResourceScanQuickOutMode.Check),
 			};
 			yield return Fight(settings, _ => { });
 			Assert.AreEqual(0L, AbilityController.StepsDisagreed - stepsWrong, "cast steps counted wrongly");
 			Assert.AreEqual(0L, CharacterAttributeController.HeldPushDisagreements - pushesWrong, "resource pushes that would have been left out wrongly");
 			Assert.AreEqual(0L, CharacterPredictionController.HeldReconcilesChanged - reconcilesWrong, "reconciles changed while held");
+			Assert.AreEqual(0L, PlayerWalk.RowsDisagreed - rowsWrong, "players' pre-ticks or passes the schedule's rows would have got wrong");
+			Assert.AreEqual(0L, CharacterPredictionController.ReconcilePartsDisagreed - partsWrong, "reconciles from kept parts that differ from the full build");
+			Assert.AreEqual(0L, CharacterPredictionController.ReconcileReportsMissed - reportsMissed, "one-shot reports the asks left out would have missed");
+			Assert.AreEqual(0L, CharacterAttributeController.ResourceScanQuickOutDisagreements - scansWrong, "resource scans cut short that would have done more");
 			AbilityObject.PretestCounts(out long passedOverNow, out _, out long sweepsWrongNow);
 			Assert.AreEqual(0L, sweepsWrongNow - sweepsWrong, "sweeps that hit something the test before them passed over");
 			Assert.Greater(passedOverNow - passedOver, 10L, "sweeps the test passed over");
+			Assert.AreEqual(0L, RewoundBodies.SweepStandInsWrong - farStandInsMet, "stand-ins a step met that the test of who it can meet would have left out");
+			Assert.Greater(RewoundBodies.SweepStandInsChecked - farStandIns, 10L, "stand-ins the test of who a step can meet would have left out");
 			Assert.Greater(AbilityController.StepsCounted - steps, 100L, "cast steps compared");
 			Assert.Greater(CharacterAttributeController.HeldPushesChecked - pushes, 10L, "held pushes compared");
 			Assert.Greater(CharacterPredictionController.HeldReconcilesChecked - reconciles, 100L, "held reconciles compared");
+			Assert.Greater(PlayerWalk.RowsChecked - rowsChecked, 100L, "pre-ticks worked out from the schedule's rows and compared");
+			Assert.Greater(CharacterPredictionController.ReconcilePartsChecked - parts, 100L, "reconciles built both ways");
+			Assert.Greater(CharacterPredictionController.ReconcileReportsChecked - reports, 100L, "report asks that would have been left out");
+			Debug.Log($"[FightReplay] resource scans that would have been cut short: {CharacterAttributeController.ResourceScanQuickOutsChecked - scans}");
 		}
 
 		private static string[] SwitchNames()
@@ -555,6 +671,29 @@ namespace FishMMO.UnitTests.PlayMode
 		/// the past, then met them there and not where the tick found them. Both fights are told once a tick, before the walk.
 		/// </summary>
 		private static readonly HashSet<string> Rounded = new HashSet<string> { "StandInBodies" };
+
+		/// <summary>
+		/// The compiled motor step, checked: every step the compiled step takes is undone and stepped again by the managed motor,
+		/// whose answer is kept, so the fight must come out the same to the last byte as with the compiled step off, and the
+		/// compiled step must have taken a fair share of the steps.
+		/// </summary>
+		/// <remarks>
+		/// Not the compiled answers kept (<see cref="MotorKernelMode.On"/>): in the editor the managed motor runs on Mono, which
+		/// may keep a float sum or product in more precision than a float holds where the compiled step and the server's IL2CPP
+		/// build round each one, and over a whole fight that drift grows past any small rounding. How often the two answers
+		/// differed is written to the log, not asserted: the server's own check, built with IL2CPP, is where they must agree to
+		/// the bit.
+		/// </remarks>
+		private const string KernelCheckRow = "MotorKernelCheck";
+
+		/// <summary>The compiled motor step took at least a third of the motor steps of the checked fight.</summary>
+		private static void AssertTheKernelTookItsShare()
+		{
+			Debug.Log($"[FightReplay] {MotorKernelBatch.Describe()}");
+			long compiled = MotorKernelBatch.Checked;
+			Assert.Greater(compiled, 100L, $"steps the compiled step took and the managed motor checked ({MotorKernelBatch.Describe()})");
+			Assert.Greater(compiled * 2, MotorKernelBatch.ManagedSteps, $"the compiled step took at least a third of the steps ({MotorKernelBatch.Describe()})");
+		}
 
 		/// <summary>The same fight with every switch at its first value and then at its second.</summary>
 		private IEnumerator EitherWay(FightReplay.Settings settings, string name, Action<FightTranscript, FightTranscript> both)
@@ -575,10 +714,15 @@ namespace FishMMO.UnitTests.PlayMode
 			};
 			settings.SecondValues = false;
 			yield return Fight(settings, t => first = t);
+			MotorKernelBatch.ResetCounts();
 			settings.SecondValues = true;
 			yield return Fight(settings, t => second = t);
 			string difference = first.FirstDifference(second, bytes: !rounded, within: rounded ? 1e-4f : 0f);
 			Assert.IsNull(difference, $"{string.Join("; ", (object[])switches)}\n{difference}");
+			if (name == KernelCheckRow)
+			{
+				AssertTheKernelTookItsShare();
+			}
 			both(first, second);
 		}
 

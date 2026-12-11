@@ -70,7 +70,8 @@ namespace FishMMO.Server.Implementation
 			/// pre-physics phase from 2.19 to 0.42 ms a tick with motor and lag-compensation times unchanged. Nothing on the
 			/// server simulates dynamic bodies, and teleporters ignore trigger callbacks in this mode (they are polled), so the
 			/// occasional step changes no game state. Each costs about 1.6 ms for a populated scene copy: once a second it
-			/// added 0.32 ms a tick across 6 scenes.
+			/// added 0.32 ms a tick across 6 scenes. Only in this mode may characters be kept out of contact pairs
+			/// (<see cref="FishMMO.Shared.CharacterContacts"/>), which nothing then reads.
 			/// </summary>
 			SyncOnly,
 		}
@@ -112,6 +113,8 @@ namespace FishMMO.Server.Implementation
 				lastSyncTick = tick;
 				Physics.SyncTransforms();
 				FishMMO.Shared.SceneTeleporter.PollAll();
+				// CharacterContacts=Check: a few characters, kept out of contact pairs, asked for where the sync just put them.
+				FishMMO.Shared.CharacterContacts.CheckSome();
 			}
 			uint interval = (timeManager.TickRate > 0 ? timeManager.TickRate : 1u) * SyncOnlyStepSeconds;
 			if ((tick + stagger) % interval == 0u)

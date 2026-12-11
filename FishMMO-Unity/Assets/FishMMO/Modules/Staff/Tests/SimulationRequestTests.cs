@@ -58,5 +58,25 @@ namespace FishMMO.UnitTests.Staff
 			StringAssert.Contains("StartSimulation(character, arguments, character.GameObject.scene, character.Transform.position, character.CharacterName);", simulation,
 				"the chat command and the request file run the same simulation");
 		}
+	
+		[Test]
+		public void SceneWord_IsTakenOut_WithUnderscoresForSpaces()
+		{
+			string arguments = "2000 120 connected copies:10 scene:Moron_1 lean at:1034.2/17.5/-830.9 combat";
+			Assert.IsTrue(StaffSystem.TryTakeSceneWord(ref arguments, out string scene));
+			Assert.AreEqual("Moron 1", scene);
+			Assert.AreEqual("2000 120 connected copies:10 lean at:1034.2/17.5/-830.9 combat", arguments);
+		}
+
+		[Test]
+		public void SceneWord_Absent_LeavesTheArguments()
+		{
+			string arguments = "1000 120 connected copies:5";
+			Assert.IsFalse(StaffSystem.TryTakeSceneWord(ref arguments, out string scene));
+			Assert.IsNull(scene);
+			Assert.AreEqual("1000 120 connected copies:5", arguments);
+			string bare = "10 scene:";
+			Assert.IsFalse(StaffSystem.TryTakeSceneWord(ref bare, out _), "a word with no name is not a scene");
+		}
 	}
 }

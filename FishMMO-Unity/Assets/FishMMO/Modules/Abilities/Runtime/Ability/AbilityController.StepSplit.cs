@@ -125,6 +125,10 @@ namespace FishMMO.Shared
 					}
 					activation = next;
 					castCount = nextCount;
+					if (AbilityActivationRules.HasPendingReport(in next))
+					{
+						NoteReconcileReport();
+					}
 				}
 				return counts;
 			}

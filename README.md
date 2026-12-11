@@ -2841,7 +2841,12 @@ The MIT License covers first-party FishMMO code. Third-party components used by 
 builds (for example FishNet, Kinematic Character Controller, MsQuic, quictls, Npgsql, Entity
 Framework Core and the other NuGet libraries) remain under their own licences. Kinematic Character
 Controller is an Asset Store asset that each user downloads from the Unity Asset Store; it is not
-distributed in this repository. The third-party components
+distributed in this repository.
+
+One exception inside the repository: the shader files adapted from Unity's Universal Render
+Pipeline (each starts with a "Portions Copyright (c) Unity Technologies ApS" header) stay under the
+[Unity Companion License](Licenses/texts/Unity-Companion-License.txt), not MIT, and may only be
+used with Unity. The third-party components
 are listed, with their licence texts, in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); the
 per-product files that ship with each build are generated into [Licenses/](Licenses/) by
 `python3 Licenses/generate_notices.py` from `Licenses/components.json`.

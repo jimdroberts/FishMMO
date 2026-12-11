@@ -38,7 +38,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// </remarks>
 	[DisallowMultipleComponent]
-	public class BuffVolumeController : CharacterPart, IPredictableController, IPlayerStateStaged
+	public class BuffVolumeController : CharacterPart, IPredictableController, IPlayerStateStaged, IKeptReconcilePart
 	{
 		/// <summary>
 		/// After movement (KCCPlayer, 80) so the position tested is this tick's, after weather
@@ -194,6 +194,12 @@ namespace FishMMO.Shared
 		public void OnCreateReconcile(ref CharacterReconcileData reconcileData)
 		{
 			// Nothing to send: see the class remarks.
+		}
+
+		/// <inheritdoc/>
+		/// <remarks>It writes nothing, so there is never a change to note.</remarks>
+		public void BindReconcilePart(IReconcilePartSink sink, int part)
+		{
 		}
 
 		/// <inheritdoc/>

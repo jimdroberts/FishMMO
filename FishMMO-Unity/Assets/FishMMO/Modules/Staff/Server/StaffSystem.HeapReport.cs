@@ -61,11 +61,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					using (snapshot)
 					using (var census = new HeapCensus(snapshot))
 					{
-						string path = Path.Combine(folder, HeapReportFileName(number));
+						string path = Path.Combine(folder, FishMMO.Server.Core.ServerInstance.FileName(HeapReportFileName(number)));
 						File.WriteAllText(path, engine + census.Describe(lastHeapTotals, inUse));
 						lastHeapTotals = census.Totals();
 						_ = Log.Info("StaffSystem", FormattableString.Invariant(
-							$"Heap report written to {HeapReportFileName(number)}: {census.Objects:N0} objects, {census.Bytes / 1048576.0:0.0} MB reached of {inUse / 1048576.0:0.0} MB in use; the server stood still for {still:0.0} s, the rest took {Seconds(started) - still:0.0} s."));
+							$"Heap report written to {FishMMO.Server.Core.ServerInstance.FileName(HeapReportFileName(number))}: {census.Objects:N0} objects, {census.Bytes / 1048576.0:0.0} MB reached of {inUse / 1048576.0:0.0} MB in use; the server stood still for {still:0.0} s, the rest took {Seconds(started) - still:0.0} s."));
 					}
 				}
 				catch (Exception ex)

@@ -464,6 +464,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			string physicsStep = null;
 			Server.Configuration?.TryGetString("PhysicsStep", out physicsStep);
 			_ = Log.Info("SceneServerSystem", $"Physics step: {PhysicsTicker.Configure(physicsStep)}.");
+			// Whether this process takes queued world scenes (SceneServer.cfg SceneClaims; anything but "false" takes them).
+			string sceneClaims = null;
+			Server.Configuration?.TryGetString("SceneClaims", out sceneClaims);
+			claimsScenes = !string.Equals(sceneClaims?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
+			if (!claimsScenes)
+			{
+				_ = Log.Info("SceneServerSystem", "Taking no queued scenes (SceneServer.cfg SceneClaims=false): only load tests' own copies run here.");
+			}
 			// Job worker threads (SceneServer.cfg JobWorkerCount; unset keeps Unity's default).
 			string jobWorkers = null;
 			Server.Configuration?.TryGetString("JobWorkerCount", out jobWorkers);
@@ -532,12 +540,37 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// Off: it changes one read (a buff tick's attack direction from a later-finishing attacker), see BatchPoseWrites.
 			ServerSwitches.Add("MotorBatchPoseWrites", () => MotorStepBatch.BatchPoseWrites, value => MotorStepBatch.BatchPoseWrites = value, Server.Configuration);
 			ServerSwitches.Add("PlayerWalkOrder", () => PlayerWalk.Order, value => PlayerWalk.Order = value, Server.Configuration);
+			// The players' walks from the schedule's own rows: pre-ticks without calling the players, passes only for those with work.
+			ServerSwitches.Add("PlayerTickRows", () => PlayerWalk.Rows, value => PlayerWalk.Rows = value, Server.Configuration);
 			ServerSwitches.Add("PlayerCopyPassMode", () => PlayerCopyPasses.Mode, value => PlayerCopyPasses.Mode = value, Server.Configuration);
 			ServerSwitches.Add("HoldReconciles", () => CharacterPredictionController.HoldReconciles, value => CharacterPredictionController.HoldReconciles = value, Server.Configuration);
 			ServerSwitches.Add("HeldResourcePushes", () => CharacterAttributeController.HeldResourcePushes, value => CharacterAttributeController.HeldResourcePushes = value, Server.Configuration);
 			ServerSwitches.Add("CheckHeldReconciles", () => CharacterPredictionController.CheckHeldReconciles, value => CharacterPredictionController.CheckHeldReconciles = value, Server.Configuration);
+			ServerSwitches.Add("FramesEncodedOnWorkers", () => FishNet.Component.Transforming.NetworkTransformFrames.EncodeOnWorkers,
+				value => FishNet.Component.Transforming.NetworkTransformFrames.EncodeOnWorkers = value, Server.Configuration);
+			ServerSwitches.Add("TimedObserversReadOnce", () => FishNet.Managing.Server.ServerObjects.CacheTimedPassReads,
+				value => FishNet.Managing.Server.ServerObjects.CacheTimedPassReads = value, Server.Configuration);
+			ServerSwitches.Add("RankingSetsIntervals", () => ObserverStreamingRegistry.ApplyLimitsOnWorkers, value => ObserverStreamingRegistry.ApplyLimitsOnWorkers = value, Server.Configuration);
 			ServerSwitches.AddCheck("HoldReconciles", () => CharacterPredictionController.HeldReconcilesChecked, () => CharacterPredictionController.HeldReconcilesChanged);
 			ServerSwitches.AddCheck("HeldResourcePushes", () => CharacterAttributeController.HeldPushesChecked, () => CharacterAttributeController.HeldPushDisagreements);
+			ServerSwitches.AddCheck("PlayerTickRows", () => PlayerWalk.RowsChecked, () => PlayerWalk.RowsDisagreed);
+			ServerSwitches.Add("ReconcileParts", () => CharacterPredictionController.ReconcileParts, value => CharacterPredictionController.ReconcileParts = value, Server.Configuration);
+			ServerSwitches.AddCheck("ReconcileParts", () => CharacterPredictionController.ReconcilePartsChecked, () => CharacterPredictionController.ReconcilePartsDisagreed);
+			ServerSwitches.Add("ReconcileReports", () => CharacterPredictionController.ReconcileReports, value => CharacterPredictionController.ReconcileReports = value, Server.Configuration);
+			ServerSwitches.AddCheck("ReconcileReports", () => CharacterPredictionController.ReconcileReportsChecked, () => CharacterPredictionController.ReconcileReportsMissed);
+			ServerSwitches.Add("ResourceScanQuickOut", () => CharacterAttributeController.ResourceScanQuickOut, value => CharacterAttributeController.ResourceScanQuickOut = value, Server.Configuration);
+			ServerSwitches.AddCheck("ResourceScanQuickOut", () => CharacterAttributeController.ResourceScanQuickOutsChecked, () => CharacterAttributeController.ResourceScanQuickOutDisagreements);
+			ServerSwitches.Add("SendWrittenStatesOnly", () => FishNet.Managing.Predicting.PredictionManager.SendWrittenStatesOnly, value => FishNet.Managing.Predicting.PredictionManager.SendWrittenStatesOnly = value, Server.Configuration);
+			// Characters' bodies out of PhysX contact pairs (only with PhysicsStep=SyncOnly, where nothing reads them); queries still find them.
+			ServerSwitches.Add("CharacterContacts", () => CharacterContacts.Mode, value => CharacterContacts.Mode = value, Server.Configuration);
+			ServerSwitches.AddCheck("CharacterContacts", () => CharacterContacts.Checked, () => CharacterContacts.Missed);
+			// A region whose overlap found the same colliders in the same order as last tick keeps its set without reading them again.
+			ServerSwitches.Add("RepeatedRegionHits", () => FishNet.Component.Prediction.NetworkCollider.RepeatedHits,
+				value => FishNet.Component.Prediction.NetworkCollider.RepeatedHits = value, Server.Configuration);
+			ServerSwitches.AddCheck("RepeatedRegionHits", () => FishNet.Component.Prediction.NetworkCollider.RepeatedHitsChecked,
+				() => FishNet.Component.Prediction.NetworkCollider.RepeatedHitsWrong);
+			ServerSwitches.Add("MotorKernel", () => MotorKernelBatch.Mode, value => MotorKernelBatch.Mode = value, Server.Configuration);
+			ServerSwitches.AddCheck("MotorKernel", () => MotorKernelBatch.Checked, () => MotorKernelBatch.Disagreed);
 
 			_ = Log.Debug("SceneServerSystem", $"Initialized (ServerID={id}, Address={server.Address}:{server.Port}, CharacterCount={characterCount})");
 			return ServerComponentInitializationStatus.Initialized;
@@ -1513,6 +1546,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					dequeueBudget = 0;
 				}
+				// A process set to take no scenes (a second process whose port is not reachable from outside yet) leaves them
+				// all to the others.
+				if (!claimsScenes)
+				{
+					dequeueBudget = 0;
+				}
 
 				for (int s = 0; s < dequeueBudget; s++)
 				{
@@ -2069,6 +2108,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>Marks a scene load the connected harness asked for itself (its ServerParams[0]); the load handler leaves it alone.</summary>
 		public static readonly object HarnessSceneCopy = new object();
+
+		/// <summary>
+		/// False when SceneServer.cfg says SceneClaims=false: this process takes no queued world scenes, so no player is ever
+		/// sent to it; a load test's own copies still run here.
+		/// </summary>
+		private bool claimsScenes = true;
 
 		/// <summary>Scene copies the connected harness opened, so their unload is expected rather than warned about.</summary>
 		private readonly HashSet<SceneHandle> harnessCopies = new HashSet<SceneHandle>(FishMMO.Core.KeyComparers.For<SceneHandle>());

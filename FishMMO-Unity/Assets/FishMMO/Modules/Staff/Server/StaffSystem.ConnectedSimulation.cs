@@ -191,6 +191,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
+			if (serverParams.Length > 1 && ReferenceEquals(serverParams[1], AnchorSceneCopy))
+			{
+				// The copy a request opened to run in, not one of a batch's (OpenAnchorCopy).
+				for (int i = 0; i < args.LoadedScenes.Length; ++i)
+				{
+					OpenAnchoredRun(args.LoadedScenes[i]);
+				}
+				return;
+			}
 			PendingSimulatedSpawns batch = pendingSpawns;
 			for (int i = 0; i < args.LoadedScenes.Length; ++i)
 			{

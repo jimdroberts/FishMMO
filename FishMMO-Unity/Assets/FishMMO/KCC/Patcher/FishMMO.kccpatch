@@ -1,7 +1,9 @@
-FISHMMO-KCC-PATCH 1
+FISHMMO-KCC-PATCH 2
 # FishMMO's changes to the Kinematic Character Controller (Asset Store, Philippe St-Amand). It holds no
 # line of KCC itself: every original line is copied from the user's own download. Made by
 # FishMMO > Kinematic Character Controller > Build Patch From Working Copy; do not edit by hand.
+# "generate" files are FishMMO's own, outside KCC's folder, made the same way from lines of KCC's scripts;
+# "edit" keeps (=n) or drops (-n) runs of a copied line's characters and puts in (+n:) FishMMO's own.
 upstream-version 3.4.4
 source 4a2407f19267a7fafcd9504cfa61b59e090a0666d823bbe899ce3bd2b85c0b84 APIReference.zip
 source 251252cbefabf00d13d610c973892ba9bbfb2966e238ee418017cae280d54016 APIReference.zip.meta
@@ -18,10 +20,15 @@ source d54e0d832a4a549abe44a6e485267dac8ccb48cff1698fdcd7af3f6a9f960645 Core/IMo
 source 0ad887f2d60891e17da9f30bb58ccc7b73cd5804815bf312b3cb95e37a192887 Core/KCCSettings.cs
 source 8b0a5ba5c0f348716b62db4bc30a035dd7e6f5b09f5a7055eba9d98c7583f1ee Core/KCCSettings.cs.meta
 source f713177aefaa88e872ede38256555c0bff6365ac8ea8ecaa22daf8af18e7698d Core/KinematicCharacterMotor.cs
-source dc73667e210725251331f0dd48dc086936cffba2a762eae38c7404368f0dd19c Core/KinematicCharacterMotor.cs.meta
-source f2933abbeab8df7c5d35d69039153ae05dcd30b909c8b1cb457ca2dcdd46aaaf Core/KinematicCharacterSystem.cs
-source 04e9d0a150cf266c0ab60763a92f79b1415cfbce825f0c887bc811cbb4128149 Core/KinematicCharacterSystem.cs.meta
+source 51f8813f8481df32262ea96be6f25e885d41c5212d05cda3cf4b53518a9e0609 ExampleCharacter/Scripts/ExampleCharacterController.cs
+source 5b2d85871b2975168ae2c76a115c2d030b56b9ac6c1b1d4912772c8e273b0465 Walkthrough/14- Climbing Ladders/Scripts/MyCharacterController.cs
 source 91563731956d3d338a708ba07ecf831db78b98a5a8b2a15950fa043766f8aeb4 Core/PhysicsMover.cs
+source ecb4e0e4a9b2fe13c0b8a64eab49a2bbdd22f475ae3f1e5895499892e19aabc4 Examples/Scripts/ExampleAIController.cs
+source 7a0525f1a1b0ed9ed539d8ab48a5d10ff00f09f0d13f92a38df0bce3c46aab4e Examples/Scripts/ExampleMovingPlatform.cs
+source dc38296b34fbe7cd9406a9ef25704dcbbafe503a4fe75c90dd3597af9b9079a1 Examples/Scripts/PlanetManager.cs
+source f2933abbeab8df7c5d35d69039153ae05dcd30b909c8b1cb457ca2dcdd46aaaf Core/KinematicCharacterSystem.cs
+source dc73667e210725251331f0dd48dc086936cffba2a762eae38c7404368f0dd19c Core/KinematicCharacterMotor.cs.meta
+source 04e9d0a150cf266c0ab60763a92f79b1415cfbce825f0c887bc811cbb4128149 Core/KinematicCharacterSystem.cs.meta
 source 4a078201cfb1c88ff11c875fa9d3da005e086df1e2a3a1ede08ce4dda6ffcc99 Core/PhysicsMover.cs.meta
 source 0c031530906e4491bec3fb24fac58ed3fe94bc679db62d50e7aa686de22219f8 Core/ReadOnlyAttribute.cs
 source 6cd424c5af5ef3d8edcae53ad7a3b4897242e4514713bea99b3b32c0b30b12d0 Core/ReadOnlyAttribute.cs.meta
@@ -59,6 +66,12 @@ source 12ca585b0cc16f562fb006c4072ad60113ec8d457212e40850f350a3daecf693 Walkthro
 source b022fec707811ee959059e00ae34966433e8f354c7e82169de5536562f9ac585 Walkthrough/15- Root motion example.meta
 source feeecbb8b47f0e4b26682316523c0cfd065af2117d10009c1e460f8d4d995a58 Walkthrough/15- Root motion example/EthanCharacter.meta
 source 5e414ebbf126607f1c5b045413c208b2c1eaaf2ba3597a62aff3f65cd64bf234 Walkthrough/15- Root motion example/EthanCharacter/Animation.meta
+source deb6060693db5f8c24618a99ea18d07f835cc40a3401d4d6ee45862905d49704 Walkthrough/8- Creating a moving platform/Scripts/MyMovingPlatform.cs
+source 41f884be9346895d2ee8e17f0ca780d6a4cd82cd05d439ab84b001ed1b37eca7 Examples/Scripts/PrefabLauncher.cs
+source 29d4b7774534c42c5bb38fe15419812f7d95252ca92f9423afe8fbef7134a3d2 Examples/Scripts/StressTestManager.cs
+source 541043e7ef96106ac9142decbccaa8bae5fea12f4b9695f8c95a0c289c761e20 Walkthrough/11- Charging state/Scripts/MyCharacterController.cs
+source cb9aaed46efdfdd22634ca4fb360cf1b3c01254e9640d12aede672b5aab6ecfd ExampleCharacter/Scripts/ExampleCharacterCamera.cs
+source 65b15da93692cec4cd4910b84e6fec696b600b8efce0f7534891b2aacef6cf33 Walkthrough/10- Multiple movement states setup/Scripts/MyCharacterController.cs
 file APIReference.zip
 from APIReference.zip
 sha256 4a2407f19267a7fafcd9504cfa61b59e090a0666d823bbe899ce3bd2b85c0b84
@@ -169,17 +182,13 @@ copy 30 1
 text 1
         bool IsBodyValidForCollisions(MotorBody body);
 copy 32 3
-text 1
-        void OnGroundHit(MotorBody hitBody, Vector3 hitNormal, Vector3 hitPoint, ref HitStabilityReport hitStabilityReport);
+edit 35 ssssssss - =17 -8 +9:MotorBody =4 -8 +4:Body =82
 copy 36 3
-text 1
-        void OnMovementHit(MotorBody hitBody, Vector3 hitNormal, Vector3 hitPoint, ref HitStabilityReport hitStabilityReport);
+edit 39 ssssssss - =19 -8 +9:MotorBody =4 -8 +4:Body =82
 copy 40 3
-text 1
-        void ProcessHitStabilityReport(MotorBody hitBody, Vector3 hitNormal, Vector3 hitPoint, Vector3 atCharacterPosition, Quaternion atCharacterRotation, ref HitStabilityReport hitStabilityReport);
+edit 43 ssssssss - =31 -8 +9:MotorBody =4 -8 +4:Body =143
 copy 44 3
-text 1
-        void OnDiscreteCollisionDetected(MotorBody hitBody);
+edit 47 ssssssss - =33 -8 +9:MotorBody =4 -10 +6:Body);
 copy 48 2
 end
 file Core/ICharacterController.cs.meta
@@ -215,7 +224,7 @@ whole
 end
 file Core/KinematicCharacterMotor.cs
 from Core/KinematicCharacterMotor.cs
-sha256 bce3e6bae3db51a7736b12e6990d22c24f079123422c6db5a211d155ac383172
+sha256 00441dce45f4a9e68b9d123b2b08749304863cb960ca44095b4b53e548a31182
 indent tabs
 eol lf
 bom 1
@@ -228,16 +237,16 @@ text 2
 		// FISHMMO EDIT: a body of the motor's collision backend, not a Collider (see MotorCollision.cs).
 		public MotorBody Body;
 copy 55 1
-text 1
-		public OverlapResult(Vector3 normal, MotorBody body)
+edit 56 tt - =37 -18 +15:MotorBody body)
 copy 57 2
 text 1
 			Body = body;
 copy 60 15
-text 4
+text 2
 		// FISHMMO EDIT: the ground as a body of the motor's collision backend (KinematicCharacterMotor.ColliderOf finds
 		// its collider where there is one), with what the motor needs to know of its rigidbody.
-		public MotorBody GroundBody;
+edit 76 tt - =7 -3 +2:Mo =3 -1 +4:Body =7 -6 +5:Body;
+text 1
 		public MotorBodyFlags GroundBodyFlags;
 copy 76 11
 text 2
@@ -249,29 +258,33 @@ text 1
 copy 95 33
 text 1
 		public MotorBody SteppedBody; // FISHMMO EDIT: was a Collider
-copy 129 61
+copy 129 26
 text 1
-		private PhysicsMaterial CapsulePhysicsMaterial;
+	// FISHMMO EDIT: partial, for the server's plain-data step (KinematicCharacterMotor.Kernel.cs in FishMMO/KCC/Runtime).
+edit 155 t - =7 +8:partial  =45
+copy 156 34
+edit 190 tt - =14 +1:s =32
 copy 191 146
-text 2
-		//[System.NonSerialized]
-		public LayerMask CollidableLayers = 0;
+edit 337 tt - +2:// =22
+edit 338 tt - =36 -3 +2:0;
 copy 339 119
-text 2
-		private MotorHit[] _internalCharacterHits = new MotorHit[MaxHitsBudget];
-		private MotorOverlap[] _internalProbedColliders = new MotorOverlap[MaxCollisionBudget];
+edit 458 tt - =8 -7 +5:Motor =35 -7 +5:Motor =19
+edit 459 tt - =8 -8 +12:MotorOverlap =34 -8 +12:MotorOverlap =21
 copy 460 19
-text 2
-		private Vector3 _platformVelocity = Vector3.zero;
-		private float _platformTurn = 0f;
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 84 tt - =17 -8 +8:platform =8 -3 =16
+use Walkthrough/14- Climbing Ladders/Scripts/MyCharacterController.cs
+edit 106 tt - =15 -14 +12:platformTurn =6
+use -
 copy 479 1
 copy 159 1
 text 2
 		/// Sets the velocity of the platform the character is currently on.
 		/// This should be called before UpdatePhase1 to ensure the character's movement calculations are based on the correct platform velocity.
 copy 161 1
-text 1
-		public void SetPlatformVelocity(Vector3 velocity)
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 487 tt - =12 -3 +11:SetPlatform =26
+use -
 copy 57 1
 text 1
 			SetPlatformVelocity(velocity, 0f);
@@ -284,12 +297,15 @@ text 4
 		/// UpdatePhase1, as KCC turns a character with an attached PhysicsMover's rotation, and only while stably grounded.
 		/// Call before UpdatePhase1.
 copy 161 1
-text 1
-		public void SetPlatformVelocity(Vector3 velocity, float turn)
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 487 tt - =12 -3 +11:SetPlatform =25 -1 +13:, float turn)
+use -
 copy 57 1
-text 2
-			_platformVelocity = velocity;
+use Core/PhysicsMover.cs
+edit 225 ttt - -6 +9:_platform =11 -1 +1:v =8
+text 1
 			_platformTurn = float.IsNaN(turn) || float.IsInfinity(turn) ? 0f : turn;
+use -
 copy 60 1
 copy 3 1
 copy 480 39
@@ -297,17 +313,14 @@ copy 159 1
 text 1
 		/// The smallest ground-snap correction applied to a character already standing on stable ground (0.1 mm).
 copy 161 1
-text 1
-		public const float GroundSnapDeadband = 0.0001f;
+edit 519 tt - =25 -23 +12:SnapDeadband =5 +3:000 =3
 copy 519 10
 line 529 - -
 copy 530 3
-text 2
-			//KinematicCharacterSystem.EnsureCreation();
-			//KinematicCharacterSystem.RegisterCharacterMotor(this);
+edit 533 ttt - +2:// =42
+edit 534 ttt - +2:// =54
 copy 535 4
-text 1
-			//KinematicCharacterSystem.UnregisterCharacterMotor(this);
+edit 539 ttt - +2:// =56
 copy 540 26
 text 1
 			_selfBody = MotorBody.Of(Capsule);
@@ -327,20 +340,18 @@ text 11
 copy 649 10
 copy 641 1
 copy 161 1
-text 1
-		public void SetPositionAndRotationAndVelocity(Vector3 position, Quaternion rotation, Vector3 velocity, bool bypassInterpolation = true)
+edit 643 tt - =34 +11:AndVelocity =40 +18:Vector3 velocity,  =32
 copy 57 1
 copy 645 1
 copy 616 1
 copy 631 1
 copy 617 1
-text 2
-			_movePositionTarget = position;
+edit 664 ttt - =22 -3 +1:p =8
+text 1
 			// FISHMMO EDIT: through the property — see SetPositionAndRotation.
 copy 632 1
-text 2
-			BaseVelocity = velocity;
-			_attachedRigidbodyVelocity = velocity;
+edit 686 ttt - -6 =15 -5 +1:v =8
+edit 706 ttt - =29 -24 +1:v =8
 copy 3 1
 copy 619 1
 copy 487 1
@@ -356,14 +367,15 @@ copy 689 4
 copy 694 13
 copy 708 4
 copy 713 13
-text 8
+text 4
 			/* FISHMMO EDIT: the geometry from the numbers, not read back from the collider, and the collider written only
 			 * outside a prepared step (FlushHeldWrites): a crouch or a dive inside the step resizes the motor's capsule at
 			 * once and the CapsuleCollider when the step ends, so the step touches no Unity object (it may run off the main
 			 * thread). */
-			float colliderRadius = CapsuleRadius;
-			float colliderHeight = Mathf.Clamp(CapsuleHeight, CapsuleRadius * 2f, CapsuleHeight);
-			Vector3 colliderCenter = new Vector3(0f, CapsuleYOffset, 0f);
+edit 726 ttt - -9 +15:float colliderR =22
+edit 727 ttt - -9 +15:float colliderH =70
+edit 728 ttt - -10 +18:Vector3 colliderCe =43
+text 1
 			if (_holdUnityWrites)
 copy 487 1
 text 1
@@ -377,12 +389,11 @@ copy 489 1
 text 1
 			_motorCapsule = new MotorCapsule { Collider = Capsule, Radius = colliderRadius, Height = colliderHeight, Center = colliderCenter };
 copy 3 1
-text 5
-			_characterTransformToCapsuleCenter = colliderCenter;
-			_characterTransformToCapsuleBottom = colliderCenter + (-_cachedWorldUp * (colliderHeight * 0.5f));
-			_characterTransformToCapsuleTop = colliderCenter + (_cachedWorldUp * (colliderHeight * 0.5f));
-			_characterTransformToCapsuleBottomHemi = colliderCenter + (-_cachedWorldUp * (colliderHeight * 0.5f)) + (_cachedWorldUp * colliderRadius);
-			_characterTransformToCapsuleTopHemi = colliderCenter + (_cachedWorldUp * (colliderHeight * 0.5f)) + (-_cachedWorldUp * colliderRadius);
+edit 730 ttt - =37 -9 +9:colliderC =6
+edit 731 ttt - =37 -9 +9:colliderC =28 -9 +9:colliderH =15
+edit 732 ttt - =34 -9 +9:colliderC =27 -9 +9:colliderH =15
+edit 733 ttt - =41 -9 +9:colliderC =28 -9 +9:colliderH =35 -9 +9:colliderR =7
+edit 734 ttt - =38 -9 +9:colliderC =27 -9 +9:colliderH =36 -9 +9:colliderR =7
 copy 60 1
 copy 3 1
 text 2
@@ -392,9 +403,9 @@ copy 57 1
 copy 726 3
 copy 60 1
 copy 729 1
-text 2
+text 1
 		/* FISHMMO EDIT: the capsule's full height as the motor sizes it (what Capsule.height becomes), readable during a step. */
-		public float ColliderHeight => Mathf.Clamp(CapsuleHeight, CapsuleRadius * 2f, CapsuleHeight);
+edit 727 tt - -9 +22:public float ColliderH =7 +1:> =63
 copy 3 1
 text 3
 		/* FISHMMO EDIT: Unity-object writes the step held back (between CaptureStepPose and FlushHeldWrites). */
@@ -414,8 +425,7 @@ text 2
 				WriteCapsuleCollider();
 copy 489 1
 copy 735 11
-text 1
-			/*CollidableLayers = 0;
+edit 746 ttt - +2:/* =21
 line 747 ssssssssssss -
 line 5 ssssssssssss -
 line 749 ssssssssssssssss -
@@ -464,9 +474,9 @@ text 2
 		/// <summary>What answers the motor's collision queries: the PhysX scene given to <see cref="SetPhysicsScene"/> unless set.</summary>
 		public IMotorCollision Collision => _collision ??= CreateCollision(PhysicsScene);
 copy 3 1
-text 2
+text 1
 		/// <summary>Answers the motor's queries with another collision backend (after <see cref="SetPhysicsScene"/>).</summary>
-		public void SetCollision(IMotorCollision collision)
+edit 589 tt - =16 -7 =8 -8 +13:(IMotorCollis =3 -5 =10 -8 +1:)
 copy 57 1
 text 1
 			_collision = collision;
@@ -476,14 +486,18 @@ text 2
 		/// <summary>The collider a body found by the motor stands for, or null (the backend has none, or it is gone). Main thread only.</summary>
 		public Collider ColliderOf(MotorBody body) => Collision.ColliderOf(body);
 copy 3 1
-text 7
+text 4
 		/* FISHMMO EDIT: the step reads no Unity object of the character. The capsule's geometry is kept here when it is
 		 * sized (read back from the collider, so the floats are the collider's own), the character's own body is kept for
 		 * the self filter, and the pose the step starts from is taken by CaptureStepPose before the step. A motor whose Awake
 		 * never ran (an EditMode fixture) fills both in on first use. */
-		private bool _stepPoseCaptured;
-		private Vector3 _stepStartPosition;
-		private Quaternion _stepStartRotation;
+use Examples/Scripts/ExampleAIController.cs
+edit 11 tt - =18 -9 +13:PoseCaptured;
+use Examples/Scripts/ExampleMovingPlatform.cs
+edit 19 tt - =17 -8 +9:stepStart =9
+use Examples/Scripts/PlanetManager.cs
+edit 22 tt - =20 -4 +9:stepStart =9
+use -
 copy 3 1
 text 1
 		private void RefreshMotorCapsule()
@@ -492,9 +506,9 @@ text 1
 			_motorCapsule = new MotorCapsule { Collider = Capsule, Radius = Capsule.radius, Height = Capsule.height, Center = Capsule.center };
 copy 60 1
 copy 3 1
-text 2
+text 1
 		/// <summary>The capsule radius the motor's queries use (the collider's, as last sized), readable off the main thread.</summary>
-		public float CapsuleQueryRadius => QueryCapsule.Radius;
+edit 726 tt - +13:public float  =7 -2 +6:QueryR =7 -1 +7:> Query =7 +1:. =7
 copy 3 1
 text 2
 		/// <summary>The capsule as the queries use it.</summary>
@@ -539,8 +553,8 @@ copy 577 1
 text 1
 			CheckScale();
 copy 583 1
-text 3
-			_transform.GetPositionAndRotation(out _stepStartPosition, out _stepStartRotation);
+edit 645 ttt - =11 -1 +1:G =22 -1 +15:out _stepStartP =9 -1 +15:out _stepStartR =9
+text 2
 			_stepPoseCaptured = true;
 			_holdUnityWrites = true;
 copy 60 1
@@ -553,11 +567,12 @@ text 2
 		/// The transform's position as <see cref="CaptureStepPose"/> took it, while that capture is pending (until the next
 		/// <see cref="UpdatePhase1"/> consumes it); false otherwise.
 copy 161 1
-text 1
-		public bool TryGetCapturedStepPosition(out Vector3 position)
+use Core/PhysicsMover.cs
+edit 183 tt - =7 -8 +23:bool TryGetCapturedStep =9 +4:out  =17
+use -
 copy 57 1
-text 2
-			position = _stepStartPosition;
+edit 1528 ttt - -10 +2:po =9 -4 +2:_s =3 +5:Start =9
+text 1
 			return _stepPoseCaptured;
 copy 60 1
 copy 3 1
@@ -580,8 +595,7 @@ text 14
 		public static long StatOther;
 copy 3 1
 copy 577 1
-text 1
-		private void CheckScale()
+edit 737 tt - =13 -4 +9:CheckScal =3
 copy 57 1
 copy 780 1
 copy 487 1
@@ -591,6 +605,28 @@ copy 60 1
 copy 583 1
 copy 3 1
 copy 767 2
+text 3
+			/* FISHMMO EDIT: the head of the phase (the NaN guards and the controller's BeforeCharacterUpdate) runs here unless
+			 * RunPreStep ran it already for this step (the server's plain-data step takes the phase apart there). */
+			if (_preStepTaken)
+copy 487 1
+text 1
+				_preStepTaken = false;
+copy 489 1
+copy 1680 1
+copy 487 1
+text 1
+				PreStep(deltaTime);
+copy 489 1
+use Core/KinematicCharacterSystem.cs
+edit 215 ttt - -12 =5 -1 +7:OneBody =12
+use -
+copy 60 1
+copy 3 1
+text 2
+		/* FISHMMO EDIT: UpdatePhase1 cut in two, unchanged: its head (PreStep) and the rest (PhaseOneBody). */
+		private void PreStep(float deltaTime)
+copy 57 1
 text 1
 			System.Threading.Interlocked.Increment(ref StatSteps);
 copy 769 11
@@ -600,33 +636,35 @@ text 2
 copy 781 1
 text 1
 				CheckScale();
-copy 783 8
+copy 783 7
+copy 60 1
+copy 790 1
+text 1
+		// FISHMMO EDIT: the rest of UpdatePhase1, unchanged.
+edit 767 tt - -6 +7:private =6 -6 =5 -1 +7:OneBody =17
+copy 57 1
 text 1
 			if (_stepPoseCaptured)
 copy 487 1
-text 3
-				_transientPosition = _stepStartPosition;
-				_transientRotation = _stepStartRotation;
+edit 617 tttt - =21 -1 +11:_stepStartP =8
+edit 632 tttt - -1 +2:_t =19 -1 +11:_stepStartR =8
+text 1
 				_stepPoseCaptured = false;
 copy 489 1
 copy 1680 1
 copy 487 1
 line 742 tttt -
-text 1
-				_transientRotation = _transform.rotation;
+edit 743 tttt - -1 +2:_t =39
 copy 489 1
 copy 793 52
-text 2
-								if (Collision.ComputePenetration(
-										QueryCapsule,
+edit 846 tttttttt - =4 -7 +9:Collision =20
+edit 847 tttttttttt - +5:Query =8
 copy 848 2
-text 1
-										_internalProbedColliders[i].Body,
+edit 850 tttttttttt - =27 -1 +6:.Body,
 copy 853 15
-text 1
-										_overlaps[_overlapsCount] = new OverlapResult(resolutionDirection, _internalProbedColliders[i].Body);
+edit 868 tttttttttt - =94 -2 +7:.Body);
 copy 869 69
-text 20
+text 18
 			/* FISHMMO EDIT: platform carry.
 			 *
 			 * The velocity a KCCPlatform hands in through SetPlatformVelocity used to be ADDED to
@@ -645,20 +683,24 @@ text 20
 			 * lifting a jumper); a horizontal one conveys only a stably grounded rider. */
 			// What carried the character LAST tick (reconciled state, so a replay sees the same).
 			Vector3 previousPlatformCarry = _attachedRigidbody == null ? _attachedRigidbodyVelocity : Vector3.zero;
-			Vector3 platformCarry = Vector3.zero;
-			if (_platformVelocity != Vector3.zero)
+use Examples/Scripts/ExampleMovingPlatform.cs
+edit 15 ttt - -7 =8 -5 +1:p =3 -7 +9:formCarry =16
+use -
+edit 2303 ttt - =4 -7 +9:_platform =25
 copy 487 1
-text 3
+text 2
 				float dot = Vector3.Dot(_platformVelocity.normalized, CharacterUp);
 				// dot > 0.5 means mostly upward (not side)
-				if (dot > 0.5f || GroundingStatus.IsStableOnGround)
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 249 tttt - =4 -6 +14:dot > 0.5f ||  =33
+use -
 copy 750 1
 text 1
 					platformCarry = _platformVelocity;
 copy 752 1
 copy 489 1
-text 8
-			_platformVelocity = Vector3.zero;
+edit 772 ttt - -4 +9:_platform =24
+text 7
 			/* FISHMMO EDIT: platform turn. A deck turning under a stably grounded rider turns its facing with it, as the
 			 * "Rotation from attached rigidbody" step below does for a PhysicsMover; without it a rider kept its place on a
 			 * turning ship's deck while facing the same way in the world, so the swing at anchor left it facing the stern.
@@ -668,30 +710,26 @@ text 8
 			_platformTurn = 0f;
 copy 3 1
 copy 938 11
-text 1
-					if (GroundingStatus.IsStableOnGround && (GroundingStatus.GroundBodyFlags & MotorBodyFlags.Rigidbody) != 0)
+edit 949 ttttt - =40 +1:( =22 -17 +27:BodyFlags & MotorBodyFlags. =10 +6: != 0)
 copy 950 1
-text 1
-						Rigidbody interactiveRigidbody = GetInteractiveRigidbody(GroundingStatus.GroundBody, GroundingStatus.GroundBodyFlags);
+edit 951 tttttt - =79 -10 +39:Body, GroundingStatus.GroundBodyFlags);
 copy 952 25
-text 1
-				// Process additional Velocity from attached rigidbody
+edit 977 tttt - =19 -1 =35
 copy 978 11
 text 1
 				if ((GroundingStatus.GroundBodyFlags & MotorBodyFlags.Rigidbody) != 0 &&
 copy 992 1
-text 2
-					_lastAttachedRigidbody == null &&
-					Collision.AttachedRigidbody(GroundingStatus.GroundBody) == _attachedRigidbody)
+edit 993 ttttt - =30 -1 +3: &&
+edit 991 ttttt - +28:Collision.AttachedRigidbody( =22 -23 +1:B =3 +1:) =22 -3 +1:)
 copy 994 23
 copy 3 1
-text 6
+text 5
 			/* FISHMMO EDIT: platform carry, continued — see the note above the gate. A real
 			 * attached rigidbody wins (KCC has already moved the character by it); otherwise the
 			 * platform's velocity takes the same seam. Deliberately outside the
 			 * InteractiveRigidbodyHandling block, so turning that option off cannot silently stop
 			 * platforms conveying riders. */
-			if (!InteractiveRigidbodyHandling)
+edit 807 ttt - =4 +1:! =29
 copy 487 1
 copy 978 1
 copy 489 1
@@ -713,25 +751,21 @@ copy 489 1
 text 1
 			if (carriedNow && !carriedBefore)
 copy 487 1
-text 1
-				BaseVelocity -= Vector3.ProjectOnPlane(platformCarry, _characterUp);
+edit 918 tttt - =13 +1:- =25 -11 +12:platformCarr =3 -1 +2:_c =12
 copy 489 1
-text 1
-			if (platformTurn != 0f && _attachedRigidbody == null)
+edit 959 ttt - +26:if (platformTurn != 0f &&  =20 +1:= =5 -1 +1:)
 copy 487 1
-text 2
-				Vector3 turnedForward = Vector3.ProjectOnPlane(Quaternion.AngleAxis(platformTurn, _cachedWorldUp) * _characterForward, _characterUp);
+edit 984 tttt - =8 -3 +6:turned =44 -25 =3 -26 +23:leAxis(platformTurn, _c =5 -21 +7:WorldUp =36 -12 +1:;
+text 1
 				if (turnedForward.sqrMagnitude > 1e-8f)
 copy 750 1
-text 1
-					TransientRotation = Quaternion.LookRotation(turnedForward.normalized, _characterUp);
+edit 985 ttttt - =44 -3 +6:turned =7 +11:.normalized =16
 copy 752 1
 copy 489 1
 text 1
 			if (carriedNow)
 copy 487 1
-text 1
-				_attachedRigidbodyVelocity = platformCarry;
+edit 776 tttt - =29 -13 +14:platformCarry;
 line 1001 tttt -
 copy 802 1
 copy 750 1
@@ -744,51 +778,37 @@ copy 752 1
 line 1013 tttt -
 copy 489 1
 copy 1017 32
-text 1
-						float upwardsOffset = QueryCapsule.Radius;
+edit 1049 tttttt - =22 +5:Query =8 -1 +1:R =6
 copy 1050 1
-text 1
-						MotorHit closestHit;
+edit 1051 tttttt - -7 +5:Motor =15
 copy 1052 7
-text 1
-							if ((closestHit.Flags & MotorBodyFlags.Rigidbody) != 0 && Collision.AttachedRigidbody(closestHit.Body) == _attachedRigidbody && IsStableOnNormal(closestHit.Normal))
+edit 1059 ttttttt - =4 +1:( =11 -10 +53:Flags & MotorBodyFlags.Rigidbody) != 0 && Collision.A =16 +17:(closestHit.Body) =54 -1 +1:N =7
 copy 1060 1
-text 1
-								float distanceMovedUp = (upwardsOffset - closestHit.Distance);
+edit 1061 tttttttt - =52 -1 +1:D =9
 copy 1062 22
-text 2
-								if (Collision.ComputePenetration(
-										QueryCapsule,
+edit 1085 tttttttt - =4 -7 +9:Collision =20
+edit 1086 tttttttttt - +5:Query =8
 copy 1087 2
-text 1
-										_internalProbedColliders[i].Body,
+edit 1089 tttttttttt - =27 -1 +6:.Body,
 copy 1092 43
-text 1
-										_overlaps[_overlapsCount] = new OverlapResult(resolutionDirection, _internalProbedColliders[i].Body);
+edit 1135 tttttttttt - =94 -2 +7:.Body);
 copy 1136 60
-text 1
-					CharacterController.OnDiscreteCollisionDetected(_internalProbedColliders[i].Body);
+edit 1196 ttttt - =75 -2 +7:.Body);
 copy 1197 73
 copy 1271 12
-text 1
-						out MotorHit groundSweepHit)) // hit
+edit 1283 tttttt - =4 +9:MotorHit  =23
 copy 1284 1
-text 1
-					Vector3 targetPosition = groundSweepPosition + (groundSweepDirection * groundSweepHit.Distance);
+edit 1285 ttttt - =86 -1 +1:D =9
 copy 1286 1
-text 1
-					EvaluateHitStability(groundSweepHit.Body, groundSweepHit.Flags, groundSweepHit.Normal, groundSweepHit.Point, targetPosition, _transientRotation, BaseVelocity, ref groundHitStabilityReport);
+edit 1287 ttttt - =36 -8 +4:Body =17 -1 +23:Flags, groundSweepHit.N =22 -1 +1:P =86
 copy 1288 2
-text 1
-					groundingReport.GroundNormal = groundSweepHit.Normal;
+edit 1290 ttttt - =46 -1 +1:N =6
 copy 1291 2
-text 3
-					groundingReport.GroundBody = groundSweepHit.Body;
-					groundingReport.GroundBodyFlags = groundSweepHit.Flags;
-					groundingReport.GroundPoint = groundSweepHit.Point;
+edit 1294 ttttt - =22 -5 +4:Body =18 -6 +5:Body;
+edit 1294 ttttt - =22 -5 +9:BodyFlags =18 -6 +6:Flags;
+edit 1294 ttttt - =45 -1 +1:P =5
 copy 1295 13
-text 1
-							Vector3 snappedPosition = groundSweepPosition + (groundSweepDirection * (groundSweepHit.Distance - CollisionOffset));
+edit 1308 ttttttt - -7 +15:Vector3 snapped =73 -1 +1:D =28
 copy 3 1
 text 5
 							// A character already standing on stable ground is snapped only when the correction is larger than
@@ -797,29 +817,23 @@ text 5
 							// character never sits more than the dead band off the snapped height.
 							if (!LastGroundingStatus.IsStableOnGround || (snappedPosition - probingPosition).sqrMagnitude > GroundSnapDeadband * GroundSnapDeadband)
 copy 843 1
-text 1
-								probingPosition = snappedPosition;
+edit 1607 tttttttt - -10 +7:probing =11 -6 +5:snapp =11
 copy 874 1
 copy 1309 2
-text 1
-						CharacterController.OnGroundHit(groundSweepHit.Body, groundSweepHit.Normal, groundSweepHit.Point, ref groundHitStabilityReport);
+edit 1311 tttttt - =47 -8 +4:Body =17 -1 +1:N =22 -1 +1:P =36
 copy 1312 5
-text 1
-						Vector3 sweepMovement = (groundSweepDirection * groundSweepHit.Distance) + ((atRotation * _cachedWorldUp) * Mathf.Max(CollisionOffset, groundSweepHit.Distance));
+edit 1317 tttttt - =63 -1 +1:D =86 -1 +1:D =10
 copy 1318 6
-text 1
-						groundSweepDirection = Vector3.ProjectOnPlane(groundSweepDirection, groundSweepHit.Normal).normalized;
+edit 1324 tttttt - =83 -1 +1:N =18
 copy 1325 101
 text 2
 				MotorBody closestSweepHitBody = MotorBody.None;
 				MotorBodyFlags closestSweepHitFlags = MotorBodyFlags.None;
 copy 1427 17
-text 1
-							MotorOverlap tmpOverlap = _internalProbedColliders[i];
+edit 1444 ttttttt - -8 +12:MotorOverlap =4 -8 +7:Overlap =31
 copy 1445 1
-text 2
-							if (Collision.ComputePenetration(
-								QueryCapsule,
+edit 1446 ttttttt - =4 -7 +9:Collision =20
+edit 1447 tttttttt - +5:Query =8
 copy 1448 2
 text 1
 								tmpOverlap.Body,
@@ -828,63 +842,49 @@ text 2
 									closestSweepHitBody = tmpOverlap.Body;
 									closestSweepHitFlags = tmpOverlap.Flags;
 copy 1463 14
-text 1
-						out MotorHit closestSweepHit, // closest hit
+edit 1477 tttttt - =4 -7 +5:Motor =35
 copy 1478 3
-text 5
-					closestSweepHitNormal = closestSweepHit.Normal;
-					closestSweepHitDistance = closestSweepHit.Distance;
-					closestSweepHitBody = closestSweepHit.Body;
-					closestSweepHitFlags = closestSweepHit.Flags;
-					closestSweepHitPoint = closestSweepHit.Point;
+edit 1481 ttttt - =40 -1 +1:N =6
+edit 1482 ttttt - =42 -1 +1:D =8
+edit 1484 ttttt - =15 -5 +4:Body =19 -6 +5:Body;
+edit 1484 ttttt - =15 -5 +5:Flags =19 -6 +6:Flags;
+edit 1484 ttttt - =39 -1 +1:P =5
 copy 1485 13
-text 1
-					EvaluateHitStability(closestSweepHitBody, closestSweepHitFlags, closestSweepHitNormal, closestSweepHitPoint, tmpMovedPosition, _transientRotation, transientVelocity, ref moveHitStabilityReport);
+edit 1498 ttttt - =36 -8 +26:Body, closestSweepHitFlags =132
 copy 1499 18
-text 1
-												out MotorHit closestStepHit, // closest hit
+edit 1517 tttttttttttt - =4 -7 +5:Motor =34
 copy 1518 7
-text 1
-								if (_internalCharacterHits[i].Body == moveHitStabilityReport.SteppedBody)
+edit 1525 tttttttt - =30 -8 +4:Body =34 -9 +5:Body)
 copy 1526 1
-text 1
-									Vector3 endStepPosition = stepCastStartPoint + (-_characterUp * (_internalCharacterHits[i].Distance - CollisionOffset));
+edit 1527 ttttttttt - =91 -1 +1:D =28
 copy 1528 19
-text 1
-						CharacterController.OnMovementHit(closestSweepHitBody, closestSweepHitNormal, closestSweepHitPoint, ref moveHitStabilityReport);
+edit 1547 tttttt - =49 -8 +4:Body =75
 copy 1548 2
-text 1
-						if (InteractiveRigidbodyHandling && (closestSweepHitFlags & MotorBodyFlags.Rigidbody) != 0)
+edit 1550 tttttt - =36 +1:( =15 -17 +23:Flags & MotorBodyFlags. =10 +6: != 0)
 copy 1551 1
-text 2
-							Rigidbody closestSweepHitRigidbody = Collision.AttachedRigidbody(closestSweepHitBody);
-							if (closestSweepHitRigidbody)
+edit 2097 ttttttt - =10 -1 +13:closestSweepH =14 -3 =5 -5 +6:sion.A =16 -1 +22:(closestSweepHitBody);
+edit 1553 ttttttt - +4:if ( =15 -17 =9 -1 +1:)
 copy 843 1
 line 1122 tttttttt -
-text 1
-									closestSweepHitRigidbody,
+edit 1553 ttttttttt - =15 -17 =10
 line 1554 ttttttttt -
 line 1555 ttttttttt -
 line 1401 ttttttttt -
 line 1557 ttttttttt -
 copy 874 1
 copy 1558 300
-text 1
-						Vector3 hitBodyVelocity = bodyHit.Rigidbody.linearVelocity;
+edit 1858 tttttt - =44 -2 +8:linearVe =7
 copy 1859 9
 line 2296 ttttttt -
 copy 1869 93
-text 1
-		private bool CheckIfColliderValidForCollisions(MotorBody body, MotorBodyFlags flags)
+edit 1962 tt - =47 -14 +37:MotorBody body, MotorBodyFlags flags)
 copy 1963 2
 text 1
 			if (body == SelfBody)
 copy 1966 4
-text 1
-			if (!InternalIsColliderValidForCollisions(body, flags))
+edit 1970 ttt - =42 -6 +13:body, flags))
 copy 1971 10
-text 1
-		private bool InternalIsColliderValidForCollisions(MotorBody body, MotorBodyFlags flags)
+edit 1981 tt - =50 -14 +37:MotorBody body, MotorBodyFlags flags)
 copy 1982 1
 text 1
 			if ((flags & MotorBodyFlags.Rigidbody) != 0)
@@ -892,106 +892,78 @@ copy 1985 1
 text 1
 				bool isRigidbodyKinematic = (flags & MotorBodyFlags.Kinematic) != 0;
 copy 1987 2
-text 1
-				if (_isMovingFromAttachedRigidbody && (!isRigidbodyKinematic || Collision.AttachedRigidbody(body) == _attachedRigidbody))
+edit 1989 tttt - =64 -1 +1:C =4 -3 +5:sion. =17 +6:(body) =24
 copy 1990 8
-text 1
-					Rigidbody colliderAttachedRigidbody = Collision.AttachedRigidbody(body);
+edit 1983 ttttt - =38 -1 +1:C =3 -2 +7:ision.A =16 -1 +7:(body);
 line 1984 ttttt -
 copy 1999 1
-text 1
-						colliderAttachedRigidbody.WakeUp();
+edit 2000 tttttt - =4 -2 +5:iderA =26
 copy 2001 7
-text 1
-			bool colliderValid = CharacterController.IsBodyValidForCollisions(body);
+edit 2008 ttt - =43 -8 +4:Body =19 -6 +6:body);
 copy 2009 11
-text 1
-		public void EvaluateHitStability(MotorBody hitBody, MotorBodyFlags hitBodyFlags, Vector3 hitNormal, Vector3 hitPoint, Vector3 atCharacterPosition, Quaternion atCharacterRotation, Vector3 withCharacterVelocity, ref HitStabilityReport stabilityReport)
+edit 2020 tt - =33 -8 +9:MotorBody =4 -8 +33:Body, MotorBodyFlags hitBodyFlags =170
 copy 2021 33
-text 1
-						out MotorHit innerLedgeHit,
+edit 2054 tttttt - =4 -7 +5:Motor =18
 copy 2055 2
-text 1
-					Vector3 innerLedgeNormal = innerLedgeHit.Normal;
+edit 2057 ttttt - =41 -1 +1:N =6
 copy 2058 9
-text 1
-						out MotorHit outerLedgeHit,
+edit 2067 tttttt - =4 -7 +5:Motor =18
 copy 2068 2
-text 1
-					Vector3 outerLedgeNormal = outerLedgeHit.Normal;
+edit 2070 ttttt - =41 -1 +1:N =6
 copy 2071 26
 text 1
 				if (!((hitBodyFlags & MotorBodyFlags.Rigidbody) != 0 && (hitBodyFlags & MotorBodyFlags.Kinematic) == 0))
 copy 2099 10
-text 1
-			CharacterController.ProcessHitStabilityReport(hitBody, hitNormal, hitPoint, atCharacterPosition, atCharacterRotation, ref stabilityReport);
+edit 2109 ttt - =49 -8 +4:Body =86
 copy 2110 5
-text 2
+text 1
 			MotorBody tmpBody;
-			MotorHit outerStepHit;
+edit 2116 ttt - -7 +5:Motor =17
 copy 2117 3
 line 2120 ttt -
 copy 2121 13
-text 1
-			if (CheckStepValidity(nbStepHits, characterPosition, characterRotation, innerHitDirection, stepCheckStartPos, out tmpBody))
+edit 2134 ttt - =117 -10 +6:Body))
 copy 2135 2
-text 1
-				stabilityReport.SteppedBody = tmpBody;
+edit 2137 tttt - =23 -8 +4:Body =6 -9 +5:Body;
 copy 2138 17
-text 1
-				if (CheckStepValidity(nbStepHits, characterPosition, characterRotation, innerHitDirection, stepCheckStartPos, out tmpBody))
+edit 2155 tttt - =117 -10 +6:Body))
 copy 2156 2
-text 1
-					stabilityReport.SteppedBody = tmpBody;
+edit 2158 ttttt - =23 -8 +4:Body =6 -9 +5:Body;
 copy 2159 4
-text 1
-		private bool CheckStepValidity(int nbStepHits, Vector3 characterPosition, Quaternion characterRotation, Vector3 innerHitDirection, Vector3 stepCheckStartPos, out MotorBody hitBody)
+edit 2163 tt - =162 -8 +9:MotorBody =4 -9 +5:Body)
 copy 2164 1
 text 1
 			hitBody = MotorBody.None;
 copy 2166 8
-text 1
-				MotorHit farthestHit = new MotorHit();
+edit 2174 tttt - -7 +5:Motor =22 -7 +5:Motor =6
 copy 2175 4
-text 1
-					float hitDistance = _internalCharacterHits[i].Distance;
+edit 2179 ttttt - =46 -1 +1:D =8
 copy 2180 8
-text 1
-				Vector3 characterPositionAtHit = stepCheckStartPos + (-characterUp * (farthestHit.Distance - CollisionOffset));
+edit 2188 tttt - =82 -1 +1:D =28
 copy 2189 6
-text 1
-							farthestHit.Point + (characterUp * SecondaryProbesVertical) + (-innerHitDirection * SecondaryProbesHorizontal),
+edit 2195 ttttttt - =12 -1 +1:P =98
 copy 2196 2
-text 1
-							out MotorHit outerSlopeHit,
+edit 2198 ttttttt - =4 -7 +5:Motor =18
 copy 2199 3
-text 1
-						if (IsStableOnNormal(outerSlopeHit.Normal))
+edit 2202 tttttt - =35 -1 +1:N =7
 copy 2203 6
-text 2
-												MaxStepHeight - farthestHit.Distance, // distance
-												out MotorHit tmpUpObstructionHit, // closest hit
+edit 2209 tttttttttttt - =28 -1 +1:D =20
+edit 2210 tttttttttttt - =4 -7 +5:Motor =39
 copy 2211 5
-text 1
-								MotorHit innerStepHit;
+edit 2216 tttttttt - -7 +5:Motor =17
 copy 2217 16
-text 1
-										if (IsStableOnNormal(innerStepHit.Normal))
+edit 2233 tttttttttt - =34 -1 +1:N =7
 copy 2234 10
-text 1
-											farthestHit.Point + (innerHitDirection * SecondaryProbesHorizontal),
+edit 2244 ttttttttttt - =12 -1 +1:P =55
 copy 2245 6
-text 1
-										if (IsStableOnNormal(innerStepHit.Normal))
+edit 2251 tttttttttt - =34 -1 +1:N =7
 copy 2252 9
 text 1
 									hitBody = farthestHit.Body;
 copy 2262 29
-text 1
-				linearVelocity = interactiveRigidbody.linearVelocity;
+edit 2291 tttt - =38 -2 +8:linearVe =7
 copy 2292 1
-text 1
-				if (interactiveRigidbody.isKinematic)
+edit 2293 tttt - -2 +3:if  =34
 copy 2294 30
 text 1
 		private Rigidbody GetInteractiveRigidbody(MotorOverlap overlap) => GetInteractiveRigidbody(overlap.Body, overlap.Flags);
@@ -1011,151 +983,122 @@ text 3
 copy 487 1
 line 2339 tttt -
 copy 489 1
-text 3
+text 1
 			// What is left is a mover or a dynamic body (the flags say which): both interactive.
-			Rigidbody colliderAttachedRigidbody = Collision.AttachedRigidbody(body);
-			return colliderAttachedRigidbody ? colliderAttachedRigidbody : null;
+edit 1983 ttt - =38 -1 +1:C =3 -2 +7:ision.A =16 -1 +7:(body);
+edit 1983 ttt - -9 +6:return =27 -1 +1:? =5 -2 +5:iderA =16 -1 +8: : null;
 copy 2340 42
-text 1
-		public int CharacterCollisionsOverlap(Vector3 position, Quaternion rotation, MotorOverlap[] overlappedColliders, float inflate = 0f, bool acceptOnlyStableGroundLayer = false)
+edit 2382 tt - =77 -8 +12:MotorOverlap =85
 copy 2383 16
-text 2
+text 1
 			System.Threading.Interlocked.Increment(ref StatOverlaps);
-			int nbUnfilteredHits = Collision.OverlapCapsule(
+edit 2399 ttt - =23 -7 +9:Collision =15 -9 +1:(
 copy 2400 2
-text 1
-						QueryCapsule.Radius + inflate,
+edit 2402 tttttt - +5:Query =8 -1 +1:R =16
 copy 2404 1
-text 2
-						QueryTriggerInteraction.Ignore,
-						overlappedColliders);
+edit 2405 tttttt - =30 -2 +1:,
+edit 2403 tttttt - =19 -1 +2:);
 copy 2406 5
-text 1
-				if (!CheckIfColliderValidForCollisions(overlappedColliders[i].Body, overlappedColliders[i].Flags))
+edit 2411 tttt - =61 -2 +37:.Body, overlappedColliders[i].Flags))
 copy 2412 16
-text 1
-		public int CharacterOverlap(Vector3 position, Quaternion rotation, MotorOverlap[] overlappedColliders, LayerMask layers, QueryTriggerInteraction triggerInteraction, float inflate = 0f)
+edit 2428 tt - =67 -8 +12:MotorOverlap =105
 copy 2429 10
-text 2
+text 1
 			System.Threading.Interlocked.Increment(ref StatOverlaps);
-			int nbUnfilteredHits = Collision.OverlapCapsule(
+edit 2439 ttt - =23 -7 +9:Collision =15 -9 +1:(
 copy 2440 2
-text 1
-						QueryCapsule.Radius + inflate,
+edit 2442 tttttt - +5:Query =8 -1 +1:R =16
 copy 2444 1
-text 2
-						triggerInteraction,
-						overlappedColliders);
+edit 2445 tttttt - =18 -2 +1:,
+edit 2443 tttttt - =19 -1 +2:);
 copy 2446 5
-text 1
-				if (overlappedColliders[i].Body == SelfBody)
+edit 2451 tttt - =26 +5:.Body =4 -8 +9:SelfBody)
 copy 2452 16
-text 1
-		public int CharacterCollisionsSweep(Vector3 position, Quaternion rotation, Vector3 direction, float distance, out MotorHit closestHit, MotorHit[] hits, float inflate = 0f, bool acceptOnlyStableGroundLayer = false)
+edit 2468 tt - =114 -7 +5:Motor =16 -7 +5:Motor =73
 copy 2469 17
-text 2
-			System.Threading.Interlocked.Increment(ref StatSweeps);
-			int nbUnfilteredHits = Collision.CapsuleCast(
-copy 2487 2
 text 1
-					QueryCapsule.Radius + inflate,
+			System.Threading.Interlocked.Increment(ref StatSweeps);
+edit 2486 ttt - =23 -7 +9:Collision =12 -9 +1:(
+copy 2487 2
+edit 2489 ttttt - +5:Query =8 -1 +1:R =16
 copy 2490 1
 copy 2492 2
-text 2
-					QueryTriggerInteraction.Ignore,
+edit 2494 ttttt - =30 -2 +1:,
+text 1
 					hits);
 copy 2495 2
-text 1
-			closestHit = new MotorHit();
+edit 2497 ttt - =17 -7 +5:Motor =6
 copy 2498 4
-text 1
-				hits[i].Distance -= SweepProbingBackstepDistance;
+edit 2502 tttt - =8 -1 +1:D =40
 copy 2503 1
-text 2
-				MotorHit hit = hits[i];
-				float hitDistance = hit.Distance;
+edit 2504 tttt - -7 +5:Motor =18
+edit 2505 tttt - =24 -1 +1:D =8
 copy 2506 2
-text 1
-				if (hitDistance <= 0f || !CheckIfColliderValidForCollisions(hit.Body, hit.Flags))
+edit 2508 tttt - =64 -10 +17:Body, hit.Flags))
 copy 2509 25
-text 1
-		public int CharacterSweep(Vector3 position, Quaternion rotation, Vector3 direction, float distance, out MotorHit closestHit, MotorHit[] hits, LayerMask layers, QueryTriggerInteraction triggerInteraction, float inflate = 0f)
+edit 2534 tt - =104 -7 +5:Motor =16 -7 +5:Motor =93
 copy 2535 1
-text 1
-			closestHit = new MotorHit();
+edit 2536 ttt - =17 -7 +5:Motor =6
 copy 2537 11
-text 2
-			System.Threading.Interlocked.Increment(ref StatSweeps);
-			int nbUnfilteredHits = Collision.CapsuleCast(
-copy 2549 2
 text 1
-				QueryCapsule.Radius + inflate,
+			System.Threading.Interlocked.Increment(ref StatSweeps);
+edit 2548 ttt - =23 -7 +9:Collision =12 -9 +1:(
+copy 2549 2
+edit 2551 tttt - +5:Query =8 -1 +1:R =16
 copy 2552 1
 copy 2554 2
-text 2
-				triggerInteraction,
+edit 2556 tttt - =18 -2 +1:,
+text 1
 				hits);
 copy 2557 6
-text 1
-				MotorHit hit = hits[i];
+edit 2563 tttt - -7 +5:Motor =18
 copy 2564 2
-text 1
-				if (hit.Distance <= 0f || hit.Body == SelfBody)
+edit 2566 tttt - =8 -1 +1:D =21 -8 +4:Body =4 -8 +9:SelfBody)
 copy 2567 10
-text 1
-					float hitDistance = hit.Distance;
+edit 2577 ttttt - =24 -1 +1:D =8
 copy 2578 15
-text 1
-		private bool CharacterGroundSweep(Vector3 position, Quaternion rotation, Vector3 direction, float distance, out MotorHit closestHit)
+edit 2593 tt - =112 -7 +5:Motor =15
 copy 2594 1
-text 1
-			closestHit = new MotorHit();
+edit 2595 ttt - =17 -7 +5:Motor =6
 copy 2596 2
-text 7
+text 1
 			System.Threading.Interlocked.Increment(ref StatGroundSweeps);
-			Vector3 groundBottom = position + (rotation * _characterTransformToCapsuleBottomHemi) - (direction * GroundProbingBackstepDistance);
-			Vector3 groundTop = position + (rotation * _characterTransformToCapsuleTopHemi) - (direction * GroundProbingBackstepDistance);
-			int nbUnfilteredHits = Collision.CapsuleCast(
+edit 2476 ttt - =8 -2 +8:groundBo =85 -5 +6:Ground =25
+edit 2477 ttt - =8 -2 +8:groundTo =79 -5 +6:Ground =25
+edit 2486 ttt - =23 -7 +9:Collision =12 -9 +1:(
+text 2
 				groundBottom,
 				groundTop,
-				QueryCapsule.Radius,
+edit 2601 tttt - +5:Query =8 -1 +1:R =6
 copy 2602 1
 copy 2604 2
-text 2
-				QueryTriggerInteraction.Ignore,
-				_internalCharacterHits);
+edit 2606 tttt - =30 -2 +1:,
+edit 2603 tttt - =22 -1 +2:);
 copy 2607 6
-text 2
-				MotorHit hit = _internalCharacterHits[i];
-				float hitDistance = hit.Distance;
+edit 2613 tttt - -7 +5:Motor =36
+edit 2614 tttt - =24 -1 +1:D =8
 copy 2615 2
-text 1
-				if (hitDistance > 0f && CheckIfColliderValidForCollisions(hit.Body, hit.Flags))
+edit 2617 tttt - =62 -10 +17:Body, hit.Flags))
 copy 2618 4
-text 1
-						closestHit.Distance -= GroundProbingBackstepDistance;
+edit 2622 tttttt - =11 -1 +1:D =41
 copy 2623 14
-text 1
-		public int CharacterCollisionsRaycast(Vector3 position, Vector3 direction, float distance, out MotorHit closestHit, MotorHit[] hits, bool acceptOnlyStableGroundLayer = false)
+edit 2637 tt - =95 -7 +5:Motor =16 -7 +5:Motor =53
 copy 2638 9
-text 2
+text 1
 			System.Threading.Interlocked.Increment(ref StatRaycasts);
-			int nbUnfilteredHits = Collision.Raycast(
+edit 2647 ttt - =23 -7 +9:Collision =8 -9 +1:(
 copy 2648 2
 copy 2651 2
-text 2
-				QueryTriggerInteraction.Ignore,
+edit 2653 tttt - =30 -2 +1:,
+text 1
 				hits);
 copy 2654 2
-text 1
-			closestHit = new MotorHit();
+edit 2656 ttt - =17 -7 +5:Motor =6
 copy 2657 4
-text 2
-				MotorHit hit = hits[i];
-				float hitDistance = hit.Distance;
+edit 2661 tttt - -7 +5:Motor =18
+edit 2662 tttt - =24 -1 +1:D =8
 copy 2663 3
-text 1
-					!CheckIfColliderValidForCollisions(hit.Body, hit.Flags))
+edit 2666 ttttt - =39 -10 +17:Body, hit.Flags))
 copy 2667 22
 end
 file Core/KinematicCharacterMotor.cs.meta
@@ -1175,8 +1118,8 @@ using FishNet.Object.Prediction;
 copy 0 1
 copy 2 4
 copy 28 1
-text 10
-	/// Represents the state of a character motor that is carried in the reconcile.
+edit 29 t - =19 -7 =35 -25 +25:carried in the reconcile.
+text 9
 	/// <para>
 	/// NOT everything the simulation reads. Known omissions that can affect a replay: the capsule
 	/// dimensions (so a reconciled <c>IsCrouching</c> flip leaves the collider at the wrong height —
@@ -1187,14 +1130,13 @@ text 10
 	/// top of its next update, before any consumer.
 	/// </para>
 copy 31 1
-text 3
-	[Serializable]
+edit 32 t - -10 +3:[Se =11
+text 1
 	[UseGlobalCustomSerializer]
-	public struct KinematicCharacterMotorState : IReconcileData
+edit 33 t - =42 +17: : IReconcileData
 copy 34 1
 copy 159 1
-text 1
-		/// World position of the character.
+edit 179 tt - =4 -7 +5:World =26 -17 +1:.
 copy 161 1
 copy 35 1
 copy 164 1
@@ -1250,33 +1192,36 @@ copy 560 1
 text 1
 		/// Whether the character is currently crouching.
 copy 562 1
-text 1
-		public bool IsCrouching;
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 26 tt - =12 +2:Is =6 -3 +4:ing;
+use -
 copy 570 1
 copy 586 1
 text 1
 		/// Whether a jump has been requested and is pending execution.
 copy 588 1
-text 1
-		public bool JumpRequested;
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 24 tt - =16 -5 +10:Requested;
+use -
 copy 593 2
 text 1
 		/// Time elapsed since the character was last able to jump (for grace period).
 copy 596 1
-text 1
-		public float TimeSinceLastAbleToJump;
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 83 tt - -7 +6:public =7 -2 +1:T =22 -6 +1:;
+use -
 copy 601 2
 text 1
 		/// Time elapsed since a jump was last requested (for pre-grounding grace).
 copy 604 1
-text 1
-		public float TimeSinceJumpRequested;
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 175 tt - -2 +14:public float T =21 -6 +1:;
+use -
 copy 609 2
 text 1
 		/// Whether the character is swimming: no ground solving, no gravity, floating at the surface or diving.
 copy 612 1
-text 1
-		public bool IsSwimming;
+edit 120 tt - =15 -6 +8:wimming;
 copy 618 1
 copy 625 1
 text 1
@@ -1308,8 +1253,7 @@ text 2
 		/// FISHMMO EDIT: game-master flight (/gm fly): no gravity, no ground solving and no collisions, moving the way the
 		/// camera looks. Set only by the server; reconciled so the owner flies the same path.
 copy 669 1
-text 1
-		public bool IsFlying;
+edit 120 tt - =14 -7 +7:Flying;
 copy 675 2
 text 3
 		/// FISHMMO EDIT: an ability-driven rush (a charge): ticks left in which the character is driven along
@@ -1374,8 +1318,7 @@ text 2
             //Quang: Subscribe for tick update
             //InstanceFinder.TimeManager.OnTick += TimeManager_OnTick;
 copy 120 2
-text 1
-        private void OnDestroy()
+edit 112 ssssssss r =16 -8 +8:estroy()
 copy 27 1
 text 1
             if (InstanceFinder.TimeManager != null)
@@ -1403,8 +1346,7 @@ text 3
         // Importance: Do not Simulate every tick in character controller or motor, it will be called many time when having many player!
         private void TimeManager_OnTick()
 copy 27 1
-text 1
-            if (!Settings.AutoSimulation)
+edit 124 ssssssssssss r =4 +1:! =24
 copy 29 1
 text 1
                 float deltaTime = (float)InstanceFinder.TimeManager.TickDelta;
@@ -1413,8 +1355,7 @@ copy 128 52
 text 1
         /// Quang: Call simulate manually, using in replicate method when replaying(reconciling)
 copy 25 1
-text 1
-        public static void SimulateThisTick(float deltaTime)
+edit 153 ssssssss r =19 -3 =7 -22 +9:eThisTick =17
 copy 27 1
 copy 144 1
 copy 29 1
@@ -5159,4 +5100,1690 @@ file Walkthrough/15- Root motion example/EthanCharacter/Animation.meta
 from Walkthrough/15- Root motion example/EthanCharacter/Animation.meta
 sha256 5e414ebbf126607f1c5b045413c208b2c1eaaf2ba3597a62aff3f65cd64bf234
 whole
+end
+generate Assets/FishMMO/Shared/Collision/MotorKernel.cs.meta
+from -
+sha256 dfb8e729c6b2f79782801cb8319e1f809636b9c43b7e513f7ff046221c88313b
+indent keep
+eol lf
+bom 0
+text 2
+fileFormatVersion: 2
+guid: a6a1280f403d65e9989fd6ee2f282e81
+end
+generate Assets/FishMMO/Shared/Collision/MotorKernel.cs
+from -
+sha256 35e07378af93100ab168259ef4437769f417fe62f91067f04656590be6f59c5f
+indent tabs
+eol lf
+bom 0
+use Core/KinematicCharacterMotor.cs
+copy 0 1
+text 1
+using FishMMO.Shared;
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+copy 3 1
+edit 2 - - =11 -7 +7:.Burst;
+edit 0 - - =6 -6 +5:Unity =13
+text 1
+using Unity.Collections.LowLevel.Unsafe;
+edit 2 - - =11 -7 +6:.Jobs;
+text 2
+using Unity.Mathematics;
+using Unity.Physics;
+copy 2 1
+text 1
+using PhysicsCollider = Unity.Physics.Collider;
+use Core/KinematicCharacterMotor.cs
+edit 190 - - -7 +5:using =7 +1:s =9 -7 +8:= Unity. =7 +1:. =9
+text 7
+
+namespace FishMMO.Collision
+{
+	/// <summary>Where one motor of a compiled pass stands (<see cref="MotorKernelRow.Status"/>).</summary>
+	internal static class MotorKernelStatus
+	{
+		/// <summary>Stepped as managed code before the compiled job (or its beginning threw): nothing more to do.</summary>
+edit 511 tt - =19 -11 +5:naged =3 -3 +2:0;
+text 1
+		/// <summary>Exported and waiting for the compiled job.</summary>
+edit 511 tt - =17 -13 +5:Ready =4 -2 +1:;
+text 1
+		/// <summary>Stepped by the compiled job: its answer is in the row.</summary>
+edit 511 tt - =17 -13 +4:Done =3 -3 +2:2;
+text 1
+		/// <summary>The compiled job met something it leaves to the managed step (a rigidbody) and gave the step back.</summary>
+edit 511 tt - =17 -13 +6:Bailed =3 -3 +2:3;
+text 8
+	}
+
+	/// <summary>One body the step's overlap query found, with where it lies (for the penetration query that follows).</summary>
+	internal struct KernelOverlap
+	{
+		public ulong Body;
+		public MotorBodyFlags Flags;
+		public int World;
+edit 435 tt - =16 -18 +1:;
+line 497 t -
+copy 498 1
+line 499 t -
+text 2
+	/// One motor of a compiled pass: its plain state and its controller's going in, the handles of its collision, and the
+	/// step's answer coming out (the same fields, the overlaps it solved, and its query counts).
+line 501 t -
+text 2
+	internal unsafe struct MotorKernelRow
+	{
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 31 tt - =7 -3 +2:Mo =3 -1 +11:KernelState =3 -5 =4
+text 1
+		public KCCKernelState Controller;
+use Walkthrough/8- Creating a moving platform/Scripts/MyMovingPlatform.cs
+edit 12 tt - =14 -7 +4:elta =5
+text 11
+		public int Status;
+		public KernelWorlds* Worlds;
+		public MotorRegion* Region;
+		public BodyHits* Scratch;
+		public PhysicsCollider* MotorShape;
+		/// <summary>The overlaps the step solved (the motor's <c>_overlaps</c>).</summary>
+		public FixedList512Bytes<OverlapResult> Overlaps;
+		/// <summary>The step's queries as the motor counts them (KinematicCharacterMotor.StatOverlaps and the rest), and near-query count.</summary>
+		public int StatOverlaps, StatSweeps, StatGroundSweeps, StatRaycasts, NearQueries;
+		/// <summary>The near bodies' counts when the step began, and 1 once the whole region was saved before its first gathering.</summary>
+		public int GathersBefore, NearBefore, FarBefore, RegionSaved;
+use Core/KinematicCharacterMotor.cs
+copy 26 3
+text 3
+	/// The compiled motor step over a run of rows (<see cref="MotorKernelRow"/>): every ready row stepped as
+	/// <see cref="KinematicCharacterMotor.UpdatePhase1"/> (after its head) and <see cref="KinematicCharacterMotor.UpdatePhase2"/>
+	/// with <see cref="KCCController"/>'s callbacks would step it, for the movement modes the rows were let in for.
+copy 31 1
+edit 28 t - =5 -3 +2:re =3 -2 +3:ks>
+text 4
+	/// Standard precision and strict float mode: the Unity Physics queries it inlines are compiled as their own direct calls
+	/// are (<see cref="MotorQueries"/>, default settings), and strict mode keeps every one of the step's own sums, products,
+	/// quotients and square roots the single IEEE operation the managed code performs, in its order. The step calls no
+	/// function whose precision setting could matter (no arc cosine, no exponential: those are worked out before it).
+edit 31 t - =6 -3 +2:re =3 -2 +3:ks>
+text 10
+	[BurstCompile(FloatPrecision.Standard, FloatMode.Strict, CompileSynchronously = true)]
+	internal unsafe struct MotorKernelJob : IJobParallelFor
+	{
+		[NativeDisableContainerSafetyRestriction] public NativeArray<MotorKernelRow> Rows;
+		/// <summary>Each row's near bodies as they were before the step first gathered them again (put back when it gives the step back).</summary>
+		[NativeDisableContainerSafetyRestriction] public NativeArray<MotorRegion> SavedRegions;
+		public int First;
+		public QueryContextOffsets Offsets;
+		/// <summary>1 when queries are answered from the near bodies (<see cref="UnityPhysicsMotorCollision.NearQueries"/>).</summary>
+		public int Near;
+use Examples/Scripts/PrefabLauncher.cs
+edit 9 tt - =13 -6 +11:NearMargin;
+text 1
+		/// <summary><c>Mathf.Epsilon</c> as this process has it (it depends on flush-to-zero).</summary>
+edit 9 tt - =13 -6 +8:Epsilon;
+text 6
+
+		public void Execute(int index)
+		{
+			int i = First + index;
+			MotorKernelRow* row = (MotorKernelRow*)NativeArrayUnsafeUtility.GetUnsafePtr(Rows) + i;
+			if (row->Status != MotorKernelStatus.Ready)
+use Core/KinematicCharacterMotor.cs
+copy 1669 3
+text 2
+			MotorRegion* saved = (MotorRegion*)NativeArrayUnsafeUtility.GetUnsafePtr(SavedRegions) + i;
+			MotorKernel.Step(row, saved, ref Offsets, Near, NearMargin, Epsilon);
+line 1653 tt -
+line 1654 t -
+copy 1655 1
+text 57
+	/// <summary>The compiled motor step itself (see <see cref="MotorKernelJob"/>).</summary>
+	internal static unsafe class MotorKernel
+	{
+		/// <summary>Steps <paramref name="row"/>; on giving the step back, puts the motor's near bodies back as they were.</summary>
+		public static void Step(MotorKernelRow* row, MotorRegion* saved, ref QueryContextOffsets offsets, int near, float margin, float epsilon)
+		{
+			var step = new KernelStep();
+			step.Row = row;
+			step.W = row->Worlds;
+			step.Region = row->Region;
+			step.Scratch = row->Scratch;
+			step.MotorShape = row->MotorShape;
+			step.Saved = saved;
+			step.Offsets = offsets;
+			step.Near = near;
+			step.Margin = margin;
+			step.Epsilon = epsilon;
+			step.S = row->Motor;
+			step.C = row->Controller;
+			step.Overlaps.Clear();
+			step.Hits.Length = KinematicCharacterMotor.MaxHitsBudget;
+			step.Probed.Length = KinematicCharacterMotor.MaxCollisionBudget;
+			row->RegionSaved = 0;
+			row->GathersBefore = row->Region->Gathers;
+			row->NearBefore = row->Region->Near;
+			row->FarBefore = row->Region->Far;
+
+			step.Run(row->DeltaTime);
+
+			if (step.Bail != 0)
+			{
+				RestoreRegion(row, saved);
+				row->Status = MotorKernelStatus.Bailed;
+				return;
+			}
+			row->Motor = step.S;
+			row->Controller = step.C;
+			row->Overlaps = step.Overlaps;
+			row->StatOverlaps = step.StatOverlaps;
+			row->StatSweeps = step.StatSweeps;
+			row->StatGroundSweeps = step.StatGroundSweeps;
+			row->StatRaycasts = step.StatRaycasts;
+			row->NearQueries = step.NearQueries;
+			row->Status = MotorKernelStatus.Done;
+		}
+
+		/// <summary>The motor's near bodies and their counts as they were before the step (it is stepped again as managed code).</summary>
+		public static void RestoreRegion(MotorKernelRow* row, MotorRegion* saved)
+		{
+			if (row->RegionSaved != 0)
+			{
+				*row->Region = *saved;
+				row->RegionSaved = 0;
+			}
+			row->Region->Gathers = row->GathersBefore;
+			row->Region->Near = row->NearBefore;
+			row->Region->Far = row->FarBefore;
+line 1786 tt -
+line 1787 t -
+copy 1788 1
+line 1789 t -
+text 4
+	/// One step in progress: the motor's and controller's state, the step's shared hit buffers (the motor's own
+	/// <c>_internalCharacterHits</c> and <c>_internalProbedColliders</c>: later queries overwrite earlier ones' hits as there),
+	/// and the handles of its collision. The methods below are the motor's and controller's, line for line, for the cases the
+	/// step is let in for; their names are the originals'.
+line 1791 t -
+text 10
+	internal unsafe struct KernelStep
+	{
+		public MotorKernelRow* Row;
+		public KernelWorlds* W;
+		public MotorRegion* Region;
+		public BodyHits* Scratch;
+		public PhysicsCollider* MotorShape;
+		public MotorRegion* Saved;
+		public QueryContextOffsets Offsets;
+		public int Near;
+use Examples/Scripts/PrefabLauncher.cs
+edit 9 tt - =13 -6 +7:Margin;
+edit 9 tt - =13 -6 +8:Epsilon;
+text 12
+
+		public MotorKernelState S;
+		public KCCKernelState C;
+		public FixedList512Bytes<OverlapResult> Overlaps;
+		public FixedList4096Bytes<MotorHit> Hits;
+		public FixedList512Bytes<KernelOverlap> Probed;
+		public WorldHits Found;
+		public int StatOverlaps, StatSweeps, StatGroundSweeps, StatRaycasts, NearQueries;
+		/// <summary>Set when the step met what it leaves to the managed motor; the rest of its answer is then thrown away.</summary>
+		public int Bail;
+
+		/// <summary>The motor's <c>_cachedWorldUp</c>.</summary>
+use Core/KinematicCharacterMotor.cs
+edit 475 tt - =8 +7:static  =8 -7 =9 -1 +6:> new  =7 -4 +13:(0f, 1f, 0f);
+text 3
+
+		// ---------------------------------------------------------------- the step
+
+edit 767 tt - =12 -12 +3:Run =17
+text 1
+		{
+use Core/KinematicCharacterSystem.cs
+edit 215 ttt - -12 =5 -1 +3:One =12
+text 1
+			if (Bail != 0)
+use Core/KinematicCharacterMotor.cs
+copy 1669 3
+use Core/KinematicCharacterSystem.cs
+edit 215 ttt - -12 =5 -1 +3:Two =12
+text 3
+		}
+
+		/// <summary>KinematicCharacterMotor.UpdatePhase1 after its head (PhaseOneBody), for a captured pose, no pending move, no carry.</summary>
+use Core/KinematicCharacterMotor.cs
+edit 767 tt - -6 +7:private =6 -6 =5 -1 +3:One =17
+text 1
+		{
+use Core/PhysicsMover.cs
+edit 188 ttt - +2:S. =20 -1 +12:S.StepStartP =8
+edit 199 ttt - +2:S. =20 -1 +12:S.StepStartR =8
+text 1
+			S.StepPoseCaptured = false;
+edit 246 ttt - +2:S. =28 +2:S. =18
+edit 247 ttt - +2:S. =28 +2:S. =18
+use Core/KinematicCharacterMotor.cs
+edit 796 ttt - -2 +3:S.O =17
+text 1
+
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 361 ttt - -10 +6:S.Last =31 -9 +3:= S =17 -10 +8:FoundAny =6 -1 +1:;
+use Core/KinematicCharacterMotor.cs
+edit 915 ttt - -5 +2:S. =37 -3 +4:= S. =32 -1 +1:;
+edit 108 ttt - -3 +25:S.LastGroundingStatus.Sna =17 -1 +3:S.G =8 -6 +6:Status =19
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 291 ttt - -17 +22:S.LastGroundingStatus. =15 -5 +1:S =30
+use Core/KinematicCharacterMotor.cs
+edit 110 ttt - +22:S.LastGroundingStatus. =20 -1 +3:S.G =8 -6 +6:Status =19
+edit 111 ttt - +22:S.LastGroundingStatus. =20 -1 +3:S.G =8 -6 +6:Status =19
+text 1
+			S.GroundingStatus = default;
+edit 824 ttt - +2:S. =31 -2 +3:S.C =11
+text 1
+
+edit 826 ttt - =4 -2 +3:S.S =23
+text 1
+			{
+edit 828 tttt - -7 +2:// =25
+edit 829 tttt - =30 -7 =8
+copy 830 3
+edit 833 tttt - =24 +2:S. =43
+text 1
+				{
+edit 835 ttttt - =44 -2 +3:S.T =18 -2 +3:S.T =18 -26 +11:0f, false);
+line 1079 ttttt -
+line 1080 ttttt -
+line 1081 tttttt -
+line 1082 tttttt -
+text 8
+							KernelOverlap probed = Probed[i];
+							if (IsInteractive(probed.Flags))
+							{
+								Bail = 1;
+								return;
+							}
+							if (ComputePenetration(probed, S.TransientPosition, S.TransientRotation, out resolutionDirection, out resolutionDistance))
+							{
+edit 1111 tttttttt - -11 +6:bool i =48
+edit 1098 tttttttt - =64 -12 +1:i =9
+edit 1101 tttttttt - =73 -2 +26:KinematicCharacterMotor.Co =15
+edit 1102 tttttttt - -2 +3:S.T =39
+text 3
+								if (S.OverlapsCount < KinematicCharacterMotor.MaxRigidbodyOverlapsCount)
+								{
+									AddOverlap(new OverlapResult(resolutionDirection, new MotorBody(probed.Body)));
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+line 269 tttttttt -
+line 270 tttttttt -
+line 271 ttttttt -
+line 272 tttttt -
+line 273 ttttt -
+use Core/KinematicCharacterMotor.cs
+copy 877 4
+copy 882 2
+text 2
+			}
+
+edit 887 ttt - -7 +2:// =8 -1 +1:p =11 -1 +1:s =7
+edit 889 ttt - =4 -2 +3:S.S =14
+copy 890 3
+edit 893 ttttt - -2 +3:S.T =20 -2 +3:S.C =14 -1 +25:KinematicCharacterMotor.M =36
+copy 894 3
+edit 898 ttttt - =38 -1 +25:KinematicCharacterMotor.M =28
+edit 899 ttttt - =5 +2:S. =42 +2:S. =40 +2:S. =37
+text 1
+					{
+edit 901 tttttt - =5 +2:.S =39
+text 1
+						{
+edit 903 ttttttt - =34 -8 +4:x(S. =15 +2:S. =15
+copy 904 3
+edit 907 ttttttt - =32 +2:S. =14
+text 1
+						}
+edit 910 tttttt - =33 +2:S. =29
+text 2
+					}
+
+edit 913 ttttt - =16 -2 +3:S.T =18 -2 +3:S.T =53 +2:S. =17
+text 1
+
+edit 915 ttttt - =5 +2:S. =40 +2:S. =33
+text 1
+					{
+edit 918 tttttt - +2:S. =15 -8 =15 +2:S. =14 +2:S. =13
+edit 919 tttttt - +2:S. =44 +2:S. =14 +2:S. =32 +2:S. =23
+copy 920 4
+edit 924 ttt - +2:S. =44
+edit 926 ttt - =4 -2 +3:S.M =28
+text 1
+			{
+edit 928 tttt - -2 +3:S.M =36
+text 1
+			}
+edit 930 ttt - -2 +3:S.M =20
+text 2
+
+			// Platform carry: none this step (the row was let in only without one); what carried it last step may still count.
+edit 45 ttt - -7 =8 +26:previousPlatformCarry = S. =26
+edit 2315 ttt - -6 +10:S.Platform =19
+text 2
+			S.PlatformTurn = 0f;
+
+edit 1178 ttt - =4 +2:S. =29
+text 2
+			{
+				// No attached rigidbody, none forced: one is attached only from interactive ground.
+edit 949 tttt - =4 +2:S. =36 +3:(S. =22 -17 +27:BodyFlags & MotorBodyFlags. =10 +6: != 0)
+text 4
+				{
+					if (IsInteractive(S.GroundingStatus.GroundBodyFlags))
+					{
+						Bail = 1;
+line 2317 tttttt -
+line 2318 ttttt -
+line 2319 tttt -
+edit 776 tttt - -2 +3:S.A =27 -13 +8:default;
+text 1
+			}
+edit 807 ttt - =4 +3:!S. =29
+text 1
+			{
+edit 776 tttt - -2 +3:S.A =27 -13 +8:default;
+text 2
+			}
+			bool carriedBefore = previousPlatformCarry != default(Vector3);
+edit 282 ttt - -12 +6:if (S. =34 -7 +17:&& carriedBefore)
+text 2
+			{
+				S.BaseVelocity += previousPlatformCarry;
+line 112 ttt -
+line 113 tt -
+copy 114 1
+text 1
+		/// <summary>KinematicCharacterMotor.UpdatePhase2 with the rotation worked out before the step (<see cref="KCCKernelState.Rotation"/>).</summary>
+edit 767 tt - -6 +7:private =6 -6 =5 -1 +3:Two =17
+text 1
+		{
+edit 649 ttt - +3:Set =17 -4 +4:(C.R =7 -1 +2:);
+text 1
+
+edit 1042 ttt - =4 -2 +3:S.S =26 +2:S. =29
+text 2
+			{
+				// No attached rigidbody: only the overlaps the rotation may have caused.
+edit 1072 tttt - =30 -7 =8
+line 1073 tttt -
+line 1074 tttt -
+line 1075 tttt -
+edit 1076 tttt - =24 +2:S. =43
+text 1
+				{
+edit 1078 ttttt - =44 -2 +3:S.T =18 -2 +3:S.T =18 -26 +11:0f, false);
+line 1079 ttttt -
+line 1080 ttttt -
+line 1081 tttttt -
+line 1082 tttttt -
+text 3
+							KernelOverlap probed = Probed[i];
+							if (ComputePenetration(probed, S.TransientPosition, S.TransientRotation, out resolutionDirection, out resolutionDistance))
+							{
+edit 1111 tttttttt - -11 +6:bool i =48
+edit 1098 tttttttt - =64 -12 +1:i =9
+edit 1101 tttttttt - =73 -2 +26:KinematicCharacterMotor.Co =15
+edit 1102 tttttttt - -2 +3:S.T =39
+text 8
+								if (IsInteractive(probed.Flags))
+								{
+									Bail = 1;
+									return;
+								}
+								if (S.OverlapsCount < KinematicCharacterMotor.MaxRigidbodyOverlapsCount)
+								{
+									AddOverlap(new OverlapResult(resolutionDirection, new MotorBody(probed.Body)));
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+line 269 tttttttt -
+line 270 tttttttt -
+line 271 ttttttt -
+line 272 tttttt -
+line 273 ttttt -
+use Core/KinematicCharacterMotor.cs
+copy 877 4
+copy 882 2
+text 2
+			}
+			if (Bail != 0)
+copy 1669 4
+edit 1155 ttt - -20 =19 +2:S. =25
+text 1
+
+edit 1158 ttt - =4 +2:S. =25 -1 +25:KinematicCharacterMotor.M =20
+text 1
+			{
+edit 2315 tttt - -6 +6:S.Base =19
+text 2
+			}
+
+edit 1165 ttt - =4 +2:S. =31
+text 1
+			{
+edit 1167 tttt - =4 -2 +3:S.S =23
+text 1
+				{
+edit 1169 ttttt - =26 +2:S. =25
+copy 1170 3
+edit 1173 ttttt - -2 +3:S.T =20 +2:S. =25
+text 3
+				}
+			}
+			if (Bail != 0)
+copy 1669 4
+edit 1191 ttt - =4 +2:S. =24
+text 2
+			{
+				// The controller's discrete collision callback does nothing; the query still runs (it moves the near bodies).
+edit 1193 tttt - -17 =27 -2 +3:S.T =18 -2 +3:S.T =18 -26 +24:KinematicCharacterMotor. =20 -2 +9:, false);
+text 2
+			}
+
+use Core/ICharacterController.cs
+edit 27 ttt - -5 =21 -6 =11
+text 5
+		}
+
+		private void AddOverlap(OverlapResult overlap)
+		{
+			Overlaps.Add(overlap);
+use Core/KinematicCharacterMotor.cs
+edit 869 ttt - -2 +3:S.O =15
+text 3
+		}
+
+		/// <summary>The motor's TransientRotation setter: the rotation and the axes it turns the world's onto.</summary>
+use Core/PhysicsMover.cs
+edit 194 tt - -6 +7:private =9 +9:Transient =29
+text 1
+		{
+edit 199 ttt - +2:S. =29
+text 29
+			S.CharacterUp = S.TransientRotation * new Vector3(0f, 1f, 0f);
+			S.CharacterForward = S.TransientRotation * new Vector3(0f, 0f, 1f);
+			S.CharacterRight = S.TransientRotation * new Vector3(1f, 0f, 0f);
+		}
+
+		/// <summary>True for a rigidbody the motor reads itself (a dynamic body or a mover: KinematicCharacterMotor.GetInteractiveRigidbody).</summary>
+		private static bool IsInteractive(MotorBodyFlags flags) =>
+			(flags & MotorBodyFlags.Rigidbody) != 0 && !((flags & MotorBodyFlags.Kinematic) != 0 && (flags & MotorBodyFlags.Mover) == 0);
+
+		// ---------------------------------------------------------------- stability
+
+		private bool IsStableOnNormal(Vector3 normal) => AngleAtMost(S.CharacterUp, normal, S.StableCosine, S.MaxStableSlopeAngle);
+
+		/// <summary><c>Vector3.Angle(a, b) &lt;= maxDegrees</c>, through its clamped cosine and the cosine threshold worked out before the step.</summary>
+		internal static bool AngleAtMost(Vector3 a, Vector3 b, float cosine, float maxDegrees)
+		{
+			float num = (float)System.Math.Sqrt(a.sqrMagnitude * b.sqrMagnitude);
+			if (num < 1E-15f)
+			{
+				return 0f <= maxDegrees;
+			}
+			float clamped = Clamp(Vector3.Dot(a, b) / num, -1f, 1f);
+			return clamped >= cosine;
+		}
+
+		/// <summary><c>Vector3.Angle(a, b) &gt; maxDegrees</c> (false for a NaN cosine or limit, as the comparison is).</summary>
+		internal static bool AngleAbove(Vector3 a, Vector3 b, float cosine, float maxDegrees)
+		{
+			if (float.IsNaN(maxDegrees))
+use Core/KinematicCharacterMotor.cs
+line 1225 ttt -
+line 1226 tttt -
+line 1227 ttt -
+text 7
+			float num = (float)System.Math.Sqrt(a.sqrMagnitude * b.sqrMagnitude);
+			if (num < 1E-15f)
+			{
+				return 0f > maxDegrees;
+			}
+			float clamped = Clamp(Vector3.Dot(a, b) / num, -1f, 1f);
+			if (float.IsNaN(clamped))
+line 1225 ttt -
+line 1226 tttt -
+line 1227 ttt -
+text 3
+			return !(clamped >= cosine);
+		}
+
+copy 1214 2
+edit 1216 ttt - =4 +2:S. =29
+copy 1217 5
+edit 1223 tttttt - =32 -8 =56
+edit 1224 tttttt - =39 +2:S. =24
+copy 1225 4
+edit 1231 ttttt - =80 +2:S. =27
+copy 1232 5
+edit 1238 tttt - =4 +2:S. =135
+text 2
+				{
+					if (AngleAbove(stabilityReport.InnerNormal, stabilityReport.OuterNormal, S.DenivelationCosine, S.MaxStableDenivelationAngle))
+copy 1242 5
+text 1
+						if (AngleAbove(S.LastGroundingStatus.InnerGroundNormal, stabilityReport.OuterNormal, S.DenivelationCosine, S.MaxStableDenivelationAngle))
+copy 1249 6
+copy 1256 3
+edit 1262 tt - -6 +7:private =138
+text 1
+		{
+edit 1264 ttt - =22 -1 +25:KinematicCharacterMotor.M =28
+text 1
+			{
+edit 1266 tttt - =18 -1 +25:KinematicCharacterMotor.M =28
+copy 1267 3
+copy 1271 2
+edit 1273 ttt - =31 -1 =14 -7 =7 -2 +1:;
+copy 1274 1
+edit 1275 ttt - =64 -1 +25:KinematicCharacterMotor.M =53
+text 3
+			{
+				if (CharacterGroundSweep(groundSweepPosition, atRotation, groundSweepDirection, groundProbeDistanceRemaining, out MotorHit groundSweepHit))
+				{
+edit 1285 ttttt - =86 -1 +1:D =9
+edit 1286 ttttt - =46 -25 +8:default;
+edit 1287 ttttt - =36 -8 +4:Body =17 -1 +23:Flags, groundSweepHit.N =22 -1 +1:P =21 -65
+text 2
+						S.TransientRotation, S.BaseVelocity, ref groundHitStabilityReport);
+
+copy 1289 1
+edit 1290 ttttt - =46 -1 +1:N =6
+copy 1291 2
+edit 1294 ttttt - =22 -5 +4:Body =18 -6 +5:Body;
+edit 1294 ttttt - =22 -5 +9:BodyFlags =18 -6 +6:Flags;
+edit 1294 ttttt - =45 -1 +1:P =5
+copy 1295 2
+copy 1298 2
+edit 1301 tttttt - =92 +2:S. =14
+copy 1303 2
+copy 1306 2
+edit 1308 ttttttt - -7 +15:Vector3 snapped =73 -1 +1:D =10 -2 +26:KinematicCharacterMotor.Co =16
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 249 ttttttt - =4 -6 +7:!S.Last =32 -1 +3: ||
+text 2
+								(snappedPosition - probingPosition).sqrMagnitude > KinematicCharacterMotor.GroundSnapDeadband * KinematicCharacterMotor.GroundSnapDeadband)
+							{
+use Core/KinematicCharacterMotor.cs
+edit 1607 tttttttt - -10 +7:probing =11 -6 +5:snapp =11
+text 2
+							}
+						}
+copy 1312 4
+edit 1285 tttttt - =8 -24 +1:s =4 -10 +10:Movement = =40 -1 +1:D =8 -1 +2: +
+text 1
+							((atRotation * WorldUp) * Max(KinematicCharacterMotor.CollisionOffset, groundSweepHit.Distance));
+copy 1318 1
+edit 1321 tttttt - =32 -9 +27:in(KinematicCharacterMotor. =30 -6 =63
+edit 1324 tttttt - =23 -8 +11:Normalized( =52 -1 +1:N =6 -12 +2:);
+copy 1325 6
+copy 1332 4
+edit 1347 tt - -9 +34:private bool MustUnground() => S.M =15 -2 +3:S.M =28
+text 1
+
+edit 1354 tt - -6 +7:private =79
+text 1
+		{
+edit 1356 ttt - =50 -2 +3:S.C =12
+edit 1357 ttt - =7 +11:Normalized( =44 -12 +2:);
+text 4
+		}
+
+		// ---------------------------------------------------------------- the move
+
+copy 1365 3
+copy 1966 4
+copy 1376 1
+edit 1377 ttt - =37 +11:Normalized( =17 -12 +2:);
+copy 1378 4
+edit 1382 ttt - =27 -2 +3:S.T =17
+copy 1383 1
+edit 1740 ttt - =16 -9 =8 -1 +11: = default;
+edit 1385 ttt - =36 -18 +8:default;
+copy 1386 2
+edit 1389 ttt - =20 -2 +3:S.O =18
+text 1
+			{
+edit 1391 tttt - =24 -2 +1:O =18
+copy 1392 6
+edit 1664 ttttt - -13 =33 -5 =13 -11 +7:overlap =8 -9 +1:o =18 -10 +2:or =6 +8:Velocity =10 +16: ref sweepState,
+text 1
+						previousHitIsStable, previousVelocity, previousObstructionNormal, ref transientVelocity, ref remainingMovementMagnitude,
+copy 1409 8
+text 3
+			while (remainingMovementMagnitude > 0f && (sweepsMade <= S.MaxMovementIterations) && hitSomethingThisSweepIteration)
+			{
+				if (Bail != 0)
+line 1249 tttt -
+line 1250 ttttt -
+line 1251 tttt -
+copy 1422 4
+edit 1438 tttt - +6:ulong  =15 -8 +4:Body =4 -2 +3:UL;
+text 2
+				MotorBodyFlags closestSweepHitFlags = MotorBodyFlags.None;
+
+edit 1428 tttt - =4 +2:S. =29
+text 1
+				{
+edit 1078 ttttt - =5 -1 +2:um =38 -10 +8:tmpMoved =10 -2 +3:S.T =18 -26 +11:0f, false);
+copy 1436 3
+copy 1440 1
+copy 1442 2
+text 2
+							KernelOverlap tmpOverlap = Probed[i];
+							if (ComputePenetration(tmpOverlap, tmpMovedPosition, S.TransientRotation, out Vector3 resolutionDirection, out float resolutionDistance))
+copy 1455 5
+copy 1461 1
+text 2
+									closestSweepHitBody = tmpOverlap.Body;
+									closestSweepHitFlags = tmpOverlap.Flags;
+edit 1463 ttttttttt - =43 -2 +3:S.T =19 -18 +2:S. =62
+copy 1465 7
+text 3
+				if (!foundClosestHit && CharacterCollisionsSweep(tmpMovedPosition, S.TransientRotation, remainingMovementDirection,
+						remainingMovementMagnitude + KinematicCharacterMotor.CollisionOffset, out MotorHit closestSweepHit, 0f, false) > 0)
+				{
+edit 1481 ttttt - =40 -1 +1:N =6
+edit 1482 ttttt - =42 -1 +1:D =8
+edit 1484 ttttt - =15 -5 +4:Body =19 -6 +8:Body.Id;
+edit 1484 ttttt - =15 -5 +5:Flags =19 -6 +6:Flags;
+edit 1484 ttttt - =39 -1 +1:P =5
+copy 1486 5
+edit 1492 ttttt - =24 -1 =29 -9 +2:Ma =32 -2 +26:KinematicCharacterMotor.Co =14 -3 +1:;
+copy 1493 3
+edit 1497 ttttt - =44 -25 +8:default;
+edit 1498 ttttt - =21 +14:new MotorBody( =15 -8 +27:Body), closestSweepHitFlags =64 -68
+text 2
+						S.TransientRotation, transientVelocity, ref moveHitStabilityReport);
+
+copy 1501 1
+edit 1502 ttttt - =4 -2 +3:S.S =18 +2:.S =83
+text 1
+					{
+edit 1504 tttttt - =31 +7:System. =4 -1 =40 -2 +3:S.C =13
+edit 1505 tttttt - =30 -4 +28:KinematicCharacterMotor.Corr =30
+text 1
+						{
+edit 1507 ttttttt - =31 -8 +11:Normalized( =39 -2 +3:S.C =11 -12 +2:);
+edit 1508 ttttttt - =73 +24:KinematicCharacterMotor. =27
+edit 1509 tttttttt - -3 +4:(S.C =13 +2:S. =15
+text 4
+
+							int nbStepHits = CharacterCollisionsSweep(stepCastStartPoint, S.TransientRotation, -S.CharacterUp, S.MaxStepHeight,
+								out MotorHit closestStepHit, 0f, true);
+
+copy 1523 2
+edit 1525 tttttttt - =4 -18 =8 -8 +7:Body.Id =34 -9 +8:Body.Id)
+text 1
+								{
+edit 1527 ttttttttt - =49 -2 +3:S.C =14 -18 =8 -1 +1:D =10 -2 +26:KinematicCharacterMotor.Co =16
+copy 1528 2
+edit 1532 ttttttttt - =20 -8 =34 +2:S. =13
+edit 1533 ttttttttt - =29 +11:Normalized( =17 -12 +2:);
+copy 1535 6
+copy 1542 4
+text 1
+						// The controller's movement hit starts a climb out of water only for a swimmer: never here.
+edit 1550 tttttt - =4 +2:S. =32 +1:( =15 -17 +23:Flags & MotorBodyFlags. =10 +6: != 0)
+text 3
+						{
+							// The motor would remember the hit to push the body afterwards.
+							Bail = 1;
+line 1967 ttttttt -
+line 1968 tttttt -
+copy 1969 1
+copy 1560 3
+edit 1664 tttttt - -13 =33 -5 =13 -9 +13:closestSweepH =10 -9 +1:o =18 -10 +2:or =6 +8:Velocity =10 +16: ref sweepState,
+text 1
+							previousHitIsStable, previousVelocity, previousObstructionNormal, ref transientVelocity, ref remainingMovementMagnitude,
+copy 1575 7
+copy 1583 5
+copy 1589 1
+edit 1590 tttt - =17 +2:S. =22
+text 1
+				{
+edit 1592 ttttt - =4 +2:S. =53
+copy 1593 3
+edit 1597 ttttt - =4 +2:S. =44
+text 1
+					{
+edit 1554 tttttt - =17 -1 +11: = default;
+copy 1600 5
+edit 1606 ttt - =20 -1 =55 -2 +1:;
+edit 1607 ttt - -2 +3:S.T =36
+copy 1609 3
+copy 1615 2
+copy 1618 1
+edit 1619 ttt - =4 +2:S. =68
+text 1
+			{
+edit 1621 tttt - =37 +11:Normalized( =14 +2:S. =48 -12 +2:);
+edit 1622 tttt - =20 +11:Normalized( =42 -2 +3:S.C =11 -12 +2:);
+text 1
+			}
+copy 1626 4
+copy 1631 3
+copy 1664 13
+edit 1677 tttt - +2:S. =43
+copy 1678 4
+copy 1683 5
+copy 1689 2
+text 1
+					EvaluateCrease(transientVelocity, previousVelocity, obstructionNormal, previousObstructionNormal, stableOnHit, previousHitIsStable,
+edit 1698 tttttt - +2:S. =52 +52: out bool foundCrease, out Vector3 creaseDirection);
+text 1
+
+copy 1702 2
+edit 1704 tttttt - =4 +2:S. =52
+text 1
+						{
+edit 1692 ttttttt - =17 -1 +11: = default;
+copy 1707 4
+edit 1711 ttttttt - =20 -8 =44
+copy 1712 8
+copy 1721 2
+edit 1692 ttttt - =17 -1 +11: = default;
+copy 1724 4
+copy 1733 2
+edit 1735 ttt - =29 +11:Normalized( =17 -12 +2:);
+text 4
+		}
+
+		private void EvaluateCrease(Vector3 currentCharacterVelocity, Vector3 previousCharacterVelocity, Vector3 currentHitNormal, Vector3 previousHitNormal,
+			bool currentHitIsStable, bool previousHitIsStable, bool characterIsStable, out bool isValidCrease, out Vector3 creaseDirection)
+copy 1748 6
+edit 1754 tttt - =37 +11:Normalized( =50 -12 +2:);
+copy 1755 3
+copy 1759 2
+edit 1762 ttttt - =31 -8 +11:Normalized( =60 -12 +2:);
+edit 1763 ttttt - =31 -8 +11:Normalized( =61 -12 +2:);
+copy 1764 2
+edit 1766 ttttt - =49 -8 +11:Normalized( =69 -12 +2:);
+text 1
+
+copy 1768 9
+copy 1778 4
+copy 1783 6
+edit 1792 tt - -14 +7:private =97
+text 1
+		{
+edit 1794 ttt - =4 +2:S. =52
+copy 1811 3
+copy 1816 2
+text 2
+				else
+				{
+edit 1804 ttttt - =38 +11:Normalized( =33 +2:S. =29 -12 +2:);
+edit 1805 ttttt - =35 +11:Normalized( =61 -12 +2:);
+copy 1806 1
+edit 1807 ttttt - =11 -8 =44
+copy 1808 6
+edit 1815 ttttt - =11 -8 =25 +2:S. =13
+copy 1816 2
+text 2
+				else
+				{
+edit 1821 ttttt - =11 -8 =44
+copy 1822 4
+text 6
+		// ---------------------------------------------------------------- hit stability and steps
+
+		/// <summary>The motor's collision filter (CheckIfColliderValidForCollisions); a dynamic body under kinematic interaction gives the step back (the motor wakes it).</summary>
+		private bool IsValidForCollisions(ulong body, MotorBodyFlags flags)
+		{
+			if (body == S.SelfBody)
+copy 1966 3
+text 3
+			if ((flags & MotorBodyFlags.Rigidbody) != 0)
+			{
+				bool isRigidbodyKinematic = (flags & MotorBodyFlags.Kinematic) != 0;
+edit 1995 tttt - =4 +2:S. =88
+text 2
+				{
+					Bail = 1;
+copy 2003 3
+text 1
+			// The controller's own filter passes everything when no collider is set to be passed through (the row's condition).
+copy 2014 3
+text 1
+		private void EvaluateHitStability(MotorBody hitBody, MotorBodyFlags hitBodyFlags, Vector3 hitNormal, Vector3 hitPoint, Vector3 atCharacterPosition,
+edit 2020 ttt - -121 =102
+text 1
+		{
+edit 2022 ttt - =5 -2 +3:S.S =14
+copy 2023 5
+edit 2028 ttt - =46 -7 =8
+edit 2029 ttt - =28 -8 +11:Normalized( =40 -12 +2:);
+text 1
+
+edit 2031 ttt - =27 -5 =28
+text 1
+
+copy 2033 5
+edit 2039 ttt - =4 +2:S. =29
+text 1
+			{
+edit 2041 tttt - =25 -1 +25:KinematicCharacterMotor.M =19
+edit 2042 tttt - =5 +2:.S =39
+text 1
+				{
+edit 2044 ttttt - =19 +2:S. =14
+copy 2045 6
+edit 2051 tttttt - =28 +24:KinematicCharacterMotor. =48 +24:KinematicCharacterMotor. =27
+text 2
+						-atCharacterUp, ledgeCheckHeight + KinematicCharacterMotor.SecondaryProbesVertical, out MotorHit innerLedgeHit, false) > 0)
+				{
+edit 2057 ttttt - =41 -1 +1:N =6
+copy 2058 6
+edit 2064 tttttt - =28 +24:KinematicCharacterMotor. =49 +24:KinematicCharacterMotor. =27
+text 2
+						-atCharacterUp, ledgeCheckHeight + KinematicCharacterMotor.SecondaryProbesVertical, out MotorHit outerLedgeHit, false) > 0)
+				{
+edit 2070 ttttt - =41 -1 +1:N =6
+copy 2071 5
+edit 2076 tttt - =32 -1 =40 -2 +1:;
+copy 2077 4
+edit 2081 ttttt - =38 +11:Normalized( =59 -12 +2:);
+edit 2082 ttttt - =39 -8 +11:Normalized( =102 +2:S. =12 -12 +2:);
+edit 2083 ttttt - =36 -8 =15 -1 =57 -19 +2:S. =17 -1 =27
+edit 2084 ttttt - =62 +11:Normalized( =21 -11 +1:) =45
+copy 2085 8
+edit 2094 ttt - =5 +2:.S =68
+text 3
+			{
+				if (!((hitBodyFlags & MotorBodyFlags.Rigidbody) != 0 && (hitBodyFlags & MotorBodyFlags.Kinematic) == 0))
+				{
+copy 2100 1
+copy 2102 6
+text 1
+			// The controller's hit stability callback does nothing.
+copy 2110 4
+edit 2114 ttt - =14 -5 +1:;
+edit 2117 ttt - =42 -7 =8
+edit 2118 ttt - =28 -8 =8 -1 =28 -1 =15
+edit 2119 ttt - =39 -8 +11:Normalized( =15 -1 =28 -1 =14 -12 +2:);
+edit 2120 ttt - =76 +2:S. =16 -55
+text 5
+				(horizontalCharToHitDirection * KinematicCharacterMotor.CollisionOffset * 3f);
+
+			nbStepHits = CharacterCollisionsSweep(stepCheckStartPos, characterRotation, -characterUp, S.MaxStepHeight + KinematicCharacterMotor.CollisionOffset,
+				out MotorHit outerStepHit, 0f, true);
+
+edit 2134 ttt - =114 +6:ulong  =3 -10 +6:Body))
+text 1
+			{
+copy 2136 1
+text 3
+				stabilityReport.SteppedBody = new MotorBody(tmpBody);
+			}
+
+edit 2140 ttt - =5 +2:.S =78
+text 1
+			{
+edit 2143 tttt - =55 +2:S. =39 +2:S. =22
+text 1
+				nbStepHits = CharacterCollisionsSweep(stepCheckStartPos, characterRotation, -characterUp, S.MaxStepHeight - KinematicCharacterMotor.CollisionOffset,
+edit 2149 ttttt - =17 +11: 0f, true);
+text 1
+
+edit 2155 tttt - =117 -10 +6:Body))
+text 1
+				{
+copy 2157 1
+text 1
+					stabilityReport.SteppedBody = new MotorBody(tmpBody);
+copy 2159 4
+edit 2163 tt - =157 -26
+text 3
+			out ulong hitBody)
+		{
+			hitBody = 0UL;
+edit 2117 ttt - =42 -7 =8
+copy 2169 4
+text 1
+				if (Bail != 0)
+line 2010 tttt -
+line 2011 ttttt -
+line 2012 tttt -
+text 1
+				MotorHit farthestHit = default;
+copy 2175 4
+edit 2505 ttttt - =20 -5 +9:Hits[i].D =8
+copy 2180 3
+edit 2183 tttttt - =14 -18 =8
+copy 2184 4
+edit 2188 tttt - =82 -1 +1:D =10 -2 +26:KinematicCharacterMotor.Co =16
+text 1
+
+edit 2190 tttt - =91 -26 +11:0f, false);
+copy 2191 2
+copy 2194 1
+edit 2195 ttttttt - =12 -1 +1:P =22 +24:KinematicCharacterMotor. =49 +24:KinematicCharacterMotor. =27
+text 2
+							-characterUp, S.MaxStepHeight + KinematicCharacterMotor.SecondaryProbesVertical, out MotorHit outerSlopeHit, true) > 0)
+					{
+edit 2202 tttttt - =35 -1 +1:N =7
+text 4
+						{
+							if (CharacterCollisionsSweep(characterPosition, characterRotation, characterUp, S.MaxStepHeight - farthestHit.Distance,
+									out MotorHit tmpUpObstructionHit, 0f, false) <= 0)
+							{
+copy 2215 1
+edit 2216 tttttttt - -7 +5:Motor =17
+text 1
+
+edit 2218 tttttttt - =4 +2:S. =36
+copy 2219 5
+edit 2226 ttttttttt - -1 +32:if (CharacterCollisionsRaycast(c =19 -8 =8 -1 =42 -1 =15
+text 2
+											-characterUp, S.MaxStepHeight, out innerStepHit, true) > 0)
+									{
+edit 2233 tttttttttt - =34 -1 +1:N =7
+copy 2234 8
+edit 2244 ttttttttt - -4 +35:if (CharacterCollisionsRaycast(fart =8 -1 +1:P =28 +24:KinematicCharacterMotor. =27
+text 2
+											-characterUp, S.MaxStepHeight, out innerStepHit, true) > 0)
+									{
+edit 2251 tttttttttt - =34 -1 +1:N =7
+copy 2252 6
+copy 2259 2
+text 1
+									hitBody = farthestHit.Body.Id;
+copy 2262 8
+copy 2271 5
+edit 2276 tttttt - -18 =22 -18 =17
+copy 2277 3
+copy 2281 3
+text 2
+		// ---------------------------------------------------------------- the motor's queries
+
+edit 2382 tt - -6 +7:private =71 -32 =13 -5 =34 -9 +1:)
+text 1
+		{
+edit 2384 ttt - =18 +2:S. =17
+copy 2385 2
+edit 2387 tttt - =14 +2:S. =20 +2:.S =18
+text 2
+			}
+
+edit 2390 ttt - =40 -19 +2:S. =21
+edit 2391 ttt - =37 -19 +2:S. =18
+copy 2392 2
+edit 2394 tttt - =10 -1 =11 +4:new  =7 -6 +14:(0f, -1f, 0f)  =9 -2 +1:;
+edit 2395 tttt - =7 -1 =11 +4:new  =7 -4 +13:(0f, 1f, 0f)  =9 -2 +1:;
+text 2
+			}
+
+edit 1136 ttt - -2 +5:StatO =7 -5 =3
+text 2
+			int nbUnfilteredHits = OverlapCapsule(bottom, top, S.QueryRadius + inflate, queryLayers);
+
+edit 2408 ttt - -1 +5:int n =25
+copy 2409 2
+text 2
+				KernelOverlap overlap = Probed[i];
+				if (!IsValidForCollisions(overlap.Body, overlap.Flags))
+copy 2412 4
+edit 2513 tttttt - -4 +6:Probed =6 -4 +6:Probed =9
+copy 2523 3
+copy 2527 3
+edit 2593 tt - =8 -4 +3:int =10 -6 +10:Collisions =84 -7 +5:Motor =14 -1 +16:, float inflate,
+edit 2640 ttt - -4 +5:bool  =28
+text 1
+		{
+edit 2639 ttt - =18 +2:S. =17
+copy 2640 2
+edit 2642 tttt - =14 +2:S. =20 +2:.S =18
+text 2
+			}
+
+edit 2476 ttt - =40 -19 +2:S. =36 +24:KinematicCharacterMotor. =30
+edit 2477 ttt - =37 -19 +2:S. =33 +24:KinematicCharacterMotor. =30
+copy 2478 2
+edit 2480 tttt - =10 -1 =11 +4:new  =7 -6 +14:(0f, -1f, 0f)  =9 -2 +1:;
+edit 2481 tttt - =7 -1 =11 +4:new  =7 -4 +13:(0f, 1f, 0f)  =9 -2 +1:;
+text 2
+			}
+
+edit 1589 ttt - -1 +5:StatS =5 -4 =3
+text 2
+			int nbUnfilteredHits = CapsuleCast(bottom, top, S.QueryRadius + inflate, direction, distance + KinematicCharacterMotor.SweepProbingBackstepDistance, queryLayers);
+
+edit 2521 ttt - =13 -4 +8:default;
+edit 2498 ttt - =24 -6 +14:float.Positive =9
+edit 2499 ttt - -1 +5:int n =25
+copy 2500 2
+text 1
+				MotorHit adjusted = Hits[i];
+edit 2502 tttt - -9 +10:adjusted.D =11 +24:KinematicCharacterMotor. =29
+text 2
+				Hits[i] = adjusted;
+
+edit 2504 tttt - -7 +5:Motor =10 -1 +1:H =7
+edit 2505 tttt - =24 -1 +1:D =8
+edit 2508 tttt - =26 -15 +2:Is =23 -10 +20:Body.Id, hit.Flags))
+copy 2509 4
+edit 2513 tttttt - -1 +1:H =9 -1 +1:H =12
+copy 2514 4
+copy 2519 7
+copy 2527 3
+edit 2593 tt - =112 -7 +5:Motor =15
+text 1
+		{
+edit 2580 ttt - =13 -4 +8:default;
+text 1
+
+edit 1332 ttt - -1 +5:StatG =11 -4 =3
+edit 2476 ttt - =8 -2 +8:groundBo =30 -19 +2:S. =36 -5 +30:KinematicCharacterMotor.Ground =25
+edit 2477 ttt - =8 -2 +8:groundTo =27 -19 +2:S. =33 -5 +30:KinematicCharacterMotor.Ground =25
+text 1
+			int nbUnfilteredHits = CapsuleCast(groundBottom, groundTop, S.QueryRadius, direction, distance + KinematicCharacterMotor.GroundProbingBackstepDistance,
+edit 2605 tttt - +2:S. =20 +2:.S =17 -1 +2:);
+text 1
+
+copy 2609 1
+edit 2610 ttt - =24 -6 +14:float.Positive =9
+copy 2611 2
+edit 2661 tttt - -7 +5:Motor =10 -1 +1:H =7
+edit 2662 tttt - =24 -1 +1:D =8
+edit 2617 tttt - =24 -15 +2:Is =23 -10 +20:Body.Id, hit.Flags))
+copy 2618 4
+edit 2622 tttttt - =11 -1 +1:D =11 +24:KinematicCharacterMotor. =30
+copy 2623 1
+copy 2625 4
+copy 2630 3
+edit 2637 tt - -6 +7:private =89 -7 +5:Motor =16 -19 =32 -9 +1:)
+text 1
+		{
+edit 2639 ttt - =18 +2:S. =17
+copy 2640 2
+edit 2642 tttt - =14 +2:S. =20 +2:.S =18
+text 5
+			}
+
+			StatRaycasts++;
+			int nbUnfilteredHits = Raycast(position, direction, distance, queryLayers);
+
+edit 2621 ttt - =13 -4 +8:default;
+edit 2610 ttt - =24 -6 +14:float.Positive =9
+edit 2658 ttt - -1 +5:int n =25
+copy 2659 2
+edit 2661 tttt - -7 +5:Motor =10 -1 +1:H =7
+edit 2662 tttt - =24 -1 +1:D =8
+edit 2508 tttt - =26 -15 +2:Is =23 -10 +20:Body.Id, hit.Flags))
+copy 2509 4
+edit 2513 tttttt - -1 +1:H =9 -1 +1:H =12
+copy 2514 4
+copy 2519 7
+copy 2527 3
+text 9
+		// ---------------------------------------------------------------- the collision's queries (UnityPhysicsMotorCollision)
+
+		private int OverlapCapsule(Vector3 bottom, Vector3 top, float radius, int layers)
+		{
+			var query = new MotorQuery { Kind = 0, A = bottom, B = top, Mask = (uint)layers };
+			int count = Query(ref query, radius);
+			int written = 0;
+			for (int i = 0; i < count && written < KinematicCharacterMotor.MaxCollisionBudget; ++i)
+			{
+edit 2504 tttt - -7 +5:World =10 -1 +7:Found.H =7
+text 26
+				ulong body = W->BodyOf(hit.World, hit.Body, out MotorBodyFlags flags);
+				if (body != 0UL)
+				{
+					Probed[written++] = new KernelOverlap { Body = body, Flags = flags, World = hit.World, Index = hit.Body };
+				}
+			}
+			return written;
+		}
+
+		private int CapsuleCast(Vector3 bottom, Vector3 top, float radius, Vector3 direction, float distance, int layers)
+		{
+			var query = new MotorQuery { Kind = 1, A = bottom, B = top, Direction = direction, Distance = distance, Mask = (uint)layers };
+			return ToHits(Query(ref query, radius), distance);
+		}
+
+		private int Raycast(Vector3 origin, Vector3 direction, float distance, int layers)
+		{
+			var query = new MotorQuery { Kind = 2, A = origin, B = origin, Direction = direction, Distance = distance, Mask = (uint)layers };
+			return ToHits(Query(ref query, 0f), distance);
+		}
+
+		/// <summary>The found bodies as motor hits; when more were found than fit, the nearest are kept (UnityPhysicsMotorCollision.Hits).</summary>
+		private int ToHits(int count, float distance)
+		{
+			if (count > KinematicCharacterMotor.MaxHitsBudget)
+			{
+use Examples/Scripts/StressTestManager.cs
+edit 89 tttt - =13 -1 +1:1 =6 -6 +1:c =6 -4 +4:++i)
+text 14
+				{
+					WorldHit key = Found.Hits[i];
+					int j = i - 1;
+					while (j >= 0 && Found.Hits[j].Fraction > key.Fraction)
+					{
+						Found.Hits[j + 1] = Found.Hits[j];
+						j--;
+					}
+					Found.Hits[j + 1] = key;
+				}
+			}
+			int written = 0;
+			for (int i = 0; i < count && written < KinematicCharacterMotor.MaxHitsBudget; ++i)
+			{
+use Core/KinematicCharacterMotor.cs
+edit 2504 tttt - -7 +5:World =10 -1 +7:Found.H =7
+text 10
+				ulong body = W->BodyOf(hit.World, hit.Body, out MotorBodyFlags flags);
+				if (body == 0UL)
+				{
+					continue;
+				}
+				Hits[written++] = new MotorHit
+				{
+					Body = new MotorBody(body),
+					Flags = flags,
+					Point = hit.Position,
+edit 58 ttttt - =9 -1 +5:hit.N =5 -1 +1:,
+edit 2505 ttttt - -9 =15 +11:Fraction *  =8 -1 +1:,
+text 3
+				};
+			}
+			return written;
+copy 2528 3
+text 2
+		/// One query through the motor's near bodies or the worlds, as UnityPhysicsMotorCollision.Run makes it, with its capsule
+		/// built here as the shared cache builds it. Saves the near bodies first when this query is about to gather them again.
+copy 2532 1
+text 3
+		private int Query(ref MotorQuery query, float radius)
+		{
+			Unity.Physics.CapsuleCollider capsule = default;
+edit 2165 ttt - -3 +7:Physics =8 -1 +8:* shape  =7
+text 16
+			if (query.Kind != 2)
+			{
+				float3 axis = query.B - query.A;
+				capsule.Initialize(new CapsuleGeometry { Vertex0 = -axis * 0.5f, Vertex1 = axis * 0.5f, Radius = radius },
+					new CollisionFilter { BelongsTo = ~0u, CollidesWith = query.Mask, GroupIndex = 0 }, PhysicsMaterial.Default);
+				shape = (PhysicsCollider*)UnsafeUtility.AddressOf(ref capsule);
+			}
+			if (Near != 0 && Offsets.Found != 0)
+			{
+				if (Row->RegionSaved == 0 && MotorQueries.WouldGather(ref query, shape, Region, W->AssetVersion, W->CopyVersion))
+				{
+					*Saved = *Region;
+					Row->RegionSaved = 1;
+				}
+				MotorQueries.RunNearWith(ref W->Worlds, ref query, shape, ref Found, Scratch, Region, ref Offsets, W->AssetVersion, W->CopyVersion, Margin);
+				NearQueries++;
+line 2221 ttt -
+line 2222 ttt -
+line 2223 ttt -
+text 2
+				MotorQueries.RunWith(ref W->Worlds, ref query, shape, ref Found, Scratch);
+			}
+edit 2630 ttt - =7 -1 +1:F =4 -5 +1:. =3 -1 +9:s.Length;
+text 3
+		}
+
+		/// <summary>UnityPhysicsMotorCollision.ComputePenetration for a body the step's overlap query found (its world and index travel with it).</summary>
+edit 2593 tt - =14 -20 +41:omputePenetration(KernelOverlap overlap,  =39 +4:out  =19 +4:out  =14 -28 +1:)
+text 1
+		{
+edit 1750 ttt - -7 +1:d =19
+edit 2554 ttt - =8 -1 +6: = 0f;
+text 3
+			var pose = new RigidTransform(rotation, position);
+			QueryContextOffsets offsets = Near != 0 ? Offsets : default;
+			if (MotorQueries.PenetrateWith(ref W->Worlds, overlap.World, overlap.Index, MotorShape, ref pose, ref offsets, out float3 way, out float depth) == 0)
+copy 2010 3
+edit 2490 ttt - =9 -1 +7: = way;
+edit 2554 ttt - =8 -1 +9: = depth;
+copy 2014 3
+text 3
+		// ---------------------------------------------------------------- the controller (KCCController)
+
+		/// <summary>KCCController.UpdateVelocity in its default state, on foot or on a mount that does not fly, not swimming, climbing or rushing.</summary>
+use Core/ICharacterController.cs
+edit 15 tt - -1 +9:private v =64 -1
+text 3
+		{
+			if (C.ControlsSuppressed && C.CloudWorld && S.TransientPosition.y < C.DeathAltitude)
+			{
+use Core/KinematicCharacterMotor.cs
+edit 2315 tttt - -6 +7:current =19
+copy 2025 3
+text 3
+			int abilityType = C.AbilityType;
+			float moveInputMagnitude = C.MoveInputVector.sqrMagnitude;
+
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 249 ttt - =4 -5 +1:S =34
+text 2
+			{
+				UpdateGroundMovement(ref currentVelocity, moveInputMagnitude, deltaTime);
+line 258 ttt -
+line 259 ttt -
+line 260 ttt -
+text 7
+				UpdateAirMovement(ref currentVelocity, abilityType, moveInputMagnitude, deltaTime);
+			}
+
+			HandleJumping(ref currentVelocity, abilityType, deltaTime);
+
+			if (abilityType == (int)AbilityType.AerialPhysical || abilityType == (int)AbilityType.AerialMagic)
+			{
+use Walkthrough/11- Charging state/Scripts/MyCharacterController.cs
+edit 382 tttt - =20 -10 +5:0.0f;
+text 1
+				C.GravityAfterMove = default;
+copy 387 3
+edit 258 tt - -6 +7:private =12 -8 +14:GroundMovement =36 -4 +30:moveInputMagnitude, float delt =6
+text 1
+		{
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 291 ttt - =8 -10 +1:g =14 -5 +1:S =30
+edit 294 ttt - =18 -6 =46 -10 +1:g =30 -1 +2:.m =9
+text 2
+			Vector3 slopeInput = Normalized(Vector3.Cross(groundNormal, Vector3.Cross(C.MoveInputVector, S.CharacterUp))) * C.MoveInputVector.magnitude;
+
+use ExampleCharacter/Scripts/ExampleCharacterCamera.cs
+edit 128 ttt - =5 -9 +9:sprinting =9
+text 7
+			if (C.SprintInputDown && C.SprintAllowed && moveInputMagnitude > 0f)
+			{
+				float currentStaminaCost = Constants.Character.SprintStaminaCost * deltaTime;
+				if (HasStamina(currentStaminaCost))
+				{
+					C.HeldStamina += currentStaminaCost;
+					sprinting = true;
+line 143 tttt -
+line 144 ttt -
+copy 145 1
+text 1
+			float targetSpeed = ResolveGroundSpeed(sprinting, moveInputMagnitude, C.Mounted ? C.MountGroundSpeedMultiplier : 1f);
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 299 ttt - =33 -10 +5:slope =8 -13 +6:target =6
+text 1
+
+use Walkthrough/10- Multiple movement states setup/Scripts/MyCharacterController.cs
+edit 232 ttt - =18 -8 =46 -15 +2:C. =14 -24 +6:Ease);
+text 2
+			currentVelocity = targetMovementVelocity == default(Vector3) && currentVelocity.sqrMagnitude < KCCController.SettleSpeed * KCCController.SettleSpeed
+				? default
+use Core/KinematicCharacterMotor.cs
+edit 1739 tttt - -7 +1:: =8 -9 =8 -1 +1:;
+text 4
+		}
+
+		private float ResolveGroundSpeed(bool isSprinting, float moveInputMagnitude, float mountMultiplier)
+		{
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 184 ttt - =4 -3 +3:C.I =11
+text 12
+			{
+				return Constants.Character.CrouchSpeed;
+			}
+
+			float moveSpeedMultiplier = mountMultiplier > 0f ? mountMultiplier : 1f;
+			if (C.HasMoveSpeed)
+			{
+				moveSpeedMultiplier *= C.MoveSpeedPct;
+			}
+
+			float targetSpeed = Constants.Character.RunSpeed * moveSpeedMultiplier;
+
+edit 308 ttt - =4 -1 +15:isSprinting &&  =9 -10 =15
+text 16
+			{
+				float sprintMultiplier = 1f;
+				if (C.HasSprintSpeed)
+				{
+					sprintMultiplier = C.SprintSpeedPct;
+				}
+				float sprintRatio = Constants.Character.SprintSpeed / Constants.Character.RunSpeed;
+				targetSpeed = Constants.Character.RunSpeed * sprintRatio * sprintMultiplier * moveSpeedMultiplier;
+			}
+
+			const float MaxAllowedSpeed = Constants.Character.SprintSpeed * 3.0f;
+			return Min(targetSpeed, MaxAllowedSpeed);
+		}
+
+		private void UpdateAirMovement(ref Vector3 currentVelocity, int abilityType, float moveInputMagnitude, float deltaTime)
+		{
+edit 308 ttt - =4 -1 =9 -10 =15
+text 1
+			{
+use Walkthrough/10- Multiple movement states setup/Scripts/MyCharacterController.cs
+edit 249 tttt - =19 -2 +20:AirControl(currentVe =6 -7 +24:, C.MoveInputVector * C. =32 -1 +16:, S.CharacterUp,
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 361 ttttt - -9 +20:C.MaxAirMoveSpeed, S =31 -10 +3:, S =17 -10 =6 -1 +8:Normal);
+text 4
+			}
+
+			BeginGravityStep(ref currentVelocity, AirGravity(abilityType), deltaTime);
+
+edit 348 ttt - =19 -1 =12 +5:C.Air =18 -2 +1:;
+text 2
+		}
+
+use Examples/Scripts/PlanetManager.cs
+edit 21 tt - =16 -6 +3:Air =7 -1 +17:(int abilityType)
+text 17
+		{
+			if (!C.HasAttributes)
+			{
+				return C.Gravity;
+			}
+			Vector3 gravity = default;
+			if (abilityType != (int)AbilityType.AerialPhysical && abilityType != (int)AbilityType.AerialMagic && C.HasGravity)
+			{
+				gravity += C.Gravity * C.GravityPct;
+			}
+			if (C.IsCrouching && C.HasFastFall)
+			{
+				gravity.y += C.Gravity.y * C.FastFallPct;
+			}
+			return gravity;
+		}
+
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 280 tt - -6 +7:private =6 -14 +16:BeginGravityStep =30 +17:Vector3 gravity,  =16
+text 2
+		{
+			Vector3 half = gravity * (0.5f * deltaTime);
+edit 341 ttt - =19 -14 +5:half;
+text 5
+			C.GravityAfterMove = half;
+		}
+
+		private Vector3 AirControl(Vector3 velocity, Vector3 push, Vector3 up, float maxSpeed, bool touchingGround, Vector3 groundNormal)
+		{
+use Core/KinematicCharacterMotor.cs
+edit 1815 ttt - -11 =7 -1 +10: across =  =25 -10 +1:u =3
+text 14
+			if (across.magnitude < maxSpeed)
+			{
+				push = ClampMagnitude(across + push, maxSpeed) - across;
+			}
+			else if (Vector3.Dot(across, push) > 0f)
+			{
+				push = ProjectOnPlane(push, Normalized(across));
+			}
+
+			if (touchingGround && Vector3.Dot(velocity + push, push) > 0f)
+			{
+				Vector3 slopeFace = Normalized(Vector3.Cross(Vector3.Cross(up, groundNormal), up));
+				push = ProjectOnPlane(push, slopeFace);
+			}
+edit 1670 ttt - =6 -1 +6: push;
+text 5
+		}
+
+		private bool HasStamina(float cost)
+		{
+			if (C.Unmetered)
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+copy 467 3
+text 3
+			return C.HasAttributes && C.HasStaminaAttribute && C.StaminaCurrent - C.HeldStamina >= cost;
+		}
+
+edit 408 tt - -4 +28:private bool StandsWhereJump =5 +11:ed => C.Can =4 -7 +5:While =10 -5 +1:S =34 -5 +1:S =33 -1 +1:;
+text 1
+
+edit 280 tt - -6 +7:private =6 -14 +13:HandleJumping =30 +17:int abilityType,  =16
+text 3
+		{
+			if (C.TimeSinceJumpRequested < float.MaxValue)
+			{
+edit 353 tttt - -2 +3:C.T =35
+text 2
+				if (C.TimeSinceJumpRequested > (float)(C.JumpBufferTime + 1f))
+				{
+edit 175 ttttt - -2 +3:C.T =24 -3 +15:float.MaxValue;
+text 2
+				}
+			}
+edit 354 ttt - =4 -2 +3:C.J =13
+text 4
+			{
+				if (HasStamina(Constants.Character.JumpStaminaCost) &&
+					abilityType == (int)AbilityType.None &&
+					StandsWhereJumpAllowed &&
+edit 420 ttttt - -2 +3:C.T =23 -8 +11:<= C.Coyote =4 -1 +1:)
+text 1
+				{
+edit 361 ttttt - -6 +3:Vec =3 +19:3 jumpDirection = S =36 -5 +1:S =33 -1
+use Core/KinematicCharacterMotor.cs
+edit 824 tttttt - +4:? S. =28 -16
+edit 2052 tttttt - -3 +4:: S. =11 -1 +1:;
+text 1
+
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 368 ttttt - +3://  =21 -1
+use Core/KinematicCharacterMotor.cs
+edit 1341 ttttt - -2 +3:S.M =19
+edit 1342 ttttt - -2 +3:S.M =25 -5 +5:0.1f;
+text 10
+
+					float jumpSpeed = Constants.Character.JumpUpSpeed;
+					if (C.HasJumpSpeed)
+					{
+						jumpSpeed *= C.JumpSpeedPct;
+					}
+					if (C.Mounted)
+					{
+						jumpSpeed *= C.MountJumpSpeedMultiplier;
+					}
+use Walkthrough/10- Multiple movement states setup/Scripts/MyCharacterController.cs
+edit 300 ttttt - =36 -1 +1:j =12 -8 =25 -5 +1:S =14
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 372 ttttt - =19 -3 +3:C.M =17 +2:C. =24 -2 +1:;
+text 9
+					if (C.Mounted && C.MountLeapSpeed > 0f)
+					{
+						currentVelocity += ClampMagnitude(C.MoveInputVector, 1f) * C.MountLeapSpeed;
+					}
+					BeginGravityStep(ref currentVelocity, AirGravity(abilityType), deltaTime);
+
+					// SpendStamina while the step is prepared: held to the step's end.
+					C.HeldStamina += Constants.Character.JumpStaminaCost;
+
+edit 373 ttttt - -2 +3:C.J =21
+line 386 tttt -
+copy 387 3
+text 1
+		/// <summary>KCCController.AfterCharacterUpdate for the same cases as <see cref="UpdateVelocity"/>, with no crouch change.</summary>
+use Core/ICharacterController.cs
+edit 27 tt - -1 +9:private v =41 -1
+text 1
+		{
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 344 ttt - =3 +6:Finish =7 +4:Step
+text 4
+			if (!(C.GravityAfterMove == default(Vector3)))
+			{
+				Vector3 half = C.GravityAfterMove;
+				C.GravityAfterMove = default;
+use Core/KinematicCharacterMotor.cs
+edit 1677 tttt - +7:if (!S. =35 -8 +1:)
+text 10
+				{
+					S.BaseVelocity += half;
+				}
+			}
+			// ClimbingRules.TickCooldown (not climbing)
+			if (C.ClimbTicks > 0)
+			{
+				C.ClimbTicks--;
+			}
+
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 403 ttt - =4 -2 +3:C.J =16 -2 +3:C.T =24 +2:C. =4 -17 +6:Buffer =5
+text 1
+			{
+edit 405 tttt - -2 +3:C.J =21
+text 5
+			}
+			C.TimeSinceLastAbleToJump = StandsWhereJumpAllowed ? 0f : C.TimeSinceLastAbleToJump + deltaTime;
+
+			if (C.HasAnimation)
+			{
+edit 331 tttt - -9 +23:C.AnimationGrounded = S =31 -1 +1:;
+use Walkthrough/10- Multiple movement states setup/Scripts/MyCharacterController.cs
+edit 44 tttt - -7 =6 -5 +1:s =7 -1 =3
+edit 221 tttt - =4 -5 +1:S =34
+text 1
+				{
+use Core/KinematicCharacterMotor.cs
+edit 973 ttttt - +15:float vel = (S. =14 -4 +4: S.A =24 -1 +12:).magnitude;
+text 5
+					if (vel > 0.1f)
+					{
+						float sprintThreshold = Constants.Character.SprintSpeed * 0.8f;
+						float runThreshold = Constants.Character.RunSpeed * 0.5f;
+
+use ExampleCharacter/Scripts/ExampleCharacterController.cs
+edit 184 tttttt - =4 -3 +3:C.I =11
+text 10
+						{
+							speed = 0.3f;
+						}
+						else if (vel >= sprintThreshold)
+						{
+							speed = 1.5f;
+						}
+						else if (vel >= runThreshold)
+						{
+							speed = 1.0f;
+line 258 tttttt -
+line 259 tttttt -
+line 260 tttttt -
+text 1
+							speed = 0.5f;
+line 271 tttttt -
+line 272 ttttt -
+line 273 tttt -
+text 1
+				C.AnimationSpeed = speed;
+copy 272 3
+text 3
+		// ---------------------------------------------------------------- Unity's managed vector math, as written in UnityEngine
+
+		/// <summary>Vector3.normalized.</summary>
+edit 89 tt - =8 +7:static  =8 -9 =6 -3 +5:ized( =7 -6 +7: value)
+text 10
+		{
+			float num = value.magnitude;
+			if (!(num > 1E-05f))
+			{
+				return default;
+			}
+			return new Vector3(value.x / num, value.y / num, value.z / num);
+		}
+
+		/// <summary>Vector3.ProjectOnPlane (Mathf.Epsilon as this process has it).</summary>
+use Core/KinematicCharacterMotor.cs
+edit 2362 tt - =8 -13 =6 -2 +11:3 ProjectOn =6 -4 =24 -3 +1:p =4 -1 +7:Normal)
+text 1
+		{
+edit 1755 ttt - =6 -9 +3:num =15 -10 +5:plane =9 -10 +4:lane =8
+text 2
+			if (num < Epsilon)
+			{
+edit 2354 tttt - =7 -1 +1:v =5 -7 +1:;
+text 8
+			}
+			float num2 = Vector3.Dot(vector, planeNormal) / num;
+			return new Vector3(vector.x - planeNormal.x * num2, vector.y - planeNormal.y * num2, vector.z - planeNormal.z * num2);
+		}
+
+		/// <summary>Vector3.Project.</summary>
+		private Vector3 Project(Vector3 vector, Vector3 onNormal)
+		{
+edit 1755 ttt - =6 -9 +3:num =15 -10 +2:on =8 -11 +2:on =8
+text 20
+			if (num < Epsilon)
+			{
+				return default;
+			}
+			float num2 = Vector3.Dot(vector, onNormal) / num;
+			return new Vector3(onNormal.x * num2, onNormal.y * num2, onNormal.z * num2);
+		}
+
+		/// <summary>Vector3.ClampMagnitude.</summary>
+		private static Vector3 ClampMagnitude(Vector3 vector, float maxLength)
+		{
+			float num = vector.sqrMagnitude;
+			if (num > maxLength * maxLength)
+			{
+				float num2 = (float)System.Math.Sqrt(num);
+				float num3 = vector.x / num2;
+				float num4 = vector.y / num2;
+				float num5 = vector.z / num2;
+				return new Vector3(num3 * maxLength, num4 * maxLength, num5 * maxLength);
+			}
+edit 2354 ttt - =7 -1 +1:v =5 -7 +1:;
+text 16
+		}
+
+		/// <summary>Vector3.Lerp.</summary>
+		private static Vector3 Lerp(Vector3 a, Vector3 b, float t)
+		{
+			t = Clamp01(t);
+			return new Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+		}
+
+		/// <summary>Mathf.Clamp01.</summary>
+		private static float Clamp01(float value)
+		{
+			if (!(value < 0f))
+			{
+				if (!(value > 1f))
+				{
+edit 2263 ttttt - =7 -2 +3:val =3
+text 1
+				}
+edit 2317 tttt - =6 -1 +4: 1f;
+text 1
+			}
+edit 2317 ttt - =6 -1 +4: 0f;
+text 9
+		}
+
+		/// <summary>Mathf.Clamp.</summary>
+		private static float Clamp(float value, float min, float max)
+		{
+			if (!(value < min))
+			{
+				if (!(value > max))
+				{
+edit 2263 ttttt - =7 -2 +3:val =3
+text 1
+				}
+edit 2317 tttt - =6 -1 +5: max;
+text 1
+			}
+edit 2317 ttt - =6 -1 +5: min;
+text 7
+		}
+
+		/// <summary>Mathf.Max.</summary>
+		private static float Max(float a, float b) => !(a > b) ? b : a;
+
+		/// <summary>Mathf.Min.</summary>
+		private static float Min(float a, float b) => !(a < b) ? b : a;
+line 2318 t -
+line 2319 - -
+copy 2320 1
 end

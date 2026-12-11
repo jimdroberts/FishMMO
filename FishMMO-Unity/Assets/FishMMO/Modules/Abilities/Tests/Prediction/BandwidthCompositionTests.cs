@@ -288,7 +288,7 @@ namespace FishMMO.UnitTests
 				PooledWriter writer = WriterPool.Retrieve();
 				try
 				{
-					serialize.Invoke(nt, new[] { Enum.ToObject(changedDelta, changedMask), writer, null });
+					serialize.Invoke(nt, new object[] { Enum.ToObject(changedDelta, changedMask), writer, null, (byte)0 });
 					return writer.Length;
 				}
 				finally { writer.Store(); }

@@ -10,9 +10,10 @@ using NUnit.Framework;
 namespace FishMMO.UnitTests.KCC
 {
 	/// <summary>
-	/// FishMMO's KCC patch: it rebuilds FishMMO's files exactly from the original, carries no line of the original, refuses
-	/// another version, tells missing, updated and locally edited files apart, and the committed patch matches the
-	/// working copy (a KCC change without a rebuilt patch fails here).
+	/// FishMMO's KCC patch: it rebuilds FishMMO's files exactly from the original, carries no line of the original (a line
+	/// FishMMO changed a little is copied and edited), makes FishMMO's generated files outside KCC's folder from the
+	/// package's scripts, refuses another version, tells missing, updated and locally edited files apart, and the
+	/// committed patch matches the working copy (a KCC change without a rebuilt patch fails here).
 	/// </summary>
 	[TestFixture]
 	public class KccPatchTests
@@ -312,7 +313,11 @@ namespace FishMMO.UnitTests.KCC
 			{
 				Assert.IsFalse(originalLines.Contains(line.Trim()), $"the patch writes out the original's line '{line.Trim()}'");
 			}
-			StringAssert.Contains("FISHMMO EDIT", string.Join("\n", literal));
+			// The line FishMMO changed a little is the original's, edited: only FishMMO's characters are in the patch.
+			KccPatchFile.Op edited = patch.Entries.Single(e => e.Path == "Core/Motor.cs").Ops.Single(o => o.Edit != null);
+			StringAssert.Contains("+", edited.Edit);
+			StringAssert.Contains("FISHMMO EDIT", edited.Edit);
+			StringAssert.DoesNotContain("MaxStableSlopeAngle", edited.Edit);
 			StringAssert.Contains("public uint Tick;", string.Join("\n", literal));
 			StringAssert.Contains("loopTime: 0", string.Join("\n", literal));
 			Assert.IsTrue(patch.Entries.SelectMany(e => e.Ops).Any(o => o.Indent != null && o.Trail.Length > 0), "the re-indented line with trailing spaces is a copy");
@@ -366,6 +371,135 @@ namespace FishMMO.UnitTests.KCC
 			Assert.Throws<KccPatchException>(() => KccPatchFile.Parse("FISHMMO-KCC-PATCH 1\nfile a\nfrom a\n"));
 			Assert.Throws<KccPatchException>(() => KccPatchFile.Parse("FISHMMO-KCC-PATCH 1\nfile a\nfrom -\nsha256 00\nwhole\nend\n"), "a whole copy needs an original");
 			Assert.Throws<KccPatchException>(() => KccPatchFile.Parse("FISHMMO-KCC-PATCH 1\ncopy 0 1\n"));
+			Assert.Throws<KccPatchException>(() => KccPatchFile.Parse("FISHMMO-KCC-PATCH 1\nfile a\nfrom a\nedit 0 - - =1\n"), "an edit needs format 2");
+			Assert.Throws<KccPatchException>(() => KccPatchFile.Parse("FISHMMO-KCC-PATCH 1\ngenerate Assets/a.cs\n"), "a generated file needs format 2");
+			Assert.Throws<KccPatchException>(() => KccPatchFile.Parse("FISHMMO-KCC-PATCH 2\ngenerate Assets/../../a.cs\n"), "a generated file stays in the project's Assets");
+			Assert.Throws<KccPatchException>(() => KccPatchFile.Parse("FISHMMO-KCC-PATCH 2\ngenerate /etc/a\n"));
+			Assert.Throws<KccPatchException>(() => KccPatch.ApplyEdit("abc", "=4"));
+			Assert.Throws<KccPatchException>(() => KccPatch.ApplyEdit("abc", "=2"));
+			Assert.Throws<KccPatchException>(() => KccPatch.ApplyEdit("abc", "=3 +5:ab"));
+			Assert.Throws<KccPatchException>(() => KccPatch.ApplyEdit("abc", "=1-2"));
+		}
+
+		/// <summary>A patch of the first format (no generated files, no edits) is still read and applied.</summary>
+		[Test]
+		public void AFormatOnePatch_IsStillRead()
+		{
+			string install = WriteOurs();
+			string package = WritePackage(Original);
+			KccPatchFile patch = KccPatch.Build(KccSource.Open(package), install, "1.0", Outputs);
+			// The same patch without its edits: each edited line written out, as the first format held it.
+			foreach (KccPatchFile.Entry entry in patch.Entries)
+			{
+				for (int i = 0; i < entry.Ops.Count; ++i)
+				{
+					KccPatchFile.Op op = entry.Ops[i];
+					if (op.Edit != null)
+					{
+						string from = Encoding.UTF8.GetString(OriginalFile(op.Source ?? entry.From)).TrimStart('\uFEFF').Split('\n')[op.Start].Trim(' ', '\t', '\r');
+						entry.Ops[i] = new KccPatchFile.Op { Literal = new[] { op.Indent + KccPatch.ApplyEdit(from, op.Edit) + op.Trail } };
+					}
+				}
+			}
+			string text = patch.Write();
+			StringAssert.StartsWith("FISHMMO-KCC-PATCH 1\n", text, "a patch without the newer steps is written as format 1");
+
+			string fresh = Path.Combine(root, "Fresh");
+			KccPatch.Apply(KccPatchFile.Parse(text), KccSource.Open(package), fresh);
+			AssertSameFiles(install, fresh);
+		}
+
+		[Test]
+		public void AnEdit_MakesItsLine()
+		{
+			var random = new Random(7);
+			const string alphabet = "ab =+-:0123456789\tVector3float3";
+			string Make(int length)
+			{
+				var text = new StringBuilder();
+				for (int i = 0; i < length; ++i)
+				{
+					text.Append(alphabet[random.Next(alphabet.Length)]);
+				}
+				return text.ToString();
+			}
+			for (int n = 0; n < 2000; ++n)
+			{
+				string from = Make(random.Next(0, 40));
+				string to = random.Next(3) == 0 ? Make(random.Next(0, 40)) : from.Replace("Vector3", "float3").Insert(random.Next(from.Length + 1), Make(random.Next(0, 6)));
+				string edit = KccPatch.EditScript(from, to, out int kept);
+				Assert.AreEqual(to, KccPatch.ApplyEdit(from, edit), $"'{from}' -> '{to}' by '{edit}'");
+				Assert.LessOrEqual(kept, Math.Min(from.Length, to.Length));
+			}
+			Assert.AreEqual("=7 -6 +5:float =11", KccPatch.EditScript("public Vector3 Position;", "public float3 Position;", out _));
+		}
+
+		/// <summary>
+		/// A file of FishMMO's own outside KCC's folder, made from the package's scripts: runs copied, a line FishMMO changed
+		/// a little copied and edited, lines from two scripts, its .meta FishMMO's own. An apply writes it into the project
+		/// (only into a project), and its status counts like KCC's files.
+		/// </summary>
+		[Test]
+		public void AGeneratedFile_IsMadeFromThePackagesScripts_IntoTheProject()
+		{
+			string project = Path.Combine(root, "Project");
+			string install = Path.Combine(project, KccPatch.InstallRoot);
+			foreach (KeyValuePair<string, string> file in Ours)
+			{
+				Write(install, file.Key, Encoding.UTF8.GetBytes(file.Value));
+			}
+			Write(install, "Docs.zip", OriginalFile("Docs.zip"));
+			Write(install, "Walkthrough/Clip.fbx", OriginalFile("Walkthrough/Clip.fbx"));
+			const string generated = "Assets/Own/Kernel.cs";
+			string kernel = string.Join("\n", new[]
+			{
+				"using Unity.Mathematics;",
+				"",
+				"namespace Example",
+				"{",
+				"	public struct KernelState",
+				"	{",
+				"		public float3 Position;",
+				"		public quaternion Rotation;",
+				"	}",
+				"",
+				"	class Example : ICharacterController {}",
+				"}",
+				"",
+			});
+			const string kernelMeta = "fileFormatVersion: 2\nguid: cccccccccccccccccccccccccccccccc\nMonoImporter:\n  serializedVersion: 2\n";
+			Write(project, generated, Encoding.UTF8.GetBytes(kernel));
+			Write(project, generated + ".meta", Encoding.UTF8.GetBytes(kernelMeta));
+			string package = WritePackage(Original);
+
+			KccPatchFile patch = KccPatch.Build(KccSource.Open(package), install, "1.0", Outputs, new[] { generated });
+			string text = patch.Write();
+			StringAssert.StartsWith("FISHMMO-KCC-PATCH 2\n", text);
+			StringAssert.Contains("generate " + generated + "\n", text);
+			KccPatchFile.Entry entry = patch.Entries.Single(e => e.Path == generated);
+			Assert.IsTrue(entry.Project);
+			Assert.IsNull(entry.From);
+			CollectionAssert.IsSupersetOf(entry.Ops.Select(o => o.Source).Distinct().ToArray(), new[] { "Core/Motor.cs", "Examples/Scripts/Example.cs" });
+			Assert.IsTrue(entry.Ops.Any(o => o.Edit != null), "'public float3 Position;' is the original's line, edited");
+			Assert.IsFalse(entry.Ops.Where(o => o.Literal != null).SelectMany(o => o.Literal).Any(l => l.Contains("Position") || l.Contains("ICharacterController")));
+			Assert.IsTrue(patch.Entries.Single(e => e.Path == generated + ".meta").Project);
+
+			string fresh = Path.Combine(root, "Fresh");
+			string freshInstall = Path.Combine(fresh, KccPatch.InstallRoot);
+			Assert.AreEqual(KccStatus.Missing, KccPatch.Check(KccPatchFile.Parse(text), freshInstall, out _));
+			KccPatch.Apply(KccPatchFile.Parse(text), KccSource.Open(package), freshInstall);
+			Assert.AreEqual(kernel, File.ReadAllText(Path.Combine(fresh, generated)));
+			Assert.AreEqual(kernelMeta, File.ReadAllText(Path.Combine(fresh, generated + ".meta")));
+			Assert.AreEqual(KccStatus.UpToDate, KccPatch.Check(patch, freshInstall, out _));
+
+			File.AppendAllText(Path.Combine(fresh, generated), "// local\n");
+			Assert.AreEqual(KccStatus.EditedLocally, KccPatch.Check(patch, freshInstall, out List<string> edited));
+			CollectionAssert.AreEqual(new[] { generated }, edited);
+			File.Delete(Path.Combine(fresh, generated));
+			Assert.AreEqual(KccStatus.Missing, KccPatch.Check(patch, freshInstall, out _));
+
+			var e = Assert.Throws<KccPatchException>(() => KccPatch.Apply(patch, KccSource.Open(package), Path.Combine(root, "NotAProject")));
+			StringAssert.Contains(KccPatch.InstallRoot, e.Message);
 		}
 
 		/// <summary>
@@ -392,9 +526,10 @@ namespace FishMMO.UnitTests.KCC
 				Assert.Ignore("No Kinematic Character Controller package in the Asset Store download cache.");
 			}
 			KccPatchFile patch = KccPatchFile.Load(Path.Combine(project, KccPatch.PatchPath));
+			string installRoot = Path.Combine(project, KccPatch.InstallRoot);
 			foreach ((KccPatchFile.Entry entry, byte[] bytes) in KccPatch.BuildOutputs(patch, KccSource.Open(package)))
 			{
-				CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(project, KccPatch.InstallRoot, entry.Path)), bytes, entry.Path);
+				CollectionAssert.AreEqual(File.ReadAllBytes(KccPatch.Target(installRoot, entry)), bytes, entry.Path);
 			}
 		}
 	}

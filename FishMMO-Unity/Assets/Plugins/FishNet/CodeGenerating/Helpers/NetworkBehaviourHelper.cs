@@ -337,6 +337,7 @@ namespace FishNet.CodeGenerating.Helping
             List<Instruction> instructions = new();
 
             if (checkIsNetworked)
+                // FISHMMO EDIT: branch to the failed path when the check fails (was Brtrue to the passed path).
                 instructions.AddRange(CreateIsNetworkedCheck(methodDef, OpCodes.Brfalse, conditionFailedInst));
 
             // Checking against the NetworkObject.

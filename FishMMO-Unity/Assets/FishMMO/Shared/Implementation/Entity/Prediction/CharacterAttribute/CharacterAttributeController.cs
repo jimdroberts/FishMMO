@@ -3819,6 +3819,12 @@ namespace FishMMO.Shared
 				return;
 			}
 			nextResourceInterestScanTick = tick + observedResourceTicks.InterestScan;
+			// Run at once outside a pass, as posting would (the waiting count it keeps would be back where it was).
+			if (ResourceScanQuickOut != ResourceScanQuickOutMode.Off && SceneCopy.Current == null)
+			{
+				RunResourceInterestScan(hasSentObservedResources, lastSentObservedResources);
+				return;
+			}
 			// The baseline as it stands now: the push that follows on this tick may replace it.
 			PostResourceWork(new ResourceWork { Of = this, Message = lastSentObservedResources, HasSent = hasSentObservedResources, Scan = true });
 		}
@@ -3833,6 +3839,23 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			if (ResourceScanQuickOut != ResourceScanQuickOutMode.Off && ResourceScanFindsNothing(nob, hasSent))
+			{
+				if (ResourceScanQuickOut == ResourceScanQuickOutMode.On)
+				{
+					// All the scan would have done: count itself towards the next walk.
+					resourceScansSinceWalk++;
+					return;
+				}
+				CheckResourceScanQuickOut(nob, hasSent, lastSent);
+				return;
+			}
+			ScanResourceObservers(nob, hasSent, lastSent);
+		}
+
+		/// <summary>The scan's work on a spawned object (<see cref="RunResourceInterestScan"/>).</summary>
+		private void ScanResourceObservers(NetworkObject nob, bool hasSent, CharacterResourcesBroadcast lastSent)
+		{
 			bool observersLeft = !resourceObserversPruned || nob.ObserverRemovals != resourceObserversPrunedAt;
 			resourceObserversPruned = true;
 			resourceObserversPrunedAt = nob.ObserverRemovals;
@@ -3956,6 +3979,10 @@ namespace FishMMO.Shared
 			ObserverStreamingRegistry.UnrankedViewersSince(resourceUnrankedSequenceSeen, resourceCandidates);
 			resourceUnrankedSequenceSeen = ObserverStreamingRegistry.UnrankedSequence;
 			resourceWantGenerationSeen = ObserverStreamingRegistry.ResourceWantGeneration;
+			// Both records are empty now: what they hold next is told by their counts (ResourceScanFindsNothing).
+			resourceAdditionsSeen = nob.ObserverAdditionsLogged;
+			resourceWantsSeen = ObserverStreamingRegistry.ResourceWantsRecorded(resourceWantListenID);
+			resourceRecordsSeen = true;
 		}
 
 		/// <summary>Stops recording new observers and resource wants for this character; the next scan that records walks first.</summary>
@@ -3973,6 +4000,7 @@ namespace FishMMO.Shared
 				resourceInterestRecording = false;
 			}
 			resourceWalkNeeded = true;
+			resourceRecordsSeen = false;
 		}
 
 		/// <summary>The resource state observers are sent: the server's, without the regeneration tick.</summary>

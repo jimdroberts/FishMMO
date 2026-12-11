@@ -20,7 +20,8 @@
 - Distributing it is allowed only as incorporated and embedded in a built product (sections 2.2.1(a) and (b)). Built
   FishMMO clients and servers embed the patched KCC.
 - The EULA grants no right to distribute the asset as source (sections 2.2.1.1(d) and 9.2). **FishMMO's repository
-  therefore contains none of KCC's files.**
+  therefore contains none of KCC's files, nor FishMMO's own file that follows KCC's code line for line
+  (`MotorKernel.cs`, below).**
 
 ## How FishMMO's copy is made
 
@@ -39,25 +40,32 @@ Each developer downloads KCC from the Asset Store, and FishMMO builds its copy t
 The patch is `Patcher/FishMMO.kccpatch`. For every KCC file FishMMO uses, it lists which lines of the original to copy
 and which of FishMMO's own lines go between them, with SHA-256 checks of the original and of the result. Every line of
 the original is copied from the developer's download, re-indented where FishMMO re-indented it, never written into the
-patch. The `.meta` files come from the package too (they keep its GUIDs); where FishMMO changed one (the jump clips'
-import settings), the patch holds the change the same way.
+patch. A line FishMMO changed a little (a renamed field, another type) is copied too and edited: the patch says which
+runs of its characters to keep or drop and holds only the characters FishMMO put in. The `.meta` files come from the
+package too (they keep its GUIDs); where FishMMO changed one (the jump clips' import settings), the patch holds the
+change the same way.
 
 An apply writes:
 
 - `Core/` and `Core/Editor/`, patched, with two assembly definition references that put them into FishMMO's assembly
   definitions (`Runtime/` and `Editor/` in this folder);
 - `APIReference.zip` and the three PDF manuals, unchanged;
-- the twelve `Humanoid*.fbx` clips in `Walkthrough/15- Root motion example/EthanCharacter/Animation/`.
+- the twelve `Humanoid*.fbx` clips in `Walkthrough/15- Root motion example/EthanCharacter/Animation/`;
+- outside this folder, `Assets/FishMMO/Shared/Collision/MotorKernel.cs` and its `.meta`: the server's compiled (Burst)
+  motor step, a port of the motor's and controller's methods that follows KCC's code line for line. Git ignores both
+  files. The patch makes `MotorKernel.cs` the same way, from lines of the package's scripts (copied, re-indented or
+  edited) and FishMMO's own lines; its `.meta` is FishMMO's own and keeps the file's GUID.
 
 It removes the rest of the package's samples (`Examples/`, `ExampleCharacter/`, `Walkthrough/`): their scripts
 implement KCC's interfaces as the package ships them, which FishMMO's changes alter, so they do not compile here.
 
 FishMMO's own KCC files, tracked in this folder (`Assets/FishMMO/KCC/`): `Runtime/` (the `KinematicCharacterController`
-assembly definition, `MotorCollision.cs`, `MotorQueryShadow.cs`), `Editor/` (the editor assembly definition),
-`Patcher/` and this notice.
+assembly definition, `MotorCollision.cs`, `MotorQueryShadow.cs`, `KinematicCharacterMotor.Kernel.cs`), `Editor/` (the
+editor assembly definition), `Patcher/` and this notice.
 
-Maintainers who change KCC: edit the files in `Assets/KinematicCharacterController/`, then run FishMMO > Kinematic
-Character Controller > Build Patch From Working Copy and commit the new `Patcher/FishMMO.kccpatch`. The unit test
+Maintainers who change KCC or `MotorKernel.cs`: edit the files in `Assets/KinematicCharacterController/` or
+`Assets/FishMMO/Shared/Collision/MotorKernel.cs`, then run FishMMO > Kinematic Character Controller > Build Patch From
+Working Copy and commit the new `Patcher/FishMMO.kccpatch` (git ignores the edited files themselves). The unit test
 `KccPatchTests.TheCommittedPatch_MakesThisProjectsKccFiles` fails while the patch and the files disagree.
 
 This notice records the third-party terms only. It does not place KCC under FishMMO's MIT licence, which covers

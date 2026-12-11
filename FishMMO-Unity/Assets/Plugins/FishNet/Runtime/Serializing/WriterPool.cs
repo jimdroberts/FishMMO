@@ -88,11 +88,9 @@ namespace FishNet.Serializing
             Stack<PooledWriter> stack;
             PooledWriter result;
             // There is already one pooled.
+            //Emptied stacks are kept so StoreLength can reuse them.
             if (_lengthPool.TryGetValue(index, out stack) && stack.TryPop(out result))
             {
-                /* FISHMMO EDIT: an emptied bracket stack is kept, not removed. Writers taken by length are mostly returned
-                 * with Store (the general pool), so the bracket was nearly always empty and StoreLength made a new Stack
-                 * for it on almost every RPC; TryPopLengthWriterAbove already skips empty stacks. */
                 result.Clear(networkManager);
             }
             // There is a larger writer pooled.
@@ -149,7 +147,6 @@ namespace FishNet.Serializing
                 return false;
             }
 
-            // FISHMMO EDIT: emptied stacks are kept; see Retrieve(NetworkManager, int).
             return true;
         }
 

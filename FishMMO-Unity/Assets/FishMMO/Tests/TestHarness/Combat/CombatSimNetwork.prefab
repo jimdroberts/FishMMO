@@ -71,7 +71,7 @@ MonoBehaviour:
   _timingType: 0
   _allowTickDropping: 1
   _maximumFrameTicks: 3
-  _tickRate: 30
+  _tickRate: 20
   _pingInterval: 1
   _physicsMode: 1
 --- !u!114 &6345410301941526620

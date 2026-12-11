@@ -49,6 +49,7 @@ namespace FishNet.Serializing.Helping
             writer.Skip(1);
 
             QuaternionDeltaPrecisionFlag flags = QuaternionDeltaPrecisionFlag.Unset;
+            // FISHMMO EDIT: the largest component is omitted, not the one that changed most; see UpdateLargestValues.
             float largestAbsValue = -1f;
 
             /* This becomes true if the largest component is negative on valueB.
@@ -77,6 +78,7 @@ namespace FishNet.Serializing.Helping
                 return;
             }
 
+            // FISHMMO EDIT: omits the largest component.
             /* Updates largest values and flags.
              * The omitted component is rebuilt from the other three with a square root, which
              * is only accurate when the component is large; the largest component of a unit

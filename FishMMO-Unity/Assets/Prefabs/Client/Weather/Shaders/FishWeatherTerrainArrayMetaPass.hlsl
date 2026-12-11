@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (ShaderLibrary/UniversalMetaPass.hlsl).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // The lightmapper's view of FishMMO/Weather Terrain Array: the blended ground's albedo, so baked bounce light
 // takes the colour of the ground it bounced off. TerrainLit's meta pass reads the engine's basemap, which this
 // shader does not have (see the shader's header), so it samples the arrays at the texel's world position.

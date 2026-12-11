@@ -272,6 +272,7 @@ half4 FlowSample(TEXTURE2D_PARAM(tex, samplerTex), float2 xz, float2 flow, float
 }
 
 /// A hash of a cell, 0 … 1, four ways.
+// Dave Hoskins' Hash without Sine (MIT, Copyright (c) 2014 David Hoskins).
 float4 InlandHash4(float2 cell)
 {
 	float4 p = frac(float4(cell.xyxy) * float4(0.1031, 0.1030, 0.0973, 0.1099));

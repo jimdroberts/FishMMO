@@ -7,11 +7,13 @@ namespace FishNet.Editing.Beta
     public class BetaModeMenu : MonoBehaviour
     {
         #region const.
+        // FISHMMO EDIT: beta define for NetworkTransform position packing.
         private const string NETWORKTRANSFORM_POSITION_PACKING_DEFINE = "FISHNET_NETWORKTRANSFORM_POSITION_PACKING";
         private const string STABLE_RECURSIVE_DESPAWNS_DEFINE = "FISHNET_STABLE_RECURSIVE_DESPAWNS";
         private const string THREADED_TICKSMOOTHERS_DEFINE = "FISHNET_THREADED_TICKSMOOTHERS";
         private const string THREADED_COLLIDER_ROLLBACK_DEFINE = "FISHNET_THREADED_COLLIDER_ROLLBACK";
         private const string ANIMATOR_CHANNEL_DEFINE = "FISHNET_ANIMATOR_CHANNEL";
+        // FISHMMO EDIT: beta define for delta prediction.
         private const string DELTA_PREDICTION_DEFINE = "FISHNET_DELTA_PREDICTION";
         #endregion
 
@@ -32,6 +34,7 @@ namespace FishNet.Editing.Beta
         }
         #endregion
         
+        // FISHMMO EDIT: beta menu for delta prediction.
         #region Beta Delta Prediction
         /* Content: Delta Prediction
          *      Replicates and reconciles are written as deltas for types which have delta serializers registered.
@@ -121,6 +124,7 @@ namespace FishNet.Editing.Beta
         }
         #endregion
 
+        // FISHMMO EDIT: beta menu for NetworkTransform position packing.
         #region Beta NetworkTransform Position Packing
         /* Content: NetworkTransform Position Packing
          *      Adds Position Packing Bits and Position Compression Scale to NetworkTransform, so positions can be packed into 24 bits or at a scale other than 100.

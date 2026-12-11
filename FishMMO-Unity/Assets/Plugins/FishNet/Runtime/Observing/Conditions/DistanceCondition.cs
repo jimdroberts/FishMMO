@@ -70,6 +70,14 @@ namespace FishNet.Component.Observing
         /// Distance to hide object at.
         /// </summary>
         private float _sqrHideMaximumDistance;
+        /// <summary>FISHMMO EDIT: this object's position as read in the timed pass numbered <see cref="_passStamp"/>.</summary>
+        private Vector3 _passPosition;
+        private uint _passStamp;
+        /// <summary>FISHMMO EDIT: the last viewer's position read in the timed pass numbered <see cref="_viewerStamp"/>. Main thread only.</summary>
+        private static Vector3 _viewerPosition;
+        private static uint _viewerStamp;
+        private static NetworkConnection _viewer;
+        private static NetworkObject _viewerObject;
         #endregion
 
         private void Awake()
@@ -89,10 +97,37 @@ namespace FishNet.Component.Observing
             notProcessed = false;
 
             float sqrMaximumDistance = currentlyAdded ? _sqrHideMaximumDistance : _sqrMaximumDistance;
-            Vector3 thisPosition = NetworkObject.CachedTransform.position; // FISHMMO EDIT: cached transform.
+            // FISHMMO EDIT: in the timed pass, this object's position and the viewer's are read once a pass (see ServerObjects.CacheTimedPassReads).
+            uint stamp = FishNet.Managing.Server.ServerObjects.TimedPassStamp;
+            Vector3 thisPosition;
+            if (stamp == 0u)
+            {
+                thisPosition = NetworkObject.CachedTransform.position; // FISHMMO EDIT: cached transform.
+            }
+            else
+            {
+                if (_passStamp != stamp)
+                {
+                    _passPosition = NetworkObject.CachedTransform.position;
+                    _passStamp = stamp;
+                }
+                thisPosition = _passPosition;
+            }
             // FISHMMO EDIT: a connection with one object is asked about that one, without enumerating the set.
             if (connection.Objects.Count == 1 && connection.FirstObject is NetworkObject only)
-                return Vector3.SqrMagnitude(only.CachedTransform.position - thisPosition) <= sqrMaximumDistance;
+            {
+                if (stamp == 0u)
+                    return Vector3.SqrMagnitude(only.CachedTransform.position - thisPosition) <= sqrMaximumDistance;
+                // The pass visits a connection's pairs one after another (connections outside, objects inside).
+                if (_viewerStamp != stamp || !ReferenceEquals(_viewer, connection) || !ReferenceEquals(_viewerObject, only))
+                {
+                    _viewerPosition = only.CachedTransform.position;
+                    _viewerStamp = stamp;
+                    _viewer = connection;
+                    _viewerObject = only;
+                }
+                return Vector3.SqrMagnitude(_viewerPosition - thisPosition) <= sqrMaximumDistance;
+            }
 
             foreach (NetworkObject nob in connection.Objects)
             {

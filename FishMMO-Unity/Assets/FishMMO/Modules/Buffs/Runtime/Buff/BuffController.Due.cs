@@ -66,6 +66,8 @@ namespace FishMMO.Shared
 			{
 				buffsVersion++;
 			}
+			// The set changed: the reconcile's buff list may too (count and order included).
+			reconcilePart.Note();
 			WakeStage();
 		}
 

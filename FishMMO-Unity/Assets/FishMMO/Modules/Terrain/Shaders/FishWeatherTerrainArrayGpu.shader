@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (Shaders/Terrain/TerrainLit.shader).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // FishMMO/Weather Terrain Array GPU — the client's own draw of FishMMO/Weather Terrain Array's tiles (TerrainHeightmapSystem):
 // per-tile indirect draws of geomorphed patches, sampling the tiles' existing textures
 // (FishTerrainHeightmap.compute / .hlsl), with the same passes and the same pixel shader as the tiles' own material

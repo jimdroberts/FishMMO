@@ -8,7 +8,8 @@ using System.Text.RegularExpressions;
 namespace FishMMO.Installer
 {
 	/// <summary>
-	/// The Uninstall screens: removing PostgreSQL, and deleting the secrets file.
+	/// The Uninstall screens: removing PostgreSQL, deleting the secrets file, and removing the
+	/// kernel swappiness tuning.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -43,6 +44,9 @@ namespace FishMMO.Installer
 
 		/// <summary>What the operator must type to delete the secrets file.</summary>
 		private const string SecretsConfirmationPhrase = "DELETE SECRETS";
+
+		/// <summary>What the operator must type to remove the swappiness tuning.</summary>
+		private const string SwappinessConfirmationPhrase = "REMOVE TUNING";
 
 		/// <summary>The file name the secrets path must end with before anything deletes it.</summary>
 		private const string SecretsFileName = "db-secrets.env";
@@ -1116,6 +1120,65 @@ namespace FishMMO.Installer
 			else
 			{
 				await Log.Error("FishMMOInstaller", $"'{path}' is still present. It has not been deleted.");
+			}
+		}
+
+		// ──────────────────────────────────────────────────────────────────────
+		//  Kernel swappiness tuning
+		// ──────────────────────────────────────────────────────────────────────
+
+		/// <summary>
+		/// Removes the FishMMO swappiness files: deletes the drop-in and udev overrides, and restores
+		/// the original of any file that was edited in place.
+		/// </summary>
+		/// <remarks>
+		/// Only files carrying the installer's marker comment are touched, so a value an operator set
+		/// by hand is left alone. Losing the tuning brings back the swap-out stalls it was there to
+		/// prevent, which is why it sits behind a typed confirmation like the rest of this screen.
+		/// </remarks>
+		public static async Task RemoveSwappinessTuning()
+		{
+			Console.Clear();
+			Console.WriteLine("=== Remove Kernel Memory Tuning (swappiness) ===");
+			Console.WriteLine();
+
+			if (!OperatingSystem.IsLinux())
+			{
+				Console.WriteLine("Not applicable on this operating system (Linux only).");
+				return;
+			}
+
+			IReadOnlyList<string> actions = await SwappinessInstaller.DescribeRemovalAsync();
+			if (actions.Count == 0)
+			{
+				Console.WriteLine("No FishMMO swappiness files were found. Nothing to remove.");
+				return;
+			}
+
+			Console.WriteLine("These FishMMO files will be removed:");
+			foreach (string action in actions)
+			{
+				Console.WriteLine($"  - {action}");
+			}
+			Console.WriteLine();
+			Console.WriteLine("The distribution's swappiness comes back (CachyOS: 100, then 150 once zram starts at the");
+			Console.WriteLine("next boot). Busy game servers can then be swapped out and stall when memory is read back.");
+			Console.WriteLine();
+
+			string? typed = InstallerProcessHelper.PromptForInput($"Type '{SwappinessConfirmationPhrase}' exactly to remove it, or anything else to cancel: ");
+			if (typed?.Trim().Equals(SwappinessConfirmationPhrase, StringComparison.Ordinal) != true)
+			{
+				await Log.Info("FishMMOInstaller", "Swappiness tuning removal cancelled. Nothing was changed.");
+				return;
+			}
+
+			if (await SwappinessInstaller.RemoveAsync())
+			{
+				await Log.Info("FishMMOInstaller", "Swappiness tuning removed.");
+			}
+			else
+			{
+				await Log.Error("FishMMOInstaller", "Some FishMMO swappiness files could not be removed; see the warnings above.");
 			}
 		}
 	}

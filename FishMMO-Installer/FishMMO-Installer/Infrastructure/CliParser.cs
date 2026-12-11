@@ -126,6 +126,7 @@ namespace FishMMO.Installer
             Console.WriteLine("  appsettings       Configure appsettings.json + secrets");
             Console.WriteLine("  create-migration  Create a new EF Core database migration");
             Console.WriteLine("  firewall          Configure host firewall rules");
+            Console.WriteLine("  swappiness        Kernel memory tuning: vm.swappiness for game servers (Linux; not in 'all')");
             Console.WriteLine("  systemd-services  Register FishMMO web servers as systemd services");
             Console.WriteLine("  all               Run every component in dependency order");
             Console.WriteLine();
@@ -165,6 +166,7 @@ namespace FishMMO.Installer
             Console.WriteLine("  appsettings       Configure appsettings.json + secrets");
             Console.WriteLine("  create-migration  Create a new EF Core database migration");
             Console.WriteLine("  firewall          Configure host firewall rules");
+            Console.WriteLine("  swappiness        Kernel memory tuning: vm.swappiness for game servers (Linux; not in 'all')");
             Console.WriteLine("  systemd-services  Register FishMMO web servers as systemd services");
             Console.WriteLine("  all               Run every component in dependency order");
         }

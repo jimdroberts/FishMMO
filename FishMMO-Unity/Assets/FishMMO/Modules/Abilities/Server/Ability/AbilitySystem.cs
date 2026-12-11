@@ -187,6 +187,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				AbilityObject.PretestCounts(out _, out _, out long disagreed);
 				return disagreed;
 			});
+			// Which stand-ins a projectile's step places: everybody near its past, or only those its shape can meet (RewoundBodies.SweepStandIns).
+			ServerSwitches.Add("SweepStandIns", () => RewoundBodies.SweepStandIns, value => RewoundBodies.SweepStandIns = value, Server.Configuration);
+			ServerSwitches.AddCheck("SweepStandIns", () => RewoundBodies.SweepStandInsChecked, () => RewoundBodies.SweepStandInsWrong);
 
 			Log.Debug("AbilitySystem", "Initialized");
 			return ServerComponentInitializationStatus.Initialized;

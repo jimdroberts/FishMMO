@@ -138,7 +138,19 @@ namespace FishNet.Managing.Client
                  * objects the same which, with the same order. */
 
                 int written = _cachedObjects.Count;
-                for (int i = 0; i < written; i++)
+                /* Never insert ahead of a cached entry for the same object, such as its despawn;
+                 * the spawn must apply after it. */
+                int start = 0;
+                for (int i = written - 1; i >= 0; i--)
+                {
+                    if (_cachedObjects[i].ObjectId == objectId)
+                    {
+                        start = i + 1;
+                        break;
+                    }
+                }
+
+                for (int i = start; i < written; i++)
                 {
                     CachedNetworkObject item = _cachedObjects[i];
                     /* If item order is larger then that means
@@ -163,6 +175,21 @@ namespace FishNet.Managing.Client
             cnob.InitializeSpawn(manager, collectionId, objectId, initializeOrder, ownerId, ost, nobComponentId, parentObjectId, parentComponentId, prefabId, localPosition, localRotation, localScale, sceneId, sceneName, objectName, payload, rpcLinks, syncValues);
 
             ReadSpawningObjects.Add(objectId);
+        }
+
+        /// <summary>
+        /// Returns if the latest cached entry for objectId is a despawn.
+        /// </summary>
+        internal bool HasPendingDespawn(int objectId)
+        {
+            for (int i = _cachedObjects.Count - 1; i >= 0; i--)
+            {
+                CachedNetworkObject cnob = _cachedObjects[i];
+                if (cnob.ObjectId == objectId)
+                    return cnob.Action == CachedNetworkObject.ActionType.Despawn;
+            }
+
+            return false;
         }
 
         public void AddDespawn(int objectId, DespawnType despawnType)
@@ -282,7 +309,13 @@ namespace FishNet.Managing.Client
                     {
                         if (cnob.IsSceneObject)
                         {
-                            cnob.NetworkObject = _clientObjects.GetSceneNetworkObject(cnob.SceneId, cnob.SceneName, cnob.ObjectName);
+                            /* As clientHost use the server's instance, as instantiated spawns do. A SceneId is shared by every
+                             * copy of a scene loaded more than once, so the scene lookup could return another copy's object. */
+                            if (_networkManager.IsServerStarted && _networkManager.ServerManager.Objects.Spawned.TryGetValueIL2CPP(cnob.ObjectId, out NetworkObject serverNob))
+                                cnob.NetworkObject = serverNob;
+                            else
+                                cnob.NetworkObject = _clientObjects.GetSceneNetworkObject(cnob.SceneId, cnob.SceneName, cnob.ObjectName);
+
                             if (cnob.NetworkObject != null)
                                 SetParentAndTransformProperties(cnob);
                         }
@@ -471,6 +504,11 @@ namespace FishNet.Managing.Client
                     }
 
                     //cnob.NetworkObject.transform.SetLocalPositionRotationAndScale(cnob.Position, cnob.Rotation, cnob.Scale);
+                }
+                //Parent was removed at runtime on the server.
+                else if (cnob.SpawnType.FastContains(SpawnType.SceneRoot) && cnob.NetworkObject.transform.parent != null)
+                {
+                    cnob.NetworkObject.UnsetParent();
                 }
 
                 // else

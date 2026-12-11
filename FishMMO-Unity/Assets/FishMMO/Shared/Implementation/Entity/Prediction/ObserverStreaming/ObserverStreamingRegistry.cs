@@ -378,6 +378,14 @@ namespace FishMMO.Shared
 			public ObserverStreamingEntry HarmTarget;
 			public int Pinned, LimitedPairs, BudgetExcluded, ByteEvicted, ByteSlowed;
 			public System.Exception Fault;
+			/// <summary>
+			/// The viewer's limited pairs from its last ranking (looked up on the main thread before the batch), or null; with
+			/// <see cref="LimitedIsNew"/>, a list the ranking's thread made, which the main thread files.
+			/// </summary>
+			public List<LimitedPair> Limited;
+			public bool LimitedIsNew;
+			/// <summary>True when the ranking's thread already set the intervals (<see cref="ApplyLimitsOnRankingThread"/>).</summary>
+			public bool Applied;
 
 			/// <summary>Forgets the last viewer, so the pooled slot holds no references between batches.</summary>
 			public void Release()
@@ -396,6 +404,9 @@ namespace FishMMO.Shared
 				HarmTarget = null;
 				Pinned = LimitedPairs = BudgetExcluded = ByteEvicted = ByteSlowed = 0;
 				Fault = null;
+				Limited = null;
+				LimitedIsNew = false;
+				Applied = false;
 			}
 		}
 
@@ -478,8 +489,31 @@ namespace FishMMO.Shared
 			/* The budget's verdict, then the minimum time in view (a character the budget let in stays for
 			 * MinimumVisibleTicks unless now well outside the cut), then the minimum time out of it (one it took out stays out
 			 * for MinimumHiddenTicks unless pinned, engaged or now well inside the cut): VisibilityPairRules.Decide. */
+			return VisibilityPairRules.Decide(pairs.Cells, pairs.Gen, observedObjectId, currentlyVisible, PairTick(), HoldSettings);
+		}
+
+		/// <summary>The tick a timed observer pass's pairs were last decided on, and that pass (<see cref="FishNet.Managing.Server.ServerObjects.TimedPassStamp"/>).</summary>
+		private static uint pairTick, pairTickPass;
+
+		/// <summary>
+		/// The server's tick for a pair's decision: read once a timed observer pass when that pass reads once
+		/// (<see cref="FishNet.Managing.Server.ServerObjects.CacheTimedPassReads"/>), the tick cannot move inside it; asked
+		/// every time otherwise. Main thread only.
+		/// </summary>
+		private static uint PairTick()
+		{
+			uint pass = FishNet.Managing.Server.ServerObjects.TimedPassStamp;
+			if (pass != 0u && pass == pairTickPass)
+			{
+				return pairTick;
+			}
 			uint now = timeManager != null ? timeManager.LocalTick : 0u;
-			return VisibilityPairRules.Decide(pairs.Cells, pairs.Gen, observedObjectId, currentlyVisible, now, HoldSettings);
+			if (pass != 0u)
+			{
+				pairTick = now;
+				pairTickPass = pass;
+			}
+			return now;
 		}
 
 		internal static bool IsWithinVisibilityBudgetRanked(int viewerClientId, int observedObjectId, bool currentlyVisible, out bool hasRanking)
@@ -1609,6 +1643,18 @@ namespace FishMMO.Shared
 			batchNow = timeManager != null ? timeManager.LocalTick : 0u;
 			batchHasBlowClock = HasBlowClock;
 			batchBlowTick = BlowClockTick;
+			batchAppliesLimits = ApplyLimitsOnWorkers;
+			if (batchAppliesLimits)
+			{
+				// Each viewer's list from its last ranking, looked up here: the map is the main thread's.
+				for (int i = 0; i < batchCount; ++i)
+				{
+					ViewerRanking viewer = batch[i];
+					limitedByClientId.TryGetValue(viewer.Connection.ClientId, out viewer.Limited);
+					viewer.LimitedIsNew = false;
+					viewer.Applied = false;
+				}
+			}
 
 			if (ObserverStreamingPolicy.ParallelRanking &&
 				batchCount >= System.Math.Max(1, ObserverStreamingPolicy.ParallelRankingMinimumViewers) &&
@@ -1662,6 +1708,10 @@ namespace FishMMO.Shared
 				DiffResourceWants(ranking);
 				// Records that hold nothing any more, and pairs left with nothing in them, go: this viewer's cells only.
 				VisibilityPairRules.Compact(ranking.Pairs.Cells, ranking.Gen, batchNow, MinimumHiddenTicks);
+				if (batchAppliesLimits)
+				{
+					ApplyLimitsOnRankingThread(ranking);
+				}
 			}
 			catch (System.Exception e)
 			{
@@ -1686,12 +1736,23 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			List<LimitedPair> limited = ClearLimitsOf(clientId);
-			List<(ObserverStreamingEntry Entry, byte Interval, ObserverStreamingEntry.IntervalOrigin Origin)> limits = ranking.Limits;
-			for (int i = 0, count = limits.Count; i < count; ++i)
+			if (ranking.Applied)
 			{
-				(ObserverStreamingEntry entry, byte interval, ObserverStreamingEntry.IntervalOrigin origin) = limits[i];
-				Limit(entry, ranking.Connection, interval, origin, ref limited);
+				// Set already, on the ranking's thread; a list it had to make is filed here, where it was filed before.
+				if (ranking.LimitedIsNew)
+				{
+					limitedByClientId[clientId] = ranking.Limited;
+				}
+			}
+			else
+			{
+				List<LimitedPair> limited = ClearLimitsOf(clientId);
+				List<(ObserverStreamingEntry Entry, byte Interval, ObserverStreamingEntry.IntervalOrigin Origin)> limits = ranking.Limits;
+				for (int i = 0, count = limits.Count; i < count; ++i)
+				{
+					(ObserverStreamingEntry entry, byte interval, ObserverStreamingEntry.IntervalOrigin origin) = limits[i];
+					Limit(entry, ranking.Connection, interval, origin, ref limited);
+				}
 			}
 
 			bool nearCombat = ranking.NearCombat ||
@@ -1716,6 +1777,108 @@ namespace FishMMO.Shared
 			passBudgetExcluded += ranking.BudgetExcluded;
 			passByteEvicted += ranking.ByteEvicted;
 			passByteSlowed += ranking.ByteSlowed;
+		}
+
+		/// <summary>
+		/// True for each viewer's send intervals to be set by the thread that ranked it, on the job workers with the ranking,
+		/// instead of one viewer after another on the main thread when the batch is applied. Off, as before. Server only.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A viewer's intervals live in one record per entry, at the viewer's own slot of its scene's slot table: viewers
+		/// ranked together write different records, and nothing the ranking reads is among them. So each viewer's clear of its
+		/// last intervals and set of its new ones may run on its ranking's thread, beside the others, with the same result as
+		/// one after another; only the counts of limited observers are shared, and those are stepped with interlocked
+		/// operations.
+		/// </para>
+		/// <para>
+		/// What touches more than the viewer's own records stays on the main thread, in the batch's order, as before: a viewer
+		/// with no slot, one whose last intervals were set under another holding of a slot, and an entry not yet indexed by the
+		/// viewer's table, outside its scene or too short for its slot (each would give a slot, index an entry anew, or grow it).
+		/// The thread checks the whole viewer first and sets nothing unless all of it may be set there.
+		/// </para>
+		/// </remarks>
+		public static bool ApplyLimitsOnWorkers = false;
+
+		/// <summary>Whether the batch under way sets intervals on the ranking threads (<see cref="ApplyLimitsOnWorkers"/> as the batch began).</summary>
+		private static bool batchAppliesLimits;
+
+		/// <summary>Viewers whose intervals were set on their ranking's thread, and those left to the main thread.</summary>
+		public static long LimitsAppliedWithRanking, LimitsAppliedOnMain;
+
+		/// <summary>
+		/// Clears the viewer's last intervals and sets its new ones on the thread that ranked it, when nothing of it reaches
+		/// beyond its own records (see <see cref="ApplyLimitsOnWorkers"/>); otherwise leaves all of it to
+		/// <see cref="ApplyRanking"/>. The same work, in the same order, as ClearLimitsOf and Limit.
+		/// </summary>
+		private static void ApplyLimitsOnRankingThread(ViewerRanking ranking)
+		{
+			NetworkConnection connection = ranking.Connection;
+			if (connection is null || !(connection.ObserverSlotTable is ObserverSlots.Table table))
+			{
+				System.Threading.Interlocked.Increment(ref LimitsAppliedOnMain);
+				return;
+			}
+			int slot = connection.ObserverSlot;
+			uint stamp = connection.ObserverSlotStamp;
+			List<LimitedPair> limited = ranking.Limited;
+			List<(ObserverStreamingEntry Entry, byte Interval, ObserverStreamingEntry.IntervalOrigin Origin)> limits = ranking.Limits;
+			bool simple = slot >= 0 && stamp != 0u;
+			if (simple && limited != null)
+			{
+				for (int i = 0, count = limited.Count; i < count; ++i)
+				{
+					LimitedPair pair = limited[i];
+					if (pair.Stamp != stamp || pair.Slot != slot || !pair.Entry.IsIndexedBy(table))
+					{
+						simple = false;
+						break;
+					}
+				}
+			}
+			if (simple)
+			{
+				for (int i = 0, count = limits.Count; i < count; ++i)
+				{
+					if (!limits[i].Entry.TakesIntervalAt(table, slot))
+					{
+						simple = false;
+						break;
+					}
+				}
+			}
+			if (!simple)
+			{
+				System.Threading.Interlocked.Increment(ref LimitsAppliedOnMain);
+				return;
+			}
+
+			if (limited != null)
+			{
+				for (int i = 0, count = limited.Count; i < count; ++i)
+				{
+					limited[i].Entry.ClearIntervalAt(slot, stamp);
+				}
+				limited.Clear();
+			}
+			for (int i = 0, count = limits.Count; i < count; ++i)
+			{
+				(ObserverStreamingEntry entry, byte interval, ObserverStreamingEntry.IntervalOrigin origin) = limits[i];
+				entry.SetIntervalAt(slot, stamp, interval, origin);
+				if (interval <= 1 || origin == ObserverStreamingEntry.IntervalOrigin.None)
+				{
+					continue;
+				}
+				if (limited == null)
+				{
+					// The viewer's first limited pair: its list is filed by the main thread (ApplyRanking).
+					ranking.Limited = limited = new List<LimitedPair>();
+					ranking.LimitedIsNew = true;
+				}
+				limited.Add(new LimitedPair { Entry = entry, Slot = slot, Stamp = stamp });
+			}
+			ranking.Applied = true;
+			System.Threading.Interlocked.Increment(ref LimitsAppliedWithRanking);
 		}
 
 		/// <summary>Records a send interval for the ranking to give (<see cref="ApplyRanking"/> sets it on the entry).</summary>

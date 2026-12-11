@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Assertion harness for FishMMO.Installer.SwappinessPlanner: the detection and text rewriting
+    behind the kernel swappiness tuning component.
+
+    A console app, not a test-framework project, and not a member of FishMMO-Installer.slnx, so
+    building the installer's solution is unchanged. The planner is compiled in by source link, so
+    the harness exercises the shipping file itself. It touches no system file.
+
+    Run it with:  dotnet run (from this directory)
+    Exit code 0 = every assertion passed. tests/test_swappiness_planner.py runs it as well.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>SwappinessTests</AssemblyName>
+    <RootNamespace>FishMMO.Installer.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../FishMMO-Installer/Infrastructure/SwappinessPlanner.cs" Link="SwappinessPlanner.cs" />
+  </ItemGroup>
+
+</Project>

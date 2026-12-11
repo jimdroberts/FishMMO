@@ -97,6 +97,43 @@ namespace FishNet.Component.Prediction
             return count < MaximumHits ? count : -1;
         }
 
+        /// <summary>
+        /// The ids of the colliders box <paramref name="query"/> found, in the order found, copied to <paramref name="into"/> (grown
+        /// to fit); -1 when the box may hold more than were read (as <see cref="Read"/> answers then). Reads no collider.
+        /// </summary>
+        public int CopyIds(int query, ref EntityId[] into)
+        {
+            int start = query * MaximumHits;
+            int count = 0;
+            for (; count < MaximumHits; count++)
+            {
+                EntityId id = _hits[start + count].entityId;
+                if (id == EntityId.None)
+                    break;
+                if (into == null || count == into.Length)
+                    Array.Resize(ref into, Math.Max(16, count * 2));
+                into[count] = id;
+            }
+            return count < MaximumHits ? count : -1;
+        }
+
+        /// <summary>
+        /// True when box <paramref name="query"/> found exactly the colliders of <paramref name="ids"/>, in that order, and
+        /// nothing more (<see cref="CopyIds"/> would copy the same). Reads no collider.
+        /// </summary>
+        public bool SameIds(int query, EntityId[] ids, int count)
+        {
+            if (ids == null || count < 0 || count >= MaximumHits)
+                return false;
+            int start = query * MaximumHits;
+            for (int i = 0; i < count; i++)
+            {
+                if (_hits[start + i].entityId != ids[i])
+                    return false;
+            }
+            return _hits[start + count].entityId == EntityId.None;
+        }
+
         /// <summary>A box held more than were read: more are read from the next walk on.</summary>
         public void ReadMore() => _wanted = Math.Min(HitsLimit, MaximumHits * 2);
         private int _wanted;

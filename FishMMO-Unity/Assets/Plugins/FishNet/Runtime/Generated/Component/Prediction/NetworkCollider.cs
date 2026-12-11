@@ -50,12 +50,14 @@ namespace FishNet.Component.Prediction
 
             StoreEnteredColliders(keepDictionary: true);
             _enteredColliders?.Clear();
+            ForgetHitIds(); // FISHMMO EDIT
         }
 
         protected override void OnDestroy()
         {
             base.OnDestroy();
 
+            ForgetHitIds(); // FISHMMO EDIT
             StoreEnteredColliders(keepDictionary: false);
             CollectionCaches<Collider>.StoreAndDefault(ref _hits, _hits.Length);
         }
@@ -68,6 +70,7 @@ namespace FishNet.Component.Prediction
             if (IsStopping)
                 return;
 
+            ForgetHitIds(); // FISHMMO EDIT
             if (clientTick > 0)
             {
                 List<uint> keysToRemove = CollectionCaches<uint>.RetrieveList();
@@ -101,6 +104,7 @@ namespace FishNet.Component.Prediction
         /// <remarks>This may be used to force OnEnter to trigger again while previously ignored, such as if collisions were time restricted.</remarks>
         public void RemoveEnteredCollider(Collider c)
         {
+            ForgetHitIds(); // FISHMMO EDIT
             List<uint> keysToRemove = CollectionCaches<uint>.RetrieveList();
             
             foreach (KeyValuePair<uint, HashSet<Collider>> kvp in _enteredColliders)
@@ -178,6 +182,16 @@ namespace FishNet.Component.Prediction
             uint localTick = TimeManager.LocalTick;
             if (_hits.Length < queries.MaximumHits)
                 _hits = new Collider[queries.MaximumHits];
+            RepeatedHitsMode repeatedHits = RepeatedHits;
+            HashSet<Collider> repeatedSet = null;
+            bool repeated = repeatedHits != RepeatedHitsMode.Off && HitsRepeat(queries, localTick, out repeatedSet);
+            if (repeated && repeatedHits == RepeatedHitsMode.On)
+            {
+                // The same ids, so the same colliders: what TryStaySame finds when it reads them all.
+                _hitIdsTick = localTick;
+                Stay(repeatedSet, localTick);
+                return;
+            }
             int hits = queries.Read(_preparedQuery, _hits);
             if (hits < 0)
             {
@@ -185,7 +199,17 @@ namespace FishNet.Component.Prediction
                 CheckColliders(localTick);
                 return;
             }
-            if (TryStaySame(hits, localTick))
+            // Kept before any callback runs: one that changes the entered sets forgets them again.
+            if (repeatedHits != RepeatedHitsMode.Off)
+                KeepHitIds(queries, localTick);
+            bool stayed = TryStaySame(hits, localTick);
+            if (repeated)
+            {
+                RepeatedHitsChecked++;
+                if (!stayed)
+                    RepeatedHitsWrong++;
+            }
+            if (stayed)
                 return;
             HashSet<Collider> current = CollectionCaches<Collider>.RetrieveHashSet();
             AddHits(current, _colliders[0], hits);
@@ -214,6 +238,13 @@ namespace FishNet.Component.Prediction
             if (count == 0 || count != last.Count)
                 return false;
 
+            Stay(last, localTick);
+            return true;
+        }
+
+        /// <summary>FISHMMO EDIT: split from TryStaySame: the last tick's set, the same as this tick's, becomes this one's; everybody in it stays.</summary>
+        private void Stay(HashSet<Collider> last, uint localTick)
+        {
             _enteredColliders.Remove(localTick - 1);
             _enteredColliders[localTick] = last;
             _mayHaveEntered = true;
@@ -223,7 +254,66 @@ namespace FishNet.Component.Prediction
                     OnStay?.Invoke(c, localTick);
             }
             _mayHaveEntered = _enteredColliders.Count > 0;
-            return true;
+        }
+
+        /// <summary>FISHMMO EDIT: how a batched server check treats an overlap that found what the last tick's found.</summary>
+        public enum RepeatedHitsMode : byte
+        {
+            /// <summary>Every hit is read (each an id lookup and a store) and compared with the last tick's set.</summary>
+            Off = 0,
+            /// <summary>
+            /// When the overlap found the same collider ids, in the same order, as the batched check of the tick before, and
+            /// nothing has touched the set that check left since, the set stays without a hit being read.
+            /// </summary>
+            On = 1,
+            /// <summary>Every hit is read, as <see cref="Off"/>; where <see cref="On"/> would have kept the set, a check that did not keep it is counted.</summary>
+            Check = 2,
+        }
+
+        /// <summary>
+        /// FISHMMO EDIT: see <see cref="RepeatedHitsMode"/>. Exact: an id names one collider for the life of the process, so
+        /// the same ids are the same colliders, and the set the last check left was made from exactly them (any other change
+        /// to the sets forgets the ids, <see cref="ForgetHitIds"/>), which is what TryStaySame finds after reading them all.
+        /// What it saves is reading each hit: a lookup of its collider and a store into the hit buffer, which at 2,000
+        /// players in regions was about 0.3 ms a tick, nearly all of it cache misses on colliders.
+        /// </summary>
+        public static RepeatedHitsMode RepeatedHits = RepeatedHitsMode.Off;
+
+        /// <summary>FISHMMO EDIT: overlaps <see cref="RepeatedHitsMode.On"/> would have kept without reading, in <see cref="RepeatedHitsMode.Check"/>.</summary>
+        public static long RepeatedHitsChecked { get; private set; }
+
+        /// <summary>FISHMMO EDIT: of <see cref="RepeatedHitsChecked"/>, those whose full check did not keep the set.</summary>
+        public static long RepeatedHitsWrong { get; private set; }
+
+        /// <summary>FISHMMO EDIT: the ids the last batched check found, in order, and the tick it ran on; valid while <see cref="_hitIdsKept"/>.</summary>
+        private EntityId[] _hitIds;
+        private int _hitIdCount;
+        private uint _hitIdsTick;
+        private bool _hitIdsKept;
+
+        /// <summary>FISHMMO EDIT: the entered sets changed other than by a batched check: the ids kept no longer describe them.</summary>
+        private void ForgetHitIds() => _hitIdsKept = false;
+
+        /// <summary>FISHMMO EDIT: keeps the ids box this collider asked for found this tick.</summary>
+        private void KeepHitIds(NetworkColliderQueries queries, uint localTick)
+        {
+            _hitIdCount = queries.CopyIds(_preparedQuery, ref _hitIds);
+            _hitIdsTick = localTick;
+            _hitIdsKept = _hitIdCount > 0;
+        }
+
+        /// <summary>
+        /// FISHMMO EDIT: true when this tick's box found the ids the last tick's batched check found and kept a set from,
+        /// untouched since, with somebody in it: TryStaySame would keep that set. <paramref name="last"/> is it.
+        /// </summary>
+        private bool HitsRepeat(NetworkColliderQueries queries, uint localTick, out HashSet<Collider> last)
+        {
+            last = null;
+            if (!_hitIdsKept || localTick <= 1 || _hitIdsTick != localTick - 1)
+                return false;
+            if (!_enteredColliders.TryGetValue(localTick - 1, out last) || last == null || last.Count == 0 || _enteredColliders.ContainsKey(localTick))
+                return false;
+            return queries.SameIds(_preparedQuery, _hitIds, _hitIdCount);
         }
 
         /// <summary>FISHMMO EDIT: split from CheckColliders.</summary>
@@ -251,6 +341,8 @@ namespace FishNet.Component.Prediction
         /// </summary>
         protected override void CheckColliders(uint localTick)
         {
+            // FISHMMO EDIT: a check of its own leaves sets made from no batch's ids.
+            ForgetHitIds();
             // Initial checks failed.
             if (!TryPrepareColliderCheck(localTick))
                 return;
@@ -522,6 +614,7 @@ namespace FishNet.Component.Prediction
         /// <param name = "invokeOnExit">True to invoke OnExit if a collider is stored in the OnEntered state. When called during a reconcile this used the current ClientReplayTick, otherwise uses LocalTick.</param>
         protected override void ClearColliderDataHistory(bool invokeOnExit)
         {
+            ForgetHitIds(); // FISHMMO EDIT
             if (_enteredColliders == null)
                 return;
 

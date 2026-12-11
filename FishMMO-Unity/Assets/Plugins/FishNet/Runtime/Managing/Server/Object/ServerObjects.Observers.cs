@@ -159,6 +159,13 @@ namespace FishNet.Managing.Server
             /* FISHMMO EDIT: the frame's time, read once for the whole pass: every pair asks whether its object and its
              * connection are due a new grid position, and each asked the engine. One frame, so one answer. */
             TimedPassTime = UnityEngine.Time.unscaledTime;
+            // FISHMMO EDIT: positions read once a pass (see TimedPassStamp).
+            if (CacheTimedPassReads)
+            {
+                if (++_timedPassCounter == 0u)
+                    _timedPassCounter = 1u;
+                TimedPassStamp = _timedPassCounter;
+            }
             try
             {
                 RebuildTimedObservers(nobCache);
@@ -166,6 +173,7 @@ namespace FishNet.Managing.Server
             finally
             {
                 TimedPassTime = float.NaN;
+                TimedPassStamp = 0u;
             }
 
             CollectionCaches<NetworkObject>.Store(nobCache);
@@ -181,6 +189,27 @@ namespace FishNet.Managing.Server
         /// Time.unscaledTime, without asking the engine during the timed observer pass.
         /// </summary>
         internal static float PassTime => float.IsNaN(TimedPassTime) ? UnityEngine.Time.unscaledTime : TimedPassTime;
+
+        /// <summary>
+        /// FISHMMO EDIT: true for the timed observer pass to let its conditions read what cannot change during a pass once
+        /// (an object's position, the viewer's position, the tick), keyed by <see cref="TimedPassStamp"/>. Off, every pair
+        /// reads them again, as before. Server only.
+        /// </summary>
+        /// <remarks>
+        /// Nothing moves a networked object while the timed pass runs: it runs on the main thread between the motors'
+        /// preparation and their results (while the workers step them), and what it calls back into (spawn and despawn
+        /// writes, OnSpawnServer, the observer hooks) sends and records, but places nothing. A pair of the pass and the next
+        /// pair of the same pass therefore read the same positions; one read serves both.
+        /// </remarks>
+        public static bool CacheTimedPassReads = false;
+
+        /// <summary>
+        /// FISHMMO EDIT: a number for the timed observer pass now running, different for every pass (never 0); 0 when none
+        /// runs or <see cref="CacheTimedPassReads"/> is off. A condition keeps what it read under it. Main thread only.
+        /// </summary>
+        public static uint TimedPassStamp { get; private set; }
+
+        private static uint _timedPassCounter;
 
         /// <summary>
         /// Runs the timed rebuild for this tick's slice of timed objects.

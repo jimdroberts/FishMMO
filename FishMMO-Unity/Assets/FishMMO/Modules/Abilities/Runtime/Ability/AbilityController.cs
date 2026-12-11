@@ -1400,6 +1400,7 @@ namespace FishMMO.Shared
 				if (IsServerStartedOnTick && tried && !started)
 				{
 					wasDenied = true;
+					NoteReconcileReport();
 
 					/* A denied CONSUMABLE also corrects the owner's inventory. The owner predicted
 					 * the whole use — including the stack decrement or slot clear in
@@ -1617,7 +1618,24 @@ namespace FishMMO.Shared
 
 			reportsAdvancedTick = now;
 			reportsAdvancedFlags = flags;
+			// Whether a report still waits or rides: until one is made again (NoteReconcileReport), the character need not ask.
+			if (predictionController is not null)
+			{
+				predictionController.SettleReconcileReports(FishMMO.Abilities.AbilityActivationRules.HasPendingReport(in activation));
+			}
 			return flags;
+		}
+
+		/// <summary>
+		/// A one-shot report was just made (a denial, a spawn that made nothing): the character asks for its reports from the
+		/// next reconcile on (CharacterPredictionController.ReconcileReports).
+		/// </summary>
+		private void NoteReconcileReport()
+		{
+			if (predictionController is not null)
+			{
+				predictionController.NoteReconcileReport();
+			}
 		}
 
 		/// <inheritdoc/>

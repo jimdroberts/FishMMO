@@ -791,18 +791,14 @@ namespace FishNet.Managing.Server
                 reader.ReadPacketId();
                 
                 int expectedMessages = reader.ReadInt32();
-                
-                /* The split count is read before the connection is authenticated and is used to
-                 * size the split buffer, so it must be within what a client can legitimately send. */
-                if (expectedMessages < 1 || expectedMessages > NetworkManager.TransportManager.GetMaximumClientSplitMessageCount())
+
+                //Checked before the split reader allocates for the claimed count.
+                if (!NetworkManager.TransportManager.IsClientSplitMessageCountAllowed(expectedMessages))
                 {
-                    //Intentionally a normal log rather than error to prevent spam from client attacks.
-                    NetworkManager.Log($"Connection [{connection.ToString()}] sent a split message with an invalid message count of [{expectedMessages}].");
-                    connection.Kick(KickReason.UnusualActivity);
-                    
+                    connection.Kick(KickReason.ExploitAttempt, LoggingType.Common, $"ConnectionId {connection.ClientId} sent a split packet of {expectedMessages} messages, which exceeds the maximum client packet size. Connection will be kicked immediately.");
                     return;
                 }
-                
+
                 if (!connection.TryGetSplitReader(expectedMessages, out SplitReader splitReader))
                 {
                     //Intentionally a normal log rather than error to prevent spam from client attacks.

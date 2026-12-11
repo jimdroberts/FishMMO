@@ -33,7 +33,7 @@ namespace FishMMO.Shared
 	/// observers after every successful equip/unequip, applied by <see cref="ApplyObservedSlot"/>.</item>
 	/// </list>
 	/// </summary>
-	public class EquipmentController : ItemContainer, IEquipmentController, IPredictableController, IPlayerStateStaged
+	public class EquipmentController : ItemContainer, IEquipmentController, IPredictableController, IPlayerStateStaged, IKeptReconcilePart
 	{
 		/// <inheritdoc />
 		public event Action<Item, ItemSlot> OnItemEquipped;
@@ -357,6 +357,23 @@ namespace FishMMO.Shared
 			data.Equipment = cachedEquipmentSnapshot;
 		}
 
+		/// <summary>Noted whenever the equipment snapshot goes stale: the reconcile's equipment part is kept until then.</summary>
+		private ReconcilePartMark reconcilePart;
+
+		/// <inheritdoc/>
+		/// <remarks><see cref="OnCreateReconcile"/> writes the cached snapshot, rebuilt only when marked dirty (<see cref="MarkEquipmentSnapshotDirty"/>).</remarks>
+		public void BindReconcilePart(IReconcilePartSink sink, int part)
+		{
+			reconcilePart.Bind(sink, part);
+		}
+
+		/// <summary>The equipment snapshot no longer matches the slots: built again on the next reconcile.</summary>
+		private void MarkEquipmentSnapshotDirty()
+		{
+			equipmentSnapshotDirty = true;
+			reconcilePart.Note();
+		}
+
 		/// <inheritdoc/>
 		public void OnServerTick()
 		{
@@ -565,7 +582,7 @@ namespace FishMMO.Shared
 
 			if (changed)
 			{
-				equipmentSnapshotDirty = true;
+				MarkEquipmentSnapshotDirty();
 			}
 		}
 
@@ -1049,7 +1066,7 @@ namespace FishMMO.Shared
 
 		private void MarkSnapshotDirty(IItemContainer container, Item item, int slot)
 		{
-			equipmentSnapshotDirty = true;
+			MarkEquipmentSnapshotDirty();
 		}
 
 		/// <summary>
@@ -1112,7 +1129,7 @@ namespace FishMMO.Shared
 			predictedUnequips.Clear();
 			OnRequestResolved = null;
 			OnServerEquipmentChanged = null;
-			equipmentSnapshotDirty = true;
+			MarkEquipmentSnapshotDirty();
 			cachedEquipmentSnapshot = null;
 		}
 
@@ -1286,7 +1303,7 @@ namespace FishMMO.Shared
 				reader.Position = equipmentBlockEnd;
 			}
 
-			equipmentSnapshotDirty = true;
+			MarkEquipmentSnapshotDirty();
 		}
 
 		/// <inheritdoc />
@@ -1714,7 +1731,7 @@ namespace FishMMO.Shared
 				item.Equippable.Equip(Character);
 			}
 
-			equipmentSnapshotDirty = true;
+			MarkEquipmentSnapshotDirty();
 			if (raiseTriggers)
 			{
 				Trigger.InvokeAll(onEquipTriggers, new EquipItemEventData(Character, item, toSlot));
@@ -1763,7 +1780,7 @@ namespace FishMMO.Shared
 
 			SetItemSlot(null, slot);
 
-			equipmentSnapshotDirty = true;
+			MarkEquipmentSnapshotDirty();
 			if (raiseTriggers)
 			{
 				Trigger.InvokeAll(onUnequipTriggers, new EquipItemEventData(Character, item, (ItemSlot)slot));

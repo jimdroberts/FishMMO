@@ -289,11 +289,11 @@ namespace FishMMO.UnitTests
 			 * is retrieved, and caps a client sender's reservation at MaximumClientPacketSize. */
 			string serverCode = CodeOnly(ReadSource("Assets/Plugins/FishNet/Runtime/Managing/Server/ServerManager.cs"));
 			string parse = MethodBody(serverCode, "private void ParseReceived(ServerReceivedDataArgs args)");
-			int check = parse.IndexOf("GetMaximumClientSplitMessageCount()", StringComparison.Ordinal);
+			int check = parse.IndexOf("IsClientSplitMessageCountAllowed(expectedMessages)", StringComparison.Ordinal);
 			int reader = parse.IndexOf("TryGetSplitReader(", StringComparison.Ordinal);
 			LogAssert.IsTrue(check >= 0, "ParseReceived must bound the client's split count");
 			LogAssert.IsTrue(reader > check, "the split count must be checked before a split reader is retrieved and sized");
-			LogAssert.IsTrue(Regex.IsMatch(parse.Substring(check, reader - check), @"KickReason\.UnusualActivity[\s\S]*?return;"),
+			LogAssert.IsTrue(Regex.IsMatch(parse.Substring(check, reader - check), @"KickReason\.ExploitAttempt[\s\S]*?return;"),
 				"an out-of-range split count must kick and stop parsing");
 
 			string bufferCode = CodeOnly(ReadSource("Assets/Plugins/FishNet/Runtime/Connection/NetworkConnection.Buffer.cs"));
@@ -309,11 +309,10 @@ namespace FishMMO.UnitTests
 			/* The bound and the sender share one value: the client refuses to send a split the
 			 * server would kick for, so a legitimate client is never disconnected by the clamp. */
 			string transportCode = CodeOnly(ReadSource("Assets/Plugins/FishNet/Runtime/Managing/Transporting/TransportManager.cs"));
-			string bound = MethodBody(transportCode, "internal int GetMaximumClientSplitMessageCount()");
-			LogAssert.IsTrue(Regex.IsMatch(bound, @"Math\.Ceiling\(\(double\)_maximumClientPacketSize\s*/\s*maximumSegmentLength\)"),
+			LogAssert.IsTrue(Regex.IsMatch(transportCode, @"internal bool IsClientSplitMessageCountAllowed\(int messageCount\)\s*=>\s*messageCount\s*>=\s*1\s*&&\s*\(long\)messageCount\s*\*\s*_maximumSplitPacketSegmentLength\s*<=\s*_maximumClientPacketSize"),
 				"the accepted split count must derive from _maximumClientPacketSize");
 			string send = MethodBody(transportCode, "private int SendSplitMessage(NetworkConnection conn, byte channelId, ArraySegment<byte> segment, DataOrderType orderType)");
-			LogAssert.IsTrue(Regex.IsMatch(send, @"conn\s*==\s*null\s*&&\s*messageCount\s*\*\s*maximumSegmentLength\s*>\s*_maximumClientPacketSize[\s\S]*?return SPLIT_ERROR_VALUE;"),
+			LogAssert.IsTrue(Regex.IsMatch(send, @"conn\s*==\s*null\s*&&\s*!IsClientSplitMessageCountAllowed\(messageCount\)[\s\S]*?return SPLIT_ERROR_VALUE;"),
 				"SendSplitMessage must refuse a client split larger than _maximumClientPacketSize");
 
 			/* FishNet's default (20480) is serialized per scene, so every network scene sets it, and

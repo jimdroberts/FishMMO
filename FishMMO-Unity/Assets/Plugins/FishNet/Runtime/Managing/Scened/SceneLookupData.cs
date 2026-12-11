@@ -113,7 +113,7 @@ namespace FishNet.Managing.Scened
             Handle = scene.GetRawHandle();
 
             string fullPath = SceneUtility.GetScenePathByBuildIndex(scene.buildIndex);
-            // Scenes not in Build Settings, such as Addressables, have no build path.
+            // FISHMMO EDIT: Scenes not in Build Settings, such as Addressables, have no build path.
             FullName = string.IsNullOrEmpty(fullPath) ? scene.name : Path.GetFileNameWithoutExtension(fullPath);
         }
 
@@ -418,8 +418,9 @@ namespace FishNet.Managing.Scened
 
             Scene result = default;
 
-            // Lookup my handle.
-            if (Handle != 0)
+            /* Lookup my handle, except on a pure client. Every lookup a client makes carries the server's handles, which number the
+             * server process's scenes and can match an unrelated local scene, such as the holder for moved objects. */
+            if (Handle != 0 && !InstanceFinder.IsClientOnlyStarted)
             {
                 result = SceneManager.GetScene(Handle);
                 if (result.GetRawHandle() != 0)

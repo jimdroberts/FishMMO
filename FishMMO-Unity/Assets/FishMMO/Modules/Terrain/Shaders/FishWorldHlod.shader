@@ -1,3 +1,5 @@
+// Portions Copyright (c) Unity Technologies ApS, adapted from com.unity.render-pipelines.universal (Shaders/Lit.shader).
+// Unity Companion License: see Licenses/texts/Unity-Companion-License.txt. Use only with Unity.
 // Distant static opaque aggregates; source origins/looks ride UV3. No shadow casting.
 Shader "FishMMO/World HLOD"
 {

@@ -48,7 +48,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// </remarks>
 	[DisallowMultipleComponent]
-	public class WeatherExposureController : CharacterBehaviour, IPredictableController, IPlayerStateStaged
+	public class WeatherExposureController : CharacterBehaviour, IPredictableController, IPlayerStateStaged, IKeptReconcilePart
 	{
 		/// <summary>
 		/// After movement (KCCPlayer, 80) so the position is this tick's, and before buffs
@@ -542,7 +542,7 @@ namespace FishMMO.Shared
 				if (!Mathf.Approximately(next, level))
 				{
 					levels[i] = next;
-					snapshotDirty = true;
+					MarkSnapshotDirty();
 					if (VerboseLogging)
 					{
 						Log.Debug("WeatherExposureController", $"{template.DisplayName}: {level:0.000} -> {next:0.000} (drive {drive:0.000}, exposure {exposure:0.00})");
@@ -705,6 +705,26 @@ namespace FishMMO.Shared
 		public void OnCreateReconcile(ref CharacterReconcileData reconcileData)
 		{
 			reconcileData.Exposure = CreateReconcileSnapshot();
+		}
+
+		/// <summary>Noted whenever the snapshot goes stale (<see cref="MarkSnapshotDirty"/>): the reconcile's exposure part is kept until then.</summary>
+		private ReconcilePartMark reconcilePart;
+
+		/// <inheritdoc/>
+		/// <remarks>
+		/// <see cref="CreateReconcileSnapshot"/> answers the cached snapshot until it is marked dirty (or dropped, which marks it
+		/// too), and the list of states it is laid out over is fixed for the character's life.
+		/// </remarks>
+		public void BindReconcilePart(IReconcilePartSink sink, int part)
+		{
+			reconcilePart.Bind(sink, part);
+		}
+
+		/// <summary>The snapshot no longer matches the levels: built again on the next reconcile.</summary>
+		private void MarkSnapshotDirty()
+		{
+			snapshotDirty = true;
+			reconcilePart.Note();
 		}
 
 		/// <inheritdoc/>
@@ -883,7 +903,7 @@ namespace FishMMO.Shared
 			}
 			EvaluateRecipes();
 
-			snapshotDirty = true;
+			MarkSnapshotDirty();
 		}
 
 		/// <inheritdoc />
@@ -900,7 +920,7 @@ namespace FishMMO.Shared
 			LeaveWakeSchedule();
 			stageWake?.Wake();
 			snapshot = null;
-			snapshotDirty = true;
+			MarkSnapshotDirty();
 			ordered = null;
 			orderedRecipes = null;
 		}

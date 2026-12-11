@@ -321,14 +321,28 @@ namespace FishNet.Component.Transforming
                 return;
             }
 
+            // FISHMMO EDIT: the frames encoded on the job workers first (EncodeOnWorkers); only the sends are left here.
+            int encoded = EncodeOnWorkers ? EncodeFrames() : 0;
             PooledWriter body = WriterPool.Retrieve();
             PooledWriter message = WriterPool.Retrieve();
+            int encoder = 0;
             for (int c = 0; c < _connections.Count; c++)
             {
                 NetworkConnection connection = _connections[c];
                 List<Entry> entries = connection.FrameEntries;
-                if (connection.IsActive && entries.Count > 0)
+                if (encoder < encoded && ReferenceEquals(_encoders[encoder].Connection, connection))
+                {
+                    // Listed by EncodeFrames in this order, when active with entries; asked again here, where it was asked before.
+                    FrameEncoder encoding = _encoders[encoder++];
+                    if (connection.IsActive)
+                        SendEncoded(encoding, body, message, transportManager);
+                    else
+                        encoding.Connection = null;
+                }
+                else if (connection.IsActive && entries.Count > 0)
+                {
                     WriteFrames(entries, body, message, transportManager, connection, null, sorted: connection.FrameSortedFlush == _flush);
+                }
                 entries.Clear();
             }
             body.Store();
@@ -346,6 +360,10 @@ namespace FishNet.Component.Transforming
         /// with the first-transform bit, the component index unless that bit is set, and its payload.
         /// </remarks>
         private static void WriteFrames(List<Entry> entries, PooledWriter body, PooledWriter message, TransportManager transportManager, NetworkConnection connection, List<byte[]> testSink, bool sorted = false)
+            => WriteFrames(entries, body, message, transportManager, connection, testSink, null, sorted);
+
+        /// <param name = "encoder">FISHMMO EDIT: when set, each frame is appended to it instead of sent (EncodeOnWorkers).</param>
+        private static void WriteFrames(List<Entry> entries, PooledWriter body, PooledWriter message, TransportManager transportManager, NetworkConnection connection, List<byte[]> testSink, FrameEncoder encoder, bool sorted)
         {
             if (!sorted) // FISHMMO EDIT: the fan-out sorts each connection's entries on its worker.
                 entries.Sort(_byObjectThenComponent);
@@ -359,7 +377,7 @@ namespace FishNet.Component.Transforming
                 // The header is at most 6 bytes (a 5 byte distance and a component index); the slotted count at most 5.
                 if (body.Length > 0 && body.Length + e.Length + 6 + 5 > MaximumFrameBytes)
                 {
-                    Send(body, slotted, message, transportManager, connection, testSink);
+                    Send(body, slotted, message, transportManager, connection, testSink, encoder);
                     body.Clear();
                     previousId = 0;
                     previousSlot = 0;
@@ -382,17 +400,20 @@ namespace FishNet.Component.Transforming
                 body.WriteUInt8Array(_payloads, e.Offset, e.Length);
             }
             if (body.Length > 0)
-                Send(body, slotted, message, transportManager, connection, testSink);
+                Send(body, slotted, message, transportManager, connection, testSink, encoder);
         }
 
-        private static void Send(PooledWriter body, int slotted, PooledWriter message, TransportManager transportManager, NetworkConnection connection, List<byte[]> testSink)
+        private static void Send(PooledWriter body, int slotted, PooledWriter message, TransportManager transportManager, NetworkConnection connection, List<byte[]> testSink, FrameEncoder encoder)
         {
+            // FISHMMO EDIT: encoded on a job worker: the message is written straight into the connection's run of frames,
+            // and counted there; the main thread sends it (SendEncoded).
+            if (encoder != null)
+            {
+                encoder.Append(body, slotted);
+                return;
+            }
             message.Clear();
-            message.WritePacketIdUnpacked(PacketId.TransformFrame);
-            int countLength = PackedLength((ulong)slotted);
-            message.WriteInt32(body.Length + countLength);
-            message.WriteUnsignedPackedWhole((ulong)slotted);
-            message.WriteArraySegment(body.GetArraySegment());
+            WriteMessage(message, body, slotted);
             FramesWritten++;
             FrameBytesWritten += message.Length;
             if (testSink != null)
@@ -402,6 +423,16 @@ namespace FishNet.Component.Transforming
         }
 
         /// <summary>Bytes WriteUnsignedPackedWhole takes for <paramref name="value"/>: seven bits a byte.</summary>
+        /// <summary>FISHMMO EDIT: one frame message, its header then the body: shared by the send and the encoder, so both write the same bytes.</summary>
+        private static void WriteMessage(Writer message, PooledWriter body, int slotted)
+        {
+            message.WritePacketIdUnpacked(PacketId.TransformFrame);
+            int countLength = PackedLength((ulong)slotted);
+            message.WriteInt32(body.Length + countLength);
+            message.WriteUnsignedPackedWhole((ulong)slotted);
+            message.WriteArraySegment(body.GetArraySegment());
+        }
+
         private static int PackedLength(ulong value)
         {
             int length = 1;
@@ -767,6 +798,197 @@ namespace FishNet.Component.Transforming
             if (++_flush == 0)
                 _flush = 1;
         }
+
+        #region FISHMMO EDIT: frames encoded on job workers.
+        /// <summary>
+        /// True for the flush to encode every connection's frames on the job workers, one connection per job index, leaving
+        /// the main thread only the sends (in the same order, with the same bytes). Off, the main thread encodes each
+        /// connection's frames just before sending them, as before. Server only.
+        /// </summary>
+        /// <remarks>
+        /// Encoding is plain byte work over each connection's own sorted entries and this tick's shared payloads, which
+        /// nothing writes while the flush runs: the fan-outs are finished, and the main thread waits for the job. Each job
+        /// index writes into its own <see cref="FrameEncoder"/>, made once and kept, so nothing is allocated per tick once
+        /// the buffers have grown. Counters are summed on the main thread.
+        /// </remarks>
+        public static bool EncodeOnWorkers = false;
+
+        /// <summary>Fewest connections with frames for the encoding to go to the workers; fewer are encoded here as before.</summary>
+        public static int EncodeMinimumConnections = 8;
+
+        /// <summary>Connections handed to a worker at a time.</summary>
+        public static int EncodeBatchSize = 4;
+
+        /// <summary>Flushes whose frames were encoded on the workers, and connections whose encoding threw (sent the old way).</summary>
+        public static long EncodesOnWorkers, EncodeFaults;
+
+        /// <summary>
+        /// One connection's frames for this flush, encoded on a worker: every frame message back to back in
+        /// <see cref="Output"/>, each ending at the matching place in <see cref="Ends"/>.
+        /// </summary>
+        internal sealed class FrameEncoder
+        {
+            /// <summary>The connection encoded; set on the main thread before the job.</summary>
+            public NetworkConnection Connection;
+            /// <summary>True when the fan-out has already sorted the connection's entries this flush.</summary>
+            public bool Sorted;
+            /// <summary>True when encoding threw: the connection is written the old way instead.</summary>
+            public bool Failed;
+            public readonly PooledWriter Body = new();
+            public readonly PooledWriter Output = new();
+            public int[] Ends = new int[4];
+            public int Frames;
+
+            /// <summary>Appends one frame message for <paramref name="body"/> (the same bytes Send writes).</summary>
+            public void Append(PooledWriter body, int slotted)
+            {
+                WriteMessage(Output, body, slotted);
+                if (Frames == Ends.Length)
+                    Array.Resize(ref Ends, Ends.Length * 2);
+                Ends[Frames++] = Output.Length;
+            }
+
+            /// <summary>Encodes the connection's entries (job worker).</summary>
+            public void Encode()
+            {
+                Output.Clear();
+                Frames = 0;
+                Failed = false;
+                try
+                {
+                    WriteFrames(Connection.FrameEntries, Body, null, null, Connection, null, this, Sorted);
+                }
+                catch (Exception)
+                {
+                    Failed = true;
+                    Output.Clear();
+                    Frames = 0;
+                }
+            }
+        }
+
+        /// <summary>Encoders by job index, made as needed and kept.</summary>
+        private static FrameEncoder[] _encoders = new FrameEncoder[64];
+
+        private struct EncodeJob : Unity.Jobs.IJobParallelFor
+        {
+            public void Execute(int index) => _encoders[index].Encode();
+        }
+
+        /// <summary>
+        /// Lists the connections that get frames this flush (active, with entries), in <see cref="_connections"/> order, and
+        /// encodes them on the workers. Returns how many were listed, or 0 when there are too few and the flush encodes them
+        /// itself. Main thread.
+        /// </summary>
+        private static int EncodeFrames()
+        {
+            if (Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount <= 0)
+                return 0;
+            int count = 0;
+            for (int c = 0; c < _connections.Count; c++)
+            {
+                NetworkConnection connection = _connections[c];
+                if (connection.IsActive && connection.FrameEntries.Count > 0)
+                    count++;
+            }
+            if (count == 0 || count < EncodeMinimumConnections)
+                return 0;
+            if (_encoders.Length < count)
+                Array.Resize(ref _encoders, Math.Max(count, _encoders.Length * 2));
+            int index = 0;
+            for (int c = 0; c < _connections.Count; c++)
+            {
+                NetworkConnection connection = _connections[c];
+                if (!connection.IsActive || connection.FrameEntries.Count == 0)
+                    continue;
+                FrameEncoder encoder = _encoders[index] ??= new FrameEncoder();
+                encoder.Connection = connection;
+                encoder.Sorted = connection.FrameSortedFlush == _flush;
+                index++;
+            }
+            Unity.Jobs.IJobParallelForExtensions.Schedule(new EncodeJob(), count, Math.Max(1, EncodeBatchSize)).Complete();
+            EncodesOnWorkers++;
+            return count;
+        }
+
+        /// <summary>Sends one connection's encoded frames in order, counting them; one whose encoding threw is written here instead.</summary>
+        private static void SendEncoded(FrameEncoder encoder, PooledWriter body, PooledWriter message, TransportManager transportManager)
+        {
+            NetworkConnection connection = encoder.Connection;
+            encoder.Connection = null;
+            if (encoder.Failed)
+            {
+                EncodeFaults++;
+                WriteFrames(connection.FrameEntries, body, message, transportManager, connection, null, sorted: false);
+                return;
+            }
+            byte[] output = encoder.Output.GetBuffer();
+            int start = 0;
+            for (int f = 0; f < encoder.Frames; f++)
+            {
+                int end = encoder.Ends[f];
+                FramesWritten++;
+                FrameBytesWritten += end - start;
+                transportManager.SendToClient((byte)Channel.Unreliable, new ArraySegment<byte>(output, start, end - start), connection);
+                start = end;
+            }
+        }
+
+        /// <summary>
+        /// Encodes the given connections' entries as the workers would and returns each connection's frame messages, then
+        /// empties the entries: for tests, against <see cref="EncodeForTests(IList{ValueTuple{int, byte, int, byte[]}})"/>.
+        /// </summary>
+        internal static List<List<byte[]>> EncodeOnWorkersForTests(IList<NetworkConnection> connections, bool onWorkers)
+        {
+            WaitForFanOut();
+            if (_encoders.Length < connections.Count)
+                Array.Resize(ref _encoders, Math.Max(connections.Count, _encoders.Length * 2));
+            for (int i = 0; i < connections.Count; i++)
+            {
+                FrameEncoder encoder = _encoders[i] ??= new FrameEncoder();
+                encoder.Connection = connections[i];
+                encoder.Sorted = false;
+            }
+            if (onWorkers)
+            {
+                Unity.Jobs.IJobParallelForExtensions.Schedule(new EncodeJob(), connections.Count, 1).Complete();
+            }
+            else
+            {
+                for (int i = 0; i < connections.Count; i++)
+                    _encoders[i].Encode();
+            }
+            var result = new List<List<byte[]>>();
+            for (int i = 0; i < connections.Count; i++)
+            {
+                FrameEncoder encoder = _encoders[i];
+                var frames = new List<byte[]>();
+                byte[] output = encoder.Output.GetBuffer();
+                int start = 0;
+                for (int f = 0; f < encoder.Frames; f++)
+                {
+                    int end = encoder.Ends[f];
+                    byte[] frame = new byte[end - start];
+                    Buffer.BlockCopy(output, start, frame, 0, frame.Length);
+                    frames.Add(frame);
+                    start = end;
+                }
+                result.Add(frames);
+                encoder.Connection = null;
+                connections[i].FrameEntries.Clear();
+            }
+            return result;
+        }
+
+        /// <summary>Puts updates in a connection's entries as a fan-out would, for <see cref="EncodeOnWorkersForTests"/>.</summary>
+        internal static void AddEntryForTests(NetworkConnection connection, int objectId, byte componentIndex, int slot, byte[] payload)
+        {
+            connection.FrameEntries.Add(new() { ObjectId = objectId, ComponentIndex = componentIndex, Offset = AddPayload(new(payload)), Length = payload.Length, Slot = slot });
+        }
+
+        /// <summary>Forgets this tick's payloads after a test that queued some directly.</summary>
+        internal static void ClearPayloadsForTests() => _payloadLength = 0;
+        #endregion
 
         /// <summary>
         /// For tests: fans the queued updates out to <paramref name="connections"/> (on the job workers or the main thread)
