@@ -45,6 +45,33 @@ namespace FishMMO.Shared
 		public const int Maximum = 10000;
 
 		/// <summary>
+		/// How far a standing may sit from zero and still be neutral: from <c>-NeutralBand</c> to <c>+NeutralBand</c>
+		/// inclusive. Above it is allied, below it hostile.
+		/// </summary>
+		/// <remarks>
+		/// Neutral used to be exactly zero, so a character could only ever be neutral to a faction by holding a standing of
+		/// 0: any kill moved it off, and winning a hostile faction round to neutral meant landing on one exact number.
+		/// </remarks>
+		public const int NeutralBand = 2500;
+
+		/// <summary>
+		/// Which side of the world a faction stands on. Every faction's default relations come from it
+		/// (<see cref="RelationFor"/>): good and evil are enemies, everything else is neutral, and a faction is its own ally.
+		/// </summary>
+		[Tooltip("Good and Evil factions are enemies; Neutral factions are neutral to all. The faction matrix starts from this.")]
+		public FactionAlignment Alignment = FactionAlignment.Neutral;
+
+		/// <summary>The default relation between two factions of the given alignments (not the same faction).</summary>
+		public static FactionAllianceLevel RelationFor(FactionAlignment a, FactionAlignment b)
+		{
+			if ((a == FactionAlignment.Good && b == FactionAlignment.Evil) || (a == FactionAlignment.Evil && b == FactionAlignment.Good))
+			{
+				return FactionAllianceLevel.Enemy;
+			}
+			return FactionAllianceLevel.Neutral;
+		}
+
+		/// <summary>
 		/// Description of the faction, used for tooltips and UI.
 		/// </summary>
 		public string Description;

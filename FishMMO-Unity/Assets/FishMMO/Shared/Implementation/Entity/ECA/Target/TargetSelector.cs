@@ -34,6 +34,12 @@ namespace FishMMO.Shared
 		public List<BaseCondition> Conditions = new List<BaseCondition>();
 
 		/// <summary>
+		/// True when this selector can only ever pick the event's own target (the character a hit struck), so an action aimed
+		/// by it lands where it would with no selector at all. Read by AbilityObject's friendly-hit rule (BaseAction.HarmsOnly).
+		/// </summary>
+		public virtual bool SelectsEventTargetOnly => false;
+
+		/// <summary>
 		/// Selects targets based on the supplied event context.
 		/// </summary>
 		/// <param name="eventData">The event data driving the selection. <see cref="EventData.Target"/>

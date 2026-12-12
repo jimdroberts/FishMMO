@@ -1537,16 +1537,16 @@ namespace FishNet.Object
                             (uint)(guardClock.TickRate * ReplicateTickGuard.SettleSeconds)))
                     {
                         ReplicateTickGuard.Refused++;
-                        // Said once per run, so a refused owner is visible in the server log rather than only stuck.
-                        if (_replicateTickGuardStreak++ == 0 && NetworkManager != null)
-                            NetworkManager.LogWarning($"Replicate tick guard refused input {tick} from {Owner} on {gameObject.name}: offset {(long)tick - guardClock.LocalTick}, reference {_replicateTickGuard.Offset}.");
+                        /* Said once per run, so a refused owner is visible in the server log rather than only stuck. Through Unity's
+                         * log, not NetworkManager's: a headless server logs FishNet's errors only, and a lockout said nothing. */
+                        if (_replicateTickGuardStreak++ == 0)
+                            UnityEngine.Debug.LogWarning($"Replicate tick guard refused input {tick} from {Owner} on {gameObject.name}: offset {(long)tick - guardClock.LocalTick}, reference {_replicateTickGuard.Offset}, window {(uint)(guardClock.TickRate * ReplicateTickGuard.WindowSeconds)} ticks, server tick {guardClock.LocalTick}.");
                         dataContainer.Dispose();
                         continue;
                     }
                     if (_replicateTickGuardStreak > 0)
                     {
-                        if (NetworkManager != null)
-                            NetworkManager.LogWarning($"Replicate tick guard accepted input from {Owner} on {gameObject.name} again after refusing {_replicateTickGuardStreak}.");
+                        UnityEngine.Debug.LogWarning($"Replicate tick guard accepted input {tick} from {Owner} on {gameObject.name} again after refusing {_replicateTickGuardStreak}: offset {(long)tick - guardClock.LocalTick}, reference {_replicateTickGuard.Offset}.");
                         _replicateTickGuardStreak = 0;
                     }
                 }

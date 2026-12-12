@@ -61,8 +61,10 @@ relation. The `character_factions` table and its rows stay in place, unused.
 ### Standings
 
 Each `Faction` holds one `int Value`, clamped to `[FactionTemplate.Minimum, FactionTemplate.Maximum]` (`-10000`,
-`10000`). `FactionController` keeps four dictionaries: `Factions` (all), `Allied` (`> 0`), `Neutral` (`== 0`) and
-`Hostile` (`< 0`); a change moves the faction between groups.
+`10000`). Neutral is a band, not a point: from `-FactionTemplate.NeutralBand` to `+NeutralBand` (`2500`) inclusive, so a
+character can become neutral to a faction without landing on one exact number. `FactionController` keeps four
+dictionaries: `Factions` (all), `Allied` (`> NeutralBand`), `Neutral` (within the band) and `Hostile` (`< -NeutralBand`);
+a change moves the faction between groups. `GetAllianceLevelForStanding` is the one statement of that partition.
 
 - `SetFaction(templateID, value, skipEvent)` sets a value; `Add(template, amount)` adds to it. Both return early for an
   NPC, mark the row changed (`Faction.MarkChanged()` sets `PersistenceDirty` and bumps `Version`), and raise
@@ -73,8 +75,37 @@ Each `Faction` holds one `int Value`, clamped to `[FactionTemplate.Minimum, Fact
 ### A faction's races
 
 A faction lists the races that start in it (`FactionTemplate.StartingRaces`); `FactionTemplate.InitialFor(race)` answers
-the other way round. A new character starts allied at `Maximum` with its faction's `DefaultAllied`, neutral with
-`DefaultNeutral`, hostile at `Minimum` with `DefaultHostile` (`FactionCreationContributor`).
+the other way round. Every race is in exactly one faction: a race's NPCs take that faction's side, and a player of the
+race starts with its standings. A new character starts allied at `Maximum` with its faction's `DefaultAllied`, neutral
+with `DefaultNeutral`, hostile at `Minimum` with `DefaultHostile` (`FactionCreationContributor`).
+
+**Standings added since creation.** On load (`FactionPersistence.Apply`), after the stored rows,
+`FillMissingStartingStandings` gives a player its race faction's starting standing for every faction it holds nothing
+for (a faction added later, or a race that started in none). These are installed as restored, so nothing is written until
+the standing moves. Without it an NPC of a new enemy faction saw the player as its enemy while the player saw the NPC
+as neutral.
+
+### The faction roster
+
+The world has a few factions, not one per race (`FactionRosterBuilder`, editor; **FishMMO > Factions > Build Faction
+Roster**, or `-executeMethod FishMMO.Shared.FactionRosterBuilder.BuildBatch`). Its tables give every faction an
+alignment (`FactionTemplate.Alignment`: Good, Neutral, Evil) and its races, plus the alliances and enmities lore sets
+pair by pair:
+
+| Alignment | Factions |
+|---|---|
+| Good | Kingdom of Men, Highborn Nations, Lords of the Deep, Celestial Host |
+| Neutral | Sanctuary, Free Peoples, Sea Kingdoms, Fey Courts, Giant Kin, Dragonflights, Elemental Planes, Wild Beasts |
+| Evil | Orc Horde, Undead Legion, Infernal Pact, Underdark Dominion, Aberrant Deep, Unseelie Court, Chaos Warbands |
+
+Relations start from alignment (`FactionTemplate.RelationFor`: Good and Evil are enemies, everything else neutral, a
+faction its own ally); `FactionRosterBuilder.Alliances` and `.Enmities` override pairs (men, elves, dwarves and the
+Celestial Host allied; Highborn and the Fey Courts; Kingdom of Men and the Free Peoples; the Orc Horde and the Chaos
+Warbands; the Underdark and the Infernal Pact; Seelie against Unseelie, dragons against giants and dwarves, and so on).
+Sanctuary is neutral to all. A build writes the faction assets (registering new ones in `Shared_Static_Permanent`), each
+faction's `StartingRaces`, the matrix and every faction's default sets, and refuses (saving nothing) when any race is in
+no faction or two. A new race must be added to the tables. Existing factions are never renamed: a faction's ID is a hash
+of its asset name, and every character's stored standing is keyed by it.
 
 **NPCs derive their roster.** An NPC never changes faction, so both peers build its table from its race's faction
 (`InitializeTemplateFactions`, from `InitializeOnce` on the server and `ReadPayload` on a client) instead of sending it.
@@ -88,13 +119,18 @@ owner's standings, which clears the flag, and its roster travels like a player's
 1. **Arena:** inside an arena the match's teams decide (`ArenaTeamRegistry`).
 2. **Same side:** a pet answers as its owner (`HarmRule.Principal`); an owner and its pets are allies.
 3. **Party, guild:** the same party or the same guild (through the core `IPartyController` / `IGuildController`) is Ally.
-4. **Wildlife:** wildlife stands outside the factions: Neutral, or Enemy when either side is an aggressive NPC.
-5. **Aggressive NPC:** an aggressive NPC (`NPC.IsAggressive`, read through `IFactionController.IsAggressive`) on either
-   side is Enemy, except to an NPC of its own faction. A player's aggression toggle (`AggressionEnabled`) does not
-   change the alliance level: it only lets the harm rule allow hits on a Neutral (`FactionHarmRelation`, order 400).
-6. **NPC:** the NPC's race faction is in this character's `Hostile` set → Enemy.
-7. **Player:** the other player is allied with one of this character's hostile factions → Enemy.
-8. Otherwise Neutral.
+4. **Wildlife:** wildlife stands outside the factions: Neutral, or Enemy when an aggressive NPC meets a player's side
+   (an aggressive monster does not hunt deer).
+5. **Same side:** two NPCs answering to no player (a pet or hireling answers as its owner) are allies when they share a
+   faction, or, when neither race has one, a race (`AreOneNpcSide`).
+6. **Aggressive NPC:** an aggressive NPC (`NPC.IsAggressive`, read through `IFactionController.IsAggressive`) is Enemy to
+   a player's side. Between two NPCs only when exactly one is aggressive (`AggressionMakesEnemies`): a monster goes for
+   townsfolk and guards, two aggressive NPCs leave each other to their factions. A player's aggression toggle
+   (`AggressionEnabled`) does not change the alliance level: it only lets the harm rule allow hits on a Neutral
+   (`FactionHarmRelation`, order 400).
+7. **NPC:** the NPC's race faction is in this character's `Hostile` set → Enemy.
+8. **Player:** the other player is allied (past the neutral band) with one of this character's hostile factions → Enemy.
+9. Otherwise Neutral.
 
 `GetStandingAllianceLevel` is the same without the aggression steps; `GetDisplayedAllianceLevel` is what nameplates
 show. `GetAllianceLevelColor` gives green (Ally), sky blue (Neutral) and red (Enemy).
@@ -124,17 +160,19 @@ object shares one unframed buffer). It writes the race template ID (unpacked) an
 is written per receiver: the **owner** gets exact `Int32` standings, **everyone else** one sign byte per entry.
 
 Changes go to the owner as `FactionUpdateBroadcast` / `FactionUpdateMultipleBroadcast` (exact values) and to observers
-as `CharacterObserverFactionUpdateBroadcast` (a sign, -1, 0 or +1, sent only when a standing crosses zero). The only
+as `CharacterObserverFactionUpdateBroadcast` (a sign, -1, 0 or +1, sent only when a standing crosses an edge of the
+neutral band). An observer installs `ObserverStandIn(sign)`, a value just past the band on the sign's side, so the
+sign files into the right table. The only
 observer-side reader of a peer's standings is the alliance check, which needs only the sign, and the exact value would
 hand a packet-inspecting client a peer's progression. The flush subscribes to `TimeManager.OnTick` only while something
 is dirty.
 
 ### The faction matrix
 
-`FactionMatrixTemplate` holds a `FactionMatrix` (a flat `Count × Count` array of `FactionAllianceLevel`). In its
-inspector (`FactionMatrixEditor`): **Rebuild Matrix** loads every `FactionTemplate`, edits are mirrored, the diagonal is
-always Ally, and **Rebuild Factions** writes the matrix back into each template's `DefaultAllied`, `DefaultNeutral` and
-`DefaultHostile`.
+`FactionMatrixTemplate` holds a `FactionMatrix` (a flat `Count × Count` array of `FactionAllianceLevel`), filled by the
+roster build. In its inspector (`FactionMatrixEditor`) edits are mirrored, the diagonal is always Ally, and **Rebuild
+Factions** writes the matrix back into each template's `DefaultAllied`, `DefaultNeutral` and `DefaultHostile`. A hand
+edit there lasts until the next roster build; a lasting change belongs in the builder's tables.
 
 ## License
 

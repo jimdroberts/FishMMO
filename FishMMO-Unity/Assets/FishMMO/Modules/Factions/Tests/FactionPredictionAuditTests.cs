@@ -249,12 +249,12 @@ namespace FishMMO.UnitTests
 				 * owning connection, so every recipient reads the observer shape, including the
 				 * summoner. What must survive arrival is the alliance stance, and it does: the two
 				 * entries above are present and grouped exactly as the owner had them. */
-				LogAssert.AreEqual(-1, clientFactions.Factions[hostile.ID].Value,
-					"A hostile standing arrives as its sign, not as its magnitude.");
+				LogAssert.AreEqual(FactionController.ObserverStandIn(-1), clientFactions.Factions[hostile.ID].Value,
+					"A hostile standing arrives as its sign (the stand-in past the neutral band), not as its magnitude.");
 
 				// And the guard the restore path bypasses is still in force for gameplay adjustments.
 				clientFactions.SetFaction(hostile.ID, FactionTemplate.Maximum);
-				LogAssert.AreEqual(-1, clientFactions.Factions[hostile.ID].Value,
+				LogAssert.AreEqual(FactionController.ObserverStandIn(-1), clientFactions.Factions[hostile.ID].Value,
 					"An NPC still refuses a gameplay faction adjustment.");
 			}
 			finally

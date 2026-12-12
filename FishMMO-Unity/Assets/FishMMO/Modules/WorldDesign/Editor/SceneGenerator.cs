@@ -824,6 +824,7 @@ namespace FishMMO.Shared.WorldDesign
 
 		/// <summary>The pass that keeps the foam the swash leaves on the sand.</summary>
 		public const string WaterFoamMemoryPath = "Assets/FishMMO/Modules/Water/Shaders/FishWaterFoamMemory.shader";
+		public const string WaterShorePath = "Assets/FishMMO/Modules/Water/Shaders/FishWaterShore.shader";
 		/// <summary>The simulated foam's step (WaterFoamField), referenced by the sea and the inland water so a build includes it.</summary>
 		public const string WaterFoamFieldPath = "Assets/FishMMO/Modules/Water/Shaders/FishWaterFoamField.shader";
 		/// <summary>The breakers' sheet, curling at the break line where the sea fades out.</summary>
@@ -968,8 +969,10 @@ namespace FishMMO.Shared.WorldDesign
 			 * authored with instead of on the weather. */
 			host.AddComponent<WaterShoreField>();
 			host.AddComponent<WaterEnvironment>();
-			// Referenced so a build includes the pass that keeps the foam each wave strands.
-			host.AddComponent<WaterShore>().FoamMemoryShader = AssetDatabase.LoadAssetAtPath<Shader>(WaterFoamMemoryPath);
+			// Referenced so a build includes the shore's own pass and the pass that keeps the foam each wave strands.
+			var shore = host.AddComponent<WaterShore>();
+			shore.ShoreShader = AssetDatabase.LoadAssetAtPath<Shader>(WaterShorePath);
+			shore.FoamMemoryShader = AssetDatabase.LoadAssetAtPath<Shader>(WaterFoamMemoryPath);
 			/* The breakers: the sea fades out over the shallows and they rise at the break line. Their
 			 * shaders referenced for the same reason — a build includes nothing it finds by name. */
 			var breakers = host.AddComponent<WaterBreakers>();

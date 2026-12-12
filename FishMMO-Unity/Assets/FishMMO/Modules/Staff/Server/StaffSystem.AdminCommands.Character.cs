@@ -179,7 +179,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Shows one attribute.</summary>
 		private void ReportAttribute(IPlayerCharacter character, string arguments)
 		{
-			string name = OperatorCommandParsing.SplitFirstWord(arguments, out string attributeText);
+			string name = SplitCharacterName(arguments, out string attributeText);
 			if (name.Length == 0 || attributeText.Length == 0)
 			{
 				ReplyUsage(character, adminCommands, "attr");
@@ -187,7 +187,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			/* Reads the target's attribute and changes nothing, so it is gated like the other
 			 * read-only reports rather than by rank — see ReportWhere and ReportCharacterInfo. */
-			if (!TryResolveTarget(character, name, out IPlayerCharacter target, StaffTargetRank.SkipOutranks) ||
+			if (!TryResolveTarget(character, QuoteName(name), out IPlayerCharacter target, StaffTargetRank.SkipOutranks) ||
 				!TryFindAttributeTemplate(character, attributeText, out CharacterAttributeTemplate template) ||
 				!target.TryGet(out ICharacterAttributeController attributeController))
 			{

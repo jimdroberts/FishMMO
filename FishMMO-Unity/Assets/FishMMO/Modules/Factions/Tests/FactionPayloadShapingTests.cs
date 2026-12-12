@@ -1,3 +1,4 @@
+using System.IO;
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
@@ -133,10 +134,15 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void StandingSign_IsThreeState()
 		{
-			Assert.AreEqual(1, FactionController.StandingSign(1));
+			const int band = FactionTemplate.NeutralBand;
+			Assert.AreEqual(1, FactionController.StandingSign(band + 1));
 			Assert.AreEqual(1, FactionController.StandingSign(FactionTemplate.Maximum));
+			Assert.AreEqual(0, FactionController.StandingSign(band), "the band's edge is still neutral");
+			Assert.AreEqual(0, FactionController.StandingSign(1));
 			Assert.AreEqual(0, FactionController.StandingSign(0));
-			Assert.AreEqual(-1, FactionController.StandingSign(-1));
+			Assert.AreEqual(0, FactionController.StandingSign(-1));
+			Assert.AreEqual(0, FactionController.StandingSign(-band), "on both sides");
+			Assert.AreEqual(-1, FactionController.StandingSign(-band - 1));
 			Assert.AreEqual(-1, FactionController.StandingSign(FactionTemplate.Minimum));
 		}
 
@@ -154,6 +160,30 @@ namespace FishMMO.UnitTests
 			Assert.AreEqual(0, FactionController.DecodeStandingSign(255));
 		}
 
+		/// <summary>
+		/// An observer installs a stand-in for the sign it was sent. It used to install the sign itself (±1), which the
+		/// neutral band now files as neutral: every observed ally and enemy would have read as neutral.
+		/// </summary>
+		[Test]
+		public void ObserverStandIn_FilesIntoTheSignsTable()
+		{
+			for (int sign = -1; sign <= 1; ++sign)
+			{
+				int standIn = FactionController.ObserverStandIn(sign);
+				Assert.AreEqual(sign, FactionController.StandingSign(standIn), $"the stand-in for {sign} reads back as {sign}");
+				Assert.AreEqual(standIn, FactionController.ObserverStandIn(FactionController.DecodeStandingSign(
+					FactionController.EncodeStandingSign(standIn))), "and survives the wire");
+			}
+			Assert.AreEqual(FactionController.ObserverStandIn(1), FactionController.ObserverStandIn(7), "clamped to its sign");
+
+			string controller = ProjectFiles.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(),
+				"Assets/FishMMO/Modules/Factions/Runtime/FactionController.cs"));
+			Assert.IsTrue(controller.Contains(": ObserverStandIn(DecodeStandingSign(reader.ReadUInt8Unpacked()));"),
+				"the spawn payload installs the stand-in");
+			Assert.IsTrue(controller.Contains("SetFaction(subMsg.TemplateID, ObserverStandIn(System.Math.Sign(subMsg.NewValue)), true);"),
+				"and so does the observer update");
+		}
+
 		[Test]
 		public void ObserverNeedsSignUpdate_OnlyFiresOnACrossing()
 		{
@@ -161,23 +191,27 @@ namespace FishMMO.UnitTests
 			Assert.IsTrue(FactionController.ObserverNeedsSignUpdate(false, 0, 0));
 			Assert.IsTrue(FactionController.ObserverNeedsSignUpdate(false, 0, 5000));
 
+			const int edge = FactionTemplate.NeutralBand + 1;
+
 			// A reputation tick inside one band is not news to anybody but the owner.
-			Assert.IsFalse(FactionController.ObserverNeedsSignUpdate(true, 1, 1));
+			Assert.IsFalse(FactionController.ObserverNeedsSignUpdate(true, 1, edge));
 			Assert.IsFalse(FactionController.ObserverNeedsSignUpdate(true, 1, 32000));
 			Assert.IsFalse(FactionController.ObserverNeedsSignUpdate(true, -1, -32000));
 			Assert.IsFalse(FactionController.ObserverNeedsSignUpdate(true, 0, 0));
+			Assert.IsFalse(FactionController.ObserverNeedsSignUpdate(true, 0, 1), "a move inside the neutral band");
+			Assert.IsFalse(FactionController.ObserverNeedsSignUpdate(true, 0, -FactionTemplate.NeutralBand));
 
 			// Crossings, in both directions and through neutral.
 			Assert.IsTrue(FactionController.ObserverNeedsSignUpdate(true, 1, 0));
-			Assert.IsTrue(FactionController.ObserverNeedsSignUpdate(true, 1, -1));
-			Assert.IsTrue(FactionController.ObserverNeedsSignUpdate(true, 0, 1));
-			Assert.IsTrue(FactionController.ObserverNeedsSignUpdate(true, -1, 1));
+			Assert.IsTrue(FactionController.ObserverNeedsSignUpdate(true, 1, -edge));
+			Assert.IsTrue(FactionController.ObserverNeedsSignUpdate(true, 0, edge));
+			Assert.IsTrue(FactionController.ObserverNeedsSignUpdate(true, -1, edge));
 		}
 
 		// ── The alliance level a standing belongs to, named once ─────────────────
 
 		/// <summary>
-		/// <c>GetAllianceLevelForStanding</c> is the sign of the standing, spelled as a level.
+		/// <c>GetAllianceLevelForStanding</c> is the side of the neutral band a standing is on, spelled as a level.
 		/// </summary>
 		/// <remarks>
 		/// The reputation panel groups its rows by this, and the controller's own Allied / Neutral
@@ -186,12 +220,15 @@ namespace FishMMO.UnitTests
 		/// Enemy, which is exactly the inversion that would file allies under the ENEMIES header.
 		/// </remarks>
 		[Test]
-		public void GetAllianceLevelForStanding_IsTheSignOfTheStanding()
+		public void GetAllianceLevelForStanding_IsTheStandingsSideOfTheNeutralBand()
 		{
-			Assert.AreEqual(FactionAllianceLevel.Ally, FactionController.GetAllianceLevelForStanding(1));
+			const int band = FactionTemplate.NeutralBand;
+			Assert.AreEqual(FactionAllianceLevel.Ally, FactionController.GetAllianceLevelForStanding(band + 1));
 			Assert.AreEqual(FactionAllianceLevel.Ally, FactionController.GetAllianceLevelForStanding(FactionTemplate.Maximum));
+			Assert.AreEqual(FactionAllianceLevel.Neutral, FactionController.GetAllianceLevelForStanding(band));
 			Assert.AreEqual(FactionAllianceLevel.Neutral, FactionController.GetAllianceLevelForStanding(0));
-			Assert.AreEqual(FactionAllianceLevel.Enemy, FactionController.GetAllianceLevelForStanding(-1));
+			Assert.AreEqual(FactionAllianceLevel.Neutral, FactionController.GetAllianceLevelForStanding(-band));
+			Assert.AreEqual(FactionAllianceLevel.Enemy, FactionController.GetAllianceLevelForStanding(-band - 1));
 			Assert.AreEqual(FactionAllianceLevel.Enemy, FactionController.GetAllianceLevelForStanding(FactionTemplate.Minimum));
 
 			/* Every standing the templates allow, so no boundary is a special case. 20001 iterations
@@ -199,8 +236,8 @@ namespace FishMMO.UnitTests
 			for (int value = FactionTemplate.Minimum; value <= FactionTemplate.Maximum; ++value)
 			{
 				FactionAllianceLevel expected =
-					value > 0 ? FactionAllianceLevel.Ally :
-					value < 0 ? FactionAllianceLevel.Enemy :
+					value > band ? FactionAllianceLevel.Ally :
+					value < -band ? FactionAllianceLevel.Enemy :
 					FactionAllianceLevel.Neutral;
 
 				Assert.AreEqual(expected, FactionController.GetAllianceLevelForStanding(value),
@@ -263,7 +300,7 @@ namespace FishMMO.UnitTests
 			}
 
 			// A crossing moves it between tables, and the helper moves with it.
-			controller.SetFaction(allied.ID, -1, skipEvent: true);
+			controller.SetFaction(allied.ID, -FactionTemplate.NeutralBand - 1, skipEvent: true);
 			Assert.IsFalse(controller.Allied.ContainsKey(allied.ID), "a crossed row leaves the allied table");
 			Assert.IsTrue(controller.Hostile.ContainsKey(allied.ID), "and arrives in the hostile one");
 			Assert.AreEqual(FactionAllianceLevel.Enemy,
@@ -292,10 +329,10 @@ namespace FishMMO.UnitTests
 			receiver.ReadPayload(null, new Reader(writer.GetArraySegment(), null));
 
 			Assert.AreEqual(3, receiver.Factions.Count);
-			Assert.AreEqual(1, receiver.Factions[allied.ID].Value,
-				"A non-owner holds a SIGN. 4321 must not survive the trip; a bystander is not entitled to a peer's exact standing.");
+			Assert.AreEqual(FactionController.ObserverStandIn(1), receiver.Factions[allied.ID].Value,
+				"A non-owner holds a SIGN (as the stand-in past the neutral band). 4321 must not survive the trip; a bystander is not entitled to a peer's exact standing.");
 			Assert.AreEqual(0, receiver.Factions[neutral.ID].Value);
-			Assert.AreEqual(-1, receiver.Factions[hostile.ID].Value);
+			Assert.AreEqual(FactionController.ObserverStandIn(-1), receiver.Factions[hostile.ID].Value);
 
 			// The alliance tables — the only thing GetAllianceLevel consults — are unchanged by the reshaping.
 			Assert.IsTrue(receiver.Allied.ContainsKey(allied.ID));

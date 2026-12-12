@@ -42,20 +42,27 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		public override void Apply(ICharacter character, object fetched)
 		{
-			if (!(fetched is IReadOnlyList<CharacterFactionData> factionData) || factionData.Count == 0 ||
-				!character.TryGet(out IFactionStandings factionController))
+			if (!character.TryGet(out IFactionStandings factionController))
 			{
 				return;
 			}
-			foreach (CharacterFactionData faction in factionData)
+			if (fetched is IReadOnlyList<CharacterFactionData> factionData)
 			{
-				factionController.SetFaction(faction.TemplateID, faction.Value, true);
-				if (factionController.Factions.TryGetValue(faction.TemplateID, out Faction fac))
+				foreach (CharacterFactionData faction in factionData)
 				{
-					fac.Version = faction.Version;
-					// Restored, not changed: the database already holds this.
-					fac.MarkPersisted(faction.Version);
+					factionController.SetFaction(faction.TemplateID, faction.Value, true);
+					if (factionController.Factions.TryGetValue(faction.TemplateID, out Faction fac))
+					{
+						fac.Version = faction.Version;
+						// Restored, not changed: the database already holds this.
+						fac.MarkPersisted(faction.Version);
+					}
 				}
+			}
+			// Factions added since the character was made: its race's starting standings for them (not saved until they move).
+			if (factionController is FactionController controller)
+			{
+				controller.FillMissingStartingStandings();
 			}
 		}
 

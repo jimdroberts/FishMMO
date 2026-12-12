@@ -26,10 +26,63 @@ namespace FishMMO.UnitTests
 			// elf raiders (aggressive, to attack every player) fought each other, because aggression made everyone an
 			// enemy before the factions were asked. Two NPCs of one faction are allies; aggression widens only past it.
 			string controller = ReadModule("Runtime/FactionController.cs");
-			int sameFaction = controller.IndexOf("own == FactionTemplate.InitialFor(otherFactionController.RaceTemplate)", System.StringComparison.Ordinal);
-			int aggression = controller.IndexOf("if (includeAggression && (IsAggressive || otherFactionController.IsAggressive))", System.StringComparison.Ordinal);
-			LogAssert.IsTrue(sameFaction > 0, "the same-faction rule is there");
-			LogAssert.IsTrue(aggression > sameFaction, "and it is asked before aggression makes everyone an enemy");
+			int sameFaction = controller.IndexOf("if (AreOneNpcSide(FactionTemplate.InitialFor(RaceTemplate), FactionTemplate.InitialFor(otherRace), RaceTemplate, otherRace))", System.StringComparison.Ordinal);
+			int aggression = controller.IndexOf("if (includeAggression && AggressionMakesEnemies(npcPair, IsAggressive, otherFactionController.IsAggressive))", System.StringComparison.Ordinal);
+			LogAssert.IsTrue(sameFaction > 0, "the same-side rule is there");
+			LogAssert.IsTrue(aggression > sameFaction, "and it is asked before aggression makes anyone an enemy");
+		}
+
+		/// <summary>
+		/// Only three races start in a faction. NPCs of every other race (goblins, ravenfolk, skeletons...) were one side with
+		/// nobody, so an aggressive pack of them fought itself. Of one race they are one side; a faction decides when either has one.
+		/// </summary>
+		[Test]
+		public void NpcsOfOneRaceWithoutAFactionAreOneSide()
+		{
+			var goblin = UnityEngine.ScriptableObject.CreateInstance<RaceTemplate>();
+			var skeleton = UnityEngine.ScriptableObject.CreateInstance<RaceTemplate>();
+			var human = UnityEngine.ScriptableObject.CreateInstance<RaceTemplate>();
+			var kingdom = UnityEngine.ScriptableObject.CreateInstance<FactionTemplate>();
+			var horde = UnityEngine.ScriptableObject.CreateInstance<FactionTemplate>();
+			try
+			{
+				LogAssert.IsTrue(FactionController.AreOneNpcSide(null, null, goblin, goblin), "two goblins (no faction) are one pack");
+				LogAssert.IsFalse(FactionController.AreOneNpcSide(null, null, goblin, skeleton), "a goblin and a skeleton are not");
+				LogAssert.IsFalse(FactionController.AreOneNpcSide(null, null, null, null), "two NPCs with no race are not");
+				LogAssert.IsTrue(FactionController.AreOneNpcSide(kingdom, kingdom, human, goblin), "one faction is one side, whatever the race");
+				LogAssert.IsFalse(FactionController.AreOneNpcSide(kingdom, horde, human, human), "two factions are two sides, even of one race");
+				LogAssert.IsFalse(FactionController.AreOneNpcSide(kingdom, null, human, human), "a faction and none are two sides");
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(goblin);
+				UnityEngine.Object.DestroyImmediate(skeleton);
+				UnityEngine.Object.DestroyImmediate(human);
+				UnityEngine.Object.DestroyImmediate(kingdom);
+				UnityEngine.Object.DestroyImmediate(horde);
+			}
+		}
+
+		/// <summary>
+		/// Aggression made an aggressive NPC the enemy of every NPC outside its side, other monsters and deer included, so
+		/// neighbouring camps fought. Against a player's side either side's aggression still counts; between two NPCs only
+		/// when exactly one is aggressive (a monster still goes for townsfolk and guards, and their blows land on it).
+		/// </summary>
+		[Test]
+		public void AggressionBetweenNpcsCountsOnlyAgainstThePeaceful()
+		{
+			LogAssert.IsTrue(FactionController.AggressionMakesEnemies(false, true, false), "an aggressive monster is a player's enemy");
+			LogAssert.IsTrue(FactionController.AggressionMakesEnemies(false, false, true), "whichever side asks");
+			LogAssert.IsFalse(FactionController.AggressionMakesEnemies(false, false, false), "a peaceful NPC is not");
+			LogAssert.IsFalse(FactionController.AggressionMakesEnemies(true, true, true), "two aggressive NPCs leave each other alone");
+			LogAssert.IsTrue(FactionController.AggressionMakesEnemies(true, true, false), "an aggressive NPC goes for a peaceful one");
+			LogAssert.IsTrue(FactionController.AggressionMakesEnemies(true, false, true), "and the peaceful one may strike back");
+			LogAssert.IsFalse(FactionController.AggressionMakesEnemies(true, false, false), "two peaceful NPCs never fight by aggression");
+
+			// Wildlife: an aggressive monster does not hunt deer.
+			string controller = ReadModule("Runtime/FactionController.cs");
+			LogAssert.IsTrue(controller.Contains("return includeAggression && !npcPair && (IsAggressive || otherFactionController.IsAggressive)"),
+				"wildlife is widened to an enemy only against a player's side");
 		}
 
 		[Test]

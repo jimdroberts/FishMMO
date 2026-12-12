@@ -3249,6 +3249,41 @@ namespace FishMMO.Shared
 		/// <summary>Sequence number of the newest resource push this client has applied.</summary>
 		private ushort lastObservedResourceSequence;
 
+		/// <summary>
+		/// Server: the sequence number of the newest resource push this character has sent (0 before the first). A combat
+		/// report carries it so an observer can tell whether the health it holds already includes the hit
+		/// (<see cref="ObservedPushIncludes"/>).
+		/// </summary>
+		public ushort ObservedResourceSequence => observedResourceSequence;
+
+		/// <summary>
+		/// Client: true when this client has applied a resource push NEWER than <paramref name="resourceSequence"/>, the
+		/// sequence a combat report was stamped with (<c>CombatEventBroadcast.ResourceSequence</c>). Every push after that
+		/// number was built after the hit, so the health it set already includes it and the report's delta must not be
+		/// taken again.
+		/// </summary>
+		/// <remarks>
+		/// False before any push has arrived: the health then came from the spawn payload, and the report is all this
+		/// client has to go on.
+		/// </remarks>
+		/// <param name="resourceSequence">The report's stamp.</param>
+		public bool ObservedPushIncludes(ushort resourceSequence)
+		{
+			return PushIncludesReport(hasObservedResourceSequence, lastObservedResourceSequence, resourceSequence);
+		}
+
+		/// <summary>
+		/// The rule <see cref="ObservedPushIncludes"/> applies, pure so it can be asserted without a spawned character.
+		/// </summary>
+		/// <param name="hasAppliedPush">True once any resource push has been applied on this client.</param>
+		/// <param name="lastAppliedPush">Sequence of the newest push applied.</param>
+		/// <param name="reportSequence">The combat report's stamp: the newest push without its hits.</param>
+		/// <returns>True when the applied health already includes the report.</returns>
+		public static bool PushIncludesReport(bool hasAppliedPush, ushort lastAppliedPush, ushort reportSequence)
+		{
+			return hasAppliedPush && IsNewerObservedSequence(lastAppliedPush, reportSequence);
+		}
+
 		/// <summary>False until the first resource push arrives, when any sequence is newer.</summary>
 		private bool hasObservedResourceSequence;
 

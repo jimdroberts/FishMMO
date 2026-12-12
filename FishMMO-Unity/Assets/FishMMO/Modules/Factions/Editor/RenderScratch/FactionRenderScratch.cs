@@ -77,12 +77,13 @@ namespace FishMMO.RenderScratch
 			Faction faction = new Faction(templateID, value);
 			all[templateID] = faction;
 
-			// The panel groups by standing; mirror the sign convention the real controller uses.
+			// The panel groups by standing; the same neutral band the real controller uses.
 			allied.Remove(templateID);
 			neutral.Remove(templateID);
 			hostile.Remove(templateID);
-			if (value > 0) { allied[templateID] = faction; }
-			else if (value < 0) { hostile[templateID] = faction; }
+			FactionAllianceLevel level = FactionController.GetAllianceLevelForStanding(value);
+			if (level == FactionAllianceLevel.Ally) { allied[templateID] = faction; }
+			else if (level == FactionAllianceLevel.Enemy) { hostile[templateID] = faction; }
 			else { neutral[templateID] = faction; }
 		}
 

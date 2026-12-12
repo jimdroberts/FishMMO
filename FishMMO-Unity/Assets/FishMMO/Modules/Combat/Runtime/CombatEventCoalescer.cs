@@ -60,6 +60,18 @@ namespace FishMMO.Shared
 		public int Count => entries.Count;
 
 		/// <summary>
+		/// The target's resource push sequence when the first event of this batch was recorded: the newest push that
+		/// does not include any of it. Meaningful only while <see cref="Count"/> is above zero.
+		/// </summary>
+		/// <remarks>
+		/// One per batch rather than one per entry: every entry is reported together, and the batch is one tick's worth.
+		/// A push in the middle of a batch makes this older than the later hits, so an observer that has that push skips
+		/// the whole delta and shows those later hits a push late, never twice. See
+		/// <c>CombatEventBroadcast.ResourceSequence</c>.
+		/// </remarks>
+		public ushort ResourceSequence { get; private set; }
+
+		/// <summary>
 		/// Records one event, merging it into an existing entry where the key matches.
 		/// </summary>
 		/// <param name="sourceObjectID">NetworkObject id of the source, or 0.</param>
@@ -70,7 +82,11 @@ namespace FishMMO.Shared
 		/// produce no label. A refusal (<see cref="CombatEventRules.IsRefusal"/>) has no amount and is
 		/// recorded whatever is passed, as zero.
 		/// </param>
-		public void Add(int sourceObjectID, CombatEventKind kind, int damageTemplateID, int amount)
+		/// <param name="resourceSequence">
+		/// The target's resource push sequence as it stands now; kept only by the first event of a batch
+		/// (<see cref="ResourceSequence"/>).
+		/// </param>
+		public void Add(int sourceObjectID, CombatEventKind kind, int damageTemplateID, int amount, ushort resourceSequence = 0)
 		{
 			/* A refusal is the one kind with nothing to add up: the hit did not land. It is still an
 			 * event — the attacker predicted the hit and is owed the reason it did not land — so it is
@@ -134,6 +150,10 @@ namespace FishMMO.Shared
 				return;
 			}
 
+			if (entries.Count == 0)
+			{
+				ResourceSequence = resourceSequence;
+			}
 			entries.Add(new Entry()
 			{
 				SourceObjectID = sourceObjectID,
@@ -160,6 +180,7 @@ namespace FishMMO.Shared
 		/// <summary>Moves every merged entry, in order, into <paramref name="other"/>, which must be empty.</summary>
 		public void MoveTo(CombatEventCoalescer other)
 		{
+			other.ResourceSequence = ResourceSequence;
 			Flush(other.entries);
 		}
 

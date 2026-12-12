@@ -30,6 +30,10 @@ namespace FishMMO.Shared
 		[Tooltip("Fall back to the initiator when the event has no Target. Disable to require an explicit event target.")]
 		public bool FallbackToInitiator = true;
 
+		/// <summary>The struck character, or nobody (its conditions can only narrow that). The initiator only when there is no target,
+		/// which a hit on a character always has.</summary>
+		public override bool SelectsEventTargetOnly => true;
+
 		/// <summary>
 		/// Yields the event's existing <see cref="EventData.Target"/> (or initiator fallback).
 		/// </summary>

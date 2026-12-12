@@ -1493,6 +1493,107 @@ namespace FishMMO.Shared
 			return false;
 		}
 
+		/// <summary>Memoised answer for <see cref="HitChainOnlyHarms"/>. Null until first asked.</summary>
+		private bool? hitChainOnlyHarms;
+
+		/// <summary>
+		/// Whether this object's OnHit chain does nothing to a character the caster may not harm (<see cref="ChainOnlyHarms"/>).
+		/// A property of the authored ability, so it is resolved once per object, like <see cref="HitChainCanExtendHitCount"/>.
+		/// </summary>
+		private bool HitChainOnlyHarms
+		{
+			get
+			{
+				hitChainOnlyHarms ??= ChainOnlyHarms(OrderedOnHitEvents);
+				return hitChainOnlyHarms.Value;
+			}
+		}
+
+		/// <summary>
+		/// Whether every OnHit action is <see cref="BaseAction.HarmsOnly"/> or <see cref="BaseAction.IsPresentation"/>, with at
+		/// least one that harms, and nothing aimed by a selector of its own.
+		/// </summary>
+		/// <remarks>
+		/// A selector on the event or on an action that can pick somebody other than the character struck (an area round the
+		/// impact, a chain onward) means a hit on a friend can still do something there, so it is not a miss. A selector that
+		/// only picks the struck character (EventTargetSelector, which most shipped hit events carry) is the same as none. Both
+		/// action lists are read, because either may run depending on the event's conditions. An empty chain answers false:
+		/// nothing is known about it, and the hit count is spent as it always was.
+		/// </remarks>
+		/// <param name="hitEvents">The OnHit chain in key order, or null.</param>
+		internal static bool ChainOnlyHarms(AbilityOnHitEvent[] hitEvents)
+		{
+			if (hitEvents == null)
+			{
+				return false;
+			}
+
+			bool anyHarm = false;
+			foreach (AbilityOnHitEvent hitEvent in hitEvents)
+			{
+				if (hitEvent == null)
+				{
+					continue;
+				}
+				if (!AimsAtTheStruck(hitEvent.TargetSelector) ||
+					!ActionsOnlyHarm(hitEvent.OnConditionsMetActions, ref anyHarm) ||
+					!ActionsOnlyHarm(hitEvent.OnConditionsNotMetActions, ref anyHarm))
+				{
+					return false;
+				}
+			}
+			return anyHarm;
+		}
+
+		/// <summary>No selector, or one that only ever picks the character struck (<see cref="TargetSelector.SelectsEventTargetOnly"/>).</summary>
+		private static bool AimsAtTheStruck(TargetSelector selector) => selector == null || selector.SelectsEventTargetOnly;
+
+		/// <summary>One action list for <see cref="ChainOnlyHarms"/>: false at the first action that may do something to a friend.</summary>
+		private static bool ActionsOnlyHarm(List<BaseAction> actions, ref bool anyHarm)
+		{
+			if (actions == null)
+			{
+				return true;
+			}
+			for (int i = 0; i < actions.Count; ++i)
+			{
+				BaseAction action = actions[i];
+				if (action == null)
+				{
+					continue;
+				}
+				if (!AimsAtTheStruck(action.TargetSelector))
+				{
+					return false;
+				}
+				if (action.HarmsOnly)
+				{
+					anyHarm = true;
+				}
+				else if (!action.IsPresentation)
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/// <summary>
+		/// Whether a hit on <paramref name="hitCharacter"/> is a miss for the hit count: the chain only harms and the caster may
+		/// not harm this character, so the chain leaves it as it was (BaseAction.HarmsOnly).
+		/// </summary>
+		/// <remarks>
+		/// The chain still runs, so the harm rule still hears the refused attack (a player's hits on a neutral count toward
+		/// turning aggression on) and the dedupe still keeps the character from being asked again every tick. What changes is
+		/// only that the object goes on: a melee box sits on everybody it overlaps at once, ordered by object id at equal
+		/// distance, and a guard's one-hit punch was spent on the fellow guard beside the player every time.
+		/// </remarks>
+		internal static bool HitIsSpared(ICharacter caster, ICharacter hitCharacter, bool chainOnlyHarms)
+		{
+			return chainOnlyHarms && caster != null && hitCharacter != null &&
+				!ReferenceEquals(caster, hitCharacter) && !HarmRule.MayHarm(caster, hitCharacter, out _);
+		}
+
 		/// <summary>Whether one authored action list carries an <c>AbilityHitCountAction</c>.</summary>
 		private static bool ContainsHitCountAction(List<BaseAction> actions)
 		{
@@ -1655,6 +1756,7 @@ namespace FishMMO.Shared
 			/* The OnHit chain belongs to whichever ability this clone is about to serve, so the
 			 * memoised answer from its previous life must not carry over. */
 			hitChainCanExtendHitCount = null;
+			hitChainOnlyHarms = null;
 			// A reused clone must not linger in the phantom registry under its previous identity.
 			UnregisterDetached();
 			ElapsedTicks = 0;
@@ -2051,6 +2153,10 @@ namespace FishMMO.Shared
 				}
 				sweepHits ??= Copy.RentHits();
 				count = AbilityObjectSweep.Sweep(physicsScene, sweepShape, shapeTransform, from, to, mask, sweepHits);
+				if (isServer && NpcSwingMissProbe.Enabled)
+				{
+					NpcSwingMissProbe.Look(Caster, Ability, sweepShape, shapeTransform, from, to, sweepHits, count, GetCurrentAuthoritativeTick());
+				}
 			}
 
 			if (passOver && AbilityObjectSweep.AnyCounts(sweepHits, Caster, hitTargets, StrikesCharactersOnly))
@@ -2357,7 +2463,11 @@ namespace FishMMO.Shared
 			 * therefore has to be exact rather than likely. The only thing in an OnHit chain that can
 			 * move the count is AbilityHitCountAction, and HitEndsObject refuses to claim an end for
 			 * a chain that carries one. */
-			bool endsOnThisHit = HitEndsObject(ResolvesHitsLocally, HitCount, HitChainCanExtendHitCount);
+			/* A friend the chain cannot touch is a miss for the hit count (HitIsSpared). Decided here, before the chain, because
+			 * the chain can change the answer (three refused casts turn a player's aggression on) and the hit message below
+			 * has to say whether this hit ends the object. */
+			bool spared = ResolvesHitsLocally && !isAuthoritativeEcho && HitIsSpared(Caster, hitCharacter, HitChainOnlyHarms);
+			bool endsOnThisHit = !spared && HitEndsObject(ResolvesHitsLocally, HitCount, HitChainCanExtendHitCount);
 
 			if (isServer)
 			{
@@ -2402,7 +2512,7 @@ namespace FishMMO.Shared
 			 * that matters, which is the whole failure this path was rebuilt to remove — and it
 			 * cannot be right anyway, since an observer is only told about the hits the server
 			 * resolved and never sees the ones it declined. */
-			if (!ResolvesHitsLocally)
+			if (!ResolvesHitsLocally || spared)
 			{
 				return true;
 			}

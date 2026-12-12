@@ -178,18 +178,91 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="name">The named character, or null when the caller is the target.</param>
 		/// <param name="rest">The arguments after the name, or all of them when there is no name.</param>
 		/// <returns>True when a character was named.</returns>
-		public static bool TrySplitLeadingCharacter(string arguments, out string name, out string rest)
+		/// <param name="isName">Whether a run of words is a character's name (see <see cref="SplitCharacterName"/>); null takes the first word.</param>
+		public static bool TrySplitLeadingCharacter(string arguments, out string name, out string rest, Func<string, bool> isName = null)
 		{
-			string first = SplitFirstWord(arguments, out string after);
+			string first = SplitFirstWord(arguments, out _);
 			if (first.Length == 0 || IsInteger(first))
 			{
 				name = null;
 				rest = (arguments ?? string.Empty).Trim();
 				return false;
 			}
-			name = first;
-			rest = after;
-			return true;
+			name = SplitCharacterName(arguments, isName, out rest);
+			return name.Length > 0;
+		}
+
+		/// <summary>
+		/// Splits a character's name off the front of <paramref name="text"/>, where a name may be more than one word.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Character names allow single spaces ("Loadbot Bbbp"), and taking the first word as the name made every staff
+		/// command unable to reach such a character: <c>/gm summon Loadbot Bbbp</c> looked for "Loadbot". In order:
+		/// </para>
+		/// <list type="number">
+		/// <item>A name in double quotes is the name, whatever follows: <c>"Loadbot Bbbp" 30m spam</c>.</item>
+		/// <item>Otherwise the longest run of leading words that <paramref name="isName"/> knows (the characters on
+		/// this scene server, for a command that acts on one). Longest first, so "Bob Smith" wins over "Bob" when both
+		/// are online; quotes settle anything else.</item>
+		/// <item>Otherwise the first word, as before, so the reply names what was looked for.</item>
+		/// </list>
+		/// <para>Spaces inside a name are taken one apiece; what follows the name is returned as it was typed.</para>
+		/// </remarks>
+		/// <param name="text">The arguments. Null is treated as empty.</param>
+		/// <param name="isName">Whether a run of words (single-spaced, as typed) is a character's name; null for none.</param>
+		/// <param name="rest">Everything after the name, trimmed.</param>
+		/// <returns>The name, or empty when there is none.</returns>
+		public static string SplitCharacterName(string text, Func<string, bool> isName, out string rest)
+		{
+			text = (text ?? string.Empty).Trim();
+			if (text.Length > 1 && text[0] == '"')
+			{
+				int close = text.IndexOf('"', 1);
+				string quoted = close < 0 ? text.Substring(1) : text.Substring(1, close - 1);
+				rest = close < 0 ? string.Empty : text.Substring(close + 1).Trim();
+				return SingleSpaced(quoted);
+			}
+			if (isName != null)
+			{
+				// Where each word ends in the text, so the rest keeps its own spacing.
+				var ends = new List<int>();
+				var words = new List<string>();
+				int i = 0;
+				while (i < text.Length)
+				{
+					while (i < text.Length && text[i] == ' ')
+					{
+						i++;
+					}
+					int start = i;
+					while (i < text.Length && text[i] != ' ')
+					{
+						i++;
+					}
+					if (i > start)
+					{
+						words.Add(text.Substring(start, i - start));
+						ends.Add(i);
+					}
+				}
+				for (int k = words.Count; k >= 2; k--)
+				{
+					string candidate = string.Join(" ", words.GetRange(0, k));
+					if (isName(candidate))
+					{
+						rest = text.Substring(ends[k - 1]).Trim();
+						return candidate;
+					}
+				}
+			}
+			return SplitFirstWord(text, out rest);
+		}
+
+		/// <summary>The words of <paramref name="text"/> joined by single spaces.</summary>
+		private static string SingleSpaced(string text)
+		{
+			return string.Join(" ", (text ?? string.Empty).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
 		}
 
 		/// <summary>One argument, as a command's spec describes it.</summary>

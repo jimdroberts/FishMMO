@@ -26,6 +26,26 @@ namespace FishMMO.UnitTests
 		/// because the number would then disagree with the health bar beside it.
 		/// </remarks>
 		[Test]
+		public void Coalescer_KeepsTheFirstHitsPushStamp_ThroughMoveTo_AndRestampsTheNextBatch()
+		{
+			CombatEventCoalescer events = new CombatEventCoalescer();
+			events.Add(7, CombatEventKind.PeriodicDamage, 3, 2, resourceSequence: 41);
+			events.Add(7, CombatEventKind.PeriodicDamage, 3, 2, resourceSequence: 42);
+			events.Add(8, CombatEventKind.Damage, 3, 5, resourceSequence: 42);
+			Assert.AreEqual((ushort)41, events.ResourceSequence,
+				"the batch keeps the stamp of its FIRST hit: a later push may include some of it, never more");
+
+			CombatEventCoalescer taken = new CombatEventCoalescer();
+			events.MoveTo(taken);
+			Assert.AreEqual((ushort)41, taken.ResourceSequence, "a copy's taken batch reports the same stamp");
+
+			List<CombatEventCoalescer.Entry> flushed = new List<CombatEventCoalescer.Entry>();
+			taken.Flush(flushed);
+			taken.Add(7, CombatEventKind.PeriodicDamage, 3, 2, resourceSequence: 50);
+			Assert.AreEqual((ushort)50, taken.ResourceSequence, "and the next batch takes its own");
+		}
+
+		[Test]
 		public void Coalescer_BeyondCapKeepsTheTotal()
 		{
 			CombatEventCoalescer coalescer = new CombatEventCoalescer();

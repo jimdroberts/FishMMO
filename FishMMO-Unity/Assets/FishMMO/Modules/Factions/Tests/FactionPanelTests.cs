@@ -269,9 +269,9 @@ namespace FishMMO.UnitTests
 			FactionTemplate alpha = NewFaction("FactionPanel_Alpha");
 			FactionTemplate mid = NewFaction("FactionPanel_Mid");
 
-			Apply(zeta, 100);
-			Apply(alpha, 200);
-			Apply(mid, 300);
+			Apply(zeta, 2600);
+			Apply(alpha, 2700);
+			Apply(mid, 2800);
 
 			List<string> names = NamesIn("ally");
 			LogAssert.AreEqual(3, names.Count, "all three allies must be filed");
@@ -288,8 +288,8 @@ namespace FishMMO.UnitTests
 			FactionTemplate first = NewFaction("FactionPanel_First");
 			FactionTemplate second = NewFaction("FactionPanel_Second");
 
-			Apply(first, 100);
-			Apply(second, 200);
+			Apply(first, 2600);
+			Apply(second, 2700);
 
 			VisualElement before = RowsIn("ally");
 			LogAssert.AreSame(before[0], RowFor("FactionPanel_First"), "the first row is filed first");
@@ -308,10 +308,10 @@ namespace FishMMO.UnitTests
 		{
 			FactionTemplate faction = NewFaction("FactionPanel_Crosser");
 
-			Apply(faction, 500);
+			Apply(faction, 3000);
 			LogAssert.AreEqual(1, RowsIn("ally").childCount, "it starts as an ally");
 
-			Apply(faction, -500);
+			Apply(faction, -3000);
 
 			LogAssert.AreEqual(0, RowsIn("ally").childCount, "crossing zero must empty the section it left");
 			LogAssert.AreEqual(1, RowsIn("enemy").childCount, "and fill the one it belongs in now");
@@ -341,12 +341,12 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(neutralSection.ClassListContains(SectionEmptyClass), "and so is the neutral one");
 			LogAssert.IsTrue(enemySection.ClassListContains(SectionEmptyClass), "and the enemy one");
 
-			Apply(ally, 500);
+			Apply(ally, 3000);
 			LogAssert.IsFalse(allySection.ClassListContains(SectionEmptyClass), "a section with a row is shown");
 			LogAssert.IsTrue(neutralSection.ClassListContains(SectionEmptyClass), "while its neighbours stay hidden");
 
 			// Emptied by a crossing — the section the row left has to hide itself again.
-			Apply(ally, -500);
+			Apply(ally, -3000);
 			LogAssert.IsTrue(allySection.ClassListContains(SectionEmptyClass),
 				"a section emptied by a migration must hide again");
 			LogAssert.IsFalse(enemySection.ClassListContains(SectionEmptyClass), "and the one that gained a row must show");
@@ -383,9 +383,9 @@ namespace FishMMO.UnitTests
 			Label subtitle = Live.Q<Label>("faction-subtitle");
 			Label empty = Live.Q<Label>("faction-empty");
 
-			Apply(ally, 100);
+			Apply(ally, 2600);
 			Apply(neutral, 0);
-			Apply(enemy, -100);
+			Apply(enemy, -2600);
 			RefreshChrome();
 
 			LogAssert.AreEqual("3", count.text, "three factions, across three sections, is three");
@@ -393,7 +393,7 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(DisplayStyle.None, empty.style.display.value, "there is nothing empty about this list");
 
 			// A move between sections changes the distribution, not the total.
-			Apply(ally, -100);
+			Apply(ally, -2600);
 			RefreshChrome();
 			LogAssert.AreEqual("3", count.text, "a migration must not change the count");
 
@@ -428,7 +428,7 @@ namespace FishMMO.UnitTests
 		public void RowsStartCollapsedAndClickingOneOpensIt()
 		{
 			FactionTemplate faction = NewFaction("FactionPanel_Opener");
-			Apply(faction, 100);
+			Apply(faction, 2600);
 
 			VisualElement row = RowFor("FactionPanel_Opener");
 			LogAssert.IsTrue(IsCollapsed(row), "a row opens shut; the whole point is to shorten the list");
@@ -445,8 +445,8 @@ namespace FishMMO.UnitTests
 		{
 			FactionTemplate first = NewFaction("FactionPanel_OneAtATimeA");
 			FactionTemplate second = NewFaction("FactionPanel_OneAtATimeB");
-			Apply(first, 100);
-			Apply(second, 200);
+			Apply(first, 2600);
+			Apply(second, 2700);
 
 			Invoke(panel, "ToggleExpansion", first.ID);
 			LogAssert.IsFalse(IsCollapsed(RowFor("FactionPanel_OneAtATimeA")), "the first row opens");
@@ -466,7 +466,7 @@ namespace FishMMO.UnitTests
 			/* A description that is not in the tree cannot be revealed by a click, and one that was
 			 * emptied at creation would make the expansion look like it did nothing. */
 			FactionTemplate faction = NewFaction("FactionPanel_Desc");
-			Apply(faction, 100);
+			Apply(faction, 2600);
 
 			VisualElement row = RowFor("FactionPanel_Desc");
 			Label description = row.Q<Label>(className: DescClass);
@@ -487,13 +487,13 @@ namespace FishMMO.UnitTests
 			/* The row is the same object after a move — PlaceRow re-parents it rather than rebuilding
 			 * it — so an open row that crosses zero must arrive open, not silently snap shut. */
 			FactionTemplate faction = NewFaction("FactionPanel_Migrant");
-			Apply(faction, 500);
+			Apply(faction, 3000);
 			Invoke(panel, "ToggleExpansion", faction.ID);
 
 			VisualElement row = RowFor("FactionPanel_Migrant");
 			LogAssert.IsFalse(IsCollapsed(row), "it is open before the crossing");
 
-			Apply(faction, -500);
+			Apply(faction, -3000);
 
 			LogAssert.AreSame(row, RowFor("FactionPanel_Migrant"), "the move must keep the row it had");
 			LogAssert.IsFalse(IsCollapsed(row), "and keep it open");
@@ -509,7 +509,7 @@ namespace FishMMO.UnitTests
 			 * neither of which rebuilds afterwards. Rows left behind, or an expansion remembered
 			 * across the clear, would both surface on the way back to the login screen. */
 			FactionTemplate faction = NewFaction("FactionPanel_Clear");
-			Apply(faction, 100);
+			Apply(faction, 2600);
 			Invoke(panel, "ToggleExpansion", faction.ID);
 			RefreshChrome();
 			LogAssert.AreEqual("1", Live.Q<Label>("faction-count").text, "the row is counted before the clear");
@@ -527,7 +527,7 @@ namespace FishMMO.UnitTests
 			LogAssert.IsNull(Field<object>("expandedRow"), "and no expansion may be remembered across it");
 
 			// Re-applying the same faction builds a new row, folded shut.
-			Apply(faction, 100);
+			Apply(faction, 2600);
 			VisualElement rebuilt = RowFor("FactionPanel_Clear");
 			LogAssert.IsNotNull(rebuilt, "the faction must be renderable again");
 			LogAssert.IsTrue(IsCollapsed(rebuilt), "and the rebuilt row must start shut");
@@ -549,7 +549,7 @@ namespace FishMMO.UnitTests
 			 * initialisation and rebuilt every row: allocation on every open, and a panel that could
 			 * only be correct if it rebuilt itself each time. */
 			FactionTemplate faction = NewFaction("FactionPanel_Reopen");
-			Apply(faction, 100);
+			Apply(faction, 2600);
 			VisualElement row = RowFor("FactionPanel_Reopen");
 			VisualElement list = Field<VisualElement>("list");
 			LogAssert.IsNotNull(row, "the row exists before closing");
@@ -562,7 +562,7 @@ namespace FishMMO.UnitTests
 			LogAssert.AreSame(row, RowFor("FactionPanel_Reopen"), "the row survives closing and reopening");
 
 			// Rendering the same faction again updates that row in place.
-			Apply(faction, 100);
+			Apply(faction, 2600);
 			LogAssert.AreSame(row, RowFor("FactionPanel_Reopen"), "a repeat render reuses the row");
 			LogAssert.AreEqual(1, RowsIn("ally").childCount, "and does not add a second one to its section");
 		}

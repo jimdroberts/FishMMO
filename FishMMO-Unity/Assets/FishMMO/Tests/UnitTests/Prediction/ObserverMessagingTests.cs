@@ -103,6 +103,7 @@ namespace FishMMO.UnitTests
 				Amount = 1234,
 				Kind = (byte)CombatEventKind.Damage,
 				DamageTemplateID = 99,
+				ResourceSequence = 65000,
 			};
 
 			Writer writer = new Writer();
@@ -110,6 +111,7 @@ namespace FishMMO.UnitTests
 
 			Reader reader = new Reader(writer.GetArraySegment(), null);
 			CombatEventBroadcast read = reader.ReadCombatEventBroadcast();
+			Assert.AreEqual(sent.ResourceSequence, read.ResourceSequence, "the push stamp survives the wire, high values included");
 
 			Assert.AreEqual(sent.TargetObjectID, read.TargetObjectID);
 			Assert.AreEqual(sent.SourceObjectID, read.SourceObjectID);

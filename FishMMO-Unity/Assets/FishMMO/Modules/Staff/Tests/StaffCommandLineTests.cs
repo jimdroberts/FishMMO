@@ -167,9 +167,18 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void SingleWordKinds_RefuseSpaces()
 		{
-			Refusal("character:Character", "Bo b");
 			Refusal("word:Word", "a b");
 			Refusal("account:Account", "some account");
+		}
+
+		[Test]
+		public void ACharacterNameWithSpaces_IsSentInQuotes()
+		{
+			LogAssert.AreEqual("/cmd sub \"Bo Bert\" 12",
+				Compose("character:Character;amount:Integer", "  Bo   Bert ", "12"), "spaced name quoted, spaces collapsed");
+			LogAssert.AreEqual("/cmd sub Bob 12",
+				Compose("character:Character;amount:Integer", "Bob", "12"), "one-word name unquoted");
+			Refusal("character:Character", "Bo\"b");
 		}
 
 		[Test]

@@ -10,6 +10,9 @@ namespace FishMMO.Shared
 	[Serializable]
 	public class InterruptAction : BaseAction
 	{
+		/// <summary>Refused on a target the harm rule protects from the initiator, so it does nothing to a friend (see BaseAction.HarmsOnly).</summary>
+		public override bool HarmsOnly => true;
+
 		/// <summary>
 		/// Interrupts the target character's current ability or action.
 		/// </summary>

@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
+  m_Name: Elemental Planes
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionTemplate
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Alignment: 1
+  Description: Living fire, stone, water and storm that answer to no mortal power.
+  DefaultAllied:
+    m_keys:
+    - {fileID: 11400000}
+  DefaultNeutral:
+    m_keys:
+    - {fileID: 11400000, guid: 77a3fb139fbe85a43a013e72d3b303a3, type: 2}
+    - {fileID: 11400000, guid: 1ab8069820abc0b45ad5dd91bc796d4c, type: 2}
+    - {fileID: 11400000, guid: ba6fc6ea5873d2f4dbf7c973fdafb667, type: 2}
+    - {fileID: 11400000, guid: f390daa9ad2af195ab17a50da007ca49, type: 2}
+    - {fileID: 11400000, guid: 531ed21f335ef6e4cab9440971452675, type: 2}
+    - {fileID: 11400000, guid: fe72be4ae8ae6878e9331dd9469c7550, type: 2}
+    - {fileID: 11400000, guid: 8c96eb9397dbd2b88b41651982df568e, type: 2}
+    - {fileID: 11400000, guid: 28f195bb8311ed49c806914dad3f300c, type: 2}
+    - {fileID: 11400000, guid: 4445332492ed9ce58a2e8093b5ec8299, type: 2}
+    - {fileID: 11400000, guid: 984746e8ad15319ee82dbfeac790e580, type: 2}
+    - {fileID: 11400000, guid: 495f1fec6800df55b911b77b0c31bd28, type: 2}
+    - {fileID: 11400000, guid: e5859044195c03e44adebc73805dd570, type: 2}
+    - {fileID: 11400000, guid: f48d7eb5d15b5104e943de8a94d65cc1, type: 2}
+    - {fileID: 11400000, guid: 6d81dcc0c85cb2512916f5a92dc13860, type: 2}
+    - {fileID: 11400000, guid: bf1ad9a62aae1de4c9bd215a5e5845a3, type: 2}
+    - {fileID: 11400000, guid: f03172aeee12cef07895c9e8a67be8bd, type: 2}
+    - {fileID: 11400000, guid: 2d8d6089d70cb93989b5d5b33c1920c2, type: 2}
+    - {fileID: 11400000, guid: f087d304a681ff53fbe5d9b720757d71, type: 2}
+  DefaultHostile:
+    m_keys: []
+  StartingRaces:
+  - {fileID: 11400000, guid: 267d428b75904fbc84de94a154adfbf6, type: 2}
+  - {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+  - {fileID: 11400000, guid: cf6695c0536344e083dd0a871b0c7304, type: 2}
+  - {fileID: 11400000, guid: 7ef59a0e3f91457297207f462bb9fb5b, type: 2}
+  - {fileID: 11400000, guid: d1ef20b654744557bcbd9aea2ea8e7ea, type: 2}
+  - {fileID: 11400000, guid: e276f2a71f524c07a4ed8faf7c9b7296, type: 2}
+  - {fileID: 11400000, guid: 53179656825a40d983673a7d8afa7dee, type: 2}
+  - {fileID: 11400000, guid: 256ee06f36b447888f9679368eb4e358, type: 2}
+  - {fileID: 11400000, guid: a639fba786bc454c85b9c00dbe08c80f, type: 2}
+  - {fileID: 11400000, guid: b10a8ce705734ffdbebd7716d6266e93, type: 2}
+  - {fileID: 11400000, guid: 2098a7e8bdf54a13a3e5ab453d3bf8c6, type: 2}
+  - {fileID: 11400000, guid: 15070dac08794efe8c260b3e86758390, type: 2}
+  - {fileID: 11400000, guid: 47a314e5ec0d4d37955c95120444a08a, type: 2}
+  - {fileID: 11400000, guid: fa283aead43a403eb215fd749122e7d4, type: 2}
+  - {fileID: 11400000, guid: 192e9e0f08f04700a5596db38e91c7c9, type: 2}

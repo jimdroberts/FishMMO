@@ -306,7 +306,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Looks a character up in the database, online or not.</summary>
 		private void ReportSeen(IPlayerCharacter character, string arguments)
 		{
-			string name = OperatorCommandParsing.SplitFirstWord(arguments, out _);
+			string name = SplitCharacterName(arguments, out _);
 			if (name.Length == 0)
 			{
 				ReplyUsage(character, gameMasterCommands, "seen");
@@ -618,7 +618,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private void RescueCharacter(IPlayerCharacter character, string arguments)
 		{
-			string name = OperatorCommandParsing.SplitFirstWord(arguments, out string afterName);
+			string name = SplitCharacterName(arguments, out string afterName);
 			string kindWord = OperatorCommandParsing.SplitFirstWord(afterName, out string pointName);
 
 			if (name.Length == 0 || !RescuePoints.TryParseKind(kindWord, out RescuePointKind kind))
@@ -626,7 +626,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				ReplyUsage(character, gameMasterCommands, "rescue");
 				return;
 			}
-			if (!TryResolveTarget(character, name, out IPlayerCharacter target))
+			if (!TryResolveTarget(character, QuoteName(name), out IPlayerCharacter target))
 			{
 				return;
 			}

@@ -85,6 +85,18 @@ namespace FishMMO.Shared.Core
 		public virtual bool IsPresentation => false;
 
 		/// <summary>
+		/// True when this action leaves its target exactly as it was unless the initiator may harm that target: its whole
+		/// effect on the target goes through a call that asks <c>HarmRule</c> first (<c>CharacterDamageController.Damage</c>).
+		/// </summary>
+		/// <remarks>
+		/// Read by <c>AbilityObject</c>. A hit whose every OnHit action is this or <see cref="IsPresentation"/>, on a character
+		/// the caster may not harm, does nothing to that character, so it spends none of the object's hit count: a punch
+		/// that overlaps a fellow guard and the player it was aimed at still reaches the player. False by default, which is
+		/// the safe answer: a heal, a buff, a knockback or anything aimed elsewhere by a selector does something to a friend.
+		/// </remarks>
+		public virtual bool HarmsOnly => false;
+
+		/// <summary>
 		/// True when this action must run again on a REPLAYED tick for an effect on the caster itself to survive a
 		/// correction: what it changes is state the correction has just set back (a resource, a buff), and running it
 		/// again from that state gives what the prediction had.

@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
+  m_Name: Giant Kin
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionTemplate
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Alignment: 1
+  Description: The old giant clans of mountain, sea and storm, who remember the world before kingdoms.
+  DefaultAllied:
+    m_keys:
+    - {fileID: 11400000}
+  DefaultNeutral:
+    m_keys:
+    - {fileID: 11400000, guid: 77a3fb139fbe85a43a013e72d3b303a3, type: 2}
+    - {fileID: 11400000, guid: 1ab8069820abc0b45ad5dd91bc796d4c, type: 2}
+    - {fileID: 11400000, guid: ba6fc6ea5873d2f4dbf7c973fdafb667, type: 2}
+    - {fileID: 11400000, guid: f390daa9ad2af195ab17a50da007ca49, type: 2}
+    - {fileID: 11400000, guid: 531ed21f335ef6e4cab9440971452675, type: 2}
+    - {fileID: 11400000, guid: fe72be4ae8ae6878e9331dd9469c7550, type: 2}
+    - {fileID: 11400000, guid: 8c96eb9397dbd2b88b41651982df568e, type: 2}
+    - {fileID: 11400000, guid: 28f195bb8311ed49c806914dad3f300c, type: 2}
+    - {fileID: 11400000, guid: be742192cb56c7793a7d8a4897f4a4d9, type: 2}
+    - {fileID: 11400000, guid: 495f1fec6800df55b911b77b0c31bd28, type: 2}
+    - {fileID: 11400000, guid: e5859044195c03e44adebc73805dd570, type: 2}
+    - {fileID: 11400000, guid: f48d7eb5d15b5104e943de8a94d65cc1, type: 2}
+    - {fileID: 11400000, guid: 6d81dcc0c85cb2512916f5a92dc13860, type: 2}
+    - {fileID: 11400000, guid: bf1ad9a62aae1de4c9bd215a5e5845a3, type: 2}
+    - {fileID: 11400000, guid: f03172aeee12cef07895c9e8a67be8bd, type: 2}
+    - {fileID: 11400000, guid: 2d8d6089d70cb93989b5d5b33c1920c2, type: 2}
+    - {fileID: 11400000, guid: f087d304a681ff53fbe5d9b720757d71, type: 2}
+  DefaultHostile:
+    m_keys:
+    - {fileID: 11400000, guid: 984746e8ad15319ee82dbfeac790e580, type: 2}
+  StartingRaces:
+  - {fileID: 11400000, guid: 1b6705215f2f41db96eafd71c88f5824, type: 2}
+  - {fileID: 11400000, guid: 93f5daffd06e4f2cb1898ae8bc2e21f3, type: 2}
+  - {fileID: 11400000, guid: 55eeb6eb7bb54562bd2d01720b05bd03, type: 2}
+  - {fileID: 11400000, guid: fbe64c2dbb1e424c976d3d63741b47d3, type: 2}
+  - {fileID: 11400000, guid: ed3535a2d19a47d08b620c664e4320ae, type: 2}
+  - {fileID: 11400000, guid: 9f7fb0f2b8be476eae9eee65030bb49d, type: 2}
+  - {fileID: 11400000, guid: 21bfeac9a0ac46bc9210e1d1556978a6, type: 2}
+  - {fileID: 11400000, guid: 5f87d00b3b784153bd3e7f11b538d739, type: 2}
+  - {fileID: 11400000, guid: 1d9f45249497410881f14b637d6804d6, type: 2}
+  - {fileID: 11400000, guid: bd14ed7cd1dd4858a026020f3ed8482f, type: 2}

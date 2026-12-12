@@ -19,7 +19,8 @@
         "FishMMO.Pets",
         "FishMMO.Wildlife",
         "FishMMO.NPCs",
-        "FishMMO.NPCs.Server"
+        "FishMMO.NPCs.Server",
+        "FishMMO.Shared.Faction.Editor"
     ],
     "includePlatforms": [
         "Editor"

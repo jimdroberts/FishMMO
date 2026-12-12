@@ -544,6 +544,56 @@ namespace FishMMO.UnitTests
 				"and never for the owner, whose own reconcile is authoritative every tick");
 		}
 
+		/// <summary>
+		/// A report that arrives after a push which already includes its hit moves nothing.
+		/// </summary>
+		/// <remarks>
+		/// The push overwrites deltas applied BEFORE it, but nothing overwrote a delta applied AFTER it: the report and
+		/// the push travel separately (different places in the server tick, and reliable to the caster against an
+		/// unreliable push), so the push could win. A 2-point damage-over-time tick then moved an enemy's bar by 4 and
+		/// the next push put 2 back. The report now carries the newest push sequence without its hits, and an observer
+		/// holding a later push skips the delta.
+		/// </remarks>
+		[Test]
+		public void AReportBehindAPushThatIncludesItIsNotTakenTwice()
+		{
+			// The observer holds push 5 (100 health). The server deals 2 (stamped 5), then pushes 6 (98).
+			const ushort before = 5;
+			const ushort after = 6;
+			const ushort stamp = before;
+
+			// Report first, then the push: the delta applies, the push agrees.
+			float observed = 100.0f;
+			if (!CharacterAttributeController.PushIncludesReport(true, before, stamp))
+			{
+				observed = CharacterAttributeController.ResolveObservedHealthAfterDelta(observed, 100, 2, false);
+			}
+			Assert.AreEqual(98.0f, observed, "a report ahead of the push moves the bar at once, to what the push will say");
+
+			// Push first, then the report: the push already shows the hit, so the report must not take it again.
+			observed = 98.0f;
+			if (!CharacterAttributeController.PushIncludesReport(true, after, stamp))
+			{
+				observed = CharacterAttributeController.ResolveObservedHealthAfterDelta(observed, 100, 2, false);
+			}
+			Assert.AreEqual(98.0f, observed, "a report behind a push that includes its hit is not applied (was 96)");
+
+			LogAssert.IsFalse(CharacterAttributeController.PushIncludesReport(false, 0, 0),
+				"before any push the health came from the spawn payload, and the report is all there is");
+			LogAssert.IsFalse(CharacterAttributeController.PushIncludesReport(true, 4, stamp),
+				"an observer still behind the stamp (a lost push) takes the delta: its bar does not have the hit");
+			LogAssert.IsTrue(CharacterAttributeController.PushIncludesReport(true, 0, ushort.MaxValue),
+				"and the comparison wraps with the counter");
+
+			string source = ReadSource(DamagePath);
+			LogAssert.IsTrue(source.Contains("!attributeController.ObservedPushIncludes(msg.ResourceSequence)"),
+				"the receive seam must check the stamp before moving the bar");
+			LogAssert.IsTrue(source.Contains("ResourceSequence = resourceSequence,"),
+				"and the server must stamp every report it sends");
+			LogAssert.IsTrue(source.Contains("combatEvents.Add(sourceObjectID, kind, damageTemplateID, amount, CurrentResourcePushSequence());"),
+				"with the push sequence as it stood when the hit landed");
+		}
+
 		// ── DEFECTS 6 and 7: pooling and per-observer serialisation ────────
 
 		/// <summary>

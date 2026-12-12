@@ -397,6 +397,56 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
+		/// Gives a player every standing its race's faction would give a new character (allied at maximum, neutral at zero,
+		/// hostile at minimum) that it does not hold yet. Standings it holds are never touched.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A character carries the standings it was created with. Factions added since (or a race that started in no
+		/// faction then) left it holding nothing for them, and nothing reads as neutral: an NPC of a new enemy faction saw
+		/// the player as its enemy (the NPC asks its own hostile table) while the player saw the NPC as neutral and could
+		/// not strike back.
+		/// </para>
+		/// <para>
+		/// Installed as restored, not changed: nothing is written to the database until the standing actually moves, so
+		/// an untouched default keeps following the faction data.
+		/// </para>
+		/// </remarks>
+		/// <returns>How many standings were added.</returns>
+		public int FillMissingStartingStandings()
+		{
+			if (FactionsAreTemplateDerived || Character is NPC)
+			{
+				return 0;
+			}
+			FactionTemplate initialFaction = FactionTemplate.InitialFor(RaceTemplate);
+			if (initialFaction == null)
+			{
+				return 0;
+			}
+			return FillMissing(initialFaction.DefaultAllied, FactionTemplate.Maximum) +
+				FillMissing(initialFaction.DefaultNeutral, 0) +
+				FillMissing(initialFaction.DefaultHostile, FactionTemplate.Minimum);
+		}
+
+		private int FillMissing(FactionTemplate.FactionHashSet set, int value)
+		{
+			if (set == null)
+			{
+				return 0;
+			}
+			int added = 0;
+			foreach (FactionTemplate faction in set)
+			{
+				if (faction != null && !factions.ContainsKey(faction.ID) && ApplyFactionValue(faction.ID, value) != null)
+				{
+					++added;
+				}
+			}
+			return added;
+		}
+
+		/// <summary>
 		/// Seeds an NPC's derived roster as soon as the character is assembled, before any network
 		/// activity, so the server holds the same table a client will build for itself.
 		/// </summary>
@@ -791,7 +841,7 @@ namespace FishMMO.Shared
 				 * SendObserverFactionUpdates. Passed through StandingSign rather than trusted: it is
 				 * idempotent on a well-formed message and normalises a malformed one, so this peer
 				 * can never end up holding a number that reads as somebody's real reputation. */
-				factionController.SetFaction(subMsg.TemplateID, StandingSign(subMsg.NewValue), true);
+				factionController.SetFaction(subMsg.TemplateID, ObserverStandIn(System.Math.Sign(subMsg.NewValue)), true);
 			}
 		}
 #endif
@@ -849,7 +899,8 @@ namespace FishMMO.Shared
 		private const byte FACTION_PAYLOAD_SHAPE_SIGNS = 1;
 
 		/// <summary>
-		/// The three-state standing an observer acts on: +1 allied, 0 neutral, -1 hostile.
+		/// The three-state standing an observer acts on: +1 allied, 0 neutral, -1 hostile. Neutral is the band
+		/// <see cref="FactionTemplate.NeutralBand"/> either side of zero, not zero alone.
 		/// </summary>
 		/// <remarks>
 		/// The whole of what a non-owner consumes. <see cref="GetAllianceLevel"/> asks only whether a
@@ -862,23 +913,21 @@ namespace FishMMO.Shared
 		/// <returns>-1, 0 or +1.</returns>
 		public static int StandingSign(int value)
 		{
-			return value > 0 ? 1 : (value < 0 ? -1 : 0);
+			return value > FactionTemplate.NeutralBand ? 1 : (value < -FactionTemplate.NeutralBand ? -1 : 0);
 		}
 
 		/// <summary>
-		/// The <see cref="FactionAllianceLevel"/> a standing expresses: positive is
-		/// <see cref="FactionAllianceLevel.Ally"/>, zero is <see cref="FactionAllianceLevel.Neutral"/>,
-		/// negative is <see cref="FactionAllianceLevel.Enemy"/>.
+		/// The <see cref="FactionAllianceLevel"/> a standing expresses: above <see cref="FactionTemplate.NeutralBand"/> is
+		/// <see cref="FactionAllianceLevel.Ally"/>, within the band either side of zero is <see cref="FactionAllianceLevel.Neutral"/>,
+		/// below it is <see cref="FactionAllianceLevel.Enemy"/>.
 		/// </summary>
 		/// <remarks>
 		/// <para>
 		/// The same three-way partition <see cref="InsertToAllianceGroup"/> and
 		/// <see cref="RemoveFromAllianceGroup"/> apply when filing a faction into
-		/// <see cref="Allied"/>, <see cref="Neutral"/> or <see cref="Hostile"/>. Those two are
-		/// inlined hot-path code read by <see cref="GetAllianceLevel"/> and keep their own
-		/// comparisons; this method is their named, testable statement of the same rule, and
-		/// <c>AllianceLevel_AgreesWithTheAllianceTablesItRepresents</c> pins the agreement rather
-		/// than leaving it to be re-derived.
+		/// <see cref="Allied"/>, <see cref="Neutral"/> or <see cref="Hostile"/>: both call this, so
+		/// the neutral band is stated once, and
+		/// <c>AllianceLevel_AgreesWithTheAllianceTablesItRepresents</c> pins the agreement.
 		/// </para>
 		/// <para>
 		/// Spelled out rather than folded through <see cref="StandingSign"/>: that returns
@@ -894,11 +943,11 @@ namespace FishMMO.Shared
 		/// <returns>The alliance level that standing expresses.</returns>
 		public static FactionAllianceLevel GetAllianceLevelForStanding(int standing)
 		{
-			if (standing > 0)
+			if (standing > FactionTemplate.NeutralBand)
 			{
 				return FactionAllianceLevel.Ally;
 			}
-			if (standing < 0)
+			if (standing < -FactionTemplate.NeutralBand)
 			{
 				return FactionAllianceLevel.Enemy;
 			}
@@ -944,6 +993,21 @@ namespace FishMMO.Shared
 				case 2: return 1;
 				default: return 0;
 			}
+		}
+
+		/// <summary>
+		/// The standing an observer installs for a sign: just past the neutral band on the sign's side, zero for neutral.
+		/// </summary>
+		/// <remarks>
+		/// An observer holds a sign, never the real number. It used to install the sign itself (±1), which read correctly
+		/// while neutral was exactly zero; with the neutral band (<see cref="FactionTemplate.NeutralBand"/>) ±1 is neutral,
+		/// so every observed ally and enemy would have read as neutral. The edge of the band is the smallest value that
+		/// still files into the right table, and is plainly not anyone's real reputation.
+		/// </remarks>
+		/// <param name="sign">-1, 0 or +1 (anything else is clamped to its sign).</param>
+		public static int ObserverStandIn(int sign)
+		{
+			return sign > 0 ? FactionTemplate.NeutralBand + 1 : (sign < 0 ? -(FactionTemplate.NeutralBand + 1) : 0);
 		}
 
 		/// <summary>
@@ -1080,10 +1144,11 @@ namespace FishMMO.Shared
 					int factionID = reader.ReadInt32Unpacked();
 
 					/* The owner is handed its own standings; everyone else is handed the sign and
-					 * installs ±1. See WritePayload and DecodeStandingSign. */
+					 * installs a stand-in just past the neutral band. See WritePayload, DecodeStandingSign and
+					 * ObserverStandIn. */
 					int value = exactValues
 						? reader.ReadInt32()
-						: DecodeStandingSign(reader.ReadUInt8Unpacked());
+						: ObserverStandIn(DecodeStandingSign(reader.ReadUInt8Unpacked()));
 
 					/* The restore path, not SetFaction.
 					 *
@@ -1459,11 +1524,12 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			if (faction.Value > 0)
+			FactionAllianceLevel level = GetAllianceLevelForStanding(faction.Value);
+			if (level == FactionAllianceLevel.Ally)
 			{
 				Allied.Remove(faction.Template.ID);
 			}
-			else if (faction.Value < 0)
+			else if (level == FactionAllianceLevel.Enemy)
 			{
 				Hostile.Remove(faction.Template.ID);
 			}
@@ -1486,11 +1552,12 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			if (faction.Value > 0)
+			FactionAllianceLevel level = GetAllianceLevelForStanding(faction.Value);
+			if (level == FactionAllianceLevel.Ally)
 			{
 				Allied[faction.Template.ID] = faction;
 			}
-			else if (faction.Value < 0)
+			else if (level == FactionAllianceLevel.Enemy)
 			{
 				Hostile[faction.Template.ID] = faction;
 			}
@@ -1574,31 +1641,37 @@ namespace FishMMO.Shared
 				return FactionAllianceLevel.Ally;
 			}
 
+			/* Two NPCs that answer to no player (a pet or a hireling answers as its owner, above). Between them the
+			 * aggressive flag means less than it does against a player: see AggressionMakesEnemies. */
+			bool npcPair = side is NPC && otherSide is NPC;
+
 			// Is aggression toggled on either?
 			/* Wildlife stands outside the factions (WildlifeRules decides who it may harm, and its nameplate its look). The
 			 * builder cloned the wildlife prefabs from "an orc", race included, so without this a deer took the Orc Horde's
 			 * standing: an Enemy to everyone hostile to orcs, out of reach of a cleanse (Dispel must free
-			 * wildlife) and a target for guards. Neutral, widened to Enemy only by the aggression toggle like anyone. */
+			 * wildlife) and a target for guards. Neutral, widened to Enemy only by aggression against a player's side: an
+			 * aggressive monster does not hunt deer (it fights back if one strikes it, through the threat path). */
 			if (WildlifeRules.RoleOf(Character) != WildlifeRole.None || WildlifeRules.RoleOf(otherFactionController.Character) != WildlifeRole.None)
 			{
-				return includeAggression && (IsAggressive || otherFactionController.IsAggressive)
+				return includeAggression && !npcPair && (IsAggressive || otherFactionController.IsAggressive)
 					? FactionAllianceLevel.Enemy
 					: FactionAllianceLevel.Neutral;
 			}
 
-			/* Two NPCs of one faction are one side, aggressive or not (a camp's raiders are aggressive so they
-			 * attack every player, and "aggressive" made every one of them an enemy of the others too: elf raiders fought
-			 * elf raiders). Aggression widens an NPC's enemies to everyone OUTSIDE its faction. */
-			if (Character is NPC && otherFactionController.Character is NPC)
+			/* Two NPCs of one side are allies, aggressive or not (a camp's raiders are aggressive so they attack every
+			 * player, and "aggressive" made every one of them an enemy of the others too: elf raiders fought elf raiders).
+			 * One side is one faction, or, for the many races no faction lists as a starting race (goblins, ravenfolk,
+			 * skeletons...), one race: without that a goblin camp's pack fought itself. */
+			if (npcPair)
 			{
-				FactionTemplate own = FactionTemplate.InitialFor(RaceTemplate);
-				if (own != null && own == FactionTemplate.InitialFor(otherFactionController.RaceTemplate))
+				RaceTemplate otherRace = otherFactionController.RaceTemplate;
+				if (AreOneNpcSide(FactionTemplate.InitialFor(RaceTemplate), FactionTemplate.InitialFor(otherRace), RaceTemplate, otherRace))
 				{
 					return FactionAllianceLevel.Ally;
 				}
 			}
 
-			if (includeAggression && (IsAggressive || otherFactionController.IsAggressive))
+			if (includeAggression && AggressionMakesEnemies(npcPair, IsAggressive, otherFactionController.IsAggressive))
 			{
 				return FactionAllianceLevel.Enemy;
 			}
@@ -1626,7 +1699,7 @@ namespace FishMMO.Shared
 						//UnityEngine.Log.Debug($"{faction.Template.Name}: The target is an {(enemyFaction.Value > 0 ? "Ally" : "Enemy")} of this faction.");
 
 						// Is the enemy allied with our enemy?
-						if (enemyFaction.Value > 0)
+						if (enemyFaction.Value > FactionTemplate.NeutralBand)
 						{
 							return FactionAllianceLevel.Enemy;
 						}
@@ -1634,6 +1707,40 @@ namespace FishMMO.Shared
 				}
 			}
 			return FactionAllianceLevel.Neutral;
+		}
+
+		/// <summary>
+		/// Whether two NPCs (neither answering to a player) are one side: of one starting faction, or, when neither race
+		/// starts in any faction, of one race.
+		/// </summary>
+		/// <remarks>
+		/// Only three races start in a faction; every other race (most monsters, most site and town folk) has none. Those
+		/// used to be one side with nobody, not even their own pack, so an aggressive pack of them was an enemy of itself.
+		/// One NPC with a faction and one without are not one side.
+		/// </remarks>
+		public static bool AreOneNpcSide(FactionTemplate faction, FactionTemplate otherFaction, RaceTemplate race, RaceTemplate otherRace)
+		{
+			if (faction != null || otherFaction != null)
+			{
+				return faction == otherFaction;
+			}
+			return race != null && race == otherRace;
+		}
+
+		/// <summary>
+		/// Whether the aggressive flag alone makes two characters enemies (the faction tables are asked after it).
+		/// </summary>
+		/// <remarks>
+		/// Against a player's side (a player, or their pet or hireling), either side's aggression does: an aggressive monster
+		/// attacks every player on sight. Between two NPCs it does only when exactly one is aggressive: a monster still
+		/// goes for townsfolk and guards (the town watch's rescue and invader rules rely on that, and so do guards' blows
+		/// landing on it), but two aggressive NPCs of different sides (two camps, a camp and a lair) leave each other alone
+		/// unless their factions are hostile.
+		/// </remarks>
+		/// <param name="npcPair">Both characters are NPCs that answer to no player.</param>
+		public static bool AggressionMakesEnemies(bool npcPair, bool aggressive, bool otherAggressive)
+		{
+			return npcPair ? aggressive != otherAggressive : aggressive || otherAggressive;
 		}
 
 		/// <inheritdoc />

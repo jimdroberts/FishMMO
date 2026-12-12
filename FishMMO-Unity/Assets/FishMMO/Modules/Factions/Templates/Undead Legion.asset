@@ -12,7 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
   m_Name: Undead Legion
   m_EditorClassIdentifier: 
-  Icon: {fileID: 0}
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Alignment: 2
   Description: The endless legion of undead that rule the underworld.
   DefaultAllied:
     m_keys:
@@ -20,10 +26,59 @@ MonoBehaviour:
   DefaultNeutral:
     m_keys:
     - {fileID: 11400000, guid: 531ed21f335ef6e4cab9440971452675, type: 2}
+    - {fileID: 11400000, guid: fe72be4ae8ae6878e9331dd9469c7550, type: 2}
+    - {fileID: 11400000, guid: 8c96eb9397dbd2b88b41651982df568e, type: 2}
+    - {fileID: 11400000, guid: 4445332492ed9ce58a2e8093b5ec8299, type: 2}
+    - {fileID: 11400000, guid: 984746e8ad15319ee82dbfeac790e580, type: 2}
+    - {fileID: 11400000, guid: be742192cb56c7793a7d8a4897f4a4d9, type: 2}
+    - {fileID: 11400000, guid: 495f1fec6800df55b911b77b0c31bd28, type: 2}
     - {fileID: 11400000, guid: e5859044195c03e44adebc73805dd570, type: 2}
+    - {fileID: 11400000, guid: 6d81dcc0c85cb2512916f5a92dc13860, type: 2}
+    - {fileID: 11400000, guid: bf1ad9a62aae1de4c9bd215a5e5845a3, type: 2}
+    - {fileID: 11400000, guid: f03172aeee12cef07895c9e8a67be8bd, type: 2}
+    - {fileID: 11400000, guid: 2d8d6089d70cb93989b5d5b33c1920c2, type: 2}
+    - {fileID: 11400000, guid: f087d304a681ff53fbe5d9b720757d71, type: 2}
   DefaultHostile:
     m_keys:
-    - {fileID: 11400000, guid: 1ab8069820abc0b45ad5dd91bc796d4c, type: 2}
     - {fileID: 11400000, guid: 77a3fb139fbe85a43a013e72d3b303a3, type: 2}
+    - {fileID: 11400000, guid: 1ab8069820abc0b45ad5dd91bc796d4c, type: 2}
     - {fileID: 11400000, guid: ba6fc6ea5873d2f4dbf7c973fdafb667, type: 2}
-  StartingRaces: []
+    - {fileID: 11400000, guid: f390daa9ad2af195ab17a50da007ca49, type: 2}
+    - {fileID: 11400000, guid: 28f195bb8311ed49c806914dad3f300c, type: 2}
+  StartingRaces:
+  - {fileID: 11400000, guid: 34c406c0db334cf2915acea7df6aa769, type: 2}
+  - {fileID: 11400000, guid: 94be281d9fb0474e9ab29bfa7627144c, type: 2}
+  - {fileID: 11400000, guid: 58182b0d5fc345a495f9af4b8da6abcc, type: 2}
+  - {fileID: 11400000, guid: fb88dc4f2b5041708e626805068a70a3, type: 2}
+  - {fileID: 11400000, guid: b87875a136904711b8349ab3e07dc843, type: 2}
+  - {fileID: 11400000, guid: 9f52cb3797714d3ab2de43f5f4afb9b7, type: 2}
+  - {fileID: 11400000, guid: db8c5433030f42e8b0fcd04c072379ff, type: 2}
+  - {fileID: 11400000, guid: 7a95d76fb5a74d4a9b7821ff7cb0ee87, type: 2}
+  - {fileID: 11400000, guid: aacb655df54e41b88ec41c8c762abae4, type: 2}
+  - {fileID: 11400000, guid: d93eed1e289b4fdcab7d5f6d4254a09a, type: 2}
+  - {fileID: 11400000, guid: e8b43f7fbfba4b5c886a4b6e0f56883c, type: 2}
+  - {fileID: 11400000, guid: f49f048dccb54b51bf506ba55f79dd75, type: 2}
+  - {fileID: 11400000, guid: 3c42f120216f44b28833de1504676c31, type: 2}
+  - {fileID: 11400000, guid: f928c0be579247458d51bdba6c35a672, type: 2}
+  - {fileID: 11400000, guid: f795a206c140498b849eb633836ec427, type: 2}
+  - {fileID: 11400000, guid: ef5ff6ac6ea34bfc937fb4a042e258c5, type: 2}
+  - {fileID: 11400000, guid: c130ce8bfcff4be3b795de3f452772f2, type: 2}
+  - {fileID: 11400000, guid: a815d7235f674047b18ccfa8d3d0981e, type: 2}
+  - {fileID: 11400000, guid: d3eb579fb62b400fafadde0d462104e7, type: 2}
+  - {fileID: 11400000, guid: 1472ab0d3cf348b592f3b8c09f7f38c2, type: 2}
+  - {fileID: 11400000, guid: bce914d056324a46a744170d00e7a478, type: 2}
+  - {fileID: 11400000, guid: bf885e1abe304d3ba5a841222f4f93a9, type: 2}
+  - {fileID: 11400000, guid: b49b15e64d664505b90412570309e091, type: 2}
+  - {fileID: 11400000, guid: 2fa87adc114046b2a2fd8fd41b30dc69, type: 2}
+  - {fileID: 11400000, guid: a533dfe86eec45baa4918cfb0af158ca, type: 2}
+  - {fileID: 11400000, guid: c7e80a600ccc4b0f8390d4361ea2980a, type: 2}
+  - {fileID: 11400000, guid: ed8cbeaf068f477ba9e61e1497b66db3, type: 2}
+  - {fileID: 11400000, guid: 1317bb0d1b4d4b6cb5d75c6bcaa082c8, type: 2}
+  - {fileID: 11400000, guid: 33b1817b43614516815e08d7cc6d7536, type: 2}
+  - {fileID: 11400000, guid: 918465a8c94e4c6f9efd59093029d945, type: 2}
+  - {fileID: 11400000, guid: da0784a63e774c6583670b281a304ae3, type: 2}
+  - {fileID: 11400000, guid: 493874d96d704e57b2f42115bb966dc3, type: 2}
+  - {fileID: 11400000, guid: c17e37a8ae624b9392f7cb6c0384aad7, type: 2}
+  - {fileID: 11400000, guid: 7ee47139eda9432eba4e4a2f4dd83f51, type: 2}
+  - {fileID: 11400000, guid: 09a6645a63f54ed686c759be1df75d56, type: 2}
+  - {fileID: 11400000, guid: 6e4ddab2b96c463e891b184694872b96, type: 2}

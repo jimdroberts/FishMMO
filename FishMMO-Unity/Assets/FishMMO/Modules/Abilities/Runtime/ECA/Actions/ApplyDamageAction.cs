@@ -74,6 +74,9 @@ namespace FishMMO.Shared
 		/// <summary>What this changes is corrected state, so a replayed self-cast applies it again (see BaseAction.ReappliesOnReplay).</summary>
 		public override bool ReappliesOnReplay => true;
 
+		/// <summary>All it does to the target is <c>Damage</c>, which refuses a target the harm rule spares (see BaseAction.HarmsOnly).</summary>
+		public override bool HarmsOnly => true;
+
 		/// <summary>
 		/// Applies damage to the target character using the computed value and attribute template.
 		/// Runs on the server and on the client that owns the initiator — see the note on the class.

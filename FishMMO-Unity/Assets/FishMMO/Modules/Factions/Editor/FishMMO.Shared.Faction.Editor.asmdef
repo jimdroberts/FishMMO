@@ -4,7 +4,9 @@
     "references": [
         "FishMMO.Shared",
         "FishMMO.Factions",
-        "FishMMO.Shared.Tools.Editor"
+        "FishMMO.Shared.Tools.Editor",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor"
     ],
     "includePlatforms": [
         "Editor"

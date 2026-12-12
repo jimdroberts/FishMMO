@@ -247,6 +247,19 @@ namespace FishMMO.Client
 				return true;
 			}
 
+			if (argument.Kind == StaffArgumentKind.Character)
+			{
+				/* A character name is words of letters with single spaces between them. It is sent
+				 * in quotes when it has a space, so the server takes the whole name. */
+				value = CollapseSpaces(value);
+				if (value.IndexOf('"') >= 0 || value.IndexOf('\n') >= 0 || value.IndexOf('\r') >= 0)
+				{
+					error = $"{argument.Label} must be a character name.";
+					return false;
+				}
+				return true;
+			}
+
 			if (ContainsWhitespace(value))
 			{
 				error = $"{argument.Label} must be a single word.";
@@ -356,7 +369,15 @@ namespace FishMMO.Client
 					continue;
 				}
 
-				builder.Append(' ').Append(value);
+				builder.Append(' ');
+				if (argument.Kind == StaffArgumentKind.Character && value.IndexOf(' ') >= 0)
+				{
+					builder.Append('"').Append(value).Append('"');
+				}
+				else
+				{
+					builder.Append(value);
+				}
 			}
 
 			line = builder.ToString();
@@ -368,6 +389,29 @@ namespace FishMMO.Client
 			}
 
 			return true;
+		}
+
+		/// <summary>Joins the words of <paramref name="text"/> with single spaces.</summary>
+		private static string CollapseSpaces(string text)
+		{
+			StringBuilder builder = new StringBuilder(text.Length);
+			bool space = false;
+			for (int i = 0; i < text.Length; ++i)
+			{
+				char c = text[i];
+				if (c == ' ' || c == '\t')
+				{
+					space = builder.Length > 0;
+					continue;
+				}
+				if (space)
+				{
+					builder.Append(' ');
+					space = false;
+				}
+				builder.Append(c);
+			}
+			return builder.ToString();
 		}
 
 		/// <summary>True when <paramref name="text"/> contains any whitespace character.</summary>

@@ -44,6 +44,13 @@ namespace FishMMO.Water
 		[Tooltip("The shore material. Must use FishMMO/Water/Shore.")]
 		public Material Material;
 
+		[Tooltip("FishMMO/Water/Shore, which the material is made from when none is set. Referenced so a build includes it; " +
+			"found by name otherwise, which only works in the editor.")]
+		public Shader ShoreShader;
+
+		/// <summary>The shore's own shader, for finding it when the reference was never set.</summary>
+		public const string ShoreShaderName = "FishMMO/Water/Shore";
+
 		[Header("Swash")]
 		[Tooltip("Seconds between arriving waves. Real surf runs 6 to 14 depending on the swell.")]
 		[Range(2f, 30f)] public float Period = 9f;
@@ -261,12 +268,19 @@ namespace FishMMO.Water
 			}
 
 			meshFilter.sharedMesh = mesh;
+			/* Filled in the editor, so a scene saved with a shore carries the reference and a build includes the shader. Found
+			 * only by name, a player never had it: nothing else references it, the material stayed null, and the shore's
+			 * renderer drew Unity's error shader (a lone triangle each pass) instead of the swash. */
+			if (ShoreShader == null)
+			{
+				ShoreShader = ShaderLookup.Find(ShoreShaderName);
+			}
 			if (Material == null)
 			{
-				/* Found rather than referenced, so the component works the moment it is added and
+				/* Made here rather than referenced, so the component works the moment it is added and
 				 * no material asset has to be wired up by hand for a scene to have a shoreline. */
-				Shader shader = ShaderLookup.Find("FishMMO/Water/Shore");
-				if (shader != null)
+				Shader shader = ShoreShader;
+				if (shader != null && shader.isSupported)
 				{
 					Material = new Material(shader) { name = "Shore", hideFlags = HideFlags.HideAndDontSave };
 					Texture foam = Shader.GetGlobalTexture("_FishWaterFoamTexture");
@@ -280,6 +294,8 @@ namespace FishMMO.Water
 			{
 				meshRenderer.sharedMaterial = Material;
 			}
+			// No material, no draw: a renderer without one is drawn with the error shader.
+			meshRenderer.enabled = Material != null;
 			/* Filled in the editor, so a scene saved with a shore carries the reference and a build includes the shader;
 			 * nothing here draws with it (the boats do). */
 			if (HullMarkShader == null)

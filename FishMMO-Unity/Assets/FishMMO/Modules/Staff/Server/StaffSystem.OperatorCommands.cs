@@ -355,9 +355,41 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private bool TryResolveTarget(IPlayerCharacter character, string arguments, out IPlayerCharacter target,
 			StaffTargetRank rank = StaffTargetRank.RequireOutranks)
 		{
+			return TryResolveTarget(character, arguments, out target, out _, rank);
+		}
+
+		/// <summary>Whether a run of words is the name of a character this scene server holds (any case).</summary>
+		private bool IsOnlineCharacterName(string name)
+		{
+			return TryGetOnlineCharacters(out var mapping) &&
+				mapping.CharactersByLowerCaseName.TryGetValue(name.ToLowerInvariant(), out IPlayerCharacter found) && found != null;
+		}
+
+		/// <summary>
+		/// Splits a character's name off the front of a command's arguments: quoted, the longest run of words naming a
+		/// character this scene server holds, or the first word (<see cref="OperatorCommandParsing.SplitCharacterName"/>).
+		/// </summary>
+		private string SplitCharacterName(string arguments, out string rest)
+		{
+			return OperatorCommandParsing.SplitCharacterName(arguments, IsOnlineCharacterName, out rest);
+		}
+
+		/// <summary>A name already split off, quoted so the lookup takes all of its words.</summary>
+		private static string QuoteName(string name)
+		{
+			return "\"" + name + "\"";
+		}
+
+		/// <summary>
+		/// <see cref="TryResolveTarget(IPlayerCharacter, string, out IPlayerCharacter, StaffTargetRank)"/>, handing back
+		/// the arguments after the name. A name may be several words (<see cref="SplitCharacterName"/>).
+		/// </summary>
+		private bool TryResolveTarget(IPlayerCharacter character, string arguments, out IPlayerCharacter target, out string rest,
+			StaffTargetRank rank = StaffTargetRank.RequireOutranks)
+		{
 			target = null;
 
-			string name = OperatorCommandParsing.SplitFirstWord(arguments, out _);
+			string name = SplitCharacterName(arguments, out rest);
 			if (name.Length == 0)
 			{
 				Reply(character, "Name a character.");
@@ -371,7 +403,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			if (!mapping.CharactersByLowerCaseName.TryGetValue(name.ToLowerInvariant(), out target) || target == null)
 			{
-				Reply(character, $"'{OperatorCommandParsing.Truncate(name, 32)}' is not on this scene server.");
+				string typed = (arguments ?? string.Empty).Trim();
+				Reply(character, typed.Length > name.Length && !typed.StartsWith("\"", StringComparison.Ordinal)
+					? $"No character named '{OperatorCommandParsing.Truncate(typed, 32)}' or any part of it is on this scene server. Put a name with spaces in quotes."
+					: $"'{OperatorCommandParsing.Truncate(name, 32)}' is not on this scene server.");
 				return false;
 			}
 
@@ -417,12 +452,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private bool TryResolveOptionalTarget(IPlayerCharacter character, string arguments, out IPlayerCharacter target, out string rest,
 			StaffTargetRank rank = StaffTargetRank.RequireOutranks)
 		{
-			if (!OperatorCommandParsing.TrySplitLeadingCharacter(arguments, out string name, out rest))
+			if (!OperatorCommandParsing.TrySplitLeadingCharacter(arguments, out string name, out rest, IsOnlineCharacterName))
 			{
 				target = character;
 				return true;
 			}
-			return TryResolveTarget(character, name, out target, rank);
+			// Quoted, so a name of several words reaches the lookup whole.
+			return TryResolveTarget(character, QuoteName(name), out target, rank);
 		}
 
 		/// <summary>Whether a resolved staff target must be outranked by the operator.</summary>

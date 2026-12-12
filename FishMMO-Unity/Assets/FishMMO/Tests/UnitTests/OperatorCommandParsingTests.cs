@@ -126,6 +126,34 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void ANameWithSpacesIsTakenWhole()
+		{
+			System.Func<string, bool> online = n => n == "Bob Smith" || n == "Bob" || n == "Ann Lee Ray";
+
+			// Quoted: the whole name, spaces collapsed, whatever follows.
+			LogAssert.AreEqual("Ann Lee", OperatorCommandParsing.SplitCharacterName("\"Ann  Lee\" 30m  spam here", null, out string rest));
+			LogAssert.AreEqual("30m  spam here", rest, "the rest keeps its own spacing");
+
+			// Unquoted: the longest run of leading words that is a name.
+			LogAssert.AreEqual("Bob Smith", OperatorCommandParsing.SplitCharacterName("Bob Smith 500", online, out rest));
+			LogAssert.AreEqual("500", rest);
+			LogAssert.AreEqual("Ann Lee Ray", OperatorCommandParsing.SplitCharacterName("Ann Lee Ray", online, out rest));
+			LogAssert.AreEqual("", rest);
+			LogAssert.AreEqual("Bob", OperatorCommandParsing.SplitCharacterName("Bob Jones 5", online, out rest), "one word when only it is a name");
+			LogAssert.AreEqual("Jones 5", rest);
+
+			// Nobody known: the first word, as before, so the reply names what was looked for.
+			LogAssert.AreEqual("Zed", OperatorCommandParsing.SplitCharacterName("Zed Who 5", online, out rest));
+			LogAssert.AreEqual("Who 5", rest);
+
+			// The leading-character split uses the same rules and still treats a number first as the caller.
+			LogAssert.IsTrue(OperatorCommandParsing.TrySplitLeadingCharacter("Bob Smith 500", out string name, out rest, online));
+			LogAssert.AreEqual("Bob Smith", name);
+			LogAssert.AreEqual("500", rest);
+			LogAssert.IsFalse(OperatorCommandParsing.TrySplitLeadingCharacter("500 Bob Smith", out name, out rest, online));
+		}
+
+		[Test]
 		public void TicketNumbersAcceptAHash()
 		{
 			LogAssert.IsTrue(OperatorCommandParsing.TryParseTicketID("#42", out long id));

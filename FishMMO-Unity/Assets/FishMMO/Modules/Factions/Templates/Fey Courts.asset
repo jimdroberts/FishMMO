@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
+  m_Name: Fey Courts
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionTemplate
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Alignment: 1
+  Description: 'The Seelie courts of the fey: tricksters and keepers of glade, dew and dusk, sworn foes of the Unseelie.'
+  DefaultAllied:
+    m_keys:
+    - {fileID: 11400000, guid: 1ab8069820abc0b45ad5dd91bc796d4c, type: 2}
+    - {fileID: 11400000}
+  DefaultNeutral:
+    m_keys:
+    - {fileID: 11400000, guid: 77a3fb139fbe85a43a013e72d3b303a3, type: 2}
+    - {fileID: 11400000, guid: ba6fc6ea5873d2f4dbf7c973fdafb667, type: 2}
+    - {fileID: 11400000, guid: f390daa9ad2af195ab17a50da007ca49, type: 2}
+    - {fileID: 11400000, guid: 531ed21f335ef6e4cab9440971452675, type: 2}
+    - {fileID: 11400000, guid: fe72be4ae8ae6878e9331dd9469c7550, type: 2}
+    - {fileID: 11400000, guid: 8c96eb9397dbd2b88b41651982df568e, type: 2}
+    - {fileID: 11400000, guid: 4445332492ed9ce58a2e8093b5ec8299, type: 2}
+    - {fileID: 11400000, guid: 984746e8ad15319ee82dbfeac790e580, type: 2}
+    - {fileID: 11400000, guid: be742192cb56c7793a7d8a4897f4a4d9, type: 2}
+    - {fileID: 11400000, guid: 495f1fec6800df55b911b77b0c31bd28, type: 2}
+    - {fileID: 11400000, guid: e5859044195c03e44adebc73805dd570, type: 2}
+    - {fileID: 11400000, guid: 6d81dcc0c85cb2512916f5a92dc13860, type: 2}
+    - {fileID: 11400000, guid: bf1ad9a62aae1de4c9bd215a5e5845a3, type: 2}
+    - {fileID: 11400000, guid: f03172aeee12cef07895c9e8a67be8bd, type: 2}
+    - {fileID: 11400000, guid: f087d304a681ff53fbe5d9b720757d71, type: 2}
+  DefaultHostile:
+    m_keys:
+    - {fileID: 11400000, guid: f48d7eb5d15b5104e943de8a94d65cc1, type: 2}
+    - {fileID: 11400000, guid: 2d8d6089d70cb93989b5d5b33c1920c2, type: 2}
+  StartingRaces:
+  - {fileID: 11400000, guid: 9354e48bab1a44eaa17d4cd5e74365d5, type: 2}
+  - {fileID: 11400000, guid: 95ee9f2304924bd4a958d05f4298b06a, type: 2}
+  - {fileID: 11400000, guid: 2fe739a3f4db463fbf30d79f492c5142, type: 2}
+  - {fileID: 11400000, guid: 63a449f014c04b7bb951c1ffed165a29, type: 2}
+  - {fileID: 11400000, guid: 5462b48e198243509c9c32824f60d1c6, type: 2}
+  - {fileID: 11400000, guid: c181d1a575cc4e92ad4531b900709795, type: 2}
+  - {fileID: 11400000, guid: def2a16b772d487db05ef395d2ca8134, type: 2}
+  - {fileID: 11400000, guid: 28c9d79440674290859af7069888768d, type: 2}
+  - {fileID: 11400000, guid: e0d83ae8a0b7461c95eb91380462e730, type: 2}
+  - {fileID: 11400000, guid: 2d205104c9fc42f9a9653d3525624666, type: 2}
+  - {fileID: 11400000, guid: dd7387a2a9a94ae1babebb4559702176, type: 2}
+  - {fileID: 11400000, guid: 503fae51595e4b47ae446fd21af4d1a7, type: 2}
+  - {fileID: 11400000, guid: 9018bf3f57b34f6cab56c1bb65fce964, type: 2}
+  - {fileID: 11400000, guid: 6f5b01e760d14a829d00f114dce05afc, type: 2}
+  - {fileID: 11400000, guid: dfa891b8f1d2418ebacb5565dd881fe2, type: 2}
+  - {fileID: 11400000, guid: 6d4e3a268d204f568650de84362ba314, type: 2}

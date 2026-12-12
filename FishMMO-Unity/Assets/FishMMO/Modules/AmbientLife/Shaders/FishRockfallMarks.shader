@@ -109,6 +109,51 @@ Shader "FishMMO/World/Rockfall Marks"
                 return covered ? g.x + _FishMistGroundBase : p.y;
             }
 
+            // How far above the ground a pixel lies: the copied terrain's own heights where there are any, else the coarse
+            // mist ground (5 m cells), which is only good enough to tell a dragon's back from the slope under it.
+            float MarkAboveGround(float3 p, out float tolerance)
+            {
+                float2 t;
+                int tile = FishGroundTileAt(p.xz, t);
+                if (tile >= 0)
+                {
+                    tolerance = 0.0;
+                    return p.y - FishGroundHeightAt(tile, t);
+                }
+                bool covered;
+                float4 g = FishMistGroundAt(p.xz, covered);
+                tolerance = 1.0;
+                return covered ? p.y - (g.x + _FishMistGroundBase) : 0.0;
+            }
+
+            // A scatter of loose stones, one at most to a cell: each at its own place in the cell, of its own size, turn and
+            // shape (round to angular), with edges a pixel soft. Where a pixel covers more than a stone, the stones give way
+            // to their mean cover, so a far slope takes an even tint and never a pattern of cells.
+            // cell (m), chance (0..1 a cell has a stone), footprint (m a pixel spans); tone: the stone's own shade (0..1).
+            float MarkStones(float2 xz, float cell, float seed, float chance, float footprint, out float tone)
+            {
+                float2 id = floor(xz / cell);
+                float2 f = xz / cell - id;
+                float present = MarkHash(id, seed);
+                float r = lerp(0.16, 0.34, MarkHash(id, seed + 11.0));
+                float2 centre = r + (1.0 - 2.0 * r) * float2(MarkHash(id, seed + 23.0), MarkHash(id, seed + 37.0));
+                float turn = MarkHash(id, seed + 41.0) * 6.2831853;
+                float aspect = lerp(0.5, 1.0, MarkHash(id, seed + 53.0));
+                float angular = MarkHash(id, seed + 67.0);
+                tone = MarkHash(id, seed + 79.0);
+                float sn, cs;
+                sincos(turn, sn, cs);
+                float2 q = f - centre;
+                q = float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y) / float2(r, r * aspect);
+                float roundness = length(q);
+                float d = lerp(roundness, max(roundness * 0.85, 0.72 * (abs(q.x) + abs(q.y))), angular);
+                // A pixel's width in the stone's own units, from the footprint: not fwidth(d), which jumps at every cell edge.
+                float aa = footprint / (cell * r * aspect) + 1e-3;
+                float cover = present < chance ? 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d) : 0.0;
+                float mean = chance * 0.17;
+                return lerp(cover, mean, smoothstep(0.25 * cell, cell, footprint));
+            }
+
             Varyings Collapse(Varyings o)
             {
                 o.positionCS = float4(0.0, 0.0, -2.0, 1.0);
@@ -322,28 +367,47 @@ Shader "FishMMO/World/Rockfall Marks"
                 {
                     discard;
                 }
+                // The ground only. The box reaches metres above and below its line to meet the slope, and everything
+                // in it that faces up took the mark too: a rider's back, a dragon's wings. A scar lies on the ground
+                // itself (a little over the heights, where snow lifts the drawn surface); rime on blocks up to a body's
+                // height, so a block's top keeps it and only what stands taller loses it.
+                float tolerance;
+                float above = MarkAboveGround(p, tolerance);
+                float reach = (rime ? 1.6 : 0.45) + tolerance;
+                float onGround = 1.0 - smoothstep(reach * 0.6, reach, above);
+                if (onGround <= 0.0)
+                {
+                    discard;
+                }
                 float3 n = normalize(cross(ddy(p), ddx(p)));
                 n = n.y < 0.0 ? -n : n;
+                float footprint = max(length(ddx(p)), length(ddy(p)));
                 float alpha;
                 float3 albedo;
                 if (rime)
                 {
                     // Hoar on the blocks: fine white specks thickest near the toe, a faint frosting over all of it.
-                    float speck = MarkHash(floor(p.xz / 0.12), c.y) < 0.45 * across ? 1.0 : 0.0;
-                    alpha = c.x * (0.22 * across + 0.6 * speck * across);
+                    float tone;
+                    float speck = MarkStones(p.xz, 0.12, c.y, 0.5 * across, footprint, tone);
+                    alpha = c.x * (0.2 * across + 0.55 * speck * across);
                     albedo = float3(0.855, 0.906, 0.94);
                 }
                 else
                 {
-                    // Fresh chips, thickest down the runout and along the middle of the chute.
+                    // Fresh chips, thickest down the runout and along the middle of the chute: a few hand-sized stones
+                    // among many small ones, each its own shade of the pale broken rock, over a faint dusting.
                     float down = lerp(c.z, c.w, t);
                     float density = smoothstep(0.0, 0.6, across) * lerp(0.25, 1.0, smoothstep(0.3, 1.0, down));
-                    float chip = MarkHash(floor(p.xz / 0.22), c.y) < 0.55 * density ? 1.0 : 0.0;
-                    alpha = c.x * (0.12 * density + 0.75 * chip);
-                    albedo = float3(0.776, 0.745, 0.686);
+                    float toneBig, toneSmall;
+                    float big = MarkStones(p.xz, 0.34, c.y, 0.45 * density, footprint, toneBig);
+                    float little = MarkStones(p.xz + 0.07, 0.13, c.y + 101.0, 0.4 * density, footprint, toneSmall);
+                    float chips = max(big, little);
+                    alpha = c.x * (0.1 * density + 0.7 * chips);
+                    float tone = big >= little ? toneBig : toneSmall;
+                    albedo = float3(0.776, 0.745, 0.686) * lerp(1.0, lerp(0.82, 1.1, tone), saturate(chips * 1.5));
                 }
                 // Not on steep rock faces or on anything standing (a wall, a body): the ground only.
-                alpha *= smoothstep(0.35, 0.6, n.y);
+                alpha *= smoothstep(0.35, 0.6, n.y) * onGround;
                 if (alpha <= 1e-3)
                 {
                     discard;

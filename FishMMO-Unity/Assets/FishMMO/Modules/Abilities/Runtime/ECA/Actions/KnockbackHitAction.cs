@@ -173,6 +173,9 @@ namespace FishMMO.Shared
 			return v.sqrMagnitude > 1e-8f ? v.normalized : Vector3.forward;
 		}
 
+		/// <summary>Refused on a target the harm rule protects from the initiator, so it does nothing to a friend (see BaseAction.HarmsOnly).</summary>
+		public override bool HarmsOnly => true;
+
 		/// <summary>
 		/// Applies a knockback effect to the target character if they are not immortal.
 		/// </summary>

@@ -2843,6 +2843,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 28f195bb8311ed49c806914dad3f300c
+    m_Address: Fey Courts
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 294ef95128635423580a9d3d8ec6de7a
     m_Address: TradingPost - Caravanserai
     m_ReadOnly: 0
@@ -3160,6 +3167,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 2d82d6674b6558552a02911584d8acc6
     m_Address: Mopane Worms Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2d8d6089d70cb93989b5d5b33c1920c2
+    m_Address: Unseelie Court
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4502,6 +4516,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 4445332492ed9ce58a2e8093b5ec8299
+    m_Address: Giant Kin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 447dad66c3890b070800784edeef6d53
     m_Address: Yew Stave
     m_ReadOnly: 0
@@ -4847,6 +4868,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 495219a2e7588082bb8a06a81e0cbf75
     m_Address: Ithaewyn 1 POI Settings
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 495f1fec6800df55b911b77b0c31bd28
+    m_Address: Wild Beasts
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6966,6 +6994,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6d81dcc0c85cb2512916f5a92dc13860
+    m_Address: Infernal Pact
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6d82fcc2552d11b1cb8ab96a9d973d34
     m_Address: LizardfolkVillage - Mudhall Wallow
     m_ReadOnly: 0
@@ -8806,6 +8841,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 8c96eb9397dbd2b88b41651982df568e
+    m_Address: Sea Kingdoms
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 8cb8cfad81aa8eed2ac193b20e89219c
     m_Address: Labradorite Seam
     m_ReadOnly: 0
@@ -9669,6 +9711,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 981ccbfcf1adc4a56a367c343a05319c
     m_Address: Orc Slam
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 984746e8ad15319ee82dbfeac790e580
+    m_Address: Dragonflights
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11976,6 +12025,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: be742192cb56c7793a7d8a4897f4a4d9
+    m_Address: Elemental Planes
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: be7f84068fed174c8a6b4c1997fa5269
     m_Address: a frostkin raider
     m_ReadOnly: 0
@@ -12013,6 +12069,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: beefbea37943df70cbea82f990577504
     m_Address: Desert Tobacco Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: bf1ad9a62aae1de4c9bd215a5e5845a3
+    m_Address: Underdark Dominion
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15077,6 +15140,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: f03172aeee12cef07895c9e8a67be8bd
+    m_Address: Aberrant Deep
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: f05adef38bf80f6608e935309b95604b
     m_Address: DruidGrove - Nemeton
     m_ReadOnly: 0
@@ -15093,6 +15163,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f083947a4ac0e63a58bbd2217815b517
     m_Address: Invisibility
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f087d304a681ff53fbe5d9b720757d71
+    m_Address: Chaos Warbands
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15324,6 +15401,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f382d90751b078548b47500f1817ff29
     m_Address: Minor Increase Move Speed
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f390daa9ad2af195ab17a50da007ca49
+    m_Address: Celestial Host
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -16072,6 +16156,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: fe701dd703294dec3be81e83801fe614
     m_Address: CliffRelief - Two Kings
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: fe72be4ae8ae6878e9331dd9469c7550
+    m_Address: Free Peoples
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent

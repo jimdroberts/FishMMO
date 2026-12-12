@@ -12,20 +12,42 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
   m_Name: Highborn Nations
   m_EditorClassIdentifier: 
-  Icon: {fileID: 0}
-  Description: The high elven alliance. A democracy of ancient elves that worship
-    the forest gods.
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Alignment: 0
+  Description: The high elven alliance. A democracy of ancient elves that worship the forest gods.
   DefaultAllied:
     m_keys:
+    - {fileID: 11400000, guid: 77a3fb139fbe85a43a013e72d3b303a3, type: 2}
     - {fileID: 11400000}
+    - {fileID: 11400000, guid: f390daa9ad2af195ab17a50da007ca49, type: 2}
+    - {fileID: 11400000, guid: 28f195bb8311ed49c806914dad3f300c, type: 2}
   DefaultNeutral:
     m_keys:
-    - {fileID: 11400000, guid: 531ed21f335ef6e4cab9440971452675, type: 2}
-    - {fileID: 11400000, guid: 77a3fb139fbe85a43a013e72d3b303a3, type: 2}
     - {fileID: 11400000, guid: ba6fc6ea5873d2f4dbf7c973fdafb667, type: 2}
+    - {fileID: 11400000, guid: 531ed21f335ef6e4cab9440971452675, type: 2}
+    - {fileID: 11400000, guid: fe72be4ae8ae6878e9331dd9469c7550, type: 2}
+    - {fileID: 11400000, guid: 8c96eb9397dbd2b88b41651982df568e, type: 2}
+    - {fileID: 11400000, guid: 4445332492ed9ce58a2e8093b5ec8299, type: 2}
+    - {fileID: 11400000, guid: 984746e8ad15319ee82dbfeac790e580, type: 2}
+    - {fileID: 11400000, guid: be742192cb56c7793a7d8a4897f4a4d9, type: 2}
+    - {fileID: 11400000, guid: 495f1fec6800df55b911b77b0c31bd28, type: 2}
   DefaultHostile:
     m_keys:
     - {fileID: 11400000, guid: e5859044195c03e44adebc73805dd570, type: 2}
     - {fileID: 11400000, guid: f48d7eb5d15b5104e943de8a94d65cc1, type: 2}
+    - {fileID: 11400000, guid: 6d81dcc0c85cb2512916f5a92dc13860, type: 2}
+    - {fileID: 11400000, guid: bf1ad9a62aae1de4c9bd215a5e5845a3, type: 2}
+    - {fileID: 11400000, guid: f03172aeee12cef07895c9e8a67be8bd, type: 2}
+    - {fileID: 11400000, guid: 2d8d6089d70cb93989b5d5b33c1920c2, type: 2}
+    - {fileID: 11400000, guid: f087d304a681ff53fbe5d9b720757d71, type: 2}
   StartingRaces:
+  - {fileID: 11400000, guid: d51df2cb2c9a4311a330a2b394c0ee6d, type: 2}
   - {fileID: 11400000, guid: 6f8938bbed1286347b54bf3f4889f32a, type: 2}
+  - {fileID: 11400000, guid: 493ec5be9bdb4152a935d987fb62e46b, type: 2}
+  - {fileID: 11400000, guid: a4feab97120d46c0886fcef063185855, type: 2}
+  - {fileID: 11400000, guid: 72c96c561a624a6aa5d553ae89758e53, type: 2}

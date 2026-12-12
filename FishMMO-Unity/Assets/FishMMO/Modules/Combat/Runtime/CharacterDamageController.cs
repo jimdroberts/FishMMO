@@ -328,6 +328,7 @@ namespace FishMMO.Shared
 			}
 
 			predictionController = GetComponent<CharacterPredictionController>();
+			resourcePushes = GetComponent<CharacterAttributeController>();
 			RefreshCombatDurationTicks(base.TimeManager);
 
 			/* Register the shared death-state handler the first time any character starts on this
@@ -425,8 +426,24 @@ namespace FishMMO.Shared
 			}
 
 			int damageTemplateID = damageAttribute != null ? damageAttribute.ID : 0;
-			combatEvents.Add(sourceObjectID, kind, damageTemplateID, amount);
+			combatEvents.Add(sourceObjectID, kind, damageTemplateID, amount, CurrentResourcePushSequence());
 			CombatTickList.Join(this);
+		}
+
+		/// <summary>
+		/// This character's attribute controller, for its resource push sequence. Resolved in <see cref="OnStartNetwork"/>:
+		/// damage can land on a copy's worker thread, where a component lookup is not allowed.
+		/// </summary>
+		private CharacterAttributeController resourcePushes;
+
+		/// <summary>
+		/// Server: the newest resource push this character has sent, which by construction does not include a hit landing
+		/// now. Stamped on the combat report (<see cref="CombatEventBroadcast.ResourceSequence"/>) so an observer whose bar
+		/// already came from a later push does not take the hit off it a second time.
+		/// </summary>
+		private ushort CurrentResourcePushSequence()
+		{
+			return resourcePushes != null ? resourcePushes.ObservedResourceSequence : (ushort)0;
 		}
 
 		/// <summary>
@@ -580,6 +597,7 @@ namespace FishMMO.Shared
 			}
 
 			combatEventFlushBuffer.Clear();
+			ushort resourceSequence = events.ResourceSequence;
 			events.Flush(combatEventFlushBuffer);
 
 			/* Copied before sending — the same discipline ObserverBroadcastScope documents. The
@@ -602,6 +620,8 @@ namespace FishMMO.Shared
 					DamageTemplateID = entry.DamageTemplateID,
 					// How many predicted labels this one report settles. See CombatEventBroadcast.
 					Occurrences = entry.Occurrences,
+					// The newest health push without these hits: an observer holding a later one skips the delta.
+					ResourceSequence = resourceSequence,
 				};
 
 				/* The one connection whose predictions this entry settles. Resolved per entry:
@@ -849,7 +869,11 @@ namespace FishMMO.Shared
 			if (!targetNob.IsOwner)
 			{
 				CharacterAttributeController attributeController = targetNob.GetComponent<CharacterAttributeController>();
-				if (attributeController != null && eventKind.MovesHealth())
+				/* Not when the health this client holds came from a push sent after the hit: it already includes it. The two
+				 * travel separately and either can arrive first, and taking the report off a bar that already showed it moved a
+				 * 2-point damage-over-time tick by 4 until the next push put 2 back. See CombatEventBroadcast.ResourceSequence. */
+				if (attributeController != null && eventKind.MovesHealth() &&
+					!attributeController.ObservedPushIncludes(msg.ResourceSequence))
 				{
 					/* Less what this client already applied. The caster predicts its own direct hits and heals on the
 					 * target's bar (ApplyDamageAction / ApplyHealAction), so the report of the same hit moved the bar a

@@ -67,6 +67,9 @@ namespace FishMMO.Shared
 		[Tooltip("Switch the target's focus immediately instead of waiting for its next re-evaluation.")]
 		public bool ForceImmediateTargetSwitch = true;
 
+		/// <summary>Refused on a target the harm rule protects from the initiator, so it does nothing to a friend (see BaseAction.HarmsOnly).</summary>
+		public override bool HarmsOnly => true;
+
 		/// <summary>
 		/// Applies the taunt to the resolved target.
 		/// </summary>

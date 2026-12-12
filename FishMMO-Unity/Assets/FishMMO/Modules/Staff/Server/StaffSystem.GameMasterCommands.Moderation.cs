@@ -118,7 +118,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private void MessageCharacter(IPlayerCharacter character, string arguments, bool warning)
 		{
-			string name = OperatorCommandParsing.SplitFirstWord(arguments, out string text);
+			string name = SplitCharacterName(arguments, out string text);
 			if (name.Length == 0 || text.Length == 0)
 			{
 				ReplyUsage(character, gameMasterCommands, warning ? "warn" : "msg");
@@ -127,7 +127,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/* Sends text and nothing else — no target state changes, so rank does not apply. Gating
 			 * it would stop a GameMaster flagging something to an Admin in-game and buy nothing: the
 			 * line is on the System channel and signed with the sender's name either way. */
-			if (!TryResolveTarget(character, name, out IPlayerCharacter target, StaffTargetRank.SkipOutranks))
+			if (!TryResolveTarget(character, QuoteName(name), out IPlayerCharacter target, StaffTargetRank.SkipOutranks))
 			{
 				return;
 			}
@@ -198,7 +198,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Applies a character or account chat mute.</summary>
 		private void MuteCharacter(IPlayerCharacter character, string arguments, bool accountWide)
 		{
-			string name = OperatorCommandParsing.SplitFirstWord(arguments, out string rest);
+			string name = SplitCharacterName(arguments, out string rest);
 			string durationText = OperatorCommandParsing.SplitFirstWord(rest, out string reason);
 			if (name.Length == 0 || durationText.Length == 0)
 			{
@@ -242,7 +242,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Lifts a character or account chat mute.</summary>
 		private void UnmuteCharacter(IPlayerCharacter character, string arguments, bool accountWide)
 		{
-			string name = OperatorCommandParsing.SplitFirstWord(arguments, out _);
+			string name = SplitCharacterName(arguments, out _);
 			if (name.Length == 0)
 			{
 				ReplyUsage(character, gameMasterCommands, accountWide ? "unmuteaccount" : "unmute");

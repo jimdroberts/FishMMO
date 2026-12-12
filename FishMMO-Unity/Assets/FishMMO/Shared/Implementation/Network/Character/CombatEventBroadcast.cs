@@ -234,6 +234,26 @@ namespace FishMMO.Shared
 		/// </para>
 		/// </remarks>
 		public int Occurrences;
+
+		/// <summary>
+		/// The target's resource push sequence (<see cref="CharacterResourcesBroadcast.Sequence"/>) as it stood when the
+		/// first hit in this report landed: the newest push that does NOT include it.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <b>The report is a delta and the push is an absolute, and they travel separately.</b> An observer moves the
+		/// bar by the report's amount the moment it lands (<c>CharacterAttributeController.ApplyObservedHealthDelta</c>),
+		/// which is only right while the health it holds is from BEFORE the hit. A push sent after the hit already
+		/// carries it, and nothing orders the two on the way: they leave from different places in the server's tick, and
+		/// the caster gets the report reliably and the push unreliably. When the push won, the delta was taken a second
+		/// time: a 2-point damage-over-time tick moved an enemy's bar by 4 and the next push put 2 back.
+		/// </para>
+		/// <para>
+		/// With this the observer skips the delta once it has applied a push newer than this number: the bar already
+		/// shows the hit. Two bytes, unpacked, because the counter runs through its whole range.
+		/// </para>
+		/// </remarks>
+		public ushort ResourceSequence;
 	}
 
 	/// <summary>
@@ -258,6 +278,7 @@ namespace FishMMO.Shared
 			 * one: a producer that leaves it default must still confirm the single prediction its hit
 			 * produced, or every un-updated call site silently stops confirming anything. */
 			writer.WriteInt32(value.Occurrences < 1 ? 1 : value.Occurrences);
+			writer.WriteUInt16Unpacked(value.ResourceSequence);
 		}
 
 		/// <summary>Reads a <see cref="CombatEventBroadcast"/> in the order <see cref="WriteCombatEventBroadcast"/> wrote it.</summary>
@@ -271,6 +292,7 @@ namespace FishMMO.Shared
 				Kind = reader.ReadUInt8Unpacked(),
 				DamageTemplateID = reader.ReadInt32Unpacked(),
 				Occurrences = reader.ReadInt32(),
+				ResourceSequence = reader.ReadUInt16Unpacked(),
 			};
 		}
 	}

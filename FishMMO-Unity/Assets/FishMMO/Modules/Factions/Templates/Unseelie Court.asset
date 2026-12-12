@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
+  m_Name: Unseelie Court
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionTemplate
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Alignment: 2
+  Description: 'The cruel court of the fey: redcaps, hags and sirens who feed on fear and drowning.'
+  DefaultAllied:
+    m_keys:
+    - {fileID: 11400000}
+  DefaultNeutral:
+    m_keys:
+    - {fileID: 11400000, guid: 531ed21f335ef6e4cab9440971452675, type: 2}
+    - {fileID: 11400000, guid: fe72be4ae8ae6878e9331dd9469c7550, type: 2}
+    - {fileID: 11400000, guid: 8c96eb9397dbd2b88b41651982df568e, type: 2}
+    - {fileID: 11400000, guid: 4445332492ed9ce58a2e8093b5ec8299, type: 2}
+    - {fileID: 11400000, guid: 984746e8ad15319ee82dbfeac790e580, type: 2}
+    - {fileID: 11400000, guid: be742192cb56c7793a7d8a4897f4a4d9, type: 2}
+    - {fileID: 11400000, guid: 495f1fec6800df55b911b77b0c31bd28, type: 2}
+    - {fileID: 11400000, guid: e5859044195c03e44adebc73805dd570, type: 2}
+    - {fileID: 11400000, guid: f48d7eb5d15b5104e943de8a94d65cc1, type: 2}
+    - {fileID: 11400000, guid: 6d81dcc0c85cb2512916f5a92dc13860, type: 2}
+    - {fileID: 11400000, guid: bf1ad9a62aae1de4c9bd215a5e5845a3, type: 2}
+    - {fileID: 11400000, guid: f03172aeee12cef07895c9e8a67be8bd, type: 2}
+    - {fileID: 11400000, guid: f087d304a681ff53fbe5d9b720757d71, type: 2}
+  DefaultHostile:
+    m_keys:
+    - {fileID: 11400000, guid: 77a3fb139fbe85a43a013e72d3b303a3, type: 2}
+    - {fileID: 11400000, guid: 1ab8069820abc0b45ad5dd91bc796d4c, type: 2}
+    - {fileID: 11400000, guid: ba6fc6ea5873d2f4dbf7c973fdafb667, type: 2}
+    - {fileID: 11400000, guid: f390daa9ad2af195ab17a50da007ca49, type: 2}
+    - {fileID: 11400000, guid: 28f195bb8311ed49c806914dad3f300c, type: 2}
+  StartingRaces:
+  - {fileID: 11400000, guid: c51dbd1e44d44b32abdebfe8571224ad, type: 2}
+  - {fileID: 11400000, guid: 1c3901a836bd4db39df7f22a2c4b304a, type: 2}
+  - {fileID: 11400000, guid: 2dc5449539d44c2dbc4d5a6f36380f1d, type: 2}
+  - {fileID: 11400000, guid: 38a817eaf519420eb01ebd0adcb23d5a, type: 2}
+  - {fileID: 11400000, guid: 848efe61df724f9da4e6961a1e487c36, type: 2}
+  - {fileID: 11400000, guid: d0c938b40047485b9f34956a35ac38a0, type: 2}
+  - {fileID: 11400000, guid: ec922487d2754e3e8ff896e7df229daa, type: 2}
+  - {fileID: 11400000, guid: e23e75d7b3664b7c98116a9dab7cc289, type: 2}
+  - {fileID: 11400000, guid: 9efed37356794b99b8070a7b3f15091b, type: 2}
+  - {fileID: 11400000, guid: bfd01c2f15c14cfc864929487fc66908, type: 2}
