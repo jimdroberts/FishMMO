@@ -92,6 +92,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 0260fe87b04a431778ec5a0cf73b3577
+    m_Address: Faction/Gnome
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 02677bc0b8a3948c68663a4a28697163
     m_Address: Crottle Lichen
     m_ReadOnly: 0
@@ -101,6 +108,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 026ce362a2458589093609c37ae44c69
     m_Address: Chanterelle
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 0285b1bc9bec1d257b8ed06260add379
+    m_Address: Faction/Bone Golem
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -148,6 +162,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 031cb21d7c18b254c9f2c0581a0c1399
+    m_Address: Faction/Hollow Priest
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 031cc6c609ff0a34a96405323295a1e7
+    m_Address: Faction/Gnoll
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 03457f0a0ef4a1dbe811be4b4a725f17
     m_Address: Crossroads - Calvary
     m_ReadOnly: 0
@@ -178,6 +206,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 03d5d04c95004e488a0298db722918c9
     m_Address: Eelfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 03deafa00c46b97b897071a13802e023
+    m_Address: Faction/Birdfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -234,6 +269,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 045e89f40be265cf4ad0b50b69fece44
     m_Address: Jadeite Nodule Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 04744e8c34bd99b249f2650fed1db67b
+    m_Address: Faction/Assassins' Order
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -337,6 +379,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 0577a4467fdd3676ab76b3f58649cc0d
+    m_Address: Faction/Abyssal Dreamer
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 0597f3731bd352a87be64c45180eed62
     m_Address: Regolith Dust
     m_ReadOnly: 0
@@ -346,6 +395,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 05ad28e9059bae0d8bc45b7a6106a2c2
     m_Address: CultistHideout - Hidden Fane (Medium-Large)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 05d779a2389180581b6abfad33cb4e1b
+    m_Address: Faction/Reavers
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -367,6 +423,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 05f6a84b278560e69b1f1217d794708b
     m_Address: Malachite Copper Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 062f1ff3b80b10ed6aabedb4254e7b31
+    m_Address: Faction/Giant Serpent
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -414,6 +477,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 074c3fdb38ef2f1489c5fcd0ce28408a
+    m_Address: Faction/Bramble Beast
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 0797c8641e03ffaea89cedd7156d75dc
     m_Address: Wild Coffee Node
     m_ReadOnly: 0
@@ -444,6 +514,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 0810b8130f25a7b7bb04f0fd592e3e31
     m_Address: LavaCaveTemple - Grotto
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 08269fbdcf793fec188123c80e2a2479
+    m_Address: Faction/Lava Elemental
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -486,6 +563,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 08b030e493f302546af15e93d7a0afa8
     m_Address: Chilled
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 09093a8e7e960ea20916c6198048269d
+    m_Address: Faction/Elephantfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -659,6 +743,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 0b8fe60381630e10bb2f3fd4b516aad6
+    m_Address: Faction/Smugglers' Ring
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 0b905acfeabcc9b4cac3242bab6c0b97
     m_Address: Matsutake
     m_ReadOnly: 0
@@ -673,8 +764,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 0bc2eb07d100fee26a7f19060c32431d
+    m_Address: Faction/Frostkin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 0c1ce937b21145688bdba5d3f5d98b0b
     m_Address: Boarfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 0c32df587f6caf4c3b5c6d44e28d1c5a
+    m_Address: Faction/Deep Gnome
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -773,6 +878,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 0df372783c2d1d3aa8f356b035bc1836
     m_Address: SeaWitchGrotto - Witch's Hole (Small)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 0df42c22b82044167b3988bac8649953
+    m_Address: Faction/Griffin
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -897,6 +1009,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 0f2c8a865dd28d55b97fd8b121fd2123
+    m_Address: Faction/Nixie
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 0f2ff92179a6d1b4c9dde7ad6a4afdb0
     m_Address: an orc warrior
     m_ReadOnly: 0
@@ -913,6 +1032,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 0f574451d492e06b890d7da7a026706c
     m_Address: a guard
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 0f8f0abb5400cbf14bfefca1f7dc9e8f
+    m_Address: Faction/Devil
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -1044,6 +1170,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 10fd5a184c9bc5f10b0fda9aeefab87f
+    m_Address: Faction/Ghast
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 11043d7716b0c0b5494fa9afcc8d62d7
     m_Address: Pyramid - Stepped (Small)
     m_ReadOnly: 0
@@ -1142,8 +1275,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 121eb035041b4b8369e87b68dac1d19b
+    m_Address: Faction/Hareling
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1224ad6a0c97a9524adb0c91c7abd38c
     m_Address: Vivianite
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 122b296d364ff02e2ad7386611be52ec
+    m_Address: Faction/Grave Moth
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -1191,6 +1338,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 12cb7df19c45b862c8be27a3a7201ba1
+    m_Address: Faction/Rock Tortoise
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 12dd159331702735d8b8df7ab4c0b376
     m_Address: Mangrove Bark Node
     m_ReadOnly: 0
@@ -1221,6 +1375,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 131e78c9f28ff1d4fa7dd4793a218c12
     m_Address: Hopper Crystal
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 133fc743e079b3637b834a3b24df9f75
+    m_Address: Faction/Storm Drake
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -1291,6 +1452,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 141e7bf7a70441d2b09695e088dec6d5
     m_Address: Sandstrider
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 1431ad3e03b44705bae0f06a241f5684
+    m_Address: Faction/Sand Golem
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -1375,6 +1543,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 15292256fd844a06a36840669ea8cdcd
     m_Address: Drakekin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 155b8655d49d3276990286bbec058b41
+    m_Address: Faction/Earth Elemental
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -1492,6 +1667,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 161999c5e23c8795a84354133e2e75cf
+    m_Address: Faction/Spider Queen
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 162bd13603e4dea8badb29e1d3f63703
     m_Address: Red Ochre
     m_ReadOnly: 0
@@ -1522,6 +1704,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 166891e1257029fd7a669aac4cd1315a
     m_Address: HauntedManor - Burned Grange (Medium-Large)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 166c9e6e6ff7e3b37adab68c9af933f9
+    m_Address: Faction/Spider Elf
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -1590,6 +1779,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 1754c8de8e914472e9b0ff124a720b81
+    m_Address: Faction/Brownie
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1767b4786cc1697bf8e46a3dfc9d23c4
     m_Address: Boriti Poles
     m_ReadOnly: 0
@@ -1599,6 +1795,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 177a805386756446c9f6b4f2271c28c2
     m_Address: TrollBridge - Toll Span (Medium-Large)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 177e5875bb9b5d7fbbbf9bd2248b8dbe
+    m_Address: Faction/Bog Goblin
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -1660,6 +1863,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 1885e021bb29071fabffbcd982a5d5cb
+    m_Address: Faction/Drake
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1893d4ea08444b36ebd7266cce2dc474
     m_Address: a stablemaster
     m_ReadOnly: 0
@@ -1716,6 +1926,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 19cca04695e2cbfb6a55b7eb07990c6e
+    m_Address: Faction/Steam Elemental
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 19d40c49efb0c6527a47b40e987171e7
     m_Address: Sky-iron
     m_ReadOnly: 0
@@ -1758,6 +1975,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 1a33e8913b9e65cff9ef255d74611f20
+    m_Address: Faction/Mimic
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1a36d793494f91c8886d9928b36df7ff
     m_Address: a forest giant raider
     m_ReadOnly: 0
@@ -1779,15 +2003,15 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: 1ab5eb1d5743d810c83516a4c3f5761a
-    m_Address: SerpentIdol - Coil
+  - m_GUID: 1aac9f3dba310c21ea9ccaf92b7e755b
+    m_Address: Faction/Carrion Crow
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: 1ab8069820abc0b45ad5dd91bc796d4c
-    m_Address: Highborn Nations
+  - m_GUID: 1ab5eb1d5743d810c83516a4c3f5761a
+    m_Address: SerpentIdol - Coil
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -1851,6 +2075,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 1b67bf8fb22eaeb2e902d62e42235be7
     m_Address: Fiddlehead
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 1b7ec56bef3af91af982d5323ab0707f
+    m_Address: Faction/Ettin
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -1982,6 +2213,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 1cf6b8a26d01790149e06a905e8dac22
+    m_Address: Faction/Slavers
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1d04c3ae71a447e2aafaa282353727bb
     m_Address: Catfolk
     m_ReadOnly: 0
@@ -2052,6 +2290,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 1e8c4249fe50edf58a551f35386ba98a
+    m_Address: Faction/Thornbeast
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1e9fc9dc3b9e3f23cac6ce6eb90018a5
     m_Address: HuntingLodge - Hide Lodge
     m_ReadOnly: 0
@@ -2096,6 +2341,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 1ef8b8b1693b44e5a8d5810d1dfe7f37
     m_Address: Draconic Titles
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 1f072823394819ef9bd8dab7eafb167c
+    m_Address: Faction/Gargoyle
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -2318,8 +2570,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 220a7dd6d7f3cb4c5be42bf4b51d73ea
+    m_Address: Faction/Lich
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 22167bcf04a0e4169922a15f6ea2046c
     m_Address: Stunning Blow
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 22177f95d428756a39d61970b96f3ddd
+    m_Address: Faction/Wisp
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -2369,6 +2635,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 22b9cf3d865ee9340aa56674e30b3733
     m_Address: Seep Mussel Bed
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 22c936112f6441159b6d3b8244208610
+    m_Address: Faction/Cambion
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -2493,6 +2766,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 23dfe35ce783c1431aae3b730ebbdb77
+    m_Address: Faction/Succubus
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 240dd0d626945646ab2c688035d64837
     m_Address: a raider
     m_ReadOnly: 0
@@ -2530,6 +2810,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 246b41669d0ef965b8f5bd63a1be94e7
     m_Address: Bog Puffball Cluster
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 249cf5404bd9f690db7fc699551d5d3f
+    m_Address: Faction/Dust Wraith
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -2780,6 +3067,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 280b93819f619eeda82a9de8bb225b5d
+    m_Address: Faction/Banshee
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 280ccb4747fa44578a166231dd335c03
+    m_Address: Faction/Headless Rider
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 281effd795a996f75a645ee734728c55
     m_Address: Village - Stone
     m_ReadOnly: 0
@@ -2815,6 +3116,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 28611b090f070ff7ab5e93dc84cc8192
+    m_Address: Faction/Dawnborn
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 28a165db062c4412a95b2ea214e04fde
     m_Address: Storm Drake
     m_ReadOnly: 0
@@ -2838,13 +3146,6 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 28e3adff8b11b2926b16371fb2190357
     m_Address: Goblin's Club Node
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: 28f195bb8311ed49c806914dad3f300c
-    m_Address: Fey Courts
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -2927,6 +3228,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 2a219590d67ddc352bbedf376537706c
+    m_Address: Faction/Hivemind
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 2a3df451e24ce964d940bc7b1ea071cc
     m_Address: Earth Resistance
     m_ReadOnly: 0
@@ -2971,6 +3279,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 2ac15b45a48846509472a36a7baad011
     m_Address: Hellhound
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2ac31daf37deceababa1504598ae9731
+    m_Address: Faction/Hellborn
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -3158,6 +3473,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 2d627bc8a28c12909ae774ab6abcf7bf
+    m_Address: Faction/Sharkfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 2d657a31f800fe1ea9fd7e84398337ee
     m_Address: Mesmerize Impact
     m_ReadOnly: 0
@@ -3167,13 +3489,6 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 2d82d6674b6558552a02911584d8acc6
     m_Address: Mopane Worms Node
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: 2d8d6089d70cb93989b5d5b33c1920c2
-    m_Address: Unseelie Court
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -3207,6 +3522,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 2dd1b2d527eedb5e984a2302c4a73eaf
+    m_Address: Faction/Riftspawn
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 2dd21984ab92ef1ca85df80c940ac00d
     m_Address: Sandfish
     m_ReadOnly: 0
@@ -3230,6 +3552,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 2e0d2b9def2bed7d99e5b722d7ee3724
     m_Address: Kosso Blossom
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2e3150432b14fd683a44eb9add38fa6b
+    m_Address: Faction/Duskherald
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -3263,6 +3592,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 2eb4af1bd330c2edd9c510f0cec4572b
+    m_Address: Faction/Sand Elemental
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 2f16dfea6a180493ba589a63967b3e16
     m_Address: Chain Lightning Projectile
     m_ReadOnly: 0
@@ -3286,6 +3622,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 2f5df94d71c3d113ab4e1010aaf492b5
     m_Address: Harmal Seed Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2f67f8e2660cc44dbaa9071c5c0bf3af
+    m_Address: Faction/Sand Worm
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -3340,6 +3683,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 2ffcb01c3ef2973b39bae35236334bfa
+    m_Address: Faction/Water Elemental
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 30043245cbdb016f19255c51d70d451b
+    m_Address: Faction/Elementborn
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 301fd71cfe186fd5ba0ea86f698d2001
     m_Address: Sandarusi Copal Node
     m_ReadOnly: 0
@@ -3384,6 +3741,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 30be508a43a3c110a8dabdb721f911a1
     m_Address: Invisible
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 30c13ce6ba45dbdc7a5707ed1375622e
+    m_Address: Faction/Duergar
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -3459,6 +3823,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 31ea1143c0363f8b3ae8b09231513ec7
+    m_Address: Faction/Elf
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 31fd812565fea7940b6681ede8b3797f
     m_Address: Physical Aerial Override
     m_ReadOnly: 0
@@ -3515,6 +3886,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 330a1816a50c62a8e87f377362a04588
+    m_Address: Faction/Tidewalker
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 3326023e6c2fff464babc57007457d8a
     m_Address: Gold Ore
     m_ReadOnly: 0
@@ -3529,8 +3907,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 33783020eb01376ad848cbe24e1712fd
+    m_Address: Faction/Brain Leech
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 33b1817b43614516815e08d7cc6d7536
     m_Address: Specter
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 33dc4834c101411c29b8909ce539675c
+    m_Address: Faction/Rootwalker
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -3608,6 +4000,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 355611bb162cf993c97c304d03ca3309
     m_Address: Vent Clam Bed Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 3587bfdf4912179f7bbb8d6e38c49711
+    m_Address: Faction/Clockwork Soldier
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -3713,6 +4112,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 3700623b8e8ff9f9593cf14873816b86
     m_Address: TidalIslandAbbey - Holy Isle
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 37011784599efdf5b83d51d634baec0d
+    m_Address: Faction/Cockatrice
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -3844,6 +4250,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 38d8f98ad1e99116d93c1587c4d3ba6e
+    m_Address: Faction/Giant Beetle
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 390250d5afd0c8736838c12ab6c0b23e
     m_Address: FireGiantHall - Forgehold (Medium-Large)
     m_ReadOnly: 0
@@ -3930,6 +4343,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 3a43eddc2e7096b9ba1e5d97c98932e0
     m_Address: Assets/Prefabs/Shared/TeleporterCache.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 3a4542a341ff1ebf2abf068549c48abc
+    m_Address: Faction/Kraken
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4026,6 +4446,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 3bb6d7cef52399332be769faff2bc442
+    m_Address: Faction/Ashen Dead
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 3bbf9309b9d3b3e8c81154523ba7b4e9
     m_Address: Plant of Youth Node
     m_ReadOnly: 0
@@ -4054,6 +4481,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 3c865d391289303d7b42c68c42e716a3
+    m_Address: Faction/Bog Mummy
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 3ca448f504e005cb6b520acea5cd5780
+    m_Address: Faction/Demon
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 3cad864457347603a91498f9edc3c3eb
     m_Address: Yrenara System - Heleoreth
     m_ReadOnly: 0
@@ -4070,6 +4511,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 3d107bfe55c6c3560a36b24c94744d60
     m_Address: a goblin raider
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 3d1dc3b87f0c9b9e195a64631c15b8b5
+    m_Address: Faction/Naga
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4098,6 +4546,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 3d76e8d1bf706678ab683d6dbc7cf61b
     m_Address: CliffCastle - Head Fort
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 3d7b9305424ce0cdab1278af48a60cc5
+    m_Address: Faction/Crystal Golem
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4187,6 +4642,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 3ef72562cbc438ea78d7effb48f5bb5c
+    m_Address: Faction/Ravenfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 3ef763ccbb87ed31695979ad9ccf3c8b
+    m_Address: Faction/Dire Wolf
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 3f1796fdbcc24929bb77e8c5b4aa5ff1
     m_Address: Dwarf
     m_ReadOnly: 0
@@ -4231,6 +4700,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 3f655dd5e336bca2fbecd3989e3416db
     m_Address: a reedfolk guard
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 3f87b7665eb18d4b49615fbe488c063d
+    m_Address: Faction/Sabre Cat
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4350,6 +4826,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 40ffdd96d8dbbb03ca2357f24fddc2af
     m_Address: Cholla Buds
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4102dbf13ac35db4a8d514f94454868a
+    m_Address: Faction/Giant Eel
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4516,8 +4999,8 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: 4445332492ed9ce58a2e8093b5ec8299
-    m_Address: Giant Kin
+  - m_GUID: 440c68dd5017af94cb62e04d5f8d3862
+    m_Address: Faction/Ghost Knight
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4553,6 +5036,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 451ead66a3120d845b8a6b8070f1301f
     m_Address: Steam
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 454c3dbc77c3c08049727f5bfbaa8624
+    m_Address: Faction/Nightmare
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4602,6 +5092,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 46047f06eba9f607589f85d683aeebdb
     m_Address: Tower - Elven Tower
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 460afa811c75d8e0ea0b81555518eea9
+    m_Address: Faction/Mothkin
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4712,6 +5209,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 477573392ba459bb2b84c3293dd99e03
+    m_Address: Faction/Catfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 4797196a776e37af2a2a4b3d87e831f1
     m_Address: Wild Honey Hive Node
     m_ReadOnly: 0
@@ -4728,6 +5232,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 47a314e5ec0d4d37955c95120444a08a
     m_Address: Storm Elemental
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 47cd9f1b0dfaf88a599037a4569de240
+    m_Address: Faction/Death Knight
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4803,6 +5314,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 48b6347e6991d5ac5802472fbb802a5c
+    m_Address: Faction/Wrathspawn
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 48d28f905386df15a9fc810f37fb09b6
     m_Address: BoundaryStone - Marker
     m_ReadOnly: 0
@@ -4873,13 +5391,6 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: 495f1fec6800df55b911b77b0c31bd28
-    m_Address: Wild Beasts
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: 498679763cec1ec0da2ab0a72deccc39
     m_Address: Root Impact FX Event
     m_ReadOnly: 0
@@ -4929,6 +5440,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 4a2695c60252a6992b466610ff269d00
+    m_Address: Faction/Blightbloom
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 4a4f805a911ad0bd1a934165ffd45cfd
     m_Address: PassFort - Pass Gate
     m_ReadOnly: 0
@@ -4938,6 +5456,20 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 4a7063529ee215d4a915672973d299db
     m_Address: Test Leggings
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4a7fcf45d7db7e42fb1885f90a3c97f0
+    m_Address: Faction/Lindworm
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4ab34fb10f904fbc681343cdc37d707c
+    m_Address: Faction/Sea Hag
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4973,6 +5505,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 4b4ff3a3a58904cc1a006b9f8bf6d9cc
     m_Address: Galerna-stone Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4b5ba0c295a0ea8ceae3d53482b10281
+    m_Address: Faction/Frostling
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5106,6 +5645,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 4d8f33d93a4a1863cbafd8c7aeaf7da7
     m_Address: Desert Tobacco
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4d8f447f6c4eb544bb697667805dd0b1
+    m_Address: Faction/Grave Robbers
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5335,13 +5881,6 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: 519ad2c26141259488b7233901e4d46d
-    m_Address: FactionMatrix
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: 51ae482623ab3fce0900d1232b68ffbb
     m_Address: Keep - Palisade
     m_ReadOnly: 0
@@ -5379,6 +5918,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 5238d0894799cf76eaddd348c1419646
     m_Address: Blink On Hit - Right
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5256387019f2d129b822479974140576
+    m_Address: Faction/Mummy
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5461,8 +6007,8 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: 531ed21f335ef6e4cab9440971452675
-    m_Address: Sanctuary
+  - m_GUID: 532363c35a243495999e00497b2fd2ea
+    m_Address: Faction/Gorgon
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5517,6 +6063,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 53ce180a90e4b8706bfe7e41b90b325b
+    m_Address: Faction/Wolffolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 53d80d266549cb8769fe263c4b72f4b8
     m_Address: a catfolk guard
     m_ReadOnly: 0
@@ -5566,6 +6119,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 5493cb20c66e9d1df91c90636e6a2931
+    m_Address: Faction/Talonbear
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 549f4456666a19b428ae484dd2630ab1
     m_Address: Lesser Fireball
     m_ReadOnly: 0
@@ -5603,6 +6163,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 55419c281c164b72ba4161e45ae88f17
     m_Address: Pigeon Guano
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 55601858e5bc525cda55538cc78dc0a3
+    m_Address: Faction/Skeleton
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5666,6 +6233,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 563333fd51e23d5b98f7a5e82a4d2010
     m_Address: Marram Bundle
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5639d4a7bb46d1cada203e06695f56f7
+    m_Address: Faction/Changeling
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5804,6 +6378,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 57debe0bce58ec020a58af2a3f15b549
+    m_Address: Faction/Kelp Lurker
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 57e3deafbe964f359ba1369fb8d10a26
     m_Address: Arena Board Interact
     m_ReadOnly: 0
@@ -5916,6 +6497,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 59cecb70366fcb3b2a84095d471b65d8
+    m_Address: Faction/Vampire
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 59d4bda936113df4cbf1dca8c3c1d086
     m_Address: Elder Ironbark Node
     m_ReadOnly: 0
@@ -5937,6 +6525,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 5a3031210b940b39b8c874f5fbbc3ca6
+    m_Address: Faction/Glimmerling
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 5a31a03ebfa38ea7ab22b96c73671aaf
     m_Address: Nixglass
     m_ReadOnly: 0
@@ -5951,8 +6546,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 5a409aca2cd8c793886f4da7191b4dc7
+    m_Address: Faction/Slime
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 5a79e728e8ceb8cb0bb61d7eb93b5bc4
     m_Address: Thatchgrass Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5a912b3cf9577400aab330afa932efa1
+    m_Address: Faction/Cloud Giant
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6002,6 +6611,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 5b287e7a2b14213d1811a9fab73e4714
     m_Address: Necropolis - Plundered (Large)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5b298dae048a5b9eba0a15006e698e3d
+    m_Address: Faction/Duskdancer
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6058,6 +6674,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 5cb69345970249c2ba95919a82a56738
     m_Address: Town - Timber
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5cca2fe9748e71644bddbede87c260d2
+    m_Address: Faction/Crabfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6261,6 +6884,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 5f45df5b5f67423e49bb9aab7a3a0570
     m_Address: FireGiantHall - Forgehold (Small)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5f4993320bcfb02afbdc3f0cd6557698
+    m_Address: Faction/Dewling
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6476,6 +7106,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6379b3a33ec27e63898b912d3e484a7a
+    m_Address: Faction/Mire Shambler
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 63972a5030d36e2aab3eaf9b140875c1
     m_Address: Windmill - Post
     m_ReadOnly: 0
@@ -6506,6 +7143,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 63fd4b18917945c1aa9e52aab9126194
     m_Address: Stormcalled
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 64132d85a8f48069e8a734a81f6b478b
+    m_Address: Faction/Poison Frogfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6616,6 +7260,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6626cfaa5dfcac67eac5b1465c23f275
+    m_Address: Faction/Thunder Lizard
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 662a452c80daa70bd8bdb29ed84da472
     m_Address: Cockle Bed Node
     m_ReadOnly: 0
@@ -6651,8 +7302,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 66d47dfc66e87433ca8f191ae5291fd2
+    m_Address: Faction/Mountain Giant
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 66dc83cb9f6b88099a282db9c54ff285
     m_Address: Iroko Timber Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 66df129a20a17f73087a43f6c425fab5
+    m_Address: Faction/Specter
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6714,6 +7379,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6807d58e3dbfb27c899238272ffcb8b7
+    m_Address: Faction/Cyclops
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6818c35ffa5aaa9f1bd3e230dcd00656
     m_Address: Yrenara System - Naris
     m_ReadOnly: 0
@@ -6742,8 +7414,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 68de379ce1f1d21d498cc5492858196a
+    m_Address: Faction/Wood Elf
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 68eff091692a3947cbd9bd70d2bcf83e
     m_Address: Ruins - Burned
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6901922ca414f18329939b8504dce5cb
+    m_Address: Faction/Ooze
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6772,6 +7458,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 69302963b37d69cbea949971dc1b1b71
     m_Address: Sweet Chestnut Fall
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 693a38295317d6ea9b35c9266ad67e9d
+    m_Address: Faction/Sea Giant
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6812,6 +7505,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6a80d6583b99ee65f86ccdbd969d313b
+    m_Address: Faction/Flesh Golem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6a97aa41c5434b79385d1085ba47c6f3
     m_Address: a catfolk townsperson
     m_ReadOnly: 0
@@ -6826,6 +7526,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6acb5bac4b26d8490b312c0d713a9328
+    m_Address: Faction/Bog Wyrm
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6aec4506e766478d68ed4a5d540a17cf
     m_Address: Root Bolt Projectile
     m_ReadOnly: 0
@@ -6835,6 +7542,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 6afb28004c877f3da8eb42379292be89
     m_Address: a wolffolk guard
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6b028c6c02425200c9059d7c6f3dd1fc
+    m_Address: Faction/Dwarf
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6868,6 +7582,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6b614a48b6f1904998c15e624fa562a8
+    m_Address: Faction/Mirrorling
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6b6377b5512253c15ac0407ff7dd11ef
     m_Address: Healer Mercenary Kit
     m_ReadOnly: 0
@@ -6891,6 +7612,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 6bba623d790b9a573a1af6729beb6817
     m_Address: Perilight Cluster
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6be7623e86d1ba8fbb386946d26f879b
+    m_Address: Faction/Frost Drake
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6938,6 +7666,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6c7d85314f06bbd908cd309a6ff5b936
+    m_Address: Faction/Unicorn
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6c7e2efa5992f6dd6ae9a21f64187b75
     m_Address: Mine - Delving
     m_ReadOnly: 0
@@ -6973,6 +7708,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6d0e796e453b5ecd2845c72bfd4da8f8
+    m_Address: Faction/Brigands
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6d4e3a268d204f568650de84362ba314
     m_Address: Thistlekin
     m_ReadOnly: 0
@@ -6989,13 +7731,6 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 6d7ebb8f0960ebea3a67383f861cd274
     m_Address: Moron 1
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: 6d81dcc0c85cb2512916f5a92dc13860
-    m_Address: Infernal Pact
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7099,6 +7834,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6e9e3799fe4f09ecfa7c80a24241561d
+    m_Address: Faction/Marsh Leech
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6ea8aed5cb6ba07898be834822025d5d
     m_Address: Natron
     m_ReadOnly: 0
@@ -7108,6 +7850,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 6eab1896ca1c4ae497129a83da64fab3
     m_Address: Dire Boar
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6ebedadd7368e84b5a75217d920991b1
+    m_Address: Faction/Fae
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7127,6 +7876,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6efe5695c05eaf5f0b300935951af4f4
+    m_Address: Faction/Zombie
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6f06a1af9820ce70e8b708bd92081e03
     m_Address: Raffia Fibre
     m_ReadOnly: 0
@@ -7136,6 +7892,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 6f14dcf5964927279b1b178690d58d2b
     m_Address: Wetland
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6f1b1e488a4e04cae8a20e26449a3f5a
+    m_Address: Faction/Wall Crawler
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7260,6 +8023,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 70c98b21ab5d0d6e1b7c93ad14551d0f
+    m_Address: Faction/Moorfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 70e0bc2ac8d82faea80dcf5f903e1817
     m_Address: a foxfolk townsperson
     m_ReadOnly: 0
@@ -7283,6 +8053,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 710483eaa975c1b9e8b75efe7d7c2b94
     m_Address: Phosphor-stone
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7153d64d41975a12cbe643904df113cd
+    m_Address: Faction/Willow Witch
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7316,6 +8093,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 71d4c0f0e620c893a86f465cd9d6917f
+    m_Address: Faction/Satyr
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 71f5c504ee9b35ad8afb12b5091a37c5
     m_Address: Foxfire Wood
     m_ReadOnly: 0
@@ -7332,6 +8116,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 7248466f761a19445b136582f3b27924
     m_Address: Sunshell Scatter
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 72a6944fce8d979aba0a90327e801a5b
+    m_Address: Faction/Poltergeist
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7442,6 +8233,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 744ac623710ecbe9db49af13a7cfd5b2
+    m_Address: Faction/Minotaur
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 746185ddf29c5560bb2f96f47549cc66
     m_Address: Rainforest
     m_ReadOnly: 0
@@ -7470,6 +8268,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 74b636282333ef9d28d988fcdb950ecb
+    m_Address: Faction/Cave Troll
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 74bd71950c9cd35569b35ce5a36a8278
     m_Address: LostLibrary - Scriptorium (Medium-Large)
     m_ReadOnly: 0
@@ -7486,6 +8291,20 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 75190a9c724c3c22bb6b167ce0e5ec82
     m_Address: Keep - Stone
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 752497ac349e5b2f58f08ed297ea997c
+    m_Address: Faction/Stagfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 753f3d27e7435a00d93d04f31231ead5
+    m_Address: Faction/Golem
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7617,13 +8436,6 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: 77a3fb139fbe85a43a013e72d3b303a3
-    m_Address: Kingdom of Men
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: 77cd8b05bd755ca6fbbdbae042d081bf
     m_Address: Amole Bar Node
     m_ReadOnly: 0
@@ -7680,8 +8492,29 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 795cacc2df502781e8c5cb3e5bc4e275
+    m_Address: Faction/Spiderkin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 795cdf522fe231ea08aedb2b919ed2d3
     m_Address: Glasswort
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7988296e93c400edfa778a3a68065a19
+    m_Address: Faction/Bog Giant
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 798b1725b16dd875eb210a0276b85b57
+    m_Address: Faction/Frogfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7729,8 +8562,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 7a1e96701f9124e2caf68d8df7bebed2
+    m_Address: Faction/Lightning Elemental
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 7a2c8126f05e7739497226f33cab0c3e
     m_Address: Yew Heartwood Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7a3a763c0a571bfee86245b1e74297f0
+    m_Address: Faction/Batfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7813,6 +8660,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 7bba9f210c8edab87b4c9f75655031b4
+    m_Address: Faction/Ghost
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7be1e6c95546f553d96ee58928162f05
+    m_Address: Faction/Air Elemental
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 7c14874e3c902684a8d562913ed73c24
     m_Address: Lesser Flame
     m_ReadOnly: 0
@@ -7883,8 +8744,36 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 7c7d7598d15734d36b72647ac874001c
+    m_Address: Faction/Revenant
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7c8c233e430659789b8167a33bc697eb
+    m_Address: Faction/Vine Horror
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 7c8e30ce227f45ef95d170f43329b628
     m_Address: Serpentfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7c960e3c325bbe13b8d4d34b4c7af4ea
+    m_Address: Faction/Giant Eagle
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7cc13c32b7ecd7d668a83e2a533e4438
+    m_Address: Faction/Frost Giant
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7911,6 +8800,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 7d3ab7f6db0fbaac6acd69b6709881c3
+    m_Address: Faction/Wood Golem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 7d40862968a2aed4f859067648b24444
     m_Address: Assets/DefaultPrefabObjects.asset
     m_ReadOnly: 0
@@ -7919,6 +8815,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 7d65d0d0b51e917a5b3fa1791f3600f8
     m_Address: Dioptase
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7d6fe28cdf992e752847d82f57875dda
+    m_Address: Faction/Giant Spider
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7959,6 +8862,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 7dfbf251508358ce0a0c918b51dfeb93
+    m_Address: Faction/Shade
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 7e1bbbb688fc414f3a8c5e31d9d76dd4
     m_Address: Piercing Arrow Projectile
     m_ReadOnly: 0
@@ -7966,8 +8876,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 7e2c00312935c7c13990510b81afd223
+    m_Address: Faction/Blindkin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 7e2c085140d6878d9b3e877468fec17f
     m_Address: Tideborn Restorative
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7e55774efd4a8d58b8573be2d082d9d2
+    m_Address: Faction/Cave Bear
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7982,6 +8906,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 7e5bb16c756ce1599bea98a534a1e01b
     m_Address: Keep - Elven Hall
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7e6ab73a42671ed738eb434fbd1e86fc
+    m_Address: Faction/Plague Walker
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8050,6 +8981,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 7f45ccdaa7efc3025862f7171bb795d0
+    m_Address: Faction/Sea Serpent
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7f4e59265100614db9e9928f95089a24
+    m_Address: Faction/Gremlin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 7f7147154b8713b449c9cbda63d8ad74
     m_Address: Gentian Root
     m_ReadOnly: 0
@@ -8108,6 +9053,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 803102b27c5f4fd0a09a927046c6ef60
     m_Address: Dispel Magic
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8034e565b4542a66689bcf0669b4fd2f
+    m_Address: Faction/Doppelganger
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8253,6 +9205,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 82656e4914e517f7a925ac9e20fed167
+    m_Address: Faction/Hill Giant
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8289b71e4c147dbe6b47a79f9fb475b4
+    m_Address: Faction/Thistlekin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 82910b09f1ba8f8a79229a055f62b2e6
     m_Address: HauntedManor - Family Crypt (Medium-Large)
     m_ReadOnly: 0
@@ -8262,6 +9228,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 82ab480977a62c6e1a003b21c5d4044f
     m_Address: Codex of the Burning Sphere
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 82ac8acedf0a1bdb98880656bbae5158
+    m_Address: Faction/Serpentfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8344,8 +9317,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 841586cb38a0f1ae697adf4f157925de
+    m_Address: Faction/Stone Golem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 842e257ff570155a4aaed1d532711fa9
     m_Address: Bardi Pollen
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 84442d8775d1256788e07eac2fb9a6d7
+    m_Address: Faction/Scorpion
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8386,6 +9373,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 849a476fb992858edb55bc26069c55b3
+    m_Address: Faction/Ice Golem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 84a8edad4871d23f992281b360c3335b
     m_Address: HagsCauldron - Witch Pot (Small)
     m_ReadOnly: 0
@@ -8395,6 +9389,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 850f16b3e0e11998b91800588c86af43
     m_Address: Abzulite Shard
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 853795226cdbe605ba9fae402bd1841d
+    m_Address: Faction/Boar
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8568,6 +9569,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 871c5293a68f938e1acae28451dac74f
+    m_Address: Faction/Troglodyte
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 87261611f0ce8557e81661338ea75d42
     m_Address: Frost Bolt Projectile
     m_ReadOnly: 0
@@ -8584,6 +9592,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 876714b71c60aa9aca1d24cbdb1f9962
     m_Address: PirateCove - Hideout (Medium-Large)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 879d01b6375663fff931fc6a2912a851
+    m_Address: Faction/Angel
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8626,6 +9641,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 880414ec8ac6352768eb6f7872e7894c
     m_Address: Root
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 88201496d4fb59b2db5fc48ca9d5d5f5
+    m_Address: Faction/Forgeborn
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8687,6 +9709,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 8971769ae23defc5fb2fab8861e68380
+    m_Address: Faction/Forest Giant
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 89ab3980d006d32afb995cffa62b0029
+    m_Address: Faction/Jelly
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 89ae6dab8be297d4da52b76fc1fea28f
     m_Address: Soapstone
     m_ReadOnly: 0
@@ -8696,6 +9732,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 89c130c77c98456bbad2c43cc2066d32
     m_Address: Ice Golem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 89d00c1c7f080d9779256d1095b6c892
+    m_Address: Faction/Flesh Weaver
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8750,6 +9793,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 8a57c555fd80a305ca116ed7573a8bb8
+    m_Address: Faction/Ice Wraith
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8ab4a8d4bbababb81a396eb38136c092
+    m_Address: Faction/Free Companies
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 8afa7d9d2c03418ea0ed0281921e1ae0
     m_Address: Giant Serpent
     m_ReadOnly: 0
@@ -8766,6 +9823,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 8b55c2c314bb2f1bb9f0da4dd4097d28
     m_Address: BoundaryStone - Mearstone
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8b5ef9fee29c40d83804e5c7817add49
+    m_Address: Faction/Drowned One
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8813,6 +9877,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 8c1dfd2a6322a70b6a1266887f270ed0
+    m_Address: Faction/Rune Guardian
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 8c3765afafe1a320a834333efba4fd7d
     m_Address: SilverMineTown - Stone Delving
     m_ReadOnly: 0
@@ -8836,13 +9907,6 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 8c657ec9d92bbfcf8af5d213cce9cca3
     m_Address: FrozenShipwreck - Ghost Hull
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: 8c96eb9397dbd2b88b41651982df568e
-    m_Address: Sea Kingdoms
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8878,6 +9942,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 8d1a08cc64795bc5a940f33cb0901864
     m_Address: Red Ochre Pit
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8d20700dd3595c2d0ab20ddd247ef31e
+    m_Address: Faction/Corsairs
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8960,6 +10031,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 8e0e75176bec246039a8cb10f8c2e39e
+    m_Address: Faction/Stone Giant
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 8e251abf0700d1b76ba8dacb027e3b1f
     m_Address: Takenoko Shoot
     m_ReadOnly: 0
@@ -9025,6 +10103,20 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 8e921e365ab36ca35b31b19765b210d9
     m_Address: Saxaul Wood
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8ea010f5f65701b86837f754405cc03d
+    m_Address: Faction/Wyvern
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8ec1c9fcf053bcfc19d61774f53cf279
+    m_Address: Faction/Molefolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9198,8 +10290,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 90c0ccd1550bffa90bbf59febe262e37
+    m_Address: Faction/Imp
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 90cbe209cbcdb2104885511a96999a4c
     m_Address: Shadowstep Strike
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 90d80a6d4906122c38a6c6329a031c55
+    m_Address: Faction/Celestial
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9408,8 +10514,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 92cb1459f8b538e5286d5a424ef87a66
+    m_Address: Faction/Giant Crab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 92ce33f9ce57e096793032f4582cce17
     m_Address: Mountain Root
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 92dcd930d37344b3e86b973d4a3f1556
+    m_Address: Faction/Beastman
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9431,6 +10551,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 9354e48bab1a44eaa17d4cd5e74365d5
     m_Address: Brownie
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 937f26242d5af4d50a910587376f8958
+    m_Address: Faction/Deepfin
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9466,6 +10593,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 9411665e1c3f4aad8374b5ff8af85180
     m_Address: Abyssal Dreamer
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 9432eddfec742cf2fbdd56653d4e6082
+    m_Address: Faction/Half-Elf
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9520,6 +10654,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 94ff835373b1318f0acb5cae0eba716f
+    m_Address: Faction/Skyfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 95176b808ba983b17ac76f0aed80f7d5
     m_Address: Hadalite
     m_ReadOnly: 0
@@ -9564,6 +10705,20 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 955bab01264225379a6de61b171e8704
     m_Address: SalamanderLair - Ember Den (Medium-Large)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 95604fc50e51c10d0aa879d739d68c13
+    m_Address: Faction/Ice Elemental
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 956b7e96671c69518ad40902eb66c1c0
+    m_Address: Faction/Fishfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9632,6 +10787,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 969c0fe31675e72efb8f1ca64f179803
+    m_Address: Faction/Halfling
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 970d2a4d7efe92faa9c4dfd7d00abf4c
     m_Address: Scroll of Lesser Fireball
     m_ReadOnly: 0
@@ -9646,8 +10808,29 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 9728fa77e16620b09ba0fef52f343e9a
+    m_Address: Faction/Lantern Ghost
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 9748f59c124c3490ba7b448a3520f1c8
     m_Address: Peridot Bomb Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 974c06b4043b4276699d2a360b4fd9e2
+    m_Address: Faction/Werewolf
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 974f527ee1af4b739a17fdd45d6870c5
+    m_Address: Faction/Stormling
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9716,8 +10899,8 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: 984746e8ad15319ee82dbfeac790e580
-    m_Address: Dragonflights
+  - m_GUID: 9820561661e004a3591643f6d294dbb3
+    m_Address: Faction/Bearfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9732,6 +10915,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 9882b3aa66acd9d41b4a185beb777533
     m_Address: Shiitake
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 98d785264f9edb28682ecef51e55e92c
+    m_Address: Faction/Ratfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9753,6 +10943,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 99a986a52c1670beb9b3b1499ba84c46
     m_Address: Capers
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 99b465c81e5cad76abaeeef4b9b6f296
+    m_Address: Faction/Bog Troll
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9781,6 +10978,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 99f3449dcbd7abb75999d97b3cd8188b
     m_Address: Belron 1 POI Settings
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 9a2ac22a2f6bc0b148efb5a535edd2b9
+    m_Address: Faction/Wight
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9851,6 +11055,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 9acd68b5d976664ee91acbea7fa2f696
     m_Address: Soapstone
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 9ae41f7d044ea05529e9a6c5cf73bfed
+    m_Address: Faction/Mindreaver
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10045,6 +11256,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 9dfb485fa231a8d9bb8dcc276882bf57
+    m_Address: Faction/Giant Toad
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 9e06a0ac8fc191f489439c81c899e385
     m_Address: Health Regeneration
     m_ReadOnly: 0
@@ -10108,6 +11326,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 9ecedd9a55548aae1894c53fbef12084
+    m_Address: Faction/Undead
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 9ed834022ac230605b40c8f5fdf7c3e0
     m_Address: Crossbow Shot Impact
     m_ReadOnly: 0
@@ -10124,6 +11349,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 9efed37356794b99b8070a7b3f15091b
     m_Address: Willow Witch
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 9f12ec5ed081ccced85a6c754caf2727
+    m_Address: Faction/Basilisk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10221,6 +11453,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: a0669382edbd7caaeac2c2b05ceb6751
     m_Address: Solarsteinn Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a095b6d6539a65f34a20a729556abe80
+    m_Address: Faction/Boarfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10352,6 +11591,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: a2e4b99785705ed50a2b90c2ac3918ab
+    m_Address: Faction/Bone Wyrm
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a311469f5d95699c5af052d8cfd76e6a
     m_Address: Iroko Timber
     m_ReadOnly: 0
@@ -10366,8 +11612,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: a359a7a4dca18541f9061a5785cedcba
+    m_Address: Faction/Dire Boar
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a361543dd50345abd81dedd07356b946
     m_Address: a dire hound
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a38856ab56e277ce299e912a7f0e4a75
+    m_Address: Faction/Elder Wyrm
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10408,6 +11668,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: a45538600d2d196edaf93cf863416e71
+    m_Address: Faction/Sporeling
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a4b4b6ee3c3a727c9890dc69a0410e0b
     m_Address: Gesho Node
     m_ReadOnly: 0
@@ -10417,6 +11684,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: a4d8278c839b407dba6b461ed4b7ad42
     m_Address: Ashenfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a4edc00976ed09295ac5ca04b8ed1023
+    m_Address: Faction/Thieves' Guild
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10466,6 +11740,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: a54aa9a0a1e7b8dffa62af9f90b230e4
     m_Address: Premade Lesser Heal Self
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a5528e8df45127644acb32285c4a3e34
+    m_Address: Faction/Salamander
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10548,6 +11829,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: a699fa79c6ebc0278b47b73bcc5638c4
+    m_Address: Faction/Boggart
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a6b6a1d9ab04209b0bebf0e758e599b1
     m_Address: Moura's Comb
     m_ReadOnly: 0
@@ -10590,8 +11878,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: a726b12a0c6f4acb286958920be5f8a7
+    m_Address: Faction/Fire Elemental
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a72725151d2202b71941c49a536e8702
     m_Address: Money Cowrie Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a72ba2a37fed767919ebc4766ac0aa52
+    m_Address: Faction/Owlfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10627,6 +11929,20 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: a79da2d119101d6ee85b945bcaedd6f5
     m_Address: Drift Timber
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a7a3a1c3508fbfcdf9d8fafd512fd2df
+    m_Address: Faction/Human
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a7b8c9b1411d638389fa8282ae0e2af4
+    m_Address: Faction/Manticore
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10697,6 +12013,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: a86ca4104dc259f0a87c654b6b1d727b
     m_Address: Abzulite Shard Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a8c06e86f46cbf1c99d048e289455efe
+    m_Address: Faction/Leviathan
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10821,6 +12144,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: aa6c7e02b9be3619382966c470736cb3
+    m_Address: Faction/Sea Drake
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: aaaf8c4b715ea8d8f9c47096d872c9dd
     m_Address: Andesite Block
     m_ReadOnly: 0
@@ -10879,6 +12209,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: ab61cd1a2dbbcaca78db7ad458f747a8
     m_Address: Saguaro Fruit Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ab9649ff88fdac492b1ded1b5d726634
+    m_Address: Faction/Frostsprite
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11031,6 +12368,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: adfa2b4cf920d714eb18000206512ad1
+    m_Address: Faction/Magma Hound
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: ae496bfb85924c32ac54f280410b25fc
     m_Address: Succubus
     m_ReadOnly: 0
@@ -11080,6 +12424,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: aeeeaddb542fad0b2966194d4f2687e4
+    m_Address: Faction/Orc
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: aeeff466510c342e3ab651a3228a88ce
+    m_Address: Faction/Cinderling
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: af0a7e1e11199ec93af0f236504a04de
     m_Address: Wild Garlic Node
     m_ReadOnly: 0
@@ -11124,6 +12482,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: afc54b2fa316da91286de6bcf6bbda36
     m_Address: Balanites Date
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: afd7f3964d7c6a23195d21bd443ce96d
+    m_Address: Faction/Witch Covens
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11185,8 +12550,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b0619457791c9519698cc3c2b5e858d0
+    m_Address: Faction/Hill Goblin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b0abfa976049f6db3ad49c96cee60d16
     m_Address: Bloodroot Patch
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: b0b10511a30927202a5c5a9875cd3588
+    m_Address: Faction/Snow Troll
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11227,8 +12606,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b0e837d0bb32294219579c7fa4d49b9e
+    m_Address: Faction/Gazer
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b10a8ce705734ffdbebd7716d6266e93
     m_Address: Salamander
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: b117d9ced2732690f9ffdea166362629
+    m_Address: Faction/Lizardfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11304,6 +12697,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b34f9fe868097ebfd91d8151140cf63f
+    m_Address: Faction/Arachnid
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b35ddeea5b0721f52bb6c46428d5197c
     m_Address: Solarsteinn
     m_ReadOnly: 0
@@ -11367,6 +12767,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b44717271b7f4ab3fa79e8f892d148b8
+    m_Address: Faction/Siren
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b4542eea7e9ccf5a58b7a1abd99770a4
     m_Address: Gold Vein Node
     m_ReadOnly: 0
@@ -11402,6 +12809,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b4b58e6298ef05d0480586f24c9aa1a4
+    m_Address: Faction/Goatfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b4b7242538edf739dbc3d9a8cbeaaaac
     m_Address: LostCity - Fallen Seat (Medium)
     m_ReadOnly: 0
@@ -11411,6 +12825,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: b4faa16c66037347791503efa0218196
     m_Address: Bison Bone Bed Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: b4fd3d0399fdfc214a6efed2a9ced446
+    m_Address: Faction/Deepfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11514,6 +12935,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b6b88cbbda569c5b89b44c6a8db34b25
+    m_Address: Faction/Living Statue
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b6de7ade1b29f034fbf44a945173a021
     m_Address: Gate
     m_ReadOnly: 0
@@ -11523,6 +12951,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: b6e378fb5e81a9320b929fc96db42af6
     m_Address: Rihani
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: b6e9b42786d57c44aa83d6245279bdf4
+    m_Address: Faction/Goblin
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11584,8 +13019,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b7750492483e66565baab6658eb932e3
+    m_Address: Faction/Fire Giant
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b791ea8eda92f328692605c0eb30a482
     m_Address: Archer Mercenary Kit
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: b793bb33636442a1ca4a94256f777338
+    m_Address: Faction/Ghoul
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11633,6 +13082,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b7e72e28fd4a07a40ae206c265b0d49e
+    m_Address: Faction/Clay Golem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b7e83d5450cb49e4a4d9aee3f966452e
     m_Address: Beastfolk Titles
     m_ReadOnly: 0
@@ -11649,6 +13105,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: b84ced9c50923101f8fa6c58aa0e0742
     m_Address: a hill goblin guard
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: b84d4dc0a8735049185a413ef2ab7ff3
+    m_Address: Faction/Poachers
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11696,6 +13159,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b9496633c1d40b34f9aca87ed91d7bc5
+    m_Address: Faction/Pixie
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b96376f1c89554cb8953c0522413601d
     m_Address: Pearl
     m_ReadOnly: 0
@@ -11710,6 +13180,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b9d9b487f975918e8903bbd803de7bae
+    m_Address: Faction/Mandrake
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b9e85d09166321f51820d0406c3b3dd3
     m_Address: Premade Self Dispel Magic
     m_ReadOnly: 0
@@ -11719,6 +13196,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: b9ea9248f153c06f2a495fe2401dfd5c
     m_Address: Costus Stem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ba0a2c4e8747af5278aae0f386266d1d
+    m_Address: Faction/Turtlefolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11747,13 +13231,6 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: ba6d2970f3df6e964b78950c1e7f9358
     m_Address: Arnica Bloom Node
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: ba6fc6ea5873d2f4dbf7c973fdafb667
-    m_Address: Lords of the Deep
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11859,6 +13336,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: bbe761655d0f44a0594db0e3504450e3
     m_Address: Area Knockback Event
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: bc42307a57b8a90dca5a31e030354f6a
+    m_Address: Faction/Sea Troll
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11976,6 +13460,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: bd7871979b06ac3aebb1edce24b01a57
+    m_Address: Faction/Harpy
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: bd9feef207c6fcc1c9f5c5e9c689c5ab
     m_Address: a boar
     m_ReadOnly: 0
@@ -12025,13 +13516,6 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: be742192cb56c7793a7d8a4897f4a4d9
-    m_Address: Elemental Planes
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: be7f84068fed174c8a6b4c1997fa5269
     m_Address: a frostkin raider
     m_ReadOnly: 0
@@ -12048,6 +13532,20 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: be9b05c3ebd10691890565e0a5ecc604
     m_Address: SunkenTemple - Colonnade (Small)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: bea8ccb5ce1bf4a509b85e3fd77e49dd
+    m_Address: Faction/Bugbear
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: bec70bf82c37d8a87b9cd6811c8a8510
+    m_Address: Faction/Hillfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -12074,8 +13572,15 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: bf1ad9a62aae1de4c9bd215a5e5845a3
-    m_Address: Underdark Dominion
+  - m_GUID: bef9f1eb53989a7879ee7ecfc34e163c
+    m_Address: Faction/Sprite
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: bf3b71b53271c7fd8b275259e1523441
+    m_Address: Faction/Cults
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -12102,6 +13607,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: bf8330cc0e444a8dca32d2732034fc31
+    m_Address: Faction/Giant Rat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: bf85578e154eb3cd996798e75c36e37b
     m_Address: Hermitage - Stone
     m_ReadOnly: 0
@@ -12118,6 +13630,20 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: bfd01c2f15c14cfc864929487fc66908
     m_Address: Wisp
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: bfeb41c7c573a7ef396783383422d21e
+    m_Address: Faction/Treefolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c012bd38ea959b1eb90dd2914e049f5a
+    m_Address: Faction/Drakekin
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -12242,6 +13768,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: c1ec3176021c5da0a88a8046f7d8fc2f
+    m_Address: Faction/Carrion Bloat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c203ae774c69b0447acabbd9e9751cac
+    m_Address: Faction/Kobold
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: c204838638dabc53d92b4a534667b69a
     m_Address: SpiderThicket - Webwood (Medium-Large)
     m_ReadOnly: 0
@@ -12279,6 +13819,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: c2f6fc6631d326970871548a975633f3
     m_Address: DragonInTheIce - Sleeper (Medium-Large)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c32232a60f1de40d6aaefc7fb7a36af6
+    m_Address: Faction/Hydra
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -12452,6 +13999,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: c6482286eaad13d26a4306951540dd8c
+    m_Address: Faction/Phoenix
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: c66ed2b42bcd6b14194a796e70a740e0
     m_Address: Assets/Prefabs/LevelLoggingConfiguration.asset
     m_ReadOnly: 0
@@ -12468,6 +14022,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: c6bee919a7543dc67a081aa5ffeb84f9
     m_Address: Embersalt Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c6d1f85853daae72894d4124f56e9182
+    m_Address: Faction/Ember Drake
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -12517,6 +14078,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: c77c749878b6d91b1b70361f5eb26e0d
     m_Address: White-earth Wormwood
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c79499ca27817c7f2b193428207c1705
+    m_Address: Faction/Redcap
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -12580,6 +14148,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: c82b3824b7ef1534c9dfaad4405eec70
     m_Address: Eonyang Amethyst
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c849d2707e09ec5c7ad57c5cdcc05773
+    m_Address: Faction/Briarwitch
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -12676,8 +14251,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: ca4002f0c4888fd2ea02fbda3887f5b2
+    m_Address: Faction/Nightkin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: ca6e8e009e70fa9429cfa5d4e606c8ee
     m_Address: Swipe
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ca9772e84d96797fba9bf2cacc883579
+    m_Address: Faction/Dire Hound
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -12769,6 +14358,20 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: ccb2995b37be6753680f3604c581f73b
     m_Address: Irish Moss
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ccbcea470fb429ffda0717f06091afdf
+    m_Address: Faction/Chimera
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: cccbdf0ec936726759d69b1806667867
+    m_Address: Faction/Foxfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -12872,6 +14475,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: cdcd14d46647ff265a6fbbe560959227
+    m_Address: Faction/Hellhound
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: cdd31f3ffb5e1cc388aadd685e4a26bf
     m_Address: Grange - Tithe Farm
     m_ReadOnly: 0
@@ -12902,6 +14512,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: ce974977ce1547809dbf333d6151459c
     m_Address: Giant Toad
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ce985cab46e259579809e44bc142adb5
+    m_Address: Faction/Gravewalker
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -12998,6 +14615,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: cfce93e3785624e4abc3307986a23095
+    m_Address: Faction/Soulbroker
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: d005178ff6dbdf29bb14745991c6e3c2
     m_Address: SirenRock - Singing Stone (Small)
     m_ReadOnly: 0
@@ -13089,6 +14713,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: d1553512821d94e2f867edafe352a35a
+    m_Address: Faction/Spirit
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: d18af011aa0d6cfe69441bc4ccfb5d8e
     m_Address: Shabchiragh Node
     m_ReadOnly: 0
@@ -13126,6 +14757,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: d1ef20b654744557bcbd9aea2ea8e7ea
     m_Address: Frostling
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d1f34de8d83fb85e0bd3335101b47e0f
+    m_Address: Faction/Sand Giant
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -13208,6 +14846,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: d321672d75626b082b20b96b9ec73f43
+    m_Address: Faction/Hag
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: d33f32c340b6874ce9528bb2294d79a0
     m_Address: Voidstone Cluster
     m_ReadOnly: 0
@@ -13252,6 +14897,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: d3c3416ef571d1f11b410df6d7fd827a
     m_Address: Starsilver Vein Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d3d08f9ad9d7148649ed8e4563ee6feb
+    m_Address: Faction/Reedfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -13425,8 +15077,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: d73c575d6a7f0c62ea3f337200ee342c
+    m_Address: Faction/Gloomcrawler
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: d75479b8ff8542e59ae83b3ac2d52676
     m_Address: Frost Drake
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d75763b58cf952829a1f2602e5b5cb16
+    m_Address: Faction/Giant Bat
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -13502,6 +15168,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: d81c54d26704b01c0b7d1ad2bf9dc55b
+    m_Address: Faction/Pitborn
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: d82a8424715c56c139fb28973f9e2398
     m_Address: Reef Gold
     m_ReadOnly: 0
@@ -13553,6 +15226,27 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: d93eed1e289b4fdcab7d5f6d4254a09a
     m_Address: Flesh Golem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d96d1c343999d90a8a3e27c60007da2c
+    m_Address: Faction/Great Elk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d99a0f408b2771eb5a7c407fe5ef158d
+    m_Address: Faction/Otterfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d99c514198247a8d9b1c4657a2902e64
+    m_Address: Faction/Hobgoblin
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -13658,6 +15352,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: db9e2f73b5a74b1db36c4163c87d01e4
     m_Address: Phoenix
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: dbb77c696a263f7628e8a2941c3ef95c
+    m_Address: Faction/Frozen Dead
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -13887,6 +15588,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: df120a1c81ffd30cfb1604323a13091a
+    m_Address: Faction/Wraith
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: df21c873790f6d23daa86b1332607f86
     m_Address: Rihani Node
     m_ReadOnly: 0
@@ -13922,6 +15630,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: df8d508992169c983bb3a512aa7808d7
+    m_Address: Faction/Wailer
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: df95bb0485864902858d8595699b8e1c
     m_Address: Owlfolk
     m_ReadOnly: 0
@@ -13938,6 +15653,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: dfaf78dce3dc4eafa96dc1a163e830f1
     m_Address: Monsters Slain Leaderboard
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: dfc8ad141190e4bae91edb1a0a880565
+    m_Address: Faction/Animated Armor
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -14083,8 +15805,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: e157a1e3b9f4fd9e98a874811f3c9689
+    m_Address: Faction/Rat King
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: e15c346af80800eb78ea7e68bca61ce4
     m_Address: City - Timber
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e1628e06f58913e6e9f3ff466c53db3a
+    m_Address: Faction/Deep Grasper
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -14106,6 +15842,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: e18d464c50b58daddbcf96d9c676dff9
     m_Address: Ironstone
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e1a143dedb6326afb98a40f4ad0f3883
+    m_Address: Faction/Frost Wolf
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -14307,6 +16050,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: e3c1e95338fb65eb89349f17a87bce6b
+    m_Address: Faction/Wildblood
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: e3d29be775099b70ba79cc694121b638
     m_Address: Underworld
     m_ReadOnly: 0
@@ -14363,6 +16113,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: e499d713b03c3b478a4f8e8134ca5912
+    m_Address: Faction/Slime King
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: e49c53f4f7164813ab93549aa0431d99
     m_Address: Count Death
     m_ReadOnly: 0
@@ -14391,15 +16148,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: e5649a07da00d4100a07899ed2086f1f
-    m_Address: Quarry - Cut Stone
+  - m_GUID: e53bb5e18bbecc0cf81c8a1a3ee97909
+    m_Address: Faction/Scarecrow
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: e5859044195c03e44adebc73805dd570
-    m_Address: Orc Horde
+  - m_GUID: e55a737bf1e151d99b70ebc0fb087a8e
+    m_Address: Faction/Squidfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e5649a07da00d4100a07899ed2086f1f
+    m_Address: Quarry - Cut Stone
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -14447,6 +16211,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: e63d3c8568c9c88fea1bca23c84ebfff
+    m_Address: Faction/Cragborn
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: e63df7a9ffa84d21a3516cf9da961e6e
     m_Address: Dreamtouched
     m_ReadOnly: 0
@@ -14477,6 +16248,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: e674f255f9ce1822797b2bc8d1295a36
     m_Address: Embersalt
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e6959d3ee29fc85ccbe5502549d5b6b6
+    m_Address: Faction/Ashenfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -14552,6 +16330,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: e80a1dd918ae80027a8780dc5d9c9af5
+    m_Address: Faction/Cave Lion
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: e82cc0c9f27036c32aef8914934f5ab4
     m_Address: Agate Nodule
     m_ReadOnly: 0
@@ -14617,6 +16402,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: e8f798c05806f8699a7be1c375699eef
     m_Address: Sunshell Scatter Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e90dc218b0a072568a91ca29647c722b
+    m_Address: Faction/Seraph
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -14741,6 +16533,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: eae0ed8eb2fbf40c985d33ae03d842f6
+    m_Address: Faction/Elder Giant
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: eae57ed53809ceee3806fe704f60cadd
+    m_Address: Faction/Storm Elemental
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: eb0d9f499b4baf04cab9dc1183f4a5a4
     m_Address: Summer Ice
     m_ReadOnly: 0
@@ -14811,6 +16617,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: ec06c291a3263080386553cb2eb41bb5
+    m_Address: Faction/Void Spawn
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: ec195f4536024b189145c327661c5c48
     m_Address: Thunder Lizard
     m_ReadOnly: 0
@@ -14825,6 +16638,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: ec58d9654c6ab09fe9cb00f9e12f8d54
+    m_Address: Faction/Dryad
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ec5ffb45c44bdfe4e80a34704a2a3c94
+    m_Address: Faction/Merfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: ec652f6fb3f371cc092ce256622919df
     m_Address: Palm Wine
     m_ReadOnly: 0
@@ -14832,8 +16659,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: ec88ceec6651c14638ef3f12d9e23429
+    m_Address: Faction/Reefborn
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: ec922487d2754e3e8ff896e7df229daa
     m_Address: Sea Hag
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ecbfaf9255c980e4ab4af2a52c8dc24e
+    m_Address: Faction/Iron Golem
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -14965,8 +16806,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: ee0684b7d43fcf91ba764ecb452a66c1
+    m_Address: Faction/Sandstrider
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: ee40d63fdf014b8ff88f3876001e0bb8
     m_Address: Sphinx - Half-buried
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ee45848e8969d372dabdcea5321f6937
+    m_Address: Faction/Undine
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15016,6 +16871,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: eec8ed995f29e19d9ad4ead523879fa1
     m_Address: Ricochet Shot Impact
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: eee023e4ef98fa72a8845a27d4286cec
+    m_Address: Faction/Mantisfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15112,6 +16974,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: efdb808a7588616f88bf744aea2f26aa
+    m_Address: Faction/Cave Drake
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: efe78f2568fa80baab03073e9cf6dec0
     m_Address: Cistanche Spike
     m_ReadOnly: 0
@@ -15140,13 +17009,6 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: f03172aeee12cef07895c9e8a67be8bd
-    m_Address: Aberrant Deep
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: f05adef38bf80f6608e935309b95604b
     m_Address: DruidGrove - Nemeton
     m_ReadOnly: 0
@@ -15163,13 +17025,6 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f083947a4ac0e63a58bbd2217815b517
     m_Address: Invisibility
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: f087d304a681ff53fbe5d9b720757d71
-    m_Address: Chaos Warbands
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15212,6 +17067,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f0da42aea29743426a833b2a7fd88f5c
     m_Address: IceCave - Camp (Medium)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f0f2b1786f39353279ea1eabccbef0b4
+    m_Address: Faction/Bronze Golem
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15357,6 +17219,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: f2be76f6db9049ab9add8ff525e162e4
+    m_Address: Faction/Bonecaller
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: f2d899767cc969c16b3b23882dfd3472
     m_Address: Badlands
     m_ReadOnly: 0
@@ -15373,6 +17242,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f2ff1b36fa92f54889758a1612ee97bf
     m_Address: KoboldDelving - Delving Door (Small)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f30d7853f2360fc948d5b846f3d746d3
+    m_Address: Faction/Mosskin
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15406,13 +17282,6 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: f390daa9ad2af195ab17a50da007ca49
-    m_Address: Celestial Host
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: f3ba3326a6ef775ff92179a9875deafc
     m_Address: Leadwood Charcoal
     m_ReadOnly: 0
@@ -15420,8 +17289,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: f3d1ea60dac0f8da0935c8e570d86d88
+    m_Address: Faction/Dark Elf
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: f3e125f9506a2486dac2e313c48c224e
     m_Address: Commandery - Preceptory
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f3efb42a5d288538fbac5e8788908dae
+    m_Address: Faction/Eelfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15455,15 +17338,15 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: f47ea61bd00a281a19802eb684740185
-    m_Address: GolemGraveyard - Still Rows (Small)
+  - m_GUID: f460321d0f9b4afa89b879c9fe1626aa
+    m_Address: Faction/Lionfolk
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: f48d7eb5d15b5104e943de8a94d65cc1
-    m_Address: Undead Legion
+  - m_GUID: f47ea61bd00a281a19802eb684740185
+    m_Address: GolemGraveyard - Still Rows (Small)
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15553,6 +17436,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: f5567832f60451b39983850bff766696
+    m_Address: Faction/Dragon
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: f563991b5f3117546a87ff13e7fab199
     m_Address: Death Resistance
     m_ReadOnly: 0
@@ -15562,6 +17452,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f56e0b9f081518a18a39523bdeb1d49f
     m_Address: Twinned Quartz
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f56fe7eb5a52141abba241c8b2aff286
+    m_Address: Faction/Centaur
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15597,6 +17494,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f62cc0b6f26e1ae2f92a87349fdada0d
     m_Address: Myrrh
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f6320bfe26b46edbaaddf535a57fdf92
+    m_Address: Faction/Phantom
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15909,6 +17813,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: f98354c459654db439eae5791dba73b9
+    m_Address: Faction/Hyenafolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: f98fabfbce0d5fd3d9aed8b371a2eb1f
     m_Address: a boarfolk guard
     m_ReadOnly: 0
@@ -16007,6 +17918,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: fb450f01fe76faa17935ad7dfe0b7dc1
+    m_Address: Faction/Wasp Swarm
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: fb58f7213fdb5db7db508db7d36800ed
     m_Address: Baobab Fruit
     m_ReadOnly: 0
@@ -16044,6 +17962,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: fc04f42cb4564d1d3a881f9ff76ec38e
     m_Address: Marula Fruit Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: fc0ff106c0db63f1c915b8b67222bdfd
+    m_Address: Faction/Ogre
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -16093,6 +18018,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: fd78749b970946afb18b811128565ade
     m_Address: Batfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: fdd1a41a3d64cf303857e5f9808ef35f
+    m_Address: Faction/Troll
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -16161,13 +18093,6 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: fe72be4ae8ae6878e9331dd9469c7550
-    m_Address: Free Peoples
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: fec5db7dc37602365a93c1db1ea1a002
     m_Address: Yrenara System - Moron
     m_ReadOnly: 0
@@ -16210,6 +18135,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: ff0b1de6095e0cf3582433e592e227c9
+    m_Address: Faction/Sylph
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: ff193f6387324f78a94870c861867478
     m_Address: Giant Rat
     m_ReadOnly: 0
@@ -16240,6 +18172,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: ffad7685b88ccf7998fa51510109f264
     m_Address: Rhinegold Seam
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ffd50c78f3b1713348e86cff83e0cb79
+    m_Address: Faction/Storm Giant
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent

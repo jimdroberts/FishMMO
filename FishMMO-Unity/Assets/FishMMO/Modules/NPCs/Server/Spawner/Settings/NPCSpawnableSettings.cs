@@ -110,6 +110,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		public RaceTemplate FactionOverride;
 
 		/// <summary>
+		/// Optional non-race faction (a Factions module template such as Brigands) the NPC fights for instead of its race.
+		/// </summary>
+		/// <remarks>
+		/// Typed as the core <see cref="CachedScriptableObject"/> so the spawner needs no reference to the Factions
+		/// module; the faction controller ignores anything that is not a faction template. The race (above) stays the
+		/// model and the name: a human bandit is still drawn as a human, it just sides with the Brigands.
+		/// </remarks>
+		[Tooltip("A non-race faction (e.g. Brigands) the NPC fights for instead of its race. Leave empty for its race's own.")]
+		public CachedScriptableObject Allegiance;
+
+		/// <summary>
 		/// The role an NPC from this entry plays in its spawner's pack. Read only when the spawner's
 		/// pack is enabled (<see cref="SpawnerDefinition.Pack"/>).
 		/// </summary>
@@ -187,7 +198,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				: prefabNPC?.LootTable;
 
 			ApplyAbilities(npc, prefabNPC);
-			ApplyFaction(nob);
+			ApplyFaction(npc, prefabNPC, spawner);
 			ApplyScale(nob);
 		}
 
@@ -245,23 +256,42 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		}
 
 		/// <summary>
-		/// Applies the faction override.
+		/// Applies the race override (else the prefab's race) and the allegiance.
 		/// </summary>
-		/// <param name="nob">The instantiated network object.</param>
-		private void ApplyFaction(NetworkObject nob)
+		/// <param name="npc">The NPC being configured.</param>
+		/// <param name="prefabNPC">The prefab's NPC, the source of the defaults; null when unknown.</param>
+		/// <param name="spawner">The spawner making it, or null (a runtime spawn: <see cref="RuntimeNpcSpawner"/>); its
+		/// settlement's holder (<see cref="SpawnerRuntime.SiteOverride"/>) replaces the race when the town is occupied by
+		/// another, and the allegiance when squatters of an outlaw faction hold its ruin.</param>
+		private void ApplyFaction(NPC npc, NPC prefabNPC, SpawnerRuntime spawner)
 		{
-			if (FactionOverride == null)
-			{
-				return;
-			}
-
 			/* The race is the NPC's own (it was the faction controller's). This runs before the spawn, so the
 			 * spawn-time setter is the right entry point: the new race travels in the spawn payload, and the Factions
-			 * module rebuilds a race-derived standing table from it (NPC.RaceChanged). */
-			NPC npc = nob.GetComponent<NPC>();
-			if (npc != null)
+			 * module rebuilds a race-derived standing table from it (NPC.RaceChanged). Without an override the prefab's
+			 * race is put back, like every other override here: a pooled instance another spawner made an elf would
+			 * otherwise stay an elf, and the race is its side. */
+			RaceTemplate race = FactionOverride != null
+				? FactionOverride
+				: prefabNPC?.RaceTemplate;
+			/* A settlement held by another race than it was cut with (occupied): its people spawn as the holder, every entry
+			 * of the spawner alike, so the whole town is one race. Only a town-people spawner has an override at all. */
+			SiteSpawnOverride site = spawner != null ? spawner.SiteOverride : default;
+			RaceTemplate holder = site.Race;
+			if (holder != null)
 			{
-				npc.SetRaceTemplateOnSpawn(FactionOverride);
+				race = holder;
+			}
+			if (race != null)
+			{
+				npc.SetRaceTemplateOnSpawn(race);
+			}
+
+			/* Always set, so an entry without one clears whatever the pooled instance last carried. Before the spawn
+			 * too: the allegiance travels in the faction controller's spawn payload. A ruin's squatters of an outlaw faction
+			 * fight for it whatever their entry says (SiteSpawnOverride.Allegiance). */
+			if (npc.TryGet(out IFactionController factionController))
+			{
+				factionController.SetAllegiance(SpawnerSiteOverrides.AllegianceFor(site.Allegiance, Allegiance));
 			}
 		}
 

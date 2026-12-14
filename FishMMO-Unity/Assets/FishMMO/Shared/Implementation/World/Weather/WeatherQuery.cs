@@ -27,6 +27,12 @@ namespace FishMMO.Shared.Weather
 		/// <summary>The installed weather's answer for (scene, position, tick), or null for none.</summary>
 		public static Func<Scene, Vector3, uint, WeatherReading> Sampler;
 
+		/// <summary>
+		/// The installed weather's worker side, or null: <see cref="Sampler"/>'s answers worked out off the main thread, for as
+		/// long as it <see cref="IWeatherWorkerSampler.Answers"/> for the sampler installed. Installed by the weather with it.
+		/// </summary>
+		public static IWeatherWorkerSampler WorkerSampler;
+
 		/// <summary>Whether a scene has weather at all (a timeline); installed by the weather with <see cref="Sampler"/>.</summary>
 		public static Func<Scene, bool> SceneHasWeather;
 

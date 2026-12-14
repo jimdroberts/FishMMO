@@ -19,7 +19,8 @@ namespace FishMMO.Shared.WorldDesign
 	/// table baker copies it into the scene's table on save and builds strip it (fishmmo-issue-294-spawner-audit).</para>
 	/// <para><b>Who.</b> The role resolves through the NPC table for the site's race; each NPC spawns with that race applied
 	/// (<see cref="NPCSpawnableSettings.FactionOverride"/>: model, faction and name). A role nothing answers still gets its
-	/// spawner, empty, and a note — a designer fills it.</para>
+	/// spawner, empty, and a note — a designer fills it. A hostile camp's pack and elite also swear to the camp kind's outlaw
+	/// faction (<see cref="PointOfInterestAllegiances"/>: bandits to the Brigands), keeping the site's race as their model.</para>
 	/// <para><b>How many.</b> <see cref="Count"/> when set, else by the site's size class: a service NPC is one, a pack
 	/// 3 / 5 / 8, guards 2 / 3 / 4, townsfolk 2 / 4 / 6.</para>
 	/// </remarks>
@@ -84,6 +85,12 @@ namespace FishMMO.Shared.WorldDesign
 			return true;
 		}
 
+		/// <summary>Whether a role is a hostile site's fighters (its pack and its elite), who take the site's outlaw allegiance.</summary>
+		public static bool IsCampRole(PointOfInterestNpcRole role)
+		{
+			return role == PointOfInterestNpcRole.MonsterPack || role == PointOfInterestNpcRole.Elite;
+		}
+
 		/// <summary>Whether a role spawns standing on one spot (a vendor at a stall) rather than scattered.</summary>
 		public static bool StandsOnSpot(PointOfInterestNpcRole role)
 		{
@@ -129,7 +136,10 @@ namespace FishMMO.Shared.WorldDesign
 					choices.RemoveRange(1, choices.Count - 1);
 				}
 			}
-			List<SpawnableSettings> spawnables = PointOfInterestFeatureKit.NpcSpawnables(choices, ApplySiteRace && !beasts ? race : null);
+			/* A hostile camp's people (its pack and elite, not its beasts) fight for the camp kind's outlaw faction: a human
+			 * bandit is drawn as the site's race but sides with the Brigands, not the Kingdom. */
+			CachedScriptableObject allegiance = IsCampRole(Role) && !beasts ? PointOfInterestAllegiances.For(context) : null;
+			List<SpawnableSettings> spawnables = PointOfInterestFeatureKit.NpcSpawnables(choices, ApplySiteRace && !beasts ? race : null, allegiance);
 			if (spawnables.Count == 0)
 			{
 				PointOfInterestFeatureKit.Note(context, $"its {Role} spawner is empty: assign an NPC.");

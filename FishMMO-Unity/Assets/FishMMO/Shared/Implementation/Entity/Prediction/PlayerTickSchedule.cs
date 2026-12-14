@@ -695,6 +695,8 @@ namespace FishMMO.Shared
 				if (batched)
 				{
 					StepMotors();
+					// The weather exposure samples due this tick, on the workers while the players stand where their motors put them (off unless the server says otherwise).
+					WeatherExposureWorkers.AfterMotors(timeManager);
 					TickPhaseClock.Stamp finishStart = TickPhaseClock.Now();
 					/* Every held tick up to the player-state stage, the stage once for all of them (its systems step each
 					 * batched player's state together, on the workers), then the rest of every held tick. Each player's own

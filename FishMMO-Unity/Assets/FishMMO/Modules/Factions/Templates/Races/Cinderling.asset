@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
+  m_Name: Cinderling
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionTemplate
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Description: Living fire, stone, water and storm that answer to no mortal power.
+  Kind: 0
+  Kin: {fileID: 11400000, guid: 00c10fba2ea22823fb9aa36c5a2544b0, type: 2}
+  Affinity: {x: -7, y: -82, z: -11}
+  Disposition: 0
+  Bonds: []
+  StartingRaces:
+  - {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}

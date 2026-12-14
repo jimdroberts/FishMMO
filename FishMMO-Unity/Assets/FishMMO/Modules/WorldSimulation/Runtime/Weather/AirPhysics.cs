@@ -419,6 +419,11 @@ namespace FishMMO.Shared.Weather
 			{
 				return known;
 			}
+			if (FishMMO.Shared.Weather.WeatherWorkerThread.Active)
+			{
+				// A weather worker pass's sample reads the cache only: the main thread worked this body's air out for the pass.
+				throw FishMMO.Shared.Weather.WeatherWorkerThread.NotPrepared("air of a body");
+			}
 			PlanetAir air = Compute(system, body);
 			cache[body] = air;
 			return air;

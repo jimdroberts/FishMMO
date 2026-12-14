@@ -14,6 +14,8 @@ namespace FishMMO.Database.Data
 		public readonly int Port;
 		public readonly int CharacterCount;
 		public readonly bool Locked;
+		/// <summary>Whether the server's overload brake reports no room for new players (<c>admission_closed</c>).</summary>
+		public readonly bool AdmissionClosed;
 
 		/// <summary>
 		/// Seconds since <see cref="LastPulse"/>, measured by the database clock at the moment the
@@ -30,7 +32,7 @@ namespace FishMMO.Database.Data
 		/// </remarks>
 		public readonly double PulseAgeSeconds;
 
-		public SceneServerData(long id, string name, DateTime lastPulse, string address, int port, int characterCount, bool locked, double pulseAgeSeconds)
+		public SceneServerData(long id, string name, DateTime lastPulse, string address, int port, int characterCount, bool locked, double pulseAgeSeconds, bool admissionClosed = false)
 		{
 			ID = id;
 			Name = name;
@@ -39,6 +41,7 @@ namespace FishMMO.Database.Data
 			Port = port;
 			CharacterCount = characterCount;
 			Locked = locked;
+			AdmissionClosed = admissionClosed;
 			PulseAgeSeconds = pulseAgeSeconds > 0.0 ? pulseAgeSeconds : 0.0;
 		}
 	}

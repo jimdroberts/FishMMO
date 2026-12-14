@@ -1500,7 +1500,7 @@ namespace FishMMO.Shared
 		/// Whether this object's OnHit chain does nothing to a character the caster may not harm (<see cref="ChainOnlyHarms"/>).
 		/// A property of the authored ability, so it is resolved once per object, like <see cref="HitChainCanExtendHitCount"/>.
 		/// </summary>
-		private bool HitChainOnlyHarms
+		internal bool HitChainOnlyHarms
 		{
 			get
 			{
@@ -2153,10 +2153,6 @@ namespace FishMMO.Shared
 				}
 				sweepHits ??= Copy.RentHits();
 				count = AbilityObjectSweep.Sweep(physicsScene, sweepShape, shapeTransform, from, to, mask, sweepHits);
-				if (isServer && NpcSwingMissProbe.Enabled)
-				{
-					NpcSwingMissProbe.Look(Caster, Ability, sweepShape, shapeTransform, from, to, sweepHits, count, GetCurrentAuthoritativeTick());
-				}
 			}
 
 			if (passOver && AbilityObjectSweep.AnyCounts(sweepHits, Caster, hitTargets, StrikesCharactersOnly))

@@ -119,6 +119,24 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			}
 		}
 
+		/// <summary>
+		/// Forgets everyone ward <paramref name="wardId"/> of scene instance <paramref name="sceneHandle"/> is after: its
+		/// settlement changed hands, and whoever the old holders wanted is no business of the new ones. The ward itself stays
+		/// while any member is in the world; its pass drops it from the active list once its wanted list is empty.
+		/// </summary>
+		/// <param name="sceneHandle">The scene instance (its raw handle).</param>
+		/// <param name="wardId">The ward's id within it.</param>
+		/// <returns>True when the ward was in the world.</returns>
+		public bool ForgetWard(ulong sceneHandle, int wardId)
+		{
+			if (!wards.TryGetValue((sceneHandle, wardId), out TownWard ward))
+			{
+				return false;
+			}
+			ward.ForgetAll();
+			return true;
+		}
+
 		/// <summary>Drops every ward and wanted record (the host stopping).</summary>
 		public void Clear()
 		{

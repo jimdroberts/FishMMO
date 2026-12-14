@@ -75,6 +75,12 @@ namespace FishMMO.Shared.Weather
 		/// Not the revision, which moves on every delta.
 		/// </summary>
 		public uint Generation;
+		/// <summary>
+		/// Counts every change made through this timeline's own methods (its air, its cells, a whole or partial update) and
+		/// the storm schedule's changes to its cells: a weather reading worked out before a change can tell it is out of date.
+		/// Local; never sent.
+		/// </summary>
+		internal uint Edits;
 		/// <summary>Whether the scene makes storms of its own (<see cref="StormSchedule"/>): the director's switch, sent so every side agrees.</summary>
 		public bool Director;
 		/// <summary>The scene's world X/Z rectangle, as the server measured it: where its own storms are born and its cover is read.</summary>
@@ -169,6 +175,7 @@ namespace FishMMO.Shared.Weather
 		/// </summary>
 		public void ShiftAir(in AirOffsets delta)
 		{
+			Edits++;
 			Air.From += delta;
 			Air.To += delta;
 			for (int i = 0; i < AirHistory.Count; i++)
@@ -187,6 +194,7 @@ namespace FishMMO.Shared.Weather
 		/// </summary>
 		public void ReplaceAir(in AirOffsetEntry next)
 		{
+			Edits++;
 			AirHistory.Add(Air);
 			double oldest = next.StartSeconds - AirHistorySeconds;
 			// An entry still matters while any of it, or the value it settled to, lies inside the window; the one before
@@ -219,6 +227,7 @@ namespace FishMMO.Shared.Weather
 		public void Prune(uint tick)
 		{
 			double now = WorldSecondsAt(tick);
+			Edits++;
 			Cells.RemoveAll(c => StormSchedule.IsScheduled(c.ID) ? c.IsDeadAtSeconds(now) : c.IsDeadAtSeconds(now - GroundCover.MemorySeconds));
 		}
 
@@ -237,6 +246,7 @@ namespace FishMMO.Shared.Weather
 
 		public void UpsertCell(StormCell cell)
 		{
+			Edits++;
 			if (TryGetCell(cell.ID, out int i)) Cells[i] = cell; else Cells.Add(cell);
 		}
 
@@ -272,6 +282,7 @@ namespace FishMMO.Shared.Weather
 		/// <summary>Replaces this timeline with a full one from the server.</summary>
 		public void Apply(in WeatherTimelineBroadcast msg)
 		{
+			Edits++;
 			SceneName = msg.SceneName ?? string.Empty;
 			Revision = msg.Revision;
 			Seed = msg.Seed;
@@ -301,6 +312,7 @@ namespace FishMMO.Shared.Weather
 			{
 				return msg.Revision <= Revision;   // an old or duplicate delta is harmless; a gap is not
 			}
+			Edits++;
 			Revision = msg.Revision;
 			if (msg.RemovedCells != null)
 			{

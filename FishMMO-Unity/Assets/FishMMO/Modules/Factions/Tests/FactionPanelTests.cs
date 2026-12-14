@@ -6,29 +6,25 @@ using UnityEngine.UIElements;
 using UnityEditor;
 using FishMMO.Client;
 using FishMMO.Shared;
+using FishMMO.Shared.Core;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 
 namespace FishMMO.UnitTests
 {
 	/// <summary>
-	/// The reputation panel, mounted on a real <see cref="UIDocument"/>: the section grouping issue
-	/// #289 asks for, and the expandable row it asks for beside it.
+	/// The reputation window, mounted on a real <see cref="UIDocument"/>: the ledger's tabs, sort, search and counts, the
+	/// details card, the affinity cloud's turn toward the focus, and the window's lifecycle.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Issue #289: "Faction UI should be categorized by alliance level" and "Clicking on a Faction
-	/// row should allow it to expand". The first is about where a row ends up in the tree and in
-	/// what order; the second is about what a click does to a row that is already there. Neither
-	/// is visible without a tree, and neither can be checked by reading the panel: the grouping
-	/// depends on the UXML's element names agreeing with the enum's spelling, and the expansion
-	/// depends on a USS class actually being toggled on the label a player is looking at.
+	/// The window is driven through its character-free seams (<c>Bind</c> with a stand-in for the standings, then
+	/// <c>ApplyFaction</c> for a live change), so no networked <c>IPlayerCharacter</c> is needed. The ledger is asserted on
+	/// its model (the filtered list the ListView shows) rather than on rows: a ListView binds rows only once laid out, which
+	/// an edit-mode test does not get. A row's own content is asserted by building and binding one directly.
 	/// </para>
 	/// <para>
-	/// Rows are driven through <c>ApplyFaction</c> rather than through the update event. That method
-	/// is deliberately character-free — the identity test on the event answers "whose standing is
-	/// this", which is a question about the event and not about rendering one row — so no
-	/// networked <c>IPlayerCharacter</c> is needed to build a row. The event's own half is pinned
-	/// by the source scan at the end of this fixture.
+	/// Every faction made here carries the <see cref="Prefix"/>, and searches for it isolate the test's factions from
+	/// whatever else the template cache holds.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -36,19 +32,8 @@ namespace FishMMO.UnitTests
 	{
 		private const string PanelSettingsPath = "Assets/UI Toolkit/PanelSettings.asset";
 		private const string UxmlPath = "Assets/FishMMO/Modules/Factions/Client/UIFactions.uxml";
-
-		private const string RowClass = "faction-row";
-		private const string NameClass = "faction-row__name";
-		private const string CaretClass = "faction-row__caret";
-		private const string DescClass = "faction-row__desc";
-		private const string DescCollapsedClass = "faction-row__desc--collapsed";
-		private const string SectionEmptyClass = "faction-section--empty";
-
-		private const string CaretExpanded = "▼";
-		private const string CaretCollapsed = "▶";
-
-		/// <summary>Section suffixes, in display order — the enum's own spelling, lower-cased.</summary>
-		private static readonly string[] SectionSuffixes = { "ally", "neutral", "enemy" };
+		private const string UssPath = "Assets/FishMMO/Modules/Factions/Client/UIFactions.uss";
+		private const string Prefix = "FactionPanel_";
 
 		private readonly List<Object> temporaries = new List<Object>();
 
@@ -56,6 +41,7 @@ namespace FishMMO.UnitTests
 		private UITKFactions panel;
 		private UIDocument document;
 		private PanelSettings sharedSettings;
+		private FakeStandings standings;
 
 		[SetUp]
 		public void SetUp()
@@ -89,11 +75,18 @@ namespace FishMMO.UnitTests
 
 			panel.Show();
 			LogAssert.IsTrue(panel.Visible, "the panel must be up before anything is asserted about its tree");
+
+			standings = new FakeStandings();
 		}
 
 		[TearDown]
 		public void TearDown()
 		{
+			if (host != null)
+			{
+				Object.DestroyImmediate(host);
+			}
+
 			for (int i = 0; i < temporaries.Count; ++i)
 			{
 				if (temporaries[i] is ScriptableObject so && so is ICachedObject cached)
@@ -107,11 +100,6 @@ namespace FishMMO.UnitTests
 			}
 			temporaries.Clear();
 
-			if (host != null)
-			{
-				Object.DestroyImmediate(host);
-			}
-
 			if (sharedSettings != null)
 			{
 				Object.DestroyImmediate(sharedSettings);
@@ -122,11 +110,11 @@ namespace FishMMO.UnitTests
 
 		private VisualElement Live => document.rootVisualElement;
 
-		private static void Invoke(object target, string method, params object[] args)
+		private static object Invoke(object target, string method, params object[] args)
 		{
 			MethodInfo info = target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic);
-			LogAssert.IsNotNull(info, $"UITKFactions must still declare {method}");
-			info.Invoke(target, args);
+			LogAssert.IsNotNull(info, $"{target.GetType().Name} must still declare {method}");
+			return info.Invoke(target, args);
 		}
 
 		private T Field<T>(string name) where T : class
@@ -136,545 +124,714 @@ namespace FishMMO.UnitTests
 			return info.GetValue(panel) as T;
 		}
 
-		private FactionTemplate NewFaction(string name)
+		private FactionTemplate NewFaction(string name, FactionKind kind = FactionKind.Race, Vector3Int affinity = default,
+			FactionKinTemplate kin = null)
 		{
 			FactionTemplate template = ScriptableObject.CreateInstance<FactionTemplate>();
-			template.name = name;
+			template.name = Prefix + name;
 			template.Description = $"What {name} is.";
-			template.AddToCache(name);
+			template.Kind = kind;
+			template.Affinity = affinity;
+			template.Kin = kin;
+			template.AddToCache(template.name);
 			temporaries.Add(template);
 			return template;
 		}
 
-		/// <summary>Builds a row through the panel's own render path, as an update would.</summary>
-		private void Apply(FactionTemplate template, int value)
+		private FactionKinTemplate NewKin(string name)
 		{
-			Invoke(panel, "ApplyFaction", new Faction(template.ID, value));
+			FactionKinTemplate kin = ScriptableObject.CreateInstance<FactionKinTemplate>();
+			kin.name = Prefix + name;
+			temporaries.Add(kin);
+			return kin;
 		}
 
-		/// <summary>The container a section's rows are filed into.</summary>
-		private VisualElement RowsIn(string suffix)
+		/// <summary>Shows the stand-in's standings, as setting a character does.</summary>
+		private void Bind()
 		{
-			VisualElement rows = Live.Q($"faction-section-rows-{suffix}");
-			LogAssert.IsNotNull(rows, $"the {suffix} section's row container must exist in the cloned tree");
-			return rows;
+			Invoke(panel, "Bind", standings);
 		}
 
-		/// <summary>The row element rendering a named faction, or null.</summary>
-		private VisualElement RowFor(string name)
+		/// <summary>An earned standing changes, and the window hears about it as the live event would tell it.</summary>
+		private void Change(FactionTemplate faction, int value)
 		{
-			foreach (VisualElement row in Live.Query<VisualElement>(className: RowClass).Build())
-			{
-				Label label = row.Q<Label>(className: NameClass);
-				if (label != null && label.text == name)
-				{
-					return row;
-				}
-			}
-			return null;
+			standings.SetFaction(faction.ID, value);
+			Invoke(panel, "ApplyFaction", standings.Earned[faction.ID]);
 		}
 
-		/// <summary>The names rendered in a section, in the order they appear.</summary>
-		private List<string> NamesIn(string suffix)
+		private void Search(string text)
 		{
+			Invoke(panel, "SetSearch", text);
+		}
+
+		private void Tab(int tab)
+		{
+			Invoke(panel, "SelectTab", tab);
+		}
+
+		/// <summary>The names the ledger lists on a tab (searching for the test prefix), in order.</summary>
+		private List<string> Listed(int tab)
+		{
+			Search(Prefix);
+			Tab(tab);
 			List<string> names = new List<string>();
-			VisualElement rows = RowsIn(suffix);
-			for (int i = 0; i < rows.childCount; ++i)
+			List<FactionTemplate> filtered = Field<List<FactionTemplate>>("filtered");
+			LogAssert.IsNotNull(filtered, "the ledger's rows must still be a list of factions");
+			foreach (FactionTemplate faction in filtered)
 			{
-				names.Add(rows[i].Q<Label>(className: NameClass).text);
+				names.Add(faction.name.Substring(Prefix.Length));
 			}
 			return names;
 		}
 
-		/// <summary>Relayouts a container the way adding, moving or removing rows does.</summary>
-		private static void Relayout(VisualElement element)
+		private Button TabButton(string suffix)
 		{
-			using (GeometryChangedEvent evt = GeometryChangedEvent.GetPooled(new Rect(0, 0, 100, 10), new Rect(0, 0, 100, 40)))
+			Button button = Live.Q<Button>($"faction-tab-{suffix}");
+			LogAssert.IsNotNull(button, $"the {suffix} tab must exist");
+			return button;
+		}
+
+		private FactionCloudView Cloud => Live.Q<FactionCloudView>();
+
+		// ── The tree ─────────────────────────────────────────────────────────────
+
+		[Test]
+		public void TheWindowDeclaresItsLedgerSearchCloudAndCard()
+		{
+			LogAssert.IsNotNull(Live.Q<ListView>("faction-ledger"), "the ledger is a ListView: several hundred factions are virtualized");
+			LogAssert.IsNotNull(Live.Q<TextField>("faction-search"), "the search field must exist");
+			foreach (string suffix in new[] { "ally", "neutral", "enemy", "nonrace" })
 			{
-				evt.target = element;
-				element.SendEvent(evt);
+				TabButton(suffix);
 			}
-		}
-
-		/// <summary>Refreshes the header chrome the way a relayout would.</summary>
-		private void RefreshChrome()
-		{
-			Relayout(Field<VisualElement>("list"));
-		}
-
-		private static bool IsCollapsed(VisualElement row)
-		{
-			Label description = row.Q<Label>(className: DescClass);
-			LogAssert.IsNotNull(description, "every row must carry a description label");
-			return description.ClassListContains(DescCollapsedClass);
-		}
-
-		// ── The grouping ─────────────────────────────────────────────────────────
-
-		[Test]
-		public void TheListDeclaresThreeSectionsInAllianceOrder()
-		{
-			/* The requirement in as many words: allies first, neutrals in the middle, enemies last.
-			 * Asserted on the ELEMENT NAMES rather than on the headers' text, because the panel
-			 * resolves its sections by name at open and the header text is decoration — a cap on
-			 * the section that did not match the enum's spelling would leave the panel inert, and
-			 * three headings would still read correctly. */
-			VisualElement list = Live.Q("faction-list");
-			LogAssert.IsNotNull(list, "the list container must exist");
-			LogAssert.AreEqual(3, list.childCount, "the list must hold exactly the three sections");
-
-			for (int i = 0; i < SectionSuffixes.Length; ++i)
+			LogAssert.IsNotNull(Cloud, "the cloud must have been added to its frame");
+			LogAssert.AreSame(Live.Q("faction-cloud-frame"), Cloud.parent, "inside the frame the UXML declares for it");
+			foreach (string part in new[] { "name", "kin", "standing", "basis", "desc" })
 			{
-				LogAssert.AreEqual($"faction-section-{SectionSuffixes[i]}", list[i].name,
-					$"section {i} must be the {SectionSuffixes[i]} one, in display order");
+				LogAssert.IsNotNull(Live.Q<Label>($"faction-details-{part}"), $"the card's {part} line must exist");
 			}
+			LogAssert.IsNotNull(Live.Q<Toggle>("faction-aggression"), "the aggression toggle stays");
 
-			// And every element the panel resolves at open is present, or it renders nothing at all.
-			LogAssert.IsNotNull(Field<VisualElement>("list"),
-				"the panel must have resolved the list; a null one makes it inert");
-			for (int i = 0; i < SectionSuffixes.Length; ++i)
-			{
-				LogAssert.IsNotNull(Live.Q($"faction-section-{SectionSuffixes[i]}"),
-					$"the {SectionSuffixes[i]} section element must exist");
-				LogAssert.IsNotNull(Live.Q($"faction-section-rows-{SectionSuffixes[i]}"),
-					$"the {SectionSuffixes[i]} row container must exist");
-			}
+			ListView ledger = Live.Q<ListView>("faction-ledger");
+			LogAssert.AreEqual(UITKFactions.RowHeight, ledger.fixedItemHeight, "rows have the fixed height the list virtualizes on");
+			LogAssert.AreEqual(CollectionVirtualizationMethod.FixedHeight, ledger.virtualizationMethod, "at a fixed height");
 		}
 
 		[Test]
-		public void EachFactionLandsInTheSectionForTheSignOfItsStanding()
+		public void ReopeningKeepsTheSameCloudAndDoesNotStackASecond()
 		{
-			FactionTemplate ally = NewFaction("FactionPanel_Ally");
-			FactionTemplate neutral = NewFaction("FactionPanel_Neutral");
-			FactionTemplate enemy = NewFaction("FactionPanel_Enemy");
-
-			Apply(ally, 5000);
-			Apply(neutral, 0);
-			Apply(enemy, -5000);
-
-			LogAssert.AreEqual(1, RowsIn("ally").childCount, "the positive standing belongs under Allies");
-			LogAssert.AreEqual(1, RowsIn("neutral").childCount, "a zero standing belongs under Neutral");
-			LogAssert.AreEqual(1, RowsIn("enemy").childCount, "a negative standing belongs under Enemies");
-
-			LogAssert.AreSame(RowsIn("ally")[0], RowFor("FactionPanel_Ally"), "the ally row is the ally faction's");
-			LogAssert.AreSame(RowsIn("neutral")[0], RowFor("FactionPanel_Neutral"), "and the neutral one's");
-			LogAssert.AreSame(RowsIn("enemy")[0], RowFor("FactionPanel_Enemy"), "and the enemy one's");
-		}
-
-		[Test]
-		public void RowsAreFiledInNameOrderWithinASection()
-		{
-			/* Delivered out of order, which is what the spawn payload does — it walks a dictionary. */
-			FactionTemplate zeta = NewFaction("FactionPanel_Zeta");
-			FactionTemplate alpha = NewFaction("FactionPanel_Alpha");
-			FactionTemplate mid = NewFaction("FactionPanel_Mid");
-
-			Apply(zeta, 2600);
-			Apply(alpha, 2700);
-			Apply(mid, 2800);
-
-			List<string> names = NamesIn("ally");
-			LogAssert.AreEqual(3, names.Count, "all three allies must be filed");
-			LogAssert.AreEqual("FactionPanel_Alpha", names[0], "rows are filed alphabetically");
-			LogAssert.AreEqual("FactionPanel_Mid", names[1], "so the middle name sits in the middle");
-			LogAssert.AreEqual("FactionPanel_Zeta", names[2], "and the last one last, whatever order they arrived in");
-		}
-
-		[Test]
-		public void AnUpdateThatDoesNotCrossZeroLeavesItsRowAlone()
-		{
-			/* A reputation tick is not a move. Re-sorting the section on every update would shuffle
-			 * rows the player is reading while standings stream in. */
-			FactionTemplate first = NewFaction("FactionPanel_First");
-			FactionTemplate second = NewFaction("FactionPanel_Second");
-
-			Apply(first, 2600);
-			Apply(second, 2700);
-
-			VisualElement before = RowsIn("ally");
-			LogAssert.AreSame(before[0], RowFor("FactionPanel_First"), "the first row is filed first");
-
-			// A large change that stays inside the same band.
-			Apply(first, 9000);
-
-			LogAssert.AreSame(before, RowFor("FactionPanel_First").parent, "an in-band update must not re-parent the row");
-			LogAssert.AreEqual(0, before.IndexOf(RowFor("FactionPanel_First")), "nor move it within its section");
-			LogAssert.AreEqual("9000", RowFor("FactionPanel_First").Q<Label>(className: "faction-row__value").text,
-				"but the standing it shows must be the new one");
-		}
-
-		[Test]
-		public void ARowThatCrossesZeroMigratesToItsNewSection()
-		{
-			FactionTemplate faction = NewFaction("FactionPanel_Crosser");
-
-			Apply(faction, 3000);
-			LogAssert.AreEqual(1, RowsIn("ally").childCount, "it starts as an ally");
-
-			Apply(faction, -3000);
-
-			LogAssert.AreEqual(0, RowsIn("ally").childCount, "crossing zero must empty the section it left");
-			LogAssert.AreEqual(1, RowsIn("enemy").childCount, "and fill the one it belongs in now");
-
-			/* One row, not two. Read through the non-generic IDictionary because the field is a
-			 * Dictionary<int, FactionRow> and its nested row type is private — generics are
-			 * invariant, so a Dictionary<int, object> cast would quietly return null. */
-			System.Collections.IDictionary rows = Field<System.Collections.IDictionary>("factions");
-			LogAssert.IsNotNull(rows, "the panel must still key its rows by faction template ID");
-			LogAssert.AreEqual(1, rows.Count, "the move must reuse the row, not create a second one for the same faction");
-		}
-
-		[Test]
-		public void ASectionIsHiddenExactlyWhenItHoldsNoRows()
-		{
-			/* The invariant the header count rests on: the badge sums the rows containers, which is
-			 * only the number of factions if a section's visibility and its emptiness agree. */
-			FactionTemplate ally = NewFaction("FactionPanel_SectionAlly");
-			FactionTemplate enemy = NewFaction("FactionPanel_SectionEnemy");
-
-			VisualElement allySection = Live.Q("faction-section-ally");
-			VisualElement neutralSection = Live.Q("faction-section-neutral");
-			VisualElement enemySection = Live.Q("faction-section-enemy");
-
-			// Nothing but the authored state: a freshly opened panel shows no headings at all.
-			LogAssert.IsTrue(allySection.ClassListContains(SectionEmptyClass), "an empty section is hidden");
-			LogAssert.IsTrue(neutralSection.ClassListContains(SectionEmptyClass), "and so is the neutral one");
-			LogAssert.IsTrue(enemySection.ClassListContains(SectionEmptyClass), "and the enemy one");
-
-			Apply(ally, 3000);
-			LogAssert.IsFalse(allySection.ClassListContains(SectionEmptyClass), "a section with a row is shown");
-			LogAssert.IsTrue(neutralSection.ClassListContains(SectionEmptyClass), "while its neighbours stay hidden");
-
-			// Emptied by a crossing — the section the row left has to hide itself again.
-			Apply(ally, -3000);
-			LogAssert.IsTrue(allySection.ClassListContains(SectionEmptyClass),
-				"a section emptied by a migration must hide again");
-			LogAssert.IsFalse(enemySection.ClassListContains(SectionEmptyClass), "and the one that gained a row must show");
-
-			// And the invariant itself, over every section, in both states.
-			for (int i = 0; i < SectionSuffixes.Length; ++i)
-			{
-				bool empty = RowsIn(SectionSuffixes[i]).childCount == 0;
-				bool hidden = Live.Q($"faction-section-{SectionSuffixes[i]}").ClassListContains(SectionEmptyClass);
-				LogAssert.AreEqual(empty, hidden,
-					$"the {SectionSuffixes[i]} section is hidden if and only if it holds no rows");
-			}
-		}
-
-		// ── The header chrome ────────────────────────────────────────────────────
-
-		/// <summary>
-		/// The badge has to count factions, not sections — the regression test for the row counter
-		/// <see cref="UITKControl.BindListChrome"/> grew.
-		/// </summary>
-		/// <remarks>
-		/// Its default counts the bound container's direct children, which with the sections in
-		/// place is three no matter how many factions the player knows. The failure is quiet: the
-		/// panel still renders every row, and only the header lies.
-		/// </remarks>
-		[Test]
-		public void TheHeaderCountsFactionsRatherThanSections()
-		{
-			FactionTemplate ally = NewFaction("FactionPanel_CountAlly");
-			FactionTemplate neutral = NewFaction("FactionPanel_CountNeutral");
-			FactionTemplate enemy = NewFaction("FactionPanel_CountEnemy");
-
-			Label count = Live.Q<Label>("faction-count");
-			Label subtitle = Live.Q<Label>("faction-subtitle");
-			Label empty = Live.Q<Label>("faction-empty");
-
-			Apply(ally, 2600);
-			Apply(neutral, 0);
-			Apply(enemy, -2600);
-			RefreshChrome();
-
-			LogAssert.AreEqual("3", count.text, "three factions, across three sections, is three");
-			LogAssert.AreEqual("3 factions", subtitle.text, "and the subtitle agrees");
-			LogAssert.AreEqual(DisplayStyle.None, empty.style.display.value, "there is nothing empty about this list");
-
-			// A move between sections changes the distribution, not the total.
-			Apply(ally, -2600);
-			RefreshChrome();
-			LogAssert.AreEqual("3", count.text, "a migration must not change the count");
-
-			panel.ClearAll();
-			RefreshChrome();
-
-			LogAssert.AreEqual("0", count.text, "an emptied list reports zero");
-			LogAssert.AreEqual("0 factions", subtitle.text, "and says so");
-			LogAssert.AreEqual(DisplayStyle.Flex, empty.style.display.value, "and shows the placeholder it had hidden");
-			for (int i = 0; i < SectionSuffixes.Length; ++i)
-			{
-				LogAssert.IsTrue(Live.Q($"faction-section-{SectionSuffixes[i]}").ClassListContains(SectionEmptyClass),
-					$"with no rows, the {SectionSuffixes[i]} section must be hidden — three headings over an empty " +
-					"placeholder is what the authored class exists to prevent");
-			}
-		}
-
-		[Test]
-		public void ASingleFactionIsCountedInTheSingular()
-		{
-			Label subtitle = Live.Q<Label>("faction-subtitle");
-
-			Apply(NewFaction("FactionPanel_OnlyOne"), 100);
-			RefreshChrome();
-
-			LogAssert.AreEqual("1 faction", subtitle.text, "one faction is one faction, not one factions");
-		}
-
-		// ── The expansion ────────────────────────────────────────────────────────
-
-		[Test]
-		public void RowsStartCollapsedAndClickingOneOpensIt()
-		{
-			FactionTemplate faction = NewFaction("FactionPanel_Opener");
-			Apply(faction, 2600);
-
-			VisualElement row = RowFor("FactionPanel_Opener");
-			LogAssert.IsTrue(IsCollapsed(row), "a row opens shut; the whole point is to shorten the list");
-			LogAssert.AreEqual(CaretCollapsed, row.Q<Label>(className: CaretClass).text, "and says so with its caret");
-
-			Invoke(panel, "ToggleExpansion", faction.ID);
-
-			LogAssert.IsFalse(IsCollapsed(row), "clicking it must reveal the description");
-			LogAssert.AreEqual(CaretExpanded, row.Q<Label>(className: CaretClass).text, "and turn the caret");
-		}
-
-		[Test]
-		public void OnlyOneRowIsOpenAtATimeAndClickingTheOpenOneShutsIt()
-		{
-			FactionTemplate first = NewFaction("FactionPanel_OneAtATimeA");
-			FactionTemplate second = NewFaction("FactionPanel_OneAtATimeB");
-			Apply(first, 2600);
-			Apply(second, 2700);
-
-			Invoke(panel, "ToggleExpansion", first.ID);
-			LogAssert.IsFalse(IsCollapsed(RowFor("FactionPanel_OneAtATimeA")), "the first row opens");
-
-			Invoke(panel, "ToggleExpansion", second.ID);
-			LogAssert.IsFalse(IsCollapsed(RowFor("FactionPanel_OneAtATimeB")), "the second row opens");
-			LogAssert.IsTrue(IsCollapsed(RowFor("FactionPanel_OneAtATimeA")),
-				"and the first shuts — several open rows is most of the way back to a wall of text");
-
-			Invoke(panel, "ToggleExpansion", second.ID);
-			LogAssert.IsTrue(IsCollapsed(RowFor("FactionPanel_OneAtATimeB")), "clicking the open row shuts it");
-		}
-
-		[Test]
-		public void TheDescriptionIsCarriedByTheRowAndOnlyHiddenWhileShut()
-		{
-			/* A description that is not in the tree cannot be revealed by a click, and one that was
-			 * emptied at creation would make the expansion look like it did nothing. */
-			FactionTemplate faction = NewFaction("FactionPanel_Desc");
-			Apply(faction, 2600);
-
-			VisualElement row = RowFor("FactionPanel_Desc");
-			Label description = row.Q<Label>(className: DescClass);
-
-			LogAssert.AreEqual($"What {faction.name} is.", description.text,
-				"the row must carry the template's description, even while folded");
-			LogAssert.IsFalse(description.enableRichText,
-				"a description is authored text, so an angle bracket in one must render rather than be parsed");
-
-			Invoke(panel, "ToggleExpansion", faction.ID);
-			LogAssert.IsFalse(description.ClassListContains(DescCollapsedClass),
-				"opening the row is what removes the class that was hiding it");
-		}
-
-		[Test]
-		public void ARowThatMigratesCarriesItsExpansionWithIt()
-		{
-			/* The row is the same object after a move — PlaceRow re-parents it rather than rebuilding
-			 * it — so an open row that crosses zero must arrive open, not silently snap shut. */
-			FactionTemplate faction = NewFaction("FactionPanel_Migrant");
-			Apply(faction, 3000);
-			Invoke(panel, "ToggleExpansion", faction.ID);
-
-			VisualElement row = RowFor("FactionPanel_Migrant");
-			LogAssert.IsFalse(IsCollapsed(row), "it is open before the crossing");
-
-			Apply(faction, -3000);
-
-			LogAssert.AreSame(row, RowFor("FactionPanel_Migrant"), "the move must keep the row it had");
-			LogAssert.IsFalse(IsCollapsed(row), "and keep it open");
-			LogAssert.AreEqual(CaretExpanded, row.Q<Label>(className: CaretClass).text, "caret included");
-			LogAssert.AreEqual(0, RowsIn("ally").childCount, "and it has left the Allies section");
-			LogAssert.AreEqual(1, RowsIn("enemy").childCount, "for the Enemies one");
-		}
-
-		[Test]
-		public void ClearingTheListResetsTheRowsAndTheExpansion()
-		{
-			/* ClearAll is reached from the quit-to-login path and from the local client stopping,
-			 * neither of which rebuilds afterwards. Rows left behind, or an expansion remembered
-			 * across the clear, would both surface on the way back to the login screen. */
-			FactionTemplate faction = NewFaction("FactionPanel_Clear");
-			Apply(faction, 2600);
-			Invoke(panel, "ToggleExpansion", faction.ID);
-			RefreshChrome();
-			LogAssert.AreEqual("1", Live.Q<Label>("faction-count").text, "the row is counted before the clear");
-
-			panel.ClearAll();
-
-			for (int i = 0; i < SectionSuffixes.Length; ++i)
-			{
-				LogAssert.AreEqual(0, RowsIn(SectionSuffixes[i]).childCount,
-					$"the {SectionSuffixes[i]} section's rows must be gone");
-				LogAssert.IsTrue(Live.Q($"faction-section-{SectionSuffixes[i]}").ClassListContains(SectionEmptyClass),
-					$"and the {SectionSuffixes[i]} section hidden");
-			}
-			LogAssert.IsNull(RowFor("FactionPanel_Clear"), "no row may survive the clear");
-			LogAssert.IsNull(Field<object>("expandedRow"), "and no expansion may be remembered across it");
-
-			// Re-applying the same faction builds a new row, folded shut.
-			Apply(faction, 2600);
-			VisualElement rebuilt = RowFor("FactionPanel_Clear");
-			LogAssert.IsNotNull(rebuilt, "the faction must be renderable again");
-			LogAssert.IsTrue(IsCollapsed(rebuilt), "and the rebuilt row must start shut");
-
-			/* Called twice in a row, which is what actually happens: OnDestroying reaches it
-			 * directly and again through the character teardown. It must not throw or double-count. */
-			panel.ClearAll();
-			panel.ClearAll();
-			RefreshChrome();
-			LogAssert.AreEqual("0", Live.Q<Label>("faction-count").text, "the count follows the rows out");
-		}
-
-		[Test]
-		public void ClosingThePanelAndReopeningItKeepsTheSameTreeAndRows()
-		{
-			/* Hiding a panel only hides its root; the UIDocument stays enabled and the tree stays
-			 * alive, the way deactivating a UGUI canvas kept its hierarchy. It used to disable the
-			 * document, which discarded the tree, so every reopen cloned the UXML again, re-ran
-			 * initialisation and rebuilt every row: allocation on every open, and a panel that could
-			 * only be correct if it rebuilt itself each time. */
-			FactionTemplate faction = NewFaction("FactionPanel_Reopen");
-			Apply(faction, 2600);
-			VisualElement row = RowFor("FactionPanel_Reopen");
-			VisualElement list = Field<VisualElement>("list");
-			LogAssert.IsNotNull(row, "the row exists before closing");
-
+			FactionCloudView cloud = Cloud;
 			panel.Hide();
 			panel.Show();
+			LogAssert.AreSame(cloud, Cloud, "reopening keeps the cloud");
+			LogAssert.AreEqual(1, Live.Query<FactionCloudView>().ToList().Count, "and never adds a second");
 
-			LogAssert.AreSame(list, Field<VisualElement>("list"), "reopening does not rebuild the list");
-			LogAssert.AreSame(Live.Q("faction-list"), list, "and the list the panel holds is the one on screen");
-			LogAssert.AreSame(row, RowFor("FactionPanel_Reopen"), "the row survives closing and reopening");
-
-			// Rendering the same faction again updates that row in place.
-			Apply(faction, 2600);
-			LogAssert.AreSame(row, RowFor("FactionPanel_Reopen"), "a repeat render reuses the row");
-			LogAssert.AreEqual(1, RowsIn("ally").childCount, "and does not add a second one to its section");
+			// OnStarting run again on the same tree (the render probes do) must not add one either.
+			panel.OnStarting();
+			LogAssert.AreEqual(1, Live.Query<FactionCloudView>().ToList().Count, "a re-run of OnStarting reuses the cloud");
 		}
 
-		// ── What cannot be reached from a tree ──────────────────────────────────
+		// ── The tabs ─────────────────────────────────────────────────────────────
 
-		/// <summary>
-		/// The click handler must ignore everything but the left button.
-		/// </summary>
-		/// <remarks>
-		/// A right-click on a row is a request for whatever context menu a player expects; folding
-		/// the row as a side effect is not that. Pinned at source because a pointer event cannot be
-		/// fabricated into the row's lambda from here — the guard is on the event's own button, and
-		/// what this asserts is that it is still there and still first in the handler.
-		/// </remarks>
 		[Test]
-		public void TheRowClickHandlerIgnoresNonLeftButtons()
+		public void RaceFactionsAreListedUnderTheTabForTheirStanding()
 		{
-			string source = ReadPanelSource();
-			string path = FactionSourcePath();
+			FactionTemplate own = NewFaction("Own");
+			standings.Own = own;
+			FactionTemplate ally = NewFaction("Ally");
+			FactionTemplate neutral = NewFaction("Neutral");
+			FactionTemplate enemy = NewFaction("Enemy");
+			standings.SetFaction(ally.ID, 5000);
+			standings.SetFaction(neutral.ID, 0);
+			standings.SetFaction(enemy.ID, -5000);
+			Bind();
 
-			int handler = source.IndexOf("RegisterCallback<PointerDownEvent>", System.StringComparison.Ordinal);
-			Assert.GreaterOrEqual(handler, 0, $"the rows must still register a pointer handler — {path}");
-
-			int guard = source.IndexOf("evt.button != 0", handler, System.StringComparison.Ordinal);
-			Assert.GreaterOrEqual(guard, 0,
-				"and it must test the button before acting on the click");
-
-			int toggle = source.IndexOf("ToggleExpansion(templateID)", handler, System.StringComparison.Ordinal);
-			Assert.GreaterOrEqual(toggle, 0, "the handler must route through the toggle seam");
-			Assert.Less(guard, toggle, "and the guard must come before it, or it guards nothing");
+			CollectionAssert.AreEqual(new[] { "Ally" }, Listed(UITKFactions.TabAllied), "above the neutral band is allied");
+			CollectionAssert.AreEqual(new[] { "Neutral" }, Listed(UITKFactions.TabNeutral), "inside it neutral");
+			CollectionAssert.AreEqual(new[] { "Enemy" }, Listed(UITKFactions.TabHostile), "below it hostile");
+			CollectionAssert.IsEmpty(Listed(UITKFactions.TabNonRace), "and no race faction is listed as non-race");
 		}
 
-		/// <summary>
-		/// No <c>cursor:</c> keyword may appear in this panel's stylesheet.
-		/// </summary>
-		/// <remarks>
-		/// A runtime panel cannot resolve the cursor property and logs a warning every frame the
-		/// element is under the pointer, which is a log flood a player never sees and a developer
-		/// never stops seeing. The rule is stated in FishMMO-Theme.uss and already broken in
-		/// UIGuild.uss; this keeps it from spreading to the panel being changed beside it.
-		/// </remarks>
+		[Test]
+		public void TheBandEdgesAreNeutral()
+		{
+			standings.Own = NewFaction("Own");
+			FactionTemplate top = NewFaction("Top");
+			FactionTemplate bottom = NewFaction("Bottom");
+			standings.SetFaction(top.ID, FactionTemplate.NeutralBand);
+			standings.SetFaction(bottom.ID, -FactionTemplate.NeutralBand);
+			Bind();
+
+			CollectionAssert.AreEquivalent(new[] { "Top", "Bottom" }, Listed(UITKFactions.TabNeutral),
+				"the neutral band is inclusive at both ends, as the controller's own rule");
+		}
+
+		[Test]
+		public void TheCharactersOwnFactionIsOnNoTab()
+		{
+			FactionTemplate own = NewFaction("Own");
+			standings.Own = own;
+			Bind();
+
+			for (int tab = 0; tab < UITKFactions.TabCount; ++tab)
+			{
+				CollectionAssert.DoesNotContain(Listed(tab), "Own", $"tab {tab} must not list the character's own faction");
+			}
+		}
+
+		[Test]
+		public void NonRaceFactionsAreListedTogetherWhateverTheirStanding()
+		{
+			standings.Own = NewFaction("Own");
+			FactionTemplate liked = NewFaction("Liked", FactionKind.NonRace);
+			FactionTemplate hated = NewFaction("Hated", FactionKind.NonRace);
+			standings.SetFaction(liked.ID, 6000);
+			standings.SetFaction(hated.ID, -6000);
+			Bind();
+
+			CollectionAssert.AreEqual(new[] { "Hated", "Liked" }, Listed(UITKFactions.TabNonRace),
+				"both on the non-race tab, worst first");
+			CollectionAssert.IsEmpty(Listed(UITKFactions.TabAllied), "and neither among the race factions");
+			CollectionAssert.IsEmpty(Listed(UITKFactions.TabHostile), "on either side");
+		}
+
+		[Test]
+		public void AlliedAndNeutralListTheBestFirstHostileTheWorstFirst()
+		{
+			standings.Own = NewFaction("Own");
+			int[] allied = { 3000, 9000, 6000 };
+			int[] hostile = { -3000, -9000, -6000 };
+			for (int i = 0; i < 3; ++i)
+			{
+				standings.SetFaction(NewFaction($"A{allied[i]}").ID, allied[i]);
+				standings.SetFaction(NewFaction($"H{-hostile[i]}").ID, hostile[i]);
+			}
+			standings.SetFaction(NewFaction("N100").ID, 100);
+			standings.SetFaction(NewFaction("N2000").ID, 2000);
+			Bind();
+
+			CollectionAssert.AreEqual(new[] { "A9000", "A6000", "A3000" }, Listed(UITKFactions.TabAllied), "allies best first");
+			CollectionAssert.AreEqual(new[] { "N2000", "N100" }, Listed(UITKFactions.TabNeutral), "neutrals best first");
+			CollectionAssert.AreEqual(new[] { "H9000", "H6000", "H3000" }, Listed(UITKFactions.TabHostile), "enemies worst first");
+		}
+
+		[Test]
+		public void TheTabCaptionsCountWhatTheSearchLeaves()
+		{
+			standings.Own = NewFaction("Own");
+			standings.SetFaction(NewFaction("Ally1").ID, 5000);
+			standings.SetFaction(NewFaction("Ally2").ID, 5000);
+			standings.SetFaction(NewFaction("Foe").ID, -5000);
+			standings.SetFaction(NewFaction("Banner", FactionKind.NonRace).ID, 0);
+			Bind();
+			Search(Prefix);
+
+			StringAssert.EndsWith("· 2", TabButton("ally").text, "two allies");
+			StringAssert.EndsWith("· 0", TabButton("neutral").text, "no neutral");
+			StringAssert.EndsWith("· 1", TabButton("enemy").text, "one enemy");
+			StringAssert.EndsWith("· 1", TabButton("nonrace").text, "one banner");
+
+			Search(Prefix + "Ally1");
+			StringAssert.EndsWith("· 1", TabButton("ally").text, "a narrower search, a smaller count");
+			StringAssert.EndsWith("· 0", TabButton("enemy").text, "on every tab");
+		}
+
+		[Test]
+		public void TheActiveTabIsMarked()
+		{
+			Bind();
+			Tab(UITKFactions.TabHostile);
+			LogAssert.IsTrue(TabButton("enemy").ClassListContains("fish-tab--active"), "the hostile tab is on show");
+			LogAssert.IsFalse(TabButton("ally").ClassListContains("fish-tab--active"), "and only that one");
+		}
+
+		// ── The search ───────────────────────────────────────────────────────────
+
+		[Test]
+		public void SearchMatchesFactionOrKinNamesIgnoringCase()
+		{
+			standings.Own = NewFaction("Own");
+			FactionKinTemplate marsh = NewKin("MarshFolk");
+			FactionTemplate bog = NewFaction("Bog", kin: marsh);
+			FactionTemplate hill = NewFaction("Hill");
+			standings.SetFaction(bog.ID, 5000);
+			standings.SetFaction(hill.ID, 5000);
+			Bind();
+			Tab(UITKFactions.TabAllied);
+
+			Search("marshfolk");
+			List<FactionTemplate> filtered = Field<List<FactionTemplate>>("filtered");
+			CollectionAssert.AreEqual(new[] { bog }, filtered, "a kin's name finds its factions, case ignored");
+
+			Search(Prefix.ToUpperInvariant() + "HILL");
+			CollectionAssert.AreEqual(new[] { hill }, filtered, "and a faction's own name finds it");
+
+			Search("  " + Prefix + "hill  ");
+			CollectionAssert.AreEqual(new[] { hill }, filtered, "the search is trimmed");
+		}
+
+		[Test]
+		public void TheSearchDimsTheCloudPointsItLeavesOut()
+		{
+			standings.Own = NewFaction("Own");
+			FactionTemplate kept = NewFaction("Kept");
+			FactionTemplate dropped = NewFaction("Dropped");
+			Bind();
+			Search(Prefix + "Kept");
+
+			FactionCloudView cloud = Cloud;
+			for (int i = 0; i < cloud.Count; ++i)
+			{
+				if (ReferenceEquals(cloud.FactionAt(i), kept))
+				{
+					LogAssert.IsFalse(cloud.IsDimmedAt(i), "a match is drawn in full");
+				}
+				else if (ReferenceEquals(cloud.FactionAt(i), dropped))
+				{
+					LogAssert.IsTrue(cloud.IsDimmedAt(i), "the rest are dimmed");
+				}
+			}
+		}
+
+		// ── Live changes ─────────────────────────────────────────────────────────
+
+		[Test]
+		public void AChangeInsideItsTabKeepsTheOrderTheMoveAcrossATabRebuilds()
+		{
+			standings.Own = NewFaction("Own");
+			FactionTemplate first = NewFaction("First");
+			FactionTemplate second = NewFaction("Second");
+			standings.SetFaction(first.ID, 9000);
+			standings.SetFaction(second.ID, 5000);
+			Bind();
+			CollectionAssert.AreEqual(new[] { "First", "Second" }, Listed(UITKFactions.TabAllied), "best first");
+
+			// A reputation tick inside the band: the row is rebound, not re-sorted under the reader.
+			Change(first, 3000);
+			List<FactionTemplate> filtered = Field<List<FactionTemplate>>("filtered");
+			CollectionAssert.AreEqual(new[] { first, second }, filtered, "an in-tab change does not reorder the ledger");
+			LogAssert.AreEqual(3000, (int)Invoke(panel, "StandingOf", first), "but the window holds the new standing");
+
+			// Across the band: the faction moves tab.
+			Change(first, -3000);
+			CollectionAssert.AreEqual(new[] { second }, filtered, "it leaves the allied tab");
+			CollectionAssert.AreEqual(new[] { "First" }, Listed(UITKFactions.TabHostile), "for the hostile one");
+		}
+
+		[Test]
+		public void AChangeRecoloursTheFactionsCloudPoint()
+		{
+			standings.Own = NewFaction("Own");
+			FactionTemplate faction = NewFaction("Turncoat");
+			standings.SetFaction(faction.ID, 5000);
+			Bind();
+
+			FactionCloudView cloud = Cloud;
+			int index = -1;
+			for (int i = 0; i < cloud.Count; ++i)
+			{
+				if (ReferenceEquals(cloud.FactionAt(i), faction))
+				{
+					index = i;
+				}
+			}
+			Assert.GreaterOrEqual(index, 0, "every faction is a point in the cloud");
+			LogAssert.AreEqual(ColorVision.Friendly, cloud.ColorAt(index), "an ally in the friendly colour");
+
+			Change(faction, -5000);
+			LogAssert.AreEqual(ColorVision.Hostile, cloud.ColorAt(index), "an enemy in the hostile one");
+		}
+
+		[Test]
+		public void TheHandlerIgnoresStandingsThatAreNotTheShownCharacters()
+		{
+			standings.Own = NewFaction("Own");
+			FactionTemplate faction = NewFaction("Watched");
+			standings.SetFaction(faction.ID, 5000);
+			Bind();
+
+			// No character is set on the panel, so no character's update is its own: nothing may change.
+			panel.FactionController_OnUpdateFaction(null, new Faction(faction.ID, -9000));
+			LogAssert.AreEqual(5000, (int)Invoke(panel, "StandingOf", faction),
+				"a stranger's standing must never be written into this window");
+		}
+
+		// ── Rows ─────────────────────────────────────────────────────────────────
+
+		[Test]
+		public void ARowShowsNameKinBarAndSignedHundredsInTheStandingColour()
+		{
+			standings.Own = NewFaction("Own");
+			FactionKinTemplate kin = NewKin("Kinfolk");
+			FactionTemplate faction = NewFaction("Rowed", kin: kin);
+			standings.SetFaction(faction.ID, 6850);
+			Bind();
+			Search(Prefix + "Rowed");
+			Tab(UITKFactions.TabAllied);
+
+			VisualElement row = (VisualElement)Invoke(panel, "MakeRow");
+			Invoke(panel, "BindRow", row, 0);
+
+			LogAssert.AreEqual(Prefix + "Rowed", row.Q<Label>(className: "faction-row__name").text, "the name");
+			LogAssert.AreEqual(Prefix + "Kinfolk", row.Q<Label>(className: "faction-row__kin").text, "the kin under it");
+			Label value = row.Q<Label>(className: "faction-row__value");
+			LogAssert.AreEqual("+68", value.text, "the standing in hundreds, signed");
+			LogAssert.AreEqual(ColorVision.Friendly, value.style.color.value, "in the ally colour");
+
+			VisualElement fill = row.Q(className: "faction-row__fill");
+			Length width = fill.style.width.value;
+			LogAssert.AreEqual(LengthUnit.Percent, width.unit, "the bar is sized as a share of its track");
+			Assert.AreEqual(68.5f, width.value, 0.01f, "filled to the standing's share of the scale");
+			LogAssert.AreEqual(ColorVision.Friendly, fill.style.backgroundColor.value, "in the same colour");
+		}
+
+		[Test]
+		public void ANegativeStandingFillsTheBarByItsSize()
+		{
+			Assert.AreEqual(92f, UITKFactions.BarPercent(-9200), 0.01f, "a bar shows how far from neutral, either way");
+			LogAssert.AreEqual(100f, UITKFactions.BarPercent(-20000), "clamped to the scale");
+			LogAssert.AreEqual(0f, UITKFactions.BarPercent(0), "and empty at zero");
+		}
+
+		[Test]
+		public void StandingsPrintAsSignedHundreds()
+		{
+			LogAssert.AreEqual("+68", UITKFactions.SignedHundreds(6850), "positive gets a plus");
+			LogAssert.AreEqual("-92", UITKFactions.SignedHundreds(-9200), "negative a minus");
+			LogAssert.AreEqual("0", UITKFactions.SignedHundreds(99), "under a hundred is nought");
+			LogAssert.AreEqual("+100", UITKFactions.SignedHundreds(FactionTemplate.Maximum), "the top of the scale");
+			LogAssert.AreEqual("-100", UITKFactions.SignedHundreds(FactionTemplate.Minimum), "and the bottom");
+		}
+
+		[Test]
+		public void StandingWordsFollowTheirThresholds()
+		{
+			LogAssert.AreEqual("Exalted", UITKFactions.StandingWord(8000), "8000 and up");
+			LogAssert.AreEqual("Allied", UITKFactions.StandingWord(7999), "above the band");
+			LogAssert.AreEqual("Allied", UITKFactions.StandingWord(2501), "just above it");
+			LogAssert.AreEqual("Friendly", UITKFactions.StandingWord(2500), "the band's top edge is friendly, not allied");
+			LogAssert.AreEqual("Friendly", UITKFactions.StandingWord(1200), "from 1200");
+			LogAssert.AreEqual("Neutral", UITKFactions.StandingWord(1199), "below that neutral");
+			LogAssert.AreEqual("Neutral", UITKFactions.StandingWord(-1199), "either way");
+			LogAssert.AreEqual("Unfriendly", UITKFactions.StandingWord(-1200), "down to -1200");
+			LogAssert.AreEqual("Unfriendly", UITKFactions.StandingWord(-2500), "the band's bottom edge");
+			LogAssert.AreEqual("Hostile", UITKFactions.StandingWord(-2501), "below the band");
+			LogAssert.AreEqual("Hated", UITKFactions.StandingWord(-8000), "-8000 and down");
+		}
+
+		// ── The card ─────────────────────────────────────────────────────────────
+
+		[Test]
+		public void TheCardExplainsAnEarnedADerivedAndANonRaceStanding()
+		{
+			FactionTemplate own = NewFaction("Own", affinity: new Vector3Int(0, 0, 0));
+			standings.Own = own;
+			FactionTemplate derived = NewFaction("Derived", affinity: new Vector3Int(30, 20, 28));
+			FactionTemplate earned = NewFaction("Earned", affinity: new Vector3Int(10, 0, 0));
+			FactionTemplate banner = NewFaction("Banner", FactionKind.NonRace);
+			standings.SetFaction(earned.ID, 4000);
+			Bind();
+
+			string derivedText = (string)Invoke(panel, "Basis", derived);
+			StringAssert.StartsWith("From your race: affinity distance 0.46", derivedText,
+				"a derived standing names the distance between the two, in hundreds");
+			StringAssert.Contains("lore bond 0", derivedText, "and the lore bond (none between kinless factions)");
+
+			int baseline = FactionRelations.BaselineStanding(own, earned);
+			LogAssert.AreEqual($"Earned: your deeds moved this from {UITKFactions.SignedHundreds(baseline)}.",
+				(string)Invoke(panel, "Basis", earned), "an earned standing says where it started");
+
+			StringAssert.StartsWith(UITKFactions.NonRaceBasis, (string)Invoke(panel, "Basis", banner),
+				"a non-race faction says what fighting for it means");
+		}
+
+		[Test]
+		public void TheCardFollowsTheHoverOverTheSelection()
+		{
+			standings.Own = NewFaction("Own");
+			FactionTemplate chosen = NewFaction("Chosen");
+			FactionTemplate pointed = NewFaction("Pointed");
+			standings.SetFaction(chosen.ID, 9000);
+			standings.SetFaction(pointed.ID, -9000);
+			Bind();
+
+			Label name = Live.Q<Label>("faction-details-name");
+			Label standing = Live.Q<Label>("faction-details-standing");
+
+			Invoke(panel, "Select", chosen);
+			LogAssert.AreSame(chosen, panel.Selected, "a selection is held");
+			LogAssert.AreEqual(Prefix + "Chosen", name.text, "and described");
+			LogAssert.AreEqual("Exalted  +90", standing.text, "word and number");
+			LogAssert.AreSame(chosen, Cloud.FocusedFaction, "and the cloud turns to it");
+
+			Invoke(panel, "Preview", pointed);
+			LogAssert.AreSame(pointed, panel.FocusedFaction, "a hover previews over the selection");
+			LogAssert.AreEqual(Prefix + "Pointed", name.text, "on the card");
+			LogAssert.AreEqual(ColorVision.Hostile, standing.style.color.value, "in its standing's colour");
+			LogAssert.AreSame(pointed, Cloud.FocusedFaction, "and in the cloud");
+
+			Invoke(panel, "Preview", new object[] { null });
+			LogAssert.AreSame(chosen, panel.FocusedFaction, "leaving the row returns to the selection");
+			LogAssert.AreEqual(Prefix + "Chosen", name.text, "card included");
+		}
+
+		// ── The cloud ────────────────────────────────────────────────────────────
+
+		[Test]
+		public void TheFacingLaysTheLineToTheFocusAcrossTheScreenNearlyAtFullLength()
+		{
+			float e = FactionCloudView.TowardViewerDegrees * Mathf.Deg2Rad;
+			Vector3 wanted = new Vector3(Mathf.Cos(e), 0f, Mathf.Sin(e));
+			Vector3[] directions =
+			{
+				new Vector3(1f, 0f, 0f), new Vector3(-1f, 0f, 0f), new Vector3(0f, 0f, 1f), new Vector3(0.3f, 0.8f, -0.5f),
+				new Vector3(-0.2f, -0.9f, 0.1f), new Vector3(0f, 1f, 0f), new Vector3(0f, -1f, 0f), new Vector3(0.5f, 0.5f, 0.5f),
+			};
+			Vector3 from = new Vector3(0.2f, -0.1f, 0.4f);
+			foreach (Vector3 d in directions)
+			{
+				LogAssert.IsTrue(FactionCloudView.TryFaceToward(from, from + d, out Quaternion facing), $"{d} has a facing");
+				Vector3 seen = facing * d.normalized;
+				Assert.Less((seen - wanted).magnitude, 1e-3f, $"{d} must land to the right, tipped toward the viewer: got {seen}");
+				// To the right and in the screen plane all but the tip: drawn at nearly its true length.
+				Assert.Greater(new Vector2(seen.x, seen.y).magnitude, 0.95f, $"{d} must be drawn at nearly full length");
+			}
+
+			// Kept upright where the line allows: affinity "up" stays on the upper side of the screen.
+			LogAssert.IsTrue(FactionCloudView.TryFaceToward(Vector3.zero, new Vector3(1f, 0.2f, 0.3f), out Quaternion upright), "a facing");
+			Assert.Greater((upright * Vector3.up).y, 0.5f, "Civilised stays toward the top for a mostly level line");
+
+			LogAssert.IsFalse(FactionCloudView.TryFaceToward(from, from, out _), "a faction on top of the star has no line to show");
+		}
+
+		[Test]
+		public void TheCloudEasesToTheFocusAndADragHoldsItUntilTheFocusChanges()
+		{
+			FactionCloudView cloud = new FactionCloudView();
+			FactionTemplate own = NewFaction("Own", affinity: new Vector3Int(10, 10, 10));
+			FactionTemplate far = NewFaction("Far", affinity: new Vector3Int(-60, 40, -20));
+			FactionTemplate other = NewFaction("Other", affinity: new Vector3Int(50, -30, 0));
+			cloud.SetData(new List<FactionTemplate> { own, far, other }, own);
+
+			cloud.SetFocus(far, true);
+			LogAssert.IsTrue(cloud.TryGetTarget(out Quaternion target), "a focus away from the star gives a target");
+			for (int i = 0; i < 120; ++i)
+			{
+				cloud.Step(1f / 60f);
+			}
+			Assert.Less(Quaternion.Angle(cloud.Rotation, target), 0.5f, "the view eases all the way round to it");
+
+			// A hand on the cloud: the drag's flag drops the easing until the focus changes.
+			FieldInfo auto = typeof(FactionCloudView).GetField("autoRotate", BindingFlags.Instance | BindingFlags.NonPublic);
+			LogAssert.IsNotNull(auto, "the cloud must still keep its auto-rotation flag");
+			auto.SetValue(cloud, false);
+			Quaternion held = cloud.Rotation;
+			cloud.SetFocus(far, true);
+			cloud.Step(1f / 60f);
+			LogAssert.AreEqual(held, cloud.Rotation, "re-focusing the same faction does not release a drag's hold");
+
+			cloud.SetFocus(other, true);
+			LogAssert.IsTrue(cloud.AutoRotating, "a new focus releases it");
+			cloud.Step(1f / 60f);
+			LogAssert.AreNotEqual(held, cloud.Rotation, "and the view turns again");
+		}
+
+		[Test]
+		public void WithNothingInFocusTheCloudDrifts()
+		{
+			FactionCloudView cloud = new FactionCloudView();
+			FactionTemplate own = NewFaction("Own");
+			cloud.SetData(new List<FactionTemplate> { own, NewFaction("Some", affinity: new Vector3Int(40, 0, 0)) }, own);
+			cloud.SetFocus(null, false);
+			Quaternion before = cloud.Rotation;
+			cloud.Step(0.5f);
+			Assert.Greater(Quaternion.Angle(before, cloud.Rotation), 0.1f, "an idle cloud turns slowly");
+		}
+
+		[Test]
+		public void TheCloudTurnsOnlyWhileTheWindowIsOpen()
+		{
+			standings.Own = NewFaction("Own");
+			Bind();
+			IVisualElementScheduledItem animation = Field<IVisualElementScheduledItem>("animation");
+			LogAssert.IsNotNull(animation, "an open window animates its cloud");
+			LogAssert.IsTrue(animation.isActive, "while it is open");
+
+			panel.Hide();
+			LogAssert.IsFalse(animation.isActive, "and stops when it closes");
+
+			panel.Show();
+			LogAssert.IsTrue(Field<IVisualElementScheduledItem>("animation").isActive, "and starts again on the next opening");
+		}
+
+		// ── Header and clearing ──────────────────────────────────────────────────
+
+		[Test]
+		public void TheHeaderCountsEveryListedFactionButTheCharactersOwn()
+		{
+			FactionTemplate own = NewFaction("Own");
+			standings.Own = own;
+			NewFaction("One");
+			NewFaction("Two", FactionKind.NonRace);
+			Bind();
+
+			int expected = 0;
+			foreach (FactionTemplate faction in FactionRelations.All)
+			{
+				if (faction != null && !ReferenceEquals(faction, own))
+				{
+					++expected;
+				}
+			}
+			LogAssert.AreEqual(expected.ToString(), Live.Q<Label>("faction-count").text, "every faction but the character's own");
+			LogAssert.AreEqual($"{expected} factions", Live.Q<Label>("faction-subtitle").text, "and the subtitle agrees");
+
+			// The search narrows the ledger, not the count of what is there to find.
+			Search(Prefix + "One");
+			LogAssert.AreEqual(expected.ToString(), Live.Q<Label>("faction-count").text, "a search does not change the count");
+		}
+
+		[Test]
+		public void AnEmptyTabSaysSo()
+		{
+			standings.Own = NewFaction("Own");
+			Bind();
+			Search(Prefix + "NothingIsCalledThis");
+			Label empty = Live.Q<Label>("faction-empty");
+			LogAssert.AreEqual(DisplayStyle.Flex, empty.style.display.value, "the placeholder covers an empty ledger");
+			LogAssert.AreEqual("No factions match your search.", empty.text, "and says why");
+		}
+
+		[Test]
+		public void ClearingEmptiesTheWindowAndForgetsTheSelection()
+		{
+			standings.Own = NewFaction("Own");
+			FactionTemplate faction = NewFaction("Cleared");
+			standings.SetFaction(faction.ID, 5000);
+			Bind();
+			Search(Prefix);
+			Invoke(panel, "Select", faction);
+
+			panel.ClearAll();
+
+			CollectionAssert.IsEmpty(Field<List<FactionTemplate>>("filtered"), "no rows");
+			LogAssert.IsNull(panel.Selected, "no selection");
+			LogAssert.AreEqual("0", Live.Q<Label>("faction-count").text, "a zero count");
+			LogAssert.AreEqual(string.Empty, Live.Q<TextField>("faction-search").value, "the search is reset");
+			LogAssert.AreEqual(0, Cloud.Count, "and the cloud is empty");
+			LogAssert.AreEqual(DisplayStyle.Flex, Live.Q<Label>("faction-empty").style.display.value, "the placeholder is up");
+
+			// Twice, as OnDestroying does: once directly and again through the character teardown.
+			panel.ClearAll();
+			LogAssert.AreEqual("0", Live.Q<Label>("faction-count").text, "a second clear is harmless");
+
+			// And the window can be filled again.
+			Bind();
+			CollectionAssert.AreEqual(new[] { "Cleared" }, Listed(UITKFactions.TabAllied), "rebinding fills it again");
+		}
+
+		// ── Stylesheet and markup ────────────────────────────────────────────────
+
+		private static string ReadProjectFile(string relative)
+		{
+			return ProjectFiles.ReadAllText(System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), relative));
+		}
+
+		/// <summary>No <c>cursor:</c> keyword: a runtime panel cannot resolve it and logs a warning every frame it is under the pointer.</summary>
 		[Test]
 		public void TheStylesheetObeysTheNoCursorRule()
 		{
-			string uss = ProjectFiles.ReadAllText(System.IO.Path.Combine(
-				System.IO.Directory.GetCurrentDirectory(),
-				"Assets/FishMMO/Modules/Factions/Client/UIFactions.uss"));
-
-			Assert.IsFalse(uss.Contains("cursor:"),
+			Assert.IsFalse(ReadProjectFile(UssPath).Contains("cursor:"),
 				"UIFactions.uss must not declare a cursor — a runtime panel logs a warning every frame for one");
 		}
 
 		/// <summary>
-		/// Hover has to be written in this sheet, not borrowed from the theme's row classes.
+		/// Hover is written in this sheet: <c>.faction-row</c> sets its own background and the theme loads first, so a hover
+		/// rule borrowed from the theme is out-ordered and the row never lights up.
 		/// </summary>
-		/// <remarks>
-		/// <c>.faction-row</c> sets its own <c>background-color</c>, the theme sheet loads first, and
-		/// equal-specificity rules resolve by order — so a hover rule living in the theme loses
-		/// silently and the row simply never lights up. Pinned because "it looks like every other
-		/// row, so reuse its class" is exactly the change somebody would make.
-		/// </remarks>
 		[Test]
 		public void TheRowHoverRuleIsDeclaredInThisSheet()
 		{
-			string uss = ProjectFiles.ReadAllText(System.IO.Path.Combine(
-				System.IO.Directory.GetCurrentDirectory(),
-				"Assets/FishMMO/Modules/Factions/Client/UIFactions.uss"));
-
+			string uss = ReadProjectFile(UssPath);
 			Assert.GreaterOrEqual(uss.IndexOf(".faction-row:hover", System.StringComparison.Ordinal), 0,
-				"the faction row must declare its own hover state; the theme's is out-ordered by .faction-row's own background");
-
+				"the faction row must declare its own hover state");
 			Assert.GreaterOrEqual(uss.IndexOf("transition: background-color", System.StringComparison.Ordinal), 0,
 				"and the row must transition, or the hover snaps rather than fades");
 		}
 
-		/// <summary>
-		/// A <c>FactionAllianceLevel</c> maps to a section that the UXML actually declares.
-		/// </summary>
-		/// <remarks>
-		/// The panel builds section element names by lower-casing each enum member, so the enum's
-		/// spelling and the UXML's are one string apart. Renaming either half leaves the panel
-		/// inert rather than wrong-looking, which is the failure this catches at the moment it is
-		/// introduced rather than at the next launch.
-		/// </remarks>
+		/// <summary>A module UXML must reach the theme by an absolute path: a relative one breaks when the module moves.</summary>
 		[Test]
-		public void EveryAllianceLevelHasASectionInTheTree()
+		public void TheMarkupReachesTheThemeByAnAbsolutePath()
 		{
-			string uxml = ProjectFiles.ReadAllText(System.IO.Path.Combine(
-				System.IO.Directory.GetCurrentDirectory(), UxmlPath));
+			StringAssert.Contains("<Style src=\"/Assets/FishMMO/Client/GUI/FishMMO-Theme.uss\" />", ReadProjectFile(UxmlPath),
+				"the theme is referenced from /Assets/");
+		}
 
-			foreach (FactionAllianceLevel level in System.Enum.GetValues(typeof(FactionAllianceLevel)))
+		[Test]
+		public void TheWindowIsLargeButNeverLargerThanTheScreen()
+		{
+			string uss = ReadProjectFile(UssPath);
+			int start = uss.IndexOf(".faction-panel {", System.StringComparison.Ordinal);
+			Assert.GreaterOrEqual(start, 0, "the panel rule must exist");
+			string rule = uss.Substring(start, uss.IndexOf('}', start) - start);
+			StringAssert.Contains("width: 1000px", rule, "wide enough for the ledger beside the cloud");
+			StringAssert.Contains("max-width: 92%", rule, "but capped by the screen");
+			StringAssert.Contains("max-height: 92%", rule, "both ways");
+		}
+
+		// ── Stand-in ─────────────────────────────────────────────────────────────
+
+		/// <summary>Standings as the real controller keeps them: earned rows over the own faction's derived relations.</summary>
+		private sealed class FakeStandings : IFactionStandings
+		{
+			public readonly Dictionary<int, Faction> Earned = new Dictionary<int, Faction>();
+			public FactionTemplate Own;
+
+			public ICharacter Character => null;
+			public bool Initialized => true;
+			public void InitializeOnce(ICharacter character) { }
+			public void OnStartCharacter() { }
+			public void OnStopCharacter() { }
+
+			public bool IsAggressive => false;
+			public RaceTemplate RaceTemplate => null;
+			public List<Trigger> OnFactionChangeTriggers { get; } = new List<Trigger>();
+			public void CopyFrom(IFactionController factionController) { }
+
+			public void SetFaction(int templateID, int value, bool skipEvent = false)
 			{
-				string suffix = level.ToString().ToLowerInvariant();
-				Assert.IsTrue(uxml.Contains($"name=\"faction-section-{suffix}\""),
-					$"the UXML must declare a section for FactionAllianceLevel.{level} as 'faction-section-{suffix}'");
-				Assert.IsTrue(uxml.Contains($"name=\"faction-section-rows-{suffix}\""),
-					$"and a row container for it as 'faction-section-rows-{suffix}'");
+				Faction faction = new Faction(templateID, value);
+				if (faction.Template != null)
+				{
+					Earned[templateID] = faction;
+				}
 			}
-		}
 
-		private static string FactionSourcePath()
-		{
-			return System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(),
-				"Assets/FishMMO/Modules/Factions/Client/UITKFactions.cs");
-		}
+			public void AdjustFaction(IFactionController defender, float alliedPercent, float hostilePercent) { }
+			public FactionAllianceLevel GetAllianceLevel(IFactionController other) => FactionAllianceLevel.Neutral;
+			public Color GetAllianceLevelColor(IFactionController other) => Color.white;
 
-		private static string ReadPanelSource()
-		{
-			string path = FactionSourcePath();
-			Assert.IsTrue(ProjectFiles.Exists(path), $"UITKFactions.cs not found at {path}.");
-			return ProjectFiles.ReadAllText(path);
+			public Dictionary<int, Faction> Factions => Earned;
+			public FactionTemplate OwnFaction => Own;
+			public FactionTemplate BaselineFaction => Own;
+			public bool HasOwnStandings => true;
+
+			public int GetStanding(FactionTemplate faction)
+			{
+				if (faction == null)
+				{
+					return 0;
+				}
+				return Earned.TryGetValue(faction.ID, out Faction row) ? row.Value : FactionRelations.BaselineStanding(Own, faction);
+			}
+
+			public void Add(FactionTemplate template, int amount = 1)
+			{
+				if (template != null)
+				{
+					SetFaction(template.ID, GetStanding(template) + amount);
+				}
+			}
 		}
 	}
 }

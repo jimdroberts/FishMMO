@@ -232,6 +232,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			"PlacementHardCapScenes",
 			"PlacementSoftCapCharacters",
 			"PlacementHardCapCharacters",
+			"PlacementSoftLoadPercent",
+			"PlacementHardLoadPercent",
+			"PlacementLoadReleaseSeconds",
+			"PlacementLoadSmoothingSeconds",
 		};
 
 		/// <summary>The scene server configuration keys <see cref="SceneCapacityLedger.ApplySetting"/> reads.</summary>
@@ -303,7 +307,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				$"Scene placement: scenes soft={SceneServerPlacementPolicy.SoftCapScenes} " +
 				$"hard={SceneServerPlacementPolicy.HardCapScenes}, " +
 				$"characters soft={SceneServerPlacementPolicy.SoftCapCharacters} " +
-				$"hard={SceneServerPlacementPolicy.HardCapCharacters}");
+				$"hard={SceneServerPlacementPolicy.HardCapCharacters}, " +
+				(SceneServerPlacementPolicy.LoadBrakeEnabled
+					? $"load soft={SceneServerPlacementPolicy.SoftLoad * 100f:0}% hard={SceneServerPlacementPolicy.HardLoad * 100f:0}% of the tick budget " +
+						$"(smoothed over {SceneServerPlacementPolicy.LoadSmoothingSeconds:0} s; braked until under soft for {SceneServerPlacementPolicy.LoadReleaseSeconds:0} s" +
+						(SceneServerAdmissionColumn.ColumnAvailable ? ")" : "; admission is not reported to the world server until scene_servers.admission_closed exists)")
+					: "load brake off (PlacementHardLoadPercent=0)"));
 		}
 
 		/// <summary>
@@ -460,6 +469,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// Collections, heap and allocation rate once a minute: the live check that the frame and tick paths stay allocation-free. See ServerAllocationMeter.
 			allocationMeter = ServerAllocationMeter.TryStart(Server);
 			tickPhaseMeter = ServerTickPhaseMeter.TryStart(Server);
+			// The overload brake reads the clock the meter just turned on, from the first pulse.
+			ResetLoadBrake();
 			// How hosted scenes advance physics (SceneServer.cfg PhysicsStep; Simulate unless it says SyncOnly).
 			string physicsStep = null;
 			Server.Configuration?.TryGetString("PhysicsStep", out physicsStep);
@@ -571,6 +582,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				() => FishNet.Component.Prediction.NetworkCollider.RepeatedHitsWrong);
 			ServerSwitches.Add("MotorKernel", () => MotorKernelBatch.Mode, value => MotorKernelBatch.Mode = value, Server.Configuration);
 			ServerSwitches.AddCheck("MotorKernel", () => MotorKernelBatch.Checked, () => MotorKernelBatch.Disagreed);
+			// The players' weather exposure samples worked out on the workers after the motors; a step takes its own only while it still stands.
+			ServerSwitches.Add("WeatherOnWorkers", () => WeatherExposureWorkers.Mode, value => WeatherExposureWorkers.Mode = value, Server.Configuration);
+			ServerSwitches.AddCheck("WeatherOnWorkers", () => WeatherExposureWorkers.Checked, () => WeatherExposureWorkers.Disagreed);
 
 			_ = Log.Debug("SceneServerSystem", $"Initialized (ServerID={id}, Address={server.Address}:{server.Port}, CharacterCount={characterCount})");
 			return ServerComponentInitializationStatus.Initialized;
@@ -895,6 +909,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			LogPlayersIfChanged(characterCount, runtimeData.ScenePulseDataBuffer.Count);
 
+			/* The overload brake: measured here on the main thread, handed to the async pulse by value. A braked process
+			 * claims no scenes and reports no room for new players; nobody already here is touched. */
+			ReadLoad(characterCount, runtimeData.ScenePulseDataBuffer.Count);
+			float load = (float)loadMeter.Load;
+			bool loadBraked = loadBrake.Engaged;
+
 			// Snapshot pulse data before passing to async — the reusable buffer is main-thread only
 			// and is refilled by the next pulse's sweep whether or not this one has finished.
 			var pulseSnapshot = new List<(long SceneID, int CharacterCount)>(runtimeData.ScenePulseDataBuffer);
@@ -914,7 +934,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 			}
 
-			if (!TryEnqueueAsyncWork(() => PeriodicPulseAsync(runtimeData.ID, characterCount, pulseSnapshot, maxScenesLoadedPerPulse, hostedWorldIDs), runtimeData.ID))
+			if (!TryEnqueueAsyncWork(() => PeriodicPulseAsync(runtimeData.ID, characterCount, load, loadBraked, pulseSnapshot, maxScenesLoadedPerPulse, hostedWorldIDs), runtimeData.ID))
 			{
 				runtimeData.EndPulse();
 			}
@@ -1470,10 +1490,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <param name="serverID">Scene server identifier.</param>
 		/// <param name="characterCount">Current connected character count.</param>
+		/// <param name="load">The smoothed share of the tick budget the main thread uses (<see cref="SceneServerLoadMeter.Load"/>).</param>
+		/// <param name="loadBraked">Whether the overload brake is engaged (<see cref="SceneServerLoadBrake.Engaged"/>).</param>
 		/// <param name="scenePulseData">Collected pulse payload for tracked scenes.</param>
 		/// <param name="hostedWorldServerIDs">World servers this scene server currently hosts scenes for.</param>
 		/// <returns>Asynchronous pulse processing task.</returns>
-		private async Task PeriodicPulseAsync(long serverID, int characterCount,
+		private async Task PeriodicPulseAsync(long serverID, int characterCount, float load, bool loadBraked,
 			List<(long SceneID, int CharacterCount)> pulseSnapshot,
 			int maxScenesPerPulse,
 			List<long> hostedWorldServerIDs)
@@ -1493,8 +1515,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				/* Send the server heartbeat, and read this server's control state back from the
 				 * same statement. The pulse no longer writes `locked` from memory: the row is
-				 * the authority for it, so that write was erasing whatever an operator set. */
-				DatabaseResult<ServerControlState> pulseResult = await sceneServerService.PulseAsync(serverID, characterCount);
+				 * the authority for it, so that write was erasing whatever an operator set.
+				 * The overload brake's closed admission goes with the count (see SceneServerAdmissionColumn). */
+				DatabaseResult<ServerControlState> pulseResult = await SceneServerAdmissionColumn.PulseAsync(sceneServerService, serverID, characterCount, loadBraked);
 				if (!pulseResult.IsSuccess)
 				{
 					await Log.Warning("SceneServerSystem", $"PulseAsync DB error (ServerID={serverID}): {pulseResult.ErrorCode} - {pulseResult.ErrorMessage}");
@@ -1535,9 +1558,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * server races equally and whichever pulses first claims everything in its window —
 				 * load plays no part. Tapering the budget by local load is what makes an idle peer
 				 * win those races instead. A full server returns 0 and leaves the row queued for
-				 * one with room. */
+				 * one with room. The measured load is the third pressure: a braked process claims nothing. */
 				int dequeueBudget = SceneServerPlacementPolicy.ResolveDequeueBudget(
-					pulseSnapshot.Count, characterCount, maxScenesPerPulse);
+					pulseSnapshot.Count, characterCount, load, loadBraked, maxScenesPerPulse);
 
 				/* The fixed capacities: the scene is unknown until the row is taken, so claim only while each still has room
 				 * for the largest scene there is. See SceneCapacityLedger. */

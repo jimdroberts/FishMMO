@@ -58,10 +58,11 @@ namespace FishMMO.Shared
 				return false;
 			}
 
-			// First discovery only (the bit was newly set): tell the owner so it is announced.
+			/* First discovery only (the bit was newly set): tell the owner so it is announced, under the place's present name
+			 * (a town that changed hands is announced as it is called now; PlaceNameOverrides answers as baked otherwise). */
 			SendToOwner(player, new SiteDiscoveredBroadcast()
 			{
-				SiteName = regionData.Region.Name,
+				SiteName = PlaceNameOverrides.NameOr(site.gameObject.scene.name, regionData.Region.transform.position, regionData.Region.Name),
 			});
 			return true;
 		}

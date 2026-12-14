@@ -259,6 +259,21 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		}
 
 		/// <summary>
+		/// The players a scene server may still take: none while it reports its admission closed (its load brake is engaged,
+		/// see <see cref="FishMMO.Server.Implementation.World.SceneServer.SceneServerLoadBrake"/>), otherwise its room under the
+		/// cap. Closed admission is treated exactly as a full server: its instances take nobody, and the queue asks for a
+		/// fresh instance, which the braked server does not claim either.
+		/// </summary>
+		/// <param name="playerCap">The per-server cap.</param>
+		/// <param name="characters">Characters the server last reported.</param>
+		/// <param name="admissionClosed">Whether the server last reported its admission closed.</param>
+		/// <returns>The room, never negative.</returns>
+		public static int ServerRoom(int playerCap, int characters, bool admissionClosed)
+		{
+			return admissionClosed ? 0 : ServerRoom(playerCap, characters);
+		}
+
+		/// <summary>
 		/// How many of an instance's free places this pass may fill, drawn from its server's remaining room: two instances on
 		/// one server share that server's room rather than each claiming all of it.
 		/// </summary>

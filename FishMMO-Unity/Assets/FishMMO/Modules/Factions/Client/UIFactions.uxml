@@ -11,39 +11,48 @@
             <ui:Label name="faction-count" text="0" class="fish-badge faction-count" />
             <ui:Button name="close-button" class="fish-close-btn faction-close-btn" text="✕" />
         </ui:VisualElement>
-        <!--
-            Three sections, in FactionAllianceLevel's own numeric order: Ally, Neutral, Enemy.
-            UITKFactions resolves them by looping that enum, so this file and the enum cannot
-            drift apart in either name or order.
-
-            Each is authored carrying the empty modifier class, so a freshly opened panel does
-            not stack three headings over the empty placeholder before the first standing
-            arrives.
-
-            The rows containers are what the panel files rows into, and what the header count
-            badge counts. See UITKFactions.CountRows.
-        -->
         <!-- The aggression toggle: off, abilities harm only enemies; on, neutrals too, and anyone outside your party and guild may harm you. Party and guild are never harmed. -->
         <ui:VisualElement name="faction-aggression-row" class="faction-aggression">
             <ui:Toggle name="faction-aggression" label="Aggression" class="fish-toggle faction-aggression__toggle" />
             <ui:Label name="faction-aggression-hint" text="Off: you can only harm enemies." class="fish-label fish-label--muted faction-aggression__hint" />
         </ui:VisualElement>
-        <ui:ScrollView name="faction-scroll" class="fish-scroll faction-scroll">
-            <ui:VisualElement name="faction-list" class="faction-list">
-                <ui:VisualElement name="faction-section-ally" class="faction-section faction-section--empty">
-                    <ui:Label text="ALLIES" class="fish-attr-category faction-section__header" />
-                    <ui:VisualElement name="faction-section-rows-ally" class="faction-section__rows" />
+        <ui:VisualElement name="faction-body" class="faction-body">
+            <!--
+                The ledger: every faction there is, so a virtualized list rather than a row per faction in the tree.
+                The tab captions carry their live counts (UITKFactions.RefreshTabs).
+            -->
+            <ui:VisualElement name="faction-ledger-pane" class="faction-ledger-pane">
+                <ui:VisualElement name="faction-tabs" class="faction-tabs">
+                    <ui:Button name="faction-tab-ally" text="Allied" class="fish-tab faction-tab" />
+                    <ui:Button name="faction-tab-neutral" text="Neutral" class="fish-tab faction-tab" />
+                    <ui:Button name="faction-tab-enemy" text="Hostile" class="fish-tab faction-tab" />
+                    <ui:Button name="faction-tab-nonrace" text="Non-race" class="fish-tab faction-tab" />
                 </ui:VisualElement>
-                <ui:VisualElement name="faction-section-neutral" class="faction-section faction-section--empty">
-                    <ui:Label text="NEUTRAL" class="fish-attr-category faction-section__header" />
-                    <ui:VisualElement name="faction-section-rows-neutral" class="faction-section__rows" />
+                <ui:VisualElement name="faction-toolbar" class="faction-toolbar">
+                    <ui:Label text="Search" class="faction-search__label" />
+                    <ui:TextField name="faction-search" class="fish-input fish-input--compact faction-search" />
                 </ui:VisualElement>
-                <ui:VisualElement name="faction-section-enemy" class="faction-section faction-section--empty">
-                    <ui:Label text="ENEMIES" class="fish-attr-category faction-section__header" />
-                    <ui:VisualElement name="faction-section-rows-enemy" class="faction-section__rows" />
+                <ui:VisualElement name="faction-ledger-well" class="fish-well faction-ledger-well">
+                    <ui:ListView name="faction-ledger" class="faction-ledger" fixed-item-height="44" virtualization-method="FixedHeight" selection-type="Single" />
+                    <ui:Label name="faction-empty" text="No factions encountered yet." class="fish-empty faction-empty" />
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:Label name="faction-empty" text="No factions encountered yet." class="fish-empty faction-empty" />
-        </ui:ScrollView>
+            <!--
+                The affinity cloud (FactionCloudView, added by UITKFactions into the frame) and the card describing the
+                faction in focus.
+            -->
+            <ui:VisualElement name="faction-map-pane" class="faction-map-pane">
+                <ui:VisualElement name="faction-cloud-frame" class="fish-well faction-cloud-frame">
+                    <ui:Label name="faction-cloud-hint" text="Drag to turn · click a point to select" class="fish-hint faction-cloud__hint" />
+                </ui:VisualElement>
+                <ui:VisualElement name="faction-details" class="fish-well faction-details">
+                    <ui:Label name="faction-details-name" text="" class="faction-details__name" />
+                    <ui:Label name="faction-details-kin" text="" class="faction-details__kin" />
+                    <ui:Label name="faction-details-standing" text="" class="faction-details__standing" />
+                    <ui:Label name="faction-details-basis" text="" class="faction-details__basis" />
+                    <ui:Label name="faction-details-desc" text="" class="faction-details__desc" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

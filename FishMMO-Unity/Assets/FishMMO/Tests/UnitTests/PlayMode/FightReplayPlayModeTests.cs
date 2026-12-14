@@ -531,6 +531,8 @@ namespace FishMMO.UnitTests.PlayMode
 			// Both fights step physics as the live server does; only there are characters kept out of contact pairs.
 			["CharacterContactsDropped"] = () => new[] { FightReplay.SyncOnlyPhysics(), CharacterContactsAre(CharacterContactMode.Dropped) },
 			["RepeatedRegionHits"] = () => new[] { RepeatedRegionHits(FishNet.Component.Prediction.NetworkCollider.RepeatedHitsMode.On) },
+			// The players' weather exposure samples worked out on the workers after the motors (a fight with no weather declines them all).
+			["WeatherOnWorkers"] = () => new[] { WeatherSampledOnWorkers(WeatherOnWorkersMode.On) },
 			[KernelCheckRow] = () => new[]
 			{
 				FightSwitch.Of("MotorStepBatch.Mode", () => MotorStepBatch.Mode, mode => MotorStepBatch.Mode = mode, MotorStepMode.Parallel, MotorStepMode.Parallel),
@@ -586,6 +588,9 @@ namespace FishMMO.UnitTests.PlayMode
 			() => CharacterAttributeController.ResourceScanQuickOut, mode => CharacterAttributeController.ResourceScanQuickOut = mode,
 			ResourceScanQuickOutMode.Off, ResourceScanQuickOutMode.On);
 
+		private static FightSwitch WeatherSampledOnWorkers(WeatherOnWorkersMode second) => FightSwitch.Of("WeatherExposureWorkers.Mode",
+			() => WeatherExposureWorkers.Mode, mode => WeatherExposureWorkers.Mode = mode, WeatherOnWorkersMode.Off, second);
+
 		private static FightSwitch PlayerRows(PlayerTickRowsMode second) => FightSwitch.Of("PlayerWalk.Rows", () => PlayerWalk.Rows,
 			mode => PlayerWalk.Rows = mode, PlayerTickRowsMode.Off, second);
 
@@ -613,6 +618,7 @@ namespace FishMMO.UnitTests.PlayMode
 			long pushes = CharacterAttributeController.HeldPushesChecked, pushesWrong = CharacterAttributeController.HeldPushDisagreements;
 			long reconciles = CharacterPredictionController.HeldReconcilesChecked, reconcilesWrong = CharacterPredictionController.HeldReconcilesChanged;
 			long rowsChecked = PlayerWalk.RowsChecked, rowsWrong = PlayerWalk.RowsDisagreed;
+			long weatherChecked = WeatherExposureWorkers.Checked, weatherWrong = WeatherExposureWorkers.Disagreed;
 			AbilityObject.PretestCounts(out long passedOver, out _, out long sweepsWrong);
 			long farStandIns = RewoundBodies.SweepStandInsChecked, farStandInsMet = RewoundBodies.SweepStandInsWrong;
 			FightDrill[] drills = FightDrill.All();
@@ -633,6 +639,8 @@ namespace FishMMO.UnitTests.PlayMode
 					asking => CharacterPredictionController.ReconcileReports = asking, ReconcileReportAsking.Check, ReconcileReportAsking.Check),
 				FightSwitch.Of("CharacterAttributeController.ResourceScanQuickOut", () => CharacterAttributeController.ResourceScanQuickOut,
 					mode => CharacterAttributeController.ResourceScanQuickOut = mode, ResourceScanQuickOutMode.Check, ResourceScanQuickOutMode.Check),
+				FightSwitch.Of("WeatherExposureWorkers.Mode", () => WeatherExposureWorkers.Mode, mode => WeatherExposureWorkers.Mode = mode,
+					WeatherOnWorkersMode.Check, WeatherOnWorkersMode.Check),
 			};
 			yield return Fight(settings, _ => { });
 			Assert.AreEqual(0L, AbilityController.StepsDisagreed - stepsWrong, "cast steps counted wrongly");
@@ -654,6 +662,9 @@ namespace FishMMO.UnitTests.PlayMode
 			Assert.Greater(CharacterPredictionController.ReconcilePartsChecked - parts, 100L, "reconciles built both ways");
 			Assert.Greater(CharacterPredictionController.ReconcileReportsChecked - reports, 100L, "report asks that would have been left out");
 			Debug.Log($"[FightReplay] resource scans that would have been cut short: {CharacterAttributeController.ResourceScanQuickOutsChecked - scans}");
+			// Not asserted above zero: the fights have no world weather, so the worker side declines every scene.
+			Assert.AreEqual(0L, WeatherExposureWorkers.Disagreed - weatherWrong, "weather exposure samples worked out on the workers that differ from the step's own");
+			Debug.Log($"[FightReplay] weather exposure samples worked out on the workers and compared: {WeatherExposureWorkers.Checked - weatherChecked}");
 		}
 
 		private static string[] SwitchNames()

@@ -34,7 +34,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>
 		/// The radius within which the AI will detect enemies.
 		/// </summary>
+		/// <remarks>Faction enemies are acquired within at most <see cref="MaxFactionAcquireRadius"/> of it.</remarks>
 		public float DetectionRadius = 10;
+
+		/// <summary>
+		/// The farthest an NPC goes looking for someone only because its faction counts them an enemy, metres, whatever its
+		/// <see cref="DetectionRadius"/>.
+		/// </summary>
+		/// <remarks>
+		/// Every NPC fights every side its faction is at war with, so a long reach would empty the roads: a camp would pull
+		/// in every passing patrol and traveller, and neighbouring sites of enemy races would draw each other into one endless
+		/// brawl. Kept short so a fight starts only when they really meet. Only the acquisition is capped: a target already
+		/// engaged is kept to the leash ranges, an attack still provokes (the threat path), and wildlife and the town ward keep
+		/// their own reach.
+		/// </remarks>
+		public const float MaxFactionAcquireRadius = 20.0f;
 
 		/// <summary>
 		/// Bodies already accepted by the <see cref="SweepForEnemies"/> pass running on this thread.
@@ -216,6 +230,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		{
 			detectedEnemies.Clear();
 
+			// A captive and a fugitive look for nobody (AIController.Raid).
+			if (controller.RaidOrder == RaidOrder.Captive || controller.RaidOrder == RaidOrder.Flee)
+			{
+				return false;
+			}
+
 			/* HasNearbyPlayer, not Observers.Count. The observer set is a bandwidth budget — the
 			 * top thirty monsters per viewer — so a monster evicted from every viewer's budget had
 			 * no observers and stopped sweeping entirely, which meant it could not aggro the player
@@ -275,6 +295,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			 * goes through the resolver as before. */
 			Collider ownCollider = controller.Character.Collider;
 			AIBrainHost host = controller.Host;
+			Vector3 ourPosition = controller.Character.Transform.position;
+			float factionReach = Mathf.Min(DetectionRadius, MaxFactionAcquireRadius);
+			float factionReachSqr = factionReach * factionReach;
 			List<GameObject> sweepKeys = CopyScratch<SweepScratch>.Value.Keys;
 			sweepKeys.Clear();
 			for (int i = 0; i < overlapCount && i < controller.SweepHits.Length; ++i)
@@ -301,6 +324,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 				// Ignore ourselves, and anything that is not a character.
 				if (key == null || def == null || def == controller.Character)
+				{
+					continue;
+				}
+
+				// Nor a captive (AIController.Raid): bound and harmless, nobody's target by choice. Its brain is the host's.
+				if (otherBrain != null && otherBrain.RaidOrder == RaidOrder.Captive)
 				{
 					continue;
 				}
@@ -335,7 +364,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				bool noticed = WildlifeRules.Notices(controller.Character, def, out bool wildSearcher);
 				if (!wildSearcher)
 				{
-					noticed = def.TryGet(out IFactionController defenderFactionController) &&
+					// Faction enemies only within MaxFactionAcquireRadius (see there).
+					noticed = def.Transform != null &&
+						(def.Transform.position - ourPosition).sqrMagnitude <= factionReachSqr &&
+						def.TryGet(out IFactionController defenderFactionController) &&
 						defenderFactionController.GetAllianceLevel(ourFactionController) == FactionAllianceLevel.Enemy;
 				}
 				/* A town guard also goes for whom its ward wants, and for a creature in town chasing a player or a

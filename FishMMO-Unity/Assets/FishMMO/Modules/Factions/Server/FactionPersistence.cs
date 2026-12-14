@@ -59,11 +59,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					}
 				}
 			}
-			// Factions added since the character was made: its race's starting standings for them (not saved until they move).
-			if (factionController is FactionController controller)
-			{
-				controller.FillMissingStartingStandings();
-			}
 		}
 
 		public override void Capture(ICharacter character, CharacterRows rows)

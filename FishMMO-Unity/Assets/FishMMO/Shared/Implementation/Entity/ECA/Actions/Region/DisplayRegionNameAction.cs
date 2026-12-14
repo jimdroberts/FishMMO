@@ -80,8 +80,12 @@ namespace FishMMO.Shared
 				return;
 			}
 
+			// A town that changed hands is announced by its present name (PlaceNameOverrides).
+			Region region = regionData.Region;
+			string regionName = PlaceNameOverrides.NameOr(region.gameObject.scene.name, region.transform.position, region.Name);
+
 			OnDisplay2DLabel?.Invoke(
-				regionData.Region.Name,
+				regionName,
 				Style,
 				Font,
 				FontSize,

@@ -43,6 +43,10 @@ namespace FishMMO.Database.Npgsql.Entities
 				.IsRequired()
 				.HasDefaultValue(false);
 
+			builder.Property(e => e.AdmissionClosed)
+				.IsRequired()
+				.HasDefaultValue(false);
+
 			// Unique constraint on server name
 			builder.HasIndex(e => e.Name)
 				.IsUnique();

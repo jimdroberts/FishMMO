@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78fdb4b8b6d9b2f8aa349a7f06ba6a2b, type: 3}
+  m_Name: Giant Kin
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionKinTemplate
+  Description: The old giant clans of mountain, sea and storm, who remember the world before kingdoms.
+  Color: {r: 0.62352943, g: 0.6901961, b: 0.7490196, a: 1}
+  DisplayOrder: 9
+  Centre: {x: 10, y: -40, z: 10}
+  Disposition: 0
+  NeutralToOthers: 0
+  Bonds:
+  - Kin: {fileID: 11400000, guid: c2f71d43d0d128e74882c9377dbdd95d, type: 2}
+    Shift: -4000

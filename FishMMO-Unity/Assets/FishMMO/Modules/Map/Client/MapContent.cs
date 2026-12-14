@@ -150,6 +150,10 @@ namespace FishMMO.Client
 		/// The highest detail tier whose names are drawn; deeper tiers draw their icon without a name.
 		/// See <see cref="LabelTierForZoom"/>.
 		/// </param>
+		/// <param name="sceneName">
+		/// The scene's name, for names that read differently now than the scene was cut with
+		/// (<see cref="PlaceNameOverrides"/>: a town that changed hands); null shows every name as baked.
+		/// </param>
 		/// <remarks>
 		/// <para>
 		/// The details come first because they are where points of interest live now
@@ -167,7 +171,7 @@ namespace FishMMO.Client
 		/// </para>
 		/// </remarks>
 		public static void AppendPointsOfInterest(List<MapMarkerSnapshot> results, WorldSceneDetails details,
-			WorldMapDefinition definition, FogOfWarMap fog, bool forWorldMap, int labelTier = int.MaxValue)
+			WorldMapDefinition definition, FogOfWarMap fog, bool forWorldMap, int labelTier = int.MaxValue, string sceneName = null)
 		{
 			if (results == null)
 			{
@@ -178,11 +182,11 @@ namespace FishMMO.Client
 			int visibleTier = Cartography.VisibleContentTier;
 			if (details != null)
 			{
-				AppendPointsOfInterest(results, details.PointsOfInterest, fog, forWorldMap, visibleTier, labelTier);
+				AppendPointsOfInterest(results, details.PointsOfInterest, fog, forWorldMap, visibleTier, labelTier, sceneName);
 			}
 			if (definition != null)
 			{
-				AppendPointsOfInterest(results, definition.PointsOfInterest, fog, forWorldMap, visibleTier, labelTier);
+				AppendPointsOfInterest(results, definition.PointsOfInterest, fog, forWorldMap, visibleTier, labelTier, sceneName);
 			}
 			seen.Clear();
 		}
@@ -215,7 +219,7 @@ namespace FishMMO.Client
 		private static readonly HashSet<(string, int, int)> seen = new HashSet<(string, int, int)>();
 
 		private static void AppendPointsOfInterest(List<MapMarkerSnapshot> results, List<MapPointOfInterestDetails> points,
-			FogOfWarMap fog, bool forWorldMap, int visibleTier, int labelTier)
+			FogOfWarMap fog, bool forWorldMap, int visibleTier, int labelTier, string sceneName)
 		{
 			if (points == null)
 			{
@@ -250,6 +254,18 @@ namespace FishMMO.Client
 					continue;
 				}
 
+				// A town that changed hands shows its present name, "(ruined)" or who holds it (PlaceNameOverrides).
+				string label = landmark.Name;
+				string description = landmark.Description;
+				if (PlaceNameOverrides.TryResolve(sceneName, landmark.Position, landmark.Name, out PlaceNameOverride placeName))
+				{
+					label = placeName.MapLabel ?? placeName.Name;
+					if (!string.IsNullOrEmpty(placeName.Note))
+					{
+						description = string.IsNullOrEmpty(description) ? placeName.Note : placeName.Note + "\n" + description;
+					}
+				}
+
 				results.Add(new MapMarkerSnapshot()
 				{
 					Position = landmark.Position,
@@ -257,10 +273,10 @@ namespace FishMMO.Client
 					Relationship = MapRelationship.NonPlayer,
 					Icon = landmark.Icon,
 					Tint = Color.white,
-					Label = forWorldMap && landmark.DetailTier <= labelTier ? landmark.Name : null,
-					Tooltip = string.IsNullOrEmpty(landmark.Description)
-						? landmark.Name
-						: landmark.Name + "\n" + landmark.Description,
+					Label = forWorldMap && landmark.DetailTier <= labelTier ? label : null,
+					Tooltip = string.IsNullOrEmpty(description)
+						? label
+						: label + "\n" + description,
 					Size = LandmarkSize,
 					Priority = LandmarkPriority,
 				});
@@ -301,6 +317,9 @@ namespace FishMMO.Client
 					continue;
 				}
 
+				// A town's waypoint carries the town's present name (PlaceNameOverrides).
+				string name = PlaceNameOverrides.NameOr(sceneName, waypoint.Position, waypoint.Name);
+
 				results.Add(new MapMarkerSnapshot()
 				{
 					Position = waypoint.Position,
@@ -308,8 +327,8 @@ namespace FishMMO.Client
 					Relationship = MapRelationship.NonPlayer,
 					Icon = waypoint.Icon,
 					Tint = waypoint.IsGateStone ? GateStoneTint : Color.white,
-					Label = forWorldMap ? waypoint.Name : null,
-					Tooltip = BuildWaypointTooltip(waypoint, forWorldMap),
+					Label = forWorldMap ? name : null,
+					Tooltip = BuildWaypointTooltip(waypoint, name, forWorldMap),
 					Size = WaypointSize,
 					Priority = WaypointPriority,
 					IsWaypoint = true,
@@ -319,13 +338,13 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Builds the hover text for a waypoint.
+		/// Builds the hover text for a waypoint, under the name it is shown with.
 		/// </summary>
-		private static string BuildWaypointTooltip(SceneWaypointDetails waypoint, bool forWorldMap)
+		private static string BuildWaypointTooltip(SceneWaypointDetails waypoint, string name, bool forWorldMap)
 		{
 			string text = string.IsNullOrEmpty(waypoint.Description)
-				? waypoint.Name
-				: waypoint.Name + "\n" + waypoint.Description;
+				? name
+				: name + "\n" + waypoint.Description;
 			if (waypoint.IsGateStone)
 			{
 				text = "Gate Stone: " + text;

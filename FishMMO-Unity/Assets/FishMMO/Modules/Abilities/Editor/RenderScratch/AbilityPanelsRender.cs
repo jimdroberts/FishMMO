@@ -558,6 +558,7 @@ namespace FishMMO.RenderScratch
 		public long KnowledgeVersion => 0;
 
 		public SortedDictionary<long, Ability> KnownAbilities { get; } = new SortedDictionary<long, Ability>();
+		public uint KnownAbilitiesVersion { get; private set; }
 		public HashSet<int> KnownBaseAbilities { get; } = new HashSet<int>();
 		public HashSet<int> KnownAbilityEvents { get; } = new HashSet<int>();
 		public HashSet<int> KnownAbilityOnTickEvents { get; } = new HashSet<int>();
@@ -615,12 +616,14 @@ namespace FishMMO.RenderScratch
 			if (ability == null) { return; }
 			KnownAbilities[ability.ID] = ability;
 			if (ability.Template != null) { templateToAbilityID[ability.Template.ID] = ability.ID; }
+			KnownAbilitiesVersion++;
 			OnAddAbility?.Invoke(ability);
 		}
 
 		public void RemoveAbility(long referenceID)
 		{
 			KnownAbilities.Remove(referenceID);
+			KnownAbilitiesVersion++;
 			OnRemoveAbility?.Invoke(referenceID);
 		}
 

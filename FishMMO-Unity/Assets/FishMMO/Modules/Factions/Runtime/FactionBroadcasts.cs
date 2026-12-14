@@ -36,7 +36,7 @@ namespace FishMMO.Shared
 		/// The tightest-anchored of these bounds. One entry is one standing against one
 		/// <c>FactionTemplate</c>, and a character holds exactly one standing per template, so the
 		/// largest legitimate array cannot exceed the number of faction templates authored in the
-		/// project — currently a handful of assets under <c>Assets/FishMMO/Modules/Factions/Templates</c>.
+		/// project — one per race plus the non-race factions, a few hundred, under <c>Assets/FishMMO/Modules/Factions/Templates</c>.
 		/// The realistic array is far smaller still: <c>FactionController.FlushDirtyFactionUpdates</c>
 		/// builds it from <c>dirtyFactionTemplateIDs</c>, the factions that actually changed this
 		/// flush, which is usually one or two.

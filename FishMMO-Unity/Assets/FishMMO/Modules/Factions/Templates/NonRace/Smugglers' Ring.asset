@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
+  m_Name: Smugglers' Ring
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionTemplate
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Description: Runners of contraband through tunnels and coves, friendly to whoever pays.
+  Kind: 1
+  Kin: {fileID: 11400000, guid: 7d31718b1db8b429ba7dcd0f9b525905, type: 2}
+  Affinity: {x: -20, y: 70, z: -10}
+  Disposition: 1000
+  Bonds:
+  - Faction: {fileID: 11400000, guid: 8d20700dd3595c2d0ab20ddd247ef31e, type: 2}
+    Kin: {fileID: 0}
+    Shift: 4000
+  StartingRaces: []

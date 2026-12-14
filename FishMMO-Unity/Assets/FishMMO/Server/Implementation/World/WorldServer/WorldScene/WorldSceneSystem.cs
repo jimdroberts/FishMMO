@@ -15,6 +15,7 @@ using FishMMO.Logging;
 using UnityEngine;
 
 using PlacementPolicy = FishMMO.Server.Implementation.World.SceneServer.SceneServerPlacementPolicy;
+using SceneServerAdmissionColumn = FishMMO.Server.Implementation.World.SceneServer.SceneServerAdmissionColumn;
 namespace FishMMO.Server.Implementation.World.WorldServer
 {
 	/// <summary>
@@ -740,16 +741,18 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			var capacityByHandle = new Dictionary<long, int>(availableScenes.Count);
 
 			/* Each scene server's room under the per-server player cap, shared by its instances (see
-			 * WorldSceneRoutingRules.AllotFromServer). An instance's capacity is what it can take AND its server can. */
+			 * WorldSceneRoutingRules.AllotFromServer). An instance's capacity is what it can take AND its server can.
+			 * A server whose load brake is engaged reports its admission closed and has no room, the same as a full one. */
 			int playerCap = PlacementPolicy.HardCapCharacters;
 			var roomByServer = new Dictionary<long, int>();
 			int AllotFor(long serverId, int instanceFree)
 			{
 				if (!roomByServer.TryGetValue(serverId, out int room))
 				{
+					bool admissionClosed = runtimeData.SceneServerAdmissionClosed.TryGetValue(serverId, out bool closed) && closed;
 					room = runtimeData.SceneServerCharacters.TryGetValue(serverId, out int hosted)
-						? WorldSceneRoutingRules.ServerRoom(playerCap, hosted)
-						: playerCap;
+						? WorldSceneRoutingRules.ServerRoom(playerCap, hosted, admissionClosed)
+						: WorldSceneRoutingRules.ServerRoom(playerCap, 0, admissionClosed);
 				}
 				int allotted = WorldSceneRoutingRules.AllotFromServer(instanceFree, ref room);
 				roomByServer[serverId] = room;
@@ -826,6 +829,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 
 						ushort serverPort = (ushort)serverData.Port;
 						runtimeData.SceneServerCharacters[serverData.ID] = serverData.CharacterCount;
+						runtimeData.SceneServerAdmissionClosed[serverData.ID] = SceneServerAdmissionColumn.IsClosed(serverData);
 						if (serverTtl > TimeSpan.Zero)
 						{
 							runtimeData.SceneServerAddressCache.Set(serverData.ID, serverPort);

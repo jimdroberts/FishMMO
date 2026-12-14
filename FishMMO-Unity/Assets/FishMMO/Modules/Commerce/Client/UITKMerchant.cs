@@ -235,6 +235,11 @@ namespace FishMMO.Client
 		private long lastMerchantID;
 		/// <summary>The template ID of the current merchant.</summary>
 		private int currentTemplateID;
+		/// <summary>
+		/// The merchant being shown, resolved at each rebuild: the seller whose interaction gates set this character's buy
+		/// prices (a town's people surcharge a neutral customer), as the server sets them (<see cref="InteractionGates.BuyPrice"/>).
+		/// </summary>
+		private IInteractable currentSeller;
 		/// <summary>The currently visible merchant tab.</summary>
 		private MerchantTabType currentTab = MerchantTabType.Item;
 
@@ -706,6 +711,7 @@ namespace FishMMO.Client
 			}
 
 			MerchantTemplate template = MerchantTemplate.Get<MerchantTemplate>(currentTemplateID);
+			currentSeller = ResolveSeller();
 
 			int abilityCount = BuildEntries(abilitiesList, template?.Abilities, MerchantTabType.Ability);
 			int eventCount = BuildEntries(eventsList, template?.AbilityEvents, MerchantTabType.AbilityEvent);
@@ -759,7 +765,7 @@ namespace FishMMO.Client
 					continue;
 				}
 
-				CreateEntry(container, entry, tab, i, ResolvePrice(entry), MaxPurchaseQuantity(entry), false);
+				CreateEntry(container, entry, tab, i, InteractionGates.BuyPrice(Character, currentSeller, ResolvePrice(entry)), MaxPurchaseQuantity(entry), false);
 				++created;
 			}
 			return created;
@@ -878,6 +884,24 @@ namespace FishMMO.Client
 				case Item instance: return instance.Template != null ? instance.Template.Price : 0;
 				default: return 0;
 			}
+		}
+
+		/// <summary>
+		/// The merchant being shown, or null when it is not in view (its listed prices are shown then).
+		/// </summary>
+		/// <remarks>
+		/// Display only, like every price here: the server applies the same gates to its own copy of the standings and
+		/// charges that. Both peers hold what the gates read (the player's standings, the merchant's faction), so the
+		/// price is derived here rather than sent.
+		/// </remarks>
+		private IInteractable ResolveSeller()
+		{
+			if (lastMerchantID == 0 ||
+				!SceneObject.Objects.TryGetValue(lastMerchantID, out ISceneObject sceneObject))
+			{
+				return null;
+			}
+			return InteractableResolver.Resolve(sceneObject);
 		}
 
 		/// <summary>
@@ -1426,6 +1450,7 @@ namespace FishMMO.Client
 		private void ClearAll()
 		{
 			lastMerchantID = 0;
+			currentSeller = null;
 			currentTemplateID = 0;
 			buyGuard.Clear();
 			sellGuard.Clear();

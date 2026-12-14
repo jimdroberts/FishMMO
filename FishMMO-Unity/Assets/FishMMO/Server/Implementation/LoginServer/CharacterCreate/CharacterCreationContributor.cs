@@ -9,7 +9,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 {
 	/// <summary>
 	/// A module's share of a new character: rows prepared from templates on the main thread, written inside the creation's
-	/// transaction. The Factions module's starting standings are one.
+	/// transaction.
 	/// </summary>
 	/// <remarks>
 	/// Declared with <c>[assembly: CharacterCreationContributor(typeof(MyContributor))]</c>, so character creation names no

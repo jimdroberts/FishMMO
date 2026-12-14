@@ -4,6 +4,16 @@ using UnityEngine;
 
 namespace FishMMO.Shared.Core
 {
+	/// <summary>The standing bands the faction rules share with core code (the Factions module's FactionTemplate uses the same).</summary>
+	public static class FactionStandingBands
+	{
+		/// <summary>Standings from -NeutralBand to NeutralBand are neutral; above allied, below hostile.</summary>
+		public const int NeutralBand = 2500;
+
+		/// <summary>The furthest a standing goes either way.</summary>
+		public const int Maximum = 10000;
+	}
+
 	/// <summary>
 	/// A character's standing toward others, as the rest of the game asks it: alliance level and its colour, the
 	/// aggression toggle and its lock, setting a standing by template id. Core: implemented by the Factions module's
@@ -43,6 +53,31 @@ namespace FishMMO.Shared.Core
 		RaceTemplate RaceTemplate { get; }
 
 		/// <summary>
+		/// The non-race faction (a Factions module template: brigands, corsairs...) an NPC fights for instead of its race's,
+		/// or null. Set by the spawner before the NPC spawns (<see cref="SetAllegiance"/>).
+		/// </summary>
+		FishMMO.Shared.CachedScriptableObject AllegianceTemplate => null;
+
+		/// <summary>
+		/// Swears an NPC to a non-race faction before it spawns (null clears it): it fights for that faction instead of its
+		/// race's, and a kill of it moves standing with that faction. Anything that is not a faction template is ignored.
+		/// </summary>
+		void SetAllegiance(FishMMO.Shared.CachedScriptableObject faction) { }
+
+		/// <summary>
+		/// This character's standing with the faction <paramref name="other"/> fights for (its own faction), from
+		/// -10000 to 10000; 0 when either side has no faction module. Used where core code needs a standing rather than an
+		/// alliance level, such as a town's services serving, surcharging or refusing a customer.
+		/// </summary>
+		int StandingToward(IFactionController other) => 0;
+
+		/// <summary>
+		/// This character's standing with a race's own faction, from -10000 to 10000; 0 when the faction module is absent or
+		/// the race has no faction. Used where there is a place to judge but no one to ask, such as a town held by a race.
+		/// </summary>
+		int StandingTowardRace(RaceTemplate race) => 0;
+
+		/// <summary>
 		/// Triggers invoked when a faction standing changes for this character.
 		/// </summary>
 		List<Trigger> OnFactionChangeTriggers { get; }
@@ -63,7 +98,8 @@ namespace FishMMO.Shared.Core
 		void SetFaction(int templateID, int value, bool skipEvent = false);
 
 		/// <summary>
-		/// Adjusts faction standings based on another controller's allied/hostile groups and specified percentages.
+		/// A kill's effect on this character's standings: the defender's faction and its closest allies lose a share of the
+		/// maximum standing, its worst enemies gain one.
 		/// </summary>
 		/// <param name="defenderFactionController">The other faction controller to compare against.</param>
 		/// <param name="alliedPercentToSubtract">Percentage of allied standing to subtract.</param>

@@ -17,6 +17,9 @@ namespace FishMMO.Shared.Biomes
 		private static List<string> sortedKeys;
 		private static List<BiomeTemplate> selectable;
 
+		/// <summary>Counts every change to the registered biomes, so a reading made before a change can tell it is out of date.</summary>
+		internal static int Version { get; private set; }
+
 		/// <summary>Raised after a biome is registered or removed.</summary>
 		public static event Action Changed;
 
@@ -30,6 +33,11 @@ namespace FishMMO.Shared.Biomes
 			{
 				if (sortedKeys == null)
 				{
+					if (FishMMO.Shared.Weather.WeatherWorkerThread.Active)
+					{
+						// A weather worker pass's sample: the main thread lists them when it makes a scene ready.
+						throw FishMMO.Shared.Weather.WeatherWorkerThread.NotPrepared("biome keys");
+					}
 					sortedKeys = new List<string>(byKey.Keys);
 					sortedKeys.Sort(StringComparer.Ordinal);
 				}
@@ -66,6 +74,11 @@ namespace FishMMO.Shared.Biomes
 			{
 				if (selectable == null)
 				{
+					if (FishMMO.Shared.Weather.WeatherWorkerThread.Active)
+					{
+						// A weather worker pass's sample: the main thread lists them when it makes a scene ready.
+						throw FishMMO.Shared.Weather.WeatherWorkerThread.NotPrepared("selectable biomes");
+					}
 					selectable = new List<BiomeTemplate>();
 					foreach (string key in SupportedBiomes)
 					{
@@ -155,6 +168,7 @@ namespace FishMMO.Shared.Biomes
 		{
 			sortedKeys = null;
 			selectable = null;
+			Version++;
 			Changed?.Invoke();
 		}
 

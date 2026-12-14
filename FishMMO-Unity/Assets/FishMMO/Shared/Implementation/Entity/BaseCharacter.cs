@@ -53,6 +53,15 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
+		/// This character's parts as <see cref="CharacterParts.WritePayload"/> last found them, kept between spawn writes
+		/// (one per observer); valid while <see cref="PartsKept"/>. Owned by <see cref="CharacterParts"/>.
+		/// </summary>
+		internal readonly List<CharacterPart> KeptParts = new List<CharacterPart>();
+
+		/// <summary>True while <see cref="KeptParts"/> is this character's parts; cleared whenever they may have changed.</summary>
+		internal bool PartsKept;
+
+		/// <summary>
 		/// Dictionary mapping behaviour interface types to their implementations for this character.
 		/// </summary>
 		protected Dictionary<Type, ICharacterBehaviour> Behaviours = new Dictionary<Type, ICharacterBehaviour>();

@@ -11,10 +11,10 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>Here: <see cref="FactionController"/> (a character part implementing the core <c>IFactionController</c> and this
-	/// module's <see cref="IFactionStandings"/>), the faction templates and matrix (with each race's starting faction, see
-	/// <see cref="FactionTemplate.StartingRaces"/>), the broadcasts, the faction ECA pieces, the harm relation
+	/// module's <see cref="IFactionStandings"/>), the faction and kin templates and the relations derived from them
+	/// (<see cref="FactionRelations"/>; each race's own faction, see <see cref="FactionTemplate.StartingRaces"/>), the broadcasts, the faction ECA pieces, the harm relation
 	/// (<see cref="FactionHarmRelation"/>), the scene server's <c>FactionSystem</c>, the save participant over
-	/// <c>character_factions</c>, the starting standings at character creation, and the Factions window.</para>
+	/// <c>character_factions</c> (earned standings only), and the Factions window.</para>
 	/// <para>Without it: no standings, the harm rule falls to its other relations (arena, wildlife, companions) and otherwise
 	/// allows, and AI sees no enemies but the aggressive NPCs. The <c>character_factions</c> table and its rows stay.</para>
 	/// </remarks>

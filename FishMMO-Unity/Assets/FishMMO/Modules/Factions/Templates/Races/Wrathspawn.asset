@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
+  m_Name: Wrathspawn
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionTemplate
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Description: The fiends of the pit and the mortals bound to them by blood and contract.
+  Kind: 0
+  Kin: {fileID: 11400000, guid: 75b67fd196a4ce4a0b71f141f056e794, type: 2}
+  Affinity: {x: 33, y: 27, z: -88}
+  Disposition: 0
+  Bonds: []
+  StartingRaces:
+  - {fileID: 11400000, guid: 8021d6d8c60145cdbe41508116afce42, type: 2}

@@ -76,6 +76,16 @@ The point-of-interest templates and the NPC table are this module's content: `Te
 The stone-site templates (stone circles, the ley nexus, henges, elf waystones, rune stones) carry a `GateStoneFeature`, the
 Gate spell's destination, as `PointOfInterestFeatureDefaults` recommends: a cut builds the stone with the site.
 
+## Camp allegiances
+
+A hostile site's camp spawners (its pack and elite, not its beasts) are cut with an `NPCSpawnableSettings.Allegiance`,
+the outlaw faction its people fight for, by the site's kind (`PointOfInterestAllegiances`): bandit camp → Brigands,
+pirate cove → Corsairs, smugglers' cove and tunnel → Smugglers' Ring, cultist hideout → Cults, warband camp → Reavers.
+The camp keeps the site's race for its models and names; the allegiance only decides its side, so a human bandit camp
+fights the town guard. The faction is loaded by path from `Modules/Factions/Templates/NonRace/` as a core
+`CachedScriptableObject`; a missing asset is a warning and a note on the site, and the camp keeps its race's side. See
+the [Factions README](../Factions/README.md#outlaw-allegiances).
+
 ## Town watch
 
 After every site of a scene is built (`PointOfInterestGenerator.Placed`: a cut, a repaint, Regenerate POIs),

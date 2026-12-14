@@ -295,6 +295,17 @@ namespace FishMMO.Shared.Core
 		public System.Func<BaseCondition, bool> ConditionFilter { get; set; }
 
 		/// <summary>
+		/// True while a selector picks targets for effects that only harm (<see cref="BaseAction.HarmsOnly"/>): it then leaves
+		/// out every character the initiator may not harm before any cap is applied, so a friend standing nearest does not
+		/// take the place of an enemy it could not hurt anyway.
+		/// </summary>
+		/// <remarks>
+		/// Set and put back by the fan-out around one selection (TriggerExecution.ExecuteActions, Trigger.Execute). Not
+		/// carried into a fork: a nested trigger fired for one target makes its own selection and decides for itself.
+		/// </remarks>
+		public bool SelectingForHarmOnly { get; set; }
+
+		/// <summary>
 		/// Puts this instance back into the state its constructor leaves it in, for <paramref name="initiator"/>: no
 		/// target, no RNG or derived streams, no condition filter, and no sub-payloads but itself. For an event a hot
 		/// path fires again and again (a region's stay, an ability object's hit), so it is not allocated every time.
@@ -323,6 +334,7 @@ namespace FishMMO.Shared.Core
 			forkSpares = null;
 			independentStreams?.Clear();
 			ConditionFilter = null;
+			SelectingForHarmOnly = false;
 			own = this;
 			if (payloadCount > 0)
 			{

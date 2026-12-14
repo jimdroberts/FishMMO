@@ -3267,7 +3267,7 @@ MonoBehaviour:
       Radius: 0
       Duty: 0
     PatrolRoute: []
-  SceneNetworkObjects: 303
+  SceneNetworkObjects: 302
   references:
     version: 2
     RefIds:
@@ -3287,6 +3287,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3307,6 +3308,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3327,6 +3329,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3347,6 +3350,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3367,6 +3371,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3387,6 +3392,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3407,6 +3413,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3427,6 +3434,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3447,6 +3455,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3467,6 +3476,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3487,6 +3497,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3507,6 +3518,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3527,6 +3539,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3547,6 +3560,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3567,6 +3581,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 3238fa78c1954cf99f2d41aa451463a6, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 11400000, guid: e32253d09dd04b6a1991009d19f29f1d, type: 2}
         MinimumScale: 1
@@ -3587,6 +3602,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: acd7d4cddc0244d983c9397254bf1d71, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3607,6 +3623,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: acd7d4cddc0244d983c9397254bf1d71, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3627,6 +3644,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: acd7d4cddc0244d983c9397254bf1d71, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3647,6 +3665,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: acd7d4cddc0244d983c9397254bf1d71, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3667,6 +3686,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: acd7d4cddc0244d983c9397254bf1d71, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3687,6 +3707,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: acd7d4cddc0244d983c9397254bf1d71, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3707,6 +3728,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: acd7d4cddc0244d983c9397254bf1d71, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3727,6 +3749,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: acd7d4cddc0244d983c9397254bf1d71, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 11400000, guid: e32253d09dd04b6a1991009d19f29f1d, type: 2}
         MinimumScale: 1
@@ -3747,6 +3770,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 1d04c3ae71a447e2aafaa282353727bb, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3767,6 +3791,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 1d04c3ae71a447e2aafaa282353727bb, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3787,6 +3812,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 1d04c3ae71a447e2aafaa282353727bb, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 11400000, guid: e32253d09dd04b6a1991009d19f29f1d, type: 2}
         MinimumScale: 1
@@ -3807,6 +3833,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3827,6 +3854,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3847,6 +3875,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3867,6 +3896,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3887,6 +3917,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3907,6 +3938,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3927,6 +3959,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3947,6 +3980,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3967,6 +4001,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -3987,6 +4022,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4007,6 +4043,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4027,6 +4064,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4047,6 +4085,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4067,6 +4106,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 11400000, guid: e32253d09dd04b6a1991009d19f29f1d, type: 2}
         MinimumScale: 1
@@ -4087,6 +4127,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: bf885e1abe304d3ba5a841222f4f93a9, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4107,6 +4148,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: bf885e1abe304d3ba5a841222f4f93a9, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4127,6 +4169,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: bf885e1abe304d3ba5a841222f4f93a9, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 11400000, guid: e32253d09dd04b6a1991009d19f29f1d, type: 2}
         MinimumScale: 1
@@ -4147,6 +4190,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4167,6 +4211,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 141e7bf7a70441d2b09695e088dec6d5, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4187,6 +4232,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 141e7bf7a70441d2b09695e088dec6d5, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4207,6 +4253,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4227,6 +4274,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 6d4e3a268d204f568650de84362ba314, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4247,6 +4295,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: 6d4e3a268d204f568650de84362ba314, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4267,6 +4316,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4287,6 +4337,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4307,6 +4358,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4367,6 +4419,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4387,6 +4440,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -4407,6 +4461,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4427,6 +4482,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4447,6 +4503,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4467,6 +4524,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4487,6 +4545,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4507,6 +4566,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4527,6 +4587,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4547,6 +4608,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4567,6 +4629,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4587,6 +4650,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4607,6 +4671,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4627,6 +4692,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4647,6 +4713,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4667,6 +4734,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4687,6 +4755,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4707,6 +4776,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4727,6 +4797,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4747,6 +4818,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4767,6 +4839,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4787,6 +4860,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4807,6 +4881,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4827,6 +4902,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4847,6 +4923,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4867,6 +4944,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4887,6 +4965,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4907,6 +4986,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4927,6 +5007,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4947,6 +5028,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4967,6 +5049,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -4987,6 +5070,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5007,6 +5091,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5027,6 +5112,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5047,6 +5133,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5067,6 +5154,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5087,6 +5175,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5107,6 +5196,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5127,6 +5217,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5147,6 +5238,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5167,6 +5259,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5187,6 +5280,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5207,6 +5301,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5227,6 +5322,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5247,6 +5343,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5267,6 +5364,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5287,6 +5385,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5307,6 +5406,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5327,6 +5427,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5347,6 +5448,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5367,6 +5469,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5387,6 +5490,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5407,6 +5511,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5427,6 +5532,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5447,6 +5553,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5467,6 +5574,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5487,6 +5595,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5507,6 +5616,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5527,6 +5637,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5547,6 +5658,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5567,6 +5679,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5587,6 +5700,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5607,6 +5721,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5627,6 +5742,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5647,6 +5763,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5667,6 +5784,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5687,6 +5805,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5707,6 +5826,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5727,6 +5847,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5747,6 +5868,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5767,6 +5889,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5787,6 +5910,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5807,6 +5931,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5827,6 +5952,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5847,6 +5973,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5867,6 +5994,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5887,6 +6015,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5907,6 +6036,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5927,6 +6057,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5947,6 +6078,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5967,6 +6099,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -5987,6 +6120,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -6007,6 +6141,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -6027,6 +6162,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -6047,6 +6183,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -6067,6 +6204,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -6087,6 +6225,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -6107,6 +6246,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -6127,6 +6267,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -6147,6 +6288,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -6167,6 +6309,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -6187,6 +6330,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9
@@ -6207,6 +6351,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 0.9

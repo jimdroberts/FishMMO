@@ -477,7 +477,8 @@ namespace FishMMO.Shared
 				}
 				AddOverrideRow(section, "Archetype", npc.ArchetypeOverride);
 				AddOverrideRow(section, "Loot Table", npc.LootTableOverride);
-				AddOverrideRow(section, "Faction", npc.FactionOverride);
+				AddOverrideRow(section, "Race", npc.FactionOverride);
+				AddOverrideRow(section, "Allegiance", npc.Allegiance);
 				AddOverrideRow(section, "Attribute Bonus", npc.AttributeBonusOverride);
 				if (npc.AdditionalAbilities != null && npc.AdditionalAbilities.Count > 0)
 				{

@@ -85,30 +85,53 @@ namespace FishMMO.UnitTests
 				"so the first point at which the maximum they are clamped against is complete.");
 		}
 
-		// ── 10. NPC factions: derived from the race template, not sent; pet rosters were discarded ──
+		// ── 10. NPC factions: derived from the race's faction, not sent; pet rosters were discarded ──
 
-		private static RaceTemplate MakeRace(string name, List<UnityEngine.Object> assets, out FactionTemplate alliedFaction, out FactionTemplate hostileFaction)
+		/// <summary>
+		/// A race with its own faction, and two other factions of the same kin: one close by in affinity space (allied), one
+		/// at the far corner (hostile). Every template is cached; <see cref="Release"/> takes them out again.
+		/// </summary>
+		private static RaceTemplate MakeRace(string name, List<UnityEngine.Object> assets, out FactionTemplate own, out FactionTemplate alliedFaction, out FactionTemplate hostileFaction)
 		{
-			alliedFaction = ScriptableObject.CreateInstance<FactionTemplate>();
-			alliedFaction.name = name + "_Allied"; alliedFaction.AddToCache(alliedFaction.name); assets.Add(alliedFaction);
-
-			hostileFaction = ScriptableObject.CreateInstance<FactionTemplate>();
-			hostileFaction.name = name + "_Hostile"; hostileFaction.AddToCache(hostileFaction.name); assets.Add(hostileFaction);
-
-			FactionTemplate initial = ScriptableObject.CreateInstance<FactionTemplate>();
-			initial.name = name + "_Initial";
-			initial.DefaultAllied = new FactionTemplate.FactionHashSet { alliedFaction };
-			initial.DefaultNeutral = new FactionTemplate.FactionHashSet();
-			initial.DefaultHostile = new FactionTemplate.FactionHashSet { hostileFaction };
-			initial.AddToCache(initial.name); assets.Add(initial);
+			FactionKinTemplate kin = ScriptableObject.CreateInstance<FactionKinTemplate>();
+			kin.name = name + "_Kin";
+			assets.Add(kin);
 
 			RaceTemplate race = ScriptableObject.CreateInstance<RaceTemplate>();
 			race.name = name + "_Race";
 			race.AddToCache(race.name); assets.Add(race);
-			// The race's starting faction is the faction's to name (it was RaceTemplate.InitialFaction).
-			initial.StartingRaces = new List<RaceTemplate> { race };
+
+			own = MakeFaction(name + "_Own", kin, Vector3Int.zero, assets);
+			// The race's own faction is the faction's to name (it was RaceTemplate.InitialFaction).
+			own.StartingRaces = new List<RaceTemplate> { race };
+			alliedFaction = MakeFaction(name + "_Allied", kin, new Vector3Int(10, 0, 0), assets);
+			hostileFaction = MakeFaction(name + "_Hostile", kin, new Vector3Int(-100, -100, -100), assets);
 			FactionTemplate.InvalidateStartingRaces();
+			FactionRelations.Invalidate();
 			return race;
+		}
+
+		private static FactionTemplate MakeFaction(string name, FactionKinTemplate kin, Vector3Int affinity, List<UnityEngine.Object> assets)
+		{
+			FactionTemplate faction = ScriptableObject.CreateInstance<FactionTemplate>();
+			faction.name = name;
+			faction.Kin = kin;
+			faction.Affinity = affinity;
+			faction.AddToCache(faction.name);
+			assets.Add(faction);
+			return faction;
+		}
+
+		/// <summary>Takes the cached templates out of the cache, then destroys everything.</summary>
+		private static void Release(List<UnityEngine.Object> assets)
+		{
+			foreach (UnityEngine.Object asset in assets)
+			{
+				if (asset is ICachedObject cached && asset != null) cached.RemoveFromCache();
+			}
+			foreach (UnityEngine.Object asset in assets) UnityEngine.Object.DestroyImmediate(asset);
+			FactionTemplate.InvalidateStartingRaces();
+			FactionRelations.Invalidate();
 		}
 
 		/// <summary>
@@ -124,7 +147,7 @@ namespace FishMMO.UnitTests
 			List<UnityEngine.Object> assets = new List<UnityEngine.Object>();
 			try
 			{
-				RaceTemplate race = MakeRace("Audit_Npc", assets, out FactionTemplate allied, out FactionTemplate hostile);
+				RaceTemplate race = MakeRace("Audit_Npc", assets, out FactionTemplate own, out FactionTemplate allied, out FactionTemplate hostile);
 
 				// Real NPCs: every character gets the faction part at wake, and the race is the NPC's own.
 				UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
@@ -140,15 +163,19 @@ namespace FishMMO.UnitTests
 				writerNpc.SetRaceTemplateOnSpawn(race);   // what NPCSpawnableSettings.FactionOverride does
 
 				LogAssert.IsTrue(source.FactionsAreTemplateDerived, "An NPC roster is derived.");
-				LogAssert.IsTrue(source.Hostile.ContainsKey(hostile.ID), "Hostile defaults are rebuilt when the race changes.");
-				LogAssert.IsTrue(source.Allied.ContainsKey(allied.ID), "Allied defaults are rebuilt when the race changes.");
+				LogAssert.AreEqual(0, source.Factions.Count, "An NPC holds no rows: every standing is its faction's relation.");
+				LogAssert.AreSame(own, source.OwnFaction, "It fights for its race's faction once the race is set.");
+				LogAssert.AreEqual(FactionAllianceLevel.Enemy, FactionController.GetAllianceLevelForStanding(source.GetStanding(hostile)),
+					"Hostile relations follow the race.");
+				LogAssert.AreEqual(FactionAllianceLevel.Ally, FactionController.GetAllianceLevelForStanding(source.GetStanding(allied)),
+					"Allied relations follow the race.");
 
 				Writer payload = new Writer();
 				source.WritePayload(null, payload);
 
-				// The reader's NPC has no race yet: an empty roster.
+				// The reader's NPC has no race yet: no faction.
 				FactionController target = readerGo.GetComponent<FactionController>();
-				LogAssert.AreEqual(0, target.Factions.Count, "The reader starts with nothing.");
+				LogAssert.IsNull(target.OwnFaction, "The reader starts with nothing.");
 
 				/* The NPC's own payload block carries the race and is read before the parts' blocks, so by the time the
 				 * faction block is read the race is in place. */
@@ -159,8 +186,9 @@ namespace FishMMO.UnitTests
 
 				LogAssert.IsTrue(target.FactionsAreTemplateDerived, "The receiver rebuilds rather than being told.");
 				LogAssert.AreEqual(race.ID, target.RaceTemplate.ID, "The faction part judges by the NPC's race.");
-				LogAssert.AreEqual(source.Factions.Count, target.Factions.Count, "Both peers derive the same roster.");
-				LogAssert.IsTrue(target.Hostile.ContainsKey(hostile.ID), "...including which factions are hostile.");
+				LogAssert.AreSame(source.OwnFaction, target.OwnFaction, "Both peers judge it as one faction.");
+				LogAssert.AreEqual(source.GetStanding(allied), target.GetStanding(allied), "Both peers derive the same standings...");
+				LogAssert.AreEqual(source.GetStanding(hostile), target.GetStanding(hostile), "...including which factions are hostile.");
 
 				/* And the roster itself is not on the wire: an owned roster of the same two entries
 				 * costs more than a derived one, which carries only the race and a shape flag. */
@@ -177,7 +205,7 @@ namespace FishMMO.UnitTests
 			}
 			finally
 			{
-				foreach (UnityEngine.Object asset in assets) UnityEngine.Object.DestroyImmediate(asset);
+				Release(assets);
 				UnityEngine.Object.DestroyImmediate(writerGo);
 				UnityEngine.Object.DestroyImmediate(readerGo);
 			}
@@ -199,10 +227,12 @@ namespace FishMMO.UnitTests
 			List<UnityEngine.Object> assets = new List<UnityEngine.Object>();
 			try
 			{
-				RaceTemplate race = MakeRace("Audit_Pet", assets, out FactionTemplate allied, out FactionTemplate hostile);
+				RaceTemplate race = MakeRace("Audit_Pet", assets, out FactionTemplate own, out FactionTemplate allied, out FactionTemplate hostile);
 
 				FactionController ownerFactions = ownerGo.AddComponent<FactionController>();
 				ownerFactions.InitializeOnce(new MockCharacter());
+				// A bare character has no race: sworn to the faction, it stands for a player of that race.
+				ownerFactions.SetAllegiance(own);
 				ownerFactions.SetFaction(allied.ID, FactionTemplate.Maximum);
 				ownerFactions.SetFaction(hostile.ID, FactionTemplate.Minimum);
 
@@ -226,6 +256,7 @@ namespace FishMMO.UnitTests
 				serverFactions.CopyFrom(ownerFactions);          // what PetSystem does before the spawn
 				LogAssert.IsFalse(serverFactions.FactionsAreTemplateDerived,
 					"A copied roster is owned state and must travel.");
+				LogAssert.AreSame(own, serverFactions.BaselineFaction, "A pet's unearned standings are its owner's baseline's.");
 
 				Writer payload = new Writer();
 				serverFactions.WritePayload(null, payload);
@@ -240,8 +271,9 @@ namespace FishMMO.UnitTests
 
 				LogAssert.AreEqual(2, clientFactions.Factions.Count,
 					"A pet must arrive holding the standings its owner handed it.");
-				LogAssert.IsTrue(clientFactions.Hostile.ContainsKey(hostile.ID),
-					"...grouped as its owner had them.");
+				LogAssert.AreSame(own, clientFactions.BaselineFaction, "...and the owner's baseline faction with them.");
+				LogAssert.AreEqual(FactionRelations.BaselineStanding(own, own), clientFactions.GetStanding(own),
+					"An unearned standing is derived from that baseline on arrival.");
 
 				/* A non-owner receives the SIGN of each standing, not the standing itself — the
 				 * payload is shaped per receiver, and the only thing any observer does with a peer's
@@ -259,7 +291,7 @@ namespace FishMMO.UnitTests
 			}
 			finally
 			{
-				foreach (UnityEngine.Object asset in assets) UnityEngine.Object.DestroyImmediate(asset);
+				Release(assets);
 				UnityEngine.Object.DestroyImmediate(ownerGo);
 				UnityEngine.Object.DestroyImmediate(serverPetGo);
 				UnityEngine.Object.DestroyImmediate(clientPetGo);

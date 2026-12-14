@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using FishMMO.Logging;
 using FishNet.Managing;
 using FishNet.Managing.Scened;
+using FishMMO.Server.Implementation.World.SceneServer.AI;
 using UnityEngine.SceneManagement;
 using FishNetSceneManager = FishNet.Managing.Scened.SceneManager;
 
@@ -536,6 +537,113 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			bool found = byScene.TryGetValue(sceneHandle, out List<SpawnerRuntime> list);
 			spawners = list;
 			return found;
+		}
+
+		/// <summary>
+		/// The spawners of one site in a scene instance: its town people (<see cref="SpawnerRuntime.SiteId"/>, the spawners a
+		/// settlement's holder overrides) or, with <paramref name="townPeople"/> false, every other spawner whose name carries
+		/// the site's id (<see cref="SpawnerRuntime.NamedSiteId"/>: a hostile camp's pack, elite and boss).
+		/// </summary>
+		/// <remarks>
+		/// Each spawner's id is parsed once, when its runtime is made, so this is a walk of the scene's spawners comparing two
+		/// ints each, allocation-free. Meant for rare callers (a raid director building a camp, an aftermath), not a tick.
+		/// </remarks>
+		/// <param name="scene">The scene instance.</param>
+		/// <param name="siteId">The site id (<c>ScenePointOfInterest.Id</c>).</param>
+		/// <param name="townPeople">True for the settlement's own people, false for the site's other spawners.</param>
+		/// <param name="into">Cleared, then filled.</param>
+		/// <returns>False when the scene instance has no spawners here (not loaded, or none baked); <paramref name="into"/> is empty then.</returns>
+		public bool TryGetSiteSpawners(Scene scene, int siteId, bool townPeople, List<SpawnerRuntime> into)
+		{
+			into?.Clear();
+			if (into == null || !byScene.TryGetValue(scene.handle, out List<SpawnerRuntime> spawners))
+			{
+				return false;
+			}
+			for (int i = 0; i < spawners.Count; ++i)
+			{
+				SpawnerRuntime spawner = spawners[i];
+				if (spawner == null)
+				{
+					continue;
+				}
+				bool match = townPeople
+					? spawner.SiteId == siteId
+					: !spawner.IsTownPeople && spawner.NamedSiteId == siteId;
+				if (match)
+				{
+					into.Add(spawner);
+				}
+			}
+			return true;
+		}
+
+		/// <summary>Ward ids gathered by <see cref="RefreshSite"/>. Main thread only.</summary>
+		private readonly List<int> refreshWardScratch = new List<int>(4);
+
+		/// <summary>
+		/// A settlement changed hands in one scene instance: every spawner of its people (<see cref="SpawnerRuntime.SiteId"/>)
+		/// takes its occupants out (no loot, no kill credit; parked ones too) and refills at once under the new override
+		/// (<see cref="SpawnerSiteOverrides"/>), and the settlement's watch forgets whom it was after.
+		/// </summary>
+		/// <remarks>
+		/// <para>Every cached override is invalidated first, so the other copies' spawners read the change at their next
+		/// spawn even before their own refresh. A scene whose spawners are not made yet needs nothing: they read the override
+		/// when they start. One still starting refreshes the spawners already started and leaves the scheduling to the
+		/// start (see the class remarks).</para>
+		/// <para>Rare (a raid or a staff command), so it walks the scene's spawners rather than keeping an index by site.</para>
+		/// </remarks>
+		/// <param name="scene">The scene instance.</param>
+		/// <param name="siteId">The settlement's site id.</param>
+		/// <returns>The spawners refreshed.</returns>
+		public int RefreshSite(Scene scene, int siteId)
+		{
+			SpawnerSiteOverrides.Invalidate();
+			if (siteId < 0 || !byScene.TryGetValue(scene.handle, out List<SpawnerRuntime> spawners))
+			{
+				return 0;
+			}
+
+			bool stillStarting = false;
+			for (int i = 0; i < starting.Count; ++i)
+			{
+				stillStarting |= starting[i].Scene.handle == scene.handle;
+			}
+
+			refreshWardScratch.Clear();
+			int refreshed = 0;
+			int removed = 0;
+			for (int i = 0; i < spawners.Count; ++i)
+			{
+				SpawnerRuntime spawner = spawners[i];
+				if (spawner == null || spawner.SiteId != siteId)
+				{
+					continue;
+				}
+				NPCWardSettings ward = spawner.Definition.Ward;
+				if (ward != null && ward.Enabled && !refreshWardScratch.Contains(ward.WardId))
+				{
+					refreshWardScratch.Add(ward.WardId);
+				}
+				removed += spawner.ResetForSiteChange(schedule: !stillStarting);
+				++refreshed;
+			}
+
+			if (refreshWardScratch.Count > 0 && AIBrainHost.TryGet(NetworkManager, out AIBrainHost brainHost))
+			{
+				ulong rawHandle = scene.handle.GetRawData();
+				for (int i = 0; i < refreshWardScratch.Count; ++i)
+				{
+					brainHost.Watch.ForgetWard(rawHandle, refreshWardScratch[i]);
+				}
+			}
+			refreshWardScratch.Clear();
+
+			if (refreshed > 0)
+			{
+				Log.Debug("SpawnerHost", $"Settlement site {siteId} in {scene.name} (handle {scene.handle}) changed hands: {refreshed} spawner(s) refreshed, {removed} occupant(s) taken out.");
+			}
+			return refreshed;
 		}
 
 		private static void StopAll(List<SpawnerRuntime> spawners)

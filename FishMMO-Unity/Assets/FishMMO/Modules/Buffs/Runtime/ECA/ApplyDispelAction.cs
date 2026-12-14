@@ -45,6 +45,12 @@ namespace FishMMO.Shared
 		public override bool ReappliesOnReplay => true;
 
 		/// <summary>
+		/// A dispel that may strip buffs is refused outright on a character the harm rule protects (see Execute), so it leaves
+		/// a friend as it was (see BaseAction.HarmsOnly). A cleanse of debuffs only is help, and may be what a friend is hit for.
+		/// </summary>
+		public override bool HarmsOnly => IncludeBuffs;
+
+		/// <summary>
 		/// What the dispel removes, in the words a tooltip uses: "Removes up to 2 buffs".
 		/// </summary>
 		/// <remarks>

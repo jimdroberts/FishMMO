@@ -9,124 +9,151 @@ using FishMMO.Shared.Core;
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// UI Toolkit factions panel. Renders the character's known factions as rows grouped by
-	/// alliance level — allies first, neutrals in the middle, enemies last — each row carrying an
-	/// icon, name, a coloured standing bar and the numeric standing value. Clicking a row expands
-	/// it to reveal that faction's description; one row is open at a time.
+	/// UI Toolkit reputation window: a ledger of every faction on the left and the affinity cloud on the right.
 	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <b>The ledger.</b> Every faction there is (one per race and the non-race banners, several hundred), so the list is a
+	/// virtualized <see cref="ListView"/>: four tabs (allied, neutral and hostile race factions by the character's standing,
+	/// and the non-race factions whatever it is), a search over faction and kin names, and a row per faction with its kin,
+	/// a standing bar and the signed standing in hundreds. Allied and neutral list the best first, hostile and non-race the
+	/// worst first: the end of each tab a player most often looks for.
+	/// </para>
+	/// <para>
+	/// <b>The cloud.</b> <see cref="FactionCloudView"/>: each faction at its place in affinity space, centred on the
+	/// character's own. Selecting or hovering a row turns the cloud until the line from you to that faction lies across the
+	/// screen; the card under it says where the standing stands and why.
+	/// </para>
+	/// <para>
+	/// <b>Standings.</b> Read from the character's <see cref="IFactionStandings"/>: a standing with any faction is the
+	/// earned one if there is a row, else derived from the baseline faction's relation, so every faction has a standing
+	/// whether or not the character has ever met it. Live changes arrive through the static
+	/// <see cref="IFactionStandings.OnUpdateFaction"/>, filtered to the character this panel is showing.
+	/// </para>
+	/// </remarks>
 	public class UITKFactions : UITKCharacterControl
 	{
-		/// <summary>Name of the container that holds the section elements.</summary>
-		private const string LIST_NAME = "faction-list";
-
 		/// <summary>Name of the header close button element.</summary>
 		private const string CLOSE_BTN_NAME = "close-button";
 
-		/// <summary>USS class applied to each generated faction row.</summary>
+		/// <summary>Name of the ledger ListView.</summary>
+		private const string LEDGER_NAME = "faction-ledger";
+
+		/// <summary>Name of the search field.</summary>
+		private const string SEARCH_NAME = "faction-search";
+
+		/// <summary>Name of the element the cloud is added to.</summary>
+		private const string CLOUD_FRAME_NAME = "faction-cloud-frame";
+
+		/// <summary>USS class applied to each ledger row.</summary>
 		private const string ROW_CLASS = "faction-row";
 
-		/// <summary>USS class applied to a row's icon element.</summary>
-		private const string ROW_ICON_CLASS = "faction-row__icon";
-
-		/// <summary>USS class applied to the row that holds a row's caret and name.</summary>
-		private const string ROW_NAMELINE_CLASS = "faction-row__nameline";
-
-		/// <summary>USS class applied to a row's expansion caret.</summary>
-		private const string ROW_CARET_CLASS = "faction-row__caret";
-
-		/// <summary>USS class applied to a row's name label.</summary>
+		/// <summary>USS classes of a row's parts.</summary>
+		private const string ROW_TEXT_CLASS = "faction-row__text";
 		private const string ROW_NAME_CLASS = "faction-row__name";
-
-		/// <summary>USS class applied to a row's description label.</summary>
-		private const string ROW_DESC_CLASS = "faction-row__desc";
-
-		/// <summary>USS class that hides a row's description while the row is folded shut.</summary>
-		private const string ROW_DESC_COLLAPSED_CLASS = "faction-row__desc--collapsed";
-
-		/// <summary>USS class applied to a row's standing bar track.</summary>
+		private const string ROW_KIN_CLASS = "faction-row__kin";
 		private const string ROW_BAR_CLASS = "faction-row__bar";
-
-		/// <summary>USS class applied to a row's standing bar fill.</summary>
 		private const string ROW_FILL_CLASS = "faction-row__fill";
-
-		/// <summary>USS class applied to a row's standing value label.</summary>
 		private const string ROW_VALUE_CLASS = "faction-row__value";
 
-		/// <summary>USS class that hides a section holding no rows.</summary>
-		private const string SECTION_EMPTY_CLASS = "faction-section--empty";
+		/// <summary>USS class marking the tab on show.</summary>
+		private const string TAB_ACTIVE_CLASS = "fish-tab--active";
 
-		/// <summary>Caret glyph shown on a row that is open.</summary>
-		private const string CARET_EXPANDED = "▼";
+		/// <summary>Height of a ledger row: the ListView virtualizes at a fixed height.</summary>
+		public const float RowHeight = 44f;
 
-		/// <summary>Caret glyph shown on a row that is shut.</summary>
-		private const string CARET_COLLAPSED = "▶";
+		/// <summary>The tabs, in display order.</summary>
+		public const int TabAllied = 0;
+		public const int TabNeutral = 1;
+		public const int TabHostile = 2;
+		public const int TabNonRace = 3;
+		public const int TabCount = 4;
 
-		/// <summary>
-		/// The alliance levels, in the order their sections are displayed.
-		/// </summary>
-		/// <remarks>
-		/// Allies first, neutrals in the middle, enemies last — which is also the order
-		/// <see cref="FactionAllianceLevel"/> declares its own members in, so the enum's numeric
-		/// value is used directly as a section index. The two must stay in step; the names are
-		/// derived from the enum rather than written out here, so only the ORDER is asserted by
-		/// this array.
-		/// </remarks>
-		private static readonly FactionAllianceLevel[] SectionLevels =
+		/// <summary>Element names of the tab buttons, indexed by tab.</summary>
+		private static readonly string[] TabElementNames = { "faction-tab-ally", "faction-tab-neutral", "faction-tab-enemy", "faction-tab-nonrace" };
+
+		/// <summary>Tab captions, indexed by tab; the live count is appended.</summary>
+		private static readonly string[] TabTitles = { "Allied", "Neutral", "Hostile", "Non-race" };
+
+		/// <summary>What the basis line says of a non-race faction.</summary>
+		public const string NonRaceBasis =
+			"Non-race faction: its members fight for it over their race; killing one lowers this and raises its enemies.";
+
+		/// <summary>"+68", "-92", "0": a standing in hundreds, for every whole hundred, so a row bind allocates no number.</summary>
+		private static readonly string[] SignedHundredsText = BuildSignedHundreds();
+
+		/// <summary>The visual elements of one ledger row, kept on the row's <c>userData</c>.</summary>
+		private sealed class RowView
 		{
-			FactionAllianceLevel.Ally,
-			FactionAllianceLevel.Neutral,
-			FactionAllianceLevel.Enemy,
-		};
-
-		/// <summary>
-		/// Visual elements backing a single faction row.
-		/// </summary>
-		private sealed class FactionRow
-		{
-			/// <summary>Template ID of the faction this row renders.</summary>
-			public int TemplateID;
-			/// <summary>The section this row currently sits in.</summary>
-			public FactionAllianceLevel Level;
-			/// <summary>Root container for the row.</summary>
-			public VisualElement Root;
-			/// <summary>Faction icon element.</summary>
-			public VisualElement Icon;
-			/// <summary>Expansion caret.</summary>
-			public Label Caret;
-			/// <summary>Faction name label.</summary>
 			public Label Name;
-			/// <summary>Faction description label, shown only while the row is expanded.</summary>
-			public Label Description;
-			/// <summary>Standing bar fill element.</summary>
+			public Label Kin;
 			public VisualElement Fill;
-			/// <summary>Standing value label.</summary>
 			public Label Value;
+			/// <summary>The faction the row is bound to now (rows are reused as the list scrolls).</summary>
+			public FactionTemplate Template;
 		}
 
-		/// <summary>All created faction rows keyed by faction template ID.</summary>
-		private readonly Dictionary<int, FactionRow> factions = new Dictionary<int, FactionRow>();
+		// ── Model ───────────────────────────────────────────────────────────────
 
-		/// <summary>Section containers, indexed by <see cref="FactionAllianceLevel"/>.</summary>
-		private readonly VisualElement[] sectionRoots = new VisualElement[SectionLevels.Length];
+		/// <summary>The standings shown, or null with no character.</summary>
+		private IFactionStandings source;
 
-		/// <summary>Row containers inside the sections, indexed by <see cref="FactionAllianceLevel"/>.</summary>
-		private readonly VisualElement[] sectionRows = new VisualElement[SectionLevels.Length];
+		/// <summary>The character's own faction (left out of the ledger) and baseline faction (the cloud's star).</summary>
+		private FactionTemplate ownFaction;
+		private FactionTemplate baselineFaction;
 
-		/// <summary>The container element that holds the generated faction sections.</summary>
-		private VisualElement list;
+		/// <summary>The roster snapshot the universe was copied from; a different one means factions loaded or unloaded.</summary>
+		private IReadOnlyList<FactionTemplate> universeSource;
 
-		/// <summary>
-		/// The one row currently expanded, or null when every row is folded shut.
-		/// </summary>
-		/// <remarks>
-		/// Held as a row REFERENCE rather than as a template ID sentinel. Template IDs are
-		/// <c>(typeName + assetName)</c> run through a 32-bit string hash, so they occupy the
-		/// whole signed range — including any value a sentinel would have to reserve, which is
-		/// why <c>FactionController</c> says as much in its payload comments. A reference cannot
-		/// collide with an ID at all, and it survives the row being re-parented between sections
-		/// because re-parenting does not replace the object.
-		/// </remarks>
-		private FactionRow expandedRow;
+		/// <summary>Every faction, in <see cref="FactionRelations.All"/> order; the cloud's indices are these.</summary>
+		private readonly List<FactionTemplate> universe = new List<FactionTemplate>();
+
+		/// <summary>Template ID to index in <see cref="universe"/>.</summary>
+		private readonly Dictionary<int, int> indexOf = new Dictionary<int, int>(FishMMO.Core.KeyComparers.Int);
+
+		/// <summary>Per universe index: the standing, and the names the search and the sort read (read once, not per compare).</summary>
+		private int[] standingAt = Array.Empty<int>();
+		private string[] nameAt = Array.Empty<string>();
+		private string[] kinNameAt = Array.Empty<string>();
+
+		/// <summary>The ledger's rows: the active tab's factions that match the search, sorted.</summary>
+		private readonly List<FactionTemplate> filtered = new List<FactionTemplate>();
+
+		/// <summary>Per tab, how many factions match the search.</summary>
+		private readonly int[] tabCounts = new int[TabCount];
+
+		/// <summary>How many factions the ledger lists across every tab, search aside.</summary>
+		private int listedCount;
+
+		private int activeTab = TabAllied;
+		private string search = string.Empty;
+
+		/// <summary>The selected faction, and the one under the pointer in the ledger (which previews over the selection).</summary>
+		private FactionTemplate selected;
+		private FactionTemplate hovered;
+
+		private readonly List<int> selectionScratch = new List<int>(1);
+		private Comparison<FactionTemplate> bestFirst;
+		private Comparison<FactionTemplate> worstFirst;
+
+		// ── View ────────────────────────────────────────────────────────────────
+
+		private ListView ledger;
+		private TextField searchField;
+		private readonly Button[] tabButtons = new Button[TabCount];
+		private readonly Action[] tabHandlers = new Action[TabCount];
+		private FactionCloudView cloud;
+		private IVisualElementScheduledItem animation;
+
+		private Label countLabel;
+		private Label subtitleLabel;
+		private Label emptyLabel;
+
+		private Label detailsName;
+		private Label detailsKin;
+		private Label detailsStanding;
+		private Label detailsBasis;
+		private Label detailsDescription;
 
 		/// <summary>The aggression toggle and the line under it.</summary>
 		private Toggle aggressionToggle;
@@ -143,8 +170,14 @@ namespace FishMMO.Client
 		/// <summary>What the toggle and line last showed, so a tick that changes nothing writes nothing.</summary>
 		private int aggressionShownKey = int.MinValue;
 
+		/// <summary>The selected faction, or null.</summary>
+		public FactionTemplate Selected => selected;
+
+		/// <summary>What the cloud and the card show: the hovered faction, else the selected one.</summary>
+		public FactionTemplate FocusedFaction => hovered != null ? hovered : selected;
+
 		/// <summary>
-		/// Queries the faction sections and subscribes to character/client lifecycle events.
+		/// Resolves the window's elements, builds the ledger and the cloud, and subscribes to client lifecycle events.
 		/// </summary>
 		public override void OnStarting()
 		{
@@ -154,42 +187,121 @@ namespace FishMMO.Client
 				return;
 			}
 
-			/* Resolved from the tree rather than cached: OnStarting runs once per tree, and
-			 * re-runs only against a replacement tree, so this is a new element each time and
-			 * the handler cannot accumulate the way a subscription to a static event would. */
 			Button closeButton = root.Q<Button>(CLOSE_BTN_NAME);
 			if (closeButton != null)
 			{
+				closeButton.clicked -= Hide;
 				closeButton.clicked += Hide;
 			}
 
-			list = ResolveSections(root);
-			BindListChrome(
-				list,
-				root.Q<Label>("faction-count"),
-				root.Q<Label>("faction-subtitle"),
-				root.Q<Label>("faction-empty"),
-				"faction",
-				"factions",
-				/* The rows are one level down, inside the section containers, so the badge has to
-				 * be told how to count them — its default is the container's direct child count,
-				 * which here would be the number of SECTIONS. */
-				CountRows);
+			countLabel = root.Q<Label>("faction-count");
+			subtitleLabel = root.Q<Label>("faction-subtitle");
+			emptyLabel = root.Q<Label>("faction-empty");
 
-			/* Unsubscribe first. OnStarting is re-run by ReinitializeIfTreeReplaced every time the
-			 * visual tree is rebuilt — which used to be every reopen, when hiding the panel disabled
-			 * its UIDocument and re-enabling it cloned the UXML afresh. A bare += here therefore
-			 * stacked one more subscription per reopen. Removing a handler that is not subscribed
-			 * is a no-op, so this is safe on the first pass. */
+			detailsName = root.Q<Label>("faction-details-name");
+			detailsKin = root.Q<Label>("faction-details-kin");
+			detailsStanding = root.Q<Label>("faction-details-standing");
+			detailsBasis = root.Q<Label>("faction-details-basis");
+			detailsDescription = root.Q<Label>("faction-details-desc");
+			if (detailsDescription != null)
+			{
+				// Authored text, but a stray angle bracket should render rather than be parsed as markup.
+				detailsDescription.enableRichText = false;
+			}
+
+			for (int i = 0; i < TabCount; ++i)
+			{
+				Button tab = root.Q<Button>(TabElementNames[i]);
+				tabButtons[i] = tab;
+				if (tab != null)
+				{
+					// One handler per tab for the panel's life, so a re-run of OnStarting on the same tree removes before it adds.
+					if (tabHandlers[i] == null)
+					{
+						int captured = i;
+						tabHandlers[i] = () => SelectTab(captured);
+					}
+					tab.clicked -= tabHandlers[i];
+					tab.clicked += tabHandlers[i];
+				}
+			}
+
+			searchField = root.Q<TextField>(SEARCH_NAME);
+			searchField?.RegisterValueChangedCallback(OnSearchChanged);
+
+			ledger = root.Q<ListView>(LEDGER_NAME);
+			if (ledger != null)
+			{
+				ledger.fixedItemHeight = RowHeight;
+				ledger.virtualizationMethod = CollectionVirtualizationMethod.FixedHeight;
+				ledger.selectionType = SelectionType.Single;
+				ledger.makeItem = MakeRow;
+				ledger.bindItem = BindRow;
+				ledger.itemsSource = filtered;
+				ledger.selectedIndicesChanged -= OnLedgerSelectionChanged;
+				ledger.selectedIndicesChanged += OnLedgerSelectionChanged;
+				ledger.Q<ScrollView>()?.AddToClassList("fish-scroll");
+				ledger.RegisterCallback<PointerLeaveEvent>(OnLedgerPointerLeave);
+			}
+			else
+			{
+				Log.Error("UITKFactions", $"ListView '{LEDGER_NAME}' is missing from the UXML; the ledger will not be rendered.");
+			}
+
+			VisualElement frame = root.Q(CLOUD_FRAME_NAME);
+			if (frame != null)
+			{
+				FactionCloudView existing = frame.Q<FactionCloudView>();
+				if (!ReferenceEquals(existing, cloud))
+				{
+					// A new tree: the old cloud's animation went with it.
+					animation = null;
+				}
+				cloud = existing;
+				if (cloud == null)
+				{
+					cloud = new FactionCloudView();
+					frame.Insert(0, cloud);
+					animation = null;
+				}
+				cloud.Picked = OnCloudPicked;
+			}
+			else
+			{
+				cloud = null;
+				animation = null;
+			}
+
+			/* Unsubscribe first. OnStarting is re-run by ReinitializeIfTreeReplaced every time the visual tree is rebuilt,
+			 * and these are static events: a bare += would stack one more subscription per rebuild. */
 			IPlayerCharacter.OnStopLocalClient -= PlayerCharacter_OnStopLocalClient;
 			IPlayerCharacter.OnStopLocalClient += PlayerCharacter_OnStopLocalClient;
+			ColorVision.OnModeChanged -= OnColorVisionChanged;
+			ColorVision.OnModeChanged += OnColorVisionChanged;
 
 			aggressionToggle = root.Q<Toggle>("faction-aggression");
 			aggressionHint = root.Q<Label>("faction-aggression-hint");
 			aggressionToggle?.RegisterValueChangedCallback(OnAggressionToggled);
 			aggressionShownKey = int.MinValue;
 			ShowAggression();
+
+			// A character set before the tree existed has a model and nothing on screen yet.
+			if (source != null)
+			{
+				RebuildAll();
+			}
+			else
+			{
+				ShowEmptyState();
+			}
+
+			if (Visible)
+			{
+				StartAnimation();
+			}
 		}
+
+		// ── Aggression ──────────────────────────────────────────────────────────
 
 		/// <summary>
 		/// The player flipped the toggle: the server is asked, and the toggle keeps showing the request (its line says it is
@@ -200,7 +312,7 @@ namespace FishMMO.Client
 		{
 			// The click has already moved the toggle itself: whatever follows rewrites it, even to the state last shown.
 			aggressionShownKey = int.MinValue;
-			FactionController controller = OwnFaction();
+			FactionController controller = OwnController();
 			if (controller == null)
 			{
 				ShowAggression();
@@ -219,7 +331,7 @@ namespace FishMMO.Client
 			ShowAggression();
 		}
 
-		private FactionController OwnFaction()
+		private FactionController OwnController()
 		{
 			return Character != null && Character.TryGet(out IFactionController faction) ? faction as FactionController : null;
 		}
@@ -242,7 +354,7 @@ namespace FishMMO.Client
 		/// </summary>
 		private void ShowAggression()
 		{
-			FactionController controller = OwnFaction();
+			FactionController controller = OwnController();
 			bool synced = controller != null && controller.AggressionEnabled;
 			bool pending = controller != null && aggressionRequested != synced && Time.unscaledTime < aggressionRequestExpires;
 			bool on = pending ? aggressionRequested : synced;
@@ -269,98 +381,27 @@ namespace FishMMO.Client
 			}
 		}
 
-		/// <summary>
-		/// Resolves the section containers declared by the UXML.
-		/// </summary>
-		/// <param name="root">The panel's visual tree root.</param>
-		/// <returns>The list container, or null when the tree does not declare every section.</returns>
-		/// <remarks>
-		/// All-or-nothing by design. A tree missing one section would have nowhere to file that
-		/// level's rows, so the panel reports itself unbuildable instead of rendering a lie. A
-		/// null list is already the state both <see cref="UITKControl.BindListChrome"/> and
-		/// <see cref="ApplyFaction"/> treat as "do nothing", so a broken tree leaves the panel
-		/// inert rather than throwing from a render path.
-		/// </remarks>
-		private VisualElement ResolveSections(VisualElement root)
-		{
-			VisualElement listElement = root.Q(LIST_NAME);
-			if (listElement == null)
-			{
-				Log.Error("UITKFactions", $"List container '{LIST_NAME}' is missing from the UXML.");
-				return null;
-			}
+		// ── Lifecycle ───────────────────────────────────────────────────────────
 
-			for (int i = 0; i < SectionLevels.Length; ++i)
-			{
-				string level = SectionLevels[i].ToString().ToLowerInvariant();
-				string sectionName = $"faction-section-{level}";
-				string rowsName = $"faction-section-rows-{level}";
-
-				VisualElement sectionRoot = root.Q(sectionName);
-				VisualElement rows = root.Q(rowsName);
-				if (sectionRoot == null || rows == null)
-				{
-					Log.Error("UITKFactions",
-						$"Section elements '{sectionName}' and '{rowsName}' are both required by the " +
-						$"{SectionLevels[i]} section. The faction list will not be rendered.");
-					return null;
-				}
-
-				sectionRoots[i] = sectionRoot;
-				sectionRows[i] = rows;
-			}
-
-			return listElement;
-		}
-
-		/// <summary>
-		/// Counts the faction rows across the three sections.
-		/// </summary>
-		/// <param name="unused">The bound list container. Unused; the rows live one level down.</param>
-		/// <remarks>
-		/// The sum is invariant under a row moving between sections, which matters: a move changes
-		/// the distribution but not the total, so the container's geometry does not change and no
-		/// <c>GeometryChangedEvent</c> fires. A count that was read off the tree's shape rather
-		/// than summed would go stale exactly then.
-		/// </remarks>
-		private int CountRows(VisualElement unused)
-		{
-			int total = 0;
-			for (int i = 0; i < sectionRows.Length; ++i)
-			{
-				if (sectionRows[i] != null)
-				{
-					total += sectionRows[i].childCount;
-				}
-			}
-			return total;
-		}
-
-		/// <summary>
-		/// Unsubscribes from events and clears all rows when the control is destroyed.
-		/// </summary>
+		/// <summary>Unsubscribes from events and clears the window when the control is destroyed.</summary>
 		public override void OnDestroying()
 		{
 			IPlayerCharacter.OnStopLocalClient -= PlayerCharacter_OnStopLocalClient;
+			ColorVision.OnModeChanged -= OnColorVisionChanged;
 			UnsubscribeFactions();
+			StopAnimation();
 
 			ClearAll();
 			base.OnDestroying();
 		}
 
 		/// <summary>
-		/// Drops the faction subscription and the rows built against the previous tree.
+		/// Drops the faction subscription and everything built for the previous character or tree.
 		/// </summary>
 		/// <remarks>
-		/// The Pre half is what makes re-initialisation idempotent. <c>OnAfterStarting</c> runs
-		/// <c>OnPreSetCharacter</c> then <c>OnPostSetCharacter</c> on every tree rebuild, and this
-		/// panel's unsubscribe used to live in <see cref="OnPreUnsetCharacter"/> instead — a
-		/// method that path never calls. The result was one extra subscription to a static event
-		/// per rebuild, which was then every reopen.
-		/// <para>
-		/// The rows go too: they belong to the tree that has just been replaced, and keeping them
-		/// would leave the panel correctly wired and completely empty.
-		/// </para>
+		/// The Pre half is what makes re-initialisation idempotent: <c>OnAfterStarting</c> runs <c>OnPreSetCharacter</c> then
+		/// <c>OnPostSetCharacter</c> on every tree rebuild, so the unsubscribe has to live here, not only in
+		/// <see cref="OnPreUnsetCharacter"/>, which that path never calls.
 		/// </remarks>
 		public override void OnPreSetCharacter()
 		{
@@ -368,43 +409,27 @@ namespace FishMMO.Client
 			ClearAll();
 		}
 
-		/// <summary>
-		/// Subscribes to faction updates and rebuilds every row from the character's data.
-		/// </summary>
+		/// <summary>Subscribes to standing changes and rebuilds the window from the character's standings.</summary>
 		public override void OnPostSetCharacter()
 		{
 			base.OnPostSetCharacter();
 
-			if (Character == null || !Character.TryGet(out IFactionStandings factionController))
+			if (Character == null || !Character.TryGet(out IFactionStandings standings))
 			{
 				return;
 			}
 
 			IFactionStandings.OnUpdateFaction += FactionController_OnUpdateFaction;
+			IFactionStandings.OnStandingsReloaded += FactionController_OnStandingsReloaded;
 			aggressionRequestExpires = float.NegativeInfinity;
 			ShowAggression();
 
-			/* Rebuilt from the controller — the model — rather than from whatever this panel was
-			 * told while it was closed. The controller owns the standings as plain data; the rows
-			 * are this panel's, and are disposable.
-			 *
-			 * Routed through the guarded public handler rather than straight to ApplyFaction, so
-			 * the rebuild keeps exercising the same identity test every live update does and there
-			 * is no second, unguarded way into the render path. Order within a section does not
-			 * depend on this loop: rows are filed by name, so any iteration order settles the same. */
-			if (factionController.Factions == null)
-			{
-				return;
-			}
-			foreach (Faction faction in factionController.Factions.Values)
-			{
-				FactionController_OnUpdateFaction(Character, faction);
-			}
+			/* Rebuilt from the controller, the model, rather than from whatever this panel was told while it was closed:
+			 * every standing the window shows is read from it. */
+			Bind(standings);
 		}
 
-		/// <summary>
-		/// Unsubscribes from faction update events and clears rows before the character is unset.
-		/// </summary>
+		/// <summary>Unsubscribes from standing changes and clears the window before the character is unset.</summary>
 		public override void OnPreUnsetCharacter()
 		{
 			UnsubscribeFactions();
@@ -412,48 +437,100 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Removes the faction handler from the static event.
+		/// Removes the faction handler from the static event. Not guarded by the character still being resolvable: the event
+		/// is static, and skipping the unsubscribe whenever the character had already gone leaked the handler.
 		/// </summary>
-		/// <remarks>
-		/// The event is static, so the unsubscribe must not be guarded by the character still
-		/// being resolvable — the old code was, and silently skipped the unsubscribe whenever the
-		/// character had already gone.
-		/// </remarks>
 		private void UnsubscribeFactions()
 		{
 			IFactionStandings.OnUpdateFaction -= FactionController_OnUpdateFaction;
+			IFactionStandings.OnStandingsReloaded -= FactionController_OnStandingsReloaded;
 		}
 
-		/// <summary>
-		/// Clears all faction rows when quitting to login.
-		/// </summary>
+		/// <summary>Clears the window when quitting to login.</summary>
 		public override void OnQuitToLogin()
 		{
 			ClearAll();
 		}
 
-		/// <summary>
-		/// Handles the local client stopping by clearing all rows.
-		/// </summary>
-		/// <param name="character">The local player character.</param>
+		/// <summary>Clears the window when the local client stops.</summary>
 		private void PlayerCharacter_OnStopLocalClient(IPlayerCharacter character)
 		{
 			ClearAll();
 		}
 
+		/// <summary>Re-reads the standings and starts the cloud turning when the window opens.</summary>
+		/// <remarks>
+		/// Re-read because the spawn payload installs standings without raising the update event (a restore, not a change),
+		/// so a character set on the window before its payload was read would otherwise show derived standings only.
+		/// </remarks>
+		protected override void OnAfterShow()
+		{
+			if (source != null)
+			{
+				RebuildAll();
+			}
+			StartAnimation();
+		}
+
+		/// <summary>Stops the cloud when the window closes: nothing animates behind a hidden panel.</summary>
+		public override void Hide(bool overrideIsAlwaysOpen)
+		{
+			base.Hide(overrideIsAlwaysOpen);
+			if (!Visible)
+			{
+				StopAnimation();
+				// The pointer cannot leave a row of a window that is gone; a preview left behind would greet the next opening.
+				if (hovered != null)
+				{
+					Preview(null);
+				}
+			}
+		}
+
+		private void StartAnimation()
+		{
+			if (cloud == null)
+			{
+				return;
+			}
+			if (animation == null)
+			{
+				animation = cloud.schedule.Execute(Animate).Every(16);
+			}
+			else
+			{
+				animation.Resume();
+			}
+		}
+
+		private void StopAnimation()
+		{
+			animation?.Pause();
+		}
+
+		private void Animate(TimerState state)
+		{
+			if (!Visible || cloud == null)
+			{
+				StopAnimation();
+				return;
+			}
+			// Clamped: the first frame after a pause reports the whole pause.
+			cloud.Step(Math.Min(state.deltaTime, 100L) / 1000f);
+		}
+
+		// ── Standings in ────────────────────────────────────────────────────────
+
 		/// <summary>
-		/// Creates or updates the row for a faction whose standing changed.
+		/// Updates the window for a standing that changed.
 		/// </summary>
-		/// <param name="character">The character whose faction changed.</param>
-		/// <param name="faction">The faction data.</param>
+		/// <param name="character">The character whose standing changed.</param>
+		/// <param name="faction">The standing.</param>
 		public void FactionController_OnUpdateFaction(ICharacter character, Faction faction)
 		{
-			/* This is a STATIC event: it fires for every character whose faction state changes,
-			 * including every remote player whose FactionController reads its spawn payload as
-			 * they come into observer range. Rows are keyed by faction template ID, so without
-			 * this test walking past a stranger overwrote the local player's standings with
-			 * theirs — a visible corruption of your own panel, and a disclosure of another
-			 * player's exact reputation numbers through your own UI. */
+			/* This is a STATIC event: it fires for every character whose standing changes, including every remote player
+			 * whose controller reads its spawn payload as they come into range. Without this test a stranger walking past
+			 * overwrote the local player's standings with theirs, and disclosed their numbers through your own window. */
 			if (character == null || !ReferenceEquals(character, Character))
 			{
 				return;
@@ -462,66 +539,703 @@ namespace FishMMO.Client
 			ApplyFaction(faction);
 		}
 
+		/// <summary>Re-reads every standing when the shown character's whole set was replaced (its spawn payload arrived).</summary>
+		/// <param name="character">The character whose standings were reloaded; others are ignored, as above.</param>
+		public void FactionController_OnStandingsReloaded(ICharacter character)
+		{
+			if (character == null || !ReferenceEquals(character, Character) || source == null)
+			{
+				return;
+			}
+			RebuildAll();
+		}
+
+		/// <summary>Shows a character's standings (null clears the window).</summary>
+		/// <remarks>Character-free, so a test can drive the window with a stand-in for the standings.</remarks>
+		private void Bind(IFactionStandings standings)
+		{
+			source = standings;
+			if (source == null)
+			{
+				ClearAll();
+				return;
+			}
+			RebuildAll();
+		}
+
 		/// <summary>
-		/// Creates or updates one faction's row and files it under its alliance section.
+		/// One standing changed: its row, its tab counts and its cloud point follow. A standing that stays in its tab only
+		/// rebinds its row (re-sorting on every tick would shuffle rows the player is reading); one that crosses into
+		/// another tab rebuilds the ledger.
 		/// </summary>
-		/// <param name="faction">The faction to render.</param>
 		/// <remarks>
-		/// Split out from the handler above and deliberately taking no character: the identity
-		/// test there answers "whose standing is this", which is a question about the event, not
-		/// about rendering one row. Rendering a row needs only the row's own data, which is also
-		/// what makes this path drivable without a networked character in a test.
+		/// Split out from the handler and taking no character: the identity test there answers "whose standing is this",
+		/// a question about the event, not about rendering.
 		/// </remarks>
 		private void ApplyFaction(Faction faction)
 		{
-			if (faction == null || faction.Template == null || list == null)
+			if (faction == null || faction.Template == null || source == null)
 			{
 				return;
 			}
 
-			/* One decision, used for both the section and the colour. The standing's sign already
-			 * answers "which alliance level is this", and FactionController.GetAllianceLevelForStanding
-			 * is the shared statement of that rule — the same partition the controller's own Allied,
-			 * Neutral and Hostile tables are built from. */
-			FactionAllianceLevel level = FactionController.GetAllianceLevelForStanding(faction.Value);
-			Color color = StandingColor(level);
-
-			if (!factions.TryGetValue(faction.Template.ID, out FactionRow row))
+			// Factions loaded or unloaded since the last build: the roster itself changed, so everything is rebuilt.
+			if (!ReferenceEquals(FactionRelations.All, universeSource))
 			{
-				row = CreateRow(faction.Template.ID);
+				RebuildAll();
+				return;
+			}
 
-				row.Name.text = faction.Template.Name;
-				row.Description.text = faction.Template.Description;
-				if (faction.Template.Icon != null)
+			FactionTemplate template = faction.Template;
+			if (!indexOf.TryGetValue(template.ID, out int index))
+			{
+				return;
+			}
+
+			int before = standingAt[index];
+			int after = faction.Value;
+			standingAt[index] = after;
+			cloud?.SetColorAt(index, StandingColor(after));
+
+			if (TabFor(template, before) != TabFor(template, after))
+			{
+				RebuildLedger();
+			}
+			else
+			{
+				int row = filtered.IndexOf(template);
+				if (row >= 0)
 				{
-					row.Icon.style.backgroundImage = new StyleBackground(faction.Template.Icon);
+					ledger?.RefreshItem(row);
 				}
-
-				factions.Add(faction.Template.ID, row);
-				PlaceRow(row, level);
 			}
-			else if (row.Level != level)
+
+			if (ReferenceEquals(template, FocusedFaction))
 			{
-				/* The standing crossed zero, so this row belongs in a different section now. */
-				PlaceRow(row, level);
+				RefreshDetails();
+			}
+		}
+
+		/// <summary>Reads every faction's standing from the source and rebuilds the ledger, the cloud and the card.</summary>
+		private void RebuildAll()
+		{
+			universeSource = FactionRelations.All;
+			universe.Clear();
+			indexOf.Clear();
+			ownFaction = source?.OwnFaction;
+			baselineFaction = source?.BaselineFaction;
+
+			if (source != null && universeSource != null)
+			{
+				for (int i = 0; i < universeSource.Count; ++i)
+				{
+					FactionTemplate faction = universeSource[i];
+					if (faction == null || indexOf.ContainsKey(faction.ID))
+					{
+						continue;
+					}
+					indexOf[faction.ID] = universe.Count;
+					universe.Add(faction);
+				}
 			}
 
-			row.Name.style.color = color;
+			int count = universe.Count;
+			if (standingAt.Length < count)
+			{
+				standingAt = new int[count];
+				nameAt = new string[count];
+				kinNameAt = new string[count];
+			}
+			for (int i = 0; i < count; ++i)
+			{
+				FactionTemplate faction = universe[i];
+				standingAt[i] = source.GetStanding(faction);
+				nameAt[i] = faction.Name ?? string.Empty;
+				kinNameAt[i] = faction.Kin != null ? faction.Kin.Name : string.Empty;
+			}
 
-			float progress = Normalize(faction.Value, FactionTemplate.Minimum, FactionTemplate.Maximum);
-			row.Fill.style.width = Length.Percent(Mathf.Clamp01(progress) * 100.0f);
-			row.Fill.style.backgroundColor = color;
+			if (selected != null && !indexOf.ContainsKey(selected.ID))
+			{
+				selected = null;
+			}
+			if (hovered != null && !indexOf.ContainsKey(hovered.ID))
+			{
+				hovered = null;
+			}
 
-			row.Value.text = faction.Value.ToString();
+			if (cloud != null)
+			{
+				cloud.SetData(universe, baselineFaction);
+				for (int i = 0; i < count; ++i)
+				{
+					cloud.SetColorAt(i, StandingColor(standingAt[i]));
+				}
+				cloud.SetFocus(FocusedFaction, hovered == null);
+			}
+
+			RebuildLedger();
+		}
+
+		// ── The ledger ──────────────────────────────────────────────────────────
+
+		/// <summary>
+		/// The tab a faction is listed under at a standing: the race tabs by alliance level, the non-race tab whatever it
+		/// is, and none (-1) for the character's own faction.
+		/// </summary>
+		private int TabFor(FactionTemplate faction, int standing)
+		{
+			if (faction == null || ReferenceEquals(faction, ownFaction))
+			{
+				return -1;
+			}
+			if (faction.Kind == FactionKind.NonRace)
+			{
+				return TabNonRace;
+			}
+			switch (FactionController.GetAllianceLevelForStanding(standing))
+			{
+				case FactionAllianceLevel.Ally: return TabAllied;
+				case FactionAllianceLevel.Enemy: return TabHostile;
+				default: return TabNeutral;
+			}
+		}
+
+		/// <summary>Whether a faction's name or its kin's contains the search (case ignored).</summary>
+		private bool Matches(int index)
+		{
+			if (search.Length == 0)
+			{
+				return true;
+			}
+			return nameAt[index].IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0 ||
+				kinNameAt[index].IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0;
+		}
+
+		/// <summary>The standing the window holds for a faction (the source's, for one outside the roster).</summary>
+		private int StandingOf(FactionTemplate faction)
+		{
+			if (faction != null && indexOf.TryGetValue(faction.ID, out int index))
+			{
+				return standingAt[index];
+			}
+			return source != null && faction != null ? source.GetStanding(faction) : 0;
+		}
+
+		private string NameOf(FactionTemplate faction)
+		{
+			return faction != null && indexOf.TryGetValue(faction.ID, out int index) ? nameAt[index] : string.Empty;
 		}
 
 		/// <summary>
-		/// The standing colour that represents an alliance level.
+		/// Refills the ledger from the model: the active tab's matching factions, sorted; the tab counts; the header; the
+		/// list's selection; and which cloud points the search dims.
 		/// </summary>
-		/// <param name="level">The alliance level to colour.</param>
-		private static Color StandingColor(FactionAllianceLevel level)
+		private void RebuildLedger()
 		{
-			switch (level)
+			filtered.Clear();
+			Array.Clear(tabCounts, 0, tabCounts.Length);
+			listedCount = 0;
+
+			for (int i = 0; i < universe.Count; ++i)
+			{
+				FactionTemplate faction = universe[i];
+				int tab = TabFor(faction, standingAt[i]);
+				bool match = Matches(i);
+				cloud?.SetDimmedAt(i, !match);
+				if (tab < 0)
+				{
+					continue;
+				}
+				++listedCount;
+				if (!match)
+				{
+					continue;
+				}
+				++tabCounts[tab];
+				if (tab == activeTab)
+				{
+					filtered.Add(faction);
+				}
+			}
+
+			if (bestFirst == null)
+			{
+				bestFirst = CompareBestFirst;
+				worstFirst = CompareWorstFirst;
+			}
+			filtered.Sort(activeTab == TabAllied || activeTab == TabNeutral ? bestFirst : worstFirst);
+
+			// Rows are rebound to other factions: a preview of the one that was under the pointer no longer applies.
+			if (hovered != null)
+			{
+				hovered = null;
+				RefreshFocus();
+			}
+
+			if (ledger != null)
+			{
+				ledger.itemsSource = filtered;
+				ledger.Rebuild();
+				SyncLedgerSelection(false);
+			}
+
+			RefreshTabs();
+			RefreshChrome();
+			RefreshDetails();
+		}
+
+		private int CompareBestFirst(FactionTemplate a, FactionTemplate b)
+		{
+			int byStanding = StandingOf(b).CompareTo(StandingOf(a));
+			return byStanding != 0 ? byStanding : string.Compare(NameOf(a), NameOf(b), StringComparison.OrdinalIgnoreCase);
+		}
+
+		private int CompareWorstFirst(FactionTemplate a, FactionTemplate b)
+		{
+			int byStanding = StandingOf(a).CompareTo(StandingOf(b));
+			return byStanding != 0 ? byStanding : string.Compare(NameOf(a), NameOf(b), StringComparison.OrdinalIgnoreCase);
+		}
+
+		/// <summary>Points the list's own selection at <see cref="selected"/> (or at nothing), without raising its event.</summary>
+		private void SyncLedgerSelection(bool scrollTo)
+		{
+			if (ledger == null)
+			{
+				return;
+			}
+			int row = selected != null ? filtered.IndexOf(selected) : -1;
+			selectionScratch.Clear();
+			if (row >= 0)
+			{
+				selectionScratch.Add(row);
+			}
+			ledger.SetSelectionWithoutNotify(selectionScratch);
+			// Only once laid out: a list with no size has nowhere to scroll to yet.
+			if (scrollTo && row >= 0 && !float.IsNaN(ledger.layout.height) && ledger.layout.height > 0f)
+			{
+				ledger.ScrollToItem(row);
+			}
+		}
+
+		private void RefreshTabs()
+		{
+			for (int i = 0; i < TabCount; ++i)
+			{
+				Button tab = tabButtons[i];
+				if (tab == null)
+				{
+					continue;
+				}
+				tab.text = $"{TabTitles[i]} · {tabCounts[i]}";
+				tab.EnableInClassList(TAB_ACTIVE_CLASS, i == activeTab);
+			}
+		}
+
+		/// <summary>The header badge and subtitle count every faction the ledger lists; the placeholder covers an empty tab.</summary>
+		private void RefreshChrome()
+		{
+			if (countLabel != null)
+			{
+				countLabel.text = listedCount.ToString();
+				countLabel.EnableInClassList("fish-badge--accent", listedCount > 0);
+			}
+			if (subtitleLabel != null)
+			{
+				subtitleLabel.text = listedCount == 1 ? "1 faction" : $"{listedCount} factions";
+			}
+			if (emptyLabel != null)
+			{
+				emptyLabel.text = source == null
+					? "No factions encountered yet."
+					: search.Length > 0
+						? "No factions match your search."
+						: $"No {TabTitles[activeTab].ToLowerInvariant()} factions.";
+				emptyLabel.style.display = filtered.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+			}
+		}
+
+		private void ShowEmptyState()
+		{
+			RefreshTabs();
+			RefreshChrome();
+			RefreshDetails();
+		}
+
+		/// <summary>Shows a tab.</summary>
+		private void SelectTab(int tab)
+		{
+			if (tab < 0 || tab >= TabCount)
+			{
+				return;
+			}
+			activeTab = tab;
+			RebuildLedger();
+		}
+
+		/// <summary>Filters the ledger by faction or kin name (case ignored; blank shows all).</summary>
+		private void SetSearch(string text)
+		{
+			search = text != null ? text.Trim() : string.Empty;
+			RebuildLedger();
+		}
+
+		private void OnSearchChanged(ChangeEvent<string> evt)
+		{
+			SetSearch(evt.newValue);
+		}
+
+		/// <summary>Builds one reusable ledger row: name over kin on the left, the standing bar, the number on the right.</summary>
+		private VisualElement MakeRow()
+		{
+			VisualElement row = new VisualElement();
+			row.AddToClassList(ROW_CLASS);
+
+			VisualElement text = new VisualElement();
+			text.AddToClassList(ROW_TEXT_CLASS);
+			Label name = new Label();
+			name.AddToClassList(ROW_NAME_CLASS);
+			name.enableRichText = false;
+			Label kin = new Label();
+			kin.AddToClassList(ROW_KIN_CLASS);
+			kin.enableRichText = false;
+			text.Add(name);
+			text.Add(kin);
+			row.Add(text);
+
+			VisualElement bar = new VisualElement();
+			bar.AddToClassList(ROW_BAR_CLASS);
+			VisualElement fill = new VisualElement();
+			fill.AddToClassList(ROW_FILL_CLASS);
+			bar.Add(fill);
+			row.Add(bar);
+
+			Label value = new Label();
+			value.AddToClassList(ROW_VALUE_CLASS);
+			row.Add(value);
+
+			row.userData = new RowView { Name = name, Kin = kin, Fill = fill, Value = value };
+			row.RegisterCallback<PointerEnterEvent>(OnRowPointerEnter);
+			row.RegisterCallback<PointerLeaveEvent>(OnRowPointerLeave);
+			return row;
+		}
+
+		/// <summary>Binds a reused row to the faction at <paramref name="index"/> of the ledger.</summary>
+		private void BindRow(VisualElement element, int index)
+		{
+			if (!(element?.userData is RowView view) || index < 0 || index >= filtered.Count)
+			{
+				return;
+			}
+			FactionTemplate faction = filtered[index];
+			view.Template = faction;
+			view.Name.text = NameOf(faction);
+			view.Kin.text = faction.Kin != null
+				? faction.Kin.Name
+				: faction.Kind == FactionKind.NonRace ? "Non-race" : string.Empty;
+
+			int standing = StandingOf(faction);
+			Color color = StandingColor(standing);
+			view.Fill.style.width = Length.Percent(BarPercent(standing));
+			view.Fill.style.backgroundColor = color;
+			view.Value.text = SignedHundreds(standing);
+			view.Value.style.color = color;
+		}
+
+		private void OnLedgerSelectionChanged(IEnumerable<int> indices)
+		{
+			int index = ledger != null ? ledger.selectedIndex : -1;
+			if (index < 0 || index >= filtered.Count)
+			{
+				// A cleared list selection keeps the card on the last faction chosen.
+				return;
+			}
+			selected = filtered[index];
+			RefreshFocus();
+		}
+
+		private void OnRowPointerEnter(PointerEnterEvent evt)
+		{
+			if (evt.currentTarget is VisualElement element && element.userData is RowView view && view.Template != null)
+			{
+				Preview(view.Template);
+			}
+		}
+
+		private void OnRowPointerLeave(PointerLeaveEvent evt)
+		{
+			if (evt.currentTarget is VisualElement element && element.userData is RowView view &&
+				ReferenceEquals(view.Template, hovered))
+			{
+				Preview(null);
+			}
+		}
+
+		private void OnLedgerPointerLeave(PointerLeaveEvent evt)
+		{
+			if (hovered != null)
+			{
+				Preview(null);
+			}
+		}
+
+		/// <summary>
+		/// A click on the cloud: selects the faction, switching the ledger to its tab (and dropping a search that hides it)
+		/// so the row is there to read. The character's own faction has no row; it is shown on the card only.
+		/// </summary>
+		private void OnCloudPicked(FactionTemplate faction)
+		{
+			if (faction == null)
+			{
+				return;
+			}
+			int tab = TabFor(faction, StandingOf(faction));
+			if (tab >= 0)
+			{
+				bool rebuild = false;
+				if (indexOf.TryGetValue(faction.ID, out int index) && !Matches(index))
+				{
+					search = string.Empty;
+					searchField?.SetValueWithoutNotify(string.Empty);
+					rebuild = true;
+				}
+				if (tab != activeTab)
+				{
+					activeTab = tab;
+					rebuild = true;
+				}
+				selected = faction;
+				if (rebuild)
+				{
+					RebuildLedger();
+				}
+				SyncLedgerSelection(true);
+			}
+			else
+			{
+				selected = faction;
+				SyncLedgerSelection(false);
+			}
+			RefreshFocus();
+		}
+
+		/// <summary>Selects a faction (null for none), as a click on its row does.</summary>
+		private void Select(FactionTemplate faction)
+		{
+			selected = faction;
+			SyncLedgerSelection(true);
+			RefreshFocus();
+		}
+
+		/// <summary>Previews a faction (null to stop), as the pointer over its row does.</summary>
+		private void Preview(FactionTemplate faction)
+		{
+			hovered = faction;
+			RefreshFocus();
+		}
+
+		/// <summary>The focus moved: the cloud turns toward it and the card describes it.</summary>
+		private void RefreshFocus()
+		{
+			FactionTemplate focus = FocusedFaction;
+			cloud?.SetFocus(focus, focus != null && hovered == null);
+			RefreshDetails();
+		}
+
+		private void OnColorVisionChanged()
+		{
+			if (cloud != null)
+			{
+				for (int i = 0; i < universe.Count; ++i)
+				{
+					cloud.SetColorAt(i, StandingColor(standingAt[i]));
+				}
+			}
+			ledger?.RefreshItems();
+			RefreshDetails();
+		}
+
+		// ── The card ────────────────────────────────────────────────────────────
+
+		/// <summary>Writes the details card for the focus: name, kin, standing word and number, and where it comes from.</summary>
+		private void RefreshDetails()
+		{
+			FactionTemplate focus = FocusedFaction;
+			if (focus == null)
+			{
+				SetText(detailsName, source == null ? string.Empty : "Select a faction");
+				SetText(detailsKin, string.Empty);
+				SetText(detailsStanding, string.Empty);
+				SetText(detailsBasis, source == null
+					? string.Empty
+					: "Hover or select a faction to see where it stands with you, and why.");
+				SetText(detailsDescription, string.Empty);
+				return;
+			}
+
+			int standing = StandingOf(focus);
+			Color color = StandingColor(standing);
+
+			SetText(detailsName, focus.Name);
+			if (detailsKin != null)
+			{
+				detailsKin.text = focus.Kin != null
+					? (focus.Kind == FactionKind.NonRace ? $"{focus.Kin.Name} · non-race" : focus.Kin.Name)
+					: focus.Kind == FactionKind.NonRace ? "Non-race" : string.Empty;
+				if (focus.Kin != null)
+				{
+					Color kinColor = focus.Kin.Color;
+					kinColor.a = 1f;
+					detailsKin.style.color = kinColor;
+				}
+				else
+				{
+					detailsKin.style.color = StyleKeyword.Null;
+				}
+			}
+			if (detailsStanding != null)
+			{
+				detailsStanding.text = $"{StandingWord(standing)}  {SignedHundreds(standing)}";
+				detailsStanding.style.color = color;
+			}
+			SetText(detailsBasis, Basis(focus));
+			SetText(detailsDescription, focus.Description ?? string.Empty);
+		}
+
+		private static void SetText(Label label, string text)
+		{
+			if (label != null)
+			{
+				label.text = text;
+			}
+		}
+
+		/// <summary>Where the focus's standing comes from: the character's own faction, earned, or derived from the race.</summary>
+		private string Basis(FactionTemplate faction)
+		{
+			if (ReferenceEquals(faction, ownFaction) || ReferenceEquals(faction, baselineFaction))
+			{
+				return "Your own people: every other standing starts from where they stand.";
+			}
+
+			bool earned = source?.Factions != null && source.Factions.ContainsKey(faction.ID);
+			int baseline = FactionRelations.BaselineStanding(baselineFaction, faction);
+			string earnedText = $"Earned: your deeds moved this from {SignedHundreds(baseline)}.";
+
+			if (faction.Kind == FactionKind.NonRace)
+			{
+				return earned ? $"{NonRaceBasis} {earnedText}" : NonRaceBasis;
+			}
+			if (earned)
+			{
+				return earnedText;
+			}
+			if (baselineFaction == null)
+			{
+				return "Neutral: you have no race faction for this to follow from.";
+			}
+			// Invariant: the card reads "0.46" on every machine, whatever the locale's decimal mark.
+			string distance = AffinityDistance(baselineFaction, faction).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+			return $"From your race: affinity distance {distance}, " +
+				$"lore bond {SignedNumber(LoreBond(baselineFaction, faction) / 100)}.";
+		}
+
+		// ── Shared rules ────────────────────────────────────────────────────────
+
+		/// <summary>
+		/// The distance between two factions in affinity space, in hundreds (each axis runs -1..1 at this scale), as
+		/// <see cref="FactionRelations"/> measures it.
+		/// </summary>
+		public static float AffinityDistance(FactionTemplate a, FactionTemplate b)
+		{
+			if (a == null || b == null)
+			{
+				return 0f;
+			}
+			long dx = a.Affinity.x - b.Affinity.x;
+			long dy = a.Affinity.y - b.Affinity.y;
+			long dz = a.Affinity.z - b.Affinity.z;
+			return (float)(Math.Sqrt(dx * dx + dy * dy + dz * dz) / 100.0);
+		}
+
+		/// <summary>
+		/// The lore bonds counted in two factions' relation, in standing units: their kin groups' bond (only between
+		/// different kin, as <see cref="FactionRelations.Compute"/> counts it) plus the bond between the two factions. The
+		/// card prints it in hundreds, like every other number in the window.
+		/// </summary>
+		public static int LoreBond(FactionTemplate a, FactionTemplate b)
+		{
+			if (a == null || b == null)
+			{
+				return 0;
+			}
+			bool sameKin = a.Kin != null && ReferenceEquals(a.Kin, b.Kin);
+			return (sameKin ? 0 : FactionRelations.KinBond(a.Kin, b.Kin)) + FactionRelations.FactionBond(a, b);
+		}
+
+		/// <summary>The word for a standing: Exalted, Allied, Friendly, Neutral, Unfriendly, Hostile or Hated.</summary>
+		public static string StandingWord(int standing)
+		{
+			if (standing >= 8000)
+			{
+				return "Exalted";
+			}
+			if (standing > FactionTemplate.NeutralBand)
+			{
+				return "Allied";
+			}
+			if (standing >= 1200)
+			{
+				return "Friendly";
+			}
+			if (standing <= -8000)
+			{
+				return "Hated";
+			}
+			if (standing < -FactionTemplate.NeutralBand)
+			{
+				return "Hostile";
+			}
+			if (standing <= -1200)
+			{
+				return "Unfriendly";
+			}
+			return "Neutral";
+		}
+
+		/// <summary>A standing as the window prints it: whole hundreds, signed ("+68", "-92", "0").</summary>
+		public static string SignedHundreds(int standing)
+		{
+			int hundreds = Mathf.Clamp(standing / 100, FactionTemplate.Minimum / 100, FactionTemplate.Maximum / 100);
+			return SignedHundredsText[hundreds - FactionTemplate.Minimum / 100];
+		}
+
+		private static string SignedNumber(int value)
+		{
+			return value > 0 ? $"+{value}" : value.ToString();
+		}
+
+		private static string[] BuildSignedHundreds()
+		{
+			int min = FactionTemplate.Minimum / 100;
+			int max = FactionTemplate.Maximum / 100;
+			string[] text = new string[max - min + 1];
+			for (int v = min; v <= max; ++v)
+			{
+				text[v - min] = SignedNumber(v);
+			}
+			return text;
+		}
+
+		/// <summary>A standing bar's fill, in percent: how far the standing is from neutral, either way.</summary>
+		public static float BarPercent(int standing)
+		{
+			return Mathf.Clamp01(Mathf.Abs((float)standing) / FactionTemplate.Maximum) * 100f;
+		}
+
+		/// <summary>The colour of a standing's alliance level, as the player's colour-vision setting draws it.</summary>
+		public static Color StandingColor(int standing)
+		{
+			switch (FactionController.GetAllianceLevelForStanding(standing))
 			{
 				// The player's colour vision decides these (ColorVision): red against green is unreadable to many.
 				case FactionAllianceLevel.Ally: return ColorVision.Friendly;
@@ -530,312 +1244,42 @@ namespace FishMMO.Client
 			}
 		}
 
-		/// <summary>
-		/// Moves a row into the section for <paramref name="level"/> and files it in name order.
-		/// </summary>
-		/// <param name="row">The row to place.</param>
-		/// <param name="level">The section it belongs in.</param>
-		/// <remarks>
-		/// Inserted at its alphabetical position rather than re-sorting the whole section: a
-		/// re-sort would reshuffle rows the player is reading while standings stream in. Rows
-		/// only reach here when they are created or when their level actually changed, so an
-		/// ordinary reputation tick never re-parents one.
-		/// </remarks>
-		private void PlaceRow(FactionRow row, FactionAllianceLevel level)
-		{
-			int index = (int)level;
-			if (index < 0 || index >= sectionRows.Length)
-			{
-				return;
-			}
-
-			VisualElement section = sectionRows[index];
-			if (section == null)
-			{
-				return;
-			}
-
-			int previousIndex = (int)row.Level;
-
-			row.Root.RemoveFromHierarchy();
-			section.Insert(InsertionIndex(section, row.Name.text), row.Root);
-			row.Level = level;
-
-			/* Both, always. The section the row left is one shorter and may have just emptied,
-			 * and refreshing the one it joined is idempotent — so there is no case to single out. */
-			RefreshSectionVisibility(previousIndex);
-			RefreshSectionVisibility(index);
-
-			/* Re-applied after the move so a row that migrates keeps the expansion it had: the
-			 * row object is the same one, so expandedRow still refers to it. */
-			ApplyExpansion(row);
-		}
+		// ── Clearing ────────────────────────────────────────────────────────────
 
 		/// <summary>
-		/// The index within a section at which a row named <paramref name="name"/> belongs.
-		/// </summary>
-		/// <param name="section">The section's row container.</param>
-		/// <param name="name">The name of the row being placed.</param>
-		/// <returns>The child index to insert at.</returns>
-		/// <remarks>
-		/// Comparison is explicitly ordinal-ignoring-case rather than culture-sensitive, so the
-		/// panel reads the same on every machine. Siblings are identified by their name label,
-		/// which is written once when a row is created and never rewritten — the caret carries a
-		/// class of its own precisely so it cannot be mistaken for one.
-		/// </remarks>
-		private static int InsertionIndex(VisualElement section, string name)
-		{
-			int count = section.childCount;
-			for (int i = 0; i < count; ++i)
-			{
-				Label sibling = section[i]?.Q<Label>(className: ROW_NAME_CLASS);
-				if (sibling != null &&
-					string.Compare(sibling.text, name, StringComparison.OrdinalIgnoreCase) > 0)
-				{
-					return i;
-				}
-			}
-			return count;
-		}
-
-		/// <summary>
-		/// Shows or hides one section according to whether it holds any rows.
-		/// </summary>
-		/// <param name="index">The section index to refresh.</param>
-		/// <remarks>
-		/// Hidden rather than removed from the hierarchy, so the UXML-declared element stays
-		/// resolvable and no section ever has to be rebuilt. The invariant worth keeping is that
-		/// a section is hidden exactly when its rows container is empty — that is what lets the
-		/// header count be a sum over those containers.
-		/// </remarks>
-		private void RefreshSectionVisibility(int index)
-		{
-			if (index < 0 || index >= sectionRows.Length)
-			{
-				return;
-			}
-
-			VisualElement sectionRoot = sectionRoots[index];
-			VisualElement rows = sectionRows[index];
-			if (sectionRoot == null || rows == null)
-			{
-				return;
-			}
-
-			sectionRoot.EnableInClassList(SECTION_EMPTY_CLASS, rows.childCount == 0);
-		}
-
-		/// <summary>
-		/// Recomputes the visibility of every section.
-		/// </summary>
-		private void RefreshAllSectionVisibility()
-		{
-			for (int i = 0; i < sectionRows.Length; ++i)
-			{
-				RefreshSectionVisibility(i);
-			}
-		}
-
-		/// <summary>
-		/// Folds one row's description open or shut to match <see cref="expandedRow"/>.
-		/// </summary>
-		/// <param name="row">The row to fold.</param>
-		private void ApplyExpansion(FactionRow row)
-		{
-			if (row == null)
-			{
-				return;
-			}
-
-			bool expanded = ReferenceEquals(row, expandedRow);
-			row.Description.EnableInClassList(ROW_DESC_COLLAPSED_CLASS, !expanded);
-			row.Caret.text = expanded ? CARET_EXPANDED : CARET_COLLAPSED;
-		}
-
-		/// <summary>
-		/// Re-folds every row in place, without rebuilding any of them.
+		/// Empties the window: no standings, no rows, no points, no selection, the search and tab back to their defaults.
 		/// </summary>
 		/// <remarks>
-		/// In place rather than through a rebuild, for the reason the guild rank list gives: a
-		/// rebuild triggered by a click is a rebuild that happens while the player's pointer is
-		/// still down on the thing they clicked.
-		/// </remarks>
-		private void RefreshExpansion()
-		{
-			foreach (FactionRow row in factions.Values)
-			{
-				ApplyExpansion(row);
-			}
-		}
-
-		/// <summary>
-		/// Opens one faction's row and shuts every other, or shuts it when it is already open.
-		/// </summary>
-		/// <param name="templateID">Template ID of the faction whose row was clicked.</param>
-		/// <remarks>
-		/// One at a time because the point of the expansion is to stop the panel reading as a wall
-		/// of text; several open rows is most of the way back to that. Split out from the click
-		/// handler so the behaviour can be driven directly — the handler's own contribution is the
-		/// button test, which is pinned separately.
-		/// </remarks>
-		private void ToggleExpansion(int templateID)
-		{
-			if (!factions.TryGetValue(templateID, out FactionRow row))
-			{
-				return;
-			}
-
-			expandedRow = ReferenceEquals(expandedRow, row) ? null : row;
-			RefreshExpansion();
-		}
-
-		/// <summary>
-		/// Builds a new faction row. It is not parented here — <see cref="PlaceRow"/> places it.
-		/// </summary>
-		/// <param name="templateID">Template ID of the faction the row renders.</param>
-		/// <returns>The created row.</returns>
-		private FactionRow CreateRow(int templateID)
-		{
-			VisualElement rowRoot = new VisualElement();
-			rowRoot.AddToClassList(ROW_CLASS);
-
-			VisualElement icon = new VisualElement();
-			icon.AddToClassList(ROW_ICON_CLASS);
-			rowRoot.Add(icon);
-
-			VisualElement column = new VisualElement();
-			column.AddToClassList("faction-row__column");
-
-			/* The caret and the name get a row of their own. Adding the caret straight to the
-			 * column would put it on a line above the name, because the column is a flex COLUMN —
-			 * the caret only sits beside the name if something lays the two out in a row. */
-			VisualElement nameLine = new VisualElement();
-			nameLine.AddToClassList(ROW_NAMELINE_CLASS);
-
-			Label caret = new Label();
-			caret.AddToClassList(ROW_CARET_CLASS);
-			nameLine.Add(caret);
-
-			Label name = new Label();
-			name.AddToClassList(ROW_NAME_CLASS);
-			nameLine.Add(name);
-
-			column.Add(nameLine);
-
-			Label description = new Label();
-			description.AddToClassList(ROW_DESC_CLASS);
-			// Faction descriptions are authored assets rather than player input, but a stray
-			// angle bracket should render as text rather than be parsed as markup.
-			description.enableRichText = false;
-			description.AddToClassList(ROW_DESC_COLLAPSED_CLASS);
-			column.Add(description);
-
-			VisualElement bar = new VisualElement();
-			bar.AddToClassList("fish-bar");
-			bar.AddToClassList(ROW_BAR_CLASS);
-			VisualElement fill = new VisualElement();
-			fill.AddToClassList(ROW_FILL_CLASS);
-			bar.Add(fill);
-
-			Label value = new Label();
-			value.AddToClassList(ROW_VALUE_CLASS);
-			bar.Add(value);
-
-			column.Add(bar);
-			rowRoot.Add(column);
-
-			/* Registered on the row itself, unlike the guild rank list which has to register on
-			 * its header to protect the toggles it holds. Nothing inside a faction row reacts to
-			 * a pointer, so the whole row can be the target — and the row is a much easier thing
-			 * to hit than a 14px caret. The left-button test keeps a right-click or a middle-click
-			 * from folding the row as a side effect of whatever the player meant by it. */
-			rowRoot.RegisterCallback<PointerDownEvent>(evt =>
-			{
-				if (evt.button != 0)
-				{
-					return;
-				}
-
-				ToggleExpansion(templateID);
-			});
-
-			return new FactionRow
-			{
-				TemplateID = templateID,
-				Root = rowRoot,
-				Icon = icon,
-				Caret = caret,
-				Name = name,
-				Description = description,
-				Fill = fill,
-				Value = value,
-			};
-		}
-
-		/// <summary>
-		/// Normalizes a value into the 0-1 range for the given bounds.
-		/// </summary>
-		/// <param name="x">The value to normalize.</param>
-		/// <param name="min">The minimum bound.</param>
-		/// <param name="max">The maximum bound.</param>
-		/// <returns>The normalized value, or 0 when the bounds carry no range.</returns>
-		/// <remarks>
-		/// <para>The degenerate bound is not hypothetical. <c>FactionTemplate.Minimum</c> and
-		/// <c>Maximum</c> are authored on a ScriptableObject, and a template saved with them equal
-		/// — or simply left at their defaults — made this a division by zero. In float arithmetic
-		/// that does not throw: it produces NaN (for <c>x == min</c>) or an infinity, and
-		/// <c>Mathf.Clamp01</c> passes NaN straight through, because NaN compares false against
-		/// both bounds. The NaN then reached <c>Length.Percent</c> and poisoned the layout of the
-		/// whole faction list, not just the one bar — a single mis-authored template blanked the
-		/// panel.</para>
-		/// <para>Zero rather than one for the degenerate case: an unauthored range is not evidence
-		/// the player has maxed the faction, and an empty bar reads as "no information" where a
-		/// full one would be an outright lie about their standing.</para>
-		/// </remarks>
-		private float Normalize(float x, float min, float max)
-		{
-			float range = max - min;
-			if (range <= 0.0f || float.IsNaN(range) || float.IsInfinity(range))
-			{
-				return 0.0f;
-			}
-
-			float normalized = (x - min) / range;
-			return float.IsNaN(normalized) ? 0.0f : normalized;
-		}
-
-		/// <summary>
-		/// Removes all faction rows and hides every section.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// The sections are re-hidden here rather than only where rows are placed. This is reached
-		/// from <see cref="OnQuitToLogin"/> and from the local client stopping, neither of which
-		/// rebuilds afterwards — leaving visibility to the next placement would strand three
-		/// headings over the empty placeholder on the way back to the login screen.
-		/// </para>
-		/// <para>
-		/// Clearing the containers as well as the rows keeps the two in step even if a row were
-		/// ever orphaned by a placement mistake, and it is safe to call twice in a row and with a
-		/// torn-down tree: <see cref="OnDestroying"/> reaches it directly and again through the
-		/// base class's character teardown.
-		/// </para>
+		/// Reached from quit-to-login and the local client stopping, neither of which rebuilds afterwards, and safe to call
+		/// twice and with a torn-down tree: <see cref="OnDestroying"/> reaches it directly and again through the base class's
+		/// character teardown.
 		/// </remarks>
 		public void ClearAll()
 		{
-			foreach (FactionRow row in factions.Values)
-			{
-				row.Root?.RemoveFromHierarchy();
-			}
-			factions.Clear();
+			source = null;
+			ownFaction = null;
+			baselineFaction = null;
+			universeSource = null;
+			universe.Clear();
+			indexOf.Clear();
+			filtered.Clear();
+			Array.Clear(tabCounts, 0, tabCounts.Length);
+			listedCount = 0;
+			selected = null;
+			hovered = null;
+			activeTab = TabAllied;
+			search = string.Empty;
+			searchField?.SetValueWithoutNotify(string.Empty);
 
-			for (int i = 0; i < sectionRows.Length; ++i)
+			cloud?.ClearData();
+			if (ledger != null)
 			{
-				sectionRows[i]?.Clear();
+				ledger.itemsSource = filtered;
+				ledger.Rebuild();
+				selectionScratch.Clear();
+				ledger.SetSelectionWithoutNotify(selectionScratch);
 			}
-
-			expandedRow = null;
-			RefreshAllSectionVisibility();
+			ShowEmptyState();
 		}
 	}
 }

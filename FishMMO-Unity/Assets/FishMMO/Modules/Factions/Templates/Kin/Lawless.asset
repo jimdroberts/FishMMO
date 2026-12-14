@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78fdb4b8b6d9b2f8aa349a7f06ba6a2b, type: 3}
+  m_Name: Lawless
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionKinTemplate
+  Description: 'Banners of no one race: outlaws, mercenaries and cults whose members come from anywhere.'
+  Color: {r: 0.54901963, g: 0.54901963, b: 0.54901963, a: 1}
+  DisplayOrder: 26
+  Centre: {x: -40, y: 50, z: -40}
+  Disposition: -4000
+  NeutralToOthers: 0
+  Bonds: []

@@ -25,6 +25,12 @@ namespace FishMMO.Database.Npgsql.Entities
 		/// <summary>Whether the scene server is locked to new connections.</summary>
 		public bool Locked { get; set; }
 		/// <summary>
+		/// Whether this scene server reports no room for new players because its measured load is too high (its overload
+		/// brake). Written by the server's own heartbeat; unlike <see cref="Locked"/> it is not operator state, and a
+		/// restarted server starts open.
+		/// </summary>
+		public bool AdmissionClosed { get; set; }
+		/// <summary>
 		/// When this scene server stops, or <c>null</c> when no shutdown is scheduled.
 		/// Absolute UTC — see <see cref="FishMMO.Database.Data.ServerControlState.ShutdownAtUtc"/>.
 		/// </summary>

@@ -1,23 +1,18 @@
+using System;
 using System.Collections.Generic;
-﻿using System;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
-using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// ScriptableObject template defining a faction's properties, reputation bounds, and default relationships.
+	/// A faction: a race's own (every race has one) or a non-race banner such as the brigands. Its relations with every
+	/// other faction are not stored: they follow from where the two sit in affinity space and the lore bonds between them
+	/// and their kin (<see cref="FactionRelations"/>), so adding a faction is adding one asset.
 	/// </summary>
 	[CreateAssetMenu(fileName = "New Faction", menuName = "FishMMO/Character/Faction/Faction", order = 1)]
 	public class FactionTemplate : CachedScriptableObject<FactionTemplate>, ICachedObject
 	{
-		/// <summary>
-		/// Serializable hash set of faction templates. Used for storing allied, neutral, and hostile relationships.
-		/// </summary>
-		[Serializable]
-		public class FactionHashSet : SerializableHashSet<FactionTemplate> { }
-
 		/// <summary>
 		/// Addressable reference to the icon sprite for this faction.
 		/// </summary>
@@ -26,7 +21,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The loaded icon sprite. Only available on the client after OnLoad completes.
 		/// </summary>
-		[System.NonSerialized]
+		[NonSerialized]
 		private Sprite loadedIcon;
 
 		/// <summary>
@@ -42,7 +37,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The maximum possible value for faction reputation or standing.
 		/// </summary>
-		public const int Maximum = 10000;
+		public const int Maximum = FishMMO.Shared.Core.FactionStandingBands.Maximum;
 
 		/// <summary>
 		/// How far a standing may sit from zero and still be neutral: from <c>-NeutralBand</c> to <c>+NeutralBand</c>
@@ -52,64 +47,57 @@ namespace FishMMO.Shared
 		/// Neutral used to be exactly zero, so a character could only ever be neutral to a faction by holding a standing of
 		/// 0: any kill moved it off, and winning a hostile faction round to neutral meant landing on one exact number.
 		/// </remarks>
-		public const int NeutralBand = 2500;
-
-		/// <summary>
-		/// Which side of the world a faction stands on. Every faction's default relations come from it
-		/// (<see cref="RelationFor"/>): good and evil are enemies, everything else is neutral, and a faction is its own ally.
-		/// </summary>
-		[Tooltip("Good and Evil factions are enemies; Neutral factions are neutral to all. The faction matrix starts from this.")]
-		public FactionAlignment Alignment = FactionAlignment.Neutral;
-
-		/// <summary>The default relation between two factions of the given alignments (not the same faction).</summary>
-		public static FactionAllianceLevel RelationFor(FactionAlignment a, FactionAlignment b)
-		{
-			if ((a == FactionAlignment.Good && b == FactionAlignment.Evil) || (a == FactionAlignment.Evil && b == FactionAlignment.Good))
-			{
-				return FactionAllianceLevel.Enemy;
-			}
-			return FactionAllianceLevel.Neutral;
-		}
+		public const int NeutralBand = FishMMO.Shared.Core.FactionStandingBands.NeutralBand;
 
 		/// <summary>
 		/// Description of the faction, used for tooltips and UI.
 		/// </summary>
+		[TextArea]
 		public string Description;
 
-		/// <summary>
-		/// Set of factions that are considered allied by default.
-		/// </summary>
-		public FactionHashSet DefaultAllied;
+		/// <summary>A race's own faction, or a banner members of any race can fight under (see <see cref="FactionKind"/>).</summary>
+		public FactionKind Kind = FactionKind.Race;
+
+		/// <summary>The family the faction belongs to: its colour and heading in the Factions window, and its lore bonds.</summary>
+		public FactionKinTemplate Kin;
 
 		/// <summary>
-		/// Set of factions that are considered neutral by default.
+		/// Where the faction sits in affinity space: x Order (+) .. Chaos (-), y Civilised (+) .. Wild (-), z Light (+) ..
+		/// Dark (-), each -100..100. Two factions' relation falls off with the distance between them
+		/// (<see cref="FactionRelations"/>).
 		/// </summary>
-		public FactionHashSet DefaultNeutral;
+		public Vector3Int Affinity;
+
+		/// <summary>Added to this faction's relation with every faction of another kin (on top of the kin's own), in standing units.</summary>
+		[Range(-10000, 10000)]
+		public int Disposition;
+
+		/// <summary>Lore bonds with particular factions, added to the relation (either side may declare one).</summary>
+		public List<FactionBond> Bonds = new List<FactionBond>();
 
 		/// <summary>
-		/// Set of factions that are considered hostile by default.
+		/// The race whose own faction this is (a <see cref="FactionKind.Race"/> faction lists exactly one): its members start
+		/// with this faction's relations as their standings, and its NPCs fight for it. A list so a race (core) names nothing
+		/// of the Factions module.
 		/// </summary>
-		public FactionHashSet DefaultHostile;
-
-		/// <summary>
-		/// Races whose members start in this faction: its allied, neutral and hostile factions become theirs, at creation and
-		/// for every NPC of the race. Was <c>RaceTemplate.InitialFaction</c>; it lives here so a race (core) names nothing of the
-		/// Factions module.
-		/// </summary>
-		[Tooltip("Races whose members start in this faction (its allies, neutrals and enemies become theirs).")]
+		[Tooltip("The race whose own faction this is (one race; empty for a non-race faction).")]
 		public List<RaceTemplate> StartingRaces = new List<RaceTemplate>();
 
 		private static Dictionary<int, FactionTemplate> initialByRace;
 		private static int initialByRaceSourceCount = -1;
+		private static readonly object initialByRaceLock = new object();
 
 		/// <summary>Forgets the race lookup <see cref="InitialFor"/> keeps; it is rebuilt on the next question.</summary>
 		public static void InvalidateStartingRaces()
 		{
-			initialByRace = null;
-			initialByRaceSourceCount = -1;
+			lock (initialByRaceLock)
+			{
+				initialByRace = null;
+				initialByRaceSourceCount = -1;
+			}
 		}
 
-		/// <summary>The faction members of <paramref name="race"/> start in (the first that lists it), or null.</summary>
+		/// <summary>The race's own faction (the first that lists it), or null.</summary>
 		public static FactionTemplate InitialFor(RaceTemplate race)
 		{
 			if (race == null)
@@ -118,29 +106,34 @@ namespace FishMMO.Shared
 			}
 			Dictionary<int, FactionTemplate> all = GetCache<FactionTemplate>();
 			int count = all != null ? all.Count : 0;
-			if (initialByRace == null || count != initialByRaceSourceCount)
+			Dictionary<int, FactionTemplate> lookup = initialByRace;
+			if (lookup == null || count != initialByRaceSourceCount)
 			{
-				initialByRace = new Dictionary<int, FactionTemplate>();
-				initialByRaceSourceCount = count;
-				if (all != null)
+				lock (initialByRaceLock)
 				{
-					foreach (FactionTemplate faction in all.Values)
+					lookup = new Dictionary<int, FactionTemplate>(FishMMO.Core.KeyComparers.Int);
+					if (all != null)
 					{
-						if (faction?.StartingRaces == null)
+						foreach (FactionTemplate faction in all.Values)
 						{
-							continue;
-						}
-						foreach (RaceTemplate starting in faction.StartingRaces)
-						{
-							if (starting != null && !initialByRace.ContainsKey(starting.ID))
+							if (faction?.StartingRaces == null)
 							{
-								initialByRace[starting.ID] = faction;
+								continue;
+							}
+							foreach (RaceTemplate starting in faction.StartingRaces)
+							{
+								if (starting != null && !lookup.ContainsKey(starting.ID))
+								{
+									lookup[starting.ID] = faction;
+								}
 							}
 						}
 					}
+					initialByRace = lookup;
+					initialByRaceSourceCount = count;
 				}
 			}
-			return initialByRace.TryGetValue(race.ID, out FactionTemplate initial) ? initial : null;
+			return lookup.TryGetValue(race.ID, out FactionTemplate initial) ? initial : null;
 		}
 
 		/// <summary>
@@ -154,6 +147,7 @@ namespace FishMMO.Shared
 		public override void OnLoad(string typeName, string resourceName, int resourceID)
 		{
 			InvalidateStartingRaces();
+			FactionRelations.Invalidate();
 			base.OnLoad(typeName, resourceName, resourceID);
 
 			if (typeName != nameof(FactionTemplate))
@@ -173,6 +167,7 @@ namespace FishMMO.Shared
 		public override void OnUnload(string typeName, string resourceName, int resourceID)
 		{
 			InvalidateStartingRaces();
+			FactionRelations.Invalidate();
 			if (typeName == nameof(FactionTemplate))
 			{
 #if !UNITY_SERVER

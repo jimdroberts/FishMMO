@@ -581,6 +581,7 @@ namespace FishMMO.Shared
 			KnownAbilities.Clear();
 			longestKnownAbilityRangeDirty = true;
 			knownAbilityListDirty = true;
+			unchecked { knownAbilitiesVersion++; }
 			ForgetCastSettings();
 			KnownBaseAbilities.Clear();
 			KnownAbilityEvents.Clear();

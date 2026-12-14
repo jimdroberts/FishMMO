@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
+  m_Name: Fae
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionTemplate
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Description: 'The Seelie courts of the fey: tricksters and keepers of glade, dew and dusk, sworn foes of the Unseelie.'
+  Kind: 0
+  Kin: {fileID: 11400000, guid: 97d86c4de2d29c18281a250faae3c72d, type: 2}
+  Affinity: {x: -30, y: -3, z: 46}
+  Disposition: 0
+  Bonds: []
+  StartingRaces:
+  - {fileID: 11400000, guid: 5462b48e198243509c9c32824f60d1c6, type: 2}

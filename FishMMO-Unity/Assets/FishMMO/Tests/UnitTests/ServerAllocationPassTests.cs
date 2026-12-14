@@ -65,6 +65,179 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
+		/// The spawn payload keeps its ascending key order between writes: trusted while it is the map's key set, sorted
+		/// again whenever it is not, however the map was changed (the dictionaries are handed out).
+		/// </summary>
+		[Test]
+		public void KeptSortedValues_TrustTheKeptOrder_OnlyWhileTheKeySetIsTheSame()
+		{
+			var map = new Dictionary<int, string>();
+			var random = new Random(11);
+			for (int i = 0; i < 40; i++)
+			{
+				int key = random.Next(int.MinValue, int.MaxValue);
+				map[key] = "v" + key;
+			}
+			var order = new List<int>();
+			var values = new List<string>();
+
+			void AssertAscending(string because)
+			{
+				var expected = new List<int>(map.Keys);
+				expected.Sort();
+				CollectionAssert.AreEqual(expected, order, because);
+				Assert.AreEqual(expected.Count, values.Count, because);
+				for (int i = 0; i < expected.Count; i++)
+				{
+					Assert.AreSame(map[expected[i]], values[i], because);
+				}
+			}
+
+			CharacterAttributeController.KeptSortedValues(map, order, values);
+			AssertAscending("first write: sorted");
+
+			// The kept order is trusted, not sorted again, while the key set is the same: shown by keeping a reversed one.
+			order.Reverse();
+			int top = order[0];
+			CharacterAttributeController.KeptSortedValues(map, order, values);
+			Assert.AreEqual(top, order[0], "the same set: the kept order is not sorted again");
+			Assert.AreSame(map[top], values[0], "and is read as it is");
+			order.Sort();
+
+			// A value replaced under its key is read anew; the order stands.
+			int some = order[5];
+			map[some] = "replaced";
+			CharacterAttributeController.KeptSortedValues(map, order, values);
+			AssertAscending("a replaced value");
+			Assert.AreEqual("replaced", values[5]);
+
+			// One key for another, the count unchanged.
+			map.Remove(order[3]);
+			map[int.MaxValue] = "last";
+			map[int.MinValue] = "first";
+			map.Remove(order[7]);
+			CharacterAttributeController.KeptSortedValues(map, order, values);
+			AssertAscending("swapped keys, same count");
+
+			map[12345] = "added";
+			CharacterAttributeController.KeptSortedValues(map, order, values);
+			AssertAscending("a key added");
+
+			map.Remove(12345);
+			CharacterAttributeController.KeptSortedValues(map, order, values);
+			AssertAscending("a key removed");
+
+			map.Clear();
+			CharacterAttributeController.KeptSortedValues(map, order, values);
+			Assert.AreEqual(0, order.Count, "emptied");
+			Assert.AreEqual(0, values.Count, "emptied");
+		}
+
+		/// <summary>
+		/// A controller that has written its payload before writes the same bytes as one writing for the first time, after
+		/// any change to its sheet: adds through the controller, and removals and swaps made straight on the handed-out maps.
+		/// </summary>
+		[Test]
+		public void AttributePayload_IsTheSame_WithTheKeptOrder()
+		{
+			var objects = new List<UnityEngine.Object>();
+			try
+			{
+				var templates = new List<CharacterAttributeTemplate>();
+				for (int i = 0; i < 12; i++)
+				{
+					CharacterAttributeTemplate template = UnityEngine.ScriptableObject.CreateInstance<CharacterAttributeTemplate>();
+					template.name = "KeptOrder_Attribute_" + i;
+					template.InitialValue = 10 + i;
+					template.AddToCache(template.name);
+					objects.Add(template);
+					templates.Add(template);
+				}
+
+				CharacterAttributeController Make(string name)
+				{
+					var go = new UnityEngine.GameObject(name);
+					objects.Add(go);
+					CharacterAttributeController controller = go.AddComponent<CharacterAttributeController>();
+					// A resource attribute reads its character's loaded flag when it clamps; a stub that is not loaded
+					// keeps the numbers as written, so both controllers hold exactly what Fill gives them.
+					typeof(CharacterBehaviour).GetProperty("Character", BindingFlags.Instance | BindingFlags.Public)
+						.SetValue(controller, new Harness.StubCharacter());
+					return controller;
+				}
+
+				// The sheet both controllers get: attributes 0-7 and resources 8-11, each with its own numbers.
+				void Fill(CharacterAttributeController controller, IList<int> attributeIndexes, IList<int> resourceIndexes)
+				{
+					foreach (int i in attributeIndexes)
+					{
+						controller.AddAttribute(new CharacterAttribute(controller, templates[i].ID, 10 + i, i));
+					}
+					foreach (int i in resourceIndexes)
+					{
+						controller.AddResourceAttribute(new CharacterResourceAttribute(controller, templates[i].ID, 100 + i, 50 + i, i));
+					}
+				}
+
+				byte[] Bytes(CharacterAttributeController controller, bool ownerShape)
+				{
+					var writer = new FishNet.Serializing.Writer();
+					controller.WritePayload(writer, ownerShape);
+					ArraySegment<byte> segment = writer.GetArraySegment();
+					var bytes = new byte[segment.Count];
+					Array.Copy(segment.Array, segment.Offset, bytes, 0, segment.Count);
+					return bytes;
+				}
+
+				void AssertSameAsFresh(CharacterAttributeController warm, IList<int> attributeIndexes, IList<int> resourceIndexes, string because)
+				{
+					CharacterAttributeController fresh = Make("KeptOrder_Fresh");
+					Fill(fresh, attributeIndexes, resourceIndexes);
+					CollectionAssert.AreEqual(Bytes(fresh, false), Bytes(warm, false), because + " (observer)");
+					CollectionAssert.AreEqual(Bytes(fresh, true), Bytes(warm, true), because + " (owner)");
+				}
+
+				var attributes = new List<int> { 5, 0, 7, 2, 1 };
+				var resources = new List<int> { 10, 8 };
+				CharacterAttributeController warmed = Make("KeptOrder_Warm");
+				Fill(warmed, attributes, resources);
+				AssertSameAsFresh(warmed, attributes, resources, "first write");
+				AssertSameAsFresh(warmed, attributes, resources, "written again, nothing changed");
+
+				Fill(warmed, new[] { 3 }, new[] { 9 });
+				attributes.Add(3);
+				resources.Add(9);
+				AssertSameAsFresh(warmed, attributes, resources, "added through the controller");
+
+				// One for another straight on the maps, the counts unchanged.
+				warmed.Attributes.Remove(templates[0].ID);
+				warmed.Attributes[templates[6].ID] = new CharacterAttribute(warmed, templates[6].ID, 16, 6);
+				attributes.Remove(0);
+				attributes.Add(6);
+				warmed.ResourceAttributes.Remove(templates[8].ID);
+				warmed.ResourceAttributes[templates[11].ID] = new CharacterResourceAttribute(warmed, templates[11].ID, 111, 61, 11);
+				resources.Remove(8);
+				resources.Add(11);
+				AssertSameAsFresh(warmed, attributes, resources, "swapped on the handed-out maps");
+
+				warmed.Attributes.Remove(templates[5].ID);
+				attributes.Remove(5);
+				AssertSameAsFresh(warmed, attributes, resources, "removed on the handed-out map");
+			}
+			finally
+			{
+				foreach (UnityEngine.Object o in objects)
+				{
+					if (o is CharacterAttributeTemplate template)
+					{
+						template.RemoveFromCache();
+					}
+					UnityEngine.Object.DestroyImmediate(o);
+				}
+			}
+		}
+
+		/// <summary>
 		/// Every networked object's observer used to subscribe to ServerManager.OnRemoteConnectionState. The invocation list
 		/// ran to thousands and each despawn's Delegate.Remove copied it (32 KB/s while NPCs parked). The ServerManager now
 		/// keeps the observers in a set and tells them itself, at the point their handlers used to run.

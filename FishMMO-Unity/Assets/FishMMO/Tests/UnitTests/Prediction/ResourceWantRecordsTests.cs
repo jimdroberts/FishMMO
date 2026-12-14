@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Reflection;
 using FishMMO.Shared;
 using FishNet.Connection;
 using NUnit.Framework;
@@ -12,6 +13,7 @@ namespace FishMMO.UnitTests
 	public class ResourceWantRecordsTests
 	{
 		private const int ObjectId = 424242;
+		private const int OtherObjectId = 424243;
 
 		[SetUp]
 		public void SetUp()
@@ -24,8 +26,70 @@ namespace FishMMO.UnitTests
 		public void TearDown()
 		{
 			ObserverStreamingRegistry.StopListeningForResourceWants(ObjectId);
+			ObserverStreamingRegistry.StopListeningForResourceWants(OtherObjectId);
 			ObserverStreamingRegistry.Clear();
 			ObserverStreamingPolicy.ResourceInterest = true;
+		}
+
+		private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+
+		/// <summary>What a character's scan does when it starts recording under <paramref name="objectId"/>.</summary>
+		private static void StartRecording(CharacterAttributeController character, int objectId)
+		{
+			typeof(CharacterAttributeController).GetField("resourceWantListenID", Private).SetValue(character, objectId);
+			typeof(CharacterAttributeController).GetField("resourceInterestRecording", Private).SetValue(character, true);
+			ObserverStreamingRegistry.ListenForResourceWants(objectId);
+		}
+
+		/// <summary>What a character's scan does first when its recording is not for the id it holds now.</summary>
+		private static void StopRecording(CharacterAttributeController character)
+		{
+			typeof(CharacterAttributeController).GetMethod("StopRecordingResourceInterest", Private).Invoke(character, null);
+		}
+
+		private static bool IsRecording(CharacterAttributeController character) =>
+			(bool)typeof(CharacterAttributeController).GetField("resourceInterestRecording", Private).GetValue(character);
+
+		/// <summary>
+		/// A character stops recording when its spawn ends, so the next object given its id keeps the records made for it:
+		/// start, the spawn ends (a parked scene object, which the pool never resets), the id goes to another character that
+		/// records under it, the first wakes under another id and starts again.
+		/// </summary>
+		[Test]
+		public void StartAndStop_PairOnTheSameId_ThroughAReuseUnderAnotherId()
+		{
+			var go = new UnityEngine.GameObject("ResourceWantPairing");
+			try
+			{
+				CharacterAttributeController parked = go.AddComponent<CharacterAttributeController>();
+				StartRecording(parked, ObjectId);
+
+				parked.OnStopServer();
+				Assert.IsFalse(IsRecording(parked), "the spawn ended: the recording ended with it");
+				var early = new NetworkConnection() { ClientId = 6 };
+				ObserverStreamingRegistry.NoteResourceWant(early, ObjectId);
+				Assert.IsNull(ObserverStreamingRegistry.ResourceWantAdditions(ObjectId), "nothing listens under the freed id");
+
+				// The id goes to another character, which records under it.
+				ObserverStreamingRegistry.ListenForResourceWants(ObjectId);
+
+				// The parked one wakes under another id: its first scan stops what it recorded before, then starts again.
+				StopRecording(parked);
+				StartRecording(parked, OtherObjectId);
+
+				var viewer = new NetworkConnection() { ClientId = 7 };
+				ObserverStreamingRegistry.NoteResourceWant(viewer, ObjectId);
+				List<NetworkConnection> wanted = ObserverStreamingRegistry.ResourceWantAdditions(ObjectId);
+				Assert.IsNotNull(wanted, "the id's new holder still listens");
+				CollectionAssert.AreEqual(new[] { viewer }, wanted, "and keeps its records");
+
+				ObserverStreamingRegistry.NoteResourceWant(viewer, OtherObjectId);
+				CollectionAssert.AreEqual(new[] { viewer }, ObserverStreamingRegistry.ResourceWantAdditions(OtherObjectId), "the woken one records under its new id");
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(go);
+			}
 		}
 
 		[Test]

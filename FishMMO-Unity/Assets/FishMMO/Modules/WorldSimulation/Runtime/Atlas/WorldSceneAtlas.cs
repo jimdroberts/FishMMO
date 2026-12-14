@@ -58,6 +58,11 @@ namespace FishMMO.Shared
 					return entry;
 				}
 			}
+			if (FishMMO.Shared.Weather.WeatherWorkerThread.Active)
+			{
+				// A weather worker pass's sample reads the answer the main thread kept when it made the scene ready.
+				throw FishMMO.Shared.Weather.WeatherWorkerThread.NotPrepared("atlas entry");
+			}
 			WorldAtlasScene found = WorldAtlasScene.Find(sceneName);
 			settings.AtlasEntryMemo = new KeptEntry(sceneName, version, found);
 			return found;

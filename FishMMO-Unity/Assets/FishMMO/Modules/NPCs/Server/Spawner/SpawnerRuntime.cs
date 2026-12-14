@@ -48,6 +48,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// spends its timer like a spawn, and is spawned when a player comes within its wake distance.
 		/// </summary>
 		Parked,
+
+		/// <summary>
+		/// The spawner's settlement has nobody in it (sacked, <see cref="SiteSpawnOverride.Suppressed"/>), or only its garrison
+		/// and this is a Civilian spawner (<see cref="SiteSpawnOverride.GarrisonOnly"/>): nothing spawns, and the timer that
+		/// asked is spent, so a suppressed spawner holds no work in the schedule.
+		/// </summary>
+		Suppressed,
 	}
 
 	/// <summary>
@@ -230,6 +237,62 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		public int PendingRespawnCount => respawnTimers.Count;
 
 		/// <summary>
+		/// The settlement site whose people this spawner spawns (<see cref="SpawnerSiteOverrides.SiteIdOf"/>), or -1 for a
+		/// spawner that takes no settlement override (a camp, wildlife, a node, a hand-placed spawner).
+		/// </summary>
+		public int SiteId { get; }
+
+		/// <summary>
+		/// The site whose name this spawner carries (<see cref="SpawnerSiteOverrides.TryParseSiteId"/>), whatever it spawns:
+		/// a settlement's people, a hostile camp's pack, elite and boss. -1 when its name carries no id. Parsed once, when the
+		/// runtime is made.
+		/// </summary>
+		public int NamedSiteId { get; }
+
+		/// <summary>Whether this spawner spawns a settlement's own people (<see cref="SpawnerSiteOverrides.IsTownPeople"/>).</summary>
+		public bool IsTownPeople => SiteId >= 0;
+
+		/// <summary>The duty its ward gives the NPCs it spawns, or <see cref="NPCWardDuty.None"/> for a spawner with no ward.</summary>
+		public NPCWardDuty WardDuty => Definition.Ward != null && Definition.Ward.Enabled ? Definition.Ward.Duty : NPCWardDuty.None;
+
+		/// <summary>
+		/// True while the settlement's current holder leaves this spawner empty: the site is suppressed (nobody holds it), or
+		/// only its garrison spawns and this spawner is a Civilian one (<see cref="SpawnerSiteOverrides.SpawnsNothing"/>).
+		/// Always false for a spawner with no <see cref="SiteId"/>.
+		/// </summary>
+		public bool SpawnsNothing => SiteId >= 0 && SpawnerSiteOverrides.SpawnsNothing(SiteOverride, WardDuty);
+
+		private SiteSpawnOverride siteOverride;
+		private int siteOverrideVersion = -1;
+		private bool siteOverrideResolved;
+
+		/// <summary>
+		/// What the settlement's current holder changes about this spawner (<see cref="SpawnerSiteOverrides"/>): read at every
+		/// spawn, resolved again only when the overrides' version has moved. Nothing for a spawner with no <see cref="SiteId"/>.
+		/// </summary>
+		public SiteSpawnOverride SiteOverride
+		{
+			get
+			{
+				if (SiteId < 0)
+				{
+					return default;
+				}
+				int version = SpawnerSiteOverrides.Version;
+				if (!siteOverrideResolved || siteOverrideVersion != version)
+				{
+					siteOverride = SpawnerSiteOverrides.Resolve(Scene, SiteId);
+					siteOverrideVersion = version;
+					siteOverrideResolved = true;
+				}
+				return siteOverride;
+			}
+		}
+
+		/// <summary>Live occupants copied out for <see cref="ResetForSiteChange"/>. Main thread only.</summary>
+		private static readonly List<ISpawnable> siteResetScratch = new List<ISpawnable>();
+
+		/// <summary>
 		/// Creates a spawner. Nothing is spawned until <see cref="Start"/>.
 		/// </summary>
 		/// <param name="definition">What to spawn.</param>
@@ -306,6 +369,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			NetworkManager = networkManager;
 			Scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
 			this.siblings = siblings;
+			SiteId = SpawnerSiteOverrides.SiteIdOf(definition);
+			NamedSiteId = SpawnerSiteOverrides.TryParseSiteId(definition.Name, out int named) ? named : -1;
 		}
 
 		/// <summary>
@@ -615,6 +680,40 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		}
 
 		/// <summary>
+		/// Takes a live occupant off this spawner's books without despawning it: it stays in the world with no spawner, no
+		/// respawn timer is owed for it, and its live parking slot ends. For an NPC something else now owns (a raid's aftermath
+		/// takes a fallen town's people out of their spawners, so the site's refresh leaves them be); the spawner's slot is
+		/// refilled by its next refresh (<see cref="ResetForSiteChange"/>), or by nothing. Main thread.
+		/// </summary>
+		/// <param name="spawnable">An occupant of this spawner.</param>
+		/// <returns>False when it was not one of this spawner's live occupants.</returns>
+		public bool Release(ISpawnable spawnable)
+		{
+			if (spawnable == null || !spawned.TryGetValue(spawnable.ID, out ISpawnable tracked) || !ReferenceEquals(tracked, spawnable))
+			{
+				return false;
+			}
+			spawned.Remove(spawnable.ID);
+			settingsBySpawned.Remove(spawnable.ID);
+			if (ReferenceEquals(spawnable.Spawner, this))
+			{
+				spawnable.Spawner = null;
+			}
+			Parking?.OnViewGone(this, spawnable);
+			return true;
+		}
+
+		/// <summary>
+		/// The entry an occupant was spawned from, or null (one adopted, or not this spawner's).
+		/// </summary>
+		/// <param name="spawnable">An occupant.</param>
+		/// <returns>Its settings.</returns>
+		public SpawnableSettings SettingsOf(ISpawnable spawnable)
+		{
+			return spawnable != null && settingsBySpawned.TryGetValue(spawnable.ID, out SpawnableSettings settings) ? settings : null;
+		}
+
+		/// <summary>
 		/// Records an object as belonging to this spawner without spawning it.
 		/// </summary>
 		/// <remarks>
@@ -831,6 +930,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				case SpawnOutcome.SpawnedUntracked:
 				case SpawnOutcome.AtCapacity:
 				case SpawnOutcome.NothingEligible:
+				case SpawnOutcome.Suppressed:
 					return true;
 				default:
 					return false;
@@ -1186,6 +1286,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				return SpawnOutcome.AtCapacity;
 			}
 
+			/* A sacked settlement's people are gone: nothing spawns until its holder changes again (ResetForSiteChange). A ruin
+			 * held by squatters keeps only its garrison (SiteSpawnOverride.GarrisonOnly): its townsfolk and services stay empty. */
+			if (SpawnsNothing)
+			{
+				return SpawnOutcome.Suppressed;
+			}
+
 			if (NetworkSpawnOverride == null)
 			{
 				if (NetworkManager == null)
@@ -1500,6 +1607,94 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			AddParked(slotId, entry, position);
 			PersistentPool.Despawn(NetworkManager, view.NetworkObject);
 			return true;
+		}
+
+		/// <summary>
+		/// The settlement this spawner peoples changed hands: every occupant, live or parked, leaves at once, and the slots
+		/// refill straight away under the new <see cref="SiteOverride"/> (another race), or stay empty (sacked).
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <b>No death.</b> A live occupant goes back to the pool exactly as a parked one does (<see cref="ParkLive"/>'s path,
+		/// without the parked slot): no corpse, no loot roll, no kill credit, no respawn timer of its own. One in a fight simply
+		/// leaves it; a corpse lying in the town goes too, its loot with it.
+		/// </para>
+		/// <para>
+		/// <b>Parked occupants</b> are dropped with every slot the spawner held (<see cref="ISlotParking.ForgetRuntime"/>), and
+		/// the spawner registers with its parking host again, so the refill parks or wakes them as a fresh spawn would.
+		/// </para>
+		/// <para>
+		/// <b>Refill.</b> One respawn due now for every slot up to the maximum, unless suppressed; the scheduler's per-frame
+		/// budget spreads them. A spawner not started yet does nothing here: its first spawns read the new override.
+		/// </para>
+		/// </remarks>
+		/// <param name="schedule">Whether to put the spawner into the respawn schedule now; false while its scene is still
+		/// starting (the host schedules the whole scene once every spawner in it has started).</param>
+		/// <returns>The occupants taken out, live and parked.</returns>
+		internal int ResetForSiteChange(bool schedule)
+		{
+			siteOverrideResolved = false;
+			if (!Running)
+			{
+				return 0;
+			}
+
+			ISlotParking parking = Parking;
+			if (parking != null)
+			{
+				// Every slot it had, live and parked, ends; it registers again below.
+				parking.ForgetRuntime(this);
+			}
+			int removed = parked.Count;
+			parked.Clear();
+			Array.Clear(parkedPerEntry, 0, parkedPerEntry.Length);
+
+			// Copied out and forgotten first: the despawn must find no owner to hand itself back to.
+			siteResetScratch.Clear();
+			siteResetScratch.AddRange(spawned.Values);
+			spawned.Clear();
+			settingsBySpawned.Clear();
+			for (int i = 0; i < siteResetScratch.Count; ++i)
+			{
+				ISpawnable view = siteResetScratch[i];
+				if (view == null)
+				{
+					continue;
+				}
+				if (ReferenceEquals(view.Spawner, this))
+				{
+					view.Spawner = null;
+				}
+				NetworkObject nob = view.NetworkObject;
+				if (nob != null && nob.IsSpawned && NetworkManager != null)
+				{
+					PersistentPool.Despawn(NetworkManager, nob);
+					removed++;
+				}
+			}
+			siteResetScratch.Clear();
+
+			if (parking is SlotParkingHost host && Parking == null)
+			{
+				host.Register(this);
+			}
+
+			respawnTimers.Clear();
+			if (!SpawnsNothing && Definition.Spawnables != null && Definition.Spawnables.Count > 0)
+			{
+				double now = Scheduler.Now;
+				for (int i = 0; i < Definition.MaxSpawnCount; ++i)
+				{
+					respawnTimers.Add(now);
+				}
+				nextRespawnCheckTime = now;
+			}
+
+			if (schedule)
+			{
+				Scheduler.Refresh(this);
+			}
+			return removed;
 		}
 
 		/// <summary>

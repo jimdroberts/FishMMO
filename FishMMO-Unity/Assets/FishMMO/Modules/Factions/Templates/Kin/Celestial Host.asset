@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78fdb4b8b6d9b2f8aa349a7f06ba6a2b, type: 3}
+  m_Name: Celestial Host
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionKinTemplate
+  Description: 'The bright host of the higher realms and the mortals of its blood: heralds, guardians and judges sworn against the pit and the grave.'
+  Color: {r: 0.9529412, g: 0.90588236, b: 0.6313726, a: 1}
+  DisplayOrder: 3
+  Centre: {x: 90, y: 50, z: 100}
+  Disposition: 0
+  NeutralToOthers: 0
+  Bonds:
+  - Kin: {fileID: 11400000, guid: 3b90ccd3ed5efa1ad8ebb56e84a03983, type: 2}
+    Shift: -4000
+  - Kin: {fileID: 11400000, guid: 75b67fd196a4ce4a0b71f141f056e794, type: 2}
+    Shift: -6000

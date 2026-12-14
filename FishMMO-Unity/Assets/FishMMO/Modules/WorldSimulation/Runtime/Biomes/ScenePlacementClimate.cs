@@ -230,7 +230,8 @@ namespace FishMMO.Shared.Biomes
 				&& ReferenceEquals(groundMap, generated && entry.BiomeMap != null && entry.BiomeMap.HasGroundAltitudes ? entry.BiomeMap : null)
 				&& (groundMap == null || VerticalScale == groundMap.VerticalScale)
 				// Outside play a designer may be editing the body itself: a changed body is a new climate table.
-				&& (Application.isPlaying || ReferenceEquals(field.Table, PlanetClimateTable.For(system, body)));
+				// (Asked through the weather worker flag: a weather worker pass reads this off the main thread, where the engine may not be asked.)
+				&& (FishMMO.Shared.Weather.WeatherWorkerThread.IsPlaying || ReferenceEquals(field.Table, PlanetClimateTable.For(system, body)));
 		}
 
 		/// <summary>

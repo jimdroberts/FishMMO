@@ -118,7 +118,7 @@ labels (`SceneServer_Systems` for server systems, `ClientWorldGUI_Panels` for wi
 | Archetypes | A player's archetype: set, announced, saved, checked | |
 | Chat | Conversation: the channels, delivery across servers, the chat window | |
 | Commerce | Merchants, mail, corpse loot, player trade | |
-| Factions | Faction standings, the aggression toggle | |
+| Factions | A faction per race and outlaw banners, relations derived from affinity and lore, earned standings, the aggression toggle | |
 | Hotkeys | The hotkey bar: bindings, keys, stacked or paged bars | |
 | Housing | Plots, building, rent, guests, the house vault | |
 | Leaderboards | PvP and PvE boards | |

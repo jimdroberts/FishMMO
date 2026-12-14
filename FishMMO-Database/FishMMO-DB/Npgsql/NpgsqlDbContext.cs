@@ -66,6 +66,14 @@ namespace FishMMO.Database.Npgsql
 		public DbSet<WorldClockControlEntity> WorldClockControl => Set<WorldClockControlEntity>();
 		/// <summary>Portals opened for the whole world, per (scene, portal index).</summary>
 		public DbSet<WorldPortalStateEntity> WorldPortalStates => Set<WorldPortalStateEntity>();
+		/// <summary>Settlements held by a race other than the one they were cut with, per (world, scene, site).</summary>
+		public DbSet<WorldSettlementEntity> WorldSettlements => Set<WorldSettlementEntity>();
+		/// <summary>Every change of a settlement's holder, condition or name (audit).</summary>
+		public DbSet<SettlementHistoryEntity> SettlementHistory => Set<SettlementHistoryEntity>();
+		/// <summary>Raid pressure of hostile camps, per (world, scene, site).</summary>
+		public DbSet<WorldCampEntity> WorldCamps => Set<WorldCampEntity>();
+		/// <summary>Every raid on a settlement: the active claim, then the outcome (audit).</summary>
+		public DbSet<RaidLogEntity> RaidLog => Set<RaidLogEntity>();
 		/// <summary>Login server signing keys.</summary>
 		public DbSet<LoginServerSigningKeyEntity> LoginServerSigningKeys => Set<LoginServerSigningKeyEntity>();
 		/// <summary>Authentication tokens.</summary>

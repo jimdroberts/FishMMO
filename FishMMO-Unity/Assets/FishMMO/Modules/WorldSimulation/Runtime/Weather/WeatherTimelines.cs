@@ -35,19 +35,28 @@ namespace FishMMO.Shared.Weather
 		public static IWeatherService Commands;
 
 
+		/// <summary>Moves on whenever a scene's timeline is registered or let go: a worker sample of before is not taken after.</summary>
+		internal static int RegistryVersion { get; private set; }
+
 		public static void Register(Scene scene, WeatherTimeline timeline)
 		{
 			if (timeline != null)
 			{
 				timelines[scene.handle] = timeline;
+				RegistryVersion++;
 			}
 		}
 
-		public static void Unregister(Scene scene) => timelines.Remove(scene.handle);
+		public static void Unregister(Scene scene)
+		{
+			timelines.Remove(scene.handle);
+			RegistryVersion++;
+		}
 
 		public static void Clear()
 		{
 			timelines.Clear();
+			RegistryVersion++;
 			// The service belongs to the host that registered it; a teardown that left a dead one
 			// behind would have shared content calling into a server that has stopped.
 			Commands = null;
@@ -63,7 +72,11 @@ namespace FishMMO.Shared.Weather
 		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 		private static void Install()
 		{
-			WeatherQuery.Sampler = (scene, position, tick) => SampleFull(scene, position, tick).Reading;
+			Func<Scene, Vector3, uint, WeatherReading> sampler = (scene, position, tick) => SampleFull(scene, position, tick).Reading;
+			WeatherQuery.Sampler = sampler;
+			// Its worker side, which answers for this sampler only (a test that installs its own turns it off).
+			WeatherWorkerSampler.Instance.Pair(sampler);
+			WeatherQuery.WorkerSampler = WeatherWorkerSampler.Instance;
 			WeatherQuery.SceneHasWeather = scene => TryGetTimeline(scene, out _);
 			ShelterQuery.Source = WeatherVolumeRegistry.TryNearestShelter;
 			FishMMO.Shared.Biomes.BiomeHabitatQuery.Source = FishMMO.Shared.Biomes.BiomeHabitats.At;

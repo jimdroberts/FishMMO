@@ -236,7 +236,22 @@ namespace FishMMO.Shared.Weather
 			{
 				return known;
 			}
+			if (FishMMO.Shared.Weather.WeatherWorkerThread.Active)
+			{
+				// A weather worker pass's sample reads the vents the main thread found when it made the scene ready.
+				throw FishMMO.Shared.Weather.WeatherWorkerThread.NotPrepared("volcanic vents");
+			}
 			return Find(settings, map);
+		}
+
+		/// <summary>
+		/// True when <see cref="Of"/> answers for this scene from what it keeps, without looking: no map, or a map whose vents were
+		/// found. Main thread only.
+		/// </summary>
+		internal static bool Kept(WorldSceneSettings settings)
+		{
+			SceneBiomeMap map = settings != null ? settings.BiomeMap() : null;
+			return map == null || map.WorldSize.x <= 0f || map.WorldSize.y <= 0f || cache.ContainsKey(map);
 		}
 
 		/// <summary>
@@ -257,11 +272,35 @@ namespace FishMMO.Shared.Weather
 			SeedSceneBurst(vents, settings.gameObject.scene.name);
 			// Kept only once the map's biomes could be read: asked before they had loaded, every
 			// candidate reads as no biome, and keeping that would leave the scene without vents for good.
-			if (resolved)
+			// A search that read no biome is judged by the map itself: a candidate can fall past a small
+			// map's edge or on an empty cell, and such a map, its biomes loaded, would otherwise be searched
+			// again on every read.
+			if (resolved || BiomesReadable(map))
 			{
 				cache[map] = vents;
 			}
 			return vents;
+		}
+
+		/// <summary>
+		/// True when the map's biomes can be read: its first painted cell's biome is registered, or no cell is painted at all
+		/// (nothing to wait for). False only for a painted map asked before its biomes loaded.
+		/// </summary>
+		private static bool BiomesReadable(SceneBiomeMap map)
+		{
+			int[] ids = map.BiomeIDs;
+			if (ids == null)
+			{
+				return true;
+			}
+			for (int i = 0; i < ids.Length; i++)
+			{
+				if (ids[i] != 0)
+				{
+					return BiomeRegistry.TryGetByID(ids[i], out BiomeTemplate _);
+				}
+			}
+			return true;
 		}
 
 		/// <summary>World seconds between readings of a plume's own wind.</summary>

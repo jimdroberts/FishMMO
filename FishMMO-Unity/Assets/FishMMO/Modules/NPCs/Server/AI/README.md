@@ -92,6 +92,7 @@ Because the decision is a pure function over plain floats, an archetype's behavi
 - **A refused activation is not a pacing event.** `ActivateAbility` arms the `AttackCooldown` timer only when `IAbilityKnowledgeController.Activate` actually queued something, so a refusal is retried on the next brain tick rather than leaving the NPC standing next to its target waiting out a cooldown for an attack it never made.
 - **Target identity is the character ID, not the Transform.** A pooled `NetworkObject` keeps its Transform and components across occupants, so when a target despawned and its object was re-issued to somebody else the cached Transform still compared equal and every null/active/alive check passed — the NPC silently continued its attack on a character that never engaged it. `AIController.Target` returns null once the ID recorded at target time stops matching.
 - **The sweep sees whole bodies.** Overlap results resolve through `TargetOrdering.ResolveHitKey`, so a character whose hitbox hangs off a child transform is detectable at all (a bare `GetComponent` on the collider found no `ICharacter`, making such a character invisible to every NPC while remaining able to attack them) and a multi-collider character is counted once. Query buffers regrow through `TargetOrdering.TryGrowQueryBuffer` until a query stops coming back full — a fixed buffer let the physics broadphase pick an arbitrary, run-varying subset of a large fight. Corpses are filtered out by `AITargetSelection.IsValidTarget`; the healer's ally scan does all of the same. NPCs share the character layer with players, so most of what a camp's sweep returns is other NPCs and always the sweeper itself: its own collider is rejected by reference first, and an NPC the host drives is resolved from the host's collider-to-brain map (`AIBrainHost.TryGetBrain`) with one dictionary read; players and brainless NPCs go through `ResolveHitKey`.
+- **Faction enemies are noticed close by.** The sweep picks up a character its alliance level makes an Enemy (by faction or by aggression) only within `min(DetectionRadius, BaseAIState.MaxFactionAcquireRadius)` (20 m). Every NPC fights every side its faction is at war with, so a long reach would pull every passing patrol and traveller into a camp and set neighbouring sites of enemy races on each other. Only acquisition is capped: an engaged target is kept to the leash ranges, an attack still provokes through the threat path, and wildlife (`WildlifeRules.Notices`) and a guard's ward (`WardNotices`) keep their own reach.
 - **The healer's ally scan runs on the state clock.** The healer (`HealerAttackLogic`) advances its scan timer by the time each state update really covers and rescans every `AllyScanInterval` (0.5 s). Between scans the cached candidate is re-validated, and a scan that found nobody injured is cached as well, so a group at full health is not rescanned on every update.
 - **Death is a full stop.** `NPC.Despawn` disables the brain and calls `AIController.HaltMovement`, which clears the path, drops the target and look target, empties the threat table and releases the combat slot. Without it a corpse held its ring slot around its victim for the whole of its decay, and the pooled object came back still walking toward wherever the previous occupant's killer had stood.
 - **Unreachable-target break-off.** A target standing somewhere the NPC cannot path to produces a partial path; the NPC gives up after `UnreachableTargetTimeout` and drops that target's threat so the next sweep does not immediately re-acquire it.
@@ -244,6 +245,38 @@ despawn, pool reset and destroy. The rules are pure statics in `TownWatchRules`,
 - **Parking.** Slot parking judges a live NPC by its live position (refreshed each pass) and parks it where it stands; a
   woken patrol is prepared at that point with its loop again and resumes from the nearest waypoint. A patrol out of
   every player's 150 m simply pauses on its loop until someone comes within 130 m, which is beyond view distance (125 m).
+
+### Raid orders
+
+A raid (the Settlements module's raid director) gives NPCs an errand over their archetype's own behaviour:
+`AIController.BeginMarch`, `BeginRetreat`, `BeginFlee`, `BeginCaptive`, `ClearRaidOrder`, read back through `RaidOrder`
+and `HasReachedRaidGoal` (`AIController.Raid.cs`, `Raid/`). The rules are pure statics in `RaidOrderRules`, pinned by
+`RaidOrderTests`.
+
+| Order | What the NPC does |
+|---|---|
+| `March` | Walks the route (`RaidRoute.TryBuild`: NavMesh points ~25 m apart along a real path) leg by leg in a loose column of three files with its pack, waiting at most 15 s for its slowest marching packmate when a leg ahead; fights what it meets and resumes from the nearest route point. At the end the order becomes `Hold`. |
+| `Hold` | Wanders the held ground (80% of the hold radius) with short pauses, fighting there; chases at most 20 m past the radius. |
+| `Retreat` | Runs the route backwards to its first point and stands there; sweeps for nobody, fights only what attacks it (breaks off after 25 m). |
+| `Flee` | Runs to a destination and stands there; never fights, never sweeps, answers no hit, alert or taunt. |
+| `Captive` | Stands bound (halted): no movement, no fight; no NPC's sweep picks it; still killable. |
+
+- **One funnel.** While an order stands, `ChangeState` turns every calm state (idle, wander, patrol, return home,
+  shelter, a tree's pick) into the order's raid state (`RaidOrderRules.KeepsTransition`); an order that may fight keeps
+  the fight states. So every way a fight ends brings the NPC back to its errand. The raid states (`RaidStates`) are made
+  at run time, shared, and run as `Custom` through the adapter.
+- **No leash.** The raid states have `LeashUpdateRate` 0, and a fighting NPC with an order is checked by the order's chase
+  rule instead (`CheckRaidLeash`, `RaidOrderRules.ChaseRange`): it breaks off back to the errand, never warped home or
+  healed. Home follows the goal (the marcher's position, the hold's centre). Shelter and the behaviour tree stand aside.
+- **LOD floor.** An order holds the brain at Nearby at least: the host opens its row's Nearby and Far bands to infinity
+  (`AIBrainHost.BandsFor`, `NoteRaidOrderChanged`), an unhosted brain clamps its own tier (`RaidOrderRules.ClampTier`), and
+  the Far disengage and the tier reset skip it. So it keeps walking and fighting wherever the players are, and is never
+  reset or cut short by the dormant walk limit. A march or hold sweeps from its own update at Nearby (the pipeline sweeps
+  only at Active), still gated on a player within the Nearby band.
+- **Pool.** `ResetForPool` and every `Prepare` clear the order, so a pooled NPC never carries one into its next life.
+- **Spawning.** `Spawner/RuntimeNpcSpawner.TrySpawn` spawns one NPC from a spawner entry with no spawner (as a boss's
+  add: pooled instance, entry overrides, then the caller's race and allegiance, brain prepared in its scene, spawn, roll
+  back on failure); `DespawnQuietly` takes one out with no death, loot or credit.
 
 ### Behaviour trees
 
@@ -720,6 +753,8 @@ AI/                                # Server/Implementation/World/SceneServer/AI
 │                                  # AttackLogic, TownsfolkFleeLogic
 ├── AIController.Ward.cs           # The town watch as one NPC takes part: ward, alarm, rescue notice, pursuit, patrol riding
 ├── AIController.Formation.cs      # A patrol rider's formation: join/leave, follower test, a new leader resuming the loop
+├── AIController.Raid.cs           # Raid orders: march, hold, retreat, flee, captive; the funnel, chase rule and LOD floor
+├── Raid/                          # RaidOrder + RaidOrderRules (pure), RaidRoute (route building), RaidStates (the run-time states)
 ├── Ward/                          # TownWatch (per host), TownWard, WantedList, TownWatchRules (pure), TownWatchHarmRelation
 ├── Navigation/                    # How NPCs move across the NavMesh
 │   ├── NpcMovementSystem.cs       # Batched movement on the low-level NavMesh API: slots, path searches, the tick pipeline

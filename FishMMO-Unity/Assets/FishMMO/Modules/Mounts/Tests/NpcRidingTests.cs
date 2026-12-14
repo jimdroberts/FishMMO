@@ -212,6 +212,44 @@ namespace FishMMO.UnitTests
 		// ── The mount lookup ────────────────────────────────────────────────────────────
 
 		[Test]
+		public void ThePart_KeepsItsMount_UntilTheBuffSetChanges_ByAnyPath()
+		{
+			MountBuffTemplate horse = MakeMount("KeptHorse", 1.7f);
+			MountBuffTemplate pony = MakeMount("KeptPony", 1.3f);
+			Rig rig = MakeRig("Kept");
+			Assert.That(rig.Part.IsMounted, Is.False, "on foot");
+			Assert.That(SetListeners(rig.Buffs), Is.EqualTo(1), "the part listens once it has asked");
+
+			NpcRiding.TryMountUp(rig.Character, horse, false, false);
+			Assert.That(NpcRiding.SpeedMultiplier(rig.Character), Is.EqualTo(1.7f).Within(1e-5f), "an add is heard");
+			Assert.That(NpcRiding.Dismount(rig.Character, horse), Is.True);
+			Assert.That(rig.Part.IsMounted, Is.False, "a removal is heard");
+
+			// One mount for another, the count unchanged: the kept answer goes all the same.
+			NpcRiding.TryMountUp(rig.Character, pony, false, false);
+			Assert.That(NpcRiding.SpeedMultiplier(rig.Character), Is.EqualTo(1.3f).Within(1e-5f));
+
+			// A change made through the handed-out dictionary counts at the hand-out, as the change count always has.
+			rig.Buffs.Buffs.Remove(pony.ID);
+			Assert.That(rig.Part.IsMounted, Is.False, "the handed-out set changed");
+
+			// Stopped and started again (a pooled character): the part leaves the controller and listens again once.
+			rig.Part.OnStopNetwork();
+			Assert.That(SetListeners(rig.Buffs), Is.Zero, "a stopped part listens to nothing");
+			NpcRiding.TryMountUp(rig.Character, horse, false, false);
+			Assert.That(rig.Part.IsMounted, Is.True, "found again on the next ask");
+			Assert.That(SetListeners(rig.Buffs), Is.EqualTo(1), "never twice");
+		}
+
+		/// <summary>How many listen to <paramref name="buffs"/>' set changes.</summary>
+		private static int SetListeners(BuffController buffs)
+		{
+			var listeners = (System.Delegate)typeof(BuffController).GetField("BuffSetChanged", Private).GetValue(buffs);
+			return listeners == null ? 0 : listeners.GetInvocationList().Length;
+		}
+
+
+		[Test]
 		public void ActiveMount_IsTheLowestID_AndLeavesOutOrAddsOnRequest()
 		{
 			MountBuffTemplate a = MakeMount("LookupA", 1.3f);

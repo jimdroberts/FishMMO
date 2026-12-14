@@ -1,6 +1,6 @@
 # Character Create System
 
-**Short description:** LoginServer subsystem that validates character creation requests, initializes starting data (attributes, factions, abilities, and the character's starting items), and persists new characters atomically via a transactional database pipeline with main-thread safety for Unity API access.
+**Short description:** LoginServer subsystem that validates character creation requests, initializes starting data (attributes, abilities, the character's starting items, and any module's share), and persists new characters atomically via a transactional database pipeline with main-thread safety for Unity API access.
 
 ## Table of Contents
 
@@ -24,7 +24,7 @@ The Character Create system is the LoginServer subsystem responsible for handlin
 The implementation uses a three-phase execution model:
 
 - **Main thread (network handler):** receives `CharacterCreateBroadcast`, performs fast validation (character name, account binding, race template, prefab/spawnable checks via Unity API), acquires the per-connection in-flight gate, and enqueues async work.
-- **Async worker:** validates immutable spawn/race data from `WorldSceneDetailsCache`, enforces the account character count limit, builds all DTOs (character, factions, abilities, attributes, and the starting items), creates the character row and all sub-entities inside a Unit of Work transaction, and commits atomically.
+- **Async worker:** validates immutable spawn/race data from `WorldSceneDetailsCache`, enforces the account character count limit, builds all DTOs (character, abilities, attributes, the starting items, and module contributions), creates the character row and all sub-entities inside a Unit of Work transaction, and commits atomically.
 - **Main-thread queue:** marshals all network responses (`Broadcast`, `Kick`) back to the Unity main thread via `ICharacterCreateSystemMainThreadQueueData`, drained each frame in `OnUpdate` with a bounded per-frame cap (`maxMainThreadResponsesPerFrame`).
 
 All Unity object access (templates, prefabs, `SpawnablePrefabs`) occurs on the main thread. Only database operations and DTO construction run asynchronously. Broadcast replies are marshalled back to the main thread via a thread-safe queue to guarantee FishNet/Unity API safety.
@@ -49,7 +49,7 @@ All Unity object access (templates, prefabs, `SpawnablePrefabs`) occurs on the m
 - Per-account character count limit enforcement (configurable `maxCharacters`, default 8)
 - Starting data composition combining global templates with race-specific templates:
   - **Attributes:** from `raceTemplate.InitialAttributes.Attributes`
-  - **Factions:** from `raceTemplate.InitialFaction` (allied, neutral, hostile)
+  - **Factions:** nothing is written: a new character has earned no standing, and every standing derives from its race's faction (Factions module)
   - **Abilities:** global `StartingAbilities` + `raceTemplate.StartingAbilities`
   - **Inventory:** global `startingInventoryItemIDs` + `raceTemplate.StartingInventoryItems`
   - **Equipment:** global `startingEquipmentIDs` + `raceTemplate.StartingEquipment` (with `ItemGenerator` seed generation)
@@ -71,13 +71,12 @@ All Unity object access (templates, prefabs, `SpawnablePrefabs`) occurs on the m
 - FishMMO Server Core and Shared assemblies
 - PostgreSQL database with Npgsql services:
   - `ICharacterService`
-  - `ICharacterFactionService`
   - `ICharacterAbilityService`
   - `ICharacterItemService`
   - `ICharacterAttributeService`
   - `IUnitOfWorkService`
 - Configured `WorldSceneDetailsCache` asset with scene spawn positions and allowed races
-- Race templates (`RaceTemplate`) with prefabs, models, initial attributes, factions, and starting items
+- Race templates (`RaceTemplate`) with prefabs, models, initial attributes and starting items
 - Ability templates (`AbilityTemplate`), item templates (`BaseItemTemplate`), and equipment templates (`EquippableItemTemplate`) as needed
 
 ## Installation / Build
@@ -107,7 +106,7 @@ This is an integrated module within the FishMMO server architecture. No separate
 2. Populate `Starting Inventory Item IDs` with `BaseItemTemplate` references for default inventory contents.
 3. Populate `Starting Equipment IDs` with `EquippableItemTemplate` references for default equipped gear.
 4. Assign the `World Scene Details Cache` asset containing scene spawn point definitions.
-5. Race-specific starting data is configured on each `RaceTemplate` asset (attributes, factions, abilities, inventory, equipment).
+5. Race-specific starting data is configured on each `RaceTemplate` asset (attributes, abilities, inventory, equipment); a race's faction comes from the Factions module's roster, not from the race.
 
 ### Character Creation Flow (Client)
 
@@ -171,7 +170,7 @@ Final Abilities   = system.startingAbilityIDs       + raceTemplate.StartingAbili
 Final Inventory   = system.startingInventoryItemIDs  + raceTemplate.StartingInventoryItems
 Final Equipment   = system.startingEquipmentIDs      + raceTemplate.StartingEquipment
 Final Attributes  = raceTemplate.InitialAttributes.Attributes
-Final Factions    = raceTemplate.InitialFaction (allied/neutral/hostile)
+Final Factions    = none stored (derived from the race's faction)
 ```
 
 The system-level lists hold template IDs and the race-level lists hold template assets, so `BuildStartingAbilityEntries`, `BuildStartingInventoryEntries` and `BuildStartingEquipmentEntries` each have two overloads — one taking `List<int>`, one taking the typed template list — appending into the same prepared-entry list.
@@ -243,7 +242,7 @@ flowchart LR
                                     │  6. Begin Unit of Work       │
                                     │  7. Create character row     │
                                     │  8. Persist sub-entities     │
-                                    │     (factions, abilities,    │
+                                    │     (abilities,              │
                                     │      attributes, and items   │
                                     │      via ICharacterItemService)│
                                     │  9. Commit transaction       │
@@ -305,7 +304,6 @@ RuntimeDataContainer
 
 ```
 PreparedAttributeEntry   — readonly struct { TemplateID, Value, IsResourceAttribute }
-PreparedFactionEntry     — readonly struct { TemplateID, Value }
 PreparedAbilityEntry     — readonly struct { TemplateID, AbilityEvents }
 PreparedInventoryEntry   — readonly struct { TemplateID, Slot }
 PreparedEquipmentEntry   — readonly struct { TemplateID, Slot, Seed }

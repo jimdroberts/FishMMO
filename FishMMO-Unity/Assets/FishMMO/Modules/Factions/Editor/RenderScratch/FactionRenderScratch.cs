@@ -32,27 +32,47 @@ namespace FishMMO.RenderScratch
 
 		private static void Factions(ICharacter character)
 		{
-			if (!character.TryGet(out IFactionController controller)) { return; }
+			if (!character.TryGet(out IFactionStandings standings) || !(standings is FakeFactions fake)) { return; }
 
+			// Every faction (kin, race and non-race folders alike): the window lists them all.
 			List<FactionTemplate> templates = Fixtures.Load<FactionTemplate>("Assets/FishMMO/Modules/Factions/Templates");
 
-			// A spread across allied / neutral / hostile so all three groups render.
-			int[] standings = { 8200, -4500, 0, 15000, -12000, 350, 0 };
-			for (int i = 0; i < templates.Count; ++i)
+			// The character is one of the humans when there are any, else of the first race faction found.
+			FactionTemplate own = null;
+			for (int i = 0; i < templates.Count && own == null; ++i)
 			{
-				controller.SetFaction(templates[i].ID, standings[i % standings.Length]);
+				if (templates[i].Kind == FactionKind.Race && templates[i].name.IndexOf("Human", System.StringComparison.OrdinalIgnoreCase) >= 0)
+				{
+					own = templates[i];
+				}
+			}
+			for (int i = 0; i < templates.Count && own == null; ++i)
+			{
+				if (templates[i].Kind == FactionKind.Race)
+				{
+					own = templates[i];
+				}
+			}
+			fake.Own = own;
+
+			// A few earned standings on top of the derived ones, so the card's "earned" line renders too.
+			int[] earned = { 8200, -4500, 1500, -9000, 3000 };
+			int step = Mathf.Max(1, templates.Count / (earned.Length + 1));
+			for (int i = 0, e = 0; i < templates.Count && e < earned.Length; i += step)
+			{
+				if (!ReferenceEquals(templates[i], own))
+				{
+					fake.SetFaction(templates[i].ID, earned[e++]);
+				}
 			}
 		}
 
 	}
 
-	/// <summary>Faction controller fake — the Factions panel reads the four dictionaries.</summary>
+	/// <summary>Faction standings fake: earned rows over the derived relations of one own faction, as the real controller keeps them.</summary>
 	public sealed class FakeFactions : IFactionStandings
 	{
-		private readonly Dictionary<int, Faction> all = new Dictionary<int, Faction>();
-		private readonly Dictionary<int, Faction> allied = new Dictionary<int, Faction>();
-		private readonly Dictionary<int, Faction> neutral = new Dictionary<int, Faction>();
-		private readonly Dictionary<int, Faction> hostile = new Dictionary<int, Faction>();
+		private readonly Dictionary<int, Faction> earned = new Dictionary<int, Faction>();
 
 		public FakeFactions(ICharacter character) { Character = character; }
 
@@ -62,36 +82,36 @@ namespace FishMMO.RenderScratch
 		public void OnStartCharacter() { }
 		public void OnStopCharacter() { }
 
+		/// <summary>The faction the fake character is (its race's).</summary>
+		public FactionTemplate Own { get; set; }
+
 		public bool IsAggressive { get; set; }
-		public Dictionary<int, Faction> Factions => all;
-		public Dictionary<int, Faction> Allied => allied;
-		public Dictionary<int, Faction> Neutral => neutral;
-		public Dictionary<int, Faction> Hostile => hostile;
+		public Dictionary<int, Faction> Factions => earned;
+		public FactionTemplate OwnFaction => Own;
+		public FactionTemplate BaselineFaction => Own;
+		public bool HasOwnStandings => true;
 		public RaceTemplate RaceTemplate { get; set; }
 		public List<Trigger> OnFactionChangeTriggers { get; } = new List<Trigger>();
 
 		public void CopyFrom(IFactionController other) { }
 
+		public int GetStanding(FactionTemplate faction)
+		{
+			if (faction == null) { return 0; }
+			return earned.TryGetValue(faction.ID, out Faction row) ? row.Value : FactionRelations.BaselineStanding(Own, faction);
+		}
+
 		public void SetFaction(int templateID, int value, bool skipEvent = false)
 		{
 			Faction faction = new Faction(templateID, value);
-			all[templateID] = faction;
-
-			// The panel groups by standing; the same neutral band the real controller uses.
-			allied.Remove(templateID);
-			neutral.Remove(templateID);
-			hostile.Remove(templateID);
-			FactionAllianceLevel level = FactionController.GetAllianceLevelForStanding(value);
-			if (level == FactionAllianceLevel.Ally) { allied[templateID] = faction; }
-			else if (level == FactionAllianceLevel.Enemy) { hostile[templateID] = faction; }
-			else { neutral[templateID] = faction; }
+			if (faction.Template != null) { earned[templateID] = faction; }
 		}
 
 		public void AdjustFaction(IFactionController defender, float alliedPercent, float hostilePercent) { }
 
 		public void Add(FactionTemplate template, int amount = 1)
 		{
-			if (template != null) { SetFaction(template.ID, amount); }
+			if (template != null) { SetFaction(template.ID, GetStanding(template) + amount); }
 		}
 
 		public FactionAllianceLevel GetAllianceLevel(IFactionController other) => FactionAllianceLevel.Neutral;

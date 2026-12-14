@@ -291,6 +291,23 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
+		/// Whether <paramref name="candidate"/> is a character <paramref name="initiator"/> may not harm (<see cref="HarmRule"/>).
+		/// Scenery, a candidate with no character and the initiator itself are never spared.
+		/// </summary>
+		internal static bool IsSparedFrom(GameObject candidate, ICharacter initiator)
+		{
+			if (candidate == null || initiator == null)
+			{
+				return false;
+			}
+			if (!candidate.TryGetComponent(out ICharacter character))
+			{
+				character = candidate.GetComponentInParent<ICharacter>();
+			}
+			return character != null && !HarmRule.MayHarm(initiator, character, out _);
+		}
+
+		/// <summary>
 		/// Evaluates this selector's per-target <see cref="Conditions"/> against the candidate target.
 		/// Builds a forked <see cref="EventData"/> scoped to the candidate so conditions see the right
 		/// <see cref="EventData.Target"/> / <see cref="EventData.TargetCharacter"/>, then delegates to
@@ -305,6 +322,11 @@ namespace FishMMO.Shared
 		{
 			// Whoever is asked about stands where the caster saw it, however the selector came by it (nothing outside a rewound gather).
 			RewoundBodies.PoseInView(target);
+			// Before the conditions and before any cap the selector applies: see EventData.SelectingForHarmOnly.
+			if (eventData != null && eventData.SelectingForHarmOnly && IsSparedFrom(target, eventData.Initiator))
+			{
+				return false;
+			}
 			if (Conditions == null || Conditions.Count == 0)
 			{
 				return true;

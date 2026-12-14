@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
+  m_Name: Unicorn
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionTemplate
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Description: The elder peoples of the forests and their sacred beasts.
+  Kind: 0
+  Kin: {fileID: 11400000, guid: da1eba15d1e49444bb75f0c97f25938f, type: 2}
+  Affinity: {x: 63, y: 44, z: 90}
+  Disposition: 0
+  Bonds: []
+  StartingRaces:
+  - {fileID: 11400000, guid: a4feab97120d46c0886fcef063185855, type: 2}

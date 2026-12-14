@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
+  m_Name: Siren
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionTemplate
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Description: 'The cruel court of the fey: redcaps, hags and sirens who feed on fear and drowning.'
+  Kind: 0
+  Kin: {fileID: 11400000, guid: 4dcbf337edebd18ccaa0a6ed6598372e, type: 2}
+  Affinity: {x: -57, y: -16, z: -58}
+  Disposition: 0
+  Bonds: []
+  StartingRaces:
+  - {fileID: 11400000, guid: e23e75d7b3664b7c98116a9dab7cc289, type: 2}

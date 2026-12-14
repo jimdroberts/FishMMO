@@ -200,6 +200,12 @@ namespace FishMMO.Shared.Biomes
 			{
 				return null;
 			}
+			if (FishMMO.Shared.Weather.WeatherWorkerThread.Active)
+			{
+				// A weather worker pass's sample: the table the main thread looked up for the pass (the fingerprint reads the
+				// body's name, which only the main thread may ask).
+				return Prepared(system, body);
+			}
 			long key = Fingerprint(system, body);
 			lock (gate)
 			{
@@ -248,6 +254,66 @@ namespace FishMMO.Shared.Biomes
 			}
 			Debug.LogWarning($"[Climate] {body.name}'s climate table {(baked ? "is out of date with the body or the model" : "has never been baked")}, so it was solved now " +
 				"(the better part of a second). Bake it: FishMMO Dashboard → World → \"Bake climate tables\".");
+		}
+
+		/// <summary>The tables a weather worker pass reads (<see cref="PrepareForWorkers"/>): its bodies, their systems and their tables.</summary>
+		private static WorldBody[] preparedBodies = new WorldBody[4];
+		private static SolarSystemProfile[] preparedSystems = new SolarSystemProfile[4];
+		private static PlanetClimateTable[] preparedTables = new PlanetClimateTable[4];
+		private static int preparedCount;
+
+		/// <summary>
+		/// Main thread, while a weather worker pass is made ready: looks <paramref name="body"/>'s table up as <see cref="For"/>
+		/// does, and keeps it for the pass's samples, which read it through <see cref="For"/> without the lookup. Nothing for a
+		/// null body (<see cref="For"/> answers null for it without asking).
+		/// </summary>
+		internal static void PrepareForWorkers(SolarSystemProfile system, WorldBody body)
+		{
+			if (body == null)
+			{
+				return;
+			}
+			PlanetClimateTable table = For(system, body);
+			for (int i = 0; i < preparedCount; i++)
+			{
+				if (ReferenceEquals(preparedBodies[i], body) && ReferenceEquals(preparedSystems[i], system))
+				{
+					preparedTables[i] = table;
+					return;
+				}
+			}
+			if (preparedCount == preparedBodies.Length)
+			{
+				Array.Resize(ref preparedBodies, preparedCount * 2);
+				Array.Resize(ref preparedSystems, preparedCount * 2);
+				Array.Resize(ref preparedTables, preparedCount * 2);
+			}
+			preparedBodies[preparedCount] = body;
+			preparedSystems[preparedCount] = system;
+			preparedTables[preparedCount] = table;
+			preparedCount++;
+		}
+
+		/// <summary>Main thread, when a weather worker pass ends (or before the next is made ready): forgets its tables.</summary>
+		internal static void ForgetPreparedForWorkers()
+		{
+			Array.Clear(preparedBodies, 0, preparedCount);
+			Array.Clear(preparedSystems, 0, preparedCount);
+			Array.Clear(preparedTables, 0, preparedCount);
+			preparedCount = 0;
+		}
+
+		/// <summary>The table made ready for the pass; throws when the pass did not make one ready for this body (the sample goes back to the main thread).</summary>
+		private static PlanetClimateTable Prepared(SolarSystemProfile system, WorldBody body)
+		{
+			for (int i = 0; i < preparedCount; i++)
+			{
+				if (ReferenceEquals(preparedBodies[i], body) && ReferenceEquals(preparedSystems[i], system))
+				{
+					return preparedTables[i];
+				}
+			}
+			throw FishMMO.Shared.Weather.WeatherWorkerThread.NotPrepared("climate table of " + nameof(body));
 		}
 
 		/// <summary>Drops every cached table (a test that rebuilds a system, or a domain that keeps statics).</summary>

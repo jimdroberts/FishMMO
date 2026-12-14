@@ -44,6 +44,12 @@ namespace FishMMO.Shared
 		public override bool ReappliesOnReplay => true;
 
 		/// <summary>
+		/// A debuff only: put on another character it answers to the harm rule (CharacterEvade.RefusesBuff), so a friend is left
+		/// as it was (see BaseAction.HarmsOnly). A helpful buff is the opposite, and may be exactly what a friend is hit for.
+		/// </summary>
+		public override bool HarmsOnly => BuffTemplate != null && BuffTemplate.IsDebuff;
+
+		/// <summary>
 		/// Applies the specified buff to the target character, stacking it the computed number of times.
 		/// </summary>
 		/// <param name="initiator">The character initiating the action.</param>

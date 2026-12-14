@@ -42,7 +42,8 @@ namespace FishMMO.Database.Npgsql.Services
 		/// The columns <see cref="ReadServerRow"/> maps, in its order, qualified by the alias <c>ss</c>.
 		/// </summary>
 		private const string ServerRowColumnsSql =
-			"ss.id, ss.name, ss.last_pulse, ss.address, ss.port, ss.character_count, ss.locked, " + PulseAgeSecondsSql;
+			"ss.id, ss.name, ss.last_pulse, ss.address, ss.port, ss.character_count, ss.locked, " + PulseAgeSecondsSql +
+			", ss.admission_closed";
 
 		/// <summary>
 		/// Maps one row laid out as <see cref="ServerRowColumnsSql"/>, starting at ordinal 0.
@@ -57,7 +58,8 @@ namespace FishMMO.Database.Npgsql.Services
 				port: reader.GetInt32(4),
 				characterCount: reader.GetInt32(5),
 				locked: reader.GetBoolean(6),
-				pulseAgeSeconds: reader.IsDBNull(7) ? 0.0 : reader.GetDouble(7));
+				pulseAgeSeconds: reader.IsDBNull(7) ? 0.0 : reader.GetDouble(7),
+				admissionClosed: reader.GetBoolean(8));
 		}
 
 		/// <inheritdoc/>
@@ -89,6 +91,7 @@ namespace FishMMO.Database.Npgsql.Services
 						address = EXCLUDED.address,
 						port = EXCLUDED.port,
 						character_count = EXCLUDED.character_count,
+						admission_closed = false,
 						last_pulse = timezone('UTC', CURRENT_TIMESTAMP)
 					RETURNING {ServerRowColumnsSql}";
 
@@ -121,7 +124,13 @@ namespace FishMMO.Database.Npgsql.Services
 		}
 
 		/// <inheritdoc/>
-		public async Task<DatabaseResult<ServerControlState>> PulseAsync(long serverId, int characterCount, CancellationToken cancellationToken = default)
+		public Task<DatabaseResult<ServerControlState>> PulseAsync(long serverId, int characterCount, CancellationToken cancellationToken = default)
+		{
+			return PulseAsync(serverId, characterCount, false, cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public async Task<DatabaseResult<ServerControlState>> PulseAsync(long serverId, int characterCount, bool admissionClosed, CancellationToken cancellationToken = default)
 		{
 			if (serverId <= 0)
 			{
@@ -139,7 +148,8 @@ namespace FishMMO.Database.Npgsql.Services
 				 * both directions. */
 				var sql = $@"UPDATE {TableName}
 					SET last_pulse = timezone('UTC', CURRENT_TIMESTAMP),
-						character_count = {{0}}
+						character_count = {{0}},
+						admission_closed = {{2}}
 					WHERE id = {{1}}
 					RETURNING {ServerControlSql.Columns(null)}";
 
@@ -152,7 +162,7 @@ namespace FishMMO.Database.Npgsql.Services
 				var state = await ExecuteReturningOrDefaultAsync(
 					dbContext,
 					sql,
-					new object[] { characterCount, serverId },
+					new object[] { characterCount, serverId, admissionClosed },
 					reader => (ServerControlState?)ServerControlSql.Read(reader, 0),
 					cancellationToken).ConfigureAwait(false);
 

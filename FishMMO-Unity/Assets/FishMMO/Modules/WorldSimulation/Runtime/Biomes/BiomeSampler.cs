@@ -193,6 +193,11 @@ namespace FishMMO.Shared.Biomes
 		{
 			normalizedHeight = 0f;
 			worldY = worldPosition.y;
+			if (FishMMO.Shared.Weather.WeatherWorkerThread.Active)
+			{
+				// The terrain is the engine's: a weather worker pass's sample goes back to the main thread for it.
+				throw FishMMO.Shared.Weather.WeatherWorkerThread.NotPrepared("terrain height");
+			}
 			SceneTerrainExtent.Tile[] tiles = SceneTerrainExtent.TilesOf(scene, out SceneTerrainExtent extent);
 			for (int i = 0; i < tiles.Length; i++)
 			{

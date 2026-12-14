@@ -73,7 +73,14 @@ namespace FishMMO.Shared
 			/// </remarks>
 			public readonly Vector3 LocalPoint;
 
-			public CompensatedHit(Collider collider, ICharacter character, float distance, Vector3 point, Vector3 normal, Vector3 localPoint)
+			/// <summary>
+			/// A character the query's <c>spareFor</c> may not harm (<see cref="HarmRule"/>): returned in its place in the order,
+			/// so whatever runs on it still runs, but not charged to the cap. False whenever no <c>spareFor</c> was given.
+			/// </summary>
+			public readonly bool Spared;
+
+			public CompensatedHit(Collider collider, ICharacter character, float distance, Vector3 point, Vector3 normal, Vector3 localPoint,
+				bool spared = false)
 			{
 				Collider = collider;
 				Character = character;
@@ -81,6 +88,7 @@ namespace FishMMO.Shared
 				Point = point;
 				Normal = normal;
 				LocalPoint = localPoint;
+				Spared = spared;
 			}
 		}
 
@@ -167,7 +175,7 @@ namespace FishMMO.Shared
 		/// <returns>The number of hits written to <paramref name="results"/>.</returns>
 		public static int OverlapSphereNearest(
 			EventData eventData, GameObject context, Vector3 center, float radius,
-			LayerMask mask, int maxHits, bool charactersOnly, List<CompensatedHit> results)
+			LayerMask mask, int maxHits, bool charactersOnly, List<CompensatedHit> results, ICharacter spareFor = null)
 		{
 			if (results == null)
 			{
@@ -186,15 +194,25 @@ namespace FishMMO.Shared
 			{
 				using (RewoundBodies.OpenView(context.scene, target, caster, null))
 				{
-					GatherNearest(context.scene, physicsScene, center, radius, mask, maxHits, charactersOnly, results);
+					GatherNearest(context.scene, physicsScene, center, radius, mask, maxHits, charactersOnly, results, spareFor);
 				}
 			}
 			else
 			{
-				GatherNearest(context.scene, physicsScene, center, radius, mask, maxHits, charactersOnly, results);
+				GatherNearest(context.scene, physicsScene, center, radius, mask, maxHits, charactersOnly, results, spareFor);
 			}
 
 			return results.Count;
+		}
+
+		/// <summary>
+		/// Whether a hit on <paramref name="character"/> is spared for <paramref name="spareFor"/>: a character it may not
+		/// harm. Never without a <paramref name="spareFor"/>, for scenery, or for <paramref name="spareFor"/> itself.
+		/// </summary>
+		internal static bool IsSpared(ICharacter spareFor, ICharacter character)
+		{
+			return spareFor != null && character != null && !ReferenceEquals(spareFor, character) &&
+				!HarmRule.MayHarm(spareFor, character, out _);
 		}
 
 		/// <summary>
@@ -202,7 +220,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private static void GatherNearest(
 			UnityEngine.SceneManagement.Scene scene, PhysicsScene physicsScene, Vector3 center, float radius,
-			LayerMask mask, int maxHits, bool charactersOnly, List<CompensatedHit> results)
+			LayerMask mask, int maxHits, bool charactersOnly, List<CompensatedHit> results, ICharacter spareFor)
 		{
 			Scratch work = CopyScratch<Scratch>.Value;
 			List<TargetRank> ranks = work.Ranks;
@@ -245,7 +263,9 @@ namespace FishMMO.Shared
 
 			keptKeys.Clear();
 			int cap = maxHits > 0 ? maxHits : int.MaxValue;
-			for (int i = 0; i < ranks.Count && results.Count < cap; ++i)
+			// Charged to the cap: every kept hit but a spared one (CompensatedHit.Spared), so with no spareFor it is results.Count.
+			int charged = 0;
+			for (int i = 0; i < ranks.Count && charged < cap; ++i)
 			{
 				Collider hit = overlapBuffer[ranks[i].Index];
 				GameObject key = TargetOrdering.ResolveHitKey(hit, out ICharacter character);
@@ -293,8 +313,13 @@ namespace FishMMO.Shared
 				Vector3 point = (view != null ? view.BoundsOf(hit) : hit.bounds).ClosestPoint(center);
 				Vector3 away = point - center;
 				Vector3 normal = away.sqrMagnitude > 1e-8f ? away.normalized : Vector3.up;
+				bool spared = IsSpared(spareFor, character);
 				results.Add(new CompensatedHit(hit, character, ranks[i].Distance, point, normal,
-					ToBodyLocal(key, point)));
+					ToBodyLocal(key, point), spared));
+				if (!spared)
+				{
+					charged++;
+				}
 			}
 
 			ranks.Clear();
@@ -349,7 +374,7 @@ namespace FishMMO.Shared
 		public static int RaycastNearest(
 			EventData eventData, GameObject context, Vector3 origin, Vector3 direction, float distance,
 			LayerMask mask, int maxHits, bool charactersOnly, List<CompensatedHit> results,
-			Transform ignoreRoot = null)
+			Transform ignoreRoot = null, ICharacter spareFor = null)
 		{
 			if (results == null)
 			{
@@ -369,12 +394,12 @@ namespace FishMMO.Shared
 			{
 				using (RewoundBodies.OpenView(context.scene, target, caster, null))
 				{
-					GatherAlongRay(context.scene, physicsScene, origin, heading, distance, mask, maxHits, charactersOnly, results, ignoreRoot, target);
+					GatherAlongRay(context.scene, physicsScene, origin, heading, distance, mask, maxHits, charactersOnly, results, ignoreRoot, target, spareFor);
 				}
 			}
 			else
 			{
-				GatherAlongRay(context.scene, physicsScene, origin, heading, distance, mask, maxHits, charactersOnly, results, ignoreRoot, RewindTarget.None);
+				GatherAlongRay(context.scene, physicsScene, origin, heading, distance, mask, maxHits, charactersOnly, results, ignoreRoot, RewindTarget.None, spareFor);
 			}
 
 			return results.Count;
@@ -393,7 +418,7 @@ namespace FishMMO.Shared
 		private static void GatherAlongRay(
 			UnityEngine.SceneManagement.Scene scene, PhysicsScene physicsScene, Vector3 origin, Vector3 direction, float distance,
 			LayerMask mask, int maxHits, bool charactersOnly, List<CompensatedHit> results,
-			Transform ignoreRoot, RewindTarget target)
+			Transform ignoreRoot, RewindTarget target, ICharacter spareFor)
 		{
 			Scratch work = CopyScratch<Scratch>.Value;
 			List<GameObject> keptKeys = work.KeptKeys;
@@ -425,7 +450,9 @@ namespace FishMMO.Shared
 			missedKeys.Clear();
 			bool refined = false;
 			int cap = maxHits > 0 ? maxHits : int.MaxValue;
-			for (int i = 0; i < count && results.Count < cap; ++i)
+			// Charged to the cap: every kept hit but a spared one (CompensatedHit.Spared), so with no spareFor it is results.Count.
+			int charged = 0;
+			for (int i = 0; i < count && charged < cap; ++i)
 			{
 				SceneRayHit hit = rayBuffer[i];
 				GameObject key = TargetOrdering.ResolveHitKey(hit.Collider, out ICharacter character);
@@ -489,8 +516,13 @@ namespace FishMMO.Shared
 				}
 
 				keptKeys.Add(key);
+				bool spared = IsSpared(spareFor, character);
 				results.Add(new CompensatedHit(hit.Collider, character, hitDistance, hitPoint, hitNormal,
-					ToBodyLocal(key, hitPoint)));
+					ToBodyLocal(key, hitPoint), spared));
+				if (!spared)
+				{
+					charged++;
+				}
 			}
 
 			keptKeys.Clear();

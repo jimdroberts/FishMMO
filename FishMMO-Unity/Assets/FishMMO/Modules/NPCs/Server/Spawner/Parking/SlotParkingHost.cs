@@ -748,8 +748,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				return false;
 			}
 			AIController brain = npc.GetComponent<AIController>();
+			// One on a raid's errand (a captive, a fugitive) is never idle (AIController.Raid).
 			return brain == null ||
-				(brain.Target == null && !brain.IsCharmed && brain.OwningPet == null && !brain.IsClimbingLink &&
+				(brain.Target == null && brain.RaidOrder == RaidOrder.None && !brain.IsCharmed && brain.OwningPet == null && !brain.IsClimbingLink &&
 				 (brain.AggressionState == null || !brain.AggressionState.HasAggression));
 		}
 

@@ -71,10 +71,30 @@ namespace FishMMO.Shared
 			State state = StateOf(settings);
 			if (!state.OwnResolved)
 			{
+				if (FishMMO.Shared.Weather.WeatherWorkerThread.Active)
+				{
+					// A weather worker pass's sample: the main thread looks it up when it makes the scene ready.
+					throw FishMMO.Shared.Weather.WeatherWorkerThread.NotPrepared("scene's own climate");
+				}
 				state.Own = settings.GetComponent<WorldSceneClimate>();
 				state.OwnResolved = true;
 			}
 			return state.Own;
+		}
+
+		/// <summary>
+		/// Main thread, as a weather worker pass makes the scene ready (<see cref="FishMMO.Shared.Weather.WeatherWorkerSampler"/>):
+		/// looks up what a sample of it reads here lazily, so the pass's samples find it kept. True when those samples can be
+		/// worked out off the main thread at all: the scene is cut from the globe with its ground baked, so a sample never asks
+		/// the terrain (the engine's) for the ground.
+		/// </summary>
+		internal static bool PrepareForWorkers(WorldSceneSettings settings)
+		{
+			settings.AtlasEntry();
+			Own(settings);
+			settings.WorldConditions();
+			ScenePlacementClimate placement = settings.PlacementClimate();
+			return placement != null && placement.Generated && placement.HasBakedGround;
 		}
 
 		/// <summary>The scene's own <see cref="WorldSceneClimate"/>, added if it has none.</summary>
@@ -234,6 +254,11 @@ namespace FishMMO.Shared
 			State state = StateOf(settings);
 			if (!state.ConditionsCached || !ReferenceEquals(state.ConditionsBody, body) || !ReferenceEquals(state.ConditionsSystem, system))
 			{
+				if (FishMMO.Shared.Weather.WeatherWorkerThread.Active)
+				{
+					// A weather worker pass's sample reads what the main thread worked out when it made the scene ready.
+					throw FishMMO.Shared.Weather.WeatherWorkerThread.NotPrepared("world conditions");
+				}
 				state.Conditions = BiomeWorldConditions.For(system, body);
 				state.ConditionsBody = body;
 				state.ConditionsSystem = system;
@@ -354,6 +379,11 @@ namespace FishMMO.Shared
 			SolarSystemProfile system = SolarSystemProfile.Active;
 			if (state.PlacementClimate == null || !state.PlacementClimate.Matches(system, entry))
 			{
+				if (FishMMO.Shared.Weather.WeatherWorkerThread.Active)
+				{
+					// A weather worker pass's sample reads the placement the main thread built when it made the scene ready.
+					throw FishMMO.Shared.Weather.WeatherWorkerThread.NotPrepared("placement climate");
+				}
 				state.PlacementClimate = PlacementOf(system, entry);
 			}
 			return state.PlacementClimate;

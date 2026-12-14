@@ -206,10 +206,13 @@ namespace FishMMO.Shared
 				 * The CASTER is deliberately not excluded: whether a shot can hit its own owner is a
 				 * gameplay question, and the OnHit triggers' own conditions are where it is
 				 * answered — the same place friendly fire is. */
+				/* A friend on the line is not charged to the pierce count when the hit only harms (AbilityObject.HitIsSpared):
+				 * the shot goes through to the enemy behind them. Its hit events still run on the friend, in order, and do
+				 * nothing to them; that is how the harm rule still hears the refused attack. */
 				int hitCount = LagCompensatedQuery.RaycastNearest(
 					eventData, abilityObject.GameObject, shooter.position, shooter.forward, range,
 					TargetLayerMask, maxHits, charactersOnly: !BlockedByScenery, hitBuffer,
-					ignoreRoot: shooter);
+					ignoreRoot: shooter, spareFor: abilityObject.HitChainOnlyHarms ? initiator : null);
 
 				// Inherited once so each child collision event carries the same tick; without it a
 				// downstream ApplyBuffAction falls back to TimeManager.LocalTick and loses alignment.

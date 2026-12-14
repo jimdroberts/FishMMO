@@ -385,7 +385,8 @@ namespace FishMMO.Shared
 
 		/// <inheritdoc />
 		/// <remarks>
-		/// Range, and not being a corpse. The rate limit is no longer spent here — see
+		/// Range, not being a corpse, and on the server the installed <see cref="InteractionGates"/> (a town's people
+		/// refusing an enemy). The rate limit is no longer spent here — see
 		/// <see cref="IInteractable.CanInteract"/> for why a question that answered by consuming a
 		/// budget could not be asked by three callers at once.
 		/// </remarks>
@@ -408,7 +409,22 @@ namespace FishMMO.Shared
 				return false;
 			}
 
-			return InRange(character.Transform);
+			if (!InRange(character.Transform))
+			{
+				return false;
+			}
+
+			/* The gates judge on the server only. A client that refused locally would send nothing,
+			 * and the server's refusal is what tells the player why (InteractableSystem); every
+			 * service's request handler re-checks CanInteract, so a refused player is refused by the
+			 * purchase, bank and crafting requests too, not only when opening the window. The
+			 * NetworkObject test keeps a component that was never networked (tests, previews) out of
+			 * IsServerStarted, which would throw on it. */
+			if (NetworkObject != null && IsServerStarted && InteractionGates.Count > 0)
+			{
+				return InteractionGates.Allows(character, this);
+			}
+			return true;
 		}
 
 		/// <inheritdoc />

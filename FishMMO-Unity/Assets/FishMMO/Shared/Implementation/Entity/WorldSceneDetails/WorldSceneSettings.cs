@@ -172,6 +172,9 @@ namespace FishMMO.Shared
 
 		private static readonly Dictionary<SceneHandle, WorldSceneSettings> byScene = new Dictionary<SceneHandle, WorldSceneSettings>();
 
+		/// <summary>Moves on whenever a scene's settings are listed or let go: what was worked out from the list before is not taken after.</summary>
+		public static int RegistryVersion { get; private set; }
+
 		/// <summary>Whether any loaded scene is a world scene (has its settings component).</summary>
 		public static bool AnyLoaded => byScene.Count > 0;
 
@@ -185,6 +188,7 @@ namespace FishMMO.Shared
 		{
 			ResolveOwnScene();
 			byScene[ownScene.handle] = this;
+			RegistryVersion++;
 		}
 
 		private void OnDisable()
@@ -192,6 +196,7 @@ namespace FishMMO.Shared
 			if (byScene.TryGetValue(gameObject.scene.handle, out WorldSceneSettings current) && current == this)
 			{
 				byScene.Remove(gameObject.scene.handle);
+				RegistryVersion++;
 			}
 		}
 	}

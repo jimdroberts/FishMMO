@@ -748,7 +748,7 @@ namespace FishMMO.Client
 			Rect mapRect = view.MapRect;
 			int labelTier = MapContent.LabelTierForZoom(zoom, Mathf.Max(mapRect.width, mapRect.height) * 0.5f);
 			MapContent.AppendPointsOfInterest(markerBuffer, view.Details, view.Definition,
-				view.Fog, true, labelTier);
+				view.Fog, true, labelTier, view.SceneName);
 			IWaypointController waypointController = null;
 			Character?.TryGet(out waypointController);
 			MapContent.AppendWaypoints(markerBuffer, view.Details, view.SceneName, waypointController, true);
@@ -1597,7 +1597,10 @@ namespace FishMMO.Client
 
 			if (waypointNameLabel != null)
 			{
-				waypointNameLabel.text = known ? details.Name : "No waypoint selected";
+				// A town's waypoint carries the town's present name (PlaceNameOverrides).
+				waypointNameLabel.text = known
+					? PlaceNameOverrides.NameOr(ClientMapSystem.Viewed.SceneName, details.Position, details.Name)
+					: "No waypoint selected";
 			}
 			if (waypointDescriptionLabel != null)
 			{

@@ -846,8 +846,59 @@ namespace FishMMO.Shared
 			lastPushedAttributes = current == null || current.Length == 0 ? System.Array.Empty<AttributeReconcileEntry>() : current;
 		}
 
-		/// <summary>Scratch for <see cref="SortedKeys{T}"/> in <see cref="WritePayload(Writer, bool)"/>, which only a spawn runs: main thread.</summary>
-		private static readonly List<int> payloadKeyScratch = new List<int>(64);
+		/// <summary>
+		/// <see cref="attributes"/>' keys in ascending order as <see cref="WritePayload(Writer, bool)"/> last found them, kept
+		/// across writes and sorted again only when the key set is no longer the one kept (<see cref="KeptSortedValues{T}"/>).
+		/// </summary>
+		private readonly List<int> payloadAttributeOrder = new List<int>();
+
+		/// <summary><see cref="payloadAttributeOrder"/> for <see cref="resourceAttributes"/>.</summary>
+		private readonly List<int> payloadResourceOrder = new List<int>();
+
+		/// <summary>Scratch for <see cref="WritePayload(Writer, bool)"/>, which only a spawn runs: main thread. Emptied after each write.</summary>
+		private static readonly List<CharacterAttribute> payloadAttributeScratch = new List<CharacterAttribute>(64);
+
+		/// <summary>Scratch for <see cref="WritePayload(Writer, bool)"/>, as <see cref="payloadAttributeScratch"/>.</summary>
+		private static readonly List<CharacterResourceAttribute> payloadResourceScratch = new List<CharacterResourceAttribute>(16);
+
+		/// <summary>
+		/// <paramref name="map"/>'s values in ascending key order, in <paramref name="values"/> (cleared first), with the keys in
+		/// that order kept in <paramref name="order"/> between calls. The kept order is trusted only after it is proved to be
+		/// the map's key set now: as many keys as the map holds, and every one of them still in it (the lookups that fetch the
+		/// values are the proof, so it costs nothing extra). Otherwise the keys are sorted again (<see cref="SortedKeys{T}"/>).
+		/// </summary>
+		/// <remarks>
+		/// Exact whoever changes the map: the dictionaries are handed out, and a change made through them raises no count
+		/// here. Every spawn written to every observer sorted the sheet afresh; the set seldom changes.
+		/// </remarks>
+		internal static void KeptSortedValues<T>(Dictionary<int, T> map, List<int> order, List<T> values)
+		{
+			values.Clear();
+			if (order.Count == map.Count)
+			{
+				bool same = true;
+				for (int i = 0; i < order.Count; i++)
+				{
+					if (!map.TryGetValue(order[i], out T value))
+					{
+						same = false;
+						break;
+					}
+					values.Add(value);
+				}
+				if (same)
+				{
+					// As many keys as the map's and each in it: the same set, so the same ascending order.
+					return;
+				}
+				values.Clear();
+			}
+			SortedKeys(map, order);
+			for (int i = 0; i < order.Count; i++)
+			{
+				values.Add(map[order[i]]);
+			}
+		}
 
 		/// <summary>
 		/// <paramref name="map"/>'s keys in ascending order, in <paramref name="into"/> (cleared first). Insertion sort in place:
@@ -945,15 +996,16 @@ namespace FishMMO.Shared
 			 * The owner needs the opposite: it applies those components itself, so a modifier here
 			 * would be counted twice. See the remarks above.
 			 */
-			/* Sorted keys for a deterministic wire order, in a reused list sorted in place. This runs for every spawn
-			 * written to every observer (ServerObjects.RebuildObservers), not once: a new list and List.Sort here were a
-			 * steady allocation per player coming into view. Main thread only. */
-			List<int> sortedAttrIDs = SortedKeys(Attributes, payloadKeyScratch);
+			/* Ascending template id for a deterministic wire order. This runs for every spawn written to every observer
+			 * (ServerObjects.RebuildObservers), not once: the order is kept between writes and sorted again only when the
+			 * key set changed (KeptSortedValues), and nothing is allocated. Main thread only. */
+			List<CharacterAttribute> sortedAttributes = payloadAttributeScratch;
+			KeptSortedValues(attributes, payloadAttributeOrder, sortedAttributes);
 
-			writer.WriteInt32(sortedAttrIDs.Count);
-			for (int i = 0; i < sortedAttrIDs.Count; i++)
+			writer.WriteInt32(sortedAttributes.Count);
+			for (int i = 0; i < sortedAttributes.Count; i++)
 			{
-				CharacterAttribute attribute = Attributes[sortedAttrIDs[i]];
+				CharacterAttribute attribute = sortedAttributes[i];
 				/* Unpacked. Template ids are a deterministic 32-bit hash
 				 * (CachedScriptableObject.AddToCache), so they span the whole range and the
 				 * signed-packed form spends FIVE bytes on one — a byte per attribute, and an
@@ -968,12 +1020,16 @@ namespace FishMMO.Shared
 				}
 			}
 
-			List<int> sortedResIDs = SortedKeys(resourceAttributes, payloadKeyScratch);
+			// Emptied now: the scratch holds no character's sheet past the write.
+			sortedAttributes.Clear();
 
-			writer.WriteInt32(sortedResIDs.Count);
-			for (int i = 0; i < sortedResIDs.Count; i++)
+			List<CharacterResourceAttribute> sortedResources = payloadResourceScratch;
+			KeptSortedValues(resourceAttributes, payloadResourceOrder, sortedResources);
+
+			writer.WriteInt32(sortedResources.Count);
+			for (int i = 0; i < sortedResources.Count; i++)
 			{
-				CharacterResourceAttribute resourceAttribute = resourceAttributes[sortedResIDs[i]];
+				CharacterResourceAttribute resourceAttribute = sortedResources[i];
 				// Unpacked for the same reason as the attribute block above.
 				writer.WriteInt32Unpacked(resourceAttribute.Template.ID);
 				writer.WriteInt32(resourceAttribute.Value);
@@ -983,6 +1039,7 @@ namespace FishMMO.Shared
 					writer.WriteInt32(resourceAttribute.ExternalModifier);
 				}
 			}
+			sortedResources.Clear();
 
 			writer.InsertUInt32Unpacked((uint)(writer.Position - attributeBlockStart),
 				attributeBlockStart - ATTRIBUTE_PAYLOAD_LENGTH_BYTES);
@@ -4018,6 +4075,23 @@ namespace FishMMO.Shared
 			resourceAdditionsSeen = nob.ObserverAdditionsLogged;
 			resourceWantsSeen = ObserverStreamingRegistry.ResourceWantsRecorded(resourceWantListenID);
 			resourceRecordsSeen = true;
+		}
+
+		/// <summary>
+		/// Server: the spawn ends (a despawn into the pool, a parked scene object, a destroy). The recording stops here, while
+		/// the object still holds the id it listens under, so start and stop always pair on the same id.
+		/// </summary>
+		/// <remarks>
+		/// The registry keeps one listening per object id, and FishNet hands a freed id to the next object spawned. A parked
+		/// scene object is despawned without the pool's <see cref="ResetState"/>, so its recording used to outlive its spawn:
+		/// it went on listening under the old id, the object given that id next shared the listening, and when the parked
+		/// one woke under a new id its first scan stopped the old id, dropping the other object's listening and its records
+		/// until that one's walk found its viewers (up to a second).
+		/// </remarks>
+		public override void OnStopServer()
+		{
+			base.OnStopServer();
+			StopRecordingResourceInterest();
 		}
 
 		/// <summary>Stops recording new observers and resource wants for this character; the next scan that records walks first.</summary>

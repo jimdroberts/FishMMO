@@ -68,8 +68,12 @@ namespace FishMMO.Shared.Weather
 		private static readonly Dictionary<SceneHandle, List<WeatherVolume>> byScene = new Dictionary<SceneHandle, List<WeatherVolume>>(FishMMO.Core.KeyComparers.For<SceneHandle>());
 		private static readonly List<WeatherVolume> empty = new List<WeatherVolume>();
 
+		/// <summary>Moves on whenever a volume is added or taken away: a worker sample of a scene with none is not taken after one came.</summary>
+		internal static int Version { get; private set; }
+
 		public static void Add(SceneHandle sceneHandle, WeatherVolume volume)
 		{
+			Version++;
 			if (!byScene.TryGetValue(sceneHandle, out List<WeatherVolume> list))
 			{
 				byScene[sceneHandle] = list = new List<WeatherVolume>();
@@ -82,6 +86,7 @@ namespace FishMMO.Shared.Weather
 
 		public static void Remove(SceneHandle sceneHandle, WeatherVolume volume)
 		{
+			Version++;
 			if (byScene.TryGetValue(sceneHandle, out List<WeatherVolume> list))
 			{
 				list.Remove(volume);
@@ -198,6 +203,10 @@ namespace FishMMO.Shared.Weather
 			return best;
 		}
 
-		public static void Clear() => byScene.Clear();
+		public static void Clear()
+		{
+			byScene.Clear();
+			Version++;
+		}
 	}
 }

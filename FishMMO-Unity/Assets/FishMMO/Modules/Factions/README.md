@@ -1,15 +1,16 @@
 # Factions module
 
-**Short description:** Per-character faction standings, the alliance level between two characters, standings shifted by
-kills, the aggression toggle and its lock, and the faction relation in the harm rule, with the factions window and the
-faction matrix editor.
+**Short description:** A faction for every race and a few outlaw banners, grouped into kin and placed in a shared
+affinity space; relations between factions worked out from that data rather than authored; per-character earned
+standings, the alliance level between two characters, standings shifted by kills, the aggression toggle and its lock,
+and the faction relation in the harm rule, with the Factions window and the roster builder.
 
 | | |
 |---|---|
 | **Module id** | `factions` (`FactionsModule`) |
 | **Assemblies** | `FishMMO.Factions`, `.Server`, `.Client`, `.Tests`, `.RenderScratch`; editor `FishMMO.Shared.Faction.Editor` |
 | **Depends on** | The core |
-| **Depended on by** | None |
+| **Depended on by** | None (NPCs & AI and World Design hand it an allegiance through core types only) |
 | **Remove together with** | Nothing |
 | **Moved** | Out of the core |
 
@@ -18,14 +19,15 @@ faction matrix editor.
 ```
 Assets/FishMMO/Modules/Factions/
 ├── Runtime/    FishMMO.Factions          FactionController (a CharacterPart on every character), Faction, IFactionStandings,
-│                                         FactionTemplate (+ StartingRaces), FactionMatrix (+ Template), FactionHarmRelation,
-│                                         FactionBroadcasts, AddFactionAction, HasFactionCondition, FactionEventData,
-│                                         FactionAmountValue, FactionsModule
+│                                         FactionTemplate, FactionKinTemplate (+ FactionKinBond, FactionBond, FactionKind),
+│                                         FactionRelations, FactionHarmRelation, FactionBroadcasts, AddFactionAction,
+│                                         HasFactionCondition, FactionEventData, FactionAmountValue, FactionsModule
 ├── Server/     FishMMO.Factions.Server   FactionSystem (+ asset: the aggression request), FactionPersistence (save
-│                                         participant), FactionCreationContributor (starting standings)
-├── Client/     FishMMO.Factions.Client   UITKFactions + UIFactions.prefab/uxml/uss
-├── Editor/     FishMMO.Shared.Faction.Editor   FactionMatrixEditor, FactionDashboardCategories; RenderScratch/
-├── Templates/                            The faction templates and FactionMatrix.asset
+│                                         participant)
+├── Client/     FishMMO.Factions.Client   UITKFactions (the ledger), FactionCloudView (the affinity cloud),
+│                                         UIFactions.prefab/uxml/uss
+├── Editor/     FishMMO.Shared.Faction.Editor   FactionRosterBuilder, FactionDashboardCategories; RenderScratch/
+├── Templates/  Kin/ (the kin groups), Races/ (one faction per race), NonRace/ (the outlaw banners)
 ├── Tests/      FishMMO.Factions.Tests
 └── README.md
 ```
@@ -34,115 +36,185 @@ Assets/FishMMO/Modules/Factions/
 
 | Seam | What the module does |
 |---|---|
-| `IFactionController` (core contract) | `FactionController` implements it: alliance level and colour, aggression, setting a standing by id. Without the module a character has none. |
-| `[assembly: CharacterPart]` | `FactionController` is added at wake to every `BaseCharacter`; no prefab carries it. Its standings and aggression state ride the spawn payload (`factions.standings`). |
+| `IFactionController` (core contract) | `FactionController` implements it: alliance level and colour, aggression, setting a standing by id, the NPC allegiance (`SetAllegiance`, `AllegianceTemplate`). Without the module a character has none. |
+| `[assembly: CharacterPart]` | `FactionController` is added at wake to every `BaseCharacter`; no prefab carries it. Its state rides the spawn payload (`factions.standings`). |
 | `[assembly: HarmRelation]` | `FactionHarmRelation` (order 400): standing and the aggression toggles decide who may harm whom. |
-| `[assembly: CharacterPersistence]` | `FactionPersistence` over `character_factions`. |
-| `[assembly: CharacterCreationContributor]` | `FactionCreationContributor`: the starting standings of the race's faction. |
+| `[assembly: CharacterPersistence]` | `FactionPersistence` over `character_factions`: earned rows only. |
 | `SceneServer_Systems` label | `FactionSystem.asset` (the aggression toggle request). |
 | `ClientWorldGUI_Panels` label | `UIFactions.prefab`; the Factions key still opens it by name. |
-| `IDashboardCategoryProvider` | `FactionDashboardCategories`: the Dashboard's Factions and Faction Matrix pages. |
+| `Shared_Static_Permanent` group and label | Every faction template, at the address `Faction/<name>`. Kin groups need no entry: they travel as dependencies of the factions that use them. |
+| `IDashboardCategoryProvider` | `FactionDashboardCategories`: the Dashboard's Factions and Faction Kin Groups pages (under Character). |
 | `[assembly: GameModule]` | `FactionsModule` ("factions"). |
 
 ## What stays in the core
 
 `IFactionController` and `FactionAllianceLevel`; an NPC's race (`NPC.RaceTemplate`, in its own payload) and its
 `IsAggressive` flag; the harm rule itself (`HarmRule`, `IHarmRelation`); `ArenaTeamRegistry`, which decides sides inside
-an arena; and `CharacterDamageController`, which calls `AdjustFaction` on a kill.
+an arena; and `CharacterDamageController`, which calls `AdjustFaction` on a kill. A spawner's allegiance
+(`NPCSpawnableSettings.Allegiance`, NPCs & AI) and a site's camp allegiance (`PointOfInterestAllegiances`, World Design)
+are typed as the core `CachedScriptableObject`, so neither module references this one.
 
 ## Removing it
 
 Delete `Assets/FishMMO/Modules/Factions` (to check it, follow [the gate](../../README.md#removing-a-module-the-gate)).
 Characters then have no standings, there is no aggression toggle, and the harm rule decides without the faction
-relation. The `character_factions` table and its rows stay in place, unused.
+relation. A spawner's `Allegiance` is ignored. The `character_factions` table and its rows stay in place, unused.
 
 ## Reference
 
+### Concepts
+
+- **Faction** (`FactionTemplate`). Something a character holds a standing with. Two kinds (`FactionKind`):
+  - **Race:** every race is its own faction, named as the race (285 of them). `StartingRaces` lists exactly that one
+    race; `FactionTemplate.InitialFor(race)` answers the other way round. A player of the race is judged as it and
+    starts from its relations; the race's NPCs fight for it.
+  - **Non-race:** an outlaw banner whose members come from any race (12: Brigands, Corsairs, Smugglers' Ring, Cults,
+    Thieves' Guild, Slavers, Assassins' Order, Free Companies, Witch Covens, Reavers, Poachers, Grave Robbers). No race
+    starts in one; an NPC fights for one only when a spawner swears it to it (see
+    [Outlaw allegiances](#outlaw-allegiances)).
+- **Kin group** (`FactionKinTemplate`). A family of factions: 27 of them, 26 for the races (Realms of Men, Highborn
+  Nations, Lords of the Deep, Orc Horde, Undead Legion and so on) and **Lawless** for the non-race factions. A kin gives
+  its factions a centre in affinity space, a colour and heading in the Factions window (`Color`, `DisplayOrder`), a
+  disposition, and the lore bonds between whole families. Nobody holds a standing with a kin.
+- **Affinity** (`FactionTemplate.Affinity`, a `Vector3Int`, each axis -100..100): x Order (+) .. Chaos (-), y
+  Civilised (+) .. Wild (-), z Light (+) .. Dark (-). Factions close together get on; factions far apart do not. A race
+  faction sits near its kin's `Centre`, moved by up to `FactionRosterBuilder.Spread` (14) on each axis by a hash of the
+  race's name, so kin neighbours are close allies without all being one point.
+- **Bonds** (in standing units, added to a relation): `FactionKinTemplate.Bonds` between two kin groups (Seelie against
+  Unseelie, men with elves and dwarves, dragons against giants); `FactionTemplate.Bonds` from a faction to another
+  faction or to every faction of a kin (`FactionBond`: Elf against Dark Elf, the Cults with the Infernal Pact, the
+  Brigands against the Realms of Men). Either side may declare a bond; declare it on one side only.
+- **Disposition** (in standing units): `FactionKinTemplate.Disposition` and `FactionTemplate.Disposition` are added to
+  every relation with a faction of another kin. Lawless sits at -4000, which makes the outlaws hostile to nearly
+  everyone outside their kin; a non-race faction's own disposition adjusts that (Free Companies +4000, Slavers -2000).
+- **NeutralToOthers** (`FactionKinTemplate`): every relation with another kin is scaled into the neutral band. Only the
+  Sanctuary (golems, guardians and living statues) uses it.
+
 ### Standings
 
-Each `Faction` holds one `int Value`, clamped to `[FactionTemplate.Minimum, FactionTemplate.Maximum]` (`-10000`,
-`10000`). Neutral is a band, not a point: from `-FactionTemplate.NeutralBand` to `+NeutralBand` (`2500`) inclusive, so a
-character can become neutral to a faction without landing on one exact number. `FactionController` keeps four
-dictionaries: `Factions` (all), `Allied` (`> NeutralBand`), `Neutral` (within the band) and `Hostile` (`< -NeutralBand`);
-a change moves the faction between groups. `GetAllianceLevelForStanding` is the one statement of that partition.
+A standing is an `int` clamped to `[FactionTemplate.Minimum, FactionTemplate.Maximum]` (`-10000`, `10000`). Neutral is a
+band, not a point: from `-FactionTemplate.NeutralBand` to `+NeutralBand` (`2500`) inclusive. Above it is allied, below
+it hostile (`FactionController.GetAllianceLevelForStanding`, `FactionRelations.LevelForScore`).
 
-- `SetFaction(templateID, value, skipEvent)` sets a value; `Add(template, amount)` adds to it. Both return early for an
-  NPC, mark the row changed (`Faction.MarkChanged()` sets `PersistenceDirty` and bumps `Version`), and raise
-  `IFactionStandings.OnUpdateFaction` unless `skipEvent` is set. `skipEvent: true` is the restore path and leaves the
-  row clean.
-- `MarkPersisted(version)` refuses to clear a row that changed while its write was in flight.
+Every character has a standing with every faction, but only a few are stored:
 
-### A faction's races
+- **Earned** (`IFactionStandings.Factions`, a `Faction` row per faction): what the character has changed by play.
+  `Add(template, amount)` starts from the current standing, earned or derived, so the first kill against a faction
+  creates its row from the derived value. `SetFaction(templateID, value, skipEvent)` sets one. Both refuse for an NPC,
+  mark the row changed (`Faction.MarkChanged()` sets `PersistenceDirty` and bumps `Version`), and raise
+  `IFactionStandings.OnUpdateFaction` and the `OnFactionChangeTriggers`; `skipEvent: true` is the restore path and
+  leaves the row clean. `MarkPersisted(version)` refuses to clear a row that changed while its write was in flight.
+- **Derived**: every other standing is the relation between the character's **baseline faction** and that faction
+  (`FactionRelations.BaselineStanding`). `GetStanding(faction)` returns the earned row if there is one, else this.
 
-A faction lists the races that start in it (`FactionTemplate.StartingRaces`); `FactionTemplate.InitialFor(race)` answers
-the other way round. Every race is in exactly one faction: a race's NPCs take that faction's side, and a player of the
-race starts with its standings. A new character starts allied at `Maximum` with its faction's `DefaultAllied`, neutral
-with `DefaultNeutral`, hostile at `Minimum` with `DefaultHostile` (`FactionCreationContributor`).
+| Character | Own faction (`OwnFaction`: fights for, judged as) | Baseline faction (unearned standings) | Stored or sent |
+|---|---|---|---|
+| Player | Its race's | Its race's | Earned rows only |
+| Ordinary NPC | Its allegiance if sworn to one, else its race's | Its own faction | Nothing (`FactionsAreTemplateDerived`) |
+| Pet or hireling | Its race's | Its owner's (`CopyFrom` installs the owner's rows and baseline) | The copied rows, like a player's |
 
-**Standings added since creation.** On load (`FactionPersistence.Apply`), after the stored rows,
-`FillMissingStartingStandings` gives a player its race faction's starting standing for every faction it holds nothing
-for (a faction added later, or a race that started in none). These are installed as restored, so nothing is written until
-the standing moves. Without it an NPC of a new enemy faction saw the player as its enemy while the player saw the NPC
-as neutral.
+So a new character writes no faction rows at creation, a faction added later needs no backfill (every character simply
+derives a standing with it), and the `character_factions` table holds only what players have done. A stored row of a
+faction that no longer exists is dropped on load (it stays in the table).
 
-### The faction roster
+### Relations
 
-The world has a few factions, not one per race (`FactionRosterBuilder`, editor; **FishMMO > Factions > Build Faction
-Roster**, or `-executeMethod FishMMO.Shared.FactionRosterBuilder.BuildBatch`). Its tables give every faction an
-alignment (`FactionTemplate.Alignment`: Good, Neutral, Evil) and its races, plus the alliances and enmities lore sets
-pair by pair:
+`FactionRelations` works out how any two factions stand from the template data alone; no matrix is authored. For two
+different factions `a` and `b`:
 
-| Alignment | Factions |
-|---|---|
-| Good | Kingdom of Men, Highborn Nations, Lords of the Deep, Celestial Host |
-| Neutral | Sanctuary, Free Peoples, Sea Kingdoms, Fey Courts, Giant Kin, Dragonflights, Elemental Planes, Wild Beasts |
-| Evil | Orc Horde, Undead Legion, Infernal Pact, Underdark Dominion, Aberrant Deep, Unseelie Court, Chaos Warbands |
+```
+score  = 10000 - 85 × distance(a.Affinity, b.Affinity)          (distance to a hundredth, integer arithmetic)
+if a and b are of different kin:
+score += kin bond(a.Kin, b.Kin)
+       + a.Disposition + b.Disposition + a.Kin.Disposition + b.Kin.Disposition
+score += faction bond(a, b)                                        (to b itself, else to b's kin; either side)
+relation = Soften(score)
+if different kin and either kin is NeutralToOthers:  relation = relation × 2400 / 8000
+```
 
-Relations start from alignment (`FactionTemplate.RelationFor`: Good and Evil are enemies, everything else neutral, a
-faction its own ally); `FactionRosterBuilder.Alliances` and `.Enmities` override pairs (men, elves, dwarves and the
-Celestial Host allied; Highborn and the Fey Courts; Kingdom of Men and the Free Peoples; the Orc Horde and the Chaos
-Warbands; the Underdark and the Infernal Pact; Seelie against Unseelie, dragons against giants and dwarves, and so on).
-Sanctuary is neutral to all. A build writes the faction assets (registering new ones in `Shared_Static_Permanent`), each
-faction's `StartingRaces`, the matrix and every faction's default sets, and refuses (saving nothing) when any race is in
-no faction or two. A new race must be added to the tables. Existing factions are never renamed: a faction's ID is a hash
-of its asset name, and every character's stored standing is keyed by it.
+A faction's relation with itself is `BaselineLimit` (8000). **Softening** (`Soften`) keeps a sum up to `Knee` (6000)
+either way as it is; beyond that it squeezes the rest so that `SoftSpan` (16000) lands on `BaselineLimit` (8000), and
+nothing passes it. So no derived standing goes past ±8000: the last 2000 each way is earned only, and the strongest
+bonds still differ rather than all piling onto one value.
 
-**NPCs derive their roster.** An NPC never changes faction, so both peers build its table from its race's faction
-(`InitializeTemplateFactions`, from `InitializeOnce` on the server and `ReadPayload` on a client) instead of sending it.
-`FactionsAreTemplateDerived` reports which case a controller is in. A pet is the exception: `CopyFrom` installs its
-owner's standings, which clears the flag, and its roster travels like a player's.
+Before bonds and dispositions, distance alone reads roughly as: up to about 47 units apart is a full ally (6000 and
+more), up to 88 allied, 88 to 147 neutral, beyond 147 hostile, and beyond about 188 at -6000 or worse. Races of one kin
+sit within about 48 units of each other, so kin-mates start allied unless a bond says otherwise.
+
+The relation is the standing a member of one faction starts with toward the other, and it is symmetric. The table for
+every loaded faction is built once, on first use after a faction loads or unloads, into an immutable snapshot shared by
+every thread. The arithmetic is integer (the one square root is of an exact integer), so the server and every client
+derive the same table from the same assets and nothing about relations travels.
+
+`FactionRelations.StrongestAllies(f)` and `StrongestEnemies(f)` give up to `StrongestCount` (6) of a faction's closest
+allies (relation above the neutral band, best first) and worst enemies (below it, worst first); kills use them.
 
 ### Alliance level
 
 `GetAllianceLevel(other)` resolves, in order:
 
 1. **Arena:** inside an arena the match's teams decide (`ArenaTeamRegistry`).
-2. **Same side:** a pet answers as its owner (`HarmRule.Principal`); an owner and its pets are allies.
-3. **Party, guild:** the same party or the same guild (through the core `IPartyController` / `IGuildController`) is Ally.
-4. **Wildlife:** wildlife stands outside the factions: Neutral, or Enemy when an aggressive NPC meets a player's side
+2. **Outright relations:** any harm relation that decides an alliance on its own (`HarmRule.TryResolveAlliance`: a
+   duel's two sides are enemies while it is fought).
+3. **Same side:** a pet or hireling answers as its owner (`HarmRule.Principal`); an owner and its pets are allies.
+4. **Party, guild:** the same party or the same guild (through the core `IPartyController` / `IGuildController`) is Ally.
+5. **Wildlife:** wildlife stands outside the factions: Neutral, or Enemy when an aggressive NPC meets a player's side
    (an aggressive monster does not hunt deer).
-5. **Same side:** two NPCs answering to no player (a pet or hireling answers as its owner) are allies when they share a
-   faction, or, when neither race has one, a race (`AreOneNpcSide`).
-6. **Aggressive NPC:** an aggressive NPC (`NPC.IsAggressive`, read through `IFactionController.IsAggressive`) is Enemy to
-   a player's side. Between two NPCs only when exactly one is aggressive (`AggressionMakesEnemies`): a monster goes for
-   townsfolk and guards, two aggressive NPCs leave each other to their factions. A player's aggression toggle
-   (`AggressionEnabled`) does not change the alliance level: it only lets the harm rule allow hits on a Neutral
-   (`FactionHarmRelation`, order 400).
-7. **NPC:** the NPC's race faction is in this character's `Hostile` set → Enemy.
-8. **Player:** the other player is allied (past the neutral band) with one of this character's hostile factions → Enemy.
-9. Otherwise Neutral.
+6. **One NPC side:** two NPCs answering to no player are allies when they share an own faction (allegiance, else race's
+   faction), or, when neither has a faction, a race (`AreOneNpcSide`). A brigand camp's human and orc members are one
+   side; a human bandit and a human town guard are not.
+7. **Aggressive NPC:** an aggressive NPC (`NPC.IsAggressive`) is Enemy to a player's side. Between two NPCs only when
+   exactly one is aggressive (`AggressionMakesEnemies`): a monster goes for townsfolk and guards, two aggressive camps
+   leave each other to their factions. A player's aggression toggle does not change the alliance level: it only lets
+   the harm rule allow hits on a Neutral (`FactionHarmRelation`).
+8. **Standings** (`StandingsMakeEnemies`), asked of each side's principal:
+   - two NPCs: Enemy when their own factions' relation is hostile;
+   - a player and an NPC: Enemy when the **player's** standing with the NPC's own faction is hostile, whichever side
+     asks. A player who has earned a faction's goodwill is left alone by its members even when the player's race is
+     their enemy, and one who has made it an enemy is attacked whatever their race;
+   - two players: Enemy when either's standing with the other's race faction is hostile.
+9. Otherwise Neutral. Standings never make an Ally at this level: allies come from steps 3, 4 and 6.
 
 `GetStandingAllianceLevel` is the same without the aggression steps; `GetDisplayedAllianceLevel` is what nameplates
-show. `GetAllianceLevelColor` gives green (Ally), sky blue (Neutral) and red (Enemy).
+show (a player whose aggression is on reads as Enemy to everyone but their companions). `GetAllianceLevelColor` gives
+the colour-vision palette's friendly, neutral and hostile colours, or an arena team's colour.
+
+### Outlaw allegiances
+
+An NPC's own faction is its race's unless a spawner swears it to a non-race faction:
+
+- **On a spawner:** `NPCSpawnableSettings.Allegiance` (NPCs & AI). `OnSpawned` calls
+  `IFactionController.SetAllegiance` before the network spawn, and the allegiance's ID rides the spawn payload. The race
+  (`FactionOverride` or the prefab's) stays the model and the name: a human bandit is drawn as a human and sides with
+  the Brigands. Anything that is not a faction template is ignored; empty means the race's own.
+- **From a cut:** World Design fills it for a hostile site's camp spawners (its pack and elite, not its beasts) by the
+  site's kind (`PointOfInterestAllegiances`): bandit camp → Brigands, pirate cove → Corsairs, smugglers' cove and
+  smugglers' tunnel → Smugglers' Ring, cultist hideout → Cults, warband camp → Reavers. The faction is loaded by path
+  from `Templates/NonRace/`; a missing asset is a warning and a note on the site, and the camp keeps its race's side.
+  Spawners already in a scene keep what they were cut with until the next cut.
+- The other non-race factions have no site kind: set them on a spawner by hand.
+
+A sworn NPC is judged as its allegiance everywhere: one NPC side with the rest of its banner, hostile to whatever its
+banner is hostile to, and killing it moves standing with the banner, not with its race.
+
+**How far NPCs look.** An NPC's enemy sweep (`BaseAIState.SweepForEnemies`) notices a character its alliance level
+makes an Enemy (faction or aggression) only within `min(DetectionRadius, BaseAIState.MaxFactionAcquireRadius)`
+(`20` m). Every NPC fights every side its faction is at war with, so a long reach would empty the roads and draw
+neighbouring sites into one endless brawl. Only acquisition is capped: an engaged target is kept to the leash ranges, an
+attack still provokes through the threat path, and wildlife and a town guard's ward keep their own reach.
 
 ### Kills
 
-`CharacterDamageController` calls `AdjustFaction(defender, 0.01, 0.01)` on a kill:
+`CharacterDamageController` calls `AdjustFaction(defender, 0.01, 0.01)` on the credited killer (a pet's or hireling's
+kill credits its owner). It does nothing for an NPC killer or a wildlife victim. For the victim's **own faction** `v`
+(allegiance, else race's; a player victim's race faction):
 
-- **NPC killed:** for each of its race faction's `DefaultAllied` the killer loses `Maximum × 1%`; for each
-  `DefaultHostile` the killer gains `Maximum × 1%`.
-- **Player killed:** the killer loses 1% of the victim's value with each of the victim's allied factions and gains 1%
-  of it with each hostile one.
+- the killer loses `Maximum × 1%` (100) with `v`;
+- for each of `FactionRelations.StrongestAllies(v)` the killer loses `100 × relation(v, ally) / 8000`;
+- for each of `FactionRelations.StrongestEnemies(v)` the killer gains `100 × -relation(v, enemy) / 8000`.
+
+So a sworn enemy of the victim's faction moves by the full amount and a lukewarm one by less, and a kill writes at most
+13 rows rather than one per faction.
 
 ### Aggression
 
@@ -155,24 +227,72 @@ would have let land, turn it on. The state reaches peers in the spawn payload an
 
 ### On the wire
 
-The payload is framed by a byte count, so `ReadPayload` can resynchronise after rejecting one (every behaviour on an
-object shares one unframed buffer). It writes the race template ID (unpacked) and a derived-roster flag; an owned roster
-is written per receiver: the **owner** gets exact `Int32` standings, **everyone else** one sign byte per entry.
+Relations never travel: every peer derives them. The spawn payload is framed by a byte count (so `ReadPayload` can
+resynchronise after rejecting one) and carries the allegiance ID, the aggression toggle, the lock end (owner only, else
+0) and a derived flag; an ordinary NPC writes nothing more. An owned roster (a player, a pet) adds its baseline faction
+ID, a shape byte and the earned rows: exact `Int32` standings for the **owner**, one sign byte per row for **everyone
+else**. Changes go to the owner as `FactionUpdateBroadcast` / `FactionUpdateMultipleBroadcast` (exact values) and to
+observers as `CharacterObserverFactionUpdateBroadcast` (-1, 0 or +1, sent only when a row's sign differs from what the
+observer holds, the baseline's sign for a row it was never sent). An observer installs `ObserverStandIn(sign)`, a value
+just past the band on the sign's side: the alliance check needs only the sign, and the exact value would hand a
+packet-inspecting client a peer's progression. The flush subscribes to `TimeManager.OnTick` only while something is
+dirty.
 
-Changes go to the owner as `FactionUpdateBroadcast` / `FactionUpdateMultipleBroadcast` (exact values) and to observers
-as `CharacterObserverFactionUpdateBroadcast` (a sign, -1, 0 or +1, sent only when a standing crosses an edge of the
-neutral band). An observer installs `ObserverStandIn(sign)`, a value just past the band on the sign's side, so the
-sign files into the right table. The only
-observer-side reader of a peer's standings is the alliance check, which needs only the sign, and the exact value would
-hand a packet-inspecting client a peer's progression. The flush subscribes to `TimeManager.OnTick` only while something
-is dirty.
+### ECA
 
-### The faction matrix
+`AddFactionAction` (server only) adds an amount to the initiator's standing with a faction, from its current standing.
+`HasFactionCondition` passes when the character's standing with a faction, earned or derived, is at least
+`MinimumStanding` (default `NeutralBand + 1`: allied), so every member of an allied race passes without earning
+anything. `FactionAmountValue` and `FactionEventData` carry a change to the faction triggers.
 
-`FactionMatrixTemplate` holds a `FactionMatrix` (a flat `Count × Count` array of `FactionAllianceLevel`), filled by the
-roster build. In its inspector (`FactionMatrixEditor`) edits are mirrored, the diagonal is always Ally, and **Rebuild
-Factions** writes the matrix back into each template's `DefaultAllied`, `DefaultNeutral` and `DefaultHostile`. A hand
-edit there lasts until the next roster build; a lasting change belongs in the builder's tables.
+### The Factions window
+
+`UITKFactions`: a ledger of every faction (a virtualized list, the character's own faction left out) in four tabs,
+Allied, Neutral and Hostile race factions by the character's standing and the Non-race factions whatever it is, with a
+search over faction and kin names and a row per faction showing its kin, a standing bar and the signed standing in
+hundreds. Beside it `FactionCloudView` draws every faction at its place in affinity space, centred on the character's
+baseline faction (a gold star), non-race factions as diamonds; selecting or hovering a row turns the cloud until the
+line to that faction lies across the screen, so its distance reads straight off it.
+
+### Building the roster
+
+**FishMMO > Factions > Build Faction Roster** (or `-executeMethod FishMMO.Shared.FactionRosterBuilder.BuildBatch`,
+which exits 0 on success and 1 on any error) builds the world's factions from the tables in `FactionRosterBuilder`:
+`Kins` (each kin's centre, colour, description and races; `Lawless` last), `NonRace`, `KinBonds`, `FactionBonds` and
+`FactionKinBonds`. It:
+
+- refuses, saving nothing, when any race asset is in no kin or in two, a table names a race, kin or faction that does not
+  exist, or a non-race faction shares a name with a race;
+- creates or updates the kin assets in `Templates/Kin`, one faction per race in `Templates/Races`, the non-race factions
+  in `Templates/NonRace`, and sets the tables' bonds;
+- registers every faction it **creates** in the `Shared_Static_Permanent` group and label, at the address
+  `Faction/<name>` (a race faction has its race's name, and the race's own template already holds the bare address);
+- deletes the assets of the earlier roster (`FactionRosterBuilder.Retired`), and keeps, with a log line, any faction
+  asset the tables do not name (an error if it has no kin).
+
+**Hand tuning survives.** A build sets kind, kin and race on every faction, but keeps an existing faction's affinity
+(and a non-race faction's disposition) unless its kin changed, never overwrites a description, and keeps bonds the
+tables do not name. So moving a faction in the
+inspector, or adding a bond there, is not undone by the next build.
+
+**Never rename a faction.** A faction's ID is a hash of its asset name and every stored standing is keyed by it.
+
+#### Adding things
+
+- **A race:** add it to a kin's race list in `FactionRosterBuilder.Kins` and build. A new race in no kin fails the build.
+- **A non-race faction:** add a `NonRaceSpec` to `FactionRosterBuilder.NonRace` (name, affinity, disposition,
+  description) and build. Or create one by hand (**Create > FishMMO > Character > Faction > Faction**): set Kind to
+  NonRace, a kin, an affinity, then add it to the `Shared_Static_Permanent` group with the `Shared_Static_Permanent`
+  label and the address `Faction/<name>`. Either way every relation follows from the asset, and the window and every
+  rule pick it up. To have a site kind's camps fight for it, add the kind to `PointOfInterestAllegiances`.
+- **A kin group:** add a `KinSpec` to `FactionRosterBuilder.Kins` (its place in the list is its `DisplayOrder`) and
+  build, or create one by hand (**Create > FishMMO > Character > Faction > Kin Group**) and point factions at it; it
+  needs no Addressables entry.
+- **A bond:** add a row to `KinBonds` (kin to kin), `FactionBonds` (faction to faction) or `FactionKinBonds` (faction to
+  a whole kin), in standing units, positive for friends and negative for foes, and build; or add it in the inspector
+  of the kin or faction.
+
+The Dashboard's **Factions** and **Faction Kin Groups** pages (under Character) list and edit the assets.
 
 ## License
 

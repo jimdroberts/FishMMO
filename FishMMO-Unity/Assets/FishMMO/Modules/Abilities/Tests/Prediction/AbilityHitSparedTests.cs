@@ -124,7 +124,10 @@ namespace FishMMO.UnitTests
 		[TestCase("Assets/FishMMO/Modules/Abilities/Templates/Events/Hit/Projectile/Crossbow Shot Impact.asset", true)]
 		[TestCase("Assets/FishMMO/Modules/Abilities/Templates/Events/Hit/Area/Area Knockback Event.asset", true)]
 		[TestCase("Assets/FishMMO/Modules/Abilities/Templates/Events/Hit/Heal/Lesser Heal Impact.asset", false)]
-		[TestCase("Assets/FishMMO/Modules/Abilities/Templates/Events/Hit/Over Time/Burn.asset", false)]
+		[TestCase("Assets/FishMMO/Modules/Abilities/Templates/Events/Hit/Over Time/Burn.asset", true)]
+		[TestCase("Assets/FishMMO/Modules/Abilities/Templates/Events/Hit/Area/Area Minor Armor Event.asset", false)]
+		[TestCase("Assets/FishMMO/Modules/Abilities/Templates/Events/Hit/Dispel/Dispel Magic Cleanse.asset", false)]
+		[TestCase("Assets/FishMMO/Modules/Abilities/Templates/Events/Hit/Projectile/Chain Lightning Strike.asset", false)]
 		public void ShippedHitEvents(string path, bool onlyHarms)
 		{
 #if UNITY_EDITOR
@@ -132,6 +135,31 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(shipped != null, $"{path} is not an OnHit event any more.");
 			LogAssert.AreEqual(onlyHarms, AbilityObject.ChainOnlyHarms(new[] { shipped }), path);
 #endif
+		}
+
+		/// <summary>
+		/// A selector's own targets: Chain Lightning's hops feed damage and an arc, so friends are left out before the hop
+		/// count, although the strike as a whole is not a miss on a friend (the chain may go on from there).
+		/// </summary>
+		[Test]
+		public void AChainsHops_SelectForHarmOnly()
+		{
+#if UNITY_EDITOR
+			const string path = "Assets/FishMMO/Modules/Abilities/Templates/Events/Hit/Projectile/Chain Lightning Strike.asset";
+			AbilityOnHitEvent chain = UnityEditor.AssetDatabase.LoadAssetAtPath<AbilityOnHitEvent>(path);
+			LogAssert.IsTrue(chain != null, $"{path} is not an OnHit event any more.");
+			LogAssert.IsTrue(TriggerExecution.ActionsOnlyHarm(chain.OnConditionsMetActions, chain.OnConditionsNotMetActions),
+				"Damage and an effect: the hops leave friends out before the cap.");
+#endif
+			LogAssert.IsFalse(TriggerExecution.ActionsOnlyHarm(new List<BaseAction> { new ApplyHealAction() }, null),
+				"A heal's selection is left as it was.");
+			LogAssert.IsFalse(TriggerExecution.ActionsOnlyHarm(
+				new List<BaseAction> { new ApplyDamageAction { TargetSelector = new AreaTargetSelector() } }, null),
+				"An action that re-selects from the target it is given may still reach an enemy round a friend.");
+			LogAssert.IsTrue(TriggerExecution.ActionsOnlyHarm(
+				new List<BaseAction> { new ApplyDamageAction { TargetSelector = new EventTargetSelector() } }, new List<BaseAction> { new PlayFXAction() }),
+				"Aimed at the given target, in either branch.");
+			LogAssert.IsFalse(TriggerExecution.ActionsOnlyHarm(null, null), "Nothing that harms is not a harmful list.");
 		}
 
 		[Test]

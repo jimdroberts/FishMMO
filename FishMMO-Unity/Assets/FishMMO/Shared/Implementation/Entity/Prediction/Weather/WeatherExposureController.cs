@@ -499,6 +499,109 @@ namespace FishMMO.Shared
 				FishMMO.Core.WeatherExposureRules.SamplePhase(SamplePhaseKey, interval));
 		}
 
+		// ── Sampled on the workers (server) ──────────────────────────
+
+		/// <summary>True while this holds a sample worked out on the workers for its next step (<see cref="WeatherExposureWorkers"/>).</summary>
+		private bool prefetchHeld;
+		/// <summary>The worker pass the held sample came from, and its scene's place in that pass.</summary>
+		private int prefetchPass;
+		private int prefetchSlot;
+		/// <summary>What the held sample was taken for: the weather tick, the scene and the position.</summary>
+		private uint prefetchTick;
+		private UnityEngine.SceneManagement.Scene prefetchScene;
+		private Vector3 prefetchPosition;
+		private WeatherReading prefetchReading;
+		/// <summary>The character's motor, looked up once: where the motor step has put the character before it is moved there.</summary>
+		private KCCPlayer prefetchMotor;
+		private bool prefetchMotorLooked;
+
+		/// <summary>
+		/// Main thread, after the players' motors have stepped and before their ticks finish: where and in which scene this
+		/// character's sample on <paramref name="weatherTick"/> will be taken, if the server's step will take one. False when it
+		/// will not sample (not the server, no states, dead, already stepped on this weather tick) or has nothing to sample in.
+		/// </summary>
+		/// <remarks>
+		/// The position is the motor's, which its tick then writes to the transform the step reads; anything that moves the
+		/// character in between only makes the step's key differ, and the step then samples as before.
+		/// </remarks>
+		internal bool TryPrefetchKey(uint weatherTick, out UnityEngine.SceneManagement.Scene scene, out Vector3 position)
+		{
+			scene = default;
+			position = default;
+			if (!base.IsServerStarted || Character == null || EnsureOrdered().Count == 0)
+			{
+				return false;
+			}
+			if (hasLastServerStepTick && weatherTick == lastServerStepTick)
+			{
+				return false;
+			}
+			if (Character.IsFlagged(CharacterFlags.IsDead))
+			{
+				return false;
+			}
+			GameObject gameObject = Character.GameObject;
+			if (gameObject == null)
+			{
+				return false;
+			}
+			scene = gameObject.scene;
+			if (!prefetchMotorLooked)
+			{
+				prefetchMotor = gameObject.GetComponent<KCCPlayer>();
+				prefetchMotorLooked = true;
+			}
+			position = prefetchMotor != null && prefetchMotor.Motor != null
+				? prefetchMotor.Motor.TransientPosition
+				: Character.Transform.position;
+			return true;
+		}
+
+		/// <summary>Main thread: holds a sample worked out on the workers for this character's next step.</summary>
+		internal void HoldPrefetch(int pass, int slot, uint weatherTick, UnityEngine.SceneManagement.Scene scene, Vector3 position, in WeatherReading reading)
+		{
+			prefetchHeld = true;
+			prefetchPass = pass;
+			prefetchSlot = slot;
+			prefetchTick = weatherTick;
+			prefetchScene = scene;
+			prefetchPosition = position;
+			prefetchReading = reading;
+		}
+
+		/// <summary>
+		/// The held sample, when it is the one this step would take: the same tick, scene and position (to the bit), and nothing
+		/// it read has moved since. Always lets go of it. In <see cref="WeatherOnWorkersMode.Check"/> the step's own sample is
+		/// taken as well, compared and answered with.
+		/// </summary>
+		private bool TakePrefetched(UnityEngine.SceneManagement.Scene scene, Vector3 position, uint weatherTick, out WeatherReading reading)
+		{
+			prefetchHeld = false;
+			reading = default;
+			bool stands = prefetchTick == weatherTick
+				&& prefetchScene == scene
+				&& WeatherExposureWorkers.SameBits(prefetchPosition, position)
+				&& WeatherExposureWorkers.Stands(prefetchPass, prefetchSlot);
+			if (!stands)
+			{
+				WeatherExposureWorkers.Missed++;
+				return false;
+			}
+			if (WeatherExposureWorkers.Mode == WeatherOnWorkersMode.Check)
+			{
+				reading = WeatherQuery.Sample(scene, position, weatherTick);
+				WeatherExposureWorkers.Checked++;
+				if (!WeatherExposureWorkers.SameBits(reading, prefetchReading))
+				{
+					WeatherExposureWorkers.Disagreed++;
+				}
+				return true;
+			}
+			WeatherExposureWorkers.Taken++;
+			reading = prefetchReading;
+			return true;
+		}
+
 		/// <summary>
 		/// One exposure step: what the weather is doing here, what that drives each state to, and
 		/// which buffs go on or come off as a result.
@@ -516,7 +619,13 @@ namespace FishMMO.Shared
 			bool sampled = false;
 			if (!dead && Character.GameObject != null)
 			{
-				sample = WeatherQuery.Sample(Character.GameObject.scene, Character.Transform.position, weatherTick);
+				UnityEngine.SceneManagement.Scene scene = Character.GameObject.scene;
+				Vector3 position = Character.Transform.position;
+				// The server's sample, worked out on the workers after the motors, when it still stands (WeatherExposureWorkers).
+				if (!prefetchHeld || !TakePrefetched(scene, position, weatherTick, out sample))
+				{
+					sample = WeatherQuery.Sample(scene, position, weatherTick);
+				}
 				sampled = true;
 			}
 

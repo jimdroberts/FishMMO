@@ -120,9 +120,12 @@ namespace FishMMO.Shared
 				{
 					/* A cone asks for more than it will take: the query caps nearest-first, and the nearest may be behind. */
 					bool cone = ArcDegrees < 360f;
+					/* A friend in the blast is not charged to the cap when the hit only harms (AbilityObject.HitIsSpared), so
+					 * the friends standing nearest do not take the places of the enemies behind them. */
 					int hitCount = LagCompensatedQuery.OverlapSphereNearest(
 						eventData, abilityObject.GameObject, center, radius, TargetLayerMask,
-						cone && maxHits > 0 ? Mathf.Max(maxHits * 4, 16) : maxHits, charactersOnly: true, hitBuffer);
+						cone && maxHits > 0 ? Mathf.Max(maxHits * 4, 16) : maxHits, charactersOnly: true, hitBuffer,
+						spareFor: abilityObject.HitChainOnlyHarms ? initiator : null);
 					Vector3 facing = abilityObject.Transform.forward;
 					facing.y = 0f;
 					int taken = 0;
@@ -157,11 +160,14 @@ namespace FishMMO.Shared
 							{
 								continue;
 							}
-							if (maxHits > 0 && taken >= maxHits)
+							if (!hitBuffer[i].Spared)
 							{
-								break;
+								if (maxHits > 0 && taken >= maxHits)
+								{
+									break;
+								}
+								++taken;
 							}
-							++taken;
 						}
 
 						/* The impact point and normal travel now that the query measures them inside the

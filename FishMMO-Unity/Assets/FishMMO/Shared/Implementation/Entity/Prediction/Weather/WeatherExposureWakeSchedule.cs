@@ -147,6 +147,37 @@ namespace FishMMO.Shared
 			controller.WakePhase = 0u;
 		}
 
+		/// <summary>The schedule of <paramref name="timeManager"/> when one has been made, without making one.</summary>
+		internal static WeatherExposureWakeSchedule Existing(TimeManager timeManager)
+		{
+			return timeManager is not null && schedules.TryGetValue(timeManager, out WeatherExposureWakeSchedule schedule) ? schedule : null;
+		}
+
+		/// <summary>
+		/// The members <see cref="WakeDue"/> wakes on <paramref name="serverTick"/>, written to the front of
+		/// <paramref name="into"/> (grown when short), in the order it wakes them; how many.
+		/// </summary>
+		internal int CollectDue(uint serverTick, ref WeatherExposureController[] into)
+		{
+			uint weatherTick = FishMMO.Core.WeatherExposureRules.ServerWeatherTick(serverTick);
+			int count = 0;
+			for (int i = 0; i < groups.Count; i++)
+			{
+				Group group = groups[i];
+				if (group.Count == 0 || !FishMMO.Core.WeatherExposureRules.IsSampleTick(weatherTick, group.Interval, group.Phase))
+				{
+					continue;
+				}
+				if (into.Length < count + group.Count)
+				{
+					Array.Resize(ref into, Math.Max(into.Length * 2, count + group.Count));
+				}
+				Array.Copy(group.Members, 0, into, count, group.Count);
+				count += group.Count;
+			}
+			return count;
+		}
+
 		private void PreTick()
 		{
 			WakeDue(timeManager.Tick);

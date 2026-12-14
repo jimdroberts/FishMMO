@@ -26,15 +26,16 @@ namespace FishMMO.UnitTests
 			// elf raiders (aggressive, to attack every player) fought each other, because aggression made everyone an
 			// enemy before the factions were asked. Two NPCs of one faction are allies; aggression widens only past it.
 			string controller = ReadModule("Runtime/FactionController.cs");
-			int sameFaction = controller.IndexOf("if (AreOneNpcSide(FactionTemplate.InitialFor(RaceTemplate), FactionTemplate.InitialFor(otherRace), RaceTemplate, otherRace))", System.StringComparison.Ordinal);
+			int sameFaction = controller.IndexOf("if (AreOneNpcSide(mine?.OwnFaction, theirs?.OwnFaction, RaceTemplate, otherRace))", System.StringComparison.Ordinal);
 			int aggression = controller.IndexOf("if (includeAggression && AggressionMakesEnemies(npcPair, IsAggressive, otherFactionController.IsAggressive))", System.StringComparison.Ordinal);
 			LogAssert.IsTrue(sameFaction > 0, "the same-side rule is there");
 			LogAssert.IsTrue(aggression > sameFaction, "and it is asked before aggression makes anyone an enemy");
 		}
 
 		/// <summary>
-		/// Only three races start in a faction. NPCs of every other race (goblins, ravenfolk, skeletons...) were one side with
-		/// nobody, so an aggressive pack of them fought itself. Of one race they are one side; a faction decides when either has one.
+		/// One side is one faction: the allegiance if sworn to one, else the race's own. An NPC of a race no faction lists was
+		/// one side with nobody, so an aggressive pack of them fought itself: of one race they are one side, and a faction
+		/// decides when either has one.
 		/// </summary>
 		[Test]
 		public void NpcsOfOneRaceWithoutAFactionAreOneSide()
@@ -42,24 +43,24 @@ namespace FishMMO.UnitTests
 			var goblin = UnityEngine.ScriptableObject.CreateInstance<RaceTemplate>();
 			var skeleton = UnityEngine.ScriptableObject.CreateInstance<RaceTemplate>();
 			var human = UnityEngine.ScriptableObject.CreateInstance<RaceTemplate>();
-			var kingdom = UnityEngine.ScriptableObject.CreateInstance<FactionTemplate>();
-			var horde = UnityEngine.ScriptableObject.CreateInstance<FactionTemplate>();
+			var humans = UnityEngine.ScriptableObject.CreateInstance<FactionTemplate>();
+			var brigands = UnityEngine.ScriptableObject.CreateInstance<FactionTemplate>();
 			try
 			{
 				LogAssert.IsTrue(FactionController.AreOneNpcSide(null, null, goblin, goblin), "two goblins (no faction) are one pack");
 				LogAssert.IsFalse(FactionController.AreOneNpcSide(null, null, goblin, skeleton), "a goblin and a skeleton are not");
 				LogAssert.IsFalse(FactionController.AreOneNpcSide(null, null, null, null), "two NPCs with no race are not");
-				LogAssert.IsTrue(FactionController.AreOneNpcSide(kingdom, kingdom, human, goblin), "one faction is one side, whatever the race");
-				LogAssert.IsFalse(FactionController.AreOneNpcSide(kingdom, horde, human, human), "two factions are two sides, even of one race");
-				LogAssert.IsFalse(FactionController.AreOneNpcSide(kingdom, null, human, human), "a faction and none are two sides");
+				LogAssert.IsTrue(FactionController.AreOneNpcSide(brigands, brigands, human, goblin), "one faction is one side, whatever the race (a sworn band of several races)");
+				LogAssert.IsFalse(FactionController.AreOneNpcSide(humans, brigands, human, human), "two factions are two sides, even of one race (a human sworn to the brigands)");
+				LogAssert.IsFalse(FactionController.AreOneNpcSide(humans, null, human, human), "a faction and none are two sides");
 			}
 			finally
 			{
 				UnityEngine.Object.DestroyImmediate(goblin);
 				UnityEngine.Object.DestroyImmediate(skeleton);
 				UnityEngine.Object.DestroyImmediate(human);
-				UnityEngine.Object.DestroyImmediate(kingdom);
-				UnityEngine.Object.DestroyImmediate(horde);
+				UnityEngine.Object.DestroyImmediate(humans);
+				UnityEngine.Object.DestroyImmediate(brigands);
 			}
 		}
 

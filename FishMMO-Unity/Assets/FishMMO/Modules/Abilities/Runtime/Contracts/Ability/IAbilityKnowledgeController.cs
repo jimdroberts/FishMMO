@@ -37,6 +37,13 @@ namespace FishMMO.Shared.Core
 		/// Dictionary of known abilities by ID.
 		/// </summary>
 		SortedDictionary<long, Ability> KnownAbilities { get; }
+
+		/// <summary>
+		/// Rises with every change the controller makes to <see cref="KnownAbilities"/>: a learn, a removal, an ability put
+		/// in place of another under the same id, a clear. A reader that keeps something drawn from the abilities checks it
+		/// here; the count alone misses one ability swapped for another.
+		/// </summary>
+		uint KnownAbilitiesVersion { get; }
 		/// <summary>
 		/// Set of known base ability IDs.
 		/// </summary>

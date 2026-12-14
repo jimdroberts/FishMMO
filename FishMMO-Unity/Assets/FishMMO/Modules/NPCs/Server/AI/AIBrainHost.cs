@@ -503,6 +503,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			brain.Prepared = true;
 			brain.enabled = true;
 
+			// A new life carries no raid order, whatever the pooled body's last one was (AIController.Raid).
+			brain.ResetRaidOrderForPool();
+
 			// Its town before Initialize, which enters the first state: a perimeter patrol starts on its loop.
 			brain.JoinWard(Watch, wardEnabled ? ward : null);
 			// Its patrol too, before the first state: a rider joining a patrol already out rides to its slot, not the loop.
@@ -1008,14 +1011,53 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			tables.Get<BrainRef>(row) = new BrainRef { Index = brain.BrainIndex };
 			tables.Get<BrainPosition>(row) = new BrainPosition { X = at.x, Y = at.y, Z = at.z, Partition = partition };
 			tables.Get<BrainLod>(row) = new BrainLod { NearestSqr = float.PositiveInfinity, Measured = 0 };
-			tables.Get<BrainLodBands>(row) = settings != null
-				? new BrainLodBands { ActiveSqr = settings.ActiveDistanceSqr, NearbySqr = settings.NearbyDistanceSqr, FarSqr = settings.FarDistanceSqr }
-				: new BrainLodBands { ActiveSqr = float.PositiveInfinity, NearbySqr = float.PositiveInfinity, FarSqr = float.PositiveInfinity };
+			tables.Get<BrainLodBands>(row) = BandsFor(brain, settings);
 			tables.Get<BrainCadence>(row) = settings != null
 				? BrainSchedule.CadenceOf(brain.StaggerID, brain.TicksPerAiUpdate,
 					settings.GetTickInterval(AILodTier.Active), settings.GetTickInterval(AILodTier.Nearby), settings.GetTickInterval(AILodTier.Far))
 				: BrainSchedule.CadenceOf(brain.StaggerID, brain.TicksPerAiUpdate, 1, 1, 1);
 			tables.Get<BrainBody>(row) = new BrainBody { AgentParked = brain.IsAgentParked ? (byte)1 : (byte)0 };
+		}
+
+		/// <summary>
+		/// A brain's LOD bands: its settings' (every band infinite without, so always Active), with the Nearby and Far bands
+		/// opened to infinity while it carries a raid order, so the LOD pass never puts it below Nearby
+		/// (<see cref="RaidOrderRules.ClampTier"/>).
+		/// </summary>
+		internal static BrainLodBands BandsFor(AIController brain, AILodSettings settings)
+		{
+			BrainLodBands bands = settings != null
+				? new BrainLodBands { ActiveSqr = settings.ActiveDistanceSqr, NearbySqr = settings.NearbyDistanceSqr, FarSqr = settings.FarDistanceSqr }
+				: new BrainLodBands { ActiveSqr = float.PositiveInfinity, NearbySqr = float.PositiveInfinity, FarSqr = float.PositiveInfinity };
+			if (brain != null && brain.RaidOrder != RaidOrder.None)
+			{
+				bands.NearbySqr = float.PositiveInfinity;
+				bands.FarSqr = float.PositiveInfinity;
+			}
+			return bands;
+		}
+
+		/// <summary>
+		/// A brain's raid order began or ended (<see cref="AIController.RaidOrder"/>): its row's LOD bands are written again,
+		/// so the next LOD pass moves it to the tier the order allows. A brain with no row clamps its own tier. Called by the
+		/// brain itself; rare (a raid's dozen NPCs).
+		/// </summary>
+		/// <param name="brain">The brain.</param>
+		internal void NoteRaidOrderChanged(AIController brain)
+		{
+			if (lod == null || brain == null || brainsByIndex == null)
+			{
+				return;
+			}
+			int index = brain.BrainIndex;
+			if ((uint)index >= (uint)brainsByIndex.Length || !ReferenceEquals(brainsByIndex[index], brain))
+			{
+				return;
+			}
+			if (tables.TryGetLocation(entityByIndex[index], out Table table, out int row) && table.Has<BrainLodBands>())
+			{
+				table.Cell<BrainLodBands>(row) = BandsFor(brain, brain.LodSettings);
+			}
 		}
 
 		/// <summary>Gives back a brain's row, index and partition, now or after the walk or Core tick under way.</summary>

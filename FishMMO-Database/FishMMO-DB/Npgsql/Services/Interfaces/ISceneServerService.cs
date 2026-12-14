@@ -79,6 +79,13 @@ namespace FishMMO.Database.Npgsql.Services.Interfaces
 		Task<DatabaseResult<ServerControlState>> PulseAsync(long serverId, int characterCount, CancellationToken cancellationToken = default);
 
 		/// <summary>
+		/// The heartbeat with the overload brake's admission flag: as <see cref="PulseAsync(long, int, CancellationToken)"/>,
+		/// and sets <c>admission_closed</c> in the same UPDATE. Admission is the server's own report, not a control, so the
+		/// pulse writes it (where it reads <c>locked</c>).
+		/// </summary>
+		Task<DatabaseResult<ServerControlState>> PulseAsync(long serverId, int characterCount, bool admissionClosed, CancellationToken cancellationToken = default);
+
+		/// <summary>
 		/// Opens or closes this scene server to new arrivals.
 		/// </summary>
 		/// <param name="serverId">Scene server row to update.</param>

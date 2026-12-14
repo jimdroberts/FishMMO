@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78fdb4b8b6d9b2f8aa349a7f06ba6a2b, type: 3}
+  m_Name: Realms of Men
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionKinTemplate
+  Description: 'The many realms of men and their near kin: hill and moor, sand and frost, sky and tide, each its own crown.'
+  Color: {r: 0.8509804, g: 0.69803923, b: 0.41568628, a: 1}
+  DisplayOrder: 0
+  Centre: {x: 60, y: 80, z: 55}
+  Disposition: 0
+  NeutralToOthers: 0
+  Bonds:
+  - Kin: {fileID: 11400000, guid: da1eba15d1e49444bb75f0c97f25938f, type: 2}
+    Shift: 3500
+  - Kin: {fileID: 11400000, guid: 1571d700cc707af5985fd667e73399e0, type: 2}
+    Shift: 3500
+  - Kin: {fileID: 11400000, guid: c96716a46ff2f41a9a3c2b556f10169f, type: 2}
+    Shift: 2500
+  - Kin: {fileID: 11400000, guid: 9b9224a78048881658b5133640fd5825, type: 2}
+    Shift: 3000

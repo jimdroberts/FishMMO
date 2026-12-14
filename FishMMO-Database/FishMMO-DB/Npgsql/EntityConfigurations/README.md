@@ -27,7 +27,7 @@ configuration declares with `ToTable(...)` is the authority for the schema; the 
 |---|---|
 | (root) | `deployment_secrets` |
 | `Login/` | `accounts`, `account_beta_codes`, `admin_audit_log`, `auth_tokens`, `beta_codes`, `connection_token_keys`, `email_queue`, `login_servers`, `login_server_signing_keys`, `password_reset_tokens`, `sms_queue`, `two_factor_recovery_codes`, `two_factor_reset_requests`, `web_sessions` |
-| `World/` | `world_servers`, `kick_requests` |
+| `World/` | `world_servers`, `kick_requests`, `world_settlements`, `settlement_history`, `world_camps`, `raid_log` |
 | `Bandwidth/` | `server_bandwidth_minute`, `server_bandwidth_hour` — measured per-minute traffic each server writes about itself (SET-upserted, no FK), rolled into hours by the Control Panel |
 | `Daemon/` | `daemon_hosts`, `daemon_apps`, `daemon_commands`, `daemon_app_events` |
 | `Maintenance/` | `maintenance_operations`, `maintenance_targets` |

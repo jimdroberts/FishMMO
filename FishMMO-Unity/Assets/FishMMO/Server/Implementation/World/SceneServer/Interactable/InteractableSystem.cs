@@ -354,6 +354,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				{
 					Log.Debug("InteractableSystem",
 						$"Interact {msg.InteractableID} by {character.ID}: CanInteract refused (corpse={InteractableResolver.IsCorpse(interactable.GameObject)}, inRange={interactable.InRange(character.Transform)}).");
+
+					/* A gate's refusal (a town's people will not deal with an enemy) is the one refusal
+					 * the player cannot see for themselves, so it is the one that is said. Only in range:
+					 * out of range the window would not open anyway, and the line would read as a reply
+					 * to a click the player did not mean as a request. */
+					if (interactable.InRange(character.Transform) &&
+						InteractionGates.TryGetRefusal(character, interactable, out string refusal) &&
+						!string.IsNullOrEmpty(refusal))
+					{
+						Server.NetworkWrapper.Broadcast(conn, new ChatBroadcast()
+						{
+							Channel = ChatChannel.System,
+							Text = refusal,
+						}, true, FishNet.Transporting.Channel.Reliable);
+					}
 					return;
 				}
 				if (!interactable.TryConsumeInteractRateLimit(character))

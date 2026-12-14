@@ -69,6 +69,64 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		public static int HardCapCharacters { get; set; } = 600;
 
+		/// <summary>Default <see cref="SoftLoad"/>, as a share of the tick budget.</summary>
+		public const float DefaultSoftLoad = 0.6f;
+
+		/// <summary>Default <see cref="HardLoad"/>, as a share of the tick budget.</summary>
+		public const float DefaultHardLoad = 0.8f;
+
+		/// <summary>Default <see cref="LoadReleaseSeconds"/>.</summary>
+		public const float DefaultLoadReleaseSeconds = 30f;
+
+		/// <summary>Default <see cref="LoadSmoothingSeconds"/>.</summary>
+		public const float DefaultLoadSmoothingSeconds = 10f;
+
+		/// <summary>
+		/// Measured load (the share of the tick budget the main thread uses, see <see cref="SceneServerLoadMeter"/>) at or
+		/// below which a server keeps its full per-pulse dequeue budget.
+		/// </summary>
+		/// <remarks>
+		/// The third pressure beside scenes and characters. Counts alone cannot see what a character costs: the same number
+		/// can be idle and nearly free or fighting and the whole core, so a process can sit well under its character cap and
+		/// still be one more busy scene away from falling behind its ticks.
+		/// </remarks>
+		public static float SoftLoad { get; set; } = DefaultSoftLoad;
+
+		/// <summary>
+		/// Measured load at or above which a server is braked: it claims no new scenes and reports no room for new players
+		/// (see <see cref="SceneServerLoadBrake"/>). 0 turns load placement and the brake off.
+		/// </summary>
+		/// <remarks>
+		/// Below the point where a process spirals with room to spare: players already inside keep playing and may still
+		/// start fights, so the load can rise after the brake engages, and the rest of the budget is that margin.
+		/// </remarks>
+		public static float HardLoad { get; set; } = DefaultHardLoad;
+
+		/// <summary>
+		/// Seconds the measured load must stay below <see cref="SoftLoad"/> (and the ticks on time) before a braked server
+		/// takes work again: the hysteresis that keeps a server near the threshold from opening and closing every pulse.
+		/// </summary>
+		public static float LoadReleaseSeconds { get; set; } = DefaultLoadReleaseSeconds;
+
+		/// <summary>The time constant, in seconds, the measured load is smoothed over (see <see cref="SceneServerLoadMeter"/>).</summary>
+		public static float LoadSmoothingSeconds { get; set; } = DefaultLoadSmoothingSeconds;
+
+		/// <summary>Whether measured load takes part in placement and admission at all (<see cref="HardLoad"/> above 0).</summary>
+		public static bool LoadBrakeEnabled => HardLoad > 0f;
+
+		/// <summary>Puts every setting back to its default (tests, and a configuration reload that starts over).</summary>
+		public static void ResetToDefaults()
+		{
+			SoftCapScenes = 4;
+			HardCapScenes = 12;
+			SoftCapCharacters = 200;
+			HardCapCharacters = 600;
+			SoftLoad = DefaultSoftLoad;
+			HardLoad = DefaultHardLoad;
+			LoadReleaseSeconds = DefaultLoadReleaseSeconds;
+			LoadSmoothingSeconds = DefaultLoadSmoothingSeconds;
+		}
+
 		/// <summary>
 		/// Applies a named configuration value. Unknown keys are ignored.
 		/// </summary>
@@ -95,6 +153,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				case "PlacementHardCapCharacters":
 					HardCapCharacters = Mathf.Max(1, value);
 					return true;
+				// Load thresholds are whole percents of the tick budget, so they read like the minute "Tick phases" line.
+				case "PlacementSoftLoadPercent":
+					SoftLoad = Mathf.Clamp(value, 0, 100) / 100f;
+					return true;
+				case "PlacementHardLoadPercent":
+					HardLoad = Mathf.Clamp(value, 0, 100) / 100f;
+					return true;
+				case "PlacementLoadReleaseSeconds":
+					LoadReleaseSeconds = Mathf.Max(0, value);
+					return true;
+				case "PlacementLoadSmoothingSeconds":
+					LoadSmoothingSeconds = Mathf.Max(1, value);
+					return true;
 				default:
 					return false;
 			}
@@ -109,6 +180,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <returns>A budget in <c>[0, maxScenesPerPulse]</c>.</returns>
 		public static int ResolveDequeueBudget(int loadedScenes, int characterCount, int maxScenesPerPulse)
 		{
+			return ResolveDequeueBudget(loadedScenes, characterCount, 0f, false, maxScenesPerPulse);
+		}
+
+		/// <summary>
+		/// How many pending scenes this server should try to claim on this pulse, its measured load included.
+		/// </summary>
+		/// <param name="loadedScenes">Scenes this server currently hosts.</param>
+		/// <param name="characterCount">Characters this server currently hosts.</param>
+		/// <param name="load">The smoothed share of the tick budget the main thread uses (<see cref="SceneServerLoadMeter.Load"/>).</param>
+		/// <param name="loadBraked">Whether the load brake is engaged (<see cref="SceneServerLoadBrake.Engaged"/>): it holds
+		/// the budget at 0 until the load has stayed low long enough, even after the load itself has dipped under the hard
+		/// threshold.</param>
+		/// <param name="maxScenesPerPulse">The configured ceiling, used when the server is idle.</param>
+		/// <returns>A budget in <c>[0, maxScenesPerPulse]</c>. Under every soft threshold, the full ceiling: the load
+		/// changes nothing for a server that is not loaded.</returns>
+		public static int ResolveDequeueBudget(int loadedScenes, int characterCount, float load, bool loadBraked, int maxScenesPerPulse)
+		{
 			if (maxScenesPerPulse < 1)
 			{
 				return 0;
@@ -119,12 +207,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return 0;
 			}
 
-			/* The more loaded of the two measures decides. Taking the average would let a server
+			if (LoadBrakeEnabled && (loadBraked || load >= HardLoad))
+			{
+				return 0;
+			}
+
+			/* The most loaded of the measures decides. Taking the average would let a server
 			 * with one enormously populated scene keep claiming more, because its scene count is
-			 * low — which is the exact case this is meant to stop. */
+			 * low — which is the exact case this is meant to stop; and a server whose few players
+			 * are all fighting is loaded however low both counts are. */
 			float pressure = Mathf.Max(
-				ResolvePressure(loadedScenes, SoftCapScenes, HardCapScenes),
-				ResolvePressure(characterCount, SoftCapCharacters, HardCapCharacters));
+				Mathf.Max(
+					ResolvePressure(loadedScenes, SoftCapScenes, HardCapScenes),
+					ResolvePressure(characterCount, SoftCapCharacters, HardCapCharacters)),
+				ResolveLoadPressure(load));
 
 			if (pressure <= 0f)
 			{
@@ -146,6 +242,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// soft cap would divide by zero, so it answers "fully loaded" instead — a misconfiguration
 		/// should throttle placement, never crash the pulse or silently disable the policy.
 		/// </remarks>
+		/// <summary>
+		/// Where <paramref name="load"/> sits between <see cref="SoftLoad"/> and <see cref="HardLoad"/>, as 0 to 1; always 0
+		/// with the brake off.
+		/// </summary>
+		/// <remarks>The same shape as the count pressures: 0 at or below the soft threshold, 1 at or above the hard one, and
+		/// "fully loaded" when the hard threshold is not above the soft one.</remarks>
+		public static float ResolveLoadPressure(float load)
+		{
+			if (!LoadBrakeEnabled || !(load > SoftLoad))
+			{
+				return 0f;
+			}
+			if (HardLoad <= SoftLoad)
+			{
+				return 1f;
+			}
+			return Mathf.Clamp01((load - SoftLoad) / (HardLoad - SoftLoad));
+		}
+
 		private static float ResolvePressure(int value, int softCap, int hardCap)
 		{
 			if (value <= softCap)

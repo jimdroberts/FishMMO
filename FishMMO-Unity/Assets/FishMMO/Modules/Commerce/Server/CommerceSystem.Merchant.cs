@@ -135,10 +135,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				 * range and corpse gates live. */
 				MerchantTemplate merchantTemplate = merchant.Template as MerchantTemplate;
 
+				/* What this customer pays on every buy tab is the listed price as the installed
+				 * interaction gates set it for them (a town's people surcharge a neutral customer):
+				 * InteractionGates.BuyPrice with this merchant as the seller. The merchant window asks
+				 * the same, so it shows what is charged here. Selling is not affected. */
 				switch (msg.Type)
 				{
 					case MerchantTabType.Item:
-						if (!TryPurchaseItem(conn, character, inventoryController, merchantTemplate, msg))
+						if (!TryPurchaseItem(conn, character, inventoryController, merchantTemplate, msg, interactable))
 						{
 							return;
 						}
@@ -159,7 +163,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 							return;
 						}
 
-						MerchantPurchaseFailure failure = LearnAbilityTemplate(conn, character, merchantTemplate.Abilities[msg.Index]);
+						MerchantPurchaseFailure failure = LearnAbilityTemplate(conn, character, merchantTemplate.Abilities[msg.Index], interactable);
 						SendPurchaseResult(conn, msg, failure, failure == MerchantPurchaseFailure.None ? 1 : 0);
 						if (failure != MerchantPurchaseFailure.None)
 						{
@@ -177,7 +181,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 							return;
 						}
 
-						MerchantPurchaseFailure failure = LearnAbilityEvent(conn, character, merchantTemplate.AbilityEvents[msg.Index]);
+						MerchantPurchaseFailure failure = LearnAbilityEvent(conn, character, merchantTemplate.AbilityEvents[msg.Index], interactable);
 						SendPurchaseResult(conn, msg, failure, failure == MerchantPurchaseFailure.None ? 1 : 0);
 						if (failure != MerchantPurchaseFailure.None)
 						{
@@ -186,7 +190,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						break;
 					}
 					case MerchantTabType.PremadeAbility:
-						if (!TryPurchasePremadeAbility(conn, character, merchantTemplate, msg))
+						if (!TryPurchasePremadeAbility(conn, character, merchantTemplate, msg, interactable))
 						{
 							return;
 						}
@@ -218,6 +222,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="inventoryController">The buyer's inventory.</param>
 		/// <param name="merchantTemplate">The merchant's template, already validated against the live merchant.</param>
 		/// <param name="msg">The purchase request.</param>
+		/// <param name="seller">The merchant, whose interaction gates set this customer's price (<see cref="InteractionGates.BuyPrice"/>).</param>
 		/// <returns>True when the purchase completed.</returns>
 		/// <remarks>
 		/// <para><b>Nothing about price comes from the client.</b> The request carries an index
@@ -252,7 +257,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			IPlayerCharacter character,
 			IInventoryController inventoryController,
 			MerchantTemplate merchantTemplate,
-			MerchantPurchaseBroadcast msg)
+			MerchantPurchaseBroadcast msg,
+			IInteractable seller)
 		{
 			if (merchantTemplate.Items == null ||
 				msg.Index < 0 ||
@@ -275,7 +281,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			 * refusal. A merchant offering something is the authoring act; the price is how much
 			 * it costs, and zero is a legitimate amount. Only a NEGATIVE price is nonsense, and
 			 * that is what is refused above. */
-			long unitPrice = itemTemplate.Price;
+			long unitPrice = InteractionGates.BuyPrice(character, seller, itemTemplate.Price);
 
 			/* The whole currency lookup is skipped for a free item. Nothing is charged, so a
 			 * character that somehow has no currency attribute at all still gets the goods rather
@@ -603,7 +609,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			NetworkConnection conn,
 			IPlayerCharacter character,
 			MerchantTemplate merchantTemplate,
-			MerchantPurchaseBroadcast msg)
+			MerchantPurchaseBroadcast msg,
+			IInteractable seller)
 		{
 			if (merchantTemplate.PremadeAbilities == null ||
 				msg.Index < 0 ||
@@ -679,7 +686,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				}
 			}
 
-			int price = offer.Price;
+			int price = InteractionGates.BuyPrice(character, seller, offer.Price);
 			if (price > 0)
 			{
 				if (currencyTemplate == null)
@@ -948,8 +955,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="conn">Client connection to notify.</param>
 		/// <param name="character">Character learning the ability.</param>
 		/// <param name="template">Ability template to learn.</param>
+		/// <param name="seller">The merchant selling it, whose interaction gates set this customer's price (<see cref="InteractionGates.BuyPrice"/>); null for the listed price.</param>
 		/// <returns>Why the learn was refused, or <see cref="MerchantPurchaseFailure.None"/>.</returns>
-		public MerchantPurchaseFailure LearnAbilityTemplate<T>(NetworkConnection conn, IPlayerCharacter character, T template) where T : BaseAbilityTemplate
+		public MerchantPurchaseFailure LearnAbilityTemplate<T>(NetworkConnection conn, IPlayerCharacter character, T template, IInteractable seller = null) where T : BaseAbilityTemplate
 		{
 			return LearnAbilityGeneric<BaseAbilityTemplate, KnownAbilityAddBroadcast>(
 				conn,
@@ -958,7 +966,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				(abilityController, id) => abilityController.KnowsAbility(id),
 				(abilityController, list) => abilityController.LearnBaseAbilities(list.Cast<BaseAbilityTemplate>().ToList()),
 				t => t.ID,
-				t => t.Price,
+				t => InteractionGates.BuyPrice(character, seller, t.Price),
 				t => new KnownAbilityAddBroadcast { TemplateID = t.ID }
 			);
 		}
@@ -970,8 +978,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="conn">Client connection to notify.</param>
 		/// <param name="character">Character learning the ability event.</param>
 		/// <param name="template">Ability event template to learn.</param>
+		/// <param name="seller">The merchant selling it, whose interaction gates set this customer's price (<see cref="InteractionGates.BuyPrice"/>); null for the listed price.</param>
 		/// <returns>Why the learn was refused, or <see cref="MerchantPurchaseFailure.None"/>.</returns>
-		public MerchantPurchaseFailure LearnAbilityEvent<T>(NetworkConnection conn, IPlayerCharacter character, T template) where T : AbilityEvent
+		public MerchantPurchaseFailure LearnAbilityEvent<T>(NetworkConnection conn, IPlayerCharacter character, T template, IInteractable seller = null) where T : AbilityEvent
 		{
 			return LearnAbilityGeneric<AbilityEvent, KnownAbilityEventAddBroadcast>(
 				conn,
@@ -980,7 +989,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				(abilityController, id) => abilityController.KnowsAbilityEvent(id),
 				(abilityController, list) => abilityController.LearnAbilityEvents(list.Cast<AbilityEvent>().ToList()),
 				t => t.ID,
-				t => t.Price,
+				t => InteractionGates.BuyPrice(character, seller, t.Price),
 				t => new KnownAbilityEventAddBroadcast { TemplateID = t.ID }
 			);
 		}

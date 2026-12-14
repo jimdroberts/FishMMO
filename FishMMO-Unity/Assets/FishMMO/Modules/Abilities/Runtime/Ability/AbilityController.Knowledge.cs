@@ -61,6 +61,12 @@ namespace FishMMO.Shared
 		/// <inheritdoc/>
 		public long KnowledgeVersion { get; private set; }
 
+		/// <inheritdoc/>
+		public uint KnownAbilitiesVersion => knownAbilitiesVersion;
+
+		/// <summary>See <see cref="KnownAbilitiesVersion"/>; raised wherever <see cref="KnownAbilities"/> changes.</summary>
+		private uint knownAbilitiesVersion;
+
 		/// <summary>
 		/// All known base ability template IDs for this character.
 		/// </summary>
@@ -297,6 +303,7 @@ namespace FishMMO.Shared
 			KnownAbilities[ability.ID] = ability;
 			longestKnownAbilityRangeDirty = true;
 			knownAbilityListDirty = true;
+			unchecked { knownAbilitiesVersion++; }
 			ForgetCastSettings();
 
 			// Update reverse index for O(1) KnowsLearnedAbility lookups.
@@ -379,6 +386,7 @@ namespace FishMMO.Shared
 			templateToAbilityID[template.ID] = abilityID;
 			longestKnownAbilityRangeDirty = true;
 			knownAbilityListDirty = true;
+			unchecked { knownAbilitiesVersion++; }
 			ForgetCastSettings();
 		}
 
@@ -420,6 +428,7 @@ namespace FishMMO.Shared
 			KnownAbilities.TryGetValue(referenceID, out Ability removedAbility);
 			longestKnownAbilityRangeDirty = true;
 			knownAbilityListDirty = true;
+			unchecked { knownAbilitiesVersion++; }
 			ForgetCastSettings();
 			if (!KnownAbilities.Remove(referenceID))
 			{

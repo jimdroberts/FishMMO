@@ -75,6 +75,12 @@ namespace FishMMO.Shared
 		/// <see cref="MountRules.ActiveMount(ICharacter)"/> with the buff controller kept: the motor asks every tick for every
 		/// player, and finding the controller by type each time was a type search per ask. Asked again while none is found.
 		/// </summary>
+		/// <remarks>
+		/// The set of buffs seldom changes, so the answer is kept until the controller says it did
+		/// (<see cref="BuffController.BuffSetChanged"/>, raised exactly when its change count rises): while it stands still the
+		/// answer is read from this part alone, without a look at the buff controller each ask (that look, one per ask for every
+		/// player, showed in the server's tick). A controller that raises no such event (a test double) is read every time.
+		/// </remarks>
 		private MountBuffTemplate ActiveMount()
 		{
 			ICharacter character = Character;
@@ -85,23 +91,22 @@ namespace FishMMO.Shared
 			if (!ReferenceEquals(buffControllerOf, character) || buffController == null)
 			{
 				buffControllerOf = character;
-				mountKnown = false;
 				if (!character.TryGet(out buffController))
 				{
 					buffController = null;
 				}
+				WatchBuffSet(buffController as BuffController);
+				mountKnown = false;
 			}
 			if (buffController == null)
 			{
 				return null;
 			}
-			// The set of buffs seldom changes: the answer is kept until it does.
-			if (BuffController.TryGetSetVersion(buffController, out uint version))
+			if (watchedBuffs != null)
 			{
-				if (!mountKnown || version != mountVersion)
+				if (!mountKnown)
 				{
 					knownMount = MountRules.ActiveMount(BuffController.ReadBuffs(buffController));
-					mountVersion = version;
 					mountKnown = true;
 				}
 				return knownMount;
@@ -109,10 +114,40 @@ namespace FishMMO.Shared
 			return MountRules.ActiveMount(BuffController.ReadBuffs(buffController));
 		}
 
-		/// <summary>The mount found at <see cref="mountVersion"/> of the buff set (<see cref="ActiveMount"/>).</summary>
+		/// <summary>The mount found since the buff set last changed (<see cref="ActiveMount"/>); valid while <see cref="mountKnown"/>.</summary>
 		private MountBuffTemplate knownMount;
-		private uint mountVersion;
 		private bool mountKnown;
+
+		/// <summary>The buff controller whose <see cref="BuffController.BuffSetChanged"/> this part listens to; null for none.</summary>
+		private BuffController watchedBuffs;
+
+		/// <summary><see cref="OnBuffSetChanged"/> as a delegate, made once.</summary>
+		private System.Action onBuffSetChanged;
+
+		/// <summary>Listens to <paramref name="buffs"/>' set changes instead of the controller listened to before (null: none).</summary>
+		private void WatchBuffSet(BuffController buffs)
+		{
+			if (ReferenceEquals(watchedBuffs, buffs))
+			{
+				return;
+			}
+			onBuffSetChanged ??= OnBuffSetChanged;
+			if (watchedBuffs is not null)
+			{
+				watchedBuffs.BuffSetChanged -= onBuffSetChanged;
+			}
+			watchedBuffs = buffs;
+			if (buffs is not null)
+			{
+				buffs.BuffSetChanged += onBuffSetChanged;
+			}
+		}
+
+		/// <summary>The buff set changed: the kept mount is asked for again at the next ask.</summary>
+		private void OnBuffSetChanged()
+		{
+			mountKnown = false;
+		}
 
 		/// <inheritdoc />
 		public bool IsSheltered()
@@ -176,6 +211,7 @@ namespace FishMMO.Shared
 			}
 			buffController = null;
 			buffControllerOf = null;
+			WatchBuffSet(null);
 			knownMount = null;
 			mountKnown = false;
 			UnhookServerTick();
@@ -260,6 +296,7 @@ namespace FishMMO.Shared
 		{
 			base.OnDestroying();
 			UnhookServerTick();
+			WatchBuffSet(null);
 		}
 
 		private void UnhookServerTick()

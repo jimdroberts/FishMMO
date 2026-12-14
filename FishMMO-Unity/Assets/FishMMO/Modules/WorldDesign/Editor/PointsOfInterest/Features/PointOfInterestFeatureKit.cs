@@ -205,7 +205,8 @@ namespace FishMMO.Shared.WorldDesign
 		/// <summary>Spawnable entries for weighted NPC choices, normalised so the heaviest weighs 1.</summary>
 		/// <param name="choices">The prefabs and weights.</param>
 		/// <param name="race">Applied as each NPC's race (its model, faction and name), or null for the prefab's own.</param>
-		public static List<SpawnableSettings> NpcSpawnables(IReadOnlyList<PointOfInterestNpcChoice> choices, RaceTemplate race)
+		/// <param name="allegiance">The non-race faction each NPC fights for instead of its race's (a camp's outlaws), or null.</param>
+		public static List<SpawnableSettings> NpcSpawnables(IReadOnlyList<PointOfInterestNpcChoice> choices, RaceTemplate race, CachedScriptableObject allegiance = null)
 		{
 			var spawnables = new List<SpawnableSettings>();
 			if (choices == null)
@@ -229,6 +230,7 @@ namespace FishMMO.Shared.WorldDesign
 					NetworkObject = networkObject,
 					SpawnChance = heaviest > 0.0f ? Mathf.Clamp01(choice.Weight / heaviest) : 1.0f,
 					FactionOverride = race,
+					Allegiance = allegiance,
 				});
 			}
 			return spawnables;

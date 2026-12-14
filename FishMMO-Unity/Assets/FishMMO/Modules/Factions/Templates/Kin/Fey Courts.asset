@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78fdb4b8b6d9b2f8aa349a7f06ba6a2b, type: 3}
+  m_Name: Fey Courts
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionKinTemplate
+  Description: 'The Seelie courts of the fey: tricksters and keepers of glade, dew and dusk, sworn foes of the Unseelie.'
+  Color: {r: 0.84313726, g: 0.60784316, b: 0.8784314, a: 1}
+  DisplayOrder: 8
+  Centre: {x: -40, y: -10, z: 60}
+  Disposition: 0
+  NeutralToOthers: 0
+  Bonds:
+  - Kin: {fileID: 11400000, guid: 4dcbf337edebd18ccaa0a6ed6598372e, type: 2}
+    Shift: -6000
+  - Kin: {fileID: 11400000, guid: 3b90ccd3ed5efa1ad8ebb56e84a03983, type: 2}
+    Shift: -5000

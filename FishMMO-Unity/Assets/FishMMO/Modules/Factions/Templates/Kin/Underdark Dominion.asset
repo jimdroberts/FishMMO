@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78fdb4b8b6d9b2f8aa349a7f06ba6a2b, type: 3}
+  m_Name: Underdark Dominion
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionKinTemplate
+  Description: The dark elf and duergar cities of the lightless deep and the spider cult that rules them.
+  Color: {r: 0.47843137, g: 0.37254903, b: 0.65882355, a: 1}
+  DisplayOrder: 22
+  Centre: {x: 60, y: 60, z: -70}
+  Disposition: 0
+  NeutralToOthers: 0
+  Bonds:
+  - Kin: {fileID: 11400000, guid: 75b67fd196a4ce4a0b71f141f056e794, type: 2}
+    Shift: 5000
+  - Kin: {fileID: 11400000, guid: 6451ed95490821c5e99418bca5c38fbc, type: 2}
+    Shift: -6000

@@ -249,6 +249,8 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			// Parts are added here: any kept list is found again.
+			character.PartsKept = false;
 			foreach (Type part in PartsFor(character.GetType()))
 			{
 				if (character.GetComponent(part) == null)
@@ -256,6 +258,27 @@ namespace FishMMO.Shared
 					character.gameObject.AddComponent(part);
 				}
 			}
+		}
+
+		/// <summary>
+		/// The character's parts as <see cref="Collect"/> finds them, kept on the character (<see cref="BaseCharacter.KeptParts"/>)
+		/// and found again only after <see cref="Attach"/> or a lifecycle call (<see cref="Forward"/>: every spawn, stop and
+		/// pool reset) since the last look. Read it, never change it.
+		/// </summary>
+		/// <remarks>
+		/// Parts are added only by <see cref="Attach"/> (in the character's Awake) and never removed while the character
+		/// lives, so the list a lifecycle call left is the one a fresh look would find. A spawn is written to every observer
+		/// that comes to see it (<see cref="WritePayload"/>), and each write looked the components up again.
+		/// </remarks>
+		internal static List<CharacterPart> KeptParts(BaseCharacter character)
+		{
+			List<CharacterPart> kept = character.KeptParts;
+			if (!character.PartsKept)
+			{
+				Collect(character, kept);
+				character.PartsKept = true;
+			}
+			return kept;
 		}
 
 		/// <summary>The character's parts, in the order they were added.</summary>
@@ -276,8 +299,13 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static void WritePayload(BaseCharacter character, NetworkConnection conn, Writer writer)
 		{
-			List<CharacterPart> parts = Scratch();
-			Collect(character, parts);
+			if (character == null)
+			{
+				// No character, no parts (as Collect gives): a count of none.
+				writer.WriteUInt8Unpacked(0);
+				return;
+			}
+			List<CharacterPart> parts = KeptParts(character);
 			int count = 0;
 			foreach (CharacterPart part in parts)
 			{
@@ -301,7 +329,6 @@ namespace FishMMO.Shared
 				part.WritePayload(conn, writer);
 				writer.InsertUInt32Unpacked((uint)(writer.Position - start), start - 4);
 			}
-			Release(parts);
 		}
 
 		/// <summary>Reads what <see cref="WritePayload"/> wrote; a block for a part this peer does not have is skipped.</summary>
@@ -359,6 +386,11 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static void Forward(BaseCharacter character, Action<CharacterPart> call)
 		{
+			if (character is not null)
+			{
+				// A lifecycle call (a spawn, a stop, a pool reset): the kept list is found again at the next write.
+				character.PartsKept = false;
+			}
 			List<CharacterPart> parts = Scratch();
 			Collect(character, parts);
 			// Read once for every part. A character with no network object yet (one stood up outside a session) has no live

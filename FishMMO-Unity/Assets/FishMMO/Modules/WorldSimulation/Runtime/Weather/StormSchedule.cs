@@ -147,6 +147,10 @@ namespace FishMMO.Shared.Weather
 					changed = true;
 				}
 			}
+			if (changed)
+			{
+				timeline.Edits++;
+			}
 			return changed;
 		}
 

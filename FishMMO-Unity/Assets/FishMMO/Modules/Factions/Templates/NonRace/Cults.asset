@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0201ce6fddf76342b21998a7f81ec3c, type: 3}
+  m_Name: Cults
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionTemplate
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Description: Secret worshippers of the pit and the void, meeting in hidden places.
+  Kind: 1
+  Kin: {fileID: 11400000, guid: 7d31718b1db8b429ba7dcd0f9b525905, type: 2}
+  Affinity: {x: -60, y: 10, z: -80}
+  Disposition: -1000
+  Bonds:
+  - Faction: {fileID: 0}
+    Kin: {fileID: 11400000, guid: 75b67fd196a4ce4a0b71f141f056e794, type: 2}
+    Shift: 7000
+  - Faction: {fileID: 0}
+    Kin: {fileID: 11400000, guid: c96716a46ff2f41a9a3c2b556f10169f, type: 2}
+    Shift: -4000
+  StartingRaces: []

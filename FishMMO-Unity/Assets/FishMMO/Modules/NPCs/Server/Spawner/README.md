@@ -74,7 +74,7 @@ This is also why the per-spawner override settings matter for memory and not onl
 - Bounding-box placement with physics SphereCast ground detection in the scene instance's own physics scene
 - FishNet object pooling via `GetPooledInstantiated()` / `Despawn(DespawnType.Pool)`
 - Object pool pre-warming via `SpawnerPool.Reserve(...)`
-- Per-spawner NPC overrides: attribute database, AI archetype, additional or replacement abilities, faction, corpse decay, and a random uniform scale range
+- Per-spawner NPC overrides: attribute database, AI archetype, additional or replacement abilities, race, outlaw allegiance, corpse decay, and a random uniform scale range
 - Weighted item roll tables so one world-item prefab can serve every ground pickup in the game from a single pool bucket
 - NPC brains prepared before the network spawn: `AIBrainHost.Prepare` adds the brain, gives it the catalogue's (or the spawner's) archetype, and warps its NavMeshAgent onto the mesh at the spawn point
 - Per-object configurable respawn timers (fixed or randomized between min/max)
@@ -178,7 +178,8 @@ Per-spawner overrides that let one NPC prefab serve a whole zone's worth of vari
 | `ArchetypeOverride` | `AIArchetypeTemplate` | — | Replaces the prefab's whole AI brain; empty = the prefab's brain catalogue entry |
 | `AdditionalAbilities` | `List<AbilityTemplate>` | — | Abilities granted on top of the prefab's list |
 | `ReplacePrefabAbilities` | `bool` | false | Replace the prefab's ability list rather than extending it |
-| `FactionOverride` | `RaceTemplate` | — | Replaces the prefab's race template / faction source |
+| `FactionOverride` | `RaceTemplate` | — | Replaces the prefab's race template, and so the race faction it fights for |
+| `Allegiance` | `CachedScriptableObject` | — | A non-race faction (a Factions module template, e.g. Brigands) the NPC fights for instead of its race's; the race stays the model and the name. Set through `IFactionController.SetAllegiance` and carried in the faction spawn payload. Empty = the race's own. World Design fills it for hostile camps by site kind (see the [Factions README](../../../Factions/README.md#outlaw-allegiances)) |
 | `MinimumScale` / `MaximumScale` | `float` | 1 / 1 | Random uniform scale range; 1..1 leaves the prefab scale alone |
 | `PackRole` | `NPCGroupRole` | DPS | This entry's role in the spawner's pack; read only when the spawner's `Pack` is enabled |
 

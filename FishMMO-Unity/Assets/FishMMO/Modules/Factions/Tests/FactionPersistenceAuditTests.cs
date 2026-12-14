@@ -171,6 +171,44 @@ namespace FishMMO.UnitTests
 			Assert.IsTrue(CharacterParts.PartsFor(typeof(Pet)).Contains(typeof(FactionController)), "pets get it");
 		}
 
+		/// <summary>
+		/// A new character stores no standings: every one it has not earned is its race faction's relation, worked out on
+		/// demand. Character creation used to write a row per faction the race started allied or hostile with.
+		/// </summary>
+		[Test]
+		public void CharacterCreation_WritesNoFactionRows()
+		{
+			foreach (System.Reflection.Assembly assembly in System.AppDomain.CurrentDomain.GetAssemblies())
+			{
+				System.Type[] types;
+				try
+				{
+					types = assembly.GetTypes();
+				}
+				catch (System.Reflection.ReflectionTypeLoadException e)
+				{
+					types = e.Types.Where(t => t != null).ToArray();
+				}
+				foreach (System.Type type in types)
+				{
+					if (typeof(FishMMO.Server.Implementation.LoginServer.CharacterCreationContributor).IsAssignableFrom(type))
+					{
+						Assert.IsFalse(type.Name.Contains("Faction"), $"{type.FullName} contributes faction rows at character creation");
+					}
+				}
+			}
+		}
+
+		[Test]
+		public void TheLoadRestoresOnlyTheStoredRows()
+		{
+			string source = ProjectFiles.ReadAllText("Assets/FishMMO/Modules/Factions/Server/FactionPersistence.cs");
+			Assert.IsTrue(source.Contains("factionController.SetFaction(faction.TemplateID, faction.Value, true);"),
+				"stored rows are installed through the restore path");
+			Assert.IsTrue(source.Contains("fac.MarkPersisted(faction.Version);"), "and are clean on arrival");
+			Assert.IsFalse(source.Contains("FillMissing"), "nothing is filled in for factions the character has not earned");
+		}
+
 		[Test]
 		public void TheFactionSave_WritesThroughTheGate_AndClearsItsMarksThroughTheOneRule()
 		{

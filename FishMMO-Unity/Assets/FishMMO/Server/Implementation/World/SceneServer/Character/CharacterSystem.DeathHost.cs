@@ -1,3 +1,5 @@
+using System;
+using FishMMO.Logging;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -46,8 +48,70 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
+			// A module may send the respawn elsewhere (a bind point in a town that now refuses the player).
+			if (TryRedirectBindPointRespawn(conn, player))
+			{
+				return;
+			}
+
 			// The same move a Portal to Bind makes: local in the bind scene, a hand-off from any other.
 			SendToBindPoint(conn, player);
+		}
+
+		/// <summary>
+		/// Asks the installed <see cref="BindPointRespawn.Redirector"/> where the respawn goes instead of the bind point,
+		/// and moves the player there: locally when it names the scene the player is in, by a hand-off otherwise.
+		/// </summary>
+		/// <returns>True when the player was redirected; false to use the bind point.</returns>
+		private bool TryRedirectBindPointRespawn(NetworkConnection conn, IPlayerCharacter player)
+		{
+			BindPointRespawnRedirector redirector = BindPointRespawn.Redirector;
+			if (redirector == null)
+			{
+				return false;
+			}
+
+			WorldSceneDetailsCache scenes = Server != null &&
+				Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem)
+					? sceneServerSystem.WorldSceneDetailsCache
+					: null;
+
+			RespawnRedirect redirect;
+			try
+			{
+				if (!redirector(player, scenes, out redirect) || string.IsNullOrEmpty(redirect.SceneName))
+				{
+					return false;
+				}
+			}
+			catch (Exception ex)
+			{
+				Log.Error("CharacterSystem", $"The bind-point respawn redirector threw for {player.CharacterName}; using the bind point: {ex}");
+				return false;
+			}
+
+			bool local = string.Equals(player.CurrentSceneName(), redirect.SceneName, StringComparison.Ordinal);
+			if (!local && !IsKnownScene(redirect.SceneName))
+			{
+				Log.Warning("CharacterSystem", $"Respawn redirect for {player.CharacterName} names unknown scene '{redirect.SceneName}'; using the bind point.");
+				return false;
+			}
+
+			// Said before the move: a hand-off drops the connection once the line is queued.
+			if (!string.IsNullOrEmpty(redirect.Message))
+			{
+				SendSystemMessage(conn, redirect.Message);
+			}
+
+			if (local)
+			{
+				// Through the motor, never the transform: prediction reconciles against the motor.
+				player.Motor.SetPositionAndRotationAndVelocity(redirect.Position, redirect.Rotation, Vector3.zero);
+				return true;
+			}
+
+			HandOffToScene(conn, player, new TransferDestination(redirect.SceneName, 0, redirect.Position, redirect.Rotation));
+			return true;
 		}
 	}
 }

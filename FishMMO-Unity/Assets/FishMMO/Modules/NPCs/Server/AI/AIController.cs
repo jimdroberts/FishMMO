@@ -849,10 +849,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		private List<ICharacter> sweepResults = new List<ICharacter>(10);
 
 		// --- Ability cache ---
-		// Flat list rebuilt from IAbilityKnowledgeController.KnownAbilities when count changes.
+		// Flat list rebuilt from IAbilityKnowledgeController.KnownAbilities when the known set changes.
 		// Avoids dictionary enumeration overhead in PickBestAbility / HasAbilityInRange.
 		private readonly List<Ability> cachedAbilities = new List<Ability>(8);
 		private int lastKnownAbilityCount = -1;
+		/// <summary>The controller's <see cref="IAbilityKnowledgeController.KnownAbilitiesVersion"/> when the cache was built.</summary>
+		private uint lastKnownAbilitiesVersion;
 
 		/// <summary>
 		/// Reusable buffer for collecting targets during combat state updates.
@@ -1717,6 +1719,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		internal void ResetForPool()
 		{
 			ReleaseCharm();
+			// No raid order into the next life (AIController.Raid); its LOD floor goes with it.
+			ResetRaidOrderForPool();
 			/* Off its town's books before anything else forgets who it was: the next occupant of this pool slot joins its
 			 * own spawner's ward (or none) when it is prepared. */
 			LeaveWard();
@@ -2109,8 +2113,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 			if (currentLodTier == AILodTier.Far)
 			{
-				// Far tier NPCs should not be in combat — disengage if they are.
-				if (CurrentState is BaseAttackingState)
+				// Far tier NPCs should not be in combat — disengage if they are. Not one with a raid order (AIController.Raid).
+				if (CurrentState is BaseAttackingState && raidOrder == RaidOrder.None)
 				{
 					AggressionState?.Clear();
 					TransitionToIdleState();
@@ -2160,7 +2164,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 				case AIThinkPhase.BehaviourTree:
 					// --- Behavior Tree (decision layer) ---
-					if (BehaviorTree != null)
+					// Not while a raid order runs its errand: the tree's picks would only be turned back into the order's state.
+					if (BehaviorTree != null && (raidOrder == RaidOrder.None || IsInCombatState))
 					{
 						Timers.BehaviourTree -= dt;
 						if (Timers.BehaviourTree <= 0f)
@@ -2267,6 +2272,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// </summary>
 		private void OnLodTierChanged(AILodTier previousTier, AILodTier newTier)
 		{
+			// A raid's NPC is never reset by the tiers: no heal, no threat cleared, no idle (AIController.Raid).
+			if (raidOrder != RaidOrder.None)
+			{
+				return;
+			}
+
 			/* Gated on measured proximity, not on tier membership alone. The reset restores health,
 			 * drops the threat table and rewinds boss phases — authoritative simulation, on the
 			 * premise that no player is close enough to notice — so it consults the distance
@@ -2459,6 +2470,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				!CanEnterCombatFromThreat(AttackingState != null, IsRunning, IsInCombatState, IsEvading))
 				return;
 
+			// A captive or a fugitive does not fight back (AIController.Raid).
+			if (!RaidOrderRules.AnswersThreat(raidOrder))
+				return;
+
 			// An immortal NPC has no reason to target anything.
 			if (IsImmortal)
 				return;
@@ -2529,6 +2544,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <returns>True when this member entered its attacking state against the enemy.</returns>
 		internal bool AnswerPackAlert(ICharacter enemy)
 		{
+			if (!RaidOrderRules.AnswersThreat(raidOrder))
+			{
+				return false;
+			}
 			if (!MayAnswerPackAlert(AttackingState != null, IsRunning, IsInCombatState, IsEvading,
 					IsImmortal,
 					Character != null && Character.TryGet(out ICharacterDamageController damage) && damage.IsAlive,
@@ -2599,6 +2618,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <param name="deltaTime">Seconds elapsed since the previous AI tick.</param>
 		private void SweepForEnemies(float deltaTime)
 		{
+			// A retreat, a flight and a captive look for nobody (AIController.Raid).
+			if (!RaidOrderRules.Sweeps(raidOrder))
+			{
+				return;
+			}
+
 			/* Only sweep when not going home and not already fighting — and "fighting" is every
 			 * state that keeps the combat target (IsInCombatState), not just the attacking state.
 			 * Testing the attacking state alone let the sweep run mid-orbit, mid-flank and
@@ -2714,6 +2739,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <param name="deltaTime">Seconds elapsed since the previous AI tick.</param>
 		private void CheckLeash(float deltaTime)
 		{
+			// An order leashes by its own chase rule: back to its errand, never warped home or healed (AIController.Raid).
+			if (raidOrder != RaidOrder.None)
+			{
+				CheckRaidLeash(deltaTime);
+				return;
+			}
+
 			// Only check leash if leash logic is enabled and not already returning home.
 			if (ReturnHomeState == null ||
 				CurrentState == null ||
@@ -2847,6 +2879,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <param name="deltaTime">Seconds elapsed since the previous AI tick.</param>
 		private void CheckShelter(float deltaTime)
 		{
+			// An order outranks the weather (AIController.Raid).
+			if (raidOrder != RaidOrder.None)
+			{
+				return;
+			}
 			AIShelterSettings settings = Shelter;
 			if (settings == null || !settings.Enabled || settings.ShelterState == null)
 			{
@@ -3157,14 +3194,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		}
 
 		/// <summary>
-		/// Rebuilds the cached ability list from <see cref="IAbilityKnowledgeController.KnownAbilities"/>
-		/// if the ability count has changed. This replaces dictionary enumeration with flat list
-		/// iteration in <see cref="PickBestAbility"/> and <see cref="HasAbilityInRange"/>.
+		/// Rebuilds the cached ability list (and <see cref="MaxOffensiveReach"/>) from
+		/// <see cref="IAbilityKnowledgeController.KnownAbilities"/> when the known set has changed. This replaces
+		/// dictionary enumeration with flat list iteration in <see cref="PickBestAbility"/> and
+		/// <see cref="HasAbilityInRange"/>.
 		/// </summary>
+		/// <remarks>
+		/// Changed means the controller's <see cref="IAbilityKnowledgeController.KnownAbilitiesVersion"/> moved, or the count
+		/// did (a write straight on the dictionary). The count alone missed one ability swapped for another: the NPC went on
+		/// choosing from the old list and pacing its approach by the old reach.
+		/// </remarks>
 		private void RebuildAbilityCacheIfDirty(IAbilityKnowledgeController abilityController)
 		{
 			int currentCount = abilityController.KnownAbilities.Count;
-			if (currentCount == lastKnownAbilityCount)
+			uint currentVersion = abilityController.KnownAbilitiesVersion;
+			if (currentCount == lastKnownAbilityCount && currentVersion == lastKnownAbilitiesVersion)
 				return;
 
 			cachedAbilities.Clear();
@@ -3182,6 +3226,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				}
 			}
 			lastKnownAbilityCount = currentCount;
+			lastKnownAbilitiesVersion = currentVersion;
 		}
 
 		/// <summary>
@@ -3261,11 +3306,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		private AILodTier EvaluateLodTier()
 		{
 			bool measured = TryGetNearestPlayerSqrDistance(out float nearestSqrDistance);
+			AILodTier tier;
 			if (!measured && LodSettings != null && TryMeasureTierFromPlayers(out AILodTier measuredTier))
 			{
-				return measuredTier;
+				tier = measuredTier;
 			}
-			return ResolveLodTier(LodSettings, measured, nearestSqrDistance);
+			else
+			{
+				tier = ResolveLodTier(LodSettings, measured, nearestSqrDistance);
+			}
+			// A raid order holds the brain at Nearby at least (AIController.Raid; a hosted row's bands do the same).
+			return RaidOrderRules.ClampTier(raidOrder, tier);
 		}
 
 		/// <summary>
@@ -3801,6 +3852,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return;
 			}
 
+			// Under a raid order a calm state is the order's own (AIController.Raid): one byte read for every other NPC.
+			if (raidOrder != RaidOrder.None)
+			{
+				newState = ResolveRaidTransition(newState);
+			}
+
 			/* Re-entering the state already running is churn, not a transition: it runs Exit then
 			 * Enter, which for IdleState means Resume() immediately followed by Stop(), every
 			 * single tick. TransitionToRandomMovementState can legitimately roll the current state,
@@ -3916,6 +3973,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			/* An evading NPC cannot be pulled back into the fight it just leashed out of. A taunt
 			 * that could would be the same exploit the evade exists to stop, by another route. */
 			if (IsEvading)
+			{
+				return false;
+			}
+
+			// Nor a captive or a fugitive (AIController.Raid).
+			if (!RaidOrderRules.AnswersThreat(raidOrder))
 			{
 				return false;
 			}

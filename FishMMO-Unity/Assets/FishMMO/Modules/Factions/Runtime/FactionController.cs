@@ -61,25 +61,17 @@ namespace FishMMO.Shared
 #endif
 
 		/// <summary>
-		/// Dictionary of all factions for this character, keyed by template ID.
-		/// Holds reputation/standing values for each faction.
+		/// The standings this character has EARNED, keyed by template ID: every standing that differs from what its baseline
+		/// faction's relations give it (<see cref="BaselineFaction"/>). Every other standing is that relation, worked out on
+		/// demand (<see cref="GetStanding(FactionTemplate)"/>), so a character holds rows only for what it has done.
 		/// </summary>
 		private Dictionary<int, Faction> factions = new Dictionary<int, Faction>(FishMMO.Core.KeyComparers.Int);
 
-		/// <summary>
-		/// Dictionary of allied factions (positive standing), keyed by template ID.
-		/// </summary>
-		private Dictionary<int, Faction> allied = new Dictionary<int, Faction>(FishMMO.Core.KeyComparers.Int);
+		/// <summary>The non-race faction an NPC fights for instead of its race's (see <see cref="SetAllegiance"/>); null for none.</summary>
+		private FactionTemplate allegiance;
 
-		/// <summary>
-		/// Dictionary of neutral factions (zero standing), keyed by template ID.
-		/// </summary>
-		private Dictionary<int, Faction> neutral = new Dictionary<int, Faction>(FishMMO.Core.KeyComparers.Int);
-
-		/// <summary>
-		/// Dictionary of hostile factions (negative standing), keyed by template ID.
-		/// </summary>
-		private Dictionary<int, Faction> hostile = new Dictionary<int, Faction>(FishMMO.Core.KeyComparers.Int);
+		/// <summary>The faction whose relations are this character's unearned standings; see <see cref="BaselineFaction"/>.</summary>
+		private FactionTemplate baselineFaction;
 
 		/// <summary>
 		/// If true, this character is aggressive and will treat others as enemies regardless of faction standing.
@@ -280,33 +272,91 @@ namespace FishMMO.Shared
 #endif
 
 		/// <summary>
-		/// Public accessor for all factions and their standing values.
+		/// The standings this character has earned (see <see cref="factions"/>), keyed by template ID.
 		/// </summary>
 		public Dictionary<int, Faction> Factions { get { return factions; } }
 
-		/// <summary>
-		/// Public accessor for allied factions.
-		/// </summary>
-		public Dictionary<int, Faction> Allied { get { return allied; } }
-
-		/// <summary>
-		/// Public accessor for neutral factions.
-		/// </summary>
-		public Dictionary<int, Faction> Neutral { get { return neutral; } }
-
-		/// <summary>
-		/// Public accessor for hostile factions.
-		/// </summary>
-		public Dictionary<int, Faction> Hostile { get { return hostile; } }
-
-		/// <summary>
-		/// The race template ID associated with this character, used for initial faction setup.
-		/// </summary>
 		/// <summary>The character's race (a player's, or the NPC's own; see <see cref="FishMMO.Shared.RaceTemplate.Of"/>).</summary>
 		public RaceTemplate RaceTemplate => RaceTemplate.Of(Character);
 
+		/// <summary>The race's own faction (<see cref="FactionTemplate.InitialFor"/>), or null.</summary>
+		public FactionTemplate RaceFaction => FactionTemplate.InitialFor(RaceTemplate);
 
-		/// <summary>A spawner overrode the NPC's race before its spawn: a roster derived from the race is rebuilt from the new one.</summary>
+		/// <summary>The non-race faction this NPC fights for instead of its race's, or null.</summary>
+		public FactionTemplate Allegiance => allegiance;
+
+		/// <inheritdoc />
+		public CachedScriptableObject AllegianceTemplate => allegiance;
+
+		/// <summary>
+		/// The faction this character fights for and is judged as: its allegiance if it has one, else its race's own. Killing
+		/// it costs standing with this faction (<see cref="AdjustFaction"/>); NPCs of one faction are one side.
+		/// </summary>
+		public FactionTemplate OwnFaction => allegiance != null ? allegiance : RaceFaction;
+
+		/// <summary>
+		/// The faction whose relations give this character every standing it has not earned: an NPC's own faction, a
+		/// player's race faction, a pet's owner's (copied with the owner's standings).
+		/// </summary>
+		public FactionTemplate BaselineFaction => baselineFaction != null ? baselineFaction : OwnFaction;
+
+		/// <summary>True when every standing is derived (an ordinary NPC): nothing is earned, stored or sent.</summary>
+		public bool HasOwnStandings => !FactionsAreTemplateDerived;
+
+		/// <inheritdoc />
+		public int StandingToward(IFactionController other)
+		{
+			return other is IFactionStandings theirs ? GetStanding(theirs.OwnFaction) : 0;
+		}
+
+		/// <inheritdoc />
+		public int StandingTowardRace(RaceTemplate race)
+		{
+			return race != null ? GetStanding(FactionTemplate.InitialFor(race)) : 0;
+		}
+
+		/// <summary>
+		/// This character's standing with <paramref name="faction"/>: the earned row if it has one, else its baseline
+		/// faction's relation (<see cref="FactionRelations.BaselineStanding"/>).
+		/// </summary>
+		public int GetStanding(FactionTemplate faction)
+		{
+			if (faction == null)
+			{
+				return 0;
+			}
+			if (factions.TryGetValue(faction.ID, out Faction earned))
+			{
+				return earned.Value;
+			}
+			return FactionRelations.BaselineStanding(BaselineFaction, faction);
+		}
+
+		/// <summary>This character's standing with the faction <paramref name="templateID"/> names (0 for an unknown ID).</summary>
+		public int GetStanding(int templateID)
+		{
+			if (factions.TryGetValue(templateID, out Faction earned))
+			{
+				return earned.Value;
+			}
+			return GetStanding(FactionTemplate.Get<FactionTemplate>(templateID));
+		}
+
+		/// <summary>
+		/// Swears an NPC to a non-race faction (brigands, corsairs...) before it spawns: it fights for that faction instead of
+		/// its race's, and a kill of it moves standing with that faction. The spawner sets it from the spawn entry; the
+		/// payload carries it to clients. Null (or anything that is not a faction) clears it.
+		/// </summary>
+		public void SetAllegiance(CachedScriptableObject faction)
+		{
+			allegiance = faction as FactionTemplate;
+			if (FactionsAreTemplateDerived)
+			{
+				baselineFaction = null;
+			}
+		}
+
+		/// <summary>A spawner overrode the NPC's race before its spawn: its derived standings follow the new race.</summary>
 		private void Npc_RaceChanged(NPC npc)
 		{
 			if (FactionsAreTemplateDerived)
@@ -315,135 +365,33 @@ namespace FishMMO.Shared
 			}
 		}
 
-
 		/// <summary>
-		/// True while this character's standings are DERIVED from
-		/// <see cref="RaceTemplate"/>.<c>InitialFaction</c> rather than owned as mutable state.
+		/// True while this character's standings are all DERIVED (an ordinary NPC): it has earned nothing, so every standing
+		/// is its own faction's relation and nothing about them is stored or sent.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// This is the difference between the two kinds of character in the faction system. A player
-		/// carries standings that change during play and are persisted per character, so they are
-		/// authored by the server and must travel. An NPC never changes faction —
-		/// <see cref="SetFaction"/> and <see cref="Add"/> refuse to move an NPC's standing on
-		/// purpose — so its roster is a pure function of immutable template data that every peer
-		/// already holds, and sending it is both wasted bytes and a second source of truth.
+		/// This is the difference between the two kinds of character in the faction system. A player earns standings that
+		/// change during play and are persisted per character, so they are authored by the server and must travel. An NPC
+		/// never changes faction — <see cref="SetFaction"/> and <see cref="Add"/> refuse to move an NPC's standing on
+		/// purpose — so its standings are a pure function of immutable template data that every peer already holds.
 		/// </para>
 		/// <para>
-		/// A pet is the exception that proves the rule: <see cref="CopyFrom"/> installs its owner's
-		/// standings, which are not derivable from any template, so copying clears this flag and the
-		/// roster travels like a player's.
+		/// A pet is the exception: <see cref="CopyFrom"/> installs its owner's standings, which are not derivable from any
+		/// template, so copying clears this flag and the rows travel like a player's.
 		/// </para>
 		/// </remarks>
 		public bool FactionsAreTemplateDerived { get; private set; }
 
 		/// <summary>
-		/// Rebuilds the faction roster from <see cref="RaceTemplate"/>'s initial faction, exactly as
-		/// character creation seeds a new player: allied at maximum, neutral at zero, hostile at
-		/// minimum.
+		/// Makes every standing derived from this character's own faction (an NPC's): no earned rows. Runs on every peer,
+		/// from <see cref="InitializeOnce"/> on the server and from <see cref="ReadPayload"/> on a client.
 		/// </summary>
-		/// <remarks>
-		/// Runs on every peer, from <see cref="InitializeOnce"/> on the server and from
-		/// <see cref="ReadPayload"/> on a client, so both ends compute the same table from the same
-		/// immutable asset instead of one end being told. The values mirror
-		/// <c>CharacterCreateSystem.BuildStartingFactionEntries</c>; if those diverge, an NPC and a
-		/// freshly created player of the same race would disagree about the same faction.
-		/// </remarks>
 		public void InitializeTemplateFactions()
 		{
 			factions.Clear();
-			allied.Clear();
-			neutral.Clear();
-			hostile.Clear();
-
+			baselineFaction = null;
 			FactionsAreTemplateDerived = true;
-
-			FactionTemplate initialFaction = FactionTemplate.InitialFor(RaceTemplate);
-			if (initialFaction == null)
-			{
-				return;
-			}
-
-			if (initialFaction.DefaultAllied != null)
-			{
-				foreach (FactionTemplate faction in initialFaction.DefaultAllied)
-				{
-					if (faction != null)
-					{
-						ApplyFactionValue(faction.ID, FactionTemplate.Maximum);
-					}
-				}
-			}
-			if (initialFaction.DefaultNeutral != null)
-			{
-				foreach (FactionTemplate faction in initialFaction.DefaultNeutral)
-				{
-					if (faction != null)
-					{
-						ApplyFactionValue(faction.ID, 0);
-					}
-				}
-			}
-			if (initialFaction.DefaultHostile != null)
-			{
-				foreach (FactionTemplate faction in initialFaction.DefaultHostile)
-				{
-					if (faction != null)
-					{
-						ApplyFactionValue(faction.ID, FactionTemplate.Minimum);
-					}
-				}
-			}
-		}
-
-		/// <summary>
-		/// Gives a player every standing its race's faction would give a new character (allied at maximum, neutral at zero,
-		/// hostile at minimum) that it does not hold yet. Standings it holds are never touched.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// A character carries the standings it was created with. Factions added since (or a race that started in no
-		/// faction then) left it holding nothing for them, and nothing reads as neutral: an NPC of a new enemy faction saw
-		/// the player as its enemy (the NPC asks its own hostile table) while the player saw the NPC as neutral and could
-		/// not strike back.
-		/// </para>
-		/// <para>
-		/// Installed as restored, not changed: nothing is written to the database until the standing actually moves, so
-		/// an untouched default keeps following the faction data.
-		/// </para>
-		/// </remarks>
-		/// <returns>How many standings were added.</returns>
-		public int FillMissingStartingStandings()
-		{
-			if (FactionsAreTemplateDerived || Character is NPC)
-			{
-				return 0;
-			}
-			FactionTemplate initialFaction = FactionTemplate.InitialFor(RaceTemplate);
-			if (initialFaction == null)
-			{
-				return 0;
-			}
-			return FillMissing(initialFaction.DefaultAllied, FactionTemplate.Maximum) +
-				FillMissing(initialFaction.DefaultNeutral, 0) +
-				FillMissing(initialFaction.DefaultHostile, FactionTemplate.Minimum);
-		}
-
-		private int FillMissing(FactionTemplate.FactionHashSet set, int value)
-		{
-			if (set == null)
-			{
-				return 0;
-			}
-			int added = 0;
-			foreach (FactionTemplate faction in set)
-			{
-				if (faction != null && !factions.ContainsKey(faction.ID) && ApplyFactionValue(faction.ID, value) != null)
-				{
-					++added;
-				}
-			}
-			return added;
 		}
 
 		/// <summary>
@@ -631,9 +579,13 @@ namespace FishMMO.Shared
 					lastSentFactionValues[templateID] = current;
 				}
 
-				// The observers' channel: the sign, on a crossing.
+				/* The observers' channel: the sign, on a crossing. An observer that was never sent this row holds the
+				 * baseline's sign (it works that out itself), so a row is news only when its sign differs from that. */
 				int sign = StandingSign(current);
-				if (ObserverNeedsSignUpdate(lastSentObserverSigns.TryGetValue(templateID, out int lastSign), lastSign, current))
+				int previousSign = lastSentObserverSigns.TryGetValue(templateID, out int lastSign)
+					? lastSign
+					: StandingSign(FactionRelations.BaselineStanding(BaselineFaction, faction.Template));
+				if (previousSign != sign)
 				{
 					observerUpdates ??= new List<FactionUpdateBroadcast>(dirtyFactionTemplateIDs.Count);
 					observerUpdates.Add(new FactionUpdateBroadcast()
@@ -855,10 +807,9 @@ namespace FishMMO.Shared
 			base.ResetState(asServer);
 
 			Factions.Clear();
-			Allied.Clear();
-			Neutral.Clear();
-			Hostile.Clear();
 			FactionsAreTemplateDerived = false;
+			allegiance = null;
+			baselineFaction = null;
 
 			lastAggressiveHarm = float.NegativeInfinity;
 			provocation = default;
@@ -903,11 +854,9 @@ namespace FishMMO.Shared
 		/// <see cref="FactionTemplate.NeutralBand"/> either side of zero, not zero alone.
 		/// </summary>
 		/// <remarks>
-		/// The whole of what a non-owner consumes. <see cref="GetAllianceLevel"/> asks only whether a
-		/// peer's standing with one of the viewer's enemies is greater than zero, and the alliance
-		/// tables (<see cref="Allied"/>, <see cref="Neutral"/>, <see cref="Hostile"/>) are partitioned
-		/// on the same three cases — so a copy holding nothing but the sign answers every
-		/// observer-side question identically to one holding the real integer.
+		/// The whole of what a non-owner consumes: <see cref="GetAllianceLevel"/> asks only whether a peer's standing is
+		/// hostile (<see cref="StandingsMakeEnemies"/>), so a copy holding nothing but the sign answers every observer-side
+		/// question identically to one holding the real integer.
 		/// </remarks>
 		/// <param name="value">A standing.</param>
 		/// <returns>-1, 0 or +1.</returns>
@@ -922,13 +871,6 @@ namespace FishMMO.Shared
 		/// below it is <see cref="FactionAllianceLevel.Enemy"/>.
 		/// </summary>
 		/// <remarks>
-		/// <para>
-		/// The same three-way partition <see cref="InsertToAllianceGroup"/> and
-		/// <see cref="RemoveFromAllianceGroup"/> apply when filing a faction into
-		/// <see cref="Allied"/>, <see cref="Neutral"/> or <see cref="Hostile"/>: both call this, so
-		/// the neutral band is stated once, and
-		/// <c>AllianceLevel_AgreesWithTheAllianceTablesItRepresents</c> pins the agreement.
-		/// </para>
 		/// <para>
 		/// Spelled out rather than folded through <see cref="StandingSign"/>: that returns
 		/// +1 for allied, so <c>StandingSign(value) + 1</c> is the INVERSE mapping — it would name
@@ -1039,9 +981,6 @@ namespace FishMMO.Shared
 		public override void ReadPayload(NetworkConnection conn, Reader reader)
 		{
 			Factions.Clear();
-			Allied.Clear();
-			Neutral.Clear();
-			Hostile.Clear();
 
 			/* Where this behaviour's data ends. FishNet packs every NetworkBehaviour's spawn
 			 * payload into one buffer with no per-behaviour framing, so an abort here would leave
@@ -1062,15 +1001,9 @@ namespace FishMMO.Shared
 			int factionBlockLength = (int)declaredLength;
 			int factionBlockEnd = reader.Position + factionBlockLength;
 
-			/* Race id (unpacked int, 4 bytes) and the derived flag (1 byte) are the only fields read
-			 * unconditionally; a frame shorter than that would read them from the next behaviour's
-			 * bytes. Same guard as CharacterAttributeController.
-			 *
-			 * Exactly five, not more: a DERIVED roster — every ordinary NPC in the world, which is
-			 * most of the objects that carry this block — writes nothing after the flag, so its whole
-			 * frame IS five bytes. The shape byte and the count are read only in the non-derived
-			 * branch and are bounded there against the end of the frame. */
-			// Race id (4), the aggression toggle (1) and lock end (4), and the derived flag (1).
+			/* The allegiance (4), the aggression toggle (1) and lock end (4), and the derived flag (1) are read
+			 * unconditionally; a frame shorter than that would read them from the next behaviour's bytes. Exactly ten: a
+			 * DERIVED roster — every ordinary NPC in the world — writes nothing after the flag. */
 			if (factionBlockLength < 10)
 			{
 				Log.Error("FactionController",
@@ -1079,15 +1012,11 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			/* The race, before anything derived from it.
-			 *
-			 * A prefab carries a serialized race, but a spawner may override it
-			 * (NPCSpawnableSettings.FactionOverride → SetRaceTemplateOnSpawn) so one prefab can be
-			 * hostile at one spawn point and neutral at another. That override lives on the server
-			 * only, so a client that trusted its prefab judged those NPCs by the wrong race — the
-			 * one field of "default configuration" that genuinely has to travel. */
-			// The race itself is the NPC's (its own payload block carries it); this value is no longer applied.
-			reader.ReadInt32Unpacked();
+			/* The allegiance: a spawner may swear an NPC to a non-race faction (NPCSpawnableSettings.Allegiance), which
+			 * lives on the server only, so it is the one fact about an NPC's side that has to travel. The race travels in
+			 * the NPC's own block. An unknown ID reads as none. */
+			int allegianceID = reader.ReadInt32Unpacked();
+			allegiance = allegianceID != 0 ? FactionTemplate.Get<FactionTemplate>(allegianceID) : null;
 
 			// The aggression toggle and (owner only, else 0) the lock end. No event: nothing has drawn this character yet.
 			aggressionEnabled = reader.ReadBoolean();
@@ -1096,24 +1025,28 @@ namespace FishMMO.Shared
 			bool derivedRoster = reader.ReadBoolean();
 			if (derivedRoster)
 			{
-				/* Nothing else is on the wire: the roster is a function of the race template, which
-				 * is immutable data this peer already holds. See FactionsAreTemplateDerived. */
+				/* Nothing else is on the wire: every standing is the NPC's own faction's relation, worked out from data
+				 * this peer already holds. See FactionsAreTemplateDerived. */
 				InitializeTemplateFactions();
 			}
 			else
 			{
 				FactionsAreTemplateDerived = false;
 
-				/* Shape byte (1) and count (at least 1) come next. Bounded against the end of the
-				 * frame rather than assumed, for the same reason the prefix above is. */
-				if (reader.Position + 2 > factionBlockEnd)
+				/* Baseline faction (4), shape byte (1) and count (4) come next. Bounded against the end of the frame rather
+				 * than assumed, for the same reason the prefix above is. */
+				if (reader.Position + 9 > factionBlockEnd)
 				{
 					Log.Error("FactionController",
 						$"ReadPayload: framed block of {factionBlockLength} bytes has no room for an owned roster's " +
-						"shape and count. Skipping the block.");
+						"baseline, shape and count. Skipping the block.");
 					reader.Position = factionBlockEnd;
 					return;
 				}
+
+				/* Whose relations the unearned standings are: the player's race faction, or (a pet) its owner's. */
+				int baselineID = reader.ReadInt32Unpacked();
+				baselineFaction = baselineID != 0 ? FactionTemplate.Get<FactionTemplate>(baselineID) : null;
 
 				/* The shape is on the wire so the reader never has to guess which one it is holding,
 				 * the way BuffController's payload does it. See WritePayload for the two shapes. */
@@ -1121,8 +1054,6 @@ namespace FishMMO.Shared
 				if (rosterShape != FACTION_PAYLOAD_SHAPE_VALUES &&
 					rosterShape != FACTION_PAYLOAD_SHAPE_SIGNS)
 				{
-					/* The entry width follows from the shape, so an unrecognised shape means the rest
-					 * of this block cannot be walked at all. Seek to the frame instead of guessing. */
 					Log.Error("FactionController",
 						$"ReadPayload: unrecognised roster shape {rosterShape}. Skipping the block.");
 					reader.Position = factionBlockEnd;
@@ -1143,27 +1074,14 @@ namespace FishMMO.Shared
 				{
 					int factionID = reader.ReadInt32Unpacked();
 
-					/* The owner is handed its own standings; everyone else is handed the sign and
-					 * installs a stand-in just past the neutral band. See WritePayload, DecodeStandingSign and
-					 * ObserverStandIn. */
+					/* The owner is handed its own earned standings; everyone else the sign, installed as a stand-in just
+					 * past the neutral band. See WritePayload, DecodeStandingSign and ObserverStandIn. */
 					int value = exactValues
 						? reader.ReadInt32()
 						: ObserverStandIn(DecodeStandingSign(reader.ReadUInt8Unpacked()));
 
-					/* The restore path, not SetFaction.
-					 *
-					 * SetFaction refuses to move an NPC's standing, which is right for a gameplay
-					 * adjustment and wrong here: a pet's roster is copied from its owner and sent in
-					 * this payload precisely so the owner's client can see it, and routing it
-					 * through that guard discarded every entry on arrival.
-					 *
-					 * Events are not raised either. This runs on every client for every character
-					 * that comes into observer range, so the default skipEvent:false fired the
-					 * STATIC OnUpdateFaction once per faction per stranger walking past, and invoked
-					 * that character's onFactionChangeTriggers on the observer's machine. The owner's
-					 * own panel is unaffected: UITKFactions.OnPostSetCharacter rebuilds every row by
-					 * walking this dictionary after the payload has been read — and the owner is the
-					 * receiver that was handed exact standings above, so those rows are real. */
+					/* The restore path, not SetFaction: no NPC guard (a pet's copied rows must land) and no events (this runs
+					 * for every character that comes into range). */
 					ApplyFactionValue(factionID, value);
 				}
 			}
@@ -1178,6 +1096,10 @@ namespace FishMMO.Shared
 					"state read above may be incomplete.");
 				reader.Position = factionBlockEnd;
 			}
+
+			/* The rows above went in without a per-row event (this runs for everyone who comes into range); one event says
+			 * the whole set changed, so a window already showing this character re-reads it. */
+			IFactionStandings.OnStandingsReloaded?.Invoke(Character);
 		}
 
 		/// <summary>
@@ -1192,49 +1114,36 @@ namespace FishMMO.Shared
 			writer.Skip(FACTION_PAYLOAD_LENGTH_BYTES);
 			int factionBlockStart = writer.Position;
 
-			// The race this character's standings are judged against, which a spawner may have
-			// overridden server-side. See ReadPayload.
-			/* Unpacked. Template ids are a deterministic 32-bit hash
-			 * (CachedScriptableObject.AddToCache), so they span the whole range and the
-			 * signed-packed form spends FIVE bytes on one. Every NPC in the world carries this
-			 * block, so it is the most-multiplied single id in the game. See ObservedBuffEntry. */
-			writer.WriteInt32Unpacked(RaceTemplate?.ID ?? 0);
+			/* The allegiance a spawner may have sworn this NPC to (0 for none). Unpacked: template ids are a deterministic
+			 * 32-bit hash spanning the whole range, so the packed form spends five bytes on one. */
+			writer.WriteInt32Unpacked(allegiance != null ? allegiance.ID : 0);
 
 			// The aggression toggle (every reader) and the owner's lock end (the owner only): they were SyncVars.
 			writer.WriteBoolean(aggressionEnabled);
 			writer.WriteUInt32Unpacked(PayloadVisibility.IsOwner(Host, conn) ? aggressionLockedUntilTick : 0u);
 
-			/* Two shapes, chosen by where the roster came from rather than by what the reader is,
-			 * so the reader never has to guess. A derived roster (every ordinary NPC) is rebuilt
-			 * from the race template on the far side and costs nothing here; an owned roster (a
-			 * player's persisted standings, a pet's copy of its owner's) is written out. */
+			/* Two shapes, chosen by where the standings came from rather than by what the reader is. A derived roster
+			 * (every ordinary NPC) is worked out on the far side and costs nothing here; owned standings (a player's
+			 * earned rows, a pet's copy of its owner's) are written out — only the earned rows: every other standing is
+			 * the baseline faction's relation, which the far side works out itself. */
 			bool derivedRoster = FactionsAreTemplateDerived;
 			writer.WriteBoolean(derivedRoster);
 
 			if (!derivedRoster)
 			{
-				/* Shaped per RECEIVER, and the shape is written so the reader never has to guess —
-				 * the same arrangement BuffController's payload uses.
-				 *
-				 * The OWNER gets its exact standings: they are its own persisted progression and its
-				 * faction panel renders the numbers. EVERYONE ELSE gets one sign byte per entry,
-				 * because the sign is the entirety of what a non-owner consumes (see
-				 * SendObserverFactionUpdates) — and a peer's precise reputation is not a fact any
-				 * bystander is entitled to, which is the same leak the buff and equipment payload
-				 * splits were introduced to close.
-				 *
-				 * Safe to vary by connection: FishNet builds the spawn message per receiving
-				 * connection (ServerObjects.Observers calls WriteSpawn(nob, writer, conn) in the
-				 * per-connection rebuild), so no two receivers share this buffer. */
+				FactionTemplate baseline = BaselineFaction;
+				writer.WriteInt32Unpacked(baseline != null ? baseline.ID : 0);
+
+				/* Shaped per RECEIVER, and the shape is written so the reader never has to guess. The OWNER gets its exact
+				 * standings; EVERYONE ELSE gets one sign byte per entry, because the sign is the whole of what a non-owner
+				 * consumes and a peer's precise reputation is not a bystander's business. Safe to vary by connection:
+				 * FishNet builds the spawn message per receiving connection. */
 				bool ownerShape = PayloadVisibility.IsOwner(Host, conn);
 				writer.WriteUInt8Unpacked(ownerShape ? FACTION_PAYLOAD_SHAPE_VALUES : FACTION_PAYLOAD_SHAPE_SIGNS);
 
 				writer.WriteInt32(Factions.Count);
-				// Keyed by the dictionary key: an entry whose template failed to resolve would NRE
-				// on faction.Template.ID, and the key is the same value.
 				foreach (KeyValuePair<int, Faction> faction in Factions)
 				{
-					// Unpacked for the same reason; the standing VALUE stays packed, it is small.
 					writer.WriteInt32Unpacked(faction.Key);
 
 					int standing = faction.Value.Value;
@@ -1248,17 +1157,8 @@ namespace FishMMO.Shared
 					}
 
 #if UNITY_SERVER
-					/* Record what this receiver now holds, per channel.
-					 *
-					 * Faction rows are installed on a character BEFORE ServerManager.Spawn (see
-					 * CharacterSystem.Loading), so the complete roster is already in this payload by
-					 * the time OnStartNetwork marks everything dirty. With no baseline the next tick
-					 * flushed the whole table again — a reliable FactionUpdateMultipleBroadcast to the
-					 * owner and a CharacterObserverFactionUpdateBroadcast to every observer, all of
-					 * them carrying values the receiver had just been handed and applying them as
-					 * no-op writes. Seeding here rather than deleting the MarkAllFactionsDirty call
-					 * keeps the baseline HONEST: a genuine pre-spawn mutation that this payload does
-					 * not carry would still be flushed. */
+					/* Record what this receiver now holds, per channel, so the first flush after spawn does not resend the
+					 * whole set (see MarkAllFactionsDirty). */
 					if (ownerShape)
 					{
 						lastSentFactionValues[faction.Key] = standing;
@@ -1276,7 +1176,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Copies all faction data from another faction controller, replacing current state.
+		/// Gives this character (a pet) its owner's standings: the owner's earned rows, and the owner's baseline faction for
+		/// every other. Replaces whatever it held.
 		/// </summary>
 		/// <param name="factionController">The source faction controller to copy from.</param>
 		public void CopyFrom(IFactionController factionController)
@@ -1286,31 +1187,16 @@ namespace FishMMO.Shared
 				return;
 			}
 			Factions.Clear();
-			Allied.Clear();
-			Neutral.Clear();
-			Hostile.Clear();
 
 			/* These standings are the owner's, not this character's race's, so nothing can rederive
 			 * them — they have to travel in the spawn payload like a player's. */
 			FactionsAreTemplateDerived = false;
+			baselineFaction = source.BaselineFaction;
 
-			// Keyed by the dictionary key rather than faction.Template.ID: an entry whose template
-			// failed to resolve would NRE here, and the key is the same value either way.
+			// Keyed by the dictionary key: an entry whose template failed to resolve would NRE on faction.Template.ID.
 			foreach (KeyValuePair<int, Faction> faction in source.Factions)
 			{
 				Factions.Add(faction.Key, faction.Value);
-			}
-			foreach (KeyValuePair<int, Faction> faction in source.Allied)
-			{
-				Allied.Add(faction.Key, faction.Value);
-			}
-			foreach (KeyValuePair<int, Faction> faction in source.Neutral)
-			{
-				Neutral.Add(faction.Key, faction.Value);
-			}
-			foreach (KeyValuePair<int, Faction> faction in source.Hostile)
-			{
-				Hostile.Add(faction.Key, faction.Value);
 			}
 		}
 
@@ -1334,8 +1220,6 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			//Log.Debug($"Set Faction: {templateID}:{value}");
-
 			/* skipEvent doubles as "this is a restore": the load path installs rows the database
 			 * already holds and stamps their versions afterwards, and the observer update path on
 			 * a client has nothing to persist. Anything else is a change the database has not seen. */
@@ -1349,15 +1233,8 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Installs a standing without the NPC guard, without events, and without marking anything
-		/// dirty. The restore path: the spawn payload, <see cref="CopyFrom"/> and
-		/// <see cref="InitializeTemplateFactions"/>.
+		/// dirty. The restore path: the spawn payload, <see cref="CopyFrom"/> and the database load.
 		/// </summary>
-		/// <remarks>
-		/// <see cref="SetFaction"/> refuses to move an NPC's standing, which is correct for a
-		/// gameplay adjustment and wrong for a restore — reading a payload through it silently
-		/// discarded every faction a pet had copied from its owner, so a summoned pet arrived on
-		/// its owner's client with an empty roster no matter what the server sent.
-		/// </remarks>
 		/// <param name="templateID">The faction template ID.</param>
 		/// <param name="value">The standing to install.</param>
 		/// <returns>The faction entry, or null when the template ID is unknown.</returns>
@@ -1365,27 +1242,22 @@ namespace FishMMO.Shared
 		{
 			if (factions.TryGetValue(templateID, out Faction faction))
 			{
-				RemoveFromAllianceGroup(faction);
-
 				faction.Value = value.Clamp(FactionTemplate.Minimum, FactionTemplate.Maximum);
 			}
 			else
 			{
 				faction = new Faction(templateID, value);
-				/* Faction resolves its template through the cache in its constructor. Templates are
-				 * immutable data loaded before anything spawns, so a miss means the id itself is
-				 * wrong — keeping the entry would put a null Template into the alliance tables and
-				 * NRE later, in WritePayload or a colour lookup, far from the cause. */
+				/* Faction resolves its template through the cache in its constructor. A miss is a faction that no longer
+				 * exists (a stored row of a retired faction) or a wrong id: keeping it would put a null Template where
+				 * everything reads one. Quietly dropped: retired factions' rows are expected after a roster change. */
 				if (faction.Template == null)
 				{
-					Log.Error("FactionController",
-						$"ApplyFactionValue: no FactionTemplate is registered for id {templateID}. " +
-						"The standing was discarded; the character will read as neutral toward it.");
+					Log.Debug("FactionController",
+						$"ApplyFactionValue: no FactionTemplate is registered for id {templateID}; the standing was discarded.");
 					return null;
 				}
 				factions.Add(templateID, faction);
 			}
-			InsertToAllianceGroup(faction);
 
 #if UNITY_SERVER
 			MarkFactionDirty(templateID);
@@ -1394,7 +1266,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Adds amount to the faction value.
+		/// Adds amount to the faction value (from the current standing, earned or derived).
 		/// </summary>
 		/// <param name="template">The faction template to adjust.</param>
 		/// <param name="amount">The amount to add to the faction standing (can be negative).</param>
@@ -1406,30 +1278,31 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			if (template == null)
+			if (template == null || amount == 0)
 			{
 				return;
 			}
 
 			if (factions.TryGetValue(template.ID, out Faction faction))
 			{
-				RemoveFromAllianceGroup(faction);
-
-				// Update value
 				faction.Value = (faction.Value + amount).Clamp(FactionTemplate.Minimum, FactionTemplate.Maximum);
 			}
 			else
 			{
-				factions.Add(template.ID, faction = new Faction(template.ID, amount));
+				// The first change to an unearned standing starts from the derived one.
+				int from = FactionRelations.BaselineStanding(BaselineFaction, template);
+				factions.Add(template.ID, faction = new Faction(template.ID, from + amount));
+				if (faction.Template == null)
+				{
+					factions.Remove(template.ID);
+					return;
+				}
 			}
-			InsertToAllianceGroup(faction);
 			faction.MarkChanged();
 
 #if UNITY_SERVER
 			MarkFactionDirty(template.ID);
 #endif
-
-			//Log.Debug($"Update Faction: {template.ID}:{amount}");
 
 			IFactionStandings.OnUpdateFaction?.Invoke(Character, faction);
 			Trigger.InvokeAll(onFactionChangeTriggers, new FactionEventData(Character, template, faction.Value));
@@ -1438,28 +1311,27 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Adjusts a faction's value by a percentage of a given amount.
 		/// </summary>
-		/// <param name="template">The faction template to adjust.</param>
-		/// <param name="value">The base value to calculate the adjustment from.</param>
-		/// <param name="percentageToAdjust">The percentage of the value to apply as adjustment.</param>
 		private void AdjustFactionValue(FactionTemplate template, float value, float percentageToAdjust)
 		{
 			if (template == null)
 			{
 				return;
 			}
-			int amountToAdjust = Mathf.RoundToInt(value * percentageToAdjust);
-
-			Add(template, amountToAdjust);
-
-			//Log.Debug($"{(value > 0 ? "Add" : "Subtract")} Faction: {template.ID}:{amountToAdjust}");
+			Add(template, Mathf.RoundToInt(value * percentageToAdjust));
 		}
 
 		/// <summary>
-		/// Adds a percentage of the defenders hostile faction and removes a percentage of the defenders allied faction.
+		/// A kill's effect on standing: the victim's own faction (its allegiance, else its race's) and its closest allies
+		/// lose, its worst enemies gain. Each ally and enemy moves by its share of the relation, so a sworn enemy of the
+		/// victim's faction gains the full amount and a lukewarm one less.
 		/// </summary>
+		/// <remarks>
+		/// Only the closest few allies and worst few enemies move (<see cref="FactionRelations.StrongestCount"/>): with a
+		/// faction per race, "every enemy" would be a hundred rows written on every kill.
+		/// </remarks>
 		/// <param name="defenderFactionController">The defender's faction controller to reference.</param>
-		/// <param name="alliedPercentToSubtract">Percentage of allied faction standing to subtract.</param>
-		/// <param name="hostilePercentToAdd">Percentage of hostile faction standing to add.</param>
+		/// <param name="alliedPercentToSubtract">Share of the maximum standing the victim's faction and allies lose.</param>
+		/// <param name="hostilePercentToAdd">Share of the maximum standing the victim's enemies gain.</param>
 		public void AdjustFaction(IFactionController defenderFactionController, float alliedPercentToSubtract, float hostilePercentToAdd)
 		{
 			// NPCs don't get faction adjustments. This would make them eventually attack each other.
@@ -1471,99 +1343,27 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			// Is the other character an NPC?
-			if (defenderFactionController.Character as NPC != null)
-			{
-				/* An NPC with no race template, or a race with no initial faction, awards no
-				 * standing. This runs from the kill-reward path, so throwing here would abort a
-				 * death handler mid-way on a content mistake. */
-				FactionTemplate defenderInitialFaction = FactionTemplate.InitialFor(defenderFactionController.RaceTemplate);
-				if (defenderInitialFaction == null)
-				{
-					return;
-				}
-
-				if (defenderInitialFaction.DefaultAllied != null)
-				{
-					foreach (FactionTemplate factionTemplate in defenderInitialFaction.DefaultAllied)
-					{
-						AdjustFactionValue(factionTemplate, -FactionTemplate.Maximum, alliedPercentToSubtract);
-					}
-				}
-				if (defenderInitialFaction.DefaultHostile != null)
-				{
-					foreach (FactionTemplate factionTemplate in defenderInitialFaction.DefaultHostile)
-					{
-						AdjustFactionValue(factionTemplate, FactionTemplate.Maximum, hostilePercentToAdd);
-					}
-				}
-			}
-			else if (defenderFactionController is IFactionStandings defenderStandings)
-			{
-				foreach (Faction faction in defenderStandings.Allied.Values)
-				{
-					AdjustFactionValue(faction.Template, -faction.Value, alliedPercentToSubtract);
-				}
-				foreach (Faction faction in defenderStandings.Hostile.Values)
-				{
-					AdjustFactionValue(faction.Template, faction.Value, hostilePercentToAdd);
-				}
-			}
-		}
-
-		/// <summary>
-		/// Removes a faction from its current alliance group (Allied, Hostile, or Neutral).
-		/// </summary>
-		/// <param name="faction">The faction to remove from its alliance group.</param>
-		[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		private void RemoveFromAllianceGroup(Faction faction)
-		{
-			if (faction == null ||
-				faction.Template == null ||
-				factions == null)
+			// Wildlife stands outside the factions (see ResolveAllianceLevel): hunting a deer of an orc-built prefab is not a blow to the horde.
+			if (WildlifeRules.RoleOf(defenderFactionController.Character) != WildlifeRole.None)
 			{
 				return;
 			}
-			FactionAllianceLevel level = GetAllianceLevelForStanding(faction.Value);
-			if (level == FactionAllianceLevel.Ally)
-			{
-				Allied.Remove(faction.Template.ID);
-			}
-			else if (level == FactionAllianceLevel.Enemy)
-			{
-				Hostile.Remove(faction.Template.ID);
-			}
-			else
-			{
-				Neutral.Remove(faction.Template.ID);
-			}
-		}
-
-		/// <summary>
-		/// Inserts a faction into the appropriate alliance group (Allied, Hostile, or Neutral) based on its value.
-		/// </summary>
-		/// <param name="faction">The faction to insert into an alliance group.</param>
-		[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		private void InsertToAllianceGroup(Faction faction)
-		{
-			if (faction == null ||
-				faction.Template == null ||
-				factions == null)
+			FactionTemplate victim = defenderFactionController is IFactionStandings defender
+				? defender.OwnFaction
+				: FactionTemplate.InitialFor(defenderFactionController.RaceTemplate);
+			if (victim == null)
 			{
 				return;
 			}
-			FactionAllianceLevel level = GetAllianceLevelForStanding(faction.Value);
-			if (level == FactionAllianceLevel.Ally)
+
+			AdjustFactionValue(victim, -FactionTemplate.Maximum, alliedPercentToSubtract);
+			foreach (FactionTemplate ally in FactionRelations.StrongestAllies(victim))
 			{
-				Allied[faction.Template.ID] = faction;
+				AdjustFactionValue(ally, -FactionTemplate.Maximum * FactionRelations.Score(victim, ally) / (float)FactionRelations.BaselineLimit, alliedPercentToSubtract);
 			}
-			else if (level == FactionAllianceLevel.Enemy)
+			foreach (FactionTemplate enemy in FactionRelations.StrongestEnemies(victim))
 			{
-				Hostile[faction.Template.ID] = faction;
-			}
-			else
-			{
-				Neutral[faction.Template.ID] = faction;
+				AdjustFactionValue(enemy, FactionTemplate.Maximum * -FactionRelations.Score(victim, enemy) / (float)FactionRelations.BaselineLimit, hostilePercentToAdd);
 			}
 		}
 
@@ -1658,14 +1458,18 @@ namespace FishMMO.Shared
 					: FactionAllianceLevel.Neutral;
 			}
 
+			/* Faction questions are asked of each side's PRINCIPAL (a pet or hireling answers as its owner, as for harm):
+			 * the owner's standings are the side's. */
+			IFactionStandings mine = StandingsOf(side) ?? this;
+			IFactionStandings theirs = StandingsOf(otherSide) ?? otherFactionController as IFactionStandings;
+
 			/* Two NPCs of one side are allies, aggressive or not (a camp's raiders are aggressive so they attack every
-			 * player, and "aggressive" made every one of them an enemy of the others too: elf raiders fought elf raiders).
-			 * One side is one faction, or, for the many races no faction lists as a starting race (goblins, ravenfolk,
-			 * skeletons...), one race: without that a goblin camp's pack fought itself. */
+			 * player, and "aggressive" made every one of them an enemy of the others too). One side is one faction: the
+			 * allegiance if sworn to one, else the race's own. */
 			if (npcPair)
 			{
 				RaceTemplate otherRace = otherFactionController.RaceTemplate;
-				if (AreOneNpcSide(FactionTemplate.InitialFor(RaceTemplate), FactionTemplate.InitialFor(otherRace), RaceTemplate, otherRace))
+				if (AreOneNpcSide(mine?.OwnFaction, theirs?.OwnFaction, RaceTemplate, otherRace))
 				{
 					return FactionAllianceLevel.Ally;
 				}
@@ -1676,48 +1480,60 @@ namespace FishMMO.Shared
 				return FactionAllianceLevel.Enemy;
 			}
 
-			// Is the other character an NPC? Directly use the template data if so.
-			if (otherFactionController.Character as NPC != null)
+			if (mine == null || theirs == null)
 			{
-				// An NPC prefab with no race template, or a race with no initial faction, reads as
-				// neutral rather than throwing inside a targeting or nameplate query.
-				FactionTemplate otherInitialFaction = FactionTemplate.InitialFor(otherFactionController.RaceTemplate);
-				if (otherInitialFaction != null &&
-					Hostile.ContainsKey(otherInitialFaction.ID))
-				{
-					//UnityEngine.Log.Debug($"{otherFactionController.Template.Name}: {otherFactionController.Character.GameObject.name} is an Enemy of {this.Character.GameObject.name}.");
-
-					return FactionAllianceLevel.Enemy;
-				}
+				return FactionAllianceLevel.Neutral;
 			}
-			else
-			{
-				foreach (Faction faction in Hostile.Values)
-				{
-					if ((otherFactionController as IFactionStandings)?.Factions != null && ((IFactionStandings)otherFactionController).Factions.TryGetValue(faction.Template.ID, out Faction enemyFaction))
-					{
-						//UnityEngine.Log.Debug($"{faction.Template.Name}: The target is an {(enemyFaction.Value > 0 ? "Ally" : "Enemy")} of this faction.");
+			return StandingsMakeEnemies(mine, theirs) ? FactionAllianceLevel.Enemy : FactionAllianceLevel.Neutral;
+		}
 
-						// Is the enemy allied with our enemy?
-						if (enemyFaction.Value > FactionTemplate.NeutralBand)
-						{
-							return FactionAllianceLevel.Enemy;
-						}
-					}
-				}
-			}
-			return FactionAllianceLevel.Neutral;
+		/// <summary>The standings of a side's principal, or null.</summary>
+		private static IFactionStandings StandingsOf(ICharacter principal)
+		{
+			return principal != null && principal.TryGet(out IFactionController controller) ? controller as IFactionStandings : null;
 		}
 
 		/// <summary>
-		/// Whether two NPCs (neither answering to a player) are one side: of one starting faction, or, when neither race
-		/// starts in any faction, of one race.
+		/// Whether two sides' standings make them enemies, asked only after every relation that decides outright (arena,
+		/// duel, party, guild, wildlife, one NPC side, aggression).
 		/// </summary>
 		/// <remarks>
-		/// Only three races start in a faction; every other race (most monsters, most site and town folk) has none. Those
-		/// used to be one side with nobody, not even their own pack, so an aggressive pack of them was an enemy of itself.
-		/// One NPC with a faction and one without are not one side.
+		/// <list type="bullet">
+		/// <item><description>Two NPCs (all standings derived): their factions' relation (<see cref="FactionRelations"/>).</description></item>
+		/// <item><description>A player and an NPC: the PLAYER's standing with the NPC's faction, whichever side asks. A player
+		/// who has earned a faction's goodwill is left alone by its members even when the player's race is their enemy,
+		/// and one who has made it an enemy is attacked whatever their race.</description></item>
+		/// <item><description>Two players: either's standing with the other's faction (their race's): hostile from either side is war.</description></item>
+		/// </list>
 		/// </remarks>
+		public static bool StandingsMakeEnemies(IFactionStandings a, IFactionStandings b)
+		{
+			if (a == null || b == null)
+			{
+				return false;
+			}
+			bool aOwns = a.HasOwnStandings;
+			bool bOwns = b.HasOwnStandings;
+			if (!aOwns && !bOwns)
+			{
+				return FactionRelations.Level(a.OwnFaction, b.OwnFaction) == FactionAllianceLevel.Enemy;
+			}
+			if (aOwns && b.OwnFaction != null && a.GetStanding(b.OwnFaction) < -FactionTemplate.NeutralBand)
+			{
+				return true;
+			}
+			if (bOwns && a.OwnFaction != null && b.GetStanding(a.OwnFaction) < -FactionTemplate.NeutralBand)
+			{
+				return true;
+			}
+			return false;
+		}
+
+		/// <summary>
+		/// Whether two NPCs (neither answering to a player) are one side: of one faction (allegiance, else race's own), or,
+		/// when neither has a faction (a race the roster has not reached), of one race. One NPC with a faction and one
+		/// without are not one side.
+		/// </summary>
 		public static bool AreOneNpcSide(FactionTemplate faction, FactionTemplate otherFaction, RaceTemplate race, RaceTemplate otherRace)
 		{
 			if (faction != null || otherFaction != null)

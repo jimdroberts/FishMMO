@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using NUnit.Framework;
-using UnityEditor;
 using UnityEngine;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -9,14 +8,12 @@ namespace FishMMO.UnitTests
 {
 	/// <summary>
 	/// Wildlife stands outside the factions. The wildlife prefabs were cloned from "an orc", race included, so a deer took the
-	/// Orc Horde's standing: an Enemy to anyone hostile to orcs, out of reach of Dispel's cleanse and a target for guards.
+	/// orcs' standing: an Enemy to anyone hostile to orcs, out of reach of Dispel's cleanse, a target for guards, and a kill
+	/// that cost standing with the orcs and their allies.
 	/// </summary>
 	[TestFixture]
 	public class FactionWildlifeStandingTests
 	{
-		private const string OrcHordePath = "Assets/FishMMO/Modules/Factions/Templates/Orc Horde.asset";
-		private const string OrcRacePath = "Assets/FishMMO/Templates/Entity/Races/Humanoid/Orc.asset";
-
 		private readonly List<GameObject> temporaries = new List<GameObject>();
 		private readonly List<Object> created = new List<Object>();
 		private readonly List<ICachedObject> cached = new List<ICachedObject>();
@@ -29,17 +26,18 @@ namespace FishMMO.UnitTests
 				if (temporary != null) Object.DestroyImmediate(temporary);
 			}
 			temporaries.Clear();
-			foreach (Object asset in created)
-			{
-				if (asset != null) Object.DestroyImmediate(asset);
-			}
-			created.Clear();
 			foreach (ICachedObject entry in cached)
 			{
 				entry.RemoveFromCache();
 			}
 			cached.Clear();
+			foreach (Object asset in created)
+			{
+				if (asset != null) Object.DestroyImmediate(asset);
+			}
+			created.Clear();
 			FactionTemplate.InvalidateStartingRaces();
+			FactionRelations.Invalidate();
 			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
 		}
 
@@ -65,38 +63,43 @@ namespace FishMMO.UnitTests
 			return factions;
 		}
 
-		private T Cached<T>(string path) where T : Object, ICachedObject
+		private T NewCached<T>(string name) where T : ScriptableObject, ICachedObject
 		{
-			T asset = AssetDatabase.LoadAssetAtPath<T>(ProjectFiles.Path(path));
-			Assert.IsNotNull(asset, $"{path} did not load.");
-			// Only what this test put in the cache comes out again; an asset something else cached (ID set) is left alone.
-			bool wasCached = asset.ID != 0;
-			asset.AddToCache(asset.name);
-			if (!wasCached)
-			{
-				cached.Add(asset);
-			}
+			T asset = ScriptableObject.CreateInstance<T>();
+			asset.name = name;
+			asset.AddToCache(name);
+			created.Add(asset);
+			cached.Add(asset);
 			return asset;
 		}
 
 		[Test]
-		public void AnOrcRaceAnimal_IsNeutral_NotTheHordesEnemy()
+		public void AnOrcRaceAnimal_IsNeutral_NotTheOrcsEnemy()
 		{
-			FactionTemplate horde = Cached<FactionTemplate>(OrcHordePath);
-			RaceTemplate orc = Cached<RaceTemplate>(OrcRacePath);
+			RaceTemplate orc = NewCached<RaceTemplate>("WildlifeStanding_OrcRace");
+			FactionTemplate orcs = ScriptableObject.CreateInstance<FactionTemplate>();
+			orcs.name = "WildlifeStanding_Orcs";
+			orcs.StartingRaces = new List<RaceTemplate> { orc };
+			orcs.AddToCache(orcs.name);
+			created.Add(orcs);
+			cached.Add(orcs);
 			FactionTemplate.InvalidateStartingRaces();
-			Assert.AreSame(horde, FactionTemplate.InitialFor(orc), "precondition: orcs start in the Orc Horde");
+			Assert.AreSame(orcs, FactionTemplate.InitialFor(orc), "precondition: orcs fight for the orcs' faction");
 
 			PlayerCharacter player = NewCharacter<PlayerCharacter>("WildlifeStandingPlayer", 9401);
 			FactionController playerFactions = FactionsOf(player);
-			playerFactions.SetFaction(horde.ID, FactionTemplate.Minimum, skipEvent: true);
+			const int Hostile = -8000;
+			playerFactions.SetFaction(orcs.ID, Hostile, skipEvent: true);
 
 			NPC animal = NewCharacter<NPC>("WildlifeStandingDeer", -9402);
 			animal.SetRaceTemplateOnSpawn(orc);
 			FactionController animalFactions = FactionsOf(animal);
 
 			Assert.AreEqual(FactionAllianceLevel.Enemy, playerFactions.GetAllianceLevel(animalFactions),
-				"precondition: an orc-race NPC is the enemy of a player hostile to the Horde");
+				"precondition: an orc-race NPC is the enemy of a player hostile to the orcs");
+			playerFactions.AdjustFaction(animalFactions, 0.1f, 0.1f);
+			int afterOrcKill = playerFactions.GetStanding(orcs);
+			Assert.Less(afterOrcKill, Hostile, "precondition: killing an orc costs standing with the orcs");
 
 			WildlifeTemplate deer = ScriptableObject.CreateInstance<WildlifeTemplate>();
 			deer.Role = WildlifeRole.Prey;
@@ -114,6 +117,11 @@ namespace FishMMO.UnitTests
 			};
 			Assert.IsTrue(cleanse.Passes(playerFactions.GetAllianceLevel(animalFactions), playerFactions.GetStandingAllianceLevel(animalFactions), false),
 				"Dispel's cleanse reaches it");
+
+			int rows = playerFactions.Factions.Count;
+			playerFactions.AdjustFaction(animalFactions, 0.1f, 0.1f);
+			Assert.AreEqual(afterOrcKill, playerFactions.GetStanding(orcs), "hunting it costs no standing with the orcs");
+			Assert.AreEqual(rows, playerFactions.Factions.Count, "nor with anyone else");
 		}
 	}
 }

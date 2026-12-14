@@ -138,6 +138,11 @@ namespace FishMMO.Shared.Biomes
 			{
 				if (derived == null)
 				{
+					if (FishMMO.Shared.Weather.WeatherWorkerThread.Active)
+					{
+						// A weather worker pass's sample: the main thread makes it when it makes the scene ready.
+						throw FishMMO.Shared.Weather.WeatherWorkerThread.NotPrepared("default climate");
+					}
 					derived = CreateInstance<ClimateSettings>();
 					derived.name = "Derived Climate";
 					derived.hideFlags = HideFlags.HideAndDontSave;

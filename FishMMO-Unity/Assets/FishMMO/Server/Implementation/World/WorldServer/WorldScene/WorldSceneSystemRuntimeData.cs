@@ -83,6 +83,12 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		public System.Collections.Concurrent.ConcurrentDictionary<long, int> SceneServerCharacters { get; } = new System.Collections.Concurrent.ConcurrentDictionary<long, int>();
 
 		/// <summary>
+		/// Whether each scene server last reported its admission closed (its load brake), read with its address and kept
+		/// beside <see cref="SceneServerCharacters"/> for the same reason. A server not in here is open.
+		/// </summary>
+		public System.Collections.Concurrent.ConcurrentDictionary<long, bool> SceneServerAdmissionClosed { get; } = new System.Collections.Concurrent.ConcurrentDictionary<long, bool>();
+
+		/// <summary>
 		/// Cached total character count across all scenes for this world server.
 		/// Used by <c>UpdateConnectionCountAsync</c> to avoid re-fetching all scene rows every cycle.
 		/// </summary>

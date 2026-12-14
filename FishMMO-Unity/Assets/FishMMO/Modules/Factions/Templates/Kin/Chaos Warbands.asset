@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78fdb4b8b6d9b2f8aa349a7f06ba6a2b, type: 3}
+  m_Name: Chaos Warbands
+  m_EditorClassIdentifier: FishMMO.Factions::FishMMO.Shared.FactionKinTemplate
+  Description: Chaos-tainted beastmen and cursed hunters who raid the free tribes and the kingdoms of men.
+  Color: {r: 0.72156864, g: 0.26666668, b: 0.22745098, a: 1}
+  DisplayOrder: 25
+  Centre: {x: -100, y: -30, z: -50}
+  Disposition: 0
+  NeutralToOthers: 0
+  Bonds: []

@@ -233,35 +233,45 @@ namespace FishMMO.Shared.Core
 				}
 
 				bool any = false;
-				foreach (GameObject target in TargetWalk.Of(action.TargetSelector, eventData))
+				// An action that only harms selects no friend it could not touch (EventData.SelectingForHarmOnly).
+				bool selectingBefore = eventData.SelectingForHarmOnly;
+				eventData.SelectingForHarmOnly = action.HarmsOnly;
+				try
 				{
-					if (target == null)
+					foreach (GameObject target in TargetWalk.Of(action.TargetSelector, eventData))
 					{
-						continue;
-					}
-					/* Putting a self-cast effect back on replay touches the caster alone. The correction set back the
-					 * CASTER's state; what this client predicted on anybody else (a bar it moved) was not set back, and
-					 * applying it again would count it twice. */
-					if (reapplyOnly && (eventData.Initiator == null || target != eventData.Initiator.GameObject))
-					{
+						if (target == null)
+						{
+							continue;
+						}
+						/* Putting a self-cast effect back on replay touches the caster alone. The correction set back the
+						 * CASTER's state; what this client predicted on anybody else (a bar it moved) was not set back, and
+						 * applying it again would count it twice. */
+						if (reapplyOnly && (eventData.Initiator == null || target != eventData.Initiator.GameObject))
+						{
+							any = true;
+							continue;
+						}
 						any = true;
-						continue;
+						EventData scoped = eventData.RentFork(target);
+						bool carryOn;
+						try
+						{
+							carryOn = RunOne(action, scoped.Initiator, scoped);
+						}
+						finally
+						{
+							EventData.ReturnFork(scoped);
+						}
+						if (!carryOn)
+						{
+							return;
+						}
 					}
-					any = true;
-					EventData scoped = eventData.RentFork(target);
-					bool carryOn;
-					try
-					{
-						carryOn = RunOne(action, scoped.Initiator, scoped);
-					}
-					finally
-					{
-						EventData.ReturnFork(scoped);
-					}
-					if (!carryOn)
-					{
-						return;
-					}
+				}
+				finally
+				{
+					eventData.SelectingForHarmOnly = selectingBefore;
 				}
 
 				/* The per-action half of the selector fallback. The selector declined because this
@@ -289,6 +299,53 @@ namespace FishMMO.Shared.Core
 		/// failure AND has <see cref="BaseAction.StopChainOnFailure"/> set — in which case the
 		/// caller should stop processing further actions/targets in the current list.
 		/// </summary>
+		/// <summary>
+		/// Whether the targets a selector picks for these action lists can only be harmed by them: every action is
+		/// <see cref="BaseAction.HarmsOnly"/> or <see cref="BaseAction.IsPresentation"/>, at least one harms, and none aims
+		/// itself at anybody but the target it is given (a selector of its own that can pick somebody else).
+		/// </summary>
+		/// <remarks>
+		/// A character the initiator may not harm is then nothing to such a list, so the selection feeding it leaves friends
+		/// out before its cap (<see cref="EventData.SelectingForHarmOnly"/>). Any other action (a heal, a buff, an unknown
+		/// one) means a friend may be what the list is for, and the selection is left as it was.
+		/// </remarks>
+		public static bool ActionsOnlyHarm(List<BaseAction> onConditionsMetActions, List<BaseAction> onConditionsNotMetActions)
+		{
+			bool anyHarm = false;
+			return ActionsOnlyHarm(onConditionsMetActions, ref anyHarm) &&
+				ActionsOnlyHarm(onConditionsNotMetActions, ref anyHarm) &&
+				anyHarm;
+		}
+
+		private static bool ActionsOnlyHarm(List<BaseAction> actions, ref bool anyHarm)
+		{
+			if (actions == null)
+			{
+				return true;
+			}
+			for (int i = 0; i < actions.Count; ++i)
+			{
+				BaseAction action = actions[i];
+				if (action == null)
+				{
+					continue;
+				}
+				if (action.TargetSelector != null && !action.TargetSelector.SelectsEventTargetOnly)
+				{
+					return false;
+				}
+				if (action.HarmsOnly)
+				{
+					anyHarm = true;
+				}
+				else if (!action.IsPresentation)
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
 		private static bool RunOne(BaseAction action, ICharacter initiator, EventData eventData)
 		{
 			try
@@ -545,27 +602,37 @@ namespace FishMMO.Shared.Core
 			}
 
 			bool any = false;
-			foreach (GameObject target in TargetWalk.Of(TargetSelector, eventData))
+			// A trigger whose actions only harm selects no friend they could not touch (EventData.SelectingForHarmOnly).
+			bool selectingBefore = eventData.SelectingForHarmOnly;
+			eventData.SelectingForHarmOnly = SelectsForHarmOnly;
+			try
 			{
-				if (target == null)
+				foreach (GameObject target in TargetWalk.Of(TargetSelector, eventData))
 				{
-					continue;
+					if (target == null)
+					{
+						continue;
+					}
+					any = true;
+					// The same rule for a selector on the trigger, which is where every authored area and multi-target self cast picks.
+					if (reapplyOnly && target != initiatorObject)
+					{
+						continue;
+					}
+					EventData scoped = eventData.RentFork(target);
+					try
+					{
+						ExecuteForTarget(scoped);
+					}
+					finally
+					{
+						EventData.ReturnFork(scoped);
+					}
 				}
-				any = true;
-				// The same rule for a selector on the trigger, which is where every authored area and multi-target self cast picks.
-				if (reapplyOnly && target != initiatorObject)
-				{
-					continue;
-				}
-				EventData scoped = eventData.RentFork(target);
-				try
-				{
-					ExecuteForTarget(scoped);
-				}
-				finally
-				{
-					EventData.ReturnFork(scoped);
-				}
+			}
+			finally
+			{
+				eventData.SelectingForHarmOnly = selectingBefore;
 			}
 
 			// Nothing is re-run for presentation on a replayed tick.
@@ -632,6 +699,23 @@ namespace FishMMO.Shared.Core
 		/// <summary><see cref="ShouldEvaluateCondition"/> as a delegate, made once per trigger (see <see cref="ExecuteForTarget"/>).</summary>
 		[System.NonSerialized]
 		private System.Func<BaseCondition, bool> conditionFilter;
+
+		/// <summary>Memoised <see cref="SelectsForHarmOnly"/>; null until first asked, and again after an edit (OnValidate).</summary>
+		[System.NonSerialized]
+		private bool? selectsForHarmOnly;
+
+		/// <summary>
+		/// Whether this trigger's selector feeds only actions that harm (<see cref="TriggerExecution.ActionsOnlyHarm"/>), so it
+		/// leaves friends out before its cap. A property of the authored asset, resolved once.
+		/// </summary>
+		private bool SelectsForHarmOnly
+		{
+			get
+			{
+				selectsForHarmOnly ??= TriggerExecution.ActionsOnlyHarm(OnConditionsMetActions, OnConditionsNotMetActions);
+				return selectsForHarmOnly.Value;
+			}
+		}
 
 		/// <summary>
 		/// Evaluates conditions and runs the matching action branch for a single (already-scoped) event.
@@ -714,6 +798,7 @@ namespace FishMMO.Shared.Core
 		/// </summary>
 		protected virtual void OnValidate()
 		{
+			selectsForHarmOnly = null;
 			int strippedConditions = StripNulls(Conditions);
 			int strippedMet = StripNulls(OnConditionsMetActions);
 			int strippedNotMet = StripNulls(OnConditionsNotMetActions);

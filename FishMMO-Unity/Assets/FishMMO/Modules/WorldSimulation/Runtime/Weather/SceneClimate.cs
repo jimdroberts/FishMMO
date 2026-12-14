@@ -93,6 +93,12 @@ namespace FishMMO.Shared.Weather
 			{
 				return;
 			}
+			if (WeatherWorkerThread.Active)
+			{
+				// A worker pass's sample: the same reading, kept in this thread's own memo (the one below is the main thread's).
+				SeasonOnWorker(system, body, own, hours, latitude, continentality, out temperature, out humidity);
+				return;
+			}
 			if (ReferenceEquals(body, cachedBody) && ReferenceEquals(own, cachedOwn) && hours == cachedHours && latitude == cachedLatitude
 				&& continentality == cachedContinentality)
 			{
@@ -100,10 +106,32 @@ namespace FishMMO.Shared.Weather
 				humidity = cachedHumidity;
 				return;
 			}
+			if (!SeasonOf(system, body, own, hours, latitude, continentality, out temperature, out humidity))
+			{
+				return;
+			}
+			cachedBody = body;
+			cachedOwn = own;
+			cachedHours = hours;
+			cachedLatitude = latitude;
+			cachedContinentality = continentality;
+			cachedTemperature = temperature;
+			cachedHumidity = humidity;
+		}
+
+		/// <summary>
+		/// The season worked out (<see cref="Season"/> without its memo); false, and both zero, when the body has no climate
+		/// table.
+		/// </summary>
+		private static bool SeasonOf(SolarSystemProfile system, WorldBody body, WorldBody own, double hours, double latitude, float continentality,
+			out float temperature, out float humidity)
+		{
+			temperature = 0f;
+			humidity = 0f;
 			PlanetClimateTable table = PlanetClimateTable.For(system, body);
 			if (table == null)
 			{
-				return;
+				return false;
 			}
 			float kelvin = table.SeasonKelvin(latitude, hours, continentality);
 			float waterShift = 0f;
@@ -119,13 +147,47 @@ namespace FishMMO.Shared.Weather
 			temperature = kelvin / (float)ClimateModel.KelvinPerUnit;
 			// Warm air holds more, so the same vapour reads drier in summer: the season's share of the humidity.
 			humidity = Mathf.Clamp(waterShift - 0.3f * temperature, -2f, 2f);
-			cachedBody = body;
-			cachedOwn = own;
-			cachedHours = hours;
-			cachedLatitude = latitude;
-			cachedContinentality = continentality;
-			cachedTemperature = temperature;
-			cachedHumidity = humidity;
+			return true;
+		}
+
+		/// <summary>One thread's last season reading: <see cref="Season"/>'s memo, for a worker pass's samples.</summary>
+		private sealed class SeasonMemo
+		{
+			public bool Filled;
+			public WorldBody Body, Own;
+			public double Hours, Latitude;
+			public float Continentality, Temperature, Humidity;
+		}
+
+		[System.ThreadStatic] private static SeasonMemo workerSeason;
+
+		/// <summary>
+		/// <see cref="Season"/> on a worker pass's sample: the same answer, from this thread's own memo, so no thread writes the
+		/// main thread's while another reads it. The memo holds only what the main one does, keyed the same way.
+		/// </summary>
+		private static void SeasonOnWorker(SolarSystemProfile system, WorldBody body, WorldBody own, double hours, double latitude, float continentality,
+			out float temperature, out float humidity)
+		{
+			SeasonMemo memo = workerSeason ??= new SeasonMemo();
+			if (memo.Filled && ReferenceEquals(body, memo.Body) && ReferenceEquals(own, memo.Own) && hours == memo.Hours && latitude == memo.Latitude
+				&& continentality == memo.Continentality)
+			{
+				temperature = memo.Temperature;
+				humidity = memo.Humidity;
+				return;
+			}
+			if (!SeasonOf(system, body, own, hours, latitude, continentality, out temperature, out humidity))
+			{
+				return;
+			}
+			memo.Filled = true;
+			memo.Body = body;
+			memo.Own = own;
+			memo.Hours = hours;
+			memo.Latitude = latitude;
+			memo.Continentality = continentality;
+			memo.Temperature = temperature;
+			memo.Humidity = humidity;
 		}
 
 		/// <summary>

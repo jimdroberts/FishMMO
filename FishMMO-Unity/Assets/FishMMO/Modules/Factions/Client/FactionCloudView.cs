@@ -1,0 +1,768 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UIElements;
+using FishMMO.Shared;
+
+namespace FishMMO.Client
+{
+	/// <summary>
+	/// The Factions window's affinity cloud: every faction drawn as a point at its place in affinity space (Order..Chaos,
+	/// Civilised..Wild, Light..Dark), centred on the character's own faction, drawn as a gold star. Points take their
+	/// standing's colour, non-race factions are diamonds, and depth fades the far side.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <b>Rotation.</b> With a faction in focus (selected or hovered in the list) the view turns, easing a fixed share of
+	/// the way each frame along the shortest arc, until the line from the star to that faction lies across the screen to
+	/// the right and tipped a little toward the viewer: drawn at nearly its true length, so how far a faction sits from
+	/// your own reads straight off the screen. With nothing in focus it drifts about the vertical. A drag orbits by hand
+	/// and holds the view until the focus changes.
+	/// </para>
+	/// <para>
+	/// <b>Cost.</b> Everything per point lives in arrays sized when the data is set; a frame projects, insertion-sorts a
+	/// nearly sorted index array by depth and repaints, allocating nothing. Drawn with <see cref="Painter2D"/>, no textures.
+	/// </para>
+	/// </remarks>
+	public sealed class FactionCloudView : VisualElement
+	{
+		/// <summary>USS class of the element itself.</summary>
+		public const string USS_CLASS = "faction-cloud";
+
+		/// <summary>USS class of the axis end labels.</summary>
+		public const string AXIS_LABEL_CLASS = "faction-cloud__axis";
+
+		/// <summary>USS class of the kin group labels.</summary>
+		public const string KIN_LABEL_CLASS = "faction-cloud__kin";
+
+		/// <summary>USS class of the label naming the faction in focus.</summary>
+		public const string FOCUS_LABEL_CLASS = "faction-cloud__focus";
+
+		/// <summary>Share of the remaining turn taken each frame while easing toward the focus.</summary>
+		public const float Ease = 0.12f;
+
+		/// <summary>How fast the view drifts with nothing in focus.</summary>
+		public const float DriftDegreesPerSecond = 7f;
+
+		/// <summary>How far toward the viewer the line to the focus is tipped: enough to read as depth, little enough to keep its length.</summary>
+		public const float TowardViewerDegrees = 16f;
+
+		/// <summary>Degrees the view turns per pixel dragged.</summary>
+		public const float DragDegreesPerPixel = 0.45f;
+
+		/// <summary>Pixels a press must move before it is a drag rather than a click.</summary>
+		private const float DragThresholdPixels = 4f;
+
+		/// <summary>How close a click must land to a point to pick it.</summary>
+		private const float PickRadiusPixels = 10f;
+
+		/// <summary>Space kept clear around the cloud for the axis labels.</summary>
+		private const float MarginPixels = 22f;
+
+		/// <summary>Eye distance in units of the cloud's radius: a mild perspective, enough to tell near from far.</summary>
+		private const float EyeDistance = 4.5f;
+
+		/// <summary>Raised when a click lands on a point (the star included).</summary>
+		public Action<FactionTemplate> Picked;
+
+		private static readonly Color StarFill = new Color(1f, 0.80f, 0.25f, 1f);
+		private static readonly Color StarEdge = new Color(0.35f, 0.22f, 0f, 1f);
+		private static readonly Color AxisColor = new Color(0.50f, 0.64f, 0.72f, 0.22f);
+		private static readonly Color FocusLine = new Color(1f, 0.85f, 0.40f, 0.85f);
+
+		/// <summary>The world axis end points, in the order of <see cref="AxisNames"/>.</summary>
+		private static readonly Vector3[] AxisEnds =
+		{
+			new Vector3(1f, 0f, 0f), new Vector3(-1f, 0f, 0f),
+			new Vector3(0f, 1f, 0f), new Vector3(0f, -1f, 0f),
+			new Vector3(0f, 0f, 1f), new Vector3(0f, 0f, -1f),
+		};
+
+		private static readonly string[] AxisNames = { "Order", "Chaos", "Civilised", "Wild", "Light", "Dark" };
+
+		private FactionTemplate[] factions = Array.Empty<FactionTemplate>();
+		private Vector3[] positions = Array.Empty<Vector3>();
+		private Color[] colors = Array.Empty<Color>();
+		private bool[] diamonds = Array.Empty<bool>();
+		private bool[] dimmed = Array.Empty<bool>();
+		private Vector2[] screen = Array.Empty<Vector2>();
+		private float[] depth = Array.Empty<float>();
+		private int[] order = Array.Empty<int>();
+		private int count;
+
+		private readonly Vector2[] axisScreen = new Vector2[AxisEnds.Length];
+		private readonly float[] axisDepth = new float[AxisEnds.Length];
+		private readonly Label[] axisLabels = new Label[AxisEnds.Length];
+
+		private readonly List<Label> kinLabels = new List<Label>();
+		private readonly List<Vector3> kinCentres = new List<Vector3>();
+
+		private readonly Label focusLabel;
+
+		private FactionTemplate star;
+		private int starIndex = -1;
+		private Vector3 starPosition;
+		private float extent = 1f;
+
+		private int focusIndex = -1;
+		private bool focusSelected;
+
+		private Quaternion rotation = Quaternion.AngleAxis(-22f, Vector3.right) * Quaternion.AngleAxis(-35f, Vector3.up);
+		private Quaternion target = Quaternion.identity;
+		private bool hasTarget;
+		private bool autoRotate = true;
+
+		private Vector2 centre;
+		private float scale = 1f;
+		private float time;
+
+		private bool pressed;
+		private bool dragging;
+		private int pressPointer = -1;
+		private Vector2 pressPosition;
+		private Vector2 lastPointer;
+
+		public FactionCloudView()
+		{
+			AddToClassList(USS_CLASS);
+			pickingMode = PickingMode.Position;
+			generateVisualContent += Draw;
+
+			for (int i = 0; i < axisLabels.Length; ++i)
+			{
+				Label label = NewOverlayLabel(AxisNames[i], AXIS_LABEL_CLASS);
+				axisLabels[i] = label;
+				Add(label);
+			}
+
+			focusLabel = NewOverlayLabel(string.Empty, FOCUS_LABEL_CLASS);
+			focusLabel.style.display = DisplayStyle.None;
+			Add(focusLabel);
+
+			RegisterCallback<GeometryChangedEvent>(OnGeometryChanged);
+			RegisterCallback<PointerDownEvent>(OnPointerDown);
+			RegisterCallback<PointerMoveEvent>(OnPointerMove);
+			RegisterCallback<PointerUpEvent>(OnPointerUp);
+			RegisterCallback<PointerCaptureOutEvent>(OnPointerCaptureOut);
+		}
+
+		/// <summary>The faction drawn as the star (the character's baseline faction), or null.</summary>
+		public FactionTemplate Star => star;
+
+		/// <summary>The faction in focus, or null.</summary>
+		public FactionTemplate FocusedFaction => focusIndex >= 0 && focusIndex < count ? factions[focusIndex] : null;
+
+		/// <summary>True while the view eases toward the focus or drifts; false once a drag has taken it over.</summary>
+		public bool AutoRotating => autoRotate;
+
+		/// <summary>The current view rotation (affinity space to view space).</summary>
+		public Quaternion Rotation => rotation;
+
+		/// <summary>The rotation the view is easing toward, when there is a focus to turn to.</summary>
+		public bool TryGetTarget(out Quaternion rotationTarget)
+		{
+			rotationTarget = target;
+			return hasTarget;
+		}
+
+		private static Label NewOverlayLabel(string text, string className)
+		{
+			Label label = new Label(text);
+			label.AddToClassList(className);
+			label.pickingMode = PickingMode.Ignore;
+			label.enableRichText = false;
+			label.style.position = Position.Absolute;
+			label.style.left = 0f;
+			label.style.top = 0f;
+			return label;
+		}
+
+		/// <summary>
+		/// Sets the factions drawn and the star they are centred on. Allocates the per-point arrays only when the count grows;
+		/// called when the roster or the character changes, not per frame.
+		/// </summary>
+		/// <param name="all">Every faction to draw (the star's own included or not).</param>
+		/// <param name="baseline">The faction drawn as the star; null draws no star and centres on the origin.</param>
+		public void SetData(IReadOnlyList<FactionTemplate> all, FactionTemplate baseline)
+		{
+			FactionTemplate previousFocus = FocusedFaction;
+			count = all != null ? all.Count : 0;
+			if (factions.Length < count)
+			{
+				factions = new FactionTemplate[count];
+				positions = new Vector3[count];
+				colors = new Color[count];
+				diamonds = new bool[count];
+				dimmed = new bool[count];
+				screen = new Vector2[count];
+				depth = new float[count];
+				order = new int[count];
+			}
+
+			star = baseline;
+			starIndex = -1;
+			starPosition = baseline != null ? AffinityOf(baseline) : Vector3.zero;
+
+			float farthest = 0f;
+			for (int i = 0; i < count; ++i)
+			{
+				FactionTemplate faction = all[i];
+				factions[i] = faction;
+				positions[i] = faction != null ? AffinityOf(faction) : Vector3.zero;
+				colors[i] = ColorVision.Neutral;
+				diamonds[i] = faction != null && faction.Kind == FactionKind.NonRace;
+				dimmed[i] = false;
+				order[i] = i;
+				if (ReferenceEquals(faction, baseline))
+				{
+					starIndex = i;
+				}
+				farthest = Mathf.Max(farthest, (positions[i] - starPosition).magnitude);
+			}
+			for (int i = count; i < factions.Length; ++i)
+			{
+				factions[i] = null;
+			}
+
+			// The axes are drawn too, so they bound the radius as well: the cloud never clips its own frame.
+			for (int a = 0; a < AxisEnds.Length; ++a)
+			{
+				farthest = Mathf.Max(farthest, (AxisEnds[a] - starPosition).magnitude);
+			}
+			extent = Mathf.Max(0.25f, farthest);
+
+			RebuildKinLabels();
+
+			focusIndex = IndexOf(previousFocus);
+			RetargetFocus();
+			UpdateFocusLabel();
+			Project();
+		}
+
+		/// <summary>Drops every point, the star and the focus.</summary>
+		public void ClearData()
+		{
+			SetData(null, null);
+			focusIndex = -1;
+			hasTarget = false;
+			autoRotate = true;
+			UpdateFocusLabel();
+			MarkDirtyRepaint();
+		}
+
+		/// <summary>How many factions are drawn.</summary>
+		public int Count => count;
+
+		/// <summary>The faction at an index of the list given to <see cref="SetData"/>.</summary>
+		public FactionTemplate FactionAt(int index) => index >= 0 && index < count ? factions[index] : null;
+
+		/// <summary>The colour a point is drawn in.</summary>
+		public Color ColorAt(int index) => index >= 0 && index < count ? colors[index] : Color.clear;
+
+		/// <summary>Whether a point is dimmed.</summary>
+		public bool IsDimmedAt(int index) => index >= 0 && index < count && dimmed[index];
+
+		/// <summary>Sets the colour (its standing's) of the point at an index of the list given to <see cref="SetData"/>.</summary>
+		public void SetColorAt(int index, Color color)
+		{
+			if (index >= 0 && index < count && colors[index] != color)
+			{
+				colors[index] = color;
+				MarkDirtyRepaint();
+			}
+		}
+
+		/// <summary>Dims the point at an index (one the list's search leaves out) or restores it.</summary>
+		public void SetDimmedAt(int index, bool dim)
+		{
+			if (index >= 0 && index < count && dimmed[index] != dim)
+			{
+				dimmed[index] = dim;
+				MarkDirtyRepaint();
+			}
+		}
+
+		/// <summary>
+		/// Puts a faction in focus (null for none): the view starts turning toward it, and a drag's hold is released.
+		/// </summary>
+		/// <param name="faction">The faction to turn toward.</param>
+		/// <param name="selected">True for the selection, false for a hover preview (drawn lighter).</param>
+		public void SetFocus(FactionTemplate faction, bool selected)
+		{
+			int index = IndexOf(faction);
+			bool changed = index != focusIndex;
+			focusIndex = index;
+			focusSelected = selected;
+			if (changed)
+			{
+				autoRotate = true;
+				RetargetFocus();
+				UpdateFocusLabel();
+			}
+			MarkDirtyRepaint();
+		}
+
+		/// <summary>
+		/// One animation frame: eases toward the focus (or drifts), projects, places the labels and repaints.
+		/// </summary>
+		/// <param name="deltaSeconds">Seconds since the last frame.</param>
+		public void Step(float deltaSeconds)
+		{
+			time += deltaSeconds;
+			if (autoRotate && !pressed)
+			{
+				if (hasTarget)
+				{
+					rotation = Quaternion.Slerp(rotation, target, Ease);
+				}
+				else
+				{
+					rotation = Quaternion.AngleAxis(DriftDegreesPerSecond * deltaSeconds, Vector3.up) * rotation;
+				}
+				rotation = Normalized(rotation);
+			}
+			Project();
+		}
+
+		/// <summary>Snaps straight to the focus rotation (no easing), for a view opened with a selection already made.</summary>
+		public void SnapToTarget()
+		{
+			if (hasTarget)
+			{
+				rotation = target;
+				Project();
+			}
+		}
+
+		/// <summary>
+		/// The rotation that lays the line from <paramref name="from"/> to <paramref name="to"/> (affinity space) across the
+		/// screen to the right, tipped <see cref="TowardViewerDegrees"/> toward the viewer, with affinity "up" (Civilised)
+		/// kept as near screen-up as that allows. False when the two coincide.
+		/// </summary>
+		/// <remarks>
+		/// The view frame is x right, y up, z toward the viewer. The rotation maps the unit direction to
+		/// (cos e, 0, sin e) and the part of world-up square to it onto screen-up; the one remaining freedom (a turn about
+		/// the line itself) is spent keeping the cloud the right way up. A line almost straight up or down has no such part,
+		/// so Light..Dark stands in for up.
+		/// </remarks>
+		public static bool TryFaceToward(Vector3 from, Vector3 to, out Quaternion facing)
+		{
+			Vector3 d = to - from;
+			if (d.sqrMagnitude < 1e-8f)
+			{
+				facing = Quaternion.identity;
+				return false;
+			}
+			Vector3 a = d.normalized;
+			Vector3 b = Vector3.up - Vector3.Dot(Vector3.up, a) * a;
+			if (b.sqrMagnitude < 1e-4f)
+			{
+				b = Vector3.forward - Vector3.Dot(Vector3.forward, a) * a;
+			}
+			b.Normalize();
+			Vector3 c = Vector3.Cross(a, b);
+			// LookRotation(forward, up) sends +Z to forward, +Y to up and +X to up x forward: here a, b and c.
+			Quaternion world = Quaternion.LookRotation(c, b);
+
+			float e = TowardViewerDegrees * Mathf.Deg2Rad;
+			Vector3 t = new Vector3(Mathf.Cos(e), 0f, Mathf.Sin(e));
+			Quaternion view = Quaternion.LookRotation(Vector3.Cross(t, Vector3.up), Vector3.up);
+
+			facing = Normalized(view * Quaternion.Inverse(world));
+			return true;
+		}
+
+		/// <summary>A faction's place in affinity space, each axis scaled to -1..1.</summary>
+		public static Vector3 AffinityOf(FactionTemplate faction)
+		{
+			Vector3Int a = faction.Affinity;
+			return new Vector3(a.x / 100f, a.y / 100f, a.z / 100f);
+		}
+
+		private static Quaternion Normalized(Quaternion q)
+		{
+			float m = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+			return m > 1e-6f ? new Quaternion(q.x / m, q.y / m, q.z / m, q.w / m) : Quaternion.identity;
+		}
+
+		private int IndexOf(FactionTemplate faction)
+		{
+			if (faction == null)
+			{
+				return -1;
+			}
+			for (int i = 0; i < count; ++i)
+			{
+				if (ReferenceEquals(factions[i], faction))
+				{
+					return i;
+				}
+			}
+			return -1;
+		}
+
+		private void RetargetFocus()
+		{
+			hasTarget = focusIndex >= 0 && TryFaceToward(starPosition, positions[focusIndex], out target);
+		}
+
+		private void RebuildKinLabels()
+		{
+			for (int i = 0; i < kinLabels.Count; ++i)
+			{
+				kinLabels[i].RemoveFromHierarchy();
+			}
+			kinLabels.Clear();
+			kinCentres.Clear();
+
+			for (int i = 0; i < count; ++i)
+			{
+				FactionKinTemplate kin = factions[i] != null ? factions[i].Kin : null;
+				if (kin == null)
+				{
+					continue;
+				}
+				bool seen = false;
+				for (int k = 0; k < kinLabels.Count; ++k)
+				{
+					if (ReferenceEquals(kinLabels[k].userData, kin))
+					{
+						seen = true;
+						break;
+					}
+				}
+				if (seen)
+				{
+					continue;
+				}
+				Label label = NewOverlayLabel(kin.Name, KIN_LABEL_CLASS);
+				label.userData = kin;
+				Color color = kin.Color;
+				color.a = 1f;
+				label.style.color = color;
+				kinLabels.Add(label);
+				kinCentres.Add(new Vector3(kin.Centre.x / 100f, kin.Centre.y / 100f, kin.Centre.z / 100f));
+				// Behind the axis labels and the focus label: the kin names are the faintest layer.
+				Insert(0, label);
+			}
+		}
+
+		private void OnGeometryChanged(GeometryChangedEvent evt)
+		{
+			Project();
+		}
+
+		/// <summary>Projects every point, axis end and label for the current rotation and size, and asks for a repaint.</summary>
+		private void Project()
+		{
+			Rect rect = contentRect;
+			if (float.IsNaN(rect.width) || rect.width < 2f || rect.height < 2f)
+			{
+				return;
+			}
+			centre = rect.center;
+			float half = Mathf.Max(1f, Mathf.Min(rect.width, rect.height) * 0.5f - MarginPixels);
+			// The nearest point is magnified by up to EyeDistance / (EyeDistance - 1): divided out so it still fits.
+			scale = half / extent * (EyeDistance - 1f) / EyeDistance;
+
+			for (int i = 0; i < count; ++i)
+			{
+				ProjectPoint(positions[i], out screen[i], out depth[i]);
+			}
+			SortByDepth();
+
+			for (int a = 0; a < AxisEnds.Length; ++a)
+			{
+				ProjectPoint(AxisEnds[a], out axisScreen[a], out axisDepth[a]);
+				// The label sits a little beyond the end of its axis, away from the centre of the cloud.
+				ProjectPoint(AxisEnds[a] * 1.12f, out Vector2 labelAt, out float labelDepth);
+				PlaceLabel(axisLabels[a], labelAt, Mathf.Lerp(0.35f, 0.85f, (labelDepth + 1f) * 0.5f));
+			}
+
+			for (int k = 0; k < kinLabels.Count; ++k)
+			{
+				ProjectPoint(kinCentres[k], out Vector2 at, out float d);
+				PlaceLabel(kinLabels[k], at, Mathf.Lerp(0.12f, 0.38f, (d + 1f) * 0.5f));
+			}
+
+			if (focusIndex >= 0)
+			{
+				PlaceLabel(focusLabel, screen[focusIndex] + new Vector2(0f, -16f), 1f);
+			}
+
+			MarkDirtyRepaint();
+		}
+
+		private void ProjectPoint(Vector3 world, out Vector2 at, out float d)
+		{
+			Vector3 v = rotation * (world - starPosition);
+			d = Mathf.Clamp(v.z / extent, -1f, 1f);
+			float perspective = EyeDistance / (EyeDistance - d);
+			at = centre + new Vector2(v.x, -v.y) * (scale * perspective);
+		}
+
+		/// <summary>Far points first. Insertion sort: the order barely changes between frames, so this is nearly linear.</summary>
+		private void SortByDepth()
+		{
+			for (int i = 1; i < count; ++i)
+			{
+				int item = order[i];
+				float key = depth[item];
+				int j = i - 1;
+				while (j >= 0 && depth[order[j]] > key)
+				{
+					order[j + 1] = order[j];
+					--j;
+				}
+				order[j + 1] = item;
+			}
+		}
+
+		private static void PlaceLabel(Label label, Vector2 at, float opacity)
+		{
+			Rect layout = label.layout;
+			float w = float.IsNaN(layout.width) ? 0f : layout.width;
+			float h = float.IsNaN(layout.height) ? 0f : layout.height;
+			label.style.translate = new Translate(at.x - w * 0.5f, at.y - h * 0.5f);
+			label.style.opacity = opacity;
+		}
+
+		private void UpdateFocusLabel()
+		{
+			FactionTemplate focus = FocusedFaction;
+			if (focus == null)
+			{
+				focusLabel.style.display = DisplayStyle.None;
+				return;
+			}
+			focusLabel.text = focus.Name;
+			focusLabel.style.display = DisplayStyle.Flex;
+		}
+
+		// ── Drawing ─────────────────────────────────────────────────────────────
+
+		private void Draw(MeshGenerationContext context)
+		{
+			Painter2D painter = context.painter2D;
+			painter.lineCap = LineCap.Round;
+			painter.lineJoin = LineJoin.Round;
+
+			// Axes: faint lines through the middle of affinity space, so the star's offset from it is part of the picture.
+			painter.lineWidth = 1f;
+			painter.strokeColor = AxisColor;
+			for (int a = 0; a < AxisEnds.Length; a += 2)
+			{
+				painter.BeginPath();
+				painter.MoveTo(axisScreen[a]);
+				painter.LineTo(axisScreen[a + 1]);
+				painter.Stroke();
+			}
+
+			bool hasFocus = focusIndex >= 0 && focusIndex != starIndex;
+			if (hasFocus)
+			{
+				// Under the points, so the focus point's own ring is drawn over the end of its line.
+				painter.lineWidth = focusSelected ? 2f : 1.5f;
+				Color line = FocusLine;
+				line.a = focusSelected ? FocusLine.a : FocusLine.a * 0.6f;
+				painter.strokeColor = line;
+				painter.BeginPath();
+				painter.MoveTo(centre);
+				painter.LineTo(screen[focusIndex]);
+				painter.Stroke();
+			}
+
+			for (int k = 0; k < count; ++k)
+			{
+				int i = order[k];
+				if (i == starIndex)
+				{
+					continue;
+				}
+				float near = (depth[i] + 1f) * 0.5f;
+				float radius = Mathf.Lerp(2f, 4.6f, near);
+				Color color = colors[i];
+				color.a = Mathf.Lerp(0.22f, 1f, near) * (dimmed[i] ? 0.25f : 1f);
+				painter.fillColor = color;
+				Vector2 p = screen[i];
+				painter.BeginPath();
+				if (diamonds[i])
+				{
+					float r = radius * 1.35f;
+					painter.MoveTo(new Vector2(p.x, p.y - r));
+					painter.LineTo(new Vector2(p.x + r, p.y));
+					painter.LineTo(new Vector2(p.x, p.y + r));
+					painter.LineTo(new Vector2(p.x - r, p.y));
+					painter.ClosePath();
+				}
+				else
+				{
+					painter.Arc(p, radius, 0f, 360f);
+				}
+				painter.Fill();
+			}
+
+			if (hasFocus)
+			{
+				Vector2 p = screen[focusIndex];
+				float near = (depth[focusIndex] + 1f) * 0.5f;
+				float baseRadius = Mathf.Lerp(2f, 4.6f, near) + 3f;
+				Color ring = colors[focusIndex];
+
+				painter.lineWidth = focusSelected ? 2f : 1.25f;
+				ring.a = 1f;
+				painter.strokeColor = ring;
+				painter.BeginPath();
+				painter.Arc(p, baseRadius + 1.2f * Mathf.Sin(time * 5f), 0f, 360f);
+				painter.Stroke();
+
+				if (focusSelected)
+				{
+					// A pulse that spreads and fades, so the selection is found at a glance among three hundred points.
+					float phase = time * 0.9f - Mathf.Floor(time * 0.9f);
+					ring.a = 0.7f * (1f - phase);
+					painter.lineWidth = 1.5f;
+					painter.strokeColor = ring;
+					painter.BeginPath();
+					painter.Arc(p, baseRadius + 10f * phase, 0f, 360f);
+					painter.Stroke();
+				}
+			}
+
+			if (star != null)
+			{
+				DrawStar(painter, centre, 8f);
+			}
+		}
+
+		private static void DrawStar(Painter2D painter, Vector2 at, float outer)
+		{
+			float inner = outer * 0.45f;
+			painter.fillColor = StarFill;
+			painter.strokeColor = StarEdge;
+			painter.lineWidth = 1.25f;
+			painter.BeginPath();
+			for (int i = 0; i < 10; ++i)
+			{
+				float angle = (-90f + i * 36f) * Mathf.Deg2Rad;
+				float r = (i & 1) == 0 ? outer : inner;
+				Vector2 p = new Vector2(at.x + Mathf.Cos(angle) * r, at.y + Mathf.Sin(angle) * r);
+				if (i == 0)
+				{
+					painter.MoveTo(p);
+				}
+				else
+				{
+					painter.LineTo(p);
+				}
+			}
+			painter.ClosePath();
+			painter.Fill();
+			painter.Stroke();
+		}
+
+		// ── Pointer ─────────────────────────────────────────────────────────────
+
+		private void OnPointerDown(PointerDownEvent evt)
+		{
+			if (evt.button != 0)
+			{
+				return;
+			}
+			pressed = true;
+			dragging = false;
+			pressPointer = evt.pointerId;
+			pressPosition = evt.localPosition;
+			lastPointer = pressPosition;
+			this.CapturePointer(evt.pointerId);
+			evt.StopPropagation();
+		}
+
+		private void OnPointerMove(PointerMoveEvent evt)
+		{
+			if (!pressed || evt.pointerId != pressPointer)
+			{
+				return;
+			}
+			Vector2 at = evt.localPosition;
+			if (!dragging && (at - pressPosition).sqrMagnitude < DragThresholdPixels * DragThresholdPixels)
+			{
+				return;
+			}
+			dragging = true;
+			// A hand on the cloud holds it: no easing back until the focus changes.
+			autoRotate = false;
+			Vector2 delta = at - lastPointer;
+			lastPointer = at;
+			rotation = Normalized(Quaternion.AngleAxis(delta.x * DragDegreesPerPixel, Vector3.up) *
+				Quaternion.AngleAxis(delta.y * DragDegreesPerPixel, Vector3.right) * rotation);
+			Project();
+			evt.StopPropagation();
+		}
+
+		private void OnPointerUp(PointerUpEvent evt)
+		{
+			if (!pressed || evt.pointerId != pressPointer)
+			{
+				return;
+			}
+			bool click = !dragging;
+			EndPress();
+			if (click)
+			{
+				FactionTemplate picked = PickAt(evt.localPosition);
+				if (picked != null)
+				{
+					Picked?.Invoke(picked);
+				}
+			}
+			evt.StopPropagation();
+		}
+
+		private void OnPointerCaptureOut(PointerCaptureOutEvent evt)
+		{
+			pressed = false;
+			dragging = false;
+			pressPointer = -1;
+		}
+
+		private void EndPress()
+		{
+			int pointer = pressPointer;
+			pressed = false;
+			dragging = false;
+			pressPointer = -1;
+			if (pointer >= 0 && this.HasPointerCapture(pointer))
+			{
+				this.ReleasePointer(pointer);
+			}
+		}
+
+		/// <summary>The faction drawn nearest a point within <see cref="PickRadiusPixels"/>, nearer the viewer winning a tie; or null.</summary>
+		public FactionTemplate PickAt(Vector2 local)
+		{
+			if (star != null && (local - centre).sqrMagnitude <= PickRadiusPixels * PickRadiusPixels)
+			{
+				return star;
+			}
+			int best = -1;
+			float bestScore = float.MaxValue;
+			for (int i = 0; i < count; ++i)
+			{
+				float d2 = (screen[i] - local).sqrMagnitude;
+				if (d2 > PickRadiusPixels * PickRadiusPixels)
+				{
+					continue;
+				}
+				// A pixel of distance outweighs most of the depth range, so the point under the cursor wins.
+				float score = d2 - depth[i] * 4f;
+				if (score < bestScore)
+				{
+					bestScore = score;
+					best = i;
+				}
+			}
+			return best >= 0 ? factions[best] : null;
+		}
+	}
+}
