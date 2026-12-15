@@ -75,6 +75,9 @@ namespace FishMMO.Shared
 		/// <summary>The payload id; never changes.</summary>
 		public static readonly uint PayloadKey = CharacterParts.IdOf("archetypes.archetype");
 
+		/// <summary>What the spawn payload carries for a character that has no archetype.</summary>
+		private const int NoArchetypeID = -1;
+
 		/// <summary>
 		/// Resets the archetype controller's state, clearing the current archetype template.
 		/// </summary>
@@ -97,7 +100,8 @@ namespace FishMMO.Shared
 		public override void ReadPayload(NetworkConnection connection, Reader reader)
 		{
 			int templateID = reader.ReadInt32Unpacked();
-			if (templateID >= 0)
+			// Compared with the marker, never with zero: template IDs are hashes, and about half of them are negative.
+			if (templateID != NoArchetypeID)
 			{
 				/* The restore path: install the value, raise nothing.
 				 *
@@ -113,7 +117,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Writes the archetype payload to the network. Writes the template ID for the
-		/// currently assigned archetype, or -1 if no archetype is assigned.
+		/// currently assigned archetype, or <see cref="NoArchetypeID"/> if no archetype is assigned.
 		/// </summary>
 		/// <param name="connection">The network connection.</param>
 		/// <param name="writer">The network writer to serialize data into.</param>
@@ -122,7 +126,7 @@ namespace FishMMO.Shared
 			/* Unpacked. Template ids are a deterministic 32-bit hash
 			 * (CachedScriptableObject.AddToCache), so they span the whole range and the
 			 * signed-packed form spends FIVE bytes on one. See ObservedBuffEntry. */
-			writer.WriteInt32Unpacked(Template != null ? Template.ID : -1);
+			writer.WriteInt32Unpacked(Template != null ? Template.ID : NoArchetypeID);
 		}
 
 		/// <summary>

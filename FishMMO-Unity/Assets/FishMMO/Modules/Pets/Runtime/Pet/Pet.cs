@@ -459,11 +459,23 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			TeachAbilities(PetAbilityIDs, abilityController, gameObject.name);
+		}
 
-			for (int i = 0; i < PetAbilityIDs.Count; ++i)
+		/// <summary>
+		/// Teaches the abilities behind <paramref name="templateIDs"/> to <paramref name="abilityController"/>, skipping
+		/// empty entries, abilities it already knows and templates that no longer exist.
+		/// </summary>
+		/// <param name="templateIDs">Ability template IDs.</param>
+		/// <param name="abilityController">The controller that learns them.</param>
+		/// <param name="petName">The pet's name, for the warning about a missing template.</param>
+		public static void TeachAbilities(List<int> templateIDs, IAbilityKnowledgeController abilityController, string petName)
+		{
+			for (int i = 0; i < templateIDs.Count; ++i)
 			{
-				int templateID = PetAbilityIDs[i];
-				if (templateID <= 0)
+				int templateID = templateIDs[i];
+				// Only zero means "none": template IDs are hashes, and about half of them are negative.
+				if (templateID == 0)
 				{
 					continue;
 				}
@@ -476,7 +488,7 @@ namespace FishMMO.Shared
 				AbilityTemplate template = AbilityTemplate.Get<AbilityTemplate>(templateID);
 				if (template == null)
 				{
-					Log.Warning("Pet", $"{gameObject.name} has persisted ability template {templateID}, which no longer exists. Skipping.");
+					Log.Warning("Pet", $"{petName} has persisted ability template {templateID}, which no longer exists. Skipping.");
 					continue;
 				}
 

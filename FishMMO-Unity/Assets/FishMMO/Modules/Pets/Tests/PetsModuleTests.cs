@@ -6,6 +6,7 @@ using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 
 namespace FishMMO.UnitTests
@@ -37,6 +38,61 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(typeof(IAICompanion).IsAssignableFrom(typeof(Pet)), "the AI drives a pet as a companion");
 			LogAssert.IsTrue(typeof(IPersistedPet).IsAssignableFrom(typeof(Pet)), "the core save captures a pet");
 			LogAssert.IsTrue(typeof(IPetRoster).IsAssignableFrom(typeof(PetController)), "the core save and the summon pre-filter read the roster");
+		}
+
+		/// <summary>
+		/// Template IDs are hashes, so about half are negative. A pet used to skip every negative one, so it could
+		/// never learn those abilities, freshly summoned or restored.
+		/// </summary>
+		[Test]
+		public void APetLearnsAnAbility_WhateverTheSignOfItsID()
+		{
+			var templates = new List<AbilityTemplate>();
+			GameObject host = new GameObject("PetAbilitySign");
+			try
+			{
+				AbilityTemplate positive = null;
+				AbilityTemplate negative = null;
+				for (int i = 0; i < 256 && (positive == null || negative == null); ++i)
+				{
+					AbilityTemplate template = ScriptableObject.CreateInstance<AbilityTemplate>();
+					template.name = $"PetAbilitySign_{i}";
+					template.AddToCache(template.name);
+					templates.Add(template);
+					if (template.ID > 0)
+					{
+						positive ??= template;
+					}
+					else if (template.ID < 0)
+					{
+						negative ??= template;
+					}
+				}
+				Assert.IsNotNull(positive, "No test template got a positive ID.");
+				Assert.IsNotNull(negative, "No test template got a negative ID.");
+
+				AbilityController abilities = host.AddComponent<AbilityController>();
+				if (abilities.KnownAbilities == null)
+				{
+					abilities.OnAwake();
+				}
+				abilities.InitializeOnce(new Harness.StubCharacter { ID = 1, Behaviour = abilities });
+
+				Pet.TeachAbilities(new List<int> { negative.ID, 0, positive.ID, negative.ID }, abilities, host.name);
+
+				Assert.AreEqual(2, abilities.KnownAbilities.Count, "Each ability is learned once and the empty entry is skipped.");
+				Assert.IsTrue(abilities.KnownAbilities.ContainsKey(positive.ID), "An ability with a positive ID is learned.");
+				Assert.IsTrue(abilities.KnownAbilities.ContainsKey(negative.ID), "An ability with a negative ID is learned.");
+			}
+			finally
+			{
+				foreach (AbilityTemplate template in templates)
+				{
+					template.RemoveFromCache();
+					Object.DestroyImmediate(template);
+				}
+				Object.DestroyImmediate(host);
+			}
 		}
 
 		[Test]
