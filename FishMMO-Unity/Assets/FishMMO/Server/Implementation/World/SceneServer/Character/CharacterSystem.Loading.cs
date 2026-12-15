@@ -114,7 +114,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private double sceneLoadMaxSeconds = DefaultSceneLoadMaxSeconds;
 
-		private const int DefaultSceneLoadStallSeconds = 120;
+		private const int DefaultSceneLoadStallSeconds = 180;
 		private const int DefaultSceneLoadMaxSeconds = 900;
 
 		/// <summary>Reads the scene-handshake limits from the server configuration.</summary>

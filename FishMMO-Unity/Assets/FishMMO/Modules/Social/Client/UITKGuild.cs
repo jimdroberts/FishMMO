@@ -2150,11 +2150,11 @@ namespace FishMMO.Client
 		{
 			if (raceID == 0)
 			{
-				return "—";
+				return "-";
 			}
 
 			RaceTemplate template = RaceTemplate.Get<RaceTemplate>(raceID);
-			return template != null ? template.Name : "—";
+			return template != null ? template.Name : "-";
 		}
 
 		/// <summary>
@@ -2233,7 +2233,7 @@ namespace FishMMO.Client
 			}
 			if (hoverLocation != null)
 			{
-				hoverLocation.text = model.IsOnline ? $"Zone: {model.Location}" : "Zone: —";
+				hoverLocation.text = model.IsOnline ? $"Zone: {model.Location}" : "Zone: -";
 			}
 			if (hoverSeen != null)
 			{
@@ -2541,7 +2541,7 @@ namespace FishMMO.Client
 		{
 			if (rankOrder < 1)
 			{
-				return "—";
+				return "-";
 			}
 
 			if (rankLadder.TryGetValue(rankOrder, out GuildRankEntry entry) &&
@@ -2673,7 +2673,7 @@ namespace FishMMO.Client
 			bool expanded = expandedRankOrder == rankOrder;
 
 			permissionsBox.EnableInClassList(RANK_PERMISSIONS_COLLAPSED_CLASS, !expanded);
-			caret.text = expanded ? "\u25BC" : "\u25B6";
+			caret.text = expanded ? "-" : "+";
 		}
 
 		/// <summary>Re-folds every rank row in place, without rebuilding them.</summary>

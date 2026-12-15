@@ -1254,7 +1254,7 @@ namespace FishMMO.Client
 					VisualElement bottom = NewLine();
 					string reporter = !string.IsNullOrEmpty(ticket.ReporterCharacter) ? ticket.ReporterCharacter : ticket.ReporterAccount;
 					string assignee = !string.IsNullOrEmpty(ticket.AssignedTo) ? ticket.AssignedTo : "Unassigned";
-					bottom.Add(NewLabel($"{reporter} → {assignee}", "fish-row__meta", "staff-row__meta"));
+					bottom.Add(NewLabel($"{reporter} -> {assignee}", "fish-row__meta", "staff-row__meta"));
 					row.Add(bottom);
 
 					row.RegisterCallback<ClickEvent>(_ => SelectTicket(id));
@@ -1355,7 +1355,7 @@ namespace FishMMO.Client
 				box.Add(NewLabel($"{author} · {StaffConsoleFormat.FormatAge(message.CreatedUtcTicks, now)}", "staff-message__head"));
 				if (message.Internal)
 				{
-					box.Add(NewLabel("staff note — player cannot see", "staff-message__tag"));
+					box.Add(NewLabel("staff note - player cannot see", "staff-message__tag"));
 				}
 				box.Add(NewLabel(message.Body, "staff-body-text"));
 				ticketDetail.Add(box);

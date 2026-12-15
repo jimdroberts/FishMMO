@@ -286,5 +286,94 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			serverRoom -= allotted;
 			return allotted;
 		}
+
+		/// <summary>
+		/// How many seats of a scene, or of a whole scene server, are taken.
+		/// </summary>
+		/// <param name="reported">What the scene server last reported, as old as its last pulse.</param>
+		/// <param name="claimsKnown">Whether the claims were read this pass.</param>
+		/// <param name="claimed">Characters the claims show there, the ones with a held seat left out.</param>
+		/// <param name="held">Seats held for players sent there who have not arrived.</param>
+		/// <remarks>
+		/// The claims and the held seats together are everyone who is there or on the way, each once. The report can only be
+		/// higher, for players who have just left or for a load test's players, who hold no claims; the higher one is taken.
+		/// Without the claims nothing says which of the held have been reported already, so all are added.
+		/// </remarks>
+		public static int SeatsTaken(int reported, bool claimsKnown, int claimed, int held)
+		{
+			reported = Math.Max(0, reported);
+			return claimsKnown ? Math.Max(reported, claimed + held) : reported + held;
+		}
+
+		/// <summary>
+		/// How many more players than there is room for are waiting on a scene, which is what a new copy of it is for.
+		/// </summary>
+		/// <param name="waiting">Everyone still waiting after a pass.</param>
+		/// <param name="heldForBody">Those of them waiting for the body they left in combat: no new copy has it.</param>
+		/// <param name="freeSeats">Seats the pass left free. Players who joined the queue while it ran get these next pass.</param>
+		public static int WaitingWithoutRoom(int waiting, int heldForBody, int freeSeats)
+		{
+			return Math.Max(0, waiting - heldForBody - Math.Max(0, freeSeats));
+		}
+
+		/// <summary>
+		/// Seats a new copy could fill: the room left, under the player cap, on the scene servers that could take one.
+		/// </summary>
+		/// <remarks>
+		/// With every server full a copy has nobody to let in. Asked for anyway, it was loaded by a server whose own count did
+		/// not show the players still on their way to it, and sat empty beside a full one.
+		/// </remarks>
+		/// <param name="playerCap">The per-server cap.</param>
+		/// <param name="servers">The scene servers able to take a scene, with the characters each last reported.</param>
+		/// <param name="taken">The players a server has or has been sent, from its ID and what it reported.</param>
+		public static int SeatsForNewCopies(
+			int playerCap,
+			System.Collections.Generic.IReadOnlyList<(long ServerID, int Scenes, int Characters)> servers,
+			Func<long, int, int> taken)
+		{
+			int seats = 0;
+			for (int i = 0; i < servers.Count; ++i)
+			{
+				seats += ServerRoom(playerCap, taken(servers[i].ServerID, servers[i].Characters));
+			}
+			return seats;
+		}
+
+		/// <summary>Where a character marked as having left its body in combat goes.</summary>
+		public enum BodyRoute
+		{
+			/// <summary>To the scene its body stands in, whatever the room there: the body already has the seat.</summary>
+			Reclaim,
+
+			/// <summary>Nowhere yet: a server that cannot hand the body back still holds the character.</summary>
+			Wait,
+
+			/// <summary>Anywhere: there is no body any more, only the mark.</summary>
+			Gone,
+		}
+
+		/// <summary>
+		/// Decides where a character marked as combat-logged goes when its own scene is not offered to everyone.
+		/// </summary>
+		/// <param name="claimsRead">Whether the character's claim could be read.</param>
+		/// <param name="claimOwner">The scene server holding a live claim on it, or 0 when none does.</param>
+		/// <param name="bodySceneServer">The live scene server hosting the scene its body was left in, or 0 when there is none.</param>
+		/// <remarks>
+		/// A body is only ever on the server that holds the character's claim. With no live claim the server has handed it
+		/// back, or stopped without a word and its claim has lapsed; either way there is nothing to wait for. Waiting on the
+		/// mark alone kept players out for minutes after a restart, for bodies that went with the old process.
+		/// </remarks>
+		public static BodyRoute DecideBodyRoute(bool claimsRead, long claimOwner, long bodySceneServer)
+		{
+			if (!claimsRead)
+			{
+				return BodyRoute.Wait;
+			}
+			if (claimOwner == 0)
+			{
+				return BodyRoute.Gone;
+			}
+			return claimOwner == bodySceneServer ? BodyRoute.Reclaim : BodyRoute.Wait;
+		}
 }
 }

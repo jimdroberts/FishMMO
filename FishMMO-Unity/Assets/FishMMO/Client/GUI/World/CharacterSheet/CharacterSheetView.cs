@@ -1157,9 +1157,9 @@ namespace FishMMO.Client
 		/// </remarks>
 		private void ResetStatusBar()
 		{
-			if (statHpLabel   != null) statHpLabel.text   = "—";
-			if (statMpLabel   != null) statMpLabel.text   = "—";
-			if (statStamLabel != null) statStamLabel.text = "—";
+			if (statHpLabel   != null) statHpLabel.text   = "-";
+			if (statMpLabel   != null) statMpLabel.text   = "-";
+			if (statStamLabel != null) statStamLabel.text = "-";
 		}
 
 		/// <summary>

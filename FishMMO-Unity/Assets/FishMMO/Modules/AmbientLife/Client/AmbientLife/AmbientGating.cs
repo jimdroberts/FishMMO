@@ -261,7 +261,7 @@ namespace FishMMO.Client
 				if (!warnedFallback)
 				{
 					warnedFallback = true;
-					Debug.LogWarning($"[Biome templates] '{biome.name}' has no wildlife habitat: read from its name as {habitat} (said once; other templates may be the same). Run Biomes → Authoring → Author biome art to write it onto the templates.");
+					Debug.LogWarning($"[Biome templates] '{biome.name}' has no wildlife habitat: read from its name as {habitat} (said once; other templates may be the same). Run Biomes -> Authoring -> Author biome art to write it onto the templates.");
 				}
 			}
 			return habitat;

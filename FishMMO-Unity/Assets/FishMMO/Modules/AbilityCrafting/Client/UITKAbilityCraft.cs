@@ -652,7 +652,7 @@ namespace FishMMO.Client
 				/* "Free" rather than "Cost: 0". Every ability and effect in the project currently
 				 * ships at a price of zero, so this is the line a player actually meets, and a
 				 * zero reads as a value that failed to load rather than as a price. */
-				costLabel.text = selectedMain == null ? "Cost: —"
+				costLabel.text = selectedMain == null ? "Cost: -"
 					: price > 0 ? $"Cost: {price}"
 					: "Cost: Free";
 			}

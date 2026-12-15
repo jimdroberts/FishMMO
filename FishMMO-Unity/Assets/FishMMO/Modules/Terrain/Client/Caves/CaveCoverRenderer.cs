@@ -193,17 +193,17 @@ namespace FishMMO.Client
 #endif
 			if (!TerrainGpuMath.ChooseGpu(SystemInfo.supportsComputeShaders, SystemInfo.maxComputeBufferInputsVertex, cs != null))
 			{
-				reason = cs == null ? $"the compute ({ComputeAssetPath}) is not loaded: Weather Render Profile → Cave cover" : "no compute shaders or too few vertex-stage buffers on this device";
+				reason = cs == null ? $"the compute ({ComputeAssetPath}) is not loaded: Weather Render Profile -> Cave cover" : "no compute shaders or too few vertex-stage buffers on this device";
 				return null;
 			}
 			if (shader == null || !shader.isSupported)
 			{
-				reason = $"FishMMO/Cave Cover ({ShaderAssetPath}) is not loaded or not supported here: Weather Render Profile → Cave cover";
+				reason = $"FishMMO/Cave Cover ({ShaderAssetPath}) is not loaded or not supported here: Weather Render Profile -> Cave cover";
 				return null;
 			}
 			if (art == null)
 			{
-				reason = $"the cover art ({MeshAssetPath}) is missing: run Generate Biome Art (the structures), then set it on the Weather Render Profile → Cave cover";
+				reason = $"the cover art ({MeshAssetPath}) is missing: run Generate Biome Art (the structures), then set it on the Weather Render Profile -> Cave cover";
 				return null;
 			}
 			if (art.subMeshCount != SlotCount)

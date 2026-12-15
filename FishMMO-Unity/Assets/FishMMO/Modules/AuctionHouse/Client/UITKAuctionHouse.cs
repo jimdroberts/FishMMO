@@ -472,7 +472,7 @@ namespace FishMMO.Client
 				return;
 			}
 			armedListing = 0;
-			SetStatus("Buying…");
+			SetStatus("Buying...");
 			Client.Broadcast(new AuctionBuyBroadcast
 			{
 				InteractableID = auctioneerID,
@@ -498,7 +498,7 @@ namespace FishMMO.Client
 				return;
 			}
 			armedListing = 0;
-			SetStatus("Cancelling…");
+			SetStatus("Cancelling...");
 			Client.Broadcast(new AuctionCancelBroadcast { InteractableID = auctioneerID, ListingID = entry.ListingID }, Channel.Reliable);
 			FillMine();
 		}
@@ -514,7 +514,7 @@ namespace FishMMO.Client
 			{
 				return;
 			}
-			SetStatus("Listing…");
+			SetStatus("Listing...");
 			Client.Broadcast(new AuctionPostBroadcast
 			{
 				InteractableID = auctioneerID,
@@ -634,7 +634,7 @@ namespace FishMMO.Client
 			}
 			if (resultEmpty != null)
 			{
-				resultEmpty.text = !searched ? "Searching…" : "Nothing for sale matches.";
+				resultEmpty.text = !searched ? "Searching..." : "Nothing for sale matches.";
 				resultEmpty.EnableInClassList(CSS_HIDDEN, results.Length > 0);
 			}
 			int pages = Math.Max(1, (totalCount + AuctionRules.PageSize - 1) / AuctionRules.PageSize);
@@ -646,7 +646,7 @@ namespace FishMMO.Client
 			nextButton?.SetEnabled(page + 1 < pages);
 			if (directionButton != null)
 			{
-				directionButton.text = descending ? "▼" : "▲";
+				directionButton.text = descending ? "High" : "Low";
 			}
 		}
 
@@ -664,7 +664,7 @@ namespace FishMMO.Client
 			}
 			if (mineEmpty != null)
 			{
-				mineEmpty.text = mine == null ? "Loading…" : "You have nothing for sale.";
+				mineEmpty.text = mine == null ? "Loading..." : "You have nothing for sale.";
 				mineEmpty.EnableInClassList(CSS_HIDDEN, count > 0);
 			}
 			if (mineCount != null)
@@ -712,7 +712,7 @@ namespace FishMMO.Client
 			SetLabel(sellTotal, total > 0 ? $"Buyers pay: {total:N0}" : string.Empty);
 			SetLabel(sellDeposit, deposit > 0 ? $"Deposit now: {deposit:N0} (not returned)" : string.Empty);
 			SetLabel(sellProceeds, total > 0 ? $"You receive if it sells: {total - cut:N0} (the house keeps {cutPercent:0.#}%)" : string.Empty);
-			string hint = !hintKnown ? "Checking the going rate…"
+			string hint = !hintKnown ? "Checking the going rate..."
 				: hintLowest > 0 ? $"Cheapest listed now: {hintLowest:N0} each ({hintListed:N0} for sale)"
 				: "None listed now.";
 			SetLabel(sellHint, hint);

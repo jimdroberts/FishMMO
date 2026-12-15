@@ -744,7 +744,7 @@ namespace FishMMO.Client
 
 			if (bothAccepted)
 			{
-				SetStatus("Both accepted — completing…");
+				SetStatus("Both accepted - completing...");
 			}
 			else if (locked && ownAccepted)
 			{
@@ -881,7 +881,7 @@ namespace FishMMO.Client
 			}
 
 			Client.Broadcast(new TradeConfirmBroadcast { Confirm = confirm, Version = State.Version }, Channel.Reliable);
-			SetStatus(confirm ? "Confirming…" : "Revoking your confirmation…");
+			SetStatus(confirm ? "Confirming..." : "Revoking your confirmation...");
 		}
 
 		/// <summary>The local bag-room estimate, with the wording to show when it fails.</summary>
@@ -924,7 +924,7 @@ namespace FishMMO.Client
 			}
 
 			Client.Broadcast(new TradeAcceptBroadcast { Accept = accept, Version = State.Version }, Channel.Reliable);
-			SetStatus(accept ? "Accepting…" : "Withdrawing acceptance…");
+			SetStatus(accept ? "Accepting..." : "Withdrawing acceptance...");
 		}
 
 		private void OnCurrencyFieldChanged(ChangeEvent<int> evt)

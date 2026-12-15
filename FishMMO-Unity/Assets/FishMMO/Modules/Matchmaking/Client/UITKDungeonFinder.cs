@@ -373,7 +373,7 @@ namespace FishMMO.Client
 			if (matched)
 			{
 				queueBox.AddToClassList(QUEUE_MATCHED_CLASS);
-				queueLabel.text = "Group found! Entering the dungeon…";
+				queueLabel.text = "Group found! Entering the dungeon...";
 				return;
 			}
 
@@ -381,7 +381,7 @@ namespace FishMMO.Client
 
 			string what = DescribeQueuedDungeon();
 			string progress = queueStatus.GroupSize > 0
-				? $" — {Mathf.Clamp(queueStatus.WaitingCount, 0, queueStatus.GroupSize)}/{queueStatus.GroupSize} ready"
+				? $" - {Mathf.Clamp(queueStatus.WaitingCount, 0, queueStatus.GroupSize)}/{queueStatus.GroupSize} ready"
 				: string.Empty;
 			queueLabel.text = $"Finding a group for {what}{progress}.\nStay at the entrance and keep this window open, or you will leave the queue.";
 		}
@@ -544,7 +544,7 @@ namespace FishMMO.Client
 		{
 			if (awaitingList)
 			{
-				return "Looking for open dungeons…";
+				return "Looking for open dungeons...";
 			}
 
 			if (!listMatchesTab)

@@ -131,7 +131,7 @@ namespace FishMMO.Client
 
 		private void Retrieve(HousingVaultEntry entry)
 		{
-			message = "Retrieving…";
+			message = "Retrieving...";
 			Fill();
 			Client.Broadcast(new HousingVaultRetrieveBroadcast { VaultID = entry.VaultID }, Channel.Reliable);
 		}
@@ -147,7 +147,7 @@ namespace FishMMO.Client
 				return;
 			}
 			armedForfeit = 0;
-			message = "Giving it up…";
+			message = "Giving it up...";
 			Fill();
 			Client.Broadcast(new HousingVaultForfeitBroadcast { VaultID = entry.VaultID }, Channel.Reliable);
 		}
@@ -189,7 +189,7 @@ namespace FishMMO.Client
 			int count = entries != null ? entries.Length : 0;
 			if (empty != null)
 			{
-				empty.text = entries == null ? "Opening the vault…" : "Your vault is empty.";
+				empty.text = entries == null ? "Opening the vault..." : "Your vault is empty.";
 				empty.EnableInClassList(CSS_HIDDEN, count > 0);
 			}
 			for (int i = 0; i < count; i++)

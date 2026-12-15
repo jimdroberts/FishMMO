@@ -50,7 +50,7 @@ namespace FishMMO.Client
 			const int LogTruncationLength = 256;
 			if (s.Length > LogTruncationLength)
 			{
-				s = s.Substring(0, LogTruncationLength) + "…";
+				s = s.Substring(0, LogTruncationLength) + "...";
 			}
 			return s;
 		}

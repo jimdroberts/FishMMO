@@ -104,7 +104,7 @@ namespace FishMMO.Shared
 				Log.Debug("BindstoneAction", $"CharID={player.ID} cannot bind here: {rejection}");
 				// The detailed rejection is a diagnostic (it can name colliders); the player
 				// gets the actionable part: this spot won't do, stand somewhere clearer.
-				SendFeedback(player, "You cannot set your home point here — find a clearer spot to stand.");
+				SendFeedback(player, "You cannot set your home point here - find a clearer spot to stand.");
 				return;
 			}
 

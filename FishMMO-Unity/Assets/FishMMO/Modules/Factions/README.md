@@ -249,10 +249,15 @@ anything. `FactionAmountValue` and `FactionEventData` carry a change to the fact
 
 `UITKFactions`: a ledger of every faction (a virtualized list, the character's own faction left out) in four tabs,
 Allied, Neutral and Hostile race factions by the character's standing and the Non-race factions whatever it is, with a
-search over faction and kin names and a row per faction showing its kin, a standing bar and the signed standing in
-hundreds. Beside it `FactionCloudView` draws every faction at its place in affinity space, centred on the character's
-baseline faction (a gold star), non-race factions as diamonds; selecting or hovering a row turns the cloud until the
-line to that faction lies across the screen, so its distance reads straight off it.
+search over faction and kin names and a row per faction showing its kin, a standing bar and the signed standing
+(-10,000 to +10,000). The card under it names what a standing nobody has earned is made of: affinity, lore and
+temperament, in the same points.
+
+Beside it `FactionCloudView` draws every faction at its place in affinity space, the character's baseline faction as a
+gold star and non-race factions as diamonds. Fitted, it shows the whole cloud, and selecting or hovering a row turns it
+until the line to that faction lies across the screen, so its distance reads straight off it. The wheel and the buttons
+zoom up to `MaxZoom`, a left drag turns and a right or middle drag moves the view. Zoomed in, factions are named where
+there is room, hovering a row no longer turns the view, and selecting one brings it to the middle.
 
 ### Building the roster
 

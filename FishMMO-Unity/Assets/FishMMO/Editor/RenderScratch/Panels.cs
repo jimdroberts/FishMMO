@@ -115,13 +115,15 @@ namespace FishMMO.RenderScratch
 		{
 			if (panel == null) { return; }
 
+			/* Before TryStart: starting writes the root's visibility from this, once per tree. Set afterwards, the panel
+			 * is laid out but hidden, and the capture holds only the clear colour. */
+			Rig.Set(panel, "Visible", true);
+
 			/* On UITKControl, not on the panel's own type: TryStart is private, and a private base
 			 * member is not inherited — GetMethod on the derived type would not find it. */
 			MethodInfo m = typeof(UITKControl).GetMethod("TryStart",
 				BindingFlags.NonPublic | BindingFlags.Instance);
 			m?.Invoke(panel, null);
-
-			Rig.Set(panel, "Visible", true);
 		}
 
 		// ── Options ─────────────────────────────────────────────────

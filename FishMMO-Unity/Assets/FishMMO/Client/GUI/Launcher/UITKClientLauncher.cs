@@ -547,7 +547,7 @@ namespace FishMMO.Client
 			this.patchDirNote.text = string.IsNullOrWhiteSpace(LauncherSettings.PatchDirectoryOverride)
 				? $"Leave empty to use the install folder. Currently: {resolved}"
 				: (resolved == fallback
-					? $"That path could not be used — falling back to {resolved}"
+					? $"That path could not be used - falling back to {resolved}"
 					: $"Patches will download to {resolved}");
 		}
 

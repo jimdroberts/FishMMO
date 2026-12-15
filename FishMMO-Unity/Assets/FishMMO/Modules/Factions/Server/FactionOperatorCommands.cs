@@ -47,18 +47,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private static readonly string[] GameMasterHelp =
 		{
 			"Acts on your selected target, or you; 'me' first acts on you (faction me who).",
-			"faction <name> — standing with a faction: earned or derived, level, and the own faction's relation to it",
-			"faction who — own, baseline and race faction, allegiance, and the top earned standings",
-			"faction relation <a> <b> — the relation between two factions, and each one's strongest allies and enemies",
-			"faction list — every faction's name (a unique start of one is enough anywhere a name is asked)",
+			"faction <name> - standing with a faction: earned or derived, level, and the own faction's relation to it",
+			"faction who - own, baseline and race faction, allegiance, and the top earned standings",
+			"faction relation <a> <b> - the relation between two factions, and each one's strongest allies and enemies",
+			"faction list - every faction's name (a unique start of one is enough anywhere a name is asked)",
 		};
 
 		private static readonly string[] AdministratorHelp =
 		{
 			GameMasterHelp[0], GameMasterHelp[1], GameMasterHelp[2], GameMasterHelp[3], GameMasterHelp[4],
-			"faction set <name> <value> — sets a player's standing (-10000..10000; neutral within 2500 of 0)",
-			"faction add <name> <delta> — adds to it (from the earned standing, else the derived one)",
-			"faction reset [name] — sets earned standings (all, or one) back to their derived values",
+			"faction set <name> <value> - sets a player's standing (-10000..10000; neutral within 2500 of 0)",
+			"faction add <name> <delta> - adds to it (from the earned standing, else the derived one)",
+			"faction reset [name] - sets earned standings (all, or one) back to their derived values",
 		};
 
 		/// <inheritdoc />

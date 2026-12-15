@@ -435,7 +435,7 @@ namespace FishMMO.Client
 						: this.leaderCharacterID == 0
 							? "Led by a party member who is not here."
 							: string.IsNullOrEmpty(this.leaderName)
-								? "Led by …"
+								? "Led by ..."
 								: $"Led by {this.leaderName}.";
 				}
 			}

@@ -37,7 +37,7 @@
                 <ui:VisualElement name="header-icon" class="fish-panel__icon eq-header__icon" />
                 <ui:Label name="header-title" class="fish-panel__title eq-header__title" text="MERCENARY" />
             </ui:VisualElement>
-            <ui:Button name="close-button" class="fish-close-btn" text="✕" />
+            <ui:Button name="close-button" class="fish-close-btn" text="×" />
         </ui:VisualElement>
 
         <!-- ── SUMMARY ─────────────────────────────────────── -->

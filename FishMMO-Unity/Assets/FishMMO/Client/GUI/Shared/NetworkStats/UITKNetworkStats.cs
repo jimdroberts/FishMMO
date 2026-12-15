@@ -331,7 +331,7 @@ namespace FishMMO.Client
 				: "0");
 			double rejected = PredictionHealth.RejectedHitShare;
 			SetText(syncHitsLabel, double.IsNaN(rejected)
-				? "—"
+				? "-"
 				: $"{rejected * 100.0:0}% of {PredictionHealth.HitsAnswered}");
 
 			NetworkStatsPresentation.Headline(in readout, out string down, out string up);

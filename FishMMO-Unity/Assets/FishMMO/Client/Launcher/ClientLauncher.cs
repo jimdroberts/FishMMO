@@ -75,7 +75,7 @@ namespace FishMMO.Client
 			"that scales to multiple scene servers, and a persistence layer backed by PostgreSQL.\n\n" +
 			"Characters carry inventories, equipment, banks, abilities, buffs, factions, guilds " +
 			"and parties, all synchronised through the same broadcast pipeline. Content is " +
-			"authored as scriptable templates — items, abilities, NPCs, dungeons and quests — so " +
+			"authored as scriptable templates - items, abilities, NPCs, dungeons and quests - so " +
 			"designers can build without touching networking code.\n\n" +
 			"This launcher keeps your install patched. It checks the configured patch server on " +
 			"start, downloads what has changed, and enables Play once you are up to date. Use " +
@@ -384,7 +384,7 @@ namespace FishMMO.Client
 			public const string DetailVersionError = "The installed version could not be read. Press the button to try again, or reinstall the client.";
 			public const string DetailClientAhead = "This client is newer than the server. Press the button to re-check once the server has been updated.";
 			public const string DetailPatchUnavailable = "No update path exists from this client version. Please download and install the latest full client.";
-			public const string DetailApplyingPatch = "Applying the update to your game files. The client will restart automatically — do not close this window.";
+			public const string DetailApplyingPatch = "Applying the update to your game files. The client will restart automatically - do not close this window.";
 			public const string DetailCancelled = "Cancelled. Press the button to try again.";
 			public const string DetailDownloadingContent = "Downloading the game. This happens once, and again only for what changes in an update.";
 			public const string DetailContentDownloadFailed = "The game could not be downloaded. Press the button to continue from where it stopped.";

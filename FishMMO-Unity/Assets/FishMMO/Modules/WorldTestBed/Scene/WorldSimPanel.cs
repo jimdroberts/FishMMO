@@ -294,7 +294,7 @@ namespace FishMMO.TestHarness.World
 				row.AddToClassList("ws-stat");
 				var name = new Label(label);
 				name.AddToClassList("ws-stat__key");
-				var value = new Label("—");
+				var value = new Label("-");
 				value.AddToClassList("ws-stat__value");
 				row.Add(name);
 				row.Add(value);
@@ -453,13 +453,13 @@ namespace FishMMO.TestHarness.World
 			pair.Add(Card("Sun & sky", false,
 				("sky.sun", "Sun"), ("sky.stars", "Stars"), ("sky.meteors", "Meteors"), ("sky.eclipse", "Eclipse"), ("sky.aurora", "Aurora")));
 			stats.Add(pair);
-			stats.Add(Card("Air — what drives the weather", true,
+			stats.Add(Card("Air - what drives the weather", true,
 				("air.pressure", "Pressure"), ("air.humidity", "Humidity"), ("air.instability", "Instability"), ("air.added", "Added"),
 				("air.base", "Cloud base"), ("air.freezing", "Freezing level")));
-			stats.Add(Card("Weather — what the air does", true,
+			stats.Add(Card("Weather - what the air does", true,
 				("wx.timeline", "Storms"), ("wx.falling", "Falling"), ("wx.fog", "Fog"),
 				("wx.wind", "Wind"), ("wx.temp", "Temperature"), ("wx.exposure", "Exposure")));
-			stats.Add(Card("Clouds — what is drawn", true,
+			stats.Add(Card("Clouds - what is drawn", true,
 				("cl.bands", "Bands"), ("cl.shell", "Shell"), ("cl.resolution", "Resolution"), ("cl.steps", "Steps"),
 				("cl.history", "History"), ("cl.shafts", "Shafts")));
 			panel.Add(stats);
@@ -613,13 +613,13 @@ namespace FishMMO.TestHarness.World
 			page.Add(clockReadout);
 
 			var transport = Row();
-			playButton = SmallButton(Controller.Paused ? "▶ Run" : "❚❚ Hold", TogglePlay);
+			playButton = SmallButton(Controller.Paused ? "Run" : "Hold", TogglePlay);
 			// The one button on the panel that starts and stops everything else.
 			playButton.RemoveFromClassList("fish-button--ghost");
 			playButton.AddToClassList("fish-button--primary");
 			transport.Add(playButton);
-			transport.Add(SmallButton("−1 h", () => StepClock(-3600.0)));
-			transport.Add(SmallButton("−1 min", () => StepClock(-60.0)));
+			transport.Add(SmallButton("-1 h", () => StepClock(-3600.0)));
+			transport.Add(SmallButton("-1 min", () => StepClock(-60.0)));
 			transport.Add(SmallButton("+1 min", () => StepClock(60.0)));
 			transport.Add(SmallButton("+1 h", () => StepClock(3600.0)));
 			transport.Add(SmallButton("+1 day", () => StepClock(HomeDaySeconds())));
@@ -718,7 +718,7 @@ namespace FishMMO.TestHarness.World
 			if (painted != null)
 			{
 				paintedToggle = LabeledToggle("Painted colours", painted.UseAuthoredColours, v => { if (ActiveSky() is SkyProfile p) p.UseAuthoredColours = v; },
-					"Off (what ships): the sky's colours are worked out from the air of the body stood on — how much of it there is and how dusty. On: this profile's painted gradients, as they were. Flip it to compare the two on any body; on an airless one the sky is black either way.");
+					"Off (what ships): the sky's colours are worked out from the air of the body stood on - how much of it there is and how dusty. On: this profile's painted gradients, as they were. Flip it to compare the two on any body; on an airless one the sky is black either way.");
 				page.Add(paintedToggle);
 			}
 			page.Add(LabeledToggle("Larger than life", Controller.LargerThanLife, v => Controller.LargerThanLife = v,
@@ -769,7 +769,7 @@ namespace FishMMO.TestHarness.World
 			page.Add(stormLabel);
 			page.Add(Small("A storm starts upwind and drifts on the world's clock: while the clock is held it stands where it started. Run to bring it over. A haboob or a dust devil is only the dust it lifts, and an eruption only what its ground emits: stand on such ground in the Ground tab."));
 
-			page.Add(Heading("Running storms", "Each storm is a record in the weather timeline — the one the server sends — not an object in the scene. These edit that record."));
+			page.Add(Heading("Running storms", "Each storm is a record in the weather timeline - the one the server sends - not an object in the scene. These edit that record."));
 			stormList = new VisualElement();
 			page.Add(stormList);
 			var endAll = Row();
@@ -778,7 +778,7 @@ namespace FishMMO.TestHarness.World
 
 			page.Add(Heading("The air", "Where the air comes from."));
 			fieldToggle = LabeledToggle("Drifting weather", Controller.FieldDriven, v => Controller.FieldDriven = v,
-				"On, the air is the world's own weather — highs, lows and fronts drifting on the prevailing wind — plus what the Climate tab adds. Off, it is a still, ordinary air plus what is added: one air, held, for measuring what that air does.");
+				"On, the air is the world's own weather - highs, lows and fronts drifting on the prevailing wind - plus what the Climate tab adds. Off, it is a still, ordinary air plus what is added: one air, held, for measuring what that air does.");
 			page.Add(fieldToggle);
 			transition = LabeledSlider("Transition s", 0f, 60f, 5f, _ => { });
 			page.Add(transition);
@@ -961,7 +961,7 @@ namespace FishMMO.TestHarness.World
 			}
 			float deepest = WeatherRenderProfile.Active != null ? Mathf.Max(0.01f, WeatherRenderProfile.Active.DeepSnowMetres) : 1f;
 			deepSnowSlider = LabeledSlider("Deep snow (m)", 0f, deepest, 0f, v => Controller.HoldDeepSnow(v));
-			deepSnowSlider.tooltip = "Snow this deep past the white blanket, at once — only where the ground is white, so hold Snow at 1 first. Height on the High tier only; the weather builds and melts it from here. Footprints show in it from any character, or the walker (V).";
+			deepSnowSlider.tooltip = "Snow this deep past the white blanket, at once - only where the ground is white, so hold Snow at 1 first. Height on the High tier only; the weather builds and melts it from here. Footprints show in it from any character, or the walker (V).";
 			page.Add(deepSnowSlider);
 
 			page.Add(Heading("Stands on", "The biome under the bed. Its own ground is none: nothing on it is loose and nothing emits, so no haboob, dust devil or eruption shows over it."));
@@ -1097,7 +1097,7 @@ namespace FishMMO.TestHarness.World
 		private void TogglePlay()
 		{
 			Controller.Paused = !Controller.Paused;
-			playButton.text = Controller.Paused ? "▶ Run" : "❚❚ Hold";
+			playButton.text = Controller.Paused ? "Run" : "Hold";
 		}
 
 		private void StepClock(double worldSeconds)
@@ -1163,7 +1163,7 @@ namespace FishMMO.TestHarness.World
 				+ $"{SceneTime.Format(Controller.TimeOfDay)} here  ·  {pace}  ·  tick {Controller.Tick.ToString(culture)}";
 			if (playButton != null)
 			{
-				playButton.text = Controller.Paused ? "▶ Run" : "❚❚ Hold";
+				playButton.text = Controller.Paused ? "Run" : "Hold";
 			}
 		}
 
@@ -1193,12 +1193,12 @@ namespace FishMMO.TestHarness.World
 					return;
 				}
 				WatchEclipse(found.Value);
-			}, progress => button.text = $"Searching… {(progress * 100f).ToString("0", CultureInfo.InvariantCulture)}%"));
+			}, progress => button.text = $"Searching... {(progress * 100f).ToString("0", CultureInfo.InvariantCulture)}%"));
 			// Found on the first frame, the search is already over and there is nothing to keep.
 			if (!finished)
 			{
 				eclipseSearch = started;
-				button.text = "Searching…";
+				button.text = "Searching...";
 			}
 		}
 
@@ -1494,17 +1494,17 @@ namespace FishMMO.TestHarness.World
 			if (sky == null || !SkySystem.CloudsReady)
 			{
 				// Said where it will be seen, and said once: the rest of the card has nothing to show.
-				Stat("cl.bands", sky == null ? "no sky system" : "not baked — Weather Tools → Bake cloud noise", "warn");
-				Stat("cl.shell", "—", "dim");
-				Stat("cl.resolution", "—", "dim");
-				Stat("cl.steps", "—", "dim");
-				Stat("cl.history", "—", "dim");
-				Stat("cl.shafts", "—", "dim");
+				Stat("cl.bands", sky == null ? "no sky system" : "not baked - Weather Tools -> Bake cloud noise", "warn");
+				Stat("cl.shell", "-", "dim");
+				Stat("cl.resolution", "-", "dim");
+				Stat("cl.steps", "-", "dim");
+				Stat("cl.history", "-", "dim");
+				Stat("cl.shafts", "-", "dim");
 				return;
 			}
 			CloudTierSettings tier = sky.CloudTier;
 			Stat("cl.bands", sky.CloudBandCount.ToString(culture));
-			Stat("cl.shell", $"{sky.CloudShellBottom.ToString("0", culture)}–{sky.CloudShellTop.ToString("0", culture)} m");
+			Stat("cl.shell", $"{sky.CloudShellBottom.ToString("0", culture)}-{sky.CloudShellTop.ToString("0", culture)} m");
 			Stat("cl.resolution", $"{(tier.Resolution * 100f).ToString("0", culture)}% of screen");
 			Stat("cl.steps", $"{tier.Steps} · detail {tier.Detail.ToString("0.0", culture)}");
 			Stat("cl.history", tier.Temporal ? "steadied" : "off", tier.Temporal ? null : "warn");

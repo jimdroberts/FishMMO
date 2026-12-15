@@ -110,11 +110,11 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		[SerializeField] private float queuePositionUpdateRateSeconds = 2.0f;
 
 		/// <summary>
-		/// Seconds before cached scene-instance query results expire and are re-fetched from the database.
-		/// Set to 0 to disable caching.
+		/// Seconds before the cached number of characters across this world's scenes expires and is re-fetched from the
+		/// database. Set to 0 to disable caching.
 		/// </summary>
-		[Header("Scene Instance Cache")]
-		[Tooltip("Seconds before cached scene-instance query results expire and are re-fetched from the database. Set to 0 to disable caching.")]
+		[Header("Scene Cache")]
+		[Tooltip("Seconds before the cached number of characters across this world's scenes expires and is re-fetched from the database. Set to 0 to disable caching.")]
 		[SerializeField] private float sceneInstanceCacheTtlSeconds = 5.0f;
 
 		/// <summary>
@@ -309,6 +309,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			// Before any early return: this is process-local state with no dependencies.
 			ClearResidencyWatchdog();
 			combatLogoutRoutingDeferredSince.Clear();
+			routedSeats.Clear();
 			queueReasonByClientId.Clear();
 			queueReasonByScene.Clear();
 			lastPlacementAtByScene.Clear();
@@ -340,7 +341,6 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			DrainMainThreadQueue(drainAll: true);
 			runtimeData.InstanceLookupDebounce?.Clear();
 			runtimeData.WaitingQueueEnteredAtByClientId?.Clear();
-			runtimeData.AvailableSceneCache?.Clear();
 			runtimeData.SceneServerAddressCache?.Clear();
 
 			// Connection state events
@@ -642,6 +642,10 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 
 				/* Open-world work is one task per distinct scene name, which is bounded by the
 				 * world's zone count and small. */
+				if (openWorldSceneNames.Count > 0)
+				{
+					await RefreshSeatsAsync();
+				}
 				var sceneTasks = new List<Task>(openWorldSceneNames.Count);
 				foreach (string sceneName in openWorldSceneNames)
 				{
@@ -705,8 +709,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			int maxClientsPerInstance = GetMaxClients(sceneName);
 			long worldServerID = Server.DataContainerRegistry.TryGet<IWorldServerSystemRuntimeData>(out var worldData) ? worldData.ID : 0;
 
-			// Fetch available scene instances (cache-aware)
-			var availableScenes = await FetchAvailableScenesAsync(sceneService, runtimeData, worldServerID, sceneName, maxClientsPerInstance);
+			var availableScenes = await FetchAvailableScenesAsync(sceneService, worldServerID, sceneName, maxClientsPerInstance);
 			if (availableScenes == null)
 			{
 				/* The read failed (logged by the helper), which is not the same as there being no
@@ -717,15 +720,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				routedLastCycleByScene[sceneName] = 0;
 				return;
 			}
-			if (availableScenes.Count < 1)
-			{
-				// Nothing to route to and nothing placed: the wait is on a scene instance being
-				// created, which is what CleanupAndEnqueueNewSceneIfNeededAsync requests below.
-				queueReasonByScene[sceneName] = WorldSceneQueueReason.SceneLoading;
-				routedLastCycleByScene[sceneName] = 0;
-				await CleanupAndEnqueueNewSceneIfNeededAsync(sceneName, worldServerID, sceneService);
-				return;
-			}
+			/* With no instance to route to the pass still runs, with no free seats: a player going back to the body they left
+			 * in combat does not need one, and neither does finding out that the body is gone. */
 
 			/* Resolve all scene server addresses upfront and build a capacity tracker.
 			 *
@@ -739,6 +735,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			var instanceIDs = new List<long>(availableScenes.Count);
 			var serverInfoByHandle = new Dictionary<long, ushort>(availableScenes.Count);
 			var capacityByHandle = new Dictionary<long, int>(availableScenes.Count);
+			var serverIdByInstance = new Dictionary<long, long>(availableScenes.Count);
 
 			/* Each scene server's room under the per-server player cap, shared by its instances (see
 			 * WorldSceneRoutingRules.AllotFromServer). An instance's capacity is what it can take AND its server can.
@@ -750,9 +747,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				if (!roomByServer.TryGetValue(serverId, out int room))
 				{
 					bool admissionClosed = runtimeData.SceneServerAdmissionClosed.TryGetValue(serverId, out bool closed) && closed;
-					room = runtimeData.SceneServerCharacters.TryGetValue(serverId, out int hosted)
-						? WorldSceneRoutingRules.ServerRoom(playerCap, hosted, admissionClosed)
-						: WorldSceneRoutingRules.ServerRoom(playerCap, 0, admissionClosed);
+					runtimeData.SceneServerCharacters.TryGetValue(serverId, out int hosted);
+					room = WorldSceneRoutingRules.ServerRoom(playerCap, routedSeats.TakenOnServer(serverId, hosted), admissionClosed);
 				}
 				int allotted = WorldSceneRoutingRules.AllotFromServer(instanceFree, ref room);
 				roomByServer[serverId] = room;
@@ -790,7 +786,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 					long instanceID = sceneData.ID;
 					instanceIDs.Add(instanceID);
 					serverInfoByHandle[instanceID] = cachedAddr;
-					capacityByHandle[instanceID] = AllotFor(serverId, maxClientsPerInstance - sceneData.CharacterCount);
+					serverIdByInstance[instanceID] = serverId;
+					capacityByHandle[instanceID] = AllotFor(serverId, maxClientsPerInstance - routedSeats.TakenInScene(instanceID, sceneData.CharacterCount));
 					continue;
 				}
 
@@ -842,7 +839,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 								long instanceID = sd.ID;
 								instanceIDs.Add(instanceID);
 								serverInfoByHandle[instanceID] = serverPort;
-								capacityByHandle[instanceID] = AllotFor(serverData.ID, maxClientsPerInstance - sd.CharacterCount);
+								serverIdByInstance[instanceID] = serverData.ID;
+								capacityByHandle[instanceID] = AllotFor(serverData.ID, maxClientsPerInstance - routedSeats.TakenInScene(instanceID, sd.CharacterCount));
 							}
 						}
 					}
@@ -875,22 +873,12 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				}
 			}
 
-			if (instanceIDs.Count < 1)
+			if (instanceIDs.Count < 1 && serverFetchFailed)
 			{
-				if (serverFetchFailed)
-				{
-					// Unresolved because the read failed, not because the servers are gone: as with
-					// a failed instance fetch above, leave the queue as it is rather than request a
-					// fresh instance of a zone that may be running fine.
-					routedLastCycleByScene[sceneName] = 0;
-					return;
-				}
-
-				// Scene rows exist but none resolved to a reachable scene server, so a fresh
-				// instance is what these clients are waiting for.
-				queueReasonByScene[sceneName] = WorldSceneQueueReason.SceneLoading;
+				// Unresolved because the read failed, not because the servers are gone: as with
+				// a failed instance fetch above, leave the queue as it is rather than request a
+				// fresh instance of a zone that may be running fine.
 				routedLastCycleByScene[sceneName] = 0;
-				await CleanupAndEnqueueNewSceneIfNeededAsync(sceneName, worldServerID, sceneService);
 				return;
 			}
 
@@ -989,7 +977,23 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			// Nothing is written or sent yet: every placement is collected, the character rows are
 			// bound in one statement below, and only then are the clients told where to go.
 			var unassigned = new List<(NetworkConnection conn, string accountName, CharacterData charData)>();
-			var assignments = new List<(NetworkConnection Conn, CharacterData Character, long Handle, ushort Port)>();
+			var assignments = new List<(NetworkConnection Conn, CharacterData Character, long Handle, ushort Port, long ServerID, bool HasSeat)>();
+
+			bool IsOffered(long handle) => handle != 0 &&
+				capacityByHandle.TryGetValue(handle, out int free) && free > 0 &&
+				serverInfoByHandle.ContainsKey(handle);
+
+			// The characters marked as combat-logged whose scene is not on offer: what became of their bodies.
+			List<CharacterData> marked = null;
+			foreach (CharacterData character in charDataByConn.Values)
+			{
+				if (character.Flags.IsFlagged(CharacterFlags.IsCombatLogged) && !IsOffered(character.SceneHandle))
+				{
+					(marked ??= new List<CharacterData>()).Add(character);
+				}
+			}
+			var bodies = marked == null ? null : await FindBodiesAsync(charService, sceneService, sceneServerService, marked);
+
 			for (int i = 0; i < waitingConnections.Count; ++i)
 			{
 				var (conn, accountName) = waitingConnections[i];
@@ -1014,10 +1018,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				}
 
 				long preferredHandle = charData.SceneHandle;
-				bool preferredAvailable = preferredHandle != 0 &&
-					capacityByHandle.TryGetValue(preferredHandle, out int prefCheck) &&
-					prefCheck > 0 &&
-					serverInfoByHandle.ContainsKey(preferredHandle);
+				bool preferredAvailable = IsOffered(preferredHandle);
 
 				/* A combat-logout body exists on exactly ONE scene server, and only that server
 				 * can hand it back — it still holds the character's session claim. Falling back
@@ -1025,15 +1026,35 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				 * they are kicked, reconnect, and are kicked again until the linger expires.
 				 * Hold them in the queue instead of routing them somewhere useless.
 				 *
+				 * A scene that is only full, or on a server taking nobody new, is no reason to hold
+				 * them: the body stands there already, so they are sent to it. And a character
+				 * nobody holds a claim on has no body left, so it is let in straight away (see
+				 * WorldSceneRoutingRules.DecideBodyRoute). What is left is a server that stopped
+				 * without handing its claims back.
+				 *
 				 * The wait is bounded from both ends: a live scene server clears the flag when
-				 * the linger ends, and if the server died instead the grace below expires. The
-				 * grace deliberately exceeds the database session lease, so by the time we give
-				 * up, a dead server's claim has lapsed and the destination can actually take
-				 * the character rather than kicking it for contention. */
+				 * the linger ends, and if the server died instead the claim lapses with its lease.
+				 * The grace deliberately exceeds that lease, so by the time we give up, a dead
+				 * server's claim has lapsed and the destination can actually take the character
+				 * rather than kicking it for contention. */
+				WorldSceneRoutingRules.BodyRoute bodyRoute = WorldSceneRoutingRules.BodyRoute.Wait;
+				if (!preferredAvailable && charData.Flags.IsFlagged(CharacterFlags.IsCombatLogged) &&
+					bodies != null && bodies.TryGetValue(charData.ID, out var body))
+				{
+					bodyRoute = body.Route;
+					if (bodyRoute == WorldSceneRoutingRules.BodyRoute.Reclaim)
+					{
+						combatLogoutRoutingDeferredSince.TryRemove(charData.ID, out _);
+						assignments.Add((conn, charData, preferredHandle, body.Port, body.SceneServerID, true));
+						continue;
+					}
+				}
+
 				if (!preferredAvailable && charData.Flags.IsFlagged(CharacterFlags.IsCombatLogged))
 				{
 					double deferredSince = combatLogoutRoutingDeferredSince.GetOrAdd(charData.ID, _ => MonotonicClock.NowSeconds);
-					if (MonotonicClock.NowSeconds - deferredSince < CombatLogoutRoutingGraceSeconds)
+					if (bodyRoute == WorldSceneRoutingRules.BodyRoute.Wait &&
+						MonotonicClock.NowSeconds - deferredSince < CombatLogoutRoutingGraceSeconds)
 					{
 						await Log.Debug("WorldSceneSystem",
 							$"Holding character {charData.ID} for scene handle {preferredHandle}: its combat-logout body lives there.");
@@ -1053,9 +1074,18 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 					// The owning scene instance never came back. Treat the body as gone — the
 					// whole scene was scrubbed with the server — and let the character in.
 					combatLogoutRoutingDeferredSince.TryRemove(charData.ID, out _);
-					await Log.Warning("WorldSceneSystem",
-						$"Character {charData.ID} waited {CombatLogoutRoutingGraceSeconds}s for scene handle {preferredHandle} and it never returned; " +
-						"clearing its combat-logout flag and routing normally.");
+					if (bodyRoute == WorldSceneRoutingRules.BodyRoute.Gone)
+					{
+						await Log.Info("WorldSceneSystem",
+							$"Character {charData.ID} is marked as combat-logged in scene {preferredHandle}, but no scene server holds it any more; " +
+							"clearing the mark and routing normally.");
+					}
+					else
+					{
+						await Log.Warning("WorldSceneSystem",
+							$"Character {charData.ID} waited {CombatLogoutRoutingGraceSeconds}s for scene handle {preferredHandle} and it never returned; " +
+							"clearing its combat-logout flag and routing normally.");
+					}
 
 					DatabaseResult clearResult = await charService.ClearCombatLoggedAsync(charData.ID);
 					if (!clearResult.IsSuccess)
@@ -1075,7 +1105,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 					serverInfoByHandle.TryGetValue(preferredHandle, out var prefServer))
 				{
 					capacityByHandle[preferredHandle] = prefRemaining - 1;
-					assignments.Add((conn, charData, preferredHandle, prefServer));
+					assignments.Add((conn, charData, preferredHandle, prefServer, serverIdByInstance[preferredHandle], false));
 				}
 				else
 				{
@@ -1110,9 +1140,34 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 						continue;
 					}
 
-					assignments.Add((conn, charData, assignedHandle, serverPort));
+					assignments.Add((conn, charData, assignedHandle, serverPort, serverIdByInstance[assignedHandle], false));
 				}
 			}
+
+			/* Hold the seats before anything is written or sent. The scenes are routed side by side and share their servers'
+			 * room, so another one may have used what this one counted on; those players wait for the next pass. */
+			int seatsGiven = 0;
+			int kept = 0;
+			for (int i = 0; i < assignments.Count; ++i)
+			{
+				var a = assignments[i];
+				if (a.HasSeat)
+				{
+					routedSeats.Hold(a.Character.ID, a.Character.Account, a.Handle, a.ServerID, MonotonicClock.NowSeconds);
+				}
+				else
+				{
+					runtimeData.SceneServerCharacters.TryGetValue(a.ServerID, out int serverReported);
+					if (!routedSeats.TryHold(a.Character.ID, a.Character.Account, a.Handle, a.ServerID, serverReported, playerCap, MonotonicClock.NowSeconds))
+					{
+						outcome.RequeueOpenWorld(a.Conn, sceneName, WorldSceneQueueReason.Capacity);
+						continue;
+					}
+					++seatsGiven;
+				}
+				assignments[kept++] = a;
+			}
+			assignments.RemoveRange(kept, assignments.Count - kept);
 
 			/* Bind every placed character to its instance, in one statement, before any client is
 			 * told where to go.
@@ -1164,27 +1219,28 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 						// per-row NotFound of the single-row write.
 						await Log.Warning("WorldSceneSystem", $"Scene bind wrote no row for character {a.Character.ID}. Re-queuing for the next routing cycle.");
 					}
+					routedSeats.ReleaseCharacter(a.Character.ID);
 					outcome.RequeueOpenWorld(a.Conn, sceneName);
 					continue;
 				}
 
-				outcome.Connect(a.Conn, a.Port);
+				outcome.Connect(a.Conn, a.Port, a.Character.ID);
 				routedThisCycle++;
 			}
 
 			ApplyRoutingOutcome(outcome);
 
 			// Publish what this pass achieved so the position sweep can estimate a wait, and
-			// record that anything still queued is queued for capacity rather than for a load.
+			// record whether anything still queued is queued for capacity or for a first instance to load.
 			routedLastCycleByScene[sceneName] = routedThisCycle;
-			queueReasonByScene[sceneName] = WorldSceneQueueReason.Capacity;
+			queueReasonByScene[sceneName] = instanceIDs.Count < 1 ? WorldSceneQueueReason.SceneLoading : WorldSceneQueueReason.Capacity;
 			if (routedThisCycle > 0)
 			{
 				lastPlacementAtByScene[sceneName] = MonotonicClock.NowSeconds;
 			}
 
 			// Clean up empty queue entries and request a new scene if connections are still waiting
-			await CleanupAndEnqueueNewSceneIfNeededAsync(sceneName, worldServerID, sceneService);
+			await CleanupAndEnqueueNewSceneIfNeededAsync(sceneName, worldServerID, sceneService, sceneServerService, freeCapacity - seatsGiven, availableScenes);
 		}
 
 		/// <summary>
@@ -1268,9 +1324,12 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <param name="sceneName">Name of the scene to check.</param>
 		/// <param name="worldServerID">The world server ID for the scene enqueue request.</param>
 		/// <param name="sceneService">The scene database service.</param>
-		private async Task CleanupAndEnqueueNewSceneIfNeededAsync(string sceneName, long worldServerID, ISceneService sceneService)
+		/// <param name="sceneServerService">The scene server database service.</param>
+		/// <param name="freeSeats">Seats the pass left free in the instances there are.</param>
+		/// <param name="knownScenes">The instances the pass knew of.</param>
+		private async Task CleanupAndEnqueueNewSceneIfNeededAsync(
+			string sceneName, long worldServerID, ISceneService sceneService, ISceneServerService sceneServerService, int freeSeats, IReadOnlyList<SceneData> knownScenes)
 		{
-			bool needsNewScene = false;
 			int waitingCount = 0;
 			if (!await RunOnMainThreadAsync(() =>
 			{
@@ -1286,16 +1345,50 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				}
 				else
 				{
-					needsNewScene = true;
-					waitingCount = connections.Count;
+					int heldForBody = 0;
+					foreach (NetworkConnection connection in connections)
+					{
+						if (connection != null &&
+							queueReasonByClientId.TryGetValue(connection.ClientId, out WorldSceneQueueReason reason) &&
+							reason == WorldSceneQueueReason.CombatLogoutBody)
+						{
+							++heldForBody;
+						}
+					}
+					waitingCount = WorldSceneRoutingRules.WaitingWithoutRoom(connections.Count, heldForBody, freeSeats);
 				}
 			}))
 			{
 				return;
 			}
 
-			if (needsNewScene)
+			if (waitingCount > 0)
 			{
+				/* One may have finished loading since the pass read the list. It no longer counts as on its way, so the
+				 * request below would ask for another: the next pass uses that one first. */
+				IReadOnlyList<SceneData> currentScenes = await FetchAvailableScenesAsync(sceneService, worldServerID, sceneName, GetMaxClients(sceneName));
+				if (currentScenes == null || HasSceneNotIn(currentScenes, knownScenes))
+				{
+					return;
+				}
+
+				/* Only for as many as the scene servers could let in. With all of them full the players wait for a seat, and
+				 * the next pass asks once there is one, on a server that has emptied or one that has just started. A failed
+				 * read says nothing, so it asks as if there were room. */
+				var servers = await sceneServerService.FetchPeerLoadsAsync(0, SceneServerPulseStaleSeconds);
+				if (servers.IsSuccess)
+				{
+					waitingCount = Math.Min(waitingCount, WorldSceneRoutingRules.SeatsForNewCopies(PlacementPolicy.HardCapCharacters, servers.Data, routedSeats.TakenOnServer));
+					if (waitingCount < 1)
+					{
+						return;
+					}
+				}
+				else
+				{
+					await Log.Warning("WorldSceneSystem", $"Could not read which scene servers have room for a copy of '{sceneName}': [{servers.ErrorCode}] {servers.ErrorMessage}");
+				}
+
 				/* Ask only if one is not already on its way.
 				 *
 				 * This runs on every routing cycle for as long as anyone is still waiting on this
@@ -1326,6 +1419,137 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 					await Log.Info("WorldSceneSystem", $"Requested a new instance of '{sceneName}' (SceneID={enqueueResult.Data}) for waiting connections.");
 				}
 			}
+		}
+
+		/// <summary>Whether <paramref name="scenes"/> has an open-world instance that <paramref name="known"/> does not.</summary>
+		private static bool HasSceneNotIn(IReadOnlyList<SceneData> scenes, IReadOnlyList<SceneData> known)
+		{
+			for (int i = 0; i < scenes.Count; ++i)
+			{
+				if ((SceneType)scenes[i].SceneType != SceneType.OpenWorld)
+				{
+					continue;
+				}
+				bool found = false;
+				for (int j = 0; j < known.Count && !found; ++j)
+				{
+					found = known[j].ID == scenes[i].ID;
+				}
+				if (!found)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>
+		/// Reads who is in the world now into <see cref="routedSeats"/>, once for all the scenes of a routing cycle.
+		/// </summary>
+		private async Task RefreshSeatsAsync()
+		{
+			if (!TryGetDbService(out ICharacterService charService))
+			{
+				return;
+			}
+
+			var result = await charService.FetchClaimedSeatsAsync(routedSeats.HeldCharacters());
+			if (!result.IsSuccess)
+			{
+				routedSeats.ForgetClaims();
+				await Log.Warning("WorldSceneSystem", $"Reading who is in the world failed; routing by the scene servers' last reports and the seats held: [{result.ErrorCode}] {result.ErrorMessage}");
+				return;
+			}
+
+			int expired = routedSeats.Settle(result.Data, MonotonicClock.NowSeconds, RoutedSeatHoldSeconds);
+			if (expired > 0)
+			{
+				await Log.Info("WorldSceneSystem", $"Freed the seats of {expired} player(s) sent to a scene server who had not arrived {RoutedSeatHoldSeconds:F0}s later.");
+			}
+		}
+
+		/// <summary>
+		/// Finds what became of the bodies of characters marked as combat-logged. See <see cref="WorldSceneRoutingRules.DecideBodyRoute"/>.
+		/// </summary>
+		private async Task<Dictionary<long, (WorldSceneRoutingRules.BodyRoute Route, long SceneServerID, ushort Port)>> FindBodiesAsync(
+			ICharacterService charService,
+			ISceneService sceneService,
+			ISceneServerService sceneServerService,
+			List<CharacterData> marked)
+		{
+			var characterIDs = new List<long>(marked.Count);
+			var sceneIDs = new HashSet<long>();
+			for (int i = 0; i < marked.Count; ++i)
+			{
+				characterIDs.Add(marked[i].ID);
+				if (marked[i].SceneHandle != 0)
+				{
+					sceneIDs.Add(marked[i].SceneHandle);
+				}
+			}
+
+			var claims = await charService.FetchClaimedSeatsAsync(characterIDs);
+			var scenes = await sceneService.FetchWithAgesAsync(sceneIDs);
+			bool read = claims.IsSuccess && scenes.IsSuccess;
+
+			var ownerByCharacter = new Dictionary<long, long>();
+			var serverByScene = new Dictionary<long, long>();
+			var serverByID = new Dictionary<long, SceneServerData>();
+			if (read)
+			{
+				for (int i = 0; i < claims.Data.Count; ++i)
+				{
+					if (claims.Data[i].CharacterID != 0)
+					{
+						ownerByCharacter[claims.Data[i].CharacterID] = claims.Data[i].SceneServerID;
+					}
+				}
+
+				var serverIDs = new List<long>();
+				for (int i = 0; i < scenes.Data.Count; ++i)
+				{
+					SceneData scene = scenes.Data[i].Scene;
+					if ((FishMMO.Shared.SceneStatus)scene.SceneStatus == FishMMO.Shared.SceneStatus.Ready)
+					{
+						serverByScene[scene.ID] = scene.SceneServerID;
+						if (!serverIDs.Contains(scene.SceneServerID))
+						{
+							serverIDs.Add(scene.SceneServerID);
+						}
+					}
+				}
+
+				var servers = await sceneServerService.FetchSceneServersByIDsAsync(serverIDs);
+				read = servers.IsSuccess;
+				for (int i = 0; read && i < servers.Data.Count; ++i)
+				{
+					// Live, not routable: a locked server still hands back the bodies it has.
+					if (IsSceneServerLive(servers.Data[i]))
+					{
+						serverByID[servers.Data[i].ID] = servers.Data[i];
+					}
+				}
+			}
+			if (!read)
+			{
+				await Log.Warning("WorldSceneSystem", $"Could not read where the bodies of {marked.Count} combat-logged character(s) are; they wait for the next routing cycle.");
+			}
+
+			var bodies = new Dictionary<long, (WorldSceneRoutingRules.BodyRoute, long, ushort)>(marked.Count);
+			for (int i = 0; i < marked.Count; ++i)
+			{
+				ownerByCharacter.TryGetValue(marked[i].ID, out long owner);
+				long host = 0;
+				ushort port = 0;
+				if (serverByScene.TryGetValue(marked[i].SceneHandle, out long serverID) &&
+					serverByID.TryGetValue(serverID, out SceneServerData server))
+				{
+					host = serverID;
+					port = (ushort)server.Port;
+				}
+				bodies[marked[i].ID] = (WorldSceneRoutingRules.DecideBodyRoute(read, owner, host), host, port);
+			}
+			return bodies;
 		}
 
 		/// <summary>
@@ -1639,7 +1863,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				}
 			}
 
-			var connects = new List<(NetworkConnection Conn, CharacterData Character, ushort Port)>(instanceBound.Count);
+			var connects = new List<(NetworkConnection Conn, CharacterData Character, ushort Port, long SceneServerID)>(instanceBound.Count);
 			HashSet<long> deadScenes = null;
 			for (int i = 0; i < instanceBound.Count; ++i)
 			{
@@ -1690,7 +1914,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				switch (WorldSceneRoutingRules.DecideInstanceRoute(sceneLookup, status, ageSeconds, serverLookup, serverLive, InstanceReadyGraceSeconds))
 				{
 					case WorldSceneRoutingRules.InstanceRoute.Connect:
-						connects.Add((conn, charData, port));
+						connects.Add((conn, charData, port, sceneData.SceneServerID));
 						break;
 
 					case WorldSceneRoutingRules.InstanceRoute.WaitForLoad:
@@ -1766,7 +1990,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 
 			for (int i = 0; i < connects.Count; ++i)
 			{
-				var (conn, charData, port) = connects[i];
+				var (conn, charData, port, sceneServerID) = connects[i];
 				if (WorldSceneRoutingRules.NeedsWorldBind(charData.WorldServerID, worldServerID) &&
 					(bound == null || !bound.Contains(charData.ID)))
 				{
@@ -1778,7 +2002,9 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 					continue;
 				}
 
-				outcome.Connect(conn, port);
+				// Its instance takes it whatever the server's room, but it counts towards what the server has.
+				routedSeats.Hold(charData.ID, charData.Account, 0L, sceneServerID, MonotonicClock.NowSeconds);
+				outcome.Connect(conn, port, charData.ID);
 			}
 
 			// Releases last: each is its own character write, and they are rare.
@@ -1906,6 +2132,9 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				Kick(conn, "Failed to get world scene mapping data", DisconnectNoticeReason.ServerError);
 				return;
 			}
+
+			// Back from wherever it was last sent, or never sent: no seat is kept for it elsewhere.
+			routedSeats.ReleaseAccount(accountName);
 
 			// Arm the residency watchdog: from here the client must be routed and gone.
 			worldResidencyDeadlineByClientId[conn.ClientId] =
@@ -2305,7 +2534,11 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// </summary>
 		/// <param name="conn">Network connection.</param>
 		/// <param name="sceneName">Open-world scene it now waits for: the character's own scene, as read by the pass that decided this.</param>
-		private void MoveToOpenWorldQueueNow(NetworkConnection conn, string sceneName)
+		/// <param name="leftBody">
+		/// Whether its character is marked as having left its body in combat. The next pass then looks at it whatever the room,
+		/// since the body may be waiting in a full scene.
+		/// </param>
+		private void MoveToOpenWorldQueueNow(NetworkConnection conn, string sceneName, bool leftBody)
 		{
 			if (conn == null || !conn.IsActive || HasLeftQueue(conn))
 			{
@@ -2336,7 +2569,14 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			 * The stale per-connection reason goes too: whatever this client was previously
 			 * told it was waiting for, it is now waiting for open-world capacity. */
 			ResetQueueEntryTime(conn.ClientId);
-			queueReasonByClientId.TryRemove(conn.ClientId, out _);
+			if (leftBody)
+			{
+				queueReasonByClientId[conn.ClientId] = WorldSceneQueueReason.CombatLogoutBody;
+			}
+			else
+			{
+				queueReasonByClientId.TryRemove(conn.ClientId, out _);
+			}
 
 			/* This is where a connection joins an open-world line, so it is where a place held for
 			 * its account is taken back. Only the reporting clock moves: it is what the line is
@@ -2551,6 +2791,19 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// instead of being kicked for contention.
 		/// </remarks>
 		private const double CombatLogoutRoutingGraceSeconds = 150.0;
+
+		/// <summary>
+		/// How long a seat is held for a player sent to a scene server who does not arrive there.
+		/// </summary>
+		/// <remarks>
+		/// Generous, for a slow connection: the client still has to connect and sign in there. Downloading and loading the
+		/// scene is not part of it, since the scene server claims the character first and the claim then counts for the seat.
+		/// A player who turns back sooner frees the seat by coming back here.
+		/// </remarks>
+		private const double RoutedSeatHoldSeconds = 180.0;
+
+		/// <summary>The seats held for players on their way to a scene server, and who is in the world already.</summary>
+		private readonly RoutedSeatLedger routedSeats = new RoutedSeatLedger();
 
 		#region Queue Position Feedback
 
@@ -2806,11 +3059,11 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// </remarks>
 		private sealed class RoutingOutcome
 		{
-			public readonly List<(NetworkConnection Conn, ushort Port)> Connects = new List<(NetworkConnection, ushort)>();
+			public readonly List<(NetworkConnection Conn, ushort Port, long CharacterID)> Connects = new List<(NetworkConnection, ushort, long)>();
 			public readonly List<(NetworkConnection Conn, long InstanceKey)> InstanceRequeues = new List<(NetworkConnection, long)>();
 			public readonly List<(NetworkConnection Conn, string SceneName, WorldSceneQueueReason? Reason, bool RestartWaitClock)> OpenWorldRequeues =
 				new List<(NetworkConnection, string, WorldSceneQueueReason?, bool)>();
-			public readonly List<(NetworkConnection Conn, string SceneName)> OpenWorldMoves = new List<(NetworkConnection, string)>();
+			public readonly List<(NetworkConnection Conn, string SceneName, bool LeftBody)> OpenWorldMoves = new List<(NetworkConnection, string, bool)>();
 			public readonly List<(NetworkConnection Conn, string Reason, DisconnectNoticeReason Notice)> Kicks =
 				new List<(NetworkConnection, string, DisconnectNoticeReason)>();
 
@@ -2823,11 +3076,11 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			public bool IsDecided(NetworkConnection conn) => conn != null && decided.Contains(conn);
 
 			/// <summary>Send the client to a scene server. See <see cref="ApplySceneConnect"/>.</summary>
-			public void Connect(NetworkConnection conn, ushort port)
+			public void Connect(NetworkConnection conn, ushort port, long characterID)
 			{
 				if (conn != null && decided.Add(conn))
 				{
-					Connects.Add((conn, port));
+					Connects.Add((conn, port, characterID));
 				}
 			}
 
@@ -2863,7 +3116,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				}
 				if (conn != null && decided.Add(conn))
 				{
-					OpenWorldMoves.Add((conn, character.SceneName));
+					OpenWorldMoves.Add((conn, character.SceneName, character.Flags.IsFlagged(CharacterFlags.IsCombatLogged)));
 				}
 			}
 
@@ -2928,12 +3181,12 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 
 			for (int i = 0; i < outcome.OpenWorldMoves.Count; ++i)
 			{
-				MoveToOpenWorldQueueNow(outcome.OpenWorldMoves[i].Conn, outcome.OpenWorldMoves[i].SceneName);
+				MoveToOpenWorldQueueNow(outcome.OpenWorldMoves[i].Conn, outcome.OpenWorldMoves[i].SceneName, outcome.OpenWorldMoves[i].LeftBody);
 			}
 
 			for (int i = 0; i < outcome.Connects.Count; ++i)
 			{
-				ApplySceneConnect(outcome.Connects[i].Conn, outcome.Connects[i].Port);
+				ApplySceneConnect(outcome.Connects[i].Conn, outcome.Connects[i].Port, outcome.Connects[i].CharacterID);
 			}
 		}
 
@@ -3013,11 +3266,13 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// </summary>
 		/// <param name="conn">Target network connection.</param>
 		/// <param name="port">Scene server port to broadcast (address is always GameHost).</param>
-		private void ApplySceneConnect(NetworkConnection conn, ushort port)
+		/// <param name="characterID">Its character, which a seat is held for.</param>
+		private void ApplySceneConnect(NetworkConnection conn, ushort port, long characterID)
 		{
 			// A connection that has left the queue is closing; it is not sent anywhere.
 			if (conn == null || !conn.IsActive || HasLeftQueue(conn))
 			{
+				routedSeats.ReleaseCharacter(characterID);
 				return;
 			}
 
@@ -3192,28 +3447,22 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		#region Scene Instance Cache
 
 		/// <summary>
-		/// Fetches available scene instances for a scene name, using the cache when valid.
-		/// Falls through to <c>ISceneService.FetchAvailableAsync</c> on cache miss or when
-		/// caching is disabled (<see cref="sceneInstanceCacheTtlSeconds"/> = 0).
+		/// Fetches available scene instances for a scene name.
 		/// </summary>
+		/// <remarks>
+		/// Read afresh every time. This is only asked while somebody is waiting, and a list a few seconds old hid the instance
+		/// they were waiting for: it had finished loading, so it no longer counted as on its way, and another was requested.
+		/// </remarks>
 		/// <returns>
 		/// The available <see cref="SceneData"/> (empty when there is none), or <c>null</c> when the
 		/// read failed — which the caller must not mistake for "none".
 		/// </returns>
 		private async Task<IReadOnlyList<SceneData>> FetchAvailableScenesAsync(
 			ISceneService sceneService,
-			WorldSceneSystemRuntimeData runtimeData,
 			long worldServerID,
 			string sceneName,
 			int maxClients)
 		{
-			TimeSpan ttl = TimeSpan.FromSeconds(sceneInstanceCacheTtlSeconds);
-			if (ttl > TimeSpan.Zero &&
-				runtimeData.AvailableSceneCache.TryGet(sceneName, ttl, out var cached))
-			{
-				return cached;
-			}
-
 			var result = await sceneService.FetchAvailableAsync(worldServerID, sceneName, maxClients);
 			if (!result.IsSuccess)
 			{
@@ -3225,10 +3474,6 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				return Array.Empty<SceneData>();
 			}
 
-			if (ttl > TimeSpan.Zero)
-			{
-				runtimeData.AvailableSceneCache.Set(sceneName, result.Data);
-			}
 			return result.Data;
 		}
 
@@ -3267,13 +3512,11 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		}
 
 		/// <summary>
-		/// Sweeps expired entries from both scene instance and scene server address caches.
+		/// Sweeps expired entries from the scene server address cache.
 		/// Called during the existing debounce cleanup cycle to avoid an extra timer.
 		/// </summary>
 		private void SweepSceneCaches(WorldSceneSystemRuntimeData runtimeData)
 		{
-			runtimeData.AvailableSceneCache?.SweepExpired(
-				TimeSpan.FromSeconds(sceneInstanceCacheTtlSeconds), 64, 32);
 			runtimeData.SceneServerAddressCache?.SweepExpired(
 				TimeSpan.FromSeconds(sceneServerCacheTtlSeconds), 64, 32);
 			SweepCombatLogoutRoutingDeferrals(MonotonicClock.NowSeconds);
@@ -3410,11 +3653,10 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 					await Log.Warning("WorldSceneSystem",
 						$"Reaped {orphanResult.Data} scene row(s) belonging to scene servers that stopped pulsing (WorldServerID={worldServerID}).");
 
-					// Those rows are in the routing caches too, and a cache hit would keep
+					// Their servers are in the address cache too, and a cache hit would keep
 					// sending players to them for the rest of the TTL.
 					if (Server.DataContainerRegistry.TryGet<WorldSceneSystemRuntimeData>(out var runtimeData))
 					{
-						runtimeData.AvailableSceneCache?.Clear();
 						runtimeData.SceneServerAddressCache?.Clear();
 					}
 				}

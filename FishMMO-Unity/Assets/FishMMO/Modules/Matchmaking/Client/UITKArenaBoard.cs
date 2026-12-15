@@ -403,7 +403,7 @@ namespace FishMMO.Client
 
 			if (!profile.HasValue)
 			{
-				profileLabel.text = "Season standing: …";
+				profileLabel.text = "Season standing: ...";
 				profileBox.RemoveFromClassList(PROFILE_LOCKED_CLASS);
 				return;
 			}
@@ -439,7 +439,7 @@ namespace FishMMO.Client
 
 			if (!history.HasValue)
 			{
-				AddListEmpty("Loading your recent matches…");
+				AddListEmpty("Loading your recent matches...");
 				return;
 			}
 			ArenaHistoryEntry[] entries = history.Value.Entries;
@@ -455,8 +455,8 @@ namespace FishMMO.Client
 				ArenaTemplate template = e.ArenaTemplateID != 0 ? ArenaTemplate.Get<ArenaTemplate>(e.ArenaTemplateID) : null;
 				string arenaName = template != null ? $"{template.ResolvedDisplayName} {template.GetFormatName(e.Format)}" : "Arena";
 				string result = e.Deserted ? "Deserted" : (e.WinnerTeam < 0 ? "Draw" : (e.WinnerTeam == e.Team ? "Victory" : "Defeat"));
-				if (e.Ranked) result += " ★";
-				string rating = e.Ranked ? (e.RatingDelta > 0 ? $"+{e.RatingDelta}" : e.RatingDelta.ToString()) : "—";
+				if (e.Ranked) result += " (Ranked)";
+				string rating = e.Ranked ? (e.RatingDelta > 0 ? $"+{e.RatingDelta}" : e.RatingDelta.ToString()) : "-";
 
 				VisualElement row = new VisualElement();
 				row.AddToClassList("arena-list__row");
@@ -598,7 +598,7 @@ namespace FishMMO.Client
 			{
 				int index = i;
 				bool ranked = arena.IsRankedFormat(i);
-				Button tab = new Button(() => OnClick_Format(index)) { text = ranked ? $"{arena.GetFormatName(i)} ★" : arena.GetFormatName(i) };
+				Button tab = new Button(() => OnClick_Format(index)) { text = ranked ? $"{arena.GetFormatName(i)} Ranked" : arena.GetFormatName(i) };
 				tab.AddToClassList(TAB_CLASS);
 				tab.AddToClassList(FORMAT_TAB_CLASS);
 				if (ranked)
@@ -634,31 +634,31 @@ namespace FishMMO.Client
 			int teamSize = arena.GetTeamSize(selectedFormat);
 			var lines = new List<string>(6)
 			{
-				$"• {arena.TeamCount} teams of {teamSize}.",
+				$"· {arena.TeamCount} teams of {teamSize}.",
 			};
 			if (arena.ScoreLimit > 0)
 			{
-				lines.Add($"• First to {arena.ScoreLimit} wins.");
+				lines.Add($"· First to {arena.ScoreLimit} wins.");
 			}
 			if (arena.MatchMinutes > 0)
 			{
-				lines.Add($"• {arena.MatchMinutes} minute limit; the higher score wins.");
+				lines.Add($"· {arena.MatchMinutes} minute limit; the higher score wins.");
 			}
 			lines.Add(arena.RespawnSeconds > 0
-				? $"• Respawn {arena.RespawnSeconds} seconds after death."
-				: "• No respawns: one life each.");
-			lines.Add("• PvP Rank moves with every result: beating a stronger team gains more, losing to a weaker one costs more.");
+				? $"· Respawn {arena.RespawnSeconds} seconds after death."
+				: "· No respawns: one life each.");
+			lines.Add("· PvP Rank moves with every result: beating a stronger team gains more, losing to a weaker one costs more.");
 			if (arena.IsRankedFormat(selectedFormat))
 			{
-				lines.Add($"• Ranked: season rating moves with each result; {arena.PlacementGames} placement games. Parties must fill a team.");
+				lines.Add($"· Ranked: season rating moves with each result; {arena.PlacementGames} placement games. Parties must fill a team.");
 			}
 			if (arena.ReadyCheckSeconds > 0)
 			{
-				lines.Add($"• Ready check: {arena.ReadyCheckSeconds} seconds to accept once everyone has arrived.");
+				lines.Add($"· Ready check: {arena.ReadyCheckSeconds} seconds to accept once everyone has arrived.");
 			}
 			if (arena.DeserterLockMinutes > 0)
 			{
-				lines.Add($"• Leaving a live match locks you out of the queue for {arena.DeserterLockMinutes} minutes.");
+				lines.Add($"· Leaving a live match locks you out of the queue for {arena.DeserterLockMinutes} minutes.");
 			}
 			rulesLabel.text = string.Join("\n", lines);
 		}
@@ -683,7 +683,7 @@ namespace FishMMO.Client
 			if (queueStatus.State == GroupFinderState.Matched)
 			{
 				queueBox.AddToClassList(QUEUE_MATCHED_CLASS);
-				queueLabel.text = "Match found! Entering the arena…";
+				queueLabel.text = "Match found! Entering the arena...";
 				return;
 			}
 
@@ -695,7 +695,7 @@ namespace FishMMO.Client
 				? $"{queued.ResolvedDisplayName} {queued.GetFormatName(queueStatus.Difficulty)}"
 				: "this arena";
 			string progress = queueStatus.GroupSize > 0
-				? $" — {Mathf.Clamp(queueStatus.WaitingCount, 0, queueStatus.GroupSize)}/{queueStatus.GroupSize} ready"
+				? $" - {Mathf.Clamp(queueStatus.WaitingCount, 0, queueStatus.GroupSize)}/{queueStatus.GroupSize} ready"
 				: string.Empty;
 			queueLabel.text = $"Waiting for {what}{progress}.\nStay at the board and keep this window open, or you will leave the queue.";
 		}

@@ -114,7 +114,7 @@ namespace FishMMO.Client.Security
 			// Verify Ed25519 signature.
 			if (!Ed25519ManifestVerifier.Verify(publicKey, responseJson, payload.signature))
 			{
-				_ = Log.Warning(logChannel, "Pin manifest signature verification FAILED — discarding update.");
+				_ = Log.Warning(logChannel, "Pin manifest signature verification FAILED - discarding update.");
 				return null;
 			}
 

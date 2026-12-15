@@ -40,17 +40,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private static readonly string[] GameMasterHelp =
 		{
-			"raid list — the raids this server runs: town, raiders, phase, hold and time left",
-			"raid camps — this scene's camps: whom they raid for, their strength, the town they would raid",
-			"raid log [town] — this scene's raid log (one town's when named), newest first",
+			"raid list - the raids this server runs: town, raiders, phase, hold and time left",
+			"raid camps - this scene's camps: whom they raid for, their strength, the town they would raid",
+			"raid log [town] - this scene's raid log (one town's when named), newest first",
 		};
 
 		private static readonly string[] AdministratorHelp =
 		{
 			GameMasterHelp[0], GameMasterHelp[1], GameMasterHelp[2],
-			"raid start <town>[, camp] — a raid now in your copy (a ruin: its resettlement), whatever the strength",
-			"raid stop <town> — the raid on it ends, its raiders vanish (cancelled)",
-			"raid camp <camp> <0-1000> — sets a camp's strength (1000 raids at the next check when watched)",
+			"raid start <town>[, camp] - a raid now in your copy (a ruin: its resettlement), whatever the strength",
+			"raid stop <town> - the raid on it ends, its raiders vanish (cancelled)",
+			"raid camp <camp> <0-1000> - sets a camp's strength (1000 raids at the next check when watched)",
 		};
 
 		/// <inheritdoc />

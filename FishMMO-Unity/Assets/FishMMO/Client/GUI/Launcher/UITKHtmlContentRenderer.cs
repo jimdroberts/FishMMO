@@ -398,7 +398,7 @@ namespace FishMMO.Client
 					FlushRow(context);
 					VisualElement row = EnsureRow(context);
 					row.AddToClassList("launcher-news__list-item");
-					Label bullet = RemoteText.CreateLabel("•", "launcher-news__bullet");
+					Label bullet = RemoteText.CreateLabel("·", "launcher-news__bullet");
 					row.Add(bullet);
 					context.ElementCount++;
 					PushBlock(work, node, childStyle, item.Depth);

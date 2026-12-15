@@ -98,6 +98,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Gets or sets the pulse rate for heartbeat updates.
 		/// </summary>
 		public float PulseRate { get { return pulseRate; } set { pulseRate = value; } }
+
+		/// <summary>How many pulses another scene server may have missed and still be left a scene.</summary>
+		private const float PeerPulsesMissed = 3.0f;
+
+		/// <summary>
+		/// How long, in pulses, a fresh scene is left for a server with less to do. Just over one, since the other server's
+		/// pulse may fall at any point of ours.
+		/// </summary>
+		private const float PeerPulsesLeft = 1.1f;
 		/// <summary>
 		/// Cache of world scene details, including max clients per scene.
 		/// </summary>
@@ -440,6 +449,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (!cleanupResult.IsSuccess)
 			{
 				_ = Log.Warning("SceneServerSystem", $"Failed to clean up stale scenes for server {id}: [{cleanupResult.ErrorCode}] {cleanupResult.ErrorMessage}");
+			}
+
+			/* And the characters its previous run still holds. A run that was killed, or crashed, never handed them back, and
+			 * until their leases lapse (two minutes) no server lets them in. Nobody has been claimed by this run yet, so every
+			 * claim under this id is the old one's. */
+			if (Server.Database.ServiceRegistry.TryGet<ICharacterService>(out var characterService))
+			{
+				DatabaseResult<int> freed = await characterService.ReleaseAllByOwnerAsync(id, cancellationToken);
+				if (!freed.IsSuccess)
+				{
+					_ = Log.Warning("SceneServerSystem", $"Failed to free the characters server {id}'s previous run still held: [{freed.ErrorCode}] {freed.ErrorMessage}");
+				}
+				else if (freed.Data > 0)
+				{
+					_ = Log.Warning("SceneServerSystem", $"Freed {freed.Data} character(s) that server {id}'s previous run never handed back: it ended without its shutdown save.");
+				}
 			}
 
 			// World clock (core), then the modules' services that run on it (the weather). See SceneServerSystem.WorldClock and
@@ -1576,13 +1601,33 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					dequeueBudget = 0;
 				}
 
+				// What the other servers carry, so a fresh scene is left for one with clearly less to do.
+				IReadOnlyList<(long ServerID, int Scenes, int Characters)> peers = null;
+				if (dequeueBudget > 0)
+				{
+					DatabaseResult<IReadOnlyList<(long ServerID, int Scenes, int Characters)>> peerResult =
+						await sceneServerService.FetchPeerLoadsAsync(serverID, PulseRate * PeerPulsesMissed);
+					if (peerResult.IsSuccess)
+					{
+						peers = peerResult.Data;
+					}
+					else
+					{
+						await Log.Warning("SceneServerSystem", $"FetchPeerLoadsAsync DB error (ServerID={serverID}): {peerResult.ErrorCode} - {peerResult.ErrorMessage}");
+					}
+				}
+
 				for (int s = 0; s < dequeueBudget; s++)
 				{
+					double minimumAgeSeconds = SceneServerPlacementPolicy.ShouldLeaveForPeer(pulseSnapshot.Count + s, characterCount, peers)
+						? PulseRate * PeerPulsesLeft
+						: 0.0;
+
 					/* Claimed in this server's name, so a retry after a lost reply returns the row the
 					 * first attempt took instead of taking a second, and a restart of this server
 					 * (DeleteBySceneServerAsync) cleans up any load it had claimed but not finished.
 					 * See ISceneService.DequeueAsync. */
-					DatabaseResult<(SceneData Scene, double AgeSeconds)> dequeueResult = await sceneService.DequeueAsync(serverID);
+					DatabaseResult<(SceneData Scene, double AgeSeconds)> dequeueResult = await sceneService.DequeueAsync(serverID, minimumAgeSeconds);
 					if (!dequeueResult.IsSuccess)
 					{
 						// NotFound is an empty queue, the ordinary end of this loop. Anything else is a fault.

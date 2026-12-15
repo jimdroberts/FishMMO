@@ -10,7 +10,7 @@
                     <ui:Label text="ABILITY CRAFTING" class="fish-panel__title" />
                     <ui:Label name="craft-subtitle" text="Choose a base ability, then configure it with effects." class="fish-panel__subtitle" />
                 </ui:VisualElement>
-                <ui:Button name="craft-close-btn" text="✕" class="fish-close-btn" />
+                <ui:Button name="craft-close-btn" text="×" class="fish-close-btn" />
             </ui:VisualElement>
 
             <ui:VisualElement name="craft-body" class="craft-body">
@@ -42,7 +42,7 @@
 
             <ui:VisualElement name="craft-footer" class="craft-footer">
                 <ui:VisualElement class="craft-cost-row">
-                    <ui:Label name="craft-cost" text="Cost: —" class="craft-cost" />
+                    <ui:Label name="craft-cost" text="Cost: -" class="craft-cost" />
                     <ui:Label name="craft-balance" text="" class="craft-balance" />
                 </ui:VisualElement>
                 <ui:Label name="craft-status" text="" class="fish-hint craft-status" />

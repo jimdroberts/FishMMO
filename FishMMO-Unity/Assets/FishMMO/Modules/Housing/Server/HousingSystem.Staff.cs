@@ -364,7 +364,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					bool owned = row.OwnerCharacterID > 0 || row.OwnerGuildID > 0;
 					if (!keys.Contains(row.PlotKey) && owned)
 					{
-						lines.Add($"Plot {row.ID} '{row.PlotKey}': owned by {(row.OwnerCharacterID > 0 ? "#" + row.OwnerCharacterID : "guild #" + row.OwnerGuildID)}, {PlotStateExtensions.FromStored(row.State)} — no foundation carries this key. /admin plot retire {row.ID}");
+						lines.Add($"Plot {row.ID} '{row.PlotKey}': owned by {(row.OwnerCharacterID > 0 ? "#" + row.OwnerCharacterID : "guild #" + row.OwnerGuildID)}, {PlotStateExtensions.FromStored(row.State)} - no foundation carries this key. /admin plot retire {row.ID}");
 					}
 				}
 				if (lines.Count == 0)

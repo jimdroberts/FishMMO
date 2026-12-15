@@ -242,7 +242,7 @@ namespace FishMMO.Client.Security
 				nowUtc > cert.NotAfter.ToUniversalTime())
 			{
 				Log.Warning(logChannel,
-					$"Certificate outside validity window ({cert.NotBefore:o} → {cert.NotAfter:o}).");
+					$"Certificate outside validity window ({cert.NotBefore:o} -> {cert.NotAfter:o}).");
 				return false;
 			}
 
@@ -275,7 +275,7 @@ namespace FishMMO.Client.Security
 					if (System.Threading.Interlocked.Exchange(ref tofuAcceptanceLogged, 1) == 0)
 					{
 						Log.Error(logChannel,
-							"TLS pin set is empty — falling back to temporal-validity-only validation. " +
+							"TLS pin set is empty - falling back to temporal-validity-only validation. " +
 							$"First accepted SPKI={spkiPin}. This is a MITM-vulnerable configuration; " +
 							"populate CertificatePins.generated.cs with the production pins.");
 					}

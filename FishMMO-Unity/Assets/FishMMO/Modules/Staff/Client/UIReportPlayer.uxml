@@ -18,7 +18,7 @@
             <ui:VisualElement name="panel-header" class="fish-panel__header report-header">
                 <ui:VisualElement class="fish-panel__icon report-header__icon" />
                 <ui:Label name="report-title" text="Report player" class="fish-panel__title report-title" />
-                <ui:Button name="close-button" class="fish-close-btn report-close-btn" text="✕" />
+                <ui:Button name="close-button" class="fish-close-btn report-close-btn" text="×" />
             </ui:VisualElement>
 
             <ui:VisualElement name="report-body" class="report-body">

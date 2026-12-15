@@ -736,7 +736,7 @@ cover the whole phase, each picking up where the previous one stops:
 | Watchdog | Covers | Bound | On expiry |
 |---|---|---|---|
 | Residency (`characterResidencyDeadlines`) | Armed on the auth callback; cleared once the character reaches `WaitingSceneLoadCharacters` **or** `ConnectionCharacters` | `CharacterResidencyTimeout` (60 s) | `ServerError`, non-terminal — the client's reconnect loop returns through the world server and is routed again |
-| Scene handshake (`sceneLoadDeadlines`) | Armed when the character enters `WaitingSceneLoadCharacters`; cleared by `ClientValidatedSceneBroadcast` | the scene-load watchdog (120 s without progress, `SceneLoadStallTimeoutSeconds`; 900 s at most, `SceneLoadMaxSeconds`) | `SceneHandshakeTimedOut` — releases the session claim instead of holding it for the life of the socket |
+| Scene handshake (`sceneLoadDeadlines`) | Armed when the character enters `WaitingSceneLoadCharacters`; cleared by `ClientValidatedSceneBroadcast` | the scene-load watchdog (180 s without progress, `SceneLoadStallTimeoutSeconds`; 900 s at most, `SceneLoadMaxSeconds`) | `SceneHandshakeTimedOut` — releases the session claim instead of holding it for the life of the socket |
 | Transfer (`pendingTransferDisconnects`) | Armed when a character is handed off to another scene server and the client is expected to leave on its own | `TransferDisconnectGrace` (15 s) | `conn.Disconnect(false)` |
 
 The residency watchdog is the one that makes the others safe to rely on. `LoadCharacterAsync`
@@ -843,7 +843,7 @@ because they are one-shot transitions and losing one strands the dialog on scree
 |---|---|---|
 | `Capacity` | Every instance of the target scene is full | `waitingQueueTtlSeconds` (45 s), timed from the later of joining and the scene's last placement, so it fires only when the line has **stalled** (`WorldSceneRoutingRules.QueueWaitExpired`) |
 | `SceneLoading` | An instance was requested and is still loading | `waitingQueueTtlSeconds × SceneLoadWaitTtlMultiplier` (180 s) — a large world scene can take longer to load than the capacity TTL allows |
-| `CombatLogoutBody` | Only the instance holding the character's body can hand it back | `CombatLogoutRoutingGraceSeconds` (150 s), which exceeds the 2-minute session lease so giving up is safe |
+| `CombatLogoutBody` | The character's body was left in combat and a scene server that cannot hand it back still holds the claim | `CombatLogoutRoutingGraceSeconds` (150 s), which exceeds the 2-minute session lease so giving up is safe |
 
 **Open-world routing places players only in `OpenWorld` instances.** `ISceneService.FetchAvailableAsync`
 selects on world, scene name, capacity and `Ready` — it says nothing about `SceneType` — so a
@@ -1233,7 +1233,7 @@ of a player who cannot aim, retarget or stop them.
 | Claim | Kept in `SessionTokens` for the whole linger, so this server stays authoritative and no other server can load a second copy from a row that predates whatever is still happening to this one. |
 | Scene population | `AdjustLingeringSceneCount(+1)` puts the body back into its instance's count. A scene holding only unattended bodies would otherwise report itself empty — marking it a stale-pulse candidate for unload, which destroys the bodies and strands their claims — while also advertising capacity that is not free. |
 | Account availability | `AnyOnlineAsync` skips characters carrying `IsCombatLogged`, so the owner can log back in and reclaim the body instead of being locked out of their own character for the whole window. |
-| Routing | The body exists on exactly one scene server, so `WorldSceneSystem` holds the reconnecting client in the open-world queue with reason `CombatLogoutBody` rather than routing it somewhere that cannot claim it. Bounded by `CombatLogoutRoutingGraceSeconds` (150 s), which exceeds the session lease so giving up is safe. |
+| Routing | The body exists on exactly one scene server, so `WorldSceneSystem` sends the reconnecting client there even when the scene is full: the body already has the seat. When no scene server holds a live claim on the character there is no body left, and it is let in anywhere at once. Only while a server that cannot hand it back (one that stopped without its shutdown flush) still holds the claim does the client wait in the open-world queue with reason `CombatLogoutBody`, bounded by `CombatLogoutRoutingGraceSeconds` (150 s), which exceeds the session lease so giving up is safe. That server frees its old claims when it starts again. |
 | Termination | Combat ending, death, or the `ExpiresUtc` deadline — the last of which is what stops an attacker pinning a body indefinitely by chipping at it. |
 | Reclaim | `TryReattachLingeringCharacter` snapshots the body, despawns it, and runs the normal load against the row it just wrote, carrying the existing token through so there is no window in which another server could take the character mid-handover. |
 
@@ -1694,7 +1694,7 @@ Application wants to quit
 | `saveRate` | 30s (configurable) | `CharacterSystem.cs` |
 | `TransferDisconnectGrace` | 15s | `CharacterSystem.Connection.cs` |
 | `CharacterResidencyTimeout` | 60s | `CharacterSystem.Loading.cs` |
-| `SceneLoadStallTimeoutSeconds` / `SceneLoadMaxSeconds` (cfg) | 120 s / 900 s | `CharacterSystem.Loading.cs` |
+| `SceneLoadStallTimeoutSeconds` / `SceneLoadMaxSeconds` (cfg) | 180 s / 900 s | `CharacterSystem.Loading.cs` |
 | `AuthCallbackCooldownSeconds` | 2s | `CharacterSystem.Loading.cs` |
 | `combatLogoutLingerSeconds` | 60s (configurable) | `CharacterSystem.cs` |
 | `WorldResidencyGraceSeconds` | 90s | `WorldSceneSystem.cs` |
@@ -1742,7 +1742,7 @@ Several of these are load-bearing against each other and should be changed toget
   scene server is presumed dead an order of magnitude above its 5 s pulse rate, so a slow pulse
   or a brief database stall never evicts a healthy host — and well under the lease, so a
   conclusion drawn about liveness cannot outlive the claim it reasons about.
-- **`CharacterResidencyTimeout` (60 s) against the scene-load watchdog (120 s without progress, `SceneLoadStallTimeoutSeconds`; 900 s at most, `SceneLoadMaxSeconds`).** The two
+- **`CharacterResidencyTimeout` (60 s) against the scene-load watchdog (180 s without progress, `SceneLoadStallTimeoutSeconds`; 900 s at most, `SceneLoadMaxSeconds`).** The two
   watchdogs must not overlap: residency stops the moment the character is registered, which is
   the same moment the handshake watchdog starts.
 
@@ -1856,7 +1856,7 @@ All FishMMO servers read configuration from `.cfg` files in the working director
 | `Smtp:FromAddress` | string | `"noreply@fishmmo.com"` | Login | Email From address for outgoing verification emails. Overridable via `FISHMMO_SMTP_FROM_ADDRESS` env var. |
 | `Smtp:FromName` | string | `"FishMMO"` | Login | Display name for the From address. Overridable via `FISHMMO_SMTP_FROM_NAME` env var. |
 | `Smtp:UseSsl` | bool (string) | `true` | Login | Enable SSL/TLS for SMTP. Production must be `true`. Overridable via `FISHMMO_SMTP_USE_SSL` env var. |
-| `AllowedOrigins` | string (CSV) | `https://play.fishmmo.com` | Login | Comma-separated CORS origins permitted for WebGL clients. |
+| `AllowedOrigins` | string (CSV) | `https://play.fishmmo.com` | Login, World, Scene | Comma-separated CORS origins permitted for WebGL clients. |
 | `AuthMaxPendingConnections` | int | `1000` Login (verify + proof channel capacity) / `10000` World, Scene | All | Connections allowed to be mid-authentication at once; on the Login server the login queue's threshold. A player at the two-factor prompt does not count. Commented out in the templates. |
 | `AuthTwoFactorWindowSeconds` | int | `120` | Login | Seconds a player has to answer each two-factor prompt. Clamped 30–600. Not in the templates. |
 | `LoginQueueUpdateRateSeconds` | float | `2.0` | Login | How often queued clients receive a position update. |

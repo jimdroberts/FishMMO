@@ -9,7 +9,7 @@
                 <ui:Label name="faction-subtitle" text="" class="fish-panel__subtitle" />
             </ui:VisualElement>
             <ui:Label name="faction-count" text="0" class="fish-badge faction-count" />
-            <ui:Button name="close-button" class="fish-close-btn faction-close-btn" text="✕" />
+            <ui:Button name="close-button" class="fish-close-btn faction-close-btn" text="×" />
         </ui:VisualElement>
         <!-- The aggression toggle: off, abilities harm only enemies; on, neutrals too, and anyone outside your party and guild may harm you. Party and guild are never harmed. -->
         <ui:VisualElement name="faction-aggression-row" class="faction-aggression">
@@ -43,7 +43,12 @@
             -->
             <ui:VisualElement name="faction-map-pane" class="faction-map-pane">
                 <ui:VisualElement name="faction-cloud-frame" class="fish-well faction-cloud-frame">
-                    <ui:Label name="faction-cloud-hint" text="Drag to turn · click a point to select" class="fish-hint faction-cloud__hint" />
+                    <ui:Label name="faction-cloud-hint" text="Scroll to zoom · drag to turn · right-drag to move" class="fish-hint faction-cloud__hint" picking-mode="Ignore" />
+                    <ui:VisualElement name="faction-cloud-tools" class="faction-cloud__tools" picking-mode="Ignore">
+                        <ui:Button name="faction-cloud-zoom-out" class="fish-button fish-button--ghost faction-cloud__tool" text="-" tooltip="Zoom out" />
+                        <ui:Button name="faction-cloud-fit" class="fish-button fish-button--ghost faction-cloud__tool" text="Fit" tooltip="Show every faction" />
+                        <ui:Button name="faction-cloud-zoom-in" class="fish-button fish-button--ghost faction-cloud__tool" text="+" tooltip="Zoom in" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement name="faction-details" class="fish-well faction-details">
                     <ui:Label name="faction-details-name" text="" class="faction-details__name" />

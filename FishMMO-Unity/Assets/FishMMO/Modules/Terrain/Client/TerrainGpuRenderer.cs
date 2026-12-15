@@ -883,7 +883,7 @@ namespace FishMMO.Client
 			}
 			if (TerrainInstancingProbe.On)
 			{
-				TerrainInstancingProbe.Reason($"{models[model].Name} capacity {models[model].Capacity}→{capacity}");
+				TerrainInstancingProbe.Reason($"{models[model].Name} capacity {models[model].Capacity}->{capacity}");
 			}
 			models[model].Capacity = Mathf.Max(0, capacity);
 			layoutDirty = true;
@@ -990,7 +990,7 @@ namespace FishMMO.Client
 			TerrainInstancingProbe.Grows++;
 			if (TerrainInstancingProbe.On)
 			{
-				TerrainInstancingProbe.Reason($"instance buffer → {capacity}");
+				TerrainInstancingProbe.Reason($"instance buffer -> {capacity}");
 			}
 			if (LogUploads)
 			{
@@ -1228,7 +1228,7 @@ namespace FishMMO.Client
 					int grown = Mathf.Max(m.WorkInstances, 2 * m.Capacity);
 					if (TerrainInstancingProbe.On)
 					{
-						TerrainInstancingProbe.Reason($"{m.Name} capacity {m.Capacity}→{grown} (work)");
+						TerrainInstancingProbe.Reason($"{m.Name} capacity {m.Capacity}->{grown} (work)");
 					}
 					m.Capacity = grown;
 					layoutDirty = true;

@@ -142,7 +142,7 @@ namespace FishMMO.Client
 			Flush();
 			if (firstFrame >= 0.0)
 			{
-				Debug.Log($"[FrameSeries] Ended after {Time.realtimeSinceStartupAsDouble - firstFrame:0} s; Unity allocated {allocatedStart / 1048576.0:0} → {Profiler.GetTotalAllocatedMemoryLong() / 1048576.0:0} MB.");
+				Debug.Log($"[FrameSeries] Ended after {Time.realtimeSinceStartupAsDouble - firstFrame:0} s; Unity allocated {allocatedStart / 1048576.0:0} -> {Profiler.GetTotalAllocatedMemoryLong() / 1048576.0:0} MB.");
 			}
 			for (int i = 0; i < recorders.Length; i++)
 			{
@@ -158,7 +158,7 @@ namespace FishMMO.Client
 				firstFrame = rowStart = now;
 				gcStart = GC.CollectionCount(0);
 				allocatedStart = allocatedLast = Profiler.GetTotalAllocatedMemoryLong();
-				Debug.Log($"[FrameSeries] Recording from the first frame: a row a second for {DetailSeconds:0} s (logged {RowsPerLog} at a time), then one every {TrendSeconds:0} s. Columns: s; frame ms median/worst, frames ≥50 ms | GPU, CPU main, CPU render ms medians | Unity allocated MB (change), graphics driver MB, GC heap MB, GC runs | g/s = a grass or scatter take-on running | top main-thread systems ms a frame | the worst frame's.");
+				Debug.Log($"[FrameSeries] Recording from the first frame: a row a second for {DetailSeconds:0} s (logged {RowsPerLog} at a time), then one every {TrendSeconds:0} s. Columns: s; frame ms median/worst, frames >=50 ms | GPU, CPU main, CPU render ms medians | Unity allocated MB (change), graphics driver MB, GC heap MB, GC runs | g/s = a grass or scatter take-on running | top main-thread systems ms a frame | the worst frame's.");
 				return;
 			}
 

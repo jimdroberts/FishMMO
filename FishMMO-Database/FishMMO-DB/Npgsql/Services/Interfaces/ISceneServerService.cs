@@ -144,6 +144,19 @@ namespace FishMMO.Database.Npgsql.Services.Interfaces
 		Task<DatabaseResult> DeleteAsync(long serverId, CancellationToken cancellationToken = default);
 
 		/// <summary>
+		/// What the scene servers that could take a new scene right now are carrying.
+		/// </summary>
+		/// <remarks>
+		/// Those still pulsing, not locked, not stopping and with their admission open. The scenes counted are the ones
+		/// hosted and the ones being loaded.
+		/// </remarks>
+		/// <param name="serverId">The scene server asking, which is left out; 0 for all of them.</param>
+		/// <param name="maxPulseAgeSeconds">How old a pulse may be, by the database clock.</param>
+		/// <param name="cancellationToken">Cancellation token.</param>
+		/// <returns>The ID, scenes and characters of each such server.</returns>
+		Task<DatabaseResult<IReadOnlyList<(long ServerID, int Scenes, int Characters)>>> FetchPeerLoadsAsync(long serverId, double maxPulseAgeSeconds, CancellationToken cancellationToken = default);
+
+		/// <summary>
 		/// Retrieves multiple scene servers by their IDs in batches.
 		/// </summary>
 		/// <param name="serverIds">List of server IDs to query.</param>

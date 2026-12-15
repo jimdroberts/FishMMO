@@ -499,7 +499,7 @@
                 <ui:VisualElement class="options-row options-row--action">
                     <ui:Button name="ui-profile-load-btn" text="Load" class="fish-button options-profile-btn" />
                     <ui:Button name="ui-profile-delete-btn" text="Delete" class="fish-button options-profile-btn" />
-                    <ui:Button name="ui-profile-save-btn" text="Save As…"
+                    <ui:Button name="ui-profile-save-btn" text="Save As..."
                                class="fish-button fish-button--primary options-profile-btn" />
                 </ui:VisualElement>
                 <ui:Label name="ui-profile-status" text="" class="fish-hint options-profile-status" />

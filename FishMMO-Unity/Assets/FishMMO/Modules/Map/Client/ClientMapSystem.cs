@@ -260,7 +260,7 @@ namespace FishMMO.Client
 				else if (!Fog.WorldRect.Contains(new Vector2(transform.position.x, transform.position.z)))
 				{
 					WarnRevealRefused($"the character is at {transform.position} but scene '{SceneName}' " +
-						$"covers {Fog.WorldRect} — every reveal falls outside the map");
+						$"covers {Fog.WorldRect} - every reveal falls outside the map");
 					hasLastRevealPosition = false;
 				}
 				else
@@ -857,7 +857,7 @@ namespace FishMMO.Client
 
 				if (handle.Status != AsyncOperationStatus.Succeeded)
 				{
-					Log.Warning("ClientMapSystem", $"Could not load the baked map image for scene '{requestedScene}'. The world map will draw markers over a plain background. Re-run FishMMO Dashboard → World → World Map → Bake Maps, and check the image is in an addressable group.");
+					Log.Warning("ClientMapSystem", $"Could not load the baked map image for scene '{requestedScene}'. The world map will draw markers over a plain background. Re-run FishMMO Dashboard -> World -> World Map -> Bake Maps, and check the image is in an addressable group.");
 					return;
 				}
 

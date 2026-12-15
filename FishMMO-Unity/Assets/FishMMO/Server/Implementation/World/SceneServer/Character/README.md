@@ -68,7 +68,7 @@ Two properties of that lifecycle are load-bearing for scene transfers and easy t
 - Periodic out-of-bounds check with respawn point teleportation for characters outside scene boundaries
 - Transfers: one hand-off for the teleporter, bind respawn, channel switch, leaving an instance and travel spells (save-then-release, then disconnect; reconnect through world routing), exposed to shared code as `CharacterTransfer.Host`
 - Residency watchdog: a connection that authenticated but still has no character after `CharacterResidencyTimeout` (60s) is disconnected with `ServerError`, bounding every load path that can fail without delivering its own disconnect
-- Scene-handshake watchdog: a character parked in `WaitingSceneLoadCharacters` that never acknowledges its scene within the scene-load watchdog (120 s without a progress heartbeat, `SceneLoadStallTimeoutSeconds`; 900 s at most, `SceneLoadMaxSeconds`) is disconnected with `SceneHandshakeTimedOut`, so its session claim is released instead of being held for the life of the socket
+- Scene-handshake watchdog: a character parked in `WaitingSceneLoadCharacters` that never acknowledges its scene within the scene-load watchdog (180 s without a progress heartbeat, `SceneLoadStallTimeoutSeconds`; 900 s at most, `SceneLoadMaxSeconds`) is disconnected with `SceneHandshakeTimedOut`, so its session claim is released instead of being held for the life of the socket
 - Death/respawn (the Combat module's combat system; this system lends the world's part through `ICharacterDeathHost`): player marked `IsDead`, death dialog shown on client. Player chooses Respawn (teleport to bind + revive) or waits for Resurrect (revive at corpse location). A respawn into a different scene is the same hand-off as every other transfer, so `OnDisconnect` subscribers see the scene being left rather than the one being entered. Reconnect-while-dead re-shows the death dialog. NPC despawn with corpse decay timer; pet killed event with immediate despawn
 - Connection disconnect cleanup: waiting-scene-load character pool return with session release, spawned character mapping removal with save-then-despawn
 - Graceful deinitialize: main-thread DTO snapshot of all characters, async persist all, release all sessions (spawned + waiting-to-load)
@@ -137,7 +137,7 @@ This is an integrated module within FishMMO. It is included as part of the serve
 | `MaxPendingFlushAttempts` | 12 | Attempts before abandoning a pending flush (spans past the 2-minute lease, after which the claim frees itself) |
 | `CharacterResidencyTimeout` | 60s | How long an authenticated connection may go without a character before the residency watchdog disconnects it |
 | `CharacterResidencySweepIntervalSeconds` | 10.0 | Interval between residency watchdog sweeps |
-| `SceneLoadStallTimeoutSeconds` / `SceneLoadMaxSeconds` (cfg) | 120 s / 900 s | How long a character in `WaitingSceneLoadCharacters` may go without a load-progress heartbeat, and the absolute cap on acknowledging its scene load |
+| `SceneLoadStallTimeoutSeconds` / `SceneLoadMaxSeconds` (cfg) | 180 s / 900 s | How long a character in `WaitingSceneLoadCharacters` may go without a load-progress heartbeat, and the absolute cap on acknowledging its scene load |
 | `SceneLoadTimeoutSweepIntervalSeconds` | 10.0 | Interval between scene-handshake watchdog sweeps |
 | `DefaultSessionLeaseDuration` | 2 min | Database-side lease duration (`CharacterService`), the backstop that frees a claim held by a dead server |
 

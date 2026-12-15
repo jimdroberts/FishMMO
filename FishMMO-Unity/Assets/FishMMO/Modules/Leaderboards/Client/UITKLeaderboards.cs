@@ -382,7 +382,7 @@ namespace FishMMO.Client
 			}
 			if (!shown.HasValue)
 			{
-				AddEmpty(requests.GaveUp ? "The leaderboard could not be loaded. Select the board again to retry." : "Loading…");
+				AddEmpty(requests.GaveUp ? "The leaderboard could not be loaded. Select the board again to retry." : "Loading...");
 				return;
 			}
 
@@ -510,7 +510,7 @@ namespace FishMMO.Client
 			}
 			if (!shown.HasValue || shown.Value.Unavailable)
 			{
-				ageLabel.text = requests.Waiting ? "Loading…" : string.Empty;
+				ageLabel.text = requests.Waiting ? "Loading..." : string.Empty;
 				shownAgeSeconds = -1;
 				return;
 			}
@@ -518,7 +518,7 @@ namespace FishMMO.Client
 			int age = CurrentAgeSeconds();
 			shownAgeSeconds = age;
 			string when = age < 5 ? "just now" : (age < 60 ? $"{age}s ago" : $"{age / 60}m ago");
-			ageLabel.text = requests.Waiting ? $"Updated {when} · loading…" : $"Updated {when}";
+			ageLabel.text = requests.Waiting ? $"Updated {when} · loading..." : $"Updated {when}";
 		}
 
 		/// <summary>The server's age of the read when it sent it, plus the time since it arrived.</summary>

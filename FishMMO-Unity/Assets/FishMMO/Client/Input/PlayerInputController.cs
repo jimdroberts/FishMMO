@@ -971,7 +971,7 @@ namespace FishMMO.Client
 				/* Worth its own line: an interactable whose scene-object ID never arrived sends 0,
 				 * and the server logs only "Missing SceneObject ID:0" — this names the object and
 				 * the real fault (client-side registration). */
-				Log.Debug("Interact", $"Sending ID 0 for '{target.name}' — its scene-object ID was never assigned client-side.");
+				Log.Debug("Interact", $"Sending ID 0 for '{target.name}' - its scene-object ID was never assigned client-side.");
 			}
 
 			Log.Debug("Interact", $"Sent interact {interactable.ID} ('{target.name}').");

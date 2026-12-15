@@ -261,6 +261,51 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			return Mathf.Clamp01((load - SoftLoad) / (HardLoad - SoftLoad));
 		}
 
+		/// <summary>
+		/// How much more a server must carry than a peer before it leaves a fresh scene to that peer, in soft caps.
+		/// </summary>
+		/// <remarks>
+		/// Above what one scene weighs (a quarter at the default soft cap), so a quiet world with one scene more on one server
+		/// loads the next one without the extra wait.
+		/// </remarks>
+		public const float PeerMargin = 0.3f;
+
+		/// <summary>
+		/// Whether a pending scene is better left for another scene server: one that has room and clearly less to do.
+		/// </summary>
+		/// <remarks>
+		/// Pending scenes go to whichever server pulses first, so a busy server took new copies past an empty one. Leaving a
+		/// fresh row alone for one pulse gives the other the chance; after that anyone with room takes it, so a peer that does
+		/// not claim only costs that one pulse.
+		/// </remarks>
+		/// <param name="scenes">Scenes this server hosts or is loading.</param>
+		/// <param name="characters">Characters this server hosts.</param>
+		/// <param name="peers">What the other servers able to take a scene carry.</param>
+		public static bool ShouldLeaveForPeer(int scenes, int characters, System.Collections.Generic.IReadOnlyList<(long ServerID, int Scenes, int Characters)> peers)
+		{
+			if (peers == null)
+			{
+				return false;
+			}
+			float own = Carried(scenes, characters);
+			for (int i = 0; i < peers.Count; ++i)
+			{
+				(_, int peerScenes, int peerCharacters) = peers[i];
+				if (peerScenes < HardCapScenes && peerCharacters < HardCapCharacters &&
+					own - Carried(peerScenes, peerCharacters) > PeerMargin)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>What a server carries, in soft caps of scenes and of characters together.</summary>
+		private static float Carried(int scenes, int characters)
+		{
+			return scenes / (float)Mathf.Max(1, SoftCapScenes) + characters / (float)Mathf.Max(1, SoftCapCharacters);
+		}
+
 		private static float ResolvePressure(int value, int softCap, int hardCap)
 		{
 			if (value <= softCap)

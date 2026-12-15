@@ -379,7 +379,8 @@
     border-width: 1px;
     border-radius: 3px;
     color: var(--abyss-300);
-    font-size: 12px;
+    /* Larger than the body text: the multiplication sign is drawn small for its size. */
+    font-size: 17px;
     -unity-font-style: bold;
     -unity-text-align: middle-center;
     padding: 0;

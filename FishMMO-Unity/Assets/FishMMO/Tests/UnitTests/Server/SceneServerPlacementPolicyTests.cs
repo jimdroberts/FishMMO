@@ -178,5 +178,21 @@ namespace FishMMO.UnitTests
 				"A hard cap of zero would refuse every scene forever — the cluster would accept no work " +
 				"at all and the queue would grow without bound.");
 		}
+
+		[Test]
+		public void AFreshScene_IsLeftForAPeerWithClearlyLessToDo()
+		{
+			SceneServerPlacementPolicy.ResetToDefaults();
+			var empty = new[] { (2L, 0, 0) };
+			Assert.IsTrue(SceneServerPlacementPolicy.ShouldLeaveForPeer(1, 200, empty), "a full copy here, nothing there");
+			Assert.IsTrue(SceneServerPlacementPolicy.ShouldLeaveForPeer(2, 0, empty), "two scenes here, none there");
+			Assert.IsFalse(SceneServerPlacementPolicy.ShouldLeaveForPeer(1, 1, empty), "one scene more is not worth the wait");
+			Assert.IsFalse(SceneServerPlacementPolicy.ShouldLeaveForPeer(0, 0, new[] { (2L, 3, 150) }), "the emptier one never leaves it");
+			Assert.IsFalse(SceneServerPlacementPolicy.ShouldLeaveForPeer(3, 150, new[] { (2L, 3, 150) }), "nor do equals, or both would");
+			Assert.IsFalse(SceneServerPlacementPolicy.ShouldLeaveForPeer(11, 590, new[] { (2L, 0, SceneServerPlacementPolicy.HardCapCharacters), (3L, SceneServerPlacementPolicy.HardCapScenes, 0) }),
+				"a peer that cannot take it is no reason to wait");
+			Assert.IsFalse(SceneServerPlacementPolicy.ShouldLeaveForPeer(5, 300, new (long, int, int)[0]), "alone");
+			Assert.IsFalse(SceneServerPlacementPolicy.ShouldLeaveForPeer(5, 300, null), "the read failed");
+		}
 	}
 }

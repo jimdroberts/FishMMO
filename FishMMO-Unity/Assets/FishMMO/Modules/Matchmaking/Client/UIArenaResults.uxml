@@ -10,7 +10,7 @@
                     <ui:Label text="MATCH RESULTS" class="fish-panel__title" />
                     <ui:Label name="results-subtitle" text="" class="fish-panel__subtitle" />
                 </ui:VisualElement>
-                <ui:Button name="results-close-btn" text="✕" class="fish-close-btn results-close-btn" />
+                <ui:Button name="results-close-btn" text="×" class="fish-close-btn results-close-btn" />
             </ui:VisualElement>
 
             <ui:Label name="results-banner" text="" class="results-banner" />

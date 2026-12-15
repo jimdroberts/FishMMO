@@ -478,7 +478,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				prefab = FindSimulatedPlayerPrefab(host.Catalogue);
 				if (prefab == null)
 				{
-					Reply(character, $"No '{SimulatedPlayerPrefabName}' prefab in the brain catalogue. Build it: Dashboard → Maintenance → Testing → Build simulated player.");
+					Reply(character, $"No '{SimulatedPlayerPrefabName}' prefab in the brain catalogue. Build it: Dashboard -> Maintenance -> Testing -> Build simulated player.");
 					return;
 				}
 			}

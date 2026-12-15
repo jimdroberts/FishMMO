@@ -162,7 +162,7 @@ namespace FishMMO.UnitTests
 		public void SceneLoads_AreClaimedInTheServersName()
 		{
 			string code = CodeOnly(Read(SceneServer));
-			LogAssert.IsTrue(code.Contains("sceneService.DequeueAsync(serverID)"),
+			LogAssert.IsTrue(code.Contains("sceneService.DequeueAsync(serverID,"),
 				"the dequeue names its claimant, which is what lets a retry after a lost reply find its own row");
 		}
 

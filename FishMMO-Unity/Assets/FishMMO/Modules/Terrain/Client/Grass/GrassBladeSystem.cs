@@ -791,7 +791,7 @@ namespace FishMMO.Client
 				source = biome.name + " (old look)";
 				if (warned.Add("look " + biome.name))
 				{
-					Debug.LogWarning($"[Grass] Biome '{biome.name}' has no Grass Types entry for '{prefab.name}' (said once for the biome): drawn with the old look. Run Biomes → Authoring → Author biome art to write its blade looks onto the template.");
+					Debug.LogWarning($"[Grass] Biome '{biome.name}' has no Grass Types entry for '{prefab.name}' (said once for the biome): drawn with the old look. Run Biomes -> Authoring -> Author biome art to write its blade looks onto the template.");
 				}
 			}
 			return DefaultLook(prefab.name);

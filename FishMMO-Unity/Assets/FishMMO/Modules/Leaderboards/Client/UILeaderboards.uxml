@@ -10,7 +10,7 @@
                     <ui:Label text="LEADERBOARDS" class="fish-panel__title" />
                     <ui:Label name="leaderboard-subtitle" text="" class="fish-panel__subtitle" />
                 </ui:VisualElement>
-                <ui:Button name="leaderboard-close-btn" text="✕" class="fish-close-btn leaderboard-close-btn" />
+                <ui:Button name="leaderboard-close-btn" text="×" class="fish-close-btn leaderboard-close-btn" />
             </ui:VisualElement>
 
             <!-- Player versus player, and player versus environment. -->

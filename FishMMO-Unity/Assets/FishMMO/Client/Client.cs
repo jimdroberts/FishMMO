@@ -395,7 +395,7 @@ namespace FishMMO.Client
 			{
 				if (this.loginServerPorts != null)
 				{
-					Log.Info("Client", "Login server connection attempt failed — invalidating cached server list.");
+					Log.Info("Client", "Login server connection attempt failed - invalidating cached server list.");
 					this.loginServerPorts = null;
 					this.cachedConnectionToken = null;
 				}
@@ -1506,7 +1506,7 @@ namespace FishMMO.Client
 				case SceneTransferRefusalReason.DestinationFull:
 					return "That destination is full. Try a different one.";
 				case SceneTransferRefusalReason.CharacterStateChanged:
-					return "You cannot travel right now — leave combat and try again.";
+					return "You cannot travel right now - leave combat and try again.";
 				case SceneTransferRefusalReason.OnCooldown:
 					return "You are travelling too often. Wait a moment and try again.";
 				case SceneTransferRefusalReason.PartyInstanceExists:
@@ -2040,7 +2040,7 @@ namespace FishMMO.Client
 				case ClientAuthenticationResult.TokenExpired:
 				case ClientAuthenticationResult.TokenInvalid:
 				case ClientAuthenticationResult.TokenRevoked:
-					Log.Warning("Client", $"Authentication token rejected ({r}) — returning to login.");
+					Log.Warning("Client", $"Authentication token rejected ({r}) - returning to login.");
 					HandleUnrecoverableAuthFailure();
 					break;
 

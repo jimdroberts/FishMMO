@@ -24,7 +24,7 @@ namespace FishMMO.Client
 				return;
 			}
 			warned = true;
-			Debug.LogWarning($"[Texture readback] {what} skipped: this device cannot read textures back synchronously (WebGPU). The scene is missing its terrain bake (Dashboard → Biomes → \"Bake terrain grass and scatter\"), which carries it precomputed.");
+			Debug.LogWarning($"[Texture readback] {what} skipped: this device cannot read textures back synchronously (WebGPU). The scene is missing its terrain bake (Dashboard -> Biomes -> \"Bake terrain grass and scatter\"), which carries it precomputed.");
 		}
 
 		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

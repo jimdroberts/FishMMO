@@ -2334,6 +2334,79 @@ namespace FishMMO.Database.Npgsql.Services
 		/// </remarks>
 		private const int CombatLoggedFlagMask = 1 << 13;
 
+		/// <summary>
+		/// Bit mask for <c>CharacterFlags.IsInInstance</c> (bit 9). See <see cref="CombatLoggedFlagMask"/>.
+		/// </summary>
+		private const int InInstanceFlagMask = 1 << 9;
+
+		/// <inheritdoc/>
+		public async Task<DatabaseResult<IReadOnlyList<(long SceneServerID, long SceneID, long CharacterID, int Count)>>> FetchClaimedSeatsAsync(
+			IReadOnlyCollection<long> listedCharacterIds,
+			CancellationToken cancellationToken = default)
+		{
+			long[] listed = listedCharacterIds == null ? Array.Empty<long>() : listedCharacterIds.ToArray();
+
+			return await ExecuteReadAsync<IReadOnlyList<(long SceneServerID, long SceneID, long CharacterID, int Count)>>(async dbContext =>
+			{
+				// The state is compared with a literal: the partial index on session_state covers "<> 0" only, and a
+				// parameter there would scan every character there is. A character inside a private instance keeps its
+				// open-world scene in scene_handle, so it is reported under no scene.
+				var sql = $@"SELECT session_owner_server_id,
+						CASE WHEN flags & {InInstanceFlagMask} <> 0 THEN 0 ELSE scene_handle END,
+						CASE WHEN id = ANY({{0}}::bigint[]) THEN id ELSE 0 END,
+						COUNT(*)::int
+					FROM {TableName}
+					WHERE session_state <> 0
+						AND session_lease_expires_utc > {{1}}
+						AND deleted = FALSE
+					GROUP BY 1, 2, 3";
+
+				return await ReadRowsAsync(
+					dbContext,
+					sql,
+					new object[] { listed, DateTime.UtcNow },
+					reader => (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt32(3)),
+					cancellationToken).ConfigureAwait(false);
+			}, cancellationToken: cancellationToken).ConfigureAwait(false);
+		}
+
+		/// <inheritdoc/>
+		public async Task<DatabaseResult<int>> ReleaseAllByOwnerAsync(long ownerServerId, CancellationToken cancellationToken = default)
+		{
+			if (ownerServerId <= 0)
+			{
+				return DatabaseResult<int>.Failure(DatabaseErrorCodes.ValidationError, "Invalid owner server ID.");
+			}
+
+			return await ExecuteWriteAsync(async dbContext =>
+			{
+				// Locked in ascending id order, as every other multi-row character write; see UpdateSceneBatchAsync.
+				return await dbContext.Database.ExecuteSqlRawAsync(
+					$@"WITH held AS (
+						SELECT id FROM {TableName}
+						WHERE session_state <> 0 AND session_owner_server_id = {{0}}
+						ORDER BY id
+						FOR NO KEY UPDATE
+					)
+					UPDATE {TableName} AS c
+					SET session_state = {{1}},
+						session_owner_server_id = 0,
+						session_owner_token = {{2}},
+						session_lease_expires_utc = {{3}},
+						flags = c.flags & {~CombatLoggedFlagMask}
+					FROM held
+					WHERE c.id = held.id",
+					new object[]
+					{
+						ownerServerId,
+						(short)CharacterSessionState.Offline,
+						Guid.Empty,
+						DateTime.UnixEpoch,
+					},
+					cancellationToken).ConfigureAwait(false);
+			}, saveChanges: false, cancellationToken: cancellationToken).ConfigureAwait(false);
+		}
+
 		/// <inheritdoc/>
 		public async Task<DatabaseResult> ClearCombatLoggedAsync(long characterId, CancellationToken cancellationToken = default)
 		{

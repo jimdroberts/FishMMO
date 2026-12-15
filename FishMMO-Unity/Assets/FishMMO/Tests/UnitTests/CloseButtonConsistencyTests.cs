@@ -136,13 +136,13 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void EveryCloseButtonDrawsTheSameGlyph()
 		{
-			/* A capital X is a letter and renders as one — narrower, and in the panel's body font
-			 * rather than as a symbol. Two panels had drifted onto it. */
+			/* The multiplication sign, not the dingbat ✕ (U+2715): the web build has only Unity's own font, which lacks it,
+			 * and the buttons came out blank there. Nor a capital X, which is a letter and renders as one. */
 			List<string> offenders = new List<string>();
 
 			foreach (string tag in CloseButtonTags())
 			{
-				if (!tag.Contains("text=\"✕\""))
+				if (!tag.Contains("text=\"×\""))
 				{
 					offenders.Add(tag);
 				}

@@ -473,7 +473,7 @@ namespace FishMMO.Database.Npgsql.Services
 		}
 
 		/// <inheritdoc/>
-		public async Task<DatabaseResult<(SceneData Scene, double AgeSeconds)>> DequeueAsync(long sceneServerId, CancellationToken cancellationToken = default)
+		public async Task<DatabaseResult<(SceneData Scene, double AgeSeconds)>> DequeueAsync(long sceneServerId, double minimumAgeSeconds = 0.0, CancellationToken cancellationToken = default)
 		{
 			if (sceneServerId <= 0)
 			{
@@ -518,10 +518,11 @@ namespace FishMMO.Database.Npgsql.Services
 						LIMIT 1
 					),
 					scene_to_update AS (
-						SELECT id FROM {TableName}
-						WHERE scene_status = {{0}}
+						SELECT s.id FROM {TableName} AS s
+						WHERE s.scene_status = {{0}}
 							AND NOT EXISTS (SELECT 1 FROM mine)
-						ORDER BY time_created, id
+							AND ({{4}} <= 0 OR {SceneAgeSecondsSql} >= {{4}})
+						ORDER BY s.time_created, s.id
 						FOR UPDATE SKIP LOCKED
 						LIMIT 1
 					),
@@ -544,7 +545,7 @@ namespace FishMMO.Database.Npgsql.Services
 				return await ExecuteReturningOrDefaultAsync<(SceneData Scene, double AgeSeconds)?>(
 					dbContext,
 					sql,
-					new object[] { pendingStatus, loadingStatus, sceneServerId, claimToken },
+					new object[] { pendingStatus, loadingStatus, sceneServerId, claimToken, minimumAgeSeconds },
 					reader => (ReadSceneRow(reader), ReadSceneAge(reader)),
 					cancellationToken).ConfigureAwait(false);
 			}, saveChanges: false, cancellationToken: cancellationToken).ConfigureAwait(false);

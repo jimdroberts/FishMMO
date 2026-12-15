@@ -49,7 +49,7 @@ namespace FishMMO.Shared
 	public static class RaidNoticeText
 	{
 		/// <summary>What a town's map label carries after its name while it is raided.</summary>
-		public const string UnderAttackSuffix = " — under attack";
+		public const string UnderAttackSuffix = " - under attack";
 
 		/// <summary>"Raiders from &lt;camp&gt; march on &lt;town&gt;!"</summary>
 		public static string Marching(string raiderName, string townName)

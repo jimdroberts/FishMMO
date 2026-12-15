@@ -199,7 +199,7 @@ namespace FishMMO.Client
 			}
 			if (!SkySystem.CloudsReady)
 			{
-				into.Add(new Figure("Clouds", "State", "not baked", Tone.Warn, "Weather Tools → Bake cloud noise."));
+				into.Add(new Figure("Clouds", "State", "not baked", Tone.Warn, "Weather Tools -> Bake cloud noise."));
 				return;
 			}
 			CloudTierSettings tier = sky.CloudTier;
@@ -229,21 +229,21 @@ namespace FishMMO.Client
 			into.Add(new Figure("Column", "Tropopause", $"{column.Tropopause:0} m", Tone.Plain, "The top of the weather."));
 			into.Add(new Figure("Column", "Convection", Pct(column.Vigour), column.Vigour <= 0.01f ? Tone.Dim : Tone.Plain, "How heaped and bubbly the low cloud is: 0 a flat deck, 1 boiling towers."));
 			bool crossing = sky.CloudTowerAtCamera > 0.3f;
-			into.Add(new Figure("Column", "Tower overhead", crossing ? $"{Pct(sky.CloudTowerAtCamera)} — crossing now" : Pct(sky.CloudTowerAtCamera), crossing ? Tone.Warn : Tone.Plain));
+			into.Add(new Figure("Column", "Tower overhead", crossing ? $"{Pct(sky.CloudTowerAtCamera)} - crossing now" : Pct(sky.CloudTowerAtCamera), crossing ? Tone.Warn : Tone.Plain));
 
 			// What the cloud does to the light, and what the wind does to the cloud.
-			into.Add(new Figure("Light", "Cloud here", sky.CloudOverheadDepth > 0.05f ? $"τ {sky.CloudOverheadDepth:0}" : "none", Tone.Plain,
+			into.Add(new Figure("Light", "Cloud here", sky.CloudOverheadDepth > 0.05f ? $"tau {sky.CloudOverheadDepth:0}" : "none", Tone.Plain,
 				"The optical depth of an ordinary low cloud over this air: the column's adiabatic water from its base to its top."));
 			into.Add(new Figure("Light", "Sky gets through", Pct(sky.CloudDiffuseOverhead), sky.CloudDiffuseOverhead < 0.1f ? Tone.Warn : Tone.Plain,
-				"All of it through the gaps; through the cloud, by diffusion, 1/(1 + ¾(1 − g)τ) — about 15% under a cumulus, a few per cent under a storm: dark grey, never Beer's black."));
+				"All of it through the gaps; through the cloud, by diffusion, 1/(1 + ¾(1 - g)tau) - about 15% under a cumulus, a few per cent under a storm: dark grey, never Beer's black."));
 			into.Add(new Figure("Light", "Wind shear", $"{sky.CloudLeanShear * 1000f:0.0} m/s per km", Tone.Plain,
 				$"How fast the wind grows with height here. A heap leans about {Mathf.Rad2Deg * Mathf.Atan(sky.CloudLeanShear * Mathf.Max(100f, column.Top - column.Base) / (2f * Mathf.Max(CloudClimate.HeapUpdraught, column.Updraft))):0}° downwind; each layer drifts on the wind carrying the air (it runs in a gale and idles in a calm), times its height's share."));
 
 			// What ended up on the screen.
-			into.Add(new Figure("On screen", "Solid cloud", MeasuredCover >= 0f ? Pct(MeasuredCover) : "measuring…", MeasuredCover >= 0f ? Tone.Plain : Tone.Dim));
-			into.Add(new Figure("On screen", "Any cloud", MeasuredAnyCloud >= 0f ? Pct(MeasuredAnyCloud) : "—", MeasuredAnyCloud >= 0f ? Tone.Plain : Tone.Dim));
+			into.Add(new Figure("On screen", "Solid cloud", MeasuredCover >= 0f ? Pct(MeasuredCover) : "measuring...", MeasuredCover >= 0f ? Tone.Plain : Tone.Dim));
+			into.Add(new Figure("On screen", "Any cloud", MeasuredAnyCloud >= 0f ? Pct(MeasuredAnyCloud) : "-", MeasuredAnyCloud >= 0f ? Tone.Plain : Tone.Dim));
 			into.Add(new Figure("On screen", "Precipitation", Pct(sky.CloudPrecipitation), sky.CloudPrecipitation <= 0.005f ? Tone.Dim : Tone.Plain));
-			into.Add(new Figure("On screen", "Shell", $"{sky.CloudShellBottom:0}–{sky.CloudShellTop:0} m"));
+			into.Add(new Figure("On screen", "Shell", $"{sky.CloudShellBottom:0}-{sky.CloudShellTop:0} m"));
 
 			into.Add(new Figure("Cost", "Steps", tier.Steps.ToString()));
 			into.Add(new Figure("Cost", "Buffer", BufferSize.x > 0 ? $"{(tier.Resolution * 100f):0}% · {BufferSize.x}×{BufferSize.y}" : $"{(tier.Resolution * 100f):0}%"));
@@ -266,7 +266,7 @@ namespace FishMMO.Client
 			const string Group = "This regime";
 			if (!band.Present)
 			{
-				into.Add(new Figure(Group, "State", band.Regime == CloudRegime.Ice ? "none — the ice level is above the tropopause" : "none — no room for it", Tone.Dim));
+				into.Add(new Figure(Group, "State", band.Regime == CloudRegime.Ice ? "none - the ice level is above the tropopause" : "none - no room for it", Tone.Dim));
 				return;
 			}
 			float threshold = ThresholdAt(band.Coverage);
@@ -274,7 +274,7 @@ namespace FishMMO.Client
 			bool drawing = band.MaxCoverage > 0.001f;
 			into.Add(new Figure(Group, "State", band.Coverage > 0.001f ? "overhead" : drawing ? "elsewhere in view" : "none in view", drawing ? Tone.Good : Tone.Dim));
 			into.Add(new Figure(Group, "Cover here", Pct(band.Coverage), band.Coverage > 0.001f ? Tone.Plain : Tone.Dim, $"The air asks for {Pct(band.Coverage)} overhead, which cuts the noise at {threshold:0.000} and keeps {Pct(fill)} of it. The most anywhere in view: {Pct(band.MaxCoverage)}."));
-			into.Add(new Figure(Group, "Shell", $"{band.Bottom:0}–{band.Top:0} m"));
+			into.Add(new Figure(Group, "Shell", $"{band.Bottom:0}-{band.Top:0} m"));
 			if (band.Column)
 			{
 				into.Add(new Figure(Group, "Opacity", $"{band.Extinction * Mathf.Pow(300f, 2f / 3f) * 1000f:0.0}/km at 300 m", Tone.Plain,

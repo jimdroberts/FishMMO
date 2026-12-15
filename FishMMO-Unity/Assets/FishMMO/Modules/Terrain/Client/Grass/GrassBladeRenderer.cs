@@ -559,7 +559,7 @@ namespace FishMMO.Client
 			}
 			if (cs == null || shader == null)
 			{
-				reason = $"the {(cs == null ? "compute (" + ComputeAssetPath + ")" : "shader (" + ShaderName + ")")} is not loaded: Weather Render Profile → Procedural grass";
+				reason = $"the {(cs == null ? "compute (" + ComputeAssetPath + ")" : "shader (" + ShaderName + ")")} is not loaded: Weather Render Profile -> Procedural grass";
 				return null;
 			}
 			if (!shader.isSupported)

@@ -16,7 +16,7 @@ namespace FishMMO.Client
 	/// <b>The ledger.</b> Every faction there is (one per race and the non-race banners, several hundred), so the list is a
 	/// virtualized <see cref="ListView"/>: four tabs (allied, neutral and hostile race factions by the character's standing,
 	/// and the non-race factions whatever it is), a search over faction and kin names, and a row per faction with its kin,
-	/// a standing bar and the signed standing in hundreds. Allied and neutral list the best first, hostile and non-race the
+	/// a standing bar and the signed standing. Allied and neutral list the best first, hostile and non-race the
 	/// worst first: the end of each tab a player most often looks for.
 	/// </para>
 	/// <para>
@@ -79,8 +79,8 @@ namespace FishMMO.Client
 		public const string NonRaceBasis =
 			"Non-race faction: its members fight for it over their race; killing one lowers this and raises its enemies.";
 
-		/// <summary>"+68", "-92", "0": a standing in hundreds, for every whole hundred, so a row bind allocates no number.</summary>
-		private static readonly string[] SignedHundredsText = BuildSignedHundreds();
+		/// <summary>Standings already printed, by value: rows are rebound constantly as the ledger scrolls.</summary>
+		private static readonly Dictionary<int, string> standingText = new Dictionary<int, string>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>The visual elements of one ledger row, kept on the row's <c>userData</c>.</summary>
 		private sealed class RowView
@@ -265,6 +265,9 @@ namespace FishMMO.Client
 					animation = null;
 				}
 				cloud.Picked = OnCloudPicked;
+				BindCloudTool("faction-cloud-zoom-in", ZoomCloudIn);
+				BindCloudTool("faction-cloud-zoom-out", ZoomCloudOut);
+				BindCloudTool("faction-cloud-fit", FitCloud);
 			}
 			else
 			{
@@ -372,7 +375,7 @@ namespace FishMMO.Client
 			if (aggressionHint != null)
 			{
 				aggressionHint.text = pending
-					? (on ? "Turning on…" : "Turning off…")
+					? (on ? "Turning on..." : "Turning off...")
 					: lockSeconds > 0
 						? $"On, locked for {lockSeconds / 60}:{lockSeconds % 60:00}: you fought recently."
 						: on
@@ -486,6 +489,23 @@ namespace FishMMO.Client
 				}
 			}
 		}
+
+		/// <summary>Wires one of the cloud's buttons; a re-run on the same tree does not stack a second handler.</summary>
+		private void BindCloudTool(string name, Action handler)
+		{
+			Button button = Root?.Q<Button>(name);
+			if (button != null)
+			{
+				button.clicked -= handler;
+				button.clicked += handler;
+			}
+		}
+
+		private void ZoomCloudIn() => cloud?.ZoomBy(FactionCloudView.ButtonZoomStep);
+
+		private void ZoomCloudOut() => cloud?.ZoomBy(1f / FactionCloudView.ButtonZoomStep);
+
+		private void FitCloud() => cloud?.Fit();
 
 		private void StartAnimation()
 		{
@@ -937,7 +957,7 @@ namespace FishMMO.Client
 			Color color = StandingColor(standing);
 			view.Fill.style.width = Length.Percent(BarPercent(standing));
 			view.Fill.style.backgroundColor = color;
-			view.Value.text = SignedHundreds(standing);
+			view.Value.text = SignedStanding(standing);
 			view.Value.style.color = color;
 		}
 
@@ -1094,7 +1114,7 @@ namespace FishMMO.Client
 			}
 			if (detailsStanding != null)
 			{
-				detailsStanding.text = $"{StandingWord(standing)}  {SignedHundreds(standing)}";
+				detailsStanding.text = $"{StandingWord(standing)}  {SignedStanding(standing)}";
 				detailsStanding.style.color = color;
 			}
 			SetText(detailsBasis, Basis(focus));
@@ -1119,7 +1139,7 @@ namespace FishMMO.Client
 
 			bool earned = source?.Factions != null && source.Factions.ContainsKey(faction.ID);
 			int baseline = FactionRelations.BaselineStanding(baselineFaction, faction);
-			string earnedText = $"Earned: your deeds moved this from {SignedHundreds(baseline)}.";
+			string earnedText = $"Earned: your deeds moved this from {SignedStanding(baseline)}.";
 
 			if (faction.Kind == FactionKind.NonRace)
 			{
@@ -1133,34 +1153,60 @@ namespace FishMMO.Client
 			{
 				return "Neutral: you have no race faction for this to follow from.";
 			}
-			// Invariant: the card reads "0.46" on every machine, whatever the locale's decimal mark.
-			string distance = AffinityDistance(baselineFaction, faction).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-			return $"From your race: affinity distance {distance}, " +
-				$"lore bond {SignedNumber(LoreBond(baselineFaction, faction) / 100)}.";
+			return DerivedBasis(baselineFaction, faction);
+		}
+
+		/// <summary>
+		/// What a derived standing is made of, in standing points: affinity, then lore bonds and temperament where they count,
+		/// then what eased the sum when the standing is not simply that sum.
+		/// </summary>
+		public static string DerivedBasis(FactionTemplate own, FactionTemplate faction)
+		{
+			int affinity = AffinityPoints(own, faction);
+			int lore = LoreBond(own, faction);
+			int temperament = Temperament(own, faction);
+			int standing = FactionRelations.BaselineStanding(own, faction);
+			string text = $"From your race: affinity {SignedNumber(affinity)}";
+			if (lore != 0)
+			{
+				text += $", lore {SignedNumber(lore)}";
+			}
+			if (temperament != 0)
+			{
+				text += $", temperament {SignedNumber(temperament)}";
+			}
+			int sum = affinity + lore + temperament;
+			if (standing == sum)
+			{
+				return text + ".";
+			}
+			return FactionRelations.Soften(sum) == standing
+				? $"{text}. Beyond {FactionRelations.Knee.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} the rest counts for less: {SignedNumber(standing)}."
+				: $"{text}. One of you keeps apart from others, so it stays neutral: {SignedNumber(standing)}.";
 		}
 
 		// ── Shared rules ────────────────────────────────────────────────────────
 
 		/// <summary>
-		/// The distance between two factions in affinity space, in hundreds (each axis runs -1..1 at this scale), as
-		/// <see cref="FactionRelations"/> measures it.
+		/// What two factions' closeness in affinity space is worth, in standing points, as
+		/// <see cref="FactionRelations.Compute"/> counts it: the maximum side by side, less with distance.
 		/// </summary>
-		public static float AffinityDistance(FactionTemplate a, FactionTemplate b)
+		public static int AffinityPoints(FactionTemplate a, FactionTemplate b)
 		{
 			if (a == null || b == null)
 			{
-				return 0f;
+				return 0;
 			}
 			long dx = a.Affinity.x - b.Affinity.x;
 			long dy = a.Affinity.y - b.Affinity.y;
 			long dz = a.Affinity.z - b.Affinity.z;
-			return (float)(Math.Sqrt(dx * dx + dy * dy + dz * dz) / 100.0);
+			long distance = FactionRelations.ISqrt((dx * dx + dy * dy + dz * dz) * 10000L);
+			return (int)(FactionTemplate.Maximum - distance * FactionRelations.FalloffPerUnit / 100);
 		}
 
 		/// <summary>
 		/// The lore bonds counted in two factions' relation, in standing units: their kin groups' bond (only between
-		/// different kin, as <see cref="FactionRelations.Compute"/> counts it) plus the bond between the two factions. The
-		/// card prints it in hundreds, like every other number in the window.
+		/// different kin, as <see cref="FactionRelations.Compute"/> counts it) plus the bond between the two factions.
 		/// </summary>
 		public static int LoreBond(FactionTemplate a, FactionTemplate b)
 		{
@@ -1170,6 +1216,16 @@ namespace FishMMO.Client
 			}
 			bool sameKin = a.Kin != null && ReferenceEquals(a.Kin, b.Kin);
 			return (sameKin ? 0 : FactionRelations.KinBond(a.Kin, b.Kin)) + FactionRelations.FactionBond(a, b);
+		}
+
+		/// <summary>How warm or hostile two factions and their kin are to outsiders by nature; nothing between the same kin.</summary>
+		public static int Temperament(FactionTemplate a, FactionTemplate b)
+		{
+			if (a == null || b == null || (a.Kin != null && ReferenceEquals(a.Kin, b.Kin)))
+			{
+				return 0;
+			}
+			return a.Disposition + b.Disposition + (a.Kin != null ? a.Kin.Disposition : 0) + (b.Kin != null ? b.Kin.Disposition : 0);
 		}
 
 		/// <summary>The word for a standing: Exalted, Allied, Friendly, Neutral, Unfriendly, Hostile or Hated.</summary>
@@ -1202,28 +1258,22 @@ namespace FishMMO.Client
 			return "Neutral";
 		}
 
-		/// <summary>A standing as the window prints it: whole hundreds, signed ("+68", "-92", "0").</summary>
-		public static string SignedHundreds(int standing)
+		/// <summary>A standing as the window prints it: the whole number, signed ("+6,850", "-9,200", "0").</summary>
+		public static string SignedStanding(int standing)
 		{
-			int hundreds = Mathf.Clamp(standing / 100, FactionTemplate.Minimum / 100, FactionTemplate.Maximum / 100);
-			return SignedHundredsText[hundreds - FactionTemplate.Minimum / 100];
-		}
-
-		private static string SignedNumber(int value)
-		{
-			return value > 0 ? $"+{value}" : value.ToString();
-		}
-
-		private static string[] BuildSignedHundreds()
-		{
-			int min = FactionTemplate.Minimum / 100;
-			int max = FactionTemplate.Maximum / 100;
-			string[] text = new string[max - min + 1];
-			for (int v = min; v <= max; ++v)
+			standing = Mathf.Clamp(standing, FactionTemplate.Minimum, FactionTemplate.Maximum);
+			if (!standingText.TryGetValue(standing, out string text))
 			{
-				text[v - min] = SignedNumber(v);
+				text = SignedNumber(standing);
+				standingText[standing] = text;
 			}
 			return text;
+		}
+
+		/// <summary>Invariant, so the number reads the same on every machine, whatever the locale's separators.</summary>
+		private static string SignedNumber(int value)
+		{
+			return value.ToString("+#,0;-#,0;0", System.Globalization.CultureInfo.InvariantCulture);
 		}
 
 		/// <summary>A standing bar's fill, in percent: how far the standing is from neutral, either way.</summary>

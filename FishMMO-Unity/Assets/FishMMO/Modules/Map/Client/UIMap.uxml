@@ -36,7 +36,7 @@
             </ui:VisualElement>
             <!-- Which entered scene the map shows; hidden while there is only one. -->
             <ui:DropdownField name="map-scene-select" class="fish-dropdown map-header__scene" />
-            <ui:Button name="close-button" class="fish-close-btn" text="✕" />
+            <ui:Button name="close-button" class="fish-close-btn" text="×" />
         </ui:VisualElement>
 
         <!-- ── BODY : the map, and the side bar ─────────────── -->

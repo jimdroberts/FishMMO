@@ -53,8 +53,9 @@ A runtime-data processing gate (`Interlocked.CompareExchange`) prevents overlapp
 - Waiting queue TTL purge sweeps removing stale connections that exceed `waitingQueueTtlSeconds`, kicking active stale waiters and silently cleaning inactive entries. An open-world wait is timed from the later of joining and the scene's last placement (`lastPlacementAtByScene`, rule `WorldSceneRoutingRules.QueueWaitExpired`), so the TTL fires only when the line has stalled: a queue that is moving never purges its tail. The arrival stamp survives re-queue cycles, and only a terminal outcome (routed, purged, disconnected) clears it
 - Scene-routing queue feedback: waiting clients receive a periodic `WorldSceneQueuePositionBroadcast` carrying their position, the size of the queue they are in, an estimated wait, and *why* they are waiting (`Capacity`, `SceneLoading`, `CombatLogoutBody`)
 - Defense-in-depth queue size cap (`MAX_WAITING_QUEUE_SIZE = 2500` per queue type) preventing unbounded memory growth
-- Write-through TTL cache for scene-instance query results (`AvailableSceneCache`, default 5 s) and scene-server addresses (`SceneServerAddressCache`, default 10 s) with failure-triggered invalidation
-- Cache-aware `FetchAvailableScenesAsync` and `FetchSceneServerAddressAsync` wrappers with bypass when TTL is set to 0
+- Write-through TTL cache for scene-server addresses (`SceneServerAddressCache`, default 10 s) with failure-triggered invalidation. The scene instances themselves are read afresh every pass: a list a few seconds old hid an instance that had just finished loading, and another was requested in its place
+- **Seats held for players on their way** (`RoutedSeatLedger`): a scene's reported character count is as old as its scene server's last pulse, so a pass counts who holds a live session claim there (`ICharacterService.FetchClaimedSeatsAsync`, one read per cycle) plus a seat for everyone sent who has not arrived. Both the per-scene limit and the per-server cap use it, so they hold in a login rush. A held seat ends when the player's claim appears, when they come back to this world server, or after `RoutedSeatHoldSeconds`. A player who arrives but never finishes loading is disconnected by the scene server's own load watchdogs, which hands back the claim and the seat
+- Cache-aware `FetchSceneServerAddressAsync` wrapper with bypass when the TTL is set to 0
 - Bounded cache expiry sweeps (`SweepSceneCaches`: max 64 scan, 32 remove per cycle)
 - Batch DB integration eliminating N+1 query overhead: `FetchSelectedCharactersByAccountsAsync` for character data, `FetchSceneServersByIDsAsync` for cache-miss server addresses, `ISceneService.FetchWithAgesAsync` for instance rows, and one `ICharacterService.UpdateSceneBatchAsync` per pass for every scene bind
 - Capacity-bounded open-world pass: only as many waiting connections as there are free slots are taken, oldest first in the order queue positions are reported (plus any combat-logout holds); the rest stay queued untouched (`WorldSceneRoutingRules.SelectForRouting`)
@@ -69,7 +70,7 @@ A runtime-data processing gate (`Interlocked.CompareExchange`) prevents overlapp
 - `RunOnMainThreadAsync` returning `Task<bool>` with immediate false completion on enqueue failure, preventing async callers from hanging on unfulfilled `TaskCompletionSource`
 - Graceful shutdown: drains pending main-thread actions, clears all caches and trackers, unsubscribes events, and deletes world-scene DB rows for this world server with a 5-second timeout
 - Async worker backpressure via `TryEnqueueAsyncWork` (rejects when queue unavailable/full, releases processing gate on failure)
-- **De-duplicated scene requests** — a new instance is asked for through `ISceneService.EnqueueIfUnderOutstandingLimitAsync`, which counts outstanding Pending/Loading rows and inserts in a single statement. The routing pass runs every cycle for as long as anyone is waiting, so an unconditional enqueue produced one request every `WaitQueueRateSeconds` throughout a zone's load — ten stacked copies of one zone for a twenty-second cold start. The limit is derived from how many instances the waiting population could actually fill, capped at `MaxOutstandingSceneLoads`, so a genuine surge still gets parallel loads. The cost of getting it wrong is measured in minutes: an empty extra instance is not eligible for stale unload until `StaleSceneTimeout` (five minutes)
+- **De-duplicated scene requests** — a new instance is asked for through `ISceneService.EnqueueIfUnderOutstandingLimitAsync`, which counts outstanding Pending/Loading rows and inserts in a single statement. The routing pass runs every cycle for as long as anyone is waiting, so an unconditional enqueue produced one request every `WaitQueueRateSeconds` throughout a zone's load — ten stacked copies of one zone for a twenty-second cold start. The limit is derived from how many instances the waiting population could actually fill, capped at `MaxOutstandingSceneLoads`, so a genuine surge still gets parallel loads. The cost of getting it wrong is measured in minutes: an empty extra instance is not eligible for stale unload until `StaleSceneTimeout` (five minutes). Only players without room count towards it (`WorldSceneRoutingRules.WaitingWithoutRoom`): not those held for a body they left in combat, nor those who joined the queue while the pass ran and fit in the seats it left. An instance that finished loading during the pass is used before another is asked for. Nor is one asked for when every scene server able to load it is full (`WorldSceneRoutingRules.SeatsForNewCopies`, by the same seats the routing counts): the players wait for a seat, and the next pass asks once a server has room
 - **Batched instance routing** — instance-queue connections are routed in batches of `InstanceRoutingBatchSize` (`ProcessInstanceBatchAsync`): one main-thread hop to take the batch off the queue, one read each for characters, instances and scene servers, at most one bind write, and one main-thread action applying every outcome (`RoutingOutcome`). The decision per connection is the pure table `WorldSceneRoutingRules.DecideInstanceRoute`; instance ages come from the database clock
 - **One read per world login** — `WorldServerAuthenticator` reads the selected character and its staff lock together (`FetchSelectedWithLockAsync`), and only a character actually being sent to its instance gets a world bind
 - **Lock-aware routing** — scene servers whose `locked` flag is set are skipped by open-world routing (`IsSceneServerRoutable`). Instance routing deliberately ignores the lock: a character bound to a dungeon can only go to the one server hosting it, so refusing there would evict them from their instance rather than drain them
@@ -131,7 +132,7 @@ The asset is created via the Unity menu: **Assets → Create → FishMMO → Ser
 | `debounceCleanupMaxRemovalsPerSweep` | `int` | `128` | ≥ 1 | Max account debounce entries removed per cleanup sweep |
 | `waitingQueuePurgeMaxPerSweep` | `int` | `128` | ≥ 1 | Max stale queued connections purged per waiting-queue sweep |
 | `queuePositionUpdateRateSeconds` | `float` | `2.0` | ≥ 0.5 | Seconds between scene-routing queue position broadcasts sent to waiting clients |
-| `sceneInstanceCacheTtlSeconds` | `float` | `5.0` | ≥ 0.0 | Seconds before cached scene-instance query results expire (0 disables caching) |
+| `sceneInstanceCacheTtlSeconds` | `float` | `5.0` | ≥ 0.0 | Seconds before the cached number of characters across this world's scenes expires (0 disables caching) |
 | `sceneServerCacheTtlSeconds` | `float` | `10.0` | ≥ 0.0 | Seconds before cached scene-server address results expire (0 disables caching) |
 | `worldSceneDetailsCache` | `WorldSceneDetailsCache` | — | — | ScriptableObject with per-scene max client metadata |
 
@@ -141,7 +142,8 @@ The asset is created via the Unity menu: **Assets → Create → FishMMO → Ser
 |---|---|---|
 | `MaxClientsPerInstance` | `WorldSceneSettings.MaximumClientsPerScene` (`200`) | Hard cap on clients per scene instance; `GetMaxClients` clamps a scene's authored `MaxClients` to `[1, MaxClientsPerInstance]` and returns the cap when the scene is not in `worldSceneDetailsCache`. Deferred to the shared constant rather than declared here, because the scene server's own admission cap (`SceneChannelSystem.GetMaxClients`) reads the same value — a local number would let this server route players into a scene the scene server then refuses |
 | `MAX_WAITING_QUEUE_SIZE` | `2500` | Per-queue-type cap preventing unbounded memory growth; effective global limit is 5000 (2 × 2500) |
-| `CombatLogoutRoutingGraceSeconds` | `150.0` | How long a combat-logged character is held for the one scene instance that can hand its body back. Exceeds the 2-minute database session lease so that giving up is safe |
+| `CombatLogoutRoutingGraceSeconds` | `150.0` | Longest a combat-logged character is held while a scene server that cannot hand its body back still claims it. Exceeds the 2-minute database session lease so that giving up is safe |
+| `RoutedSeatHoldSeconds` | `180.0` | How long a seat is held for a player sent to a scene server who has not signed in there. Downloading and loading the scene comes after that, under the scene server's own limits |
 | `SceneLoadWaitTtlMultiplier` | `4.0` | Applied to `waitingQueueTtlSeconds` while the wait is on a scene instance still being created |
 
 ### Runtime Data Defaults
@@ -226,9 +228,9 @@ outcome.MoveToOpenWorld(conn, charData);
 | TTL purge active | Connection in queue > its effective TTL | `WorldSceneQueuePositionBroadcast { QueuePosition = -1, Reason = <what it was waiting for> }` sent, then the connection is closed with `Disconnect(false)` and the log shows "waiting queue TTL exceeded"; the client's `UIWorldQueueDisplay` switches to its "wait ended" state with Try again / Return to login, and Try again inside `queuePlaceGraceSeconds` logs "resumed its account's place" |
 | Queue feedback flowing | Client waiting on a full or loading scene | `WorldSceneQueuePositionBroadcast` every `queuePositionUpdateRateSeconds` with a 1-based position; the client shows `UIWorldQueueDisplay` (position, queue size, estimate, elapsed wait, Leave queue) above the loading overlay |
 | Scene-load wait allowance | Client waiting while a scene instance loads | Not purged until `waitingQueueTtlSeconds × SceneLoadWaitTtlMultiplier` |
-| Combat-logout hold | Character with `IsCombatLogged` whose instance is unavailable | Held up to `CombatLogoutRoutingGraceSeconds`, reported to the client as `CombatLogoutBody`, then routed normally |
+| Combat-logout return | Character with `IsCombatLogged` whose scene is not on offer (`WorldSceneRoutingRules.DecideBodyRoute`) | Sent to its body when that scene is up, even when it is full; let in anywhere at once when no scene server holds a claim on it; otherwise held up to `CombatLogoutRoutingGraceSeconds`, reported to the client as `CombatLogoutBody`, then routed normally |
+| Seat given back | Player sent to a scene server who never connects there | After `RoutedSeatHoldSeconds` the log shows "Freed the seats of N player(s)" |
 | Queue cap enforced | Queue size reaches `MAX_WAITING_QUEUE_SIZE` | New connections kicked with "Waiting queue capacity exceeded" |
-| Scene cache hit | Repeat `FetchAvailableScenesAsync` within TTL | Returns cached result, no DB call |
 | Server cache invalidation | Scene server fetch fails | Cache entry invalidated, next call re-fetches |
 | Shutdown cleanup | Server shuts down | Log shows `"Deinitializing: Deleting world scenes"`, DB rows removed |
 | Race guard | Connection re-queued during async | Broadcast skipped, connection processes on next cycle |
@@ -295,7 +297,7 @@ flowchart LR
                                   │ Async(sceneName)       │
                                   │                       │
                                   │ 1. FetchAvailable     │
-                                  │    ScenesAsync (cache) │
+                                  │    ScenesAsync         │
                                   │ 2. Resolve server     │
                                   │    addresses (batch)   │
                                   │ 3. Take oldest N      │
@@ -323,6 +325,7 @@ WorldScene/
 ├── WorldSceneRoutingRules.cs              # Pure routing decisions: queue selection, bind need, instance route
 ├── WorldQueuePlaceMemory.cs               # Places held for accounts whose wait ended without their say
 ├── WorldSceneMappingData.cs               # Runtime queue/state maps for open-world and instance routing
+├── RoutedSeatLedger.cs                    # Seats held for players sent on who have not arrived
 ├── WorldSceneSystemRuntimeData.cs         # Runtime state (authenticator, timers, processing gate, caches)
 ├── WorldSceneSystemMainThreadQueueData.cs # Per-system main-thread action queue container
 └── README.md
@@ -396,14 +399,13 @@ Mutable runtime state for queue processing, debounce, caching, and authenticator
 | `NextDebounceCleanup` | `float` | Countdown until debounce cleanup sweep |
 | `InstanceLookupDebounce` | `ExpiringKeyTracker<string>` | Per-account debounce tracker preventing DB flood from rapid instance lookups |
 | `WaitingQueueEnteredAtByClientId` | `Dictionary<int, double>` | When each client entered a waiting queue, on `MonotonicClock` (for TTL purge) |
-| `AvailableSceneCache` | `TimedCache<string, IReadOnlyList<SceneData>>` | Write-through TTL cache of `FetchAvailableAsync` results keyed by scene name |
 | `SceneServerAddressCache` | `TimedCache<long, ushort>` | Write-through TTL cache of scene server ports keyed by scene server ID (the address is always the game host) |
 | `CachedSceneCharacterCount` | `int` | Cached total character count across all scenes for connection count aggregation |
 | `CachedSceneCharacterCountAt` | `double` | `MonotonicClock` reading of the last `CachedSceneCharacterCount` update (negative infinity until the first) |
 | `LoginAuthenticator` | `WorldServerAuthenticator` | Reference to the world server authenticator for auth event subscription |
 | `NextWaitQueueUpdate` | `float` | Timer countdown until next wait-queue processing tick |
 
-**Lifecycle:** `InitializeOnce()` creates `ExpiringKeyTracker` with `OrdinalIgnoreCase` comparer, empty timestamp dictionary, and both `TimedCache` instances (scene cache uses `OrdinalIgnoreCase` comparer). `Clear()` nulls authenticator, resets all timers, clears tracker, timestamps, and both caches. `OnDeinitialize()` clears and nulls tracker, timestamp dictionary, and both caches.
+**Lifecycle:** `InitializeOnce()` creates `ExpiringKeyTracker` with `OrdinalIgnoreCase` comparer, empty timestamp dictionary, and the address `TimedCache`. `Clear()` nulls authenticator, resets all timers, clears tracker, timestamps, and the cache. `OnDeinitialize()` clears and nulls tracker, timestamp dictionary, and the cache.
 
 #### WorldSceneSystemMainThreadQueueData
 
@@ -483,8 +485,9 @@ The three waits look identical to a player and mean very different things:
   world scene can take longer to load than the capacity TTL allows, and purging then bounces a
   player whose zone was seconds from ready straight into a reconnect that re-enters the same
   queue.
-- **`CombatLogoutBody`** — the character's body is still standing in one specific instance and
-  only the scene server holding it can hand it back. Bounded by
+- **`CombatLogoutBody`** — the character's body was left in combat, and a scene server that cannot
+  hand it back still holds its claim. (When the body's scene is up the player is sent straight to it,
+  full or not, and when nobody holds a claim there is no body left to wait for.) Bounded by
   `CombatLogoutRoutingGraceSeconds` instead of by the TTL, which it keeps at bay by restarting
   the wait clock on every cycle it holds.
 

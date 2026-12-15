@@ -53,13 +53,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private static readonly string[] TestRegionHelp =
 		{
-			"region name [label] — the \"You have entered\" toast only. Every region shows its name on entry.",
-			"region buff <buff> — the buff is on while you stand inside, off when you leave (predicted).",
-			"region attribute <attribute> <bonus> — a bonus while inside, released on leaving (not a resource).",
-			"region resource <resource> <per second> — changes a resource each second inside; negative drains.",
-			"region damage <per second> [damage type] — damage each second inside, through resistances; negative heals.",
-			"region fog [density] — fog on entering, cleared on leaving. Density 0.001 to 1, default 0.05.",
-			"region all — one of each, in a ring around you. region list, region clear [number].",
+			"region name [label] - the \"You have entered\" toast only. Every region shows its name on entry.",
+			"region buff <buff> - the buff is on while you stand inside, off when you leave (predicted).",
+			"region attribute <attribute> <bonus> - a bonus while inside, released on leaving (not a resource).",
+			"region resource <resource> <per second> - changes a resource each second inside; negative drains.",
+			"region damage <per second> [damage type] - damage each second inside, through resistances; negative heals.",
+			"region fog [density] - fog on entering, cleared on leaving. Density 0.001 to 1, default 0.05.",
+			"region all - one of each, in a ring around you. region list, region clear [number].",
 			"Box: add WxHxD in metres (e.g. 20x10x20, or 20x20 for the default height). Default 12x8x12, at most 200.",
 		};
 

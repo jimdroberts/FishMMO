@@ -250,7 +250,7 @@ namespace FishMMO.Client
 				if (member.CharacterID == Character?.ID) row.AddToClassList("fish-row--selected");
 				if (!member.Present) row.AddToClassList("fish-row--dim");
 
-				Label name = new Label(member.Present ? "…" : "… (away)");
+				Label name = new Label(member.Present ? "..." : "... (away)");
 				name.AddToClassList("fish-row__name");
 				name.AddToClassList("scoreboard-col--name");
 				row.Add(name);

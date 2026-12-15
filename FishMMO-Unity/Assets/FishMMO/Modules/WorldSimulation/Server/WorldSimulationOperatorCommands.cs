@@ -79,14 +79,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			private static readonly string[] WeatherActionHelp =
 			{
-				"weather show — this scene's air, what is added to it, nearby storms and the weather where you stand",
-				"weather air <key> <±value> [<key> <±value> …] [seconds] — SET what is added to this scene's air",
-				"weather air add <key> <±value> … [seconds] — add to what is already added | air clear [seconds]",
-				"  keys: temperature (K), humidity (0..1 scale), pressure (−1 low … +1 high), instability (0..1), wind (m/s), gravity (m/s²)",
-				"weather cell spawn <kind> [radius m] [minutes] — a storm at your position; omitted sizes come from the air",
+				"weather show - this scene's air, what is added to it, nearby storms and the weather where you stand",
+				"weather air <key> <±value> [<key> <±value> ...] [seconds] - SET what is added to this scene's air",
+				"weather air add <key> <±value> ... [seconds] - add to what is already added | air clear [seconds]",
+				"  keys: temperature (K), humidity (0..1 scale), pressure (-1 low ... +1 high), instability (0..1), wind (m/s), gravity (m/s²)",
+				"weather cell spawn <kind> [radius m] [minutes] - a storm at your position; omitted sizes come from the air",
 				"  kinds: thunderstorm, supercell (tornado), squall, hurricane, haboob, dustdevil, eruption",
-				"weather cell steer <id> [m/s] — send a cell toward you | cell retire <id> [seconds]",
-				"weather director on|off — the automatic storm director for this scene",
+				"weather cell steer <id> [m/s] - send a cell toward you | cell retire <id> [seconds]",
+				"weather director on|off - the automatic storm director for this scene",
 				"Times: a bare number is seconds; 2m and 1h also work.",
 			};
 
@@ -142,7 +142,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			private void AdminWeatherAir(IPlayerCharacter character, IWeatherService weather, Scene scene, string[] words)
 			{
-				const string Usage = "Usage: /admin weather air [add] <key> <±value> … [seconds] | air clear [seconds]. Keys: temperature, humidity, pressure, instability, wind, gravity.";
+				const string Usage = "Usage: /admin weather air [add] <key> <±value> ... [seconds] | air clear [seconds]. Keys: temperature, humidity, pressure, instability, wind, gravity.";
 				if (words.Length == 0)
 				{
 					weather.TryGetAirOffsets(scene, out AirOffsets now);
@@ -276,7 +276,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						: StormSchedule.IsScheduled(id) ? $"Cell {id} is one of the world's own storms, worked out from the world clock on every side: it cannot be ended. Turn the director off to stop them (/admin weather director off)." : $"No cell {id} here (or it is already fading).");
 					return;
 				}
-				host.Reply(character, "Usage: /admin weather cell spawn|steer|retire …  (/admin weather help)");
+				host.Reply(character, "Usage: /admin weather cell spawn|steer|retire ...  (/admin weather help)");
 			}
 
 			// ── Helpers ───────────────────────────────────────────────────
@@ -339,7 +339,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				uint tick = WeatherQuery.CurrentTick;
 				WorldSceneSettings.TryGetForScene(scene, out WorldSceneSettings sceneSettings);
 				AirOffsets authored = sceneSettings != null ? sceneSettings.AuthoredAir() : default;
-				lines.Add($"Added to the air — authored: {(authored.IsZero ? "nothing" : authored.ToString())}; runtime: {(timeline.AirAt(tick).IsZero ? "nothing" : timeline.AirAt(tick).ToString())}.");
+				lines.Add($"Added to the air - authored: {(authored.IsZero ? "nothing" : authored.ToString())}; runtime: {(timeline.AirAt(tick).IsZero ? "nothing" : timeline.AirAt(tick).ToString())}.");
 				WeatherCover cover = timeline.Cover;
 				lines.Add($"Cover snow {cover.Snow:0.00} wet {cover.Wet:0.00} ash {cover.Ash:0.00} sand {cover.Sand:0.00}.");
 

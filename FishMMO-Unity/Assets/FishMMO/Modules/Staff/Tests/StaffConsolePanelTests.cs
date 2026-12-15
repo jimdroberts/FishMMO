@@ -371,7 +371,7 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(rowTexts.Contains("#42"), "number");
 			LogAssert.IsTrue(rowTexts.Contains("Stuck in a wall"), "subject");
 			LogAssert.IsTrue(rowTexts.Contains("5m ago"), "age");
-			LogAssert.IsTrue(rowTexts.Contains("Rep → Unassigned"), "reporter and assignee");
+			LogAssert.IsTrue(rowTexts.Contains("Rep -> Unassigned"), "reporter and assignee");
 
 			ClickRow(ticketRows[0]);
 
@@ -397,7 +397,7 @@ namespace FishMMO.UnitTests
 			List<VisualElement> internalNotes = detail.Query(className: "staff-message--internal").ToList();
 			LogAssert.AreEqual(2, detail.Query(className: "staff-message").ToList().Count, "both messages are shown");
 			LogAssert.AreEqual(1, internalNotes.Count, "exactly one is marked internal");
-			LogAssert.IsTrue(internalNotes[0].Query<Label>().ToList().ConvertAll(l => l.text).Contains("staff note — player cannot see"),
+			LogAssert.IsTrue(internalNotes[0].Query<Label>().ToList().ConvertAll(l => l.text).Contains("staff note - player cannot see"),
 				"and it says the player cannot see it");
 
 			List<Button> actions = detail.Query<Button>().ToList();

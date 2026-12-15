@@ -326,7 +326,7 @@ namespace FishMMO.Client
 			}
 			if (shader == null || !shader.isSupported)
 			{
-				Report(main, shader == null ? "idle: the profile has no Sea Life shader (Weather Tools → ensure the render assets)" : "idle: FishMMO/Sea Life is not supported on this device");
+				Report(main, shader == null ? "idle: the profile has no Sea Life shader (Weather Tools -> ensure the render assets)" : "idle: FishMMO/Sea Life is not supported on this device");
 				return;
 			}
 			Vector3 eye = camera.transform.position;
@@ -952,7 +952,7 @@ namespace FishMMO.Client
 				if (!warnedFallback)
 				{
 					warnedFallback = true;
-					Debug.LogWarning($"[Biome templates] '{biome.name}' has no sea life: the sea creatures' own lists of biome names are read instead (said once; other templates may be the same). Run Biomes → Authoring → Author biome art to write them onto the templates.");
+					Debug.LogWarning($"[Biome templates] '{biome.name}' has no sea life: the sea creatures' own lists of biome names are read instead (said once; other templates may be the same). Run Biomes -> Authoring -> Author biome art to write them onto the templates.");
 				}
 				if (!SeaLifePlacement.PrefersByName(kind, biome.name))
 				{

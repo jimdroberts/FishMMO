@@ -256,6 +256,41 @@ namespace FishMMO.Database.Npgsql.Services.Interfaces
 		Task<DatabaseResult<CharacterData?>> FetchInWorldCharacterAsync(string account, CancellationToken cancellationToken = default);
 
 		/// <summary>
+		/// Counts the characters in the world by the live claims their scene servers hold, which is who is actually taking
+		/// up a seat right now: a claim is taken as a character starts to load in and handed back when it has left.
+		/// </summary>
+		/// <remarks>
+		/// A scene server's own reported count is as old as its last pulse, so a router that sends players by it alone keeps
+		/// sending them to a scene that filled up since. A claim whose lease has lapsed belongs to a server that stopped and
+		/// is not counted.
+		/// <para>
+		/// The characters named in <paramref name="listedCharacterIds"/> come back on rows of their own, so a caller that is
+		/// already holding a seat for each can see which have arrived and never counts one twice.
+		/// </para>
+		/// </remarks>
+		/// <param name="listedCharacterIds">Characters to report one by one. May be empty.</param>
+		/// <param name="cancellationToken">Cancellation token.</param>
+		/// <returns>
+		/// One row per scene server and open-world scene row (<c>SceneID</c>, 0 for characters inside a private instance),
+		/// with <c>CharacterID</c> 0 and how many are there; and one row for each listed character that holds a live claim.
+		/// </returns>
+		Task<DatabaseResult<IReadOnlyList<(long SceneServerID, long SceneID, long CharacterID, int Count)>>> FetchClaimedSeatsAsync(IReadOnlyCollection<long> listedCharacterIds, CancellationToken cancellationToken = default);
+
+		/// <summary>
+		/// Frees every claim a scene server's previous run left behind, and the combat-logout mark of each character freed.
+		/// </summary>
+		/// <remarks>
+		/// For a scene server to call as it registers, before it claims anybody. A run that ended without its shutdown flush
+		/// (a crash, a kill) leaves its characters claimed until their leases lapse, and for those two minutes no server can
+		/// let them in. The starting server is the same owner, so any claim under its id is its dead predecessor's. The
+		/// combat-logout mark says a body stands on that server, and the body went with the process.
+		/// </remarks>
+		/// <param name="ownerServerId">The scene server that is starting.</param>
+		/// <param name="cancellationToken">Cancellation token.</param>
+		/// <returns>How many characters were freed.</returns>
+		Task<DatabaseResult<int>> ReleaseAllByOwnerAsync(long ownerServerId, CancellationToken cancellationToken = default);
+
+		/// <summary>
 		/// Clears the combat-logout flag on a character.
 		/// </summary>
 		/// <remarks>

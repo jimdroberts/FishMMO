@@ -294,6 +294,25 @@ namespace FishMMO.Shared
 		/// </summary>
 		public FactionTemplate OwnFaction => allegiance != null ? allegiance : RaceFaction;
 
+		/// <summary>The faction <see cref="factionName"/> was read from: reading an asset's name allocates, so it is read once.</summary>
+		private FactionTemplate factionNameOf;
+		private string factionName;
+
+		/// <inheritdoc />
+		public string FactionName
+		{
+			get
+			{
+				FactionTemplate own = OwnFaction;
+				if (!ReferenceEquals(own, factionNameOf))
+				{
+					factionNameOf = own;
+					factionName = own != null ? own.Name : null;
+				}
+				return factionName;
+			}
+		}
+
 		/// <summary>
 		/// The faction whose relations give this character every standing it has not earned: an NPC's own faction, a
 		/// player's race faction, a pet's owner's (copied with the owner's standings).
@@ -1033,9 +1052,10 @@ namespace FishMMO.Shared
 			{
 				FactionsAreTemplateDerived = false;
 
-				/* Baseline faction (4), shape byte (1) and count (4) come next. Bounded against the end of the frame rather
-				 * than assumed, for the same reason the prefix above is. */
-				if (reader.Position + 9 > factionBlockEnd)
+				/* Baseline faction (4), shape byte (1) and count (packed: one byte at least) come next. A character that has
+				 * earned nothing writes exactly those six bytes. Bounded against the end of the frame rather than assumed,
+				 * for the same reason the prefix above is. */
+				if (reader.Position + 6 > factionBlockEnd)
 				{
 					Log.Error("FactionController",
 						$"ReadPayload: framed block of {factionBlockLength} bytes has no room for an owned roster's " +

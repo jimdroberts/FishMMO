@@ -730,7 +730,7 @@ namespace FishMMO.Client
 						"It is protected with your account password and is deleted once registration completes. " +
 						"If this client is interrupted before then, it will offer the codes back the next time you " +
 						"open this screen.\n\n"
-					: "Write these down now — no copy could be saved to this computer.\n\n") +
+					: "Write these down now - no copy could be saved to this computer.\n\n") +
 				"Press Confirm to continue.";
 
 			/* Stop the clock. From here the client is waiting on a person — one who has to open
@@ -1024,7 +1024,7 @@ namespace FishMMO.Client
 
 						default:
 							LoginNotice.Show(
-								"The recovery file could not be read — it is damaged or was written by a newer " +
+								"The recovery file could not be read - it is damaged or was written by a newer " +
 								"client. It has been left where it is.");
 							break;
 					}

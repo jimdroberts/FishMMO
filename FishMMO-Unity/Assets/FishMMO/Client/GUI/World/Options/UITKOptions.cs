@@ -2060,7 +2060,7 @@ namespace FishMMO.Client
 			}
 
 			graphicsHint.text = QualitySettings.vSyncCount > 0
-				? "VSync is on, so the frame rate limit is ignored — the display's refresh rate sets the pace."
+				? "VSync is on, so the frame rate limit is ignored - the display's refresh rate sets the pace."
 				: string.Empty;
 		}
 
@@ -3409,7 +3409,7 @@ namespace FishMMO.Client
 			InputActionMap map = ResolvePlayerActionMap();
 			if (map == null)
 			{
-				SetControlsStatus("Key bindings are unavailable — the input system has not started.");
+				SetControlsStatus("Key bindings are unavailable - the input system has not started.");
 				return;
 			}
 
@@ -3493,7 +3493,7 @@ namespace FishMMO.Client
 			bindButton.clicked += () => BeginRebind(capturedAction, capturedIndex, bindButton);
 			row.Add(bindButton);
 
-			Button resetButton = new Button { text = "↺" };
+			Button resetButton = new Button { text = "Reset" };
 			resetButton.AddToClassList("fish-button");
 			resetButton.AddToClassList("options-bind-reset");
 			resetButton.clicked += () =>
@@ -3743,7 +3743,7 @@ namespace FishMMO.Client
 				activeRebindIndex = bindingIndex;
 
 				bindButton.AddToClassList("options-bind-btn--listening");
-				bindButton.text = "Press a key…";
+				bindButton.text = "Press a key...";
 				SetControlsStatus(gamepadRow
 					? "Listening for a gamepad control.  Esc or ~ cancels  ·  Backspace clears this binding."
 					: "Listening for a key.  Esc or ~ cancels  ·  Backspace clears this binding.");

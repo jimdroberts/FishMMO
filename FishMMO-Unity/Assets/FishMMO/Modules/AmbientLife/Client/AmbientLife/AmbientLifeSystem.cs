@@ -528,7 +528,7 @@ namespace FishMMO.Client
 			Shader shader = AmbientShader;
 			if (shader == null || !shader.isSupported)
 			{
-				Report(main, shader == null ? "idle: no Ambient Life shader (Weather Tools → Create weather render profile fills the ambient life profile)" : "idle: FishMMO/Ambient Life is not supported on this device");
+				Report(main, shader == null ? "idle: no Ambient Life shader (Weather Tools -> Create weather render profile fills the ambient life profile)" : "idle: FishMMO/Ambient Life is not supported on this device");
 				return;
 			}
 			Vector3 eye = camera.transform.position;

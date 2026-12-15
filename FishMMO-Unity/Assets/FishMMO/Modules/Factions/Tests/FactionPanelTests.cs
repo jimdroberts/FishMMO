@@ -459,7 +459,7 @@ namespace FishMMO.UnitTests
 		// ── Rows ─────────────────────────────────────────────────────────────────
 
 		[Test]
-		public void ARowShowsNameKinBarAndSignedHundredsInTheStandingColour()
+		public void ARowShowsNameKinBarAndStandingInTheStandingColour()
 		{
 			standings.Own = NewFaction("Own");
 			FactionKinTemplate kin = NewKin("Kinfolk");
@@ -475,7 +475,7 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(Prefix + "Rowed", row.Q<Label>(className: "faction-row__name").text, "the name");
 			LogAssert.AreEqual(Prefix + "Kinfolk", row.Q<Label>(className: "faction-row__kin").text, "the kin under it");
 			Label value = row.Q<Label>(className: "faction-row__value");
-			LogAssert.AreEqual("+68", value.text, "the standing in hundreds, signed");
+			LogAssert.AreEqual("+6,850", value.text, "the standing itself, signed");
 			LogAssert.AreEqual(ColorVision.Friendly, value.style.color.value, "in the ally colour");
 
 			VisualElement fill = row.Q(className: "faction-row__fill");
@@ -494,13 +494,15 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void StandingsPrintAsSignedHundreds()
+		public void StandingsPrintAsTheirRealSignedValue()
 		{
-			LogAssert.AreEqual("+68", UITKFactions.SignedHundreds(6850), "positive gets a plus");
-			LogAssert.AreEqual("-92", UITKFactions.SignedHundreds(-9200), "negative a minus");
-			LogAssert.AreEqual("0", UITKFactions.SignedHundreds(99), "under a hundred is nought");
-			LogAssert.AreEqual("+100", UITKFactions.SignedHundreds(FactionTemplate.Maximum), "the top of the scale");
-			LogAssert.AreEqual("-100", UITKFactions.SignedHundreds(FactionTemplate.Minimum), "and the bottom");
+			LogAssert.AreEqual("+6,850", UITKFactions.SignedStanding(6850), "positive gets a plus");
+			LogAssert.AreEqual("-9,200", UITKFactions.SignedStanding(-9200), "negative a minus");
+			LogAssert.AreEqual("0", UITKFactions.SignedStanding(0), "nothing has no sign");
+			LogAssert.AreEqual("+99", UITKFactions.SignedStanding(99), "a small standing is not rounded away");
+			LogAssert.AreEqual("+10,000", UITKFactions.SignedStanding(FactionTemplate.Maximum), "the top of the scale");
+			LogAssert.AreEqual("-10,000", UITKFactions.SignedStanding(FactionTemplate.Minimum), "and the bottom");
+			LogAssert.AreEqual("+10,000", UITKFactions.SignedStanding(25000), "clamped to it");
 		}
 
 		[Test]
@@ -533,16 +535,66 @@ namespace FishMMO.UnitTests
 			Bind();
 
 			string derivedText = (string)Invoke(panel, "Basis", derived);
-			StringAssert.StartsWith("From your race: affinity distance 0.46", derivedText,
-				"a derived standing names the distance between the two, in hundreds");
-			StringAssert.Contains("lore bond 0", derivedText, "and the lore bond (none between kinless factions)");
+			int affinity = UITKFactions.AffinityPoints(own, derived);
+			Assert.Less(affinity, FactionTemplate.Maximum, "factions apart in affinity lose points for the distance");
+			StringAssert.StartsWith($"From your race: affinity {UITKFactions.SignedStanding(affinity)}", derivedText,
+				"a derived standing names what affinity gives it, in standing points");
+			StringAssert.DoesNotContain("lore", derivedText, "a part that gives nothing is left out");
 
 			int baseline = FactionRelations.BaselineStanding(own, earned);
-			LogAssert.AreEqual($"Earned: your deeds moved this from {UITKFactions.SignedHundreds(baseline)}.",
+			LogAssert.AreEqual($"Earned: your deeds moved this from {UITKFactions.SignedStanding(baseline)}.",
 				(string)Invoke(panel, "Basis", earned), "an earned standing says where it started");
 
 			StringAssert.StartsWith(UITKFactions.NonRaceBasis, (string)Invoke(panel, "Basis", banner),
 				"a non-race faction says what fighting for it means");
+		}
+
+		/// <summary>Over the real roster: the parts the card names add up to the standing, or it says why they do not.</summary>
+		[Test]
+		public void TheCardsPartsAddUpToTheStandingForEveryRealPair()
+		{
+			List<FactionTemplate> real = new List<FactionTemplate>();
+			foreach (string guid in AssetDatabase.FindAssets("t:FactionTemplate"))
+			{
+				FactionTemplate faction = AssetDatabase.LoadAssetAtPath<FactionTemplate>(AssetDatabase.GUIDToAssetPath(guid));
+				if (faction != null && faction.Kind == FactionKind.Race)
+				{
+					real.Add(faction);
+				}
+			}
+			Assert.Greater(real.Count, 10, "the roster must be there to check");
+
+			// One faction against all the others is every rule; a few of them is every kin worth checking.
+			for (int a = 0; a < real.Count; a += 20)
+			{
+				for (int b = 0; b < real.Count; ++b)
+				{
+					if (a == b)
+					{
+						continue;
+					}
+					int sum = UITKFactions.AffinityPoints(real[a], real[b]) + UITKFactions.LoreBond(real[a], real[b]) +
+						UITKFactions.Temperament(real[a], real[b]);
+					int standing = FactionRelations.BaselineStanding(real[a], real[b]);
+					string text = UITKFactions.DerivedBasis(real[a], real[b]);
+					string pair = $"{real[a].name} and {real[b].name}: sum {sum}, standing {standing}, \"{text}\"";
+					if (sum == standing)
+					{
+						Assert.IsFalse(text.Contains("counts for less") || text.Contains("stays neutral"), pair);
+						continue;
+					}
+					StringAssert.Contains(UITKFactions.SignedStanding(standing), text, pair);
+					if (text.Contains("stays neutral"))
+					{
+						Assert.LessOrEqual(Mathf.Abs(standing), FactionTemplate.NeutralBand, pair);
+					}
+					else
+					{
+						StringAssert.Contains("counts for less", text, pair);
+						Assert.Greater(Mathf.Abs(sum), FactionRelations.Knee, pair);
+					}
+				}
+			}
 		}
 
 		[Test]
@@ -561,7 +613,7 @@ namespace FishMMO.UnitTests
 			Invoke(panel, "Select", chosen);
 			LogAssert.AreSame(chosen, panel.Selected, "a selection is held");
 			LogAssert.AreEqual(Prefix + "Chosen", name.text, "and described");
-			LogAssert.AreEqual("Exalted  +90", standing.text, "word and number");
+			LogAssert.AreEqual("Exalted  +9,000", standing.text, "word and number");
 			LogAssert.AreSame(chosen, Cloud.FocusedFaction, "and the cloud turns to it");
 
 			Invoke(panel, "Preview", pointed);
@@ -662,6 +714,21 @@ namespace FishMMO.UnitTests
 
 			panel.Show();
 			LogAssert.IsTrue(Field<IVisualElementScheduledItem>("animation").isActive, "and starts again on the next opening");
+		}
+
+		[Test]
+		public void TheZoomButtonsDriveTheCloud()
+		{
+			foreach (string name in new[] { "faction-cloud-zoom-in", "faction-cloud-zoom-out", "faction-cloud-fit" })
+			{
+				LogAssert.IsNotNull(Live.Q<Button>(name), $"the {name} button must exist");
+			}
+			standings.Own = NewFaction("Own");
+			Bind();
+			Invoke(panel, "ZoomCloudIn");
+			Assert.AreEqual(FactionCloudView.ButtonZoomStep, Cloud.Zoom, 1e-4f, "one press zooms in a step");
+			Invoke(panel, "ZoomCloudOut");
+			Assert.AreEqual(1f, Cloud.Zoom, 1e-4f, "and one press back out");
 		}
 
 		// ── Header and clearing ──────────────────────────────────────────────────

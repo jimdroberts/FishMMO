@@ -227,7 +227,9 @@
 }
 
 .options-bind-reset {
-    width: 26px;
+    width: 50px;
+    padding-left: 0;
+    padding-right: 0;
     height: 22px;
     margin-left: 4px;
     font-size: 11px;

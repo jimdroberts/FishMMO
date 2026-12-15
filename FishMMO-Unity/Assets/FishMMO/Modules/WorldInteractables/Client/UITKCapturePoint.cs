@@ -115,7 +115,7 @@ namespace FishMMO.Client
 				return;
 			}
 
-			ownerText = "Held by …";
+			ownerText = "Held by ...";
 			long requested = ownerCharacterID;
 			ClientNamingSystem.SetName(NamingSystemType.CharacterName, requested, name =>
 			{

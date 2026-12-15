@@ -25,7 +25,7 @@
                 <ui:Button name="staff-tab-tickets" text="Tickets" class="fish-tab staff-tab" />
                 <ui:Button name="staff-tab-commands" text="Commands" class="fish-tab staff-tab" />
             </ui:VisualElement>
-            <ui:Button name="close-button" class="fish-close-btn staff-close-btn" text="✕" />
+            <ui:Button name="close-button" class="fish-close-btn staff-close-btn" text="×" />
         </ui:VisualElement>
 
         <ui:VisualElement name="staff-pages" class="staff-pages">

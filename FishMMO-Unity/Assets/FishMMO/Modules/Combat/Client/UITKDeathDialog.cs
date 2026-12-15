@@ -209,7 +209,7 @@ namespace FishMMO.Client
 				return;
 			}
 			int seconds = Mathf.Max(0, Mathf.CeilToInt(arenaRespawnAt - Time.unscaledTime));
-			messageLabel.text = $"{recap}\nRespawning in {seconds}…";
+			messageLabel.text = $"{recap}\nRespawning in {seconds}...";
 		}
 
 		/// <summary>Shows the dialog, binding its elements on first use.</summary>

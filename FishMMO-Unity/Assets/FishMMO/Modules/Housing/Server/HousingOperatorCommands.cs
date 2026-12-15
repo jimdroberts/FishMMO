@@ -17,13 +17,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	{
 		private static readonly string[] PlotActionHelp =
 		{
-			"plot [plot] — describes the plot you stand on, or the one named (a key such as lot_120_-45, or an ID)",
-			"plot release [plot] — takes it from its owner; what stood on it goes to their vault",
-			"plot reset [plot] — takes it from its owner and demolishes everything on it (no vault)",
-			"plot setdue [plot] now|+1h|-2d — moves its rent due date (then /admin plot sweep to bill it)",
-			"plot orphans — owned plots in this scene whose foundation a re-cut removed",
-			"plot retire <id> — releases an orphaned plot into its owner's vault (refund the price by hand)",
-			"plot sweep — runs this server's rent sweep now",
+			"plot [plot] - describes the plot you stand on, or the one named (a key such as lot_120_-45, or an ID)",
+			"plot release [plot] - takes it from its owner; what stood on it goes to their vault",
+			"plot reset [plot] - takes it from its owner and demolishes everything on it (no vault)",
+			"plot setdue [plot] now|+1h|-2d - moves its rent due date (then /admin plot sweep to bill it)",
+			"plot orphans - owned plots in this scene whose foundation a re-cut removed",
+			"plot retire <id> - releases an orphaned plot into its owner's vault (refund the price by hand)",
+			"plot sweep - runs this server's rent sweep now",
 		};
 
 		/// <inheritdoc />

@@ -18,7 +18,67 @@ namespace FishMMO.RenderScratch
 			Rig.ExtraFakes += AddFakes;
 			Fixtures.ExtraFixtures -= Factions;
 			Fixtures.ExtraFixtures += Factions;
-			AllPanelsRender.ExtraPopulators["UIFactions"] = (h, d) => Panels.Character<UITKFactions>(h, d);
+			// The whole cloud, and zoomed in on the character's own people, where names show.
+			AllPanelsRender.ExtraCaptures["UIFactions"] = new List<(string label, System.Action<GameObject, UIDocument> populate)>
+			{
+				("UIFactions", (h, d) => Panels.Character<UITKFactions>(h, d)),
+				("UIFactions-Zoomed", ZoomedFactions),
+			};
+			AllPanelsRender.ExtraPopulators["UITarget"] = TargetFrame;
+		}
+
+		/// <summary>The target frame with both cards up: an enemy of one faction pinned, a character of another under the pointer.</summary>
+		private static void TargetFrame(GameObject host, UIDocument document)
+		{
+			UITKTarget panel = Panels.Character<UITKTarget>(host, document);
+			Frame(panel, host, "pinnedCard", "a thistlekin raider", 2001L, "Thistlekin", -9000);
+			Frame(panel, host, "hoverCard", "Captain Aldous", 2002L, "Human", 6000);
+		}
+
+		private static void Frame(UITKTarget panel, GameObject host, string card, string name, long id, string faction, int standing)
+		{
+			GameObject body = new GameObject(name);
+			body.transform.SetParent(host.transform);
+			PlayerCharacter target = Rig.BuildOther(body, name, id);
+			FactionTemplate own = Fixtures.Load<FactionTemplate>("Assets/FishMMO/Modules/Factions/Templates")
+				.Find(f => f.name.IndexOf(faction, System.StringComparison.OrdinalIgnoreCase) >= 0);
+			if (target.TryGet(out IFactionStandings theirs) && theirs is FakeFactions fake)
+			{
+				fake.Own = own;
+			}
+			if (own != null && Rig.Character.TryGet(out IFactionStandings mine))
+			{
+				mine.SetFaction(own.ID, standing);
+			}
+
+			const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+			object model = typeof(UITKTarget).GetField(card, Hidden).GetValue(panel);
+			typeof(UITKTarget).GetMethod("ResolveCard", Hidden).Invoke(panel, new[] { model, body.transform });
+			typeof(UITKTarget).GetMethod("ApplyCardState", Hidden).Invoke(panel, new[] { model });
+		}
+
+		private static void ZoomedFactions(GameObject host, UIDocument document)
+		{
+			Panels.Character<UITKFactions>(host, document);
+			FactionCloudView cloud = document.rootVisualElement.Q<FactionCloudView>();
+			/* From the editor's update until it holds: the harness starts the window again on its first frames, which clears
+			 * the cloud and its zoom as another character would. */
+			void Zoom()
+			{
+				if (document == null || cloud.panel == null)
+				{
+					EditorApplication.update -= Zoom;
+					return;
+				}
+				for (int i = 0; i < cloud.Count && cloud.Zoom <= 1f && cloud.contentRect.width > 2f; ++i)
+				{
+					if (ReferenceEquals(cloud.FactionAt(i), cloud.Star))
+					{
+						cloud.ZoomAt(cloud.ScreenAt(i), 5f);
+					}
+				}
+			}
+			EditorApplication.update += Zoom;
 		}
 
 		private static void AddFakes(ICharacter character, Dictionary<System.Type, ICharacterBehaviour> behaviours)
@@ -114,7 +174,10 @@ namespace FishMMO.RenderScratch
 			if (template != null) { SetFaction(template.ID, GetStanding(template) + amount); }
 		}
 
-		public FactionAllianceLevel GetAllianceLevel(IFactionController other) => FactionAllianceLevel.Neutral;
+		public string FactionName => Own != null ? Own.Name : null;
+
+		public FactionAllianceLevel GetAllianceLevel(IFactionController other) =>
+			other is IFactionStandings theirs ? FactionController.GetAllianceLevelForStanding(GetStanding(theirs.OwnFaction)) : FactionAllianceLevel.Neutral;
 		public Color GetAllianceLevelColor(IFactionController other) => Color.white;
 	}
 

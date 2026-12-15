@@ -223,7 +223,7 @@
 }
 
 .faction-row__value {
-    width: 44px;
+    width: 64px;
     flex-shrink: 0;
     font-size: 14px;
     -unity-font-style: bold;
@@ -240,6 +240,7 @@
     min-height: 200px;
     position: relative;
     background-color: var(--abyss-900);
+    overflow: hidden;
 }
 
 .faction-cloud {
@@ -255,6 +256,33 @@
     position: absolute;
     right: 8px;
     bottom: 6px;
+}
+
+.faction-cloud__tools {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    flex-direction: row;
+}
+
+.faction-cloud__tool {
+    height: 20px;
+    min-width: 26px;
+    padding-left: 6px;
+    padding-right: 6px;
+    margin: 0 0 0 4px;
+    font-size: 11px;
+}
+
+/* Sized by FactionCloudView, which keeps the names clear of each other by the same measure. */
+.faction-cloud__name {
+    height: 13px;
+    font-size: 10px;
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+    color: var(--abyss-100);
+    padding: 0;
+    margin: 0;
 }
 
 .faction-cloud__axis {

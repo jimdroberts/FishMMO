@@ -10,7 +10,7 @@
                     <ui:Label text="ARENA" class="fish-panel__title" />
                     <ui:Label name="arena-subtitle" text="Select an arena" class="fish-panel__subtitle" />
                 </ui:VisualElement>
-                <ui:Button name="arena-close-btn" text="✕" class="fish-close-btn arena-close-btn" />
+                <ui:Button name="arena-close-btn" text="×" class="fish-close-btn arena-close-btn" />
             </ui:VisualElement>
 
             <!-- Queue / History / Leaderboard. -->

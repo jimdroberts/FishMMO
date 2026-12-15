@@ -451,10 +451,10 @@ namespace FishMMO.Client
 
 			var sb = new StringBuilder();
 			int mismatches = 0;
-			sb.AppendLine($"[Terrain GPU diagnostics] {models.Count} models, {slots} slots, {snap.Commands.Length} commands, {snap.Work.Length} work items, _FishLod.x (screen factor) {snap.Lod.x:F4}, ortho {snap.Lod.y}, max LOD {snap.Lod.z}, shadow distance {snap.Light.w:F0}, work draw distance {minDistance:F0}–{maxDistance:F0} m.");
+			sb.AppendLine($"[Terrain GPU diagnostics] {models.Count} models, {slots} slots, {snap.Commands.Length} commands, {snap.Work.Length} work items, _FishLod.x (screen factor) {snap.Lod.x:F4}, ortho {snap.Lod.y}, max LOD {snap.Lod.z}, shadow distance {snap.Light.w:F0}, work draw distance {minDistance:F0}-{maxDistance:F0} m.");
 			if (snap.Lod.x <= 0f)
 			{
-				sb.AppendLine("  MISMATCH: the screen factor is 0 — every instance culls by LOD.");
+				sb.AppendLine("  MISMATCH: the screen factor is 0 - every instance culls by LOD.");
 				mismatches++;
 			}
 			if (zeroLodBias > 0)
@@ -623,7 +623,7 @@ namespace FishMMO.Client
 					}
 				}
 			}
-			sb.Insert(0, mismatches == 0 ? "[Terrain GPU diagnostics] OK: every slot matches the CPU mirror.\n" : $"[Terrain GPU diagnostics] {mismatches} MISMATCH(ES) — see the lines marked.\n");
+			sb.Insert(0, mismatches == 0 ? "[Terrain GPU diagnostics] OK: every slot matches the CPU mirror.\n" : $"[Terrain GPU diagnostics] {mismatches} MISMATCH(ES) - see the lines marked.\n");
 			return sb.ToString();
 		}
 

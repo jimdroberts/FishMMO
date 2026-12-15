@@ -665,7 +665,7 @@ namespace FishMMO.Client
 				// The transport already reported an error (WebGlOnError / HandleNativeDisconnect).
 				// Log context and release the guard — the UI layer will surface the error.
 				Log.Error("ClientConnection", $"Connection to {address}:{port} failed before reaching Started state. " +
-					"The transport reported an error — check preceding [WebTransport Client] log lines for the specific reason.");
+					"The transport reported an error - check preceding [WebTransport Client] log lines for the specific reason.");
 				AbortConnectAttempt();
 				yield break;
 			}

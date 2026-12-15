@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using FishMMO.Database.Data;
+using FishMMO.Database.Data.Enums;
 using FishMMO.Database.Exceptions;
 using FishMMO.Database.Npgsql.Entities;
 using FishMMO.Database.Npgsql.Services.Interfaces;
@@ -323,6 +324,35 @@ namespace FishMMO.Database.Npgsql.Services
 			}, cancellationToken: cancellationToken).ConfigureAwait(false);
 
 			return result;
+		}
+
+		/// <inheritdoc/>
+		public async Task<DatabaseResult<IReadOnlyList<(long ServerID, int Scenes, int Characters)>>> FetchPeerLoadsAsync(
+			long serverId,
+			double maxPulseAgeSeconds,
+			CancellationToken cancellationToken = default)
+		{
+			return await ExecuteReadAsync<IReadOnlyList<(long ServerID, int Scenes, int Characters)>>(async dbContext =>
+			{
+				var scenesTable = dbContext.GetTableName<SceneEntity>();
+				var sql = $@"SELECT
+						ss.id,
+						(SELECT COUNT(*) FROM {scenesTable} AS s WHERE s.scene_server_id = ss.id AND s.scene_status IN ({{2}}, {{3}}))::int,
+						ss.character_count
+					FROM {TableName} AS ss
+					WHERE ss.id <> {{0}}
+						AND ss.locked = FALSE
+						AND ss.admission_closed = FALSE
+						AND ss.shutdown_at_utc IS NULL
+						AND {PulseAgeSecondsSql} < {{1}}";
+
+				return await ReadRowsAsync(
+					dbContext,
+					sql,
+					new object[] { serverId, maxPulseAgeSeconds, (int)SceneStatus.Loading, (int)SceneStatus.Ready },
+					reader => (reader.GetInt64(0), reader.GetInt32(1), reader.GetInt32(2)),
+					cancellationToken).ConfigureAwait(false);
+			}, cancellationToken: cancellationToken).ConfigureAwait(false);
 		}
 
 		/// <inheritdoc/>

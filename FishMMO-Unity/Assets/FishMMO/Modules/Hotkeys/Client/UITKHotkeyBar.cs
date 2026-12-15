@@ -557,11 +557,11 @@ namespace FishMMO.Client
 			pager.AddToClassList(PAGER_CLASS);
 			pager.pickingMode = PickingMode.Ignore;
 
-			VisualElement up = CreatePagerButton("▲", +1);
+			VisualElement up = CreatePagerButton("+", +1);
 			pageLabel = new Label();
 			pageLabel.AddToClassList(PAGER_LABEL_CLASS);
 			pageLabel.pickingMode = PickingMode.Ignore;
-			VisualElement down = CreatePagerButton("▼", -1);
+			VisualElement down = CreatePagerButton("-", -1);
 
 			pager.Add(up);
 			pager.Add(pageLabel);

@@ -95,7 +95,7 @@
     flex-shrink: 0;
 }
 
-/* A ranked format tab carries a small mark, set inline as a suffix; this colours it. */
+/* A ranked format tab says so after its name (set in C#) and carries the brand border. */
 .arena-format-tab--ranked {
     border-color: var(--brand-500);
 }
@@ -174,7 +174,7 @@
 .arena-col--rank  { width: 28px; flex-shrink: 0; -unity-text-align: middle-center; }
 .arena-col--name  { flex-grow: 1; overflow: hidden; }
 .arena-col--num   { width: 46px; flex-shrink: 0; -unity-text-align: middle-center; }
-.arena-col--wide  { width: 84px; flex-shrink: 0; -unity-text-align: middle-center; }
+.arena-col--wide  { width: 104px; flex-shrink: 0; -unity-text-align: middle-center; }
 
 .arena-list__empty {
     margin-top: 14px;

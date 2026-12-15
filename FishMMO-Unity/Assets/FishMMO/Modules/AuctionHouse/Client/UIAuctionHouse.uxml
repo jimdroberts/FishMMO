@@ -33,7 +33,7 @@
                 <ui:Button name="ah-tab-sell" class="fish-tab ah-tab" text="Sell" />
                 <ui:Button name="ah-tab-mine" class="fish-tab ah-tab" text="My Listings" />
             </ui:VisualElement>
-            <ui:Button name="close-button" class="fish-close-btn" text="✕" />
+            <ui:Button name="close-button" class="fish-close-btn" text="×" />
         </ui:VisualElement>
 
         <!-- ── BROWSE ──────────────────────────────────────── -->
@@ -42,7 +42,7 @@
                 <ui:TextField name="ah-search" class="fish-input fish-input--compact ah-toolbar__search" />
                 <ui:DropdownField name="ah-category" class="fish-dropdown fish-dropdown--compact ah-toolbar__dropdown" />
                 <ui:DropdownField name="ah-sort" class="fish-dropdown fish-dropdown--compact ah-toolbar__dropdown" />
-                <ui:Button name="ah-direction" class="fish-button fish-button--ghost ah-toolbar__direction" text="▲" tooltip="Smallest or largest first" />
+                <ui:Button name="ah-direction" class="fish-button fish-button--ghost ah-toolbar__direction" text="Low" tooltip="Smallest or largest first" />
                 <ui:Button name="ah-search-button" class="fish-button fish-button--primary ah-toolbar__button" text="Search" />
             </ui:VisualElement>
             <ui:VisualElement class="ah-columns">
@@ -57,11 +57,11 @@
             </ui:VisualElement>
             <ui:ScrollView name="ah-results" class="fish-scroll ah-list"
                            vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" mode="Vertical" />
-            <ui:Label name="ah-results-empty" class="fish-empty ah-empty" text="Searching…" />
+            <ui:Label name="ah-results-empty" class="fish-empty ah-empty" text="Searching..." />
             <ui:VisualElement class="ah-pager">
-                <ui:Button name="ah-prev" class="fish-button fish-button--ghost ah-pager__button" text="◀" />
+                <ui:Button name="ah-prev" class="fish-button fish-button--ghost ah-pager__button" text="«" />
                 <ui:Label name="ah-page" class="fish-label fish-label--caption ah-pager__label" text="" />
-                <ui:Button name="ah-next" class="fish-button fish-button--ghost ah-pager__button" text="▶" />
+                <ui:Button name="ah-next" class="fish-button fish-button--ghost ah-pager__button" text="»" />
             </ui:VisualElement>
         </ui:VisualElement>
 
@@ -99,7 +99,7 @@
             <ui:Label name="ah-mine-count" class="fish-label fish-label--caption ah-mine__count" text="" />
             <ui:ScrollView name="ah-mine-list" class="fish-scroll ah-list"
                            vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" mode="Vertical" />
-            <ui:Label name="ah-mine-empty" class="fish-empty ah-empty" text="Loading…" />
+            <ui:Label name="ah-mine-empty" class="fish-empty ah-empty" text="Loading..." />
         </ui:VisualElement>
 
         <!-- ── FOOTER ──────────────────────────────────────── -->

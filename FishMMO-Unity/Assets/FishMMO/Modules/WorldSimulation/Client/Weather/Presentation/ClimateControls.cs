@@ -56,9 +56,9 @@ namespace FishMMO.Client
 			parent.Add(Offset("Temperature (K)", -40f, 40f, now.Temperature, v => { AirOffsets o = get(); o.Temperature = v; set(o); },
 				"Kelvin added to the air everywhere. Colder air holds less water, freezes lower, and what falls turns to snow; warmer air lifts the freezing level and the tropopause and holds more water."));
 			parent.Add(Offset("Humidity", -0.5f, 0.5f, now.Humidity, v => { AirOffsets o = get(); o.Humidity = v; set(o); },
-				"Added to the humidity (0 parched … 1 saturated). Damper air condenses lower — the cloud base comes down — clouds over more and rains sooner; drier air lifts the base until, above the lid, there is no low cloud at all."));
+				"Added to the humidity (0 parched ... 1 saturated). Damper air condenses lower - the cloud base comes down - clouds over more and rains sooner; drier air lifts the base until, above the lid, there is no low cloud at all."));
 			parent.Add(Offset("Pressure", -1f, 1f, now.Pressure, v => { AirOffsets o = get(); o.Pressure = v; set(o); },
-				"Added to the pressure pattern (−1 the heart of a low … +1 a settled high). Down is rising air: cloud, sheets of middle cloud, rain. Up is sinking air: a lid on the sky, flat fair-weather cloud or none."));
+				"Added to the pressure pattern (-1 the heart of a low ... +1 a settled high). Down is rising air: cloud, sheets of middle cloud, rain. Up is sinking air: a lid on the sky, flat fair-weather cloud or none."));
 			parent.Add(Offset("Instability", -0.6f, 0.6f, now.Instability, v => { AirOffsets o = get(); o.Instability = v; set(o); },
 				"Added to how ready the air is to overturn. Up heaps the clouds, then breaks them through to the tropopause as towers; down flattens the sky into decks and sheets."));
 			parent.Add(Offset("Wind (m/s)", -20f, 20f, now.Wind, v => { AirOffsets o = get(); o.Wind = v; set(o); },

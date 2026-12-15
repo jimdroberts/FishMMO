@@ -205,7 +205,7 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(panel.Visible, "the setting is on, so the overlay is up");
 			foreach (string stem in UITKNetworkStats.RowStems)
 			{
-				AssertBadge(stem, "…", "netstats-badge--pending");
+				AssertBadge(stem, "...", "netstats-badge--pending");
 				LogAssert.AreEqual(Dash, Text(stem + "-down"), $"{stem} down");
 				LogAssert.AreEqual(Dash, Text(stem + "-up"), $"{stem} up");
 			}

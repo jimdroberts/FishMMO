@@ -31,10 +31,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	{
 		private static readonly string[] RevealHelp =
 		{
-			"reveal map — explores the whole map of the scene you are in (fog lifts, every point of interest shows)",
-			"reveal waypoints — unlocks every waypoint in this scene for you, counting each new one toward its achievement",
-			"reveal sites — discovers every point of interest in this scene for you, counting each new one toward its achievement",
-			"reveal all — all three. Yourself only; unlocks and discoveries cannot be undone.",
+			"reveal map - explores the whole map of the scene you are in (fog lifts, every point of interest shows)",
+			"reveal waypoints - unlocks every waypoint in this scene for you, counting each new one toward its achievement",
+			"reveal sites - discovers every point of interest in this scene for you, counting each new one toward its achievement",
+			"reveal all - all three. Yourself only; unlocks and discoveries cannot be undone.",
 		};
 
 		/// <inheritdoc />

@@ -34,9 +34,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private static readonly string[] Help =
 		{
-			"observer — toggles debug spheres around you at the server's observer distances",
-			"observer on | off — shows or hides them",
-			"observer all — also draws the NPC parking distances (wake and park)",
+			"observer - toggles debug spheres around you at the server's observer distances",
+			"observer on | off - shows or hides them",
+			"observer all - also draws the NPC parking distances (wake and park)",
 		};
 
 		/// <inheritdoc />

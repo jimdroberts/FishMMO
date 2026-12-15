@@ -325,12 +325,12 @@ namespace FishMMO.Client
 			}
 			var text = new StringBuilder();
 			text.AppendLine("[StartupTimeline] Start-up report (seconds after Play was pressed)");
-			text.AppendLine($"  Play → first frame: {firstFrame - pressed:0.00} s (domain reload, scene load, every Awake/Start).");
+			text.AppendLine($"  Play -> first frame: {firstFrame - pressed:0.00} s (domain reload, scene load, every Awake/Start).");
 			double settled = (quiet ? lastNoise : now) - pressed;
 			text.AppendLine(quiet
 				? $"  Settled at {settled:0.0} s: the last hitch, scene or shader compile; quiet for {QuietSeconds:0} s after."
 				: $"  NOT settled after {WindowSeconds:0} s of frames; the report stopped there.");
-			text.AppendLine($"  Frames {frames}; ≥33 ms {over33}; ≥{HitchMilliseconds:0} ms {hitches} ({hitchSeconds:0.0} s in all); ≥100 ms {over100}.");
+			text.AppendLine($"  Frames {frames}; >=33 ms {over33}; >={HitchMilliseconds:0} ms {hitches} ({hitchSeconds:0.0} s in all); >=100 ms {over100}.");
 			text.AppendLine($"  Shader compiling: {compilingTotal:0.0} s over {compilingFrames} frames.");
 			if (lateFrames.Count > 0)
 			{
@@ -345,7 +345,7 @@ namespace FishMMO.Client
 			}
 			if (hitches > hitchLines)
 			{
-				text.AppendLine($"    … and {hitches - hitchLines} more hitches.");
+				text.AppendLine($"    ... and {hitches - hitchLines} more hitches.");
 			}
 			text.AppendLine($"  Where the time went from the first frame on (main-thread markers, ms summed; nested markers overlap):");
 			scratch.Clear();

@@ -11,7 +11,7 @@
                     <ui:Label name="dungeonfinder-subtitle" text="Select a dungeon"
                               class="fish-panel__subtitle" />
                 </ui:VisualElement>
-                <ui:Button name="dungeonfinder-close-btn" text="✕" class="fish-close-btn" />
+                <ui:Button name="dungeonfinder-close-btn" text="×" class="fish-close-btn" />
             </ui:VisualElement>
 
             <!-- The dungeon itself: artwork and description, above everything about instances. -->
@@ -50,7 +50,7 @@
 
             <ui:ScrollView name="dungeonfinder-scroll" class="fish-scroll dungeonfinder-scroll">
                 <ui:VisualElement name="dungeonfinder-list" class="dungeonfinder-list" />
-                <ui:Label name="dungeonfinder-status" text="Looking for open dungeons…"
+                <ui:Label name="dungeonfinder-status" text="Looking for open dungeons..."
                           class="fish-empty dungeonfinder-status" />
             </ui:ScrollView>
 

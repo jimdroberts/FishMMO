@@ -71,6 +71,9 @@ namespace FishMMO.Client
 		/// <summary>Name of a card's target faction badge element.</summary>
 		private const string FACTION_LABEL_NAME = "target-faction";
 
+		/// <summary>Name of a card's line naming the faction the target fights for.</summary>
+		private const string FACTION_NAME_LABEL_NAME = "target-faction-name";
+
 		/// <summary>Name of a card's target health fill element.</summary>
 		private const string HEALTH_FILL_NAME = "target-health-fill";
 
@@ -153,6 +156,8 @@ namespace FishMMO.Client
 			public Label NameLabel;
 			/// <summary>Cached reference to the faction badge element.</summary>
 			public Label FactionLabel;
+			/// <summary>Cached reference to the faction name line.</summary>
+			public Label FactionNameLabel;
 			/// <summary>Cached reference to the standing mark element.</summary>
 			public VisualElement MarkElement;
 			/// <summary>Cached reference to the health fill element.</summary>
@@ -191,6 +196,8 @@ namespace FishMMO.Client
 			public Color DisplayColor = Color.white;
 			/// <summary>The faction standing badge text, or empty when unknown.</summary>
 			public string DisplayFaction = string.Empty;
+			/// <summary>The name of the faction the target fights for, or empty when it has none.</summary>
+			public string DisplayFactionName = string.Empty;
 			/// <summary>The standing mark (swords, lozenge, shield), drawn in <see cref="DisplayColor"/>.</summary>
 			public NameplateMark DisplayMark;
 			/// <summary>True when the target has a health resource to show.</summary>
@@ -256,6 +263,7 @@ namespace FishMMO.Client
 				Root = panelRoot?.Q(RootName);
 				NameLabel = Root?.Q<Label>(NAME_LABEL_NAME);
 				FactionLabel = Root?.Q<Label>(FACTION_LABEL_NAME);
+				FactionNameLabel = Root?.Q<Label>(FACTION_NAME_LABEL_NAME);
 				MarkElement = Root?.Q(MARK_NAME);
 				HealthFill = Root?.Q(HEALTH_FILL_NAME);
 				HealthBar = Root?.Q(HEALTH_BAR_NAME);
@@ -275,6 +283,7 @@ namespace FishMMO.Client
 
 				DisplayName = string.Empty;
 				DisplayFaction = string.Empty;
+				DisplayFactionName = string.Empty;
 				DisplayColor = Color.white;
 				DisplayMark = NameplateMark.None;
 				HasHealth = false;
@@ -817,7 +826,7 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Re-reads a card's standing — colour, mark and badge — reporting whether any of it changed.
+		/// Re-reads a card's standing — colour, mark, badge and faction name — reporting whether any of it changed.
 		/// </summary>
 		/// <param name="card">The card to refresh.</param>
 		/// <returns>True if anything needs repainting.</returns>
@@ -832,6 +841,7 @@ namespace FishMMO.Client
 			Color color = Color.white;
 			NameplateMark mark = NameplateMark.None;
 			string faction = string.Empty;
+			string factionName = string.Empty;
 
 			if (card.Character != null && Character != null)
 			{
@@ -849,9 +859,16 @@ namespace FishMMO.Client
 				{
 					faction = FactionBadgeText(factionController.GetDisplayedAllianceLevel(targetFactionController));
 				}
+
+				// An animal fights for no one, whatever its race's faction.
+				if (wild == WildlifeRole.None && card.Character.TryGet(out IFactionController own))
+				{
+					factionName = own.FactionName ?? string.Empty;
+				}
 			}
 
-			if (color == card.DisplayColor && mark == card.DisplayMark && faction == card.DisplayFaction)
+			if (color == card.DisplayColor && mark == card.DisplayMark && faction == card.DisplayFaction &&
+				factionName == card.DisplayFactionName)
 			{
 				return false;
 			}
@@ -859,6 +876,7 @@ namespace FishMMO.Client
 			card.DisplayColor = color;
 			card.DisplayMark = mark;
 			card.DisplayFaction = faction;
+			card.DisplayFactionName = factionName;
 			return true;
 		}
 
@@ -959,7 +977,7 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Writes a card's standing — name colour, mark and badge — into its elements.
+		/// Writes a card's standing — name colour, mark, badge and faction name — into its elements.
 		/// </summary>
 		/// <param name="card">The card to paint.</param>
 		private static void ApplyStandingElements(TargetCard card)
@@ -985,6 +1003,14 @@ namespace FishMMO.Client
 			{
 				card.FactionLabel.text = card.DisplayFaction;
 				card.FactionLabel.style.display = string.IsNullOrEmpty(card.DisplayFaction)
+					? DisplayStyle.None
+					: DisplayStyle.Flex;
+			}
+
+			if (card.FactionNameLabel != null)
+			{
+				card.FactionNameLabel.text = card.DisplayFactionName;
+				card.FactionNameLabel.style.display = string.IsNullOrEmpty(card.DisplayFactionName)
 					? DisplayStyle.None
 					: DisplayStyle.Flex;
 			}

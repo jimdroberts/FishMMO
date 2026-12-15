@@ -65,12 +65,6 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		public Dictionary<int, double> WaitingQueueEnteredAtByClientId { get; set; }
 
 		/// <summary>
-		/// Cache of <c>FetchAvailableAsync</c> results keyed by scene name.
-		/// Entries expire after a configurable TTL to reduce database polling.
-		/// </summary>
-		public TimedCache<string, IReadOnlyList<SceneData>> AvailableSceneCache { get; set; }
-
-		/// <summary>
 		/// Cache of scene server addresses keyed by scene server ID.
 		/// Addresses change infrequently, so a longer TTL is appropriate.
 		/// </summary>
@@ -129,7 +123,6 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			NextQueuePositionUpdate = 0.0f;
 			InstanceLookupDebounce = new ExpiringKeyTracker<string>(StringComparer.OrdinalIgnoreCase);
 			WaitingQueueEnteredAtByClientId = new Dictionary<int, double>();
-			AvailableSceneCache = new TimedCache<string, IReadOnlyList<SceneData>>(StringComparer.OrdinalIgnoreCase);
 			SceneServerAddressCache = new TimedCache<long, ushort>();
 			CachedSceneCharacterCount = 0;
 			CachedSceneCharacterCountAt = double.NegativeInfinity;
@@ -150,7 +143,6 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			NextQueuePositionUpdate = 0.0f;
 			InstanceLookupDebounce?.Clear();
 			WaitingQueueEnteredAtByClientId?.Clear();
-			AvailableSceneCache?.Clear();
 			SceneServerAddressCache?.Clear();
 			CachedSceneCharacterCount = 0;
 			CachedSceneCharacterCountAt = double.NegativeInfinity;
@@ -164,8 +156,6 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			Clear();
 			InstanceLookupDebounce = null;
 			WaitingQueueEnteredAtByClientId = null;
-			AvailableSceneCache?.Clear();
-			AvailableSceneCache = null;
 			SceneServerAddressCache?.Clear();
 			SceneServerAddressCache = null;
 		}

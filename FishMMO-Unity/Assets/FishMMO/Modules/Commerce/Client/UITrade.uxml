@@ -9,7 +9,7 @@
                 <ui:Label name="trade-subtitle" text="" class="fish-panel__subtitle" />
             </ui:VisualElement>
             <ui:Label name="trade-range" text="" class="fish-badge trade-range" />
-            <ui:Button name="close-button" class="fish-close-btn trade-close-btn" text="✕" />
+            <ui:Button name="close-button" class="fish-close-btn trade-close-btn" text="×" />
         </ui:VisualElement>
 
         <!--

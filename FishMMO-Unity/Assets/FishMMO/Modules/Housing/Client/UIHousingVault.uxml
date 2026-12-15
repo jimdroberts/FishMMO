@@ -23,7 +23,7 @@
 
         <ui:VisualElement name="panel-header" class="fish-panel__header vault-header">
             <ui:Label name="header-title" class="fish-panel__title vault-header__title" text="HOUSE VAULT" />
-            <ui:Button name="close-button" class="fish-close-btn" text="✕" />
+            <ui:Button name="close-button" class="fish-close-btn" text="×" />
         </ui:VisualElement>
 
         <ui:Label class="fish-label fish-label--secondary vault-intro"

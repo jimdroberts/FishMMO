@@ -138,7 +138,7 @@ namespace FishMMO.Client
 			}
 			if (!page.HasValue)
 			{
-				return new ArenaStandingsView { Notice = requests.GaveUp ? "The leaderboard could not be loaded. Reopen the board to try again." : "Loading the season leaderboard…" };
+				return new ArenaStandingsView { Notice = requests.GaveUp ? "The leaderboard could not be loaded. Reopen the board to try again." : "Loading the season leaderboard..." };
 			}
 			LeaderboardPageBroadcast reply = page.Value;
 			if (reply.Unavailable)

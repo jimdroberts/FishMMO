@@ -206,7 +206,7 @@ namespace FishMMO.TestHarness.World
         }
         void OnGUI()
         {
-            GUI.Box(new Rect(12,12,650,52),status + "\nMoron 2 rendering test — native scale, 4× MSAA, live weather");
+            GUI.Box(new Rect(12,12,650,52),status + "\nMoron 2 rendering test - native scale, 4× MSAA, live weather");
         }
         void OnDestroy()
         {

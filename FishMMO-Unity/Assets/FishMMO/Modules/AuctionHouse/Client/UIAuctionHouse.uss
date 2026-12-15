@@ -83,7 +83,7 @@
 }
 
 .ah-toolbar__direction {
-    width: 28px;
+    width: 44px;
     height: 24px;
     margin-right: 6px;
 }

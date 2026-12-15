@@ -683,12 +683,15 @@ namespace FishMMO.UnitTests
 			npc.SetRaceTemplateOnSpawn(race);
 			FactionController source = FactionsOf(npc);
 			Assert.AreSame(own, source.OwnFaction, "an NPC fights for its race's faction");
+			Assert.AreEqual(own.name, source.FactionName, "which is what a target frame names");
+			Assert.AreSame(source.FactionName, source.FactionName, "read once: the frame polls it");
 			Assert.IsNull(source.Allegiance);
 			Assert.IsTrue(source.FactionsAreTemplateDerived);
 			Assert.IsFalse(source.HasOwnStandings, "an ordinary NPC holds nothing of its own");
 
 			source.SetAllegiance(brigands);
 			Assert.AreSame(brigands, source.OwnFaction, "sworn to the brigands, it fights for them");
+			Assert.AreEqual(brigands.name, source.FactionName);
 			Assert.AreSame(brigands, source.Allegiance);
 			Assert.AreSame(brigands, source.AllegianceTemplate);
 			Assert.AreSame(brigands, source.BaselineFaction, "and its standings are theirs");
@@ -707,10 +710,12 @@ namespace FishMMO.UnitTests
 			Assert.AreEqual(0, reader.Remaining, "the block is consumed exactly");
 			Assert.AreSame(brigands, target.Allegiance, "the allegiance id travels");
 			Assert.AreSame(brigands, target.OwnFaction);
+			Assert.AreEqual(brigands.name, target.FactionName, "so a client can name the faction it fights for");
 			Assert.IsTrue(target.FactionsAreTemplateDerived, "and nothing else does");
 
 			source.SetAllegiance(null);
 			Assert.AreSame(own, source.OwnFaction, "cleared: back to its race");
+			Assert.AreEqual(own.name, source.FactionName);
 			source.SetAllegiance(race);
 			Assert.IsNull(source.Allegiance, "anything that is not a faction clears it");
 		}
@@ -742,6 +747,35 @@ namespace FishMMO.UnitTests
 			Assert.AreEqual(1, observed.Factions.Count, "only the earned row is on the wire");
 			Assert.AreEqual(FactionController.ObserverStandIn(1), observed.GetStanding(rivals), "an observer holds its sign");
 			Assert.AreEqual(source.GetStanding(neighbours), observed.GetStanding(neighbours), "and derives every unearned standing itself");
+		}
+
+		[Test]
+		public void APayloadWithNothingEarned_StillCarriesItsBaselineFaction()
+		{
+			/* A new player's pet: no earned rows, and a baseline (its owner's) that its own race does not give it. The
+			 * roster is then the baseline id, the shape and a one-byte count, the shortest an owned roster can be. */
+			FactionKinTemplate folk = NewKin("Folk");
+			RaceTemplate race = NewRace("Settler");
+			FactionTemplate own = NewFaction("Settlers", folk, 0, cache: true, race: race);
+			FactionTemplate neighbours = NewFaction("Neighbours", folk, 20, cache: true);
+
+			PlayerCharacter owner = NewCharacter<PlayerCharacter>("UnearnedOwner", 9741);
+			owner.RaceID = race.ID;
+			FactionController pet = Standalone("UnearnedPet", 9742);
+			pet.CopyFrom(FactionsOf(owner));
+			Assert.AreEqual(0, pet.Factions.Count, "nothing is earned");
+
+			Writer payload = new Writer();
+			pet.WritePayload(null, payload);
+
+			FactionController observed = Standalone("UnearnedObserver", 9743);
+			Reader reader = new Reader(payload.GetArraySegment(), null);
+			observed.ReadPayload(null, reader);
+
+			Assert.AreEqual(0, reader.Remaining, "the block is consumed exactly");
+			Assert.IsFalse(observed.FactionsAreTemplateDerived);
+			Assert.AreSame(own, observed.BaselineFaction, "the owner's faction travels with no earned rows beside it");
+			Assert.AreEqual(pet.GetStanding(neighbours), observed.GetStanding(neighbours));
 		}
 
 		// ── Who is whose enemy ───────────────────────────────────────────────────

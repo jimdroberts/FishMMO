@@ -144,7 +144,7 @@ namespace FishMMO.Client
 			{
 				if (builder.Length >= maxLength)
 				{
-					builder.Append('\u2026'); // horizontal ellipsis, to show it was cut
+					builder.Append("..."); // horizontal ellipsis, to show it was cut
 					break;
 				}
 

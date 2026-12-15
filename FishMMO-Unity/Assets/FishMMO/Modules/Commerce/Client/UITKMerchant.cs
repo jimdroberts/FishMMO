@@ -961,7 +961,7 @@ namespace FishMMO.Client
 			nameLabel.AddToClassList(ENTRY_NAME_CLASS);
 			slot.Add(nameLabel);
 
-			Label priceLabel = new Label(unitPrice > 0 ? unitPrice.ToString() : "—");
+			Label priceLabel = new Label(unitPrice > 0 ? unitPrice.ToString() : "-");
 			priceLabel.AddToClassList(ENTRY_PRICE_CLASS);
 			slot.Add(priceLabel);
 
@@ -1287,7 +1287,7 @@ namespace FishMMO.Client
 			if (selectionIsSale)
 			{
 				sellGuard.Begin(TRANSACTION_TIMEOUT_SECONDS);
-				SetStatus("Selling…");
+				SetStatus("Selling...");
 				RefreshConfirmState();
 
 				Client.Broadcast(new MerchantSellBroadcast()
@@ -1300,7 +1300,7 @@ namespace FishMMO.Client
 			}
 
 			buyGuard.Begin(TRANSACTION_TIMEOUT_SECONDS);
-			SetStatus("Buying…");
+			SetStatus("Buying...");
 			RefreshConfirmState();
 
 			Client.Broadcast(new MerchantPurchaseBroadcast()

@@ -33,12 +33,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	{
 		private static readonly string[] TimeActionHelp =
 		{
-			"time — the world time to the millisecond, its pace, the date and the hour where you stand",
-			"time set <yyyy-MM-dd HH:mm:ss.fff> — sets the world time (to the millisecond), keeping its pace",
-			"time set <+1h30m | -90s | +2d | +250ms> — moves it on or back by that much world time",
-			"time hold — holds the world still (sun, weather, sea); the game itself goes on",
-			"time resume — runs it again at the pace it was held from",
-			"time pace <rate> — world seconds per real second: 1 real time, 60 a minute a second, 0 holds",
+			"time - the world time to the millisecond, its pace, the date and the hour where you stand",
+			"time set <yyyy-MM-dd HH:mm:ss.fff> - sets the world time (to the millisecond), keeping its pace",
+			"time set <+1h30m | -90s | +2d | +250ms> - moves it on or back by that much world time",
+			"time hold - holds the world still (sun, weather, sea); the game itself goes on",
+			"time resume - runs it again at the pace it was held from",
+			"time pace <rate> - world seconds per real second: 1 real time, 60 a minute a second, 0 holds",
 			"Every change reaches every scene server within a few seconds.",
 		};
 
@@ -161,7 +161,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			string text = (value ?? string.Empty).Trim().TrimEnd('x', 'X', '×');
 			if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double rate) || double.IsNaN(rate) || double.IsInfinity(rate))
 			{
-				Reply(character, "Usage: /admin time pace <rate> — 1 is real time, 60 a minute a second, 0.25 a quarter, 0 holds.");
+				Reply(character, "Usage: /admin time pace <rate> - 1 is real time, 60 a minute a second, 0.25 a quarter, 0 holds.");
 				return;
 			}
 			if (rate < 0.0)

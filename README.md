@@ -993,7 +993,7 @@ PrivateKeyPath=/etc/fishmmo/certs/privkey.pem
 | `PrivateKeyPath` | PEM private key for QUIC/TLS | platform-dependent |
 | `ConnectionTokenHmacKeyBase64` | **Leave empty.** Loaded at runtime from the `connection_token_keys` database table | empty |
 | `AutoVerifyAccounts` | LoginServer only — skip email verification at account creation and at login (Development builds only, never in Production) | `true` (Dev) / `false` (Prod) |
-| `AllowedOrigins` | LoginServer only — comma-separated CORS origins permitted for WebGL clients | `https://play.fishmmo.com` |
+| `AllowedOrigins` | All game servers — comma-separated CORS origins permitted for WebGL clients | `https://play.fishmmo.com` |
 | `VerifyEmail` / `VerifySms` / `VerifyDiscord` | LoginServer only — which channels send an account-verification code. Any one code verifies. **All three off** verifies every account at creation (two-factor enrolment still happens). A missing value counts as `true`. Must match the Control Panel's `Verification` section | Prod: `false` / `false` / `false` (admission is by beta code) |
 | `BetaMode` / `BetaPrograms` | LoginServer only — closed test. With `BetaMode=true`, creating an account needs a beta code of one of `BetaPrograms` (comma-separated program keys), and sign-in refuses accounts below GameMaster that hold none. Staff are never refused. Must match the Control Panel's `Beta` section. See [Closed Beta](#closed-beta-first-administrator-and-beta-codes) | Prod: `true` / `closed_beta`; Dev: `false` |
 | `Smtp:Host` / `Smtp:Port` / `Smtp:Username` / `Smtp:Password` / `Smtp:FromAddress` / `Smtp:FromName` / `Smtp:UseSsl` / `Smtp:DrainQueue` | LoginServer only — verification-email relay. The LoginServer only **enqueues** mail; the Control Panel sends it unless `Smtp:DrainQueue=true`. `UseSsl=true` performs STARTTLS on port 587; port 465 (implicit TLS) is **not supported** by this sender | `localhost` / `587` / — / — / `noreply@fishmmo.com` / `FishMMO` / `true` (Dev: `false`) / `false` |
@@ -2462,7 +2462,8 @@ Everything on one Linux machine behind a home or office router, playable in the 
 4. **Certificate.** Installer → Web Server → 2, DNS challenge, root domain `example.com`, the account that will run the game servers. Try staging first. See [TLS Certificates](#tls-certificates-lets-encrypt).
 5. **NGINX.** Installer → Web Server → 1 (installs the stream module), then → 3 with the same root domain. `sudo ss -ulpn | grep ':7770'` should now show nginx.
 6. **Domain in the Production templates**, before building anything. They ship with `fishmmo.com`:
-   - `LoginServer.cfg` — `AllowedOrigins=https://play.example.com`, `Smtp:FromAddress`
+   - `LoginServer.cfg`, `WorldServer.cfg`, `SceneServer.cfg` — `AllowedOrigins=https://play.example.com`; a wrong value keeps every browser player out
+   - `LoginServer.cfg` — `Smtp:FromAddress`
    - `appsettings.IpFetchServer.Production.json`, `appsettings.Patcher.json` — `Cors:AllowedOrigins`
    - `appsettings.WebGLServer.json` — `GameHost` (`game.example.com`) and `ContentSecurityPolicy:ConnectOrigins` (`https://api.example.com`)
    - `appsettings.ControlPanel.json` — `AllowedHosts` (`panel.example.com`)

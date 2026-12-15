@@ -92,7 +92,7 @@
 
 .netstats-arrow {
     font-size: 9px;
-    width: 10px;
+    margin-right: 4px;
     -unity-text-align: middle-left;
 }
 

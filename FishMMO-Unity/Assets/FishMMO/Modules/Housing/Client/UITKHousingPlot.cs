@@ -262,7 +262,7 @@ namespace FishMMO.Client
 				return;
 			}
 			clearGuestNameOnSuccess = true;
-			message = $"Giving {name} a key…";
+			message = $"Giving {name} a key...";
 			ApplyContent();
 			Client.Broadcast(new HousingGrantAccessBroadcast { PlotID = info.PlotID, CharacterID = 0, CharacterName = name, Permissions = permissions }, Channel.Reliable);
 		}
@@ -273,7 +273,7 @@ namespace FishMMO.Client
 			{
 				return;
 			}
-			message = $"Taking {(string.IsNullOrEmpty(name) ? "their" : name + "'s")} key back…";
+			message = $"Taking {(string.IsNullOrEmpty(name) ? "their" : name + "'s")} key back...";
 			ApplyContent();
 			Client.Broadcast(new HousingRevokeAccessBroadcast { PlotID = info.PlotID, CharacterID = characterID }, Channel.Reliable);
 		}
@@ -294,7 +294,7 @@ namespace FishMMO.Client
 			{
 				return;
 			}
-			message = "Paying rent…";
+			message = "Paying rent...";
 			ApplyContent();
 			Client.Broadcast(new HousingPrepayRentBroadcast
 			{
@@ -310,7 +310,7 @@ namespace FishMMO.Client
 			{
 				return;
 			}
-			message = "Buying…";
+			message = "Buying...";
 			ApplyContent();
 			Client.Broadcast(new HousingClaimBroadcast { PlotID = info.PlotID, QuotedPrice = info.Price }, Channel.Reliable);
 		}
@@ -338,7 +338,7 @@ namespace FishMMO.Client
 				return;
 			}
 			releaseArmedFor = 0f;
-			message = "Giving up the land…";
+			message = "Giving up the land...";
 			ApplyContent();
 			Client.Broadcast(new HousingReleaseBroadcast { PlotID = info.PlotID }, Channel.Reliable);
 		}
@@ -373,7 +373,7 @@ namespace FishMMO.Client
 			SetText(root, SIZE_NAME, hasInfo ? $"{info.Width:0} × {info.Depth:0} m" : string.Empty);
 
 			root.Q(OWNER_ROW_NAME)?.EnableInClassList(CSS_HIDDEN, !hasInfo || !owned);
-			SetText(root, OWNER_NAME, owner ? "You" : string.IsNullOrEmpty(info.OwnerName) ? "—" : info.OwnerName);
+			SetText(root, OWNER_NAME, owner ? "You" : string.IsNullOrEmpty(info.OwnerName) ? "-" : info.OwnerName);
 
 			bool forSale = hasInfo && state.IsClaimable();
 			root.Q(PRICE_ROW_NAME)?.EnableInClassList(CSS_HIDDEN, !forSale);
@@ -432,7 +432,7 @@ namespace FishMMO.Client
 			}
 			list.Clear();
 			int count = guests != null ? guests.Length : 0;
-			SetText(root, GUESTS_EMPTY_NAME, guests == null ? "Loading…" : "Nobody holds a key.");
+			SetText(root, GUESTS_EMPTY_NAME, guests == null ? "Loading..." : "Nobody holds a key.");
 			Show(root, GUESTS_EMPTY_NAME, count == 0);
 			for (int i = 0; i < count; i++)
 			{
@@ -466,7 +466,7 @@ namespace FishMMO.Client
 			if ((permissions & PlotPermission.PlaceItems) != 0) parts.Add("place");
 			if ((permissions & PlotPermission.RemoveItems) != 0) parts.Add("remove");
 			if ((permissions & PlotPermission.InviteFriends) != 0) parts.Add("invite");
-			return parts.Count == 0 ? "—" : string.Join(", ", parts);
+			return parts.Count == 0 ? "-" : string.Join(", ", parts);
 		}
 
 		private static string TitleFor(PlotState state, string ownerName, bool owner)
@@ -478,7 +478,7 @@ namespace FishMMO.Client
 				case PlotState.Occupied:
 					return owner ? "Your house" : string.IsNullOrEmpty(ownerName) ? "A house" : ownerName + "'s house";
 				case PlotState.Abandoned:
-					return "Abandoned house — for sale";
+					return "Abandoned house - for sale";
 				default:
 					return "Plot for sale";
 			}

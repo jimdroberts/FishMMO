@@ -20,8 +20,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	{
 		private static readonly string[] SeasonHelp =
 		{
-			"season — the active PvP season and the ones before it",
-			"season next <number> [name] — ends season <number> (it must be the active one) and begins the next",
+			"season - the active PvP season and the ones before it",
+			"season next <number> [name] - ends season <number> (it must be the active one) and begins the next",
 			"A new season starts ranked arena ratings over at 1500; PvP Rank and duel ratings carry on.",
 			"Seasons are kept in the database for good; every scene server follows the change on its own.",
 		};

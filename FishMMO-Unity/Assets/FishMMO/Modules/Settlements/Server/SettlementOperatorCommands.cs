@@ -50,17 +50,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private static readonly string[] GameMasterHelp =
 		{
 			"A town is named as it is called now or as it was cut; 'here' is the one you stand in.",
-			"town list — this scene's settlements, who holds each and in what condition",
-			"town info [town] — one settlement: holder, condition, how it was cut, and its recent history",
+			"town list - this scene's settlements, who holds each and in what condition",
+			"town info [town] - one settlement: holder, condition, how it was cut, and its recent history",
 		};
 
 		private static readonly string[] AdministratorHelp =
 		{
 			GameMasterHelp[0], GameMasterHelp[1], GameMasterHelp[2],
-			"town occupy <town> <race> — the race takes it: its people respawn as that race, renamed in its style",
-			"town sack <town> — its people are driven out; nobody spawns there until it is restored or occupied",
-			"town restore <town> — back to the race it was cut with, under its old name",
-			"town rename <town>, <new name> — a new name, the holder unchanged. Capitals never change hands.",
+			"town occupy <town> <race> - the race takes it: its people respawn as that race, renamed in its style",
+			"town sack <town> - its people are driven out; nobody spawns there until it is restored or occupied",
+			"town restore <town> - back to the race it was cut with, under its old name",
+			"town rename <town>, <new name> - a new name, the holder unchanged. Capitals never change hands.",
 		};
 
 		/// <inheritdoc />

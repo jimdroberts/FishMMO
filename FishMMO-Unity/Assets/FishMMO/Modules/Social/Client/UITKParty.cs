@@ -1506,7 +1506,7 @@ namespace FishMMO.Client
 			}
 
 			bool idle = rate < 0.5f;
-			label.text = idle ? "—" : FormatRate(rate);
+			label.text = idle ? "-" : FormatRate(rate);
 
 			// The idle class removes the colour rather than the text; see UIParty.uss.
 			label.EnableInClassList("party-meter__value--idle", idle);

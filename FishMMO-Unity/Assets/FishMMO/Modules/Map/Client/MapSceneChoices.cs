@@ -53,7 +53,7 @@ namespace FishMMO.Client
 			{
 				if (counts[labels[i]] > 1)
 				{
-					labels[i] = $"{labels[i]} — {scenes[i]}";
+					labels[i] = $"{labels[i]} - {scenes[i]}";
 				}
 			}
 		}

@@ -297,7 +297,7 @@ namespace FishMMO.Client
 #endif
 			if (!TerrainGpuMath.ChooseGpu(SystemInfo.supportsComputeShaders, SystemInfo.maxComputeBufferInputsVertex, cs != null))
 			{
-				reason = cs == null ? $"the compute ({ComputeAssetPath}) is not loaded: Weather Render Profile → GPU detail scatter" : "no compute shaders or too few vertex-stage buffers on this device";
+				reason = cs == null ? $"the compute ({ComputeAssetPath}) is not loaded: Weather Render Profile -> GPU detail scatter" : "no compute shaders or too few vertex-stage buffers on this device";
 				return null;
 			}
 			// Its pebbles draw through the rock shader, which declares the crevice inputs: bound before the first draw.

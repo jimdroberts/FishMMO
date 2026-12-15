@@ -55,7 +55,9 @@ The subsystem uses a split execution model:
 - **Flat O(1) handle lookup** — `SceneInstanceByHandle` provides constant-time lookup for unload, routing, and character count adjustment, replacing O(worlds × scenes) nested iteration
 - **Empty container cleanup** — unload handler prunes empty scene-name and world-server dictionaries to prevent memory leak from scene churn
 - **Bounded persistence enqueue** — scene-lifecycle database writes (`SetSceneReadyAsync`, `UpdateSceneStatusAsync`, `UpdateSceneStatusesAsync`, `DeleteSceneAsync`, `DeleteScenesAsync`) go through `EnqueuePersistence`, which admits them even past the async worker's backpressure threshold (`IAsyncWorkerData.EnqueueRequired`: behind the backlog, under the same concurrency cap) with a rate-limited error log; only a worker that is not running at all (teardown) sends them to a small bounded thread-pool fallback. Relief for a saturated pool is never unbounded work fired from the frame thread, and the database is never left with stale state
-- **Load-aware scene placement** — `SceneServerPlacementPolicy.ResolveDequeueBudget` tapers this server's per-pulse dequeue budget by its own scene count and character count. `ISceneService.DequeueAsync` is a `FOR UPDATE SKIP LOCKED` take-the-oldest, so without this whichever server pulses first claims everything in its window regardless of load; a full server returns a budget of `0` and leaves the row queued for a peer with room. No cluster query, no peer visibility, so no stale view of the cluster can make the decision wrong
+- **Load-aware scene placement** — `SceneServerPlacementPolicy.ResolveDequeueBudget` tapers this server's per-pulse dequeue budget by its own scene count and character count. `ISceneService.DequeueAsync` is a `FOR UPDATE SKIP LOCKED` take-the-oldest, so without this whichever server pulses first claims everything in its window regardless of load; a full server returns a budget of `0` and leaves the row queued for a peer with room.
+- **Fresh scenes left for an emptier peer** — with other scene servers able to take a scene, `SceneServerPlacementPolicy.ShouldLeaveForPeer` compares what each carries (`ISceneServerService.FetchPeerLoadsAsync`). A server with clearly more to do passes `DequeueAsync` a minimum age of just over one pulse, so the peer gets the first chance at a new row; after that anyone with room takes it, so a wrong view of the peers costs one pulse and never strands a row
+- **Claims of a killed run freed at start** — registration calls `ICharacterService.ReleaseAllByOwnerAsync`, which hands back every character the previous run of this server still held and clears its combat-logout mark. A run that ended without its shutdown flush otherwise kept its players out until their leases lapsed
 - **Deliberate-exit reclaim** — `NoteDeliberateInstanceExit` marks `ISceneInstanceDetails.VacatedDeliberately` when an occupant leaves by choice rather than by losing its connection. A non-open-world instance carrying that mark is reaped on the next pulse (`staleSceneTimeoutMinutes` forced to `0`) instead of holding a placement slot for the idle timeout. Any arrival clears the mark in `AddCharacterCount`, so a rejoined instance is not destroyed out from under a live run
 - **Policy configuration push** — `ApplyObserverStreamingConfiguration` and `ApplyPlacementConfiguration` run during initialization, forwarding recognised `Observer*` and `Placement*` configuration keys into `ObserverStreamingPolicy` and `SceneServerPlacementPolicy`. Both log their resolved values at startup, because a misconfigured cap does not error — it quietly stops this server taking work, and the symptom surfaces on a different machine as uneven load
 - **Scene-set instance broadcast** — `BroadcastToInstance(ISceneInstanceDetails, string)` addresses the instance through FishNet's `SceneConnections` set for `details.Handle`, one dictionary probe and one serialization, rather than walking every connection the scene server knows and rebuilding the same bytes per recipient
@@ -141,11 +143,11 @@ This is an integrated module within the FishMMO Unity project. No separate insta
 | `PlacementSoftCapScenes` | `int` | Scenes hosted at or below which this server keeps its full per-pulse dequeue budget. Default `4` |
 | `PlacementHardCapScenes` | `int` | Scenes hosted at or above which this server claims nothing. Default `12` |
 | `PlacementSoftCapCharacters` | `int` | Characters hosted at or below which this server keeps its full budget. Default `200` |
-| `PlacementHardCapCharacters` | `int` | Characters hosted at or above which this server claims no new scenes. Default `600` |
+| `PlacementHardCapCharacters` | `int` | Characters hosted at or above which this server claims no new scenes, and the world server (which reads the same key from its own file) sends it nobody else. Default `600`; the templates ship `1000` |
 | `Observer*` | `string` | Twenty optional per-observer streaming keys (`ObserverFullRateCap`, `ObserverDistanceWeight`, `ObserverVisibilityBudgets`, `ObserverMaxSendInterval`, …) forwarded verbatim to `ObserverStreamingPolicy.ApplySetting`. Absent keys leave the policy at its defaults; a malformed value is logged and ignored |
 
-None of the `Placement*` or `Observer*` keys ship in the setup templates; each is optional and
-absent means "use the policy default". `SceneServerPlacementPolicy` is pure and static, so the
+Every `Placement*` and `Observer*` key is optional: absent means "use the policy default". The setup
+templates ship `PlacementHardCapCharacters` and the four overload-brake keys, and no `Observer*` key. `SceneServerPlacementPolicy` is pure and static, so the
 whole placement decision is unit tested without a database, a pulse, or a cluster
 (`Assets/FishMMO/Tests/UnitTests/Server/SceneServerPlacementPolicyTests.cs`).
 
@@ -259,6 +261,7 @@ flowchart LR
 │  │ 2. PulseBatchAsync → per-scene heartbeats              │  │
 │  │ 3. ResolveDequeueBudget(scenes, characters,            │  │
 │  │      maxScenesLoadedPerPulse)                          │  │
+│  │    └─ FetchPeerLoadsAsync → leave fresh rows to a peer │  │
 │  │    └─ DequeueAsync (×dequeueBudget; 0 when full)       │  │
 │  │    └─ TryEnqueueMainThread → ProcessSceneLoadRequest   │  │
 │  │ 4. EndPulse (finally)                                  │  │

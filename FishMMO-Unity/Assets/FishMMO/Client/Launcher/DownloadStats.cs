@@ -131,7 +131,7 @@ namespace FishMMO.Client
 			if (this.IsComplete)
 			{
 				return this.HasTotal
-					? $"{FormatBytes((ulong)this.TotalBytes)} — verifying"
+					? $"{FormatBytes((ulong)this.TotalBytes)} - verifying"
 					: "Verifying";
 			}
 
@@ -140,11 +140,11 @@ namespace FishMMO.Client
 				: FormatBytes(this.BytesDownloaded);
 
 			string rate = this.BytesPerSecond > 0
-				? $"  •  {FormatBytes((ulong)this.BytesPerSecond)}/s"
+				? $"  ·  {FormatBytes((ulong)this.BytesPerSecond)}/s"
 				: string.Empty;
 
 			string eta = this.EstimatedSecondsRemaining.HasValue
-				? $"  •  {FormatDuration(this.EstimatedSecondsRemaining.Value)} left"
+				? $"  ·  {FormatDuration(this.EstimatedSecondsRemaining.Value)} left"
 				: string.Empty;
 
 			return transferred + rate + eta;

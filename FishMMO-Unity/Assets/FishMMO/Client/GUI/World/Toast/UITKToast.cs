@@ -124,7 +124,7 @@ namespace FishMMO.Client
 			string trimmed = text.Trim();
 			if (trimmed.Length > MaximumLength)
 			{
-				trimmed = trimmed.Substring(0, MaximumLength - 1) + "…";
+				trimmed = trimmed.Substring(0, MaximumLength - 1) + "...";
 			}
 
 			Label label = new Label(trimmed);

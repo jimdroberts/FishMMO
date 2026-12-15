@@ -446,12 +446,12 @@ namespace FishMMO.Client
 			}
 			if (!SystemInfo.supportsComputeShaders || SystemInfo.maxComputeBufferInputsVertex < 2 || compute == null)
 			{
-				why = compute == null ? $"the compute ({ComputeAssetPath}) is not loaded: Weather Render Profile → Sea floats" : "no compute shaders or too few vertex-stage buffers on this device";
+				why = compute == null ? $"the compute ({ComputeAssetPath}) is not loaded: Weather Render Profile -> Sea floats" : "no compute shaders or too few vertex-stage buffers on this device";
 				return false;
 			}
 			if (shader == null || !shader.isSupported)
 			{
-				why = $"FishMMO/Sea Floats ({ShaderAssetPath}) is not loaded or not supported here: Weather Render Profile → Sea floats";
+				why = $"FishMMO/Sea Floats ({ShaderAssetPath}) is not loaded or not supported here: Weather Render Profile -> Sea floats";
 				return false;
 			}
 			if (mesh == null)

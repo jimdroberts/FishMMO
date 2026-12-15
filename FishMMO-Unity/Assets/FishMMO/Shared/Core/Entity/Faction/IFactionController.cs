@@ -59,6 +59,12 @@ namespace FishMMO.Shared.Core
 		FishMMO.Shared.CachedScriptableObject AllegianceTemplate => null;
 
 		/// <summary>
+		/// The name of the faction this character fights for (its allegiance, else its race's own), or null when it has none
+		/// or the faction module is absent. The same string each time until the faction changes, so it may be polled.
+		/// </summary>
+		string FactionName => null;
+
+		/// <summary>
 		/// Swears an NPC to a non-race faction before it spawns (null clears it): it fights for that faction instead of its
 		/// race's, and a kill of it moves standing with that faction. Anything that is not a faction template is ignored.
 		/// </summary>

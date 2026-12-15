@@ -240,6 +240,10 @@ namespace FishMMO.Database.Npgsql.Services.Interfaces
 		/// Claims the oldest pending scene load request for a scene server and marks it as loading.
 		/// </summary>
 		/// <param name="sceneServerId">The scene server taking the row, which will host the instance. Must be positive.</param>
+		/// <param name="minimumAgeSeconds">
+		/// Takes only rows queued at least this long ago; 0 takes any. A busy scene server passes one pulse's length here to
+		/// leave a fresh row to a peer with less to do, and still takes it if no peer has.
+		/// </param>
 		/// <param name="cancellationToken">Cancellation token.</param>
 		/// <returns>
 		/// DatabaseResult containing the claimed scene and its age in seconds by the database
@@ -279,7 +283,7 @@ namespace FishMMO.Database.Npgsql.Services.Interfaces
 		/// is decided by the caller between claims.
 		/// </para>
 		/// </remarks>
-		Task<DatabaseResult<(SceneData Scene, double AgeSeconds)>> DequeueAsync(long sceneServerId, CancellationToken cancellationToken = default);
+		Task<DatabaseResult<(SceneData Scene, double AgeSeconds)>> DequeueAsync(long sceneServerId, double minimumAgeSeconds = 0.0, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Updates the status of a scene.

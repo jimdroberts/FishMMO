@@ -1371,7 +1371,7 @@ namespace FishMMO.Client
 				}
 				noteColorIndex = note.ColorIndex;
 				RefreshSwatchSelection();
-				SetNoteHint($"'{note.Title}' — click the map to pin a copy, or remove it from the list.");
+				SetNoteHint($"'{note.Title}' - click the map to pin a copy, or remove it from the list.");
 				return;
 			}
 		}
@@ -1414,7 +1414,7 @@ namespace FishMMO.Client
 					ApplyView();
 				})
 				{
-					text = "◎",
+					text = "¤",
 					tooltip = "Centre the map here",
 				};
 				goTo.AddToClassList("fish-button");
@@ -1425,7 +1425,7 @@ namespace FishMMO.Client
 				long capturedID = note.ID;
 				Button remove = new Button(() => ClientMapSystem.RemoveNote(capturedID))
 				{
-					text = "✕",
+					text = "×",
 					tooltip = "Remove this note",
 				};
 				remove.AddToClassList("fish-button");
@@ -1457,11 +1457,11 @@ namespace FishMMO.Client
 			}
 			else if (hasPendingNotePosition)
 			{
-				SetNoteHint($"Pin at {Mathf.RoundToInt(pendingNotePosition.x)}, {Mathf.RoundToInt(pendingNotePosition.z)} — {ClientMapSystem.Notes.Count}/{Cartography.NoteCapacity} used.");
+				SetNoteHint($"Pin at {Mathf.RoundToInt(pendingNotePosition.x)}, {Mathf.RoundToInt(pendingNotePosition.z)} - {ClientMapSystem.Notes.Count}/{Cartography.NoteCapacity} used.");
 			}
 			else
 			{
-				SetNoteHint($"Click the map to choose where a note goes — {ClientMapSystem.Notes.Count}/{Cartography.NoteCapacity} used.");
+				SetNoteHint($"Click the map to choose where a note goes - {ClientMapSystem.Notes.Count}/{Cartography.NoteCapacity} used.");
 			}
 		}
 
@@ -1617,12 +1617,12 @@ namespace FishMMO.Client
 			if (waypointTravelButton != null)
 			{
 				waypointTravelButton.SetEnabled(known && viewingCurrent && !travelPending && travelOriginSatisfied);
-				waypointTravelButton.text = travelPending ? "TRAVELLING…" : "FAST TRAVEL";
+				waypointTravelButton.text = travelPending ? "TRAVELLING..." : "FAST TRAVEL";
 			}
 
 			if (travelPending)
 			{
-				SetWaypointHint("Waiting for the server…");
+				SetWaypointHint("Waiting for the server...");
 			}
 			else if (known && !viewingCurrent)
 			{

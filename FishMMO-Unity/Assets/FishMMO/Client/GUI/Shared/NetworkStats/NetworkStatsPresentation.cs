@@ -72,7 +72,7 @@ namespace FishMMO.Client
 	public static class NetworkStatsPresentation
 	{
 		/// <summary>What an unknown value reads as.</summary>
-		public const string Unknown = "—";
+		public const string Unknown = "-";
 
 		/// <summary>
 		/// How old the connection figures may be, relative to the snapshot, before they are shown
@@ -246,7 +246,7 @@ namespace FishMMO.Client
 		{
 			if (pending)
 			{
-				return "…";
+				return "...";
 			}
 			switch (measure)
 			{

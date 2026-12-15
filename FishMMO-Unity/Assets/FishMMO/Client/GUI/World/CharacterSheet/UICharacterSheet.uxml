@@ -70,7 +70,7 @@
 
             <!-- fish-close-btn carries the whole control: size, colors, border, -->
             <!-- transitions. Panels add a class only where they need a margin.   -->
-            <ui:Button name="close-button" class="fish-close-btn" text="✕" />
+            <ui:Button name="close-button" class="fish-close-btn" text="×" />
 
         </ui:VisualElement>
 
@@ -300,21 +300,21 @@
             <ui:VisualElement name="chip-hp" class="eq-chip">
                 <ui:VisualElement class="fish-chip__dot fish-chip__dot--hp eq-chip__dot" />
                 <ui:Label         class="fish-chip__label eq-chip__label" text="HP" />
-                <ui:Label         name="stat-hp" class="fish-chip__value" text="—" />
+                <ui:Label         name="stat-hp" class="fish-chip__value" text="-" />
             </ui:VisualElement>
 
             <!-- MP -->
             <ui:VisualElement name="chip-mp" class="eq-chip">
                 <ui:VisualElement class="fish-chip__dot fish-chip__dot--mp eq-chip__dot" />
                 <ui:Label         class="fish-chip__label eq-chip__label" text="MP" />
-                <ui:Label         name="stat-mp" class="fish-chip__value" text="—" />
+                <ui:Label         name="stat-mp" class="fish-chip__value" text="-" />
             </ui:VisualElement>
 
             <!-- Stamina -->
             <ui:VisualElement name="chip-stam" class="eq-chip">
                 <ui:VisualElement class="fish-chip__dot fish-chip__dot--stam eq-chip__dot" />
                 <ui:Label         class="fish-chip__label eq-chip__label" text="STM" />
-                <ui:Label         name="stat-stam" class="fish-chip__value" text="—" />
+                <ui:Label         name="stat-stam" class="fish-chip__value" text="-" />
             </ui:VisualElement>
 
         </ui:VisualElement>

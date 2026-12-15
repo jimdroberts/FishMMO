@@ -274,7 +274,7 @@ namespace FishMMO.Shared
 			{
 				sb.Append('\n');
 			}
-			sb.Append("• ").Append(line);
+			sb.Append("· ").Append(line);
 		}
 
 		/// <summary>

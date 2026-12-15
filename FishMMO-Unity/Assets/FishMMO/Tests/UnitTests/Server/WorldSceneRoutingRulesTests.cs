@@ -207,13 +207,66 @@ namespace FishMMO.UnitTests
 		public void OpenWorldRouting_AppliesThePerServerCapOnBothAddressPaths()
 		{
 			string source = ProjectFiles.ReadAllText("Assets/FishMMO/Server/Implementation/World/WorldServer/WorldScene/WorldSceneSystem.cs");
-			StringAssert.Contains("capacityByHandle[instanceID] = AllotFor(serverId, maxClientsPerInstance - sceneData.CharacterCount);", source,
+			StringAssert.Contains("capacityByHandle[instanceID] = AllotFor(serverId, maxClientsPerInstance - routedSeats.TakenInScene(instanceID, sceneData.CharacterCount));", source,
 				"a cached scene server address still applies the cap");
-			StringAssert.Contains("capacityByHandle[instanceID] = AllotFor(serverData.ID, maxClientsPerInstance - sd.CharacterCount);", source,
+			StringAssert.Contains("capacityByHandle[instanceID] = AllotFor(serverData.ID, maxClientsPerInstance - routedSeats.TakenInScene(instanceID, sd.CharacterCount));", source,
 				"a freshly read scene server applies the cap");
 			StringAssert.Contains("runtimeData.SceneServerCharacters[serverData.ID] = serverData.CharacterCount;", source,
 				"the count is kept with the address so a cached pass knows it");
 			StringAssert.Contains("TryGetInt(\"PlacementHardCapCharacters\"", source, "the world server reads the same key the scene servers do");
+		}
+
+		// ── Seats, new copies, bodies left in combat ──────────────────────────
+
+		[Test]
+		public void SeatsTaken_CountsEveryoneThereOrOnTheWayOnce()
+		{
+			Assert.AreEqual(12, WorldSceneRoutingRules.SeatsTaken(0, true, 4, 8), "nothing reported yet: the claims and the held seats");
+			Assert.AreEqual(12, WorldSceneRoutingRules.SeatsTaken(10, true, 4, 8), "a report that has some of them adds nothing");
+			Assert.AreEqual(30, WorldSceneRoutingRules.SeatsTaken(30, true, 4, 8), "a higher report stands (players who just left, or hold no claim)");
+			Assert.AreEqual(18, WorldSceneRoutingRules.SeatsTaken(10, false, 0, 8), "with the claims unread the held ones are added, never assumed reported");
+		}
+
+		[Test]
+		public void ANewCopy_IsOnlyForPlayersWithoutRoom()
+		{
+			Assert.AreEqual(7, WorldSceneRoutingRules.WaitingWithoutRoom(7, 0, 0));
+			Assert.AreEqual(0, WorldSceneRoutingRules.WaitingWithoutRoom(2, 2, 0), "players held for their bodies cannot use one");
+			Assert.AreEqual(0, WorldSceneRoutingRules.WaitingWithoutRoom(3, 0, 5), "players who joined during the pass fit in the seats it left");
+			Assert.AreEqual(1, WorldSceneRoutingRules.WaitingWithoutRoom(8, 2, 5));
+			Assert.AreEqual(3, WorldSceneRoutingRules.WaitingWithoutRoom(3, 0, -4));
+		}
+
+		[Test]
+		public void ANewCopy_IsOnlyForSeatsTheServersHave()
+		{
+			var held = new System.Collections.Generic.Dictionary<long, int> { { 1, 15 }, { 2, 4 } };
+			int Taken(long server, int reported) => System.Math.Max(reported, held.TryGetValue(server, out int on) ? on : 0);
+
+			Assert.AreEqual(0, WorldSceneRoutingRules.SeatsForNewCopies(15, new[] { (1L, 2, 8), (2L, 1, 15) }, Taken), "full, though one has only reported those who arrived");
+			Assert.AreEqual(11, WorldSceneRoutingRules.SeatsForNewCopies(15, new[] { (1L, 2, 8), (2L, 1, 0) }, Taken));
+			Assert.AreEqual(15, WorldSceneRoutingRules.SeatsForNewCopies(15, new[] { (1L, 2, 8), (3L, 0, 0) }, Taken), "a server with no scene yet has all its room");
+			Assert.AreEqual(7, WorldSceneRoutingRules.SeatsForNewCopies(15, new[] { (4L, 1, 20), (5L, 0, 8) }, Taken), "one over its cap takes nothing from another");
+			Assert.AreEqual(0, WorldSceneRoutingRules.SeatsForNewCopies(15, new (long, int, int)[0], Taken), "no server to load it");
+		}
+
+		[Test]
+		public void ABodyLeftInCombat_IsWaitedForOnlyWhileAServerHoldsIt()
+		{
+			Assert.AreEqual(WorldSceneRoutingRules.BodyRoute.Reclaim, WorldSceneRoutingRules.DecideBodyRoute(true, 5, 5), "its scene is up, full or not: back to the body");
+			Assert.AreEqual(WorldSceneRoutingRules.BodyRoute.Gone, WorldSceneRoutingRules.DecideBodyRoute(true, 0, 0), "nobody holds it after a restart: let in at once");
+			Assert.AreEqual(WorldSceneRoutingRules.BodyRoute.Gone, WorldSceneRoutingRules.DecideBodyRoute(true, 0, 5), "nor when the scene is up but the body has ended");
+			Assert.AreEqual(WorldSceneRoutingRules.BodyRoute.Wait, WorldSceneRoutingRules.DecideBodyRoute(true, 5, 0), "a claim that has not lapsed would refuse it anywhere else");
+			Assert.AreEqual(WorldSceneRoutingRules.BodyRoute.Wait, WorldSceneRoutingRules.DecideBodyRoute(true, 5, 6));
+			Assert.AreEqual(WorldSceneRoutingRules.BodyRoute.Wait, WorldSceneRoutingRules.DecideBodyRoute(false, 0, 5), "a failed read is not an answer");
+		}
+
+		[Test]
+		public void TheDatabasesFlagMasks_MatchTheCharacterFlags()
+		{
+			string source = ProjectFiles.ReadAllText("../FishMMO-Database/FishMMO-DB/Npgsql/Services/Scene/Character/CharacterService.cs");
+			StringAssert.Contains($"InInstanceFlagMask = 1 << {(int)CharacterFlags.IsInInstance};", source);
+			StringAssert.Contains($"CombatLoggedFlagMask = 1 << {(int)CharacterFlags.IsCombatLogged};", source);
 		}
 }
 }

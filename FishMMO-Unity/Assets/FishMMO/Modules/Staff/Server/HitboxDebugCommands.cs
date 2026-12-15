@@ -23,9 +23,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private static readonly string[] Help =
 		{
-			"hitboxes — toggles drawing the baked per-bone hitboxes over every humanoid near you",
-			"hitboxes on | off — shows or hides them",
-			"/admin perbonehits on | off — decides hits by them on this scene server (or by the whole body again)",
+			"hitboxes - toggles drawing the baked per-bone hitboxes over every humanoid near you",
+			"hitboxes on | off - shows or hides them",
+			"/admin perbonehits on | off - decides hits by them on this scene server (or by the whole body again)",
 		};
 
 		/// <inheritdoc />

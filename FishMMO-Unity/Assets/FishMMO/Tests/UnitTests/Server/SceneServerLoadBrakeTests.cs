@@ -354,7 +354,7 @@ namespace FishMMO.UnitTests
 			string world = ProjectFiles.ReadAllText("Assets/FishMMO/Server/Implementation/World/WorldServer/WorldScene/WorldSceneSystem.cs");
 			StringAssert.Contains("runtimeData.SceneServerAdmissionClosed[serverData.ID] = SceneServerAdmissionColumn.IsClosed(serverData);", world,
 				"read with the server's row, beside its count");
-			StringAssert.Contains("WorldSceneRoutingRules.ServerRoom(playerCap, hosted, admissionClosed)", world, "and applied with the cap");
+			StringAssert.Contains("WorldSceneRoutingRules.ServerRoom(playerCap, routedSeats.TakenOnServer(serverId, hosted), admissionClosed)", world, "and applied with the cap");
 
 			string scene = ProjectFiles.ReadAllText("Assets/FishMMO/Server/Implementation/World/SceneServer/SceneServer/SceneServerSystem.cs");
 			StringAssert.Contains("SceneServerAdmissionColumn.PulseAsync(sceneServerService, serverID, characterCount, loadBraked)", scene,

@@ -657,7 +657,7 @@ namespace FishMMO.Client
 			// so the player would select it with no idea they are resuming a session that kept
 			// running — and possibly ended — without them.
 			Label scene = new Label(details.IsCombatLogged
-				? $"{details.SceneName} — still in world (combat logout), select to rejoin"
+				? $"{details.SceneName} - still in world (combat logout), select to rejoin"
 				: details.SceneName);
 			scene.AddToClassList(CHARACTER_ROW_SCENE_CLASS);
 

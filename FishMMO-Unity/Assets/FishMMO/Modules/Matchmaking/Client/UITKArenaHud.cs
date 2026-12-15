@@ -342,7 +342,7 @@ namespace FishMMO.Client
 			if (readyLabel != null)
 			{
 				readyLabel.text = readyAnswered
-					? $"Waiting for the others… {readyCheck.Accepted}/{readyCheck.Total} accepted ({seconds}s)"
+					? $"Waiting for the others... {readyCheck.Accepted}/{readyCheck.Total} accepted ({seconds}s)"
 					: $"Everyone is here. Ready? {readyCheck.Accepted}/{readyCheck.Total} accepted ({seconds}s)";
 			}
 			if (readyAcceptButton != null) readyAcceptButton.style.display = readyAnswered ? DisplayStyle.None : DisplayStyle.Flex;
@@ -565,13 +565,13 @@ namespace FishMMO.Client
 			if (phaseLabel != null)
 			{
 				string arenaName = template != null ? template.ResolvedDisplayName : "Arena";
-				if (template != null && template.IsRankedFormat(state.Format)) arenaName += " ★";
+				if (template != null && template.IsRankedFormat(state.Format)) arenaName += " (Ranked)";
 				switch (state.Phase)
 				{
-					case ArenaMatchPhase.Gathering: phaseLabel.text = $"{arenaName} — waiting for players"; break;
-					case ArenaMatchPhase.ReadyCheck: phaseLabel.text = $"{arenaName} — ready check"; break;
-					case ArenaMatchPhase.Countdown: phaseLabel.text = $"{arenaName} — get ready"; break;
-					default: phaseLabel.text = myTeam < 0 ? $"{arenaName} — spectating" : arenaName; break;
+					case ArenaMatchPhase.Gathering: phaseLabel.text = $"{arenaName} - waiting for players"; break;
+					case ArenaMatchPhase.ReadyCheck: phaseLabel.text = $"{arenaName} - ready check"; break;
+					case ArenaMatchPhase.Countdown: phaseLabel.text = $"{arenaName} - get ready"; break;
+					default: phaseLabel.text = myTeam < 0 ? $"{arenaName} - spectating" : arenaName; break;
 				}
 			}
 
@@ -630,7 +630,7 @@ namespace FishMMO.Client
 				}
 				else if (state.Phase == ArenaMatchPhase.Live && reconnecting > 0)
 				{
-					hintLabel.text = reconnecting == 1 ? "1 player reconnecting…" : $"{reconnecting} players reconnecting…";
+					hintLabel.text = reconnecting == 1 ? "1 player reconnecting..." : $"{reconnecting} players reconnecting...";
 				}
 				else
 				{
@@ -673,7 +673,7 @@ namespace FishMMO.Client
 					}
 					else if (flag == ArenaFlagState.Dropped)
 					{
-						line.text = objective.Team == myTeam ? $"{whose}: dropped — touch it to return it" : $"{whose}: dropped — pick it up";
+						line.text = objective.Team == myTeam ? $"{whose}: dropped - touch it to return it" : $"{whose}: dropped - pick it up";
 						line.AddToClassList("fish-label--accent");
 					}
 					else

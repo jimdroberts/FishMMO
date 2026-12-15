@@ -171,7 +171,7 @@ namespace FishMMO.Client
 				{
 					for (int t = 0; t < results.TeamScores.Length; ++t)
 					{
-						Label score = new Label((t == results.WinnerTeam ? "★ " : string.Empty) + $"Team {t + 1}  {results.TeamScores[t]}");
+						Label score = new Label((t == results.WinnerTeam ? "Winner · " : string.Empty) + $"Team {t + 1}  {results.TeamScores[t]}");
 						score.AddToClassList("fish-badge");
 						score.AddToClassList("results-score");
 						ArenaTeamStyle.Apply(score, template != null ? template.GetTeamColor(t) : ArenaTeamColors.Default(t));
@@ -226,7 +226,7 @@ namespace FishMMO.Client
 				column.AddToClassList("results-podium");
 				column.AddToClassList($"results-podium--{index + 1}");
 
-				Label name = new Label("…");
+				Label name = new Label("...");
 				name.AddToClassList("fish-label");
 				name.AddToClassList("results-podium__name");
 				name.style.color = template != null ? template.GetTeamColor(entry.Team) : ArenaTeamColors.Default(entry.Team);
@@ -275,7 +275,7 @@ namespace FishMMO.Client
 				place.AddToClassList("results-row__place");
 				row.Add(place);
 
-				Label name = new Label("…");
+				Label name = new Label("...");
 				name.AddToClassList("fish-row__name");
 				name.AddToClassList("results-row__name");
 				row.Add(name);
