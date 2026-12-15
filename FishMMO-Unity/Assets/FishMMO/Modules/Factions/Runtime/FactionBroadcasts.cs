@@ -138,6 +138,31 @@ namespace FishMMO.Shared
 		public FactionUpdateBroadcast[] Factions;
 	}
 
+	/// <summary>One group's number in a broadcast: three bytes.</summary>
+	public struct FactionGroupUpdate
+	{
+		/// <summary>The group's place in <see cref="FactionRelations.Groups"/>.</summary>
+		public byte Place;
+		/// <summary>The exact number for the owner; whole steps (<see cref="FactionGroupStanding.Step"/>) for anyone else.</summary>
+		public short Value;
+	}
+
+	/// <summary>
+	/// Server-to-owner: their name with these groups moved. One message for a whole fight, never one per kill
+	/// (<see cref="FactionController.SettleKills"/>), and each number is the new one rather than a change.
+	/// </summary>
+	public struct FactionGroupStandingsBroadcast : IBroadcast
+	{
+		public FactionGroupUpdate[] Groups;
+	}
+
+	/// <summary>Server-to-observers: the groups whose coarse number changed for a character.</summary>
+	public struct CharacterObserverFactionGroupBroadcast : IBroadcast
+	{
+		public long CharacterID;
+		public FactionGroupUpdate[] Groups;
+	}
+
 	/// <summary>
 	/// Observer-targeted broadcast for updating faction values of a specific character.
 	/// </summary>

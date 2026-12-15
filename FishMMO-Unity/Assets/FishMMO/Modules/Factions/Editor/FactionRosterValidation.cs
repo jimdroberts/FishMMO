@@ -28,17 +28,15 @@ namespace FishMMO.Shared
 	/// declares two different bonds with each other (relations would depend on which side is asked).</item>
 	/// </list>
 	/// <para>
-	/// From the menu (<see cref="MenuPath"/>), or <see cref="Validate()"/> from a test. The rules alone, on objects that
+	/// From the Dashboard's Faction Groups page (<see cref="ValidateWithDialog"/>), or <see cref="Validate()"/> from a test. The rules alone, on objects that
 	/// need not be assets, are <see cref="ValidateRoster"/>.
 	/// </para>
 	/// </remarks>
 	public static class FactionRosterValidation
 	{
-		/// <summary>The menu item that runs the validation.</summary>
-		public const string MenuPath = "FishMMO/Factions/Validate Factions";
-
-		/// <summary>The roster builder's menu item, named in the advice the problems give.</summary>
-		private const string FactionRosterBuilderMenu = "FishMMO/Factions/Build Faction Roster";
+		/// <summary>Where the two tools are, as the advice names them.</summary>
+		public const string CheckTool = "Check on the Dashboard's " + FactionGroupsPage.PageName + " page";
+		private const string BuildTool = "Build roster on the Dashboard's " + FactionGroupsPage.PageName + " page";
 
 		/// <summary>The furthest an affinity axis goes either way.</summary>
 		public const int AffinityLimit = 100;
@@ -46,8 +44,8 @@ namespace FishMMO.Shared
 		/// <summary>The furthest a bond's shift goes either way (the inspector's range).</summary>
 		public const int ShiftLimit = 20000;
 
-		[MenuItem(MenuPath)]
-		public static void ValidateFromMenu()
+		/// <summary>The Dashboard's button: checks, and shows what it found.</summary>
+		public static void ValidateWithDialog()
 		{
 			List<FactionTemplate> factions = LoadAll<FactionTemplate>();
 			List<string> problems = Validate();
@@ -86,7 +84,7 @@ namespace FishMMO.Shared
 			var problems = new List<string>();
 			if (factions.Count == 0)
 			{
-				problems.Add($"No faction assets found (run {FactionRosterBuilderMenu}).");
+				problems.Add($"No faction assets found (run {BuildTool}).");
 				return problems;
 			}
 			problems.AddRange(ValidateAddressables(factions, settings));
@@ -206,6 +204,7 @@ namespace FishMMO.Shared
 			{
 				CheckKin(kin, requireAssets, problems);
 			}
+			CheckGroupIds(allKins, live, problems);
 
 			CheckRaces(live, races, problems);
 			CheckBondSymmetry(live, allKins, problems);
@@ -301,6 +300,33 @@ namespace FishMMO.Shared
 		{
 			string path = AssetDatabase.GetAssetPath(asset);
 			return string.IsNullOrEmpty(path) ? $"'{asset.name}'" : $"'{asset.name}' ({path})";
+		}
+
+		/// <summary>
+		/// A character's number with a group is stored beside its standings with factions, under the group's ID, so the IDs of
+		/// both must all differ; and a group's place travels in one byte.
+		/// </summary>
+		private static void CheckGroupIds(List<FactionKinTemplate> kins, List<FactionTemplate> factions, List<string> problems)
+		{
+			if (kins.Count > byte.MaxValue)
+			{
+				problems.Add($"{kins.Count} kin groups: at most {byte.MaxValue} can be sent.");
+			}
+			var byId = new Dictionary<int, UnityEngine.Object>();
+			foreach (FactionTemplate faction in factions)
+			{
+				byId[IdOf(faction)] = faction;
+			}
+			foreach (FactionKinTemplate kin in kins)
+			{
+				int id = FactionKinTemplate.IdOf(kin.name);
+				if (byId.TryGetValue(id, out UnityEngine.Object other) && !ReferenceEquals(other, kin))
+				{
+					problems.Add($"Kin group {Describe(kin)} shares the ID {id} with {Describe(other)}: a character's number with one " +
+						"would be saved over the other's. Rename one.");
+				}
+				byId[id] = kin;
+			}
 		}
 
 		private static void CheckNamesAndIds(List<FactionTemplate> factions, List<string> problems)
@@ -541,7 +567,7 @@ namespace FishMMO.Shared
 				if (count == 0)
 				{
 					problems.Add($"Race {Describe(race)} has no race faction, so its members start with no standings: add it to " +
-						$"a kin in FactionRosterBuilder.Kins and run {FactionRosterBuilderMenu}.");
+						$"a kin in FactionRosterBuilder.Kins and run {BuildTool}.");
 				}
 				else if (count > 1)
 				{

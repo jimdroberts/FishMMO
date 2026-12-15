@@ -20,7 +20,8 @@
         "FishMMO.Wildlife",
         "FishMMO.NPCs",
         "FishMMO.NPCs.Server",
-        "FishMMO.Shared.Faction.Editor"
+        "FishMMO.Shared.Faction.Editor",
+        "FishMMO.Shared.Tools.Editor"
     ],
     "includePlatforms": [
         "Editor"

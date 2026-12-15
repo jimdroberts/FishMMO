@@ -424,6 +424,7 @@ namespace FishMMO.Client
 
 			IFactionStandings.OnUpdateFaction += FactionController_OnUpdateFaction;
 			IFactionStandings.OnStandingsReloaded += FactionController_OnStandingsReloaded;
+			IFactionStandings.OnStandingsShifted += FactionController_OnStandingsShifted;
 			aggressionRequestExpires = float.NegativeInfinity;
 			ShowAggression();
 
@@ -447,6 +448,7 @@ namespace FishMMO.Client
 		{
 			IFactionStandings.OnUpdateFaction -= FactionController_OnUpdateFaction;
 			IFactionStandings.OnStandingsReloaded -= FactionController_OnStandingsReloaded;
+			IFactionStandings.OnStandingsShifted -= FactionController_OnStandingsShifted;
 		}
 
 		/// <summary>Clears the window when quitting to login.</summary>
@@ -570,6 +572,35 @@ namespace FishMMO.Client
 			RebuildAll();
 		}
 
+		/// <summary>
+		/// Re-reads the standings after a fight moved the character's name with whole groups. The map keeps its place; a
+		/// closed window does nothing, since it re-reads them when it opens.
+		/// </summary>
+		public void FactionController_OnStandingsShifted(ICharacter character)
+		{
+			if (character == null || !ReferenceEquals(character, Character) || !Visible)
+			{
+				return;
+			}
+			RefreshStandings();
+		}
+
+		/// <summary>Re-reads every standing of the roster already shown.</summary>
+		private void RefreshStandings()
+		{
+			if (source == null || !ReferenceEquals(FactionRelations.All, universeSource))
+			{
+				RebuildAll();
+				return;
+			}
+			for (int i = 0; i < universe.Count; ++i)
+			{
+				standingAt[i] = source.GetStanding(universe[i]);
+				cloud?.SetColorAt(i, StandingColor(standingAt[i]));
+			}
+			RebuildLedger();
+		}
+
 		/// <summary>Shows a character's standings (null clears the window).</summary>
 		/// <remarks>Character-free, so a test can drive the window with a stand-in for the standings.</remarks>
 		private void Bind(IFactionStandings standings)
@@ -613,7 +644,8 @@ namespace FishMMO.Client
 			}
 
 			int before = standingAt[index];
-			int after = faction.Value;
+			// Not the row: the number with the faction's group is part of the standing.
+			int after = source.GetStanding(template);
 			standingAt[index] = after;
 			cloud?.SetColorAt(index, StandingColor(after));
 
@@ -1137,9 +1169,18 @@ namespace FishMMO.Client
 				return "Your own people: every other standing starts from where they stand.";
 			}
 
-			bool earned = source?.Factions != null && source.Factions.ContainsKey(faction.ID);
+			int byGroup = 0;
+			if (source?.GroupStandings != null && faction.Kin != null && source.GroupStandings.TryGetValue(faction.Kin.ID, out FactionGroupStanding group))
+			{
+				byGroup = group.Value;
+			}
+			bool earned = byGroup != 0 || (source?.Factions != null && source.Factions.ContainsKey(faction.ID));
 			int baseline = FactionRelations.BaselineStanding(baselineFaction, faction);
 			string earnedText = $"Earned: your deeds moved this from {SignedStanding(baseline)}.";
+			if (byGroup != 0)
+			{
+				earnedText += $" Your battles count {SignedNumber(byGroup)} with all of {faction.Kin.Name}.";
+			}
 
 			if (faction.Kind == FactionKind.NonRace)
 			{

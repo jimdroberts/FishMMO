@@ -180,8 +180,8 @@ namespace FishMMO.UnitTests
 			string targetUxml = Read("Client/GUI/World/Target/UITarget.uxml");
 			LogAssert.IsTrue(System.Text.RegularExpressions.Regex.Matches(targetUxml, "name=\"target-mark\"").Count == 2,
 				"the pinned and the hover card each carry a mark element");
-			LogAssert.IsTrue(System.Text.RegularExpressions.Regex.Matches(targetUxml, "name=\"target-faction-name\"").Count == 2,
-				"and each carries the line naming the faction the target fights for");
+			LogAssert.IsTrue(System.Text.RegularExpressions.Regex.Matches(targetUxml, "name=\"target-reason\"").Count == 2,
+				"and each carries the line saying why the target stands as it does");
 			string targetUss = Read("Client/GUI/World/Target/UITarget.uss");
 
 			string controller = ReadModule("Runtime/FactionController.cs");

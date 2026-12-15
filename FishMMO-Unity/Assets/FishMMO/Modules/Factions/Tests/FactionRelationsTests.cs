@@ -7,6 +7,7 @@ using FishNet.Object;
 using FishNet.Serializing;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
+using UITKTarget = FishMMO.Client.UITKTarget;
 
 namespace FishMMO.UnitTests
 {
@@ -606,56 +607,238 @@ namespace FishMMO.UnitTests
 			Assert.AreEqual(Expected(own, neighbours), npcStandings.GetStanding(neighbours));
 		}
 
-		/// <summary>
-		/// A kill: the victim's own faction loses, its strongest allies lose in proportion to their relation, its strongest
-		/// enemies gain in proportion. The test kin is neutral to others, so nothing else cached in the editor can be among
-		/// its allies or enemies.
-		/// </summary>
-		[Test]
-		public void AdjustFaction_MovesTheVictimAndItsAlliesDown_AndItsEnemiesUp()
+		/// <summary>Groups for a kill: the victim's, one allied with it, one hostile, one neutral, each of two factions.</summary>
+		private struct KillGroups
 		{
-			const float Percent = 0.1f;
-			FactionKinTemplate isolated = NewKin("Isolated", neutralToOthers: true);
-			FactionTemplate victim = NewFaction("Victim", isolated, 0, cache: true);
-			FactionTemplate closeAlly = NewFaction("CloseAlly", isolated, 10, cache: true);
-			FactionTemplate farAlly = NewFaction("FarAlly", isolated, 40, cache: true);
-			FactionTemplate neutral = NewFaction("Neutral", isolated, 95, cache: true);
-			FactionTemplate swornEnemy = NewFaction("SwornEnemy", isolated, -100, -100, -100, cache: true);
-			FactionTemplate enemy = NewFaction("Enemy", isolated, 100, 100, 100, cache: true);
-			victim.Bonds.Add(new FactionBond(swornEnemy, -12000)); // -4722 by distance, so past SoftSpan: the limit
-			FactionTemplate outsider = NewFaction("Outsider", NewKin("Elsewhere"), 0, cache: true);
+			public FactionTemplate Victim, Cousin, Ally, Enemy, EnemyCousin, Bystander;
+		}
+
+		/// <summary>
+		/// The groups stand apart from anything else cached in the editor only as far as their own cells go, so the tests
+		/// read those and no others.
+		/// </summary>
+		private KillGroups NewKillGroups()
+		{
+			FactionKinTemplate horde = NewKin("KillHorde");
+			FactionKinTemplate goblins = NewKin("KillGoblins");
+			FactionKinTemplate elves = NewKin("KillElves");
+			FactionKinTemplate traders = NewKin("KillTraders");
+			horde.Bonds.Add(new FactionKinBond(goblins, 4000));
+			var groups = new KillGroups
+			{
+				Victim = NewFaction("KillOrc", horde, -60, -60, -60, cache: true),
+				Cousin = NewFaction("KillOgre", horde, -70, -60, -60, cache: true),
+				Ally = NewFaction("KillGoblin", goblins, -60, 0, -60, cache: true),
+				Enemy = NewFaction("KillElf", elves, 60, 60, 60, cache: true),
+				EnemyCousin = NewFaction("KillDryad", elves, 70, 60, 60, cache: true),
+				Bystander = NewFaction("KillTrader", traders, 40, 0, 0, cache: true),
+			};
 			FactionRelations.Invalidate();
+			Assert.AreEqual(FactionAllianceLevel.Ally, FactionRelations.LevelForScore(FactionRelations.GroupScore(horde, goblins)), "precondition");
+			Assert.AreEqual(FactionAllianceLevel.Enemy, FactionRelations.LevelForScore(FactionRelations.GroupScore(horde, elves)), "precondition");
+			Assert.AreEqual(FactionAllianceLevel.Neutral, FactionRelations.LevelForScore(FactionRelations.GroupScore(horde, traders)), "precondition");
+			return groups;
+		}
 
-			Assert.AreEqual(FactionAllianceLevel.Neutral, FactionRelations.Level(victim, neutral), "precondition: a neutral of the kin");
-			Assert.AreEqual(-FactionRelations.BaselineLimit, FactionRelations.Score(victim, swornEnemy), "precondition: a sworn enemy");
-			Assert.AreEqual(new[] { closeAlly, farAlly }, ToArray(FactionRelations.StrongestAllies(victim)), "allies, closest first");
-			Assert.AreEqual(new[] { swornEnemy, enemy }, ToArray(FactionRelations.StrongestEnemies(victim)), "enemies, worst first");
+		/// <summary>How two groups stand is the average relation of their factions, whichever is asked first.</summary>
+		[Test]
+		public void AGroupsScore_IsTheAverageOfItsFactionsRelations()
+		{
+			KillGroups g = NewKillGroups();
+			int sum = FactionRelations.Score(g.Victim, g.Enemy) + FactionRelations.Score(g.Victim, g.EnemyCousin) +
+				FactionRelations.Score(g.Cousin, g.Enemy) + FactionRelations.Score(g.Cousin, g.EnemyCousin);
+			Assert.AreEqual(sum / 4, FactionRelations.GroupScore(g.Victim.Kin, g.Enemy.Kin));
+			Assert.AreEqual(sum / 4, FactionRelations.GroupScore(g.Enemy.Kin, g.Victim.Kin));
+			Assert.AreEqual(FactionRelations.BaselineLimit, FactionRelations.GroupScore(g.Victim.Kin, g.Victim.Kin));
+			Assert.AreEqual(0, FactionRelations.GroupScore(null, g.Victim.Kin));
+		}
 
-			FactionController killer = Standalone("Killer", 9711);
-			FactionController defender = Standalone("Defender", 9712);
-			defender.SetAllegiance(victim);
-			Assert.AreSame(victim, defender.OwnFaction, "precondition");
+		/// <summary>A kill moves whole groups: the victim's and its allies down, its enemies up, neutrals not at all, and no single rows.</summary>
+		[Test]
+		public void AKill_MovesTheVictimsGroupAndItsAlliesDown_AndItsEnemiesUp()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController killer = PlayerOf("GroupKiller", 9711, g.Victim);
+			FactionController defender = DerivedMember("GroupVictim", 9712, g.Victim);
+			int Moved(FactionTemplate faction) => killer.GetStanding(faction) - FactionRelations.BaselineStanding(g.Victim, faction);
 
-			killer.AdjustFaction(defender, Percent, Percent);
+			killer.AdjustFaction(defender, 0.01f, 0.01f);
 
-			Assert.AreEqual(-FactionTemplate.Maximum * Percent, killer.GetStanding(victim), 1, "the victim's faction loses the full share");
-			foreach (FactionTemplate ally in new[] { closeAlly, farAlly })
+			Assert.AreEqual(-100, Moved(g.Victim), "an orc who kills an orc falls with the orcs");
+			Assert.AreEqual(-100, Moved(g.Cousin), "and with the rest of their group");
+			int toAllies = FactionRelations.KillShift(FactionRelations.GroupScore(g.Victim.Kin, g.Ally.Kin), 100, 100);
+			Assert.Less(toAllies, 0);
+			Assert.AreEqual(toAllies, Moved(g.Ally), "its allies lose their share");
+			int toEnemies = FactionRelations.KillShift(FactionRelations.GroupScore(g.Victim.Kin, g.Enemy.Kin), 100, 100);
+			Assert.Greater(toEnemies, 0);
+			Assert.AreEqual(toEnemies, Moved(g.Enemy), "and rises with the elves from the first kill");
+			Assert.AreEqual(toEnemies, Moved(g.EnemyCousin));
+			Assert.AreEqual(0, Moved(g.Bystander), "a neutral group is untouched");
+			Assert.AreEqual(0, killer.Factions.Count, "no row per faction");
+			Assert.LessOrEqual(killer.GroupStandings.Count, FactionRelations.Groups.Count);
+		}
+
+		/// <summary>In a fight nothing moves; when it ends everything does, once, and to what the same kills one by one come to.</summary>
+		[Test]
+		public void KillsInAFight_WaitForItsEnd_AndCountOnce()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController fighter = PlayerOf("HeldKiller", 9721, g.Victim);
+			FactionController steady = PlayerOf("SteadyKiller", 9722, g.Victim);
+			FactionController defender = DerivedMember("HeldVictim", 9723, g.Victim);
+			int shifted = 0;
+			void Count(ICharacter character) => shifted += ReferenceEquals(character, fighter.Character) ? 1 : 0;
+			IFactionStandings.OnStandingsShifted += Count;
+			try
 			{
-				float expected = -FactionTemplate.Maximum * (FactionRelations.Score(victim, ally) / (float)FactionRelations.BaselineLimit) * Percent;
-				Assert.AreEqual(expected, killer.GetStanding(ally), 1, $"{ally.name} loses in proportion to its relation");
-				Assert.Less(killer.GetStanding(ally), 0);
+				int orcs = fighter.GetStanding(g.Victim);
+				int elves = fighter.GetStanding(g.Enemy);
+				fighter.Character.EnableFlags(CharacterFlags.IsInCombat);
+				Kill(fighter, defender, 30);
+				Assert.AreEqual(orcs, fighter.GetStanding(g.Victim), "nobody changes sides in the middle of a fight");
+				Assert.AreEqual(elves, fighter.GetStanding(g.Enemy));
+				Assert.AreEqual(0, shifted, "and nobody is told anything");
+				FactionGroupStanding held = fighter.GroupStandings[g.Victim.Kin.ID];
+				Assert.AreEqual(-3000, held.Settled, "but a save taken now has the kills");
+				Assert.IsTrue(held.PersistenceDirty);
+				held.MarkPersisted(held.Version);
+
+				fighter.Character.DisableFlags(CharacterFlags.IsInCombat);
+				fighter.SettleKills();
+				Assert.AreEqual(1, shifted, "once for the fight");
+				Assert.AreEqual(orcs - 3000, fighter.GetStanding(g.Victim));
+				Assert.IsFalse(held.PersistenceDirty, "already saved: the end of the fight writes nothing again");
+
+				Kill(steady, defender, 30);
+				foreach (FactionTemplate faction in new[] { g.Victim, g.Cousin, g.Ally, g.Enemy, g.Bystander })
+				{
+					Assert.AreEqual(steady.GetStanding(faction), fighter.GetStanding(faction), faction.name);
+				}
+				fighter.SettleKills();
+				Assert.AreEqual(1, shifted, "nothing left to settle");
 			}
-			Assert.Less(killer.GetStanding(closeAlly), killer.GetStanding(farAlly), "a closer ally loses more");
-			foreach (FactionTemplate foe in new[] { swornEnemy, enemy })
+			finally
 			{
-				float expected = FactionTemplate.Maximum * (-FactionRelations.Score(victim, foe) / (float)FactionRelations.BaselineLimit) * Percent;
-				Assert.AreEqual(expected, killer.GetStanding(foe), 1, $"{foe.name} gains in proportion to its enmity");
-				Assert.Greater(killer.GetStanding(foe), 0);
+				IFactionStandings.OnStandingsShifted -= Count;
 			}
-			Assert.AreEqual(FactionTemplate.Maximum * Percent, killer.GetStanding(swornEnemy), 1, "a sworn enemy gains the full share");
-			Assert.IsFalse(killer.Factions.ContainsKey(neutral.ID), "a neutral faction is untouched");
-			Assert.IsFalse(killer.Factions.ContainsKey(outsider.ID), "and so is every other kin's");
-			Assert.AreEqual(5, killer.Factions.Count, "one row per faction moved");
+		}
+
+		/// <summary>A traitor can go all the way: the widest derived standing can be carried to the other end, and no further.</summary>
+		[Test]
+		public void EnoughKills_TakeAStandingFromOneEndToTheOther_AndThenWriteNothing()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController traitor = PlayerOf("Traitor", 9731, g.Victim);
+			FactionController defender = DerivedMember("TraitorVictim", 9732, g.Victim);
+			Assert.AreEqual(FactionRelations.BaselineLimit, traitor.GetStanding(g.Victim));
+			Kill(traitor, defender, 180);
+			Assert.AreEqual(FactionTemplate.Minimum, traitor.GetStanding(g.Victim));
+			FactionGroupStanding group = traitor.GroupStandings[g.Victim.Kin.ID];
+			group.MarkPersisted(group.Version);
+			Kill(traitor, defender, 10);
+			Assert.AreEqual(-FactionGroupStanding.Limit, group.Value);
+			Assert.IsFalse(group.PersistenceDirty, "at the end of the scale there is nothing to save");
+		}
+
+		/// <summary>Setting and adding to one faction's standing mean the standing, whatever its group's number is.</summary>
+		[Test]
+		public void SettingOneStanding_AllowsForItsGroup()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController player = PlayerOf("SetPlayer", 9741, g.Victim);
+			player.SetGroupStanding(g.Enemy.Kin, -9000);
+			player.SetFaction(g.Enemy.ID, 4000);
+			Assert.AreEqual(4000, player.GetStanding(g.Enemy));
+			player.Add(g.Enemy, 500);
+			Assert.AreEqual(4500, player.GetStanding(g.Enemy));
+			player.Add(g.Enemy, FactionTemplate.Maximum * 2);
+			Assert.AreEqual(FactionTemplate.Maximum, player.GetStanding(g.Enemy));
+			player.Add(g.Enemy, -100);
+			Assert.AreEqual(FactionTemplate.Maximum - 100, player.GetStanding(g.Enemy), "no hidden surplus past the end");
+			player.SetGroupStanding(g.Enemy.Kin, 0);
+			Assert.AreEqual(FactionTemplate.Maximum, player.GetStanding(g.Enemy), "the row made up the difference");
+		}
+
+		/// <summary>The owner's client holds the exact numbers, from the spawn payload and from a fight's one message.</summary>
+		[Test]
+		public void AGroupUpdate_GivesTheOwnerTheServersStandings()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController server = PlayerOf("UpdateServer", 9751, g.Victim);
+			FactionController client = PlayerOf("UpdateClient", 9752, g.Victim);
+			Kill(server, DerivedMember("UpdateVictim", 9753, g.Victim), 37);
+
+			var updates = new List<FactionGroupUpdate>();
+			for (int i = 0; i < FactionRelations.Groups.Count; ++i)
+			{
+				if (server.GroupStandings.TryGetValue(FactionRelations.Groups[i].ID, out FactionGroupStanding standing))
+				{
+					updates.Add(new FactionGroupUpdate { Place = (byte)i, Value = (short)standing.Value });
+				}
+			}
+			Assert.IsTrue(client.ApplyGroupUpdates(updates.ToArray(), exact: true));
+			foreach (FactionTemplate faction in FactionRelations.All)
+			{
+				Assert.AreEqual(server.GetStanding(faction), client.GetStanding(faction), faction.name);
+			}
+			Assert.IsFalse(client.ApplyGroupUpdates(new[] { new FactionGroupUpdate { Place = byte.MaxValue, Value = 5 } }, exact: true), "an unknown place is ignored");
+		}
+
+		/// <summary>The editor's matrix shows the numbers the game uses, and its edits are the bonds the game reads.</summary>
+		[Test]
+		public void TheGroupMatrix_ShowsWhatTheGameUses_AndEditsIt()
+		{
+			KillGroups g = NewKillGroups();
+			var kins = new[] { g.Victim.Kin, g.Ally.Kin, g.Enemy.Kin, g.Bystander.Kin };
+			var factions = new[] { g.Victim, g.Cousin, g.Ally, g.Enemy, g.EnemyCousin, g.Bystander };
+			var matrix = new FactionGroupMatrix(kins, factions);
+			for (int a = 0; a < matrix.Groups.Count; ++a)
+			{
+				for (int b = 0; b < matrix.Groups.Count; ++b)
+				{
+					Assert.AreEqual(FactionRelations.GroupScore(matrix.Groups[a], matrix.Groups[b]), matrix[a, b].Score, $"{matrix.Groups[a].name} and {matrix.Groups[b].name}");
+				}
+			}
+
+			int before = FactionRelations.GroupScore(g.Victim.Kin, g.Bystander.Kin);
+			FactionGroupMatrix.SetBond(g.Bystander.Kin, g.Victim.Kin, -5000);
+			FactionRelations.Invalidate();
+			Assert.Less(FactionRelations.GroupScore(g.Victim.Kin, g.Bystander.Kin), before - 3000, "a new bond turns them hostile");
+			FactionGroupMatrix.SetBond(g.Victim.Kin, g.Bystander.Kin, 0);
+			Assert.AreEqual(0, FactionGroupMatrix.Bond(g.Victim.Kin, g.Bystander.Kin), "cleared from whichever group held it");
+
+			FactionGroupMatrix.SetBond(g.Victim.Kin, g.Ally.Kin, 100);
+			Assert.AreEqual(1, g.Victim.Kin.Bonds.Count, "an existing bond is changed, not repeated");
+			Assert.AreEqual(100, FactionGroupMatrix.Bond(g.Ally.Kin, g.Victim.Kin));
+
+			FactionGroupMatrix.MoveFaction(g.Cousin, g.Enemy.Kin);
+			Assert.AreSame(g.Enemy.Kin, g.Cousin.Kin);
+			Assert.AreEqual(FactionRosterBuilder.RaceAffinity(g.Enemy.Kin.Centre, g.Cousin.name), g.Cousin.Affinity, "it takes a place in its new group");
+		}
+
+		/// <summary>The groups are authored in the Dashboard, with the module's other tools; none of them is in the menu bar.</summary>
+		[Test]
+		public void TheFactionTools_AreADashboardPage_AndNotInTheMenu()
+		{
+			Assert.IsTrue(DashboardCategoryProviders.All.Exists(p => p.GetType().Name == "FactionDashboardCategories"), "the module's provider is found");
+			foreach (System.Reflection.MethodInfo method in UnityEditor.TypeCache.GetMethodsWithAttribute<UnityEditor.MenuItem>())
+			{
+				Assert.AreNotSame(typeof(FactionGroupsPage).Assembly, method.DeclaringType.Assembly, $"{method.DeclaringType.Name}.{method.Name} is in the menu");
+			}
+			Assert.IsNotNull(new FactionGroupsPage(), "it opens on the project's own assets");
+		}
+
+		/// <summary>A saved group number comes back by the group's ID, and is not a change to save again.</summary>
+		[Test]
+		public void ASavedGroupNumber_IsRestoredByTheGroupsID()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController player = PlayerOf("RestorePlayer", 9761, g.Victim);
+			FactionGroupStanding restored = player.RestoreGroupStanding(g.Enemy.Kin.ID, 1234);
+			Assert.IsNotNull(restored);
+			Assert.IsFalse(restored.PersistenceDirty);
+			Assert.AreEqual(FactionRelations.BaselineStanding(g.Victim, g.Enemy) + 1234, player.GetStanding(g.Enemy));
+			Assert.IsNull(player.RestoreGroupStanding(g.Enemy.ID, 1234), "a faction's row is not a group's");
 		}
 
 		private static FactionTemplate[] ToArray(IReadOnlyList<FactionTemplate> list)
@@ -683,7 +866,7 @@ namespace FishMMO.UnitTests
 			npc.SetRaceTemplateOnSpawn(race);
 			FactionController source = FactionsOf(npc);
 			Assert.AreSame(own, source.OwnFaction, "an NPC fights for its race's faction");
-			Assert.AreEqual(own.name, source.FactionName, "which is what a target frame names");
+			Assert.AreEqual(own.name, source.FactionName, "which is what a target frame's reason names");
 			Assert.AreSame(source.FactionName, source.FactionName, "read once: the frame polls it");
 			Assert.IsNull(source.Allegiance);
 			Assert.IsTrue(source.FactionsAreTemplateDerived);
@@ -873,6 +1056,196 @@ namespace FishMMO.UnitTests
 
 			elf.SetFaction(r.Men.ID, -5000, skipEvent: true);
 			Assert.IsTrue(FactionController.StandingsMakeEnemies(man, elf), "hostility from either side is war");
+		}
+
+		// ── Two players: the side each has come to stand with ────────────────────
+
+		/// <summary>Kills members of <paramref name="victim"/> as play does, <paramref name="times"/> over.</summary>
+		private static void Kill(FactionController killer, FactionController victim, int times)
+		{
+			for (int i = 0; i < times; ++i)
+			{
+				killer.AdjustFaction(victim, 0.01f, 0.01f);
+			}
+		}
+
+		/// <summary>Two players who have earned nothing stand exactly as their races do, whichever asks.</summary>
+		[Test]
+		public void PlayersWhoHaveEarnedNothing_StandAsTheirRacesDo()
+		{
+			Roster r = NewRoster();
+			FactionTemplate[] all = { r.Men, r.Elves, r.Orcs, r.Traders };
+			long id = 9800;
+			foreach (FactionTemplate a in all)
+			{
+				foreach (FactionTemplate b in all)
+				{
+					FactionController one = PlayerOf("SideOne", ++id, a);
+					FactionController two = PlayerOf("SideTwo", ++id, b);
+					Assert.AreEqual(FactionRelations.Score(a, b), FactionController.StandingBetween(one, two), $"{a.name} and {b.name}");
+					Assert.AreEqual(new[] { a }, one.Side.Members);
+				}
+			}
+		}
+
+		/// <summary>An orc who turns on the horde stops being one of it, then joins the side of those they have won over.</summary>
+		[Test]
+		public void AnOrcWhoTurnsOnTheHorde_BecomesTheFriendOfItsEnemies()
+		{
+			Roster r = NewRoster();
+			FactionController orc = PlayerOf("ReformedOrc", 9901, r.Orcs);
+			FactionController horde = PlayerOf("LoyalOrc", 9902, r.Orcs);
+			FactionController man = PlayerOf("LoyalMan", 9903, r.Men);
+			FactionController victim = DerivedMember("HordeRaider", 9904, r.Orcs);
+
+			Assert.AreEqual(FactionAllianceLevel.Enemy, orc.GetDisplayedAllianceLevel(man));
+			Assert.AreEqual(FactionAllianceLevel.Ally, orc.GetDisplayedAllianceLevel(horde));
+
+			// Out of the horde before anyone else has taken them in.
+			orc.SetFaction(r.Orcs.ID, 0, skipEvent: true);
+			Assert.AreEqual(0, orc.Side.Members.Count, "an outcast stands with no one");
+			Assert.AreEqual(FactionAllianceLevel.Neutral, orc.GetAllianceLevel(man));
+
+			Kill(orc, victim, 200);
+			CollectionAssert.DoesNotContain(orc.Side.Members, r.Orcs);
+			CollectionAssert.Contains(orc.Side.Members, r.Men, "the horde's enemies have taken them in");
+			Assert.AreEqual(FactionAllianceLevel.Ally, orc.GetDisplayedAllianceLevel(man));
+			Assert.AreEqual(FactionAllianceLevel.Ally, man.GetDisplayedAllianceLevel(orc), "both see it");
+			Assert.AreEqual(FactionAllianceLevel.Enemy, orc.GetAllianceLevel(horde), "and the horde is their enemy");
+			Assert.AreEqual(FactionAllianceLevel.Enemy, horde.GetAllianceLevel(orc));
+			Assert.AreEqual(FactionAllianceLevel.Neutral, man.GetAllianceLevel(orc), "goodwill is shown; the rules know only enemies and companions");
+		}
+
+		/// <summary>Fighting for your own people does not cost you them.</summary>
+		[Test]
+		public void AManWhoFightsTheHorde_StaysOnTheSideOfMen()
+		{
+			Roster r = NewRoster();
+			FactionController soldier = PlayerOf("Soldier", 9911, r.Men);
+			FactionController man = PlayerOf("Farmer", 9912, r.Men);
+			FactionController orc = PlayerOf("OrcPlayer", 9913, r.Orcs);
+			FactionController victim = DerivedMember("HordeVictim", 9914, r.Orcs);
+			for (int i = 0; i < 40; ++i)
+			{
+				Kill(soldier, victim, 25);
+				Assert.AreEqual(FactionAllianceLevel.Ally, soldier.GetDisplayedAllianceLevel(man));
+				Assert.AreEqual(FactionAllianceLevel.Enemy, soldier.GetAllianceLevel(orc));
+			}
+			Assert.AreSame(r.Men, soldier.Side.Members[0]);
+		}
+
+		/// <summary>Someone who has made an enemy of a people is their enemy, whatever side they are otherwise on.</summary>
+		[Test]
+		public void AKillerOfElves_IsTheElvesEnemy_ThoughMenStandWithThem()
+		{
+			Roster r = NewRoster();
+			FactionController man = PlayerOf("ElfSlayer", 9921, r.Men);
+			FactionController elf = PlayerOf("ElfPlayer", 9922, r.Elves);
+			man.SetFaction(r.Elves.ID, -9000, skipEvent: true);
+			Assert.AreSame(r.Men, man.Side.Members[0], "precondition: still on the side of men");
+			Assert.AreEqual(FactionAllianceLevel.Enemy, elf.GetAllianceLevel(man));
+			Assert.AreEqual(FactionAllianceLevel.Enemy, man.GetAllianceLevel(elf), "whichever side asks");
+		}
+
+		/// <summary>
+		/// A client holds only the band of another player's standings. It must reach the server's answer all the same, at
+		/// every step of a change of side, or the target card and the harm rule disagree.
+		/// </summary>
+		[Test]
+		public void AnObserver_ReachesTheServersAnswer_AtEveryStep()
+		{
+			Roster r = NewRoster();
+			FactionController server = PlayerOf("SideServer", 9931, r.Orcs);
+			FactionController man = PlayerOf("SideViewer", 9932, r.Men);
+			FactionController victim = DerivedMember("SideVictim", 9933, r.Orcs);
+			FactionController observer = Standalone("SideObserver", 9934);
+			var seen = new HashSet<FactionAllianceLevel>();
+			for (int step = 0; step < 60; ++step)
+			{
+				Writer payload = new Writer();
+				server.WritePayload(null, payload);
+				Reader reader = new Reader(payload.GetArraySegment(), null);
+				observer.ReadPayload(null, reader);
+				Assert.AreEqual(0, reader.Remaining);
+
+				Assert.AreEqual(FactionController.StandingBetween(server, man), FactionController.StandingBetween(observer, man), $"step {step}");
+				Assert.AreEqual(man.GetAllianceLevel(server), man.GetAllianceLevel(observer), $"step {step}");
+				seen.Add(man.GetDisplayedAllianceLevel(observer));
+				Kill(server, victim, 4);
+			}
+			Assert.AreEqual(3, seen.Count, "from enemy, through neutral, to ally");
+		}
+
+		/// <summary>The target frame's reason names the standing that decided the level, for players and NPCs alike.</summary>
+		[Test]
+		public void TheReason_NamesTheStandingThatDecided()
+		{
+			Roster r = NewRoster();
+			FactionController man = PlayerOf("ReasonMan", 9781, r.Men);
+			FactionController orc = PlayerOf("ReasonOrc", 9782, r.Orcs);
+			FactionController npc = DerivedMember("ReasonNpc", 9783, r.Elves);
+
+			AllianceReason reason = man.GetAllianceReason(npc);
+			Assert.AreEqual(new AllianceReason(FactionAllianceLevel.Ally, AllianceCause.Standing, r.Elves.name, man.GetStanding(r.Elves)), reason,
+				"goodwill is shown as an ally");
+			Assert.AreEqual(FactionAllianceLevel.Neutral, man.GetAllianceLevel(npc), "and changes no rule");
+
+			man.SetFaction(r.Elves.ID, -4200, skipEvent: true);
+			reason = man.GetAllianceReason(npc);
+			Assert.AreEqual(new AllianceReason(FactionAllianceLevel.Enemy, AllianceCause.Standing, r.Elves.name, -4200), reason);
+			Assert.AreEqual($"Your standing with {r.Elves.name}: -4,200", UITKTarget.ReasonText(reason));
+
+			Assert.AreEqual(new AllianceReason(FactionAllianceLevel.Enemy, AllianceCause.Side, r.Orcs.name, FactionRelations.Score(r.Men, r.Orcs)),
+				man.GetAllianceReason(orc), "a player who has earned nothing stands with their race");
+
+			// Won over the orcs' enemies, and the orc won over men: friends, whatever race either is.
+			orc.SetFaction(r.Orcs.ID, -5000, skipEvent: true);
+			orc.SetFaction(r.Men.ID, 5000, skipEvent: true);
+			reason = man.GetAllianceReason(orc);
+			Assert.AreEqual(new AllianceReason(FactionAllianceLevel.Ally, AllianceCause.Side, r.Men.name, FactionSide.Relation(man.Side, orc.Side)), reason);
+			StringAssert.StartsWith($"Sides with {r.Men.name} (+", UITKTarget.ReasonText(reason));
+
+			// The same level as the badge and the nameplate, whatever the reason.
+			foreach (FactionController other in new[] { orc, npc })
+			{
+				Assert.AreEqual(man.GetDisplayedAllianceLevel(other), man.GetAllianceReason(other).Level);
+			}
+			Assert.AreEqual(default(AllianceReason), man.GetAllianceReason(man), "no reason toward oneself");
+			Assert.AreEqual(default(AllianceReason), man.GetAllianceReason(null));
+		}
+
+		/// <summary>An aggressive NPC is an enemy whatever the standing: the reason says so, and still names its faction.</summary>
+		[Test]
+		public void TheReason_ForAnAggressiveNpc_IsThatItAttacksOnSight()
+		{
+			FactionKinTemplate folk = NewKin("Folk");
+			RaceTemplate race = NewRace("ReasonRaiders");
+			FactionTemplate raiders = NewFaction("ReasonRaiders", folk, 0, cache: true, race: race);
+			FactionController man = PlayerOf("ReasonVictim", 9784, raiders);
+
+			NPC npc = NewCharacter<NPC>("ReasonRaider", -9785);
+			npc.SetRaceTemplateOnSpawn(race);
+			FactionController raider = FactionsOf(npc);
+			Assert.AreEqual(AllianceCause.Standing, man.GetAllianceReason(raider).Cause, "precondition: peaceful");
+
+			typeof(NPC).GetField("isAggressive", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(npc, true);
+			Assert.IsTrue(raider.IsAggressive, "precondition");
+			AllianceReason reason = man.GetAllianceReason(raider);
+			Assert.AreEqual(new AllianceReason(FactionAllianceLevel.Enemy, AllianceCause.AttacksOnSight, raiders.name, man.GetStanding(raiders)), reason);
+			StringAssert.StartsWith("Attacks on sight. Your standing with ", UITKTarget.ReasonText(reason));
+		}
+
+		/// <summary>Every cause a player can be shown has words, except those with nothing to add to the badge.</summary>
+		[Test]
+		public void EveryReason_HasWords()
+		{
+			foreach (AllianceCause cause in System.Enum.GetValues(typeof(AllianceCause)))
+			{
+				bool silent = cause == AllianceCause.None || cause == AllianceCause.Wildlife || cause == AllianceCause.SameFaction;
+				string text = UITKTarget.ReasonText(new AllianceReason(FactionAllianceLevel.Enemy, cause, "Elves", -3000));
+				Assert.AreEqual(silent, string.IsNullOrEmpty(text), cause.ToString());
+			}
+			Assert.IsEmpty(UITKTarget.ReasonText(new AllianceReason(FactionAllianceLevel.Neutral, AllianceCause.Standing)), "a side with no faction");
 		}
 
 		/// <summary>An NPC sworn to a faction hostile to its race leaves its race's side.</summary>

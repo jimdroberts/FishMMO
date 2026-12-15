@@ -14,7 +14,7 @@ namespace FishMMO.UnitTests
 	/// </summary>
 	/// <remarks>
 	/// The first test reads the real assets, so it fails until the roster has been built
-	/// (FishMMO/Factions/Build Faction Roster) and whenever a faction is added without what it needs. The others run the
+	/// (Build roster on the Dashboard's Faction Groups page) and whenever a faction is added without what it needs. The others run the
 	/// rules on templates made in memory, so they pin the validation and not the roster's data.
 	/// </remarks>
 	[TestFixture]

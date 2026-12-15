@@ -322,6 +322,7 @@ namespace FishMMO.UnitTests
 			inner.WriteInt32(4321);
 
 			Writer framed = new Writer();
+			framed.WriteUInt8Unpacked(0);     // FACTION_PAYLOAD_FRAMED
 			framed.WriteUInt32Unpacked((uint)inner.Length);
 			framed.WriteArraySegment(inner.GetArraySegment());
 
@@ -335,30 +336,40 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void FactionPayload_DerivedRosterFrameIsTenBytesAndIsAccepted()
+		public void FactionPayload_AnOrdinaryNpcIsOneByte_AndASwornOneFive()
 		{
-			/* Every ordinary NPC in the world writes exactly this: an unpacked allegiance id, the
-			 * aggression state and the derived flag, and nothing after it. The reader's minimum-length
-			 * guard has to admit a ten-byte frame or every NPC's faction block is rejected. */
-			Writer inner = new Writer();
-			inner.WriteInt32Unpacked(0);
-			inner.WriteBoolean(false);        // aggression off
-			inner.WriteUInt32Unpacked(0u);    // no lock
-			inner.WriteBoolean(true);
-			Assert.AreEqual(10, inner.Length, "A derived roster's frame is the allegiance id, the aggression state and the flag.");
+			/* An NPC's standings never change and follow from its race, which the NPC's own block carries, so its faction block
+			 * says only that: one byte, or the byte and the ID of the faction a spawner swore it to. */
+			FactionTemplate brigands = NewFaction("ObserverShaping_OneByte");
+			foreach (FactionTemplate sworn in new[] { null, brigands })
+			{
+				FactionController source = NewPart<FactionController>("FactionNpcSource", new RecordingCharacter(4));
+				source.InitializeTemplateFactions();
+				source.SetAllegiance(sworn);
+				Writer writer = new Writer();
+				source.WritePayload(null, writer);
+				Assert.AreEqual(sworn == null ? 1 : 5, writer.Length);
+				writer.WriteInt32Unpacked(0x5EC0ADDE);   // the NEXT behaviour's bytes
 
-			Writer framed = new Writer();
-			framed.WriteUInt32Unpacked((uint)inner.Length);
-			framed.WriteArraySegment(inner.GetArraySegment());
-			int frameEnd = framed.Length;
-			framed.WriteInt32Unpacked(0x5EC0ADDE);   // the NEXT behaviour's bytes
+				FactionController receiver = NewPart<FactionController>("FactionNpcReceiver", new RecordingCharacter(8));
+				receiver.SetFaction(brigands.ID, 5000, skipEvent: true);   // what a pooled copy might still hold
+				Reader reader = new Reader(writer.GetArraySegment(), null);
+				receiver.ReadPayload(null, reader);
+				Assert.AreEqual(0x5EC0ADDE, reader.ReadInt32Unpacked(), "The behaviour after this one must still be aligned.");
+				Assert.IsTrue(receiver.FactionsAreTemplateDerived);
+				Assert.AreSame(sworn, receiver.Allegiance);
+				Assert.AreEqual(0, receiver.Factions.Count);
+			}
+		}
 
-			FactionController receiver = NewPart<FactionController>("FactionDerivedReceiver", new RecordingCharacter(4));
-			Reader reader = new Reader(framed.GetArraySegment(), null);
-			receiver.ReadPayload(null, reader);
-
-			Assert.AreEqual(frameEnd, reader.Position, "The reader must land exactly on the frame end.");
-			Assert.AreEqual(0x5EC0ADDE, reader.ReadInt32Unpacked(), "The behaviour after this one must still be aligned.");
+		/// <summary>An ID is a hash over the whole signed range: "greater than zero" dropped half the factions' live updates.</summary>
+		[Test]
+		public void AFactionWithANegativeId_IsFlushedLikeAnyOther()
+		{
+			string controller = ProjectFiles.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(),
+				"Assets/FishMMO/Modules/Factions/Runtime/FactionController.cs"));
+			Assert.IsFalse(controller.Contains("templateID > 0"));
+			Assert.IsTrue(controller.Contains("if (templateID != 0)"));
 		}
 
 		[Test]
@@ -376,6 +387,7 @@ namespace FishMMO.UnitTests
 			inner.WriteInt32(4321);
 
 			Writer framed = new Writer();
+			framed.WriteUInt8Unpacked(0);     // FACTION_PAYLOAD_FRAMED
 			framed.WriteUInt32Unpacked((uint)inner.Length);
 			framed.WriteArraySegment(inner.GetArraySegment());
 			int frameEnd = framed.Length;
@@ -409,6 +421,7 @@ namespace FishMMO.UnitTests
 			inner.WriteBoolean(false);        // owned, but the baseline, shape and count are missing
 
 			Writer framed = new Writer();
+			framed.WriteUInt8Unpacked(0);     // FACTION_PAYLOAD_FRAMED
 			framed.WriteUInt32Unpacked((uint)inner.Length);
 			framed.WriteArraySegment(inner.GetArraySegment());
 			int frameEnd = framed.Length;

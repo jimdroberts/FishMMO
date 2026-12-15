@@ -129,9 +129,17 @@ namespace FishMMO.Shared.Core
 		/// <summary>
 		/// The standing this character's client shows for another: <see cref="GetAllianceLevel"/>, except that a player
 		/// whose aggression is on reads as an enemy to everyone but their companions (party, guild), as
-		/// HarmRule treats them. What the nameplate's colour and mark both follow.
+		/// HarmRule treats them, and one whose standing is above the neutral band reads as an ally, where the rules
+		/// (which need only companions, enemies and everyone else) say neutral. What the nameplate's colour and mark both follow.
 		/// </summary>
 		FactionAllianceLevel GetDisplayedAllianceLevel(IFactionController otherFactionController) => GetAllianceLevel(otherFactionController);
+
+		/// <summary>
+		/// The level <see cref="GetDisplayedAllianceLevel"/> gives, with the rule that decided it and the faction and
+		/// standing that rule read. For display (it reads faction names): rules ask for the level alone.
+		/// </summary>
+		AllianceReason GetAllianceReason(IFactionController otherFactionController) =>
+			new AllianceReason(GetDisplayedAllianceLevel(otherFactionController), AllianceCause.None);
 
 		/// <summary>
 		/// The standing between the two as it is, without the aggression toggle: <see cref="GetAllianceLevel"/> reads any pair

@@ -244,6 +244,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				source = $"derived from {NameOf(baseline)}";
 			}
+			if (TryGetGroup(standings, faction, out FactionGroupStanding group))
+			{
+				source += $"; {Signed(group.Value)} with all of {faction.Kin.Name}{(group.Pending != 0 ? $", {Signed(group.Pending)} when the fight ends" : string.Empty)}";
+			}
 
 			var lines = new List<string>(2)
 			{
@@ -294,9 +298,30 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 				rows.Add((row.Template, row.Value, row.Value - FactionRelations.BaselineStanding(baseline, row.Template)));
 			}
-			if (rows.Count == 0)
+			var groups = new List<string>();
+			if (standings.GroupStandings != null)
+			{
+				foreach (FactionGroupStanding group in standings.GroupStandings.Values)
+				{
+					if (group.Value != 0 || group.Pending != 0)
+					{
+						groups.Add($"{group.Group.Name} {Signed(group.Value)}{(group.Pending != 0 ? $" ({Signed(group.Pending)} held)" : string.Empty)}");
+					}
+				}
+			}
+			if (groups.Count > 0)
+			{
+				lines.AddRange(OperatorCommandParsing.PackLines(groups, $"By battle, whole groups ({groups.Count}): ", ", ", LineLength));
+			}
+			if (rows.Count == 0 && groups.Count == 0)
 			{
 				lines.Add($"Nothing earned: every standing is derived from {NameOf(baseline)}.");
+				host.ReplyLines(caller, lines);
+				return;
+			}
+
+			if (rows.Count == 0)
+			{
 				host.ReplyLines(caller, lines);
 				return;
 			}
@@ -458,12 +483,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 				int derived = FactionRelations.BaselineStanding(baseline, faction);
-				if (!standings.Factions.TryGetValue(faction.ID, out Faction row) || row == null)
+				if (!standings.Factions.ContainsKey(faction.ID) && !TryGetGroup(standings, faction, out _))
 				{
 					host.Reply(caller, $"{NameOf(target)} has earned nothing with {faction.Name}; it is derived ({derived}).");
 					return;
 				}
-				int before = row.Value;
+				int before = standings.GetStanding(faction);
 				if (before != derived)
 				{
 					standings.SetFaction(faction.ID, derived);
@@ -472,6 +497,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					$"Administrator '{caller.Account}' reset '{NameOf(target)}' (id {target.ID}) standing with {faction.Name} from {before} to {derived}.");
 				host.Reply(caller, $"{NameOf(target)} with {faction.Name}: {before} to {derived} {Level(derived)} (derived).");
 				return;
+			}
+
+			// The whole groups first: the rows are set to what is derived with nothing on top.
+			int groups = 0;
+			if (standings.GroupStandings != null)
+			{
+				foreach (FactionGroupStanding group in new List<FactionGroupStanding>(standings.GroupStandings.Values))
+				{
+					if (group.Value != 0 || group.Pending != 0)
+					{
+						standings.SetGroupStanding(group.Group, 0);
+						++groups;
+					}
+				}
 			}
 
 			// Keys first: SetFaction writes into the rows being walked.
@@ -491,10 +530,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 			}
 			Log.Warning("FactionOperatorCommands",
-				$"Administrator '{caller.Account}' reset {changed} of '{NameOf(target)}' (id {target.ID}) standings to derived.");
-			host.Reply(caller, ids.Count == 0
+				$"Administrator '{caller.Account}' reset {changed} standings and {groups} groups of '{NameOf(target)}' (id {target.ID}) to derived.");
+			host.Reply(caller, ids.Count == 0 && groups == 0
 				? $"{NameOf(target)} has earned nothing; every standing is derived."
-				: $"{NameOf(target)}: {changed} of {ids.Count} earned standings set back to derived.");
+				: $"{NameOf(target)}: {changed} of {ids.Count} earned standings set back to derived{(groups > 0 ? $", {groups} whole groups cleared" : string.Empty)}.");
+		}
+
+		/// <summary>What kills have done to the character's name with the faction's group, when they have done anything.</summary>
+		private static bool TryGetGroup(IFactionStandings standings, FactionTemplate faction, out FactionGroupStanding group)
+		{
+			group = null;
+			return standings.GroupStandings != null && faction.Kin != null &&
+				standings.GroupStandings.TryGetValue(faction.Kin.ID, out group) && (group.Value != 0 || group.Pending != 0);
 		}
 
 		#endregion

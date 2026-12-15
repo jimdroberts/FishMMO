@@ -54,10 +54,10 @@ namespace FishMMO.Shared
 		/// <summary>Standing lost per unit of distance in affinity space.</summary>
 		public const int FalloffPerUnit = 85;
 
-		/// <summary>How many of a faction's closest allies and worst enemies a kill moves (see <see cref="StrongestAllies"/>).</summary>
+		/// <summary>How many of a faction's closest allies and worst enemies are listed (see <see cref="StrongestAllies"/>).</summary>
 		public const int StrongestCount = 6;
 
-		private sealed class Snapshot
+		internal sealed class Snapshot
 		{
 			public int SourceCount;
 			public FactionTemplate[] All;
@@ -65,6 +65,32 @@ namespace FishMMO.Shared
 			public short[] Scores;
 			public FactionTemplate[][] Allies;
 			public FactionTemplate[][] Enemies;
+
+			/// <summary>A faction's place in <see cref="All"/>, or -1 when it is not in the table.</summary>
+			public int Index(FactionTemplate faction)
+			{
+				return faction != null && IndexOf.TryGetValue(faction.ID, out int i) && ReferenceEquals(All[i], faction) ? i : -1;
+			}
+
+			/// <summary>The relation between the factions at two places.</summary>
+			public int At(int a, int b) => Scores[a * All.Length + b];
+
+			/// <summary>Every group with a loaded faction, in display order. The same on every peer, so its places travel.</summary>
+			public FactionKinTemplate[] Groups;
+			public Dictionary<FactionKinTemplate, int> GroupPlaces;
+			public Dictionary<int, FactionKinTemplate> GroupsByID;
+
+			/// <summary>How each two groups stand (<see cref="FactionRelations.GroupScore"/>), by their places.</summary>
+			public int[] GroupScores;
+
+			/// <summary>A group's place in <see cref="Groups"/>, or -1.</summary>
+			public int GroupPlace(FactionKinTemplate group)
+			{
+				return group != null && GroupPlaces.TryGetValue(group, out int i) ? i : -1;
+			}
+
+			/// <summary>How the groups at two places stand.</summary>
+			public int GroupAt(int a, int b) => GroupScores[a * Groups.Length + b];
 		}
 
 		private static volatile Snapshot current;
@@ -136,8 +162,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// A faction's closest allies (other factions only, highest score first, at most <see cref="StrongestCount"/>):
-		/// those a kill of one of its members also costs standing with.
+		/// A faction's closest allies (other factions only, highest score first, at most <see cref="StrongestCount"/>).
 		/// </summary>
 		public static IReadOnlyList<FactionTemplate> StrongestAllies(FactionTemplate faction)
 		{
@@ -145,11 +170,65 @@ namespace FishMMO.Shared
 			return faction != null && snapshot.IndexOf.TryGetValue(faction.ID, out int i) ? snapshot.Allies[i] : none;
 		}
 
-		/// <summary>A faction's worst enemies (lowest score first, at most <see cref="StrongestCount"/>): those a kill of one of its members earns standing with.</summary>
+		/// <summary>A faction's worst enemies (lowest score first, at most <see cref="StrongestCount"/>).</summary>
 		public static IReadOnlyList<FactionTemplate> StrongestEnemies(FactionTemplate faction)
 		{
 			Snapshot snapshot = Current();
 			return faction != null && snapshot.IndexOf.TryGetValue(faction.ID, out int i) ? snapshot.Enemies[i] : none;
+		}
+
+		/// <summary>
+		/// How far one kill moves the killer's name with a group whose relation to the victim's is <paramref name="score"/>:
+		/// down for the victim's own group and every ally of it, up for every enemy, each by its share of the relation; not at
+		/// all inside the neutral band.
+		/// </summary>
+		/// <param name="score">How the victim's group and the one being moved stand (<see cref="GroupScore"/>).</param>
+		/// <param name="lose">What the victim's own group loses.</param>
+		/// <param name="gain">What a sworn enemy of it gains.</param>
+		public static int KillShift(int score, int lose, int gain)
+		{
+			if (score > FactionTemplate.NeutralBand)
+			{
+				return -((lose * score + BaselineLimit / 2) / BaselineLimit);
+			}
+			if (score < -FactionTemplate.NeutralBand)
+			{
+				return (gain * -score + BaselineLimit / 2) / BaselineLimit;
+			}
+			return 0;
+		}
+
+		/// <summary>Every group with a loaded faction, in display order.</summary>
+		public static IReadOnlyList<FactionKinTemplate> Groups => Current().Groups;
+
+		/// <summary>
+		/// How two groups stand: the average relation between their factions, and <see cref="BaselineLimit"/> for a group and
+		/// itself. Zero when either is missing or has no faction loaded.
+		/// </summary>
+		public static int GroupScore(FactionKinTemplate a, FactionKinTemplate b)
+		{
+			Snapshot snapshot = Current();
+			int ia = snapshot.GroupPlace(a);
+			int ib = snapshot.GroupPlace(b);
+			return ia >= 0 && ib >= 0 ? snapshot.GroupAt(ia, ib) : 0;
+		}
+
+		/// <summary>The average of <paramref name="relation"/> over every pair of two groups' members, cut to a whole number.</summary>
+		public static int AverageRelation(IReadOnlyList<int> a, IReadOnlyList<int> b, Func<int, int, int> relation)
+		{
+			if (a.Count == 0 || b.Count == 0)
+			{
+				return 0;
+			}
+			long sum = 0;
+			for (int i = 0; i < a.Count; ++i)
+			{
+				for (int j = 0; j < b.Count; ++j)
+				{
+					sum += relation(a[i], b[j]);
+				}
+			}
+			return (int)(sum / ((long)a.Count * b.Count));
 		}
 
 		/// <summary>The score worked out from the two templates, without the cache (see the class remarks).</summary>
@@ -292,7 +371,8 @@ namespace FishMMO.Shared
 			return byKin != 0 ? byKin : string.CompareOrdinal(a.name, b.name);
 		}
 
-		private static Snapshot Current()
+		/// <summary>The current table: a new object whenever a faction has loaded or unloaded.</summary>
+		internal static Snapshot Current()
 		{
 			Dictionary<int, FactionTemplate> cache = FactionTemplate.GetCache<FactionTemplate>();
 			int count = cache != null ? cache.Count : 0;
@@ -365,7 +445,45 @@ namespace FishMMO.Shared
 				allies[i] = Pick(all, order, scores, row, s => s > FactionTemplate.NeutralBand, fromEnd: false);
 				enemies[i] = Pick(all, order, scores, row, s => s < -FactionTemplate.NeutralBand, fromEnd: true);
 			}
-			return new Snapshot { SourceCount = count, All = all, IndexOf = indexOf, Scores = scores, Allies = allies, Enemies = enemies };
+
+			// Groups in the order their factions are listed: by display order, then name.
+			var groups = new List<FactionKinTemplate>();
+			var places = new Dictionary<FactionKinTemplate, int>();
+			var byID = new Dictionary<int, FactionKinTemplate>(FishMMO.Core.KeyComparers.Int);
+			var members = new List<List<int>>();
+			for (int i = 0; i < n; ++i)
+			{
+				FactionKinTemplate group = all[i].Kin;
+				if (group == null)
+				{
+					continue;
+				}
+				if (!places.TryGetValue(group, out int place))
+				{
+					places[group] = place = groups.Count;
+					byID[group.ID] = group;
+					groups.Add(group);
+					members.Add(new List<int>());
+				}
+				members[place].Add(i);
+			}
+			int g = groups.Count;
+			var groupScores = new int[g * g];
+			for (int a = 0; a < g; ++a)
+			{
+				groupScores[a * g + a] = BaselineLimit;
+				for (int b = a + 1; b < g; ++b)
+				{
+					int score = AverageRelation(members[a], members[b], (x, y) => scores[x * n + y]);
+					groupScores[a * g + b] = score;
+					groupScores[b * g + a] = score;
+				}
+			}
+			return new Snapshot
+			{
+				SourceCount = count, All = all, IndexOf = indexOf, Scores = scores, Allies = allies, Enemies = enemies,
+				Groups = groups.ToArray(), GroupPlaces = places, GroupsByID = byID, GroupScores = groupScores,
+			};
 		}
 
 		private static FactionTemplate[] Pick(FactionTemplate[] all, List<int> order, short[] scores, int row, Func<int, bool> keep, bool fromEnd)

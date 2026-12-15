@@ -141,6 +141,7 @@ namespace FishMMO.UnitTests
 			controller.InitializeOnce(new MockCharacter(2));
 
 			Writer writer = new Writer();
+			writer.WriteUInt8Unpacked(0);           // a framed block follows
 			writer.WriteUInt32Unpacked(0);          // a zero-length faction block
 			writer.WriteInt32(123456);              // the NEXT behaviour's bytes
 			Reader reader = new Reader(writer.GetArraySegment(), null);
@@ -155,7 +156,7 @@ namespace FishMMO.UnitTests
 				UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
 			}
 
-			Assert.AreEqual(4, reader.Position, "The reader must stop at the block end, leaving the next behaviour's bytes untouched.");
+			Assert.AreEqual(5, reader.Position, "The reader must stop at the block end, leaving the next behaviour's bytes untouched.");
 			Assert.AreEqual(0, controller.Factions.Count);
 		}
 

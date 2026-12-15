@@ -20,7 +20,16 @@ namespace FishMMO.Shared
 		/// </summary>
 		static Action<ICharacter> OnStandingsReloaded;
 
-		/// <summary>The standings this character has earned (those that differ from its baseline), keyed by template ID.</summary>
+		/// <summary>
+		/// Raised once when a character's name with groups of factions has moved, which changes the standing with every
+		/// faction in them, in place of an <see cref="OnUpdateFaction"/> for each. Parameter: the character.
+		/// </summary>
+		static Action<ICharacter> OnStandingsShifted;
+
+		/// <summary>
+		/// The standings this character has earned one faction at a time (quests, staff), keyed by template ID, before the
+		/// number with the faction's group (<see cref="GroupStandings"/>) is added.
+		/// </summary>
 		Dictionary<int, Faction> Factions { get; }
 
 		/// <summary>The faction this character fights for and is judged as: its allegiance if sworn to one, else its race's own.</summary>
@@ -32,8 +41,23 @@ namespace FishMMO.Shared
 		/// <summary>True for a character whose standings are its own (a player, a pet holding its owner's); false for an ordinary NPC.</summary>
 		bool HasOwnStandings { get; }
 
-		/// <summary>The standing with <paramref name="faction"/>: earned if there is a row, else the baseline faction's relation.</summary>
+		/// <summary>What kills have done to this character's name with each group of factions, by <see cref="FactionKinTemplate.ID"/>; null for none.</summary>
+		Dictionary<int, FactionGroupStanding> GroupStandings => null;
+
+		/// <summary>Sets the number this character has with a whole group (added to the standing with every faction in it).</summary>
+		void SetGroupStanding(FactionKinTemplate group, int value) { }
+
+		/// <summary>Installs a saved group number by its ID, changing nothing else. Null when no loaded group has it.</summary>
+		FactionGroupStanding RestoreGroupStanding(int groupID, int value) => null;
+
+		/// <summary>
+		/// The standing with <paramref name="faction"/>: earned if there is a row, else the baseline faction's relation; and
+		/// the number with its group on top.
+		/// </summary>
 		int GetStanding(FactionTemplate faction);
+
+		/// <summary>The factions a character with its own standings stands with now; what two players are judged by.</summary>
+		FactionSide Side => FactionSide.Of(BaselineFaction, Factions, GroupStandings);
 
 		/// <summary>Adds an amount to the standing with a faction (from the current standing, earned or derived).</summary>
 		void Add(FactionTemplate template, int amount = 1);

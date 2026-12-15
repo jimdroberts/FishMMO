@@ -39,8 +39,14 @@
 		}
 
 		/// <summary>
-		/// The current reputation or standing value for this faction.
-		/// Clamped between FactionTemplate.Minimum and FactionTemplate.Maximum.
+		/// The furthest a row goes either way. Wider than a standing: the number with the faction's group is added to it, and
+		/// the two together are held to FactionTemplate.Minimum and Maximum.
+		/// </summary>
+		public const int RowLimit = FactionTemplate.Maximum + FactionGroupStanding.Limit;
+
+		/// <summary>
+		/// The standing earned with this faction alone, before the number with its group
+		/// (<see cref="FactionGroupStanding"/>) is added. Held to <see cref="RowLimit"/> either way.
 		/// </summary>
 		public int Value;
 
@@ -58,7 +64,7 @@
 		public Faction(int templateID, int value)
 		{
 			Template = FactionTemplate.Get<FactionTemplate>(templateID);
-			Value = value.Clamp(FactionTemplate.Minimum, FactionTemplate.Maximum);
+			Value = value.Clamp(-RowLimit, RowLimit);
 		}
 	}
 }

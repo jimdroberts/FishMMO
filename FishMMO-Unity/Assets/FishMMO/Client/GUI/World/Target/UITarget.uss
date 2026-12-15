@@ -4,7 +4,7 @@
     icons reuse the .buff-group classes from UIBuffContainer.uss.
 
     Two cards in a row: the PINNED card on the left, the HOVER card on the right.
-    Each card is name and standing on one line, the faction the target fights for
+    Each card is name and standing on one line, why it stands so
     under it, then a health bar and the buff and debuff strips. Name leads and
     standing trails, because standing is a qualifier on the name. C# shows and hides each card by
     whether it frames anything, so the row re-centres on one card or two.
@@ -120,16 +120,15 @@
     flex-shrink: 0;
 }
 
-/* The faction's name, close under the target's own. Hidden from C# when there is none. */
-.target-faction-name {
+/* Why the target is an ally, neutral or an enemy, close under its name. Wraps: the standing at its end is the point
+   of it. Hidden from C# when there is nothing to say. */
+.target-reason {
     display: none;
     margin: -3px 0 4px 0;
     padding: 0;
     font-size: 10px;
     color: var(--abyss-200);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
     flex-shrink: 0;
 }
 

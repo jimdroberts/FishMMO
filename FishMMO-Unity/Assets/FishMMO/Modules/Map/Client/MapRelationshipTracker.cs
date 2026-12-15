@@ -152,7 +152,8 @@ namespace FishMMO.Client
 				local.TryGet(out IFactionController localFactions) &&
 				other.TryGet(out IFactionController otherFactions))
 			{
-				switch (localFactions.GetAllianceLevel(otherFactions))
+				// As the nameplate and the target card show them.
+				switch (localFactions.GetDisplayedAllianceLevel(otherFactions))
 				{
 					case FactionAllianceLevel.Ally:
 						return MapRelationship.FriendlyPlayer;

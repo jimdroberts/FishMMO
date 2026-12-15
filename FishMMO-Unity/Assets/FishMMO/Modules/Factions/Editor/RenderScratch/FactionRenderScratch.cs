@@ -27,15 +27,16 @@ namespace FishMMO.RenderScratch
 			AllPanelsRender.ExtraPopulators["UITarget"] = TargetFrame;
 		}
 
-		/// <summary>The target frame with both cards up: an enemy of one faction pinned, a character of another under the pointer.</summary>
+		/// <summary>The target frame with both cards up: an enemy of one faction pinned, a player who has changed sides under the pointer.</summary>
 		private static void TargetFrame(GameObject host, UIDocument document)
 		{
 			UITKTarget panel = Panels.Character<UITKTarget>(host, document);
 			Frame(panel, host, "pinnedCard", "a thistlekin raider", 2001L, "Thistlekin", -9000);
-			Frame(panel, host, "hoverCard", "Captain Aldous", 2002L, "Human", 6000);
+			// A player born to the horde who turned on it: judged by the side they are on now.
+			Frame(panel, host, "hoverCard", "Grusha", 2002L, "Orc", 0, turned: true);
 		}
 
-		private static void Frame(UITKTarget panel, GameObject host, string card, string name, long id, string faction, int standing)
+		private static void Frame(UITKTarget panel, GameObject host, string card, string name, long id, string faction, int standing, bool turned = false)
 		{
 			GameObject body = new GameObject(name);
 			body.transform.SetParent(host.transform);
@@ -45,8 +46,17 @@ namespace FishMMO.RenderScratch
 			if (target.TryGet(out IFactionStandings theirs) && theirs is FakeFactions fake)
 			{
 				fake.Own = own;
+				fake.IsNpc = !turned;
+				if (turned && own != null)
+				{
+					fake.SetFaction(own.ID, -8000);
+					foreach (FactionTemplate enemy in FactionRelations.StrongestEnemies(own))
+					{
+						fake.SetFaction(enemy.ID, 6000);
+					}
+				}
 			}
-			if (own != null && Rig.Character.TryGet(out IFactionStandings mine))
+			if (!turned && own != null && Rig.Character.TryGet(out IFactionStandings mine))
 			{
 				mine.SetFaction(own.ID, standing);
 			}
@@ -149,7 +159,9 @@ namespace FishMMO.RenderScratch
 		public Dictionary<int, Faction> Factions => earned;
 		public FactionTemplate OwnFaction => Own;
 		public FactionTemplate BaselineFaction => Own;
-		public bool HasOwnStandings => true;
+		/// <summary>True for a fake NPC: judged by its faction alone.</summary>
+		public bool IsNpc { get; set; }
+		public bool HasOwnStandings => !IsNpc;
 		public RaceTemplate RaceTemplate { get; set; }
 		public List<Trigger> OnFactionChangeTriggers { get; } = new List<Trigger>();
 
@@ -177,7 +189,15 @@ namespace FishMMO.RenderScratch
 		public string FactionName => Own != null ? Own.Name : null;
 
 		public FactionAllianceLevel GetAllianceLevel(IFactionController other) =>
-			other is IFactionStandings theirs ? FactionController.GetAllianceLevelForStanding(GetStanding(theirs.OwnFaction)) : FactionAllianceLevel.Neutral;
+			FactionController.StandingsMakeEnemies(this, other as IFactionStandings) ? FactionAllianceLevel.Enemy : FactionAllianceLevel.Neutral;
+		public FactionAllianceLevel GetDisplayedAllianceLevel(IFactionController other) =>
+			FactionController.GetAllianceLevelForStanding(FactionController.StandingBetween(this, other as IFactionStandings));
+		public AllianceReason GetAllianceReason(IFactionController other) =>
+			other is IFactionStandings theirs && theirs.OwnFaction != null
+				? new AllianceReason(FactionController.GetAllianceLevelForStanding(FactionController.StandingBetween(this, theirs)),
+					theirs.HasOwnStandings ? AllianceCause.Side : AllianceCause.Standing,
+					theirs.HasOwnStandings ? theirs.Side.Names : theirs.FactionName, FactionController.StandingBetween(this, theirs))
+				: default;
 		public Color GetAllianceLevelColor(IFactionController other) => Color.white;
 	}
 

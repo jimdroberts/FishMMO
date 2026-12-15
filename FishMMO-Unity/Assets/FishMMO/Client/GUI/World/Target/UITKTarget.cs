@@ -71,8 +71,8 @@ namespace FishMMO.Client
 		/// <summary>Name of a card's target faction badge element.</summary>
 		private const string FACTION_LABEL_NAME = "target-faction";
 
-		/// <summary>Name of a card's line naming the faction the target fights for.</summary>
-		private const string FACTION_NAME_LABEL_NAME = "target-faction-name";
+		/// <summary>Name of a card's line saying why the target is an ally, neutral or an enemy.</summary>
+		private const string REASON_LABEL_NAME = "target-reason";
 
 		/// <summary>Name of a card's target health fill element.</summary>
 		private const string HEALTH_FILL_NAME = "target-health-fill";
@@ -156,8 +156,8 @@ namespace FishMMO.Client
 			public Label NameLabel;
 			/// <summary>Cached reference to the faction badge element.</summary>
 			public Label FactionLabel;
-			/// <summary>Cached reference to the faction name line.</summary>
-			public Label FactionNameLabel;
+			/// <summary>Cached reference to the line saying why the target stands as it does.</summary>
+			public Label ReasonLabel;
 			/// <summary>Cached reference to the standing mark element.</summary>
 			public VisualElement MarkElement;
 			/// <summary>Cached reference to the health fill element.</summary>
@@ -196,8 +196,10 @@ namespace FishMMO.Client
 			public Color DisplayColor = Color.white;
 			/// <summary>The faction standing badge text, or empty when unknown.</summary>
 			public string DisplayFaction = string.Empty;
-			/// <summary>The name of the faction the target fights for, or empty when it has none.</summary>
-			public string DisplayFactionName = string.Empty;
+			/// <summary>Why the target stands as it does; <see cref="DisplayReason"/> is rebuilt only when this changes.</summary>
+			public AllianceReason Reason;
+			/// <summary>The reason in words, or empty when there is none to give.</summary>
+			public string DisplayReason = string.Empty;
 			/// <summary>The standing mark (swords, lozenge, shield), drawn in <see cref="DisplayColor"/>.</summary>
 			public NameplateMark DisplayMark;
 			/// <summary>True when the target has a health resource to show.</summary>
@@ -263,7 +265,7 @@ namespace FishMMO.Client
 				Root = panelRoot?.Q(RootName);
 				NameLabel = Root?.Q<Label>(NAME_LABEL_NAME);
 				FactionLabel = Root?.Q<Label>(FACTION_LABEL_NAME);
-				FactionNameLabel = Root?.Q<Label>(FACTION_NAME_LABEL_NAME);
+				ReasonLabel = Root?.Q<Label>(REASON_LABEL_NAME);
 				MarkElement = Root?.Q(MARK_NAME);
 				HealthFill = Root?.Q(HEALTH_FILL_NAME);
 				HealthBar = Root?.Q(HEALTH_BAR_NAME);
@@ -283,7 +285,8 @@ namespace FishMMO.Client
 
 				DisplayName = string.Empty;
 				DisplayFaction = string.Empty;
-				DisplayFactionName = string.Empty;
+				Reason = default;
+				DisplayReason = string.Empty;
 				DisplayColor = Color.white;
 				DisplayMark = NameplateMark.None;
 				HasHealth = false;
@@ -826,7 +829,7 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Re-reads a card's standing — colour, mark, badge and faction name — reporting whether any of it changed.
+		/// Re-reads a card's standing — colour, mark, badge and reason — reporting whether any of it changed.
 		/// </summary>
 		/// <param name="card">The card to refresh.</param>
 		/// <returns>True if anything needs repainting.</returns>
@@ -835,13 +838,15 @@ namespace FishMMO.Client
 		/// the plate over the same character always agree. The badge names the DISPLAYED standing for the same reason: it
 		/// used to name the faction table's answer, so a stranger with aggression on was drawn red under a "Neutral"
 		/// badge. The player's own card carries no badge; its colour and mark already say whether their aggression is on.
+		/// The reason is the same answer's (<see cref="IFactionController.GetAllianceReason"/>), so it always explains the
+		/// badge beside it. Wildlife has none: its badge already says what it is.
 		/// </remarks>
 		private bool RefreshStanding(TargetCard card)
 		{
 			Color color = Color.white;
 			NameplateMark mark = NameplateMark.None;
 			string faction = string.Empty;
-			string factionName = string.Empty;
+			AllianceReason reason = default;
 
 			if (card.Character != null && Character != null)
 			{
@@ -857,18 +862,13 @@ namespace FishMMO.Client
 					Character.TryGet(out IFactionController factionController) &&
 					card.Character.TryGet(out IFactionController targetFactionController))
 				{
-					faction = FactionBadgeText(factionController.GetDisplayedAllianceLevel(targetFactionController));
-				}
-
-				// An animal fights for no one, whatever its race's faction.
-				if (wild == WildlifeRole.None && card.Character.TryGet(out IFactionController own))
-				{
-					factionName = own.FactionName ?? string.Empty;
+					reason = factionController.GetAllianceReason(targetFactionController);
+					faction = FactionBadgeText(reason.Level);
 				}
 			}
 
 			if (color == card.DisplayColor && mark == card.DisplayMark && faction == card.DisplayFaction &&
-				factionName == card.DisplayFactionName)
+				reason.Equals(card.Reason))
 			{
 				return false;
 			}
@@ -876,8 +876,60 @@ namespace FishMMO.Client
 			card.DisplayColor = color;
 			card.DisplayMark = mark;
 			card.DisplayFaction = faction;
-			card.DisplayFactionName = factionName;
+			if (!reason.Equals(card.Reason))
+			{
+				card.Reason = reason;
+				card.DisplayReason = ReasonText(reason);
+			}
 			return true;
+		}
+
+		/// <summary>
+		/// Why a target stands as it does, in words; empty when there is nothing to name.
+		/// </summary>
+		/// <remarks>
+		/// A standing is printed as the Reputation window prints it, so an NPC's number can be looked up there. A player's is
+		/// how the two players' sides stand: the factions each has come to stand with, whatever race they began as.
+		/// </remarks>
+		public static string ReasonText(in AllianceReason reason)
+		{
+			switch (reason.Cause)
+			{
+				case AllianceCause.Arena:
+					return reason.Level == FactionAllianceLevel.Enemy ? "Arena opponent" : "Arena: not an opponent right now";
+				case AllianceCause.Duel:
+					return reason.Level == FactionAllianceLevel.Enemy ? "Your duel opponent" : "Your duel is about to start";
+				case AllianceCause.AggressionOn:
+					return "Their aggression is on";
+				case AllianceCause.AttacksOnSight:
+					return string.IsNullOrEmpty(reason.FactionName)
+						? "Attacks on sight"
+						: $"Attacks on sight. {StandingText(reason)}";
+				case AllianceCause.Companion:
+					return "Your companion";
+				case AllianceCause.Party:
+					return "In your party";
+				case AllianceCause.Guild:
+					return "In your guild";
+				case AllianceCause.Standing:
+					return string.IsNullOrEmpty(reason.FactionName) ? string.Empty : StandingText(reason);
+				case AllianceCause.Side:
+					return $"Sides with {(string.IsNullOrEmpty(reason.FactionName) ? "no one" : reason.FactionName)} ({SignedStanding(reason.Standing)} to you)";
+				default:
+					return string.Empty;
+			}
+		}
+
+		/// <summary>"Your standing with Elves: -4,200".</summary>
+		private static string StandingText(in AllianceReason reason)
+		{
+			return $"Your standing with {reason.FactionName}: {SignedStanding(reason.Standing)}";
+		}
+
+		/// <summary>"+6,850", "-9,200" or "0".</summary>
+		private static string SignedStanding(int standing)
+		{
+			return standing.ToString("+#,0;-#,0;0", System.Globalization.CultureInfo.InvariantCulture);
 		}
 
 		/// <summary>The badge text for a standing; constant strings, because the refresh runs five times a second.</summary>
@@ -1007,10 +1059,10 @@ namespace FishMMO.Client
 					: DisplayStyle.Flex;
 			}
 
-			if (card.FactionNameLabel != null)
+			if (card.ReasonLabel != null)
 			{
-				card.FactionNameLabel.text = card.DisplayFactionName;
-				card.FactionNameLabel.style.display = string.IsNullOrEmpty(card.DisplayFactionName)
+				card.ReasonLabel.text = card.DisplayReason;
+				card.ReasonLabel.style.display = string.IsNullOrEmpty(card.DisplayReason)
 					? DisplayStyle.None
 					: DisplayStyle.Flex;
 			}

@@ -10,14 +10,35 @@ namespace FishMMO.Shared
 	/// whole families, so a relation between two of the hundreds of race factions is never set by hand.
 	/// </summary>
 	/// <remarks>
-	/// Kin groups are not factions: nobody holds a standing with one. A faction references its kin directly, so a kin asset
-	/// travels as a dependency of the factions that use it and needs no Addressables entry of its own.
+	/// <para>
+	/// Groups are also what a kill moves (<see cref="FactionGroupStanding"/>): the killer's name with the victim's group and
+	/// its allies falls, with its enemies rises, and every faction's standing follows its group's. How two groups stand is
+	/// the average relation between their factions; the Dashboard's Faction Groups page shows and edits it.
+	/// </para>
+	/// <para>
+	/// A faction references its kin directly, so a kin asset travels as a dependency of the factions that use it and needs
+	/// no Addressables entry of its own.
+	/// </para>
 	/// </remarks>
 	[CreateAssetMenu(fileName = "New Kin Group", menuName = "FishMMO/Character/Faction/Kin Group", order = 2)]
 	public class FactionKinTemplate : ScriptableObject
 	{
 		/// <summary>The display name (the asset's name).</summary>
 		public string Name => name;
+
+		[NonSerialized]
+		private int id;
+
+		/// <summary>
+		/// What a character's number with this group is stored under: a hash of the type and the asset's name, as a cached
+		/// template's is. Renaming the asset loses every character's number with it.
+		/// </summary>
+		public int ID => id != 0 ? id : id = IdOf(name);
+
+		/// <summary>The <see cref="ID"/> of the group named <paramref name="name"/>.</summary>
+		public static int IdOf(string name) => (nameof(FactionKinTemplate) + name).GetDeterministicHashCode();
+
+		private void OnValidate() => id = 0;
 
 		/// <summary>What the group is, for the Factions window.</summary>
 		[TextArea]

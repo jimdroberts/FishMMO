@@ -25,12 +25,12 @@ namespace FishMMO.Shared
 	/// in Addressables, and every relation follows. The build refuses (and saves nothing) when any race is in no kin or in
 	/// two. <b>Adding a non-race faction.</b> Add it to <see cref="NonRace"/> (and any bonds) and build, or create a faction
 	/// asset by hand (Kind NonRace, a kin, an affinity): <see cref="FactionAssetGuard"/> registers it in Addressables, and
-	/// FishMMO/Factions/Validate Factions says what it still needs. The window and every rule pick it up from the asset alone.
+	/// the Check on the Dashboard's Faction Groups page says what it still needs. The window and every rule pick it up from the asset alone.
 	/// </para>
 	/// <para>
-	/// <b>Hand tuning survives.</b> A build sets kind, kin and race on every faction, but an existing faction's affinity and
-	/// description are kept unless its kin changed, and bonds the tables do not name are kept. So moving a faction in the
-	/// inspector, or adding a bond there, is not undone by the next build.
+	/// <b>Hand tuning survives.</b> The tables seed new assets only. An existing group keeps its temperament and bonds, and an
+	/// existing faction its group, affinity, bonds and description, so what is authored in the Dashboard's Faction
+	/// Groups page or the inspector is not undone by the next build.
 	/// </para>
 	/// <para>
 	/// Faction IDs are hashes of their asset names, so factions are never renamed here: a renamed faction would orphan
@@ -301,8 +301,8 @@ namespace FishMMO.Shared
 			("Poachers", "Highborn Nations", -3000),
 		};
 
-		[MenuItem("FishMMO/Factions/Build Faction Roster")]
-		public static void BuildFromMenu()
+		/// <summary>The Dashboard's button: builds, and shows what went wrong if anything did.</summary>
+		public static void BuildWithDialog()
 		{
 			List<string> errors = Build();
 			if (errors.Count > 0)
@@ -447,6 +447,9 @@ namespace FishMMO.Shared
 			EnsureFolder(NonRaceFolder);
 
 			// Kin groups first: factions point at them.
+			/* The tables seed what is missing. A group's temperament and bonds and a faction's group are authored in the
+			 * assets afterwards (the Dashboard's Faction Groups page), so what already exists keeps them. */
+			var newKins = new HashSet<string>(StringComparer.Ordinal);
 			var kins = new Dictionary<string, FactionKinTemplate>(StringComparer.Ordinal);
 			for (int i = 0; i < Kins.Length; ++i)
 			{
@@ -462,11 +465,12 @@ namespace FishMMO.Shared
 					{
 						kin.Color = color;
 					}
+					kin.Disposition = spec.Disposition;
+					kin.NeutralToOthers = spec.NeutralToOthers;
 					AssetDatabase.CreateAsset(kin, path);
+					newKins.Add(spec.Name);
 				}
 				kin.DisplayOrder = i;
-				kin.Disposition = spec.Disposition;
-				kin.NeutralToOthers = spec.NeutralToOthers;
 				kins[spec.Name] = kin;
 			}
 			foreach (KinSpec spec in Kins)
@@ -475,7 +479,7 @@ namespace FishMMO.Shared
 				kin.Bonds ??= new List<FactionKinBond>();
 				foreach ((string a, string b, int shift) in KinBonds)
 				{
-					if (a == spec.Name)
+					if (a == spec.Name && (newKins.Contains(a) || newKins.Contains(b)))
 					{
 						SetKinBond(kin.Bonds, kins[b], shift);
 					}
@@ -491,8 +495,9 @@ namespace FishMMO.Shared
 				foreach (string raceName in spec.Races)
 				{
 					FactionTemplate faction = LoadOrCreate($"{RaceFolder}/{raceName}.asset", created, out bool isNew);
-					if (isNew || faction.Kin != kin)
+					if (faction.Kin == null)
 					{
+						faction.Kin = kin;
 						faction.Affinity = RaceAffinity(kin.Centre, raceName);
 					}
 					if (isNew && string.IsNullOrEmpty(faction.Description))
@@ -500,7 +505,6 @@ namespace FishMMO.Shared
 						faction.Description = spec.Description;
 					}
 					faction.Kind = FactionKind.Race;
-					faction.Kin = kin;
 					faction.StartingRaces = new List<RaceTemplate> { races[raceName] };
 					factions[raceName] = faction;
 				}
@@ -509,8 +513,9 @@ namespace FishMMO.Shared
 			foreach (NonRaceSpec spec in NonRace)
 			{
 				FactionTemplate faction = LoadOrCreate($"{NonRaceFolder}/{spec.Name}.asset", created, out bool isNew);
-				if (isNew || faction.Kin != lawless)
+				if (faction.Kin == null)
 				{
+					faction.Kin = lawless;
 					faction.Affinity = spec.Affinity;
 					faction.Disposition = spec.Disposition;
 				}
@@ -519,18 +524,24 @@ namespace FishMMO.Shared
 					faction.Description = spec.Description;
 				}
 				faction.Kind = FactionKind.NonRace;
-				faction.Kin = lawless;
 				faction.StartingRaces = new List<RaceTemplate>();
 				factions[spec.Name] = faction;
 			}
 
+			var isCreated = new HashSet<FactionTemplate>(created);
 			foreach ((string a, string b, int shift) in FactionBonds)
 			{
-				SetFactionBond(factions[a], new FactionBond(factions[b], shift));
+				if (isCreated.Contains(factions[a]) || isCreated.Contains(factions[b]))
+				{
+					SetFactionBond(factions[a], new FactionBond(factions[b], shift));
+				}
 			}
 			foreach ((string a, string b, int shift) in FactionKinBonds)
 			{
-				SetFactionBond(factions[a], new FactionBond(kins[b], shift));
+				if (isCreated.Contains(factions[a]) || newKins.Contains(b))
+				{
+					SetFactionBond(factions[a], new FactionBond(kins[b], shift));
+				}
 			}
 			foreach (FactionTemplate faction in factions.Values)
 			{

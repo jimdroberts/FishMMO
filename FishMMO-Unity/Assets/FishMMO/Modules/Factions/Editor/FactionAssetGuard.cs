@@ -196,7 +196,7 @@ namespace FishMMO.Shared
 				{
 					warnedNoSettings = true;
 					Debug.LogWarning($"{LogTag} {error} New or moved faction templates were not registered in Addressables; " +
-						"they will not load until they are (FishMMO/Factions/Validate Factions offers to do it).");
+						$"they will not load until they are ({FactionRosterValidation.CheckTool} offers to do it).");
 				}
 				return changes;
 			}
@@ -294,7 +294,7 @@ namespace FishMMO.Shared
 				}
 			}
 			Debug.Log($"{LogTag} New faction(s) registered: give each a Kind, a Kin and an Affinity, then run " +
-				$"{FactionRosterValidation.MenuPath}.");
+				$"{FactionRosterValidation.CheckTool}.");
 		}
 	}
 }

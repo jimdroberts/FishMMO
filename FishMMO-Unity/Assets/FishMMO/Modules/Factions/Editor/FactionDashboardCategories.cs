@@ -20,6 +20,10 @@ namespace FishMMO.Shared
 			list.Add<FactionKinTemplate>("Faction Kin Groups", "Character",
 				FactionRosterBuilder.KinFolder,
 				"FishMMO/Character/Faction/Kin Group");
+
+			// The groups against each other, full width, with the roster builder and the check.
+			DashboardFullPages.Register(FactionGroupsPage.PageName, "Character", 0, () => new FactionGroupsPage());
+			list.AddToolPage(FactionGroupsPage.PageName, "Character");
 		}
 	}
 }

@@ -50,6 +50,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				foreach (CharacterFactionData faction in factionData)
 				{
+					// A number with a whole group is a row under the group's ID.
+					FactionGroupStanding group = factionController.RestoreGroupStanding(faction.TemplateID, faction.Value);
+					if (group != null)
+					{
+						group.Version = faction.Version;
+						group.MarkPersisted(faction.Version);
+						continue;
+					}
 					factionController.SetFaction(faction.TemplateID, faction.Value, true);
 					if (factionController.Factions.TryGetValue(faction.TemplateID, out Faction fac))
 					{
@@ -63,7 +71,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		public override void Capture(ICharacter character, CharacterRows rows)
 		{
-			if (!character.TryGet(out IFactionStandings factionController) || factionController.Factions.Count == 0)
+			if (!character.TryGet(out IFactionStandings factionController))
 			{
 				return;
 			}
@@ -82,6 +90,26 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					characterID: character.ID,
 					templateID: kvp.Key,
 					value: faction.Value));
+			}
+			if (factionController.GroupStandings == null)
+			{
+				return;
+			}
+			foreach (KeyValuePair<int, FactionGroupStanding> kvp in factionController.GroupStandings)
+			{
+				FactionGroupStanding group = kvp.Value;
+				if (!group.PersistenceDirty)
+				{
+					continue;
+				}
+				group.Version++;
+				// Settled: kills of a fight still under way are counted, so a crash or a logout in it loses none.
+				factions.Add(new CharacterFactionData(
+					id: 0,
+					version: group.Version,
+					characterID: character.ID,
+					templateID: kvp.Key,
+					value: group.Settled));
 			}
 		}
 
@@ -122,6 +150,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (factionController.Factions.TryGetValue(saved.TemplateID, out Faction faction) && faction != null)
 				{
 					faction.MarkPersisted(saved.Version);
+				}
+				else if (factionController.GroupStandings != null && factionController.GroupStandings.TryGetValue(saved.TemplateID, out FactionGroupStanding group))
+				{
+					group.MarkPersisted(saved.Version);
 				}
 			}
 		}

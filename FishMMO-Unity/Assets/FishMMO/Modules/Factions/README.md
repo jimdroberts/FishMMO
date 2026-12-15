@@ -39,7 +39,7 @@ Assets/FishMMO/Modules/Factions/
 | `IFactionController` (core contract) | `FactionController` implements it: alliance level and colour, aggression, setting a standing by id, the NPC allegiance (`SetAllegiance`, `AllegianceTemplate`). Without the module a character has none. |
 | `[assembly: CharacterPart]` | `FactionController` is added at wake to every `BaseCharacter`; no prefab carries it. Its state rides the spawn payload (`factions.standings`). |
 | `[assembly: HarmRelation]` | `FactionHarmRelation` (order 400): standing and the aggression toggles decide who may harm whom. |
-| `[assembly: CharacterPersistence]` | `FactionPersistence` over `character_factions`: earned rows only. |
+| `[assembly: CharacterPersistence]` | `FactionPersistence` over `character_factions`: earned rows, and one row per group a character's kills have moved, under the group's ID. |
 | `SceneServer_Systems` label | `FactionSystem.asset` (the aggression toggle request). |
 | `ClientWorldGUI_Panels` label | `UIFactions.prefab`; the Factions key still opens it by name. |
 | `Shared_Static_Permanent` group and label | Every faction template, at the address `Faction/<name>`. Kin groups need no entry: they travel as dependencies of the factions that use them. |
@@ -75,7 +75,8 @@ relation. A spawner's `Allegiance` is ignored. The `character_factions` table an
 - **Kin group** (`FactionKinTemplate`). A family of factions: 27 of them, 26 for the races (Realms of Men, Highborn
   Nations, Lords of the Deep, Orc Horde, Undead Legion and so on) and **Lawless** for the non-race factions. A kin gives
   its factions a centre in affinity space, a colour and heading in the Factions window (`Color`, `DisplayOrder`), a
-  disposition, and the lore bonds between whole families. Nobody holds a standing with a kin.
+  disposition, and the lore bonds between whole families. Kills move a character's name with whole kin groups
+  (see [Kills](#kills)).
 - **Affinity** (`FactionTemplate.Affinity`, a `Vector3Int`, each axis -100..100): x Order (+) .. Chaos (-), y
   Civilised (+) .. Wild (-), z Light (+) .. Dark (-). Factions close together get on; factions far apart do not. A race
   faction sits near its kin's `Centre`, moved by up to `FactionRosterBuilder.Spread` (14) on each axis by a hash of the
@@ -104,8 +105,11 @@ Every character has a standing with every faction, but only a few are stored:
   mark the row changed (`Faction.MarkChanged()` sets `PersistenceDirty` and bumps `Version`), and raise
   `IFactionStandings.OnUpdateFaction` and the `OnFactionChangeTriggers`; `skipEvent: true` is the restore path and
   leaves the row clean. `MarkPersisted(version)` refuses to clear a row that changed while its write was in flight.
+- **By group** (`IFactionStandings.GroupStandings`, a `FactionGroupStanding` per kin group): what the character's kills
+  have done, added to the standing with every faction in the group. 27 numbers at the most.
 - **Derived**: every other standing is the relation between the character's **baseline faction** and that faction
-  (`FactionRelations.BaselineStanding`). `GetStanding(faction)` returns the earned row if there is one, else this.
+  (`FactionRelations.BaselineStanding`). `GetStanding(faction)` is the earned row if there is one, else this, plus
+  the group's number, held to ±10000. `SetFaction` and `Add` allow for the group's number, so they mean the standing.
 
 | Character | Own faction (`OwnFaction`: fights for, judged as) | Baseline faction (unearned standings) | Stored or sent |
 |---|---|---|---|
@@ -147,7 +151,10 @@ every thread. The arithmetic is integer (the one square root is of an exact inte
 derive the same table from the same assets and nothing about relations travels.
 
 `FactionRelations.StrongestAllies(f)` and `StrongestEnemies(f)` give up to `StrongestCount` (6) of a faction's closest
-allies (relation above the neutral band, best first) and worst enemies (below it, worst first); kills use them.
+allies (relation above the neutral band, best first) and worst enemies (below it, worst first), for the staff command.
+
+`FactionRelations.GroupScore(a, b)` is how two kin groups stand: the average relation over every pair of their factions
+(a group and itself: 8000). Kills go by it.
 
 ### Alliance level
 
@@ -172,12 +179,44 @@ allies (relation above the neutral band, best first) and worst enemies (below it
    - a player and an NPC: Enemy when the **player's** standing with the NPC's own faction is hostile, whichever side
      asks. A player who has earned a faction's goodwill is left alone by its members even when the player's race is
      their enemy, and one who has made it an enemy is attacked whatever their race;
-   - two players: Enemy when either's standing with the other's race faction is hostile.
+   - two players: Enemy when their **sides** are hostile (see [Two players](#two-players)).
 9. Otherwise Neutral. Standings never make an Ally at this level: allies come from steps 3, 4 and 6.
 
 `GetStandingAllianceLevel` is the same without the aggression steps; `GetDisplayedAllianceLevel` is what nameplates
-show (a player whose aggression is on reads as Enemy to everyone but their companions). `GetAllianceLevelColor` gives
+show: a player whose aggression is on reads as Enemy to everyone but their companions, and anyone whose standing
+(`StandingBetween`) is above the neutral band reads as Ally. That Ally is for show. Who may harm or heal whom asks
+`GetAllianceLevel`, which says Neutral. `GetAllianceLevelColor` gives
 the colour-vision palette's friendly, neutral and hostile colours, or an arena team's colour.
+
+`GetAllianceReason` gives the displayed level together with the rule that decided it (`AllianceCause`) and, for a
+standing, the faction and the number. The target frame prints it under the name: "Your standing with Elf: -4,200" (an
+NPC), "Sides with Celestial, Seraph and 4 more (+6,180 to you)" (a player), "In your party", "Their aggression is on".
+The rules name their cause as they decide, so the line always explains the badge.
+
+### Two players
+
+A player's standings change with every kill, so two players are judged by the factions each stands with **now**
+(`FactionSide`), not by the race either began as. A player's side is:
+
+- their race's faction while they are still allied with it, counted twice as much as all the rest together
+  (`FactionSide.HomeWeightFor`; at least 6);
+- every faction they have become allied with that their race is not, counted once each.
+
+Two sides stand toward each other as their factions do (`FactionRelations`), averaged by weight and shifted by
+`DeedShift` (5000) for each band a player has personally moved with one of the other's factions. The lower of the two
+directions counts. So:
+
+- players who have earned nothing stand exactly as their races do;
+- an orc who keeps killing orcs loses the horde, stands with no one for a while (an outcast: neutral to most players and
+  an enemy of orcs), then joins the side of the horde's enemies and reads as an ally to their players;
+- a soldier fighting their race's enemies stays on their race's side;
+- whoever has made an enemy of the elves is an elf player's enemy whatever side they are otherwise on.
+
+Only the band of an earned row (allied, neutral, hostile) and the coarse group numbers (steps of 2500) are read, never
+exact values, because that is all a client is told about another player. The server and every client work the answer out from what they already hold.
+
+An **NPC** has no side to change: its standings are fixed, and it always fights for its race's faction or the one a
+spawner swore it to.
 
 ### Outlaw allegiances
 
@@ -206,15 +245,27 @@ attack still provokes through the threat path, and wildlife and a town guard's w
 ### Kills
 
 `CharacterDamageController` calls `AdjustFaction(defender, 0.01, 0.01)` on the credited killer (a pet's or hireling's
-kill credits its owner). It does nothing for an NPC killer or a wildlife victim. For the victim's **own faction** `v`
-(allegiance, else race's; a player victim's race faction):
+kill credits its owner). It does nothing for an NPC killer or a wildlife victim.
+
+A kill moves **kin groups**, never single factions, and every faction follows its group. `v` is the group of the victim's
+own faction (its allegiance, else its race's; a player victim's race faction):
 
 - the killer loses `Maximum × 1%` (100) with `v`;
-- for each of `FactionRelations.StrongestAllies(v)` the killer loses `100 × relation(v, ally) / 8000`;
-- for each of `FactionRelations.StrongestEnemies(v)` the killer gains `100 × -relation(v, enemy) / 8000`.
+- with every group allied with `v` (`GroupScore` above the neutral band) the killer loses `100 × score / 8000`;
+- with every group hostile to `v` the killer gains `100 × -score / 8000`;
+- groups neutral to `v` do not move.
 
-So a sworn enemy of the victim's faction moves by the full amount and a lukewarm one by less, and a kill writes at most
-13 rows rather than one per faction.
+Who the killer is makes no difference. An orc who kills an orc loses 100 with the Orc Horde and gains 53 with the
+Highborn Nations (elves) and 48 with the Realms of Men, from the first kill.
+
+**Kills wait for the end of the fight.** While the killer is flagged `IsInCombat` the moves are only added up
+(`FactionGroupStanding.Pending`). `SettleKills` puts them into effect when the flag clears (the fight times out, or the
+character dies), so nobody changes sides in the middle of a fight. A kill made out of combat counts at once. A save taken
+mid-fight writes the number with the held kills in it, so a logout or a crash loses none.
+
+**What it costs.** Whatever a fight killed: one message of three bytes per group moved to the owner, one to observers only
+if a coarse number changed, and at most one row per group in a save. With today's groups a kill moves 16 as a rule and 24
+at the most. A number at the end of its range (±18000) writes nothing more.
 
 ### Aggression
 
@@ -227,16 +278,22 @@ would have let land, turn it on. The state reaches peers in the spawn payload an
 
 ### On the wire
 
-Relations never travel: every peer derives them. The spawn payload is framed by a byte count (so `ReadPayload` can
+Relations never travel: every peer derives them. An NPC's faction block is one byte: its standings follow from its race,
+which its own block carries. One sworn to a non-race faction adds that faction's ID (five bytes). A character with
+standings of its own (a player, a pet) writes a zero byte and a framed block. The block is framed by a byte count (so `ReadPayload` can
 resynchronise after rejecting one) and carries the allegiance ID, the aggression toggle, the lock end (owner only, else
-0) and a derived flag; an ordinary NPC writes nothing more. An owned roster (a player, a pet) adds its baseline faction
+0) and a derived flag. An owned roster (a player, a pet) adds its baseline faction
 ID, a shape byte and the earned rows: exact `Int32` standings for the **owner**, one sign byte per row for **everyone
 else**. Changes go to the owner as `FactionUpdateBroadcast` / `FactionUpdateMultipleBroadcast` (exact values) and to
 observers as `CharacterObserverFactionUpdateBroadcast` (-1, 0 or +1, sent only when a row's sign differs from what the
 observer holds, the baseline's sign for a row it was never sent). An observer installs `ObserverStandIn(sign)`, a value
-just past the band on the sign's side: the alliance check needs only the sign, and the exact value would hand a
+just past the band on the sign's side: the player rule needs only the sign, and the exact value would hand a
 packet-inspecting client a peer's progression. The flush subscribes to `TimeManager.OnTick` only while something is
-dirty.
+dirty or kills are waiting for a fight to end.
+
+The group numbers follow the rows in the block (place and `Int16` for the owner, place and whole steps of 2500 for
+everyone else) and change by `FactionGroupStandingsBroadcast` and `CharacterObserverFactionGroupBroadcast`, once per
+fight. A group travels as its place in `FactionRelations.Groups`, one byte.
 
 ### ECA
 
@@ -261,7 +318,7 @@ there is room, hovering a row no longer turns the view, and selecting one brings
 
 ### Building the roster
 
-**FishMMO > Factions > Build Faction Roster** (or `-executeMethod FishMMO.Shared.FactionRosterBuilder.BuildBatch`,
+**Build roster** on the Dashboard's **Faction Groups** page (or `-executeMethod FishMMO.Shared.FactionRosterBuilder.BuildBatch`,
 which exits 0 on success and 1 on any error) builds the world's factions from the tables in `FactionRosterBuilder`:
 `Kins` (each kin's centre, colour, description and races; `Lawless` last), `NonRace`, `KinBonds`, `FactionBonds` and
 `FactionKinBonds`. It:
@@ -275,12 +332,26 @@ which exits 0 on success and 1 on any error) builds the world's factions from th
 - deletes the assets of the earlier roster (`FactionRosterBuilder.Retired`), and keeps, with a log line, any faction
   asset the tables do not name (an error if it has no kin).
 
-**Hand tuning survives.** A build sets kind, kin and race on every faction, but keeps an existing faction's affinity
-(and a non-race faction's disposition) unless its kin changed, never overwrites a description, and keeps bonds the
-tables do not name. So moving a faction in the
-inspector, or adding a bond there, is not undone by the next build.
+**Hand tuning survives.** The tables seed new assets only: an existing group keeps its temperament and bonds, and an
+existing faction its group, affinity, bonds and description. So what is authored on the Faction Groups page or in the inspector is
+not undone by the next build.
 
-**Never rename a faction.** A faction's ID is a hash of its asset name and every stored standing is keyed by it.
+#### The Faction Groups page
+
+The Dashboard's **Faction Groups** page (under Character) shows every kin group against every other: the average relation between them, in
+hundreds, which is exactly what a kill goes by. The victim's row is what a kill does: green groups are lost, red ones
+gained, grey ones unmoved. Pick a cell to change:
+
+- the **bond** between the two groups;
+- either group's **temperament** (`Disposition`) and **Neutral to others**;
+- **which group a faction is in**. Moving one gives it a place near its new group's centre, since relations follow from
+  where a faction is.
+
+It also makes new, empty groups. Edits go to the assets, with undo; **Save** writes them to disk and **Check** runs the
+faction validation. The game and the server must be built from the same assets, as for any faction change.
+
+**Never rename a faction.** A faction's ID is a hash of its asset name and every stored standing is keyed by it. The same goes for a kin group: characters' numbers with it are stored
+under the hash of its name, in the same table.
 
 #### Adding things
 

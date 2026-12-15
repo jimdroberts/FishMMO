@@ -67,6 +67,16 @@ namespace FishMMO.Shared
 		/// </summary>
 		private Dictionary<int, Faction> factions = new Dictionary<int, Faction>(FishMMO.Core.KeyComparers.Int);
 
+		/// <summary>What kills have done to this character's name with each group of factions, by <see cref="FactionKinTemplate.ID"/>.</summary>
+		private readonly Dictionary<int, FactionGroupStanding> groupStandings = new Dictionary<int, FactionGroupStanding>(FishMMO.Core.KeyComparers.Int);
+
+		/// <summary>Groups whose number has moved since <see cref="AnnounceGroups"/> last ran, and those of them whose coarse number did.</summary>
+		private readonly List<FactionKinTemplate> movedGroups = new List<FactionKinTemplate>();
+		private readonly List<FactionKinTemplate> steppedGroups = new List<FactionKinTemplate>();
+
+		/// <summary>True while kills wait for the fight to end (<see cref="SettleKills"/>).</summary>
+		private bool killsHeld;
+
 		/// <summary>The non-race faction an NPC fights for instead of its race's (see <see cref="SetAllegiance"/>); null for none.</summary>
 		private FactionTemplate allegiance;
 
@@ -276,6 +286,9 @@ namespace FishMMO.Shared
 		/// </summary>
 		public Dictionary<int, Faction> Factions { get { return factions; } }
 
+		/// <inheritdoc />
+		public Dictionary<int, FactionGroupStanding> GroupStandings => groupStandings;
+
 		/// <summary>The character's race (a player's, or the NPC's own; see <see cref="FishMMO.Shared.RaceTemplate.Of"/>).</summary>
 		public RaceTemplate RaceTemplate => RaceTemplate.Of(Character);
 
@@ -319,6 +332,23 @@ namespace FishMMO.Shared
 		/// </summary>
 		public FactionTemplate BaselineFaction => baselineFaction != null ? baselineFaction : OwnFaction;
 
+		/// <summary>The side as last built; null when a standing has changed since (see <see cref="Side"/>).</summary>
+		private volatile FactionSide side;
+
+		/// <inheritdoc />
+		public FactionSide Side
+		{
+			get
+			{
+				FactionSide current = side;
+				if (current == null || !current.IsCurrent)
+				{
+					side = current = FactionSide.Of(BaselineFaction, factions, groupStandings);
+				}
+				return current;
+			}
+		}
+
 		/// <summary>True when every standing is derived (an ordinary NPC): nothing is earned, stored or sent.</summary>
 		public bool HasOwnStandings => !FactionsAreTemplateDerived;
 
@@ -336,7 +366,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// This character's standing with <paramref name="faction"/>: the earned row if it has one, else its baseline
-		/// faction's relation (<see cref="FactionRelations.BaselineStanding"/>).
+		/// faction's relation (<see cref="FactionRelations.BaselineStanding"/>); and its number with the faction's group on top.
 		/// </summary>
 		public int GetStanding(FactionTemplate faction)
 		{
@@ -344,20 +374,23 @@ namespace FishMMO.Shared
 			{
 				return 0;
 			}
-			if (factions.TryGetValue(faction.ID, out Faction earned))
-			{
-				return earned.Value;
-			}
-			return FactionRelations.BaselineStanding(BaselineFaction, faction);
+			int own = factions.TryGetValue(faction.ID, out Faction earned)
+				? earned.Value
+				: FactionRelations.BaselineStanding(BaselineFaction, faction);
+			return (own + GroupValue(faction)).Clamp(FactionTemplate.Minimum, FactionTemplate.Maximum);
+		}
+
+		/// <summary>This character's number with the group <paramref name="faction"/> belongs to; 0 for none.</summary>
+		private int GroupValue(FactionTemplate faction)
+		{
+			return groupStandings.Count > 0 && faction.Kin != null && groupStandings.TryGetValue(faction.Kin.ID, out FactionGroupStanding standing)
+				? standing.Value
+				: 0;
 		}
 
 		/// <summary>This character's standing with the faction <paramref name="templateID"/> names (0 for an unknown ID).</summary>
 		public int GetStanding(int templateID)
 		{
-			if (factions.TryGetValue(templateID, out Faction earned))
-			{
-				return earned.Value;
-			}
 			return GetStanding(FactionTemplate.Get<FactionTemplate>(templateID));
 		}
 
@@ -369,6 +402,7 @@ namespace FishMMO.Shared
 		public void SetAllegiance(CachedScriptableObject faction)
 		{
 			allegiance = faction as FactionTemplate;
+			side = null;
 			if (FactionsAreTemplateDerived)
 			{
 				baselineFaction = null;
@@ -409,8 +443,19 @@ namespace FishMMO.Shared
 		public void InitializeTemplateFactions()
 		{
 			factions.Clear();
+			ClearGroups();
+			side = null;
 			baselineFaction = null;
 			FactionsAreTemplateDerived = true;
+		}
+
+		/// <summary>Forgets every group number and any kills still held.</summary>
+		private void ClearGroups()
+		{
+			groupStandings.Clear();
+			movedGroups.Clear();
+			steppedGroups.Clear();
+			killsHeld = false;
 		}
 
 		/// <summary>
@@ -501,12 +546,16 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void TimeManager_OnTick()
 		{
+			if (killsHeld && !IsInFight)
+			{
+				SettleKills();
+			}
 			FlushDirtyFactionUpdates();
 
 			/* Only when the set is genuinely empty. FlushDirtyFactionUpdates leaves it populated
 			 * when it bails out on not being spawned yet, and dropping the subscription there would
 			 * strand those entries until the next mutation. */
-			if (dirtyFactionTemplateIDs.Count == 0)
+			if (dirtyFactionTemplateIDs.Count == 0 && !killsHeld)
 			{
 				UnsubscribeFromFlushTick();
 			}
@@ -549,7 +598,8 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			if (templateID > 0)
+			// Not "greater than zero": an ID is a hash over the whole signed range, and half the factions' are negative.
+			if (templateID != 0)
 			{
 				dirtyFactionTemplateIDs.Add(templateID);
 				SubscribeToFlushTick();
@@ -726,6 +776,8 @@ namespace FishMMO.Shared
 
 			ClientManager.RegisterBroadcast<FactionUpdateBroadcast>(OnClientFactionUpdateBroadcastReceived);
 			ClientManager.RegisterBroadcast<FactionUpdateMultipleBroadcast>(OnClientFactionUpdateMultipleBroadcastReceived);
+			ClientManager.RegisterBroadcast<FactionGroupStandingsBroadcast>(OnClientFactionGroupStandingsReceived);
+			ClientManager.RegisterBroadcast<CharacterObserverFactionGroupBroadcast>(OnClientObserverFactionGroupsReceived);
 			ClientManager.RegisterBroadcast<CharacterObserverFactionUpdateBroadcast>(OnClientCharacterObserverFactionUpdateBroadcastReceived);
 			ClientManager.RegisterBroadcast<FactionAggressionStateBroadcast>(OnClientAggressionStateReceived);
 			ClientManager.RegisterBroadcast<FactionAggressionLockBroadcast>(OnClientAggressionLockReceived);
@@ -742,6 +794,8 @@ namespace FishMMO.Shared
 			{
 				ClientManager.UnregisterBroadcast<FactionUpdateBroadcast>(OnClientFactionUpdateBroadcastReceived);
 				ClientManager.UnregisterBroadcast<FactionUpdateMultipleBroadcast>(OnClientFactionUpdateMultipleBroadcastReceived);
+				ClientManager.UnregisterBroadcast<FactionGroupStandingsBroadcast>(OnClientFactionGroupStandingsReceived);
+				ClientManager.UnregisterBroadcast<CharacterObserverFactionGroupBroadcast>(OnClientObserverFactionGroupsReceived);
 				ClientManager.UnregisterBroadcast<CharacterObserverFactionUpdateBroadcast>(OnClientCharacterObserverFactionUpdateBroadcastReceived);
 				ClientManager.UnregisterBroadcast<FactionAggressionStateBroadcast>(OnClientAggressionStateReceived);
 				ClientManager.UnregisterBroadcast<FactionAggressionLockBroadcast>(OnClientAggressionLockReceived);
@@ -776,7 +830,8 @@ namespace FishMMO.Shared
 			FactionTemplate template = FactionTemplate.Get<FactionTemplate>(msg.TemplateID);
 			if (template != null)
 			{
-				SetFaction(template.ID, msg.NewValue);
+				// The row as the server keeps it, without the group's number, which travels on its own.
+				SetRow(template.ID, msg.NewValue);
 			}
 			else
 			{
@@ -792,6 +847,24 @@ namespace FishMMO.Shared
 			foreach (FactionUpdateBroadcast subMsg in msg.Factions)
 			{
 				OnClientFactionUpdateBroadcastReceived(subMsg, channel);
+			}
+		}
+
+		/// <summary>Client (owner): this character's name with whole groups moved.</summary>
+		private void OnClientFactionGroupStandingsReceived(FactionGroupStandingsBroadcast msg, Channel channel)
+		{
+			if (ApplyGroupUpdates(msg.Groups, exact: true))
+			{
+				IFactionStandings.OnStandingsShifted?.Invoke(Character);
+			}
+		}
+
+		/// <summary>Client: another character's coarse group numbers changed.</summary>
+		private static void OnClientObserverFactionGroupsReceived(CharacterObserverFactionGroupBroadcast msg, Channel channel)
+		{
+			if (TryGetCachedFactionController(msg.CharacterID, out IFactionController controller) && controller is FactionController faction)
+			{
+				faction.ApplyGroupUpdates(msg.Groups, exact: false);
 			}
 		}
 
@@ -826,6 +899,8 @@ namespace FishMMO.Shared
 			base.ResetState(asServer);
 
 			Factions.Clear();
+			ClearGroups();
+			side = null;
 			FactionsAreTemplateDerived = false;
 			allegiance = null;
 			baselineFaction = null;
@@ -862,6 +937,15 @@ namespace FishMMO.Shared
 		/// </summary>
 		private const int MAX_PAYLOAD_FACTIONS = 4096;
 
+		/// <summary>First byte: a framed block follows (a player, a pet: standings of its own).</summary>
+		private const byte FACTION_PAYLOAD_FRAMED = 0;
+
+		/// <summary>First byte: an NPC that fights for its race. Nothing follows.</summary>
+		private const byte FACTION_PAYLOAD_RACE_ONLY = 1;
+
+		/// <summary>First byte: an NPC sworn to a non-race faction. The faction's ID follows.</summary>
+		private const byte FACTION_PAYLOAD_SWORN = 2;
+
 		/// <summary>Non-derived roster shape: exact standings. Written for the owner only.</summary>
 		private const byte FACTION_PAYLOAD_SHAPE_VALUES = 0;
 
@@ -873,8 +957,8 @@ namespace FishMMO.Shared
 		/// <see cref="FactionTemplate.NeutralBand"/> either side of zero, not zero alone.
 		/// </summary>
 		/// <remarks>
-		/// The whole of what a non-owner consumes: <see cref="GetAllianceLevel"/> asks only whether a peer's standing is
-		/// hostile (<see cref="StandingsMakeEnemies"/>), so a copy holding nothing but the sign answers every observer-side
+		/// The whole of what a non-owner consumes: two players are judged by which band each of their standings is in
+		/// (<see cref="FactionSide"/>), so a copy holding nothing but the sign answers every observer-side
 		/// question identically to one holding the real integer.
 		/// </remarks>
 		/// <param name="value">A standing.</param>
@@ -1000,6 +1084,22 @@ namespace FishMMO.Shared
 		public override void ReadPayload(NetworkConnection conn, Reader reader)
 		{
 			Factions.Clear();
+			ClearGroups();
+			side = null;
+
+			/* An ordinary NPC is one byte: it fights for its race, its standings never change, and this peer works all of
+			 * it out from the race. See WritePayload. */
+			byte kind = reader.ReadUInt8Unpacked();
+			if (kind == FACTION_PAYLOAD_RACE_ONLY || kind == FACTION_PAYLOAD_SWORN)
+			{
+				int swornTo = kind == FACTION_PAYLOAD_SWORN ? reader.ReadInt32Unpacked() : 0;
+				allegiance = swornTo != 0 ? FactionTemplate.Get<FactionTemplate>(swornTo) : null;
+				aggressionEnabled = false;
+				aggressionLockedUntilTick = 0u;
+				InitializeTemplateFactions();
+				IFactionStandings.OnStandingsReloaded?.Invoke(Character);
+				return;
+			}
 
 			/* Where this behaviour's data ends. FishNet packs every NetworkBehaviour's spawn
 			 * payload into one buffer with no per-behaviour framing, so an abort here would leave
@@ -1052,10 +1152,10 @@ namespace FishMMO.Shared
 			{
 				FactionsAreTemplateDerived = false;
 
-				/* Baseline faction (4), shape byte (1) and count (packed: one byte at least) come next. A character that has
-				 * earned nothing writes exactly those six bytes. Bounded against the end of the frame rather than assumed,
+				/* Baseline faction (4), shape byte (1) and two counts (one byte each at least) come next. A character that has
+				 * earned nothing writes exactly those seven bytes. Bounded against the end of the frame rather than assumed,
 				 * for the same reason the prefix above is. */
-				if (reader.Position + 6 > factionBlockEnd)
+				if (reader.Position + 7 > factionBlockEnd)
 				{
 					Log.Error("FactionController",
 						$"ReadPayload: framed block of {factionBlockLength} bytes has no room for an owned roster's " +
@@ -1104,6 +1204,20 @@ namespace FishMMO.Shared
 					 * for every character that comes into range). */
 					ApplyFactionValue(factionID, value);
 				}
+
+				/* Then the number with each group: exact for the owner, whole steps for anyone else. */
+				int groupCount = reader.ReadUInt8Unpacked();
+				FactionRelations.Snapshot table = FactionRelations.Current();
+				int groupBytes = exactValues ? 3 : 2;
+				for (int i = 0; i < groupCount && reader.Position + groupBytes <= factionBlockEnd; ++i)
+				{
+					int place = reader.ReadUInt8Unpacked();
+					int number = exactValues ? reader.ReadInt16Unpacked() : reader.ReadInt8Unpacked();
+					if (place < table.Groups.Length)
+					{
+						GroupStandingFor(table.Groups[place]).Value = GroupValueFromWire(number, exactValues);
+					}
+				}
 			}
 
 			/* Belt and braces on the success path: the frame absorbs any shape disagreement here
@@ -1129,6 +1243,19 @@ namespace FishMMO.Shared
 		/// <param name="writer">The network writer to write to.</param>
 		public override void WritePayload(NetworkConnection conn, Writer writer)
 		{
+			/* An NPC's standings are fixed: its race's faction, or the one a spawner swore it to. The race is in the NPC's own
+			 * block, so an ordinary NPC writes one byte and a sworn one adds the faction's ID. */
+			if (FactionsAreTemplateDerived && !aggressionEnabled)
+			{
+				writer.WriteUInt8Unpacked(allegiance != null ? FACTION_PAYLOAD_SWORN : FACTION_PAYLOAD_RACE_ONLY);
+				if (allegiance != null)
+				{
+					writer.WriteInt32Unpacked(allegiance.ID);
+				}
+				return;
+			}
+			writer.WriteUInt8Unpacked(FACTION_PAYLOAD_FRAMED);
+
 			/* Everything below is framed by a byte count so ReadPayload can resynchronise after
 			 * rejecting an untrustworthy count. See FACTION_PAYLOAD_LENGTH_BYTES. */
 			writer.Skip(FACTION_PAYLOAD_LENGTH_BYTES);
@@ -1189,10 +1316,41 @@ namespace FishMMO.Shared
 					}
 #endif
 				}
+
+				// The numbers in effect: a fight still under way is told when it ends (SettleKills).
+				FactionRelations.Snapshot table = FactionRelations.Current();
+				int groupCount = 0;
+				foreach (FactionGroupStanding standing in groupStandings.Values)
+				{
+					groupCount += Travels(standing, ownerShape, table) ? 1 : 0;
+				}
+				writer.WriteUInt8Unpacked((byte)groupCount);
+				foreach (FactionGroupStanding standing in groupStandings.Values)
+				{
+					if (!Travels(standing, ownerShape, table))
+					{
+						continue;
+					}
+					writer.WriteUInt8Unpacked((byte)table.GroupPlace(standing.Group));
+					if (ownerShape)
+					{
+						writer.WriteInt16Unpacked((short)standing.Value);
+					}
+					else
+					{
+						writer.WriteInt8Unpacked((sbyte)standing.Step);
+					}
+				}
 			}
 
 			writer.InsertUInt32Unpacked((uint)(writer.Position - factionBlockStart),
 				factionBlockStart - FACTION_PAYLOAD_LENGTH_BYTES);
+		}
+
+		/// <summary>Whether a group's number is anything to the receiver: one at zero is what they assume.</summary>
+		private static bool Travels(FactionGroupStanding standing, bool exact, FactionRelations.Snapshot table)
+		{
+			return (exact ? standing.Value : standing.Step) != 0 && table.GroupPlace(standing.Group) >= 0;
 		}
 
 		/// <summary>
@@ -1207,6 +1365,8 @@ namespace FishMMO.Shared
 				return;
 			}
 			Factions.Clear();
+			ClearGroups();
+			side = null;
 
 			/* These standings are the owner's, not this character's race's, so nothing can rederive
 			 * them — they have to travel in the spawn payload like a player's. */
@@ -1218,11 +1378,22 @@ namespace FishMMO.Shared
 			{
 				Factions.Add(faction.Key, faction.Value);
 			}
+			if (source.GroupStandings != null)
+			{
+				foreach (KeyValuePair<int, FactionGroupStanding> group in source.GroupStandings)
+				{
+					groupStandings.Add(group.Key, group.Value);
+				}
+			}
 		}
 
 		/// <summary>
 		/// Sets the faction to value.
 		/// </summary>
+		/// <remarks>
+		/// As a change, the standing becomes <paramref name="value"/> whatever the number with the faction's group is: the
+		/// row makes up the difference. As a restore (<paramref name="skipEvent"/>), the value is the row itself.
+		/// </remarks>
 		/// <param name="templateID">The faction template ID to modify.</param>
 		/// <param name="value">The new reputation or standing value.</param>
 		/// <param name="skipEvent">If true, faction change events will not be invoked.</param>
@@ -1234,21 +1405,33 @@ namespace FishMMO.Shared
 				return;
 			}
 
+			/* skipEvent doubles as "this is a restore": the load path installs rows the database
+			 * already holds and stamps their versions afterwards, and the observer update path on
+			 * a client has nothing to persist. Anything else is a change the database has not seen. */
+			if (skipEvent)
+			{
+				ApplyFactionValue(templateID, value);
+				return;
+			}
+			FactionTemplate template = FactionTemplate.Get<FactionTemplate>(templateID);
+			SetRow(templateID, value.Clamp(FactionTemplate.Minimum, FactionTemplate.Maximum) - (template != null ? GroupValue(template) : 0));
+		}
+
+		/// <summary>Changes a row (the standing before the group's number) and says so: saved, sent, and raised as an event.</summary>
+		private void SetRow(int templateID, int value)
+		{
+			if (Character as NPC != null)
+			{
+				return;
+			}
 			Faction faction = ApplyFactionValue(templateID, value);
 			if (faction == null)
 			{
 				return;
 			}
-
-			/* skipEvent doubles as "this is a restore": the load path installs rows the database
-			 * already holds and stamps their versions afterwards, and the observer update path on
-			 * a client has nothing to persist. Anything else is a change the database has not seen. */
-			if (!skipEvent)
-			{
-				faction.MarkChanged();
-				IFactionStandings.OnUpdateFaction?.Invoke(Character, faction);
-				Trigger.InvokeAll(onFactionChangeTriggers, new FactionEventData(Character, faction.Template, value));
-			}
+			faction.MarkChanged();
+			IFactionStandings.OnUpdateFaction?.Invoke(Character, faction);
+			Trigger.InvokeAll(onFactionChangeTriggers, new FactionEventData(Character, faction.Template, GetStanding(faction.Template)));
 		}
 
 		/// <summary>
@@ -1260,9 +1443,10 @@ namespace FishMMO.Shared
 		/// <returns>The faction entry, or null when the template ID is unknown.</returns>
 		private Faction ApplyFactionValue(int templateID, int value)
 		{
+			side = null;
 			if (factions.TryGetValue(templateID, out Faction faction))
 			{
-				faction.Value = value.Clamp(FactionTemplate.Minimum, FactionTemplate.Maximum);
+				faction.Value = value.Clamp(-Faction.RowLimit, Faction.RowLimit);
 			}
 			else
 			{
@@ -1303,15 +1487,21 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			if (factions.TryGetValue(template.ID, out Faction faction))
+			// The first change to an unearned standing starts from the derived one.
+			int before = factions.TryGetValue(template.ID, out Faction faction)
+				? faction.Value
+				: FactionRelations.BaselineStanding(BaselineFaction, template);
+			// The standing is held to the scale, so the row is held to what is left of it beside the group's number.
+			int group = GroupValue(template);
+			int from = (before + group).Clamp(FactionTemplate.Minimum, FactionTemplate.Maximum);
+			int after = (int)Math.Max(FactionTemplate.Minimum, Math.Min(FactionTemplate.Maximum, (long)from + amount)) - group;
+			if (faction != null)
 			{
-				faction.Value = (faction.Value + amount).Clamp(FactionTemplate.Minimum, FactionTemplate.Maximum);
+				faction.Value = after;
 			}
 			else
 			{
-				// The first change to an unearned standing starts from the derived one.
-				int from = FactionRelations.BaselineStanding(BaselineFaction, template);
-				factions.Add(template.ID, faction = new Faction(template.ID, from + amount));
+				factions.Add(template.ID, faction = new Faction(template.ID, after));
 				if (faction.Template == null)
 				{
 					factions.Remove(template.ID);
@@ -1319,39 +1509,33 @@ namespace FishMMO.Shared
 				}
 			}
 			faction.MarkChanged();
+			// The side reads bands only, so most kills leave it as it was.
+			if (StandingSign(before) != StandingSign(after))
+			{
+				side = null;
+			}
 
 #if UNITY_SERVER
 			MarkFactionDirty(template.ID);
 #endif
 
 			IFactionStandings.OnUpdateFaction?.Invoke(Character, faction);
-			Trigger.InvokeAll(onFactionChangeTriggers, new FactionEventData(Character, template, faction.Value));
+			Trigger.InvokeAll(onFactionChangeTriggers, new FactionEventData(Character, template, GetStanding(template)));
 		}
 
 		/// <summary>
-		/// Adjusts a faction's value by a percentage of a given amount.
-		/// </summary>
-		private void AdjustFactionValue(FactionTemplate template, float value, float percentageToAdjust)
-		{
-			if (template == null)
-			{
-				return;
-			}
-			Add(template, Mathf.RoundToInt(value * percentageToAdjust));
-		}
-
-		/// <summary>
-		/// A kill's effect on standing: the victim's own faction (its allegiance, else its race's) and its closest allies
-		/// lose, its worst enemies gain. Each ally and enemy moves by its share of the relation, so a sworn enemy of the
-		/// victim's faction gains the full amount and a lukewarm one less.
+		/// A kill's effect on standing. It moves groups (<see cref="FactionKinTemplate"/>), never single factions: the killer's
+		/// name with the victim's group and every ally of it falls, with every enemy of it rises, each by its share of the
+		/// relation (<see cref="FactionRelations.KillShift"/>). Who the killer is makes no difference: an orc who kills an orc
+		/// rises with the elves as an elf would.
 		/// </summary>
 		/// <remarks>
-		/// Only the closest few allies and worst few enemies move (<see cref="FactionRelations.StrongestCount"/>): with a
-		/// faction per race, "every enemy" would be a hundred rows written on every kill.
+		/// In a fight the kills are only added up; <see cref="SettleKills"/> puts them into effect when it ends, so nobody
+		/// changes sides in the middle of one and any number of kills is one message.
 		/// </remarks>
 		/// <param name="defenderFactionController">The defender's faction controller to reference.</param>
-		/// <param name="alliedPercentToSubtract">Share of the maximum standing the victim's faction and allies lose.</param>
-		/// <param name="hostilePercentToAdd">Share of the maximum standing the victim's enemies gain.</param>
+		/// <param name="alliedPercentToSubtract">Share of the maximum standing the victim's group loses.</param>
+		/// <param name="hostilePercentToAdd">Share of the maximum standing a sworn enemy of it gains.</param>
 		public void AdjustFaction(IFactionController defenderFactionController, float alliedPercentToSubtract, float hostilePercentToAdd)
 		{
 			// NPCs don't get faction adjustments. This would make them eventually attack each other.
@@ -1376,15 +1560,207 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			AdjustFactionValue(victim, -FactionTemplate.Maximum, alliedPercentToSubtract);
-			foreach (FactionTemplate ally in FactionRelations.StrongestAllies(victim))
+			int lose = Mathf.RoundToInt(FactionTemplate.Maximum * alliedPercentToSubtract);
+			int gain = Mathf.RoundToInt(FactionTemplate.Maximum * hostilePercentToAdd);
+			FactionRelations.Snapshot table = FactionRelations.Current();
+			int group = table.GroupPlace(victim.Kin);
+			if (group < 0)
 			{
-				AdjustFactionValue(ally, -FactionTemplate.Maximum * FactionRelations.Score(victim, ally) / (float)FactionRelations.BaselineLimit, alliedPercentToSubtract);
+				// A faction in no group (an unfinished asset): its own standing is all there is to move.
+				Add(victim, -lose);
+				return;
 			}
-			foreach (FactionTemplate enemy in FactionRelations.StrongestEnemies(victim))
+			for (int i = 0; i < table.Groups.Length; ++i)
 			{
-				AdjustFactionValue(enemy, FactionTemplate.Maximum * -FactionRelations.Score(victim, enemy) / (float)FactionRelations.BaselineLimit, hostilePercentToAdd);
+				int shift = FactionRelations.KillShift(table.GroupAt(group, i), lose, gain);
+				if (shift == 0)
+				{
+					continue;
+				}
+				FactionGroupStanding standing = GroupStandingFor(table.Groups[i]);
+				int before = standing.Settled;
+				standing.Pending += shift;
+				// Nothing to save at the end of the scale: a veteran's kills would otherwise write the same rows for ever.
+				if (standing.Settled != before)
+				{
+					standing.MarkChanged();
+				}
 			}
+			killsHeld = true;
+
+			if (!IsInFight)
+			{
+				SettleKills();
+				return;
+			}
+#if UNITY_SERVER
+			// Watches for the end of the fight; dropped again once the kills are settled.
+			SubscribeToFlushTick();
+#endif
+		}
+
+		/// <summary>Whether this character is in combat, so that its kills wait.</summary>
+		private bool IsInFight => Character != null && Character.IsFlagged(CharacterFlags.IsInCombat);
+
+		/// <summary>
+		/// Puts the kills of a finished fight into effect: each group's number moves once, by everything the fight did to it,
+		/// and the owner and observers are told once.
+		/// </summary>
+		public void SettleKills()
+		{
+			if (!killsHeld)
+			{
+				return;
+			}
+			killsHeld = false;
+			foreach (FactionGroupStanding standing in groupStandings.Values)
+			{
+				if (standing.Pending == 0)
+				{
+					continue;
+				}
+				// Settled is what the save already counted, so this is no new change to the database.
+				int value = standing.Settled;
+				standing.Pending = 0;
+				MoveGroup(standing, value);
+			}
+			AnnounceGroups();
+		}
+
+		/// <summary>The number kept for a group, made at zero the first time.</summary>
+		private FactionGroupStanding GroupStandingFor(FactionKinTemplate group)
+		{
+			if (!groupStandings.TryGetValue(group.ID, out FactionGroupStanding standing))
+			{
+				groupStandings.Add(group.ID, standing = new FactionGroupStanding(group));
+			}
+			return standing;
+		}
+
+		/// <summary>Gives a group its new number and notes who has to hear of it; <see cref="AnnounceGroups"/> tells them.</summary>
+		private void MoveGroup(FactionGroupStanding standing, int value)
+		{
+			if (standing.Value == value)
+			{
+				return;
+			}
+			int step = standing.Step;
+			standing.Value = value;
+			movedGroups.Add(standing.Group);
+			// Two players are judged by the coarse number alone (FactionSide), as observers hold no other.
+			if (standing.Step != step)
+			{
+				side = null;
+				steppedGroups.Add(standing.Group);
+			}
+		}
+
+		/// <summary>Tells the owner the new numbers and observers the new coarse ones, one message each, and raises the local event.</summary>
+		private void AnnounceGroups()
+		{
+			if (movedGroups.Count == 0)
+			{
+				return;
+			}
+#if UNITY_SERVER
+			// Before the spawn there is nobody to tell: the spawn payload carries the numbers as they are then.
+			if (IsServerStarted && IsSpawned && Character != null)
+			{
+				BroadcastToOwnerOnly(Character, new FactionGroupStandingsBroadcast { Groups = GroupUpdates(movedGroups, exact: true) }, Channel.Reliable);
+				if (steppedGroups.Count > 0)
+				{
+					ObserverBroadcastScope.BroadcastToObserversExceptOwner(NetworkObject,
+						new CharacterObserverFactionGroupBroadcast { CharacterID = Character.ID, Groups = GroupUpdates(steppedGroups, exact: false) }, Channel.Reliable);
+				}
+			}
+#endif
+			movedGroups.Clear();
+			steppedGroups.Clear();
+			IFactionStandings.OnStandingsShifted?.Invoke(Character);
+			if (onFactionChangeTriggers != null && onFactionChangeTriggers.Count > 0)
+			{
+				// Once for the fight, not once per faction: the trigger is told the standing with the character's own people.
+				FactionTemplate own = BaselineFaction;
+				Trigger.InvokeAll(onFactionChangeTriggers, new FactionEventData(Character, own, GetStanding(own)));
+			}
+		}
+
+		private FactionGroupUpdate[] GroupUpdates(List<FactionKinTemplate> groups, bool exact)
+		{
+			FactionRelations.Snapshot table = FactionRelations.Current();
+			var updates = new List<FactionGroupUpdate>(groups.Count);
+			foreach (FactionKinTemplate group in groups)
+			{
+				int place = table.GroupPlace(group);
+				if (place >= 0 && groupStandings.TryGetValue(group.ID, out FactionGroupStanding standing))
+				{
+					updates.Add(new FactionGroupUpdate { Place = (byte)place, Value = (short)(exact ? standing.Value : standing.Step) });
+				}
+			}
+			return updates.ToArray();
+		}
+
+		/// <summary>Client: installs the numbers a message carries. False when none of them is a group this peer knows.</summary>
+		public bool ApplyGroupUpdates(FactionGroupUpdate[] updates, bool exact)
+		{
+			if (updates == null)
+			{
+				return false;
+			}
+			bool any = false;
+			FactionRelations.Snapshot table = FactionRelations.Current();
+			foreach (FactionGroupUpdate update in updates)
+			{
+				if (update.Place < table.Groups.Length)
+				{
+					GroupStandingFor(table.Groups[update.Place]).Value = GroupValueFromWire(update.Value, exact);
+					any = true;
+				}
+			}
+			if (any)
+			{
+				side = null;
+			}
+			return any;
+		}
+
+		/// <summary>A group number from the wire: the owner's exact, an observer's the middle of its step.</summary>
+		private static int GroupValueFromWire(int value, bool exact)
+		{
+			return (exact ? value : value * FactionGroupStanding.StepSize).Clamp(-FactionGroupStanding.Limit, FactionGroupStanding.Limit);
+		}
+
+		/// <inheritdoc />
+		public void SetGroupStanding(FactionKinTemplate group, int value)
+		{
+			if (group == null || Character as NPC != null)
+			{
+				return;
+			}
+			FactionGroupStanding standing = GroupStandingFor(group);
+			value = value.Clamp(-FactionGroupStanding.Limit, FactionGroupStanding.Limit);
+			if (standing.Settled == value && standing.Pending == 0)
+			{
+				return;
+			}
+			standing.Pending = 0;
+			standing.MarkChanged();
+			MoveGroup(standing, value);
+			AnnounceGroups();
+		}
+
+		/// <inheritdoc />
+		public FactionGroupStanding RestoreGroupStanding(int groupID, int value)
+		{
+			if (Character as NPC != null || !FactionRelations.Current().GroupsByID.TryGetValue(groupID, out FactionKinTemplate group))
+			{
+				return null;
+			}
+			FactionGroupStanding standing = GroupStandingFor(group);
+			standing.Value = value.Clamp(-FactionGroupStanding.Limit, FactionGroupStanding.Limit);
+			standing.Pending = 0;
+			side = null;
+			return standing;
 		}
 
 		/// <summary>
@@ -1395,18 +1771,20 @@ namespace FishMMO.Shared
 		/// <returns>The <see cref="FactionAllianceLevel"/> between the two characters.</returns>
 		public FactionAllianceLevel GetAllianceLevel(IFactionController otherFactionController)
 		{
-			return ResolveAllianceLevel(otherFactionController, includeAggression: true);
+			return ResolveAllianceLevel(otherFactionController, includeAggression: true, out _);
 		}
 
 		/// <inheritdoc />
 		public FactionAllianceLevel GetStandingAllianceLevel(IFactionController otherFactionController)
 		{
-			return ResolveAllianceLevel(otherFactionController, includeAggression: false);
+			return ResolveAllianceLevel(otherFactionController, includeAggression: false, out _);
 		}
 
-		/// <summary>The alliance level; <paramref name="includeAggression"/> false leaves out the toggle's widening.</summary>
-		private FactionAllianceLevel ResolveAllianceLevel(IFactionController otherFactionController, bool includeAggression)
+		/// <summary>The alliance level; <paramref name="includeAggression"/> false leaves out the toggle's widening.
+		/// <paramref name="cause"/> is the rule that decided it, named as it decides so the two never disagree.</summary>
+		private FactionAllianceLevel ResolveAllianceLevel(IFactionController otherFactionController, bool includeAggression, out AllianceCause cause)
 		{
+			cause = AllianceCause.None;
 			if (otherFactionController == null)
 			{
 				return FactionAllianceLevel.Neutral;
@@ -1419,6 +1797,7 @@ namespace FishMMO.Shared
 			 * when no arena has a say. */
 			if (ArenaTeamRegistry.TryResolveAlliance(Character, otherFactionController.Character, out FactionAllianceLevel arenaLevel))
 			{
+				cause = AllianceCause.Arena;
 				return arenaLevel;
 			}
 
@@ -1426,6 +1805,7 @@ namespace FishMMO.Shared
 			 * fought, partymates or not — so targeting agrees with who the harm rule lets them hit. */
 			if (HarmRule.TryResolveAlliance(Character, otherFactionController.Character, out FactionAllianceLevel relationLevel))
 			{
+				cause = AllianceCause.Duel;
 				return relationLevel;
 			}
 
@@ -1438,6 +1818,7 @@ namespace FishMMO.Shared
 			ICharacter otherSide = HarmRule.Principal(otherFactionController.Character);
 			if (side != null && ReferenceEquals(side, otherSide))
 			{
+				cause = AllianceCause.Companion;
 				return FactionAllianceLevel.Ally;
 			}
 
@@ -1448,6 +1829,7 @@ namespace FishMMO.Shared
 				partyController.ID != 0 &&
 				partyController.ID == otherPartyController.ID)
 			{
+				cause = AllianceCause.Party;
 				return FactionAllianceLevel.Ally;
 			}
 
@@ -1458,6 +1840,7 @@ namespace FishMMO.Shared
 				guildController.ID != 0 &&
 				guildController.ID == otherGuildController.ID)
 			{
+				cause = AllianceCause.Guild;
 				return FactionAllianceLevel.Ally;
 			}
 
@@ -1473,6 +1856,7 @@ namespace FishMMO.Shared
 			 * aggressive monster does not hunt deer (it fights back if one strikes it, through the threat path). */
 			if (WildlifeRules.RoleOf(Character) != WildlifeRole.None || WildlifeRules.RoleOf(otherFactionController.Character) != WildlifeRole.None)
 			{
+				cause = AllianceCause.Wildlife;
 				return includeAggression && !npcPair && (IsAggressive || otherFactionController.IsAggressive)
 					? FactionAllianceLevel.Enemy
 					: FactionAllianceLevel.Neutral;
@@ -1491,12 +1875,14 @@ namespace FishMMO.Shared
 				RaceTemplate otherRace = otherFactionController.RaceTemplate;
 				if (AreOneNpcSide(mine?.OwnFaction, theirs?.OwnFaction, RaceTemplate, otherRace))
 				{
+					cause = AllianceCause.SameFaction;
 					return FactionAllianceLevel.Ally;
 				}
 			}
 
 			if (includeAggression && AggressionMakesEnemies(npcPair, IsAggressive, otherFactionController.IsAggressive))
 			{
+				cause = AllianceCause.AttacksOnSight;
 				return FactionAllianceLevel.Enemy;
 			}
 
@@ -1504,6 +1890,7 @@ namespace FishMMO.Shared
 			{
 				return FactionAllianceLevel.Neutral;
 			}
+			cause = AllianceCause.Standing;
 			return StandingsMakeEnemies(mine, theirs) ? FactionAllianceLevel.Enemy : FactionAllianceLevel.Neutral;
 		}
 
@@ -1514,39 +1901,36 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Whether two sides' standings make them enemies, asked only after every relation that decides outright (arena,
-		/// duel, party, guild, wildlife, one NPC side, aggression).
+		/// Whether two sides' standings make them enemies (<see cref="StandingBetween"/> below the neutral band), asked only
+		/// after every relation that decides outright (arena, duel, party, guild, wildlife, one NPC side, aggression).
 		/// </summary>
+		public static bool StandingsMakeEnemies(IFactionStandings a, IFactionStandings b)
+		{
+			return StandingBetween(a, b) < -FactionTemplate.NeutralBand;
+		}
+
+		/// <summary>How two sides stand, as one standing; 0 when either is missing or has no faction. Symmetric.</summary>
 		/// <remarks>
 		/// <list type="bullet">
-		/// <item><description>Two NPCs (all standings derived): their factions' relation (<see cref="FactionRelations"/>).</description></item>
+		/// <item><description>Two NPCs (their standings never change): their factions' relation (<see cref="FactionRelations"/>).</description></item>
 		/// <item><description>A player and an NPC: the PLAYER's standing with the NPC's faction, whichever side asks. A player
 		/// who has earned a faction's goodwill is left alone by its members even when the player's race is their enemy,
 		/// and one who has made it an enemy is attacked whatever their race.</description></item>
-		/// <item><description>Two players: either's standing with the other's faction (their race's): hostile from either side is war.</description></item>
+		/// <item><description>Two players: the factions each stands with NOW (<see cref="FactionSide"/>), not the race either
+		/// began as. A player who has turned on their own people is their enemy and can become their enemies' friend.</description></item>
 		/// </list>
 		/// </remarks>
-		public static bool StandingsMakeEnemies(IFactionStandings a, IFactionStandings b)
+		public static int StandingBetween(IFactionStandings a, IFactionStandings b)
 		{
 			if (a == null || b == null)
 			{
-				return false;
+				return 0;
 			}
-			bool aOwns = a.HasOwnStandings;
-			bool bOwns = b.HasOwnStandings;
-			if (!aOwns && !bOwns)
+			if (a.HasOwnStandings)
 			{
-				return FactionRelations.Level(a.OwnFaction, b.OwnFaction) == FactionAllianceLevel.Enemy;
+				return b.HasOwnStandings ? FactionSide.Relation(a.Side, b.Side) : a.GetStanding(b.OwnFaction);
 			}
-			if (aOwns && b.OwnFaction != null && a.GetStanding(b.OwnFaction) < -FactionTemplate.NeutralBand)
-			{
-				return true;
-			}
-			if (bOwns && a.OwnFaction != null && b.GetStanding(a.OwnFaction) < -FactionTemplate.NeutralBand)
-			{
-				return true;
-			}
-			return false;
+			return b.HasOwnStandings ? b.GetStanding(a.OwnFaction) : FactionRelations.Score(a.OwnFaction, b.OwnFaction);
 		}
 
 		/// <summary>
@@ -1582,6 +1966,49 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		public FactionAllianceLevel GetDisplayedAllianceLevel(IFactionController otherFactionController)
 		{
+			return ResolveDisplayedAllianceLevel(otherFactionController, out _);
+		}
+
+		/// <inheritdoc />
+		public AllianceReason GetAllianceReason(IFactionController otherFactionController)
+		{
+			if (otherFactionController == null || ReferenceEquals(otherFactionController, this))
+			{
+				return default;
+			}
+			FactionAllianceLevel level = ResolveDisplayedAllianceLevel(otherFactionController, out AllianceCause cause);
+			if (cause != AllianceCause.Standing && cause != AllianceCause.AttacksOnSight)
+			{
+				return new AllianceReason(level, cause);
+			}
+
+			SidesOf(otherFactionController, out IFactionStandings mine, out IFactionStandings theirs);
+			int standing = StandingBetween(mine, theirs);
+			if (theirs != null && theirs.HasOwnStandings)
+			{
+				FactionSide theirSide = theirs.Side;
+				return theirSide.Home == null && theirSide.Members.Count == 0
+					? new AllianceReason(level, AllianceCause.None)
+					: new AllianceReason(level, cause == AllianceCause.Standing ? AllianceCause.Side : cause, theirSide.Names, standing);
+			}
+			if (theirs?.OwnFaction == null)
+			{
+				return new AllianceReason(level, cause == AllianceCause.Standing ? AllianceCause.None : cause);
+			}
+			return new AllianceReason(level, cause, theirs.FactionName, standing);
+		}
+
+		/// <summary>Whose standings decide between this character and another: each side's principal's (a pet answers as its owner).</summary>
+		private void SidesOf(IFactionController other, out IFactionStandings mine, out IFactionStandings theirs)
+		{
+			mine = StandingsOf(HarmRule.Principal(Character)) ?? this;
+			theirs = StandingsOf(HarmRule.Principal(other.Character)) ?? other as IFactionStandings;
+		}
+
+		/// <summary>The displayed level (see <see cref="GetDisplayedAllianceLevel"/>) and the rule that decided it.</summary>
+		private FactionAllianceLevel ResolveDisplayedAllianceLevel(IFactionController otherFactionController, out AllianceCause cause)
+		{
+			cause = AllianceCause.None;
 			if (otherFactionController == null)
 			{
 				return FactionAllianceLevel.Neutral;
@@ -1589,11 +2016,13 @@ namespace FishMMO.Shared
 			// Inside an arena the teams decide, whatever anyone's toggle says (as HarmRule).
 			if (ArenaTeamRegistry.TryResolveAlliance(Character, otherFactionController.Character, out FactionAllianceLevel arenaLevel))
 			{
+				cause = AllianceCause.Arena;
 				return arenaLevel;
 			}
 			// As are a duel's sides while it is fought (see ResolveAllianceLevel).
 			if (HarmRule.TryResolveAlliance(Character, otherFactionController.Character, out FactionAllianceLevel relationLevel))
 			{
+				cause = AllianceCause.Duel;
 				return relationLevel;
 			}
 			// A player whose aggression is on may be struck by anyone outside their party and guild (HarmRule), so
@@ -1602,9 +2031,18 @@ namespace FishMMO.Shared
 				(otherFactionController.AggressionEnabled && !ReferenceEquals(otherFactionController, this) &&
 				 !HarmRule.AreCompanions(Character, otherFactionController.Character)))
 			{
+				cause = IsAggressive || otherFactionController.IsAggressive ? AllianceCause.AttacksOnSight : AllianceCause.AggressionOn;
 				return FactionAllianceLevel.Enemy;
 			}
-			return GetAllianceLevel(otherFactionController);
+			FactionAllianceLevel level = ResolveAllianceLevel(otherFactionController, includeAggression: true, out cause);
+			/* Goodwill is shown and changes nothing about who may harm or help whom: the rules know companions, enemies and
+			 * everyone else (see ResolveAllianceLevel). */
+			if (level == FactionAllianceLevel.Neutral && cause == AllianceCause.Standing)
+			{
+				SidesOf(otherFactionController, out IFactionStandings mine, out IFactionStandings theirs);
+				return GetAllianceLevelForStanding(StandingBetween(mine, theirs));
+			}
+			return level;
 		}
 
 		/// <summary>
