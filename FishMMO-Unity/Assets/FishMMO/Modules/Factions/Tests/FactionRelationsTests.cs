@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using FishNet.Connection;
 using FishNet.Managing.Predicting;
 using FishNet.Object;
@@ -60,7 +62,8 @@ namespace FishMMO.UnitTests
 			public long ID { get; set; }
 			public string Name => "MockCharacter";
 			public Transform Transform => null;
-			public GameObject GameObject => null;
+			/// <summary>Null unless a test stands the character in a scene.</summary>
+			public GameObject GameObject { get; set; }
 			public Collider Collider { get; set; }
 			public NetworkConnection Owner => null;
 			public NetworkObject NetworkObject => null;
@@ -1174,6 +1177,266 @@ namespace FishMMO.UnitTests
 				Kill(server, victim, 4);
 			}
 			Assert.AreEqual(3, seen.Count, "from enemy, through neutral, to ally");
+		}
+
+		// ── What a kill counts against, and when ─────────────────────────────────
+
+		private static int[] GroupNumbers(FactionController factions)
+		{
+			var numbers = new int[FactionRelations.Groups.Count];
+			for (int i = 0; i < numbers.Length; ++i)
+			{
+				numbers[i] = factions.GroupStandings.TryGetValue(FactionRelations.Groups[i].ID, out FactionGroupStanding standing) ? standing.Value : 0;
+			}
+			return numbers;
+		}
+
+		/// <summary>A player who has earned nothing, and a soldier of their own side, count as one of their race.</summary>
+		[Test]
+		public void KillingAPlayer_CountsAsTheirRace_WhileTheyAreOfIt()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController ofNpc = PlayerOf("NpcKiller", 9771, g.Bystander);
+			FactionController ofPlayer = PlayerOf("PlayerKiller", 9772, g.Bystander);
+			Kill(ofNpc, DerivedMember("NpcOrcVictim", 9773, g.Victim), 1);
+			Kill(ofPlayer, PlayerOf("PlayerOrcVictim", 9774, g.Victim), 1);
+			CollectionAssert.AreEqual(GroupNumbers(ofNpc), GroupNumbers(ofPlayer));
+		}
+
+		/// <summary>An orc who has gone over to the elves is a loss to the elves, and no loss to the horde.</summary>
+		[Test]
+		public void KillingAPlayer_CountsAgainstTheSideTheyAreOnNow()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController turncoat = PlayerOf("Turncoat", 9781, g.Victim);
+			Kill(turncoat, DerivedMember("TurncoatsVictim", 9782, g.Victim), 180);
+			CollectionAssert.DoesNotContain(turncoat.Side.Members, g.Victim, "precondition: out of the horde");
+			CollectionAssert.Contains(turncoat.Side.Members, g.Enemy, "precondition: in with the elves");
+
+			FactionController killer = PlayerOf("TurncoatKiller", 9783, g.Bystander);
+			Kill(killer, turncoat, 1);
+			Assert.Less(killer.GroupStandings[g.Enemy.Kin.ID].Value, 0, "the elves have lost one of theirs");
+			Assert.Greater(killer.GroupStandings[g.Victim.Kin.ID].Value, 0, "the horde is glad of it");
+			foreach (int number in GroupNumbers(killer))
+			{
+				Assert.LessOrEqual(Mathf.Abs(number), 100, "a side of many is still one kill");
+			}
+		}
+
+		/// <summary>An outcast belongs to no side, so nobody minds.</summary>
+		[Test]
+		public void KillingAnOutcast_MovesNothing()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController outcast = PlayerOf("Outcast", 9791, g.Victim);
+			outcast.SetFaction(g.Victim.ID, 0, skipEvent: true);
+			Assert.AreEqual(0, outcast.Side.Members.Count, "precondition");
+			FactionController killer = PlayerOf("OutcastKiller", 9792, g.Bystander);
+			Kill(killer, outcast, 5);
+			Assert.AreEqual(0, killer.GroupStandings.Count);
+			Assert.AreEqual(0, killer.Factions.Count);
+		}
+
+		/// <summary>Stands characters in a scene of their own.</summary>
+		private void StandIn(Scene scene, params FactionController[] characters)
+		{
+			foreach (FactionController factions in characters)
+			{
+				SceneManager.MoveGameObjectToScene(factions.gameObject, scene);
+				((MockCharacter)factions.Character).GameObject = factions.gameObject;
+			}
+		}
+
+		/// <summary>Nothing done in an arena reaches the factions, and the same kill outside one does.</summary>
+		[Test]
+		public void AKillInAnArena_MovesNothing()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController killer = PlayerOf("ArenaKiller", 9801, g.Enemy);
+			FactionController player = PlayerOf("ArenaPlayer", 9802, g.Victim);
+			FactionController npc = DerivedMember("ArenaNpc", 9803, g.Victim);
+			Scene arena = EditorSceneManager.NewPreviewScene();
+			try
+			{
+				StandIn(arena, killer, player, npc);
+				ArenaTeamRegistry.Publish(arena.handle, new Dictionary<long, int> { { 9801, 0 }, { 9802, 1 } }, live: true);
+				Kill(killer, player, 3);
+				Kill(killer, npc, 3);
+				Assert.AreEqual(0, killer.GroupStandings.Count);
+
+				ArenaTeamRegistry.Unpublish(arena.handle);
+				Kill(killer, player, 1);
+				Assert.AreEqual(-100, killer.GroupStandings[g.Victim.Kin.ID].Value);
+			}
+			finally
+			{
+				ArenaTeamRegistry.Unpublish(arena.handle);
+				EditorSceneManager.ClosePreviewScene(arena);
+			}
+		}
+
+		/// <summary>A match between two characters, as a duel is: it decides their alliance and no one else's.</summary>
+		private sealed class MatchRelation : IHarmRelation
+		{
+			public ICharacter First, Second;
+			public int Order => 0;
+			public HarmJudgement Judge(ICharacter attackerSide, ICharacter defenderSide) => HarmJudgement.Undecided;
+			public void OnAllowed(ICharacter attackerSide, ICharacter defenderSide) { }
+			public void OnRefusedAttack(ICharacter attackerSide, ICharacter defenderSide, long castKey, IHarmRelation refusedBy) { }
+			public bool TryResolveAlliance(ICharacter a, ICharacter b, out FactionAllianceLevel level)
+			{
+				level = FactionAllianceLevel.Enemy;
+				return (ReferenceEquals(a, First) && ReferenceEquals(b, Second)) || (ReferenceEquals(a, Second) && ReferenceEquals(b, First));
+			}
+		}
+
+		/// <summary>A duel's opponents owe the factions nothing for each other; an outsider who kills one does.</summary>
+		[Test]
+		public void AKillInADuel_MovesNothing_ForTheDuellists()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController first = PlayerOf("DuelFirst", 9811, g.Enemy);
+			FactionController second = PlayerOf("DuelSecond", 9812, g.Victim);
+			FactionController outsider = PlayerOf("DuelOutsider", 9813, g.Enemy);
+			HarmRule.Rediscover();
+			((List<IHarmRelation>)HarmRule.Relations).Insert(0, new MatchRelation { First = first.Character, Second = second.Character });
+			try
+			{
+				Kill(first, second, 1);
+				Kill(second, first, 1);
+				Assert.AreEqual(0, first.GroupStandings.Count);
+				Assert.AreEqual(0, second.GroupStandings.Count);
+				Kill(outsider, second, 1);
+				Assert.AreEqual(-100, outsider.GroupStandings[g.Victim.Kin.ID].Value);
+			}
+			finally
+			{
+				HarmRule.Rediscover();
+			}
+		}
+
+		/// <summary>
+		/// A dungeon's kills wait through every fight in it and count once, when it is completed: at once for whoever is out of
+		/// combat, at the end of the last fight for whoever is still in one. A run elsewhere is no business of theirs.
+		/// </summary>
+		[Test]
+		public void KillsInADungeon_WaitForItsCompletion_AndCountOnce()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController rested = PlayerOf("DungeonRested", 9821, g.Bystander);
+			FactionController fighting = PlayerOf("DungeonFighting", 9822, g.Bystander);
+			FactionController elsewhere = PlayerOf("DungeonElsewhere", 9823, g.Bystander);
+			FactionController monster = DerivedMember("DungeonMonster", 9824, g.Victim);
+			var told = new Dictionary<ICharacter, int>();
+			void Count(ICharacter character) => told[character] = told.TryGetValue(character, out int times) ? times + 1 : 1;
+			Scene dungeon = EditorSceneManager.NewPreviewScene();
+			Scene other = EditorSceneManager.NewPreviewScene();
+			IFactionStandings.OnStandingsShifted += Count;
+			try
+			{
+				StandIn(dungeon, rested, fighting, monster);
+				StandIn(other, elsewhere);
+				DungeonRunRegistry.Begin(dungeon.handle);
+				DungeonRunRegistry.Begin(other.handle);
+				Kill(elsewhere, monster, 1);
+				for (int fight = 0; fight < 3; ++fight)
+				{
+					foreach (FactionController member in new[] { rested, fighting })
+					{
+						member.Character.EnableFlags(CharacterFlags.IsInCombat);
+						Kill(member, monster, 4);
+						member.Character.DisableFlags(CharacterFlags.IsInCombat);
+						Kill(member, monster, 1);
+					}
+				}
+				Assert.AreEqual(0, rested.GroupStandings.Count, "nothing counts before the end, and a save taken now has none of it");
+				Assert.AreEqual(0, told.Count, "and nobody is told anything");
+
+				fighting.Character.EnableFlags(CharacterFlags.IsInCombat);
+				new CompleteDungeonAction().Execute(monster.Character, null);
+				Assert.IsFalse(DungeonRunRegistry.IsUnderWay(dungeon.handle));
+				FactionGroupStanding held = rested.GroupStandings[g.Victim.Kin.ID];
+				Assert.AreEqual(-1500, held.Value);
+				Assert.IsTrue(held.PersistenceDirty, "and now it is saved");
+				Assert.AreEqual(1, told[rested.Character], "once for the whole run");
+				Assert.AreEqual(0, fighting.GroupStandings[g.Victim.Kin.ID].Value, "not in the middle of a fight");
+				fighting.Character.DisableFlags(CharacterFlags.IsInCombat);
+				fighting.SettleKills();
+				Assert.AreEqual(-1500, fighting.GroupStandings[g.Victim.Kin.ID].Value);
+				Assert.AreEqual(0, elsewhere.GroupStandings.Count, "the other dungeon is still being fought");
+
+				Assert.IsFalse(DungeonRunRegistry.Complete(dungeon.handle), "a run is completed once");
+				Kill(rested, monster, 1);
+				Assert.AreEqual(-1600, held.Value, "after it, a kill is a kill like any other");
+			}
+			finally
+			{
+				IFactionStandings.OnStandingsShifted -= Count;
+				DungeonRunRegistry.End(dungeon.handle);
+				DungeonRunRegistry.End(other.handle);
+				foreach (FactionController member in new[] { rested, fighting, elsewhere })
+				{
+					member.ResetState(true);
+				}
+				EditorSceneManager.ClosePreviewScene(dungeon);
+				EditorSceneManager.ClosePreviewScene(other);
+			}
+		}
+
+		/// <summary>
+		/// Only who is there at the end is rewarded: whoever walked out, and everyone in a run that never ends well, has
+		/// nothing. A player spawned afresh into the same run (a lost connection) still has what they did in it.
+		/// </summary>
+		[Test]
+		public void LeavingADungeonEarly_IsRewardedNothing_AndComingBackToItIsNotLeaving()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController quitter = PlayerOf("DungeonQuitter", 9831, g.Bystander);
+			FactionController dropped = PlayerOf("DungeonDropped", 9832, g.Bystander);
+			FactionController returned = PlayerOf("DungeonReturned", 9832, g.Bystander);
+			FactionController monster = DerivedMember("DungeonMonster", 9833, g.Victim);
+			Scene dungeon = EditorSceneManager.NewPreviewScene();
+			Scene outside = EditorSceneManager.NewPreviewScene();
+			try
+			{
+				StandIn(dungeon, quitter, dropped, monster);
+				DungeonRunRegistry.Begin(dungeon.handle);
+				Kill(quitter, monster, 5);
+				Kill(dropped, monster, 5);
+
+				StandIn(outside, quitter);
+				dropped.ResetState(true);
+				StandIn(outside, dropped);
+				StandIn(dungeon, returned);
+				returned.AwaitDungeon();
+
+				Assert.IsTrue(DungeonRunRegistry.Complete(dungeon.handle));
+				Assert.AreEqual(0, quitter.GroupStandings.Count, "left early: nothing");
+				Assert.AreEqual(-500, returned.GroupStandings[g.Victim.Kin.ID].Value, "back for the end: all of it");
+
+				// The same scene handle again, as a later run would have it.
+				StandIn(dungeon, quitter);
+				DungeonRunRegistry.Begin(dungeon.handle);
+				quitter.AwaitDungeon();
+				DungeonRunRegistry.Complete(dungeon.handle);
+				Assert.AreEqual(0, quitter.GroupStandings.Count, "a finished run keeps nothing for the next one");
+
+				DungeonRunRegistry.Begin(dungeon.handle);
+				Kill(quitter, monster, 5);
+				DungeonRunRegistry.End(dungeon.handle);
+				Assert.IsFalse(DungeonKillLedger.TryTake(dungeon.handle, quitter.Character.ID, out _), "nor does one that closed unfinished");
+				Assert.AreEqual(0, quitter.GroupStandings.Count);
+			}
+			finally
+			{
+				DungeonRunRegistry.End(dungeon.handle);
+				foreach (FactionController member in new[] { quitter, dropped, returned })
+				{
+					member.ResetState(true);
+				}
+				EditorSceneManager.ClosePreviewScene(dungeon);
+				EditorSceneManager.ClosePreviewScene(outside);
+			}
 		}
 
 		/// <summary>The target frame's reason names the standing that decided the level, for players and NPCs alike.</summary>

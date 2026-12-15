@@ -660,6 +660,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * disabled — and a registry carried into the next session would describe the previous
 			 * session's scenes, at handles the engine is free to hand out again. */
 			DungeonDifficultyRegistry.Clear();
+			DungeonRunRegistry.Clear();
 
 			// The same reasoning: the admitted scenes are this session's, and the ledger is per process.
 			SceneCapacityLedger.Process.ClearAdmitted();
@@ -2297,6 +2298,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * Registering null is a removal, so an open-world scene, or a dungeon with no
 				 * template, actively clears anything left at a reused handle. */
 				DungeonDifficultyRegistry.Register(scene.handle, ResolveSceneDifficulty(sceneType, scene.name, difficulty));
+
+				// A dungeon's run begins with its scene; anything left at a reused handle goes first.
+				DungeonRunRegistry.End(scene.handle);
+				if (sceneType == SceneType.Group)
+				{
+					DungeonRunRegistry.Begin(scene.handle);
+				}
 			}
 			else
 			{
@@ -2358,6 +2366,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * scene is not merely stale, it is another dungeon's rules waiting to be applied
 				 * to whatever loads at that handle next. */
 				DungeonDifficultyRegistry.Unregister(handle);
+				DungeonRunRegistry.End(handle);
 
 				// O(1) lookup via flat map — no nested iteration required
 				if (mappingData.SceneInstanceByHandle.TryGetValue(handle, out ISceneInstanceDetails details))

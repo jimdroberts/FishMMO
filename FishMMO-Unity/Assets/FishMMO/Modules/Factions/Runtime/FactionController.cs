@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
 
@@ -456,6 +457,7 @@ namespace FishMMO.Shared
 			movedGroups.Clear();
 			steppedGroups.Clear();
 			killsHeld = false;
+			StopAwaitingDungeon();
 		}
 
 		/// <summary>
@@ -488,6 +490,7 @@ namespace FishMMO.Shared
 		{
 			base.OnStartServer();
 			MarkAllFactionsDirty();
+			AwaitDungeon();
 		}
 
 		/// <summary>
@@ -498,6 +501,7 @@ namespace FishMMO.Shared
 			base.OnStopServer();
 
 			UnsubscribeFromFlushTick();
+			StopAwaitingDungeon();
 		}
 
 		/// <summary>
@@ -1527,11 +1531,13 @@ namespace FishMMO.Shared
 		/// A kill's effect on standing. It moves groups (<see cref="FactionKinTemplate"/>), never single factions: the killer's
 		/// name with the victim's group and every ally of it falls, with every enemy of it rises, each by its share of the
 		/// relation (<see cref="FactionRelations.KillShift"/>). Who the killer is makes no difference: an orc who kills an orc
-		/// rises with the elves as an elf would.
+		/// rises with the elves as an elf would. A player killed counts as the side they are on now (<see cref="Side"/>), not
+		/// as their race: the orc who went over to the elves costs the killer the elves' goodwill.
 		/// </summary>
 		/// <remarks>
 		/// In a fight the kills are only added up; <see cref="SettleKills"/> puts them into effect when it ends, so nobody
-		/// changes sides in the middle of one and any number of kills is one message.
+		/// changes sides in the middle of one and any number of kills is one message. In a dungeon they count only for
+		/// who is there when the run is completed (<see cref="DungeonKillLedger"/>). Arenas and duels move nothing (<see cref="IsSport"/>).
 		/// </remarks>
 		/// <param name="defenderFactionController">The defender's faction controller to reference.</param>
 		/// <param name="alliedPercentToSubtract">Share of the maximum standing the victim's group loses.</param>
@@ -1552,8 +1558,20 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			FactionTemplate victim = defenderFactionController is IFactionStandings defender
-				? defender.OwnFaction
+			if (IsSport(Character, defenderFactionController.Character))
+			{
+				return;
+			}
+			IFactionStandings defender = defenderFactionController as IFactionStandings;
+			// Null for anyone judged by one faction: an NPC, and a pet, which has standings but is not a player.
+			FactionSide victimSide = defender != null && defender.HasOwnStandings && defender.Character as NPC == null ? defender.Side : null;
+			if (victimSide != null && victimSide.Members.Count == 0)
+			{
+				// An outcast: no side has lost anyone.
+				return;
+			}
+			FactionTemplate victim = victimSide != null ? victimSide.Members[0]
+				: defender != null ? defender.OwnFaction
 				: FactionTemplate.InitialFor(defenderFactionController.RaceTemplate);
 			if (victim == null)
 			{
@@ -1564,30 +1582,60 @@ namespace FishMMO.Shared
 			int gain = Mathf.RoundToInt(FactionTemplate.Maximum * hostilePercentToAdd);
 			FactionRelations.Snapshot table = FactionRelations.Current();
 			int group = table.GroupPlace(victim.Kin);
-			if (group < 0)
+			bool inDungeon = TryGetDungeonRun(out SceneHandle dungeon);
+			if (group < 0 && (victimSide == null || victimSide.Members.Count == 1))
 			{
-				// A faction in no group (an unfinished asset): its own standing is all there is to move.
-				Add(victim, -lose);
+				// A faction in no group (an unfinished asset): its own standing is all there is to move, and a dungeon's
+				// tally, which is by group, has no place for it.
+				if (!inDungeon)
+				{
+					Add(victim, -lose);
+				}
 				return;
 			}
 			for (int i = 0; i < table.Groups.Length; ++i)
 			{
-				int shift = FactionRelations.KillShift(table.GroupAt(group, i), lose, gain);
+				int shift = victimSide != null
+					? victimSide.KillShift(i, lose, gain)
+					: FactionRelations.KillShift(table.GroupAt(group, i), lose, gain);
 				if (shift == 0)
 				{
 					continue;
 				}
-				FactionGroupStanding standing = GroupStandingFor(table.Groups[i]);
-				int before = standing.Settled;
-				standing.Pending += shift;
-				// Nothing to save at the end of the scale: a veteran's kills would otherwise write the same rows for ever.
-				if (standing.Settled != before)
+				if (inDungeon)
 				{
-					standing.MarkChanged();
+					DungeonKillLedger.Add(dungeon, Character.ID, table.Groups[i], shift);
+				}
+				else
+				{
+					Hold(table.Groups[i], shift);
 				}
 			}
-			killsHeld = true;
+			if (inDungeon)
+			{
+				AwaitDungeon();
+				return;
+			}
+			SettleAfterFight();
+		}
 
+		/// <summary>Adds a kill's effect on a group to what waits for the end of the fight, and to what a save writes.</summary>
+		private void Hold(FactionKinTemplate group, int shift)
+		{
+			FactionGroupStanding standing = GroupStandingFor(group);
+			int before = standing.Settled;
+			standing.Pending += shift;
+			// Nothing to save at the end of the scale: a veteran's kills would otherwise write the same rows for ever.
+			if (standing.Settled != before)
+			{
+				standing.MarkChanged();
+			}
+			killsHeld = true;
+		}
+
+		/// <summary>Puts the held kills into effect now, or when the fight under way is over.</summary>
+		private void SettleAfterFight()
+		{
 			if (!IsInFight)
 			{
 				SettleKills();
@@ -1602,9 +1650,77 @@ namespace FishMMO.Shared
 		/// <summary>Whether this character is in combat, so that its kills wait.</summary>
 		private bool IsInFight => Character != null && Character.IsFlagged(CharacterFlags.IsInCombat);
 
+		/// <summary>Whether this character stands in a dungeon that is not completed yet, and in which scene.</summary>
+		private bool TryGetDungeonRun(out SceneHandle sceneHandle)
+		{
+			GameObject body = Character?.GameObject;
+			sceneHandle = body != null ? body.scene.handle : SceneHandle.None;
+			return DungeonRunRegistry.IsUnderWay(sceneHandle);
+		}
+
+		/// <summary>True while this controller is subscribed to <see cref="DungeonRunRegistry.OnCompleted"/>.</summary>
+		private bool awaitsDungeon;
+
 		/// <summary>
-		/// Puts the kills of a finished fight into effect: each group's number moves once, by everything the fight did to it,
-		/// and the owner and observers are told once.
+		/// Listens for the completion of the dungeon this character stands in, if it stands in one. From the spawn and not
+		/// only from the first kill: a player back after losing their connection may have made all of theirs before it.
+		/// </summary>
+		public void AwaitDungeon()
+		{
+			if (!awaitsDungeon && Character as NPC == null && TryGetDungeonRun(out _))
+			{
+				awaitsDungeon = true;
+				DungeonRunRegistry.OnCompleted += DungeonRuns_OnCompleted;
+			}
+		}
+
+		private void StopAwaitingDungeon()
+		{
+			if (awaitsDungeon)
+			{
+				awaitsDungeon = false;
+				DungeonRunRegistry.OnCompleted -= DungeonRuns_OnCompleted;
+			}
+		}
+
+		/// <summary>The dungeon is completed and this character is there: its kills count now, or once the last fight in it is over.</summary>
+		private void DungeonRuns_OnCompleted(SceneHandle sceneHandle)
+		{
+			GameObject body = Character?.GameObject;
+			if (body == null || body.scene.handle != sceneHandle)
+			{
+				return;
+			}
+			StopAwaitingDungeon();
+			if (!DungeonKillLedger.TryTake(sceneHandle, Character.ID, out Dictionary<FactionKinTemplate, int> tally))
+			{
+				return;
+			}
+			foreach (KeyValuePair<FactionKinTemplate, int> entry in tally)
+			{
+				Hold(entry.Key, entry.Value);
+			}
+			SettleAfterFight();
+		}
+
+		/// <summary>
+		/// Whether a kill between two characters is sport and no faction's business: anything in an arena, and the opponents of
+		/// a duel (each side's owner, for a pet). Someone else killing a duellist is a kill like any other.
+		/// </summary>
+		private static bool IsSport(ICharacter killer, ICharacter victim)
+		{
+			GameObject where = victim?.GameObject;
+			if (where != null && ArenaTeamRegistry.IsArena(where.scene.handle))
+			{
+				return true;
+			}
+			// A relation that decides a pair's alliance outright is a match between them; party, guild and faction never do.
+			return HarmRule.TryResolveAlliance(killer, victim, out _);
+		}
+
+		/// <summary>
+		/// Puts the kills of a finished fight, or a completed dungeon, into effect: each group's number moves once, by
+		/// everything done to it, and the owner and observers are told once.
 		/// </summary>
 		public void SettleKills()
 		{

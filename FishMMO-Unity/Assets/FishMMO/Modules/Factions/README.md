@@ -50,7 +50,8 @@ Assets/FishMMO/Modules/Factions/
 
 `IFactionController` and `FactionAllianceLevel`; an NPC's race (`NPC.RaceTemplate`, in its own payload) and its
 `IsAggressive` flag; the harm rule itself (`HarmRule`, `IHarmRelation`); `ArenaTeamRegistry`, which decides sides inside
-an arena; and `CharacterDamageController`, which calls `AdjustFaction` on a kill. A spawner's allegiance
+an arena; `DungeonRunRegistry`, which says when a dungeon is completed; and `CharacterDamageController`, which calls
+`AdjustFaction` on a kill. A spawner's allegiance
 (`NPCSpawnableSettings.Allegiance`, NPCs & AI) and a site's camp allegiance (`PointOfInterestAllegiances`, World Design)
 are typed as the core `CachedScriptableObject`, so neither module references this one.
 
@@ -248,7 +249,7 @@ attack still provokes through the threat path, and wildlife and a town guard's w
 kill credits its owner). It does nothing for an NPC killer or a wildlife victim.
 
 A kill moves **kin groups**, never single factions, and every faction follows its group. `v` is the group of the victim's
-own faction (its allegiance, else its race's; a player victim's race faction):
+own faction (its allegiance, else its race's):
 
 - the killer loses `Maximum × 1%` (100) with `v`;
 - with every group allied with `v` (`GroupScore` above the neutral band) the killer loses `100 × score / 8000`;
@@ -258,12 +259,30 @@ own faction (its allegiance, else its race's; a player victim's race faction):
 Who the killer is makes no difference. An orc who kills an orc loses 100 with the Orc Horde and gains 53 with the
 Highborn Nations (elves) and 48 with the Realms of Men, from the first kill.
 
+**A player killed counts as the side they are on now** (`FactionSide`, see [Two players](#two-players)), not as their
+race. The moves above are worked out for every group on that side and averaged by weight (`FactionSide.KillShift`), so
+killing an orc who went over to the elves costs the elves' goodwill and pleases the horde. A player still on their race's
+side alone counts exactly as an NPC of it. An outcast is on no side, and killing one moves nothing. A pet counts as its
+own faction.
+
+**Arenas and duels move nothing.** No kill in an arena scene counts (`ArenaTeamRegistry.IsArena`), nor one between the
+two sides of a duel: any pair whose alliance a harm relation decides outright (`HarmRule.TryResolveAlliance`). Someone
+else killing a duellist is a kill like any other.
+
 **Kills wait for the end of the fight.** While the killer is flagged `IsInCombat` the moves are only added up
 (`FactionGroupStanding.Pending`). `SettleKills` puts them into effect when the flag clears (the fight times out, or the
 character dies), so nobody changes sides in the middle of a fight. A kill made out of combat counts at once. A save taken
 mid-fight writes the number with the held kills in it, so a logout or a crash loses none.
 
-**What it costs.** Whatever a fight killed: one message of three bytes per group moved to the owner, one to observers only
+**A dungeon's kills count only when it is completed, and only for who is there.** While a dungeon is under way
+(`DungeonRunRegistry`) they are tallied with the run (`DungeonKillLedger`), not with the character: nothing is sent,
+saved or watched per tick. On completion each player standing in the dungeon gets their whole tally at once, or at the end
+of the fight they are still in. Whoever has left gets nothing, and neither does anyone when the dungeon closes unfinished
+or the server stops. A player who comes back to the same run before the end, after a lost connection or a walk outside,
+still has their tally. What completes a dungeon is its content: put `CompleteDungeonAction` on the final boss's On Killed
+triggers (or a lever, or a chest). A dungeon with none is never completed, and its kills never count.
+
+**What it costs.** Whatever a fight, or a dungeon, killed: one message of three bytes per group moved to the owner, one to observers only
 if a coarse number changed, and at most one row per group in a save. With today's groups a kill moves 16 as a rule and 24
 at the most. A number at the end of its range (±18000) writes nothing more.
 
@@ -289,11 +308,11 @@ observers as `CharacterObserverFactionUpdateBroadcast` (-1, 0 or +1, sent only w
 observer holds, the baseline's sign for a row it was never sent). An observer installs `ObserverStandIn(sign)`, a value
 just past the band on the sign's side: the player rule needs only the sign, and the exact value would hand a
 packet-inspecting client a peer's progression. The flush subscribes to `TimeManager.OnTick` only while something is
-dirty or kills are waiting for a fight to end.
+dirty or kills are waiting for a fight to end (not for a dungeon).
 
 The group numbers follow the rows in the block (place and `Int16` for the owner, place and whole steps of 2500 for
 everyone else) and change by `FactionGroupStandingsBroadcast` and `CharacterObserverFactionGroupBroadcast`, once per
-fight. A group travels as its place in `FactionRelations.Groups`, one byte.
+fight or dungeon. A group travels as its place in `FactionRelations.Groups`, one byte.
 
 ### ECA
 

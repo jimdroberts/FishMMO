@@ -64,11 +64,12 @@ Duel ratings (Duels module) are not seasonal.
 
 ## What stays in the core
 
-The world and its content: dungeon and arena templates, dungeon difficulties (instancing uses them), the dungeon
-entrances, arena boards and arena objectives placed by the world generator, their interfaces and ECA actions and the two
-messages those actions send (`DungeonFinderBroadcast`, `ArenaBoardBroadcast`), `ArenaRespawnBroadcast` (the death
-dialog), `ArenaEventKind` / `ArenaEventData` (arena templates' triggers), `ArenaTeamRegistry` (Factions and arena chat
-read it), `GroupFinderRules` and its state and refusal enums, the arena spectator camera, and the `ArenaStandings` seam.
+The world and its content: dungeon and arena templates, dungeon difficulties (instancing uses them), the dungeon runs
+under way and the action that completes one (`DungeonRunRegistry`, `CompleteDungeonAction`), the dungeon entrances,
+arena boards and arena objectives placed by the world generator, their interfaces and ECA actions and the two messages
+those actions send (`DungeonFinderBroadcast`, `ArenaBoardBroadcast`), `ArenaRespawnBroadcast` (the death dialog),
+`ArenaEventKind` / `ArenaEventData` (arena templates' triggers), `ArenaTeamRegistry` (Factions and arena chat read it),
+`GroupFinderRules` and its state and refusal enums, the arena spectator camera, and the `ArenaStandings` seam.
 
 ## Removing it
 

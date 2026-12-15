@@ -58,6 +58,11 @@ namespace FishMMO.Shared
 		/// <summary>Each member's place in the table, or -1.</summary>
 		private readonly int[] places;
 
+		/// <summary>What each group counts for on this side, by its place in the table; made when a kill first asks.</summary>
+		private int[] groupWeights;
+
+		private int groupWeightTotal;
+
 		private string names;
 
 		/// <summary>The faction it started from, or null.</summary>
@@ -220,6 +225,43 @@ namespace FishMMO.Shared
 				sum += (long)to.weights[i] * (known && place >= 0 ? from.regard[place] : from.WorkOutRegard(to.members[i], from.table.Index(to.members[i])));
 			}
 			return (int)(sum / to.totalWeight);
+		}
+
+		/// <summary>
+		/// How far killing someone of this side moves the killer's name with the group at <paramref name="group"/>: each of
+		/// the side's groups' own effect (<see cref="FactionRelations.KillShift"/>), averaged by weight. A side of the home
+		/// alone has exactly the home's effect; an empty side has none. Main thread only.
+		/// </summary>
+		internal int KillShift(int group, int lose, int gain)
+		{
+			if (groupWeights == null)
+			{
+				var counts = new int[table.Groups.Length];
+				for (int i = 0; i < members.Length; ++i)
+				{
+					int place = table.GroupPlace(members[i].Kin);
+					if (place >= 0)
+					{
+						counts[place] += weights[i];
+						groupWeightTotal += weights[i];
+					}
+				}
+				groupWeights = counts;
+			}
+			if (groupWeightTotal == 0)
+			{
+				return 0;
+			}
+			long sum = 0;
+			for (int i = 0; i < groupWeights.Length; ++i)
+			{
+				if (groupWeights[i] != 0)
+				{
+					sum += (long)groupWeights[i] * FactionRelations.KillShift(table.GroupAt(i, group), lose, gain);
+				}
+			}
+			int half = groupWeightTotal / 2;
+			return (int)((sum >= 0 ? sum + half : sum - half) / groupWeightTotal);
 		}
 
 		/// <summary>
