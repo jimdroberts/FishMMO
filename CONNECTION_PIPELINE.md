@@ -841,8 +841,8 @@ because they are one-shot transitions and losing one strands the dialog on scree
 
 | `Reason` | Meaning | Bounded by |
 |---|---|---|
-| `Capacity` | Every instance of the target scene is full | `waitingQueueTtlSeconds` (45 s), timed from the later of joining and the scene's last placement, so it fires only when the line has **stalled** (`WorldSceneRoutingRules.QueueWaitExpired`) |
-| `SceneLoading` | An instance was requested and is still loading | `waitingQueueTtlSeconds × SceneLoadWaitTtlMultiplier` (180 s) — a large world scene can take longer to load than the capacity TTL allows |
+| `Capacity` | Every instance of the target scene is full | `WorldQueueTimeoutSeconds` (180 s), timed from the later of joining and the scene's last placement, so it fires only when the line has **stalled** (`WorldSceneRoutingRules.QueueWaitExpired`) |
+| `SceneLoading` | An instance was requested and is still loading | The longer of `WorldQueueTimeoutSeconds` and `SceneLoadWaitMinimumSeconds` (both 180 s) — a large world scene can take longer to load than a short capacity timeout allows |
 | `CombatLogoutBody` | The character's body was left in combat and a scene server that cannot hand it back still holds the claim | `CombatLogoutRoutingGraceSeconds` (150 s), which exceeds the 2-minute session lease so giving up is safe |
 
 **Open-world routing places players only in `OpenWorld` instances.** `ISceneService.FetchAvailableAsync`
@@ -1683,7 +1683,7 @@ Application wants to quit
 | `AuthHardDeadlineSeconds` | 60s | `BaseAuthenticatorCore.cs` |
 | `MaxPendingAuthConnections` | 1,000 Login (SRP verify + proof channel capacity, `PendingAuthRules.DefaultLoginPendingCap`) / 10,000 World, Scene | `BaseAuthenticatorCore.cs`, `SrpAuthenticatorCore.cs` |
 | `HandshakeIpWindowSeconds` | 2s | `BaseAuthenticatorCore.cs` |
-| `HandshakeIpBurstLimit` | 8 | `BaseAuthenticatorCore.cs` |
+| `HandshakeIpBurst` | 8 (`AuthSignInBurstPerIP`) | `BaseAuthenticatorCore.cs` |
 | `MaxGlobalHandshakesPerSecond` | 500 | `BaseAuthenticatorCore.cs` |
 | `TokenExpirationMinutes` | 10 (configurable) | `ServerAuthenticator.cs` |
 | `renewalTokenExpirationMinutes` | 10 (configurable) | `TokenServerAuthenticator.cs` |
@@ -1699,8 +1699,8 @@ Application wants to quit
 | `combatLogoutLingerSeconds` | 60s (configurable) | `CharacterSystem.cs` |
 | `WorldResidencyGraceSeconds` | 90s | `WorldSceneSystem.cs` |
 | `CombatLogoutRoutingGraceSeconds` | 150s | `WorldSceneSystem.cs` |
-| `waitingQueueTtlSeconds` | 45s (configurable) | `WorldSceneSystem.cs` |
-| `SceneLoadWaitTtlMultiplier` | 4× `waitingQueueTtlSeconds` | `WorldSceneSystem.cs` |
+| `waitingQueueTtlSeconds` | 180s (`WorldQueueTimeoutSeconds` in WorldServer.cfg) | `WorldSceneSystem.cs` |
+| `SceneLoadWaitMinimumSeconds` | 180s | `WorldSceneSystem.cs` |
 | `InstanceReadyGraceSeconds` | 180s | `WorldSceneSystem.cs` |
 | `DefaultMaxInstanceLifetimeMinutes` | 120 min (configurable via `MaxInstanceLifetimeMinutes`) | `SceneServerSystem.cs` |
 | `StaleSceneRowGraceSeconds` | 300s | `WorldSceneSystem.cs` |
@@ -1858,6 +1858,9 @@ All FishMMO servers read configuration from `.cfg` files in the working director
 | `Smtp:UseSsl` | bool (string) | `true` | Login | Enable SSL/TLS for SMTP. Production must be `true`. Overridable via `FISHMMO_SMTP_USE_SSL` env var. |
 | `AllowedOrigins` | string (CSV) | `https://play.fishmmo.com` | Login, World, Scene | Comma-separated CORS origins permitted for WebGL clients. |
 | `AuthMaxPendingConnections` | int | `1000` Login (verify + proof channel capacity) / `10000` World, Scene | All | Connections allowed to be mid-authentication at once; on the Login server the login queue's threshold. A player at the two-factor prompt does not count. Commented out in the templates. |
+| `AuthMaxConnectionsPerIP` | int | `16` | All | Connections one address may hold on the server at once; `0` = no limit. |
+| `AuthSignInBurstPerIP` | int | `8` | All | Sign-ins one address may complete within 2 seconds. |
+| `WorldQueueTimeoutSeconds` | int | `180` | World | Seconds a player waits for a place in a full world, without the line moving, before being sent back to login. |
 | `AuthTwoFactorWindowSeconds` | int | `120` | Login | Seconds a player has to answer each two-factor prompt. Clamped 30–600. Not in the templates. |
 | `LoginQueueUpdateRateSeconds` | float | `2.0` | Login | How often queued clients receive a position update. |
 | `LoginQueueMaxSize` | int | `500` | Login | Queue capacity; clients beyond it are rejected outright rather than queued. |

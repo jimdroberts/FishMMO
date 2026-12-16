@@ -125,7 +125,7 @@ Workers enqueue `Action` delegates into a `ConcurrentQueue<Action>` held by `Bas
 - **Strict UTF-8 decoding** — All decrypted `byte[]` → `string` conversions use `UTF8Encoding(false, true)`. Invalid sequences trigger immediate buffer zeroing and disconnect.
 - **Buffer and credential zeroing** — Decrypted plaintext, symmetric keys, session prefixes, and HMAC keys are zeroed with `CryptographicOperations.ZeroMemory()` immediately after use.
 - **Constant-time comparison** — `CryptoHelper.FixedTimeEquals()` for timing-safe byte comparisons on proofs, cookies, and tokens.
-- **Per-IP handshake rate limiting** — Two layers against X25519 CPU abuse. This directory's `HandshakeRateLimitInterval` admits one `ClientHandshake` broadcast per rate-limit key per 100 ms. The core then allows at most 8 completed key agreements per IP inside a 2 s window that opens at the first (`HandshakeIpWindowSeconds` / `HandshakeIpBurstLimit`, a `FixedWindowCounter`), so a household behind one NAT or a fast re-login is not refused while a sustained flood is.
+- **Per-IP handshake rate limiting** — Two layers against X25519 CPU abuse. This directory's `HandshakeRateLimitInterval` admits one `ClientHandshake` broadcast per rate-limit key per 100 ms. The core then allows at most `AuthSignInBurstPerIP` (8) completed key agreements per IP inside a 2 s window that opens at the first (`HandshakeIpWindowSeconds` / `HandshakeIpBurst`, a `FixedWindowCounter`), so a household behind one NAT or a fast re-login is not refused while a sustained flood is.
 - **Global handshake rate cap** — Maximum 500 X25519 handshakes/second (monotonic-clock window) for botnet defence.
 - **Per-IP SRP verify debounce** — 1 s cooldown per IP before SRP verify channel ingress.
 - **Per-account verify debounce** — 2 s cooldown per account name before database lookup.
@@ -233,7 +233,7 @@ The following constants are defined in `BaseAuthenticatorCore<TConnection>` and 
 | *(no interval constant)* | every frame | `Core.Tick()` runs the stale-auth sweep each Unity frame. Authenticating entries and two-factor prompts are kept in two lists, each in the order it falls due, so the sweep reads only the two heads |
 | `AuthSweepMaxRemovals` | 64 | Max entries purged per stale-auth sweep; the rest stay at the heads for the next frame |
 | `MaxPendingAuthConnections` | 1,000 Login / 10,000 World, Scene | Cap on connections mid-authentication; a player at the two-factor prompt does not count, and the whole pending set, prompts included, is held to 10× the cap instead (`PendingAuthRules.AdmitsNewPending`) (a property; `AuthMaxPendingConnections` in the server `.cfg`). A connection leaves the count when it authenticates (`EndAuthTracking`, called from `BaseServerAuthenticator.OnAuthentication`). On the Login Server a handshake past the cap goes to `LoginQueueSystem`, and the unset default is `PendingAuthRules.DefaultLoginPendingCap(verify, proof)`, the two SRP channel capacities added; World and Scene servers default to `DefaultMaxPendingAuthConnections` |
-| `HandshakeIpWindowSeconds` / `HandshakeIpBurstLimit` | 2 s / 8 | At most 8 completed handshakes per IP inside a window opened by the first |
+| `HandshakeIpWindowSeconds` / `HandshakeIpBurst` | 2 s / 8 | `AuthSignInBurstPerIP` in every server `.cfg`: at most this many completed handshakes per IP inside a window opened by the first |
 | `MaxGlobalHandshakesPerSecond` | 500 | Global X25519 handshake rate cap |
 | `CookieTimeBucketSeconds` | 30 s | Handshake cookie validity window (max 2×) |
 

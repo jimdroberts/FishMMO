@@ -193,6 +193,9 @@ namespace FishMMO.Server.Implementation
 				// servers keep the core's 10,000 (TokenServerAuthenticator).
 				core.MaxPendingAuthConnections = Server.Configuration.GetInt("AuthMaxPendingConnections",
 					PendingAuthRules.DefaultLoginPendingCap(core.VerifyChannelCapacity, core.ProofChannelCapacity));
+				// Sign-ins one address may complete within two seconds, the same key on every server.
+				core.HandshakeIpBurst = Server.Configuration.GetInt("AuthSignInBurstPerIP",
+					BaseAuthenticatorCore<NetworkConnection>.DefaultHandshakeIpBurst);
 				// Seconds a player has to answer each two-factor prompt (default 120, kept within
 				// 30-600 by the core). Only this server prompts, so only it reads the key.
 				core.TwoFactorWindowSeconds = Server.Configuration.GetInt("AuthTwoFactorWindowSeconds",

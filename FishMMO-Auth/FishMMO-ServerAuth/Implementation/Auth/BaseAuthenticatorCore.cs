@@ -84,14 +84,14 @@ namespace FishMMO.Auth.Implementation
 
 		/// <summary>
 		/// Duration of the per-IP Phase-2 handshake measurement window.
-		/// Combined with <see cref="HandshakeIpBurstLimit"/> this sustains 4 completed
+		/// Combined with <see cref="DefaultHandshakeIpBurst"/> this sustains 4 completed
 		/// handshakes/second/IP (unchanged from the previous single-deadline debounce)
 		/// while allowing a burst of near-simultaneous completions from one IP.
 		/// </summary>
 		protected const float HandshakeIpWindowSeconds = 2f;
 
 		/// <summary>
-		/// Maximum Phase-2 handshake completions accepted from one IP inside
+		/// Default for <see cref="HandshakeIpBurst"/>, the Phase-2 handshake completions accepted from one IP inside
 		/// <see cref="HandshakeIpWindowSeconds"/>. The old fixed 0.25 s debounce keyed
 		/// the whole handshake round trip on one interval: any second completion inside
 		/// the window — a player behind the same NAT as another, or a re-login whose
@@ -100,7 +100,20 @@ namespace FishMMO.Auth.Implementation
 		/// case (a household logging in together, a fast reconnect loop) without
 		/// meaningfully weakening the sustained per-IP throttle the limiter exists for.
 		/// </summary>
-		protected const int HandshakeIpBurstLimit = 8;
+		public const int DefaultHandshakeIpBurst = 8;
+
+		/// <summary>
+		/// Phase-2 handshake completions accepted from one IP inside <see cref="HandshakeIpWindowSeconds"/>. Set by the
+		/// host from configuration before connections are accepted; values below 1 are raised to 1. Raise it where many
+		/// players share one address (a school, a LAN event).
+		/// </summary>
+		public int HandshakeIpBurst
+		{
+			get => Volatile.Read(ref handshakeIpBurst);
+			set => Volatile.Write(ref handshakeIpBurst, Math.Max(1, value));
+		}
+
+		private int handshakeIpBurst = DefaultHandshakeIpBurst;
 
 		/// <summary>Maximum X25519 handshakes accepted in a single 1-second window.</summary>
 		protected const int MaxGlobalHandshakesPerSecond = 500;
@@ -161,12 +174,12 @@ namespace FishMMO.Auth.Implementation
 		/// a single debounce deadline, so a burst of legitimate near-simultaneous
 		/// handshakes from one IP (players behind one NAT, a fast re-login on a
 		/// sub-10 ms link) is accepted while a sustained flood is still throttled.
-		/// See <see cref="HandshakeIpWindowSeconds"/> and <see cref="HandshakeIpBurstLimit"/>.
+		/// See <see cref="HandshakeIpWindowSeconds"/> and <see cref="HandshakeIpBurst"/>.
 		/// </summary>
 		/// <remarks>
 		/// A window runs from its first completion for <see cref="HandshakeIpWindowSeconds"/> and
 		/// does not move on acceptance, so a boundary straddle can admit up to
-		/// 2 × <see cref="HandshakeIpBurstLimit"/> completions in ~2.01 s (the last of one window
+		/// 2 × <see cref="HandshakeIpBurst"/> completions in ~2.01 s (the last of one window
 		/// plus the first of the next). That doubling is bounded upstream: every completion still
 		/// requires a fresh one-time connection token, a rate-limited Phase-1 handshake, and a
 		/// valid cookie. A rejected attempt never touches the window (no extension), mirroring
@@ -192,6 +205,9 @@ namespace FishMMO.Auth.Implementation
 
 		/// <summary>Rate limiter (monotonic seconds) for the pending auth cap warning log.</summary>
 		private double nextPendingAuthCapWarningSeconds;
+
+		/// <summary>When the next refusal by <see cref="HandshakeIpBurst"/> may be logged: one line for a burst, not one each.</summary>
+		private double nextHandshakeIpWarningSeconds;
 
 		/// <summary>The account manager for this authenticator.</summary>
 		protected IAccountManager<TConnection> AccountManager { get; private set; }
@@ -587,12 +603,18 @@ namespace FishMMO.Auth.Implementation
 			// cookie echo of a client whose Phase-1 challenge was issued inside the
 			// window (every sub-10 ms / loopback client) and a second player behind the
 			// same NAT logging in alongside the first. The windowed counter accepts a
-			// burst of HandshakeIpBurstLimit completions per IP per window and only
+			// burst of HandshakeIpBurst completions per IP per window and only
 			// throttles the sustained flood the limiter exists to stop. Rejected
 			// attempts never touch the window (no sliding extension). The check and the
 			// count happen under one lock, so no race can admit an extra completion.
-			if (!handshakeIpWindows.TryIncrement(rateLimitKey, NowSeconds, HandshakeIpBurstLimit))
+			double handshakeNow = NowSeconds;
+			if (!handshakeIpWindows.TryIncrement(rateLimitKey, handshakeNow, HandshakeIpBurst))
 			{
+				if (handshakeNow >= nextHandshakeIpWarningSeconds)
+				{
+					nextHandshakeIpWarningSeconds = handshakeNow + 5.0;
+					_ = Log.Warning(LogPrefix, $"Sign-ins refused: more than {HandshakeIpBurst} from one address within {HandshakeIpWindowSeconds:F0}s (AuthSignInBurstPerIP).");
+				}
 				DisconnectConnection(conn, graceful: true);
 				return false;
 			}

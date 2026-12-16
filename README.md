@@ -1250,7 +1250,7 @@ The authentication library's security limits (in `BaseAuthenticatorCore` and `Sr
 | `TwoFactorWindowSeconds` | 120 (30–600) | `BaseAuthenticatorCore` | Seconds a player has to answer each two-factor prompt; every prompt gets the whole window. Configurable as `AuthTwoFactorWindowSeconds` |
 | `MaxPendingAuthConnections` | 1,000 Login / 10,000 World, Scene | `BaseAuthenticatorCore` | Concurrent pending auth cap, configurable as `AuthMaxPendingConnections`; on the Login Server the login queue threshold, derived from the SRP channel capacities when unset. Two-factor prompts do not count against it |
 | `HandshakeIpWindowSeconds` | 2 | `BaseAuthenticatorCore` | Sliding window for the per-IP handshake limiter |
-| `HandshakeIpBurstLimit` | 8 | `BaseAuthenticatorCore` | Phase-2 handshake completions allowed from one IP per window — sustains 4/sec/IP while tolerating a NAT burst |
+| `HandshakeIpBurst` | 8 | `BaseAuthenticatorCore` | Phase-2 handshake completions allowed from one IP per window, configurable as `AuthSignInBurstPerIP` — the default sustains 4/sec/IP while tolerating a NAT burst |
 | `MaxGlobalHandshakesPerSecond` | 500 | `BaseAuthenticatorCore` | Global X25519 handshake cap per 1-second window |
 | `MaxTotpAttempts` | 5 | `SrpAuthenticatorCore` | TOTP attempts per connection |
 | `MaxTotpFailuresPerUsername` | 15 | `SrpAuthenticatorCore` | Per-account TOTP lockout threshold |

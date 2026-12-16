@@ -21,7 +21,7 @@ namespace FishMMO.UnitTests
     /// </para>
     /// <para>
     /// The limiter is now a burst window keyed per IP: up to
-    /// <c>BaseAuthenticatorCore.HandshakeIpBurstLimit</c> (8) completions per
+    /// <c>BaseAuthenticatorCore.HandshakeIpBurst</c> (8 by default) completions per
     /// <c>HandshakeIpWindowSeconds</c> (2 s) pass per IP — the same sustained rate (4/s)
     /// as the old debounce — and only the flood beyond the burst is throttled. The
     /// Unity-side <c>BaseServerAuthenticator</c> gate was likewise narrowed to cookieless
@@ -32,7 +32,7 @@ namespace FishMMO.UnitTests
     [TestFixture]
     public class RateLimiterTests
     {
-        /// <summary>Mirror of <c>BaseAuthenticatorCore.HandshakeIpBurstLimit</c> (protected const, not visible here).</summary>
+        /// <summary>Mirror of <c>BaseAuthenticatorCore.DefaultHandshakeIpBurst</c>.</summary>
         private const int ExpectedBurst = 8;
 
         /// <summary>Shared NAT IP all burst/flood connections resolve to.</summary>
@@ -147,6 +147,29 @@ namespace FishMMO.UnitTests
             {
                 await AuthTestTrace.LogTestEnd(nameof(Handshake_SustainedFloodFromOneIp_IsThrottledBeyondBurst));
             }
+        }
+
+        /// <summary>The allowance is the server's setting: raised for a shared connection, that many sign-ins pass and no more.</summary>
+        [Test]
+        public void Handshake_ARaisedAllowance_AdmitsThatManyFromOneIp()
+        {
+            const int raised = 20;
+            using AuthTestHarness h = new AuthTestHarness();
+            h.Server.AddressResolver = _ => SharedNatIp;
+            LogAssert.AreEqual(ExpectedBurst, h.Server.HandshakeIpBurst, "the default");
+            h.Server.HandshakeIpBurst = raised;
+
+            h.Client.OnConnected(); // connection 1
+            for (int id = 2; id <= raised + 3; id++)
+            {
+                DriveSyntheticHandshake(h.Server, id);
+            }
+
+            LogAssert.AreEqual(raised, h.Server.ServerHandshakeCount, "the raised allowance completes");
+            LogAssert.AreEqual(3, h.Server.DisconnectCount, "and the ones past it are refused");
+
+            h.Server.HandshakeIpBurst = 0;
+            LogAssert.AreEqual(1, h.Server.HandshakeIpBurst, "a setting that would refuse everyone is raised to 1");
         }
 
         /// <summary>

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FishMMO.Server.Implementation.World.WorldServer.WorldSceneSystem
   maxMainThreadActionsPerFrame: 100
   instanceLookupDebounceSeconds: 3
-  waitingQueueTtlSeconds: 45
+  waitingQueueTtlSeconds: 180
   waitingQueueSweepIntervalSeconds: 5
   debounceCleanupIntervalSeconds: 60
   debounceCleanupMaxScanPerSweep: 256

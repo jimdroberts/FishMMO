@@ -386,6 +386,9 @@ namespace FishMMO.Server.Implementation
 				// a burst of arrivals from the login server into refused handshakes.
 				core.MaxPendingAuthConnections = Server.Configuration.GetInt("AuthMaxPendingConnections",
 					BaseAuthenticatorCore<NetworkConnection>.DefaultMaxPendingAuthConnections);
+				// Sign-ins one address may complete within two seconds, the same key on every server.
+				core.HandshakeIpBurst = Server.Configuration.GetInt("AuthSignInBurstPerIP",
+					BaseAuthenticatorCore<NetworkConnection>.DefaultHandshakeIpBurst);
 			}
 		}
 

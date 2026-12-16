@@ -50,7 +50,7 @@ A runtime-data processing gate (`Interlocked.CompareExchange`) prevents overlapp
 - Authentication handoff via `WorldServerAuthenticator.OnClientAuthenticationResult` triggering the instance routing flow
 - Connection disconnect cleanup via `ServerManager.OnRemoteConnectionState` subscription removing connections from all queues
 - Per-account instance-lookup debounce (`ExpiringKeyTracker<string>`) preventing DB flood from rapid reconnect attempts
-- Waiting queue TTL purge sweeps removing stale connections that exceed `waitingQueueTtlSeconds`, kicking active stale waiters and silently cleaning inactive entries. An open-world wait is timed from the later of joining and the scene's last placement (`lastPlacementAtByScene`, rule `WorldSceneRoutingRules.QueueWaitExpired`), so the TTL fires only when the line has stalled: a queue that is moving never purges its tail. The arrival stamp survives re-queue cycles, and only a terminal outcome (routed, purged, disconnected) clears it
+- Waiting queue TTL purge sweeps removing stale connections that exceed the queue timeout (`WorldQueueTimeoutSeconds`, 180 s), kicking active stale waiters and silently cleaning inactive entries. An open-world wait is timed from the later of joining and the scene's last placement (`lastPlacementAtByScene`, rule `WorldSceneRoutingRules.QueueWaitExpired`), so the TTL fires only when the line has stalled: a queue that is moving never purges its tail. The arrival stamp survives re-queue cycles, and only a terminal outcome (routed, purged, disconnected) clears it
 - Scene-routing queue feedback: waiting clients receive a periodic `WorldSceneQueuePositionBroadcast` carrying their position, the size of the queue they are in, an estimated wait, and *why* they are waiting (`Capacity`, `SceneLoading`, `CombatLogoutBody`)
 - Defense-in-depth queue size cap (`MAX_WAITING_QUEUE_SIZE = 2500` per queue type) preventing unbounded memory growth
 - Write-through TTL cache for scene-server addresses (`SceneServerAddressCache`, default 10 s) with failure-triggered invalidation. The scene instances themselves are read afresh every pass: a list a few seconds old hid an instance that had just finished loading, and another was requested in its place
@@ -114,7 +114,7 @@ The asset is created via the Unity menu: **Assets → Create → FishMMO → Ser
 - Authenticated clients are automatically routed: instance-flagged characters go through instance routing; others enter the open-world queue.
 - Monitor `ConnectionCount` on `WorldSceneMappingData` for live admission metrics.
 - If scene servers go down, cached addresses auto-expire (default 10 s) and stale scene entries are cleaned on next routing attempt.
-- Waiting queue TTL (default 45 s) automatically purges ghost connections.
+- Waiting queue TTL (default 180 s) automatically purges ghost connections.
 
 ## Configuration
 
@@ -124,7 +124,7 @@ The asset is created via the Unity menu: **Assets → Create → FishMMO → Ser
 |---|---|---|---|---|
 | `maxMainThreadActionsPerFrame` | `int` | `100` | ≥ 1 | Max world-scene actions drained from main-thread queue per frame |
 | `instanceLookupDebounceSeconds` | `float` | `3.0` | ≥ 0.1 | Minimum seconds between instance DB routing lookups for the same account |
-| `waitingQueueTtlSeconds` | `float` | `45.0` | ≥ 5.0 | Maximum seconds a connection may remain in waiting queues before being purged |
+| `waitingQueueTtlSeconds` | `float` | `180.0` | ≥ 5.0 | Seconds a player waits for a place before being sent back to login; `WorldQueueTimeoutSeconds` in WorldServer.cfg overrides it |
 | `queuePlaceGraceSeconds` | `float` | `60.0` | ≥ 0.0 | Seconds an account's open-world place is held after a drop or a purge, for a rejoin of the same scene's queue to resume it. 0 disables |
 | `waitingQueueSweepIntervalSeconds` | `float` | `5.0` | ≥ 1.0 | Seconds between stale waiting-queue purge sweeps |
 | `debounceCleanupIntervalSeconds` | `float` | `60.0` | ≥ 5.0 | Seconds between stale debounce-entry cleanup sweeps |
@@ -144,7 +144,7 @@ The asset is created via the Unity menu: **Assets → Create → FishMMO → Ser
 | `MAX_WAITING_QUEUE_SIZE` | `2500` | Per-queue-type cap preventing unbounded memory growth; effective global limit is 5000 (2 × 2500) |
 | `CombatLogoutRoutingGraceSeconds` | `150.0` | Longest a combat-logged character is held while a scene server that cannot hand its body back still claims it. Exceeds the 2-minute database session lease so that giving up is safe |
 | `RoutedSeatHoldSeconds` | `180.0` | How long a seat is held for a player sent to a scene server who has not signed in there. Downloading and loading the scene comes after that, under the scene server's own limits |
-| `SceneLoadWaitTtlMultiplier` | `4.0` | Applied to `waitingQueueTtlSeconds` while the wait is on a scene instance still being created |
+| `SceneLoadWaitMinimumSeconds` | `180.0` | The least a player waits for a scene instance still being created, when the queue timeout is set shorter |
 
 ### Runtime Data Defaults
 
@@ -227,7 +227,7 @@ outcome.MoveToOpenWorld(conn, charData);
 | Debounce active | Rapid same-account reconnects within `instanceLookupDebounceSeconds` | Second attempt is silently dropped |
 | TTL purge active | Connection in queue > its effective TTL | `WorldSceneQueuePositionBroadcast { QueuePosition = -1, Reason = <what it was waiting for> }` sent, then the connection is closed with `Disconnect(false)` and the log shows "waiting queue TTL exceeded"; the client's `UIWorldQueueDisplay` switches to its "wait ended" state with Try again / Return to login, and Try again inside `queuePlaceGraceSeconds` logs "resumed its account's place" |
 | Queue feedback flowing | Client waiting on a full or loading scene | `WorldSceneQueuePositionBroadcast` every `queuePositionUpdateRateSeconds` with a 1-based position; the client shows `UIWorldQueueDisplay` (position, queue size, estimate, elapsed wait, Leave queue) above the loading overlay |
-| Scene-load wait allowance | Client waiting while a scene instance loads | Not purged until `waitingQueueTtlSeconds × SceneLoadWaitTtlMultiplier` |
+| Scene-load wait allowance | Client waiting while a scene instance loads | Not purged until the longer of the queue timeout and `SceneLoadWaitMinimumSeconds` |
 | Combat-logout return | Character with `IsCombatLogged` whose scene is not on offer (`WorldSceneRoutingRules.DecideBodyRoute`) | Sent to its body when that scene is up, even when it is full; let in anywhere at once when no scene server holds a claim on it; otherwise held up to `CombatLogoutRoutingGraceSeconds`, reported to the client as `CombatLogoutBody`, then routed normally |
 | Seat given back | Player sent to a scene server who never connects there | After `RoutedSeatHoldSeconds` the log shows "Freed the seats of N player(s)" |
 | Queue cap enforced | Queue size reaches `MAX_WAITING_QUEUE_SIZE` | New connections kicked with "Waiting queue capacity exceeded" |
@@ -481,7 +481,7 @@ The three waits look identical to a player and mean very different things:
   there are free slots, oldest first, so while it moves the players behind are waiting their
   turn, not stuck.
 - **`SceneLoading`** — a scene instance has been requested and is still loading on a scene
-  server. Bounded by `waitingQueueTtlSeconds × SceneLoadWaitTtlMultiplier`, because a large
+  server. Bounded by the longer of the queue timeout and `SceneLoadWaitMinimumSeconds`, because a large
   world scene can take longer to load than the capacity TTL allows, and purging then bounces a
   player whose zone was seconds from ready straight into a reconnect that re-enters the same
   queue.

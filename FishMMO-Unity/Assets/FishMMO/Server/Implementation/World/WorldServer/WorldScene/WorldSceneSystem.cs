@@ -55,10 +55,14 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		[SerializeField] private float instanceLookupDebounceSeconds = 3.0f;
 
 		/// <summary>
-		/// Maximum seconds a connection may remain in waiting queues before being purged.
+		/// Seconds a player waits for a place before being sent back to login, unless the configuration's
+		/// <c>WorldQueueTimeoutSeconds</c> says otherwise. Timed from the line's last movement.
 		/// </summary>
-		[Tooltip("Maximum seconds a connection may remain in waiting queues before being purged")]
-		[SerializeField] private float waitingQueueTtlSeconds = 45.0f;
+		[Tooltip("Seconds a player waits for a place before being sent back to login (WorldQueueTimeoutSeconds in the .cfg overrides it)")]
+		[SerializeField] private float waitingQueueTtlSeconds = 180.0f;
+
+		/// <summary>The wait in force: <c>WorldQueueTimeoutSeconds</c>, else <see cref="waitingQueueTtlSeconds"/>.</summary>
+		private float waitingTimeoutSeconds;
 
 		/// <summary>
 		/// Seconds an account's place in the open-world queue is held after its wait ended without
@@ -280,7 +284,16 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 
 			maxMainThreadActionsPerFrame = Mathf.Max(1, maxMainThreadActionsPerFrame);
 			instanceLookupDebounceSeconds = Mathf.Max(0.1f, instanceLookupDebounceSeconds);
-			waitingQueueTtlSeconds = Mathf.Max(5.0f, waitingQueueTtlSeconds);
+			if (Server.Configuration != null && Server.Configuration.TryGetInt("WorldQueueTimeoutSeconds", out int queueTimeout))
+			{
+				waitingTimeoutSeconds = queueTimeout;
+			}
+			else
+			{
+				waitingTimeoutSeconds = waitingQueueTtlSeconds;
+			}
+			waitingTimeoutSeconds = Mathf.Max(5.0f, waitingTimeoutSeconds);
+			Log.Info("WorldSceneSystem", $"A player waiting for a place is sent back to login after {waitingTimeoutSeconds:F0}s without the line moving.");
 			queuePlaceGraceSeconds = Mathf.Max(0.0f, queuePlaceGraceSeconds);
 			queuePlaces.Clear();
 			queuePlaces.GraceSeconds = queuePlaceGraceSeconds;
@@ -2380,8 +2393,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		}
 
 		/// <summary>
-		/// Multiplier applied to <see cref="waitingQueueTtlSeconds"/> while a connection is
-		/// waiting for a scene instance that is still being created.
+		/// The least a connection waits for a scene instance that is still being created, however short
+		/// <see cref="waitingTimeoutSeconds"/> is set.
 		/// </summary>
 		/// <remarks>
 		/// Waiting for capacity and waiting for a zone to boot are not the same wait. The
@@ -2392,11 +2405,11 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// wait is separately bounded on the far end by the scene server's own pending-scene
 		/// timeout, so a scene that never arrives still ends this wait.
 		/// </remarks>
-		private const float SceneLoadWaitTtlMultiplier = 4.0f;
+		private const float SceneLoadWaitMinimumSeconds = 180.0f;
 
 		/// <summary>
 		/// The TTL that applies to one waiting connection, which depends on what it is waiting
-		/// for. See <see cref="SceneLoadWaitTtlMultiplier"/>.
+		/// for. See <see cref="SceneLoadWaitMinimumSeconds"/>.
 		/// </summary>
 		/// <remarks>
 		/// The combat-logout hold is not represented here: it keeps the TTL at bay by restarting
@@ -2419,8 +2432,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			}
 
 			return waitingOnSceneLoad
-				? waitingQueueTtlSeconds * SceneLoadWaitTtlMultiplier
-				: waitingQueueTtlSeconds;
+				? Mathf.Max(waitingTimeoutSeconds, SceneLoadWaitMinimumSeconds)
+				: waitingTimeoutSeconds;
 		}
 
 		/// <summary>
@@ -2761,10 +2774,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// treated as failed routing.
 		/// </summary>
 		/// <remarks>
-		/// Comfortably above <see cref="waitingQueueTtlSeconds"/> (45s), which already kicks a
-		/// connection that legitimately waits too long in a queue. This is the backstop for
-		/// connections that are not in a queue at all, so it must not fire first and pre-empt
-		/// the more specific check.
+		/// Counts only time outside every queue: a queued connection has its deadline pushed on each sweep, and
+		/// <see cref="waitingTimeoutSeconds"/> is what ends a wait in a queue.
 		/// </remarks>
 		private const double WorldResidencyGraceSeconds = 90.0;
 
@@ -3314,7 +3325,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// re-queues.
 		/// </summary>
 		/// <remarks>
-		/// This is what makes <see cref="waitingQueueTtlSeconds"/> mean anything. Routing empties
+		/// This is what makes <see cref="waitingTimeoutSeconds"/> mean anything. Routing empties
 		/// the queue and puts back everything it could not place, so re-stamping on every add
 		/// restarted the TTL on every cycle and the purge could never fire: a client waiting on
 		/// capacity that never arrived waited forever, behind a loading screen, with the
