@@ -2122,7 +2122,7 @@ MonoBehaviour:
       Radius: 0
       Duty: 0
     PatrolRoute: []
-  - Name: 'Mos Den MonsterPack Spawner [3d2c852c]'
+  - Name: 'Ivy Den MonsterPack Spawner [3d2c852c]'
     Position: {x: 1470.7207, y: 143.30054, z: -21.903109}
     Rotation: {x: -0, y: 0.46174866, z: -0, w: -0.8870108}
     OrConditions: []
@@ -2158,7 +2158,7 @@ MonoBehaviour:
       Radius: 0
       Duty: 0
     PatrolRoute: []
-  - Name: 'Mos Den Elite Spawner [3d2c852c]'
+  - Name: 'Ivy Den Elite Spawner [3d2c852c]'
     Position: {x: 1470.174, y: 143.30054, z: -23.054203}
     Rotation: {x: -0, y: 0.46174866, z: -0, w: -0.8870108}
     OrConditions: []
@@ -5439,7 +5439,7 @@ MonoBehaviour:
     - rid: 25
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 51379c0bf6125c3bcbbf69f75ad60ef1, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1
@@ -5451,7 +5451,7 @@ MonoBehaviour:
         ArchetypeOverride: {fileID: 0}
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
+        FactionOverride: {fileID: 11400000, guid: 493ec5be9bdb4152a935d987fb62e46b, type: 2}
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
@@ -5478,7 +5478,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: fbe64c2dbb1e424c976d3d63741b47d3, type: 2}
-        Allegiance: {fileID: 0}
+        Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -5499,7 +5499,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f4e53c0f28f34decb8faa1b7b44d5356, type: 2}
-        Allegiance: {fileID: 0}
+        Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -5520,7 +5520,7 @@ MonoBehaviour:
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
         FactionOverride: {fileID: 11400000, guid: f4e53c0f28f34decb8faa1b7b44d5356, type: 2}
-        Allegiance: {fileID: 0}
+        Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
         PackRole: 3
         Mount: {fileID: 0}
         MinimumScale: 1
@@ -5676,7 +5676,7 @@ MonoBehaviour:
     - rid: 42
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 5bc89c360949c577b9bddf611b2dfe6b, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1
@@ -5688,7 +5688,7 @@ MonoBehaviour:
         ArchetypeOverride: {fileID: 0}
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
+        FactionOverride: {fileID: 11400000, guid: 918465a8c94e4c6f9efd59093029d945, type: 2}
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
@@ -5697,7 +5697,7 @@ MonoBehaviour:
     - rid: 43
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 2b89efd4726b72eb1a9aad331c63bd1b, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1
@@ -5709,7 +5709,7 @@ MonoBehaviour:
         ArchetypeOverride: {fileID: 0}
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
+        FactionOverride: {fileID: 11400000, guid: 7ee47139eda9432eba4e4a2f4dd83f51, type: 2}
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
@@ -5718,7 +5718,7 @@ MonoBehaviour:
     - rid: 44
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 2b89efd4726b72eb1a9aad331c63bd1b, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1
@@ -5730,7 +5730,7 @@ MonoBehaviour:
         ArchetypeOverride: {fileID: 0}
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
+        FactionOverride: {fileID: 11400000, guid: 7ee47139eda9432eba4e4a2f4dd83f51, type: 2}
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
@@ -5739,7 +5739,7 @@ MonoBehaviour:
     - rid: 45
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 5bc89c360949c577b9bddf611b2dfe6b, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1
@@ -5751,7 +5751,7 @@ MonoBehaviour:
         ArchetypeOverride: {fileID: 0}
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
+        FactionOverride: {fileID: 11400000, guid: 918465a8c94e4c6f9efd59093029d945, type: 2}
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
@@ -5760,7 +5760,7 @@ MonoBehaviour:
     - rid: 46
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 1777686174e3de5efbae9f379963d21c, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1
@@ -5772,7 +5772,7 @@ MonoBehaviour:
         ArchetypeOverride: {fileID: 0}
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
+        FactionOverride: {fileID: 11400000, guid: 1472ab0d3cf348b592f3b8c09f7f38c2, type: 2}
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
@@ -5781,7 +5781,7 @@ MonoBehaviour:
     - rid: 47
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 1777686174e3de5efbae9f379963d21c, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1
@@ -5793,7 +5793,7 @@ MonoBehaviour:
         ArchetypeOverride: {fileID: 0}
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
+        FactionOverride: {fileID: 11400000, guid: 1472ab0d3cf348b592f3b8c09f7f38c2, type: 2}
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
@@ -5858,7 +5858,7 @@ MonoBehaviour:
     - rid: 55
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 1777686174e3de5efbae9f379963d21c, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1
@@ -5870,7 +5870,7 @@ MonoBehaviour:
         ArchetypeOverride: {fileID: 0}
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
+        FactionOverride: {fileID: 11400000, guid: 1472ab0d3cf348b592f3b8c09f7f38c2, type: 2}
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
@@ -5879,7 +5879,7 @@ MonoBehaviour:
     - rid: 56
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 1777686174e3de5efbae9f379963d21c, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1
@@ -5891,7 +5891,7 @@ MonoBehaviour:
         ArchetypeOverride: {fileID: 0}
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
+        FactionOverride: {fileID: 11400000, guid: 1472ab0d3cf348b592f3b8c09f7f38c2, type: 2}
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
@@ -5921,7 +5921,7 @@ MonoBehaviour:
     - rid: 58
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: baeba7136e62562f1961b413c80f2697, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 0dc43361dea4e744c9042f6dd6787bd4, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1
@@ -5942,7 +5942,7 @@ MonoBehaviour:
     - rid: 59
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: baeba7136e62562f1961b413c80f2697, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 0dc43361dea4e744c9042f6dd6787bd4, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1

@@ -123,6 +123,8 @@ MonoBehaviour:
         path: {fileID: 0}
         road: {fileID: 0}
         cobbles: {fileID: 0}
+      limitGrass: 0
+      grassCarry: 0.35
       prefabSpawnRules:
       - stableGuid: 9ef48815eb9348ec937bc474cfe5db8d
         enableSpawning: 1
@@ -313,6 +315,8 @@ MonoBehaviour:
         path: {fileID: 0}
         road: {fileID: 0}
         cobbles: {fileID: 0}
+      limitGrass: 1
+      grassCarry: 0.1
       prefabSpawnRules:
       - stableGuid: cac1eb5e489e4bfa8fcb2001152315a8
         enableSpawning: 1
@@ -1167,6 +1171,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 3f457109dac9453e8282848f3ba9ff12
       enableSpawning: 1
@@ -3053,6 +3059,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 301b286477944e01af4741f391a5eeb2
       enableSpawning: 1
@@ -3893,6 +3901,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 72f944671dab45808ed7673ec56c780c
       enableSpawning: 1
@@ -5873,6 +5883,8 @@ MonoBehaviour:
       path: {fileID: 8574412962073106934, guid: 153e42acc53411c3b2e190fac914e0ab, type: 2}
       road: {fileID: 8574412962073106934, guid: 153e42acc53411c3b2e190fac914e0ab, type: 2}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.4
     prefabSpawnRules:
     - stableGuid: 5b0c610504054ae28861514a5bdc4d5b
       enableSpawning: 1
@@ -6523,6 +6535,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.5
     prefabSpawnRules:
     - stableGuid: a31f34d6d69e4c42b546387e16698953
       enableSpawning: 1
@@ -6983,6 +6997,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.15
     prefabSpawnRules:
     - stableGuid: 6256c9d60588455fb69f0f0131ed77cb
       enableSpawning: 1
@@ -7158,6 +7174,8 @@ MonoBehaviour:
       path: {fileID: 8574412962073106934, guid: 622b04bb6b75d58644d28b81fc7b9615, type: 2}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 3981083c25084a15b1d4bb0e6556dd2a
       enableSpawning: 1
@@ -8194,6 +8212,8 @@ MonoBehaviour:
       path: {fileID: 8574412962073106934, guid: 622b04bb6b75d58644d28b81fc7b9615, type: 2}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 96d53414a4444150a52a3f9f319142c9
       enableSpawning: 1
@@ -8758,6 +8778,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   smallPathTextureLayer:
     terrainLayer: {fileID: 8574412962073106934, guid: f74379294c1457a4be4fef943fdf706d, type: 2}
@@ -8839,6 +8861,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   cobbleTextureLayer:
     terrainLayer: {fileID: 8574412962073106934, guid: a6b8b7fcf09d6a073671dafa5aca921c, type: 2}
@@ -8920,6 +8944,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   cliffTextureLayers:
   - terrainLayer: {fileID: 8574412962073106934, guid: 1cd4e90ec178135c10463ebc25549e87, type: 2}
@@ -9001,6 +9027,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.05
     prefabSpawnRules: []
     minCliffAngle: 40
     maxCliffAngle: 90
@@ -9091,6 +9119,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   barSandTextureLayer:
     terrainLayer: {fileID: 8574412962073106934, guid: 596a470ba8a8eb5c005dba43e5dae81b, type: 2}
@@ -9172,6 +9202,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.12
     prefabSpawnRules: []
   barGravelTextureLayer:
     terrainLayer: {fileID: 8574412962073106934, guid: c6677260ef1533eff412a84d087ceeb2, type: 2}
@@ -9253,6 +9285,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.12
     prefabSpawnRules: []
   lakebedTextureLayer:
     terrainLayer: {fileID: 8574412962073106934, guid: f9deff78211f738ef4eede60d351ad82, type: 2}
@@ -9334,6 +9368,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   bedTextureLayers: []
   ownRock: Redbed
@@ -11981,3 +12017,17 @@ MonoBehaviour:
     Fingerprint: "Waystation/Inn\xD71"
   - Field: siteVariants/Waystation/stone inn
     Fingerprint: "Waystation/Stone Inn\xD70"
+  - Field: grassCarry/detail/2
+    Fingerprint: 4000
+  - Field: grassCarry/detail/3
+    Fingerprint: 5000
+  - Field: grassCarry/detail/4
+    Fingerprint: 1500
+  - Field: grassCarry/cliff/0
+    Fingerprint: 500
+  - Field: grassCarry/sediment/sand
+    Fingerprint: 1200
+  - Field: grassCarry/sediment/gravel
+    Fingerprint: 1200
+  - Field: grassCarry/variant/scorched/main
+    Fingerprint: 1000

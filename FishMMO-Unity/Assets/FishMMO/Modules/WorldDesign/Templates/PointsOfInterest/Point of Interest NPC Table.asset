@@ -230,3 +230,24 @@ MonoBehaviour:
     - Prefab: {fileID: 4811273059840484731, guid: f8c0e6d26a6c7b3ceb312689a50284e0, type: 3}
       Weight: 1
     CloneForRace: 0
+  - Race: 
+    RaceCategory: 
+    Role: 9
+    Choices:
+    - Prefab: {fileID: 4811273059840484731, guid: e901c3918e7d743e0ae85a7be052f661, type: 3}
+      Weight: 1
+    CloneForRace: 1
+  - Race: 
+    RaceCategory: 
+    Role: 7
+    Choices:
+    - Prefab: {fileID: 4811273059840484731, guid: 326b0c85308d2e85d92af5e546ae7a11, type: 3}
+      Weight: 1
+    CloneForRace: 0
+  - Race: 
+    RaceCategory: 
+    Role: 8
+    Choices:
+    - Prefab: {fileID: 4811273059840484731, guid: 29e74276197b8a3ed8d5a223700d7a44, type: 3}
+      Weight: 1
+    CloneForRace: 0

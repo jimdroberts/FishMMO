@@ -1793,6 +1793,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 1777686174e3de5efbae9f379963d21c
+    m_Address: a lantern ghost raider
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 177a805386756446c9f6b4f2271c28c2
     m_Address: TrollBridge - Toll Span (Medium-Large)
     m_ReadOnly: 0
@@ -3340,6 +3347,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 2b89efd4726b72eb1a9aad331c63bd1b
+    m_Address: a wight raider
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 2bc8c45067a1d643a8313c60bc474896
     m_Address: CaravanHalt - Well Camp
     m_ReadOnly: 0
@@ -4705,6 +4719,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 3f6a3adb957cc0a808542f91705d7dbf
+    m_Address: a frost giant warrior
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 3f87b7665eb18d4b49615fbe488c063d
     m_Address: Faction/Sabre Cat
     m_ReadOnly: 0
@@ -4728,6 +4749,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 3fa78709d8f464211843a6f900c16887
     m_Address: Emberglass Cluster Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 3fa8d95c6f154af129a6634aff2f02c6
+    m_Address: an ashen dead raider
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4805,6 +4833,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 40c01df24b3c306789e726bc943d66a4
     m_Address: Mesmerize Impact FX Event
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 40eb800c3082c4b7cabbd3742f8a5f83
+    m_Address: a frozen dead raider
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5853,6 +5888,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 50bdf82903b5e40b8bde7df9209af871
+    m_Address: a hobgoblin warrior
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 50c2fd49d530955d881ab87e878f8374
     m_Address: Dobera Seeds Node
     m_ReadOnly: 0
@@ -5869,6 +5911,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 5126985a9e5fcdb6db95ff968064a759
     m_Address: Hirigaa Block
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 51379c0bf6125c3bcbbf69f75ad60ef1
+    m_Address: a treefolk raider
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15287,6 +15336,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: da446491a3ef1d0cab0f0b71700af349
+    m_Address: an ice wraith raider
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: da4a8029f2a5e5d86ab11e3eb2fc8592
     m_Address: Heath Briar Node
     m_ReadOnly: 0
@@ -16414,6 +16470,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: e901c3918e7d743e0ae85a7be052f661
+    m_Address: a warrior
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: e90dc218b0a072568a91ca29647c722b
     m_Address: Faction/Seraph
     m_ReadOnly: 0
@@ -17207,6 +17270,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f2477fc79577a23bf864f30ef0800e1f
     m_Address: Obsidian Core Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f26e6686edf117a9e91adaf23b63e6c7
+    m_Address: a mummy raider
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent

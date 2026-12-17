@@ -13,12 +13,7 @@ MonoBehaviour:
   m_Name: Scree
   m_EditorClassIdentifier: 
   DisplayName: Scree
-  Description: 'Loose stone of the Diamond Mountains: talus cones under twelve thousand
-    granite peaks, stone rivers of lichen-grey blocks, rock glaciers in the cold
-    cirques and slopes that breathe ice in high summer. Bark-roofed log steadings
-    shelter at the cone toes, ridge fortresses snake across the slides, and on rainy
-    nights goblin-fire dances over the scree where the walking rocks still creep
-    towards the mountains that called them.'
+  Description: 'Loose stone of the Diamond Mountains: talus cones under twelve thousand granite peaks, stone rivers of lichen-grey blocks, rock glaciers in the cold cirques and slopes that breathe ice in high summer. Bark-roofed log steadings shelter at the cone toes, ridge fortresses snake across the slides, and on rainy nights goblin-fire dances over the scree where the walking rocks still creep towards the mountains that called them.'
   BiomeColorId: {r: 0.3, g: 0.3, b: 0.3, a: 1}
   GizmoColor: {r: 0.4, g: 0.4, b: 0.4, a: 1}
   ElevationTier: 7
@@ -180,8 +175,7 @@ MonoBehaviour:
         Values:
         - Ryeong
         - Gap
-      Description: 'Old mountain-kingdom voice of the Diamond Mountains (Geum, Seol,
-        Dae, Cheon; -san, -bong, -bawi, -ryeong, -seong): invented names'
+      Description: 'Old mountain-kingdom voice of the Diamond Mountains (Geum, Seol, Dae, Cheon; -san, -bong, -bawi, -ryeong, -seong): invented names'
   LooseGround: {fileID: 0}
   Emits: {fileID: 0}
   EmissionRate: 0
@@ -785,8 +779,7 @@ MonoBehaviour:
   rareLookA: 0
   rareLookB: 0
   grassTypes:
-  - Prefab: {fileID: 5045253073572230827, guid: 2db1887c1c3f9b96187aaea0ee9e86c6,
-      type: 3}
+  - Prefab: {fileID: 5045253073572230827, guid: 2db1887c1c3f9b96187aaea0ee9e86c6, type: 3}
     Density: 1
     Stiffness: 1
     Width: 1.2
@@ -809,8 +802,7 @@ MonoBehaviour:
     - {r: 0.6039216, g: 0.47843137, b: 0.41568628, a: 1}
     HeadColoursOverMesh: 1
     GroundTint: 0.35
-  - Prefab: {fileID: 8828112527255922400, guid: 5b88168bc4a9df4126709028327d021c,
-      type: 3}
+  - Prefab: {fileID: 8828112527255922400, guid: 5b88168bc4a9df4126709028327d021c, type: 3}
     Density: 1
     Stiffness: 1
     Width: 1.1
@@ -833,8 +825,7 @@ MonoBehaviour:
     - {r: 0.36, g: 0.25, b: 0.14, a: 1}
     HeadColoursOverMesh: 0
     GroundTint: 0.45
-  - Prefab: {fileID: 5522936989873753420, guid: ca6c356aa0cf766614bf1b13d74ed528,
-      type: 3}
+  - Prefab: {fileID: 5522936989873753420, guid: ca6c356aa0cf766614bf1b13d74ed528, type: 3}
     Density: 1
     Stiffness: 1.3
     Width: 0.8
@@ -858,8 +849,7 @@ MonoBehaviour:
     - {r: 0.9254902, g: 0.9098039, b: 0.972549, a: 1}
     HeadColoursOverMesh: 1
     GroundTint: 0.2
-  - Prefab: {fileID: 8968695303085288612, guid: 3dc426980bf502ab87706a03c69ae80f,
-      type: 3}
+  - Prefab: {fileID: 8968695303085288612, guid: 3dc426980bf502ab87706a03c69ae80f, type: 3}
     Density: 1
     Stiffness: 1.3
     Width: 0.8
@@ -883,8 +873,7 @@ MonoBehaviour:
     HeadColoursOverMesh: 1
     GroundTint: 0.25
   mainTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: ddbc384e45973cc900c8f742abb715f5,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: ddbc384e45973cc900c8f742abb715f5, type: 2}
     albedoTexture: {fileID: 2800000, guid: 529c6ea2ae030a64aaddae146da21193, type: 3}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -963,6 +952,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.12
     prefabSpawnRules:
     - stableGuid: cad9338517014b6cb46172d222ac59e5
       enableSpawning: 1
@@ -1733,8 +1724,7 @@ MonoBehaviour:
       detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
       detailInstancesPerSpawn: 128
   detailTextureLayers:
-  - terrainLayer: {fileID: 8574412962073106934, guid: e4bb1e0a022e170444aa38955e1959eb,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: e4bb1e0a022e170444aa38955e1959eb, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -1810,10 +1800,11 @@ MonoBehaviour:
       Falloff: 0
       Floor: 0
     ways:
-      path: {fileID: 8574412962073106934, guid: b956fa7a2cec08a6b152091a32af96ce,
-        type: 2}
+      path: {fileID: 8574412962073106934, guid: b956fa7a2cec08a6b152091a32af96ce, type: 2}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.1
     prefabSpawnRules:
     - stableGuid: a2e54549dd664908b8783a2031fd1f2f
       enableSpawning: 1
@@ -2675,8 +2666,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 1, g: 1, b: 1, a: 1}
       detailDryColor: {r: 1, g: 1, b: 1, a: 1}
       detailInstancesPerSpawn: 96
-  - terrainLayer: {fileID: 8574412962073106934, guid: b40df79e02f3284af0cde8c620e853a8,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: b40df79e02f3284af0cde8c620e853a8, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -2752,10 +2742,11 @@ MonoBehaviour:
       Falloff: 0
       Floor: 0
     ways:
-      path: {fileID: 8574412962073106934, guid: b956fa7a2cec08a6b152091a32af96ce,
-        type: 2}
+      path: {fileID: 8574412962073106934, guid: b956fa7a2cec08a6b152091a32af96ce, type: 2}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.1
     prefabSpawnRules:
     - stableGuid: 53ccf2e39e3a4383939cadd816623c90
       enableSpawning: 1
@@ -3425,8 +3416,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 1, g: 1, b: 1, a: 1}
       detailDryColor: {r: 1, g: 1, b: 1, a: 1}
       detailInstancesPerSpawn: 96
-  - terrainLayer: {fileID: 8574412962073106934, guid: 086d352ab298d77ca0bf93bde473be4d,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 086d352ab298d77ca0bf93bde473be4d, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -3505,6 +3495,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.12
     prefabSpawnRules:
     - stableGuid: 4af154a6349d4d4aabe475dc47baec77
       enableSpawning: 1
@@ -3601,8 +3593,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 1, g: 1, b: 1, a: 1}
       detailDryColor: {r: 1, g: 1, b: 1, a: 1}
       detailInstancesPerSpawn: 96
-  - terrainLayer: {fileID: 8574412962073106934, guid: c16217a2f9680ea2a6e45d7464e0adc6,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: c16217a2f9680ea2a6e45d7464e0adc6, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -3681,6 +3672,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.5
     prefabSpawnRules:
     - stableGuid: fc8530ad376346bd9b3f598a79f6aae3
       enableSpawning: 1
@@ -3872,8 +3865,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
       detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
       detailInstancesPerSpawn: 255
-  - terrainLayer: {fileID: 8574412962073106934, guid: d50cd92630a315e844861e92a15facfa,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: d50cd92630a315e844861e92a15facfa, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -3952,9 +3944,10 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
-  - terrainLayer: {fileID: 8574412962073106934, guid: 33998475c42e93643a858d6a3c2f39fd,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 33998475c42e93643a858d6a3c2f39fd, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -4033,6 +4026,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.5
     prefabSpawnRules:
     - stableGuid: b12ab8747da74540bf93089882846a17
       enableSpawning: 1
@@ -4699,8 +4694,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
       detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
       detailInstancesPerSpawn: 160
-  - terrainLayer: {fileID: 8574412962073106934, guid: 77c2cabdc5451c1f29c8b659c9a4c521,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 77c2cabdc5451c1f29c8b659c9a4c521, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -4779,6 +4773,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.1
     prefabSpawnRules:
     - stableGuid: 736a496b17244020b3315a82b92cb14d
       enableSpawning: 1
@@ -4970,8 +4966,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 1, g: 1, b: 1, a: 1}
       detailDryColor: {r: 1, g: 1, b: 1, a: 1}
       detailInstancesPerSpawn: 96
-  - terrainLayer: {fileID: 8574412962073106934, guid: 2b1d8ac5f6e2cb3bd7f3b820841570c3,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 2b1d8ac5f6e2cb3bd7f3b820841570c3, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -5050,6 +5045,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.12
     prefabSpawnRules:
     - stableGuid: afe7f0d05e4e4bb4b8587552b7fde6b6
       enableSpawning: 1
@@ -5241,8 +5238,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 1, g: 1, b: 1, a: 1}
       detailDryColor: {r: 1, g: 1, b: 1, a: 1}
       detailInstancesPerSpawn: 96
-  - terrainLayer: {fileID: 8574412962073106934, guid: 118552f652dfcc99df14de3350d7ce38,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 118552f652dfcc99df14de3350d7ce38, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -5321,6 +5317,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.12
     prefabSpawnRules:
     - stableGuid: b89bc107a87d4771be7b8eb0cd833eaf
       enableSpawning: 1
@@ -5709,8 +5707,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
       detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
       detailInstancesPerSpawn: 255
-  - terrainLayer: {fileID: 8574412962073106934, guid: 379cff023e74c4854d396ceae44fc154,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 379cff023e74c4854d396ceae44fc154, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -5789,6 +5786,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.08
     prefabSpawnRules:
     - stableGuid: 7af4f611688d4e108c2fb115c892c5c2
       enableSpawning: 1
@@ -6178,8 +6177,7 @@ MonoBehaviour:
       detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
       detailInstancesPerSpawn: 255
   roadTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 8526bd7297174b0c4380950de2d96918,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 8526bd7297174b0c4380950de2d96918, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -6258,10 +6256,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   smallPathTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 7a74c15987d9a1ad1ef650c221ca560a,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 7a74c15987d9a1ad1ef650c221ca560a, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -6340,10 +6339,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   cobbleTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: a866beade5934d02002ae7c116b4d2e9,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: a866beade5934d02002ae7c116b4d2e9, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -6422,10 +6422,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   cliffTextureLayers:
-  - terrainLayer: {fileID: 8574412962073106934, guid: 5da3f563df882e51ea9769a880b0e534,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 5da3f563df882e51ea9769a880b0e534, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -6504,6 +6505,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.05
     prefabSpawnRules: []
     minCliffAngle: 42
     maxCliffAngle: 90
@@ -6515,8 +6518,7 @@ MonoBehaviour:
     rockType: None
     rockTypeAuthored: None
   riverbedTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 1345af268ea11fc89b60ced506263718,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 1345af268ea11fc89b60ced506263718, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -6595,10 +6597,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   barSandTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 35a24052eb257cbf235fb5e992351ccd,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 35a24052eb257cbf235fb5e992351ccd, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -6677,10 +6680,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.12
     prefabSpawnRules: []
   barGravelTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 4614c3111ffa0824937d21286e6c7f98,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 4614c3111ffa0824937d21286e6c7f98, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -6759,10 +6763,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.12
     prefabSpawnRules: []
   lakebedTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 3757b27614cd67e27a5305105f53e6b9,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 3757b27614cd67e27a5305105f53e6b9, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -6841,6 +6846,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   bedTextureLayers: []
   ownRock: Granodiorite
@@ -7244,8 +7251,7 @@ MonoBehaviour:
   - {fileID: 8728438732870646754, guid: 3884e80804283a9ae9e057a72e7d9f24, type: 3}
   caveMouthFerns:
   - {fileID: 5564710563415555558, guid: eb2e3057fb33f11e8648bd3ce39c5976, type: 3}
-  caveMouthCreeper: {fileID: 6749608030677438891, guid: 262dfb52568ed2aaa1bda9d6dab02d27,
-    type: 3}
+  caveMouthCreeper: {fileID: 6749608030677438891, guid: 262dfb52568ed2aaa1bda9d6dab02d27, type: 3}
   caveMouthBoulders:
   - {fileID: 6895510739382667619, guid: 7450b8a8b7290a87b99f2690b3d0ad45, type: 3}
   - {fileID: 5545860537559643227, guid: 6581e4964424bf5bfcc757287cd16607, type: 3}
@@ -7743,8 +7749,7 @@ MonoBehaviour:
     CoatStrength: 1
     CoatTint: {r: 0, g: 0, b: 0, a: 0}
   fieldCrops:
-  - Prefab: {fileID: 7516470034175025834, guid: fbeb205594d64978b1cd3856563fc29e,
-      type: 3}
+  - Prefab: {fileID: 7516470034175025834, guid: fbeb205594d64978b1cd3856563fc29e, type: 3}
     Weight: 1
     Surface: 0
     Riser: 0
@@ -8633,12 +8638,7 @@ MonoBehaviour:
   - Field: groundClimate/detail/9
     Fingerprint: t-|h-|a1
   - Field: Description
-    Fingerprint: 'Loose stone of the Diamond Mountains: talus cones under twelve
-      thousand granite peaks, stone rivers of lichen-grey blocks, rock glaciers in
-      the cold cirques and slopes that breathe ice in high summer. Bark-roofed log
-      steadings shelter at the cone toes, ridge fortresses snake across the slides,
-      and on rainy nights goblin-fire dances over the scree where the walking rocks
-      still creep towards the mountains that called them.'
+    Fingerprint: 'Loose stone of the Diamond Mountains: talus cones under twelve thousand granite peaks, stone rivers of lichen-grey blocks, rock glaciers in the cold cirques and slopes that breathe ice in high summer. Bark-roofed log steadings shelter at the cone toes, ridge fortresses snake across the slides, and on rainy nights goblin-fire dances over the scree where the walking rocks still creep towards the mountains that called them.'
   - Field: naming/Onsets
     Fingerprint: 06b4fd3c819ed5f2
   - Field: naming/Nuclei
@@ -8662,8 +8662,7 @@ MonoBehaviour:
   - Field: naming/POITypeWords
     Fingerprint: c2d17b59f5b2a5ea
   - Field: naming/Description
-    Fingerprint: 'Old mountain-kingdom voice of the Diamond Mountains (Geum, Seol,
-      Dae, Cheon; -san, -bong, -bawi, -ryeong, -seong): invented names'
+    Fingerprint: 'Old mountain-kingdom voice of the Diamond Mountains (Geum, Seol, Dae, Cheon; -san, -bong, -bawi, -ryeong, -seong): invented names'
   - Field: TerrainProcess
     Fingerprint: Mountain
   - Field: acceptedRocks/gneiss
@@ -9262,3 +9261,29 @@ MonoBehaviour:
     Fingerprint: "Waystation/Inn\xD70"
   - Field: siteVariants/Waystation/stone inn
     Fingerprint: "Waystation/Stone Inn\xD72"
+  - Field: grassCarry/main
+    Fingerprint: 1200
+  - Field: grassCarry/detail/0
+    Fingerprint: 1000
+  - Field: grassCarry/detail/1
+    Fingerprint: 1000
+  - Field: grassCarry/detail/2
+    Fingerprint: 1200
+  - Field: grassCarry/detail/3
+    Fingerprint: 5000
+  - Field: grassCarry/detail/5
+    Fingerprint: 5000
+  - Field: grassCarry/detail/6
+    Fingerprint: 1000
+  - Field: grassCarry/detail/7
+    Fingerprint: 1200
+  - Field: grassCarry/detail/8
+    Fingerprint: 1200
+  - Field: grassCarry/detail/9
+    Fingerprint: 800
+  - Field: grassCarry/cliff/0
+    Fingerprint: 500
+  - Field: grassCarry/sediment/sand
+    Fingerprint: 1200
+  - Field: grassCarry/sediment/gravel
+    Fingerprint: 1200

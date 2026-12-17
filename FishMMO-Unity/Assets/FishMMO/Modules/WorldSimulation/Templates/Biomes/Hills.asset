@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: Hills
   m_EditorClassIdentifier: 
   DisplayName: Hills
-  Description: "Terraced schist hills \u2014 vines and olives on drystone terraces,
-    slab-roofed hamlets, dolmens and old hill-forts"
+  Description: "Terraced schist hills \u2014 vines and olives on drystone terraces, slab-roofed hamlets, dolmens and old hill-forts"
   BiomeColorId: {r: 0.5, g: 0.7, b: 0.4, a: 1}
   GizmoColor: {r: 0.6, g: 0.8, b: 0.5, a: 1}
   ElevationTier: 5
@@ -44,8 +43,7 @@ MonoBehaviour:
     - The Snow-capped
     - The Frost-ridged
     TextureLayerOverrides:
-    - terrainLayer: {fileID: 8574412962073106934, guid: 10335984f56be445e59f588a32602ce9,
-        type: 2}
+    - terrainLayer: {fileID: 8574412962073106934, guid: 10335984f56be445e59f588a32602ce9, type: 2}
       albedoTexture: {fileID: 0}
       normalTexture: {fileID: 0}
       maskTexture: {fileID: 0}
@@ -124,6 +122,8 @@ MonoBehaviour:
         path: {fileID: 0}
         road: {fileID: 0}
         cobbles: {fileID: 0}
+      limitGrass: 0
+      grassCarry: 0.35
       prefabSpawnRules:
       - stableGuid: 78a0742503724ea7a02df5c2b7f70ecc
         enableSpawning: 1
@@ -234,8 +234,7 @@ MonoBehaviour:
     - The Sun-baked
     - The Heat-browned
     TextureLayerOverrides:
-    - terrainLayer: {fileID: 8574412962073106934, guid: da5d235f84b8ae33cafc4bfd3aa80f7e,
-        type: 2}
+    - terrainLayer: {fileID: 8574412962073106934, guid: da5d235f84b8ae33cafc4bfd3aa80f7e, type: 2}
       albedoTexture: {fileID: 0}
       normalTexture: {fileID: 0}
       maskTexture: {fileID: 0}
@@ -314,6 +313,8 @@ MonoBehaviour:
         path: {fileID: 0}
         road: {fileID: 0}
         cobbles: {fileID: 0}
+      limitGrass: 0
+      grassCarry: 0.35
       prefabSpawnRules:
       - stableGuid: 713487bf086b426dbf339332e3d79e8f
         enableSpawning: 1
@@ -619,8 +620,7 @@ MonoBehaviour:
         - Aldeia
         - Hamlet
         - Mas
-      Description: 'A Lusitanian and Occitan voice of the schist hills: invented
-        names only.'
+      Description: 'A Lusitanian and Occitan voice of the schist hills: invented names only.'
   LooseGround: {fileID: 0}
   Emits: {fileID: 0}
   EmissionRate: 0
@@ -644,8 +644,7 @@ MonoBehaviour:
   rareLookA: 0
   rareLookB: 0
   grassTypes:
-  - Prefab: {fileID: 4772594134365564181, guid: 0cdf9095d8bb9036ec22498f483ac702,
-      type: 3}
+  - Prefab: {fileID: 4772594134365564181, guid: 0cdf9095d8bb9036ec22498f483ac702, type: 3}
     Density: 1
     Stiffness: 1
     Width: 1
@@ -668,8 +667,7 @@ MonoBehaviour:
     - {r: 0.5411765, g: 0.47843137, b: 0.3529412, a: 1}
     HeadColoursOverMesh: 1
     GroundTint: 0.45
-  - Prefab: {fileID: 7243545966869503122, guid: c28c682954320ab5ba27bfbeb50b38ea,
-      type: 3}
+  - Prefab: {fileID: 7243545966869503122, guid: c28c682954320ab5ba27bfbeb50b38ea, type: 3}
     Density: 1
     Stiffness: 1.4
     Width: 1
@@ -692,8 +690,7 @@ MonoBehaviour:
     - {r: 0.41568628, g: 0.3529412, b: 0.41568628, a: 1}
     HeadColoursOverMesh: 1
     GroundTint: 0.35
-  - Prefab: {fileID: 5225438659416582405, guid: a0178328a235c0e4adcfa225c561e180,
-      type: 3}
+  - Prefab: {fileID: 5225438659416582405, guid: a0178328a235c0e4adcfa225c561e180, type: 3}
     Density: 1
     Stiffness: 1
     Width: 1
@@ -717,8 +714,7 @@ MonoBehaviour:
     - {r: 0.627451, g: 0.3529412, b: 0.22745098, a: 1}
     HeadColoursOverMesh: 1
     GroundTint: 0.3
-  - Prefab: {fileID: 8834065626646673773, guid: 9143f61d339f63d7ca99e5fcd728cc10,
-      type: 3}
+  - Prefab: {fileID: 8834065626646673773, guid: 9143f61d339f63d7ca99e5fcd728cc10, type: 3}
     Density: 1
     Stiffness: 1.3
     Width: 0.8
@@ -742,8 +738,7 @@ MonoBehaviour:
     - {r: 0.5411765, g: 0.3529412, b: 0.22745098, a: 1}
     HeadColoursOverMesh: 1
     GroundTint: 0.35
-  - Prefab: {fileID: 6273220491820076084, guid: 9d397dab1bd2544df5427ed3a73f1e63,
-      type: 3}
+  - Prefab: {fileID: 6273220491820076084, guid: 9d397dab1bd2544df5427ed3a73f1e63, type: 3}
     Density: 1
     Stiffness: 1.3
     Width: 0.8
@@ -769,8 +764,7 @@ MonoBehaviour:
     - {r: 0.84705883, g: 0.47058824, b: 0.65882355, a: 1}
     HeadColoursOverMesh: 1
     GroundTint: 0.45
-  - Prefab: {fileID: 5350843292260253353, guid: f4b491144ddccc21d173f94406414ccb,
-      type: 3}
+  - Prefab: {fileID: 5350843292260253353, guid: f4b491144ddccc21d173f94406414ccb, type: 3}
     Density: 1
     Stiffness: 1.3
     Width: 0.8
@@ -795,8 +789,7 @@ MonoBehaviour:
     - {r: 0.95686275, g: 0.95686275, b: 0.93333334, a: 1}
     HeadColoursOverMesh: 1
     GroundTint: 0.4
-  - Prefab: {fileID: 7336954661917643638, guid: 415dd1ce79cd557754ecc19125542c20,
-      type: 3}
+  - Prefab: {fileID: 7336954661917643638, guid: 415dd1ce79cd557754ecc19125542c20, type: 3}
     Density: 1
     Stiffness: 1.3
     Width: 0.8
@@ -822,8 +815,7 @@ MonoBehaviour:
     - {r: 0.84705883, g: 0.627451, b: 0.7529412, a: 1}
     HeadColoursOverMesh: 1
     GroundTint: 0.4
-  - Prefab: {fileID: 6894780920247128495, guid: 36ef2f4fcb3e5b7638589c1cd774ce20,
-      type: 3}
+  - Prefab: {fileID: 6894780920247128495, guid: 36ef2f4fcb3e5b7638589c1cd774ce20, type: 3}
     Density: 1
     Stiffness: 1.3
     Width: 0.8
@@ -849,8 +841,7 @@ MonoBehaviour:
     - {r: 0.8784314, g: 0.4392157, b: 0.627451, a: 1}
     HeadColoursOverMesh: 1
     GroundTint: 0.4
-  - Prefab: {fileID: 5937390080432921112, guid: b5e5ea183635cd80e3111af76ee43b9c,
-      type: 3}
+  - Prefab: {fileID: 5937390080432921112, guid: b5e5ea183635cd80e3111af76ee43b9c, type: 3}
     Density: 1
     Stiffness: 1
     Width: 1
@@ -874,8 +865,7 @@ MonoBehaviour:
     HeadColoursOverMesh: 1
     GroundTint: 0.3
   mainTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: fb4bb5422a8398e7d17c08d093e4db4b,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: fb4bb5422a8398e7d17c08d093e4db4b, type: 2}
     albedoTexture: {fileID: 2800000, guid: ec7c6d96ca4878945af594dea5ba3323, type: 3}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -954,6 +944,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 1b002aa8cc0e4098856511c2a6d1ee36
       enableSpawning: 1
@@ -2487,8 +2479,7 @@ MonoBehaviour:
       detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
       detailInstancesPerSpawn: 255
   detailTextureLayers:
-  - terrainLayer: {fileID: 8574412962073106934, guid: bd3bf5be68f95ec548d4fe2ecd2d3310,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: bd3bf5be68f95ec548d4fe2ecd2d3310, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -2567,6 +2558,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.5
     prefabSpawnRules:
     - stableGuid: 1eb706b51aa34318acde10194870e166
       enableSpawning: 1
@@ -3423,8 +3416,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 0.92, g: 0.97, b: 0.92, a: 1}
       detailDryColor: {r: 0.8, g: 0.76, b: 0.58, a: 1}
       detailInstancesPerSpawn: 64
-  - terrainLayer: {fileID: 8574412962073106934, guid: da5d235f84b8ae33cafc4bfd3aa80f7e,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: da5d235f84b8ae33cafc4bfd3aa80f7e, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -3503,6 +3495,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 39925080888040f89780b0a27a61d7e4
       enableSpawning: 1
@@ -5024,8 +5018,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
       detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
       detailInstancesPerSpawn: 255
-  - terrainLayer: {fileID: 8574412962073106934, guid: 93504e6f394884b5b666361018394dd6,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 93504e6f394884b5b666361018394dd6, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -5101,11 +5094,11 @@ MonoBehaviour:
       Falloff: 0
       Floor: 0
     ways:
-      path: {fileID: 8574412962073106934, guid: 07bdd5c63c4ae944f806e228033bae09,
-        type: 2}
-      road: {fileID: 8574412962073106934, guid: 07bdd5c63c4ae944f806e228033bae09,
-        type: 2}
+      path: {fileID: 8574412962073106934, guid: 07bdd5c63c4ae944f806e228033bae09, type: 2}
+      road: {fileID: 8574412962073106934, guid: 07bdd5c63c4ae944f806e228033bae09, type: 2}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 1d5523acf8d74f088327ad21e943a8e5
       enableSpawning: 1
@@ -5772,8 +5765,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
       detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
       detailInstancesPerSpawn: 128
-  - terrainLayer: {fileID: 8574412962073106934, guid: 4124a25e643889ff9957a85369afc05b,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 4124a25e643889ff9957a85369afc05b, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -5852,6 +5844,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.1
     prefabSpawnRules:
     - stableGuid: 07d5cfd9b3b8483c854fb8bc990c31f6
       enableSpawning: 1
@@ -6713,8 +6707,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 1, g: 1, b: 1, a: 1}
       detailDryColor: {r: 1, g: 1, b: 1, a: 1}
       detailInstancesPerSpawn: 96
-  - terrainLayer: {fileID: 8574412962073106934, guid: f4166abbc9dd7726360300aa91e2c12e,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: f4166abbc9dd7726360300aa91e2c12e, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -6793,6 +6786,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.12
     prefabSpawnRules:
     - stableGuid: 1df924b62c964752be7f4b892abd641a
       enableSpawning: 1
@@ -7462,8 +7457,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
       detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
       detailInstancesPerSpawn: 255
-  - terrainLayer: {fileID: 8574412962073106934, guid: 9eb0cc6283c462ca68a6c95f11a37ec8,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 9eb0cc6283c462ca68a6c95f11a37ec8, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -7542,6 +7536,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: d8cd7cdb7e834a32b8085ffa59de9a3d
       enableSpawning: 1
@@ -7829,8 +7825,7 @@ MonoBehaviour:
       detailDryColor: {r: 0.8, g: 0.76, b: 0.58, a: 1}
       detailInstancesPerSpawn: 64
   roadTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: b7fb57e5d10f89c4667da1ad98b274a0,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: b7fb57e5d10f89c4667da1ad98b274a0, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -7909,10 +7904,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   smallPathTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 0a7edfaa6d146e6c14c189a817a3f79d,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 0a7edfaa6d146e6c14c189a817a3f79d, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -7991,10 +7987,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   cobbleTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 914371d8ae708ab779916f92933f0c51,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 914371d8ae708ab779916f92933f0c51, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -8073,10 +8070,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   cliffTextureLayers:
-  - terrainLayer: {fileID: 8574412962073106934, guid: 24451679ce90c8bdaf0f68f80fa715d6,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 24451679ce90c8bdaf0f68f80fa715d6, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -8155,6 +8153,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.05
     prefabSpawnRules: []
     minCliffAngle: 40
     maxCliffAngle: 90
@@ -8166,8 +8166,7 @@ MonoBehaviour:
     rockType: None
     rockTypeAuthored: None
   riverbedTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 87c78f124e9af6bbdb80d1917e6aca3c,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 87c78f124e9af6bbdb80d1917e6aca3c, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -8246,10 +8245,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   barSandTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 185c2f24b0386e4f6d8d000d7d1038c6,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 185c2f24b0386e4f6d8d000d7d1038c6, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -8328,10 +8328,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.12
     prefabSpawnRules: []
   barGravelTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 6807b74fcefe9f3fbd36a83198bfcc44,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 6807b74fcefe9f3fbd36a83198bfcc44, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -8410,10 +8411,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 1
+    grassCarry: 0.12
     prefabSpawnRules: []
   lakebedTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 3713e1e344c6804b26a4a50a7efb88dd,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 3713e1e344c6804b26a4a50a7efb88dd, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -8492,6 +8494,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   bedTextureLayers: []
   ownRock: Schist
@@ -8923,8 +8927,7 @@ MonoBehaviour:
   - {fileID: 5183624929536887463, guid: fb5bc9fd8fb6f8f65c825bf94c490701, type: 3}
   - {fileID: 7040531935600446957, guid: 49db2bc4e07ba3e829ff499ebf213bfe, type: 3}
   - {fileID: 4981490360113623891, guid: 2a215afdac430ca7ebebb77958f95fca, type: 3}
-  caveMouthCreeper: {fileID: 6749608030677438891, guid: 262dfb52568ed2aaa1bda9d6dab02d27,
-    type: 3}
+  caveMouthCreeper: {fileID: 6749608030677438891, guid: 262dfb52568ed2aaa1bda9d6dab02d27, type: 3}
   caveMouthBoulders:
   - {fileID: 5572674600561860322, guid: 1027fb1784e69d38363996f492cd1c96, type: 3}
   - {fileID: 9060347825960979300, guid: d9f4bd5f9eb4fdf00bcf38e60d512687, type: 3}
@@ -9718,26 +9721,22 @@ MonoBehaviour:
     CoatStrength: 0.8
     CoatTint: {r: 0.78431374, g: 0.72156864, b: 0.28235295, a: 1}
   fieldCrops:
-  - Prefab: {fileID: 8108757594497181396, guid: c991c36c90d6de34402adea077ac5af8,
-      type: 3}
+  - Prefab: {fileID: 8108757594497181396, guid: c991c36c90d6de34402adea077ac5af8, type: 3}
     Weight: 0.5
     Surface: 4
     Riser: 1
     Rows: 0
-  - Prefab: {fileID: 8461556005053225779, guid: 85ffcb3f15077c84adf693b9ffdfbf9a,
-      type: 3}
+  - Prefab: {fileID: 8461556005053225779, guid: 85ffcb3f15077c84adf693b9ffdfbf9a, type: 3}
     Weight: 0.25
     Surface: 4
     Riser: 1
     Rows: 0
-  - Prefab: {fileID: 7340675794249968377, guid: 53ec942a079a4a78e42b768ac7cb3afa,
-      type: 3}
+  - Prefab: {fileID: 7340675794249968377, guid: 53ec942a079a4a78e42b768ac7cb3afa, type: 3}
     Weight: 0.15
     Surface: 0
     Riser: 0
     Rows: 1.5
-  - Prefab: {fileID: 8626943043334062684, guid: 74ad627bc174cd8cadd5b1e835034243,
-      type: 3}
+  - Prefab: {fileID: 8626943043334062684, guid: 74ad627bc174cd8cadd5b1e835034243, type: 3}
     Weight: 0.1
     Surface: 0
     Riser: 0
@@ -9746,15 +9745,13 @@ MonoBehaviour:
   - Tree: {fileID: 7002496562115894730, guid: 8f041335853bcba9f21af86474355365, type: 3}
     Weight: 0.6
     Spacing: 8
-    Understorey: {fileID: 4772594134365564181, guid: 0cdf9095d8bb9036ec22498f483ac702,
-      type: 3}
+    Understorey: {fileID: 4772594134365564181, guid: 0cdf9095d8bb9036ec22498f483ac702, type: 3}
     Surface: 4
     Riser: 1
   - Tree: {fileID: 6044824732625174882, guid: 254bdb5218e53d5183d2f7f7c106fd01, type: 3}
     Weight: 0.4
     Spacing: 7
-    Understorey: {fileID: 7336954661917643638, guid: 415dd1ce79cd557754ecc19125542c20,
-      type: 3}
+    Understorey: {fileID: 7336954661917643638, guid: 415dd1ce79cd557754ecc19125542c20, type: 3}
     Surface: 4
     Riser: 1
   fieldLayout:
@@ -10697,8 +10694,7 @@ MonoBehaviour:
   - Field: groundClimate/detail/5
     Fingerprint: t-10000,-1500,1000|h-
   - Field: Description
-    Fingerprint: "Terraced schist hills \u2014 vines and olives on drystone terraces,
-      slab-roofed hamlets, dolmens and old hill-forts"
+    Fingerprint: "Terraced schist hills \u2014 vines and olives on drystone terraces, slab-roofed hamlets, dolmens and old hill-forts"
   - Field: naming/Onsets
     Fingerprint: 5779e989de99c3c8
   - Field: naming/Nuclei
@@ -10716,8 +10712,7 @@ MonoBehaviour:
   - Field: naming/POITypeWords
     Fingerprint: ed4348544ec2aebe
   - Field: naming/Description
-    Fingerprint: 'A Lusitanian and Occitan voice of the schist hills: invented names
-      only.'
+    Fingerprint: 'A Lusitanian and Occitan voice of the schist hills: invented names only.'
   - Field: TerrainProcess
     Fingerprint: Temperate
   - Field: acceptedRocks/granite
@@ -11526,3 +11521,15 @@ MonoBehaviour:
     Fingerprint: "Waystation/Stone Inn\xD72"
   - Field: siteVariants/Windmill/post
     Fingerprint: "Windmill/Post\xD71.6"
+  - Field: grassCarry/detail/0
+    Fingerprint: 5000
+  - Field: grassCarry/detail/3
+    Fingerprint: 1000
+  - Field: grassCarry/detail/4
+    Fingerprint: 1200
+  - Field: grassCarry/cliff/0
+    Fingerprint: 500
+  - Field: grassCarry/sediment/sand
+    Fingerprint: 1200
+  - Field: grassCarry/sediment/gravel
+    Fingerprint: 1200

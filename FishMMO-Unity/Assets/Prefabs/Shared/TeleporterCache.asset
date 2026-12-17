@@ -41,6 +41,10 @@ MonoBehaviour:
     - d340cf5b-8d11-4707-9875-cb39a083589a
     - 0b6be35a-a2ef-4621-badc-975fcaa1e05a
     - fed23103-062c-46c5-b2c1-cf74aca23020
+    - 8de9e470-b654-46be-a4fc-ee9477f60c56
+    - 09b8e523-bee7-47af-a0f2-da8460124ed8
+    - 64ed6e2e-0cd4-4614-b6a5-2f90ee289a66
+    - 2c43a403-ee26-4162-803f-f3d0b57c625c
     m_values:
     - DestinationID: 89dadc7d-ffdf-414a-b3f0-c701f9f4f23d
       SceneName: Dungeon
@@ -173,6 +177,26 @@ MonoBehaviour:
       Position: {x: 1495, y: 143.73778, z: -1792}
       Rotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
     - DestinationID: fed23103-062c-46c5-b2c1-cf74aca23020
+      SceneName: Moron 3
+      DisplayName: Arrival from Moron 2
+      Position: {x: 975, y: 80.77889, z: 344}
+      Rotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+    - DestinationID: 8de9e470-b654-46be-a4fc-ee9477f60c56
+      SceneName: Moron 1
+      DisplayName: Arrival from Moron 2
+      Position: {x: 1063, y: 17.452784, z: -824.0001}
+      Rotation: {x: -0, y: -0.7071053, z: -0, w: 0.7071084}
+    - DestinationID: 09b8e523-bee7-47af-a0f2-da8460124ed8
+      SceneName: Moron 2
+      DisplayName: Arrival from Moron 1
+      Position: {x: 1815, y: 122.47264, z: -1568}
+      Rotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+    - DestinationID: 64ed6e2e-0cd4-4614-b6a5-2f90ee289a66
+      SceneName: Moron 2
+      DisplayName: Arrival from Moron 3
+      Position: {x: 1495, y: 143.73778, z: -1792}
+      Rotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+    - DestinationID: 2c43a403-ee26-4162-803f-f3d0b57c625c
       SceneName: Moron 3
       DisplayName: Arrival from Moron 2
       Position: {x: 975, y: 80.77889, z: 344}
