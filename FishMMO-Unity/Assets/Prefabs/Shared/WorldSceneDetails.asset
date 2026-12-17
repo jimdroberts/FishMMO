@@ -53,6 +53,9 @@ MonoBehaviour:
         m_keys: 
         m_values: []
       PointsOfInterest: []
+      Plots:
+        m_keys: []
+        m_values: []
     - MaxClients: 200
       SceneTransitionImage: {fileID: 0}
       MapDefinition: {fileID: 0}
@@ -70,16 +73,16 @@ MonoBehaviour:
           - {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
       RespawnPositions:
         m_keys:
-        - 'Marhut Respawn [332c70a7]'
-        - 'High Liniarpunt Respawn [2bde4b35]'
         - 'Ungate Respawn [7c14b111]'
+        - 'High Liniarpunt Respawn [2bde4b35]'
+        - 'Marhut Respawn [332c70a7]'
         m_values:
-        - Position: {x: -659.9686, y: 4.8836913, z: -1893.2039}
-          Rotation: {x: -0, y: -0.6883546, z: -0, w: -0.7253744}
-        - Position: {x: 212.79272, y: 4.5090575, z: -1176.7734}
-          Rotation: {x: -0, y: 0.8616291, z: -0, w: -0.5075384}
         - Position: {x: 1034.2042, y: 17.452784, z: -830.8534}
           Rotation: {x: -0, y: -0.5372996, z: -0, w: -0.8433915}
+        - Position: {x: 212.79272, y: 4.5090575, z: -1176.7734}
+          Rotation: {x: -0, y: 0.8616291, z: -0, w: -0.5075384}
+        - Position: {x: -659.9686, y: 4.8836913, z: -1893.2039}
+          Rotation: {x: -0, y: -0.6883546, z: -0, w: -0.7253744}
       Teleporters:
         m_keys:
         - Gate to Moron 2
@@ -94,7 +97,7 @@ MonoBehaviour:
         - BoundaryOrigin: {x: 0, y: -434.0171, z: 0}
           BoundarySize: {x: 3800, y: 3811.1738, z: 4750}
       Waypoints:
-        m_keys: 00000000010000000b0000002c00000004000000i
+        m_keys: 000000000b00000004000000010000002c000000i
         m_values:
         - Index: 0
           Kind: 0
@@ -105,15 +108,6 @@ MonoBehaviour:
           HasArrival: 1
           ArrivalPosition: {x: 1036.74, y: 17.352783, z: -836.2912}
           ArrivalYaw: 245
-        - Index: 1
-          Kind: 0
-          Name: Marhut
-          Description: 
-          Position: {x: -659.6546, y: 4.7836914, z: -1899.1957}
-          Icon: {fileID: 0}
-          HasArrival: 1
-          ArrivalPosition: {x: -659.6546, y: 4.7836914, z: -1899.1957}
-          ArrivalYaw: 267
         - Index: 11
           Kind: 0
           Name: Rulupalisade Keep
@@ -123,15 +117,6 @@ MonoBehaviour:
           HasArrival: 1
           ArrivalPosition: {x: 15.124977, y: 59.1781, z: -734.48}
           ArrivalYaw: 215
-        - Index: 44
-          Kind: 0
-          Name: Tho Gate
-          Description: 
-          Position: {x: 1603.0459, y: 150.21387, z: -124.581924}
-          Icon: {fileID: 0}
-          HasArrival: 1
-          ArrivalPosition: {x: 1603.0459, y: 150.21387, z: -124.581924}
-          ArrivalYaw: 120.00001
         - Index: 4
           Kind: 0
           Name: High Liniarpunt
@@ -141,6 +126,24 @@ MonoBehaviour:
           HasArrival: 1
           ArrivalPosition: {x: 209.88387, y: 6.5584717, z: -1171.5256}
           ArrivalYaw: 61.000004
+        - Index: 1
+          Kind: 0
+          Name: Marhut
+          Description: 
+          Position: {x: -659.6546, y: 4.7836914, z: -1899.1957}
+          Icon: {fileID: 0}
+          HasArrival: 1
+          ArrivalPosition: {x: -659.6546, y: 4.7836914, z: -1899.1957}
+          ArrivalYaw: 267
+        - Index: 44
+          Kind: 0
+          Name: Tho Gate
+          Description: 
+          Position: {x: 1603.0459, y: 150.21387, z: -124.581924}
+          Icon: {fileID: 0}
+          HasArrival: 1
+          ArrivalPosition: {x: 1603.0459, y: 150.21387, z: -124.581924}
+          ArrivalYaw: 120.00001
       PointsOfInterest:
       - Name: Hole Sepulchre
         Description: 'Dungeon entrance (crypt)
@@ -610,6 +613,189 @@ MonoBehaviour:
         DetailTier: 3
         RequiresDiscovery: 1
         ShowOnMinimap: 1
+      Plots:
+        m_keys:
+        - lot_-120_795
+        - lot_-120_813
+        - lot_1416_-691
+        - lot_1416_-709
+        - lot_1416_-727
+        - lot_1416_-745
+        - lot_1416_-763
+        - lot_1416_-781
+        - lot_1416_-799
+        - lot_1438_-683
+        - lot_1438_-709
+        - lot_1438_-727
+        - lot_1438_-745
+        - lot_1438_-763
+        - lot_1438_-781
+        - lot_1438_-799
+        - lot_1442_-821
+        - lot_395_385
+        - lot_848_-473
+        - lot_848_-491
+        - lot_848_-509
+        - lot_848_-527
+        - lot_848_-545
+        - lot_848_-563
+        - lot_870_-477
+        - lot_870_-495
+        - lot_870_-513
+        - lot_870_-531
+        - lot_870_-549
+        - lot_870_-567
+        m_values:
+        - Key: lot_-120_795
+          Position: {x: -126.92208, y: 53.4, z: 795.05164}
+          Yaw: 270
+          ArrivalPosition: {x: -130.42209, y: 52.6166, z: 795.05164}
+          ArrivalYaw: 90
+        - Key: lot_-120_813
+          Position: {x: -126.92208, y: 52.91, z: 813.05164}
+          Yaw: 270
+          ArrivalPosition: {x: -130.42209, y: 52.22036, z: 813.05164}
+          ArrivalYaw: 90
+        - Key: lot_1416_-691
+          Position: {x: 1423.4731, y: 60.01, z: -690.639}
+          Yaw: 90
+          ArrivalPosition: {x: 1426.9731, y: 59.657494, z: -690.639}
+          ArrivalYaw: 270
+        - Key: lot_1416_-709
+          Position: {x: 1423.4731, y: 58.16, z: -708.639}
+          Yaw: 90
+          ArrivalPosition: {x: 1426.9731, y: 57.430443, z: -708.639}
+          ArrivalYaw: 270
+        - Key: lot_1416_-727
+          Position: {x: 1423.4731, y: 56.81, z: -726.639}
+          Yaw: 90
+          ArrivalPosition: {x: 1426.9731, y: 56.158836, z: -726.639}
+          ArrivalYaw: 270
+        - Key: lot_1416_-745
+          Position: {x: 1423.4731, y: 55.49, z: -744.639}
+          Yaw: 90
+          ArrivalPosition: {x: 1426.9731, y: 54.806908, z: -744.639}
+          ArrivalYaw: 270
+        - Key: lot_1416_-763
+          Position: {x: 1423.4731, y: 55.25, z: -762.639}
+          Yaw: 90
+          ArrivalPosition: {x: 1426.9731, y: 54.48513, z: -762.639}
+          ArrivalYaw: 270
+        - Key: lot_1416_-781
+          Position: {x: 1423.4731, y: 55.02, z: -780.639}
+          Yaw: 90
+          ArrivalPosition: {x: 1426.9731, y: 54.414696, z: -780.639}
+          ArrivalYaw: 270
+        - Key: lot_1416_-799
+          Position: {x: 1423.4731, y: 54.27, z: -798.639}
+          Yaw: 90
+          ArrivalPosition: {x: 1426.9731, y: 53.840477, z: -798.639}
+          ArrivalYaw: 270
+        - Key: lot_1438_-683
+          Position: {x: 1431.4731, y: 59.92, z: -682.639}
+          Yaw: 270
+          ArrivalPosition: {x: 1427.9731, y: 60.229027, z: -682.639}
+          ArrivalYaw: 90
+        - Key: lot_1438_-709
+          Position: {x: 1431.4731, y: 56.12, z: -708.639}
+          Yaw: 270
+          ArrivalPosition: {x: 1427.9731, y: 56.921776, z: -708.639}
+          ArrivalYaw: 90
+        - Key: lot_1438_-727
+          Position: {x: 1431.4731, y: 54.57, z: -726.639}
+          Yaw: 270
+          ArrivalPosition: {x: 1427.9731, y: 55.53469, z: -726.639}
+          ArrivalYaw: 90
+        - Key: lot_1438_-745
+          Position: {x: 1431.4731, y: 53.4, z: -744.639}
+          Yaw: 270
+          ArrivalPosition: {x: 1427.9731, y: 54.228905, z: -744.639}
+          ArrivalYaw: 90
+        - Key: lot_1438_-763
+          Position: {x: 1431.4731, y: 52.85, z: -762.639}
+          Yaw: 270
+          ArrivalPosition: {x: 1427.9731, y: 53.83779, z: -762.639}
+          ArrivalYaw: 90
+        - Key: lot_1438_-781
+          Position: {x: 1431.4731, y: 52.88, z: -780.639}
+          Yaw: 270
+          ArrivalPosition: {x: 1427.9731, y: 53.827538, z: -780.639}
+          ArrivalYaw: 90
+        - Key: lot_1438_-799
+          Position: {x: 1431.4731, y: 52.54, z: -798.639}
+          Yaw: 270
+          ArrivalPosition: {x: 1427.9731, y: 53.355125, z: -798.639}
+          ArrivalYaw: 90
+        - Key: lot_1442_-821
+          Position: {x: 1431.4731, y: 52, z: -820.639}
+          Yaw: 270
+          ArrivalPosition: {x: 1427.9731, y: 52.821068, z: -820.639}
+          ArrivalYaw: 90
+        - Key: lot_395_385
+          Position: {x: 388.14355, y: 50.24, z: 385.29288}
+          Yaw: 270
+          ArrivalPosition: {x: 384.64355, y: 51.020653, z: 385.29288}
+          ArrivalYaw: 90
+        - Key: lot_848_-473
+          Position: {x: 855.13324, y: 37.18, z: -473.3058}
+          Yaw: 90
+          ArrivalPosition: {x: 858.63324, y: 37.98562, z: -473.3058}
+          ArrivalYaw: 270
+        - Key: lot_848_-491
+          Position: {x: 855.13324, y: 36.67, z: -491.3058}
+          Yaw: 90
+          ArrivalPosition: {x: 858.63324, y: 37.47988, z: -491.3058}
+          ArrivalYaw: 270
+        - Key: lot_848_-509
+          Position: {x: 855.13324, y: 35.93, z: -509.3058}
+          Yaw: 90
+          ArrivalPosition: {x: 858.63324, y: 36.75283, z: -509.3058}
+          ArrivalYaw: 270
+        - Key: lot_848_-527
+          Position: {x: 855.13324, y: 34.72, z: -527.3058}
+          Yaw: 90
+          ArrivalPosition: {x: 858.63324, y: 35.813255, z: -527.3058}
+          ArrivalYaw: 270
+        - Key: lot_848_-545
+          Position: {x: 855.13324, y: 33.48, z: -545.3058}
+          Yaw: 90
+          ArrivalPosition: {x: 858.63324, y: 35.04397, z: -545.3058}
+          ArrivalYaw: 270
+        - Key: lot_848_-563
+          Position: {x: 855.13324, y: 33.83, z: -563.3058}
+          Yaw: 90
+          ArrivalPosition: {x: 858.63324, y: 35.028465, z: -563.3058}
+          ArrivalYaw: 270
+        - Key: lot_870_-477
+          Position: {x: 863.13324, y: 39.15, z: -477.3058}
+          Yaw: 270
+          ArrivalPosition: {x: 859.63324, y: 38.266136, z: -477.3058}
+          ArrivalYaw: 90
+        - Key: lot_870_-495
+          Position: {x: 863.13324, y: 38.56, z: -495.3058}
+          Yaw: 270
+          ArrivalPosition: {x: 859.63324, y: 37.84182, z: -495.3058}
+          ArrivalYaw: 90
+        - Key: lot_870_-513
+          Position: {x: 863.13324, y: 37.97, z: -513.3058}
+          Yaw: 270
+          ArrivalPosition: {x: 859.63324, y: 37.0906, z: -513.3058}
+          ArrivalYaw: 90
+        - Key: lot_870_-531
+          Position: {x: 863.13324, y: 37.12, z: -531.3058}
+          Yaw: 270
+          ArrivalPosition: {x: 859.63324, y: 36.230614, z: -531.3058}
+          ArrivalYaw: 90
+        - Key: lot_870_-549
+          Position: {x: 863.13324, y: 36.86, z: -549.3058}
+          Yaw: 270
+          ArrivalPosition: {x: 859.63324, y: 35.67385, z: -549.3058}
+          ArrivalYaw: 90
+        - Key: lot_870_-567
+          Position: {x: 863.13324, y: 36.76, z: -567.3058}
+          Yaw: 270
+          ArrivalPosition: {x: 859.63324, y: 35.813866, z: -567.3058}
+          ArrivalYaw: 90
     - MaxClients: 200
       SceneTransitionImage: {fileID: 0}
       MapDefinition: {fileID: 0}
@@ -627,33 +813,33 @@ MonoBehaviour:
           - {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
       RespawnPositions:
         m_keys:
-        - 'Alstead Respawn [7c2651ee]'
-        - 'Kraakkhold Respawn [3025d570]'
         - 'Brichamber Respawn [7ff07ff7]'
-        - 'Soda-white Vixeinfield Respawn [5c621b8a]'
+        - 'Kraakkhold Respawn [3025d570]'
         - 'Keai Inn Respawn [1091a6e6]'
+        - 'Soda-white Vixeinfield Respawn [5c621b8a]'
+        - 'Alstead Respawn [7c2651ee]'
         m_values:
-        - Position: {x: 749.2213, y: 432.25952, z: -20.301321}
-          Rotation: {x: -0, y: 0.026176952, z: -0, w: -0.99965733}
-        - Position: {x: 1798.1799, y: 122.47264, z: -1547.3702}
-          Rotation: {x: -0, y: -0.9588197, z: -0, w: -0.2840156}
         - Position: {x: -1675.2911, y: 121.39426, z: -1917.9879}
           Rotation: {x: -0, y: 0.96363044, z: -0, w: -0.2672383}
-        - Position: {x: -478.34442, y: 309.11624, z: 1428.8458}
-          Rotation: {x: -0, y: -0.9890159, z: -0, w: -0.1478095}
+        - Position: {x: 1798.1799, y: 122.47264, z: -1547.3702}
+          Rotation: {x: -0, y: -0.9588197, z: -0, w: -0.2840156}
         - Position: {x: 263.04117, y: 440.18152, z: -323.06665}
           Rotation: {x: -0, y: 0.6293205, z: -0, w: -0.77714586}
+        - Position: {x: -478.34442, y: 309.11624, z: 1428.8458}
+          Rotation: {x: -0, y: -0.9890159, z: -0, w: -0.1478095}
+        - Position: {x: 749.2213, y: 432.25952, z: -20.301321}
+          Rotation: {x: -0, y: 0.026176952, z: -0, w: -0.99965733}
       Teleporters:
         m_keys:
-        - Gate to Moron 3
         - Gate to Moron 1
+        - Gate to Moron 3
         m_values:
-        - ToScene: Moron 3
-          ToPosition: {x: 975, y: 80.77889, z: 344}
-          ToRotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
         - ToScene: Moron 1
           ToPosition: {x: 1063, y: 17.452784, z: -824.0001}
           ToRotation: {x: -0, y: -0.7071053, z: -0, w: 0.7071084}
+        - ToScene: Moron 3
+          ToPosition: {x: 975, y: 80.77889, z: 344}
+          ToRotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
       Boundaries:
         m_keys:
         - Scene Boundary
@@ -661,44 +847,8 @@ MonoBehaviour:
         - BoundaryOrigin: {x: 0, y: 763.6801, z: 0}
           BoundarySize: {x: 4250, y: 3718.0283, z: 4250}
       Waypoints:
-        m_keys: 0600000033000000080000000500000016000000030000000d0000001e00000000000000i
+        m_keys: 16000000080000001e00000003000000000000003300000005000000060000000d000000i
         m_values:
-        - Index: 6
-          Kind: 0
-          Name: Brichamber
-          Description: 
-          Position: {x: -1680.4341, y: 121.29426, z: -1914.8976}
-          Icon: {fileID: 0}
-          HasArrival: 1
-          ArrivalPosition: {x: -1680.4341, y: 121.29426, z: -1914.8976}
-          ArrivalYaw: 31.000002
-        - Index: 51
-          Kind: 0
-          Name: Rod Toll
-          Description: 
-          Position: {x: 254.03792, y: 516.4214, z: 52.538834}
-          Icon: {fileID: 0}
-          HasArrival: 1
-          ArrivalPosition: {x: 254.03792, y: 516.4214, z: 52.538834}
-          ArrivalYaw: 27.000002
-        - Index: 8
-          Kind: 0
-          Name: Castle Ivyow
-          Description: 
-          Position: {x: -1481.4076, y: 121.99936, z: -1940.5275}
-          Icon: {fileID: 0}
-          HasArrival: 1
-          ArrivalPosition: {x: -1481.4076, y: 121.99936, z: -1940.5275}
-          ArrivalYaw: 261
-        - Index: 5
-          Kind: 0
-          Name: Kraakkhold
-          Description: 
-          Position: {x: 1793.148, y: 122.37264, z: -1550.6381}
-          Icon: {fileID: 0}
-          HasArrival: 1
-          ArrivalPosition: {x: 1793.148, y: 122.37264, z: -1550.6381}
-          ArrivalYaw: 327
         - Index: 22
           Kind: 1
           Name: Confluence of the Mysterious Bell
@@ -708,24 +858,15 @@ MonoBehaviour:
           HasArrival: 1
           ArrivalPosition: {x: 1491.3547, y: 143.68427, z: -1789.8214}
           ArrivalYaw: 237
-        - Index: 3
+        - Index: 8
           Kind: 0
-          Name: Soda-white Vixeinfield
+          Name: Castle Ivyow
           Description: 
-          Position: {x: -484.08224, y: 309.01624, z: 1427.0916}
+          Position: {x: -1481.4076, y: 121.99936, z: -1940.5275}
           Icon: {fileID: 0}
           HasArrival: 1
-          ArrivalPosition: {x: -484.08224, y: 309.01624, z: 1427.0916}
-          ArrivalYaw: 343
-        - Index: 13
-          Kind: 0
-          Name: Iskaakir's Hold
-          Description: 
-          Position: {x: -313.01404, y: 163.68309, z: -1578.7324}
-          Icon: {fileID: 0}
-          HasArrival: 1
-          ArrivalPosition: {x: -313.01404, y: 163.68309, z: -1578.7324}
-          ArrivalYaw: 317
+          ArrivalPosition: {x: -1481.4076, y: 121.99936, z: -1940.5275}
+          ArrivalYaw: 261
         - Index: 30
           Kind: 0
           Name: Keai Inn
@@ -735,6 +876,15 @@ MonoBehaviour:
           HasArrival: 1
           ArrivalPosition: {x: 263.17975, y: 440.0815, z: -320.05832}
           ArrivalYaw: 102
+        - Index: 3
+          Kind: 0
+          Name: Soda-white Vixeinfield
+          Description: 
+          Position: {x: -484.08224, y: 309.01624, z: 1427.0916}
+          Icon: {fileID: 0}
+          HasArrival: 1
+          ArrivalPosition: {x: -484.08224, y: 309.01624, z: 1427.0916}
+          ArrivalYaw: 343
         - Index: 0
           Kind: 0
           Name: Alstead
@@ -744,6 +894,42 @@ MonoBehaviour:
           HasArrival: 1
           ArrivalPosition: {x: 755.2131, y: 432.15952, z: -19.987305}
           ArrivalYaw: 177
+        - Index: 51
+          Kind: 0
+          Name: Rod Toll
+          Description: 
+          Position: {x: 254.03792, y: 516.4214, z: 52.538834}
+          Icon: {fileID: 0}
+          HasArrival: 1
+          ArrivalPosition: {x: 254.03792, y: 516.4214, z: 52.538834}
+          ArrivalYaw: 27.000002
+        - Index: 5
+          Kind: 0
+          Name: Kraakkhold
+          Description: 
+          Position: {x: 1793.148, y: 122.37264, z: -1550.6381}
+          Icon: {fileID: 0}
+          HasArrival: 1
+          ArrivalPosition: {x: 1793.148, y: 122.37264, z: -1550.6381}
+          ArrivalYaw: 327
+        - Index: 6
+          Kind: 0
+          Name: Brichamber
+          Description: 
+          Position: {x: -1680.4341, y: 121.29426, z: -1914.8976}
+          Icon: {fileID: 0}
+          HasArrival: 1
+          ArrivalPosition: {x: -1680.4341, y: 121.29426, z: -1914.8976}
+          ArrivalYaw: 31.000002
+        - Index: 13
+          Kind: 0
+          Name: Iskaakir's Hold
+          Description: 
+          Position: {x: -313.01404, y: 163.68309, z: -1578.7324}
+          Icon: {fileID: 0}
+          HasArrival: 1
+          ArrivalPosition: {x: -313.01404, y: 163.68309, z: -1578.7324}
+          ArrivalYaw: 317
       PointsOfInterest:
       - Name: Air Elemental Alcove
         Description: 'Dungeon entrance, deep inside Air Elemental Alcove: reached through the cave.'
@@ -1361,6 +1547,213 @@ MonoBehaviour:
         DetailTier: 3
         RequiresDiscovery: 1
         ShowOnMinimap: 1
+      Plots:
+        m_keys:
+        - lot_-118_1920
+        - lot_-50_-2018
+        - lot_1144_-1823
+        - lot_1152_-1849
+        - lot_1616_-1773
+        - lot_1634_-1773
+        - lot_1652_-1773
+        - lot_1660_-1795
+        - lot_1674_-1769
+        - lot_1678_-1795
+        - lot_1696_-1773
+        - lot_1696_-1795
+        - lot_1714_-1773
+        - lot_1714_-1795
+        - lot_1732_-1773
+        - lot_1732_-1795
+        - lot_1750_-1773
+        - lot_1750_-1795
+        - lot_1768_-1773
+        - lot_1768_-1795
+        - lot_1786_-1773
+        - lot_1786_-1795
+        - lot_1804_-1773
+        - lot_1808_-1799
+        - lot_2022_-1425
+        - lot_2022_-1443
+        - lot_2022_-1461
+        - lot_2022_-1479
+        - lot_2022_-1497
+        - lot_2044_-1435
+        - lot_2044_-1453
+        - lot_2044_-1497
+        - lot_2048_-1475
+        - lot_58_-2039
+        m_values:
+        - Key: lot_-118_1920
+          Position: {x: -118.07207, y: 253.43, z: 1931.4906}
+          Yaw: 0
+          ArrivalPosition: {x: -118.07207, y: 253.4017, z: 1934.9906}
+          ArrivalYaw: 180
+        - Key: lot_-50_-2018
+          Position: {x: -50.358932, y: 120.54, z: -2032.9814}
+          Yaw: 180
+          ArrivalPosition: {x: -50.358932, y: 121.13986, z: -2036.4814}
+          ArrivalYaw: 0
+        - Key: lot_1144_-1823
+          Position: {x: 1137.0797, y: 143.09, z: -1822.6957}
+          Yaw: 270
+          ArrivalPosition: {x: 1133.5797, y: 143.16507, z: -1822.6957}
+          ArrivalYaw: 90
+        - Key: lot_1152_-1849
+          Position: {x: 1137.0797, y: 141.34, z: -1848.6957}
+          Yaw: 270
+          ArrivalPosition: {x: 1133.5797, y: 140.7816, z: -1848.6957}
+          ArrivalYaw: 90
+        - Key: lot_1616_-1773
+          Position: {x: 1616.3527, y: 135.99, z: -1779.912}
+          Yaw: 180
+          ArrivalPosition: {x: 1616.3527, y: 135.91365, z: -1783.412}
+          ArrivalYaw: 0
+        - Key: lot_1634_-1773
+          Position: {x: 1634.3527, y: 134.96, z: -1779.912}
+          Yaw: 180
+          ArrivalPosition: {x: 1634.3527, y: 134.94394, z: -1783.412}
+          ArrivalYaw: 0
+        - Key: lot_1652_-1773
+          Position: {x: 1652.3527, y: 134.03, z: -1779.912}
+          Yaw: 180
+          ArrivalPosition: {x: 1652.3527, y: 134.01059, z: -1783.412}
+          ArrivalYaw: 0
+        - Key: lot_1660_-1795
+          Position: {x: 1660.3527, y: 133.62, z: -1787.912}
+          Yaw: 0
+          ArrivalPosition: {x: 1660.3527, y: 133.75624, z: -1784.412}
+          ArrivalYaw: 180
+        - Key: lot_1674_-1769
+          Position: {x: 1674.3527, y: 133.37, z: -1779.912}
+          Yaw: 180
+          ArrivalPosition: {x: 1674.3527, y: 133.30566, z: -1783.412}
+          ArrivalYaw: 0
+        - Key: lot_1678_-1795
+          Position: {x: 1678.3527, y: 132.97, z: -1787.912}
+          Yaw: 0
+          ArrivalPosition: {x: 1678.3527, y: 133.08942, z: -1784.412}
+          ArrivalYaw: 180
+        - Key: lot_1696_-1773
+          Position: {x: 1696.3527, y: 132.6, z: -1779.912}
+          Yaw: 180
+          ArrivalPosition: {x: 1696.3527, y: 132.5505, z: -1783.412}
+          ArrivalYaw: 0
+        - Key: lot_1696_-1795
+          Position: {x: 1696.3527, y: 132.34, z: -1787.912}
+          Yaw: 0
+          ArrivalPosition: {x: 1696.3527, y: 132.4838, z: -1784.412}
+          ArrivalYaw: 180
+        - Key: lot_1714_-1773
+          Position: {x: 1714.3527, y: 132.02, z: -1779.912}
+          Yaw: 180
+          ArrivalPosition: {x: 1714.3527, y: 131.90915, z: -1783.412}
+          ArrivalYaw: 0
+        - Key: lot_1714_-1795
+          Position: {x: 1714.3527, y: 131.71, z: -1787.912}
+          Yaw: 0
+          ArrivalPosition: {x: 1714.3527, y: 131.78922, z: -1784.412}
+          ArrivalYaw: 180
+        - Key: lot_1732_-1773
+          Position: {x: 1732.3527, y: 131.59, z: -1779.912}
+          Yaw: 180
+          ArrivalPosition: {x: 1732.3527, y: 131.4828, z: -1783.412}
+          ArrivalYaw: 0
+        - Key: lot_1732_-1795
+          Position: {x: 1732.3527, y: 131.29, z: -1787.912}
+          Yaw: 0
+          ArrivalPosition: {x: 1732.3527, y: 131.38287, z: -1784.412}
+          ArrivalYaw: 180
+        - Key: lot_1750_-1773
+          Position: {x: 1750.3527, y: 131.47, z: -1779.912}
+          Yaw: 180
+          ArrivalPosition: {x: 1750.3527, y: 131.48175, z: -1783.412}
+          ArrivalYaw: 0
+        - Key: lot_1750_-1795
+          Position: {x: 1750.3527, y: 131.35, z: -1787.912}
+          Yaw: 0
+          ArrivalPosition: {x: 1750.3527, y: 131.44177, z: -1784.412}
+          ArrivalYaw: 180
+        - Key: lot_1768_-1773
+          Position: {x: 1768.3527, y: 131.64, z: -1779.912}
+          Yaw: 180
+          ArrivalPosition: {x: 1768.3527, y: 131.76035, z: -1783.412}
+          ArrivalYaw: 0
+        - Key: lot_1768_-1795
+          Position: {x: 1768.3527, y: 131.79, z: -1787.912}
+          Yaw: 0
+          ArrivalPosition: {x: 1768.3527, y: 131.79971, z: -1784.412}
+          ArrivalYaw: 180
+        - Key: lot_1786_-1773
+          Position: {x: 1786.3527, y: 132.53, z: -1779.912}
+          Yaw: 180
+          ArrivalPosition: {x: 1786.3527, y: 132.52722, z: -1783.412}
+          ArrivalYaw: 0
+        - Key: lot_1786_-1795
+          Position: {x: 1786.3527, y: 132.58, z: -1787.912}
+          Yaw: 0
+          ArrivalPosition: {x: 1786.3527, y: 132.50723, z: -1784.412}
+          ArrivalYaw: 180
+        - Key: lot_1804_-1773
+          Position: {x: 1804.3527, y: 133.64, z: -1779.912}
+          Yaw: 180
+          ArrivalPosition: {x: 1804.3527, y: 133.72415, z: -1783.412}
+          ArrivalYaw: 0
+        - Key: lot_1808_-1799
+          Position: {x: 1808.3527, y: 133.94, z: -1787.912}
+          Yaw: 0
+          ArrivalPosition: {x: 1808.3527, y: 133.90448, z: -1784.412}
+          ArrivalYaw: 180
+        - Key: lot_2022_-1425
+          Position: {x: 2029.2555, y: 118.06, z: -1424.9098}
+          Yaw: 90
+          ArrivalPosition: {x: 2032.7555, y: 118.43859, z: -1424.9098}
+          ArrivalYaw: 270
+        - Key: lot_2022_-1443
+          Position: {x: 2029.2555, y: 117.36, z: -1442.9098}
+          Yaw: 90
+          ArrivalPosition: {x: 2032.7555, y: 117.74189, z: -1442.9098}
+          ArrivalYaw: 270
+        - Key: lot_2022_-1461
+          Position: {x: 2029.2555, y: 117.33, z: -1460.9098}
+          Yaw: 90
+          ArrivalPosition: {x: 2032.7555, y: 117.65377, z: -1460.9098}
+          ArrivalYaw: 270
+        - Key: lot_2022_-1479
+          Position: {x: 2029.2555, y: 117.99, z: -1478.9098}
+          Yaw: 90
+          ArrivalPosition: {x: 2032.7555, y: 118.0393, z: -1478.9098}
+          ArrivalYaw: 270
+        - Key: lot_2022_-1497
+          Position: {x: 2029.2555, y: 119.05, z: -1496.9098}
+          Yaw: 90
+          ArrivalPosition: {x: 2032.7555, y: 119.15453, z: -1496.9098}
+          ArrivalYaw: 270
+        - Key: lot_2044_-1435
+          Position: {x: 2037.2555, y: 118.21, z: -1434.9098}
+          Yaw: 270
+          ArrivalPosition: {x: 2033.7555, y: 117.985405, z: -1434.9098}
+          ArrivalYaw: 90
+        - Key: lot_2044_-1453
+          Position: {x: 2037.2555, y: 117.76, z: -1452.9098}
+          Yaw: 270
+          ArrivalPosition: {x: 2033.7555, y: 117.742714, z: -1452.9098}
+          ArrivalYaw: 90
+        - Key: lot_2044_-1497
+          Position: {x: 2037.2555, y: 119.17, z: -1496.9098}
+          Yaw: 270
+          ArrivalPosition: {x: 2033.7555, y: 119.19999, z: -1496.9098}
+          ArrivalYaw: 90
+        - Key: lot_2048_-1475
+          Position: {x: 2037.2554, y: 117.96, z: -1474.9098}
+          Yaw: 270
+          ArrivalPosition: {x: 2033.7554, y: 117.99447, z: -1474.9098}
+          ArrivalYaw: 90
+        - Key: lot_58_-2039
+          Position: {x: 65.25364, y: 120.38, z: -2039.4751}
+          Yaw: 90
+          ArrivalPosition: {x: 68.75364, y: 120.5484, z: -2039.4751}
+          ArrivalYaw: 270
     - MaxClients: 200
       SceneTransitionImage: {fileID: 0}
       MapDefinition: {fileID: 0}
@@ -1378,19 +1771,19 @@ MonoBehaviour:
           - {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
       RespawnPositions:
         m_keys:
-        - 'South Paaenclosure Respawn [6b608415]'
-        - 'Skabiwarren Respawn [4bb809e4]'
         - 'Golurashadow Respawn [01eef504]'
+        - 'Skabiwarren Respawn [4bb809e4]'
         - 'Grakden Respawn [0a65d8b9]'
+        - 'South Paaenclosure Respawn [6b608415]'
         m_values:
-        - Position: {x: -1168.7452, y: 78.95968, z: -712.1796}
-          Rotation: {x: -0, y: 0.83388585, z: -0, w: -0.551937}
-        - Position: {x: 142.12308, y: 65.51388, z: -465.98795}
-          Rotation: {x: -0, y: 0.9975641, z: -0, w: -0.06975648}
         - Position: {x: -51.90299, y: 54.05709, z: -187.07198}
           Rotation: {x: -0, y: 0.7009093, z: -0, w: -0.7132504}
+        - Position: {x: 142.12308, y: 65.51388, z: -465.98795}
+          Rotation: {x: -0, y: 0.9975641, z: -0, w: -0.06975648}
         - Position: {x: -300.97162, y: 51.033775, z: -342.77307}
           Rotation: {x: -0, y: -0.55919296, z: -0, w: -0.82903755}
+        - Position: {x: -1168.7452, y: 78.95968, z: -712.1796}
+          Rotation: {x: -0, y: 0.83388585, z: -0, w: -0.551937}
       Teleporters:
         m_keys:
         - Gate to Moron 2
@@ -1405,35 +1798,8 @@ MonoBehaviour:
         - BoundaryOrigin: {x: 0, y: -339.19287, z: 0}
           BoundarySize: {x: 3375, y: 3606.8906, z: 2250}
       Waypoints:
-        m_keys: 0000000001000000020000000300000008000000i
+        m_keys: 0300000000000000020000000800000001000000i
         m_values:
-        - Index: 0
-          Kind: 0
-          Name: Golurashadow
-          Description: 
-          Position: {x: -51.798275, y: 53.957092, z: -181.07289}
-          Icon: {fileID: 0}
-          HasArrival: 1
-          ArrivalPosition: {x: -51.798275, y: 53.957092, z: -181.07289}
-          ArrivalYaw: 91.00001
-        - Index: 1
-          Kind: 0
-          Name: South Paaenclosure
-          Description: 
-          Position: {x: -1171.0897, y: 78.80426, z: -706.6566}
-          Icon: {fileID: 0}
-          HasArrival: 1
-          ArrivalPosition: {x: -1171.0897, y: 78.80426, z: -706.6566}
-          ArrivalYaw: 67
-        - Index: 2
-          Kind: 0
-          Name: Skabiwarren
-          Description: 
-          Position: {x: 136.18147, y: 65.41388, z: -465.15292}
-          Icon: {fileID: 0}
-          HasArrival: 1
-          ArrivalPosition: {x: 136.18147, y: 65.41388, z: -465.15292}
-          ArrivalYaw: 7.999999
         - Index: 3
           Kind: 0
           Name: Grakden
@@ -1443,6 +1809,24 @@ MonoBehaviour:
           HasArrival: 1
           ArrivalPosition: {x: -298.724, y: 50.933777, z: -348.33618}
           ArrivalYaw: 248
+        - Index: 0
+          Kind: 0
+          Name: Golurashadow
+          Description: 
+          Position: {x: -51.798275, y: 53.957092, z: -181.07289}
+          Icon: {fileID: 0}
+          HasArrival: 1
+          ArrivalPosition: {x: -51.798275, y: 53.957092, z: -181.07289}
+          ArrivalYaw: 91.00001
+        - Index: 2
+          Kind: 0
+          Name: Skabiwarren
+          Description: 
+          Position: {x: 136.18147, y: 65.41388, z: -465.15292}
+          Icon: {fileID: 0}
+          HasArrival: 1
+          ArrivalPosition: {x: 136.18147, y: 65.41388, z: -465.15292}
+          ArrivalYaw: 7.999999
         - Index: 8
           Kind: 0
           Name: Hesestead Keep
@@ -1452,6 +1836,15 @@ MonoBehaviour:
           HasArrival: 1
           ArrivalPosition: {x: 735.67285, y: 57.974915, z: -192.9199}
           ArrivalYaw: 64
+        - Index: 1
+          Kind: 0
+          Name: South Paaenclosure
+          Description: 
+          Position: {x: -1171.0897, y: 78.80426, z: -706.6566}
+          Icon: {fileID: 0}
+          HasArrival: 1
+          ArrivalPosition: {x: -1171.0897, y: 78.80426, z: -706.6566}
+          ArrivalYaw: 67
       PointsOfInterest:
       - Name: Antenna Tumulus of the Empty Bone
         Description: 'Dungeon entrance (barrow)
@@ -1663,6 +2056,303 @@ MonoBehaviour:
         DetailTier: 3
         RequiresDiscovery: 1
         ShowOnMinimap: 1
+      Plots:
+        m_keys:
+        - lot_-256_-992
+        - lot_-282_-984
+        - lot_-3_-789
+        - lot_-3_-815
+        - lot_-7_-917
+        - lot_102_47
+        - lot_106_-11
+        - lot_106_-117
+        - lot_106_-29
+        - lot_106_-47
+        - lot_106_-65
+        - lot_106_25
+        - lot_106_7
+        - lot_128_-109
+        - lot_128_-11
+        - lot_128_-153
+        - lot_128_-29
+        - lot_128_-47
+        - lot_128_-91
+        - lot_128_41
+        - lot_128_59
+        - lot_132_-131
+        - lot_132_-69
+        - lot_136_15
+        - lot_1565_-360
+        - lot_1599_-360
+        - lot_1_-713
+        - lot_1_-731
+        - lot_1_-749
+        - lot_1_-767
+        - lot_1_-837
+        - lot_1_-855
+        - lot_1_-873
+        - lot_1_-891
+        - lot_1_-943
+        - lot_23_-721
+        - lot_23_-739
+        - lot_23_-757
+        - lot_23_-775
+        - lot_23_-793
+        - lot_23_-863
+        - lot_23_-881
+        - lot_23_-925
+        - lot_27_-815
+        - lot_27_-841
+        - lot_27_-903
+        - lot_31_-951
+        - lot_98_-143
+        - lot_98_-91
+        m_values:
+        - Key: lot_-256_-992
+          Position: {x: -255.76569, y: 95.18, z: -998.8927}
+          Yaw: 180
+          ArrivalPosition: {x: -255.76569, y: 95.22994, z: -1002.3927}
+          ArrivalYaw: 0
+        - Key: lot_-282_-984
+          Position: {x: -281.7657, y: 97.03, z: -998.8927}
+          Yaw: 180
+          ArrivalPosition: {x: -281.7657, y: 96.967, z: -1002.3927}
+          ArrivalYaw: 0
+        - Key: lot_-3_-789
+          Position: {x: 7.937215, y: 86.81, z: -789.0664}
+          Yaw: 90
+          ArrivalPosition: {x: 11.437215, y: 86.87374, z: -789.0664}
+          ArrivalYaw: 270
+        - Key: lot_-3_-815
+          Position: {x: 7.937215, y: 86.03, z: -815.0664}
+          Yaw: 90
+          ArrivalPosition: {x: 11.437215, y: 86.91061, z: -815.0664}
+          ArrivalYaw: 270
+        - Key: lot_-7_-917
+          Position: {x: 7.937215, y: 86.7, z: -917.0664}
+          Yaw: 90
+          ArrivalPosition: {x: 11.437215, y: 86.91476, z: -917.0664}
+          ArrivalYaw: 270
+        - Key: lot_102_47
+          Position: {x: 113.480354, y: 55.42, z: 46.592842}
+          Yaw: 90
+          ArrivalPosition: {x: 116.980354, y: 54.402306, z: 46.592842}
+          ArrivalYaw: 270
+        - Key: lot_106_-11
+          Position: {x: 113.480354, y: 55.55, z: -11.407158}
+          Yaw: 90
+          ArrivalPosition: {x: 116.980354, y: 54.616417, z: -11.407158}
+          ArrivalYaw: 270
+        - Key: lot_106_-117
+          Position: {x: 113.480354, y: 50.24, z: -117.40716}
+          Yaw: 90
+          ArrivalPosition: {x: 116.980354, y: 50.24935, z: -117.40716}
+          ArrivalYaw: 270
+        - Key: lot_106_-29
+          Position: {x: 113.480354, y: 55.7, z: -29.407158}
+          Yaw: 90
+          ArrivalPosition: {x: 116.980354, y: 55.103355, z: -29.407158}
+          ArrivalYaw: 270
+        - Key: lot_106_-47
+          Position: {x: 113.480354, y: 53.79, z: -47.407158}
+          Yaw: 90
+          ArrivalPosition: {x: 116.980354, y: 53.271202, z: -47.407158}
+          ArrivalYaw: 270
+        - Key: lot_106_-65
+          Position: {x: 113.480354, y: 51.56, z: -65.40716}
+          Yaw: 90
+          ArrivalPosition: {x: 116.980354, y: 51.102745, z: -65.40716}
+          ArrivalYaw: 270
+        - Key: lot_106_25
+          Position: {x: 113.480354, y: 54.75, z: 24.592842}
+          Yaw: 90
+          ArrivalPosition: {x: 116.980354, y: 53.909386, z: 24.592842}
+          ArrivalYaw: 270
+        - Key: lot_106_7
+          Position: {x: 113.480354, y: 54.71, z: 6.592842}
+          Yaw: 90
+          ArrivalPosition: {x: 116.980354, y: 53.76754, z: 6.5928416}
+          ArrivalYaw: 270
+        - Key: lot_128_-109
+          Position: {x: 121.48035, y: 49.52, z: -109.40716}
+          Yaw: 270
+          ArrivalPosition: {x: 117.98035, y: 49.858727, z: -109.40716}
+          ArrivalYaw: 90
+        - Key: lot_128_-11
+          Position: {x: 121.48035, y: 52.87, z: -11.407158}
+          Yaw: 270
+          ArrivalPosition: {x: 117.98035, y: 53.910362, z: -11.407158}
+          ArrivalYaw: 90
+        - Key: lot_128_-153
+          Position: {x: 121.48035, y: 53.38, z: -153.40717}
+          Yaw: 270
+          ArrivalPosition: {x: 117.98035, y: 52.97689, z: -153.40717}
+          ArrivalYaw: 90
+        - Key: lot_128_-29
+          Position: {x: 121.48035, y: 53.73, z: -29.407158}
+          Yaw: 270
+          ArrivalPosition: {x: 117.98035, y: 54.57821, z: -29.407158}
+          ArrivalYaw: 90
+        - Key: lot_128_-47
+          Position: {x: 121.48035, y: 52.01, z: -47.407158}
+          Yaw: 270
+          ArrivalPosition: {x: 117.98035, y: 52.793053, z: -47.407158}
+          ArrivalYaw: 90
+        - Key: lot_128_-91
+          Position: {x: 121.48035, y: 49.59, z: -91.40716}
+          Yaw: 270
+          ArrivalPosition: {x: 117.98035, y: 50.035484, z: -91.40716}
+          ArrivalYaw: 90
+        - Key: lot_128_41
+          Position: {x: 121.48035, y: 52.6, z: 40.592842}
+          Yaw: 270
+          ArrivalPosition: {x: 117.98035, y: 53.626793, z: 40.592842}
+          ArrivalYaw: 90
+        - Key: lot_128_59
+          Position: {x: 121.48035, y: 53.13, z: 58.592842}
+          Yaw: 270
+          ArrivalPosition: {x: 117.98035, y: 54.020958, z: 58.592842}
+          ArrivalYaw: 90
+        - Key: lot_132_-131
+          Position: {x: 121.48035, y: 51.09, z: -131.40717}
+          Yaw: 270
+          ArrivalPosition: {x: 117.98035, y: 51.075768, z: -131.40717}
+          ArrivalYaw: 90
+        - Key: lot_132_-69
+          Position: {x: 121.48035, y: 49.93, z: -69.40716}
+          Yaw: 270
+          ArrivalPosition: {x: 117.98035, y: 50.534386, z: -69.40716}
+          ArrivalYaw: 90
+        - Key: lot_136_15
+          Position: {x: 121.48035, y: 51.72, z: 14.592842}
+          Yaw: 270
+          ArrivalPosition: {x: 117.98035, y: 52.949303, z: 14.592842}
+          ArrivalYaw: 90
+        - Key: lot_1565_-360
+          Position: {x: 1565.271, y: 154.91, z: -344.74982}
+          Yaw: 0
+          ArrivalPosition: {x: 1565.271, y: 155.39072, z: -341.24982}
+          ArrivalYaw: 180
+        - Key: lot_1599_-360
+          Position: {x: 1599.271, y: 154.8, z: -344.74982}
+          Yaw: 0
+          ArrivalPosition: {x: 1599.271, y: 154.96176, z: -341.24982}
+          ArrivalYaw: 180
+        - Key: lot_1_-713
+          Position: {x: 7.937215, y: 88.86, z: -713.0664}
+          Yaw: 90
+          ArrivalPosition: {x: 11.437215, y: 89.649376, z: -713.0664}
+          ArrivalYaw: 270
+        - Key: lot_1_-731
+          Position: {x: 7.937215, y: 89.17, z: -731.0664}
+          Yaw: 90
+          ArrivalPosition: {x: 11.437215, y: 89.65243, z: -731.0664}
+          ArrivalYaw: 270
+        - Key: lot_1_-749
+          Position: {x: 7.937215, y: 89.25, z: -749.0664}
+          Yaw: 90
+          ArrivalPosition: {x: 11.437215, y: 89.55599, z: -749.0664}
+          ArrivalYaw: 270
+        - Key: lot_1_-767
+          Position: {x: 7.937215, y: 88.34, z: -767.0664}
+          Yaw: 90
+          ArrivalPosition: {x: 11.437215, y: 88.10946, z: -767.0664}
+          ArrivalYaw: 270
+        - Key: lot_1_-837
+          Position: {x: 7.937215, y: 86.54, z: -837.0664}
+          Yaw: 90
+          ArrivalPosition: {x: 11.437215, y: 86.82357, z: -837.0664}
+          ArrivalYaw: 270
+        - Key: lot_1_-855
+          Position: {x: 7.937215, y: 86.55, z: -855.0664}
+          Yaw: 90
+          ArrivalPosition: {x: 11.437215, y: 86.85287, z: -855.0664}
+          ArrivalYaw: 270
+        - Key: lot_1_-873
+          Position: {x: 7.937215, y: 87.78, z: -873.0664}
+          Yaw: 90
+          ArrivalPosition: {x: 11.437215, y: 88.31661, z: -873.0664}
+          ArrivalYaw: 270
+        - Key: lot_1_-891
+          Position: {x: 7.937215, y: 89.14, z: -891.0664}
+          Yaw: 90
+          ArrivalPosition: {x: 11.437215, y: 89.438805, z: -891.0664}
+          ArrivalYaw: 270
+        - Key: lot_1_-943
+          Position: {x: 7.937215, y: 86.62, z: -943.0664}
+          Yaw: 90
+          ArrivalPosition: {x: 11.437215, y: 86.902306, z: -943.0664}
+          ArrivalYaw: 270
+        - Key: lot_23_-721
+          Position: {x: 15.937214, y: 90.6, z: -721.0664}
+          Yaw: 270
+          ArrivalPosition: {x: 12.437214, y: 90.10482, z: -721.0664}
+          ArrivalYaw: 90
+        - Key: lot_23_-739
+          Position: {x: 15.937214, y: 90.09, z: -739.0664}
+          Yaw: 270
+          ArrivalPosition: {x: 12.437214, y: 89.816, z: -739.0664}
+          ArrivalYaw: 90
+        - Key: lot_23_-757
+          Position: {x: 15.937214, y: 88.66, z: -757.0664}
+          Yaw: 270
+          ArrivalPosition: {x: 12.437214, y: 88.822716, z: -757.0664}
+          ArrivalYaw: 90
+        - Key: lot_23_-775
+          Position: {x: 15.937214, y: 87.97, z: -775.0664}
+          Yaw: 270
+          ArrivalPosition: {x: 12.437214, y: 87.64779, z: -775.0664}
+          ArrivalYaw: 90
+        - Key: lot_23_-793
+          Position: {x: 15.937214, y: 87.94, z: -793.0664}
+          Yaw: 270
+          ArrivalPosition: {x: 12.437214, y: 87.31905, z: -793.0664}
+          ArrivalYaw: 90
+        - Key: lot_23_-863
+          Position: {x: 15.937214, y: 87.45, z: -863.0664}
+          Yaw: 270
+          ArrivalPosition: {x: 12.437214, y: 87.2076, z: -863.0664}
+          ArrivalYaw: 90
+        - Key: lot_23_-881
+          Position: {x: 15.937214, y: 88.82, z: -881.0664}
+          Yaw: 270
+          ArrivalPosition: {x: 12.437214, y: 88.98141, z: -881.0664}
+          ArrivalYaw: 90
+        - Key: lot_23_-925
+          Position: {x: 15.937214, y: 86.96, z: -925.0664}
+          Yaw: 270
+          ArrivalPosition: {x: 12.437214, y: 86.84762, z: -925.0664}
+          ArrivalYaw: 90
+        - Key: lot_27_-815
+          Position: {x: 15.937214, y: 87.73, z: -815.0664}
+          Yaw: 270
+          ArrivalPosition: {x: 12.437214, y: 87.345055, z: -815.0664}
+          ArrivalYaw: 90
+        - Key: lot_27_-841
+          Position: {x: 15.937214, y: 87.08, z: -841.0664}
+          Yaw: 270
+          ArrivalPosition: {x: 12.437214, y: 86.96676, z: -841.0664}
+          ArrivalYaw: 90
+        - Key: lot_27_-903
+          Position: {x: 15.937214, y: 88.86, z: -903.0664}
+          Yaw: 270
+          ArrivalPosition: {x: 12.437214, y: 88.61996, z: -903.0664}
+          ArrivalYaw: 90
+        - Key: lot_31_-951
+          Position: {x: 15.937214, y: 87.45, z: -951.0664}
+          Yaw: 270
+          ArrivalPosition: {x: 12.437214, y: 87.26522, z: -951.0664}
+          ArrivalYaw: 90
+        - Key: lot_98_-143
+          Position: {x: 113.480354, y: 51.83, z: -143.40717}
+          Yaw: 90
+          ArrivalPosition: {x: 116.980354, y: 51.773766, z: -143.40717}
+          ArrivalYaw: 270
+        - Key: lot_98_-91
+          Position: {x: 113.480354, y: 50.86, z: -91.40716}
+          Yaw: 90
+          ArrivalPosition: {x: 116.980354, y: 50.355064, z: -91.40716}
+          ArrivalYaw: 270
     - MaxClients: 200
       SceneTransitionImage: {fileID: 0}
       MapDefinition: {fileID: 0}
@@ -1845,6 +2535,9 @@ MonoBehaviour:
         DetailTier: 3
         RequiresDiscovery: 1
         ShowOnMinimap: 1
+      Plots:
+        m_keys: []
+        m_values: []
     - MaxClients: 200
       SceneTransitionImage: {fileID: 0}
       MapDefinition: {fileID: 0}
@@ -1931,6 +2624,51 @@ MonoBehaviour:
         DetailTier: 3
         RequiresDiscovery: 1
         ShowOnMinimap: 1
+      Plots:
+        m_keys:
+        - lot_-1035_451
+        - lot_-1061_451
+        - lot_-18_383
+        - lot_-481_-420
+        - lot_-501_-31
+        - lot_233_307
+        - lot_340_-616
+        m_values:
+        - Key: lot_-1035_451
+          Position: {x: -1034.684, y: 12.05, z: 440.09082}
+          Yaw: 180
+          ArrivalPosition: {x: -1034.684, y: 11.9586735, z: 436.59082}
+          ArrivalYaw: 0
+        - Key: lot_-1061_451
+          Position: {x: -1060.684, y: 12.13, z: 440.09082}
+          Yaw: 180
+          ArrivalPosition: {x: -1060.684, y: 11.987268, z: 436.59082}
+          ArrivalYaw: 0
+        - Key: lot_-18_383
+          Position: {x: -7.110344, y: -17.39, z: 382.84018}
+          Yaw: 90
+          ArrivalPosition: {x: -3.610344, y: -16.535177, z: 382.84018}
+          ArrivalYaw: 270
+        - Key: lot_-481_-420
+          Position: {x: -495.57086, y: 0.93, z: -419.9945}
+          Yaw: 270
+          ArrivalPosition: {x: -499.07086, y: 0.14165649, z: -419.9945}
+          ArrivalYaw: 90
+        - Key: lot_-501_-31
+          Position: {x: -500.78046, y: -12.52, z: -41.9037}
+          Yaw: 180
+          ArrivalPosition: {x: -500.78046, y: -11.658407, z: -45.4037}
+          ArrivalYaw: 0
+        - Key: lot_233_307
+          Position: {x: 233.40903, y: 26.12, z: 321.64615}
+          Yaw: 0
+          ArrivalPosition: {x: 233.40903, y: 26.652216, z: 325.14615}
+          ArrivalYaw: 180
+        - Key: lot_340_-616
+          Position: {x: 339.67493, y: 43.77, z: -609.47595}
+          Yaw: 0
+          ArrivalPosition: {x: 339.67493, y: 43.862022, z: -605.97595}
+          ArrivalYaw: 180
     - MaxClients: 200
       SceneTransitionImage: {fileID: 0}
       MapDefinition: {fileID: 0}
@@ -2027,3 +2765,6 @@ MonoBehaviour:
         DetailTier: 3
         RequiresDiscovery: 1
         ShowOnMinimap: 1
+      Plots:
+        m_keys: []
+        m_values: []

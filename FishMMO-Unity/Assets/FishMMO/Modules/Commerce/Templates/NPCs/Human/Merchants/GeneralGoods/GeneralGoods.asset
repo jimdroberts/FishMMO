@@ -68,6 +68,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a2dc6ee920a6aaee5a224071a4270176, type: 2}
   - {fileID: 11400000, guid: b6de7ade1b29f034fbf44a945173a021, type: 2}
   - {fileID: 11400000, guid: a946b40112848aa38b799cc7160b1d41, type: 2}
+  - {fileID: 11400000, guid: 9fce298b5d63497cc8fde2e31bdcae20, type: 2}
   AbilityEvents:
   - {fileID: 11400000, guid: d00db1805f33b104b8b2198459b0a45d, type: 2}
   - {fileID: 11400000, guid: b1b0ada2796be4c4ca8c95734c884fc2, type: 2}

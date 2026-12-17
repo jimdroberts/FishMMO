@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11222f2e61021b74dab28957b1bece4e, type: 3}
+  m_Name: Recall to Home
+  m_EditorClassIdentifier: FishMMO.Abilities::FishMMO.Shared.AbilityTemplate
+  icon:
+    m_AssetGUID: c0f9d636cf1d899b56371495c142a8c8
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Description: After 5 seconds of casting, takes you to the home you own, wherever it is. You arrive in front of its deed post. You must own a plot of land. It can be cast in combat, but any damage you take breaks the cast.
+  ActivationTime: 5
+  LifeTime: 0.5
+  Speed: 0
+  Cooldown: 120
+  Modifiers: []
+  Price: 0
+  ActivationConditions:
+  - rid: 1287296514499280911
+  AbilityObjectPrefab: {fileID: 5419506727904623116, guid: 565e0766498da82c2bc22b585fcf1a8b, type: 3}
+  AbilitySpawnTarget: 1
+  RequiresTarget: 0
+  InterruptedByDamage: 1
+  AdditionalEventSlots: 0
+  HitCount: 1
+  StrikesCharactersOnly: 0
+  Type: 4
+  ChargeStages: 0
+  Guard:
+    ReducePercent: 75
+    ArcDegrees: 150
+    CostResource: {fileID: 0}
+    CostPerHit: 5
+    CostPerDamage: 0.5
+  PulseSeconds: 0
+  IntentOverride: 0
+  OnTickEvents: []
+  OnHitEvents: []
+  OnPreSpawnEvents: []
+  OnSpawnEvents:
+  - {fileID: 11400000, guid: f7647b85d41985e1fa27135219ce3580, type: 2}
+  OnDestroyEvents: []
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 1287296514499280911
+      type: {class: HasResourceCondition, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        TargetSelector:
+          rid: -2
+        Combine: 0
+        Invert: 0
+        Template: {fileID: 11400000, guid: f627a40e6b3ef5349b3c735f0bfd60c7, type: 2}
+        RequiredAmount: 20

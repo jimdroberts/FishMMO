@@ -18,7 +18,7 @@ MonoBehaviour:
     m_SubObjectType: 
     m_SubObjectGUID: 
     m_EditorAssetChanged: 0
-  Description: Calls up a gate. When the cast ends, choose a Gate Stone you have discovered on the map, in any land you have visited; a portal then opens in front of you to it for a short while. Anyone may step through, and each traveller can return to where the gate was cast through the lit Gate Stone until the gate closes. Damage breaks the cast and the choice.
+  Description: Calls up a gate. When the cast ends, choose your own home or a Gate Stone you have discovered on the map, in any land you have visited; a portal then opens in front of you to it for a short while. Anyone may step through, and each traveller can return to where the gate was cast through the lit Gate Stone, or the deed post of your home, until the gate closes. Damage breaks the cast and the choice.
   ActivationTime: 2
   LifeTime: 0.5
   Speed: 0
@@ -26,7 +26,7 @@ MonoBehaviour:
   Modifiers: []
   Price: 0
   ActivationConditions:
-  - rid: 1287296151547543567
+  - rid: 1287296514499280915
   AbilityObjectPrefab: {fileID: 5419506727904623116, guid: 565e0766498da82c2bc22b585fcf1a8b, type: 3}
   AbilitySpawnTarget: 1
   RequiresTarget: 0
@@ -55,7 +55,7 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
-    - rid: 1287296151547543567
+    - rid: 1287296514499280915
       type: {class: HasResourceCondition, ns: FishMMO.Shared, asm: FishMMO.Shared}
       data:
         TargetSelector:
