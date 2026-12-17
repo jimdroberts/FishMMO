@@ -2256,6 +2256,7 @@ namespace FishMMO.TestHarness.World.Editor
 					return () => { clouds.FarImposterRefreshSeconds = imposter; CloudLightVolume.BuildSeconds = build; CloudShadowPresenter.DriftRedrawSeconds = drift; };
 				}
 				case "fieldskip": { Shader.SetGlobalFloat("_FishCloudFieldSkip", value); return () => Shader.SetGlobalFloat("_FishCloudFieldSkip", 0f); }
+				case "instep": { float was = d.InCloudStepShare; d.InCloudStepShare = value; return () => d.InCloudStepShare = was; }
 				case "front": { float was = d.FrontStepShare; d.FrontStepShare = value; return () => d.FrontStepShare = was; }
 				case "fieldreuse": { Shader.SetGlobalFloat("_FishCloudFieldReuse", value); return () => Shader.SetGlobalFloat("_FishCloudFieldReuse", 0f); }
 				case "tail": { int was = clouds.FarTailSteps; clouds.FarTailSteps = (int)value; return () => clouds.FarTailSteps = was; }

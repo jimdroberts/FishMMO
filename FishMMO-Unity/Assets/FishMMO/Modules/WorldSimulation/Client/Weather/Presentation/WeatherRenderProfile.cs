@@ -289,6 +289,8 @@ namespace FishMMO.Client
 		public const float DefaultMaxInCloudGrowth = 2f;
 		/// <summary>The share of the step's optical-depth limit a cloud's front is walked at.</summary>
 		public const float DefaultFrontStepShare = 0.12f;
+		/// <summary>The share of its step a cloud is walked at until about two thirds of the light is gone.</summary>
+		public const float DefaultInCloudStepShare = 0.5f;
 		/// <summary>
 		/// How big a change the steadying must see before a hard clip lets go of a pixel's frames
 		/// (FishCloudResolve.hlsl): a tenth of the cloud's brightness, or of its opacity. 0 was the old way:
@@ -337,6 +339,8 @@ namespace FishMMO.Client
 		[Range(0.05f, 2f)] public float MaxStepOpticalDepth = DefaultMaxStepOpticalDepth;
 		[Tooltip("The share of Max Step Optical Depth a cloud's front is walked at, eased to all of it by the time two thirds of the light is gone (0 or 1: the same limit throughout). Nearly all that is seen of a dense cloud is its first optical depth, and with a low sun its light falls away as fast there: at the full limit two or three samples drew it, and dots bubbled over a storm's deck at dusk. Costs about 0.15 ms in a storm.")]
 		[Range(0f, 1f)] public float FrontStepShare = DefaultFrontStepShare;
+		[Tooltip("The share of its step a cloud is walked at while more than about a third of the light still gets through, eased back to the whole step by the time a twentieth is left (0 or 1: the whole step throughout). Front Step Share only shortens the steps where a cloud is dense; through the thin edge of a dark cloud the light still falls away fast, and steps of tens of metres drew it in a few samples, wherever the ray's jitter put them: dots along every dark edge against a brighter cloud behind, worst at dusk, and thin bands along the edge with the jitter off. At 0.5, in a dusk storm at 1080p, the dots more than a tenth off went from 0.74 % to 0.26 % of the sky, for about 0.1 ms more march there; under fair-weather cumulus at noon, which has the most lit thin cloud, the picture is the same and the march costs 0.45 to 0.75 ms more.")]
+		[Range(0f, 1f)] public float InCloudStepShare = DefaultInCloudStepShare;
 		[Tooltip("How far a step may grow inside cloud, as a multiple of its base step (2). It was 3.5.")]
 		[Range(1f, 4f)] public float MaxInCloudGrowth = DefaultMaxInCloudGrowth;
 		[Tooltip("A ray stops once this little light gets through it (0.05). Lower marches deeper into dense cloud; a hard line inside thick cloud that moves with this is the exit.")]
@@ -426,6 +430,11 @@ namespace FishMMO.Client
 		public Vector4 NearStepVector => new Vector4(
 			NearStepScale > 0f ? Mathf.Clamp(NearStepScale, 0.25f, 4f) / Mathf.Clamp(StepScale, 0.25f, 4f) : 1f,
 			Mathf.Max(0f, NearStepDistance), Mathf.Max(1f, NearStepDistance), Mathf.Clamp01(FrontStepShare));
+
+		/// <summary>
+		/// The in-cloud step's share (<c>_FishCloudInStep</c>): x In-Cloud Step Share (1: the whole step throughout).
+		/// </summary>
+		public Vector4 InStepVector => new Vector4(InCloudStepShare > 0f ? Mathf.Clamp01(InCloudStepShare) : 1f, 0f, 0f, 0f);
 
 		public Vector4 StepVector => new Vector4(Mathf.Clamp(MaxStepOpticalDepth, 0.05f, 2f), Mathf.Clamp(MaxInCloudGrowth, 1f, 4f), Mathf.Clamp(DetailStepFootprint, 0f, 2f), Mathf.Max(0f, MaxMarchDistance));
 

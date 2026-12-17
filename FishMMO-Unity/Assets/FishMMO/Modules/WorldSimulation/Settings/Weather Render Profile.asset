@@ -112,6 +112,7 @@ MonoBehaviour:
       DistanceStepGrowth: 1
       MaxStepOpticalDepth: 1
       FrontStepShare: 0.12
+      InCloudStepShare: 0.5
       MaxInCloudGrowth: 2
       EarlyExit: 0.05
       LightMarch: 1

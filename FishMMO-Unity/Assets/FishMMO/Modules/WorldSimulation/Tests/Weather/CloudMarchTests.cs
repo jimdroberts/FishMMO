@@ -136,6 +136,67 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		private const double DefaultFront = FishMMO.Client.VolumetricCloudDiagnostics.DefaultFrontStepShare;
+		private const double DefaultInShare = FishMMO.Client.VolumetricCloudDiagnostics.DefaultInCloudStepShare;
+
+		// A dark cloud's thin edge at dusk: little extinction, so the optical-depth limit lets the steps run long, and its
+		// light falling away within forty metres of its face. Front Step Share as shipped, Max Step Optical Depth 1.
+		private static CloudMarchTwin DarkEdge(double inShare, bool fine = false)
+		{
+			const double sigma = 0.004, foot = 1500.0;
+			return new CloudMarchTwin
+			{
+				Bands = new[] { new CloudMarchTwin.Band { Bottom = foot, Top = foot + 2500.0, Thinnest = 2500.0, Column = true } },
+				Density = (t, h) => sigma * Smooth(foot, foot + 30.0, h),
+				Colour = (t, h) => 0.1 + 0.9 * Math.Exp(-Math.Max(0.0, h - foot) / 40.0),
+				MaxTau = fine ? 0.02 : 1.0,
+				FrontShare = fine ? 1.0 : DefaultFront,
+				InShare = inShare,
+				Steps = fine ? 1000 : 48,
+			};
+		}
+
+		[Test]
+		public void ADarkCloudsThinEdgeDoesNotGoByWhereItsSamplesLand()
+		{
+			double Spread(double inShare, out double bias, out double samples)
+			{
+				CloudMarchTwin twin = DarkEdge(inShare);
+				CloudMarchTwin reference = DarkEdge(1.0, fine: true);
+				int taken = 0;
+				twin.Sampled = h => taken++;
+				double worst = 0.0;
+				bias = 0.0;
+				int rays = 0;
+				foreach (double elevation in new[] { 8.0, 15.0, 25.0, 40.0, 70.0 })
+				{
+					double dy = Math.Sin(Radians(elevation));
+					double mean = 0.0, square = 0.0;
+					for (int j = 0; j < 32; j++)
+					{
+						double v = twin.Opacity(dy, (j + 0.5) / 32.0);
+						mean += v;
+						square += v * v;
+						rays++;
+					}
+					mean /= 32.0;
+					worst = Math.Max(worst, Math.Sqrt(Math.Max(0.0, square / 32.0 - mean * mean)) / mean);
+					double exact = 0.0;
+					for (int j = 0; j < 8; j++)
+					{
+						exact += reference.Opacity(dy, (j + 0.5) / 8.0) / 8.0;
+					}
+					bias = Math.Max(bias, Math.Abs(mean - exact) / exact);
+				}
+				samples = taken / (double)rays;
+				return worst;
+			}
+			double before = Spread(1.0, out double biasBefore, out double samplesBefore);
+			double after = Spread(DefaultInShare, out double biasAfter, out double samplesAfter);
+			LogAssert.IsTrue(before > 0.01, $"control: at the whole step the edge goes by the ray's phase, {before:0.0000} of its brightness");
+			LogAssert.IsTrue(after < 0.4 * before, $"walked at {DefaultInShare} of the step it goes by it far less: {after:0.0000}");
+			LogAssert.IsTrue(biasAfter < 0.5 * biasBefore, $"and comes out nearer a fine march: {biasBefore:0.0000} -> {biasAfter:0.0000} off");
+			LogAssert.IsTrue(samplesAfter < 1.6 * samplesBefore, $"for some more samples: {samplesBefore:0.0} -> {samplesAfter:0.0} a ray");
+		}
 
 		[Test]
 		public void AThinSheetInAWideBandIsFoundByEveryRay()
@@ -338,6 +399,10 @@ namespace FishMMO.UnitTests.Weather
 				code => code != null && code.Contains("min(6.0, 1.0 + emptyRun / (4.0 * stepBase))") && !code.Contains("stride") ? null : "the empty air's steps are no longer the twin's",
 				SourceScanPins.Replace("travelled += stepHere;\n            lastEmpty = at;", "travelled += stride;\n            lastEmpty = at;"),
 				"a stride through the band's empty air");
+			SourceScanPins.HoldsAndFires("a cloud's lit part is walked at the twin's share of its step", march,
+				code => code != null && code.Contains("stepHere *= lerp(1.0, _FishCloudInStep.x, smoothstep(0.05, 0.35, transmittance));") ? null : "the in-cloud step's share is gone or no longer the twin's",
+				SourceScanPins.Replace("stepHere *= lerp(1.0, _FishCloudInStep.x, smoothstep(0.05, 0.35, transmittance));", ""),
+				"every cloud walked at its whole step");
 			string finest = SourceScanPins.Body(volume, "float FishCloudFinestAt(");
 			SourceScanPins.HoldsAndFires("a layer's thinnest cloud is a quarter of its band", finest,
 				code => code != null && code.Contains("finest = min(finest, column ? depth : 0.25 * depth);") ? null : "FishCloudFinestAt no longer matches the twin",
@@ -389,6 +454,9 @@ namespace FishMMO.UnitTests.Weather
 		/// <summary>Max Step Optical Depth (<c>_FishCloudStepTau.x</c>), and the share of it a cloud's front is walked at
 		/// (<c>_FishCloudNearStep.w</c>; 1 the same limit throughout).</summary>
 		public double MaxTau = 0.35, FrontShare = 1.0;
+		/// <summary>In-Cloud Step Share (<c>_FishCloudInStep.x</c>): the share of its step a cloud is walked at while a third of
+		/// the light or more gets through, eased back to all of it by a twentieth (1: the whole step throughout).</summary>
+		public double InShare = 1.0;
 
 		/// <summary>FishCloudFinestAt: the thinnest cloud that can be at a height, 0 where none can.</summary>
 		public double FinestAt(double h)
@@ -492,6 +560,10 @@ namespace FishMMO.UnitTests.Weather
 				double step = stepBase * dimmed * growth * deepIn;
 				step = Math.Min(step, Math.Max(stepBase, thinnest * 0.5 * deepIn));
 				step = Math.Min(step, Math.Max(0.25 * fineNear, ClimbShare * finest / climb) * deepIn);
+				if (inside && InShare > 0.0 && InShare < 1.0)
+				{
+					step *= 1.0 + (InShare - 1.0) * SmoothStep(0.05, 0.35, transmittance);
+				}
 				if (lastSigma > 0.0)
 				{
 					double tauStep = MaxTau * (1.0 + (FrontShare - 1.0) * SmoothStep(0.35, 0.8, transmittance)) * (Economy ? 1.0 / Math.Sqrt(Math.Max(transmittance, 0.02)) : 1.0) * deepIn;

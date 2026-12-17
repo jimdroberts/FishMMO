@@ -1869,6 +1869,7 @@ namespace FishMMO.Client
 		private static readonly int CloudDiagScaleId = Shader.PropertyToID("_FishCloudDiagScale");
 		private static readonly int CloudStepTauId = Shader.PropertyToID("_FishCloudStepTau");
 		private static readonly int CloudNearStepId = Shader.PropertyToID("_FishCloudNearStep");
+		private static readonly int CloudInStepId = Shader.PropertyToID("_FishCloudInStep");
 		private static readonly int CloudFixId = Shader.PropertyToID("_FishCloudFix");
 		private static readonly int CloudFixBId = Shader.PropertyToID("_FishCloudFixB");
 		private static readonly int CloudBaseId = Shader.PropertyToID("_FishCloudBase");
@@ -1921,6 +1922,7 @@ namespace FishMMO.Client
 			Shader.SetGlobalVector(CloudDiagScaleId, diagnostics.ScaleVector);
 			Shader.SetGlobalVector(CloudStepTauId, diagnostics.StepVector);
 			Shader.SetGlobalVector(CloudNearStepId, diagnostics.NearStepVector);
+			Shader.SetGlobalVector(CloudInStepId, diagnostics.InStepVector);
 			Shader.SetGlobalVector(CloudFixId, diagnostics.FixVector);
 			Shader.SetGlobalVector(CloudFixBId, diagnostics.FixVectorB);
 			Shader.SetGlobalVector(CloudBaseId, diagnostics.BaseVector);

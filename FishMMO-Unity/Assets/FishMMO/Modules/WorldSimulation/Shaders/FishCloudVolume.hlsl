@@ -163,6 +163,9 @@ float4 _FishCloudDiagScale;
 // The near-field step (the profile's Near Step Scale): x its scale over Step Scale (1 or 0: none), y the distance it holds
 // to (m), z how far it then eases back to Step Scale over (m).
 float4 _FishCloudNearStep;
+// The profile's In-Cloud Step Share: x the share of its step a cloud is walked at while a third of the light or more
+// gets through (0 or 1: the whole step). Unset, 0: the whole step, as before it.
+float4 _FishCloudInStep;
 // The audit's fixes, each 1 to go back to the old behaviour (the profile's diagnostics, "Fixes
 // under trial"; all zeros is as shipped): x each sample's extinction held over its whole step instead of
 // the trapezoid between samples, y one light-march phase for the whole screen instead of each pixel's,
@@ -2571,6 +2574,16 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
         if (stepPossible)
         {
             stepHere = min(stepHere, max(0.25 * fineNear, 0.15 * finest / climb) * deepIn);
+        }
+        // Shorter through a cloud's lit part (In-Cloud Step Share, _FishCloudInStep.x), eased back to the whole step as
+        // the light runs out, over T = 0.35 to 0.05. The optical-depth limit below shortens the steps only where a cloud
+        // is dense; through the thin edge of a dark cloud with a brighter one behind it, the light still fell away within
+        // a few tens of metres, which steps that long crossed in two or three samples: where each fell went by the ray's
+        // jitter, and the steadying could not average it away — dots along every dark edge at dusk, and with the jitter
+        // off, thin bands along it. Not the haze under a base (walked by its own optical depth) nor the fog.
+        if (inside && !lastWasHaze && !fogShell && _FishCloudInStep.x > 0.0)
+        {
+            stepHere *= lerp(1.0, _FishCloudInStep.x, smoothstep(0.05, 0.35, transmittance));
         }
         // Never taking out much more than a third of the light that reaches it in one step (τ ≈ 1,
         // more once the ray is dimmed and growing), by the cloud found at the step before. A dense
