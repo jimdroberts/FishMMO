@@ -26,11 +26,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		[Range(0f, 1f)]
 		public float MinimumCoverage = 0.1f;
 
-		[Tooltip("Fewest animals one wildlife spawner keeps (its MaxSpawnCount is rolled between these).")]
+		[Tooltip("Fewest animals one open-country area keeps (its MaxSpawnCount is rolled between these). A den or cave colony keeps one group of its species instead.")]
 		[Min(1)]
 		public int SpawnCountMin = 2;
 
-		[Tooltip("Most animals one wildlife spawner keeps.")]
+		[Tooltip("Most animals one open-country area keeps.")]
 		[Min(1)]
 		public int SpawnCountMax = 6;
 

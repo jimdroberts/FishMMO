@@ -68,7 +68,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 						if (t.DenKinds != null && t.DenKinds.Contains(poi.Kind) && Inside(area, poi.Position))
 						{
 							float spread = Mathf.Clamp(poi.Radius, 8f, 30f) * 2f;
-							result.Add(Single(species[s], poi.Position, spread, rng.Next(countMin, countMax + 1), $"{t.name} den ({poi.Kind})"));
+							result.Add(Single(species[s], poi.Position, spread, GroupOf(t, rng), $"{t.name} den ({poi.Kind})"));
 						}
 					}
 				}
@@ -91,7 +91,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 							Vector3 outside = spot.Position + new Vector3(spot.Normal.x, 0f, spot.Normal.z).normalized * 6f;
 							if (Inside(area, outside))
 							{
-								result.Add(Single(species[s], outside, 12f, rng.Next(countMin, countMax + 1), $"{t.name} cave den"));
+								result.Add(Single(species[s], outside, 12f, GroupOf(t, rng), $"{t.name} cave den"));
 							}
 							break;
 						}
@@ -288,7 +288,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 							continue;
 						}
 						placed.Add(floor.Position);
-						result.Add(Colony(species[s], floor, rng.Next(Mathf.Max(1, t.GroupMin), Mathf.Max(t.GroupMin, t.GroupMax) + 1)));
+						result.Add(Colony(species[s], floor, GroupOf(t, rng)));
 					}
 				}
 			}
@@ -317,6 +317,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		private static bool Inside(Rect area, Vector3 position)
 		{
 			return position.x >= area.xMin && position.x <= area.xMax && position.z >= area.yMin && position.z <= area.yMax;
+		}
+
+		/// <summary>
+		/// How many animals a den or a colony keeps: one natural group of its species. The catalogue's spawn count is for the
+		/// open-country areas, which are hundreds of metres wide; at a den it put two dozen bears in one cave mouth.
+		/// </summary>
+		private static int GroupOf(WildlifeTemplate t, DeterministicRNG rng)
+		{
+			int min = Mathf.Max(1, t.GroupMin);
+			return rng.Next(min, Mathf.Max(min, t.GroupMax) + 1);
 		}
 
 		private static WildlifeArea Single(Species species, Vector3 position, float spread, int count, string name)

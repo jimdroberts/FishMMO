@@ -3377,8 +3377,8 @@ MonoBehaviour:
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
-    InitialSpawnCount: 11
-    MaxSpawnCount: 11
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
     UniqueSpawnables: 0
     SpawnType: 0
     PrewarmPool: 1
@@ -3413,8 +3413,8 @@ MonoBehaviour:
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
-    InitialSpawnCount: 24
-    MaxSpawnCount: 24
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
     UniqueSpawnables: 0
     SpawnType: 0
     PrewarmPool: 1

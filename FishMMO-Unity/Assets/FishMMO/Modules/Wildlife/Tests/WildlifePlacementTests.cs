@@ -202,7 +202,35 @@ namespace FishMMO.UnitTests
 			List<WildlifeArea> plan = WildlifePlanner.Plan("Test", World, HalfForest, pois, null, null, species, Limits(max: 3));
 			LogAssert.AreEqual(3, plan.Count, "the cap holds");
 			LogAssert.IsTrue(plan[0].Den && plan[0].Center == pois[0].Position, "the den is placed first, at the den");
-			LogAssert.IsTrue(plan[0].Count >= 2 && plan[0].Count <= 6, "a den keeps the catalogue's 2 to 6");
+			LogAssert.IsTrue(plan[0].Count >= wolf.GroupMin && plan[0].Count <= wolf.GroupMax, "a den keeps one group of its species");
+		}
+
+		/// <summary>The open country's count once went to the dens too: 24 bears, who live alone, outside one cave.</summary>
+		[Test]
+		public void ADenIsTheSpeciesGroupHoweverManyTheOpenCountryKeeps()
+		{
+			WildlifeTemplate bear = Species(WildlifeRole.Predator, BiomeHabitat.Forest, 0f);
+			bear.DensInCaveMouths = true;
+			bear.GroupMin = bear.GroupMax = 1;
+			WildlifeTemplate wolf = Species(WildlifeRole.Predator, BiomeHabitat.Forest, 0f, POIType.WolfDen);
+			WildlifeCatalogue limits = Limits();
+			limits.SpawnCountMin = 8;
+			limits.SpawnCountMax = 24;
+			limits.CaveDenChance = 1f;
+			var species = new List<WildlifePlanner.Species> { new WildlifePlanner.Species(null, bear), new WildlifePlanner.Species(null, wolf) };
+			var pois = new List<PointOfInterestRecord> { new PointOfInterestRecord { Kind = POIType.WolfDen, Position = new Vector3(300f, 5f, 300f), Radius = 12f } };
+			var caves = new List<SceneCaveLifeSpot>();
+			for (int i = 0; i < 6; ++i)
+			{
+				caves.Add(new SceneCaveLifeSpot { Kind = SceneCaveLifeKind.Mouth, Position = new Vector3(500f + i * 100f, 10f, 500f), Normal = Vector3.forward, SiteId = i });
+			}
+			List<WildlifeArea> plan = WildlifePlanner.Plan("Test", World, HalfForest, pois, null, caves, species, limits);
+			LogAssert.AreEqual(7, plan.Count, "one wolf den and six bear caves");
+			LogAssert.IsTrue(plan[0].Count >= wolf.GroupMin && plan[0].Count <= wolf.GroupMax, "a pack at the wolf den");
+			for (int i = 1; i < plan.Count; ++i)
+			{
+				LogAssert.AreEqual(1, plan[i].Count, "a bear dens alone");
+			}
 		}
 
 		/// <summary>The runtime's per-spawn ground check: one of its habitats, never a settlement or the sea.</summary>
