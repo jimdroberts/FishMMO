@@ -1498,6 +1498,19 @@ namespace FishMMO.UnitTests
 			StringAssert.StartsWith("Attacks on sight. Your standing with ", UITKTarget.ReasonText(reason));
 		}
 
+		/// <summary>Goodwill reads "Friendly"; "Ally" is kept for a side the rules know (party, guild, companion, arena team).</summary>
+		[Test]
+		public void TheBadge_TellsGoodwillFromAnAlly()
+		{
+			foreach (AllianceCause cause in System.Enum.GetValues(typeof(AllianceCause)))
+			{
+				bool goodwill = cause == AllianceCause.Standing || cause == AllianceCause.Side;
+				Assert.AreEqual(goodwill ? "Friendly" : "Ally", UITKTarget.BadgeText(new AllianceReason(FactionAllianceLevel.Ally, cause)), cause.ToString());
+				Assert.AreEqual("Neutral", UITKTarget.BadgeText(new AllianceReason(FactionAllianceLevel.Neutral, cause)));
+				Assert.AreEqual("Enemy", UITKTarget.BadgeText(new AllianceReason(FactionAllianceLevel.Enemy, cause)));
+			}
+		}
+
 		/// <summary>Every cause a player can be shown has words, except those with nothing to add to the badge.</summary>
 		[Test]
 		public void EveryReason_HasWords()

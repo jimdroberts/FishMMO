@@ -120,6 +120,20 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
+	/// Turns a finished house back into a building site, so its owner can go on building.
+	/// </summary>
+	/// <remarks>
+	/// Not <see cref="HousingBeginBuildingBroadcast"/>: that opens an editing session, which lasts as
+	/// long as somebody stands there with the editor open. This changes the plot's stored state, and
+	/// holds until the owner finishes again.
+	/// </remarks>
+	public struct HousingReopenBuildingBroadcast : IBroadcast
+	{
+		/// <summary>The plot being built on again.</summary>
+		public long PlotID;
+	}
+
+	/// <summary>
 	/// Asks to place a structure on a plot.
 	/// </summary>
 	/// <remarks>

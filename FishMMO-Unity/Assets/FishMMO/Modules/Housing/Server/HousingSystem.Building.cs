@@ -316,17 +316,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </returns>
 		public bool TryFinishBuilding(NetworkConnection conn, IPlayerCharacter player, IPlotFoundation foundation)
 		{
-			if (player == null || foundation is not PlotFoundation plot || !IsHousingEnabled)
-			{
-				return false;
-			}
-
-			if (plot.PlotID <= 0 || plot.State != PlotState.Building)
-			{
-				return false;
-			}
-
-			if (plot.Owner.Type != PlotOwnerType.Character || plot.Owner.ID != player.ID)
+			if (!MayChangeHeldState(player, foundation, PlotState.Building))
 			{
 				return false;
 			}
@@ -334,29 +324,80 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// Ending the session is not conditional: they may have finished without one open.
 			TryEndBuilding(player, foundation);
 
-			long plotID = plot.PlotID;
+			ChangeHeldState(conn, player, foundation.PlotID, PlotState.Building, PlotState.Occupied);
+			return true;
+		}
+
+		/// <summary>
+		/// Turns a finished house back into a building site, for an owner who wants to go on building.
+		/// </summary>
+		/// <remarks>
+		/// The way back from <see cref="TryFinishBuilding"/>, as often as the owner likes. Nothing is lost
+		/// by it: what stands stays standing and the guest list is kept. Guests are shut out until the
+		/// house is finished again, because a building site admits only its owner, and anybody inside is
+		/// put out as the state lands rather than at the next sweep.
+		/// </remarks>
+		/// <returns>
+		/// False when the request is refused outright, which the caller answers. True when it was
+		/// accepted; the answer then follows from here once the database has replied.
+		/// </returns>
+		public bool TryReopenBuilding(NetworkConnection conn, IPlayerCharacter player, IPlotFoundation foundation)
+		{
+			if (!MayChangeHeldState(player, foundation, PlotState.Occupied))
+			{
+				return false;
+			}
+
+			ChangeHeldState(conn, player, foundation.PlotID, PlotState.Occupied, PlotState.Building);
+			return true;
+		}
+
+		/// <summary>
+		/// True when a character may move their own plot on from a state, as this server last saw it.
+		/// </summary>
+		private bool MayChangeHeldState(IPlayerCharacter player, IPlotFoundation foundation, PlotState from)
+		{
+			return player != null &&
+				foundation is PlotFoundation plot &&
+				IsHousingEnabled &&
+				plot.PlotID > 0 &&
+				plot.State == from &&
+				plot.Owner.Type == PlotOwnerType.Character &&
+				plot.Owner.ID == player.ID;
+		}
+
+		/// <summary>
+		/// Moves an owner's plot between building and occupied, and answers them once it is stored.
+		/// </summary>
+		/// <remarks>
+		/// The write is pinned to both the state being left and the owner leaving it, so a plot that was
+		/// reclaimed, or moved on from another channel, in the meantime answers
+		/// <see cref="HousingResult.WrongState"/> and is not touched.
+		/// </remarks>
+		private void ChangeHeldState(NetworkConnection conn, IPlayerCharacter player, long plotID, PlotState from, PlotState to)
+		{
 			long characterID = player.ID;
 
-			// EnqueuePersistence: the session has already ended in memory, so the state move must run.
+			// EnqueuePersistence: a finish has already ended the session in memory, so the state move must run.
 			EnqueuePersistence(async () =>
 			{
 				if (!TryGetDbService(out IPlotService plotService))
 				{
-					Log.Error("HousingSystem", $"Could not finish building on plot {plotID}: IPlotService unavailable.");
+					Log.Error("HousingSystem", $"Could not move plot {plotID} from {from} to {to}: IPlotService unavailable.");
 					SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
 					return;
 				}
 
 				DatabaseResult<int> moved = await plotService.TrySetStateAsync(
 					plotID,
-					(int)PlotState.Building,
-					(int)PlotState.Occupied,
+					(int)from,
+					(int)to,
 					characterID,
 					0);
 
 				if (!moved.IsSuccess)
 				{
-					Log.Error("HousingSystem", $"Could not finish building on plot {plotID}: [{moved.ErrorCode}] {moved.ErrorMessage}");
+					Log.Error("HousingSystem", $"Could not move plot {plotID} from {from} to {to}: [{moved.ErrorCode}] {moved.ErrorMessage}");
 					SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
 					return;
 				}
@@ -364,24 +405,29 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (moved.Data != 1)
 				{
 					/* The plot moved on underneath the request — reclaimed for unpaid tax, or already
-					 * finished. Either way this is no longer the transition to make. */
+					 * there. Either way this is no longer the transition to make. */
 					SendHousingResultOnMainThread(conn, plotID, HousingResult.WrongState);
 					return;
 				}
 
 				if (!TryEnqueueHousingMainThread(() =>
 				{
-					ApplyStateEverywhere(plotID, PlotState.Occupied);
+					ApplyStateEverywhere(plotID, to);
+					if (to == PlotState.Building)
+					{
+						foreach (PlotFoundation copy in PlotFoundation.Registry.ForPlot(plotID))
+						{
+							EvictTrespassers(copy);
+						}
+					}
 					SendHousingResult(conn, plotID, HousingResult.Success);
 				}))
 				{
-					Log.Warning("HousingSystem", $"Could not apply the occupied state for plot {plotID} locally; the plot sync applies it.");
+					Log.Warning("HousingSystem", $"Could not apply the {to} state for plot {plotID} locally; the plot sync applies it.");
 				}
 
 				MarkPlotChanged(plotID);
 			}, characterID);
-
-			return true;
 		}
 
 		/// <summary>

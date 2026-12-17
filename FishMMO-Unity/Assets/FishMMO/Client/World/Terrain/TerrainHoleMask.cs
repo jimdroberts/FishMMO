@@ -166,6 +166,35 @@ namespace FishMMO.Client
 		public bool HoleAt(float nx, float nz) => HoleAtCell(Mathf.FloorToInt(nx * Resolution), Mathf.FloorToInt(nz * Resolution));
 
 		/// <summary>
+		/// Whether any hole's square comes within <paramref name="metres"/> of the point at normalised terrain coordinates (0..1
+		/// across each side): <see cref="KeepClear"/>'s margin asked of one place, for what walks rather than roots.
+		/// </summary>
+		public bool HoleWithin(float nx, float nz, float metres)
+		{
+			float px = nx * Resolution, pz = nz * Resolution;
+			float reach = Mathf.Max(0f, metres) / CellMetres;
+			int x0 = Mathf.Max(0, Mathf.FloorToInt(px - reach)), x1 = Mathf.Min(Resolution - 1, Mathf.FloorToInt(px + reach));
+			int z0 = Mathf.Max(0, Mathf.FloorToInt(pz - reach)), z1 = Mathf.Min(Resolution - 1, Mathf.FloorToInt(pz + reach));
+			for (int z = z0; z <= z1; z++)
+			{
+				float gz = Mathf.Max(0f, Mathf.Max(z - pz, pz - (z + 1)));
+				for (int x = x0; x <= x1; x++)
+				{
+					if (solid[z * Resolution + x])
+					{
+						continue;
+					}
+					float gx = Mathf.Max(0f, Mathf.Max(x - px, px - (x + 1)));
+					if (gx * gx + gz * gz <= reach * reach)
+					{
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
+		/// <summary>
 		/// Whether heightmap sample (x, z) is a corner of any hole cell: the samples whose water line the grass pulls
 		/// under so its bilinear zero falls on the hole's edge.
 		/// </summary>

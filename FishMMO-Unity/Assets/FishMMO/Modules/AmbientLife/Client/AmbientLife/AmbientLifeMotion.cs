@@ -15,6 +15,16 @@ namespace FishMMO.Client
 		/// </summary>
 		bool TryGround(float x, float z, out float y);
 
+		/// <summary>Whether the ground is cut away anywhere on it, so a world without holes is never asked for one.</summary>
+		bool AnyHoles => false;
+
+		/// <summary>
+		/// Whether the ground at (x, z) is cut away, or so near a hole's edge that a body there would overhang it: a cave's mouth,
+		/// a wall's bed, a shaft. <see cref="TryGround"/> still answers the height it was cut from, which is right for what flies
+		/// over; nothing walks, sits or lands there.
+		/// </summary>
+		bool Hole(float x, float z) => false;
+
 		/// <summary>
 		/// The still water surface over (x, z) — the sea at its mean level (never the tide's, so placement does not
 		/// depend on the hour), a lake's or a river's — or negative infinity where there is none. Whether the ground
@@ -258,14 +268,68 @@ namespace FishMMO.Client
 			return new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
 		}
 
-		/// <summary>The ground at (x, z) when it is dry land, loaded and inside the scene.</summary>
+		/// <summary>The ground at (x, z) when it is dry land, loaded, inside the scene and not cut away.</summary>
 		public static bool DryGround(IAmbientWorld world, float x, float z, out float y)
 		{
 			if (!world.TryGround(x, z, out y) || float.IsInfinity(y))
 			{
 				return false;
 			}
-			return y > world.WaterAt(x, z, out _) + 0.05f;
+			return y > world.WaterAt(x, z, out _) + 0.05f && !world.Hole(x, z);
+		}
+
+		/// <summary>Metres between the places asked along a walk: under a hole's margin, so no walk cuts a corner over the hole itself.</summary>
+		private const float HoleStepMetres = 1f;
+
+		/// <summary>How far along the straight walk from a to b the ground stays whole, 0..1 (1: all the way).</summary>
+		internal static float WalkBeforeHole(IAmbientWorld world, Vector3 a, Vector3 b)
+		{
+			if (!world.AnyHoles)
+			{
+				return 1f;
+			}
+			float dx = b.x - a.x, dz = b.z - a.z;
+			int steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(dx * dx + dz * dz) / HoleStepMetres));
+			for (int i = 1; i <= steps; i++)
+			{
+				float u = (float)i / steps;
+				if (world.Hole(a.x + dx * u, a.z + dz * u))
+				{
+					return (i - 1f) / steps;
+				}
+			}
+			return 1f;
+		}
+
+		/// <summary>Whether a hole lies across the straight walk from a to b (or b is in one).</summary>
+		private static bool HoleBetween(IAmbientWorld world, Vector3 a, Vector3 b) => WalkBeforeHole(world, a, b) < 1f;
+
+		/// <summary>The turns a frightened animal tries, degrees, when a hole lies across its straight way off.</summary>
+		private static readonly float[] FleeTurns = { 0f, 45f, -45f, 90f, -90f };
+
+		/// <summary>
+		/// Where a run of <paramref name="metres"/> along <paramref name="flee"/> ends with no hole crossed: straight on where the
+		/// ground is whole, else the least turn that clears the hole, else up to the edge on the way that goes furthest.
+		/// </summary>
+		internal static Vector3 RunClear(IAmbientWorld world, Vector3 from, ref Vector3 flee, float metres)
+		{
+			Vector3 straight = flee;
+			float best = -1f;
+			foreach (float turn in FleeTurns)
+			{
+				Vector3 way = turn == 0f ? straight : Quaternion.Euler(0f, turn, 0f) * straight;
+				float clear = WalkBeforeHole(world, from, from + way * metres);
+				if (clear > best)
+				{
+					best = clear;
+					flee = way;
+				}
+				if (clear >= 1f)
+				{
+					break;
+				}
+			}
+			return from + flee * (metres * best);
 		}
 
 		/// <summary>The surface at (x, z): the water where it stands over the ground, else the ground; false past the scene or unloaded.</summary>
@@ -328,7 +392,7 @@ namespace FishMMO.Client
 				float water = world.WaterAt(home.x, home.z, out bool seaHere);
 				bool wet = water > ground + 0.05f;
 				bool walker = kind.Behaviour == AmbientBehaviour.Scurry || kind.Behaviour == AmbientBehaviour.Perch;
-				if (walker && wet)
+				if (walker && (wet || world.Hole(home.x, home.z)))
 				{
 					continue;
 				}
@@ -1157,8 +1221,14 @@ namespace FishMMO.Client
 			if (m > 0 && !paddle)
 			{
 				Vector3 off = Disk(Mix(own ^ 0x33u), tree ? 0.5f : 1.5f);
-				spot += new Vector3(off.x, 0f, off.z);
-				next += new Vector3(off.x, 0f, off.z);
+				if (tree || !f.World.Hole(spot.x + off.x, spot.z + off.z))
+				{
+					spot += new Vector3(off.x, 0f, off.z);
+				}
+				if (nextTree || !f.World.Hole(next.x + off.x, next.z + off.z))
+				{
+					next += new Vector3(off.x, 0f, off.z);
+				}
 				if (!tree && f.World.TryGround(spot.x, spot.z, out float gy) && !float.IsInfinity(gy))
 				{
 					spot.y = gy;
@@ -1609,7 +1679,8 @@ namespace FishMMO.Client
 		/// <summary>
 		/// A ground animal's spot in an episode: somewhere dry within its run of its own home spot (a crab's may be wet sand),
 		/// the most open of a few: in 0.5 m grass a mouse or a rat is not seen at all, so they forage on paths, sand, rock
-		/// and short turf where there is any. With no grass anywhere this is the first dry place, as before.
+		/// and short turf where there is any. With no grass anywhere this is the first dry place. Always a straight walk from its
+		/// home spot with no hole across it, so any two of its spots are joined by way of home.
 		/// </summary>
 		private static Vector3 CritterSpot(in AmbientGroup g, AmbientCreatureKind kind, uint own, long episode, Vector3 home, IAmbientWorld world)
 		{
@@ -1620,7 +1691,7 @@ namespace FishMMO.Client
 			for (int attempt = 0; attempt < SpotChoices; attempt++)
 			{
 				Vector3 at = home + Disk(Mix(eh ^ (uint)attempt), g.Radius * (attempt < 2 ? 1f : 1.6f));
-				if (world.TryGround(at.x, at.z, out float y) && !float.IsInfinity(y) && y > world.WaterAt(at.x, at.z, out _) - 0.02f)
+				if (world.TryGround(at.x, at.z, out float y) && !float.IsInfinity(y) && y > world.WaterAt(at.x, at.z, out _) - 0.02f && !HoleBetween(world, home, at))
 				{
 					float cover = world.CoverAt(at.x, at.z);
 					if (!found || cover < bestCover - 0.02f)
@@ -1640,6 +1711,10 @@ namespace FishMMO.Client
 			IAmbientWorld world = f.World;
 			uint own = MemberSeed(g.Seed, m);
 			Vector3 home = g.Home + Disk(Mix(own ^ 0x80u), kind.Spread);
+			if (world.Hole(home.x, home.z))
+			{
+				home = g.Home; // its own home spot is cut away: it shares the group's, which never is
+			}
 			if (!world.TryGround(home.x, home.z, out float hy) || float.IsInfinity(hy))
 			{
 				return;
@@ -1663,6 +1738,21 @@ namespace FishMMO.Client
 				? Foot(in nextClimb, world) : RememberedCritterSpot(g, kind, m, own, episode + 1, home, ref f);
 			float dash = kind.Shape == AmbientShape.Lizard ? 3f : 1f;
 			float move = Mathf.Clamp(Vector3.Distance(spot, next) / (kind.Speed * dash), 0.3f, len * 0.6f);
+			// A hole across the way: round by its home spot, which every spot of its has a clear walk to. Asked only once it
+			// could be setting off (a trunk's rest is timed from the walk after it, so then always).
+			bool round = false;
+			float toHome = 0f;
+			if (world.AnyHoles)
+			{
+				float first = Vector3.Distance(spot, home), both = first + Vector3.Distance(home, next);
+				float moveRound = Mathf.Clamp(both / (kind.Speed * dash), 0.3f, len * 0.6f);
+				if ((onTrunk || tau > len - moveRound) && HoleBetween(world, spot, next))
+				{
+					round = true;
+					move = moveRound;
+					toHome = both > 1e-4f ? first / both : 0f;
+				}
+			}
 			float gaitHz = kind.StrokeHz * (kind.Shape == AmbientShape.Lizard ? 1.6f : 1f);
 
 			// Where it would be by its routine, and whether it is on the move.
@@ -1675,8 +1765,21 @@ namespace FishMMO.Client
 				// A rat scurries in two dashes with a freeze between; the rest go in one.
 				float e = kind.Shape == AmbientShape.Rat ? (u < 0.5f ? Mathf.SmoothStep(0f, 0.5f, u * 2f) : 0.5f + Mathf.SmoothStep(0f, 0.5f, Mathf.Clamp01((u - 0.6f) / 0.4f)))
 					: Mathf.SmoothStep(0f, 1f, u);
-				at = Vector3.Lerp(spot, next, e);
-				forward = next - spot;
+				if (!round)
+				{
+					at = Vector3.Lerp(spot, next, e);
+					forward = next - spot;
+				}
+				else if (e < toHome)
+				{
+					at = Vector3.Lerp(spot, home, e / toHome);
+					forward = home - spot;
+				}
+				else
+				{
+					at = Vector3.Lerp(home, next, (e - toHome) / Mathf.Max(1e-4f, 1f - toHome));
+					forward = next - home;
+				}
 				stride = kind.Shape == AmbientShape.Rat && u > 0.5f && u < 0.6f ? 0f : 1f;
 			}
 			else
@@ -1697,11 +1800,10 @@ namespace FishMMO.Client
 				state.Return = 0.0;
 				state.From = at;
 				state.Flee = AmbientGating.FleeDirection(at, threat, EpisodeSeed(own, (long)Math.Floor(t)));
-				state.To = at + state.Flee * kind.FleeSpeed * 2f;
 				state.Height = 0f;
 				if (state.Refuge == AmbientMemberState.ToTrunk)
 				{
-					if (NearestTrunk(ref f, world, at, 15f, out AmbientTrunk tree))
+					if (NearestTrunk(ref f, world, at, 15f, out AmbientTrunk tree) && !HoleBetween(world, at, tree.Base))
 					{
 						// Round to the far side of the trunk from the threat, as squirrels do, and well up it.
 						var up = new Climb { Trunk = tree, Outward = state.Flee, Height = FleeHeight(tree) };
@@ -1712,6 +1814,10 @@ namespace FishMMO.Client
 					{
 						state.Refuge = AmbientMemberState.Gone;
 					}
+				}
+				if (state.Refuge == AmbientMemberState.Gone)
+				{
+					state.To = RunClear(world, at, ref state.Flee, kind.FleeSpeed * 2f);
 				}
 			}
 			if (state.Refuge != AmbientMemberState.None)
@@ -1735,7 +1841,7 @@ namespace FishMMO.Client
 				}
 				else
 				{
-					float run = Vector3.Distance(state.From, state.To) / Mathf.Max(0.3f, kind.FleeSpeed);
+					float run = Mathf.Max(0.01f, Vector3.Distance(state.From, state.To) / Mathf.Max(0.3f, kind.FleeSpeed));
 					Vector3 pos;
 					Vector3 dir = state.Flee;
 					float runStride = 1f;
@@ -1896,7 +2002,7 @@ namespace FishMMO.Client
 		private static bool TrunkRest(uint own, long episode, Vector3 home, IAmbientWorld world, ref Frame f, out Climb climb)
 		{
 			climb = default;
-			if (Unit(EpisodeSeed(own ^ 0x88u, episode)) >= TrunkRestShare || !NearestTrunk(ref f, world, home, 12f, out AmbientTrunk trunk))
+			if (Unit(EpisodeSeed(own ^ 0x88u, episode)) >= TrunkRestShare || !NearestTrunk(ref f, world, home, 12f, out AmbientTrunk trunk) || HoleBetween(world, home, trunk.Base))
 			{
 				return false;
 			}

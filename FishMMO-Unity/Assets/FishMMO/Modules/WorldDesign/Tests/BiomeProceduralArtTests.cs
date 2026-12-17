@@ -640,6 +640,60 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
+		/// How much grass a ground carries is written onto every land slot it is painted in, once; a limit changed or switched
+		/// off by hand is kept, and a ground with no limit (the beds too) is left as it is.
+		/// </summary>
+		[Test]
+		public void Authoring_WritesGrassLimits_OnceAndKeepsHandEdits()
+		{
+			BiomeTemplate biome = MakeBiome("Desert");
+			BiomeArtSpec.Entry entry = BiomeArtSpec.For("Desert");
+			var source = new FakeSource(created);
+			var first = new BiomeArtAuthoring.Report();
+			Assert.IsTrue(BiomeArtAuthoring.Author(biome, entry, source, first, true));
+			int limited = 0;
+			foreach (string key in BiomeLocalArt.SlotsOf(biome))
+			{
+				TerrainTextureLayer slot = BiomeLocalArt.CommittedLayer(biome, key);
+				if (slot?.terrainLayer == null)
+				{
+					continue;
+				}
+				string ground = slot.terrainLayer.name.Substring("Ground_".Length);
+				bool under = key == BiomeLocalArt.SlotLakebed || key == BiomeLocalArt.SlotRiverbed || key.StartsWith(BiomeLocalArt.SlotBed);
+				bool way = key == BiomeLocalArt.SlotRoad || key == BiomeLocalArt.SlotPath || key == BiomeLocalArt.SlotCobbles;
+				float expected = !under && !way && GroundGrassCarry.TryOf(ground, out float carry) ? carry : 1f;
+				Assert.That(slot.GrassCarry, Is.EqualTo(expected), $"{key} ({ground})");
+				limited += expected < 1f ? 1 : 0;
+			}
+			Assert.That(limited, Is.GreaterThan(3), "a desert is mostly bare ground");
+			Assert.That(biome.MainTextureLayer.GrassCarry, Is.LessThan(0.15f), "dune sand carries a plant here and there");
+
+			var second = new BiomeArtAuthoring.Report();
+			Assert.IsFalse(BiomeArtAuthoring.Author(biome, entry, source, second, true), "a second run changed something:\n" + second);
+
+			biome.MainTextureLayer.limitGrass = false;
+			biome.DetailTextureLayers[0].grassCarry = 0.6f;
+			var third = new BiomeArtAuthoring.Report();
+			BiomeArtAuthoring.Author(biome, entry, source, third, true);
+			Assert.That(biome.MainTextureLayer.GrassCarry, Is.EqualTo(1f), "a limit switched off by hand came back:\n" + third);
+			Assert.That(biome.DetailTextureLayers[0].GrassCarry, Is.EqualTo(0.6f), "a limit set by hand was overwritten");
+		}
+
+		/// <summary>Only bare grounds are limited: a limit on a living ground (a sward, moss, heath) would thin the meadows.</summary>
+		[Test]
+		public void GrassLimits_AreForBareGroundsOnly()
+		{
+			foreach (string ground in GroundGrassCarry.Grounds)
+			{
+				GroundGrassCarry.TryOf(ground, out float carry);
+				Assert.That(carry, Is.InRange(0f, 0.99f), ground);
+				Assert.That(SurfaceCatalogue.TryMakeupOf(ground, out Vector3 makeup), Is.True, $"{ground} is not a ground of the catalogue");
+				Assert.That(makeup.x, Is.LessThan(0.5f), $"{ground} is a living ground");
+			}
+		}
+
+		/// <summary>
 		/// The template carries its water role and its caves' shells: one run writes the role the
 		/// biome's name played and every cave form's old shell (Ground where it was the ground's rock); a second run changes
 		/// nothing; a role cleared by hand and a hand-picked shell are kept, and the cut reads them. A template never authored

@@ -30,7 +30,8 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// A plot enters this the moment it is claimed and leaves it when the owner says the house
-		/// is finished. It is deliberately a persisted phase rather than the in-memory build
+		/// is finished, and the owner may come back to it from there as often as they like. It is
+		/// deliberately a persisted phase rather than the in-memory build
 		/// session: the session is one person standing there with the editor open, and it ends when
 		/// they walk away, whereas this survives their logging out and every channel shows it.
 		/// </remarks>

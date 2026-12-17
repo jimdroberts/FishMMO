@@ -7,7 +7,7 @@
     ║                                                              ║
     ║  Opens when a player interacts with a plot's deed post.       ║
     ║  Shows the plot (size, price, rent, owner) and the actions    ║
-    ║  this player may take: buy it, finish building, give it up.   ║
+    ║  this player may take: buy it, build, finish, give it up.     ║
     ║                                                              ║
     ║  Stylesheet load order (MUST be first-to-last):              ║
     ║    1. FishMMO-Theme.uss  — colors, fonts, transitions        ║
@@ -81,6 +81,7 @@
             <ui:Button name="plot-guests-toggle" class="fish-button fish-button--ghost plot-footer__button" text="Guests" />
             <ui:Button name="plot-release" class="fish-button fish-button--danger plot-footer__button" text="Give up land" />
             <ui:Button name="plot-finish" class="fish-button plot-footer__button" text="Finish building" />
+            <ui:Button name="plot-build" class="fish-button plot-footer__button" text="Build" />
             <ui:Button name="plot-buy" class="fish-button fish-button--primary plot-footer__button" text="Buy" />
         </ui:VisualElement>
 

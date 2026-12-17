@@ -52,6 +52,12 @@ namespace FishMMO.UnitTests.Weather
 			public AmbientWorld LifeWorld = AmbientWorld.Earthly;
 			/// <summary>The biome looks everywhere on it, or none (the kinds' own colours).</summary>
 			public BiomeLooks.Look Looks;
+			/// <summary>Where its ground is cut away (the height still answered, as a terrain's is), or nowhere.</summary>
+			public System.Func<float, float, bool> Cut;
+
+			public bool AnyHoles => Cut != null;
+
+			public bool Hole(float x, float z) => Cut != null && Cut(x, z);
 
 			public AmbientWorld World => LifeWorld;
 
@@ -635,6 +641,123 @@ namespace FishMMO.UnitTests.Weather
 				Threats = threats,
 				Visible = 1f,
 			};
+		}
+
+		[Test]
+		public void NothingThatWalksOrLandsIsPlacedOnAHole_AndWhatFliesStillIs()
+		{
+			// Every second 8 m strip cut away.
+			static bool Cut(float x, float z) => Mathf.FloorToInt(x / 8f) % 2 != 0;
+			var world = new FakeWorld { Cut = Cut };
+			int walkers = 0, fliersOver = 0;
+			foreach (AmbientGroup g in PlaceArea(world, false))
+			{
+				AmbientBehaviour behaviour = Kinds[g.Kind].Behaviour;
+				bool over = Cut(g.Home.x, g.Home.z);
+				if (behaviour == AmbientBehaviour.Scurry || behaviour == AmbientBehaviour.Perch)
+				{
+					walkers++;
+					Assert.That(over, Is.False, $"a {Kinds[g.Kind].Name} at home over a hole");
+				}
+				else if (over)
+				{
+					fliersOver++;
+				}
+			}
+			Assert.That(walkers, Is.GreaterThan(0), "the ground left still has its animals");
+			Assert.That(fliersOver, Is.GreaterThan(0), "what flies is none the poorer for a hole under it");
+		}
+
+		[Test]
+		public void Critters_NeverCrossAHole_WalkingOrFrightened()
+		{
+			// A pit 3 m across in the middle of their run, and a trench along one side of it; the world answers with a margin
+			// round both, as the terrain's does (a frightened rabbit jinks up to 0.6 m off its line).
+			static bool Within(float x, float z, float margin) => (x - 53f) * (x - 53f) + (z - 50f) * (z - 50f) < (1.5f + margin) * (1.5f + margin) || z > 54f - margin && z < 57f + margin;
+			static bool Cut(float x, float z) => Within(x, z, 0f);
+			var world = new FakeWorld { Cut = (x, z) => Within(x, z, 0.7f) };
+			var whole = new FakeWorld();
+			var into = new List<AmbientInstance>();
+			var none = new AmbientThreats();
+			int crossedWhole = 0;
+			foreach (string name in new[] { "Rabbit", "Rat", "Lizard", "Squirrel" })
+			{
+				AmbientCreatureKind kind = Kind(name);
+				for (uint seed = 1; seed <= 12; seed++)
+				{
+					var group = new AmbientGroup { Kind = System.Array.IndexOf(Kinds, kind), Seed = seed * 7919u, Home = new Vector3(50f, 0f, 50f), Radius = 6f, Episode = 8.0, Count = 3, Length = 0.3f };
+					world.TryGround(50f, 50f, out group.Home.y);
+					var states = new AmbientMemberState[3];
+					var last = new Dictionary<int, Vector3>();
+					for (double t = 1000.0; t < 1060.0; t += 0.05)
+					{
+						into.Clear();
+						AmbientLifeMotion.Frame frame = FrameAt(t, world, states, none);
+						AmbientLifeMotion.Evaluate(group, kind, ref frame, into);
+						Assert.That(into.Count, Is.EqualTo(3), $"every {name} still about beside the pit");
+						for (int m = 0; m < into.Count; m++)
+						{
+							Vector3 at = into[m].Matrix.GetColumn(3);
+							Assert.That(Cut(at.x, at.z), Is.False, $"a {name} over the pit at {at}");
+							if (last.TryGetValue(m, out Vector3 before))
+							{
+								Assert.That(Vector3.Distance(before, at), Is.LessThan(1.5f), $"a {name} walks, it does not jump");
+							}
+							last[m] = at;
+						}
+						into.Clear();
+						frame = FrameAt(t, whole, new AmbientMemberState[3], none);
+						AmbientLifeMotion.Evaluate(group, kind, ref frame, into);
+						foreach (AmbientInstance a in into)
+						{
+							Vector3 at = a.Matrix.GetColumn(3);
+							crossedWhole += Cut(at.x, at.z) ? 1 : 0;
+						}
+					}
+					// Frightened from every side in turn: it runs, and never out over the cut.
+					for (int side = 0; side < 8; side++)
+					{
+						var scared = new AmbientMemberState[3];
+						var threats = new AmbientThreats();
+						threats.Add(new Vector3(50f + 2f * Mathf.Cos(side * 0.785f), group.Home.y, 50f + 2f * Mathf.Sin(side * 0.785f)), 1.4f);
+						for (double t = 2000.0; t < 2005.0; t += 0.05)
+						{
+							into.Clear();
+							AmbientLifeMotion.Frame frame = FrameAt(t, world, scared, threats);
+							AmbientLifeMotion.Evaluate(group, kind, ref frame, into);
+							foreach (AmbientInstance a in into)
+							{
+								Vector3 at = a.Matrix.GetColumn(3);
+								Assert.That(float.IsNaN(at.x), Is.False);
+								Assert.That(Cut(at.x, at.z), Is.False, $"a frightened {name} over the cut at {at}");
+							}
+						}
+					}
+				}
+			}
+			Assert.That(crossedWhole, Is.GreaterThan(0), "the same animals do cross that ground where it is whole");
+		}
+
+		[Test]
+		public void AHolesMargin_ReachesItsSquaresEdge()
+		{
+			var data = new TerrainData { heightmapResolution = 33, size = new Vector3(32f, 10f, 32f) };
+			try
+			{
+				data.SetHoles(10, 12, new[,] { { false } });
+				TerrainHoleMask mask = TerrainHoleMask.Read(data);
+				Assert.That(mask, Is.Not.Null);
+				// The hole's square: x 10..11, z 12..13.
+				Assert.That(mask.HoleWithin(10.5f / 32f, 12.5f / 32f, 0f), Is.True, "inside");
+				Assert.That(mask.HoleWithin(12.4f / 32f, 12.5f / 32f, 1.5f), Is.True, "1.4 m off its side");
+				Assert.That(mask.HoleWithin(12.6f / 32f, 12.5f / 32f, 1.5f), Is.False, "1.6 m off its side");
+				Assert.That(mask.HoleWithin(12.2f / 32f, 14.2f / 32f, 1.5f), Is.False, "1.7 m off its corner");
+				Assert.That(mask.HoleWithin(0f, 0f, 1.5f), Is.False, "the terrain's own corner");
+			}
+			finally
+			{
+				Object.DestroyImmediate(data);
+			}
 		}
 
 		[Test]

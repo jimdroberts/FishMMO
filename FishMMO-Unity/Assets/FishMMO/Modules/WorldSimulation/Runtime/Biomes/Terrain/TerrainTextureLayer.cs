@@ -398,6 +398,20 @@ namespace FishMMO.Shared.Biomes
 		[Tooltip("Main and detail layers only: the path, road and cobble grounds a way takes where this ground is the strongest under it. Each empty one is the biome's own slot. Written by Author biome art from the spec; set by hand to override.")]
 		public GroundWays ways;
 
+		/// <remarks>
+		/// Every grass carpet is authored on its own, so several thin ones on one ground add up to a lawn, and bare grounds (dune
+		/// sand, gravel, salt) ended up covered from edge to edge. The limit belongs to the ground: what all the carpets standing on
+		/// it may add up to. Scattered plants (shrubs, flowers, trees) are placed by their own densities and are not limited here.
+		/// </remarks>
+		[Header("Grass")]
+		[Tooltip("Limit how much grass this ground carries in all, whatever its carpets add up to. Off = a cell may be full. Takes effect when the scene is scattered again.")]
+		public bool limitGrass = false;
+		[Tooltip("The share of this ground all its grass together may cover. 1 = no limit. Below 0.35 the grass stands in patches with bare ground between them, and a lower share means fewer patches.")]
+		[Range(0f, 1f)] public float grassCarry = 0.35f;
+
+		/// <summary>The share of the ground its grass may cover, 1 without a limit.</summary>
+		public float GrassCarry => limitGrass ? Mathf.Clamp01(grassCarry) : 1f;
+
 		[Header("Prefab Spawning")]
 		[Tooltip("Prefab spawn rules that become active wherever this texture dominates.")]
 		public List<PrefabSpawnRule> prefabSpawnRules = new List<PrefabSpawnRule>();

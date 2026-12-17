@@ -748,6 +748,7 @@ namespace FishMMO.Shared.WorldDesign
 			AuthorLooks(biome, entry, report, apply);
 			AuthorGrass(biome, entry, source, report, apply);
 			AuthorMakeup(biome, source, report, apply);
+			AuthorGrassCarry(biome, source, report, apply);
 			AuthorWildlife(biome, entry, report, apply);
 			AuthorVines(biome, entry, report, apply);
 			AuthorGathering(biome, entry, report, apply);
@@ -2898,6 +2899,40 @@ namespace FishMMO.Shared.WorldDesign
 				}
 				AuthorValue(biome.name, biome, BiomeTemplate.Authored.GroundMakeup(key), slot.HasGroundMakeup ? Mark(slot.GroundMakeup) : string.Empty,
 					Mark(makeup), false, () => slot.GroundMakeup = makeup, $"{key} ground makeup {Mark(makeup)} ({ground})", report, apply);
+			}
+		}
+
+		/// <summary>
+		/// How much grass each slot's ground carries (<see cref="TerrainTextureLayer.GrassCarry"/>), for every slot holding a
+		/// generated ground with a limit (<see cref="GroundGrassCarry"/>). Beds and ways are left alone: a bed's plants grow under
+		/// water and are its own, and the scatter keeps off the ways. A limit somebody set or switched off is kept.
+		/// </summary>
+		private static void AuthorGrassCarry(BiomeTemplate biome, IBiomeArtSource source, Report report, bool apply)
+		{
+			foreach (string key in BiomeLocalArt.SlotsOf(biome))
+			{
+				bool carries = key == BiomeLocalArt.SlotMain || key == BiomeLocalArt.SlotBarSand || key == BiomeLocalArt.SlotBarGravel
+					|| key.StartsWith(BiomeLocalArt.SlotDetail, StringComparison.Ordinal) || key.StartsWith(BiomeLocalArt.SlotCliff, StringComparison.Ordinal)
+					|| key.StartsWith(BiomeLocalArt.SlotVariant, StringComparison.Ordinal);
+				TerrainTextureLayer slot = carries ? BiomeLocalArt.CommittedLayer(biome, key) : null;
+				TerrainLayer layer = slot?.terrainLayer;
+				if (layer == null || !layer.name.StartsWith(GroundLayerPrefix, StringComparison.Ordinal))
+				{
+					continue;
+				}
+				string ground = layer.name.Substring(GroundLayerPrefix.Length);
+				string field = BiomeTemplate.Authored.GrassCarry(key);
+				bool limited = GroundGrassCarry.TryOf(ground, out float carry);
+				if (source.Layer(ground) != layer || !limited && biome.AuthoredFingerprint(field) == null)
+				{
+					continue;
+				}
+				AuthorValue(biome.name, biome, field, slot.limitGrass ? Q(slot.grassCarry).ToString() : string.Empty, limited ? Q(carry).ToString() : string.Empty, true,
+					() =>
+					{
+						slot.limitGrass = limited;
+						slot.grassCarry = limited ? carry : slot.grassCarry;
+					}, limited ? $"{key} carries {carry:0.##} of a full cover of grass ({ground})" : $"{key} no grass limit ({ground})", report, apply, !slot.limitGrass);
 			}
 		}
 

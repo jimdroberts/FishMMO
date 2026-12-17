@@ -47,9 +47,10 @@ its instance details.
 
 ## The wire
 
-Fifteen client requests, all registered `requireAuthentication: true` (the thirteen below, plus
+Sixteen client requests, all registered `requireAuthentication: true` (the fourteen below, plus
 `HousingAccessListRequestBroadcast` and `HousingPrepayRentBroadcast`):
 `HousingBeginBuildingBroadcast`, `HousingEndBuildingBroadcast`, `HousingFinishBuildingBroadcast`,
+`HousingReopenBuildingBroadcast`,
 `HousingPlaceStructureBroadcast`, `HousingRemoveStructureBroadcast`, `HousingGrantAccessBroadcast`,
 `HousingRevokeAccessBroadcast`, `HousingVaultRequestBroadcast`, `HousingVaultRetrieveBroadcast`,
 `HousingVaultForfeitBroadcast`, and the plot panel's `HousingPlotInfoRequestBroadcast`,
@@ -105,12 +106,18 @@ identical on every scene server in the cluster. See `PlotIdentity`.
 
 ```
 [empty] --claim--> [building] --finished--> [occupied]
+                       ^                        |
+                       +------ build again -----+
                                                 |
                                        tax unpaid past grace
                                                 |
                                                 v
 [building] <--claim-- [abandoned]  (contents moved to the owner's vault)
 ```
+
+"Finish building" and "Build" on the plot panel are the two ways between building and occupied, both
+the owner's and both repeatable (`TryFinishBuilding`, `TryReopenBuilding`). Going back to a building
+site keeps everything standing and the guest list, and puts any guest out until it is finished again.
 
 `PlotState` is persisted, not derived. Ownership alone cannot tell the two unowned states apart —
 land nobody has ever claimed and land somebody stopped paying for both read as owner zero, and they

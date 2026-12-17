@@ -32,6 +32,7 @@ namespace FishMMO.Client
 		private const string MESSAGE_NAME = "plot-message";
 		private const string BUY_NAME = "plot-buy";
 		private const string FINISH_NAME = "plot-finish";
+		private const string BUILD_NAME = "plot-build";
 		private const string RELEASE_NAME = "plot-release";
 		private const string GUESTS_TOGGLE_NAME = "plot-guests-toggle";
 		private const string GUESTS_NAME = "plot-guests";
@@ -90,6 +91,7 @@ namespace FishMMO.Client
 			{
 				finish.clicked += OnFinishClicked;
 			}
+			Wire(root, BUILD_NAME, OnBuildClicked);
 			Button release = root.Q<Button>(RELEASE_NAME);
 			if (release != null)
 			{
@@ -324,6 +326,18 @@ namespace FishMMO.Client
 			Client.Broadcast(new HousingFinishBuildingBroadcast { PlotID = info.PlotID }, Channel.Reliable);
 		}
 
+		/// <summary>A finished house back to a building site; the server puts any guests out.</summary>
+		private void OnBuildClicked()
+		{
+			if (!hasInfo)
+			{
+				return;
+			}
+			message = "Opening the building site...";
+			ApplyContent();
+			Client.Broadcast(new HousingReopenBuildingBroadcast { PlotID = info.PlotID }, Channel.Reliable);
+		}
+
 		private void OnReleaseClicked()
 		{
 			if (!hasInfo)
@@ -385,6 +399,7 @@ namespace FishMMO.Client
 
 			Show(root, BUY_NAME, forSale && !info.OwnsLand);
 			Show(root, FINISH_NAME, owner && state == PlotState.Building);
+			Show(root, BUILD_NAME, owner && state == PlotState.Occupied);
 			Show(root, RELEASE_NAME, owner && owned);
 			Button release = root.Q<Button>(RELEASE_NAME);
 			if (release != null)
@@ -508,8 +523,8 @@ namespace FishMMO.Client
 					? $"Rent is taken from your purse in {Duration(Math.Max(0.0, info.RentDueInSeconds))}."
 					: string.Empty;
 				string building = state == PlotState.Building
-					? "This is a building site. Press Finish building once your house is done."
-					: string.Empty;
+					? "This is a building site, closed to your guests. Press Finish building to let them in."
+					: "Press Build to open it as a building site again. Your guests wait outside until you finish.";
 				return (building + " " + due).Trim();
 			}
 			if (forSale && info.OwnsLand)
@@ -522,7 +537,9 @@ namespace FishMMO.Client
 			}
 			if (!forSale && info.Relation == PlotRelation.Guest)
 			{
-				return "You have a key to this house.";
+				return state == PlotState.Building
+					? "You have a key, but it is closed while its owner is building."
+					: "You have a key to this house.";
 			}
 			return string.Empty;
 		}

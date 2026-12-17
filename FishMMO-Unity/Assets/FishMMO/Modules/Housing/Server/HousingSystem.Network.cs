@@ -45,6 +45,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			AccessList = 14,
 			PrepayRent = 15,
 			PlotsForSale = 16,
+			ReopenBuilding = 17,
 		}
 
 		[Header("Request Protection")]
@@ -55,7 +56,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		[SerializeField] private int housingGlobalRateMilliseconds = 50;
 
 		/// <summary>
-		/// Per-connection, per-operation debounce for the ten housing broadcasts.
+		/// Per-connection, per-operation debounce for the housing broadcasts.
 		/// </summary>
 		/// <remarks>
 		/// These handlers had no rate limit at all: every message paid a linear plot scan on the
@@ -94,6 +95,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.RegisterBroadcast<HousingBeginBuildingBroadcast>(OnServerHousingBeginBuilding, true);
 			Server.NetworkWrapper.RegisterBroadcast<HousingEndBuildingBroadcast>(OnServerHousingEndBuilding, true);
 			Server.NetworkWrapper.RegisterBroadcast<HousingFinishBuildingBroadcast>(OnServerHousingFinishBuilding, true);
+			Server.NetworkWrapper.RegisterBroadcast<HousingReopenBuildingBroadcast>(OnServerHousingReopenBuilding, true);
 			Server.NetworkWrapper.RegisterBroadcast<HousingPlaceStructureBroadcast>(OnServerHousingPlaceStructure, true);
 			Server.NetworkWrapper.RegisterBroadcast<HousingRemoveStructureBroadcast>(OnServerHousingRemoveStructure, true);
 			Server.NetworkWrapper.RegisterBroadcast<HousingGrantAccessBroadcast>(OnServerHousingGrantAccess, true);
@@ -123,6 +125,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.UnregisterBroadcast<HousingBeginBuildingBroadcast>(OnServerHousingBeginBuilding);
 			Server.NetworkWrapper.UnregisterBroadcast<HousingEndBuildingBroadcast>(OnServerHousingEndBuilding);
 			Server.NetworkWrapper.UnregisterBroadcast<HousingFinishBuildingBroadcast>(OnServerHousingFinishBuilding);
+			Server.NetworkWrapper.UnregisterBroadcast<HousingReopenBuildingBroadcast>(OnServerHousingReopenBuilding);
 			Server.NetworkWrapper.UnregisterBroadcast<HousingPlaceStructureBroadcast>(OnServerHousingPlaceStructure);
 			Server.NetworkWrapper.UnregisterBroadcast<HousingRemoveStructureBroadcast>(OnServerHousingRemoveStructure);
 			Server.NetworkWrapper.UnregisterBroadcast<HousingGrantAccessBroadcast>(OnServerHousingGrantAccess);
@@ -321,6 +324,43 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			// Accepted requests are answered once the database has replied; see TryFinishBuilding.
 			if (!TryFinishBuilding(conn, player, foundation))
+			{
+				SendHousingResult(conn, msg.PlotID, HousingResult.NotTheOwner);
+			}
+		}
+
+		/// <summary>
+		/// Turns a finished house back into a building site.
+		/// </summary>
+		private void OnServerHousingReopenBuilding(NetworkConnection conn, HousingReopenBuildingBroadcast msg, Channel channel)
+		{
+			if (!TryDebounceHousingRequest(conn, HousingOperation.ReopenBuilding))
+			{
+				return;
+			}
+			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			{
+				return;
+			}
+			if (!IsHousingEnabled)
+			{
+				SendHousingResult(conn, msg.PlotID, HousingResult.Disabled);
+				return;
+			}
+			if (!TryResolveRequestedPlot(player, msg.PlotID, out PlotFoundation foundation))
+			{
+				SendHousingResult(conn, msg.PlotID, HousingResult.UnknownPlot);
+				return;
+			}
+
+			if (foundation.State != PlotState.Occupied)
+			{
+				SendHousingResult(conn, msg.PlotID, HousingResult.WrongState);
+				return;
+			}
+
+			// Accepted requests are answered once the database has replied; see TryReopenBuilding.
+			if (!TryReopenBuilding(conn, player, foundation))
 			{
 				SendHousingResult(conn, msg.PlotID, HousingResult.NotTheOwner);
 			}

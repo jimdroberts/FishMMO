@@ -421,6 +421,101 @@ namespace FishMMO.UnitTests.WorldDesign
 			Assert.That(TerrainScatter.CarpetShare(0.6f, 0.9f), Is.EqualTo(0.6f));
 		}
 
+		[Test]
+		public void SparseGroundGrowsGrassInPatchesWithBareGroundBetween()
+		{
+			/* Whatever the share asked for, the world has to come out with that share on average, with
+			 * truly bare ground where the share is low and nothing thicker than a patch. */
+			uint seed = TerrainScatter.SparseSeed(31u);
+			foreach (float carry in new[] { 0.04f, 0.08f, 0.12f, 0.2f, 0.3f })
+			{
+				double sum = 0d;
+				int bare = 0, count = 0;
+				for (float z = -1500f; z < 1500f; z += 5.3f)
+				{
+					for (float x = -1500f; x < 1500f; x += 5.3f)
+					{
+						float limit = TerrainScatter.GrassLimit(carry, seed, x, z);
+						Assert.That(limit, Is.InRange(0f, TerrainScatter.SparsePatch));
+						sum += limit;
+						bare += limit <= 0f ? 1 : 0;
+						count++;
+					}
+				}
+				Assert.That(sum / count, Is.EqualTo(carry).Within(0.012d), $"a ground that carries {carry} should average it");
+				Assert.That(bare / (double)count, Is.EqualTo(1d - carry / TerrainScatter.SparsePatch).Within(0.1d), $"bare share of a ground that carries {carry}");
+			}
+
+			float previous = TerrainScatter.GrassLimit(0.15f, seed, -200f, 7f);
+			for (float x = -199.9f; x < 200f; x += 0.1f)
+			{
+				float limit = TerrainScatter.GrassLimit(0.15f, seed, x, 7f);
+				Assert.That(Mathf.Abs(limit - previous), Is.LessThan(0.14f), $"a patch's edge jumps at x {x}");
+				previous = limit;
+			}
+			Assert.That(TerrainScatter.GrassLimit(0f, seed, 3f, 4f), Is.EqualTo(0f));
+			Assert.That(TerrainScatter.GrassLimit(0.6f, seed, 3f, 4f), Is.EqualTo(0.6f), "ground that carries more than a patch is limited evenly");
+			Assert.That(TerrainScatter.GrassLimit(1f, seed, 3f, 4f), Is.EqualTo(1f));
+		}
+
+		[Test]
+		public void AGroundsLimitHoldsForEveryCarpetOnItAndForItsNeighboursGrass()
+		{
+			/* Sand in the west, meadow in the east. Two thick carpets on the sand must come out under its
+			 * limit between them, the meadow must be as full as ever, and a place that is mostly sand must
+			 * not grow the meadow's grass because a little of the meadow's soil is painted there. */
+			BiomeTemplate biome = Biome("CarpetCarry", Texture("meadow"));
+			var sand = new TerrainTextureLayer { albedoTexture = Texture("sand"), limitGrass = true, grassCarry = 0.1f };
+			biome.DetailTextureLayers.Add(sand);
+			biome.MainTextureLayer.prefabSpawnRules.Add(CarpetRule("meadow turf", DetailPrefab("meadow", true), 1f, floor: 1f));
+			sand.prefabSpawnRules.Add(CarpetRule("marram", DetailPrefab("marram", true), 0.5f, floor: 1f));
+			sand.prefabSpawnRules.Add(CarpetRule("drinn", DetailPrefab("drinn", true), 0.5f, floor: 1f));
+
+			var resolve = Resolver();
+			SceneBiomeField field = Field(new[] { biome }, 4, 4, 16f, (x, z) => 0, resolve);
+			SceneTerrainPalette palette = SceneTerrainPalette.Build(field, resolve, null);
+			TerrainLayer sandLayer = resolve(sand);
+			int half = AlphaResolution / 2;
+			Terrain tile = Tile(Vector3.zero, palette, (layer, x, y) => (layer == sandLayer) == (x < half) ? 0.85f : 0.15f);
+
+			TerrainScatter.Scatter(new[] { tile }, palette, field, 17u, Options());
+
+			TerrainData data = tile.terrainData;
+			int full = data.maxDetailScatterPerRes;
+			int width = data.detailWidth;
+			var total = new int[data.detailHeight, width];
+			for (int p = 0; p < data.detailPrototypes.Length; p++)
+			{
+				int[,] map = data.GetDetailLayer(0, 0, width, data.detailHeight, p);
+				for (int j = 0; j < data.detailHeight; j++)
+				{
+					for (int i = 0; i < width; i++)
+					{
+						total[j, i] += map[j, i];
+					}
+				}
+			}
+			int bare = 0, sandCells = 0;
+			for (int j = 0; j < data.detailHeight; j++)
+			{
+				for (int i = 0; i < width; i++)
+				{
+					float u = (i + 0.5f) / width;
+					if (u < 0.45f)
+					{
+						sandCells++;
+						bare += total[j, i] == 0 ? 1 : 0;
+						Assert.That(total[j, i], Is.LessThanOrEqualTo(Mathf.CeilToInt(TerrainScatter.SparsePatch * full)), $"sand cell ({i}, {j}) holds more than a patch");
+					}
+					else if (u > 0.55f)
+					{
+						Assert.That(total[j, i], Is.GreaterThan(full / 2), $"meadow cell ({i}, {j}) lost its grass to the sand's limit");
+					}
+				}
+			}
+			Assert.That(bare, Is.GreaterThan(sandCells / 3), "sand that carries little should be bare over much of it");
+		}
+
 		// ── Groups ───────────────────────────────────────────────────
 
 		[Test]

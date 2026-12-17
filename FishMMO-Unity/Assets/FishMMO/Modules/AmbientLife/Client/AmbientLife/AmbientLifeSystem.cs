@@ -1055,7 +1055,7 @@ namespace FishMMO.Client
 			bool covered = SceneContentLoads.Covered;
 			double limit = SceneContentLoads.Budget(0.0);
 			long started = System.Diagnostics.Stopwatch.GetTimestamp();
-			bool spent = false;
+			bool spent = !world.HolesRead; // none of it to spend until the ground is known whole or cut
 			int left = 0;
 			bool settled = true;
 			foreach (Vector2Int offset in OffsetsWithin(farRange))
@@ -1779,10 +1779,15 @@ namespace FishMMO.Client
 			private Rect extent;
 			private WorldSceneSettings settings;
 			/// <summary>
-			/// A cloud world's island tiles' holes (open sky between them), read once a tile; empty anywhere else, where a
-			/// hole is a cave's mouth or a wall's bed and the ground's height there is still where life is placed.
+			/// Each tile's holes, read once, a few rows a frame (<see cref="ReadHoles"/>); null where it has none. On a cloud
+			/// world they are the open sky between the islands and there is no ground in them at all; anywhere else (a cave's
+			/// mouth, a wall's bed) the ground's height still stands for what flies over, and nothing walks there
+			/// (<see cref="Hole"/>).
 			/// </summary>
-			private readonly Dictionary<TerrainData, TerrainHoleMask> skyHoles = new Dictionary<TerrainData, TerrainHoleMask>();
+			private readonly Dictionary<TerrainData, TerrainHoleMask> holes = new Dictionary<TerrainData, TerrainHoleMask>();
+			/// <summary>As of this frame's Refresh, per terrain: its holes (null: none, or not all read yet).</summary>
+			private readonly List<TerrainHoleMask> tileHoles = new List<TerrainHoleMask>();
+			private int holesVersion;
 			private bool cloudWorld;
 			private bool seaPresent;
 			private float seaMean;
@@ -1792,7 +1797,7 @@ namespace FishMMO.Client
 
 			/// <summary>
 			/// As of this frame's <see cref="Refresh"/>: the terrains (which and where), the water (SurfaceWater.Version, the sea's
-			/// mean), a cloud world's open sky and the grass cover (GrassBladeSystem.CoverStamp), so it moves whenever the ground,
+			/// mean), the tiles' holes read so far, a cloud world's open sky and the grass cover (GrassBladeSystem.CoverStamp), so it moves whenever the ground,
 			/// water or cover answered for a fixed place could.
 			/// </summary>
 			public int Stamp { get; private set; }
@@ -1844,12 +1849,7 @@ namespace FishMMO.Client
 					habitats.Clear();
 					World = settings != null ? AmbientGating.WorldOf(settings.WorldConditions()) : AmbientWorld.Earthly;
 				}
-				bool cloud = SceneCloudWorld.Any;
-				if (cloud != cloudWorld)
-				{
-					cloudWorld = cloud;
-					skyHoles.Clear();
-				}
+				cloudWorld = SceneCloudWorld.Any;
 				extent = default;
 				bool first = true;
 				for (int i = 0; i < terrains.Count; i++)
@@ -1886,10 +1886,13 @@ namespace FishMMO.Client
 					{
 						shapes.Add((datas[i], origins[i], sizes[i]));
 					}
+					ForgetHoles();
 				}
+				ReadHoles();
 				unchecked
 				{
 					int stamp = terrainsVersion;
+					stamp = stamp * 31 + holesVersion;
 					stamp = stamp * 31 + SurfaceWater.Version;
 					stamp = stamp * 31 + (seaPresent ? seaMean.GetHashCode() : 1);
 					stamp = stamp * 31 + (cloudWorld ? 2 : 1);
@@ -1906,24 +1909,34 @@ namespace FishMMO.Client
 
 			public bool TryGround(float x, float z, out float y)
 			{
+				int i = TileAt(x, z);
+				if (i < 0)
+				{
+					// No terrain here: past the scene's edge or in a corner its round cut leaves empty. A scene's tiles
+					// load with it, so this is never "not loaded yet".
+					y = float.PositiveInfinity;
+					return true;
+				}
+				y = OverSky(i, x, z) ? float.PositiveInfinity : terrains[i].SampleHeight(new Vector3(x, 0f, z)) + origins[i].y;
+				return true;
+			}
+
+			/// <summary>The terrain holding (x, z), the last one that answered tried first; -1 none.</summary>
+			private int TileAt(float x, float z)
+			{
 				if (last >= 0 && Contains(last, x, z))
 				{
-					y = OverSky(last, x, z) ? float.PositiveInfinity : terrains[last].SampleHeight(new Vector3(x, 0f, z)) + origins[last].y;
-					return true;
+					return last;
 				}
 				for (int i = 0; i < terrains.Count; i++)
 				{
 					if (i != last && Contains(i, x, z))
 					{
 						last = i;
-						y = OverSky(i, x, z) ? float.PositiveInfinity : terrains[i].SampleHeight(new Vector3(x, 0f, z)) + origins[i].y;
-						return true;
+						return i;
 					}
 				}
-				// No terrain here: past the scene's edge or in a corner its round cut leaves empty. A scene's tiles
-				// load with it, so this is never "not loaded yet".
-				y = float.PositiveInfinity;
-				return true;
+				return -1;
 			}
 
 			/// <summary>
@@ -1932,16 +1945,7 @@ namespace FishMMO.Client
 			/// </summary>
 			private bool OverSky(int i, float x, float z)
 			{
-				if (!cloudWorld)
-				{
-					return false;
-				}
-				TerrainData data = datas[i];
-				if (!skyHoles.TryGetValue(data, out TerrainHoleMask mask))
-				{
-					mask = TerrainHoleMask.Read(data);
-					skyHoles[data] = mask;
-				}
+				TerrainHoleMask mask = cloudWorld ? tileHoles[i] : null;
 				if (mask == null)
 				{
 					return false;
@@ -1949,6 +1953,99 @@ namespace FishMMO.Client
 				Vector3 origin = origins[i];
 				Vector3 size = sizes[i];
 				return mask.HoleAt((x - origin.x) / size.x, (z - origin.z) / size.z);
+			}
+
+			public bool AnyHoles { get; private set; }
+
+			/// <summary>
+			/// Whether every tile's holes have been read, a few frames after it loads: nothing is placed before, or a cell would
+			/// depend on which tile was read first.
+			/// </summary>
+			public bool HolesRead { get; private set; }
+
+			/// <summary>Within a plant's margin of a hole (<see cref="TerrainHoleMask.PlantClearMetres"/>): where the grass stops, so do they.</summary>
+			public bool Hole(float x, float z)
+			{
+				if (!AnyHoles)
+				{
+					return false;
+				}
+				int i = TileAt(x, z);
+				TerrainHoleMask mask = i >= 0 ? tileHoles[i] : null;
+				if (mask == null)
+				{
+					return false;
+				}
+				Vector3 origin = origins[i];
+				Vector3 size = sizes[i];
+				return mask.HoleWithin((x - origin.x) / size.x, (z - origin.z) / size.z, TerrainHoleMask.PlantClearMetres);
+			}
+
+			/// <summary>Strips of a tile's holes read a frame (<see cref="TerrainHoleMask.StripRows"/> rows each).</summary>
+			private const int HoleStripsPerFrame = 4;
+
+			/// <summary>Reads on at the tiles' holes, a few strips a frame, and lists each terrain's for this frame.</summary>
+			private void ReadHoles()
+			{
+				tileHoles.Clear();
+				AnyHoles = false;
+				HolesRead = true;
+				int strips = HoleStripsPerFrame;
+				for (int i = 0; i < datas.Count; i++)
+				{
+					TerrainData data = datas[i];
+					TerrainHoleMask mask = null;
+					bool read = true;
+					if (data != null)
+					{
+						if (!holes.TryGetValue(data, out mask))
+						{
+							mask = new TerrainHoleMask(data);
+							holes[data] = mask;
+						}
+						if (mask != null && !mask.Complete)
+						{
+							while (strips > 0 && !mask.Complete)
+							{
+								mask.ReadStrip(data);
+								strips--;
+							}
+							read = mask.Complete;
+							if (read)
+							{
+								holesVersion++;
+								if (!mask.Any)
+								{
+									mask = null;
+									holes[data] = null;
+								}
+							}
+						}
+					}
+					tileHoles.Add(read ? mask : null);
+					HolesRead &= read;
+					AnyHoles |= read && mask != null;
+				}
+			}
+
+			private static readonly List<TerrainData> goneTiles = new List<TerrainData>();
+
+			/// <summary>Lets go of the holes of tiles no longer loaded, once the terrains have changed.</summary>
+			private void ForgetHoles()
+			{
+				goneTiles.Clear();
+				foreach (KeyValuePair<TerrainData, TerrainHoleMask> held in holes)
+				{
+					if (!datas.Contains(held.Key))
+					{
+						goneTiles.Add(held.Key);
+					}
+				}
+				foreach (TerrainData gone in goneTiles)
+				{
+					holes.Remove(gone);
+				}
+				goneTiles.Clear();
 			}
 
 			/// <summary>Whether terrain <paramref name="i"/> (as this frame's Refresh read it, and still alive) holds (x, z).</summary>

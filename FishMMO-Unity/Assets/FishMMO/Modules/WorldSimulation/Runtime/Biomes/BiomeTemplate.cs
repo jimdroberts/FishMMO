@@ -581,6 +581,9 @@ namespace FishMMO.Shared.Biomes
 			/// <summary>The mark of one texture slot's <see cref="TerrainTextureLayer.GroundMakeup"/> (slot keys as BiomeLocalArt's).</summary>
 			public static string GroundMakeup(string slotKey) => "groundMakeup/" + slotKey;
 
+			/// <summary>The mark of one texture slot's grass limit (<see cref="TerrainTextureLayer.GrassCarry"/>; slot keys as BiomeLocalArt's).</summary>
+			public static string GrassCarry(string slotKey) => "grassCarry/" + slotKey;
+
 			/// <summary>The mark of one way of a ground layer's <see cref="TerrainTextureLayer.ways"/> (key BiomeLocalArt.WaySlot: <c>detail/2/road</c>).</summary>
 			public static string GroundWay(string waySlotKey) => "groundWays/" + waySlotKey;
 

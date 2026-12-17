@@ -4,7 +4,7 @@
 // Graphics.RenderMeshIndirect by the renderer, which binds _GrassBlades per draw and the per-type
 // table (_GrassTypeTable) on its own material instances; nothing else should use this shader.
 //
-// Alpha-free geometry: no cutout; the only clips are the dithered fade at the grass distance and, under MSAA or a temporal
+// No texture cutout: a head's outline is cut from its card by arithmetic (GrassHeadCoverage); the other clips are the dithered fade at the grass distance and, under MSAA or a temporal
 // resolve (STP/TAA), a sliver under a rendered pixel drawn a pixel wide with its true width as coverage.
 // MotionVectors: the blades' own sway for STP/TAA (GrassMotionVertex), drawn for the slots the renderer gives per-object motion.
 // Read-only StructuredBuffer in the vertex stage only (WebGPU's floor); no geometry stage.

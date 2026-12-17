@@ -199,12 +199,93 @@ struct GrassVertex
     float3 normalWS;     // the blade's face normal at this row (not yet rounded, not flipped)
     float3 sideWS;       // across the blade, unit
     float side;          // -1 .. 1 across the width
-    float along;         // 0 root .. 1 tip
+    float along;         // 0 root .. 1 tip (a head's card: its own length, see head)
     float3 albedo;
     float thin;          // 0 broad .. 1 thin (how much light gets through)
     float2 fade;         // x share drawn by distance, y dither shift
     float distance;
+    float4 head;         // a head's card (GrassHeadCoverage): x across, y along, z its shape's code, w its size (m); z 0 on a blade
 };
+
+// ── The heads ─────────────────────────────────────────────────────────
+
+/* A head is two cards of a few triangles, so its outline is cut in the fragment from where the pixel lies on the card: petals
+ * round a centre, the branches of a panicle, the scales of an ear. A solid card read as a leaf or a paper disc on a stalk.
+ * Every pass asks the same function, so depth, motion and colour keep the same pixels. No derivatives: a pixel's size on the
+ * card comes from its distance, so the cut costs the plain blades nothing but the test. */
+#define GRASS_HEAD_EAR 1.0      // an ear: scales up the stem, on both cards
+#define GRASS_HEAD_FACE 2.0     // a flower's open face; the code's fraction picks its petal count
+#define GRASS_HEAD_PLUME 3.0    // a panicle, on both cards
+#define GRASS_HEAD_CUP 4.0      // a flower seen from the side: the cup its petals make over the green calyx
+
+/* How much of the pixel the head covers (0 none .. 1), and in `tone` what its colour is multiplied by there; `heart` is the
+ * share of it that is a flower's centre, `calyx` of its green. Finer than a pixel, the parts close into a solid shape of the
+ * area they cover, so a far head neither shimmers nor grows. */
+float GrassHeadCoverage(float4 head, float viewDistance, out float tone, out float heart, out float calyx)
+{
+    tone = 1.0;
+    heart = 0.0;
+    calyx = 0.0;
+    float pixel = max(1e-4, (viewDistance * _GrassScreen.x + _GrassScreen.y) / max(1e-3, head.w));   // in head sizes
+    float kind = floor(head.z + 0.001);
+    float across = head.x;
+    float along = head.y;
+    float margin;
+    if (kind < 1.5)
+    {
+        // Scales, one side half a step above the other, each widest a little above its foot and dark where the next overlaps it.
+        float scale = frac(along * 8.0 + (across > 0.0 ? 0.5 : 0.0));
+        float far = saturate(pixel * 16.0 - 0.6);
+        float edge = lerp(0.42 + 0.58 * sin(3.14159265 * pow(scale, 0.7)), 0.8, far);
+        tone = lerp(0.6 + 0.5 * scale, 0.88, far);
+        margin = (edge - abs(across)) * 0.09;
+    }
+    else if (kind < 2.5)
+    {
+        float2 p = float2(2.0 * along - 1.0, across);
+        float radius = length(p);
+        float choice = frac(head.z + 0.001) * 4.0;
+        float petals = choice < 0.9 ? 5.0 : choice < 1.9 ? 6.0 : choice < 2.9 ? 8.0 : 12.0;
+        float gap = abs(frac(atan2(p.y, p.x + 1e-5) * petals * 0.15915494) - 0.5) * 2.0;   // 0 a petal's middle .. 1 between two
+        float far = saturate(pixel * petals * 0.9 - 0.5);
+        float edge = lerp(1.0 - 0.6 * gap * gap * gap, 0.8, far);
+        tone = lerp(lerp(0.55, 1.08, smoothstep(0.15, 0.85, radius)) * (1.0 - 0.3 * gap * gap), 0.9, far);
+        heart = 1.0 - smoothstep(0.17, 0.17 + max(0.05, pixel), radius);
+        margin = edge - radius;
+    }
+    else if (kind < 3.5)
+    {
+        // Branches leaving the stem by turns and rising outward, thinning to their ends and beaded with spikelets.
+        float out01 = abs(across);
+        float branch = abs(frac((along - out01 * 0.24) * 9.0 + (across > 0.0 ? 0.5 : 0.0)) - 0.5) * 2.0;
+        float far = saturate(pixel * 14.0 - 0.5);
+        float thick = lerp(0.62, 0.2, out01) * (0.75 + 0.35 * sin(out01 * 24.0 + along * 40.0));
+        float strand = (thick - branch) * 0.06;
+        float stem = (0.07 - out01) * 0.15;
+        margin = lerp(max(strand, stem), (0.5 - out01) * 0.15, far);
+        tone = lerp(0.75 + 0.35 * saturate(1.0 - branch), 0.85, far);
+    }
+    else
+    {
+        float x = 2.0 * along - 1.0;
+        float up = 0.5 * across + 0.5;
+        float rim = 0.8 + 0.2 * abs(sin(x * 4.2)) * saturate(1.0 - pixel * 6.0);
+        margin = min(0.22 + 0.78 * sqrt(saturate(up)) - abs(x), (rim - up) * 0.6);
+        calyx = 1.0 - smoothstep(0.12, 0.3, up);
+        tone = lerp(0.55, 0.95, up);
+    }
+    return saturate(margin / pixel + 0.5);
+}
+
+// Drops a pixel outside a head's outline (GrassHeadCoverage); a blade's pixels all pass.
+void GrassHeadClip(float4 head, float3 positionWS)
+{
+    if (head.z > 0.5)
+    {
+        float tone, heart, calyx;
+        clip(GrassHeadCoverage(head, distance(_GrassViewer.xyz, positionWS), tone, heart, calyx) - 0.5);
+    }
+}
 
 // The blade's quadratic Bezier, root at the origin, scaled back to the blade's length. The tip's
 // direction is given (its own lean plus the wind, as an angle from vertical — a blade lies down in a
@@ -434,6 +515,7 @@ GrassVertex GrassBuildAt(uint instanceID, float2 vertex, float back)
      * field as the blades do, so thinned far flowers keep their share of colour. */
     bool isPlume = isHead && headInfo.x > 2.5;
     bool isFlower = isHead && headInfo.x >= 1.5 && headInfo.x <= 2.5;
+    o.head = float4(0.0, 0.0, 0.0, 0.0);
     // A flower's drift: its own, larger patches (the look's bloom colour and size), read only for a flower's cards.
     FishFloraLook bloomLook = look;
     [branch] if (isFlower)
@@ -446,8 +528,9 @@ GrassVertex GrassBuildAt(uint instanceID, float2 vertex, float back)
         float3 tipTangent = tip - control;
         tipTangent = dot(tipTangent, tipTangent) > 1e-10 ? normalize(tipTangent) : float3(0.0, 1.0, 0.0);
         // A head keeps its AREA as the field thins (share^-0.5), whatever the blades' widening: a disc grown by the
-        // blades' width factor would grow by its square.
-        float headWiden = min(_GrassParams0.y, rsqrt(max(1e-6, share)));
+        // blades' width factor would grow by its square. Never past three times its size: further, heads stood as big as
+        // the tussocks under them.
+        float headWiden = min(min(_GrassParams0.y, 3.0), rsqrt(max(1e-6, share)));
         float size = max(0.002, headInfo.y) * headWiden * lerp(0.35, 1.0, visible) * (0.85 + 0.3 * r2);
         float second = headPart == 2u ? 1.0 : 0.0;
         float3 axisA, axisB, centre;
@@ -462,6 +545,7 @@ GrassVertex GrassBuildAt(uint instanceID, float2 vertex, float back)
             centre = tipWS - tipTangent * (size * 0.15);
             profile = pow(saturate(sin(t * 3.14159265)), 0.6);
             o.positionWS = centre + axisA * t + axisB * u * profile;
+            o.head = float4(u, t, GRASS_HEAD_EAR, size);
         }
         else if (headInfo.x > 2.5)
         {
@@ -476,15 +560,16 @@ GrassVertex GrassBuildAt(uint instanceID, float2 vertex, float back)
             float3 nod = float3(cos(facingAngle), -0.55, sin(facingAngle)) * (0.45 + 0.25 * r1);
             float3 spine = tipTangent * t + nod * (t * t);
             axisA = (tipTangent + nod * (2.0 * t)) * size;   // the spine's direction at t, for the card's normal
-            axisB = lerp(cross0, cross1, second) * (size * 0.24);
+            axisB = lerp(cross0, cross1, second) * (size * 0.17);
             centre = tipWS - tipTangent * (size * 0.12);
             profile = pow(saturate(sin(t * 3.14159265)), 0.7) * (0.45 + 0.55 * t);
             o.positionWS = centre + spine * size + axisB * u * profile;
+            o.head = float4(u, t, GRASS_HEAD_PLUME, size);
         }
         else
         {
-            // A flower: a disc tipped toward the sky, and one upright across it so it reads from the side too. Its drift's
-            // look sizes it (the compute's sphere allows the most a look can: GRASS_FLORA_MAX_BLOOM there).
+            // A flower: its open face tipped toward the sky, and upright through it the cup its petals make, so it reads
+            // from the side too (GrassHeadCoverage cuts both out of their discs). Its drift's look sizes it (the compute's sphere allows the most a look can: GRASS_FLORA_MAX_BLOOM there).
             size *= clamp(FishFloraSwell(root.xz, GRASS_FLORA_HEADSIZE_SWELL, GRASS_FLORA_HEADSIZE_SALT), GRASS_FLORA_MIN_BLOOM, GRASS_FLORA_MAX_BLOOM);
             // Only in its season (FishBloom): out of it the head closes to nothing and the stem stands bare. A clump's
             // flowers open close together, each a little on its own.
@@ -492,11 +577,14 @@ GrassVertex GrassBuildAt(uint instanceID, float2 vertex, float back)
             float3 along = float3(cos(facingAngle), 0.0, sin(facingAngle));
             float3 aside = float3(-along.z, 0.0, along.x);
             axisA = lerp(along, aside, second) * size;
-            axisB = lerp(normalize(aside + float3(0.0, 0.45, 0.0)), float3(0.0, 1.0, 0.0), second) * size;
-            centre = tipWS + float3(0.0, 0.15 * size, 0.0);
+            axisB = lerp(normalize(aside + float3(0.0, 0.45, 0.0)), float3(0.0, 0.34, 0.0), second) * size;
+            centre = tipWS + float3(0.0, lerp(0.45, 0.3, second) * size, 0.0);
             float x = 2.0 * t - 1.0;
             profile = sqrt(saturate(1.0 - x * x));
+            // The cup fills its card (its outline is not round); the face is a disc.
+            profile = lerp(profile, 1.0, second);
             o.positionWS = centre + axisA * x + axisB * u * profile;
+            o.head = float4(u * profile, t, second > 0.5 ? GRASS_HEAD_CUP : GRASS_HEAD_FACE + 0.25 * (float)(type & 3), size);
         }
         float3 faceNormal = cross(axisB, axisA);
         faceNormal = dot(faceNormal, faceNormal) > 1e-12 ? normalize(faceNormal) : float3(0.0, 1.0, 0.0);
@@ -511,8 +599,7 @@ GrassVertex GrassBuildAt(uint instanceID, float2 vertex, float back)
      * (NormalRounding, 38 degrees) one way or the other was a light/dark flip on every thin blade. A pixel that holds the whole width sees its average, the face normal:
      * none at one rendered pixel, all of it from two. */
     o.side = isHead ? u * 0.3 : u * saturate(acrossPixels - 1.0);
-    // 2 marks a head for the fragment (no root shading, no terrain colour, kept through the far field).
-    o.along = isHead ? 2.0 : t;
+    o.along = t;
     o.thin = isPlume ? 1.0 : isHead ? 0.6 : saturate(1.0 - width / 0.04);
 
     // Colour, root to tip, with the clump's and the blade's own variation and the season.
@@ -713,6 +800,13 @@ struct GrassVaryings
     float4 extra : TEXCOORD4;      // x thin, y fog, zw fade
 };
 
+/* A head's card rides the same varyings as a blade, marked by an along of 2 or more: its place along the card there, its place
+ * across in the side, its size as the side vector's length and its shape's code in thin. */
+float4 GrassHeadOf(GrassVaryings input)
+{
+    return input.albedo.a > 1.5 ? float4(input.sideWS.w, input.albedo.a - 2.0, input.extra.x, length(input.sideWS.xyz)) : float4(0.0, 0.0, 0.0, 0.0);
+}
+
 GrassVaryings GrassVertexMain(GrassAttributes input)
 {
     GrassVertex v = GrassBuild(input.instanceID, input.positionOS.xy);
@@ -723,6 +817,12 @@ GrassVaryings GrassVertexMain(GrassAttributes input)
     o.albedo = float4(v.albedo, v.along);
     o.positionCS = TransformWorldToHClip(v.positionWS);
     o.extra = float4(v.thin, ComputeFogFactor(o.positionCS.z), v.fade);
+    if (v.head.z > 0.5)
+    {
+        o.sideWS = float4(v.sideWS * v.head.w, v.head.x);
+        o.albedo.a = 2.0 + v.head.y;
+        o.extra.x = v.head.z;
+    }
     return o;
 }
 
@@ -767,22 +867,44 @@ half4 GrassForwardFragment(GrassVaryings input, FRONT_FACE_TYPE face : FRONT_FAC
     // With MSAA the fade and a thin blade's share of its pixel are coverage (AlphaToMask in the pass): smooth, not a
     // dither that crawls as the blade sways. Without, the dither (GrassFadeClip: one that turns each frame under STP/TAA).
     half coverage = 1.0h;
+    float4 headCard = GrassHeadOf(input);
+    bool head = headCard.z > 0.5;
+    float headTone = 1.0, headHeart = 0.0, headCalyx = 0.0;
+    float headCover = 1.0;
+    if (head)
+    {
+        headCover = GrassHeadCoverage(headCard, distance(_GrassViewer.xyz, input.positionWS), headTone, headHeart, headCalyx);
+    }
     if (abs(_GrassScreen.w - 1.0) < 0.5)
     {
-        coverage = (half)saturate(input.extra.z);
+        coverage = (half)(saturate(input.extra.z) * headCover);
         clip(coverage - 0.004h);
+    }
+    else if (headCover < 0.5)
+    {
+        discard;
     }
     else
     {
         GrassFadeClip(input.positionCS, input.extra.zw);
     }
     float facing = IS_FRONT_VFACE(face, 1.0, -1.0);
-    float3 n = GrassShadingNormal(normalize(input.normalWS), input.sideWS.xyz, input.sideWS.w, facing);
+    float3 n = GrassShadingNormal(normalize(input.normalWS), head ? input.sideWS.xyz / max(1e-4, headCard.w) : input.sideWS.xyz,
+        input.sideWS.w * (head ? 0.3 : 1.0), facing);
     float3 faceN = normalize(input.normalWS) * facing;
-    // A head (GrassBuild's along = 2): lit as the stem's top, its colour kept further into the far field.
-    bool head = input.albedo.a > 1.5;
+    // A head: lit as the stem's top, its colour kept further into the far field.
     float t = head ? 1.0 : input.albedo.a;
     float3 albedo = input.albedo.rgb;
+    // How much light comes through: a plume's silk all of it, a petal or a scale some.
+    float thin = head ? (headCard.z > 2.99 && headCard.z < 3.5 ? 1.0 : 0.6) : input.extra.x;
+    if (head)
+    {
+        albedo *= headTone;
+        // A flower's centre: gold, or brown where the petals are yellow themselves.
+        float yellow = smoothstep(0.35, 0.6, albedo.g / max(1e-3, albedo.r)) * (1.0 - smoothstep(0.3, 0.6, albedo.b / max(1e-3, albedo.g)));
+        albedo = lerp(albedo, lerp(float3(0.5, 0.29, 0.03), float3(0.1, 0.055, 0.02), yellow), headHeart);
+        albedo = lerp(albedo, float3(0.09, 0.16, 0.045), headCalyx);
+    }
     half smoothness = (half)_GrassParams1.w;
 
     /* The far field converges to the ground: blades lit and coloured as the terrain they stand on, so a
@@ -821,7 +943,7 @@ half4 GrassForwardFragment(GrassVaryings input, FRONT_FACE_TYPE face : FRONT_FAC
      * lit a meadow under a storm several times brighter than full sun, over ground that was dark. */
     Light mainLight = GetMainLight(GrassShadowCoord(input.positionWS), input.positionWS, half4(1.0, 1.0, 1.0, 1.0));
     float3 colour = GrassLit(mainLight.direction, mainLight.color * (mainLight.shadowAttenuation * mainLight.distanceAttenuation),
-        albedo, n, faceN, V, smoothness, ao, far, input.extra.x);
+        albedo, n, faceN, V, smoothness, ao, far, thin);
 
     /* Every other light, as the terrain and the trees under the grass have them: the moon when it is not the
      * main light (it is not, until it outshines what is left of the sun), a companion sun, a torch. Without
@@ -837,13 +959,13 @@ half4 GrassForwardFragment(GrassVaryings input, FRONT_FACE_TYPE face : FRONT_FAC
     {
         CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
         Light light = GetAdditionalLight(lightIndex, input.positionWS, noMask);
-        colour += GrassLit(light.direction, light.color * light.distanceAttenuation, albedo, n, faceN, V, smoothness, ao, far, input.extra.x);
+        colour += GrassLit(light.direction, light.color * light.distanceAttenuation, albedo, n, faceN, V, smoothness, ao, far, thin);
     }
 #endif
     uint additionalCount = GetAdditionalLightsCount();
     LIGHT_LOOP_BEGIN(additionalCount)
         Light light = GetAdditionalLight(lightIndex, input.positionWS, noMask);
-        colour += GrassLit(light.direction, light.color * light.distanceAttenuation, albedo, n, faceN, V, smoothness, ao, far, input.extra.x);
+        colour += GrassLit(light.direction, light.color * light.distanceAttenuation, albedo, n, faceN, V, smoothness, ao, far, thin);
     LIGHT_LOOP_END
 #endif
 
@@ -865,8 +987,11 @@ half4 GrassForwardFragment(GrassVaryings input, FRONT_FACE_TYPE face : FRONT_FAC
 half4 GrassDepthNormalsFragment(GrassVaryings input, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
 {
     GrassFadeClip(input.positionCS, input.extra.zw);
+    float4 head = GrassHeadOf(input);
+    GrassHeadClip(head, input.positionWS);
     float facing = IS_FRONT_VFACE(face, 1.0, -1.0);
-    float3 n = GrassShadingNormal(normalize(input.normalWS), input.sideWS.xyz, input.sideWS.w, facing);
+    float3 n = GrassShadingNormal(normalize(input.normalWS), head.z > 0.5 ? input.sideWS.xyz / max(1e-4, head.w) : input.sideWS.xyz,
+        input.sideWS.w * (head.z > 0.5 ? 0.3 : 1.0), facing);
 #if defined(_GBUFFER_NORMALS_OCT)
     float2 octNormalWS = PackNormalOctQuadEncode(n);
     float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);
@@ -899,6 +1024,8 @@ struct GrassMotionVaryings
     float4 positionNow : TEXCOORD0;      // clip position now, without the jitter
     float4 positionBefore : TEXCOORD1;   // the frame before, through its camera
     float2 fade : TEXCOORD2;
+    float4 head : TEXCOORD3;             // GrassVertex.head
+    float3 positionWS : TEXCOORD4;
 };
 
 GrassMotionVaryings GrassMotionVertex(GrassMotionAttributes input)
@@ -916,6 +1043,8 @@ GrassMotionVaryings GrassMotionVertex(GrassMotionAttributes input)
     }
     o.positionBefore = mul(_PrevViewProjMatrix, float4(before, 1.0));
     o.fade = v.fade;
+    o.head = v.head;
+    o.positionWS = v.positionWS;
     return o;
 }
 
@@ -925,6 +1054,7 @@ float4 GrassMotionFragment(GrassMotionVaryings input) : SV_Target
 {
     // The same pixels the forward pass kept (its dither clip; the MSAA coverage path never runs with a temporal resolve).
     GrassFadeClip(input.positionCS, input.fade);
+    GrassHeadClip(input.head, input.positionWS);
     float2 now = input.positionNow.xy / input.positionNow.w;
     float2 before = input.positionBefore.xy / input.positionBefore.w;
     float2 velocity = now - before;
@@ -948,6 +1078,8 @@ struct GrassDepthVaryings
 {
     float4 positionCS : SV_POSITION;
     float2 fade : TEXCOORD0;
+    float4 head : TEXCOORD1;             // GrassVertex.head
+    float3 positionWS : TEXCOORD2;
 };
 
 #if defined(FISH_GRASS_PASS_SHADOW)
@@ -990,12 +1122,15 @@ GrassDepthVaryings GrassDepthVertex(GrassDepthAttributes input)
     o.positionCS = TransformWorldToHClip(v.positionWS);
 #endif
     o.fade = v.fade;
+    o.head = v.head;
+    o.positionWS = v.positionWS;
     return o;
 }
 
 half4 GrassDepthFragment(GrassDepthVaryings input) : SV_Target
 {
     GrassFadeClip(input.positionCS, input.fade);
+    GrassHeadClip(input.head, input.positionWS);
     return half4(input.positionCS.z, 0.0, 0.0, 0.0);
 }
 

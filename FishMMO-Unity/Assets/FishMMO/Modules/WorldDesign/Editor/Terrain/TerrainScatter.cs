@@ -227,7 +227,7 @@ namespace FishMMO.Shared.WorldDesign
 				report.Warnings.Add("The palette has no layers, so no rule has ground to grow on.");
 			}
 
-			var workspace = new Workspace(field.Biomes.Count, attributionEntries.Count) { TreeFootprints = treeFootprints.ToArray(), Placement = placement };
+			var workspace = new Workspace(field.Biomes.Count, attributionEntries.Count) { TreeFootprints = treeFootprints.ToArray(), Placement = placement, SparseSeed = SparseSeed(seed) };
 			DetailPrototype[] detailArray = detailPrototypes.ToArray();
 			TreePrototype[] treeArray = treePrototypes.ToArray();
 			List<TerrainDetailBiomes.Entry> prototypeBiomes = PrototypeBiomes(rules, detailArray);
@@ -1180,6 +1180,12 @@ namespace FishMMO.Shared.WorldDesign
 			public float[] TreeFootprints = Array.Empty<float>();
 			/// <summary>Summed carpet coverage per detail cell, for sharing a cell between carpets.</summary>
 			public float[] CarpetSum = Array.Empty<float>();
+			/// <summary>What the tile's ground carries in grass at every alphamap texel; null when nothing limits it (<see cref="ReadGrassCarry"/>).</summary>
+			public float[] GrassCarry;
+			/// <summary>The most each detail cell's carpets may add up to; null when every cell may be full (<see cref="LimitCells"/>).</summary>
+			public float[] CarpetLimit;
+			/// <summary>The seed of the scene's sparse-ground patches.</summary>
+			public uint SparseSeed;
 			/// <summary>The carpets that reach the current tile.</summary>
 			public readonly List<ScatterRule> TileCarpets = new List<ScatterRule>();
 			/// <summary>The scene's placement climate, for climate-banded rules; null when it has none.</summary>
@@ -1304,7 +1310,8 @@ namespace FishMMO.Shared.WorldDesign
 			ReadGround(data, frame, work);
 			// Last tile's climate is not this one's; rebuilt only if a banded rule reaches this tile.
 			work.Climate = null;
-			ReadAlphamaps(data, frame, rules, palette.Layers.Count, work, terrain.name, report);
+			float[,,] maps = ReadAlphamaps(data, frame, rules, palette.Layers.Count, work, terrain.name, report);
+			ReadGrassCarry(palette, field, frame, maps, work);
 			ReadBiomes(field, frame, layerBiomes, attributionEntries, work);
 			report.ReadSeconds += Lap();
 
@@ -1522,8 +1529,8 @@ namespace FishMMO.Shared.WorldDesign
 			}
 		}
 
-		/// <summary>The alphamap channels any runnable rule is gated on, flattened, with each one's peak.</summary>
-		private static void ReadAlphamaps(TerrainData data, TileFrame frame, List<ScatterRule> rules, int paletteLayers,
+		/// <summary>The alphamap channels any runnable rule is gated on, flattened, with each one's peak; returns every channel as read (null with none).</summary>
+		private static float[,,] ReadAlphamaps(TerrainData data, TileFrame frame, List<ScatterRule> rules, int paletteLayers,
 			Workspace work, string tileName, TerrainScatterReport report)
 		{
 			int res = frame.AlphaResolution;
@@ -1574,6 +1581,7 @@ namespace FishMMO.Shared.WorldDesign
 				}
 				work.LayerMax[l] = peak;
 			}
+			return maps;
 		}
 
 		/// <summary>
@@ -2502,6 +2510,7 @@ namespace FishMMO.Shared.WorldDesign
 				views[c] = new CarpetCells(rule, frame, work, work.Layers[rule.Entry.LayerIndex], work.Attribution[rule.Attribution], resolution, normalizedHeight);
 			}
 			SumCarpets(views, work.CarpetSum, resolution);
+			LimitCells(frame, work, resolution);
 			foreach (CarpetCells view in views)
 			{
 				WriteCarpet(view, work, resolution, maxValue);
@@ -2510,9 +2519,10 @@ namespace FishMMO.Shared.WorldDesign
 
 			// What the tile's ground ended up carrying, every carpet together, quantised as the writes were.
 			float[] sum = work.CarpetSum;
+			float[] limits = work.CarpetLimit;
 			for (int c = 0; c < cells; c++)
 			{
-				int units = (int)(Mathf.Min(1f, sum[c]) * maxValue);
+				int units = (int)(Mathf.Min(limits != null ? limits[c] : 1f, sum[c]) * maxValue);
 				if (units > 0)
 				{
 					report.CarpetCellsCovered++;
@@ -2583,7 +2593,7 @@ namespace FishMMO.Shared.WorldDesign
 		}
 
 		/// <summary>
-		/// One carpet's share of every cell — its coverage, scaled down where the carpets' sum passes a full cell —
+		/// One carpet's share of every cell — its coverage, scaled down where the carpets' sum passes a full cell or what its ground carries —
 		/// written into its detail buffers, rows in parallel.
 		/// </summary>
 		/// <remarks>
@@ -2598,6 +2608,7 @@ namespace FishMMO.Shared.WorldDesign
 			int variants = prototypes.Count;
 			uint clumpSeed = scatterRule.ClumpSeed;
 			float[] sum = work.CarpetSum;
+			float[] limits = work.CarpetLimit;
 			List<int[,]> buffers = work.DetailBuffers;
 			int cells = resolution * resolution;
 			int[] unitsOf = work.CarpetUnits = work.CarpetUnits != null && work.CarpetUnits.Length == cells ? work.CarpetUnits : new int[cells];
@@ -2619,9 +2630,10 @@ namespace FishMMO.Shared.WorldDesign
 						continue;
 					}
 					float total = sum[cell];
-					if (total > 1f)
+					float limit = limits != null ? limits[cell] : 1f;
+					if (total > limit)
 					{
-						coverage /= total;
+						coverage = CarpetShare(coverage, total, limit);
 						counts[variants]++;
 					}
 					int units = (int)(coverage * maxValue);
@@ -3260,11 +3272,11 @@ namespace FishMMO.Shared.WorldDesign
 
 		/// <summary>
 		/// A carpet's share of a cell: its coverage as it is while the carpets in the cell sum to no
-		/// more than a full cell, scaled by the sum where they pass it.
+		/// more than a full cell, or than what the cell's ground carries (<see cref="GrassLimit"/>), scaled by the sum where they pass it.
 		/// </summary>
-		public static float CarpetShare(float coverage, float total)
+		public static float CarpetShare(float coverage, float total, float limit = 1f)
 		{
-			return total > 1f ? coverage / total : coverage;
+			return total > limit ? coverage / total * limit : coverage;
 		}
 
 		/// <summary>Value noise in [0, 1] on the integer lattice, quintic-smoothed.</summary>

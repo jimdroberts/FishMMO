@@ -863,7 +863,7 @@ namespace FishMMO.Client
 					card.Character.TryGet(out IFactionController targetFactionController))
 				{
 					reason = factionController.GetAllianceReason(targetFactionController);
-					faction = FactionBadgeText(reason.Level);
+					faction = BadgeText(reason);
 				}
 			}
 
@@ -933,18 +933,22 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>The badge text for a standing; constant strings, because the refresh runs five times a second.</summary>
-		private static string FactionBadgeText(FactionAllianceLevel level)
+		/// <remarks>
+		/// Standing above the neutral band reads "Friendly", not "Ally": it is goodwill, and the rules on who may heal or
+		/// harm whom do not change with it. "Ally" is kept for a side the rules know: party, guild, companion, arena team.
+		/// </remarks>
+		public static string BadgeText(in AllianceReason reason)
 		{
-			switch (level)
+			switch (reason.Level)
 			{
 				case FactionAllianceLevel.Ally:
-					return "Ally";
+					return reason.Cause == AllianceCause.Standing || reason.Cause == AllianceCause.Side ? "Friendly" : "Ally";
 				case FactionAllianceLevel.Neutral:
 					return "Neutral";
 				case FactionAllianceLevel.Enemy:
 					return "Enemy";
 				default:
-					return level.ToString();
+					return reason.Level.ToString();
 			}
 		}
 
