@@ -44,6 +44,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>Seconds the target has been out of sight; in the brain's row (<see cref="BrainTimers.WardLostSight"/>).</summary>
 		private ref float WardLostSightTimer => ref Timers.WardLostSight;
 
+		/// <summary>
+		/// Whether this NPC, fighting <paramref name="target"/>, can no longer go on: the target is a hidden game master, or
+		/// has been invisible to it long enough (<see cref="AIConcealment.GivesUp"/>). A ward's guard keeps its own count for
+		/// the invisible (<see cref="TickWardPursuit"/>), on the same clock.
+		/// </summary>
+		internal bool LosesConcealedTarget(ICharacter target, float deltaTime)
+		{
+			if (AIConcealment.IsHiddenGameMaster(target))
+			{
+				return true;
+			}
+			return !IsWardGuard && AIConcealment.GivesUp(ref WardLostSightTimer, AIConcealment.IsInvisibleTo(Character, target), deltaTime);
+		}
+
 		/// <summary>Puts this NPC on its ward's books for this life, or takes it off when it has none.</summary>
 		/// <param name="watch">The host's watch.</param>
 		/// <param name="settings">The spawner's ward, or null.</param>
@@ -283,7 +297,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			{
 				return;
 			}
-			bool hidden = target.IsFlagged(CharacterFlags.IsInvisible) && !Character.IsFlagged(CharacterFlags.SeesInvisible);
+			bool hidden = AIConcealment.IsInvisibleTo(Character, target);
 			bool seen = false;
 			if (!hidden)
 			{

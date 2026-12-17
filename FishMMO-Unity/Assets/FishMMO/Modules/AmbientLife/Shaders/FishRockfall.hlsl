@@ -60,7 +60,7 @@
 float4 _RockPoints[ROCK_MAX_POINTS];
 // Per chute: x its first point, y its point count, z its length (m), w its half width (m).
 float4 _RockChutes[ROCK_MAX_CHUTES];
-// Per chute: x its kind (0 scree, 1 sciara), y its scar's freshness (0..1), z its fade with distance (0..1), w unused.
+// Per chute: x its kind (0 scree, 1 sciara), y unused, z its fade with distance (0..1), w unused.
 float4 _RockChutesB[ROCK_MAX_CHUTES];
 // Per fall: x its chute, y its age (s), z its seed (24 bits), w its stones (0: an empty slot).
 float4 _RockFalls[ROCK_MAX_FALLS];

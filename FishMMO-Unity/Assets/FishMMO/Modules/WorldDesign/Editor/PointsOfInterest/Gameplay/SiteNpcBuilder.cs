@@ -19,6 +19,7 @@ namespace FishMMO.Shared.WorldDesign
 	/// townsfolk AI (idles, wanders a little, flees). Both are BASES: the table's rows copy them for each site's race
 	/// (<see cref="PointOfInterestNpcEntry.CloneForRace"/>), so an elf town gets elf guards. <b>Raider:</b> the warrior again,
 	/// aggressive and keeping its loot: the pack of a camp or lair whose race is not a beast (goblins at a goblin camp).
+	/// <b>Warrior:</b> the raider, but hostile by faction alone: who holds a people's own home.
 	/// </para>
 	/// <para>
 	/// Run after "Build wildlife" (the monsters are its prefabs); then re-cut, so the sites' spawners are filled. Idempotent:
@@ -31,7 +32,7 @@ namespace FishMMO.Shared.WorldDesign
 		private const string HumanRacePath = "Assets/FishMMO/Templates/Entity/Races/Humanoid/Human.asset";
 
 		[DashboardTool(DashboardToolAttribute.Maintenance, "Build site NPCs", Section = "Points of Interest", Order = 12,
-			Tooltip = "Makes the guard, townsperson and raider bases and adds the guard, townsfolk, raider and monster rows to the point-of-interest NPC table (run Build wildlife first). Then re-cut to fill the sites' spawners.")]
+			Tooltip = "Makes the guard, townsperson, raider and warrior bases and adds the guard, townsfolk, raider, homeguard and monster rows to the point-of-interest NPC table (run Build wildlife first). Then re-cut to fill the sites' spawners.")]
 		public static void BuildFromDashboard() => Debug.Log("[Site NPCs]\n  " + string.Join("\n  ", Build()));
 
 		/// <summary><c>-executeMethod FishMMO.Shared.WorldDesign.SiteNpcBuilder.BuildBatch</c>: exits 0 unless something failed.</summary>
@@ -58,6 +59,8 @@ namespace FishMMO.Shared.WorldDesign
 			Ensure(PointOfInterestNpcTable.TownspersonPath, PointOfInterestNpcTable.MerchantPath, human, "Civilian - Townsfolk", aggressive: false, keepLoot: false, notes);
 			// A camp's or lair's fighters, for any race that is not a beast: attacks on sight and drops the warrior's loot.
 			Ensure(PointOfInterestNpcTable.RaiderPath, PointOfInterestNpcTable.OrcWarriorPath, human, "Enemy - Melee", aggressive: true, keepLoot: true, notes);
+			// The same fighter at home (a goblin warren): hostile by faction, not to everyone.
+			Ensure(PointOfInterestNpcTable.HomeguardPath, PointOfInterestNpcTable.OrcWarriorPath, human, "Enemy - Melee", aggressive: false, keepLoot: true, notes);
 
 			RenameRaceCopies(notes);
 

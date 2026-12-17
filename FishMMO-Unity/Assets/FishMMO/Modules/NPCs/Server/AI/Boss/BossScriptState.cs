@@ -100,6 +100,43 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			Initialized = true;
 		}
 
+		/// <summary>How often a boss's standing buffs are looked over, seconds. Under the time an unseen target is given up after
+		/// (<see cref="TownWatchRules.InvisibleGiveUpSeconds"/>), so a lapsed See Invisible costs a boss nothing.</summary>
+		public const float StandingBuffSeconds = 1f;
+
+		/// <summary>Seconds until the standing buffs are looked over again; 0 at the start of every life.</summary>
+		private float standingBuffTimer;
+
+		/// <summary>
+		/// Puts on each of the script's <see cref="BossScript.StandingBuffs"/> the boss does not hold: all of them on its first
+		/// tick, then whichever has run out.
+		/// </summary>
+		/// <returns>How many it put on.</returns>
+		public int TickStandingBuffs(ICharacter boss, float deltaTime)
+		{
+			standingBuffTimer -= deltaTime;
+			if (standingBuffTimer > 0f || boss == null || Script == null || Script.StandingBuffs == null || Script.StandingBuffs.Count == 0)
+			{
+				return 0;
+			}
+			standingBuffTimer = StandingBuffSeconds;
+			if (boss.IsFlagged(CharacterFlags.IsDead) || !boss.TryGet(out IBuffController buffs) || BuffController.ReadBuffs(buffs) == null)
+			{
+				return 0;
+			}
+			int applied = 0;
+			for (int i = 0; i < Script.StandingBuffs.Count; i++)
+			{
+				BaseBuffTemplate buff = Script.StandingBuffs[i];
+				if (buff != null && !BuffController.ReadBuffs(buffs).ContainsKey(buff.ID))
+				{
+					buffs.ApplyAuthoritative(buff, boss.GetLocalTick(), boss);
+					applied++;
+				}
+			}
+			return applied;
+		}
+
 		/// <summary>
 		/// Whether one more add may be called in, with <paramref name="liveAdds"/> of the boss's
 		/// adds already alive.
@@ -227,6 +264,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public void Reset()
 		{
 			CurrentPhaseIndex = 0;
+			standingBuffTimer = 0f;
 			if (Script != null && Script.TimedMechanics != null)
 			{
 				for (int i = 0; i < mechanicTimers.Length; i++)

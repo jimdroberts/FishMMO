@@ -88,6 +88,55 @@ namespace FishMMO.UnitTests.Weather
 			return worst;
 		}
 
+		// A storm's deck from under it with the sun low: dense, and its light falling away as fast with depth as the view does.
+		private static CloudMarchTwin DuskDeck(double front)
+		{
+			const double sigma = 0.05, foot = 1000.0;
+			return new CloudMarchTwin
+			{
+				Bands = new[] { new CloudMarchTwin.Band { Bottom = foot, Top = 4000.0, Thinnest = 3000.0, Column = true } },
+				Density = (t, h) => sigma * Smooth(foot, foot + 30.0, h),
+				Colour = (t, h) => 0.2 + 0.8 * Math.Exp(-3.0 * sigma * Math.Max(0.0, h - foot)),
+				MaxTau = 1.0,
+				FrontShare = front,
+			};
+		}
+
+		[Test]
+		public void AStormsBaseAtDuskDoesNotGoByWhereItsFirstSampleLands()
+		{
+			double Spread(double front, out double samples)
+			{
+				CloudMarchTwin twin = DuskDeck(front);
+				int taken = 0;
+				twin.Sampled = h => taken++;
+				double worst = 0.0;
+				int rays = 0;
+				foreach (double elevation in new[] { 10.0, 20.0, 35.0, 60.0 })
+				{
+					double mean = 0.0, square = 0.0;
+					for (int j = 0; j < 32; j++)
+					{
+						double v = twin.Opacity(Math.Sin(Radians(elevation)), (j + 0.5) / 32.0);
+						mean += v;
+						square += v * v;
+						rays++;
+					}
+					mean /= 32.0;
+					worst = Math.Max(worst, Math.Sqrt(Math.Max(0.0, square / 32.0 - mean * mean)) / mean);
+				}
+				samples = taken / (double)rays;
+				return worst;
+			}
+			double before = Spread(1.0, out double samplesBefore);
+			double after = Spread(DefaultFront, out double samplesAfter);
+			LogAssert.IsTrue(before > 0.09, $"control: at one limit throughout the pixel goes by the ray's phase, {before:0.000} of its brightness");
+			LogAssert.IsTrue(after < 0.6 * before, $"with the front walked in short steps it goes by it far less: {after:0.000}");
+			LogAssert.IsTrue(samplesAfter < samplesBefore + 3.0, $"for a few samples more: {samplesBefore:0.0} -> {samplesAfter:0.0} a ray");
+		}
+
+		private const double DefaultFront = FishMMO.Client.VolumetricCloudDiagnostics.DefaultFrontStepShare;
+
 		[Test]
 		public void AThinSheetInAWideBandIsFoundByEveryRay()
 		{
@@ -337,6 +386,9 @@ namespace FishMMO.UnitTests.Weather
 		/// a base is not in this twin: it has no haze.)
 		/// </summary>
 		public bool Economy = true;
+		/// <summary>Max Step Optical Depth (<c>_FishCloudStepTau.x</c>), and the share of it a cloud's front is walked at
+		/// (<c>_FishCloudNearStep.w</c>; 1 the same limit throughout).</summary>
+		public double MaxTau = 0.35, FrontShare = 1.0;
 
 		/// <summary>FishCloudFinestAt: the thinnest cloud that can be at a height, 0 where none can.</summary>
 		public double FinestAt(double h)
@@ -442,7 +494,7 @@ namespace FishMMO.UnitTests.Weather
 				step = Math.Min(step, Math.Max(0.25 * fineNear, ClimbShare * finest / climb) * deepIn);
 				if (lastSigma > 0.0)
 				{
-					double tauStep = 0.35 * (Economy ? 1.0 / Math.Sqrt(Math.Max(transmittance, 0.02)) : 1.0) * deepIn;
+					double tauStep = MaxTau * (1.0 + (FrontShare - 1.0) * SmoothStep(0.35, 0.8, transmittance)) * (Economy ? 1.0 / Math.Sqrt(Math.Max(transmittance, 0.02)) : 1.0) * deepIn;
 					step = Math.Min(step, Math.Max(0.1 * stepBase, tauStep / lastSigma));
 				}
 				step = Math.Min(step, far - travelled);

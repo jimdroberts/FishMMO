@@ -2586,9 +2586,14 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
         // Growing as the ray dims (`economy`): what a step gets wrong is seen through what light is
         // left, and is second order in its optical depth.
         float tauStep = (_FishCloudStepTau.x > 0.0 ? _FishCloudStepTau.x : 0.35) * (economy ? rsqrt(max(transmittance, 0.02)) : 1.0) * deepIn;
+        // Shorter at the front of a cloud (Front Step Share, _FishCloudNearStep.w; 0: not): most of what is seen comes from its first optical depth, and with
+        // a low sun the light falls away as fast there. At the full limit two or three samples drew the whole cloud, and
+        // whether the first fell shallow or deep, the ray's phase, made the pixel bright or dark: dots all over a storm's
+        // deck at dusk, more than the steadying averages away, and the deck a tenth too dark.
+        float tauFront = tauStep * (_FishCloudNearStep.w > 0.0 ? lerp(1.0, _FishCloudNearStep.w, smoothstep(0.35, 0.8, transmittance)) : 1.0);
         if (lastSigma > 0.0)
         {
-            stepHere = min(stepHere, max(0.1 * stepBase, tauStep / lastSigma));
+            stepHere = min(stepHere, max(0.1 * stepBase, tauFront / lastSigma));
         }
         // The haze under a base (`economy`): smooth, so walked by its optical depth — up to 32 of the
         // steps the distance sets — and never past the base: the step that would cross it ends on it.

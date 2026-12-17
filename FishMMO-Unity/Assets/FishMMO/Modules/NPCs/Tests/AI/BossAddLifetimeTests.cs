@@ -53,6 +53,29 @@ namespace FishMMO.UnitTests.AI
 			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
 		}
 
+		// --- Standing buffs -----------------------------------------------------------------------------
+
+		[Test]
+		public void ANewBossScript_SeesInvisible_Once()
+		{
+			BossScript script = ScriptableObject.CreateInstance<BossScript>();
+			created.Add(script);
+			script.FillDefaults();
+			script.FillDefaults();
+
+			LogAssert.AreEqual(1, script.StandingBuffs.Count, "one See Invisible, however often it is filled in");
+			var sight = script.StandingBuffs[0] as StateBuffTemplate;
+			LogAssert.IsNotNull(sight, "a buff that sets a state");
+			LogAssert.AreEqual(CharacterFlags.SeesInvisible, sight.Flag, "and the state is seeing the invisible");
+		}
+
+		[Test]
+		public void StandingBuffs_AreLookedOverMoreOftenThanAnUnseenTargetIsGivenUp()
+		{
+			LogAssert.IsTrue(BossScriptState.StandingBuffSeconds < TownWatchRules.InvisibleGiveUpSeconds,
+				"a See Invisible that runs out is back before the boss gives its target up");
+		}
+
 		// --- The cap, as a truth table ----------------------------------------------------------------
 
 		[Test]

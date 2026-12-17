@@ -351,6 +351,12 @@ namespace FishMMO.Shared.WorldDesign
 				{
 					record.Race = PickRace(record, rules.RuleFor(record.Kind));
 				}
+				else if (info.Has(PointOfInterestTraits.Hostile))
+				{
+					/* A graveyard is not named for its ghouls, so it takes no race, and its spawners used to fall back on the plain human
+					 * raider: the dead of a crypt were men of the Kingdom. Who haunts it goes to its spawners alone. */
+					record.CampRace = PickRace(record, rules.RuleFor(record.Kind));
+				}
 				if (biome != null && climate != null)
 				{
 					ClimateSample sample = climate.SampleAt(record.Position, out _);
@@ -959,7 +965,10 @@ namespace FishMMO.Shared.WorldDesign
 			};
 		}
 
-		/// <summary>A seeded pick among the races with an affinity for the site's biome, in the kind's categories first.</summary>
+		/// <summary>
+		/// A seeded pick among the races with an affinity for the site's biome, in the kind's categories first; a hostile kind keeps to
+		/// its own (<see cref="PointOfInterestRaces.PickHostile"/>).
+		/// </summary>
 		private static string PickRace(PointOfInterestRecord record, PointOfInterestKindRule rule)
 		{
 			var candidates = new List<PointOfInterestRaces.Candidate>();
@@ -969,6 +978,18 @@ namespace FishMMO.Shared.WorldDesign
 				{
 					candidates.Add(new PointOfInterestRaces.Candidate(race.NamingKey, race.Category, weight));
 				}
+			}
+			if (rule != null && PointOfInterestKinds.Info(record.Kind).Has(PointOfInterestTraits.Hostile))
+			{
+				var everyone = new List<PointOfInterestRaces.Candidate>();
+				foreach (string key in RaceRegistry.SupportedRaces)
+				{
+					if (RaceRegistry.TryGet(key, out RaceTemplate race))
+					{
+						everyone.Add(new PointOfInterestRaces.Candidate(race.NamingKey, race.Category, 1f));
+					}
+				}
+				return PointOfInterestRaces.PickHostile(candidates, everyone, rule.RaceCategories, rule.RacePeoples, record.SiteSeed);
 			}
 			return PointOfInterestRaces.Pick(candidates, rule != null ? rule.RaceCategories : null, record.SiteSeed);
 		}

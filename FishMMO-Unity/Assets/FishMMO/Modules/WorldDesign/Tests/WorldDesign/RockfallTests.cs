@@ -170,28 +170,6 @@ namespace FishMMO.UnitTests.WorldDesign
 			Assert.That(m1, Is.EqualTo(m2));
 		}
 
-		[Test]
-		public void TheLastFall_IsTheNewestFallFound_AndTheScarFades()
-		{
-			for (int i = 0; i < 60; i++)
-			{
-				double t = Far + i * 7919.0;
-				double last = Rockfall.LastFall(t, Chute, 1f, null);
-				Assert.That(double.IsNaN(last), Is.False, "a chute falls within two days");
-				Assert.That(last, Is.LessThanOrEqualTo(t));
-				List<Rockfall.Fall> recent = FallsAt(t);
-				if (recent.Count > 0)
-				{
-					Assert.That(last, Is.EqualTo(recent.Max(f => f.Start)));
-				}
-			}
-			Assert.That(Rockfall.ScarFreshness(0.0), Is.EqualTo(1f).Within(1e-6f));
-			Assert.That(Rockfall.ScarFreshness(3600.0), Is.LessThan(1f));
-			Assert.That(Rockfall.ScarFreshness(86400.0), Is.InRange(0.3f, 0.6f), "a day on, a fainter scar");
-			Assert.That(Rockfall.ScarFreshness(6.0 * 86400.0), Is.LessThan(0.05f), "gone over days");
-			Assert.That(Rockfall.ScarFreshness(double.NaN), Is.EqualTo(0f));
-		}
-
 		// ── A stone's run ──────────────────────────────────────────
 
 		[Test]

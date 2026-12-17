@@ -2181,6 +2181,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 					// --- Boss Script (phase & mechanic evaluation) ---
 					if (BossState != null)
 					{
+						BossState.TickStandingBuffs(Character, dt);
 						BossState.EvaluatePhases(this);
 						BossState.TickMechanics(this, dt);
 					}
@@ -2472,6 +2473,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 			// A captive or a fugitive does not fight back (AIController.Raid).
 			if (!RaidOrderRules.AnswersThreat(raidOrder))
+				return;
+
+			// A game master hidden by /gm invis is not there, even when it strikes.
+			if (AIConcealment.IsHiddenGameMaster(attacker))
 				return;
 
 			// An immortal NPC has no reason to target anything.

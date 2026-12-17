@@ -147,7 +147,7 @@ namespace FishMMO.UnitTests.Weather
 			// Its fall is a whole 64th of the typical leaf's, so the wrap moves nothing.
 			StringAssert.Contains("speed = max(1.0, round(speed * 64.0)) / 64.0;", shader);
 			// Lit by the sky's trilight, never SampleSH.
-			StringAssert.Contains("FishTrilight(n)", shader);
+			StringAssert.Contains("FishStandingTrilight(n)", shader);
 			StringAssert.DoesNotContain("SampleSH", shader);
 		}
 	}

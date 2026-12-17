@@ -121,6 +121,87 @@ namespace FishMMO.UnitTests.WorldDesign
 		}
 
 		[Test]
+		public void AHostileSiteKeepsToItsOwnRaces_WhateverTheBiome()
+		{
+			var biome = new List<PointOfInterestRaces.Candidate>
+			{
+				new PointOfInterestRaces.Candidate("human", "Humanoid", 3f),
+				new PointOfInterestRaces.Candidate("woodelf", "Humanoid", 3f),
+			};
+			var everyone = new List<PointOfInterestRaces.Candidate>(biome)
+			{
+				new PointOfInterestRaces.Candidate("ghoul", "Undead", 1f),
+				new PointOfInterestRaces.Candidate("goblin", "Humanoid", 1f),
+			};
+			var goblins = new[] { "goblin", "hobgoblin" };
+			for (int seed = 0; seed < 50; seed++)
+			{
+				Assert.That(PointOfInterestRaces.PickHostile(biome, everyone, new[] { "Undead" }, null, seed), Is.EqualTo("ghoul"),
+					"a crypt holds the dead, also where none are at home");
+				Assert.That(PointOfInterestRaces.PickHostile(biome, everyone, new[] { "Humanoid" }, goblins, seed), Is.EqualTo("goblin"),
+					"a goblin warren holds goblins, not the humans who share their category");
+				Assert.That(new[] { "human", "woodelf" }, Does.Contain(PointOfInterestRaces.PickHostile(biome, everyone, new[] { "Humanoid" }, null, seed)),
+					"the biome's own come first");
+				Assert.That(PointOfInterestRaces.PickHostile(biome, everyone, null, null, seed), Is.EqualTo(PointOfInterestRaces.Pick(biome, null, seed)),
+					"a kind that names nobody picks as it always did");
+			}
+		}
+
+		[Test]
+		public void EveryHostileKind_IsSwornToAnOutlawFaction_OrNamesItsRaces()
+		{
+			PointOfInterestRules rules = PointOfInterestRules.Default();
+			var unnamed = new List<string>();
+			foreach (POIType kind in System.Enum.GetValues(typeof(POIType)))
+			{
+				if (!PointOfInterestKinds.Info(kind).Has(PointOfInterestTraits.Hostile) || PointOfInterestAllegiances.FactionNameFor(kind) != null)
+				{
+					continue;
+				}
+				PointOfInterestKindRule rule = rules.RuleFor(kind);
+				if (rule == null || rule.RaceCategories.Count == 0 && rule.RacePeoples.Count == 0)
+				{
+					unnamed.Add(kind.ToString());
+				}
+			}
+			Assert.That(unnamed, Is.Empty, "left to the plain human raider, who is of the Kingdom");
+		}
+
+		[Test]
+		public void ThePeoplesARuleNames_AreRaces()
+		{
+			PointOfInterestRules rules = PointOfInterestRules.Default();
+			int named = 0;
+			foreach (POIType kind in System.Enum.GetValues(typeof(POIType)))
+			{
+				PointOfInterestKindRule rule = rules.RuleFor(kind);
+				if (rule == null)
+				{
+					continue;
+				}
+				foreach (string key in rule.RacePeoples)
+				{
+					named++;
+					Assert.That(PointOfInterestNpcTable.FindRace(key), Is.Not.Null, $"{kind} names '{key}'");
+				}
+			}
+			Assert.That(named, Is.GreaterThan(0));
+		}
+
+		[Test]
+		public void AKeepTakesItsSideFromItsTemplate()
+		{
+			Assert.That(PointOfInterestAllegiances.FactionNameFor(POIType.Keep, "Keep - Orc Hold (Small)"), Is.EqualTo("Brigands"));
+			Assert.That(PointOfInterestAllegiances.FactionNameFor(POIType.Keep, "Keep - Dark Keep (Large)"), Is.EqualTo("Cults"));
+			Assert.That(PointOfInterestAllegiances.FactionNameFor(POIType.Tower, "Tower - Dark Tower"), Is.EqualTo("Cults"));
+			Assert.That(PointOfInterestAllegiances.FactionNameFor(POIType.Keep, "Keep - Ruined Keep (Large)"), Is.Null);
+			Assert.That(PointOfInterestAllegiances.FactionNameFor(POIType.Keep, null), Is.Null);
+			Assert.That(PointOfInterestAllegiances.FactionNameFor(POIType.BanditCamp, "Bandit Camp - Palisade"), Is.EqualTo("Brigands"), "any other template: the kind's");
+			Assert.That(PointOfInterestAllegiances.IsHome(POIType.GoblinWarren), Is.True);
+			Assert.That(PointOfInterestAllegiances.IsHome(POIType.BanditCamp), Is.False);
+		}
+
+		[Test]
 		public void AWeightedPickSkipsWhatWeighsNothing()
 		{
 			var items = new List<string> { "a", "b", "c" };

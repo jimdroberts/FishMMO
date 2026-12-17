@@ -1605,6 +1605,38 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
+		public void WhatStandsOnTheGroundIsLitAsTheGroundIsWhenTheSkyIsDim()
+		{
+			var night = new Color(0.005f, 0.005f, 0.006f);
+			Color plants = SkySystem.StandingAmbient(night, 0.005f);
+			for (int i = 0; i < 3; i++)
+			{
+				Assert.That(plants[i], Is.EqualTo(night.linear[i]).Within(1e-6f), "a night's plants have the ground's light, which RenderSettings decodes");
+			}
+			var noon = new Color(0.323f, 0.381f, 0.471f);
+			Assert.That(SkySystem.StandingAmbient(noon, 0.375f), Is.EqualTo(noon), "a clear day's keep the sky's own");
+			var lit = new Color(0.3f, 0.32f, 0.38f);
+			Assert.That(SkySystem.StandingAmbient(lit, 0.005f).r, Is.EqualTo(lit.linear.r).Within(1e-6f), "a flash at night does not light them as by day");
+			float last = 0f;
+			for (float light = 0f; light <= 0.5f; light += 0.01f)
+			{
+				float now = SkySystem.StandingAmbient(new Color(light, light, light), light).g;
+				Assert.That(now, Is.GreaterThanOrEqualTo(last), "they never dim as the sky brightens");
+				last = now;
+			}
+		}
+
+		[Test]
+		public void ThePlantsTakeTheStandingLightAndTheWeatherTheSkys()
+		{
+			string root = Path.Combine(Application.dataPath, "FishMMO");
+			string Read(string file) => ProjectFiles.ReadAllText(Path.Combine(root, file));
+			StringAssert.Contains("FishStandingTrilight(", Read("Shaders/Surface/FishVegetationPasses.hlsl"), "trees and their billboards");
+			StringAssert.Contains("FishStandingTrilight(", Read("Modules/Terrain/Shaders/FishGrassBlades.hlsl"), "grass");
+			StringAssert.DoesNotContain("FishStandingTrilight(", Read("Modules/WorldSimulation/Shaders/FishPrecipitation.shader"), "rain and snow are seen against the fog");
+		}
+
+		[Test]
 		public void TheOldSkyboxActionIsGone()
 		{
 			LogAssert.IsNull(typeof(ChangeSkyProfileAction).Assembly.GetType("FishMMO.Shared.ChangeSkyboxAction"), "ChangeSkyProfileAction replaced it");

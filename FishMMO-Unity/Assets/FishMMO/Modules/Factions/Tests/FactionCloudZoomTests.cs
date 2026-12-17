@@ -132,6 +132,15 @@ namespace FishMMO.UnitTests
 		}
 
 		[UnityTest]
+		public IEnumerator TheFittedViewIsCentredOnTheCharactersOwnFaction()
+		{
+			yield return LaidOut();
+			AssertAt(cloud.contentRect.center, cloud.ScreenAt(0), 0.5f, "you are in the middle");
+			Steps(120);
+			AssertAt(cloud.contentRect.center, cloud.ScreenAt(0), 0.5f, "and stay there as the view turns");
+		}
+
+		[UnityTest]
 		public IEnumerator TheZoomStaysInItsRangeAndZoomingOutReturnsToTheFittedView()
 		{
 			yield return LaidOut();

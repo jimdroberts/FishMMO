@@ -17,12 +17,12 @@ namespace FishMMO.Shared.WorldDesign
 			return new List<PointOfInterestKindRule>
 			{
 				// ── Pack C ──
-				Placed(POIType.FrostGiantSteading, 0.02f, 0, 1, 2500f).Footprint(14f, 26f, 22f).Only().AwayFromSettlements(500f).Races("Giant"),
+				Placed(POIType.FrostGiantSteading, 0.02f, 0, 1, 2500f).Footprint(14f, 26f, 22f).Only().AwayFromSettlements(500f).Races("Giant").Peoples("frostgiant"),
 				Placed(POIType.RuneStone, 0.08f, 0, 2, 700f).Footprint(12f, 26f, 18f).Only(),
 				Placed(POIType.FrozenArmy, 0.05f, 0, 2, 1200f).Footprint(10f, 24f, 16f).Only().AwayFromSettlements(500f).Races("Undead"),
 				Placed(POIType.DragonInTheIce, 0.02f, 0, 1, 2500f).Footprint(12f, 20f, 22f).Only().AwayFromSettlements(500f).Races("Draconic"),
 				Placed(POIType.MammothGraveyard, 0.08f, 0, 2, 700f).Footprint(10f, 24f, 16f).Only(),
-				Placed(POIType.WinterWolfDen, 0.08f, 0, 2, 700f).Footprint(12f, 20f, 22f).Only().AwayFromSettlements(500f).Races("Beast"),
+				Placed(POIType.WinterWolfDen, 0.08f, 0, 2, 700f).Footprint(12f, 20f, 22f).Only().AwayFromSettlements(500f).Races("Beast").Peoples("frostwolf"),
 				Placed(POIType.AuroraShrine, 0.05f, 0, 2, 1200f).Footprint(8f, 16f, 18f).Only(),
 				Placed(POIType.LichSpire, 0.02f, 0, 1, 2500f).Footprint(10f, 24f, 16f).Only().AwayFromSettlements(500f).Races("Undead"),
 				Placed(POIType.IcePalace, 0.02f, 0, 1, 2500f).Footprint(12f, 26f, 18f).Only().AwayFromSettlements(500f).Races("Undead", "Elemental"),

@@ -425,6 +425,7 @@ namespace FishMMO.Client
 			IFactionStandings.OnUpdateFaction += FactionController_OnUpdateFaction;
 			IFactionStandings.OnStandingsReloaded += FactionController_OnStandingsReloaded;
 			IFactionStandings.OnStandingsShifted += FactionController_OnStandingsShifted;
+			IFactionStandings.OnStandingsReported += FactionController_OnStandingsReported;
 			aggressionRequestExpires = float.NegativeInfinity;
 			ShowAggression();
 
@@ -449,6 +450,7 @@ namespace FishMMO.Client
 			IFactionStandings.OnUpdateFaction -= FactionController_OnUpdateFaction;
 			IFactionStandings.OnStandingsReloaded -= FactionController_OnStandingsReloaded;
 			IFactionStandings.OnStandingsShifted -= FactionController_OnStandingsShifted;
+			IFactionStandings.OnStandingsReported -= FactionController_OnStandingsReported;
 		}
 
 		/// <summary>Clears the window when quitting to login.</summary>
@@ -583,6 +585,15 @@ namespace FishMMO.Client
 				return;
 			}
 			RefreshStandings();
+		}
+
+		/// <summary>Tells the player how a fight, a dungeon or a quest moved their standings, whether or not the window is open.</summary>
+		public void FactionController_OnStandingsReported(ICharacter character, StandingsReport report)
+		{
+			if (character != null && ReferenceEquals(character, Character))
+			{
+				StandingsNotice.Show(report);
+			}
 		}
 
 		/// <summary>Re-reads every standing of the roster already shown.</summary>

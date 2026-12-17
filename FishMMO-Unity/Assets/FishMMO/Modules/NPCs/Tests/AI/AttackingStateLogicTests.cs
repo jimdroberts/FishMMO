@@ -44,6 +44,7 @@ namespace FishMMO.UnitTests.AI
 			AggressionDispatcher.Clear();
 			AIAbilityClassifier.ClearCache();
 			AICombatSlots.Clear();
+			GameMasterInvisibility.Clear();
 			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
 		}
 
@@ -335,6 +336,68 @@ namespace FishMMO.UnitTests.AI
 			UpdateOnce(brain, 0.25f);
 			Assert.AreNotEqual(AIStateKind.Attacking, brain.CurrentStateKind, "a dead target ends the fight");
 			Assert.IsNull(brain.Target);
+		}
+
+		[Test]
+		public void AHiddenGameMaster_IsNobodysTarget_AndIsDroppedAtOnceByAnNpcFightingThem()
+		{
+			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+			AIBrainHost host = NewHost();
+			AIController brain = PrepareLivingOrc(host, out _);
+			ICharacter master = PrepareLivingOrc(host, out _).Character;
+			Assert.IsNotNull(master.NetworkObject, "precondition: hidden characters are known by their network object");
+
+			brain.OnThreatReceived(master);
+			Assert.AreSame(brain.AttackingState, brain.CurrentState, "precondition: seen, they are fought");
+			brain.AggressionState.Controller.RecordDamage(master.ID, 10);
+
+			GameMasterInvisibility.SetHidden(master.NetworkObject, true);
+			brain.Character.EnableFlags(CharacterFlags.SeesInvisible);
+			UpdateOnce(brain, 0.05f);
+			Assert.AreNotEqual(AIStateKind.Attacking, brain.CurrentStateKind, "hidden mid-fight: dropped on the next update, seeing invisible or not");
+			Assert.IsNull(brain.Target);
+
+			Assert.IsFalse(AITargetSelection.IsValidTarget(master), "no sweep, pack alert or picker may take them");
+			Assert.IsFalse(brain.ForceTarget(master), "nor a taunt");
+			brain.OnThreatReceived(master);
+			Assert.IsNull(brain.Target, "nor a hit");
+
+			GameMasterInvisibility.SetHidden(master.NetworkObject, false);
+			Assert.IsTrue(AITargetSelection.IsValidTarget(master), "shown again, they are a target like anyone");
+		}
+
+		[Test]
+		public void ATargetThatTurnsInvisible_IsGivenUpAfterAMoment_UnlessTheNpcSeesInvisible()
+		{
+			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+			AIBrainHost host = NewHost();
+			AIController brain = PrepareLivingOrc(host, out _);
+			AIController sharpEyed = PrepareLivingOrc(host, out _);
+			sharpEyed.Character.EnableFlags(CharacterFlags.SeesInvisible);
+			ICharacter rogue = PrepareLivingOrc(host, out _).Character;
+			brain.OnThreatReceived(rogue);
+			sharpEyed.OnThreatReceived(rogue);
+
+			rogue.EnableFlags(CharacterFlags.IsInvisible);
+			Assert.IsTrue(AIConcealment.IsInvisibleTo(brain.Character, rogue));
+			Assert.IsFalse(AIConcealment.IsInvisibleTo(sharpEyed.Character, rogue));
+
+			Assert.IsFalse(brain.LosesConcealedTarget(rogue, TownWatchRules.InvisibleGiveUpSeconds * 0.5f), "not at once");
+			UpdateOnce(brain, TownWatchRules.InvisibleGiveUpSeconds);
+			Assert.AreNotEqual(AIStateKind.Attacking, brain.CurrentStateKind, "lost from sight: the fight is over");
+			Assert.IsNull(brain.Target);
+			Assert.IsFalse(sharpEyed.LosesConcealedTarget(rogue, 60f), "one that sees invisible keeps its target");
+		}
+
+		[Test]
+		public void TheInvisibleCount_StartsAgain_WheneverTheTargetIsSeen()
+		{
+			float unseen = 0f;
+			Assert.IsFalse(AIConcealment.GivesUp(ref unseen, true, TownWatchRules.InvisibleGiveUpSeconds * 0.9f));
+			Assert.IsFalse(AIConcealment.GivesUp(ref unseen, false, 60f), "seen: however long");
+			Assert.AreEqual(0f, unseen);
+			Assert.IsFalse(AIConcealment.GivesUp(ref unseen, true, TownWatchRules.InvisibleGiveUpSeconds * 0.9f), "counted afresh");
+			Assert.IsTrue(AIConcealment.GivesUp(ref unseen, true, TownWatchRules.InvisibleGiveUpSeconds * 0.2f));
 		}
 
 		[Test]

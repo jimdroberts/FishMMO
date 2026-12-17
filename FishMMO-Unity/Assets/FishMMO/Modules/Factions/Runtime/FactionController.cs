@@ -831,6 +831,12 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void OnClientFactionUpdateBroadcastReceived(FactionUpdateBroadcast msg, Channel channel)
 		{
+			ReportChanges(new[] { msg }, null);
+		}
+
+		/// <summary>Installs one faction's number from a message.</summary>
+		private void ApplyOwnerUpdate(FactionUpdateBroadcast msg)
+		{
 			FactionTemplate template = FactionTemplate.Get<FactionTemplate>(msg.TemplateID);
 			if (template != null)
 			{
@@ -848,19 +854,86 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void OnClientFactionUpdateMultipleBroadcastReceived(FactionUpdateMultipleBroadcast msg, Channel channel)
 		{
-			foreach (FactionUpdateBroadcast subMsg in msg.Factions)
-			{
-				OnClientFactionUpdateBroadcastReceived(subMsg, channel);
-			}
+			ReportChanges(msg.Factions, null);
 		}
 
 		/// <summary>Client (owner): this character's name with whole groups moved.</summary>
 		private void OnClientFactionGroupStandingsReceived(FactionGroupStandingsBroadcast msg, Channel channel)
 		{
-			if (ApplyGroupUpdates(msg.Groups, exact: true))
+			ReportChanges(null, msg.Groups);
+		}
+
+		/// <summary>
+		/// Client (owner): installs the numbers of one message and raises <see cref="IFactionStandings.OnStandingsReported"/>
+		/// with the difference they made.
+		/// </summary>
+		private void ReportChanges(FactionUpdateBroadcast[] rows, FactionGroupUpdate[] groups)
+		{
+			StandingsReport report = ApplyAndReport(rows, groups, out bool shifted);
+			if (shifted)
 			{
 				IFactionStandings.OnStandingsShifted?.Invoke(Character);
 			}
+			if (!report.IsEmpty)
+			{
+				IFactionStandings.OnStandingsReported?.Invoke(Character, report);
+			}
+		}
+
+		/// <summary>Installs numbers sent to the owner and works out what they changed: the standings before against after.</summary>
+		/// <param name="rows">Single factions' numbers; may be null.</param>
+		/// <param name="groups">Whole groups' numbers; may be null.</param>
+		/// <param name="shifted">Whether a group's number was installed.</param>
+		public StandingsReport ApplyAndReport(FactionUpdateBroadcast[] rows, FactionGroupUpdate[] groups, out bool shifted)
+		{
+			FactionRelations.Snapshot table = FactionRelations.Current();
+			IReadOnlyList<FactionTemplate> all = table.All;
+			var before = new int[all.Count];
+			for (int i = 0; i < before.Length; i++)
+			{
+				before[i] = GetStanding(all[i]);
+			}
+			var groupBefore = new int[table.Groups.Length];
+			for (int i = 0; i < groupBefore.Length; i++)
+			{
+				groupBefore[i] = groupStandings.TryGetValue(table.Groups[i].ID, out FactionGroupStanding held) ? held.Value : 0;
+			}
+
+			for (int i = 0; rows != null && i < rows.Length; i++)
+			{
+				ApplyOwnerUpdate(rows[i]);
+			}
+			shifted = ApplyGroupUpdates(groups, exact: true);
+
+			var report = new StandingsReport();
+			for (int i = 0; i < groupBefore.Length; i++)
+			{
+				int change = (groupStandings.TryGetValue(table.Groups[i].ID, out FactionGroupStanding held) ? held.Value : 0) - groupBefore[i];
+				if (change != 0)
+				{
+					report.Shifts.Add(new StandingShift(table.Groups[i].Name, change));
+				}
+			}
+			for (int i = 0; i < before.Length; i++)
+			{
+				int now = GetStanding(all[i]);
+				if (now == before[i])
+				{
+					continue;
+				}
+				// A faction is named on its own only when the message did: its group says the rest.
+				if (rows != null && System.Array.Exists(rows, row => row.TemplateID == all[i].ID))
+				{
+					report.Shifts.Add(new StandingShift(all[i].Name, now - before[i]));
+				}
+				FactionAllianceLevel level = FactionRelations.LevelForScore(now);
+				if (level != FactionRelations.LevelForScore(before[i]))
+				{
+					report.Crossings.Add(new StandingCrossing(all[i], level));
+				}
+			}
+			report.Sort();
+			return report;
 		}
 
 		/// <summary>Client: another character's coarse group numbers changed.</summary>

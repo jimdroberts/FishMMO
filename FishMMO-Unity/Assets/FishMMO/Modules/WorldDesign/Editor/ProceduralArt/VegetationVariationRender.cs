@@ -92,6 +92,9 @@ namespace FishMMO.Shared.WorldDesign
 			Shader.SetGlobalVector("_FishAmbientSky", RenderSettings.ambientSkyColor);
 			Shader.SetGlobalVector("_FishAmbientEquator", RenderSettings.ambientEquatorColor);
 			Shader.SetGlobalVector("_FishAmbientGround", RenderSettings.ambientGroundColor);
+			Shader.SetGlobalVector("_FishStandingSky", RenderSettings.ambientSkyColor);
+			Shader.SetGlobalVector("_FishStandingEquator", RenderSettings.ambientEquatorColor);
+			Shader.SetGlobalVector("_FishStandingGround", RenderSettings.ambientGroundColor);
 			RenderSettings.fog = false;
 
 			GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);

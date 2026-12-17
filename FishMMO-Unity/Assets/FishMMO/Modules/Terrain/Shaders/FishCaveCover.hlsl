@@ -261,7 +261,7 @@ half4 CoverForwardFragment(CoverVaryings input) : SV_Target
 #endif
 
     // The sky's trilight, darkened underground (× (1 − 0.96 u); the rock's own occlusion now takes all of it, for its reflections).
-    colour += albedo * FishTrilight((half3)n) * foot * (1.0 - 0.96 * under);
+    colour += albedo * FishStandingTrilight((half3)n) * foot * (1.0 - 0.96 * under);
 
     // The glow, after the lighting: the cave's colour for the type's slot, brighter where the rock's glow gathers, shimmering slowly.
     uint slot = (uint)(look2.x + 0.5);

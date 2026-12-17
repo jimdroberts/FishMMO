@@ -212,6 +212,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return;
 			}
 
+			/* A target it can no longer see (AIConcealment) is dropped, and the grudge with it. Whoever else it is fighting is
+			 * found below, so a party does not lose its enemy when one of them vanishes. */
+			ICharacter concealed = controller.TargetCharacter;
+			if (concealed != null && controller.LosesConcealedTarget(concealed, deltaTime))
+			{
+				controller.Aggression?.RemoveEntry(concealed.ID);
+				ReleaseCombatSlot(controller);
+				controller.Target = null;
+				controller.LookTarget = null;
+				if (controller.Character.TryGet(out IAbilityKnowledgeController abilityController))
+				{
+					abilityController.Interrupt(null);
+				}
+			}
+
 			// Check if the target is lost or inactive
 			if (controller.Target == null ||
 				!controller.Target.gameObject.activeSelf)

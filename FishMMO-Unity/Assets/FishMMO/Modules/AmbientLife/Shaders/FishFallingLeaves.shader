@@ -241,7 +241,7 @@ Shader "FishMMO/Weather/Falling Leaves"
                 edge *= saturate((distance - 0.3) / 0.5);
                 float lying = landed ? saturate(1.0 + height / lie) : 1.0;
 
-                /* Lit as a thin leaf: the sky round its face (FishTrilight, never SampleSH), the sun on the side it
+                /* Lit as a thin leaf: the sky round its face (FishStandingTrilight, never SampleSH), the sun on the side it
                  * turns to the light, and a third of it through the leaf from behind — and in the crown's shade
                  * while it is still under it. */
                 float3 n = dot(normal, view) < 0.0 ? -normal : normal;
@@ -250,7 +250,7 @@ Shader "FishMMO/Weather/Falling Leaves"
                 float cover = saturate(canopyHere.r + canopyHere.g);
                 float shaded = height < canopyHere.b ? cover : 0.0;
                 float facing = dot(n, mainLight.direction);
-                float3 light = max(0.0, FishTrilight(n)) * (1.0 - 0.4 * shaded)
+                float3 light = max(0.0, FishStandingTrilight(n)) * (1.0 - 0.4 * shaded)
                     + sun * (max(0.0, facing) + 0.35 * max(0.0, -facing)) * (1.0 - 0.75 * shaded);
 
                 /* Its colour. From an evergreen it is an old leaf, dead. From a deciduous tree it has turned —

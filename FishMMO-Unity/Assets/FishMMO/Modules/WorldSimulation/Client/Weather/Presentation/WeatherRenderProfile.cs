@@ -287,6 +287,8 @@ namespace FishMMO.Client
 		public const float DefaultEarlyExit = 0.05f;
 		public const float DefaultMaxStepOpticalDepth = 0.35f;
 		public const float DefaultMaxInCloudGrowth = 2f;
+		/// <summary>The share of the step's optical-depth limit a cloud's front is walked at.</summary>
+		public const float DefaultFrontStepShare = 0.12f;
 		/// <summary>
 		/// How big a change the steadying must see before a hard clip lets go of a pixel's frames
 		/// (FishCloudResolve.hlsl): a tenth of the cloud's brightness, or of its opacity. 0 was the old way:
@@ -333,6 +335,8 @@ namespace FishMMO.Client
 		public bool DistanceStepGrowth = true;
 		[Tooltip("The most optical depth one step may take inside cloud (0.35: about 30 % of the light left). Higher is cheaper and grainier — one sample decides more of the pixel, so the ray's jitter swings it further; lower is smoother and costs more only where the cloud is dense.")]
 		[Range(0.05f, 2f)] public float MaxStepOpticalDepth = DefaultMaxStepOpticalDepth;
+		[Tooltip("The share of Max Step Optical Depth a cloud's front is walked at, eased to all of it by the time two thirds of the light is gone (0 or 1: the same limit throughout). Nearly all that is seen of a dense cloud is its first optical depth, and with a low sun its light falls away as fast there: at the full limit two or three samples drew it, and dots bubbled over a storm's deck at dusk. Costs about 0.15 ms in a storm.")]
+		[Range(0f, 1f)] public float FrontStepShare = DefaultFrontStepShare;
 		[Tooltip("How far a step may grow inside cloud, as a multiple of its base step (2). It was 3.5.")]
 		[Range(1f, 4f)] public float MaxInCloudGrowth = DefaultMaxInCloudGrowth;
 		[Tooltip("A ray stops once this little light gets through it (0.05). Lower marches deeper into dense cloud; a hard line inside thick cloud that moves with this is the exit.")]
@@ -417,11 +421,11 @@ namespace FishMMO.Client
 		/// </summary>
 		/// <summary>
 		/// The near-field step (<c>_FishCloudNearStep</c>): x Near Step Scale over Step Scale (1: no change), y the distance
-		/// it holds to (m), z how far it then eases back over (m).
+		/// it holds to (m), z how far it then eases back over (m), w Front Step Share.
 		/// </summary>
 		public Vector4 NearStepVector => new Vector4(
 			NearStepScale > 0f ? Mathf.Clamp(NearStepScale, 0.25f, 4f) / Mathf.Clamp(StepScale, 0.25f, 4f) : 1f,
-			Mathf.Max(0f, NearStepDistance), Mathf.Max(1f, NearStepDistance), 0f);
+			Mathf.Max(0f, NearStepDistance), Mathf.Max(1f, NearStepDistance), Mathf.Clamp01(FrontStepShare));
 
 		public Vector4 StepVector => new Vector4(Mathf.Clamp(MaxStepOpticalDepth, 0.05f, 2f), Mathf.Clamp(MaxInCloudGrowth, 1f, 4f), Mathf.Clamp(DetailStepFootprint, 0f, 2f), Mathf.Max(0f, MaxMarchDistance));
 

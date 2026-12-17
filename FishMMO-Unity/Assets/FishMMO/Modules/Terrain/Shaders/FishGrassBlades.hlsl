@@ -16,7 +16,7 @@
 // it, and the dithered fade at the grass distance.
 //
 // Lighting (forward): normals rounded across the width (a blade reads as a cylinder, not a card),
-// ambient from the sky's trilight (FishTrilight, never SampleSH: nothing binds probes to these draws),
+// ambient from the sky's trilight (FishStandingTrilight, never SampleSH: nothing binds probes to these draws),
 // darkening toward the root (dense grass shades itself), a low narrow specular, light through the
 // blade only when it is backlit, the weather's cover and damp through FishWeatherFoliage.
 
@@ -970,7 +970,7 @@ half4 GrassForwardFragment(GrassVaryings input, FRONT_FACE_TYPE face : FRONT_FAC
 #endif
 
     // The sky's ambient, with the base's occlusion.
-    colour += albedo * FishTrilight((half3)n) * ao;
+    colour += albedo * FishStandingTrilight((half3)n) * ao;
 
     colour = MixFog(colour, input.extra.y);
     if (_GrassHighlight > 0.5)

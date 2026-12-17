@@ -11,7 +11,7 @@
 //   _FishCoverTex / _FishWeatherCover      snow, wet, ash, sand where it lies (the cover map; FishCoverAt)
 //   _FishOcclusion*                        whether the sky reaches here (FishSurfaceExposure)
 //   _FishSeason                            the season and the drought (WeatherShaderGlobals.ApplySeason)
-//   _FishAmbient*                          the sky's ambient, where probes give none (FishTrilight)
+//   _FishAmbient*                          the sky's ambient, where probes give none (FishStandingTrilight)
 //   _FishVegetationFade                    the distance fades: xy detail start/end, zw tree start/end
 //                                          (metres; VegetationDistanceFade, from the terrains' draw
 //                                          distances; zero = no fade)
@@ -1232,7 +1232,7 @@ half4 VegForwardFragment(VegVaryings input, FRONT_FACE_TYPE face : FRONT_FACE_SE
     // Light probes where there are any; the sky's own ambient where there are none. Terrain trees and
     // details are drawn instanced by the terrain, and an instanced draw is not guaranteed probe
     // coefficients — SampleSH reads zero there, as it did for the rain (FishAmbient.hlsl).
-    inputData.bakedGI = max(SampleSH(normalWS), FishTrilight(normalWS));
+    inputData.bakedGI = max(SampleSH(normalWS), FishStandingTrilight(normalWS));
 
     SurfaceData surface = (SurfaceData)0;
     surface.albedo = albedo;

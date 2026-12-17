@@ -13,8 +13,8 @@ namespace FishMMO.Client
 {
 	/// <summary>
 	/// FALLING STONE: the stones falling down the scene's stored chutes (its biome map's
-	/// <see cref="SceneBiomeMap.Chutes"/>, written by the cut), the Strombolian bombs of its vents rolling down its sciara, the fresh
-	/// scars each fall leaves and the breathing taluses' summer rime, mist and winter steam. Every fall is a pure function of the shared
+	/// <see cref="SceneBiomeMap.Chutes"/>, written by the cut), the Strombolian bombs of its vents rolling down its sciara,
+	/// and the breathing taluses' summer rime, mist and winter steam. Every fall is a pure function of the shared
 	/// clock (<see cref="Rockfall"/>: found here on the CPU in double for the near chutes, a few numbers each), its stones' paths hashed
 	/// on the GPU (FishRockfall.hlsl): one draw of a pre-built field of stones and two of marks and puffs. Presentation only: nothing on
 	/// the wire, no collider, no damage.
@@ -32,12 +32,10 @@ namespace FishMMO.Client
 		/// <summary>FishRockfall.hlsl's sizes.</summary>
 		public const int MaxPoints = 512, MaxChutes = 16, MaxFalls = 64, StonesPerFall = 12, MaxBombs = 256, MaxBursts = 8, MaxCones = 16;
 		/// <summary>FishRockfallMarks.shader's sizes.</summary>
-		public const int MaxDecals = 160, BreathPerCone = 16;
+		public const int MaxDecals = MaxCones, BreathPerCone = 16;
 
 		/// <summary>How far from the camera a scree chute's falls and a talus cone's breath are drawn, a sciara's and a vent's bombs, m.</summary>
 		public const float ScreeReach = 700f, SciaraReach = 3500f, VentReach = 3000f, ConeReach = 600f;
-		/// <summary>The share of a scree chute down which its scar is drawn (from here to its toe), and how wide it spreads there (× its half width).</summary>
-		public const float ScarFrom = 0.35f, ScarSpread = 2.5f;
 		private const float Refind = 20f;
 
 		private static readonly int PointsId = Shader.PropertyToID("_RockPoints");
@@ -108,7 +106,6 @@ namespace FishMMO.Client
 		private static readonly List<VentSite> nearVents = new List<VentSite>();
 		private static readonly List<Rockfall.Fall> found = new List<Rockfall.Fall>();
 		private static readonly Dictionary<long, Rockfall.Knot> knots = new Dictionary<long, Rockfall.Knot>();
-		private static readonly Dictionary<int, double> lastFalls = new Dictionary<int, double>();
 		private static readonly Dictionary<long, Burst> bursts = new Dictionary<long, Burst>();
 		private static readonly List<long> staleBursts = new List<long>();
 		private static readonly Dictionary<int, int> gpuChute = new Dictionary<int, int>();
@@ -161,7 +158,6 @@ namespace FishMMO.Client
 		{
 			knownMap = null;
 			knots.Clear();
-			lastFalls.Clear();
 			bursts.Clear();
 			nearChutes.Clear();
 			nearCones.Clear();
@@ -217,7 +213,7 @@ namespace FishMMO.Client
 
 		// ── The frame ────────────────────────────────────────────
 
-		/// <summary>Works out the frame's falls, bombs, scars and breath and publishes them; false when the scene has none near.</summary>
+		/// <summary>Works out the frame's falls, bombs, rime and breath and publishes them; false when the scene has none near.</summary>
 		private static bool Frame(Vector3 eye)
 		{
 			context = WeatherClient.LastContext;
@@ -248,7 +244,6 @@ namespace FishMMO.Client
 			if (WeatherClient.Snaps != seenSnaps)
 			{
 				seenSnaps = WeatherClient.Snaps;
-				lastFalls.Clear();
 				bursts.Clear();
 			}
 			if ((eye - foundAt).sqrMagnitude > Refind * Refind)
@@ -264,11 +259,11 @@ namespace FishMMO.Client
 			float air = !planet.HasAir ? 0f : VolcanicPlume.IsThin(planet) ? 0.35f : 1f;
 			drawBounds = new Bounds(eye, Vector3.one * 50f);
 
-			int pointCount = UploadChutes(map, eye, seconds, gravity);
+			int pointCount = UploadChutes(map, eye, gravity);
 			int fallCount = GatherFalls(map, seconds, gravity);
 			int bombCount = GatherBombs(map, wrapped, gravity, out int burstCount);
 			int coneCount = air > 0f ? GatherCones(map, eye) : ClearCones();
-			int decalCount = GatherScars(map, eye, seconds, coneCount);
+			int decalCount = GatherRime(coneCount);
 			for (int i = fallCount; i < MaxFalls; i++)
 			{
 				falls[i] = Vector4.zero;
@@ -379,8 +374,8 @@ namespace FishMMO.Client
 
 		private static float Fade(float distance, float reach) => 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(reach * 0.75f, reach, distance));
 
-		/// <summary>The near chutes' points and numbers onto the GPU (as many as fit), their scars' freshness with them.</summary>
-		private static int UploadChutes(SceneBiomeMap map, Vector3 eye, double seconds, float gravity)
+		/// <summary>The near chutes' points and numbers onto the GPU (as many as fit).</summary>
+		private static int UploadChutes(SceneBiomeMap map, Vector3 eye, float gravity)
 		{
 			gpuChute.Clear();
 			int used = 0, slot = 0;
@@ -404,7 +399,7 @@ namespace FishMMO.Client
 					points[used + p] = map.ChutePoints[chute.First + p];
 				}
 				chutesA[slot] = new Vector4(used, chute.Count, chute.Length, chute.Half);
-				chutesB[slot] = new Vector4((float)chute.Kind, Freshness(near.Index, chute, seconds), fade, 0f);
+				chutesB[slot] = new Vector4((float)chute.Kind, 0f, fade, 0f);
 				gpuChute[near.Index] = slot;
 				drawBounds.Encapsulate(new Bounds(new Vector3(b.x, chuteAltitude, b.y), new Vector3(2f * b.z, 600f, 2f * b.z)));
 				used += chute.Count;
@@ -444,30 +439,9 @@ namespace FishMMO.Client
 						return count;
 					}
 					falls[count++] = new Vector4(slot, (float)(seconds - f.Start), f.Seed, f.Stones);
-					// A fall newer than the one the scar knew of refreshes it.
-					if (!lastFalls.TryGetValue(near.Index, out double last) || f.Start > last)
-					{
-						lastFalls[near.Index] = f.Start;
-					}
 				}
 			}
 			return count;
-		}
-
-		/// <summary>How fresh a chute's scar is now: from its last fall, found by a look back the first time the chute is near, then kept up by the falls found each frame.</summary>
-		private static float Freshness(int index, in RockChute chute, double seconds)
-		{
-			// Only a scree chute draws a scar (a sciara is one already).
-			if (chute.Kind != RockChuteKind.Scree)
-			{
-				return 0f;
-			}
-			if (!lastFalls.TryGetValue(index, out double last))
-			{
-				last = Rockfall.LastFall(seconds, chute.Seed, chute.Boost, multiplierAt ??= MultiplierAt);
-				lastFalls[index] = last;
-			}
-			return Rockfall.ScarFreshness(seconds - last);
 		}
 
 		// ── The weather the falls follow ─────────────────────────
@@ -655,7 +629,7 @@ namespace FishMMO.Client
 			return float.NaN;
 		}
 
-		// ── The breathing talus and the scars ────────────────────
+		// ── The breathing talus ─────────────────────────────────
 
 		private static int ClearCones()
 		{
@@ -697,36 +671,10 @@ namespace FishMMO.Client
 			return count;
 		}
 
-		/// <summary>The scree chutes' scars down their runouts (every third point a box) and the cones' summer rime round their toes.</summary>
-		private static int GatherScars(SceneBiomeMap map, Vector3 eye, double seconds, int coneCount)
+		/// <summary>The cones' summer rime round their toes.</summary>
+		private static int GatherRime(int coneCount)
 		{
 			int count = 0;
-			foreach (Near near in nearChutes)
-			{
-				if (!gpuChute.TryGetValue(near.Index, out int slot))
-				{
-					continue;
-				}
-				RockChute chute = map.Chutes[near.Index];
-				float strength = chutesB[slot].y * chutesB[slot].z;
-				if (chute.Kind != RockChuteKind.Scree || strength <= 0.01f)
-				{
-					continue;
-				}
-				int from = chute.First + Mathf.FloorToInt(ScarFrom * (chute.Count - 1));
-				int end = chute.First + chute.Count - 1;
-				for (int p = from; p < end && count < MaxDecals - MaxCones; p += 3)
-				{
-					int q = Mathf.Min(p + 3, end);
-					Vector4 a = map.ChutePoints[p], b = map.ChutePoints[q];
-					float share = chute.Length > 0f ? a.w / chute.Length : 0f;
-					float half = chute.Half * Mathf.Lerp(1f, ScarSpread, Mathf.InverseLerp(ScarFrom, 1f, share));
-					decalsA[count] = new Vector4(a.x, a.y, a.z, half);
-					decalsB[count] = new Vector4(b.x, b.y, b.z, 0f);
-					decalsC[count] = new Vector4(strength, (chute.Seed ^ (uint)p) & 0xFFFFFFu, share, chute.Length > 0f ? b.w / chute.Length : 1f);
-					count++;
-				}
-			}
 			for (int c = 0; c < coneCount && count < MaxDecals; c++)
 			{
 				float ice = conesA[c].w * conesC[c].z;

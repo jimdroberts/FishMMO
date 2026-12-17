@@ -1,9 +1,9 @@
 // FALLING STONE's marks and breath: drawn by RockfallField with two materials of this
 // shader (_Mode 0 and 1), both from the per-frame globals FishRockfall.hlsl declares.
 //
-// _Mode 0, the MARKS: boxes projected onto the ground from the depth texture. A scree chute's fresh SCAR (pale unlichened chips down
-// its runout, at the freshness of its last fall: bright after each fall, fading over days) and a breathing talus's summer RIME (hoar
-// on the blocks round its toe, where the cold air drains out). Only the ground inside a box and near its line takes the mark.
+// _Mode 0, the MARKS: boxes projected onto the ground from the depth texture. A breathing talus's summer RIME (hoar on the blocks
+// round its toe, where the cold air drains out). Only the ground inside a box and near its toe takes the mark. A fall leaves no mark
+// of its own: stones painted flat on the ground read as a lit path, not as rock.
 //
 // _Mode 1, the PUFFS: soft camera-facing puffs. A fall's DUST (with air only: each stone kicks up a few as it bounds down, at moments
 // hashed along its run on the shared clock) and the talus's BREATH (in summer a cold mist sinking out of its toe and down the slope,
@@ -56,7 +56,7 @@ Shader "FishMMO/World/Rockfall Marks"
             #include "Assets/FishMMO/Shaders/Surface/FishGroundMap.hlsl"
             #include "Assets/FishMMO/Shaders/Surface/FishGroundColour.hlsl"
 
-            #define ROCK_MAX_DECALS 160
+            #define ROCK_MAX_DECALS 16
             #define ROCK_DUST_PUFFS (ROCK_MAX_FALLS * ROCK_STONES_PER_FALL)
             #define ROCK_BREATH_PER_CONE 16
             // A dust puff's life (s), a mark's reach above and below its line (m).
@@ -69,11 +69,11 @@ Shader "FishMMO/World/Rockfall Marks"
             float _ZTest;
             CBUFFER_END
 
-            // Per mark: xyz its line's start (a rime's toe), w its half width (m).
+            // Per mark: xyz the talus's toe, w its radius (m).
             float4 _RockDecals[ROCK_MAX_DECALS];
-            // Per mark: xyz its line's end (a rime: its toe again), w its kind (0 scar, 1 rime).
+            // Per mark: xyz the toe again, w unused.
             float4 _RockDecalsB[ROCK_MAX_DECALS];
-            // Per mark: x its strength (0..1), y its seed, z/w how far down its chute its start and end lie (share, 0 head … 1 toe).
+            // Per mark: x its strength (0..1), y its seed, z/w unused.
             float4 _RockDecalsC[ROCK_MAX_DECALS];
             // x the marks.
             float4 _RockDecalInfo;
@@ -321,7 +321,7 @@ Shader "FishMMO/World/Rockfall Marks"
                 float4 shadowCoord = TransformWorldToShadowCoord(positionWS);
                 Light mainLight = GetMainLight(shadowCoord, positionWS, half4(1.0, 1.0, 1.0, 1.0));
                 return mainLight.color * (mainLight.shadowAttenuation * mainLight.distanceAttenuation) * saturate(dot(n, mainLight.direction))
-                    + FishTrilight((half3)n);
+                    + FishStandingTrilight((half3)n);
             }
 
             half4 MarkFragment(Varyings input) : SV_Target
@@ -338,42 +338,28 @@ Shader "FishMMO/World/Rockfall Marks"
                     {
                         discard;
                     }
-                    float3 lit = input.colour.rgb * (MarkLight(input.positionWS, float3(0.0, 1.0, 0.0)) * 0.6 + FishTrilight(half3(0.0, 1.0, 0.0)) * 0.4);
+                    float3 lit = input.colour.rgb * (MarkLight(input.positionWS, float3(0.0, 1.0, 0.0)) * 0.6 + FishStandingTrilight(half3(0.0, 1.0, 0.0)) * 0.4);
                     lit = MixFog(lit, input.fogCoord);
                     return half4(lit * alpha, alpha);
                 }
 
                 uint d = (uint)(input.data.x + 0.5);
                 float4 a = _RockDecals[d];
-                float4 b = _RockDecalsB[d];
                 float4 c = _RockDecalsC[d];
                 float2 uv = input.positionCS.xy / _ScaledScreenParams.xy;
                 float depth = SampleSceneDepth(uv);
                 float3 p = ComputeWorldSpacePosition(uv, depth, UNITY_MATRIX_I_VP);
-                float2 ab = b.xz - a.xz;
-                float len2 = dot(ab, ab);
-                float t = len2 > 1e-6 ? dot(p.xz - a.xz, ab) / len2 : 0.0;
-                bool rime = b.w > 0.5;
-                // A scar's boxes meet end to end: each owns [0, 1) of its line.
-                if (!rime && (t < 0.0 || t >= 1.0))
-                {
-                    discard;
-                }
-                t = saturate(t);
-                float3 onLine = lerp(a.xyz, b.xyz, t);
-                float dist = length(p.xz - onLine.xz);
-                float across = 1.0 - dist / max(0.1, a.w);
-                if (across <= 0.0 || abs(p.y - onLine.y) > ROCK_MARK_REACH)
+                float across = 1.0 - length(p.xz - a.xz) / max(0.1, a.w);
+                if (across <= 0.0 || abs(p.y - a.y) > ROCK_MARK_REACH)
                 {
                     discard;
                 }
                 // The ground only. The box reaches metres above and below its line to meet the slope, and everything
-                // in it that faces up took the mark too: a rider's back, a dragon's wings. A scar lies on the ground
-                // itself (a little over the heights, where snow lifts the drawn surface); rime on blocks up to a body's
-                // height, so a block's top keeps it and only what stands taller loses it.
+                // in it that faces up took the mark too: a rider's back, a dragon's wings. Rime lies
+                // on blocks up to a body's height, so a block's top keeps it and only what stands taller loses it.
                 float tolerance;
                 float above = MarkAboveGround(p, tolerance);
-                float reach = (rime ? 1.6 : 0.45) + tolerance;
+                float reach = 1.6 + tolerance;
                 float onGround = 1.0 - smoothstep(reach * 0.6, reach, above);
                 if (onGround <= 0.0)
                 {
@@ -382,30 +368,11 @@ Shader "FishMMO/World/Rockfall Marks"
                 float3 n = normalize(cross(ddy(p), ddx(p)));
                 n = n.y < 0.0 ? -n : n;
                 float footprint = max(length(ddx(p)), length(ddy(p)));
-                float alpha;
-                float3 albedo;
-                if (rime)
-                {
-                    // Hoar on the blocks: fine white specks thickest near the toe, a faint frosting over all of it.
-                    float tone;
-                    float speck = MarkStones(p.xz, 0.12, c.y, 0.5 * across, footprint, tone);
-                    alpha = c.x * (0.2 * across + 0.55 * speck * across);
-                    albedo = float3(0.855, 0.906, 0.94);
-                }
-                else
-                {
-                    // Fresh chips, thickest down the runout and along the middle of the chute: a few hand-sized stones
-                    // among many small ones, each its own shade of the pale broken rock, over a faint dusting.
-                    float down = lerp(c.z, c.w, t);
-                    float density = smoothstep(0.0, 0.6, across) * lerp(0.25, 1.0, smoothstep(0.3, 1.0, down));
-                    float toneBig, toneSmall;
-                    float big = MarkStones(p.xz, 0.34, c.y, 0.45 * density, footprint, toneBig);
-                    float little = MarkStones(p.xz + 0.07, 0.13, c.y + 101.0, 0.4 * density, footprint, toneSmall);
-                    float chips = max(big, little);
-                    alpha = c.x * (0.1 * density + 0.7 * chips);
-                    float tone = big >= little ? toneBig : toneSmall;
-                    albedo = float3(0.776, 0.745, 0.686) * lerp(1.0, lerp(0.82, 1.1, tone), saturate(chips * 1.5));
-                }
+                // Hoar on the blocks: fine white specks thickest near the toe, a faint frosting over all of it.
+                float tone;
+                float speck = MarkStones(p.xz, 0.12, c.y, 0.5 * across, footprint, tone);
+                float alpha = c.x * (0.2 * across + 0.55 * speck * across);
+                float3 albedo = float3(0.855, 0.906, 0.94);
                 // Not on steep rock faces or on anything standing (a wall, a body): the ground only.
                 alpha *= smoothstep(0.35, 0.6, n.y) * onGround;
                 if (alpha <= 1e-3)

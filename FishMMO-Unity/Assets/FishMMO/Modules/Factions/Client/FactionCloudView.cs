@@ -20,8 +20,9 @@ namespace FishMMO.Client
 	/// and holds the view until the focus changes.
 	/// </para>
 	/// <para>
-	/// <b>Framing.</b> The view looks at a pivot, the point of affinity space drawn mid-frame. Fitted, that is the middle of
-	/// the whole cloud, not the star: a star near one edge would push everything else into a corner. The wheel zooms about
+	/// <b>Framing.</b> The view looks at a pivot, the point of affinity space drawn mid-frame. Fitted, that is the
+	/// star, the character's own faction: how far anything lies from the middle is how far it is from you, and the frame is
+	/// sized to the furthest faction, so nothing falls outside it. With no star it is the middle of the cloud. The wheel zooms about
 	/// the pointer (the pivot moves to what is under it, so a turn then orbits that), a right or middle drag moves the view,
 	/// and a faction selected while zoomed in is brought to the middle. The pivot is held within a reach that shrinks to
 	/// nothing as the zoom returns to 1, so zooming out always ends at the fitted view.
@@ -150,7 +151,7 @@ namespace FishMMO.Client
 		private Vector3 starPosition;
 		private Vector2 starScreen;
 
-		/// <summary>The middle of the cloud, and the furthest anything drawn lies from it.</summary>
+		/// <summary>What the fitted view looks at (the star, or the middle of the cloud without one), and the furthest anything drawn lies from it.</summary>
 		private Vector3 home;
 		private float extent = 1f;
 
@@ -314,7 +315,7 @@ namespace FishMMO.Client
 				factions[i] = null;
 			}
 
-			home = (min + max) * 0.5f;
+			home = baseline != null ? starPosition : (min + max) * 0.5f;
 			float farthest = 0f;
 			for (int i = 0; i < count; ++i)
 			{

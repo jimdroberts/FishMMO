@@ -39,6 +39,9 @@ namespace FishMMO.Shared
 		public byte VariantIndex;
 		/// <summary>The race's naming key when the kind takes one (<see cref="PointOfInterestTraits.UsesRace"/>), else empty.</summary>
 		public string Race;
+		/// <summary>Who a hostile site's camp spawners spawn (a naming key) where the kind takes no race: a crypt's dead. Not part of its
+		/// name, its description or its buildings. Empty where <see cref="Race"/> says it, or nobody is named.</summary>
+		public string CampRace;
 
 		public string Name;
 		[TextArea(1, 3)]

@@ -57,13 +57,6 @@ namespace FishMMO.Shared.Weather
 		/// <summary>How far to either side of the line a stone falls, as a share of the chute's half width; its wobble's wavelength, m.</summary>
 		public const float ScreeAcross = 0.5f, SciaraAcross = 0.7f, LeastWobble = 12f, MostWobble = 40f;
 
-		/// <summary>A fresh scar's fade: a lasting part over days and a bright part over hours (seconds), and their shares.</summary>
-		public const double ScarDaysSeconds = 2.0 * 86400.0, ScarHoursSeconds = 3.0 * 3600.0;
-		public const float ScarLasting = 0.6f;
-
-		/// <summary>How far back the last fall is looked for (scar freshness), seconds.</summary>
-		public const double ScarLookBackSeconds = 2.0 * 86400.0;
-
 		/// <summary>Salts (FishRockfall.hlsl mirrors them).</summary>
 		public const uint PeriodSalt = 0x0C47E5u, StartSalt = 0x51A27u, EventSalt = 0xE7E47u, CountSalt = 0x5707Eu,
 			SizeSalt = 0x51E0u, DelaySalt = 0xDE1Au, AcrossSalt = 0xAC05u, PeakSalt = 0x9EA6u, AccelSalt = 0xACCEu, DecelSalt = 0xDECEu,
@@ -161,32 +154,6 @@ namespace FishMMO.Shared.Weather
 					into.Add(new Fall { Start = start, Seed = seed, Stones = stones });
 				}
 			}
-		}
-
-		/// <summary>The start of a chute's last fall at or before a moment, looking back at most <paramref name="lookBack"/> seconds; NaN for none.</summary>
-		public static double LastFall(double seconds, uint chuteSeed, float boost, Func<double, float> multiplierAt, double lookBack = ScarLookBackSeconds)
-		{
-			long last = (long)Math.Floor(seconds / SlotSeconds);
-			long first = (long)Math.Floor((seconds - lookBack) / SlotSeconds);
-			for (long slot = last; slot >= first; slot--)
-			{
-				float m = multiplierAt != null ? multiplierAt(slot * SlotSeconds) : 1f;
-				if (Falls(slot, chuteSeed, boost, m, out double start, out _, out _) && start <= seconds)
-				{
-					return start;
-				}
-			}
-			return double.NaN;
-		}
-
-		/// <summary>How fresh a chute's scar is this long after its last fall (NaN: none in the look-back): 1 just after, fading over days.</summary>
-		public static float ScarFreshness(double sinceFall)
-		{
-			if (double.IsNaN(sinceFall) || sinceFall < 0.0)
-			{
-				return double.IsNaN(sinceFall) ? 0f : 1f;
-			}
-			return (float)(ScarLasting * Math.Exp(-sinceFall / ScarDaysSeconds) + (1.0 - ScarLasting) * Math.Exp(-sinceFall / ScarHoursSeconds));
 		}
 
 		// ── A stone ──────────────────────────────────────────────

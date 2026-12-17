@@ -107,10 +107,11 @@ MonoBehaviour:
       MaxMarchDistance: 30000
       RayJitter: 1
       StepScale: 0.75
-      NearStepScale: 0.5
+      NearStepScale: 0.25
       NearStepDistance: 2000
       DistanceStepGrowth: 1
       MaxStepOpticalDepth: 1
+      FrontStepShare: 0.12
       MaxInCloudGrowth: 2
       EarlyExit: 0.05
       LightMarch: 1

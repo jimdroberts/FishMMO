@@ -27,6 +27,12 @@ namespace FishMMO.Shared
 		static Action<ICharacter> OnStandingsShifted;
 
 		/// <summary>
+		/// Raised on the owner's client once per message from the server that moved its standings, with what changed, for the
+		/// player to be told. Not raised for the standings a spawn brings. Parameters: the character, what moved.
+		/// </summary>
+		static Action<ICharacter, StandingsReport> OnStandingsReported;
+
+		/// <summary>
 		/// The standings this character has earned one faction at a time (quests, staff), keyed by template ID, before the
 		/// number with the faction's group (<see cref="GroupStandings"/>) is added.
 		/// </summary>

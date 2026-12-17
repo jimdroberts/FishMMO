@@ -49,6 +49,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public List<BossTimedMechanic> TimedMechanics = new List<BossTimedMechanic>();
 
 		/// <summary>
+		/// Buffs the boss holds for as long as it lives: put on when it spawns and renewed as they run out.
+		/// </summary>
+		/// <remarks>
+		/// A new script starts with See Invisible (<see cref="FillDefaults"/>): without it a boss loses sight of a player who turns
+		/// invisible and gives them up, as any NPC does. Take it off a boss that should be fooled.
+		/// </remarks>
+		[Tooltip("Buffs the boss holds for as long as it lives, renewed as they run out. See Invisible is there from the start: remove it for a boss an invisible player can slip away from.")]
+		public List<BaseBuffTemplate> StandingBuffs = new List<BaseBuffTemplate>();
+
+		/// <summary>
 		/// When true, the boss fully heals and resets phases when leashing back home.
 		/// </summary>
 		[Tooltip("Heal and reset phases when the boss leashes.")]
@@ -84,5 +94,28 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		[Tooltip("Most of this boss's adds alive at once before timed mechanics stop calling more. Phase adds always arrive, and count towards it.")]
 		[Min(1)]
 		public int MaxLiveAdds = 12;
+
+#if UNITY_EDITOR
+		/// <summary>The buff every new boss script starts with.</summary>
+		public const string SeeInvisiblePath = "Assets/FishMMO/Modules/Buffs/Templates/See Invisible.asset";
+
+		/// <summary>Unity calls this when the asset is created, and from the inspector's Reset.</summary>
+		private void Reset() => FillDefaults();
+
+		/// <summary>Gives the script See Invisible, unless it has it.</summary>
+		public void FillDefaults()
+		{
+			BaseBuffTemplate sight = UnityEditor.AssetDatabase.LoadAssetAtPath<BaseBuffTemplate>(SeeInvisiblePath);
+			if (sight == null)
+			{
+				Log.Warning("BossScript", $"No buff at '{SeeInvisiblePath}': {name} will not see invisible characters.");
+				return;
+			}
+			if (!StandingBuffs.Contains(sight))
+			{
+				StandingBuffs.Add(sight);
+			}
+		}
+#endif
 	}
 }

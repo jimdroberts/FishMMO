@@ -744,7 +744,7 @@ half4 AmbientLifeForwardFragment(AmbientLifeVaryings input, FRONT_FACE_TYPE face
     float diffuse = saturate((nl + 0.35) / 1.35);
     float3 colour = albedo * light * diffuse;
     // Ambient from the sky's trilight (not SampleSH, which reads zero for a script-issued draw here).
-    colour += albedo * FishTrilight((half3)n) * (1.0 - 0.96 * under);
+    colour += albedo * FishStandingTrilight((half3)n) * (1.0 - 0.96 * under);
     // A thin wing or ear lit from behind glows a little through.
     colour += albedo * light * 0.25 * saturate(-nl) * saturate(1.0 - abs(dot(n, v)));
     float3 h = normalize(mainLight.direction + v);

@@ -24,6 +24,9 @@ namespace FishMMO.Shared.WorldDesign
 		Weaponsmith = 7,
 		/// <summary>Sells the armour and shields: at the smithy, beside the weaponsmith where there is one smithy.</summary>
 		Armorsmith = 8,
+		/// <summary>The fighters of a people's own home (a goblin warren): they fight whoever their faction is at war with, and leave
+		/// the rest alone. They stand in for the pack and the elite there.</summary>
+		Homeguard = 9,
 	}
 
 	/// <summary>One weighted NPC prefab a role can draw.</summary>
@@ -105,6 +108,8 @@ namespace FishMMO.Shared.WorldDesign
 		public const string GuardPath = "Assets/Prefabs/Shared/Entity/NPCs/Settlement/a guard.prefab";
 		public const string TownspersonPath = "Assets/Prefabs/Shared/Entity/NPCs/Settlement/a townsperson.prefab";
 		public const string RaiderPath = "Assets/Prefabs/Shared/Entity/NPCs/Settlement/a raider.prefab";
+		/// <summary>The raider without the raider's grudge: hostile by faction alone.</summary>
+		public const string HomeguardPath = "Assets/Prefabs/Shared/Entity/NPCs/Settlement/a warrior.prefab";
 		/// <summary>The generated monsters (WildlifeBuilder.Monster).</summary>
 		public const string MonsterFolder = "Assets/Prefabs/Shared/Entity/NPCs/Wildlife";
 		/// <summary>A beast race with no generated body of its own draws from these.</summary>
@@ -169,6 +174,7 @@ namespace FishMMO.Shared.WorldDesign
 				Clone(Row(null, PointOfInterestNpcRole.Townsfolk, (TownspersonPath, 1.0f))),
 				Clone(Row(null, PointOfInterestNpcRole.MonsterPack, (RaiderPath, 1.0f))),
 				Clone(Row(null, PointOfInterestNpcRole.Elite, (RaiderPath, 1.0f))),
+				Clone(Row(null, PointOfInterestNpcRole.Homeguard, (HomeguardPath, 1.0f))),
 				Category(Row(null, PointOfInterestNpcRole.MonsterPack, Monsters(PackMonsters)), "Beast"),
 				Category(Row(null, PointOfInterestNpcRole.Elite, Monsters(EliteMonsters)), "Beast"),
 			};
@@ -278,6 +284,18 @@ namespace FishMMO.Shared.WorldDesign
 				}
 			}
 			return best;
+		}
+
+		/// <summary>
+		/// The role that fills a camp role at a people's own home: <see cref="PointOfInterestNpcRole.Homeguard"/>, unless the race (or its
+		/// category) has a row of its own for the camp role, as the orcs and the beasts do; those already fight by faction.
+		/// </summary>
+		public PointOfInterestNpcRole HomeRole(RaceTemplate race, PointOfInterestNpcRole campRole)
+		{
+			string raceKey = race != null ? race.NamingKey : string.Empty;
+			string category = race != null ? race.Category : string.Empty;
+			PointOfInterestNpcEntry own = Find(raceKey, category, campRole);
+			return own != null && own.Specificity(raceKey, category) > 0 ? campRole : PointOfInterestNpcRole.Homeguard;
 		}
 
 		/// <summary>

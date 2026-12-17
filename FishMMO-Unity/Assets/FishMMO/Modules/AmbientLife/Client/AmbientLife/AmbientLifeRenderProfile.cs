@@ -48,7 +48,7 @@ namespace FishMMO.Client
 		public Shader SeaHallVentsShader;
 		[Tooltip("FishMMO/World/Rockfall Stones: the stones falling down the scene's stored chutes and the Strombolian bombs (RockfallField). Referenced here so a client build includes it; empty, it is found by name, which only works in the editor.")]
 		public Shader RockfallStonesShader;
-		[Tooltip("FishMMO/World/Rockfall Marks: the chutes' fresh scars, the breathing taluses' rime, mist and steam, and the falls' dust (RockfallField). Referenced here so a client build includes it; empty, it is found by name, which only works in the editor.")]
+		[Tooltip("FishMMO/World/Rockfall Marks: the breathing taluses' rime, mist and steam, and the falls' dust (RockfallField). Referenced here so a client build includes it; empty, it is found by name, which only works in the editor.")]
 		public Shader RockfallMarksShader;
 
 		[Header("Falling leaves")]

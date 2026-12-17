@@ -342,7 +342,7 @@ namespace FishMMO.Shared.WorldDesign
 
 				// ── Placed: wetland ──
 				Placed(POIType.SunkenTemple, 0.06f, 0, 1, 1200f).Footprint(25f, 35f, 14f).Only(Swamp).NearWater(60f).Races(Monster),
-				Placed(POIType.DrownedVillage, 0.06f, 0, 1, 1200f).Footprint(30f, 45f, 14f).Only(Swamp).NearWater(60f),
+				Placed(POIType.DrownedVillage, 0.06f, 0, 1, 1200f).Footprint(30f, 45f, 14f).Only(Swamp).NearWater(60f).Races("Undead"),
 				Placed(POIType.WitchHut, 0.1f, 0, 2, 800f).Footprint(10f, 14f, 18f).Only(Swamp).Weigh(0.5f, Temperate).AwayFromSettlements(500f),
 				Placed(POIType.BogShrine, 0.1f, 0, 2, 600f).Footprint(8f, 12f, 18f).Only(Swamp),
 				Placed(POIType.WispHollow, 0.08f, 0, 2, 600f).Footprint(15f, 25f, 20f).Only(Swamp),
@@ -367,7 +367,7 @@ namespace FishMMO.Shared.WorldDesign
 				Placed(POIType.FeyRing, 0.05f, 0, 1, 1200f).Footprint(8f, 12f, 16f).Only(Woods).Weigh(1f, "Alpine Meadow", "Grassland"),
 				Placed(POIType.LeyNexus, 0.03f, 0, 1, 2000f).Footprint(10f, 16f, 20f).Weigh(0.5f, Alien),
 				Placed(POIType.FallenStar, 0.02f, 0, 1, 2500f).Footprint(12f, 20f, 25f).Weigh(0.7f, Alien),
-				Placed(POIType.CorruptedGrove, 0.04f, 0, 1, 1500f).Footprint(20f, 30f, 20f).Only(Woods).Weigh(1f, Swamp).AwayFromSettlements(600f),
+				Placed(POIType.CorruptedGrove, 0.04f, 0, 1, 1500f).Footprint(20f, 30f, 20f).Only(Woods).Weigh(1f, Swamp).AwayFromSettlements(600f).Races("Plant", "Aberration"),
 				Placed(POIType.Portal, 0.03f, 0, 1, 2500f).Footprint(10f, 14f, 16f).Weigh(0.5f, Alien),
 
 				// ── Placed: the dead ──
@@ -446,7 +446,7 @@ namespace FishMMO.Shared.WorldDesign
 				Placed(POIType.LavaFall, 0.02f, 0, 1, 1500f).Footprint(6f, 12f, 30f).Hard(0.3f, true).Only(),
 				// Volcanic Temple: the smiths' relics, the phoenix's pyre on the highest rim, a sanctuary in a tube mouth.
 				Placed(POIType.AncientForge, 0.02f, 0, 1, 2500f).Footprint(15f, 25f, 20f).AwayFromSettlements(600f).Only(),
-				Placed(POIType.PhoenixNest, 0.02f, 0, 1, 3000f).Footprint(8f, 12f, 30f).OnExposedGround().AwayFromSettlements(600f).Only(),
+				Placed(POIType.PhoenixNest, 0.02f, 0, 1, 3000f).Footprint(8f, 12f, 30f).OnExposedGround().AwayFromSettlements(600f).Only().Races("Beast"),
 				Placed(POIType.LavaCaveTemple, 0.03f, 0, 1, 1500f).Footprint(8f, 14f, 30f).Hard(0.3f, true).Only(),
 				// Swamp Ruins and Swamp Temple: by the black water, a tower on a mound, a broken bridge's
 				// abutment on a bank, the drowned wood, the frogs' mound, a reed isle (static until platform riding), the marsh's works.
@@ -466,7 +466,7 @@ namespace FishMMO.Shared.WorldDesign
 				Placed(POIType.BlightedCrater, 0.02f, 0, 1, 3000f).Footprint(20f, 35f, 20f).Only(),
 				Placed(POIType.Chapel, 0.1f, 0, 2, 800f).Footprint(8f, 14f, 16f).Only(),
 				Placed(POIType.HolyWell, 0.08f, 0, 2, 700f).Footprint(5f, 9f, 18f).Only(),
-				Placed(POIType.PlagueVillage, 0.04f, 0, 1, 1500f).Footprint(35f, 50f, 15f).AwayFromSettlements(700f).Only(),
+				Placed(POIType.PlagueVillage, 0.04f, 0, 1, 1500f).Footprint(35f, 50f, 15f).AwayFromSettlements(700f).Only().Races("Undead"),
 				Placed(POIType.DeadForest, 0.04f, 0, 1, 1500f).Footprint(40f, 80f, 25f).Only(),
 				Placed(POIType.WarEngineGraveyard, 0.02f, 0, 1, 2000f).Footprint(25f, 40f, 14f).Only(),
 				// Abyssal Plain (its Q4): a whale's carcass on the FLOOR at 200 m and deeper (WhaleFall above is the one adrift); its

@@ -20,7 +20,8 @@ namespace FishMMO.Shared.WorldDesign
 	/// <para><b>Who.</b> The role resolves through the NPC table for the site's race; each NPC spawns with that race applied
 	/// (<see cref="NPCSpawnableSettings.FactionOverride"/>: model, faction and name). A role nothing answers still gets its
 	/// spawner, empty, and a note — a designer fills it. A hostile camp's pack and elite also swear to the camp kind's outlaw
-	/// faction (<see cref="PointOfInterestAllegiances"/>: bandits to the Brigands), keeping the site's race as their model.</para>
+	/// faction (<see cref="PointOfInterestAllegiances"/>: bandits to the Brigands), keeping the site's race as their model; a people's own home
+	/// (<see cref="PointOfInterestAllegiances.IsHome"/>) is held by its <see cref="PointOfInterestNpcRole.Homeguard"/>.</para>
 	/// <para><b>How many.</b> <see cref="Count"/> when set, else by the site's size class: a service NPC is one, a pack
 	/// 3 / 5 / 8, guards 2 / 3 / 4, townsfolk 2 / 4 / 6.</para>
 	/// </remarks>
@@ -120,9 +121,14 @@ namespace FishMMO.Shared.WorldDesign
 
 		public override void Build(PointOfInterestSiteContext context)
 		{
-			RaceTemplate race = PointOfInterestFeatureKit.SiteRace(context);
+			RaceTemplate race = IsCampRole(Role) ? PointOfInterestFeatureKit.CampRace(context) : PointOfInterestFeatureKit.SiteRace(context);
 			PointOfInterestNpcTable table = PointOfInterestNpcTable.LoadOrDefaults();
-			List<PointOfInterestNpcChoice> choices = table.Resolve(race, Role, context.Notes);
+			PointOfInterestNpcRole fills = IsCampRole(Role) && PointOfInterestAllegiances.IsHome(context.Record.Kind) ? table.HomeRole(race, Role) : Role;
+			List<PointOfInterestNpcChoice> choices = table.Resolve(race, fills, context.Notes);
+			if (choices.Count == 0 && fills != Role)
+			{
+				choices = table.Resolve(race, Role, context.Notes);
+			}
 			/* Beasts (the sites' generated monsters, WildlifeBuilder.Monster) are wildlife: each species is its own
 			 * pack and hunts every other, so one spawner draws ONE species for its whole pack, and a beast keeps its own kind
 			 * rather than taking the site's race (a dire wolf is not an elf). */

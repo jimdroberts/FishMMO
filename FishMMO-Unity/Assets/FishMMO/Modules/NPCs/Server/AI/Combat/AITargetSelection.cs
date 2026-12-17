@@ -17,13 +17,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	public static class AITargetSelection
 	{
 		/// <summary>
-		/// Returns true when a candidate is a legal target: present, active, and alive.
+		/// Returns true when a candidate is a legal target: present, active, alive, and not a game master hidden by
+		/// <c>/gm invis</c> (<see cref="AIConcealment"/>).
 		/// </summary>
 		/// <param name="candidate">The candidate to test.</param>
 		/// <returns>True if the candidate can be attacked.</returns>
 		public static bool IsValidTarget(ICharacter candidate)
 		{
 			if (candidate == null || candidate.GameObject == null || !candidate.GameObject.activeSelf)
+				return false;
+
+			if (AIConcealment.IsHiddenGameMaster(candidate))
 				return false;
 
 			return candidate.TryGet(out ICharacterDamageController damageController) && damageController.IsAlive;

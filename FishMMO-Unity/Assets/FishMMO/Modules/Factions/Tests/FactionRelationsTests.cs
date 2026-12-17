@@ -787,6 +787,65 @@ namespace FishMMO.UnitTests
 			Assert.IsFalse(client.ApplyGroupUpdates(new[] { new FactionGroupUpdate { Place = byte.MaxValue, Value = 5 } }, exact: true), "an unknown place is ignored");
 		}
 
+#if !UNITY_SERVER
+		/// <summary>After a fight the player is told what moved, the furthest first, and which factions changed sides.</summary>
+		[Test]
+		public void AFightsMessage_ReportsWhatMoved_AndWhoChangedSides()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController client = PlayerOf("ReportClient", 9761, g.Victim);
+			int place = -1;
+			for (int i = 0; i < FactionRelations.Groups.Count; ++i)
+			{
+				place = ReferenceEquals(FactionRelations.Groups[i], g.Enemy.Kin) ? i : place;
+			}
+			Assert.GreaterOrEqual(place, 0);
+			int before = client.GetStanding(g.Enemy);
+			var message = new[] { new FactionGroupUpdate { Place = (byte)place, Value = FactionTemplate.Maximum } };
+
+			StandingsReport report = client.ApplyAndReport(null, message, out bool shifted);
+
+			Assert.IsTrue(shifted);
+			Assert.AreEqual(1, report.Shifts.Count, "the group, not each faction in it");
+			Assert.AreEqual(g.Enemy.Kin.Name, report.Shifts[0].Name);
+			Assert.AreEqual(FactionTemplate.Maximum, report.Shifts[0].Change);
+			FactionAllianceLevel now = FactionRelations.LevelForScore(client.GetStanding(g.Enemy));
+			Assert.AreEqual(now != FactionRelations.LevelForScore(before),
+				report.Crossings.Exists(c => ReferenceEquals(c.Faction, g.Enemy) && c.Level == now), "a faction that changed sides is named");
+
+			Assert.IsTrue(client.ApplyAndReport(null, message, out _).IsEmpty, "the same numbers again are no news");
+		}
+
+		/// <summary>A quest's payment names the faction it was with.</summary>
+		[Test]
+		public void AQuestsMessage_ReportsTheFactionItNamed()
+		{
+			KillGroups g = NewKillGroups();
+			FactionController client = PlayerOf("ReportQuest", 9762, g.Victim);
+			int before = client.GetStanding(g.Enemy);
+			StandingsReport report = client.ApplyAndReport(new[] { new FactionUpdateBroadcast { TemplateID = g.Enemy.ID, NewValue = before + 150 } }, null, out bool shifted);
+			Assert.IsFalse(shifted);
+			Assert.AreEqual(1, report.Shifts.Count);
+			Assert.AreEqual(g.Enemy.Name, report.Shifts[0].Name);
+			Assert.AreEqual(150, report.Shifts[0].Change);
+		}
+#endif
+
+		/// <summary>The line names the furthest moves and counts the rest, in characters the browser's font has.</summary>
+		[Test]
+		public void TheStandingsLine_NamesTheFurthest_AndCountsTheRest()
+		{
+			var report = new StandingsReport();
+			Assert.IsNull(FishMMO.Client.StandingsNotice.ShiftLine(report, 3));
+			report.Shifts.Add(new StandingShift("Beasts", 2));
+			report.Shifts.Add(new StandingShift("Realms of Men", 25));
+			report.Shifts.Add(new StandingShift("Goblin Warrens", -40));
+			report.Sort();
+			Assert.AreEqual("Standing changed: Goblin Warrens -40, Realms of Men +25, and 1 more.", FishMMO.Client.StandingsNotice.ShiftLine(report, 2));
+			Assert.AreEqual("Standing changed: Goblin Warrens -40, Realms of Men +25, Beasts +2.", FishMMO.Client.StandingsNotice.ShiftLine(report, 3));
+			Assert.IsNull(FishMMO.Client.StandingsNotice.CrossingLine(report, FactionAllianceLevel.Enemy));
+		}
+
 		/// <summary>The editor's matrix shows the numbers the game uses, and its edits are the bonds the game reads.</summary>
 		[Test]
 		public void TheGroupMatrix_ShowsWhatTheGameUses_AndEditsIt()
@@ -1495,7 +1554,15 @@ namespace FishMMO.UnitTests
 			Assert.IsTrue(raider.IsAggressive, "precondition");
 			AllianceReason reason = man.GetAllianceReason(raider);
 			Assert.AreEqual(new AllianceReason(FactionAllianceLevel.Enemy, AllianceCause.AttacksOnSight, raiders.name, man.GetStanding(raiders)), reason);
-			StringAssert.StartsWith("Attacks on sight. Your standing with ", UITKTarget.ReasonText(reason));
+
+			// The card never prints goodwill beside "Enemy"; a hostile standing is a second reason and is shown.
+			foreach (int goodwill in new[] { 0, 1, 6071 })
+			{
+				man.SetFaction(raiders.ID, goodwill, skipEvent: true);
+				Assert.AreEqual("Attacks on sight", UITKTarget.ReasonText(man.GetAllianceReason(raider)), goodwill.ToString());
+			}
+			man.SetFaction(raiders.ID, -4200, skipEvent: true);
+			Assert.AreEqual($"Attacks on sight. Your standing with {raiders.name}: -4,200", UITKTarget.ReasonText(man.GetAllianceReason(raider)));
 		}
 
 		/// <summary>Goodwill reads "Friendly"; "Ally" is kept for a side the rules know (party, guild, companion, arena team).</summary>

@@ -23,4 +23,22 @@ half3 FishTrilight(half3 direction)
     return _FishAmbientSky.rgb * up + _FishAmbientEquator.rgb * level + _FishAmbientGround.rgb * down;
 }
 
+// The same light for what stands on the ground: plants, leaves, stones, critters. The ground's own comes from RenderSettings,
+// which takes the sky's colours as screen colours and darkens them, a dim one far more than a bright one. With the light above,
+// plants stood ten times brighter than the soil wherever no sun reached: dusk, night, under a storm. These are the ground's
+// when the sky is dim, and the sky's own by day (SkySystem.StandingAmbient). The rain, the snow and the curtains keep the sky's:
+// they are seen against the fog and the cloud, which do too.
+half4 _FishStandingSky;
+half4 _FishStandingEquator;
+half4 _FishStandingGround;
+
+half3 FishStandingTrilight(half3 direction)
+{
+    half3 d = normalize(direction);
+    half up = saturate(d.y);
+    half down = saturate(-d.y);
+    half level = 1.0 - up - down;
+    return _FishStandingSky.rgb * up + _FishStandingEquator.rgb * level + _FishStandingGround.rgb * down;
+}
+
 #endif

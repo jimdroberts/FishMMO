@@ -2498,6 +2498,23 @@ namespace FishMMO.Client
 			return Quaternion.LookRotation(forward, up);
 		}
 
+		/// <summary>The sky's light (luminance, no lightning) under which what stands on the ground is lit exactly as the ground
+		/// is, and the one from which it has the sky's own: a clear day's is above it.</summary>
+		public const float StandingDimSky = 0.1f, StandingDaySky = 0.3f;
+
+		/// <summary>
+		/// One of the sky's ambient colours as plants, leaves and critters take it, under a sky of <paramref name="skyLight"/>.
+		/// </summary>
+		/// <remarks>
+		/// The sky's colours are linear light. <see cref="RenderSettings"/> takes them as screen colours and decodes them, so the
+		/// ground has about half of a day's and a fourteenth of a night's. Lit by the colours as they are, plants stood out
+		/// bright from black soil wherever the sun did not reach. By day the sun hides it, and the look there is kept.
+		/// </remarks>
+		public static Color StandingAmbient(Color sky, float skyLight)
+		{
+			return Color.Lerp(sky.linear, sky, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(StandingDimSky, StandingDaySky, skyLight)));
+		}
+
 		private void ApplyAmbient(in SkySample sample, float overcast, float eclipse, float flash)
 		{
 			// The sky's light through the cloud (CloudSkyThrough): under a deck the sky the ground sees
@@ -2533,6 +2550,12 @@ namespace FishMMO.Client
 				Shader.SetGlobalColor(AmbientSkyId, skyColor);
 				Shader.SetGlobalColor(AmbientEquatorId, equator);
 				Shader.SetGlobalColor(AmbientGroundId, ground);
+				// And for what stands on the ground. The lightning is left out of how dim the sky is: a flash at night would
+				// light the plants as by day over ground that is not.
+				float skyLight = Luminance(sample.AmbientSky * dim);
+				Shader.SetGlobalColor(WorldSurfaceDefaults.StandingSkyId, StandingAmbient(skyColor, skyLight));
+				Shader.SetGlobalColor(WorldSurfaceDefaults.StandingEquatorId, StandingAmbient(equator, skyLight));
+				Shader.SetGlobalColor(WorldSurfaceDefaults.StandingGroundId, StandingAmbient(ground, skyLight));
 				lastAmbientSky = skyColor;
 				lastAmbientEquator = equator;
 				lastAmbientGround = ground;

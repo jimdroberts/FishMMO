@@ -29,7 +29,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				new OperatorCommand
 				{
 					Name = "invis", Aliases = new[] { "invisible", "hide" }, Category = "Presence",
-					Summary = "Hides you from players (staff still see you), or shows you again. on/off, or toggles.",
+					Summary = "Hides you from players and NPCs (staff still see you), or shows you again. on/off, or toggles.",
 					Arguments = "state:Text?",
 					Run = ToggleInvisibility,
 				},
@@ -146,7 +146,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// Now rather than on the next timed sweep, so nobody sees the character for a moment longer than asked.
 			nob.NetworkManager?.ServerManager.Objects.RebuildObservers(nob);
 			Reply(character, hide
-				? "You are hidden: players no longer see you; staff still do, faded as you see yourself. /gm invis again to show yourself."
+				? "You are hidden: players and NPCs no longer see you; staff still do, faded as you see yourself. /gm invis again to show yourself."
 				: "You are visible to everyone again.");
 			_ = Log.Info("SceneServerSystem", $"{character.CharacterName} is now {(hide ? "hidden from" : "visible to")} players.");
 		}

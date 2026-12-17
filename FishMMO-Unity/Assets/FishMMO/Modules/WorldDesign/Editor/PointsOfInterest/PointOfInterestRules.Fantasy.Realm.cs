@@ -17,9 +17,9 @@ namespace FishMMO.Shared.WorldDesign
 				// kinds stand by the ways the path planner laid (OnWay / AtJunction: sited after the ways, PointOfInterestPlanner.PlaceBesideWays),
 				// a troll's bridge is sited exactly like a Bridge (where a river crosses the way between two settlements), a beacon on exposed ground.
 				Placed(POIType.DragonLair, 0.02f, 0, 1, 2500f).Footprint(16f, 24f, 24f).Only().AwayFromSettlements(900f).Races("Draconic"),
-				Placed(POIType.TrollBridge, 0.05f, 0, 2, 1200f).Footprint(6f, 30f, 90f).Only().AtCrossing().Races("Giant"),
+				Placed(POIType.TrollBridge, 0.05f, 0, 2, 1200f).Footprint(6f, 30f, 90f).Only().AtCrossing().Races("Humanoid").Peoples("troll", "cavetroll", "bogtroll", "snowtroll"),
 				Placed(POIType.GiantsSteading, 0.05f, 0, 2, 1500f).Footprint(30f, 42f, 20f).Only().AwayFromSettlements(700f).Races("Giant"),
-				Placed(POIType.GoblinWarren, 0.07f, 0, 3, 900f).Footprint(16f, 24f, 24f).Only().AwayFromSettlements(500f).Races("Humanoid"),
+				Placed(POIType.GoblinWarren, 0.07f, 0, 3, 900f).Footprint(16f, 24f, 24f).Only().AwayFromSettlements(500f).Races("Humanoid").Peoples("goblin", "hillgoblin", "boggoblin", "hobgoblin"),
 				Placed(POIType.HauntedManor, 0.05f, 0, 2, 1200f).Footprint(22f, 32f, 16f).Only().AwayFromSettlements(500f).Races("Undead"),
 				Placed(POIType.HangingTree, 0.08f, 0, 2, 700f).Footprint(8f, 14f, 18f).Only().AwayFromSettlements(300f).Races("Undead"),
 				Placed(POIType.BuriedHoard, 0.08f, 0, 2, 700f).Footprint(6f, 10f, 24f).Only(),
@@ -44,7 +44,7 @@ namespace FishMMO.Shared.WorldDesign
 				Placed(POIType.ElderMonolith, 0.05f, 0, 2, 1200f).Footprint(8f, 14f, 20f).Only(),
 				Placed(POIType.WaygateRing, 0.02f, 0, 1, 2500f).Footprint(10f, 14f, 14f).Only().AwayFromSettlements(600f),
 				Placed(POIType.GolemGraveyard, 0.05f, 0, 2, 1200f).Footprint(14f, 24f, 18f).Only().AwayFromSettlements(600f).Races("Construct"),
-				Placed(POIType.KoboldDelving, 0.05f, 0, 2, 1200f).Footprint(10f, 16f, 24f).Only().Hard(0.45f, true).AwayFromSettlements(500f).Races("Humanoid"),
+				Placed(POIType.KoboldDelving, 0.05f, 0, 2, 1200f).Footprint(10f, 16f, 24f).Only().Hard(0.45f, true).AwayFromSettlements(500f).Races("Humanoid").Peoples("kobold"),
 				Placed(POIType.LostLibrary, 0.05f, 0, 2, 1200f).Footprint(14f, 24f, 18f).Only().AwayFromSettlements(600f).Races("Undead", "Construct"),
 				// ── Pack Hold ──
 				Placed(POIType.Commandery, 0.05f, 0, 2, 1200f).Footprint(26f, 36f, 16f).Only().AwayFromSettlements(500f).Races("Humanoid"),

@@ -242,7 +242,7 @@ Shader "FishMMO/World/Rockfall Stones"
                 Light mainLight = GetMainLight(shadowCoord, input.positionWS, half4(1.0, 1.0, 1.0, 1.0));
                 float3 albedo = input.albedo.rgb;
                 float3 colour = albedo * mainLight.color * (mainLight.shadowAttenuation * mainLight.distanceAttenuation) * saturate(dot(n, mainLight.direction));
-                colour += albedo * FishTrilight((half3)n);
+                colour += albedo * FishStandingTrilight((half3)n);
                 // A bomb: white-hot to dull red as it cools (StromboliBombs.GlowAt), its crust cracking dark over the glow.
                 float glow = input.albedo.a;
                 float3 hot = lerp(float3(2.2, 0.35, 0.05), float3(9.0, 4.0, 1.2), glow * glow);

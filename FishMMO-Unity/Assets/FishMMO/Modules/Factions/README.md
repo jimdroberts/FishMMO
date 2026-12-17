@@ -193,6 +193,8 @@ the colour-vision palette's friendly, neutral and hostile colours, or an arena t
 standing, the faction and the number. The target frame prints it under the name: "Your standing with Elf: -4,200" (an
 NPC), "Sides with Celestial, Seraph and 4 more (+6,180 to you)" (a player), "In your party", "Their aggression is on".
 The rules name their cause as they decide, so the line always explains the badge.
+An aggressive NPC reads "Attacks on sight", and its faction's number follows only when that is negative: it attacks
+whatever the standing, and a positive number beside "Enemy" would contradict the badge.
 
 ### Two players
 
@@ -228,8 +230,8 @@ An NPC's own faction is its race's unless a spawner swears it to a non-race fact
   (`FactionOverride` or the prefab's) stays the model and the name: a human bandit is drawn as a human and sides with
   the Brigands. Anything that is not a faction template is ignored; empty means the race's own.
 - **From a cut:** World Design fills it for a hostile site's camp spawners (its pack and elite, not its beasts) by the
-  site's kind (`PointOfInterestAllegiances`): bandit camp → Brigands, pirate cove → Corsairs, smugglers' cove and
-  smugglers' tunnel → Smugglers' Ring, cultist hideout → Cults, warband camp → Reavers. The faction is loaded by path
+  site's kind, or its template for a keep or tower (`PointOfInterestAllegiances`): Brigands, Corsairs, Smugglers' Ring,
+  Cults, Witch Covens and Reavers have sites; the table is in the World Design README, *Camp allegiances*. The faction is loaded by path
   from `Templates/NonRace/`; a missing asset is a warning and a note on the site, and the camp keeps its race's side.
   Spawners already in a scene keep what they were cut with until the next cut.
 - The other non-race factions have no site kind: set them on a spawner by hand.
@@ -314,6 +316,14 @@ The group numbers follow the rows in the block (place and `Int16` for the owner,
 everyone else) and change by `FactionGroupStandingsBroadcast` and `CharacterObserverFactionGroupBroadcast`, once per
 fight or dungeon. A group travels as its place in `FactionRelations.Groups`, one byte.
 
+### Telling the player
+
+When a message moves the owner's standings (a fight's kills settling, a completed dungeon, a quest), the owner's client
+compares them before and after (`FactionController.ApplyAndReport`) and raises `IFactionStandings.OnStandingsReported`
+once; nothing extra travels. `StandingsNotice` shows it: a toast naming the three groups that moved furthest, a system
+line in chat with up to ten, and a line for factions that became hostile, neutral or allied. Standings a spawn brings are
+not announced.
+
 ### ECA
 
 `AddFactionAction` (server only) adds an amount to the initiator's standing with a faction, from its current standing.
@@ -330,7 +340,7 @@ search over faction and kin names and a row per faction showing its kin, a stand
 temperament, in the same points.
 
 Beside it `FactionCloudView` draws every faction at its place in affinity space, the character's baseline faction as a
-gold star and non-race factions as diamonds. Fitted, it shows the whole cloud, and selecting or hovering a row turns it
+gold star in the middle and non-race factions as diamonds. Fitted, it shows the whole cloud, and selecting or hovering a row turns it
 until the line to that faction lies across the screen, so its distance reads straight off it. The wheel and the buttons
 zoom up to `MaxZoom`, a left drag turns and a right or middle drag moves the view. Zoomed in, factions are named where
 there is room, hovering a row no longer turns the view, and selecting one brings it to the middle.

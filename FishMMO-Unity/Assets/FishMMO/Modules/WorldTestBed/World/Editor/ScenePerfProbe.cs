@@ -644,11 +644,13 @@ namespace FishMMO.TestHarness.World.Editor
 					break;
 				}
 
-				case "at":
+				case string fixedEye when fixedEye == "at" || (fixedEye.StartsWith("at", StringComparison.Ordinal) && int.TryParse(fixedEye.Substring(2), out _)):
 				{
 					// FISHMMO_PERF_AT="x,y,z,yaw": a fixed eye (y absolute) looking level along the yaw, e.g. inside a cave chamber,
 					// where the ground under the camera is the cave's floor rather than the terrain.
-					string[] parts = (Environment.GetEnvironmentVariable("FISHMMO_PERF_AT") ?? "0,0,0,0").Split(',');
+					// Several eyes in one run: a semicolon list, "at0" its first, "at1" its second ("at" the first).
+					string[] eyes = (Environment.GetEnvironmentVariable("FISHMMO_PERF_AT") ?? "0,0,0,0").Split(';');
+					string[] parts = eyes[view.Length > 2 ? Mathf.Clamp(int.Parse(view.Substring(2)), 0, eyes.Length - 1) : 0].Split(',');
 					float F(int i) => parts.Length > i && float.TryParse(parts[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : 0f;
 					// y as "g<metres>" ("g2"): that height above the terrain under the eye instead of an absolute height.
 					bool aboveGround = parts.Length > 1 && parts[1].Trim().StartsWith("g");
@@ -1418,6 +1420,16 @@ namespace FishMMO.TestHarness.World.Editor
 				// The blades generated as ever but not drawn: the generation's cost apart from the drawing's.
 				GrassBladeRenderer.HideDraws = true;
 				return () => GrassBladeRenderer.HideDraws = false;
+			}
+			if (variant.StartsWith("grassset:"))
+			{
+				// `grassset:<name>:Field=value;Field=value`: several fields of the grass profile at once, to compare whole looks.
+				var undo = new List<Action>();
+				foreach (string one in variant.Substring(variant.IndexOf(':', "grassset:".Length) + 1).Split(';'))
+				{
+					undo.Add(Apply("grass:" + one));
+				}
+				return () => undo.ForEach(restore => restore?.Invoke());
 			}
 			if (variant.StartsWith("grass:") || variant.StartsWith("grassrings="))
 			{
@@ -2244,6 +2256,7 @@ namespace FishMMO.TestHarness.World.Editor
 					return () => { clouds.FarImposterRefreshSeconds = imposter; CloudLightVolume.BuildSeconds = build; CloudShadowPresenter.DriftRedrawSeconds = drift; };
 				}
 				case "fieldskip": { Shader.SetGlobalFloat("_FishCloudFieldSkip", value); return () => Shader.SetGlobalFloat("_FishCloudFieldSkip", 0f); }
+				case "front": { float was = d.FrontStepShare; d.FrontStepShare = value; return () => d.FrontStepShare = was; }
 				case "fieldreuse": { Shader.SetGlobalFloat("_FishCloudFieldReuse", value); return () => Shader.SetGlobalFloat("_FishCloudFieldReuse", 0f); }
 				case "tail": { int was = clouds.FarTailSteps; clouds.FarTailSteps = (int)value; return () => clouds.FarTailSteps = was; }
 				case "splita": { float was = FishCloudsFeature.FarSplitA; FishCloudsFeature.FarSplitA = value; return () => FishCloudsFeature.FarSplitA = was; }

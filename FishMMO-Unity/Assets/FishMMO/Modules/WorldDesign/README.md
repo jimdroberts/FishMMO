@@ -79,8 +79,28 @@ Gate spell's destination, as `PointOfInterestFeatureDefaults` recommends: a cut 
 ## Camp allegiances
 
 A hostile site's camp spawners (its pack and elite, not its beasts) are cut with an `NPCSpawnableSettings.Allegiance`,
-the outlaw faction its people fight for, by the site's kind (`PointOfInterestAllegiances`): bandit camp → Brigands,
-pirate cove → Corsairs, smugglers' cove and tunnel → Smugglers' Ring, cultist hideout → Cults, warband camp → Reavers.
+the outlaw faction its people fight for, by the site's kind, or by its template for a keep or tower
+(`PointOfInterestAllegiances`):
+
+| Faction | Sites |
+| --- | --- |
+| Brigands | Bandit camp, camp, ambush site, greenwood hideout, the Orc Hold keep |
+| Corsairs | Pirate cove, wreckers' beacon |
+| Smugglers' Ring | Smugglers' cove, smugglers' tunnel |
+| Cults | Cultist hideout, ritual site, the Dark Keep, the Dark Tower |
+| Witch Covens | Coven circle, hag's cauldron, sea witch's grotto |
+| Reavers | Warband camp, longship landing |
+
+Every other hostile site is on its race's side:
+
+- **Who lives there:** the races its rule names (`Peoples`, else `Races`), from the biome first and then from any race
+  there is (`PointOfInterestRaces.PickHostile`): a goblin warren always holds goblins, a crypt always the dead. A kind
+  that takes no race for its name (a graveyard) records it as `PointOfInterestRecord.CampRace`, for its spawners only.
+- **Homes** (`PointOfInterestAllegiances.IsHome`: the steadings and halls of the giants, goblin warren, kobold delving,
+  lizardfolk hatchery, siege camp) are held by the `Homeguard` role, who fight only whom their faction is at war with.
+  Its prefab is made by **Build site NPCs**; until that has run, a home gets the ordinary pack. The other sites' packs
+  attack every player on sight.
+
 The camp keeps the site's race for its models and names; the allegiance only decides its side, so a human bandit camp
 fights the town guard. The faction is loaded by path from `Modules/Factions/Templates/NonRace/` as a core
 `CachedScriptableObject`; a missing asset is a warning and a note on the site, and the camp keeps its race's side. See

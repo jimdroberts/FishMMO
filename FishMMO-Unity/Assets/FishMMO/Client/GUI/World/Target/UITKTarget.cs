@@ -890,6 +890,8 @@ namespace FishMMO.Client
 		/// <remarks>
 		/// A standing is printed as the Reputation window prints it, so an NPC's number can be looked up there. A player's is
 		/// how the two players' sides stand: the factions each has come to stand with, whatever race they began as.
+		/// An NPC that attacks on sight does so whatever the standing, so goodwill with its people is left out: a positive
+		/// number beside "Enemy" reads as a mistake. Hostility is shown, since it is a second reason.
 		/// </remarks>
 		public static string ReasonText(in AllianceReason reason)
 		{
@@ -902,7 +904,7 @@ namespace FishMMO.Client
 				case AllianceCause.AggressionOn:
 					return "Their aggression is on";
 				case AllianceCause.AttacksOnSight:
-					return string.IsNullOrEmpty(reason.FactionName)
+					return string.IsNullOrEmpty(reason.FactionName) || reason.Standing >= 0
 						? "Attacks on sight"
 						: $"Attacks on sight. {StandingText(reason)}";
 				case AllianceCause.Companion:

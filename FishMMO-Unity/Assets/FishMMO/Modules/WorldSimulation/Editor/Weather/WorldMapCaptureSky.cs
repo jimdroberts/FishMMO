@@ -286,6 +286,10 @@ namespace FishMMO.Client
 				SetGlobalColour(AmbientSkyId, sample.AmbientSky);
 				SetGlobalColour(AmbientEquatorId, sample.AmbientEquator);
 				SetGlobalColour(AmbientGroundId, sample.AmbientGround);
+				// And the plants' copy of it: a clear noon's is the sky's own.
+				SetGlobalColour(WorldSurfaceDefaults.StandingSkyId, sample.AmbientSky);
+				SetGlobalColour(WorldSurfaceDefaults.StandingEquatorId, sample.AmbientEquator);
+				SetGlobalColour(WorldSurfaceDefaults.StandingGroundId, sample.AmbientGround);
 			}
 
 			public void Dispose()

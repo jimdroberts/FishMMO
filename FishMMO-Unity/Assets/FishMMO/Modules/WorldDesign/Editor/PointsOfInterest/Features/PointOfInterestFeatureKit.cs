@@ -242,6 +242,12 @@ namespace FishMMO.Shared.WorldDesign
 			return PointOfInterestNpcTable.FindRace(context.Record?.Race);
 		}
 
+		/// <summary>The race of a hostile site's pack and elite: the one its record names for them, else the site's; null for none.</summary>
+		public static RaceTemplate CampRace(PointOfInterestSiteContext context)
+		{
+			return PointOfInterestNpcTable.FindRace(context.Record?.CampRace) ?? SiteRace(context);
+		}
+
 		/// <summary>An asset at a path, noting its absence on the site.</summary>
 		public static T Load<T>(PointOfInterestSiteContext context, string path) where T : Object
 		{

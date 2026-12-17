@@ -202,13 +202,18 @@ namespace FishMMO.Shared.WorldDesign
 			{
 				return null;
 			}
-			// "Bridge - Timber", "Camp - Yurts (Medium-Large)": the style is between the dash and any size.
-			string style = record.Template;
+			string style = StyleOf(record.Template);
+			return TemplateWords.TryGetValue((record.Kind, style), out string[] words) ? words : null;
+		}
+
+		/// <summary>A template's style, from its asset name: "Yurts" of "Camp - Yurts (Medium-Large)", between the dash and any size.</summary>
+		public static string StyleOf(string template)
+		{
+			string style = template ?? string.Empty;
 			int dash = style.IndexOf(" - ", StringComparison.Ordinal);
 			style = dash >= 0 ? style.Substring(dash + 3) : style;
 			int paren = style.IndexOf(" (", StringComparison.Ordinal);
-			style = (paren >= 0 ? style.Substring(0, paren) : style).Trim();
-			return TemplateWords.TryGetValue((record.Kind, style), out string[] words) ? words : null;
+			return (paren >= 0 ? style.Substring(0, paren) : style).Trim();
 		}
 
 		private static readonly Dictionary<(POIType, string), string[]> TemplateWords = new Dictionary<(POIType, string), string[]>
@@ -418,6 +423,52 @@ namespace FishMMO.Shared.WorldDesign
 				Category = category;
 				Weight = weight;
 			}
+		}
+
+		/// <summary>
+		/// The race of a hostile site, which is what the site says it is wherever it stands: a goblin warren holds goblins and a crypt the
+		/// dead, also in a biome no goblin or ghoul favours. The races at home in the biome come first, then any race there is.
+		/// </summary>
+		/// <param name="biome">The races at home in the site's biome.</param>
+		/// <param name="everyone">Every race, for when the biome has none that fits.</param>
+		/// <param name="categories">The categories the site's kind takes; empty for any.</param>
+		/// <param name="peoples">The races (naming keys) the kind names outright; set, the categories are not asked.</param>
+		/// <param name="seed">The site's seed.</param>
+		public static string PickHostile(IReadOnlyList<Candidate> biome, IReadOnlyList<Candidate> everyone, IReadOnlyList<string> categories,
+			IReadOnlyList<string> peoples, int seed)
+		{
+			bool named = peoples != null && peoples.Count > 0;
+			if (!named && (categories == null || categories.Count == 0))
+			{
+				return Pick(biome, null, seed);
+			}
+			bool Fits(Candidate candidate)
+			{
+				foreach (string wanted in named ? peoples : categories)
+				{
+					if (string.Equals(named ? candidate.Key : candidate.Category, wanted, StringComparison.OrdinalIgnoreCase))
+					{
+						return true;
+					}
+				}
+				return false;
+			}
+			foreach (IReadOnlyList<Candidate> source in new[] { biome, everyone })
+			{
+				var pool = new List<Candidate>();
+				for (int i = 0; source != null && i < source.Count; i++)
+				{
+					if (Fits(source[i]))
+					{
+						pool.Add(source[i]);
+					}
+				}
+				if (pool.Count > 0)
+				{
+					return Pick(pool, null, seed);
+				}
+			}
+			return Pick(biome, categories, seed);
 		}
 
 		/// <summary>

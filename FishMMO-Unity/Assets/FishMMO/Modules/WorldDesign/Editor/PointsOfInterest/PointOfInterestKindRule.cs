@@ -222,6 +222,9 @@ namespace FishMMO.Shared.WorldDesign
 		/// <summary>RaceTemplate.Category values a site's race is drawn from, in preference; empty for any.</summary>
 		[Header("Race")]
 		public List<string> RaceCategories = new List<string>();
+		/// <summary>The races (naming keys, "hillgoblin") whose site this is by its very name: a goblin warren's goblins. Set, they come
+		/// before <see cref="RaceCategories"/>.</summary>
+		public List<string> RacePeoples = new List<string>();
 
 		[Header("Detection")]
 		public PointOfInterestDetector Detector;
@@ -254,6 +257,7 @@ namespace FishMMO.Shared.WorldDesign
 			var copy = (PointOfInterestKindRule)MemberwiseClone();
 			copy.Biomes = new List<PointOfInterestBiomeWeight>(Biomes);
 			copy.RaceCategories = new List<string>(RaceCategories);
+			copy.RacePeoples = new List<string>(RacePeoples);
 			return copy;
 		}
 
@@ -292,6 +296,13 @@ namespace FishMMO.Shared.WorldDesign
 		public PointOfInterestKindRule Races(params string[] categories)
 		{
 			RaceCategories.AddRange(categories);
+			return this;
+		}
+
+		/// <summary>Only these races, by naming key, whatever the biome (<see cref="RacePeoples"/>).</summary>
+		public PointOfInterestKindRule Peoples(params string[] namingKeys)
+		{
+			RacePeoples.AddRange(namingKeys);
 			return this;
 		}
 

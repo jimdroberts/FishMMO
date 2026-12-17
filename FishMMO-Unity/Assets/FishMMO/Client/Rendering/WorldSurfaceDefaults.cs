@@ -26,6 +26,11 @@ namespace FishMMO.Client
 		public static readonly int AmbientEquatorId = Shader.PropertyToID("_FishAmbientEquator");
 		public static readonly int AmbientGroundId = Shader.PropertyToID("_FishAmbientGround");
 
+		/// <summary>The same light for what stands on the ground (FishAmbient.hlsl, FishStandingTrilight).</summary>
+		public static readonly int StandingSkyId = Shader.PropertyToID("_FishStandingSky");
+		public static readonly int StandingEquatorId = Shader.PropertyToID("_FishStandingEquator");
+		public static readonly int StandingGroundId = Shader.PropertyToID("_FishStandingGround");
+
 		/// <summary>A mild overcast day's ambient, linear: what lights a plant or a falling flake with no sky installed.</summary>
 		public static readonly Color AmbientSky = new Color(0.42f, 0.46f, 0.52f, 1f);
 		public static readonly Color AmbientEquator = new Color(0.34f, 0.35f, 0.36f, 1f);
@@ -38,6 +43,9 @@ namespace FishMMO.Client
 			Shader.SetGlobalColor(AmbientSkyId, AmbientSky);
 			Shader.SetGlobalColor(AmbientEquatorId, AmbientEquator);
 			Shader.SetGlobalColor(AmbientGroundId, AmbientGround);
+			Shader.SetGlobalColor(StandingSkyId, AmbientSky);
+			Shader.SetGlobalColor(StandingEquatorId, AmbientEquator);
+			Shader.SetGlobalColor(StandingGroundId, AmbientGround);
 		}
 	}
 }

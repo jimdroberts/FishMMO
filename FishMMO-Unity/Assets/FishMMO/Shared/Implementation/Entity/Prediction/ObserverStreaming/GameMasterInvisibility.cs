@@ -9,7 +9,7 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Server-side set of characters hidden by <c>/gm invis</c>. A hidden character is not observed by any connection except
 	/// its own and staff (game masters and above), so it is despawned on every other client: no model, nameplate, sound or
-	/// broadcast reaches them.
+	/// broadcast reaches them. NPCs do not target it either (the NPC brain's <c>AIConcealment</c>).
 	/// </summary>
 	/// <remarks>
 	/// <para>
