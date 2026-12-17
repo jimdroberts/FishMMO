@@ -275,6 +275,86 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(group.IndexOf("if (sender == null)", signal, StringComparison.Ordinal) > signal, "only a pumped (server) row is dispatched");
 		}
 
+		// ── Homes ───────────────────────────────────────────────────────────────────
+
+		[Test]
+		public void ADeedPostsNumber_IsTheSameOnEveryServer_AndNeverAWaypoints()
+		{
+			LogAssert.AreEqual(GateRules.PlotStoneIndex("lot_120_-45"), GateRules.PlotStoneIndex("lot_120_-45"));
+			var seen = new HashSet<int>();
+			for (int x = -20; x < 20; ++x)
+			{
+				for (int z = -20; z < 20; ++z)
+				{
+					int index = GateRules.PlotStoneIndex($"lot_{x * 16}_{z * 16}");
+					LogAssert.IsTrue(index < GateStoneChoice.HomeIndex && GateRules.IsPlotStone(index), $"{index} cannot be a waypoint, none, or 'home'");
+					seen.Add(index);
+				}
+			}
+			LogAssert.AreEqual(1600, seen.Count, "no two lots of a scene share one");
+			LogAssert.IsFalse(GateRules.IsPlotStone(0) || GateRules.IsPlotStone(-1) || GateRules.IsPlotStone(GateStoneChoice.HomeIndex));
+			LogAssert.IsTrue(GateRules.IsPlotStone(GateRules.PlotStoneIndex(null)), "even without a key");
+		}
+
+		[Test]
+		public void ATicketHome_RoundTripsItsDeedPost()
+		{
+			var ticket = new TravelTicket()
+			{
+				Kind = TravelTicketKind.GateReturn,
+				ID = 5,
+				CharacterID = 6,
+				ExpiresUnixMs = 1000,
+				OriginScene = "Vale",
+				StoneScene = "Harbour",
+				StoneIndex = GateRules.PlotStoneIndex("lot_16_32"),
+				CasterName = string.Empty,
+			};
+			LogAssert.IsTrue(TravelTicket.TryDecode(TravelTicket.Encode(ticket, Key), Key, out TravelTicket read));
+			LogAssert.AreEqual(ticket.StoneIndex, read.StoneIndex);
+		}
+
+		[Test]
+		public void WithoutTheHousingModule_NobodyHasAHome()
+		{
+			Action<IPlayerCharacter, Action<HomeLookup, CharacterHome>> installed = CharacterHomes.Finder;
+			CharacterHomes.Finder = null;
+			try
+			{
+				HomeLookup? answer = null;
+				CharacterHomes.Find(null, (lookup, home) => answer = lookup);
+				LogAssert.AreEqual(HomeLookup.None, answer, "answered at once");
+			}
+			finally
+			{
+				CharacterHomes.Finder = installed;
+			}
+		}
+
+		[Test]
+		public void TheWaitForAChoice_OffersTheHome_AndForgetsItWhenItEnds()
+		{
+			GateStoneChoice.End();
+			GateStoneChoice.Begin(30.0f, new GateHome("Vale", new Vector3(1, 2, 3)));
+			LogAssert.IsTrue(GateStoneChoice.Home.Exists);
+			GateStoneChoice.End();
+			LogAssert.IsFalse(GateStoneChoice.Home.Exists);
+			GateStoneChoice.Begin(30.0f);
+			LogAssert.IsFalse(GateStoneChoice.Home.Exists, "a caster without one");
+			GateStoneChoice.End();
+		}
+
+		[Test]
+		public void AHomeChoice_IsTakenFromTheServersOwnRecord()
+		{
+			string system = ProjectFiles.ReadAllText("Assets/FishMMO/Modules/Travel/Server/GateSystem.cs");
+			int branch = system.IndexOf("if (stoneIndex == GateStoneChoice.HomeIndex)", StringComparison.Ordinal);
+			int scene = system.IndexOf("stoneScene = home?.SceneName;", StringComparison.Ordinal);
+			int open = system.IndexOf("OpenGate(caster,", StringComparison.Ordinal);
+			LogAssert.IsTrue(branch > 0 && scene > branch && open > scene, "whatever scene the message names");
+			LogAssert.IsFalse(system.Contains("OpenGate(caster, choice.Settings, msg."), "a gate never opens to a place the client named unchecked");
+		}
+
 		// ── Gate Stones are not fast travel ─────────────────────────────────────────
 
 		[Test]

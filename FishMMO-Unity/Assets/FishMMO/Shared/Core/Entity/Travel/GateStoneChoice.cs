@@ -3,6 +3,22 @@ using UnityEngine;
 
 namespace FishMMO.Shared.Core
 {
+	/// <summary>The caster's own home as a Gate's destination: where its deed post stands. The default value is no home.</summary>
+	public readonly struct GateHome
+	{
+		public readonly string SceneName;
+		public readonly Vector3 Position;
+
+		public GateHome(string sceneName, Vector3 position)
+		{
+			SceneName = sceneName;
+			Position = position;
+		}
+
+		/// <summary>Whether the caster has a home a gate can lead to.</summary>
+		public bool Exists => !string.IsNullOrEmpty(SceneName);
+	}
+
 	/// <summary>
 	/// The client's side of choosing a Gate Stone for a Gate spell (issue #241): a seam between the Travel module, which hears
 	/// from the server that a Gate waits for a destination, and the map, which shows the choice. Neither names the other.
@@ -14,6 +30,15 @@ namespace FishMMO.Shared.Core
 	/// </remarks>
 	public static class GateStoneChoice
 	{
+		/// <summary>
+		/// The index that means "my own home" in a choice. No waypoint has it (waypoint indices start at 0, and -1 means none); the
+		/// server takes the home from its own record, whatever scene the choice names.
+		/// </summary>
+		public const int HomeIndex = -2;
+
+		/// <summary>The caster's home, while a Gate waits; <see cref="GateHome.Exists"/> is false without one.</summary>
+		public static GateHome Home { get; private set; }
+
 		/// <summary>Whether a Gate waits for this client's choice.</summary>
 		public static bool IsActive { get; private set; }
 
@@ -40,6 +65,7 @@ namespace FishMMO.Shared.Core
 		{
 			IsActive = false;
 			EndsAt = 0.0;
+			Home = default;
 			OnBegan = null;
 			OnEnded = null;
 			Submitter = null;
@@ -49,10 +75,11 @@ namespace FishMMO.Shared.Core
 		/// <summary>How many handlers the begin event has: for the client's log when a choice begins (0 = no map listening).</summary>
 		public static int BeganListeners => OnBegan == null ? 0 : OnBegan.GetInvocationList().Length;
 
-		/// <summary>A Gate waits for a choice for <paramref name="seconds"/>.</summary>
-		public static void Begin(float seconds)
+		/// <summary>A Gate waits for a choice for <paramref name="seconds"/>; <paramref name="home"/> is the caster's own, if any.</summary>
+		public static void Begin(float seconds, GateHome home = default)
 		{
 			IsActive = true;
+			Home = home;
 			EndsAt = Time.realtimeSinceStartupAsDouble + Mathf.Max(0.0f, seconds);
 			OnBegan?.Invoke();
 		}
@@ -66,6 +93,7 @@ namespace FishMMO.Shared.Core
 			}
 			IsActive = false;
 			EndsAt = 0.0;
+			Home = default;
 			OnEnded?.Invoke();
 		}
 

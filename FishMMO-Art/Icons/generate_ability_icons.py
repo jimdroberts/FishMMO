@@ -1347,6 +1347,19 @@ def _recall(g):
 	g.poly(arrowhead((end[0] + math.cos(math.radians(d)) * 18, end[1] + math.sin(math.radians(d)) * 18), d, 26, 28))
 
 
+@glyph("RecallHome")
+def _recall_home(g):
+	"""Recall's return arrow about a house in place of the pennant."""
+	g.poly([(44, 100), (44, 70), (34, 70), (70, 36), (106, 70), (96, 70), (96, 100)])
+	g.cutline([(62, 99), (62, 80), (78, 80), (78, 99)])
+	g.layer()
+	path = arc(64, 66, 50, 248, 128, 40)
+	g.poly(tapered(path, 3, 11))
+	d = angle(path[-2], path[-1])
+	end = path[-1]
+	g.poly(arrowhead((end[0] + math.cos(math.radians(d)) * 18, end[1] + math.sin(math.radians(d)) * 18), d, 26, 28))
+
+
 @glyph("Gate")
 def _gate(g):
 	pts = []
@@ -1645,6 +1658,7 @@ TEMPLATE_ICONS = {
 	"Travel/Abilities/Portal to Bind": "PortalHome",
 	"Travel/Abilities/Mark": "Mark",
 	"Travel/Abilities/Recall": "Recall",
+	"Travel/Abilities/Recall to Home": "RecallHome",
 	"Travel/Abilities/Gate": "Gate",
 	"Travel/Abilities/Call to Arms": "CallToArms",
 }

@@ -44,7 +44,7 @@ Assets/FishMMO/Modules/Map/
 | `account_map_fog` (database) | Account-wide explored maps, one encoded row per account per scene (`IAccountMapFogService`). |
 | `OperatorCommandProvider` (scene server) | `/gm reveal`: the caller only, the scene they stand in. `map` sends `MapRevealBroadcast` (the minimap explores the scene); `waypoints` unlocks every registered waypoint through `IWaypointController`; `sites` sets every `PointOfInterestDiscovery` bit. Each new waypoint or site is credited with the `AchievementIncrementAction` that follows the find step in its own triggers. |
 | `IWaypointController` events (shared core) | The world map draws unlocked waypoints and starts fast travel through the contract; the Travel module implements it. |
-| `GateStoneChoice` (shared core) | While a Gate spell waits for its destination, the world map opens in gate mode and sends the chosen Gate Stone; the Travel module begins and ends the wait (issue #241). |
+| `GateStoneChoice` (shared core) | While a Gate spell waits for its destination, the world map opens in gate mode and sends the chosen Gate Stone or the caster's own home; the Travel module begins and ends the wait (issue #241). |
 
 ## What stays in the core
 

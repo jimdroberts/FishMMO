@@ -73,6 +73,13 @@
     flex-shrink: 0;
 }
 
+/* ── Back through the gate ─────────────────────────────── */
+.plot-gate-return {
+    margin-top: 8px;
+    height: 28px;
+    flex-shrink: 0;
+}
+
 .plot-footer {
     flex-direction: row;
     justify-content: flex-end;

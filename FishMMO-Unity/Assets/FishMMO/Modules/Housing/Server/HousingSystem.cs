@@ -76,6 +76,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			RandomiseSweepPhases();
 			SubscribeToPlots();
 			RegisterHousingBroadcasts();
+			InstallHomes();
 			SubscribeToCharacterLifecycle();
 
 			return ServerComponentInitializationStatus.Initialized;
@@ -93,6 +94,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		public override void OnDeinitialize()
 		{
 			UnregisterHousingBroadcasts();
+			UninstallHomes();
 			housingIngressGuard.Clear();
 			UnsubscribeFromCharacterLifecycle();
 			UnsubscribeFromPlots();

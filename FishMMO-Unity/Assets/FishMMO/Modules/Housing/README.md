@@ -34,6 +34,8 @@ Assets/FishMMO/Modules/Housing/
 | `ClientWorldGUI_Panels` label | `UIHousingPlot` and `UIHousingVault` prefabs are placed into the world GUI. |
 | `[assembly: OperatorCommandProvider]` | `HousingOperatorCommands` adds `/gm plot` and `/admin plot` (hosted by the Staff module). |
 | `BankWindowLinks` (core client) | "House vault" in the bank window, shown only while the vault holds something. |
+| `CharacterHomes` (core) | Says which plot a character calls home (for the Gate and Recall to Home spells), and offers a gate's traveller the way back in the plot window. |
+| `IScenePlot` (core) | `PlotFoundation` hands its post and arrival point to the world scene details cache. |
 | `[assembly: GameModule]` | `HousingModule` ("housing"). |
 
 ## What stays in the core

@@ -267,6 +267,18 @@ namespace FishMMO.Shared
 						sceneDetails.Waypoints.Add(obj.WaypointIndex, obj.ToDetails());
 					}
 
+					// Harvest the housing plots, so a character can be sent home from a server without this scene.
+					foreach (ScenePlotDetails plot in HarvestPlots(currentScene))
+					{
+						if (sceneDetails.Plots.ContainsKey(plot.Key))
+						{
+							Log.Error("WorldSceneDetailsCacheReader", $"Duplicate housing plot key '{plot.Key}' in scene '{currentScene.name}'. Plot keys must be unique within a scene. Skipping duplicate.");
+							continue;
+						}
+						sceneDetails.Plots.Add(plot.Key, plot);
+					}
+					Log.Debug("WorldSceneDetailsCacheReader", $"Found {sceneDetails.Plots.Count} housing plot(s) in [{currentScene.name}]");
+
 					// Harvest points of interest into the details, whether or not a map is baked; see
 					// WorldSceneDetails.PointsOfInterest.
 					sceneDetails.PointsOfInterest = HarvestPointsOfInterest(currentScene);
@@ -385,6 +397,71 @@ namespace FishMMO.Shared
 			}
 
 			result.Sort(ComparePointsOfInterest);
+			return result;
+		}
+
+		/// <summary>How far above the ground a traveller to a plot is set down, metres: it settles rather than starts in the ground.</summary>
+		private const float PlotArrivalLift = 0.1f;
+
+		/// <summary>
+		/// Every housing plot in one scene, sorted by key, its arrival point on the scene's own ground.
+		/// </summary>
+		/// <param name="scene">The scene to read. Only its own objects are read, never another loaded scene's.</param>
+		/// <remarks>The same rules as <see cref="HarvestPointsOfInterest"/>, for the same reasons.</remarks>
+		public static List<ScenePlotDetails> HarvestPlots(Scene scene)
+		{
+			var result = new List<ScenePlotDetails>();
+			if (!scene.IsValid() || !scene.isLoaded)
+			{
+				return result;
+			}
+
+			var plots = new List<IScenePlot>();
+			var terrains = new List<Terrain>();
+			var found = new List<Terrain>();
+			foreach (GameObject root in scene.GetRootGameObjects())
+			{
+				if (!root.activeSelf)
+				{
+					continue;
+				}
+				plots.Clear();
+				found.Clear();
+				root.GetComponentsInChildren(false, plots);
+				root.GetComponentsInChildren(false, found);
+				terrains.AddRange(found);
+				foreach (IScenePlot plot in plots)
+				{
+					ScenePlotDetails details = plot.ToPlotDetails();
+					if (details != null)
+					{
+						result.Add(details);
+					}
+				}
+			}
+
+			foreach (ScenePlotDetails details in result)
+			{
+				Vector3 arrival = details.ArrivalPosition;
+				foreach (Terrain terrain in terrains)
+				{
+					if (terrain.terrainData == null)
+					{
+						continue;
+					}
+					Vector3 corner = terrain.GetPosition();
+					Vector3 size = terrain.terrainData.size;
+					if (arrival.x >= corner.x && arrival.x <= corner.x + size.x && arrival.z >= corner.z && arrival.z <= corner.z + size.z)
+					{
+						arrival.y = terrain.SampleHeight(arrival) + corner.y;
+						break;
+					}
+				}
+				arrival.y += PlotArrivalLift;
+				details.ArrivalPosition = arrival;
+			}
+
+			result.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
 			return result;
 		}
 

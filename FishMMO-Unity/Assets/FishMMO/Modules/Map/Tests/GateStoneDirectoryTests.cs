@@ -99,5 +99,21 @@ namespace FishMMO.UnitTests
 			GateStoneDirectory.Collect(World(), null, "Alpha", results);
 			Assert.AreEqual(0, results.Count);
 		}
+
+		[Test]
+		public void AHome_IsAGateStoneOfItsOwn_OnTheMapAndInWords()
+		{
+			SceneWaypointDetails home = GateStoneDirectory.HomeDetails(new UnityEngine.Vector3(4, 5, 6));
+			Assert.IsTrue(home.IsGateStone);
+			Assert.AreEqual(GateStoneChoice.HomeIndex, home.Index);
+			Assert.AreEqual("your home", GateStoneDirectory.NameInSentence(home));
+			Assert.AreEqual("Point 3", GateStoneDirectory.NameInSentence(new SceneWaypointDetails() { Index = 3, Name = "Point 3" }));
+
+			var markers = new List<FishMMO.Client.MapMarkerSnapshot>();
+			FishMMO.Client.MapContent.AppendHome(markers, home.Position);
+			Assert.AreEqual(1, markers.Count);
+			Assert.IsTrue(markers[0].IsWaypoint && markers[0].WaypointIndex == GateStoneChoice.HomeIndex, "clicking it chooses the home");
+			Assert.AreEqual(home.Position, markers[0].Position);
+		}
 	}
 }

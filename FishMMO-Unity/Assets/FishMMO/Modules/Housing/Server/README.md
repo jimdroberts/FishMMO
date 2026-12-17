@@ -47,8 +47,8 @@ its instance details.
 
 ## The wire
 
-Sixteen client requests, all registered `requireAuthentication: true` (the fourteen below, plus
-`HousingAccessListRequestBroadcast` and `HousingPrepayRentBroadcast`):
+Seventeen client requests, all registered `requireAuthentication: true` (the fourteen below, plus
+`HousingAccessListRequestBroadcast`, `HousingPrepayRentBroadcast` and `HousingGateReturnBroadcast`):
 `HousingBeginBuildingBroadcast`, `HousingEndBuildingBroadcast`, `HousingFinishBuildingBroadcast`,
 `HousingReopenBuildingBroadcast`,
 `HousingPlaceStructureBroadcast`, `HousingRemoveStructureBroadcast`, `HousingGrantAccessBroadcast`,
@@ -68,6 +68,15 @@ answered with a `HousingResultBroadcast` (`AlreadyClaimed`, `AlreadyOwnsLand`, `
 reclamation uses (`TryReleaseIntoVaultAsync`): contents to the vault, guest list cleared, the plot
 `Empty` when nothing stood on it and `Abandoned` when something did. The older `ClaimPlotAction`
 still works for a hand-placed foundation that wants instant purchase, with no answer sent.
+
+## A plot is its owner's home
+
+`HousingSystem.Home.cs` answers the travel spells' question "where does this character live" through the core seam
+`CharacterHomes`: the plot the character holds on its own world (`Building` or `Occupied`), read from the database because its
+scene is usually on another server. The Travel module does the rest: Recall to Home, and the Gate spell, for which the deed
+post is a Gate Stone only its owner can choose. `PlotArrival` puts a traveller in front of the post and outside the land,
+where the trespass sweep has no say. A player a gate brought here sees "Return through the gate" in the plot window while the
+gate is open (`HousingPlotInfoBroadcast.GateReturnSeconds`); `HousingGateReturnBroadcast` uses it, from beside the post only.
 
 ## Generated plots
 

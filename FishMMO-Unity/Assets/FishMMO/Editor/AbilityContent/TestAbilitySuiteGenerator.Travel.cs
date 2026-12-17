@@ -8,7 +8,7 @@ using FishMMO.Shared.Core;
 namespace FishMMO.AbilityContent
 {
 	/// <summary>
-	/// The travel spells (issue #241): Portal to Bind, Mark, Recall, Gate and Call to Arms.
+	/// The travel spells (issue #241): Portal to Bind, Mark, Recall, Recall to Home, Gate and Call to Arms.
 	/// </summary>
 	/// <remarks>
 	/// <para><b>The assets belong to the Travel module</b> (<see cref="TravelAbilityFolder"/>), because their effects are
@@ -26,6 +26,7 @@ namespace FishMMO.AbilityContent
 		private const string PortalToBindActionType = "FishMMO.Shared.PortalToBindAction, FishMMO.Travel";
 		private const string MarkLocationActionType = "FishMMO.Shared.MarkLocationAction, FishMMO.Travel";
 		private const string RecallActionType = "FishMMO.Shared.RecallAction, FishMMO.Travel";
+		private const string RecallToHomeActionType = "FishMMO.Shared.RecallToHomeAction, FishMMO.Travel";
 		private const string OpenGateActionType = "FishMMO.Shared.OpenGateAction, FishMMO.Travel";
 		private const string CallToArmsActionType = "FishMMO.Shared.CallToArmsAction, FishMMO.Travel";
 
@@ -44,7 +45,7 @@ namespace FishMMO.AbilityContent
 		private static readonly Palette RallyPalette = new Palette(new Color(0.85f, 0.14f, 0.08f), new Color(1.0f, 0.80f, 0.30f));
 
 		[DashboardTool(DashboardToolAttribute.Maintenance, "Generate Travel Spells", Section = "Ability Content", Order = 4,
-			Tooltip = "Generates the travel spells (Portal to Bind, Mark, Recall, Gate, Call to Arms) into the Travel module, registers them as addressables and adds them to the General Goods merchant. Needs the Travel module. Touches nothing else.")]
+			Tooltip = "Generates the travel spells (Portal to Bind, Mark, Recall, Recall to Home, Gate, Call to Arms) into the Travel module, registers them as addressables and adds them to the General Goods merchant. Needs the Travel module. Touches nothing else.")]
 		public static void GenerateTravelSpellsOnly()
 		{
 			written.Clear();
@@ -92,9 +93,10 @@ namespace FishMMO.AbilityContent
 			BaseAction portalToBind = CreateModuleAction(PortalToBindActionType);
 			BaseAction markLocation = CreateModuleAction(MarkLocationActionType);
 			BaseAction recall = CreateModuleAction(RecallActionType);
+			BaseAction recallToHome = CreateModuleAction(RecallToHomeActionType);
 			BaseAction openGate = CreateModuleAction(OpenGateActionType);
 			BaseAction callToArms = CreateModuleAction(CallToArmsActionType);
-			if (portalToBind == null || markLocation == null || recall == null || openGate == null || callToArms == null)
+			if (portalToBind == null || markLocation == null || recall == null || recallToHome == null || openGate == null || callToArms == null)
 			{
 				problems.Add("The Travel module is not in this project: no travel spells generated.");
 				return;
@@ -137,8 +139,13 @@ namespace FishMMO.AbilityContent
 				$"After {RecallCastSeconds:0} seconds of casting, returns you to the location you marked, wherever it is. It can be cast in combat, but any damage you take breaks the cast.",
 				RecallCastSeconds, RecallCooldownSeconds, RecallManaCost, recall,
 				Fx(markRune, 2.5f, 0f), Fx(recallFlash, 2.5f, 1f)));
+			// Recall's flash over the home gold ring: it reads as both.
+			abilities.Add(TravelSpell("Recall to Home",
+				$"After {RecallCastSeconds:0} seconds of casting, takes you to the home you own, wherever it is. You arrive in front of its deed post. You must own a plot of land. It can be cast in combat, but any damage you take breaks the cast.",
+				RecallCastSeconds, RecallCooldownSeconds, RecallManaCost, recallToHome,
+				Fx(homeRing, 2.5f, 0f), Fx(recallFlash, 2.5f, 1f)));
 			abilities.Add(TravelSpell("Gate",
-				"Calls up a gate. When the cast ends, choose a Gate Stone you have discovered on the map, in any land you have visited; a portal then opens in front of you to it for a short while. Anyone may step through, and each traveller can return to where the gate was cast through the lit Gate Stone until the gate closes. Damage breaks the cast and the choice.",
+				"Calls up a gate. When the cast ends, choose your own home or a Gate Stone you have discovered on the map, in any land you have visited; a portal then opens in front of you to it for a short while. Anyone may step through, and each traveller can return to where the gate was cast through the lit Gate Stone, or the deed post of your home, until the gate closes. Damage breaks the cast and the choice.",
 				GateCastSeconds, GateCooldownSeconds, GateManaCost, openGate,
 				Fx(gateRing, 3.5f, 0f), Fx(gateFlash, 2f, 1f)));
 			abilities.Add(TravelSpell("Call to Arms",

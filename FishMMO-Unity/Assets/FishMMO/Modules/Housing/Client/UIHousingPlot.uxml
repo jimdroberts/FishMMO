@@ -74,6 +74,9 @@
                 <ui:Label name="plot-guests-empty" class="fish-label fish-label--muted plot-guests__empty" text="Nobody holds a key." />
             </ui:VisualElement>
 
+            <!-- A traveller a gate brought here, while the gate stands open. -->
+            <ui:Button name="plot-gate-return" class="fish-button plot-gate-return" text="Return through the gate" />
+
             <ui:Label name="plot-message" class="fish-label fish-label--accent plot-message" text="" />
         </ui:VisualElement>
 

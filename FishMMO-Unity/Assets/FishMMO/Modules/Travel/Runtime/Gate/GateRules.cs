@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
 {
@@ -146,6 +147,20 @@ namespace FishMMO.Shared
 			return arrival + Heading(angle) * ArrivalRingMetres;
 		}
 
+		/// <summary>
+		/// The number a housing plot's deed post goes by where a Gate Stone's waypoint index would stand (a return ticket, a lit
+		/// stone): made from the plot's key, so every server agrees on it without sharing anything. Always below
+		/// <see cref="GateStoneChoice.HomeIndex"/>, so it is never a waypoint's index, "none" or the client's word for home.
+		/// </summary>
+		public static int PlotStoneIndex(string plotKey)
+		{
+			int index = (plotKey ?? string.Empty).GetDeterministicHashCode() | int.MinValue;
+			return index >= GateStoneChoice.HomeIndex ? GateStoneChoice.HomeIndex - 1 : index;
+		}
+
+		/// <summary>Whether <paramref name="stoneIndex"/> is a deed post's number (<see cref="PlotStoneIndex"/>) rather than a waypoint's.</summary>
+		public static bool IsPlotStone(int stoneIndex) => stoneIndex < GateStoneChoice.HomeIndex;
+
 		/// <summary>The unit vector along the ground a yaw (degrees about up, 0 = +z) faces: Unity's forward, in plain maths.</summary>
 		public static Vector3 Heading(float yawDegrees)
 		{
@@ -194,7 +209,7 @@ namespace FishMMO.Shared
 				case GateChoiceRefusal.UnknownStone:
 					return "That Gate Stone is not part of this world.";
 				case GateChoiceRefusal.NotAGateStone:
-					return "Gate opens only to a Gate Stone.";
+					return "Gate opens only to a Gate Stone or your own home.";
 				case GateChoiceRefusal.NotDiscovered:
 					return "You have not discovered that Gate Stone.";
 				case GateChoiceRefusal.CannotOpenHere:

@@ -57,7 +57,7 @@ assembly is the boundary, and scenes, prefabs and assets keep resolving their sc
 | [Social](Modules/Social/README.md) | `social` | Friends, party and guild. | Mercenaries (its tests) |
 | [Staff and Support](Modules/Staff/README.md) | `staff` | `/gm` and `/admin`, the staff console, reports and tickets. | |
 | [Terrain](Modules/Terrain/README.md) | `terrain` | The client's GPU drawing of the ground: trees, props, grass, scatter. | World Test Bed, World Design, Naming |
-| [Travel](Modules/Travel/README.md) | `travel` | Waypoint discovery and fast travel; the travel spells (Portal to Bind, Mark, Recall, Gate to Gate Stones, Call to Arms). | |
+| [Travel](Modules/Travel/README.md) | `travel` | Waypoint discovery and fast travel; the travel spells (Portal to Bind, Mark, Recall, Recall to Home, Gate to Gate Stones or home, Call to Arms). | |
 | [Water](Modules/Water/README.md) | (none) | The sea, shores, rivers, lakes and lava. | All seven world modules |
 | [Wildlife](Modules/Wildlife/README.md) | `wildlife` | Prey, predators and territorial animals outside factions. | World Design |
 | [World Design](Modules/WorldDesign/README.md) | (none, editor only) | The world generator and its tools. | |
@@ -101,7 +101,8 @@ the ones it uses.
 | Addressables label `SceneServer_Systems` | `Server.AdoptModuleSystems` | A `ServerBehaviour` asset with this label is adopted by the scene server at start. |
 | `[assembly: ModuleServerSystem(typeof(T), "SceneServer")]` | `Server.AdoptDeclaredModuleSystems` | The scene server creates a `T` at start, unless an asset of that type was already adopted — for a module system with nothing to author. |
 | `PartySignals` | Server, `World/SceneServer/Party/PartySignals.cs` | A server-to-server message addressed to a party, carried by the party chat pump to every scene server hosting a member and shown to no client. The Chat module posts and dispatches; Travel's Call to Arms uses it. |
-| `GateStoneChoice` | Shared core, `Entity/Travel/GateStoneChoice.cs` | The client's choice of a Gate Stone for a Gate spell: Travel begins and ends it, the map shows it. |
+| `GateStoneChoice` | Shared core, `Entity/Travel/GateStoneChoice.cs` | The client's choice of a Gate Stone or its own home for a Gate spell: Travel begins and ends it, the map shows it. |
+| `CharacterHomes` | Shared core, `Entity/Travel/CharacterHomes.cs` | Which plot a character calls home (Housing answers), and the way back through a gate from a plot (Travel answers). |
 | Addressables label `ClientWorldGUI_Panels` | `ModulePanelHost` | A window prefab with this label is placed into ClientWorldGUI when that scene loads. |
 | `GameMenuEntries`, `CharacterMenuEntries` | Client | Entries in the game menu and in character right-click menus. |
 | `ClientServices`, `SceneServerModuleServices` | Client, Server | Services started with the client or the scene server. |

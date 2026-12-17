@@ -34,6 +34,7 @@ namespace FishMMO.Client
 		private const string FINISH_NAME = "plot-finish";
 		private const string BUILD_NAME = "plot-build";
 		private const string RELEASE_NAME = "plot-release";
+		private const string GATE_RETURN_NAME = "plot-gate-return";
 		private const string GUESTS_TOGGLE_NAME = "plot-guests-toggle";
 		private const string GUESTS_NAME = "plot-guests";
 		private const string GUEST_NAME_FIELD = "plot-guest-name";
@@ -64,6 +65,8 @@ namespace FishMMO.Client
 		private string message = string.Empty;
 		private float releaseArmedFor;
 		private int prepayPeriods = 1;
+		/// <summary>When the gate that brought this player here closes, in unscaled real time; 0 when none did.</summary>
+		private double gateReturnUntil;
 		private bool guestsOpen;
 		private HousingAccessEntry[] guests;
 		private bool clearGuestNameOnSuccess;
@@ -92,6 +95,7 @@ namespace FishMMO.Client
 				finish.clicked += OnFinishClicked;
 			}
 			Wire(root, BUILD_NAME, OnBuildClicked);
+			Wire(root, GATE_RETURN_NAME, OnGateReturnClicked);
 			Button release = root.Q<Button>(RELEASE_NAME);
 			if (release != null)
 			{
@@ -148,6 +152,7 @@ namespace FishMMO.Client
 			bool samePlot = hasInfo && info.PlotID == msg.PlotID;
 			info = msg;
 			hasInfo = true;
+			gateReturnUntil = msg.GateReturnSeconds > 0f ? Time.realtimeSinceStartupAsDouble + msg.GateReturnSeconds : 0.0;
 			if (!samePlot)
 			{
 				message = string.Empty;
@@ -187,6 +192,11 @@ namespace FishMMO.Client
 					ApplyContent();
 				}
 				return;
+			}
+			if (aboutThisPlot && !Visible && msg.Result == HousingResult.GateClosed)
+			{
+				gateReturnUntil = 0.0;
+				Show();
 			}
 			if (!Visible || !aboutThisPlot)
 			{
@@ -338,6 +348,18 @@ namespace FishMMO.Client
 			Client.Broadcast(new HousingReopenBuildingBroadcast { PlotID = info.PlotID }, Channel.Reliable);
 		}
 
+		/// <summary>Back through the gate that brought this player here; the server moves them, or says the gate has closed.</summary>
+		private void OnGateReturnClicked()
+		{
+			if (!hasInfo)
+			{
+				return;
+			}
+			Client.Broadcast(new HousingGateReturnBroadcast { PlotID = info.PlotID }, Channel.Reliable);
+			// The player is about to stand somewhere else; a refusal opens the window again to say why.
+			Hide();
+		}
+
 		private void OnReleaseClicked()
 		{
 			if (!hasInfo)
@@ -360,6 +382,11 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		protected override void OnTick()
 		{
+			if (Visible && gateReturnUntil > 0.0 && Time.realtimeSinceStartupAsDouble >= gateReturnUntil)
+			{
+				gateReturnUntil = 0.0;
+				ApplyContent();
+			}
 			if (!Visible || releaseArmedFor <= 0f)
 			{
 				return;
@@ -401,6 +428,7 @@ namespace FishMMO.Client
 			Show(root, FINISH_NAME, owner && state == PlotState.Building);
 			Show(root, BUILD_NAME, owner && state == PlotState.Occupied);
 			Show(root, RELEASE_NAME, owner && owned);
+			Show(root, GATE_RETURN_NAME, hasInfo && gateReturnUntil > 0.0);
 			Button release = root.Q<Button>(RELEASE_NAME);
 			if (release != null)
 			{
@@ -589,6 +617,7 @@ namespace FishMMO.Client
 				case HousingResult.TooFar: return "Stand by the deed post to buy.";
 				case HousingResult.NoSuchCharacter: return "No character of that name lives on this world.";
 				case HousingResult.NoRoom: return "There is no room in your bank or bags.";
+				case HousingResult.GateClosed: return "The gate that brought you here has closed.";
 				case HousingResult.NotRetrievable: return "That cannot be taken out of the vault yet.";
 				default: return "Something went wrong. Nothing was changed.";
 			}

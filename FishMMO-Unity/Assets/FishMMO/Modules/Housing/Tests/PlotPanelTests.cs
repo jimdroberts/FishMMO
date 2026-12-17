@@ -23,6 +23,7 @@ namespace FishMMO.UnitTests
 		private const string Build = "plot-build";
 		private const string Buy = "plot-buy";
 		private const string Release = "plot-release";
+		private const string GateReturn = "plot-gate-return";
 
 		private GameObject host;
 		private UITKHousingPlot panel;
@@ -61,13 +62,13 @@ namespace FishMMO.UnitTests
 			Object.DestroyImmediate(settings);
 		}
 
-		private void Describe(PlotState state, PlotRelation relation)
+		private void Describe(PlotState state, PlotRelation relation, float gateReturnSeconds = 0f)
 		{
 			MethodInfo onPlotInfo = typeof(UITKHousingPlot).GetMethod("OnPlotInfo", BindingFlags.Instance | BindingFlags.NonPublic);
 			LogAssert.IsNotNull(onPlotInfo, "the window must still take the server's description");
 			onPlotInfo.Invoke(panel, new object[]
 			{
-				new HousingPlotInfoBroadcast { PlotID = 7, State = (byte)state, Relation = relation, OwnerName = "Somebody", Width = 16f, Depth = 16f },
+				new HousingPlotInfoBroadcast { PlotID = 7, State = (byte)state, Relation = relation, OwnerName = "Somebody", Width = 16f, Depth = 16f, GateReturnSeconds = gateReturnSeconds },
 				Channel.Reliable,
 			});
 		}
@@ -103,6 +104,17 @@ namespace FishMMO.UnitTests
 					LogAssert.IsTrue(!Shown(Build) && !Shown(Finish) && !Shown(Release) && !Shown(Buy), $"{relation} at a plot that is {state}");
 				}
 			}
+		}
+
+		[Test]
+		public void OnlyATravellerAGateBroughtHere_IsOfferedTheWayBack()
+		{
+			Describe(PlotState.Occupied, PlotRelation.None, 20f);
+			LogAssert.IsTrue(Shown(GateReturn), "a stranger who came through the owner's gate");
+			Describe(PlotState.Occupied, PlotRelation.Owner, 20f);
+			LogAssert.IsTrue(Shown(GateReturn) && Shown(Build), "and the owner, beside their own buttons");
+			Describe(PlotState.Occupied, PlotRelation.Owner);
+			LogAssert.IsFalse(Shown(GateReturn), "nobody once the gate is gone");
 		}
 
 		[Test]

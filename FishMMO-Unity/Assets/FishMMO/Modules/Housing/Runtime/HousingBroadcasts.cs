@@ -68,6 +68,9 @@ namespace FishMMO.Shared
 
 		/// <summary>This cannot be taken out of the vault (yet): it has no item form.</summary>
 		NotRetrievable = 16,
+
+		/// <summary>The gate that brought the player to this plot has closed.</summary>
+		GateClosed = 17,
 	}
 
 	/// <summary>
@@ -383,6 +386,18 @@ namespace FishMMO.Shared
 
 		/// <summary>How many periods the owner may pay ahead right now (<see cref="PlotRentPrepay"/>); 0 for anyone else.</summary>
 		public int PrepayPeriodsAllowed;
+
+		/// <summary>
+		/// Seconds the player may still go back through the gate that brought it to this plot; 0 for a player no gate brought here.
+		/// </summary>
+		public float GateReturnSeconds;
+	}
+
+	/// <summary>A traveller at a deed post: take me back through the gate that brought me here.</summary>
+	public struct HousingGateReturnBroadcast : IBroadcast
+	{
+		/// <summary>The plot.</summary>
+		public long PlotID;
 	}
 
 	/// <summary>

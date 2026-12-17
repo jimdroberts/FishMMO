@@ -5,8 +5,8 @@ using FishMMO.Shared.Core;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// The Gate spell's effect (issue #241): once cast, the caster chooses a discovered Gate Stone on the map, and a portal opens
-	/// in front of it to that stone for <see cref="LifetimeSeconds"/>.
+	/// The Gate spell's effect (issue #241): once cast, the caster chooses a discovered Gate Stone or its own home on the map, and
+	/// a portal opens in front of it to that place for <see cref="LifetimeSeconds"/>.
 	/// </summary>
 	/// <remarks>
 	/// <para>Server only, and always the caster: put it on the spawn event of an ability whose object is an invisible pulse at
@@ -19,10 +19,10 @@ namespace FishMMO.Shared
 	[Serializable]
 	public class OpenGateAction : BaseAction
 	{
-		[Tooltip("Seconds the gate stays open once a Gate Stone is chosen.")]
+		[Tooltip("Seconds the gate stays open once its destination is chosen.")]
 		public float LifetimeSeconds = 30.0f;
 
-		[Tooltip("Seconds the caster has to choose a Gate Stone on the map.")]
+		[Tooltip("Seconds the caster has to choose a Gate Stone or its home on the map.")]
 		public float ChooseSeconds = 60.0f;
 
 		[Tooltip("How far in front of the caster the portal opens, in metres.")]
@@ -79,7 +79,7 @@ namespace FishMMO.Shared
 				GateAccess.CasterOnly => "you",
 				_ => "anyone",
 			};
-			return $"Opens a portal to a Gate Stone you have discovered for {GateRules.ClampLifetime(LifetimeSeconds):0} seconds, for {who}";
+			return $"Opens a portal to your home or a Gate Stone you have discovered for {GateRules.ClampLifetime(LifetimeSeconds):0} seconds, for {who}";
 		}
 	}
 }

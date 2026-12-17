@@ -337,6 +337,24 @@ namespace FishMMO.Client
 			}
 		}
 
+		/// <summary>The caster's own home, while a Gate spell waits for a destination: chosen like a Gate Stone.</summary>
+		public static void AppendHome(List<MapMarkerSnapshot> results, Vector3 position)
+		{
+			results?.Add(new MapMarkerSnapshot()
+			{
+				Position = position,
+				Type = MapMarkerType.HousingPlot,
+				Relationship = MapRelationship.NonPlayer,
+				Tint = Color.white,
+				Label = GateStoneDirectory.HomeName,
+				Tooltip = GateStoneDirectory.HomeName + "\nClick to select (the Gate spell's destination)",
+				Size = WaypointSize,
+				Priority = WaypointPriority,
+				IsWaypoint = true,
+				WaypointIndex = GateStoneChoice.HomeIndex,
+			});
+		}
+
 		/// <summary>
 		/// Builds the hover text for a waypoint, under the name it is shown with.
 		/// </summary>

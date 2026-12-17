@@ -10,9 +10,18 @@ namespace FishMMO.Shared
 	public struct GateChooseBroadcast : IBroadcast
 	{
 		public float Seconds;
+
+		/// <summary>The scene the caster's own home is in, or null without one.</summary>
+		public string HomeSceneName;
+
+		/// <summary>Where the home's deed post stands.</summary>
+		public Vector3 HomePosition;
 	}
 
-	/// <summary>Owner → server: open the waiting gate to this Gate Stone.</summary>
+	/// <summary>
+	/// Owner → server: open the waiting gate to this Gate Stone, or to the caster's own home
+	/// (<see cref="FishMMO.Shared.Core.GateStoneChoice.HomeIndex"/>).
+	/// </summary>
 	public struct GateChoiceBroadcast : IBroadcast
 	{
 		public string SceneName;
@@ -43,6 +52,7 @@ namespace FishMMO.Shared
 	/// </summary>
 	public struct GateStoneLitBroadcast : IBroadcast
 	{
+		/// <summary>The stone's waypoint index, or a deed post's number (<see cref="GateRules.PlotStoneIndex"/>).</summary>
 		public int WaypointIndex;
 
 		/// <summary>Where the stone stands, so the client needs neither the stone's object nor the map cache to light it.</summary>

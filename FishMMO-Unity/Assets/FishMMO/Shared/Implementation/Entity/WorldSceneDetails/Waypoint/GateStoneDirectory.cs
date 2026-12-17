@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
@@ -26,6 +27,27 @@ namespace FishMMO.Shared
 	/// <remarks>Pure: reads the details cache and the character's waypoint record, allocates nothing but the caller's list.</remarks>
 	public static class GateStoneDirectory
 	{
+		/// <summary>What the caster's own home is called in the list and on the map.</summary>
+		public const string HomeName = "Your home";
+
+		/// <summary>The caster's own home as a Gate Stone: its deed post is the stone. Discovered by owning it.</summary>
+		public static SceneWaypointDetails HomeDetails(Vector3 position)
+		{
+			return new SceneWaypointDetails()
+			{
+				Index = GateStoneChoice.HomeIndex,
+				Kind = WaypointKind.GateStone,
+				Name = HomeName,
+				Position = position,
+			};
+		}
+
+		/// <summary>A destination's name inside a sentence: "your home" for the home, its own name otherwise.</summary>
+		public static string NameInSentence(SceneWaypointDetails stone)
+		{
+			return stone.Index == GateStoneChoice.HomeIndex ? "your home" : stone.Name;
+		}
+
 		/// <summary>
 		/// Fills <paramref name="results"/> with the discovered stones: the scene <paramref name="firstScene"/> first (the one the
 		/// character stands in), then the others by scene name, each scene's stones by index.

@@ -525,6 +525,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				RentPeriodHours = taxPeriodDays * 24f,
 				RentGraceHours = taxGraceDays * 24f,
 				OwnsLand = isOwner,
+				GateReturnSeconds = GateReturnSecondsFor(player, foundation),
 			};
 
 			long plotID = foundation.PlotID;

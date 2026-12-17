@@ -79,5 +79,11 @@ namespace FishMMO.Shared
 		/// name and position, so a rebuild of an unchanged scene writes the same cache.
 		/// </remarks>
 		public List<MapPointOfInterestDetails> PointsOfInterest = new List<MapPointOfInterestDetails>();
+
+		/// <summary>
+		/// The scene's housing plots, by plot key. Read by the travel spells that lead to a character's own home (Gate, Recall to
+		/// Home), which are cast on servers that do not have the home's scene loaded.
+		/// </summary>
+		public ScenePlotDictionary Plots = new ScenePlotDictionary();
 	}
 }

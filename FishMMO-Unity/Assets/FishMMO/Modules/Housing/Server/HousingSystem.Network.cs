@@ -46,6 +46,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			PrepayRent = 15,
 			PlotsForSale = 16,
 			ReopenBuilding = 17,
+			GateReturn = 18,
 		}
 
 		[Header("Request Protection")]

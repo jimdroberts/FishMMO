@@ -32,6 +32,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// to a stone in the same scene instance, or one a traveller's ticket names when it arrives. A ticket holder who uses the
 	/// lit stone goes back to its ticket's origin. Nothing is spawned at the destination and nothing is stored: scene servers
 	/// learn of a gate only from the tickets their arrivals carry, which is why using a stone is for token holders only.</para>
+	/// <para><b>A home is a stone.</b> The caster's own housing plot is a destination like a discovered stone, and its deed post
+	/// lights and takes travellers back like one (GateSystem.Home.cs).</para>
 	/// <para><b>Call to Arms.</b> A signed summons (<see cref="TravelTicketKind.CallToArms"/>) goes to the caster's party:
 	/// directly to members on this server, through the party chat pump (<see cref="PartySignals"/>) to the rest. Each member
 	/// who accepts is checked again and moved to the caster's side.</para>
@@ -68,6 +70,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public IPlayerCharacter Caster;
 			public GateSettings Settings;
 			public float Deadline;
+
+			/// <summary>The caster's own home, or null without one the details cache knows.</summary>
+			public Home Home;
 		}
 
 		private sealed class Gate
@@ -145,6 +150,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.RegisterBroadcast<CallToArmsAnswerBroadcast>(OnCallToArmsAnswered, true);
 			PartySignals.Register(CallToArmsSignal, OnCallToArmsSignal);
 			GateHost.Current = this;
+			CharacterHomes.GateReturnSeconds = GateReturnSeconds;
+			CharacterHomes.GateReturn = ReturnFromPlot;
 			LoadTicketKey();
 			return ServerComponentInitializationStatus.Initialized;
 		}
@@ -169,6 +176,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (ReferenceEquals(GateHost.Current, this))
 			{
 				GateHost.Current = null;
+			}
+			if (CharacterHomes.GateReturn == (Func<IPlayerCharacter, string, string, bool>)ReturnFromPlot)
+			{
+				CharacterHomes.GateReturnSeconds = null;
+				CharacterHomes.GateReturn = null;
 			}
 			choices.Clear();
 			gates.Clear();
@@ -239,30 +251,52 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return null;
 			}
+			GateSettings chosen = settings;
+			// The map must offer the caster's home from the start, so the wait begins once the home is known (a database read).
+			CharacterHomes.Find(caster, (lookup, where) => StartChoice(caster, chosen, lookup, where));
+			return null;
+		}
+
+		private void StartChoice(IPlayerCharacter caster, in GateSettings settings, HomeLookup lookup, in CharacterHome where)
+		{
+			if (caster.Owner == null || characterSystem == null)
+			{
+				return;
+			}
+			// A home that could not be looked up costs the caster that one destination, not the spell.
+			Home home = lookup == HomeLookup.Found ? ResolveHome(where) : null;
+
 			// Nothing to choose: say so now rather than open a map with no destination on it.
 			WorldSceneDetailsCache cache = Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServer)
 				? sceneServer.WorldSceneDetailsCache
 				: null;
-			if (!caster.TryGet(out IWaypointController waypoints) || !GateStoneDirectory.AnyDiscovered(cache, waypoints))
+			if (home == null && (!caster.TryGet(out IWaypointController waypoints) || !GateStoneDirectory.AnyDiscovered(cache, waypoints)))
 			{
-				return NoStonesText;
+				// An owner is not told it owns nothing because the lookup failed.
+				Toast(caster, lookup == HomeLookup.None ? NoStonesText : RecallToHomeAction.UnreachableText);
+				return;
 			}
 			choices[caster.ID] = new Choice()
 			{
 				Caster = caster,
 				Settings = settings,
 				Deadline = Time.time + settings.ChooseSeconds,
+				Home = home,
 			};
-			Send(caster.Owner, new GateChooseBroadcast() { Seconds = settings.ChooseSeconds });
+			Send(caster.Owner, new GateChooseBroadcast()
+			{
+				Seconds = settings.ChooseSeconds,
+				HomeSceneName = home?.SceneName,
+				HomePosition = home != null ? home.Stone.Position : Vector3.zero,
+			});
 			Toast(caster, ChooseText, ToastSeverity.Info);
-			return null;
 		}
 
-		/// <summary>What a caster who has discovered no Gate Stone is told.</summary>
-		public const string NoStonesText = "You know of no Gate Stone. Find one and use it (E), then cast Gate.";
+		/// <summary>What a caster with no Gate Stone discovered and no home is told.</summary>
+		public const string NoStonesText = "You know of no Gate Stone and own no home. Find a stone and use it (E), then cast Gate.";
 
 		/// <summary>What the caster is told when the wait for its choice begins.</summary>
-		public const string ChooseText = "Choose a Gate Stone on the map.";
+		public const string ChooseText = "Choose where the gate leads on the map.";
 
 		private void EndChoice(IPlayerCharacter caster, string text, ToastSeverity severity = ToastSeverity.Warning)
 		{
@@ -293,7 +327,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			foreach (long id in scratchIDs)
 			{
-				EndChoice(choices[id].Caster, "The Gate spell fades: no Gate Stone was chosen.");
+				EndChoice(choices[id].Caster, "The Gate spell fades: no destination was chosen.");
 			}
 		}
 
@@ -321,10 +355,24 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			bool choosing = choices.TryGetValue(caster.ID, out Choice choice);
+			string stoneScene = msg.SceneName;
+			int stoneIndex = msg.WaypointIndex;
 			SceneWaypointDetails stone = null;
-			bool known = !string.IsNullOrEmpty(msg.SceneName) && msg.SceneName.Length <= 128 &&
-				TryGetStoneDetails(msg.SceneName, msg.WaypointIndex, out stone);
-			bool discovered = known && caster.TryGet(out IWaypointController waypoints) && waypoints.IsUnlocked(msg.SceneName, msg.WaypointIndex);
+			bool known, discovered;
+			if (stoneIndex == GateStoneChoice.HomeIndex)
+			{
+				// "My own home": where that is was settled when the wait began, and nothing in the message changes it.
+				Home home = choosing ? choice.Home : null;
+				known = discovered = home != null;
+				stoneScene = home?.SceneName;
+				stoneIndex = home != null ? home.StoneIndex : -1;
+				stone = home?.Stone;
+			}
+			else
+			{
+				known = !string.IsNullOrEmpty(stoneScene) && stoneScene.Length <= 128 && TryGetStoneDetails(stoneScene, stoneIndex, out stone);
+				discovered = known && caster.TryGet(out IWaypointController waypoints) && waypoints.IsUnlocked(stoneScene, stoneIndex);
+			}
 			bool canOpenHere = caster.GameObject != null && !ArenaTeamRegistry.IsArena(caster.GameObject.scene.handle) &&
 				!NoTravelZone.Blocks(caster) && !caster.IsInInstance();
 
@@ -337,7 +385,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			bool sameInstance = string.Equals(msg.SceneName, caster.CurrentSceneName(), StringComparison.Ordinal);
+			bool sameInstance = string.Equals(stoneScene, caster.CurrentSceneName(), StringComparison.Ordinal);
 			if (!sameInstance && ticketKey == null)
 			{
 				Toast(caster, "Gate magic cannot reach another land from here right now.");
@@ -351,8 +399,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			OpenGate(caster, choice.Settings, msg.SceneName, msg.WaypointIndex, stone, sameInstance, portal, yaw);
-			EndChoice(caster, $"A gate opens to {stone.Name}.", ToastSeverity.Success);
+			OpenGate(caster, choice.Settings, stoneScene, stoneIndex, stone, sameInstance, portal, yaw);
+			EndChoice(caster, $"A gate opens to {GateStoneDirectory.NameInSentence(stone)}.", ToastSeverity.Success);
 		}
 
 		private bool TryGetStoneDetails(string sceneName, int waypointIndex, out SceneWaypointDetails details)
@@ -425,9 +473,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			BroadcastPortal(gate, open: true);
 
 			// A stone in the caster's own scene instance lights at once; anywhere else, the first traveller's ticket lights it.
-			if (sameInstance && WaypointRegistry.TryGet(gate.Scene, stoneIndex, out IWaypoint live) && live.Kind == WaypointKind.GateStone)
+			if (sameInstance)
 			{
-				LightStone(gate.Scene, live, expiresUnixMs);
+				LightStone(gate.Scene, stoneScene, stoneIndex, expiresUnixMs);
 			}
 		}
 
@@ -560,9 +608,33 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		// ── Stones ──────────────────────────────────────────────────────────────────────
 
-		private void LightStone(SceneHandle scene, IWaypoint stone, long expiresUnixMs)
+		/// <summary>Where the stone a gate leads to stands in a scene instance here: a live Gate Stone, or a plot's deed post.</summary>
+		private bool TryGetStonePose(SceneHandle scene, string sceneName, int stoneIndex, out Vector3 position, out float yaw)
 		{
-			var key = new StoneKey() { Scene = scene, Index = stone.WaypointIndex };
+			position = default;
+			yaw = 0.0f;
+			if (GateRules.IsPlotStone(stoneIndex))
+			{
+				return TryGetPlotPose(sceneName, stoneIndex, out position, out yaw);
+			}
+			if (!WaypointRegistry.TryGet(scene, stoneIndex, out IWaypoint stone) || stone.Kind != WaypointKind.GateStone)
+			{
+				return false;
+			}
+			Transform transform = stone.GameObject.transform;
+			position = transform.position;
+			yaw = transform.eulerAngles.y;
+			return true;
+		}
+
+		/// <summary>Lights the stone a gate leads to, when it stands in this scene instance, until <paramref name="expiresUnixMs"/>.</summary>
+		private void LightStone(SceneHandle scene, string sceneName, int stoneIndex, long expiresUnixMs)
+		{
+			if (!TryGetStonePose(scene, sceneName, stoneIndex, out Vector3 position, out float yaw))
+			{
+				return;
+			}
+			var key = new StoneKey() { Scene = scene, Index = stoneIndex };
 			if (litStones.TryGetValue(key, out LitStone lit))
 			{
 				if (expiresUnixMs <= lit.ExpiresUnixMs)
@@ -573,8 +645,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			else
 			{
-				Transform transform = stone.GameObject.transform;
-				lit = new LitStone() { Position = transform.position, Yaw = transform.eulerAngles.y, ExpiresUnixMs = expiresUnixMs };
+				lit = new LitStone() { Position = position, Yaw = yaw, ExpiresUnixMs = expiresUnixMs };
 				litStones[key] = lit;
 			}
 			BroadcastStone(key, lit, NowUnixMs);
@@ -619,12 +690,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <inheritdoc />
 		public bool UseStone(IPlayerCharacter player, IWaypoint stone)
 		{
-			if (player == null || stone == null || !returns.TryGetValue(player.ID, out List<TravelTicket> held))
+			return player != null && stone != null &&
+				ReturnThrough(player, stone.SceneName, stone.WaypointIndex, "The Gate Stone flickers, but does not carry you.");
+		}
+
+		/// <summary>The newest live return ticket <paramref name="characterID"/> holds for a stone; drops its expired ones.</summary>
+		private bool TryGetReturn(long characterID, string stoneScene, int stoneIndex, out TravelTicket home)
+		{
+			home = default;
+			if (!returns.TryGetValue(characterID, out List<TravelTicket> held))
 			{
 				return false;
 			}
 			long now = NowUnixMs;
-			int found = -1;
+			bool found = false;
 			for (int i = held.Count - 1; i >= 0; --i)
 			{
 				TravelTicket ticket = held[i];
@@ -633,13 +712,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					held.RemoveAt(i);
 					continue;
 				}
-				if (found < 0 && ticket.StoneIndex == stone.WaypointIndex &&
-					string.Equals(ticket.StoneScene, stone.SceneName, StringComparison.Ordinal))
+				if (!found && ticket.StoneIndex == stoneIndex && string.Equals(ticket.StoneScene, stoneScene, StringComparison.Ordinal))
 				{
-					found = i;
+					found = true;
+					home = ticket;
 				}
 			}
-			if (found < 0)
+			return found;
+		}
+
+		/// <summary>
+		/// Takes <paramref name="player"/> back where its gate to this stone was cast. False when it holds no return for it.
+		/// </summary>
+		private bool ReturnThrough(IPlayerCharacter player, string stoneScene, int stoneIndex, string refusedText)
+		{
+			if (!TryGetReturn(player.ID, stoneScene, stoneIndex, out TravelTicket home))
 			{
 				return false;
 			}
@@ -648,14 +735,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return true;
 			}
 
-			TravelTicket home = held[found];
 			var destination = new TransferDestination(home.OriginScene, home.OriginSceneID, home.OriginPosition,
 				Quaternion.Euler(0.0f, home.OriginYaw, 0.0f));
 			TransferOutcome outcome = CharacterTransfer.Transfer(player, destination, out TransferRefusal refusal);
 			if (outcome == TransferOutcome.Refused)
 			{
 				Log.Debug("GateSystem", $"Character {player.ID} was not sent home through a Gate Stone: {refusal}.");
-				Toast(player, "The Gate Stone flickers, but does not carry you.");
+				Toast(player, refusedText);
 			}
 			else if (outcome == TransferOutcome.MovedLocally)
 			{
@@ -715,11 +801,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			// A ticket that leads here lights its stone in the channel the traveller landed in.
 			if (player.GameObject != null && !player.IsInInstance() &&
-				string.Equals(ticket.StoneScene, player.CurrentSceneName(), StringComparison.Ordinal) &&
-				WaypointRegistry.TryGet(player.GameObject.scene.handle, ticket.StoneIndex, out IWaypoint stone) &&
-				stone.Kind == WaypointKind.GateStone)
+				string.Equals(ticket.StoneScene, player.CurrentSceneName(), StringComparison.Ordinal))
 			{
-				LightStone(player.GameObject.scene.handle, stone, ticket.ExpiresUnixMs);
+				LightStone(player.GameObject.scene.handle, ticket.StoneScene, ticket.StoneIndex, ticket.ExpiresUnixMs);
 			}
 		}
 

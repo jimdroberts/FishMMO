@@ -765,7 +765,8 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Gate mode's markers: the local character (in its own scene) and the Gate Stones it has discovered in the viewed scene.
+		/// Gate mode's markers: the local character (in its own scene), the Gate Stones it has discovered in the viewed scene, and
+		/// its own home when that is there.
 		/// </summary>
 		private void CollectGateModeMarkers(ClientMapSystem.SceneView view)
 		{
@@ -792,6 +793,10 @@ namespace FishMMO.Client
 				{
 					markerBuffer.RemoveAt(i);
 				}
+			}
+			if (TryGetHomeInView(out GateHome home))
+			{
+				MapContent.AppendHome(markerBuffer, home.Position);
 			}
 		}
 
@@ -1531,8 +1536,23 @@ namespace FishMMO.Client
 		private static bool TryGetWaypointDetails(int waypointIndex, out SceneWaypointDetails details)
 		{
 			details = null;
+			if (waypointIndex == GateStoneChoice.HomeIndex)
+			{
+				if (TryGetHomeInView(out GateHome home))
+				{
+					details = GateStoneDirectory.HomeDetails(home.Position);
+				}
+				return details != null;
+			}
 			WorldSceneDetails scene = ClientMapSystem.Viewed.Details;
 			return scene != null && scene.Waypoints != null && scene.Waypoints.TryGetValue(waypointIndex, out details) && details != null;
+		}
+
+		/// <summary>The caster's home, when a Gate waits for a destination and the viewed scene is the one the home is in.</summary>
+		private static bool TryGetHomeInView(out GateHome home)
+		{
+			home = GateStoneChoice.Home;
+			return home.Exists && string.Equals(home.SceneName, ClientMapSystem.Viewed.SceneName, StringComparison.Ordinal);
 		}
 
 		/// <summary>
@@ -1650,8 +1670,10 @@ namespace FishMMO.Client
 		private void RefreshGatePanel(bool known, SceneWaypointDetails details)
 		{
 			bool isStone = known && details.IsGateStone;
-			bool discovered = isStone && Character != null && Character.TryGet(out IWaypointController controller) &&
-				controller.IsUnlocked(ClientMapSystem.Viewed.SceneName, selectedWaypointIndex);
+			// Owning a home is knowing the way to it.
+			bool discovered = isStone && (selectedWaypointIndex == GateStoneChoice.HomeIndex ||
+				(Character != null && Character.TryGet(out IWaypointController controller) &&
+				controller.IsUnlocked(ClientMapSystem.Viewed.SceneName, selectedWaypointIndex)));
 			if (waypointTravelButton != null)
 			{
 				waypointTravelButton.SetEnabled(gateMode && discovered);
@@ -1664,11 +1686,13 @@ namespace FishMMO.Client
 			}
 			else if (!known)
 			{
-				SetWaypointHint($"Choose a Gate Stone you have discovered, in any land you have visited. {left}");
+				SetWaypointHint(GateStoneChoice.Home.Exists
+					? $"Choose your home or a Gate Stone you have discovered, in any land you have visited. {left}"
+					: $"Choose a Gate Stone you have discovered, in any land you have visited. {left}");
 			}
 			else if (!isStone)
 			{
-				SetWaypointHint($"Gate opens only to a Gate Stone. {left}");
+				SetWaypointHint($"Gate opens only to a Gate Stone or your own home. {left}");
 			}
 			else if (!discovered)
 			{
@@ -1676,7 +1700,7 @@ namespace FishMMO.Client
 			}
 			else
 			{
-				SetWaypointHint($"Open a gate to {details.Name} in front of you. {left}");
+				SetWaypointHint($"Open a gate to {GateStoneDirectory.NameInSentence(details)} in front of you. {left}");
 			}
 		}
 
@@ -1699,7 +1723,7 @@ namespace FishMMO.Client
 
 		/// <summary>
 		/// A Gate waits for its stone: the map opens on the scene the character stands in, in gate mode, showing only the Gate
-		/// Stones the character has discovered, with every one of them (in any land) listed in the side bar.
+		/// Stones the character has discovered and its own home, with every one of them (in any land) listed in the side bar.
 		/// </summary>
 		private void GateStoneChoice_OnBegan()
 		{
@@ -1714,10 +1738,11 @@ namespace FishMMO.Client
 				ClientMapSystem.ViewScene(null);
 			}
 			RefreshGateList();
-			// A stone in this land is the likeliest choice: selected, so one click opens the gate.
-			if (gateStones.Count > 0 && string.Equals(gateStones[0].SceneName, ClientMapSystem.SceneName, StringComparison.Ordinal))
+			// A destination in this land is the likeliest choice: selected, so one click opens the gate.
+			int nearest = gateStones.FindIndex(stone => string.Equals(stone.SceneName, ClientMapSystem.SceneName, StringComparison.Ordinal));
+			if (nearest >= 0)
 			{
-				SelectWaypoint(gateStones[0].WaypointIndex);
+				SelectWaypoint(gateStones[nearest].WaypointIndex);
 			}
 			else
 			{
@@ -1725,12 +1750,12 @@ namespace FishMMO.Client
 				RefreshWaypointPanel();
 			}
 			nextMarkerRefreshTime = 0.0;
-			Log.Info("UITKMap", $"Gate mode: {gateStones.Count} discovered Gate Stone(s), {GateStoneChoice.RemainingSeconds:0} s to choose, map {(Visible ? "open" : "NOT open")}.");
+			Log.Info("UITKMap", $"Gate mode: {gateStones.Count} destination(s), {GateStoneChoice.RemainingSeconds:0} s to choose, map {(Visible ? "open" : "NOT open")}.");
 		}
 
 		/// <summary>
-		/// Rebuilds the Gate Stone list: shown only in gate mode, one row per discovered stone (this land's first), the selected
-		/// one marked. A row shows its stone on the map and selects it.
+		/// Rebuilds the Gate Stone list: shown only in gate mode, the character's home first, then one row per discovered stone
+		/// (this land's first), the selected one marked. A row shows its stone on the map and selects it.
 		/// </summary>
 		private void RefreshGateList()
 		{
@@ -1749,6 +1774,11 @@ namespace FishMMO.Client
 			IWaypointController waypoints = null;
 			Character?.TryGet(out waypoints);
 			GateStoneDirectory.Collect(ClientMapSystem.DetailsCache, waypoints, ClientMapSystem.SceneName, gateStones);
+			GateHome home = GateStoneChoice.Home;
+			if (home.Exists)
+			{
+				gateStones.Insert(0, new DiscoveredGateStone(home.SceneName, GateStoneChoice.HomeIndex, GateStoneDirectory.HomeDetails(home.Position)));
+			}
 
 			if (gateHint != null)
 			{

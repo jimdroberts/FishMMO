@@ -34,8 +34,14 @@ namespace FishMMO.Shared
 	/// </summary>
 	public interface IGateHost
 	{
-		/// <summary>Begins waiting for <paramref name="caster"/>'s Gate Stone choice. Returns what to tell the caster on refusal, else null.</summary>
+		/// <summary>
+		/// Begins waiting for <paramref name="caster"/>'s choice of a Gate Stone or its own home, once its home is looked up. Returns
+		/// what to tell the caster on refusal, else null; a caster with nowhere to go is told so after the lookup.
+		/// </summary>
 		string BeginChoice(IPlayerCharacter caster, in GateSettings settings);
+
+		/// <summary>Sends <paramref name="caster"/> to its own housing plot, wherever it is, or tells it why not.</summary>
+		void RecallHome(IPlayerCharacter caster);
 
 		/// <summary>Summons <paramref name="caster"/>'s party. Returns what to tell the caster on refusal, else null.</summary>
 		string CallToArms(IPlayerCharacter caster, in CallToArmsSettings settings);

@@ -22,7 +22,7 @@ namespace FishMMO.Shared
 	/// loading and would find nothing in an additively-loaded one that arrives later.</para>
 	/// </remarks>
 	[RequireComponent(typeof(SceneObjectNamer))]
-	public class PlotFoundation : Interactable, IPlotFoundation
+	public class PlotFoundation : Interactable, IPlotFoundation, IScenePlot
 	{
 		/// <summary>
 		/// Every foundation currently alive, grouped by the loaded scene it belongs to.
@@ -377,6 +377,24 @@ namespace FishMMO.Shared
 					new Vector3(origin.x, origin.y + (volumeHeight * 0.5f), origin.z),
 					new Vector3(size.x, volumeHeight, size.y));
 			}
+		}
+
+		/// <inheritdoc />
+		public ScenePlotDetails ToPlotDetails()
+		{
+			if (string.IsNullOrEmpty(PlotKey))
+			{
+				return null;
+			}
+			Vector3 post = transform.position;
+			return new ScenePlotDetails()
+			{
+				Key = PlotKey,
+				Position = post,
+				Yaw = transform.eulerAngles.y,
+				ArrivalPosition = PlotArrival.InFrontOf(Bounds, post, transform.forward, out float yaw),
+				ArrivalYaw = yaw,
+			};
 		}
 
 		/// <summary>

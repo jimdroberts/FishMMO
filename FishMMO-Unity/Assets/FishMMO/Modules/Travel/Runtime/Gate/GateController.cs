@@ -106,7 +106,7 @@ namespace FishMMO.Shared
 			FishMMO.Logging.Log.Info("GateController", $"Gate choice from the server: {msg.Seconds:0} s; {GateStoneChoice.BeganListeners} map listener(s).");
 			if (msg.Seconds > 0.0f)
 			{
-				GateStoneChoice.Begin(msg.Seconds);
+				GateStoneChoice.Begin(msg.Seconds, new GateHome(msg.HomeSceneName, msg.HomePosition));
 			}
 			else
 			{

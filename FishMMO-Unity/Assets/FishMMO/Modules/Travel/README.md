@@ -1,7 +1,7 @@
 # Travel module
 
 **Short description:** Discovering waypoints and fast travel between them, and the travel spells (issue #241): Portal to
-Bind, Mark, Recall, Gate (to Gate Stones) and Call to Arms.
+Bind, Mark, Recall, Recall to Home, Gate (to Gate Stones or the caster's own home) and Call to Arms.
 
 | | |
 |---|---|
@@ -18,7 +18,7 @@ Bind, Mark, Recall, Gate (to Gate Stones) and Call to Arms.
 Assets/FishMMO/Modules/Travel/
 ├── Runtime/   FishMMO.Travel          WaypointController (a CharacterPart), WaypointTravel (the rule), WaypointBroadcasts,
 │                                      WaypointEventData, UnlockWaypointAction, TeleportToWaypointAction, TravelModule
-│              TravelSpells/           PortalToBindAction, MarkLocationAction, RecallAction, TravelMarkController
+│              TravelSpells/           PortalToBindAction, MarkLocationAction, RecallAction, RecallToHomeAction, TravelMarkController
 │                                      (a CharacterPart), TravelSpellRules (the refusal order), NoTravelZone,
 │                                      TravelSpellFeedback
 │              Gate/                   OpenGateAction, CallToArmsAction, GateRules (access, placement, choice order),
@@ -26,10 +26,11 @@ Assets/FishMMO/Modules/Travel/
 │                                      (the server seam), GateController (a CharacterPart, owner client only),
 │                                      TravelTicketWallet, GateVisuals (portals and lit stones, built from code)
 ├── Server/    FishMMO.Travel.Server   WaypointTravelSystem (+ asset), WaypointPersistence and its save participant,
-│                                      MarkPersistenceParticipant (character_marks), GateSystem (declared in code)
+│                                      MarkPersistenceParticipant (character_marks), GateSystem (declared in code; its
+│                                      Ground and Home partials)
 ├── Client/    FishMMO.Travel.Client   CallToArmsPrompt (the accept dialog)
 ├── Templates/                         Waypoint Interact (the discovery trigger); Abilities/ = the travel spells
-│                                      (Portal to Bind, Mark, Recall, Gate, Call to Arms + their effects), written by
+│                                      (Portal to Bind, Mark, Recall, Recall to Home, Gate, Call to Arms + their effects), written by
 │                                      "Generate Travel Spells"
 ├── Tests/     FishMMO.Travel.Tests    TravelWaypointTests, TravelModuleTests, TravelSpellTests, GateTests
 └── README.md
@@ -48,6 +49,8 @@ Assets/FishMMO/Modules/Travel/
 | `CharacterTransfer` (core) | Travel spells move the caster through the scene server's one transfer (`ICharacterTransferHost`, installed by the character system): a local move in the same scene instance, a hand-off through the world server otherwise. |
 | `[assembly: ModuleServerSystem]` | `GateSystem` is created by the scene server at start; it has nothing to author, so the module ships no asset for it. |
 | `GateStoneChoice` (core) | `GateController` begins and ends the Gate's wait for a stone and sends the choice; the Map module shows it. |
+| `CharacterHomes` (core) | Where a character's home is (answered by the Housing module; nobody has one without it), and the way back through a gate from a plot's deed post (offered to the Housing module's plot window). |
+| `WorldSceneDetails.Plots` (core) | Every scene's plots, baked: a home's scene is usually not loaded on the server the spell is cast on. Rebuild the scene details cache after a cut that lays plots, or those homes cannot be reached (logged). |
 | `PartySignals` (server core) | Call to Arms posts its signed summons to the caster's party; the Chat module carries it to the other scene servers and hands it back. |
 | `WaypointKind` (core) | A Gate Stone is a `Waypoint` of kind `GateStone`: same index space, same discovery record (`character_waypoints`), never fast travel. |
 
@@ -58,7 +61,8 @@ Assets/FishMMO/Modules/Travel/
 | **Portal to Bind** | `PortalToBindAction`: the caster goes to its bind (home) point, the move a respawn at the bind point makes. | The escape spell: castable in combat, never checks whether the bind point is occupied; 5 s cast with `InterruptedByDamage`, so attacking the caster stops it. |
 | **Mark** | `MarkLocationAction`: records where the caster stands as its one marked location (scene, channel, position, heading). | Refused in an instance, an arena, a `NoTravelZone`, and anywhere the caster could not safely be put back down (`StandingSpot`, the bindstone's rule, now in the core). 3 s cast. |
 | **Recall** | `RecallAction`: sends the caster to its mark through `CharacterTransfer`. | A mark in the open-world scene the caster stands in is a local move in the caster's own channel (`RecallAction.RecallChannel`); from another scene or an instance it asks for the mark's channel, and the world server falls back to another channel of the scene when that one is gone or full. 5 s cast, `InterruptedByDamage`. |
-| **Gate** | `OpenGateAction`: after a 2 s cast the map opens in gate mode, showing only the caster and its discovered Gate Stones, with every discovered stone in any land listed in the side bar (`GateStoneDirectory`); the caster chooses one (this land's first stone is preselected), and a portal opens on stable ground in front of it (searched from the template's `ForwardDistance` in toward the caster, never in the air, on water, up a steep slope or behind a wall) to that stone for the template's `LifetimeSeconds` (default 30). | A caster that has discovered no Gate Stone is told so and no wait starts. A choice made with no firm ground in front of the caster is refused and the wait keeps running. The wait lasts up to `ChooseSeconds` (60) and ends on a choice, closing the map, damage or the time running out. Anyone the template's `Access` lets in (default Anyone) walks into the portal and lands at the stone, each carrying a signed return ticket. The stone lights while a gate to it is known there and takes a ticket holder (E) back to the casting spot until the gate expires. Refused in an instance. |
+| **Recall to Home** | `RecallToHomeAction`: sends the caster to the housing plot it owns, in front of its deed post and outside the land (`PlotArrival`, in the Housing module). | The plot is looked up in the database when the cast ends, and the rules are asked again once it is known. A caster that owns no land is told so. In the home's own scene it is a local move in the caster's channel: a plot is the same in all of them. 5 s cast, `InterruptedByDamage`. |
+| **Gate** | `OpenGateAction`: after a 2 s cast the map opens in gate mode, showing only the caster, its own home and its discovered Gate Stones, with the home and every discovered stone in any land listed in the side bar (`GateStoneDirectory`); the caster chooses one (this land's first is preselected), and a portal opens on stable ground in front of it (searched from the template's `ForwardDistance` in toward the caster, never in the air, on water, up a steep slope or behind a wall) to that stone for the template's `LifetimeSeconds` (default 30). | A caster that owns no home and has discovered no Gate Stone is told so and no wait starts. A choice made with no firm ground in front of the caster is refused and the wait keeps running. The wait lasts up to `ChooseSeconds` (60) and ends on a choice, closing the map, damage or the time running out. Anyone the template's `Access` lets in (default Anyone) walks into the portal and lands at the stone, each carrying a signed return ticket. The stone lights while a gate to it is known there and takes a ticket holder (E) back to the casting spot until the gate expires. Refused in an instance. |
 | **Call to Arms** | `CallToArmsAction`: every member of the caster's party, on any scene server, is asked to come; each who accepts within `AcceptSeconds` (60) is brought to the caster's side. | Members on other servers get it through the party chat pump. Refused outside a party and in an instance. |
 
 Every travel spell applies `TravelSpellRules.Decide` first: can act → not in an arena → not in a `NoTravelZone` → has
@@ -69,7 +73,7 @@ anyone off a plot they may not enter, an arrival included. A `NoTravelZone`
 **How they look.** Every travel spell spawns an invisible pulse object at the caster's feet (`Area Pulse`, `PointBlank`,
 0.5 s) rather than being a self-cast, because a self-cast's events run only on the server and the caster's own client:
 nobody else saw anything. The pulse is sent to observers, and its spawn event plays a ground ring and a flash in the
-spell's colour (Portal to Bind gold, Mark and Recall violet, Gate lavender, Call to Arms red) before the travel action,
+spell's colour (Portal to Bind gold, Mark and Recall violet, Recall to Home both, Gate lavender, Call to Arms red) before the travel action,
 which runs on the server alone. The effects are in `Assets/Prefabs/Client/FX/Abilities`. The Gate's portal and lit stones
 are drawn separately, by `GateVisuals`.
 
@@ -85,6 +89,12 @@ are inert assets with a missing script.
   (`NotATravelPoint`) and never a travel origin. The site cut puts one at the old stone sites (`GateStoneFeature`: stone
   circles, ley nexuses, henges, elf waystones, rune stones); it takes the site's unlock index, so a site has a waypoint or
   a stone. They use the waypoint prefab for now; a stone of their own look is still to be made.
+- **A home is a Gate Stone for its owner** (`GateSystem.Home.cs`). The server looks the caster's plot up before the wait
+  begins and sends the map where it stands; the choice comes back as `GateStoneChoice.HomeIndex`, and the server uses its
+  own record of the home whatever the message says. Anyone the gate lets in lands in front of the deed post, outside the
+  plot, so a locked house does not turn them away twice. On the ticket and the lit stone the deed post goes by a number
+  made from its plot key (`GateRules.PlotStoneIndex`). Using a deed post opens the plot window, so the way back is the
+  window's "Return through the gate" button, shown to ticket holders while the gate is open.
 - **The wait for a stone** is held by the server (`GateSystem.BeginChoice`), not the ability system: the cast is a normal
   short cast, its effect starts the wait, and the owner's map shows it (`GateChooseBroadcast` → `GateStoneChoice`). The
   ability's mana and cooldown are spent when the cast ends, so giving the choice up still costs the cast.
