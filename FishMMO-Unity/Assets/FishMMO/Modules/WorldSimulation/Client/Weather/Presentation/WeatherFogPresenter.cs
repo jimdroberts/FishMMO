@@ -72,16 +72,11 @@ namespace FishMMO.Client
 		/// <param name="layerDrawn">Whether anything is drawing the fog's layer (<see cref="FogLayerView.Drawn"/>).</param>
 		public static float UniformExtinction(in WeatherFrame frame, bool layerDrawn)
 		{
-			if (!SkySystem.DrawFog)
-			{
-				return 0f;
-			}
-			float falling = UniformFallingExtinction(frame);
-			if (layerDrawn && FogLayerView.Of(frame).Visible)
-			{
-				return falling;
-			}
-			return falling + AirPhysics.FogExtinction(frame[WeatherChannel.FogDensity]);
+			// Always none: Unity's distance fog is never drawn. A flat wash over every surface by its distance lit the far
+			// terrain at night — the fog's colour laid over a black mountain is a glowing one — and fought the volumetric
+			// fog besides. The fog's drops are the fog layer's (FogLayerView), low cloud along the ground; what is falling
+			// is the march's rain hang, from the ground up to the base over the world as over the sky (FishCloudVolume.hlsl).
+			return 0f;
 		}
 
 		/// <summary>
@@ -95,7 +90,36 @@ namespace FishMMO.Client
 		/// </remarks>
 		public static float UniformFallingExtinction(in WeatherFrame frame)
 		{
-			return SkySystem.DrawFog ? FallingExtinction(frame) : 0f;
+			// None: no distance fog draws it (UniformExtinction). The march's hang is all of it.
+			return 0f;
+		}
+
+		/// <summary>
+		/// The colour of what is falling against rain's, per channel: what the march's rain hang is tinted by
+		/// (<c>_FishCloudRainTint</c>), so the haze under a cloud is the colour of what the cloud lets fall — grey rain,
+		/// white snow, grey-brown ash, ochre sand — mixed by the frame's weights. Rain itself is (1, 1, 1): it is what the
+		/// hang's light was worked out for. Nothing falling: rain's.
+		/// </summary>
+		public static Color FallingTint(in WeatherFrame frame, WeatherRenderProfile profile)
+		{
+			if (profile == null)
+			{
+				return Color.white;
+			}
+			float rain = Mathf.Max(0f, frame[WeatherChannel.RainWeight]);
+			float snow = Mathf.Max(0f, frame[WeatherChannel.SnowWeight]);
+			float hail = Mathf.Max(0f, frame[WeatherChannel.HailWeight]);
+			float ash = Mathf.Max(0f, frame[WeatherChannel.AshWeight]);
+			float sand = Mathf.Max(0f, frame[WeatherChannel.SandWeight]);
+			float total = rain + snow + hail + ash + sand;
+			Color reference = profile.Rain.FogColor;
+			if (total <= 1e-4f || reference.r <= 1e-3f || reference.g <= 1e-3f || reference.b <= 1e-3f)
+			{
+				return Color.white;
+			}
+			Color mixed = (profile.Rain.FogColor * rain + profile.Snow.FogColor * snow + profile.Hail.FogColor * hail
+				+ profile.Ash.FogColor * ash + profile.Sand.FogColor * sand) * (1f / total);
+			return new Color(Mathf.Min(2f, mixed.r / reference.r), Mathf.Min(2f, mixed.g / reference.g), Mathf.Min(2f, mixed.b / reference.b), 1f);
 		}
 
 		/// <summary>How strongly the weather fogs the view, 0..1: the contrast it takes out over 250 m.</summary>

@@ -577,6 +577,11 @@ namespace FishMMO.Client
 			/* SMAA is the only mode that reads this and is also the default, so it is set here
 			 * rather than left at whatever the scene happened to author. */
 			data.antialiasingQuality = AntialiasingQuality.High;
+			/* The final image is eight bits a channel, and a dark sky's gradients — a storm at night, a deck under
+			 * the moon — span only a few of its levels: without noise each level is a band with an edge. The
+			 * pipeline's dither breaks the edges up for next to nothing. Set here, beside the antialiasing, so every
+			 * scene's camera gets it whatever was authored on it. */
+			data.dithering = true;
 			return true;
 		}
 

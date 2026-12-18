@@ -46,6 +46,8 @@ namespace FishMMO.Client
 		/// ground can reach anywhere in the window (FogLayerView.Shell).
 		/// </summary>
 		public float HighestPooled { get; private set; }
+		/// <summary>How steeply the ground rises round each block of the window, for the march's leaps over the fog's top.</summary>
+		public FogSlopeGrid Slopes { get; } = new FogSlopeGrid();
 
 		private Texture2D texture;
 		private float[] heights;
@@ -75,6 +77,7 @@ namespace FishMMO.Client
 				Rebuild(terrains, texel);
 			}
 			Shader.SetGlobalTexture(TextureId, texture);
+			Slopes.Publish();
 			Shader.SetGlobalVector(RectId, new Vector4(corner.x, corner.y, SizeMeters, any ? 1f : 0f));
 		}
 
@@ -152,6 +155,8 @@ namespace FishMMO.Client
 			}
 			HighestGround = highest;
 			HighestPooled = pooled;
+			Slopes.Hold(FogSlopeGrid.Build(heights, smooth, Resolution, texel, out int blocks), blocks, FogSlopeGrid.BlockTexels * texel);
+			Slopes.Upload();
 		}
 
 		/// <summary>A box blur of the given radius, separable, in place (through a scratch buffer).</summary>
@@ -233,6 +238,7 @@ namespace FishMMO.Client
 				if (Application.isPlaying) Object.Destroy(texture); else Object.DestroyImmediate(texture);
 				texture = null;
 			}
+			Slopes.Release();
 			Shader.SetGlobalVector(RectId, Vector4.zero);
 		}
 	}

@@ -58,7 +58,7 @@ namespace FishMMO.Client
 		public const float SceneViewShare = 0.5f;
 
 		// The composite's softening (an edge-aware Gaussian over the rebuilt buffer, in screen pixels) is
-		// the profile's now: VolumetricCloudDiagnostics.BlurPixels, 3 as shipped — see its remarks.
+		// the profile's now: VolumetricCloudDiagnostics.BlurPixels (5), and the player's ClientCloudSettings.Blur — see its remarks.
 
 		public const string ResolveComputeName = "FishCloudResolve";
 		public const string WeatherMapComputeName = "FishWeatherMap";
@@ -397,6 +397,26 @@ namespace FishMMO.Client
 		/// <summary>The far imposter (VolumetricCloudSettings.FarImposter) for this session; the probe turns it off for A/Bs.</summary>
 		public static bool FarImposterEnabled = true;
 
+		/// <summary>Where the imposter's second and third layers begin, as multiples of its start (the probe tunes them).</summary>
+		public static float ImposterSplitA = 1.8f, ImposterSplitB = 3.0f;
+
+		/// <summary>
+		/// Whether each of the imposter's first two layers is reprojected at the harmonic mean of its ends rather than its
+		/// middle (the probe's A/B). A cloud d metres off seen from a camera that has moved Δ since the panorama's moment is
+		/// turned by Δ/d, and the layer turns all of its cloud by Δ/D: the harmonic mean evens the worst error between the
+		/// layer's near and far ends (for a layer from 1 to 1.8 times its start, ±0.22 Δ/start against +0.29 at the middle),
+		/// which is what limits how near the imposter can begin while the camera moves.
+		/// </summary>
+		public static bool ImposterHarmonicDepths = false;
+
+		/// <summary>How many sweeps apart the imposter marches the directions off the view (1: every sweep; 4 as shipped).
+		/// Carried between marches, a direction's cloud is reprojected at its layer's one distance every sweep, so what the
+		/// camera turns to after flying straight has gathered that many sweeps' parallax.</summary>
+		public static int ImposterOffViewEvery = 4;
+
+		/// <summary>The most a moving camera hurries the imposter's refresh (FarImposterMoveMetres): this many sweeps in the time of one.</summary>
+		public static float ImposterMaxHurry = 4f;
+
 		/// <summary>
 		/// Where a cloud ray's full march ends and the far tail begins, metres: the profile's Full March Metres, never
 		/// nearer than 1 km past the far band's second slice (<paramref name="band"/> × FarSplitB). Not the camera's far
@@ -412,8 +432,6 @@ namespace FishMMO.Client
 			public const int FarSlices = 4;
 			/// <summary>Off: one band, the whole ray marched every frame (the probe's A/B).</summary>
 			public static bool FarBandEnabled = true;
-			/// <summary>Where the imposter's second and third layers begin, as multiples of the far band's start.</summary>
-			public const float ImposterSplitA = 1.8f, ImposterSplitB = 3.0f;
 			private const string ImposterRefreshName = "Fish Clouds (far imposter refresh)";
 			private const string ImposterName = "Fish Clouds (far imposter)";
 
@@ -524,6 +542,8 @@ namespace FishMMO.Client
 			private static readonly int ImposterDepthsId = Shader.PropertyToID("_FishCloudImposterDepths");
 			private static readonly int ImposterWarpId = Shader.PropertyToID("_FishCloudImposterWarp");
 			private static readonly int ImposterCarryId = Shader.PropertyToID("_FishCloudImposterCarry");
+			/// <summary>The soft hand-over from the near band to the imposter (FarImposterBlendMetres): x its start, y its end (m), z 1 when pass 0 hands over this frame.</summary>
+			private static readonly int HandoverId = Shader.PropertyToID("_FishCloudHandover");
 			private static readonly int ImposterShiftId = Shader.PropertyToID("_FishCloudImposterShift");
 			private static readonly int ImposterOldShiftId = Shader.PropertyToID("_FishCloudImposterOldShift");
 			private static readonly int FarValidId = Shader.PropertyToID("_FishCloudFarValid");
@@ -962,7 +982,10 @@ namespace FishMMO.Client
 				// Reset Change, 0.1 as shipped).
 				var upsample = new Vector4(outputWidth, outputHeight, Mathf.Clamp(diagnostics.HistoryResetChange, 0f, 0.5f), tier.Temporal ? 1f : 0f);
 				material.SetVector(UpsampleId, upsample);
-				material.SetVector(CompositeId, new Vector4(1f / outputWidth, 1f / outputHeight, screenSized ? 1f : 0f, Mathf.Max(0f, diagnostics.BlurPixels)));
+				// The softening is the player's (ClientCloudSettings.Blur, the options' Cloud Softening) unless the profile's Blur
+				// Pixels has been moved off its default, which is the inspector or a probe asking for another.
+				float softening = Mathf.Approximately(diagnostics.BlurPixels, VolumetricCloudDiagnostics.DefaultBlurPixels) ? ClientCloudSettings.Blur : diagnostics.BlurPixels;
+				material.SetVector(CompositeId, new Vector4(1f / outputWidth, 1f / outputHeight, screenSized ? 1f : 0f, Mathf.Max(0f, softening)));
 				Vector4 shell = ResolveShell(position);
 				material.SetVector(ResolveShellId, shell);
 				// The options under trial: the rays' phase for the march, A's kernel for the steadying.
@@ -1065,18 +1088,45 @@ namespace FishMMO.Client
 					{
 						state.ResetImposter();
 					}
+					// Its layers laid out afresh (where it begins, where its layers split, the hand-over's width): what the
+					// panoramas hold was marched between other distances, and is refilled rather than shown at the new ones.
+					var layout = new Vector4(imposterStart, ImposterSplitA, ImposterSplitB, imposterStart <= band + 1f ? sky.CloudFarImposterBlendMetres : 0f);
+					if (state.ImposterLayout != layout)
+					{
+						state.ImposterLayout = layout;
+						state.ResetImposter();
+					}
 					imposterShown = state.ImposterFilled;
+					// Hurried while the camera moves (FarImposterMoveMetres): what the imposter shows is reprojected from where the
+					// camera stood when its panorama was begun, at each layer's one distance, so its parallax error grows with how
+					// far the camera has gone since — and the nearer it begins, the faster. A sweep is shortened so the camera
+					// goes no further than that in one (to at most ImposterMaxHurry sweeps in one's time), and a refresh replaces
+					// more of what a texel held, which is older still.
+					float frameSeconds = Mathf.Min(Mathf.Max(Time.unscaledDeltaTime, 1e-4f), 0.25f);
+					float hurry = 1f, moveNeed = 0f;
+					if (sky.CloudFarImposterMoveMetres > 0f)
+					{
+						float speed = state.ImposterPositionKnown && !cut ? (position - state.ImposterLastPosition).magnitude / frameSeconds : 0f;
+						// Eased over about a quarter of a second, so one long frame or a snap of the camera does not set it.
+						state.ImposterSpeed = Mathf.Lerp(state.ImposterSpeed, speed, 1f - Mathf.Exp(-frameSeconds / 0.25f));
+						float sweepSeconds = sky.CloudFarImposterRefreshSeconds > 0f ? sky.CloudFarImposterRefreshSeconds
+							: Mathf.Max(1, sky.CloudFarImposterRefreshFrames) * frameSeconds;
+						moveNeed = state.ImposterSpeed * sweepSeconds / sky.CloudFarImposterMoveMetres;
+						hurry = Mathf.Clamp(moveNeed, 1f, Mathf.Max(1f, ImposterMaxHurry));
+					}
+					state.ImposterLastPosition = position;
+					state.ImposterPositionKnown = true;
 					int perFrame;
 					if (sky.CloudFarImposterRefreshSeconds > 0f)
 					{
 						// By time: the rows this frame's share of the refresh period comes to, the fraction carried on.
-						state.ImposterRowCarry += imposterSize * Mathf.Min(Time.unscaledDeltaTime, 0.25f) / sky.CloudFarImposterRefreshSeconds;
+						state.ImposterRowCarry += imposterSize * frameSeconds * hurry / sky.CloudFarImposterRefreshSeconds;
 						perFrame = Mathf.Max(1, (int)state.ImposterRowCarry);
 						state.ImposterRowCarry = Mathf.Max(0f, state.ImposterRowCarry - perFrame);
 					}
 					else
 					{
-						perFrame = Mathf.CeilToInt(imposterSize / (float)Mathf.Max(1, sky.CloudFarImposterRefreshFrames));
+						perFrame = Mathf.CeilToInt(imposterSize * hurry / Mathf.Max(1, sky.CloudFarImposterRefreshFrames));
 					}
 					if (!state.ImposterFilled)
 					{
@@ -1093,17 +1143,27 @@ namespace FishMMO.Client
 						state.ImposterDrift[build] = drift;
 					}
 					float keep = state.ImposterFilled ? sky.CloudFarImposterKeep : 1f;
+					// Moving faster than the sweep can follow, what a texel held is carried from further back: less of it is kept,
+					// none once the camera would go twice FarImposterMoveMetres in a sweep.
+					keep = Mathf.Lerp(keep, 1f, Mathf.Clamp01(moveNeed - 1f));
 					material.SetVector(ImposterId, new Vector4(imposterSize, imposterRowStart, keep, state.ImposterCycle % 4096));
-					material.SetVector(ImposterBoundsId, new Vector4(imposterStart, imposterStart * ImposterSplitA, imposterStart * ImposterSplitB, 0f));
-					// Each layer's distance, for turning a shift in metres into one of direction: the middles of the first two,
-					// and of the last (to where the clouds stop being drawn, as pass 12 has it) the geometric middle, the
-					// clouds there being mostly at its near end.
-					float drawn = Mathf.Max(imposterStart * ImposterSplitB + 1000f, sky.CloudFarDistance > 1f ? sky.CloudFarDistance : 44000f);
-					material.SetVector(ImposterDepthsId, new Vector4(imposterStart * (1f + ImposterSplitA) * 0.5f,
-						imposterStart * (ImposterSplitA + ImposterSplitB) * 0.5f, Mathf.Sqrt(imposterStart * ImposterSplitB * drawn), 0f));
-					// The build marches now toward its moment's clouds, and carries from the newest whole panorama's.
+					float splitA = Mathf.Max(1.05f, ImposterSplitA), splitB = Mathf.Max(splitA + 0.05f, ImposterSplitB);
+					// Where the clouds stop being drawn: the last layer's far end, for its depth here and its share in pass 12.
+					float drawn = Mathf.Max(imposterStart * splitB + 1000f, sky.CloudFarDistance > 1f ? sky.CloudFarDistance : 44000f);
+					material.SetVector(ImposterBoundsId, new Vector4(imposterStart, imposterStart * splitA, imposterStart * splitB, drawn));
+					// Each layer's distance, for turning a shift in metres into one of direction: the middles of the first two
+					// (or their harmonic means, ImposterHarmonicDepths), and of the last (to where the clouds stop being drawn)
+					// the geometric middle, the clouds there being mostly at its near end. w the build's own step count
+					// (FarImposterStepScale; 0: the tier's).
+					float depth0 = ImposterHarmonicDepths ? imposterStart * 2f * splitA / (1f + splitA) : imposterStart * (1f + splitA) * 0.5f;
+					float depth1 = ImposterHarmonicDepths ? imposterStart * 2f * splitA * splitB / (splitA + splitB) : imposterStart * (splitA + splitB) * 0.5f;
+					float stepScale = sky.CloudFarImposterStepScale;
+					float imposterSteps = Mathf.Approximately(stepScale, 1f) ? 0f : Mathf.Max(4f, Mathf.Round(tier.Steps * stepScale));
+					material.SetVector(ImposterDepthsId, new Vector4(depth0, depth1, Mathf.Sqrt(imposterStart * splitB * drawn), imposterSteps));
+					// The build marches now toward its moment's clouds, and carries from the newest whole panorama's; w how many
+					// sweeps apart the directions off the view are marched.
 					Vector3 warp = -ImposterShift(position, drift, state.ImposterCamera[build], state.ImposterDrift[build]);
-					material.SetVector(ImposterWarpId, new Vector4(warp.x, warp.y, warp.z, 0f));
+					material.SetVector(ImposterWarpId, new Vector4(warp.x, warp.y, warp.z, Mathf.Clamp(ImposterOffViewEvery, 1, 16)));
 					Vector3 carry = newest >= 0
 						? ImposterShift(state.ImposterCamera[build], state.ImposterDrift[build], state.ImposterCamera[newest], state.ImposterDrift[newest])
 						: Vector3.zero;
@@ -1132,6 +1192,14 @@ namespace FishMMO.Client
 				// band marches only up to there and the imposter is laid behind it.
 				bool farBandBefore = imposterShown && imposterStart > band + 1f;
 				bool runFarBand = band > 0f && (!imposterShown || farBandBefore);
+				// The soft hand-over (FarImposterBlendMetres): only where the imposter begins at the far band's start, straight
+				// behind the near band. The build always lays its first layer out for it, so the panorama is ready when it is
+				// first shown; the near band hands over only while one is shown, and marches to the band's start as before
+				// while the far band stands in.
+				float handover = imposterOn && imposterStart <= band + 1f
+					? Mathf.Min(Mathf.Max(0f, sky.CloudFarImposterBlendMetres), imposterStart * (Mathf.Max(1.05f, ImposterSplitA) - 1f)) : 0f;
+				material.SetVector(HandoverId, handover > 1f
+					? new Vector4(imposterStart, imposterStart + handover, imposterShown ? 1f : 0f, 0f) : Vector4.zero);
 				if (band > 0f)
 				{
 					if (state.FarBeforeImposter != farBandBefore)
@@ -1870,6 +1938,12 @@ namespace FishMMO.Client
 				public readonly Vector3[] ImposterCamera = new Vector3[3];
 				public readonly Vector2[] ImposterDrift = new Vector2[3];
 				public int ImposterSize;
+				/// <summary>Where the camera stood last frame and how fast it has been going (m/s, eased), for hurrying the refresh (FarImposterMoveMetres).</summary>
+				public Vector3 ImposterLastPosition;
+				public bool ImposterPositionKnown;
+				public float ImposterSpeed;
+				/// <summary>The layout the panoramas were marched for: where the imposter begins, its layers' splits, the hand-over's width.</summary>
+				public Vector4 ImposterLayout;
 				/// <summary>The next row of the panorama being built, and the fraction of a row owed to it (a refresh by time).</summary>
 				public int ImposterRow;
 				public float ImposterRowCarry;

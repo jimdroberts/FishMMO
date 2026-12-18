@@ -100,6 +100,10 @@ float4 _FishFogShell;
 // ground is sea level. Declared here for both the fog and the clouds, which include this file.
 TEXTURE2D(_FishCloudTerrain);
 SAMPLER(sampler_FishCloudTerrain);
+// How steeply the terrain map's ground can rise round each block of it, m per m (FogSlopeGrid): read with the
+// map's rect, point-sampled, and only while _FishFogShell.w says a grid is bound.
+TEXTURE2D(_FishFogSlope);
+SAMPLER(sampler_FishFogSlope);
 float4 _FishCloudTerrainRect;
 
 // The air's way round the scene's terrain (CloudFlowField, TerrainFlowSolver), worked out once for the

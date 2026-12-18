@@ -103,7 +103,7 @@ MonoBehaviour:
       ClipGamma: 0.25
       HistoryClip: 1
       Kernel: 0
-      BlurPixels: 0.55
+      BlurPixels: 5
       MaxMarchDistance: 30000
       RayJitter: 1
       StepScale: 0.75
@@ -113,6 +113,7 @@ MonoBehaviour:
       MaxStepOpticalDepth: 1
       FrontStepShare: 0.12
       InCloudStepShare: 0.5
+      WetInCloudStepShare: 0.25
       MaxInCloudGrowth: 2
       EarlyExit: 0.05
       LightMarch: 1

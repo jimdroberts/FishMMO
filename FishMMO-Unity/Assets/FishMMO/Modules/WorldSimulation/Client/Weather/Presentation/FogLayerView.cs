@@ -218,6 +218,34 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
+		/// This layer with a region's fog laid into it: where the region's fog is thicker than the weather's,
+		/// the layer is the region's — lying on the ground, at the region's depth — and otherwise the weather's.
+		/// </summary>
+		/// <remarks>
+		/// Region fog is drawn by the same layer as the weather's (the cloud march's low cloud along the ground),
+		/// never by Unity's distance fog: a swamp's mist is the same stuff as a valley's dawn fog. Its colour is
+		/// the light it is lit by, as any fog's is; the region's authored colour is not used.
+		/// </remarks>
+		public FogLayerView WithRegion(float regionExtinction, float regionDepth)
+		{
+			if (regionExtinction <= Extinction || regionExtinction <= 1e-6f || regionDepth <= 0.01f)
+			{
+				return this;
+			}
+			FogLayerView view = this;
+			float depth = Mathf.Max(regionDepth, Visible ? Depth : 0f);
+			// How far the region's fog is above the weather's: all of the layer once it is twice as thick.
+			float share = Mathf.Clamp01(regionExtinction / Mathf.Max(1e-6f, Extinction) - 1f);
+			view.Extinction = regionExtinction;
+			view.Depth = depth;
+			view.Lift = Mathf.Lerp(Lift, 0f, share);
+			// A region's fog stands there day in, day out: settled and even, as a thick fog is (Of's patchiness at full fog).
+			view.Patchiness = Mathf.Lerp(Visible ? Patchiness : 0.35f, 0.35f * Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(200f, 800f, depth)), share);
+			view.TopSoftness = Mathf.Max(0.5f, depth * TopShare(depth, 0f, view.Lift));
+			return view;
+		}
+
+		/// <summary>
 		/// How soft a fog's top is: half the thickness its density fades out over, as a share of its depth.
 		/// </summary>
 		/// <remarks>
@@ -349,7 +377,8 @@ namespace FishMMO.Client
 		public static void Publish(in WeatherFrame frame, float time)
 		{
 			// With fog switched off, no layer: every pass and the march ask Current or the globals, and stand down.
-			FogLayerView view = SkySystem.DrawFog ? Of(frame) : default;
+			FogState region = FogComposer.RegionFog;
+			FogLayerView view = SkySystem.DrawFog ? Of(frame).WithRegion(region.Extinction, region.Depth) : default;
 			Current = view;
 
 			/* Carried by the surface air, worked out from the shared motion clock: every player's banks

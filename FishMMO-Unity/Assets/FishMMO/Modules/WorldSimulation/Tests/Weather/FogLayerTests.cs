@@ -337,7 +337,7 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
-		public void TheDistanceFogLeavesTheLayerToThePasses()
+		public void TheLayerIsTheOnlyFog()
 		{
 			var frame = new WeatherFrame();
 			frame[WeatherChannel.FogDensity] = 0.5f;
@@ -345,16 +345,10 @@ namespace FishMMO.UnitTests.Weather
 			frame[WeatherChannel.RainWeight] = 1f;
 			new FogLayer { Depth = 80f }.WriteTo(ref frame);
 
-			float falling = WeatherFogPresenter.FallingExtinction(frame);
-			float total = WeatherFogPresenter.Extinction(frame);
-			LogAssert.IsTrue(falling > 0f && total > falling, "rain and fog both take light");
-			// Drawn as a layer: the distance fog keeps only what falls through the whole air.
-			Assert.That(WeatherFogPresenter.UniformExtinction(frame, true), Is.EqualTo(falling).Within(1e-7f));
-			// Nothing drawing the layer: the drops go back into the distance fog, never lost.
-			Assert.That(WeatherFogPresenter.UniformExtinction(frame, false), Is.EqualTo(total).Within(1e-7f));
-			// A frame with no layer in it (no depth) cannot be drawn as one either.
-			frame[WeatherChannel.FogHeight] = 0f;
-			Assert.That(WeatherFogPresenter.UniformExtinction(frame, true), Is.EqualTo(total).Within(1e-7f));
+			LogAssert.IsTrue(FogLayerView.Of(frame).Visible, "the fog is a layer");
+			// Drawn or not, the distance fog takes nothing: the fog is low cloud along the ground, never a flat wash.
+			LogAssert.AreEqual(0f, WeatherFogPresenter.UniformExtinction(frame, true), "layer drawn");
+			LogAssert.AreEqual(0f, WeatherFogPresenter.UniformExtinction(frame, false), "nothing drawing it");
 		}
 
 		[Test]

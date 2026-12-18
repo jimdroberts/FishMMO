@@ -25,7 +25,7 @@ namespace FishMMO.Client
 	/// kilometres across; the sky draws cloud 44 km out. One fine map of 12 km would stop a storm's
 	/// cloud five kilometres from the camera while its rain curtain went on being drawn. So there is a
 	/// fine map of 12 km at 94 m a texel, rebuilt often, for the wall cloud and the shelf close to, and
-	/// a coarse one of 112 km at 700 m a texel, rebuilt less often, for everything out to the horizon —
+	/// a coarse one of 112 km at 175 m a texel, rebuilt less often, for everything out to the horizon —
 	/// wide enough that it has not begun to fade by 44 km.
 	/// The shader reads the fine one inside a circle round its middle and hands over to the coarse one
 	/// across a ring before its edge (<see cref="NearWeight"/>), and fades the coarse one out across a
@@ -87,8 +87,13 @@ namespace FishMMO.Client
 		public const float DefaultSizeMeters = 12000f;
 		/// <summary>The coarse cascade's width, m: its fade starts past the 44 km the sky draws its cloud to.</summary>
 		public const float FarSizeMeters = 112000f;
-		/// <summary>The coarse cascade's texels a side: 700 m each.</summary>
-		public const int FarResolution = 160;
+		/// <summary>
+		/// The coarse cascade's texels a side: 175 m each. At 700 m a storm's core, a few kilometres across, was drawn
+		/// in a handful of texels, and the filter between them put straight, axis-aligned edges on its cloud: blocks
+		/// and squared-off columns standing in a stormy sky past the fine cascade. Raster time is unchanged (a few
+		/// microseconds, rebuilt every FarRefreshSeconds); the two textures take 6.5 MB.
+		/// </summary>
+		public const int FarResolution = 640;
 		/// <summary>How often the coarse cascade is rebuilt when nothing else asks for it, s.</summary>
 		public const float FarRefreshSeconds = 1.5f;
 

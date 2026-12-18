@@ -40,6 +40,10 @@ Shader "Hidden/FishMMO/Weather/Clouds"
             // The far band (pass 10, CloudFarBand): x where it begins (m; 0 none), y frames between a texel's
             // marches, z this frame's turn, w 1 when last frame's band can be carried on.
             float4 _FishCloudFarBand;
+            // The soft hand-over to the far imposter (FishCloudsFeature, FarImposterBlendMetres): x where it begins (the far
+            // band's start, m), y where it ends (m; no further than x: none), z 1 when this pass hands over this frame (the
+            // imposter is drawn straight behind it), so its rays run on to y with their cloud thinning to nothing across it.
+            float4 _FishCloudHandover;
             // The near band at a quarter rate (FishCloudsFeature, NearMarchEvery 4): x 1 when last frame's march may stand
             // in for the texels not marched this frame, y which eight-by-eight tile of each two-by-two of them is marched.
             float4 _FishCloudNearReuse;
@@ -177,11 +181,16 @@ Shader "Hidden/FishMMO/Weather/Clouds"
                 // In two bands where the ray runs past the far band's start: this pass walks the near one, at
                 // the steps the whole ray would have had; pass 10 lays the far band behind it.
                 bool split = _FishCloudFarBand.x > 0.0 && maxDistance > _FishCloudFarBand.x;
+                // Handing over softly to the imposter: on past the band's start to the hand-over's end, thinning across it.
+                bool handing = split && _FishCloudHandover.z > 0.5 && _FishCloudHandover.y > _FishCloudHandover.x;
+                float nearEnd = handing ? min(maxDistance, _FishCloudHandover.y) : _FishCloudFarBand.x;
+                FishCloudMarchFade = handing ? float4(_FishCloudHandover.x, _FishCloudHandover.y, 1.0, 0.0) : float4(0.0, 0.0, 0.0, 0.0);
                 FishCloudMarchWhole = split ? maxDistance : -1.0;
-                FishCloudRainHangScale = isSky ? 1.0 : 0.0;
-                float4 result = FishCloudMarch(_WorldSpaceCameraPos.xyz, direction, split ? _FishCloudFarBand.x : maxDistance, jitter, lightSeed,
+                FishCloudRainHangScale = 1.0;
+                float4 result = FishCloudMarch(_WorldSpaceCameraPos.xyz, direction, split ? nearEnd : maxDistance, jitter, lightSeed,
                     (int)_FishCloudMarchParams.x, _FishCloudMarchParams.y, cloudDistance, cloudMotion);
                 FishCloudMarchWhole = -1.0;
+                FishCloudMarchFade = float4(0.0, 0.0, 0.0, 0.0);
                 // The mist on the ground, by its own short march (FishMist.hlsl), laid in front: it is
                 // the nearest thing along any ray it is on. The steadying fetches a pixel's history from
                 // where what it shows stood, so the distance it is handed is the two media's, each by
@@ -357,50 +366,9 @@ Shader "Hidden/FishMMO/Weather/Clouds"
                 #endif
             }
 
-            float4 Composite(Varyings input)
+            // A buffer smaller than the screen, scaled up to one pixel (see Composite).
+            float4 Upscale(float2 uv)
             {
-                // Pass 1 already rebuilt the clouds pixel for pixel, each from the samples that looked
-                // at what that pixel looks at, so at the screen's own size there is nothing left to
-                // do but read it. Filtered again here it would only blur what it rebuilt.
-                float blur = _FishCloudComposite.w;
-                // Only a buffer at the screen's own size is softened: a smaller one is scaled up below, and
-                // its bilinear taps here pulled the sky's texels over every edge the upscale keeps apart.
-                if (blur > 0.0 && _FishCloudComposite.z > 0.5)
-                {
-                    // Softened: a Gaussian of `blur` pixels over a three-by-three of bilinear taps (a
-                    // five-pixel support at one pixel), each weighed by whether it looks at the same
-                    // thing this pixel does, as the upscale below does — so the clouds lose their grain
-                    // and the world's edges keep theirs. Colour and transmittance share the weights: the
-                    // buffer is premultiplied, and a blur of it is still a cloud.
-                    // In SCREEN pixels, whatever size the buffer is (a large screen's is capped smaller).
-                    float2 step = (_ScreenParams.zw - 1.0) * blur;
-                    float rawHereDepth = SampleSceneDepth(input.uv);
-                    float hereDepth = LinearEyeDepth(rawHereDepth, _ZBufferParams);
-                    float4 blurred = 0.0;
-                    float blurWeight = 0.0;
-                    [unroll] for (int by = -1; by <= 1; by++)
-                    {
-                        [unroll] for (int bx = -1; bx <= 1; bx++)
-                        {
-                            float2 at = input.uv + float2(bx, by) * step;
-                            float rawThere = SampleSceneDepth(at);
-                            float there = LinearEyeDepth(rawThere, _ZBufferParams);
-                            float same = saturate(1.0 - abs(there - hereDepth) / max(12.0, hereDepth * 0.2));
-                            same = max(same, saturate(min(there, hereDepth) / 4000.0));
-                            same *= CloudDepthIsSky(rawThere) == CloudDepthIsSky(rawHereDepth) ? 1.0 : 0.0;
-                            // exp(−d²/2σ²) at a one-step spacing of σ: 1, 0.61, 0.37.
-                            float gauss = exp(-0.5 * (bx * bx + by * by));
-                            float weight = gauss * same;
-                            blurred += SAMPLE_TEXTURE2D_LOD(_FishCloudBuffer, sampler_FishCloudBuffer, at, 0) * weight;
-                            blurWeight += weight;
-                        }
-                    }
-                    return blurred / max(1e-4, blurWeight);
-                }
-                if (_FishCloudComposite.z > 0.5)
-                {
-                    return SAMPLE_TEXTURE2D_LOD(_FishCloudBuffer, sampler_FishCloudBuffer, input.uv, 0);
-                }
                 // A buffer smaller than the screen is scaled up here (a march at a sixteenth of the screen
                 // rebuilds at a quarter of it). Each pixel takes the four nearest buffer texels, read
                 // exactly, by their bilinear share and by whether each was built for what this pixel looks
@@ -411,10 +379,10 @@ Shader "Hidden/FishMMO/Weather/Clouds"
                 // tap mostly reads), blended the sky's texel in before any weight could keep it out: pale
                 // blocks round every leaf against the sky at a low march (ScenePerfProbe).
                 float2 size = rcp(_FishCloudComposite.xy);
-                float rawHere = SampleSceneDepth(input.uv);
+                float rawHere = SampleSceneDepth(uv);
                 float here = LinearEyeDepth(rawHere, _ZBufferParams);
                 bool hereIsSky = CloudDepthIsSky(rawHere);
-                float2 pos = input.uv * size - 0.5;
+                float2 pos = uv * size - 0.5;
                 int2 base = (int2)floor(pos);
                 float2 f = pos - base;
                 int2 last = (int2)size - 1;
@@ -497,6 +465,98 @@ Shader "Hidden/FishMMO/Weather/Clouds"
                 }
                 return here < nearest ? float4(0.0, 0.0, 0.0, 1.0) : farValue;
             }
+
+            float4 Composite(Varyings input)
+            {
+                // Pass 1 already rebuilt the clouds pixel for pixel, each from the samples that looked
+                // at what that pixel looks at, so at the screen's own size there is nothing left to
+                // do but read it. Filtered again here it would only blur what it rebuilt.
+                float blur = _FishCloudComposite.w;
+                // A buffer at the screen's own size is softened here; a smaller one after it is scaled up, below (bilinear
+                // taps of a smaller buffer here pulled the sky's texels over every edge the upscale keeps apart).
+                if (blur > 0.0 && _FishCloudComposite.z > 0.5)
+                {
+                    // Softened: a Gaussian of `blur` pixels over a three-by-three of bilinear taps (a
+                    // five-pixel support at one pixel), each weighed by whether it looks at the same
+                    // thing this pixel does, as the upscale below does — so the clouds lose their grain
+                    // and the world's edges keep theirs. Colour and transmittance share the weights: the
+                    // buffer is premultiplied, and a blur of it is still a cloud.
+                    // In SCREEN pixels, whatever size the buffer is (a large screen's is capped smaller).
+                    float2 step = (_ScreenParams.zw - 1.0) * blur;
+                    float rawHereDepth = SampleSceneDepth(input.uv);
+                    float hereDepth = LinearEyeDepth(rawHereDepth, _ZBufferParams);
+                    float4 blurred = 0.0;
+                    float blurWeight = 0.0;
+                    [unroll] for (int by = -1; by <= 1; by++)
+                    {
+                        [unroll] for (int bx = -1; bx <= 1; bx++)
+                        {
+                            float2 at = input.uv + float2(bx, by) * step;
+                            float rawThere = SampleSceneDepth(at);
+                            float there = LinearEyeDepth(rawThere, _ZBufferParams);
+                            float same = saturate(1.0 - abs(there - hereDepth) / max(12.0, hereDepth * 0.2));
+                            same = max(same, saturate(min(there, hereDepth) / 4000.0));
+                            same *= CloudDepthIsSky(rawThere) == CloudDepthIsSky(rawHereDepth) ? 1.0 : 0.0;
+                            // exp(−d²/2σ²) at a one-step spacing of σ: 1, 0.61, 0.37.
+                            float gauss = exp(-0.5 * (bx * bx + by * by));
+                            float weight = gauss * same;
+                            blurred += SAMPLE_TEXTURE2D_LOD(_FishCloudBuffer, sampler_FishCloudBuffer, at, 0) * weight;
+                            blurWeight += weight;
+                        }
+                    }
+                    return blurred / max(1e-4, blurWeight);
+                }
+                if (_FishCloudComposite.z > 0.5)
+                {
+                    return SAMPLE_TEXTURE2D_LOD(_FishCloudBuffer, sampler_FishCloudBuffer, input.uv, 0);
+                }
+                // A buffer smaller than the screen: scaled up, then softened as a screen-sized one is (Blur Pixels). The
+                // softening used to run only on a screen-sized buffer, so with every tier rebuilding the clouds smaller than
+                // the screen it never ran at all, and the march's grain and the tufts finer than a texel were drawn as they
+                // came. Each tap here is one buffer texel read exactly, weighed as the upscale weighs its four — by the depth
+                // at the texel's own centre, sky with sky — so the sky's texels are never pulled over a skyline, which is
+                // what bilinear taps here once did (pale blocks round every leaf).
+                float4 up = Upscale(input.uv);
+                float softening = _FishCloudComposite.w;
+                if (softening <= 0.0)
+                {
+                    return up;
+                }
+                float2 bufferSize = rcp(_FishCloudComposite.xy);
+                int2 lastTexel = (int2)bufferSize - 1;
+                float rawCentre = SampleSceneDepth(input.uv);
+                float centre = LinearEyeDepth(rawCentre, _ZBufferParams);
+                bool centreIsSky = CloudDepthIsSky(rawCentre);
+                // A Gaussian of `softening` screen pixels (σ), read as five by five taps three quarters of σ apart, so no
+                // pixel between them is skipped: a three-by-three spaced a whole σ apart drew a lattice of its own once
+                // σ was wider than the march's texels, which is where the grain it is there to soften lies.
+                float2 tapStep = (_ScreenParams.zw - 1.0) * softening * 0.75;
+                float4 soft = up;
+                float softWeight = 1.0;
+                [unroll] for (int sy = -2; sy <= 2; sy++)
+                {
+                    [unroll] for (int sx = -2; sx <= 2; sx++)
+                    {
+                        if (sx == 0 && sy == 0)
+                        {
+                            continue;
+                        }
+                        float2 at = input.uv + float2(sx, sy) * tapStep;
+                        int2 texel = clamp((int2)floor(at * bufferSize), int2(0, 0), lastTexel);
+                        float rawThere = SampleSceneDepth((texel + 0.5) * _FishCloudComposite.xy);
+                        float there = LinearEyeDepth(rawThere, _ZBufferParams);
+                        bool sameKind = CloudDepthIsSky(rawThere) == centreIsSky;
+                        float gap = abs(there - centre) / max(2.0, centre * 0.06);
+                        float same = sameKind ? max(saturate(1.0 - gap), saturate(min(there, centre) / 4000.0)) : 0.0;
+                        // exp(−d²/2σ²), the taps 0.75 σ apart.
+                        float weight = exp(-0.5 * 0.5625 * (sx * sx + sy * sy)) * same;
+                        soft += LOAD_TEXTURE2D(_FishCloudBuffer, texel) * weight;
+                        softWeight += weight;
+                    }
+                }
+                return soft / softWeight;
+            }
+
 
             // What is falling, its colour, the shown rain and the base over the viewer: shared with the water (FishCloudFalling.hlsl).
             #include "Assets/FishMMO/Shaders/FishCloudFalling.hlsl"
@@ -1220,6 +1280,8 @@ Shader "Hidden/FishMMO/Weather/Clouds"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            // Kept for later frames: the flash is added where they are drawn (FishCloudFlashLight), not baked in.
+            #define FISH_CLOUD_FLASH_LATER
             #include "FishCloudVolume.hlsl"
             #include "FishCloudPhase.hlsl"
 
@@ -1412,7 +1474,7 @@ Shader "Hidden/FishMMO/Weather/Clouds"
                             float2 cloudMotion;
                             FishCloudMarchFrom = from;
                             FishCloudMarchWhole = maxDistance;
-                            FishCloudRainHangScale = isSky ? 1.0 : 0.0;
+                            FishCloudRainHangScale = 1.0;
                             slice = FishCloudMarch(_WorldSpaceCameraPos.xyz, direction, to, jitter, lightSeed,
                                 (int)_FishCloudMarchParams.x, _FishCloudMarchParams.y, cloudDistance, cloudMotion);
                             FishCloudMarchFrom = 0.0;
@@ -1429,7 +1491,10 @@ Shader "Hidden/FishMMO/Weather/Clouds"
                         output.info = float4(sliceMotion, endKm, fresh || to <= from ? 1.0 : 0.0);
                     }
                     float added = through * (1.0 - slice.a);
-                    light += through * slice.rgb;
+                    // This frame's lightning on it: the slice was marched without (FISH_CLOUD_FLASH_LATER). Dimmed by the
+                    // air as far as its cloud's mean distance (km), or the middle of the slice where it has none.
+                    float flashAt = sliceMotion.x > 0.0 ? sliceMotion.x * 1000.0 : 0.5 * (from + max(from, to));
+                    light += through * (slice.rgb + FishCloudFlashLight(1.0 - slice.a, direction, flashAt));
                     motionSum += sliceMotion * added;
                     weight += added;
                     through *= slice.a;
@@ -1473,6 +1538,8 @@ Shader "Hidden/FishMMO/Weather/Clouds"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            // Kept for later frames: the flash is added where they are drawn (FishCloudFlashLight), not baked in.
+            #define FISH_CLOUD_FLASH_LATER
             #include "FishCloudVolume.hlsl"
             #include "FishCloudPhase.hlsl"
 
@@ -1489,14 +1556,18 @@ Shader "Hidden/FishMMO/Weather/Clouds"
             // refreshed every sweep, one outside only every fourth (w −2 while the imposter is first filled: all of it).
             float4 _FishCloudImposterView;
             // Each layer's distance, standing for where its cloud is (m): the shifts below move a cloud by metres, and a
-            // direction is turned by them as far as a cloud that far away is.
+            // direction is turned by them as far as a cloud that far away is. w the build's step count (0: the tier's).
             float4 _FishCloudImposterDepths;
             // xyz what to add to a layer's point (its direction times its distance) to march the cloud that was there when
-            // this panorama was begun: where the wind has carried it since, less how far the camera has gone. w unused.
+            // this panorama was begun: where the wind has carried it since, less how far the camera has gone. w how many sweeps
+            // apart a direction off the view is marched (FishCloudsFeature.ImposterOffViewEvery; below 1, 4).
             float4 _FishCloudImposterWarp;
             // xyz the same into the newest whole panorama: where a cloud of this one's moment stood at that one's.
             // w 1 when there is one to carry from (0 while the first is filled: everything is marched).
             float4 _FishCloudImposterCarry;
+            // The soft hand-over from the near band (pass 0's): x where it begins (the imposter's start, m), y where it ends
+            // (no further than x: none); the first layer's cloud thickens from nothing across it, as the near band's thins.
+            float4 _FishCloudHandover;
             TEXTURE2D(_FishCloudImposterSrcNear);
             TEXTURE2D(_FishCloudImposterSrcMid);
             TEXTURE2D(_FishCloudImposterSrcFar);
@@ -1585,8 +1656,10 @@ Shader "Hidden/FishMMO/Weather/Clouds"
 
                 // Only what a player can see is worth marching often: away from the view only every fourth sweep — the
                 // panorama is the whole sphere, the screen a fifteenth of it. The rest is carried, moved with the wind.
+                // How many sweeps apart the directions off the view are marched: _FishCloudImposterWarp.w (4 when unset).
+                float offView = _FishCloudImposterWarp.w >= 1.0 ? _FishCloudImposterWarp.w : 4.0;
                 bool inView = dot(direction, _FishCloudImposterView.xyz) >= _FishCloudImposterView.w;
-                if (carry && !inView && fmod(_FishCloudImposter.w, 4.0) > 0.5)
+                if (carry && !inView && fmod(_FishCloudImposter.w, offView) > 0.5)
                 {
                     output.near = float4(oldLight[0], 1.0);
                     output.mid = float4(oldLight[1], 1.0);
@@ -1608,6 +1681,12 @@ Shader "Hidden/FishMMO/Weather/Clouds"
                 float4 layer[3];
                 // Its own texel's cone, not the screen pixel's: no eddy or edge finer than the panorama can show.
                 FishCloudPixelCone = max(_FishCloudLodParams.x, _FishCloudImposterCone);
+                // Its own step count (_FishCloudImposterDepths.w, FarImposterStepScale times the tier's; unset, the tier's): a texel
+                // is marched once a sweep and kept for seconds, so it can afford finer steps than the screen's march, and the grain
+                // a ray's phase leaves in it is not averaged away by the steadying as the screen's is — only by the blend of sweeps.
+                int imposterSteps = (int)(_FishCloudImposterDepths.w > 0.0 ? _FishCloudImposterDepths.w : _FishCloudMarchParams.x);
+                // The hand-over's end for the first layer (none past the layer itself).
+                float handoverEnd = min(_FishCloudHandover.y, bounds[1]);
                 // A loop, not unrolled: three whole marches unrolled is more than the compiler will take.
                 UNITY_LOOP
                 for (int j = 0; j < 3; j++)
@@ -1619,11 +1698,13 @@ Shader "Hidden/FishMMO/Weather/Clouds"
                     FishCloudMarchFrom = bounds[j];
                     FishCloudMarchWhole = skyEnd;
                     FishCloudRainHangScale = 1.0;
+                    FishCloudMarchFade = j == 0 && handoverEnd > bounds[0] ? float4(bounds[0], handoverEnd, 0.0, 0.0) : float4(0.0, 0.0, 0.0, 0.0);
                     layer[j] = FishCloudMarch(origin, marchDirection, bounds[j + 1], jitter, lightSeed,
-                        (int)_FishCloudMarchParams.x, _FishCloudMarchParams.y, cloudDistance, cloudMotion);
+                        imposterSteps, _FishCloudMarchParams.y, cloudDistance, cloudMotion);
                 }
                 FishCloudMarchFrom = 0.0;
                 FishCloudMarchWhole = -1.0;
+                FishCloudMarchFade = float4(0.0, 0.0, 0.0, 0.0);
                 FishCloudPixelCone = 0.0;
                 float keep = carry ? _FishCloudImposter.z : 1.0;
                 output.near = float4(lerp(oldLight[0], layer[0].rgb, keep), 1.0);
@@ -1659,7 +1740,8 @@ Shader "Hidden/FishMMO/Weather/Clouds"
             // The far imposter (FishCloudsFeature, FarImposter): x its size (texels), y the first row drawn this frame,
             // z how much of this refresh is kept over what the texel held (1: all of it), w the refresh count.
             float4 _FishCloudImposter;
-            // x where it begins (the far band's start, m), y and z where its second and third layers begin (m).
+            // x where it begins (the far band's start, m), y and z where its second and third layers begin (m), w where the
+            // clouds stop being drawn (m; 0: worked out here as before).
             float4 _FishCloudImposterBounds;
             // Each layer's distance, standing for where its cloud is (m), as the build has it.
             float4 _FishCloudImposterDepths;
@@ -1792,7 +1874,9 @@ Shader "Hidden/FishMMO/Weather/Clouds"
                 }
                 // Where the clouds stop being drawn (the draw distance's dissolve), so a ridge in the last layer cuts
                 // it at its share of the cloud there, not of the hundred-odd kilometres a sky ray runs.
-                float drawn = max(band * 3.0 + 1000.0, _FishCloudLodParams.w > 1.0 ? _FishCloudLodParams.w : 44000.0);
+                // FishCloudsFeature hands it over in _FishCloudImposterBounds.w, as its layers' depths were worked out from it.
+                float drawn = _FishCloudImposterBounds.w > 0.0 ? _FishCloudImposterBounds.w
+                    : max(band * 3.0 + 1000.0, _FishCloudLodParams.w > 1.0 ? _FishCloudLodParams.w : 44000.0);
                 float bounds[4] = { band, _FishCloudImposterBounds.y, _FishCloudImposterBounds.z, drawn };
                 float3 light = nearBand.rgb;
                 float through = nearBand.a;
@@ -1807,8 +1891,9 @@ Shader "Hidden/FishMMO/Weather/Clouds"
                         break;
                     }
                     float to = bounds[j + 1];
-                    float3 l = layerLight[j];
                     float t = saturate(layerThrough[j]);
+                    // This frame's lightning on the layer: its panorama was marched without (FISH_CLOUD_FLASH_LATER).
+                    float3 l = layerLight[j] + FishCloudFlashLight(1.0 - t, direction, _FishCloudImposterDepths[j]);
                     // A surface inside the layer: the layer's share in front of it, as if its cloud were spread evenly.
                     float share = isSky || j == 2 && maxDistance >= skyEnd ? 1.0 : saturate((maxDistance - from) / max(1.0, to - from));
                     if (share < 1.0)
@@ -1826,6 +1911,607 @@ Shader "Hidden/FishMMO/Weather/Clouds"
                 output.clouds = float4(light, through);
                 output.motion = weight > 1e-5 ? motionSum / weight : nearMotion;
                 return output;
+            }
+            ENDHLSL
+        }
+
+        // ── 13: the light volume, finished: its density copied over, and beside it the light's depth from each texel ──
+        // Drawn into the volume a band of tiles at a time once pass 8 has drawn every slice of the density (CloudLightVolume),
+        // reading that density: the optical depth toward the light over the light march's long segments, from 384 m out
+        // to the end of its reach, which the march then reads in one look (FishCloudLightVolumeDepth).
+        Pass
+        {
+            Name "CloudLightDepthVolume"
+            HLSLPROGRAM
+            #include_with_pragmas "Assets/FishMMO/Shaders/FishShaderDiagnostics.hlsl"
+            #pragma use_dxc vulkan
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma target 3.5
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "FishCloudVolume.hlsl"
+
+            // The density pass 8 has just drawn, tiled as the volume is; read with a sampler of the pass's own, since
+            // the volume's texture (whose sampler the march uses) is not bound here.
+            TEXTURE2D(_FishCloudLightBuildVolume);
+            SamplerState sampler_fishcloudlightbuild_linear_clamp;
+            float4 _FishCloudLightBuildA;   // xy the grid's corner (world xz), z a texel (m), w texels a side
+            float4 _FishCloudLightBuildB;   // x its floor (world y), y a slice (m), z slices, w tiles across
+            float4 _FishCloudLightBuildC;   // xyz the direction to the light, w where the light march's reach ends (m); 0: no depths
+
+            struct Attributes { uint vertexID : SV_VertexID; };
+            struct Varyings { float4 positionCS : SV_POSITION; };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                output.positionCS = GetFullScreenTriangleVertexPosition(input.vertexID);
+                return output;
+            }
+
+            float4 Frag(Varyings input) : SV_Target
+            {
+                float n = _FishCloudLightBuildA.w;
+                float2 pixel = floor(input.positionCS.xy);
+                float2 tile = floor(pixel / n);
+                float slice = tile.y * _FishCloudLightBuildB.w + tile.x;
+                if (slice >= _FishCloudLightBuildB.z)
+                {
+                    return 0.0;
+                }
+                float density = LOAD_TEXTURE2D(_FishCloudLightBuildVolume, uint2(pixel)).r;
+                float reach = _FishCloudLightBuildC.w - FISH_CLOUD_LIGHT_NEAR;
+                if (reach <= 0.0)
+                {
+                    return float4(density, 0.0, 0.0, 0.0);
+                }
+                float2 inTile = pixel - tile * n + 0.5;
+                float3 position = float3(_FishCloudLightBuildA.x + inTile.x * _FishCloudLightBuildA.z,
+                    _FishCloudLightBuildB.x + (slice + 0.5) * _FishCloudLightBuildB.y,
+                    _FishCloudLightBuildA.y + inTile.y * _FishCloudLightBuildA.z);
+                // The point this texel stands for is where a lit sample's march has walked its first two segments to,
+                // 384 m toward the light from the sample: the cone round the light is the march's, a fifth of the way
+                // from the sample, so its radius here counts those 384 m too.
+                float3 toSun = normalize(_FishCloudLightBuildC.xyz);
+                float3 side = normalize(cross(toSun, abs(toSun.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0)));
+                float3 up = cross(toSun, side);
+                float2 lo = _FishCloudLightBuildA.xy;
+                float2 hi = lo + _FishCloudLightBuildA.z * _FishCloudLightBuildA.w;
+                // A sample every hundred metres or so, each on the next spoke of the cone a golden angle on: the march
+                // takes one spoke a segment at a phase of its own, which on average is this ring, and a texel here is
+                // what every lit sample near it reads, so it has to be the average and not one draw of it.
+                int count = (int)clamp(ceil(reach / 100.0), 4.0, 48.0);
+                float sum = 0.0;
+                UNITY_LOOP
+                for (int i = 0; i < count; i++)
+                {
+                    float along = (i + 0.5) / count * reach;
+                    float spoke = i * 2.399;
+                    float3 at = position + toSun * along + (side * cos(spoke) + up * sin(spoke)) * (FISH_CLOUD_LIGHT_NEAR + along) * 0.2;
+                    // Past the grid's side the cloud is taken as its edge's; above or below the shell there is none.
+                    at.xz = clamp(at.xz, lo, hi);
+                    sum += max(0.0, FishCloudLightGridRead(TEXTURE2D_ARGS(_FishCloudLightBuildVolume, sampler_fishcloudlightbuild_linear_clamp),
+                        _FishCloudLightBuildA, _FishCloudLightBuildB, at).r);
+                }
+                return float4(density, sum * reach / count, 0.0, 0.0);
+            }
+            ENDHLSL
+        }
+
+        // ── 13: the shape volume's largest values, block by block, for the distance grid ──
+        // Drawn once for each shape volume (CloudDistanceGrid). Each texel is a block of four texels a side of the shape
+        // volume, and holds the most cloud body (FishCloudDensityAt's `body`, before the profile and the cut) that any
+        // trilinear read landing in the block can return: the block and the texel round it, so a read near its side,
+        // which blends in the next block's texels, is counted. Blocks of slices of the volume are tiled into one 2D texture.
+        Pass
+        {
+            Name "CloudShapeMax"
+            HLSLPROGRAM
+            #include_with_pragmas "Assets/FishMMO/Shaders/FishShaderDiagnostics.hlsl"
+            #pragma use_dxc vulkan
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma target 3.5
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "FishCloudVolume.hlsl"
+
+            float4 _FishCloudShapeMaxBuild;   // x the shape volume's texels a side, y blocks a side, z tiles across, w unused
+
+            struct Attributes { uint vertexID : SV_VertexID; };
+            struct Varyings { float4 positionCS : SV_POSITION; };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                output.positionCS = GetFullScreenTriangleVertexPosition(input.vertexID);
+                return output;
+            }
+
+            float Frag(Varyings input) : SV_Target
+            {
+                int texels = (int)_FishCloudShapeMaxBuild.x;
+                int blocks = (int)_FishCloudShapeMaxBuild.y;
+                int tiles = (int)_FishCloudShapeMaxBuild.z;
+                int2 pixel = (int2)floor(input.positionCS.xy);
+                int2 tile = pixel / blocks;
+                int bv = tile.y * tiles + tile.x;
+                if (bv >= blocks)
+                {
+                    return 1.0;
+                }
+                int2 inTile = pixel - tile * blocks;
+                int3 block = int3(inTile.x, bv, inTile.y);
+                int size = max(1, texels / max(1, blocks));
+                float most = 0.0;
+                float billowMost = 0.0;
+                UNITY_LOOP
+                for (int v = -1; v <= size; v++)
+                {
+                    UNITY_LOOP
+                    for (int w = -1; w <= size; w++)
+                    {
+                        UNITY_LOOP
+                        for (int u = -1; u <= size; u++)
+                        {
+                            int3 t = block * size + int3(u, v, w);
+                            t = ((t % texels) + texels) % texels;
+                            float4 shape = LOAD_TEXTURE3D_LOD(_FishCloudShape, t, 0);
+                            most = max(most, shape.r);
+                            billowMost = max(billowMost, shape.g * 0.625 + shape.b * 0.25 + shape.a * 0.125);
+                        }
+                    }
+                }
+                // body = (r − floor) / (1 − floor), floor = (1 − billow) · 0.45: it rises with r and, r being at most 1,
+                // falls as the floor rises. A trilinear read lies within its eight texels' values, so this bounds it.
+                float floorLeast = (1.0 - billowMost) * 0.45;
+                return saturate((most - floorLeast) / max(0.05, 1.0 - floorLeast));
+            }
+            ENDHLSL
+        }
+
+        // ── 14: the distance grid: whether cloud may be anywhere in each cell (1 none can be, 0 some may) ──
+        // Drawn into a band of tiles at a time (CloudDistanceGrid), each tile one slice of the grid. Every band is asked,
+        // as FishCloudDensityAt asks it, for the most cover, the lowest base and the highest top its field gives anywhere
+        // near the cell, and the shape volume for the most body over every place in it the cell's points read
+        // (CloudShapeMax): a cell is empty only when even that much body under that much cover stays outside the cloud's
+        // outermost water — its edge ramp and the eddies' reach — and outside the rain haze under a wet base. Twin of
+        // the density's band loop: change one, change the other.
+        Pass
+        {
+            Name "CloudDistanceGrid"
+            HLSLPROGRAM
+            #include_with_pragmas "Assets/FishMMO/Shaders/FishShaderDiagnostics.hlsl"
+            #pragma use_dxc vulkan
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma target 3.5
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "FishCloudVolume.hlsl"
+
+            float4 _FishCloudGridBuildA;   // xy the grid's corner (world xz, m), z a cell (m), w cells a side
+            float4 _FishCloudGridBuildB;   // x its floor (curved height, m), y a slice (m), z slices, w tiles across
+            float4 _FishCloudGridBuildC;   // xyz the viewer, w how many seconds the grid is used for after it is begun
+            float4 _FishCloudGridBuildD;   // x the march's steps (the tier's), yzw unused
+            TEXTURE2D(_FishCloudShapeMax);
+            float4 _FishCloudShapeMaxInfo; // x the shape volume's texels a side, y blocks a side, z tiles across, w 1 once drawn
+
+            // How much more the field may give a cell than the five reads round it found: cover, and height (m). The
+            // air map is kilometres to a texel and the formations tens of kilometres; a tower's flank falls off over
+            // hundreds of metres, which the corners' reads straddle.
+            #define FISH_GRID_COVER_SLACK 0.05
+            #define FISH_GRID_HEIGHT_SLACK 40.0
+            #define FISH_GRID_GROUND_SLACK 60.0
+            // The shape volume's steepest change, per unit of its lookup (texels a side times the most two neighbouring
+            // texels differ): how far the warp's read can move across a cell.
+            #define FISH_GRID_WARP_GRADIENT 32.0
+            // How much higher than its band's figure a cloud's ceiling can stand (FishCloudDensityAt, ceilingM: the
+            // lift noise reaches 1, past the 0.76 its spread is taken over).
+            #define FISH_GRID_CEILING_COLUMN 1.23
+            #define FISH_GRID_CEILING_DECK 1.15
+            #define FISH_GRID_CEILING_LAYER 1.40
+
+            struct Attributes { uint vertexID : SV_VertexID; };
+            struct Varyings { float4 positionCS : SV_POSITION; };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                output.positionCS = GetFullScreenTriangleVertexPosition(input.vertexID);
+                return output;
+            }
+
+            /// The most cloud body any read inside the lookup box can return (CloudShapeMax); 1 when the box is too
+            /// wide to look over or the table is not drawn.
+            float GridBodyMost(float3 lo, float3 hi)
+            {
+                if (_FishCloudShapeMaxInfo.w < 0.5)
+                {
+                    return 1.0;
+                }
+                float texels = _FishCloudShapeMaxInfo.x;
+                int blocks = (int)_FishCloudShapeMaxInfo.y;
+                int tiles = (int)_FishCloudShapeMaxInfo.z;
+                float size = texels / max(1.0, (float)blocks);
+                int3 k0 = (int3)floor((lo * texels - 0.5) / size);
+                int3 k1 = (int3)floor((hi * texels - 0.5) / size);
+                if (any(k1 - k0 > 3))
+                {
+                    return 1.0;
+                }
+                float most = 0.0;
+                UNITY_LOOP
+                for (int v = k0.y; v <= k1.y; v++)
+                {
+                    int bv = ((v % blocks) + blocks) % blocks;
+                    int2 tile = int2(bv % tiles, bv / tiles) * blocks;
+                    UNITY_LOOP
+                    for (int w = k0.z; w <= k1.z; w++)
+                    {
+                        int bw = ((w % blocks) + blocks) % blocks;
+                        UNITY_LOOP
+                        for (int u = k0.x; u <= k1.x; u++)
+                        {
+                            int bu = ((u % blocks) + blocks) % blocks;
+                            most = max(most, LOAD_TEXTURE2D(_FishCloudShapeMax, tile + int2(bu, bw)).r);
+                        }
+                    }
+                }
+                return most;
+            }
+
+            /// The cut at a cover (FishCloudDensityAt's threshold).
+            float GridThreshold(float coverage)
+            {
+                float coverCurve = coverage * coverage;
+                return lerp(_FishCloudCoverage.x, _FishCloudCoverage.z, coverage) - _FishCloudCoverage.w * coverCurve * coverCurve;
+            }
+
+            /// Whether any band holds cloud anywhere between two true heights, as FishCloudPossibleAt asks at one.
+            bool GridPossibleBetween(float low, float high)
+            {
+                UNITY_LOOP
+                for (int i = 0; i < _FishCloudLayerCount; i++)
+                {
+                    float4 a = _FishCloudLayerA[i];
+                    float4 f = _FishCloudLayerF[i];
+                    float4 d = _FishCloudLayerD[i];
+                    if (a.w <= 0.0 || a.z <= 0.002)
+                    {
+                        continue;
+                    }
+                    bool column = f.z > 0.5;
+                    float top = d.z + (FishCloudOverTerrain() ? 1000.0 : 0.0);
+                    float bottom = column && _FishCloudSub.y >= 0.01 ? 0.0 : d.y;
+                    if (high > bottom && low < top)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            float Frag(Varyings input) : SV_Target
+            {
+                float n = _FishCloudGridBuildA.w;
+                float2 pixel = floor(input.positionCS.xy);
+                float2 tile = floor(pixel / n);
+                float slice = tile.y * _FishCloudGridBuildB.w + tile.x;
+                if (slice >= _FishCloudGridBuildB.z)
+                {
+                    return 0.0;
+                }
+                float2 inTile = pixel - tile * n;
+                float cellM = _FishCloudGridBuildA.z;
+                float halfCell = 0.5 * cellM;
+                float2 xz = _FishCloudGridBuildA.xy + (inTile + 0.5) * cellM;
+                float low = _FishCloudGridBuildB.x + slice * _FishCloudGridBuildB.y;
+                float high = low + _FishCloudGridBuildB.y;
+                float middle = 0.5 * (low + high);
+                // The march reads no density at a height no band can hold: nothing there to vouch for.
+                if (!GridPossibleBetween(low, high))
+                {
+                    return 1.0;
+                }
+
+                // How far the cloud can drift while the grid is in use: every band at its own share of the wind, and
+                // the storms and the towers with the weather, twice over and some.
+                float windScale = 1.0;
+                UNITY_LOOP
+                for (int q = 0; q < _FishCloudLayerCount; q++)
+                {
+                    windScale = max(windScale, _FishCloudLayerC[q].x);
+                }
+                float drift = 2.0 * abs(_FishCloudWindDir.z) * windScale * max(1.0, _FishCloudWind.w) * max(1.0, _FishCloudGridBuildC.w) + 50.0;
+
+                // The field, read where the march would read it for a point of the cell: leaned by its true height
+                // (FishCloudMarch, fieldXZ), so across the cell's heights by up to half the lean's spread.
+                float2 axis = FishCloudAxis();
+                float leanLow = FishCloudLean(low);
+                float leanHigh = FishCloudLean(high);
+                float reach = halfCell + drift + 0.5 * abs(leanHigh - leanLow);
+                float2 fieldAt = xz - axis * (0.5 * (leanLow + leanHigh));
+                FishCloudField fields[5];
+                fields[0] = FishCloudFieldAt(fieldAt);
+                fields[1] = FishCloudFieldAt(fieldAt + float2(-reach, -reach));
+                fields[2] = FishCloudFieldAt(fieldAt + float2(reach, -reach));
+                fields[3] = FishCloudFieldAt(fieldAt + float2(-reach, reach));
+                fields[4] = FishCloudFieldAt(fieldAt + float2(reach, reach));
+                float groundMost = -1e9, groundLeast = 1e9;
+                [unroll]
+                for (int g = 0; g < 5; g++)
+                {
+                    groundMost = max(groundMost, fields[g].ground);
+                    groundLeast = min(groundLeast, fields[g].ground);
+                }
+                // The heights the bands are read at (FishCloudLift): the ground pushes the air up by at most six tenths
+                // of its height, and ground under the sea pulls it down.
+                float readLow = low - 0.6 * max(0.0, groundMost + FISH_GRID_GROUND_SLACK);
+                float readHigh = high + 0.6 * max(0.0, -(groundLeast - FISH_GRID_GROUND_SLACK));
+                if (readHigh <= _FishCloudLayer.x || readLow >= _FishCloudLayer.y)
+                {
+                    return 1.0;
+                }
+
+                // The widest edge any sample here draws: the pixel's cone at the cell's far side from the viewer (and some,
+                // for where the viewer may go meanwhile), and the step along the ray (FishCloudDetailCone, FishCloudDetailAlong).
+                float distance = length(float3(xz.x, middle, xz.y) - _FishCloudGridBuildC.xyz) + cellM + 0.5 * _FishCloudGridBuildB.y + drift + 500.0;
+                float cone = distance * _FishCloudLodParams.x * _FishCloudShapeParams.x * 1.5;
+                float tierStep = clamp(32.0 / max(4.0, _FishCloudGridBuildD.x), 0.5, 3.0);
+                float stepScale = clamp((1.0 + _FishCloudDiagScale.z) * tierStep, 0.25, 4.0);
+                float nearStep = _FishCloudNearStep.x > 0.0 ? max(1.0, clamp(_FishCloudNearStep.x, 0.25, 4.0)) : 1.0;
+                float along = max(90.0 * 1.8 * stepScale, distance * 0.006 * stepScale) * nearStep * max(0.0, _FishCloudStepTau.z);
+                float widest = max(cone, along);
+
+                // The flow round the terrain moves where the noise is read (FishFlowAround), by its offset at the
+                // point: the most it does at the cell's corners and middle, at its floor and ceiling, and some between.
+                float2 wind = dot(_FishCloudWindDir.xy, _FishCloudWindDir.xy) > 1e-6 ? _FishCloudWindDir.xy : float2(0.0, 1.0);
+                float2 across = float2(-wind.y, wind.x);
+                float2 flowLeast = float2(0.0, 0.0), flowMost = float2(0.0, 0.0);
+                if (_FishCloudDeck.z < 0.5)
+                {
+                    flowLeast = float2(1e9, 1e9);
+                    flowMost = float2(-1e9, -1e9);
+                    [unroll]
+                    for (int c = 0; c < 10; c++)
+                    {
+                        float2 corner = c % 5 == 0 ? float2(0.0, 0.0) : float2((c % 5) % 2 == 1 ? -halfCell : halfCell, (c % 5) < 3 ? -halfCell : halfCell);
+                        float2 off = FishFlowAround(xz + corner, c < 5 ? low : high, _FishCloudFlow.y, wind);
+                        float2 framed = float2(dot(off, wind), dot(off, across));
+                        flowLeast = min(flowLeast, framed);
+                        flowMost = max(flowMost, framed);
+                    }
+                    flowLeast -= 20.0;
+                    flowMost += 20.0;
+                }
+                // The cell's middle in the wind's frame, and how far its points stand from it (its half diagonal), and
+                // how far the cloud may drift while the grid is used.
+                float2 frameMiddle = float2(dot(xz, wind), dot(xz, across));
+                float radius = halfCell * 1.4143 + drift;
+
+                bool rainHangs = _FishCloudSub.y >= 0.01 && _FishCloudSub.w > 0.0;
+                UNITY_LOOP
+                for (int i = 0; i < _FishCloudLayerCount; i++)
+                {
+                    float4 a = _FishCloudLayerA[i];
+                    float4 f = _FishCloudLayerF[i];
+                    float4 d = _FishCloudLayerD[i];
+                    if (readLow >= d.z)
+                    {
+                        continue;
+                    }
+                    bool column = f.z > 0.5;
+                    int regime = (int)(f.x + 0.5);
+                    bool deck = regime == FISH_CLOUD_DECK;
+                    float4 b = _FishCloudLayerB[i];
+                    float4 c = _FishCloudLayerC[i];
+                    float4 e = _FishCloudLayerE[i];
+                    bool growsStorms = c.w >= 2.0;
+
+                    // The most cover, the lowest and highest base and the highest top the five reads give this band.
+                    float coverMost = -1e9;
+                    float floorLeast = 1e9, floorMost = -1e9, topMost = -1e9;
+                    [unroll]
+                    for (int s = 0; s < 5; s++)
+                    {
+                        FishCloudField field = fields[s];
+                        FishStorm storm = field.storm;
+                        float stormCloud = column && growsStorms ? storm.cover : 0.0;
+                        float floorHere = column ? field.cloudBase : a.x;
+                        float topHere = a.y;
+                        if (stormCloud > 0.0)
+                        {
+                            floorHere = lerp(floorHere, storm.baseM - 0.8 * FISH_STORM_BASE_RISE, stormCloud);
+                            topHere = max(topHere, storm.topM);
+                        }
+                        float airCover = deck ? a.z : (regime == 0 ? field.lowCover : (regime == 1 ? field.midCover : field.highCover));
+                        float lifted01 = regime == 0 ? max(0.0, field.orographic) : 0.0;
+                        if (column)
+                        {
+                            float reaches = smoothstep(field.cloudBase - 50.0, field.cloudBase + 150.0, field.surface + FISH_GRID_GROUND_SLACK);
+                            float windward = saturate(0.5 + field.orographic / 0.2);
+                            lifted01 += FISH_CLOUD_CAP_COVER * reaches * windward * lerp(0.3, 1.0, field.over);
+                        }
+                        // Unclamped below nothing, so a cell between reads that all ask for none can still be told
+                        // from one at the edge of some.
+                        float coverage = min(1.0, airCover + (deck ? 0.0 : field.meso * (regime == 0 ? 1.0 : 0.5)) + lifted01);
+                        float reachM = max(1.0, a.y - a.x);
+                        float towering = 0.0;
+                        if (column)
+                        {
+                            towering = saturate(field.tower * _FishCloudColumn.x * lerp(0.3, 1.0, field.vigour));
+                            float ordinary = max(30.0, field.cloudTop - floorHere);
+                            float tall = max(ordinary, field.towerTop - floorHere);
+                            float stormReach = max(30.0, storm.topM - floorHere);
+                            reachM = lerp(lerp(ordinary, tall, towering), stormReach, stormCloud);
+                            // The density adds the tower to the cover clamped at nothing, so a tower lifts it from there.
+                            coverage = towering > 0.0 ? min(1.0, max(coverage, 0.0) + towering * 0.5) : coverage;
+                            coverage = max(coverage, stormCloud);
+                        }
+                        float convection = d.x * (column ? lerp(0.35, 1.0, field.vigour) : 1.0) * (1.0 - 0.6 * stormCloud);
+                        float tallest = column ? FISH_GRID_CEILING_COLUMN : (deck ? FISH_GRID_CEILING_DECK : FISH_GRID_CEILING_LAYER);
+                        float ceilingM = max(column ? 30.0 : 0.15 * (a.y - a.x), reachM * max(1.0, lerp(1.0, tallest, max(0.0, convection))));
+                        float clearing = deck ? 0.0 : storm.clearing;
+                        coverMost = max(coverMost, coverage > 0.0 ? coverage * (1.0 - clearing) : coverage);
+                        floorLeast = min(floorLeast, floorHere);
+                        floorMost = max(floorMost, floorHere);
+                        topMost = max(topMost, min(topHere, floorHere + ceilingM));
+                        // The anvil: a slab of the high ice along the tropopause over and downwind of its storm.
+                        if (regime == 2 && storm.anvil > 0.002 && storm.anvilDepthM > 1.0)
+                        {
+                            float anvilFloor = storm.anvilTopM - storm.anvilDepthM;
+                            coverMost = max(coverMost, max(coverage, storm.anvil) * (1.0 - clearing));
+                            floorLeast = min(floorLeast, anvilFloor);
+                            floorMost = max(floorMost, anvilFloor);
+                            topMost = max(topMost, storm.anvilTopM);
+                        }
+                    }
+                    floorLeast -= FISH_GRID_HEIGHT_SLACK;
+                    floorMost += FISH_GRID_HEIGHT_SLACK;
+                    topMost = min(topMost + FISH_GRID_HEIGHT_SLACK, d.z);
+                    coverMost += FISH_GRID_COVER_SLACK;
+
+                    // The heights of this cell the band's cloud can stand at, and those its rain haze can. A cover c is
+                    // cloud only once c·smoothstep(0, 0.12, c) passes 0.002 (FishCloudDensityAt): from about 0.022.
+                    bool cloudHere = readHigh > floorLeast && readLow < topMost && coverMost > 0.02;
+                    coverMost = saturate(coverMost);
+                    bool hangHere = column && rainHangs && readLow < floorMost;
+                    if (!cloudHere && !hangHere)
+                    {
+                        continue;
+                    }
+                    // A cloud world's deck is solid under its billows: no noise to look past.
+                    if (deck && cloudHere)
+                    {
+                        return 0.0;
+                    }
+                    float heightLow = hangHere ? readLow : max(readLow, floorLeast);
+                    float heightHigh = cloudHere ? min(readHigh, topMost) : min(readHigh, floorMost);
+
+                    // The lowest cut that much cover can bring (the cut need not fall evenly with the cover).
+                    float cut = min(min(GridThreshold(coverMost), GridThreshold(0.5 * coverMost)), GridThreshold(0.0));
+                    float shellMetres = FISH_CLOUD_SHELL_SHARE * b.y * (1.0 + _FishCloudDiagScale.y);
+                    float shellNoise = max(1e-4, _FishCloudCoverage.y * shellMetres / max(1.0, b.x));
+                    float ramp = FishCloudEdgeRampWidth(b.z, widest / max(1.0, shellMetres));
+                    float outermost = -(ramp + FISH_CLOUD_EDDY_REACH);
+
+                    // Where in the shape volume the cell's points read (FishCloudDensityAt, `uv`): the wind's frame less
+                    // the band's drift, the lean or the fall streak by height, drawn out along the wind, and warped.
+                    float leanA = 0.0, leanB = 0.0;
+                    if (column)
+                    {
+                        leanA = FishCloudLean(heightLow);
+                        leanB = FishCloudLean(heightHigh);
+                    }
+                    else if (regime == 2)
+                    {
+                        leanA = -FishCloudStreak(topMost - heightLow);
+                    }
+                    float leanLeast = min(leanA, leanB), leanMost = max(leanA, leanB);
+                    float stretch = max(1.0, b.w);
+                    float2 alongMiddle = frameMiddle - e.xy;
+                    float alongLow = (alongMiddle.x + flowLeast.x - radius - leanMost) / stretch;
+                    float alongHigh = (alongMiddle.x + flowMost.x + radius - leanLeast) / stretch;
+                    float acrossLow = alongMiddle.y + flowLeast.y - radius;
+                    float acrossHigh = alongMiddle.y + flowMost.y + radius;
+                    float verticalTile = max(50.0, (a.y - a.x) * d.w);
+                    float tileM = max(1.0, b.x);
+                    float3 lo = float3(alongLow / tileM, (heightLow - floorMost) / verticalTile, acrossLow / tileM) + i * 0.37;
+                    float3 hi = float3(alongHigh / tileM, (heightHigh - floorLeast) / verticalTile, acrossHigh / tileM) + i * 0.37;
+                    // The warp, read at the middle and allowed to move by as much as the volume can change over the
+                    // warp's own read of the cell.
+                    float heightMiddle = 0.5 * (heightLow + heightHigh);
+                    float3 warpUV = float3(0.5 * (alongLow + alongHigh), heightMiddle * 0.25, 0.5 * (acrossLow + acrossHigh)) / max(1.0, b.x * 42.0) + i * 0.19;
+                    float3 warp = SAMPLE_TEXTURE3D_LOD(_FishCloudShape, sampler_FishCloudShape, warpUV, 0).rgb;
+                    float warpSpan = ((alongHigh - alongLow) + (acrossHigh - acrossLow) + 0.25 * (heightHigh - heightLow)) / max(1.0, b.x * 42.0);
+                    float warpSlack = abs(_FishCloudShapeParams.z) * (0.5 * FISH_GRID_WARP_GRADIENT * warpSpan);
+                    float3 shift = (warp - 0.5) * _FishCloudShapeParams.z;
+                    float body = GridBodyMost(lo + shift - warpSlack, hi + shift + warpSlack);
+
+                    // The cloud: its body times a profile of at most one, against the lowest cut, out to its outermost water.
+                    if (cloudHere && (body - cut) / shellNoise > outermost)
+                    {
+                        return 0.0;
+                    }
+                    // The rain haze under a wet base, wherever its mass is above nothing (FishCloudDensityAt, `mass`).
+                    if (hangHere && body - cut + 0.10 > 0.0)
+                    {
+                        return 0.0;
+                    }
+                }
+                return 1.0;
+            }
+            ENDHLSL
+        }
+
+        // ── 15: the distance grid's spread: how many cells out the nearest one that may hold cloud is ──
+        // Three draws over the whole grid, one along each of its axes (x, z, then the slices): the largest of the three
+        // distances to the nearest cell that may hold cloud, worked out one axis at a time (the first from the cells'
+        // own marks, each after from the one before), out to FISH_GRID_SPREAD cells; past that it says one more.
+        Pass
+        {
+            Name "CloudDistanceSpread"
+            HLSLPROGRAM
+            #include_with_pragmas "Assets/FishMMO/Shaders/FishShaderDiagnostics.hlsl"
+            #pragma use_dxc vulkan
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma target 3.5
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+
+            #define FISH_GRID_SPREAD 7
+
+            TEXTURE2D(_FishCloudGridSource);
+            float4 _FishCloudGridSpread;   // x the axis (0 x, 1 z, 2 the slices), y cells a side, z slices, w tiles across
+
+            struct Attributes { uint vertexID : SV_VertexID; };
+            struct Varyings { float4 positionCS : SV_POSITION; };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                output.positionCS = GetFullScreenTriangleVertexPosition(input.vertexID);
+                return output;
+            }
+
+            float Frag(Varyings input) : SV_Target
+            {
+                int n = (int)_FishCloudGridSpread.y;
+                int slices = (int)_FishCloudGridSpread.z;
+                int tiles = (int)_FishCloudGridSpread.w;
+                int axis = (int)(_FishCloudGridSpread.x + 0.5);
+                int2 pixel = (int2)floor(input.positionCS.xy);
+                int2 tile = pixel / n;
+                int slice = tile.y * tiles + tile.x;
+                if (slice >= slices)
+                {
+                    return 0.0;
+                }
+                int3 cell = int3(pixel - tile * n, slice);
+                float nearest = FISH_GRID_SPREAD + 1.0;
+                UNITY_LOOP
+                for (int o = -FISH_GRID_SPREAD; o <= FISH_GRID_SPREAD; o++)
+                {
+                    int3 at = cell + (axis == 0 ? int3(o, 0, 0) : (axis == 1 ? int3(0, o, 0) : int3(0, 0, o)));
+                    if (at.x < 0 || at.y < 0 || at.x >= n || at.y >= n || at.z < 0 || at.z >= slices)
+                    {
+                        continue;
+                    }
+                    int2 texel = int2((at.z % tiles) * n + at.x, (at.z / tiles) * n + at.y);
+                    float there = LOAD_TEXTURE2D(_FishCloudGridSource, texel).r;
+                    float away = (float)abs(o);
+                    // The first axis reads the marks (0 may hold cloud); the others the distances so far.
+                    float candidate = axis == 0 ? (there < 0.5 ? away : FISH_GRID_SPREAD + 1.0) : max(away, there);
+                    nearest = min(nearest, candidate);
+                }
+                return nearest;
             }
             ENDHLSL
         }

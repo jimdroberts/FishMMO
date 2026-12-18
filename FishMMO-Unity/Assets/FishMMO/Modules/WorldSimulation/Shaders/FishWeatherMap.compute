@@ -2,12 +2,12 @@
 // footprint reaches the cascade looped over, the same arithmetic as WeatherMap.Contribute.
 //
 // WHY. The map is rebuilt every 0.35 s (the fine cascade, 128², 94 m a texel) and every 1.5 s (the
-// coarse one, 160², 700 m), and at once whenever a storm is born or moves half a texel — on the World
+// coarse one, 640², 175 m), and at once whenever a storm is born or moves half a texel — on the World
 // Sim bed's fast clock that is every frame. On the CPU each rebuild evaluates every storm over every
 // texel it reaches, then converts all of them to half floats and uploads them: with one storm whose
 // anvil covers the fine map that is 16 384 evaluations, and a hurricane drawn at its real size — an
-// outer radius of hundreds of kilometres — reaches every texel of BOTH cascades, 41 984 of them, a
-// main-thread stall of several milliseconds each time. Here it is 656 groups of 64 threads, a few
+// outer radius of hundreds of kilometres — reaches every texel of BOTH cascades, 425 984 of them, a
+// main-thread stall of several milliseconds each time. Here it is 6 656 groups of 64 threads, a few
 // microseconds of GPU, and no upload.
 //
 // WHAT COMES IN. Each storm is worked out once per build on the CPU exactly as before

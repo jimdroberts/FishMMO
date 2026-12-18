@@ -270,6 +270,9 @@ namespace FishMMO.Client
 		/// <summary>Whether the volumetric clouds are drawn (<see cref="ClientCloudSettings"/>).</summary>
 		public const string CloudsEnabledKey = "Clouds.Enabled";
 
+		/// <summary>How far the clouds are softened, screen pixels (<see cref="ClientCloudSettings.Blur"/>).</summary>
+		public const string CloudBlurKey = "Clouds.Blur";
+
 		// ── Accessibility (ClientColorVisionSettings) ───────────────
 
 		/// <summary>The player's colour vision, as the ordinal of <see cref="ColorVisionMode"/>.</summary>

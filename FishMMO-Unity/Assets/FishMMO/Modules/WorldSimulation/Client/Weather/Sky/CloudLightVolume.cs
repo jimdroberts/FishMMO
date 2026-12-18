@@ -19,6 +19,13 @@ namespace FishMMO.Client
 	/// Drawn by the clouds' own CloudLightVolume pass from FishCloudDensity, so it is the same cloud. Slices of the
 	/// volume are tiled into one 2D texture, a band of them a frame, into a back buffer that is swapped in whole
 	/// once every slice is drawn: a cloud drifts a few metres in that time against texels of three hundred.
+	///
+	/// Beside the density, in a second channel, the light's optical depth from each texel over all of those long
+	/// segments, out to the end of the light march's reach: one read where a lit sample walked four segments. It needs
+	/// the whole density first, so a build draws in two halves. The CloudLightVolume pass draws the density into a
+	/// one-channel buffer of its own, slice by slice; then the CloudLightDepthVolume pass draws the volume itself, slice
+	/// by slice, copying the density over and marching that density toward the light for the depth. Both halves are
+	/// owed by time as one build, so the volume is swapped in as often as before.
 	/// </remarks>
 	public sealed class CloudLightVolume
 	{
@@ -27,6 +34,8 @@ namespace FishMMO.Client
 
 		/// <summary>Off: every light segment asks the field again (the probe's A/B).</summary>
 		public static bool Enabled = true;
+		/// <summary>Where the light march's first two segments end, and the depths begin (m): FISH_CLOUD_LIGHT_NEAR.</summary>
+		public const float NearMetres = 384f;
 		/// <summary>Texels along a side of each slice.</summary>
 		public const int Texels = 160;
 		/// <summary>Slices through the cloud shell.</summary>
@@ -34,9 +43,9 @@ namespace FishMMO.Client
 		/// <summary>Slices along a row of the texture.</summary>
 		public const int TilesAcross = 8;
 		/// <summary>
-		/// Slices drawn a frame: the whole volume every 24 frames. At 8 a frame (every 6) the build cost 0.55 ms of GPU,
-		/// more than the light march saved in an overcast (ScenePerfProbe); a cloud drifts a few metres in
-		/// 24 frames against texels of three hundred.
+		/// Slices drawn a frame, of the density or of the volume: the whole build every 48 frames (24 before the depths
+		/// were added). At 8 a frame (every 6) the density alone cost 0.55 ms of GPU, more than the light march saved in
+		/// an overcast (ScenePerfProbe); a cloud drifts a few metres in 48 frames against texels of three hundred.
 		/// </summary>
 		public const int SlicesPerFrame = 2;
 
@@ -59,15 +68,34 @@ namespace FishMMO.Client
 		private static readonly int VolumeCId = Shader.PropertyToID("_FishCloudLightVolumeC");
 		private static readonly int BuildAId = Shader.PropertyToID("_FishCloudLightBuildA");
 		private static readonly int BuildBId = Shader.PropertyToID("_FishCloudLightBuildB");
+		private static readonly int BuildCId = Shader.PropertyToID("_FishCloudLightBuildC");
+		private static readonly int BuildVolumeId = Shader.PropertyToID("_FishCloudLightBuildVolume");
+		private static readonly int VolumeDId = Shader.PropertyToID("_FishCloudLightVolumeD");
+
+		/// <summary>
+		/// How far the light march looks toward the light with <paramref name="steps"/> segments (m):
+		/// 120·k·(1 + 0.6(k − 1)), as FishCloudLightDepth lays them out (2880 m on six).
+		/// </summary>
+		public static float LightReachMetres(int steps)
+		{
+			steps = Mathf.Max(1, steps);
+			return 120f * steps * (1f + 0.6f * (steps - 1));
+		}
 
 		private static int Rows => (Slices + TilesAcross - 1) / TilesAcross;
 
+		// The volume the march reads (x density, y the light's depth) and the one being built, and the density alone
+		// the first half of a build draws into, for the second half to read.
 		private RenderTexture front;
 		private RenderTexture back;
+		private RenderTexture density;
 		private CommandBuffer commands;
+		// The next of a build's 2·Slices tiles: the density's slices, then the volume's.
 		private int part = -1;
 		private Vector4 buildA;
 		private Vector4 buildB;
+		private Vector4 buildC;
+		private bool buildDepths;
 		private bool published;
 
 		// The pass's index, looked up by name once for a material and its shader (FindPass compares strings).
@@ -75,6 +103,7 @@ namespace FishMMO.Client
 		private Shader passShader;
 		private int passCount = -1;
 		private int passIndex = -1;
+		private int depthPassIndex = -1;
 
 		private int PassOf(Material cloudMaterial)
 		{
@@ -90,8 +119,10 @@ namespace FishMMO.Client
 				passShader = shader;
 				passCount = count;
 				passIndex = cloudMaterial.FindPass("CloudLightVolume");
+				depthPassIndex = cloudMaterial.FindPass("CloudLightDepthVolume");
 			}
-			return passIndex;
+			// Both halves or neither: the volume the march reads is drawn by the second.
+			return depthPassIndex >= 0 ? passIndex : -1;
 		}
 
 		/// <summary>
@@ -100,7 +131,11 @@ namespace FishMMO.Client
 		/// <param name="far">The camera's far plane: the march goes no farther, and the grid covers it.</param>
 		/// <param name="bottom">The cloud shell's floor (m).</param>
 		/// <param name="top">Its top (m).</param>
-		public void Update(Material cloudMaterial, Vector3 viewer, float far, float bottom, float top, bool enabled)
+		/// <param name="toLight">The direction to whatever lights the clouds now (_FishCloudSunDir).</param>
+		/// <param name="lightSteps">The light march's segments (_FishCloudLight.x): how far its reach goes.</param>
+		/// <param name="depths">Whether to march the light's depths into the volume (the render profile's switch).</param>
+		public void Update(Material cloudMaterial, Vector3 viewer, float far, float bottom, float top, bool enabled,
+			Vector3 toLight, int lightSteps, bool depths)
 		{
 			int pass = PassOf(cloudMaterial);
 			if (!Enabled || !enabled || pass < 0 || !(top > bottom))
@@ -115,9 +150,15 @@ namespace FishMMO.Client
 				{
 					format = GraphicsFormat.R16G16B16A16_SFloat;
 				}
+				GraphicsFormat pair = GraphicsFormat.R16G16_SFloat;
+				if (!SystemInfo.IsFormatSupported(pair, GraphicsFormatUsage.Render))
+				{
+					pair = GraphicsFormat.R16G16B16A16_SFloat;
+				}
 				int width = TilesAcross * Texels, height = Rows * Texels;
-				front = Create(width, height, format, "Cloud Light Volume");
-				back = Create(width, height, format, "Cloud Light Volume (building)");
+				front = Create(width, height, pair, "Cloud Light Volume");
+				back = Create(width, height, pair, "Cloud Light Volume (building)");
+				density = Create(width, height, format, "Cloud Light Volume (density)");
 				commands = new CommandBuffer { name = "Cloud Light Volume" };
 				part = -1;
 			}
@@ -134,9 +175,11 @@ namespace FishMMO.Client
 				part = 0;
 				owed = 0f;
 			}
-			// `part` is the next slice. Owed by time; the first build a band a frame, as it always was.
-			owed += BuildSeconds > 0f ? Slices * Mathf.Min(Time.unscaledDeltaTime, 0.25f) / BuildSeconds : 0f;
-			int count = Mathf.Min(Slices - part, BuildSeconds <= 0f ? SlicesPerFrame : published ? (int)owed : Mathf.Max(SlicesPerFrame, (int)owed));
+			// `part` is the next tile: the density's slices, then the volume's. Owed by time, both halves as one build
+			// in BuildSeconds; the first build a band a frame of each, as it always was.
+			int tiles = 2 * Slices;
+			owed += BuildSeconds > 0f ? tiles * Mathf.Min(Time.unscaledDeltaTime, 0.25f) / BuildSeconds : 0f;
+			int count = Mathf.Min(tiles - part, BuildSeconds <= 0f ? SlicesPerFrame : published ? (int)owed : Mathf.Max(SlicesPerFrame, (int)owed));
 			if (count <= 0)
 			{
 				return;
@@ -144,34 +187,57 @@ namespace FishMMO.Client
 			owed = Mathf.Max(0f, owed - count);
 			commands.Clear();
 			commands.BeginSample(GpuSample);
-			commands.SetRenderTarget(back);
 			commands.SetGlobalVector(BuildAId, buildA);
 			commands.SetGlobalVector(BuildBId, buildB);
 			// This frame's slices, a tile each; the pass works out each pixel's slice from where it is.
-			for (int k = 0; k < count; k++)
+			int end = Mathf.Min(part + count, tiles);
+			if (part < Slices)
 			{
-				int slice = part + k;
-				if (slice >= Slices)
+				commands.SetRenderTarget(density);
+				for (int slice = part; slice < Mathf.Min(end, Slices); slice++)
 				{
-					break;
+					commands.SetViewport(Tile(slice));
+					commands.DrawProcedural(Matrix4x4.identity, cloudMaterial, pass, MeshTopology.Triangles, 3);
 				}
-				commands.SetViewport(new Rect(slice % TilesAcross * Texels, slice / TilesAcross * Texels, Texels, Texels));
-				commands.DrawProcedural(Matrix4x4.identity, cloudMaterial, pass, MeshTopology.Triangles, 3);
+			}
+			if (end > Slices)
+			{
+				if (part <= Slices)
+				{
+					// The light as it stands now, when the depths are begun: the nearest to when the volume is swapped in.
+					// Normalised, as the march's dot product against it wants.
+					Vector3 light = toLight.sqrMagnitude > 1e-8f ? toLight.normalized : Vector3.up;
+					buildDepths = depths;
+					buildC = new Vector4(light.x, light.y, light.z, depths ? LightReachMetres(lightSteps) : 0f);
+				}
+				commands.SetRenderTarget(back);
+				commands.SetGlobalTexture(BuildVolumeId, density);
+				commands.SetGlobalVector(BuildCId, buildC);
+				for (int slice = Mathf.Max(part, Slices) - Slices; slice < end - Slices; slice++)
+				{
+					commands.SetViewport(Tile(slice));
+					commands.DrawProcedural(Matrix4x4.identity, cloudMaterial, depthPassIndex, MeshTopology.Triangles, 3);
+				}
 			}
 			commands.EndSample(GpuSample);
 			Graphics.ExecuteCommandBuffer(commands);
-			part += count;
-			if (part >= Slices)
+			part = end;
+			if (part >= tiles)
 			{
 				(front, back) = (back, front);
 				Shader.SetGlobalTexture(VolumeId, front);
 				Shader.SetGlobalVector(VolumeAId, buildA);
 				Shader.SetGlobalVector(VolumeBId, buildB);
-				Shader.SetGlobalVector(VolumeCId, new Vector4(1f, 0f, 0f, 0f));
+				// y: the depths are in it, z the reach they were marched to; the march reads them only while its own
+				// reach is the same and the light is within a few degrees of where it was (FishCloudLightVolumeDepth).
+				Shader.SetGlobalVector(VolumeCId, new Vector4(1f, buildDepths ? 1f : 0f, buildC.w, 0f));
+				Shader.SetGlobalVector(VolumeDId, new Vector4(buildC.x, buildC.y, buildC.z, 0f));
 				published = true;
 				part = -1;
 			}
 		}
+
+		private static Rect Tile(int slice) => new Rect(slice % TilesAcross * Texels, slice / TilesAcross * Texels, Texels, Texels);
 
 		/// <summary>No volume: the light march asks the field all the way, as it did.</summary>
 		public void Clear()
@@ -189,6 +255,7 @@ namespace FishMMO.Client
 			Clear();
 			Release(ref front);
 			Release(ref back);
+			Release(ref density);
 			commands?.Release();
 			commands = null;
 		}

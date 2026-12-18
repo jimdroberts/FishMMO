@@ -210,17 +210,20 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
-		public void TheRainHazeHangsOnlyOverTheSky()
+		public void TheRainHazeHangsOverTheWorldAndTheSkyAlike()
 		{
+			// No distance fog lays the rain over a surface any more: the march's hang is the rain's only trace, on every ray,
+			// from the ground up to the base, in the colour of what falls.
 			string volume = SourceScanPins.ReadCode(Shaders + "FishCloudVolume.hlsl");
-			SourceScanPins.HoldsAndFires("rain hang", volume,
-				code => code.Contains("_FishCloudSub.w * FishCloudRainHangScale *") ? null : "the rain haze is not scaled by what the ray ends on",
-				SourceScanPins.Replace("_FishCloudSub.w * FishCloudRainHangScale *", "_FishCloudSub.w *"),
-				"the haze drawn in front of the ground too");
+			LogAssert.IsTrue(volume.Contains("_FishCloudSub.w * FishCloudRainHangScale * deep * mass * saturate((1.0 - under) / 0.1)"),
+				"the hang reaches the ground");
+			LogAssert.IsTrue(volume.Contains("cloudColour = air * lit * (_FishCloudRainTint.w > 0.5 ? _FishCloudRainTint.rgb : 1.0);"),
+				"tinted by what falls");
 
 			string clouds = SourceScanPins.ReadCode(Shaders + "FishClouds.shader");
-			int set = clouds.Split(new[] { "FishCloudRainHangScale = isSky ? 1.0 : 0.0;" }, System.StringSplitOptions.None).Length - 1;
-			LogAssert.AreEqual(2, set, "the near march and the far band each say whether their ray reaches the sky");
+			LogAssert.IsFalse(clouds.Contains("FishCloudRainHangScale = isSky"), "no ray leaves its rain to the distance fog");
+			int set = clouds.Split(new[] { "FishCloudRainHangScale = 1.0;" }, System.StringSplitOptions.None).Length - 1;
+			LogAssert.AreEqual(3, set, "the near march, the far band and the imposter all draw it");
 		}
 
 		[Test]

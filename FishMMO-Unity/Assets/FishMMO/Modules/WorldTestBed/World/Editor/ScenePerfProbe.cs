@@ -141,7 +141,7 @@ namespace FishMMO.TestHarness.World.Editor
 			return $"  clock {(bed != null ? bed.Hours : 0.0):0.000} h; fog: unity {(RenderSettings.fog ? $"{RenderSettings.fogMode} density {RenderSettings.fogDensity:0.######} colour {RenderSettings.fogColor}" : "off")}; " +
 				$"sun {Mathf.Asin(Mathf.Clamp(light.y, -1f, 1f)) * Mathf.Rad2Deg:0.0} deg; mist potential {sky?.MistPotential:0.000} best {sky?.MistBestPotential:0.000}; " +
 				$"layer drawn by clouds {FogLayerView.DrawnByClouds}, marched {FogLayerView.MarchedThisFrame}; " +
-				string.Join(" ", new[] { "_FishFogLayer", "_FishFogShell", "_FishMist", "_FishCloudSub", "_FishFogLightColor", "_FishFogAmbient", "_FishSkyFogColor" }.Select(V));
+				string.Join(" ", new[] { "_FishFogLayer", "_FishFogShell", "_FishMist", "_FishCloudSub", "_FishCloudRainTint", "_FishFogLightColor", "_FishFogAmbient", "_FishSkyFogColor" }.Select(V));
 		}
 		private static Action revert, baseAaRevert;
 		private static bool CpuProfile => Environment.GetEnvironmentVariable("FISHMMO_PERF_CPU_PROFILE") != "0";
@@ -1643,6 +1643,16 @@ namespace FishMMO.TestHarness.World.Editor
 				case "cloudshadows":
 					SkySystem.DrawCloudShadows = false;
 					return () => SkySystem.DrawCloudShadows = true;
+				case "whiterain":
+					// The march's rain hang lit as rain's whatever falls (WeatherFogPresenter.FallingTint off).
+					return BeforeEachCamera(() => Shader.SetGlobalVector("_FishCloudRainTint", new Vector4(1f, 1f, 1f, 1f)));
+				case "regionfog":
+				{
+					// A region's fog as a swamp would have it, drawn by the volumetric fog layer (FogLayerView.WithRegion).
+					FogState was = FogComposer.Base;
+					FogComposer.SetRegionFog(new FogState { Enabled = true, Mode = FogMode.Exponential, Density = 0.02f, Depth = 40f });
+					return () => FogComposer.Base = was;
+				}
 				case "fog":
 					// Every fog at once (FogToggle): the layer's passes, the ground mist and the distance fog.
 					SkySystem.EditorFogOff = true;
@@ -1711,7 +1721,8 @@ namespace FishMMO.TestHarness.World.Editor
 						FogLayerView.ReplaceCurrent(view);
 						Vector2 shell = view.Shell(highest, highest);
 						Shader.SetGlobalVector("_FishFogLayer", new Vector4(view.Extinction, view.Depth, view.Lift, view.TopSoftness));
-						Shader.SetGlobalVector("_FishFogShell", new Vector4(shell.x, shell.y, 1f, 0f));
+						// w as SkySystem published it: the steepest the ground rises, for the march's leaps over the fog's top.
+						Shader.SetGlobalVector("_FishFogShell", new Vector4(shell.x, shell.y, 1f, Shader.GetGlobalVector("_FishFogShell").w));
 					});
 				}
 				case "forcemist":
@@ -1735,6 +1746,14 @@ namespace FishMMO.TestHarness.World.Editor
 					bool was = data.renderPostProcessing;
 					data.renderPostProcessing = false;
 					return () => data.renderPostProcessing = was;
+				}
+				case "dither":
+				{
+					// The camera's final dither on (as ClientCameraSettings sets it on the game's camera).
+					var data = camera.GetUniversalAdditionalCameraData();
+					bool was = data.dithering;
+					data.dithering = true;
+					return () => data.dithering = was;
 				}
 				case "falls":
 				{
@@ -2206,6 +2225,11 @@ namespace FishMMO.TestHarness.World.Editor
 		/// clip=γ (history clip), historyclip=0, blur=pixels, maxod=τ (max step optical depth), lightphase=0 stratified / 1 fixed.
 		/// legacy=1 (the march as before the cuts: pixel cone, probe field reuse, far-depth skip all off),
 		/// oldcadence=1 (imposter rows, light volume bands and cloud-shadow redraws per frame, as before).
+		/// The far imposter: imposter=0/1, imposterstart=metres, impostersize=texels, imposterrefresh=frames, impostersecs=seconds,
+		/// imposterkeep=0.05…1, imposterblend=metres (soft hand-over), imposterstep=× (its march's steps), impostermove=metres
+		/// (camera travel a sweep before it is hurried), imposterhurry=× (most it is hurried), impostersplita / impostersplitb=×
+		/// (its layers' starts), imposterharmonic=0/1 (layer depths at harmonic means), imposteroffview=n (sweeps between marches
+		/// off the view).
 		/// </summary>
 		private static Action Cloud(string setting)
 		{
@@ -2231,11 +2255,24 @@ namespace FishMMO.TestHarness.World.Editor
 				case "imposter": { bool was = FishCloudsFeature.FarImposterEnabled; FishCloudsFeature.FarImposterEnabled = value > 0.5f; return () => FishCloudsFeature.FarImposterEnabled = was; }
 				case "imposterrefresh": { int was = clouds.FarImposterRefreshFrames; clouds.FarImposterRefreshFrames = (int)value; return () => clouds.FarImposterRefreshFrames = was; }
 				case "impostersize": { int was = clouds.FarImposterSize; clouds.FarImposterSize = (int)value; return () => clouds.FarImposterSize = was; }
+				case "impostersecs": { float was = clouds.FarImposterRefreshSeconds; clouds.FarImposterRefreshSeconds = value; return () => clouds.FarImposterRefreshSeconds = was; }
+				case "imposterkeep": { float was = clouds.FarImposterKeep; clouds.FarImposterKeep = value; return () => clouds.FarImposterKeep = was; }
+				case "imposterblend": { float was = clouds.FarImposterBlendMetres; clouds.FarImposterBlendMetres = value; return () => clouds.FarImposterBlendMetres = was; }
+				case "imposterstep": { float was = clouds.FarImposterStepScale; clouds.FarImposterStepScale = value; return () => clouds.FarImposterStepScale = was; }
+				case "impostermove": { float was = clouds.FarImposterMoveMetres; clouds.FarImposterMoveMetres = value; return () => clouds.FarImposterMoveMetres = was; }
+				case "imposterhurry": { float was = FishCloudsFeature.ImposterMaxHurry; FishCloudsFeature.ImposterMaxHurry = value; return () => FishCloudsFeature.ImposterMaxHurry = was; }
+				case "impostersplita": { float was = FishCloudsFeature.ImposterSplitA; FishCloudsFeature.ImposterSplitA = value; return () => FishCloudsFeature.ImposterSplitA = was; }
+				case "impostersplitb": { float was = FishCloudsFeature.ImposterSplitB; FishCloudsFeature.ImposterSplitB = value; return () => FishCloudsFeature.ImposterSplitB = was; }
+				case "imposterharmonic": { bool was = FishCloudsFeature.ImposterHarmonicDepths; FishCloudsFeature.ImposterHarmonicDepths = value > 0.5f; return () => FishCloudsFeature.ImposterHarmonicDepths = was; }
+				case "imposteroffview": { int was = FishCloudsFeature.ImposterOffViewEvery; FishCloudsFeature.ImposterOffViewEvery = Mathf.Max(1, (int)value); return () => FishCloudsFeature.ImposterOffViewEvery = was; }
 				case "fullmarch": { float was = clouds.FullMarchMetres; clouds.FullMarchMetres = value; return () => clouds.FullMarchMetres = was; }
 				case "nearstep": { float was = d.NearStepScale; d.NearStepScale = value; return () => d.NearStepScale = was; }
 				case "rayjitter": { bool was = d.RayJitter; d.RayJitter = value > 0.5f; return () => d.RayJitter = was; }
 				case "temporal": { CloudTemporalOverride was = d.Temporal; d.Temporal = value > 0.5f ? CloudTemporalOverride.On : CloudTemporalOverride.Off; return () => d.Temporal = was; }
 				case "economy": { bool was = d.DenseCloudEconomy; d.DenseCloudEconomy = value > 0.5f; return () => d.DenseCloudEconomy = was; }
+				case "edgelight": { bool was = d.LitCloudEdges; d.LitCloudEdges = value > 0.5f; return () => d.LitCloudEdges = was; }
+				case "distgrid": { bool was = d.DistanceGrid; d.DistanceGrid = value > 0.5f; return () => d.DistanceGrid = was; }
+				case "fogleap": { bool was = d.FogLeaps; d.FogLeaps = value > 0.5f; return () => d.FogLeaps = was; }
 				case "clip": { float was = d.ClipGamma; d.ClipGamma = value; return () => d.ClipGamma = was; }
 				case "historyclip": { bool was = d.HistoryClip; d.HistoryClip = value > 0.5f; return () => d.HistoryClip = was; }
 				case "blur": { float was = d.BlurPixels; d.BlurPixels = value; return () => d.BlurPixels = was; }
@@ -2259,6 +2296,7 @@ namespace FishMMO.TestHarness.World.Editor
 				}
 				case "fieldskip": { Shader.SetGlobalFloat("_FishCloudFieldSkip", value); return () => Shader.SetGlobalFloat("_FishCloudFieldSkip", 0f); }
 				case "instep": { float was = d.InCloudStepShare; d.InCloudStepShare = value; return () => d.InCloudStepShare = was; }
+				case "wetinstep": { float was = d.WetInCloudStepShare; d.WetInCloudStepShare = value; return () => d.WetInCloudStepShare = was; }
 				case "farside": { bool was = d.FarSideFollowsLight; d.FarSideFollowsLight = value > 0.5f; return () => d.FarSideFollowsLight = was; }
 				case "multiple": { float was = d.MultipleScattering; d.MultipleScattering = value; return () => d.MultipleScattering = was; }
 				case "skylight": { float was = d.SkyAmbient; d.SkyAmbient = value; return () => d.SkyAmbient = was; }
@@ -2275,6 +2313,7 @@ namespace FishMMO.TestHarness.World.Editor
 				case "farband": { float was = clouds.FarBandMetres; clouds.FarBandMetres = value; return () => clouds.FarBandMetres = was; }
 				case "tiles": { bool was = CloudFieldTiles.Enabled; CloudFieldTiles.Enabled = value > 0.5f; return () => CloudFieldTiles.Enabled = was; }
 				case "lightvol": { bool was = CloudLightVolume.Enabled; CloudLightVolume.Enabled = value > 0.5f; return () => CloudLightVolume.Enabled = was; }
+				case "depthvol": { bool was = d.LightDepthVolume; d.LightDepthVolume = value > 0.5f; return () => d.LightDepthVolume = was; }
 				case "debug": { CloudDebugView was = d.DebugView; d.DebugView = (CloudDebugView)(int)value; return () => d.DebugView = was; }
 				default:
 					report.Add($"  (unknown cloud setting {kv[0]})");
@@ -2639,17 +2678,20 @@ namespace FishMMO.TestHarness.World.Editor
 					RenderTexture.active = was;
 					Color[] texels = read.GetPixels();
 					UnityEngine.Object.DestroyImmediate(read);
-					double sum = 0.0;
-					float max = 0f;
+					double sum = 0.0, depthSum = 0.0;
+					float max = 0f, depthMax = 0f;
 					int cloudy = 0;
 					foreach (Color texel in texels)
 					{
 						sum += texel.r;
 						max = Mathf.Max(max, texel.r);
 						cloudy += texel.r > 1e-5f ? 1 : 0;
+						depthSum += texel.g;
+						depthMax = Mathf.Max(depthMax, texel.g);
 					}
 					Vector4 a = Shader.GetGlobalVector("_FishCloudLightVolumeA"), b = Shader.GetGlobalVector("_FishCloudLightVolumeB");
-					report.Add($"  cloud light volume: on, texel {a.z:0} m, slice {b.y:0} m from {b.x:0} m; density mean {sum / texels.Length:0.000000}, max {max:0.0000}, {100.0 * cloudy / texels.Length:0.0}% cloudy");
+					string depths = on.y > 0.5f ? $"light depth over {CloudLightVolume.NearMetres:0}–{on.z:0} m mean {depthSum / texels.Length:0.000}, max {depthMax:0.00}" : "no light depths";
+					report.Add($"  cloud light volume: on, texel {a.z:0} m, slice {b.y:0} m from {b.x:0} m; density mean {sum / texels.Length:0.000000}, max {max:0.0000}, {100.0 * cloudy / texels.Length:0.0}% cloudy; {depths}");
 				}
 				else
 				{

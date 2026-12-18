@@ -72,6 +72,8 @@ namespace FishMMO.Client
 		private static readonly int CloudTowerDriftId = Shader.PropertyToID("_FishCloudTowerDrift");
 		private static readonly int CloudTowerSeedId = Shader.PropertyToID("_FishCloudTowerSeed");
 		private static readonly int CloudSubId = Shader.PropertyToID("_FishCloudSub");
+		/// <summary>What the rain hang is tinted by: rgb the falling stuff's colour against rain's (WeatherFogPresenter.FallingTint), w 1 once set.</summary>
+		private static readonly int CloudRainTintId = Shader.PropertyToID("_FishCloudRainTint");
 		private static readonly int CloudViewerId = Shader.PropertyToID("_FishCloudViewer");
 		private static readonly int CloudFlowId = Shader.PropertyToID("_FishCloudFlow");
 		private static readonly int FogFlowId = Shader.PropertyToID("_FishFogFlow");
@@ -188,6 +190,10 @@ namespace FishMMO.Client
 		public float CloudFarImposterRefreshSeconds { get; private set; } = 1.5f;
 		public float CloudFarImposterKeep { get; private set; } = 0.4f;
 		public float CloudFarImposterStartMetres { get; private set; }
+		/// <summary>The imposter's soft hand-over, its march's step scale and how far the camera may go in a sweep (VolumetricCloudSettings.FarImposter…).</summary>
+		public float CloudFarImposterBlendMetres { get; private set; }
+		public float CloudFarImposterStepScale { get; private set; } = 1f;
+		public float CloudFarImposterMoveMetres { get; private set; }
 		/// <summary>Frames between a near texel's marches: 1, or 4 for one in each two-by-two block (VolumetricCloudSettings.NearMarchEvery).</summary>
 		public int CloudNearMarchEvery { get; private set; } = 1;
 
@@ -479,6 +485,7 @@ namespace FishMMO.Client
 		private VortexPresenter vortices;
 		private CloudShadowPresenter cloudShadows;
 		private CloudLightVolume cloudLight;
+		private CloudDistanceGrid cloudGrid;
 		private CloudFieldTiles cloudTiles;
 		/// <summary>The world seed the cloud lattice's globals were last set for (SetCloudLayers), for the field's tiles.</summary>
 		private uint? latticeSeed;
@@ -565,6 +572,7 @@ namespace FishMMO.Client
 		{
 			RebuildCloudAir();
 			cloudLight?.Clear();
+			cloudGrid?.Clear();
 			lightning?.Reset();
 			probeTimer = 0f;
 			cloudFlow?.ShadeSoon();
@@ -649,6 +657,7 @@ namespace FishMMO.Client
 			vortices = vortices ?? new VortexPresenter();
 			cloudShadows = cloudShadows ?? new CloudShadowPresenter();
 			cloudLight = cloudLight ?? new CloudLightVolume();
+			cloudGrid = cloudGrid ?? new CloudDistanceGrid();
 			cloudTiles = cloudTiles ?? new CloudFieldTiles();
 			weatherMap = weatherMap ?? new WeatherMap();
 			if (defaultSky == null)
@@ -682,6 +691,7 @@ namespace FishMMO.Client
 			vortices?.Dispose();
 			cloudShadows?.Dispose();
 			cloudLight?.Dispose();
+			cloudGrid?.Dispose();
 			cloudTiles?.Dispose();
 			cloudTerrain?.Dispose();
 			cloudTerrain = null;
@@ -1016,6 +1026,7 @@ namespace FishMMO.Client
 			beltBuiltFor = null;
 			cloudShadows.Clear(sun);
 			cloudLight?.Clear();
+			cloudGrid?.Clear();
 			foreach (Light companion in companions)
 			{
 				if (companion != null)
@@ -1410,6 +1421,7 @@ namespace FishMMO.Client
 			// is given for what is falling. The column's ground fog (x, z) is gone: the fog is the fog
 			// layer's, walked by the march in a shell of its own (PublishFogShell).
 			Shader.SetGlobalVector(CloudSubId, new Vector4(0f, shownRain, 0f, shownFallingExtinction));
+			Shader.SetGlobalVector(CloudRainTintId, new Vector4(shownRainTint.r, shownRainTint.g, shownRainTint.b, 1f));
 			Shader.SetGlobalVector(CloudViewerId, new Vector4(viewerAt.x, viewerAt.y, viewerAt.z, 0f));
 			cloudTerrain ??= new CloudTerrainMap();
 			cloudTerrain.Update(viewerAt);
@@ -1634,7 +1646,11 @@ namespace FishMMO.Client
 					? fog.Shell(cloudTerrain.HighestGround, cloudTerrain.HighestPooled)
 					: new Vector2(0f, -1f);
 			bool on = shell.y > shell.x;
-			Shader.SetGlobalVector(FogLayerView.ShellId, on ? new Vector4(shell.x, shell.y, 1f, 0f) : Vector4.zero);
+			// w: how far across one read of the slope grid (FogSlopeGrid) lets the march leap the air over the fog's top, m,
+			// from the map the fog is read from; 0 walks it all.
+			FogSlopeGrid slopes = cloudFlow != null && cloudFlow.TerrainReady ? cloudFlow.Slopes : cloudTerrain?.Slopes;
+			float leap = CloudDiagnostics.FogLeaps && slopes != null && slopes.Ready ? slopes.Radius : 0f;
+			Shader.SetGlobalVector(FogLayerView.ShellId, on ? new Vector4(shell.x, shell.y, 1f, leap) : Vector4.zero);
 			return shell;
 		}
 
@@ -1808,6 +1824,8 @@ namespace FishMMO.Client
 
 		private float shownRain;
 		private float shownFallingExtinction;
+		/// <summary>The colour of what is falling against rain's, for the march's rain hang (WeatherFogPresenter.FallingTint).</summary>
+		private Color shownRainTint = Color.white;
 
 		/// <summary>The bottom and top of the whole stack of bands, in metres.</summary>
 		public float CloudShellBottom { get; private set; }
@@ -1872,6 +1890,7 @@ namespace FishMMO.Client
 		private static readonly int CloudInStepId = Shader.PropertyToID("_FishCloudInStep");
 		private static readonly int CloudFixId = Shader.PropertyToID("_FishCloudFix");
 		private static readonly int CloudFixBId = Shader.PropertyToID("_FishCloudFixB");
+		private static readonly int CloudFixCId = Shader.PropertyToID("_FishCloudFixC");
 		private static readonly int CloudBaseId = Shader.PropertyToID("_FishCloudBase");
 
 		/// <summary>
@@ -1914,6 +1933,9 @@ namespace FishMMO.Client
 			CloudFarImposterRefreshSeconds = Mathf.Clamp(clouds.FarImposterRefreshSeconds, 0f, 10f);
 			CloudFarImposterKeep = Mathf.Clamp(clouds.FarImposterKeep, 0.05f, 1f);
 			CloudFarImposterStartMetres = Mathf.Max(0f, clouds.FarImposterStartMetres);
+			CloudFarImposterBlendMetres = Mathf.Max(0f, clouds.FarImposterBlendMetres);
+			CloudFarImposterStepScale = Mathf.Clamp(clouds.FarImposterStepScale, 0.5f, 4f);
+			CloudFarImposterMoveMetres = Mathf.Max(0f, clouds.FarImposterMoveMetres);
 			CloudNearMarchEvery = clouds.NearMarchEvery >= 4 ? 4 : 1;
 			// The inspector's diagnostic switches, live every frame; all zeros is the clouds as they
 			// ship, so a shader that never sees these draws the default (VolumetricCloudDiagnostics).
@@ -1925,6 +1947,7 @@ namespace FishMMO.Client
 			Shader.SetGlobalVector(CloudInStepId, diagnostics.InStepVector);
 			Shader.SetGlobalVector(CloudFixId, diagnostics.FixVector);
 			Shader.SetGlobalVector(CloudFixBId, diagnostics.FixVectorB);
+			Shader.SetGlobalVector(CloudFixCId, diagnostics.FixVectorC);
 			Shader.SetGlobalVector(CloudBaseId, diagnostics.BaseVector);
 			if (!cloudsReady || airless)
 			{
@@ -1990,6 +2013,7 @@ namespace FishMMO.Client
 			Shader.SetGlobalVector(CloudWindId, new Vector4(cloudDrift.x, cloudDrift.y, 2.5f, 1f));
 			Shader.SetGlobalVector(CloudWindDirId, new Vector4(axis.x, axis.y, speed, 0f));
 			shownRain = Mathf.Clamp01(weather[WeatherChannel.Precipitation]);
+			shownRainTint = WeatherFogPresenter.FallingTint(weather, profile);
 			shownFallingExtinction = AirPhysics.PrecipitationExtinction(shownRain, weather[WeatherChannel.RainWeight],
 				weather[WeatherChannel.SnowWeight], weather[WeatherChannel.HailWeight], weather[WeatherChannel.AshWeight], weather[WeatherChannel.SandWeight]);
 			SolarSystemProfile solar = SolarSystemProfile.Active;
@@ -2464,7 +2488,11 @@ namespace FishMMO.Client
 			float farPlane = view != null ? view.farClipPlane : CloudFarDistance;
 			// The tower lattice and formation noise as wrapping tiles (once a world), before the light volume reads them.
 			cloudTiles.Update(profile.CloudMaterial, CloudsReady, latticeSeed == WeatherDriver.WorldSeed);
-			cloudLight.Update(profile.CloudMaterial, viewer, farPlane, CloudShellBottom, CloudShellTop, CloudsReady && DrawClouds);
+			cloudLight.Update(profile.CloudMaterial, viewer, farPlane, CloudShellBottom, CloudShellTop, CloudsReady && DrawClouds,
+				cloudSunDirection, profile.Clouds.LightSteps, CloudDiagnostics.LightDepthVolume);
+			// Where cloud cannot be round the camera, for the march to cross in one go: only while the profile's switch is on.
+			cloudGrid.Update(profile.CloudMaterial, profile.CloudShape, viewer, farPlane, CloudShellBottom, CloudShellTop, CloudTier.Steps,
+				CloudsReady && DrawClouds && CloudDiagnostics != null && CloudDiagnostics.DistanceGrid);
 		}
 
 		/// <summary>

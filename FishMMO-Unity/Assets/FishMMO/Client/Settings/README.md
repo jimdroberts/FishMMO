@@ -24,7 +24,7 @@ The settings screen itself is `UITKOptions` in
 | `ClientNameplateSettings` | Overhead nameplate opacity, scale, background strength, budget, guild and title rows. |
 | `ClientWorldLabelSettings` | World-label scale, distance, opacity, budget, occlusion, and the per-kind nameplate ranges. |
 | `ClientGrassSettings` | How far terrain grass and small details are drawn on the GPU-driven path. |
-| `ClientCloudSettings` | Whether the volumetric clouds (and their ground shadows and god rays) are drawn. |
+| `ClientCloudSettings` | Whether the volumetric clouds (and their ground shadows and god rays) are drawn, and how far they are softened. |
 | `ClientVisualSettings` | The Graphics tab's SKY, WEATHER and AMBIENT LIFE rows: cloud quality, cloud shadows, sun shafts, weather effects, volumetric fog, heat haze, lightning flashes, falling leaves, wildlife and its amount, sea life, floating debris. Overlays read where each system reads its Weather Render Profile; levels pick a Quality preset's tier. |
 | `ClientColorVisionSettings` | Colour vision (Normal, Protanopia, Deuteranopia, Tritanopia): sets `ColorVision.Mode` (the meaningful colours in shared code), the `fish-cvd--*` class on every panel root (FishMMO-Theme.uss §17), and the full-screen correction filter (`ColorVisionFeature`) and its strength. The **UI** tab's Accessibility rows. |
 | `ClientCarriedLightSettings` | The torch or lantern the player's character carries, stepped by its key and restored on entering the world. |
@@ -291,7 +291,7 @@ only a player who moves something changes anything.
 | `ClientNameplateSettings` | `UITKNameplateLayer` | `Opacity` (0.2–1), `Scale` (0.5–2), `BackgroundOpacity` (0–1, a multiplier on each style's own opacity), `MaxVisible` (8–256, default 64), `ShowGuild`, `ShowTitles`, `ShowIcons` |
 | `ClientWorldLabelSettings` | `UITKWorldLabelLayer`, and `ClientNameplateDisplay` for the three visibility rules | `Scale` (0.5–2), `Distance` (10–200 m, default 80), `Opacity` (0.2–1), `MaxVisible` (16–256, default 64), `Occlude` (default off), `NpcNameRange` / `PlayerNameRange` (0–200 m, default 30; zero means target only), `ShowOwnName` |
 | `ClientGrassSettings` | `TerrainDetailInstancing` | `Distance` (50–300 m, default 200; edited from the **Graphics** tab) |
-| `ClientCloudSettings` | `FishCloudsFeature`, `SkySystem` | `Enabled` (default on; the **Graphics** tab's Volumetric Clouds toggle, read every frame) |
+| `ClientCloudSettings` | `FishCloudsFeature`, `SkySystem` | `Enabled` (default on; the **Graphics** tab's Volumetric Clouds toggle, read every frame); `Blur` (default 5 px, 0 to 8; the **Graphics** tab's Cloud Softening slider, read every frame by the cloud composite) |
 
 **Why nameplates and world labels are split.** They are drawn by different layers with separate
 budgets and answer different questions: a damage number is feedback read for a second, a nameplate

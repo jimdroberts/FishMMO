@@ -8,8 +8,8 @@ namespace FishMMO.Client
 	/// Manages fog transitions triggered by region changes. Extracted from Client.cs.
 	/// </summary>
 	/// <remarks>
-	/// Region fog is the base the weather is laid over, so this writes <see cref="FogComposer.Base"/>
-	/// rather than <see cref="RenderSettings"/>; the composer writes the scene's fog.
+	/// Region fog is drawn as a layer of the volumetric fog (FogLayerView.Of reads <see cref="FogComposer.RegionFog"/>),
+	/// never as Unity's distance fog, so this writes <see cref="FogComposer.Base"/> rather than <see cref="RenderSettings"/>.
 	/// </remarks>
 	public class ClientFogManager
 	{
@@ -75,7 +75,7 @@ namespace FishMMO.Client
 			FogState from = FogComposer.Base;
 			bool wanted = s.Enabled;
 			FogState target = wanted
-				? new FogState { Enabled = true, Mode = s.Mode, Color = s.Color, Density = s.Density, StartDistance = s.StartDistance, EndDistance = s.EndDistance }
+				? new FogState { Enabled = true, Mode = s.Mode, Color = s.Color, Density = s.Density, StartDistance = s.StartDistance, EndDistance = s.EndDistance, Depth = Mathf.Max(1f, s.Depth) }
 				: Nothing(from);
 
 			if (wanted && (!from.Enabled || from.Mode != s.Mode))
@@ -135,6 +135,8 @@ namespace FishMMO.Client
 			fog.Enabled = true;
 			fog.Color = Color.Lerp(from.Color, to.Color, t);
 			fog.Density = Mathf.Lerp(from.Density, to.Density, t);
+			// A fog coming in from nothing has no depth of its own yet: it takes the one it is going to.
+			fog.Depth = Mathf.Lerp(from.Depth > 0f ? from.Depth : to.Depth, to.Depth > 0f ? to.Depth : from.Depth, t);
 			// Linear fog is eased by the reciprocal of its distances. How thick it looks goes as one
 			// over the end distance, so eased by the distance itself a fog coming in from "nowhere"
 			// spends nearly the whole transition invisible and then arrives all at once in the last

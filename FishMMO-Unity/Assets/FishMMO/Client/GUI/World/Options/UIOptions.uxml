@@ -105,6 +105,11 @@
                     <ui:Label text="Volumetric Clouds" class="fish-label options-row-label" />
                     <ui:Toggle name="clouds-toggle" class="fish-toggle options-row-field" />
                 </ui:VisualElement>
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Cloud Softening" class="fish-label options-row-label" />
+                    <ui:Slider name="cloud-blur-slider" low-value="0" high-value="8" class="options-row-field" />
+                    <ui:Label name="cloud-blur-value" text="5 px" class="fish-hint options-row-value" />
+                </ui:VisualElement>
                 <ui:VisualElement name="options-sky-list" class="options-list" />
                 <ui:Label text="WEATHER" class="fish-attr-category options-section" />
                 <ui:VisualElement name="options-weather-list" class="options-list" />

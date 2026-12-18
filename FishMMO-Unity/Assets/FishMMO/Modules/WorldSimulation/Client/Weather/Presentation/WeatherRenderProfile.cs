@@ -184,6 +184,12 @@ namespace FishMMO.Client
 		[Range(0.05f, 1f)] public float FarImposterKeep = 0.4f;
 		[Tooltip("Where the imposter takes over, in metres (0: where the far band begins). Further out, the far band marches the clouds between its start and here on the screen, at full detail, and the imposter — softer, at about 8 screen pixels a texel at 1440p — only has the clouds that are small and hazy anyway.")]
 		[Min(0f)] public float FarImposterStartMetres = 0f;
+		[Tooltip("How wide the soft hand-over from the near clouds to the imposter is, in metres past where the imposter begins (0: a hard hand-over at that distance). Across it the near march's cloud thins to nothing as the imposter's thickens from nothing, so a cloud the hand-over cuts through is drawn half by each there rather than by one up to a line and the other past it — the line showing wherever the imposter is softer or a little behind the camera. Only where the imposter begins at the far band's start (Far Imposter Start Metres 0 or no further). The near march runs this much further, so it costs about as much more as that stretch of sky does.")]
+		[Min(0f)] public float FarImposterBlendMetres = 0f;
+		[Tooltip("The imposter's march steps as a multiple of the tier's (1: the same). Each of its texels is marched once a sweep and kept for seconds, so it can afford finer steps than the screen's march; and the grain a ray's phase leaves in it is not averaged away by the steadying as the screen's is, only by the blend of sweeps (Far Imposter Keep). Its cost follows the steps: 2 is about twice the refresh's time.")]
+		[Range(0.5f, 4f)] public float FarImposterStepScale = 1f;
+		[Tooltip("How far, in metres, the camera may move while the imposter refreshes once before the refresh is hurried (0: never). What the imposter shows is reprojected from where the camera stood when its panorama was begun, at one distance a layer, so its error grows with how far the camera has gone since, and the nearer the imposter begins the faster. A sweep is shortened so the camera goes no further than this in one (to a quarter of Far Imposter Refresh Seconds at most), and a moving camera keeps less of what a texel held. Costs as much more refresh as it hurries, and only while the camera moves.")]
+		[Min(0f)] public float FarImposterMoveMetres = 0f;
 		[Tooltip("How often each texel of the near clouds is marched: 1 every frame, 4 one texel in each two-by-two block a frame, the other three carried on from last frame's march (fetched from where their cloud stood then, by its distance, with the wind's drift undone). About three quarters of the near march saved; a texel's view of the cloud is up to three frames old, which shows as smear on near clouds while the camera moves fast or the weather is run quickly.")]
 		[Range(1, 4)] public int NearMarchEvery = 1;
 		[Tooltip("Steps a ray may take past Full March Metres, each as long as it must be to reach the end of the ray (0: no limit). The march costs as long as its longest rays, and in a storm those are the low ones that cross a hundred kilometres of deck toward the horizon; past the far plane a cloud is a few pixels of haze, and this keeps the horizon clouded without paying for it.")]
@@ -246,6 +252,16 @@ namespace FishMMO.Client
 		/// only its rock is).
 		/// </summary>
 		Terrain,
+		/// <summary>The samples each ray took, a 256th each: red in cloud, green in the haze or fog under it, blue in empty air.</summary>
+		SampleSplit,
+		/// <summary>The work besides the samples, a 256th each: red the light marches, green the edge searches' density reads.</summary>
+		SampleWork,
+		/// <summary>Which band lit what each ray saw, by its share of the light: red the first band, green the second, blue the third, yellow any other, white the haze under a base.</summary>
+		Band,
+		/// <summary>What the weather map and the tower lattice put where each ray saw cloud: red a storm's own cloud, green its anvil, blue a tower.</summary>
+		Storm,
+		/// <summary>How far off the cloud each ray saw stood: 200 m blue to 60 km red (logarithmic).</summary>
+		Distance,
 	}
 
 	/// <summary>
@@ -291,6 +307,8 @@ namespace FishMMO.Client
 		public const float DefaultFrontStepShare = 0.12f;
 		/// <summary>The share of its step a cloud is walked at until about two thirds of the light is gone.</summary>
 		public const float DefaultInCloudStepShare = 0.5f;
+		/// <summary>The same in rain and storms (see Wet In-Cloud Step Share).</summary>
+		public const float DefaultWetInCloudStepShare = 0.25f;
 		/// <summary>
 		/// How big a change the steadying must see before a hard clip lets go of a pixel's frames
 		/// (FishCloudResolve.hlsl): a tenth of the cloud's brightness, or of its opacity. 0 was the old way:
@@ -303,10 +321,10 @@ namespace FishMMO.Client
 		/// rebuilds finer than it can hold steady, and what is left of its noise — the per-ray grain and
 		/// the tufts finer than a march texel — reads as a scaly texture on the cloud; the depth test keeps
 		/// the blur off the world. At one pixel it was too small to see against a texture four to eight
-		/// pixels across: 3 spaces the taps three pixels apart, about a nine-pixel reach. Applies at any
-		/// buffer size. (It was FishCloudsFeature.BlurPixels.)
+		/// pixels across; 5 is the Gaussian's σ, read as five by five taps three quarters of it apart. Applies
+		/// at any buffer size. (It was FishCloudsFeature.BlurPixels.)
 		/// </summary>
-		public const float DefaultBlurPixels = 3f;
+		public const float DefaultBlurPixels = 5f;
 
 		[Header("Reconstruction (the steadying: FishCloudResolve, composite)")]
 		[Tooltip("Steady the clouds against the last frame, over the quality tier's own choice. Off isolates the march: each frame's rays upscaled alone, so any grain left is the march's and not the history's, and any smear or ghost that goes with it was the history's.")]
@@ -319,7 +337,7 @@ namespace FishMMO.Client
 		public bool HistoryClip = true;
 		[Tooltip("The kernel each pixel is rebuilt from the marched texels around it with: the tent (as shipped) or the smoother quadratic B-spline. Isolates blockiness and per-texel speckle in the upscale.")]
 		public CloudReconstructionKernel Kernel = CloudReconstructionKernel.Tent;
-		[Tooltip("The composite's edge-aware softening, in screen pixels (3). 0 turns it off and shows the rebuilt buffer as it is; more hides grain by blurring it, which says how fine the grain is.")]
+		[Tooltip("The composite's edge-aware softening, in screen pixels (5, the Gaussian's σ). 0 turns it off and shows the rebuilt buffer as it is. It used to run only on a buffer the screen's own size, which no tier draws, so it never ran; run after the upscale, at 5 a storm's deck at night flickers half as much as at the 0.55 the profile held, for no measurable cost.")]
 		[Range(0f, 8f)] public float BlurPixels = DefaultBlurPixels;
 
 		[Header("March (FishCloudMarch)")]
@@ -339,8 +357,10 @@ namespace FishMMO.Client
 		[Range(0.05f, 2f)] public float MaxStepOpticalDepth = DefaultMaxStepOpticalDepth;
 		[Tooltip("The share of Max Step Optical Depth a cloud's front is walked at, eased to all of it by the time two thirds of the light is gone (0 or 1: the same limit throughout). Nearly all that is seen of a dense cloud is its first optical depth, and with a low sun its light falls away as fast there: at the full limit two or three samples drew it, and dots bubbled over a storm's deck at dusk. Costs about 0.15 ms in a storm.")]
 		[Range(0f, 1f)] public float FrontStepShare = DefaultFrontStepShare;
-		[Tooltip("The share of its step a cloud is walked at while more than about a third of the light still gets through, eased back to the whole step by the time a twentieth is left (0 or 1: the whole step throughout). Front Step Share only shortens the steps where a cloud is dense; through the thin edge of a dark cloud the light still falls away fast, and steps of tens of metres drew it in a few samples, wherever the ray's jitter put them: dots along every dark edge against a brighter cloud behind, worst in a storm at night, and thin bands along the edge with the jitter off. At 0.5, in a storm at night at 1080p, the dots more than a tenth off went from 0.74 % to 0.26 % of the sky, for about 0.1 ms more march there; under fair-weather cumulus at noon, which has the most lit thin cloud, the picture is the same and the march costs 0.1 to 0.4 ms more; under a rain deck at noon the dots more than a tenth off fall from about 7 % to 5 % of the sky.")]
+		[Tooltip("The share of its step a cloud is walked at while more than about a third of the light still gets through, eased back to the whole step by the time a twentieth is left (0 or 1: the whole step throughout). Front Step Share only shortens the steps where a cloud is dense; through the thin edge of a dark cloud the light still falls away fast, and steps of tens of metres drew it in a few samples, wherever the ray's jitter put them: dots along every dark edge against a brighter cloud behind, worst in a storm at night, and thin bands along the edge with the jitter off. At 0.5, in a storm at night at 1080p, the dots more than a tenth off went from 0.74 % to 0.26 % of the sky, for about 0.1 ms more march there; under fair-weather cumulus at noon, which has the most lit thin cloud, the picture is the same and the march costs 0.1 to 0.4 ms more; under a rain deck at noon the dots more than a tenth off fall from about 7 % to 5 % of the sky. In rain the share eases to Wet In-Cloud Step Share.")]
 		[Range(0f, 1f)] public float InCloudStepShare = DefaultInCloudStepShare;
+		[Tooltip("In-Cloud Step Share while it rains, eased to from the dry share as the rain comes in (all of it from a quarter of the weather's precipitation: rain at noon is 0.4, a storm 1). With the fog's shell no longer walked at the fog's fine steps (Fog Leaps), which had been smoothing a storm's deck by accident, a storm's deck at night showed the jitter's own grain; at 0.25 it is about a third calmer than at 0.5 (1080p), for about 0.15 ms more march in a storm and 0.1 to 0.4 ms in rain at noon, whose grain falls about a fifth too. Not in fair weather: under cumulus at noon it cost 0.35 ms and changed nothing to be seen.")]
+		[Range(0f, 1f)] public float WetInCloudStepShare = DefaultWetInCloudStepShare;
 		[Tooltip("How far a step may grow inside cloud, as a multiple of its base step (2). It was 3.5.")]
 		[Range(1f, 4f)] public float MaxInCloudGrowth = DefaultMaxInCloudGrowth;
 		[Tooltip("A ray stops once this little light gets through it (0.05). Lower marches deeper into dense cloud; a hard line inside thick cloud that moves with this is the exit.")]
@@ -393,6 +413,14 @@ namespace FishMMO.Client
 		public bool FarSideFollowsLight = true;
 		[Tooltip("Walk dense cloud and the rain haze under it cheaply: the haze by its optical depth, to the base and never past it; the in-cloud optical-depth limit loosened as the ray dims (1/√T), and every step limit grown once under a fifth of the light is left; deep in, most samples reuse the last light depth. Measured on the march's twin at Step Scale 0.25 and Early Exit 0.001: a storm from below 60 samples a ray → 19, an overcast deck 73 → 26, a 3 km sheet seen along its length 48 lit samples → 32, all within the twin's noise of a fine reference. The haze under a base was most of a storm's samples. Off: as it was.")]
 		public bool DenseCloudEconomy = true;
+		[Tooltip("Read the light march's long segments (384 m out to the end of its reach) as one optical depth off the light volume, worked out when the volume is built, instead of walking them: two texture reads a lit sample for what was four segments, and no halving of the march far off or deep in (nor its dither) where it is used. The two near segments, which light a cloud's edge, are walked either way. Off: every segment walked as before, each reading the volume's density or the whole field. Where to look for a difference: a cloud's shading toward the sun past its first few hundred metres, and anything that moves when the sun has turned more than a few degrees since the volume was last built (the march falls back to walking then).")]
+		public bool LightDepthVolume = true;
+		[Tooltip("Light a cloud's edge where the march finds it (from clear air, and from the rain haze under a base): one more sample just inside the edge, lit as any sample is, so the cloud's first stretch runs from the edge's light to the first sample's. Off: that stretch took the first sample's light throughout, and the first sample lies a share of a step past the edge by the ray's phase, so where the light changes over the first hundred metres above a base — a rain deck at noon — the whole deck went by where it fell: a fine grain, new every frame. Costs one sample and one light march for each cloud a ray comes into.")]
+		public bool LitCloudEdges = true;
+		[Tooltip("Cross empty air in one go where a coarse grid round the camera vouches no cloud can be (CloudDistanceGrid): two grids of boxes, fine near and coarse far, each cell marked from the field and the shape volume's largest values over it, so no cloud, edge, eddy or rain haze is ever inside a box the march leaps. The ray goes to where it leaves the box with no density read, and finds the next cloud's edge from there as before. Off as shipped until it is measured; off builds no grid.")]
+		public bool DistanceGrid = false;
+		[Tooltip("Leap the air over the fog's top inside its shell. The shell reaches up to the highest a fog's top can stand anywhere in view — over the highest ground — so a fog a few metres deep in a valley was walked at its fine steps through a kilometre of empty air under a mountain's height: in a storm at night that was most of the cloud march. With this on, the march knows how far the ray can go before it could meet the fog (the ground under it, the fog's depth, and the steepest the terrain map rises) and goes that far as the clouds would, reading no fog on the way.")]
+		public bool FogLeaps = true;
 
 		[Header("View")]
 		[Tooltip("Draw one of the march's own quantities in place of the clouds (turn Temporal off to see single frames). Step Count and Step Length show a distance LOD as a ring or sphere of colour; Detail LOD shows where each octave of the eddies fades.")]
@@ -434,7 +462,7 @@ namespace FishMMO.Client
 		/// <summary>
 		/// The in-cloud step's share (<c>_FishCloudInStep</c>): x In-Cloud Step Share (1: the whole step throughout).
 		/// </summary>
-		public Vector4 InStepVector => new Vector4(InCloudStepShare > 0f ? Mathf.Clamp01(InCloudStepShare) : 1f, 0f, 0f, 0f);
+		public Vector4 InStepVector => new Vector4(InCloudStepShare > 0f ? Mathf.Clamp01(InCloudStepShare) : 1f, WetInCloudStepShare > 0f ? Mathf.Clamp01(WetInCloudStepShare) : 1f, 0f, 0f);
 
 		public Vector4 StepVector => new Vector4(Mathf.Clamp(MaxStepOpticalDepth, 0.05f, 2f), Mathf.Clamp(MaxInCloudGrowth, 1f, 4f), Mathf.Clamp(DetailStepFootprint, 0f, 2f), Mathf.Max(0f, MaxMarchDistance));
 
@@ -448,9 +476,16 @@ namespace FishMMO.Client
 
 		/// <summary>
 		/// More of them (<c>_FishCloudFixB</c>), 1 to go back: x the diffused sun's far side at every cloud's
-		/// base, y dense cloud and its haze walked as they were.
+		/// base, y dense cloud and its haze walked as they were, z every light segment walked instead of the
+		/// long ones' depth read off the light volume, w a cloud's edge left unlit.
 		/// </summary>
-		public Vector4 FixVectorB => new Vector4(FarSideFollowsLight ? 0f : 1f, DenseCloudEconomy ? 0f : 1f, 0f, 0f);
+		public Vector4 FixVectorB => new Vector4(FarSideFollowsLight ? 0f : 1f, DenseCloudEconomy ? 0f : 1f, LightDepthVolume ? 0f : 1f, LitCloudEdges ? 0f : 1f);
+
+		/// <summary>
+		/// The distance grid under trial (<c>_FishCloudFixC</c>): x 1 crosses the empty air the grid vouches for in one go
+		/// (<see cref="DistanceGrid"/>), 0 walks it.
+		/// </summary>
+		public Vector4 FixVectorC => new Vector4(DistanceGrid ? 1f : 0f, 0f, 0f, 0f);
 
 		/// <summary>A cloud's smooth base (<c>_FishCloudBase</c>): x 1 − Base Detail, y Base Smooth Height.</summary>
 		public Vector4 BaseVector => new Vector4(1f - Mathf.Clamp01(BaseDetail), Mathf.Clamp(BaseSmoothHeight, 0.05f, 1f), Mathf.Max(0f, BaseRiseMetres), 0f);

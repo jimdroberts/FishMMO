@@ -122,6 +122,8 @@ namespace FishMMO.Client
 		private const string GRASS_DISTANCE_SLIDER_NAME = "grass-distance-slider";
 		private const string GRASS_DISTANCE_VALUE_NAME = "grass-distance-value";
 		private const string CLOUDS_TOGGLE_NAME = "clouds-toggle";
+		private const string CLOUD_BLUR_SLIDER_NAME = "cloud-blur-slider";
+		private const string CLOUD_BLUR_VALUE_NAME = "cloud-blur-value";
 		private const string FRAMERATE_DROPDOWN_NAME = "framerate-dropdown";
 		private const string GRAPHICS_HINT_NAME = "options-graphics-hint";
 		private const string CLOSE_BUTTON_NAME = "options-close-btn";
@@ -489,6 +491,8 @@ namespace FishMMO.Client
 		private DropdownField msaaDropdown;
 		private Slider grassDistanceSlider;
 		private Toggle cloudsToggle;
+		private Slider cloudBlurSlider;
+		private Label cloudBlurValueLabel;
 		private Label grassDistanceValueLabel;
 		private DropdownField frameRateDropdown;
 		private Label graphicsHint;
@@ -711,6 +715,8 @@ namespace FishMMO.Client
 			msaaDropdown = Root.Q<DropdownField>(MSAA_DROPDOWN_NAME);
 			grassDistanceSlider = Root.Q<Slider>(GRASS_DISTANCE_SLIDER_NAME);
 			cloudsToggle = Root.Q<Toggle>(CLOUDS_TOGGLE_NAME);
+			cloudBlurSlider = Root.Q<Slider>(CLOUD_BLUR_SLIDER_NAME);
+			cloudBlurValueLabel = Root.Q<Label>(CLOUD_BLUR_VALUE_NAME);
 			grassDistanceValueLabel = Root.Q<Label>(GRASS_DISTANCE_VALUE_NAME);
 			frameRateDropdown = Root.Q<DropdownField>(FRAMERATE_DROPDOWN_NAME);
 			graphicsHint = Root.Q<Label>(GRAPHICS_HINT_NAME);
@@ -793,6 +799,7 @@ namespace FishMMO.Client
 			InitializeMsaa();
 			InitializeGrassDistance();
 			InitializeClouds();
+			InitializeCloudBlur();
 			InitializeVisualRows();
 			InitializeLookSensitivity();
 			InitializeCameraStyle();
@@ -1499,6 +1506,33 @@ namespace FishMMO.Client
 			}
 			cloudsToggle.SetValueWithoutNotify(ClientCloudSettings.Enabled);
 			cloudsToggle.RegisterValueChangedCallback((evt) => ClientCloudSettings.SetEnabled(evt.newValue));
+		}
+
+		/// <summary>
+		/// Binds the cloud softening slider to <see cref="ClientCloudSettings.Blur"/>, in whole screen pixels. Wider smooths
+		/// the march's grain and a dark sky's gradients, and softens a fair-weather cloud's finest edges with them. The
+		/// cloud composite reads it every frame, so the change shows at once.
+		/// </summary>
+		private void InitializeCloudBlur()
+		{
+			if (cloudBlurSlider == null)
+			{
+				return;
+			}
+
+			cloudBlurSlider.lowValue = ClientCloudSettings.MinimumBlur;
+			cloudBlurSlider.highValue = ClientCloudSettings.MaximumBlur;
+
+			float blur = ClientCloudSettings.Blur;
+			cloudBlurSlider.SetValueWithoutNotify(blur);
+			UpdateSofteningLabel(cloudBlurValueLabel, blur);
+
+			cloudBlurSlider.RegisterValueChangedCallback((evt) =>
+			{
+				float value = Mathf.Round(evt.newValue);
+				ClientCloudSettings.SetBlur(value);
+				UpdateSofteningLabel(cloudBlurValueLabel, value);
+			});
 		}
 
 		/// <summary>
@@ -2634,6 +2668,16 @@ namespace FishMMO.Client
 			if (label != null)
 			{
 				label.text = $"{Mathf.RoundToInt(value)} m";
+			}
+		}
+
+		/// <summary>Writes a softening width in screen pixels into a label: "Off" at none.</summary>
+		private static void UpdateSofteningLabel(Label label, float value)
+		{
+			if (label != null)
+			{
+				int pixels = Mathf.RoundToInt(value);
+				label.text = pixels <= 0 ? "Off" : $"{pixels} px";
 			}
 		}
 

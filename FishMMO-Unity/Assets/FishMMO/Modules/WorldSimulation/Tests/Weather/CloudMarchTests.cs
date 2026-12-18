@@ -99,6 +99,9 @@ namespace FishMMO.UnitTests.Weather
 				Colour = (t, h) => 0.2 + 0.8 * Math.Exp(-3.0 * sigma * Math.Max(0.0, h - foot)),
 				MaxTau = 1.0,
 				FrontShare = front,
+				// The front's share is measured on its own, the edge unlit as when it was chosen; lighting the edge
+				// (ARainDecksBase…) does much of the same here: at one limit throughout, 0.121 → 0.028.
+				EdgeLit = false,
 			};
 		}
 
@@ -152,6 +155,8 @@ namespace FishMMO.UnitTests.Weather
 				FrontShare = fine ? 1.0 : DefaultFront,
 				InShare = inShare,
 				Steps = fine ? 1000 : 48,
+				// The share is measured on its own, the edge unlit as when it was chosen (see ARainDecksBase…).
+				EdgeLit = false,
 			};
 		}
 
@@ -196,6 +201,68 @@ namespace FishMMO.UnitTests.Weather
 			LogAssert.IsTrue(after < 0.4 * before, $"walked at {DefaultInShare} of the step it goes by it far less: {after:0.0000}");
 			LogAssert.IsTrue(biasAfter < 0.5 * biasBefore, $"and comes out nearer a fine march: {biasBefore:0.0000} -> {biasAfter:0.0000} off");
 			LogAssert.IsTrue(samplesAfter < 1.6 * samplesBefore, $"for some more samples: {samplesBefore:0.0} -> {samplesAfter:0.0} a ray");
+		}
+
+		// A rain deck from under it at noon: thin extinction, its base sharp (the condensation level), and its light
+		// changing over the first hundred and fifty metres above the base. Max Step Optical Depth 1 and the step shares
+		// as shipped.
+		private static CloudMarchTwin RainDeck(bool edgeLit, bool fine = false)
+		{
+			const double sigma = 0.003, foot = 1200.0;
+			return new CloudMarchTwin
+			{
+				Bands = new[] { new CloudMarchTwin.Band { Bottom = foot, Top = foot + 2500.0, Thinnest = 2500.0, Column = true } },
+				Density = (t, h) => sigma * Smooth(foot, foot + 0.5, h),
+				Colour = (t, h) => 0.35 + 0.65 * Math.Exp(-Math.Max(0.0, h - foot) / 50.0),
+				MaxTau = fine ? 0.02 : 1.0,
+				FrontShare = fine ? 1.0 : DefaultFront,
+				InShare = fine ? 1.0 : DefaultInShare,
+				Steps = fine ? 1000 : 48,
+				EdgeLit = edgeLit,
+			};
+		}
+
+		[Test]
+		public void ARainDecksBaseIsLitFromItsEdgeNotFromWhereItsFirstSampleLands()
+		{
+			double Spread(bool edgeLit, out double bias, out double samples)
+			{
+				CloudMarchTwin twin = RainDeck(edgeLit);
+				CloudMarchTwin reference = RainDeck(true, fine: true);
+				int taken = 0;
+				twin.Sampled = h => taken++;
+				double worst = 0.0;
+				bias = 0.0;
+				int rays = 0;
+				foreach (double elevation in new[] { 8.0, 15.0, 25.0, 40.0, 60.0, 90.0 })
+				{
+					double dy = Math.Sin(Radians(elevation));
+					double mean = 0.0, square = 0.0;
+					for (int j = 0; j < 32; j++)
+					{
+						double v = twin.Opacity(dy, (j + 0.5) / 32.0);
+						mean += v;
+						square += v * v;
+						rays++;
+					}
+					mean /= 32.0;
+					worst = Math.Max(worst, Math.Sqrt(Math.Max(0.0, square / 32.0 - mean * mean)) / mean);
+					double exact = 0.0;
+					for (int j = 0; j < 8; j++)
+					{
+						exact += reference.Opacity(dy, (j + 0.5) / 8.0) / 8.0;
+					}
+					bias = Math.Max(bias, Math.Abs(mean - exact) / exact);
+				}
+				samples = taken / (double)rays;
+				return worst;
+			}
+			double before = Spread(false, out double biasBefore, out double samplesBefore);
+			double after = Spread(true, out double biasAfter, out double samplesAfter);
+			LogAssert.IsTrue(before > 0.01, $"control: unlit, the base goes by where its first sample lands, {before:0.0000} of its brightness");
+			LogAssert.IsTrue(after < 0.25 * before, $"lit at its edge it goes by it far less: {after:0.0000}");
+			LogAssert.IsTrue(biasAfter <= biasBefore + 0.002, $"and comes out no further from a fine march: {biasBefore:0.0000} -> {biasAfter:0.0000} off");
+			LogAssert.IsTrue(samplesAfter < samplesBefore + 1.5, $"for one sample more at the edge: {samplesBefore:0.0} -> {samplesAfter:0.0} a ray");
 		}
 
 		[Test]
@@ -400,9 +467,21 @@ namespace FishMMO.UnitTests.Weather
 				SourceScanPins.Replace("travelled += stepHere;\n            lastEmpty = at;", "travelled += stride;\n            lastEmpty = at;"),
 				"a stride through the band's empty air");
 			SourceScanPins.HoldsAndFires("a cloud's lit part is walked at the twin's share of its step", march,
-				code => code != null && code.Contains("stepHere *= lerp(1.0, _FishCloudInStep.x, smoothstep(0.05, 0.35, transmittance));") ? null : "the in-cloud step's share is gone or no longer the twin's",
-				SourceScanPins.Replace("stepHere *= lerp(1.0, _FishCloudInStep.x, smoothstep(0.05, 0.35, transmittance));", ""),
+				code => code != null && code.Contains("stepHere *= lerp(1.0, inShare, smoothstep(0.05, 0.35, transmittance));") && code.Contains("float inShare = _FishCloudInStep.y > 0.0 ? lerp(_FishCloudInStep.x, _FishCloudInStep.y, saturate(_FishCloudSub.y * 4.0)) : _FishCloudInStep.x;") ? null : "the in-cloud step's share is gone or no longer the twin's",
+				SourceScanPins.Replace("stepHere *= lerp(1.0, inShare, smoothstep(0.05, 0.35, transmittance));", ""),
 				"every cloud walked at its whole step");
+			SourceScanPins.HoldsAndFires("a cloud's edge is sampled and lit as the twin's is", march,
+				code => SourceScanPins.InOrder(code,
+						"bool edgeLit = trapezoid && _FishCloudFixB.w < 0.5;",
+						"bool edgeLight = edgePending;",
+						"at = max(edgeAt, travelled + FISH_CLOUD_EDGE_SHARE * stepHere);",
+						"edgeAt = within;",
+						"edgeAt = cloudSide;",
+						"lastSigma = edgeLight ? max(lastSigma, density) : density;")
+					?? (code.Split("edgePending = edgeLit;").Length == 3 ? null : "both edge searches no longer hand the next step their edge"),
+				SourceScanPins.Replace("edgePending = edgeLit;", "edgePending = false;"),
+				"the steps begun on a cloud's edge with nothing known there");
+			LogAssert.IsTrue(volume.Contains("#define FISH_CLOUD_EDGE_SHARE 0.15\n"), "and a cloud's edge is sampled the twin's share of a step in from it");
 			string finest = SourceScanPins.Body(volume, "float FishCloudFinestAt(");
 			SourceScanPins.HoldsAndFires("a layer's thinnest cloud is a quarter of its band", finest,
 				code => code != null && code.Contains("finest = min(finest, column ? depth : 0.25 * depth);") ? null : "FishCloudFinestAt no longer matches the twin",
@@ -457,6 +536,12 @@ namespace FishMMO.UnitTests.Weather
 		/// <summary>In-Cloud Step Share (<c>_FishCloudInStep.x</c>): the share of its step a cloud is walked at while a third of
 		/// the light or more gets through, eased back to all of it by a twentieth (1: the whole step throughout).</summary>
 		public double InShare = 1.0;
+		/// <summary>
+		/// A cloud's edge lit where the near-edge search finds it (<c>_FishCloudFixB.w</c> 0): the step after the search
+		/// samples a fixed share of a step in from the edge, so the trapezoid's first jittered segment runs from that light;
+		/// false leaves the edge unlit, the first segment taking the first sample's light throughout, as it did formerly.
+		/// </summary>
+		public bool EdgeLit = true;
 
 		/// <summary>FishCloudFinestAt: the thinnest cloud that can be at a height, 0 where none can.</summary>
 		public double FinestAt(double h)
@@ -513,6 +598,9 @@ namespace FishMMO.UnitTests.Weather
 			// The trapezoid's last sample: where, its extinction and its colour. The ray starts below
 			// the bands, where there is no cloud.
 			double prevAt = near, prevSigma = 0.0, prevColour = 0.0;
+			// Whether the next step is the sample at an edge the search found, and where (edgeLit in the march).
+			bool edgePending = false;
+			double edgeAt = 0.0;
 			int budget = Steps * 4;
 			for (int i = 0; i < budget; i++)
 			{
@@ -520,6 +608,8 @@ namespace FishMMO.UnitTests.Weather
 				{
 					break;
 				}
+				bool edgeLight = edgePending;
+				edgePending = false;
 				double finest = FinestAt((travelled + 1.0) * dy);
 				if (finest <= 0.0)
 				{
@@ -571,6 +661,12 @@ namespace FishMMO.UnitTests.Weather
 				}
 				step = Math.Min(step, far - travelled);
 				double at = travelled + jitter * step;
+				if (edgeLight)
+				{
+					// The sample at the edge: a fixed share of the step in from it, and never short of the search's cloud side.
+					at = Math.Max(edgeAt, travelled + 0.15 * step);
+					step = Math.Max(0.0, at - travelled);
+				}
 				double h = at * dy;
 				Sampled?.Invoke(h);
 				double density = Possible(h) ? Density(at, h) : 0.0;
@@ -598,6 +694,8 @@ namespace FishMMO.UnitTests.Weather
 					emptyRun = 0.0;
 					prevAt = travelled;
 					prevSigma = 0.0;
+					edgePending = EdgeLit && Trapezoid;
+					edgeAt = within;
 					continue;
 				}
 				if (density > 0.0)
@@ -625,9 +723,10 @@ namespace FishMMO.UnitTests.Weather
 					prevSigma = density;
 					prevColour = colour;
 					travelled += step;
-					lastSigma = density;
+					// The edge's sample keeps the search's limit for the next step, and is not counted as a step in.
+					lastSigma = edgeLight ? Math.Max(lastSigma, density) : density;
 					emptyDistance = 0.0;
-					insideSamples += 1.0;
+					insideSamples += edgeLight ? 0.0 : 1.0;
 				}
 				else
 				{
@@ -641,7 +740,7 @@ namespace FishMMO.UnitTests.Weather
 					prevSigma = 0.0;
 					travelled += step;
 					lastEmpty = at;
-					lastSigma = 0.0;
+					lastSigma = edgeLight ? lastSigma : 0.0;
 					if (inside)
 					{
 						emptyDistance += step;

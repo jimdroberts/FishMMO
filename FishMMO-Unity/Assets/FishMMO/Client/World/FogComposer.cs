@@ -11,6 +11,8 @@ namespace FishMMO.Client
 		public float Density;
 		public float StartDistance;
 		public float EndDistance;
+		/// <summary>How deep a region's fog lies over the ground, m (FogSettings.Depth): it is drawn as a layer of the volumetric fog.</summary>
+		public float Depth;
 
 		/// <remarks>Exponential fog at no density fogs nothing: read as off (it is what <see cref="FogComposer"/> writes for none).</remarks>
 		public static FogState FromRenderSettings() => new FogState
@@ -21,7 +23,29 @@ namespace FishMMO.Client
 			Density = RenderSettings.fogDensity,
 			StartDistance = RenderSettings.fogStartDistance,
 			EndDistance = RenderSettings.fogEndDistance,
+			// A scene's own fog says nothing of how deep it lies: the region default (FogSettings.Depth).
+			Depth = 40f,
 		};
+
+		/// <summary>
+		/// The fog's extinction at the ground, 1/m, as the volumetric fog layer takes it: the density of an exponential fog,
+		/// and for a linear one the extinction whose visibility (2 % contrast, Koschmieder) is its end distance. 0 when off.
+		/// </summary>
+		public float Extinction
+		{
+			get
+			{
+				if (!Enabled)
+				{
+					return 0f;
+				}
+				if (Mode == FogMode.Linear)
+				{
+					return EndDistance > 1f ? 3.912f / EndDistance : 0f;
+				}
+				return Mathf.Max(0f, Density);
+			}
+		}
 
 		public void WriteToRenderSettings()
 		{
@@ -35,9 +59,17 @@ namespace FishMMO.Client
 	}
 
 	/// <summary>
-	/// The one writer of the scene's fog: the region's fog is the base, the weather's is laid on
-	/// top. Region fog changes go to <see cref="Base"/>; weather goes to <see cref="SetWeather"/>.
+	/// The one writer of the scene's fog settings. Unity's built-in distance fog is never drawn: every fog is the
+	/// volumetric one — the weather's fog layer and its rain, walked by the cloud march (FishCloudVolume.hlsl), or by the
+	/// froxel and analytic passes where the march does not run. Region fog changes go to <see cref="Base"/>, which the
+	/// fog layer reads (<see cref="RegionFog"/>, FogLayerView.Of); weather goes to <see cref="SetWeather"/>, which
+	/// now carries nothing for the distance fog (WeatherFogPresenter.UniformExtinction).
 	/// </summary>
+	/// <remarks>
+	/// The distance fog lit every surface by distance alone, in one flat colour, on top of the volumetric fog: in a storm
+	/// at night it laid the rain's colour over the far land while the march laid the same rain, lit differently, over the
+	/// sky and the cloud in front of it, so the far mountains stood out against their own weather.
+	/// </remarks>
 	public static class FogComposer
 	{
 		/// <summary>The editor's fog switch (Dashboard → Weather Tools → Fog): kept in EditorPrefs and set again after every domain
@@ -58,10 +90,24 @@ namespace FishMMO.Client
 		private static float weatherEnd = 100f;
 
 		/// <summary>
-		/// Whether the fog written fogs anything: what <c>RenderSettings.fog</c> said before it stayed on. Read this, not
-		/// <c>RenderSettings.fog</c>, which is now on whatever the fog does.
+		/// Whether Unity's distance fog fogs anything: never (it is written on at no density, see <see cref="Apply"/>). Kept
+		/// for what asked: the sky's horizon blend into it is nothing while it is false.
 		/// </summary>
 		public static bool Active { get; private set; }
+
+		/// <summary>
+		/// The region's fog as the volumetric fog layer takes it (FogLayerView.Of): the eased region fog, with nothing while
+		/// the fog switch (<see cref="DrawFog"/>) is off.
+		/// </summary>
+		public static FogState RegionFog
+		{
+			get
+			{
+				FogState region = Base;
+				region.Enabled &= DrawFog;
+				return region;
+			}
+		}
 		/// <summary>The region fog, before weather. Taken from the scene on first use.</summary>
 		public static FogState Base
 		{
@@ -176,18 +222,15 @@ namespace FishMMO.Client
 				weather = new Color(weatherColor.r * dim, weatherColor.g * dim, weatherColor.b * dim, weatherColor.a);
 			}
 			FogState composed = Compose(region, weatherAmount, weather, weatherDensity, weatherEnd);
-			// The fog switch (DrawFog) takes the region's fog out too.
-			composed.Enabled &= DrawFog;
-			Active = composed.Enabled;
-			/* No fog is written as exponential fog at no density, never as fog switched off: switched off, URP draws every
-			 * lit shader without FOG_EXP, so each clear spell and each weather's start flipped every material to another
-			 * shader variant, which the editor compiled then and there in Play. Density 0 fogs nothing. */
-			if (!composed.Enabled)
-			{
-				composed.Enabled = true;
-				composed.Mode = FogMode.Exponential;
-				composed.Density = 0f;
-			}
+			// Only the colour is kept, for what still reads it as the air's colour (the sky's _FishSkyFogColor). Unity's
+			// distance fog itself is never drawn: the region's fog and the weather's are the volumetric fog's.
+			Active = false;
+			/* Written as exponential fog at no density, never as fog switched off: switched off, URP draws every lit shader
+			 * without FOG_EXP, so each change flipped every material to another shader variant, which the editor compiled
+			 * then and there in Play. Density 0 fogs nothing. */
+			composed.Enabled = true;
+			composed.Mode = FogMode.Exponential;
+			composed.Density = 0f;
 			composed.WriteToRenderSettings();
 		}
 	}

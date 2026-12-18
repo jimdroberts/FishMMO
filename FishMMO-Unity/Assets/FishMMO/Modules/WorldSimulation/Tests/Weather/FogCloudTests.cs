@@ -319,35 +319,87 @@ namespace FishMMO.UnitTests.Weather
 		// ── Drawn once ────────────────────────────────────────────────
 
 		[Test]
-		public void TheFogsExtinctionIsNeverCountedTwice()
+		public void TheDistanceFogIsNeverDrawn()
 		{
 			WeatherFrame frame = FogFrame(0.5f);
 			frame[WeatherChannel.Precipitation] = 0.3f;
 			frame[WeatherChannel.RainWeight] = 1f;
-			float falling = WeatherFogPresenter.FallingExtinction(frame);
-			float total = WeatherFogPresenter.Extinction(frame);
 			Assume.That(FogLayerView.Of(frame).Visible, "a fog to draw");
-			LogAssert.IsTrue(total > falling && falling > 0f, "fog and rain both take light");
+			LogAssert.IsTrue(WeatherFogPresenter.FallingExtinction(frame) > 0f, "rain takes light");
 
-			// Drawn as a layer — by the march, or by the fallback where it does not run — the distance
-			// fog keeps only what is falling, in its extinction and in the share it blends the region's
-			// fog and the sky's horizon by.
-			Assert.That(WeatherFogPresenter.UniformExtinction(frame, true), Is.EqualTo(falling).Within(1e-9f));
-			Assert.That(WeatherFogPresenter.UniformAmount(frame, true), Is.EqualTo(1f - Mathf.Exp(-falling * 250f)).Within(1e-6f));
-			LogAssert.IsTrue(WeatherFogPresenter.UniformAmount(frame, true) < WeatherFogPresenter.Amount(frame), "the fog's drops are not in the distance fog's share");
-
-			// A fog with nothing falling leaves the pipeline's fog off altogether: switched on with
-			// nothing to draw, it melted the sky's horizon into its colour all the same.
-			WeatherFrame dry = FogFrame(0.5f);
-			LogAssert.AreEqual(0f, WeatherFogPresenter.UniformAmount(dry, true), "nothing falling, no distance fog");
+			// Unity's distance fog laid the fog's colour over every surface by its distance, lighting a black mountain at
+			// night; the fog is the fog layer's and the rain the march's hang. Whether or not the layer is drawn.
+			LogAssert.AreEqual(0f, WeatherFogPresenter.UniformExtinction(frame, true), "nothing for the distance fog, layer drawn");
+			LogAssert.AreEqual(0f, WeatherFogPresenter.UniformExtinction(frame, false), "nor with nothing drawing it");
+			LogAssert.AreEqual(0f, WeatherFogPresenter.UniformAmount(frame, false), "and nothing to blend the horizon by");
+			LogAssert.AreEqual(0f, WeatherFogPresenter.UniformFallingExtinction(frame), "the rain is not the distance fog's");
 			var noRegion = new FogState { Enabled = false };
-			FogState composed = FogComposer.Compose(noRegion, WeatherFogPresenter.UniformAmount(dry, true), Color.gray,
-				WeatherFogPresenter.UniformExtinction(dry, true), 1e6f);
-			LogAssert.IsFalse(composed.Enabled, "and the pipeline's fog stays off");
+			FogState composed = FogComposer.Compose(noRegion, WeatherFogPresenter.UniformAmount(frame, true), Color.gray,
+				WeatherFogPresenter.UniformExtinction(frame, true), 1e6f);
+			LogAssert.IsFalse(composed.Enabled, "the pipeline's fog stays off");
+			LogAssert.IsFalse(FogComposer.Active, "and is never on");
+		}
 
-			// Nothing drawing the layer: the drops go back into the distance fog, never lost.
-			Assert.That(WeatherFogPresenter.UniformExtinction(frame, false), Is.EqualTo(total).Within(1e-9f));
-			Assert.That(WeatherFogPresenter.UniformAmount(frame, false), Is.EqualTo(WeatherFogPresenter.Amount(frame)).Within(1e-6f));
+		[Test]
+		public void ARegionsFogIsDrawnByTheFogLayer()
+		{
+			var clear = new WeatherFrame();
+			FogLayerView none = FogLayerView.Of(clear);
+			Assume.That(none.Visible, Is.False, "no weather fog");
+			var swamp = new FogState { Enabled = true, Mode = FogMode.Exponential, Density = 0.02f, Depth = 30f };
+			FogLayerView laid = none.WithRegion(swamp.Extinction, swamp.Depth);
+			LogAssert.IsTrue(laid.Visible, "a region's fog is a layer on the ground");
+			LogAssert.AreEqual(0.02f, laid.Extinction, "as thick as the region says");
+			LogAssert.AreEqual(30f, laid.Depth, "as deep");
+			LogAssert.AreEqual(0f, laid.Lift, "lying on the ground");
+
+			// A linear fog is read by its visibility: its end distance is where a dark object's contrast is gone.
+			var linear = new FogState { Enabled = true, Mode = FogMode.Linear, EndDistance = 391.2f, Depth = 30f };
+			Assert.That(linear.Extinction, Is.EqualTo(0.01f).Within(1e-6f));
+			LogAssert.AreEqual(0f, new FogState { Enabled = false, Density = 0.5f }.Extinction, "off is none");
+
+			// The weather's fog, where it is thicker, stays the weather's.
+			WeatherFrame dense = FogFrame(1f);
+			FogLayerView weather = FogLayerView.Of(dense);
+			Assume.That(weather.Extinction, Is.GreaterThan(0.02f), "a dense fog outweighs the swamp's");
+			FogLayerView kept = weather.WithRegion(swamp.Extinction, swamp.Depth);
+			LogAssert.AreEqual(weather.Extinction, kept.Extinction, "the thicker fog wins");
+			LogAssert.AreEqual(weather.Depth, kept.Depth, "at its own depth");
+		}
+
+		[Test]
+		public void TheRainHangIsTheColourOfWhatFalls()
+		{
+			WeatherRenderProfile profile = ScriptableObject.CreateInstance<WeatherRenderProfile>();
+			try
+			{
+				var frame = new WeatherFrame();
+				frame[WeatherChannel.RainWeight] = 1f;
+				Color rain = WeatherFogPresenter.FallingTint(frame, profile);
+				Assert.That(rain.r, Is.EqualTo(1f).Within(1e-5f));
+				Assert.That(rain.b, Is.EqualTo(1f).Within(1e-5f));
+
+				frame[WeatherChannel.RainWeight] = 0f;
+				frame[WeatherChannel.SandWeight] = 1f;
+				Color sand = WeatherFogPresenter.FallingTint(frame, profile);
+				LogAssert.IsTrue(sand.r > sand.b, $"sand is warm against rain: {sand}");
+
+				frame[WeatherChannel.SandWeight] = 0f;
+				frame[WeatherChannel.SnowWeight] = 1f;
+				Color snow = WeatherFogPresenter.FallingTint(frame, profile);
+				LogAssert.IsTrue(snow.g > 1f, $"snow is brighter than rain: {snow}");
+
+				frame[WeatherChannel.SnowWeight] = 0f;
+				frame[WeatherChannel.AshWeight] = 1f;
+				Color ash = WeatherFogPresenter.FallingTint(frame, profile);
+				LogAssert.IsTrue(ash.b < 1f, $"ash is darker than rain: {ash}");
+
+				LogAssert.AreEqual(Color.white, WeatherFogPresenter.FallingTint(new WeatherFrame(), profile), "nothing falling: rain's");
+			}
+			finally
+			{
+				Object.DestroyImmediate(profile);
+			}
 		}
 
 		// ── How it moves and how it lies ──────────────────────────────

@@ -4,7 +4,8 @@ using UnityEngine;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Serializable class for configuring fog settings in a region, including mode, color, density, and transition properties.
+	/// A region's fog: how thick and how deep it lies, and how fast it comes in. Drawn as the volumetric fog layer (low cloud
+	/// along the ground), never as Unity's distance fog.
 	/// </summary>
 	[Serializable]
 	public class FogSettings
@@ -25,7 +26,7 @@ namespace FishMMO.Shared
 		public FogMode Mode = FogMode.Exponential;
 
 		/// <summary>
-		/// The color of the fog.
+		/// Not drawn: the fog is lit by the light it stands in, as any fog is (the volumetric fog layer). Kept for authored data.
 		/// </summary>
 		public Color Color = Color.gray;
 
@@ -43,5 +44,12 @@ namespace FishMMO.Shared
 		/// The ending distance from the camera where fog reaches full effect (used in linear mode).
 		/// </summary>
 		public float EndDistance = 0.0f;
+
+		/// <summary>
+		/// How deep the region's fog lies over the ground, in metres. The fog is drawn as a layer of the volumetric fog
+		/// (the cloud march's ground fog), so it has a top: above it the air is clear. Its thickness comes from Density
+		/// (exponential modes) or EndDistance (linear: the distance at which it hides everything).
+		/// </summary>
+		public float Depth = 40.0f;
 	}
 }

@@ -234,16 +234,15 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
-		public void TheCurtainLeavesTheDistanceFogOnlyWhatFallsInIt()
+		public void TheCurtainDrawsAllOfItsRain()
 		{
 			var frame = new WeatherFrame();
 			frame[WeatherChannel.FogDensity] = 0.5f;
 			frame[WeatherChannel.Precipitation] = 0.7f;
 			frame[WeatherChannel.RainWeight] = 1f;
-			float falling = WeatherFogPresenter.UniformFallingExtinction(frame);
-			LogAssert.IsTrue(falling > 0f, "heavy rain thins the view");
-			Assert.That(falling, Is.EqualTo(WeatherFogPresenter.FallingExtinction(frame)).Within(1e-9f));
-			LogAssert.IsTrue(WeatherFogPresenter.UniformExtinction(frame, false) > falling, "the fog's drops are not the curtain's");
+			LogAssert.IsTrue(WeatherFogPresenter.FallingExtinction(frame) > 0f, "heavy rain thins the view");
+			// No distance fog lays any of it over a surface, so the curtain leaves none of itself out.
+			LogAssert.AreEqual(0f, WeatherFogPresenter.UniformFallingExtinction(frame), "nothing left to the distance fog");
 		}
 	}
 }

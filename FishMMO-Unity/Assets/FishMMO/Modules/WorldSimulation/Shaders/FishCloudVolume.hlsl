@@ -174,20 +174,33 @@ float4 _FishCloudInStep;
 float4 _FishCloudFix;
 // More of them: x 1 takes the diffused sun's far side as the cloud's base whatever the sun is doing,
 // instead of measuring it along the light's own way through the cloud (FishCloudFarDepth); y 1 walks
-// dense cloud and the haze under it as it used to (see `economy` in FishCloudMarch).
+// dense cloud and the haze under it as it used to (see `economy` in FishCloudMarch); z 1 marches the light's long
+// segments one by one instead of reading their whole depth off the light volume (FishCloudLightVolumeDepth); w 1 leaves a cloud's
+// edge unlit, its first stretch taking the first sample's light (see `edgeLit` in FishCloudMarch).
 float4 _FishCloudFixB;
+// The distance grid, under trial: x 1 crosses the empty air the grid vouches for in one go (`gridLeaps`,
+// CloudDistanceGrid), 0 walks it as before.
+float4 _FishCloudFixC;
+// How far in from a cloud's edge, as a share of the step there, the march samples it (`edgeLit` in FishCloudMarch).
+// On the march's twin (CloudMarchTests, a rain deck from below, the spread of a ray's light over its phase): unlit,
+// 0.010 for a base that thickens over a metre; sampled on the edge itself 0.0048, half; a sixth of a step in, 0.0013.
+// Over half a metre 0.010 → 0.0006, over five metres 0.0070 → 0.0043, over thirty (already smooth) 0.0008 → 0.0007;
+// the bias against a fine march lower in each.
+#define FISH_CLOUD_EDGE_SHARE 0.15
 // A cloud's smooth base (the profile's Base Detail and Base Smooth Height): x 1 − how much of the
 // eddies' and the cauliflower's pattern the base keeps, y how far up the cloud that eases off, as a
 // share of its height. All zeros: none, the pattern the same all the way up.
 float4 _FishCloudBase;
 // What the march hands pass 0 in place of the clouds when _FishCloudDiag.w asks for a debug view.
 static float4 FishCloudMarchDebug = float4(0.0, 0.0, 0.0, 1.0);
-// 1 for a ray into open sky, 0 for one that ends on the world (set by the march passes). The rain haze under a wet
-// column is the falling rain's own extinction AT THE CAMERA (_FishCloudSub.w) — the very figure the pipeline's
-// distance fog lays over every surface while it rains (WeatherFogPresenter.UniformExtinction) — so drawn in front
-// of the ground as well, the rain was counted twice there. Over the sky no surface fog is drawn
-// and the haze is the rain's only trace.
+// How much of the rain haze under a wet column the march draws: all of it, over the world as over the sky. It is the
+// falling rain's own extinction AT THE CAMERA (_FishCloudSub.w), and it is the rain's only trace in the air: Unity's
+// distance fog, which laid the same figure over every surface and so once kept the hang to the sky's rays, is never
+// drawn (WeatherFogPresenter.UniformExtinction). Every march pass sets it to 1.
 static float FishCloudRainHangScale = 1.0;
+// What the hang is tinted by: rgb the colour of what is falling against rain's (WeatherFogPresenter.FallingTint) —
+// grey rain, white snow, ash, sand — w 1 once SkySystem has set it (unset, the hang is rain's).
+float4 _FishCloudRainTint;
 
 /// A heat map for the debug views, 0 blue through green and yellow to 1 red.
 float3 FishCloudDebugHeat(float t)
@@ -1371,9 +1384,11 @@ float FishCloudDensityAt(float3 position, float detailAmount, float footprint, F
             float under = saturate((trueAltitude - field.surface) / max(1.0, floorHere));
             float mass = saturate((body - threshold + 0.10) / 0.20);
             // Tapered away over the last tenth below the base: densest AT the base, it made a level
-            // sheet there, and a level sheet seen edge-on is a line.
+            // sheet there, and a level sheet seen edge-on is a line. Down to the ground: what falls reaches it, and the
+            // air the player stands in under a raining cloud is as full of it as the air above (no distance fog lays
+            // it over the near ground any more).
             float deep = saturate(reachM / 2500.0);
-            float hang = _FishCloudSub.w * FishCloudRainHangScale * deep * mass * saturate((under - 0.3) / 0.6) * saturate((1.0 - under) / 0.1) * clearance;
+            float hang = _FishCloudSub.w * FishCloudRainHangScale * deep * mass * saturate((1.0 - under) / 0.1) * clearance;
             float extinction = hang;
             if (extinction > best)
             {
@@ -1745,16 +1760,42 @@ float3 FishCloudAirDepth(float distance, float fromAltitude, float toAltitude)
     return max(0.0, distance) * (_FishCloudAirExtinction.xyz * air + _FishCloudAerosol.x * haze);
 }
 
+// What a lightning flash of 1 adds to each cloud sample's light (_FishWeatherCloud.w is the flash).
+#define FISH_CLOUD_FLASH_COLOUR float3(1.7, 1.8, 2.0)
+
+/// A lightning flash's light on cloud kept from an earlier frame (a far-band slice, a layer of the far imposter),
+/// whose march left the flash out (FISH_CLOUD_FLASH_LATER): what the march would have added, for cloud of this
+/// opacity standing about `distance` along `direction` — each sample's flash times what it takes out of the ray,
+/// which sums to the opacity, dimmed by the air in front of it as the march dims it.
+float3 FishCloudFlashLight(float opacity, float3 direction, float distance)
+{
+    if (_FishWeatherCloud.w <= 0.0 || opacity <= 0.0)
+    {
+        return float3(0.0, 0.0, 0.0);
+    }
+    float3 origin = _WorldSpaceCameraPos.xyz;
+    float3 airThrough = exp(-FishCloudAirDepth(distance, FishCloudAltitude(origin), FishCloudAltitude(origin + direction * distance)));
+    return FISH_CLOUD_FLASH_COLOUR * _FishWeatherCloud.w * opacity * airThrough;
+}
+
 // ── The light volume ──────────────────────────────────────────────────
 // The cloud's density on a coarse grid round the camera (CloudLightVolume, built a band of slices a frame by
 // the CloudLightVolume pass from FishCloudDensity itself, so it is the same cloud): what the light march's long
 // segments read instead of the whole field. A segment past the first 384 m is hundreds of metres long and wants
 // the cloud's average there, which a texel of the grid is. Slices of the volume are tiled into one 2D texture.
+//
+// Its second channel is the light's optical depth from each texel over all of those long segments at once
+// (FishCloudLightVolumeDepth): worked out from the first channel when the volume is built, so a lit sample reads
+// one number where it walked four segments. Kept in the same texture so the march binds nothing new.
 TEXTURE2D(_FishCloudLightVolume);
 SAMPLER(sampler_FishCloudLightVolume);
 float4 _FishCloudLightVolumeA;   // xy the grid's corner (world xz, m), z a texel (m), w texels a side
 float4 _FishCloudLightVolumeB;   // x its floor (world y, m), y a slice (m), z slices, w tiles across the texture
-float4 _FishCloudLightVolumeC;   // x 1 while there is a volume to read
+float4 _FishCloudLightVolumeC;   // x 1 while there is a volume to read, y 1 while its second channel holds the light's depths,
+                                 // z where the light march's reach ends (m) for the depths it holds
+float4 _FishCloudLightVolumeD;   // xyz the direction to the light the depths were measured along
+// Where the light march's first two segments end, and the volume's depths begin (m): 120 and 264 m.
+#define FISH_CLOUD_LIGHT_NEAR 384.0
 // x the camera's far plane (m), y the steps a ray may take past it (0: no limit). FishCloudsFeature, per camera.
 float4 _FishCloudFarTail;
 // How far sideways (m) a ray's sample may move before it looks the field up again (FishCloudFieldAt: ten texture
@@ -1766,22 +1807,19 @@ float _FishCloudFieldReuse;
 // march (3.6 of 16.6 ms at 2560x1440, ScenePerfProbe).
 #define FISH_CLOUD_FIELD_REUSE 40.0
 
-// The density at a point from the volume, or −1 outside it (the caller asks the field instead).
-float FishCloudLightVolumeDensity(float3 position)
+// A grid tiled as the light volume is (A and B as _FishCloudLightVolumeA and B), read at a point: both channels,
+// trilinear across its slices, or −1 outside it. Shared by the march and by the pass that builds the depths.
+float2 FishCloudLightGridRead(TEXTURE2D_PARAM(grid, gridSampler), float4 gridA, float4 gridB, float3 position)
 {
-    if (_FishCloudLightVolumeC.x < 0.5)
-    {
-        return -1.0;
-    }
-    float n = _FishCloudLightVolumeA.w;
-    float2 cell = (position.xz - _FishCloudLightVolumeA.xy) / _FishCloudLightVolumeA.z;
-    float slice = (position.y - _FishCloudLightVolumeB.x) / _FishCloudLightVolumeB.y - 0.5;
-    float slices = _FishCloudLightVolumeB.z;
+    float n = gridA.w;
+    float2 cell = (position.xz - gridA.xy) / gridA.z;
+    float slice = (position.y - gridB.x) / gridB.y - 0.5;
+    float slices = gridB.z;
     if (any(cell < 0.0) || any(cell > n) || slice < -0.5 || slice > slices - 0.5)
     {
-        return -1.0;
+        return float2(-1.0, -1.0);
     }
-    float tiles = _FishCloudLightVolumeB.w;
+    float tiles = gridB.w;
     float rows = ceil(slices / tiles);
     float2 size = float2(tiles * n, rows * n);
     // Clamped half a texel inside the tile, so the bilinear read never reaches into the next slice's tile.
@@ -1791,9 +1829,133 @@ float FishCloudLightVolumeDensity(float3 position)
     float t = saturate(slice - s0);
     float2 tile0 = float2(fmod(s0, tiles), floor(s0 / tiles)) * n;
     float2 tile1 = float2(fmod(s1, tiles), floor(s1 / tiles)) * n;
-    float d0 = SAMPLE_TEXTURE2D_LOD(_FishCloudLightVolume, sampler_FishCloudLightVolume, (tile0 + inTile) / size, 0).r;
-    float d1 = SAMPLE_TEXTURE2D_LOD(_FishCloudLightVolume, sampler_FishCloudLightVolume, (tile1 + inTile) / size, 0).r;
+    float2 d0 = SAMPLE_TEXTURE2D_LOD(grid, gridSampler, (tile0 + inTile) / size, 0).rg;
+    float2 d1 = SAMPLE_TEXTURE2D_LOD(grid, gridSampler, (tile1 + inTile) / size, 0).rg;
     return lerp(d0, d1, t);
+}
+
+// The density at a point from the volume, or −1 outside it (the caller asks the field instead).
+float FishCloudLightVolumeDensity(float3 position)
+{
+    if (_FishCloudLightVolumeC.x < 0.5)
+    {
+        return -1.0;
+    }
+    return FishCloudLightGridRead(TEXTURE2D_ARGS(_FishCloudLightVolume, sampler_FishCloudLightVolume),
+        _FishCloudLightVolumeA, _FishCloudLightVolumeB, position).r;
+}
+
+// The light's optical depth from a point over the light march's long segments, from 384 m out to the end of its
+// reach, read off the volume's second channel where the march's own two near segments end; −1 where the volume
+// cannot say (the caller marches them as before).
+//
+// The volume measured each texel's depth along the light as it stood when the volume was built, out to the reach
+// the march had then, over the same cone round the light the segments' spokes are drawn from (on average: a ring
+// of samples, where the march takes one spoke a segment). So it is only read while the light has moved less than
+// about five degrees since: over the 2.5 km of the path that is under 220 m sideways, less than one of its texels.
+// Past that (a sun moving fast on a quickened clock, the moon taking over at dusk) the march walks the segments
+// until the next build catches up.
+float FishCloudLightVolumeDepth(float3 position, float3 toSun, float reachEnd)
+{
+    if (_FishCloudLightVolumeC.y < 0.5 || _FishCloudFixB.z > 0.5 || abs(_FishCloudLightVolumeC.z - reachEnd) > 1.0
+        || dot(toSun, _FishCloudLightVolumeD.xyz) < 0.9962)
+    {
+        return -1.0;
+    }
+    float3 start = position + toSun * FISH_CLOUD_LIGHT_NEAR;
+    // Above the shell with the light above it: the rest of the way is clear air, and nothing to read.
+    if (toSun.y >= 0.0 && start.y > _FishCloudLightVolumeB.x + _FishCloudLightVolumeB.y * _FishCloudLightVolumeB.z)
+    {
+        return 0.0;
+    }
+    return FishCloudLightGridRead(TEXTURE2D_ARGS(_FishCloudLightVolume, sampler_FishCloudLightVolume),
+        _FishCloudLightVolumeA, _FishCloudLightVolumeB, start).g;
+}
+
+// ── The distance grid ─────────────────────────────────────────────────
+// Where cloud cannot be, on two coarse grids round the camera (CloudDistanceGrid): a fine one near and a coarse one
+// out to the far plane, each a box of cells over the cloud shell, in world x and z and in height on the curved world.
+// A cell is marked empty only when no band's cloud, edge ramp, eddies or rain haze can reach into it anywhere (the
+// CloudDistanceGrid pass works that out from the field and from the shape volume's largest values over the cell),
+// and each cell then holds how many cells out the nearest one that may hold cloud is, in the grid's own steps
+// (the largest of its three distances: 0 for a cell that may hold cloud). So every cell nearer than that is
+// empty, and a ray in empty air may go straight to where it leaves that box of cells: one iteration for what
+// took dozens, and no density read for it. The texels are tiled into one 2D texture, slices across a row.
+TEXTURE2D(_FishCloudGridNear);
+TEXTURE2D(_FishCloudGridFar);
+float4 _FishCloudGridA[2];   // per grid: xy its corner (world xz, m), z a cell (m), w cells a side
+float4 _FishCloudGridB[2];   // per grid: x its floor (curved height, m), y a slice (m), z slices, w tiles across the texture
+float4 _FishCloudGridC;      // x 1 while the near grid may be read, y the far one
+
+/// How far along the ray from `travelled` the grid vouches there is no cloud, m: to where the ray leaves the box of
+/// cells round its own that all lie nearer than the nearest cell that may hold cloud. 0 outside the grid or in a
+/// cell that may hold cloud.
+float FishCloudGridReach(int which, float3 origin, float3 direction, float travelled)
+{
+    float4 a = which == 0 ? _FishCloudGridA[0] : _FishCloudGridA[1];
+    float4 b = which == 0 ? _FishCloudGridB[0] : _FishCloudGridB[1];
+    float n = a.w;
+    float slices = b.z;
+    float3 p = origin + direction * travelled;
+    float height = FishCloudAltitude(p);
+    float2 cellF = (p.xz - a.xy) / a.z;
+    float sliceF = (height - b.x) / b.y;
+    if (any(cellF < 0.0) || any(cellF >= n) || sliceF < 0.0 || sliceF >= slices)
+    {
+        return 0.0;
+    }
+    float2 cell = floor(cellF);
+    float slice = floor(sliceF);
+    float tiles = b.w;
+    int2 texel = int2(fmod(slice, tiles) * n + cell.x, floor(slice / tiles) * n + cell.y);
+    float reach = which == 0 ? LOAD_TEXTURE2D(_FishCloudGridNear, texel).r : LOAD_TEXTURE2D(_FishCloudGridFar, texel).r;
+    float r = floor(reach + 0.5) - 1.0;
+    if (r < 0.0)
+    {
+        return 0.0;
+    }
+    // The box of cells every one of which is empty, kept inside the grid.
+    float2 boxLo = a.xy + max(cell - r, 0.0) * a.z;
+    float2 boxHi = a.xy + min(cell + r + 1.0, n) * a.z;
+    float heightLo = b.x + max(slice - r, 0.0) * b.y;
+    float heightHi = b.x + min(slice + r + 1.0, slices) * b.y;
+    // Where the ray leaves it: through a side, or through its floor or ceiling, which are shells about the
+    // planet's centre (FishCloudShell), so the curve of the world is the box's own.
+    float leave = 1e9;
+    if (abs(direction.x) > 1e-6)
+    {
+        leave = min(leave, ((direction.x > 0.0 ? boxHi.x : boxLo.x) - origin.x) / direction.x);
+    }
+    if (abs(direction.z) > 1e-6)
+    {
+        leave = min(leave, ((direction.z > 0.0 ? boxHi.y : boxLo.y) - origin.z) / direction.z);
+    }
+    float first, second;
+    if (FishCloudShell(origin, direction, heightHi, first, second))
+    {
+        leave = min(leave, first > travelled ? first : (second > travelled ? second : 1e9));
+    }
+    if (FishCloudShell(origin, direction, heightLo, first, second))
+    {
+        leave = min(leave, first > travelled ? first : (second > travelled ? second : 1e9));
+    }
+    // A metre short of the face, so the ray never lands across it.
+    return max(0.0, leave - travelled - 1.0);
+}
+
+/// How far along the ray from `travelled` no cloud can be, by whichever grid vouches for more; 0 with neither.
+float FishCloudGridClear(float3 origin, float3 direction, float travelled)
+{
+    float clear = 0.0;
+    if (_FishCloudGridC.x > 0.5)
+    {
+        clear = FishCloudGridReach(0, origin, direction, travelled);
+    }
+    if (_FishCloudGridC.y > 0.5)
+    {
+        clear = max(clear, FishCloudGridReach(1, origin, direction, travelled));
+    }
+    return clear;
 }
 
 // How much cloud stands between a point and the sun: the optical depth that way, in a few steps
@@ -1830,9 +1992,16 @@ float FishCloudLightDepth(float3 position, float3 toSun, float footprint, FishCl
     {
         phase = float2(0.5, 0.0);
     }
+    int steps = (int)max(1.0, _FishCloudLight.x);
+    // Past the first two segments, the light volume's depth over all the rest of them where it has one
+    // (FishCloudLightVolumeDepth): one texture read a slice either side for what was four segments, each a read of
+    // the volume's density or, outside it, the whole field. The first two are still walked here: they are what
+    // lights a cloud's edge, and finer than the volume's texels. (_FishCloudFixB.z 1: every segment walked.)
+    float reachEnd = 120.0 * steps * (1.0 + 0.6 * (steps - 1));
+    float beyond = steps > 2 ? FishCloudLightVolumeDepth(position, toSun, reachEnd) : -1.0;
+    bool fromVolume = beyond >= 0.0;
     // Half the steps past eight kilometres: the self-shadow of a cloud that far off is a gradient
     // a few pixels wide, and the light march is most of what a sample costs.
-    int steps = (int)max(1.0, _FishCloudLight.x);
     // And half again deep inside, where what the sample adds is dimmed by everything in front.
     // Halved, never skipped: the depth used to be frozen once a ray was seven tenths absorbed and
     // the last value reused, so everything past that point in a cloud was lit with one stale
@@ -1846,27 +2015,39 @@ float FishCloudLightDepth(float3 position, float3 toSun, float footprint, FishCl
     // stretched to end where the full set does — the same depth on average, only noisier — and where
     // the march changes is dithered, from 6 to 10 km and from 40 % down to 20 %, so no line is left for
     // what noise remains to draw. (_FishCloudFix.w 1: the old reach and lines.)
-    int fewer = max(3, steps / 2);
-    bool halve;
-    if (_FishCloudFix.w > 0.5)
+    //
+    // Never with the volume's depth: halved, the march still walks two segments and reads one past them, the
+    // same as the volume's path costs, so there is nothing to save; and stretched, its two near segments would
+    // end at 1396 m where the volume's depths begin at 384. Unhalved, the volume's path also leaves out the
+    // halving's dither, and with it the noise the fewer, longer segments drew far off and deep in.
+    float step = 120.0;
+    if (fromVolume)
     {
-        halve = travelled > 8000.0 || transmittance < 0.3;
+        steps = 2;
     }
     else
     {
-        float chance = max(smoothstep(6000.0, 10000.0, travelled), 1.0 - smoothstep(0.2, 0.4, transmittance));
-        // A dither of its own, uniform whatever the segment's place (x) or the cone's turn (y) is.
-        halve = frac(phase.x * 7.0 + phase.y * 13.0) < chance;
-    }
-    float step = 120.0;
-    if (halve && fewer < steps)
-    {
-        if (_FishCloudFix.w < 0.5)
+        int fewer = max(3, steps / 2);
+        bool halve;
+        if (_FishCloudFix.w > 0.5)
         {
-            // How far k segments reach: 120·k·(1 + 0.6(k − 1)) m.
-            step *= (steps * (1.0 + 0.6 * (steps - 1))) / (fewer * (1.0 + 0.6 * (fewer - 1)));
+            halve = travelled > 8000.0 || transmittance < 0.3;
         }
-        steps = fewer;
+        else
+        {
+            float chance = max(smoothstep(6000.0, 10000.0, travelled), 1.0 - smoothstep(0.2, 0.4, transmittance));
+            // A dither of its own, uniform whatever the segment's place (x) or the cone's turn (y) is.
+            halve = frac(phase.x * 7.0 + phase.y * 13.0) < chance;
+        }
+        if (halve && fewer < steps)
+        {
+            if (_FishCloudFix.w < 0.5)
+            {
+                // How far k segments reach: 120·k·(1 + 0.6(k − 1)) m.
+                step *= (steps * (1.0 + 0.6 * (steps - 1))) / (fewer * (1.0 + 0.6 * (fewer - 1)));
+            }
+            steps = fewer;
+        }
     }
     float density = 0.0;
     float high01;
@@ -1893,9 +2074,10 @@ float FishCloudLightDepth(float3 position, float3 toSun, float footprint, FishCl
         // light path through them meets. It read the detail volume at half strength on every step — up to
         // six more texture reads a sample, for speckle in the self-shadow — and that half-strength
         // thinning made the light's cloud a different size from the one it was lighting.
-        /* Past the first two segments (384 m), the light volume's average there when the point is inside it: one
-         * texture read for what was the whole field's density, the most of what a sample cost in a storm. The first
-         * two stay live; they are what lights a cloud's edge, and finer than the volume's texels. */
+        /* Past the first two segments (384 m), where the volume's depth was not to be had: the light volume's
+         * average there when the point is inside it, one texture read for what was the whole field's density, the
+         * most of what a sample cost in a storm. The first two stay live; they are what lights a cloud's edge, and
+         * finer than the volume's texels. */
         float segment = k >= 2 ? FishCloudLightVolumeDensity(position + offset) : -1.0;
         UNITY_BRANCH
         if (segment < 0.0)
@@ -1910,7 +2092,8 @@ float FishCloudLightDepth(float3 position, float3 toSun, float footprint, FishCl
             break;
         }
     }
-    return density;
+    // The rest of the way, from the volume: added whole, already read.
+    return fromVolume ? density + beyond : density;
 }
 
 /// How deep a point is from the cloud's far side along the light's own way through it, as optical depth:
@@ -2101,6 +2284,14 @@ bool FishCloudRange(float3 origin, float3 direction, out float near, out float f
 // sized from — so either band walks its stretch with exactly the steps the unsplit ray would have. Set round one call.
 static float FishCloudMarchFrom = 0.0;
 static float FishCloudMarchWhole = -1.0;
+// A soft hand-over between two marches of one ray (the near band and the far imposter, FishCloudsFeature
+// FarImposterBlendMetres): x where it begins and y where it ends (m from the camera; y no further than x: none), z 1 for
+// the march handing over, whose medium thins to nothing across it, 0 for the one taking over, whose medium thickens from
+// nothing. The two shares add to one at every distance, so the cloud the hand-over cuts through is all there, half of each
+// across the width, and not one march's cloud up to a sphere round the camera and the other's past it — which drew a
+// line across every cloud the sphere cut wherever the two disagreed (the imposter's softer texel, its lag behind the
+// camera). Set round one call.
+static float4 FishCloudMarchFade = float4(0.0, 0.0, 0.0, 0.0);
 // The angle a texel of the pass's own target spans (radians), when it is not the screen's (_FishCloudLodParams.x): the far
 // imposter's panorama texel is ~0.2°, coarser than the near march's pixel, so finer eddies and edges were worked out there
 // than it can show. Set by the pass before its march; 0: the screen's.
@@ -2366,10 +2557,22 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
     // sample adds to the picture, its light march's depth, its step's length and its detail octaves.
     bool debugging = _FishCloudDiag.w > 0.5;
     float debugSteps = 0.0;
+    // The sample views (7, 8): samples in cloud, in the haze or fog under it, and in empty air; and the light marches and
+    // the edge searches' density reads.
+    float3 debugSplit = float3(0.0, 0.0, 0.0);
+    float2 debugWork = float2(0.0, 0.0);
     float debugWeight = 0.0;
     float debugLight = 0.0;
     float debugStep = 0.0;
     float3 debugDetail = float3(0.0, 0.0, 0.0);
+    // The band view (9): which band lit what the ray saw, by its share of the light — red the first, green the second,
+    // blue the third, the haze under a base white.
+    float3 debugBand = float3(0.0, 0.0, 0.0);
+    // The storm view (10): what the weather map and the tower lattice put where the ray saw cloud — red a storm's own
+    // cloud, green its anvil, blue a tower.
+    float3 debugStorm = float3(0.0, 0.0, 0.0);
+    // The distance view (11): how far off the cloud the ray saw stood, by its share of what the ray saw.
+    float debugDistance = 0.0;
     // The terrain view (6): the most any sample along the ray was kept off rock, and moved round it.
     float debugCleared = 0.0;
     // How far the last sample stood from the nearest cloud's outermost water (FishCloudEdgeAhead).
@@ -2444,11 +2647,36 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
     // samples take the light depth of the one before. 19 and 26 samples a ray, three times fewer, with
     // the bias against a fine reference 0.0017 → 0.0026 and 0.0068 → 0.0025.
     bool economy = _FishCloudFixB.y < 0.5;
+    // Whether the empty air the distance grid vouches for is crossed in one go (_FishCloudFixC.x 1, CloudDistanceGrid).
+    // Only for the screen's own pixels: the grid's edge ramps are worked out for the screen's cone, and a coarser
+    // texel's (the far imposter's, FishCloudPixelCone) draws wider ones.
+    bool gridLeaps = _FishCloudFixC.x > 0.5 && (_FishCloudGridC.x > 0.5 || _FishCloudGridC.y > 0.5) && FishCloudPixelCone <= 0.0;
     // Whether the last sample was the haze under a base, and how high (curved altitude) that base is.
     bool lastWasHaze = false;
     float hazeBase = 0.0;
     // How many samples in a row have taken the light depth of the one before.
     int staleRun = 0;
+    // ── A cloud's edge, lit (_FishCloudFixB.w 0) ──
+    // Where an edge is found (the halvings from clear air, and from the haze under a base), the steps
+    // begin on it with nothing known there: the trapezoid's first segment, from the edge to the first
+    // sample, took that sample's light for the whole of it, and its extinction rising from nothing. The
+    // first sample lies at the edge plus the ray's phase of a step, so where it fell decided the light
+    // of the cloud's first stretch — the part most of a pixel is made of. Under a rain deck at noon the
+    // light changes over the first hundred metres or so above the base, and the whole deck was a fine
+    // grain, new every frame, and with the jitter off, rings: shortening every step in the cloud cut
+    // it to a third, shortening only the first one after the edge to a half, and shortening the steps
+    // only after the light was seen to change did nothing. So the edge is sampled too: the step after
+    // a halving search takes one sample a fixed share of a step in from the edge (FISH_CLOUD_EDGE_SHARE),
+    // lit and fogged exactly as any sample is, and the first segment that goes by the ray's phase runs
+    // from that light to the next sample's. Not on the edge itself: there the extinction has barely
+    // begun, and where a base thickens within a few metres the straight line from nothing to the first
+    // sample's extinction still put the light by the phase. What the short stretch from the edge to
+    // that sample gets wrong is the same on every frame — not grain. It costs one sample and one light
+    // march for each cloud a ray comes into.
+    bool edgeLit = trapezoid && _FishCloudFixB.w < 0.5;
+    // Whether the next step is that sample, and where it is.
+    bool edgePending = false;
+    float edgeAt = 0.0;
 
     UNITY_LOOP
     for (int i = 0; i < budget; i++)
@@ -2465,6 +2693,10 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
         {
             break;
         }
+        // This step is the sample at an edge the step before found (`edgeLit`): taken once, and dropped if
+        // the ray leaps on from here instead.
+        bool edgeLight = edgePending;
+        edgePending = false;
         // Where this step begins: whether cloud can be there (a metre in, so a step that begins exactly
         // on a band's floor, where the skip lands it, counts as inside the band), and whether the fog's
         // shell is. The step is clipped at the fog's floor and ceiling (below), so a step lies wholly in
@@ -2473,6 +2705,43 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
         float finest = FishCloudFinestAt(boundaryAltitude);
         bool stepPossible = finest > 0.0;
         bool fogShell = fogOn && travelled >= fogIn && travelled < fogOut;
+        // Over the fog's own top, its steps are not wanted. The shell's ceiling is the highest a top can stand
+        // anywhere in view — over the highest ground on the map — so a fog two metres deep in a valley under a
+        // mountain is walked in a shell a kilometre tall, at the fog's fine steps, through air it is nowhere
+        // near: in a storm at night that was most of the march. Here the fog's top cannot stand higher than the
+        // ground under this point plus its depth and its fade (FishFogColumnAt), and the ground cannot rise
+        // faster than the slope round here (_FishFogSlope, FogSlopeGrid) within a block's width of here
+        // (_FishFogShell.w, the fine block's), so the way the ray can go before it could meet the fog is known: the clearance over
+        // the rate the two close, and no further across than the block. Where that is longer than the fog's
+        // own step, the ray is not in the fog for this step — it is walked as the clouds walk it, and through
+        // air no cloud can be in it goes the whole way in one step with no read.
+        float fogClear = 0.0;
+        if (fogShell && _FishFogShell.w > 0.0)
+        {
+            float2 xzHere = (origin + direction * travelled).xz;
+            float2 groundHere = FishFogGround(xzHere);
+            float fogDepth = max(0.0, _FishFogLayer.y);
+            // The top is at most the higher ground plus the depth, and the fade runs one softness over it (at
+            // most the depth); three metres for the half floats the map is held in and the metre `boundaryAltitude`
+            // is ahead.
+            float fogReach = max(groundHere.x, groundHere.y) + fogDepth + max(0.25, fogDepth) + 3.0;
+            float clearance = boundaryAltitude - fogReach;
+            if (clearance > 0.0)
+            {
+                float2 slopeUv = saturate((xzHere - _FishCloudTerrainRect.xy) / max(1.0, _FishCloudTerrainRect.z));
+                // Three bounds, each good over its own reach: the fine block's for one fine block round it, the coarse
+                // block's for four times as far, the whole map's anywhere (FogSlopeGrid). Any of them is safe, so the
+                // ray takes whichever goes furthest: near a cliff the fine one, far over open ground the coarse.
+                float3 slopes = SAMPLE_TEXTURE2D_LOD(_FishFogSlope, sampler_FishFogSlope, slopeUv, 0).rgb;
+                float across = sqrt(saturate(1.0 - direction.y * direction.y));
+                float3 closing = slopes * across - direction.y;
+                float3 leaps = clearance / max(closing, 1e-4);
+                leaps = closing > 1e-4 ? leaps : 1e9;
+                float reachFine = _FishFogShell.w / max(across, 1e-3);
+                fogClear = max(max(min(leaps.x, reachFine), min(leaps.y, reachFine * 4.0)), leaps.z);
+            }
+            fogShell = fogClear < clamp(0.2 * travelled, fogFinest, fogCap);
+        }
         if (!stepPossible && !fogShell)
         {
             // Nothing can be here: go straight to the next place something can, or stop — a band
@@ -2483,6 +2752,8 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
             float next = FishCloudNextPossible(origin, direction, travelled + 1.0, boundaryAltitude);
             bool intoFog = fogOn && fogIn > travelled && fogIn <= next;
             next = intoFog ? fogIn : next;
+            // Over the fog's top inside its shell: no further than the fog cannot reach.
+            next = fogClear > 0.0 ? min(next, travelled + fogClear) : next;
             // The last step is closed where cloud stops being possible: its extinction falls to nothing
             // there, in a straight line from the last sample.
             if (trapezoid && prevTotal > 0.0)
@@ -2583,7 +2854,10 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
         // off, thin bands along it. Not the haze under a base (walked by its own optical depth) nor the fog.
         if (inside && !lastWasHaze && !fogShell && _FishCloudInStep.x > 0.0)
         {
-            stepHere *= lerp(1.0, _FishCloudInStep.x, smoothstep(0.05, 0.35, transmittance));
+            // Finer while it rains (Wet In-Cloud Step Share, _FishCloudInStep.y): a raining deck is seen from under it,
+            // dark and dense, and its grain is the jitter's own. The weather's rain is _FishCloudSub.y.
+            float inShare = _FishCloudInStep.y > 0.0 ? lerp(_FishCloudInStep.x, _FishCloudInStep.y, saturate(_FishCloudSub.y * 4.0)) : _FishCloudInStep.x;
+            stepHere *= lerp(1.0, inShare, smoothstep(0.05, 0.35, transmittance));
         }
         // Never taking out much more than a third of the light that reaches it in one step (τ ≈ 1,
         // more once the ray is dimmed and growing), by the cloud found at the step before. A dense
@@ -2643,8 +2917,9 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
         {
             stepHere = min(stepHere, fogCap);
         }
-        // Past the far plane, never so short that the rest of the ray cannot be walked in the tail's steps.
-        if (tailOn && travelled >= tailPlane)
+        // Past the far plane, never so short that the rest of the ray cannot be walked in the tail's steps. (Not
+        // the sample at an edge, which takes no step of the tail's.)
+        if (tailOn && travelled >= tailPlane && !edgeLight)
         {
             // The steps grow by one ratio from the ordinary step at the plane, so the steps left reach the ray's end:
             // fine just past the plane, long only far out, where the haze has the cloud. They were the distance left
@@ -2685,9 +2960,39 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
         {
             stepHere = min(stepHere, fogOut - travelled);
         }
+        // Walked as the clouds walk it over the fog's top (fogClear): never as far as the fog could be.
+        if (fogClear > 0.0)
+        {
+            stepHere = min(stepHere, fogClear);
+        }
         stepHere = min(stepHere, far - travelled);
         // Still ending on the base only if nothing after it cut the step short.
         clippedAtBase = clippedAtBase && abs(travelled + stepHere - baseEnd) < 0.5;
+        // Empty air the distance grid vouches for (CloudDistanceGrid): no cloud, no edge ramp, no eddy and no rain haze
+        // can be anywhere in the box of cells round this point, so where that box ends further off than this step
+        // would go, the ray goes there in one iteration and reads no density on the way. The next step begins on the
+        // box's face at the base step, as one does from a band's floor; a cloud past the face is found by the samples
+        // after it, and its near edge by the halvings from the face, exactly as before.
+        if (gridLeaps && !inside && !fogShell && !lastWasHaze && lastSigma <= 0.0 && prevTotal <= 0.0)
+        {
+            float vouched = FishCloudGridClear(origin, direction, travelled);
+            if (fogOn && travelled < fogIn)
+            {
+                vouched = min(vouched, fogIn - travelled);
+            }
+            if (vouched > stepHere)
+            {
+                travelled += vouched;
+                lastEmpty = travelled;
+                prevAt = travelled;
+                prevKnown = true;
+                emptyRun = 0.0;
+                edgeAhead = 1e9;
+                depthIsFresh = false;
+                tauInCloud = 0.0;
+                continue;
+            }
+        }
         // Where in its step this ray samples: `jitter` of it, one number for the whole ray, uniform
         // from pixel to pixel and moved on every frame. One sample in each step at a uniformly random
         // place in it is an unbiased estimate of what lies along the ray, however thin, and its noise
@@ -2695,6 +3000,14 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
         // there is to it — the offset used to be carried from step to step by hand, and got wrong
         // twice, when the steps were a grid laid from the camera.
         float at = travelled + jitter * stepHere;
+        // The sample at an edge (`edgeLit`) is taken a fixed share of the step in from the edge, and never short of
+        // the search's cloud side, and its step is the way there from the edge, so the steps go on from it as from
+        // any sample.
+        if (edgeLight)
+        {
+            at = max(edgeAt, travelled + FISH_CLOUD_EDGE_SHARE * stepHere);
+            stepHere = max(0.0, at - travelled);
+        }
         float3 position = origin + direction * at;
         float high01;
         int layerIndex;
@@ -2809,6 +3122,15 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
         float drawn = _FishCloudLodParams.w > 1.0 ? _FishCloudLodParams.w * (1.0 + max(0.0, altitudeHere) / 2500.0) : 1e9;
         float leaving = smoothstep(drawn * 0.7, drawn, at);
         density *= 1.0 - leaving;
+        // The hand-over's share of the medium here (FishCloudMarchFade): the light is per unit of extinction, so scaling
+        // the extinction alone scales what the sample takes out and adds in together.
+        if (FishCloudMarchFade.y > FishCloudMarchFade.x)
+        {
+            float handed = saturate((at - FishCloudMarchFade.x) / (FishCloudMarchFade.y - FishCloudMarchFade.x));
+            float share = FishCloudMarchFade.z > 0.5 ? 1.0 - handed : handed;
+            density *= share;
+            fogBeta *= share;
+        }
         // Two media in one sample, where the fog lies under a low base or the haze of a wet one: their
         // extinctions add, and each lights what it takes out.
         float total = density + fogBeta;
@@ -2846,6 +3168,7 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
                             break;
                         }
                         float middle = 0.5 * (outside + within);
+                        debugWork.y += 1.0;
                         float3 probe = origin + direction * middle;
                         float probeAltitude = FishCloudAltitude(probe);
                         float probeDensity = 0.0;
@@ -2894,6 +3217,9 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
                     prevTotal = 0.0;
                     prevDensity = 0.0;
                     prevKnown = true;
+                    // The next step samples the edge, lit (`edgeLit`), a share of a step in from it.
+                    edgePending = edgeLit;
+                    edgeAt = within;
                     continue;
                 }
             }
@@ -2905,6 +3231,7 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
             }
             // Cloud proper, as against the smooth media — the fog, and the haze under a wet base.
             bool cloudHere = density > 0.0 && high01 >= 0.0;
+            debugSplit += cloudHere ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
             // How immersed the ray is goes by how near its first CLOUD was. Standing in a fog is not
             // being inside a cloud, and it doubled the step through every cloud in the sky behind it.
             if (cloudHere && !metCloud)
@@ -2943,6 +3270,7 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
                         break;
                     }
                     float middle = 0.5 * (hazeSide + cloudSide);
+                    debugWork.y += 1.0;
                     float3 probe = origin + direction * middle;
                     float probeAltitude = FishCloudAltitude(probe);
                     bool probeCloud = false;
@@ -2995,6 +3323,9 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
                 prevTotal = 0.0;
                 prevDensity = 0.0;
                 prevKnown = true;
+                // The next step samples the base, lit (`edgeLit`), a share of a step in from it.
+                edgePending = edgeLit;
+                edgeAt = cloudSide;
                 continue;
             }
             // Out of the smooth media and into the cloud, or the other way: what was learnt about how
@@ -3040,7 +3371,7 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
                     // noise thins the hang was lit as open air although the deck overhead still covered it — a pale mottled
                     // band in the cloud's own pattern along the horizon under a dark deck.
                     lit = min(lit, saturate(_FishCloudHazeOpen.w) * (1.0 - spot.under) + lit * spot.under);
-                    cloudColour = air * lit;
+                    cloudColour = air * lit * (_FishCloudRainTint.w > 0.5 ? _FishCloudRainTint.rgb : 1.0);
                 }
                 else
                 {
@@ -3084,6 +3415,7 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
                     staleRun = reuse ? staleRun + 1 : 0;
                     if (!reuse)
                     {
+                        debugWork.x += 1.0;
                         // Where in each of its segments the light march samples, and how its cone is
                         // turned: this pixel's own phase (`lightSeed`, pass 0: a noise of its own, not the
                         // ray's, moved on each frame as the ray's is), carried on from sample to sample
@@ -3159,7 +3491,13 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
             }
             // Each medium lights what it takes out of the ray.
             float3 colour = (cloudColour * density + fogColour * fogBeta) / total;
-            colour += _FishWeatherCloud.w * float3(0.85, 0.9, 1.0) * 2.0;   // lightning lights the volume
+            // Lightning lights the volume. Not in a march whose result is kept for later frames (the far band's
+            // slices, the far imposter's rows): a flash lasts a moment, and the rows or slice drawn during it kept it
+            // until their next refresh, as hard-edged bright patches that stood in the sky. Those add the flash where
+            // they are drawn instead (FishCloudFlashLight), so it is always this frame's.
+            #ifndef FISH_CLOUD_FLASH_LATER
+            colour += FISH_CLOUD_FLASH_COLOUR * _FishWeatherCloud.w;
+            #endif
             // The air between: what it takes out of the cloud's light, per colour, and what it adds of
             // its own — the haze, the in-scattered light of the same air (FishCloudAirDepth). Physical
             // per colour and per height, where it was one grey blend with distance capped at 0.86.
@@ -3205,6 +3543,9 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
             {
                 float seen = gained * (density / total);
                 debugWeight += seen;
+                debugBand += seen * (high01 < 0.0 ? float3(1.0, 1.0, 1.0) : (layerIndex == 0 ? float3(1.0, 0.0, 0.0) : (layerIndex == 1 ? float3(0.0, 1.0, 0.0) : (layerIndex == 2 ? float3(0.0, 0.0, 1.0) : float3(1.0, 1.0, 0.0)))));
+                debugStorm += seen * float3(field.storm.cover, field.storm.anvil, field.tower);
+                debugDistance += seen * at;
                 debugLight += seen * depthToSun;
                 debugStep += seen * stepHere;
                 debugDetail += seen * FishCloudDetailResolved(max(FishCloudDetailCone, FishCloudDetailAlong), _FishCloudLayerB[clamp(layerIndex, 0, FISH_CLOUD_MAX_LAYERS - 1)].y);
@@ -3232,14 +3573,18 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
             // The haze under a base, and how high the base is, for the next step (`economy`).
             lastWasHaze = density > 0.0 && high01 < 0.0;
             hazeBase = lastWasHaze ? altitudeHere + spot.baseAbove : hazeBase;
-            // The cloud's own extinction, for the next step's limit; the fog has its own (fogCap).
-            lastSigma = density;
+            // The cloud's own extinction, for the next step's limit; the fog has its own (fogCap). A sample at an
+            // edge lies in the thin of it, and keeps the limit the search's own sample set, deeper in: the step
+            // after the edge is no longer than it was.
+            lastSigma = edgeLight ? max(lastSigma, density) : density;
             emptyDistance = 0.0;
-            insideSamples += 1.0;
+            // Nor does it count toward how long the ray has been in this cloud.
+            insideSamples += edgeLight ? 0.0 : 1.0;
         }
         else
         {
             // Nothing here. Every branch walks on by the step: nothing is strided over any more.
+            debugSplit.z += 1.0;
             // Out of the medium: the segment from the last sample to this one falls to nothing in a
             // straight line, and is closed at half its depth.
             if (trapezoid && prevTotal > 0.0)
@@ -3254,7 +3599,8 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
             prevKnown = true;
             travelled += stepHere;
             lastEmpty = at;
-            lastSigma = 0.0;
+            // A sample at an edge that the eddies carved away keeps the search's limit for the next step.
+            lastSigma = edgeLight ? lastSigma : 0.0;
             depthIsFresh = false;
             lastWasHaze = false;
             if (inside)
@@ -3350,6 +3696,31 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
             // full at 500 m. Blue: the flow is built (dim: only the rock is; none: neither).
             float built = _FishCloudFlowRect.w > 1.5 ? 0.35 : (_FishCloudFlowRect.w > 0.5 ? 0.12 : 0.0);
             shown = float3(debugCleared, saturate(debugTurned / 500.0), built);
+        }
+        else if (view == 7)
+        {
+            // Samples a ray took, a 256th each: red in cloud, green in the haze or fog under it, blue in empty air.
+            shown = saturate(debugSplit / 256.0);
+        }
+        else if (view == 8)
+        {
+            // Red: light marches, a 256th each. Green: the edge searches' density reads, a 256th each.
+            shown = float3(saturate(debugWork / 256.0), 0.0);
+        }
+        else if (view == 9)
+        {
+            // Which band lit what the ray saw (debugBand).
+            shown = saw ? debugBand / debugWeight : none;
+        }
+        else if (view == 10)
+        {
+            // Storm cover, anvil and tower where the ray saw cloud (debugStorm).
+            shown = saw ? debugStorm / debugWeight : none;
+        }
+        else if (view == 11)
+        {
+            // How far off the cloud the ray saw stood: 200 m blue to 60 km red, on a logarithmic scale.
+            shown = saw ? FishCloudDebugHeat(log2(max(1.0, debugDistance / debugWeight / 200.0)) / log2(300.0)) : none;
         }
         FishCloudMarchDebug = float4(shown, 0.0);
     }

@@ -435,6 +435,78 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
+		public void TheLightMarchsLongSegmentsAreOneReadOfTheVolumesDepth()
+		{
+			// The light volume's second channel holds each texel's optical depth toward the light from 384 m out to the
+			// end of the march's reach, so a lit sample walks its two near segments and reads the rest. The build pass
+			// takes a sample about every hundred metres along that stretch; it must find a slab of cloud anywhere on it
+			// as the stratified segments do on average, so the light's depth is the same either way.
+			const float near = 384f;
+			float reachEnd = FishMMO.Client.CloudLightVolume.LightReachMetres(6);
+			LogAssert.IsTrue(Mathf.Abs(reachEnd - 2880f) < 1e-3f, $"the volume's reach is the march's on six segments ({reachEnd})");
+			LogAssert.IsTrue(Mathf.Abs(FishMMO.Client.CloudLightVolume.LightReachMetres(3) - 792f) < 1e-3f, "and on three");
+			LightSegment(2, out float longFrom, out _);
+			LogAssert.IsTrue(Mathf.Abs(longFrom - near) < 1e-3f, "the depths begin where the second segment ends");
+			float reach = reachEnd - near;
+			int count = Mathf.Clamp(Mathf.CeilToInt(reach / 100f), 4, 48);
+			foreach (var (slabFrom, slabTo) in new[] { (400f, 700f), (1000f, 1100f), (384f, 2880f), (2500f, 2900f) })
+			{
+				float beta = 0.01f;
+				float truth = beta * (Mathf.Min(slabTo, reachEnd) - Mathf.Max(slabFrom, near));
+				float sum = 0f;
+				for (int i = 0; i < count; i++)
+				{
+					float along = near + (i + 0.5f) / count * reach;
+					sum += along >= slabFrom && along < slabTo ? beta : 0f;
+				}
+				float built = sum * reach / count;
+				const int phases = 4096;
+				float mean = 0f;
+				for (int n = 0; n < phases; n++)
+				{
+					float u = (n + 0.5f) / phases;
+					for (int k = 2; k < 6; k++)
+					{
+						LightSegment(k, out float from, out float span);
+						mean += SlabSample(from + u * span, span, slabFrom, slabTo, beta);
+					}
+				}
+				mean /= phases;
+				// Within one of the build's samples of the truth (a slab's edge falls between two of them), as the
+				// segments are on average.
+				float spacing = beta * reach / count;
+				LogAssert.IsTrue(Mathf.Abs(built - truth) <= spacing + 1e-4f && Mathf.Abs(mean - truth) < 0.01f * truth + 1e-4f,
+					$"cloud {slabFrom}–{slabTo} m out: τ {truth:0.000}, the volume's {built:0.000}, the segments' mean {mean:0.000}");
+			}
+
+			string volume = SourceScanPins.ReadCode("Assets/FishMMO/Modules/WorldSimulation/Shaders/FishCloudVolume.hlsl");
+			string march = SourceScanPins.Body(volume, "float FishCloudLightDepth(");
+			SourceScanPins.HoldsAndFires("the light march's long segments off the volume", march,
+				code => code == null ? "FishCloudLightDepth is gone"
+					: !code.Contains("FishCloudLightVolumeDepth(position, toSun, reachEnd)") ? "the light march no longer reads the volume's depth"
+					: !code.Contains("float reachEnd = 120.0 * steps * (1.0 + 0.6 * (steps - 1));") ? "the reach it asks the volume for is no longer the segments'"
+					: !code.Contains("steps = 2;") ? "the segments the volume's depth stands for are walked as well"
+					: !code.Contains("return fromVolume ? density + beyond : density;") ? "the volume's depth is not added to the two near segments"
+					: null,
+				SourceScanPins.Replace("steps = 2;", "steps = steps;"),
+				"the volume's depth added on top of every segment, counting the long ones twice");
+			string read = SourceScanPins.Body(volume, "float FishCloudLightVolumeDepth(");
+			LogAssert.IsTrue(read != null && read.Contains("toSun * FISH_CLOUD_LIGHT_NEAR") && read.Contains("_FishCloudFixB.z > 0.5")
+				&& read.Contains("dot(toSun, _FishCloudLightVolumeD.xyz)"),
+				"the depth is read where the near segments end, only while the light is where it was measured, and the profile's switch turns it off");
+			LogAssert.IsTrue(volume.Contains("#define FISH_CLOUD_LIGHT_NEAR 384.0"), "the depths begin at 384 m in the shader too");
+
+			string shader = SourceScanPins.ReadCode("Assets/FishMMO/Modules/WorldSimulation/Shaders/FishClouds.shader");
+			int pass = shader.IndexOf("Name \"CloudLightDepthVolume\"", System.StringComparison.Ordinal);
+			string build = pass >= 0 ? shader.Substring(pass) : "";
+			LogAssert.IsTrue(build.Contains("int count = (int)clamp(ceil(reach / 100.0), 4.0, 48.0);")
+				&& build.Contains("float along = (i + 0.5) / count * reach;")
+				&& build.Contains("(FISH_CLOUD_LIGHT_NEAR + along) * 0.2")
+				&& build.Contains("return float4(density, sum * reach / count, 0.0, 0.0);"),
+				"the build pass samples the stretch as this test does, over the march's cone round the light");
+		}
+
+		[Test]
 		public void AnUnbrokenDeckSeesNoSunlitGroundPastItsEdge()
 		{
 			string volume = SourceScanPins.ReadCode("Assets/FishMMO/Modules/WorldSimulation/Shaders/FishCloudVolume.hlsl");

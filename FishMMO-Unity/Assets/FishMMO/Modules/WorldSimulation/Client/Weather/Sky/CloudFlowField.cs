@@ -135,6 +135,8 @@ namespace FishMMO.Client
 		public float HighestGround { get; private set; }
 		/// <summary>The highest the ground stands as the pooled air feels it, smoothed some 700 m, m (its r).</summary>
 		public float HighestPooled { get; private set; }
+		/// <summary>How steeply the scene terrain map's ground rises round each block, for the march's leaps over the fog's top.</summary>
+		public FogSlopeGrid Slopes { get; } = new FogSlopeGrid();
 		/// <summary>Whether the scene terrain map (<c>_FishCloudTerrain</c> over the whole scene) is published.</summary>
 		public bool TerrainReady => terrainReady;
 		private Texture2D shadeTexture;
@@ -378,6 +380,9 @@ namespace FishMMO.Client
 			public ushort[] RockHalves;
 			public ushort[] TerrainHalves;
 			public float HighestGround, HighestPooled;
+			public ushort[] SlopeHalves;
+			public int SlopeBlocks;
+			public float SlopeRadius;
 			public float[] Smoothed;
 			public float[] Levels;
 		}
@@ -586,6 +591,8 @@ namespace FishMMO.Client
 			terrainTexture.Apply(false, false);
 			HighestGround = prepared.HighestGround;
 			HighestPooled = prepared.HighestPooled;
+			Slopes.Hold(prepared.SlopeHalves, prepared.SlopeBlocks, prepared.SlopeRadius);
+			Slopes.Upload();
 			terrainReady = true;
 		}
 
@@ -619,6 +626,8 @@ namespace FishMMO.Client
 			prepared.TerrainHalves = halves;
 			prepared.HighestGround = highestGround;
 			prepared.HighestPooled = highestPooled;
+			prepared.SlopeHalves = FogSlopeGrid.Build(surface, air, n, cell, out prepared.SlopeBlocks);
+			prepared.SlopeRadius = FogSlopeGrid.BlockTexels * cell;
 		}
 
 		private static float[] BoxMean(float[] source, int n, int radius)
@@ -669,6 +678,7 @@ namespace FishMMO.Client
 			{
 				Shader.SetGlobalTexture(TerrainId, terrainTexture);
 				Shader.SetGlobalVector(TerrainRectId, new Vector4(corner.x, corner.y, size, 1f));
+				Slopes.Publish();
 			}
 			if (rockReady)
 			{
@@ -788,6 +798,7 @@ namespace FishMMO.Client
 				if (Application.isPlaying) Object.Destroy(terrainTexture); else Object.DestroyImmediate(terrainTexture);
 				terrainTexture = null;
 			}
+			Slopes.Release();
 			terrainReady = false;
 			shading = null;
 			shadeSpare = null;
