@@ -1908,7 +1908,11 @@ float FishCloudGridReach(int which, float3 origin, float3 direction, float trave
     float slice = floor(sliceF);
     float tiles = b.w;
     int2 texel = int2(fmod(slice, tiles) * n + cell.x, floor(slice / tiles) * n + cell.y);
+#if defined(FISH_CLOUD_FAR_BAND)
+    float reach = LOAD_TEXTURE2D(_FishCloudGridFar, texel).r;
+#else
     float reach = which == 0 ? LOAD_TEXTURE2D(_FishCloudGridNear, texel).r : LOAD_TEXTURE2D(_FishCloudGridFar, texel).r;
+#endif
     float r = floor(reach + 0.5) - 1.0;
     if (r < 0.0)
     {
@@ -1947,10 +1951,14 @@ float FishCloudGridReach(int which, float3 origin, float3 direction, float trave
 float FishCloudGridClear(float3 origin, float3 direction, float travelled)
 {
     float clear = 0.0;
+#if !defined(FISH_CLOUD_FAR_BAND)
+    // The far band asks the far grid only: the near one would save it steps from 5 km out to 8, never change a
+    // sample, and costs a texture the far band has no room for on WebGPU (FishClouds.shader, CloudFarBand).
     if (_FishCloudGridC.x > 0.5)
     {
         clear = FishCloudGridReach(0, origin, direction, travelled);
     }
+#endif
     if (_FishCloudGridC.y > 0.5)
     {
         clear = max(clear, FishCloudGridReach(1, origin, direction, travelled));

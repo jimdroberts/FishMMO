@@ -313,5 +313,37 @@ namespace FishMMO.UnitTests
                 }
             }
         }
+
+        /// <summary>WebGPU's guaranteed samplers per stage: a pass over it cannot create its pipeline.</summary>
+        const int WebGpuSamplersPerStage = 16;
+
+        // Every pass of the cloud shader, as the player builds it, within the texture parameters Unity's WebGPU backend lets
+        // one program bind and the samplers and uniform buffers a WebGPU stage may. A pass over a limit takes the whole
+        // shader with it in the browser: the material falls back to a three-pass error shader, every cloud blit fails with
+        // "Invalid pass number" and no cloud is drawn.
+        [Test]
+        public void CloudPassesFitWebGpuStageLimits()
+        {
+            var shader=Shader.Find("Hidden/FishMMO/Weather/Clouds");
+            Assert.That(shader,Is.Not.Null);
+            var data=ShaderUtil.GetShaderData(shader).GetSubshader(0);
+            var failures=new List<string>();
+            for(int p=0;p<data.PassCount;p++)
+            {
+                var pass=data.GetPass(p);
+                var result=pass.CompileVariant(ShaderType.Vertex,Array.Empty<string>(),ShaderCompilerPlatform.WebGPU,BuildTarget.WebGL);
+                string label=p+" "+pass.Name;
+                if(!result.Success){failures.Add(label+" failed: "+string.Join("\n",result.Messages.Select(m=>m.message)));continue;}
+                var textures=result.TextureBindings.Select(t=>t.Name).ToArray();
+                var samplers=result.TextureBindings.Where(t=>t.SamplerIndex>=0).Select(t=>t.SamplerIndex).Distinct().Count();
+                var resources=result.ResourceBindings.Select(r=>r.Name+"["+r.Kind+"]").ToArray();
+                var buffers=result.ConstantBuffers.Select(b=>b.Name).ToArray();
+                Debug.Log("[WebGPU cloud budget] "+label+": textures "+textures.Length+", samplers "+samplers+", cbuffers "+buffers.Length+", resources "+resources.Length+": "+string.Join(", ",resources));
+                if(textures.Length>WebGpuTextureParameters)failures.Add(label+" textures "+textures.Length+": "+string.Join(", ",textures));
+                if(samplers>WebGpuSamplersPerStage)failures.Add(label+" samplers "+samplers);
+                if(buffers.Length>WebGpuUniformBuffersPerStage)failures.Add(label+" cbuffers "+buffers.Length+": "+string.Join(", ",buffers));
+            }
+            Assert.That(failures,Is.Empty,string.Join("\n",failures));
+        }
     }
 }

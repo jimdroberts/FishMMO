@@ -416,6 +416,12 @@ float3 FishFogLight(float y, float3 ray, FishFogColumn c, float extinction, floa
 /// </remarks>
 float FishFogSunShare(float3 positionWS)
 {
+#if defined(FISH_CLOUD_FAR_BAND)
+    // The far band begins past the cookie's window (FarBandMetres 5 km against ShadowAreaMeters 4 km across), where
+    // the cookie holds its edge faded to the average: 1. Not read there, which keeps the band within WebGPU's
+    // texture parameters (FishClouds.shader, CloudFarBand).
+    return 1.0;
+#endif
     if (_FishFogLightColor.w <= 0.0)
     {
         return 1.0;

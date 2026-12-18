@@ -1282,6 +1282,10 @@ Shader "Hidden/FishMMO/Weather/Clouds"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             // Kept for later frames: the flash is added where they are drawn (FishCloudFlashLight), not baked in.
             #define FISH_CLOUD_FLASH_LATER
+            // The far band's eight slices put it over the 32 texture parameters Unity's WebGPU backend lets one program
+            // bind, and a program over that takes the whole shader with it in the browser. So this pass leaves out two
+            // reads that cannot change what it draws (see FISH_CLOUD_FAR_BAND where they are read).
+            #define FISH_CLOUD_FAR_BAND
             #include "FishCloudVolume.hlsl"
             #include "FishCloudPhase.hlsl"
 
