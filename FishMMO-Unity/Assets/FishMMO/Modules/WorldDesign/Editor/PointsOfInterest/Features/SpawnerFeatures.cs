@@ -162,17 +162,27 @@ namespace FishMMO.Shared.WorldDesign
 	}
 
 	/// <summary>
-	/// The world boss's spawner, EMPTY (a designer assigns the boss), standing at the centre of an arena:
-	/// a region over the lair's floor named "&lt;site&gt; Arena".
+	/// The world boss's spawner, standing at the centre of an arena (a region over the lair's floor named "&lt;site&gt; Arena"),
+	/// filled with the <see cref="PointOfInterestNpcRole.Boss"/> of <see cref="PointOfInterestNpcTable"/> for the lair's race.
 	/// </summary>
 	/// <remarks>
-	/// With <see cref="GateOnSiteSpawners"/>, the boss returns only once every other spawner the site has built is cleared
-	/// (<see cref="SpawnersClearedCondition"/>); build this feature after the site's packs so it can see them.
+	/// <para>With <see cref="GateOnSiteSpawners"/>, the boss returns only once every other spawner the site has built is cleared
+	/// (<see cref="SpawnersClearedCondition"/>); build this feature after the site's packs so it can see them.</para>
+	/// <para><b>Who.</b> The table's boss for the lair's camp race, copied for that race and sworn to the site's outlaw side as its
+	/// pack is; larger than its people (<see cref="Scale"/>) and slow to return (<see cref="MinimumRespawnMinutes"/>). A beast's lair,
+	/// or a table with no boss yet (run Build boss NPCs), keeps the spawner EMPTY for a designer, as before. "Fill boss spawners"
+	/// (<see cref="BossSpawnerFill"/>) fills such a spawner later without a re-cut.</para>
 	/// </remarks>
 	[Serializable]
 	[MovedFrom(false, sourceAssembly: "FishMMO.Shared.Tools.Editor")]
 	public class BossSpawnerFeature : PointOfInterestFeature
 	{
+		/// <summary>What the boss spawner is called inside its site (<see cref="PointOfInterestFeatureKit.UniqueName"/>).</summary>
+		public const string SpawnerWhat = "Boss Spawner";
+
+		/// <summary>The race category whose lairs get no boss from the table: a beast is no warlord.</summary>
+		public const string BeastCategory = "Beast";
+
 		[Tooltip("The arena's radius as a share of the site's footprint radius.")]
 		[Range(0.2f, 1.0f)]
 		public float ArenaShare = 0.6f;
@@ -180,21 +190,39 @@ namespace FishMMO.Shared.WorldDesign
 		[Tooltip("The boss respawns only when the site's other spawners are all cleared.")]
 		public bool GateOnSiteSpawners = true;
 
+		[Tooltip("Fill the spawner with the NPC table's boss for the lair's race. Off: it is left empty for a designer to assign a boss of their own.")]
+		public bool FillFromTable = true;
+
+		[Tooltip("Shortest wait before the boss may return after it dies, minutes (then its pack must be cleared too).")]
+		[Min(0.0f)]
+		public float MinimumRespawnMinutes = 30.0f;
+
+		[Tooltip("Longest wait before the boss may return after it dies, minutes.")]
+		[Min(0.0f)]
+		public float MaximumRespawnMinutes = 60.0f;
+
+		[Tooltip("The boss's size against its own people.")]
+		[Range(1.0f, 2.0f)]
+		public float Scale = 1.3f;
+
 		public override void Build(PointOfInterestSiteContext context)
 		{
 			var others = new List<ObjectSpawner>(context.Root.GetComponentsInChildren<ObjectSpawner>(true));
-			ObjectSpawner spawner = PointOfInterestFeatureKit.AddSpawner(context, PointOfInterestFeatureKit.UniqueName(context, "Boss Spawner"),
-				Vector2.zero, new List<SpawnableSettings>(), 1, 0.0f);
+			List<SpawnableSettings> boss = FillFromTable
+				? Spawnables(context, MinimumRespawnMinutes, MaximumRespawnMinutes, Scale)
+				: new List<SpawnableSettings>();
+			ObjectSpawner spawner = PointOfInterestFeatureKit.AddSpawner(context, PointOfInterestFeatureKit.UniqueName(context, SpawnerWhat),
+				Vector2.zero, boss, 1, 0.0f);
 			if (GateOnSiteSpawners && others.Count > 0)
 			{
 				spawner.TrueConditions.Add(new SpawnersClearedCondition() { Spawners = others });
 			}
 			if (spawner.TryGetComponent(out PendingSpawnerContent pending))
 			{
-				pending.Reason = $"The world boss of {PointOfInterestFeatureKit.SiteName(context)}, empty by design: assign the boss NPC, then remove this.";
+				pending.Reason = $"The world boss of {PointOfInterestFeatureKit.SiteName(context)}, empty: assign the boss NPC, then remove this.";
+				PointOfInterestFeatureKit.Note(context, "its boss spawner is empty: assign the boss.");
 			}
 			EditorUtility.SetDirty(spawner);
-			PointOfInterestFeatureKit.Note(context, "its boss spawner is empty by design: assign the boss.");
 
 			// The arena: a region over the lair floor, for encounter scripts and a name on entry.
 			GameObject arena = context.AddChild(PointOfInterestFeatureKit.SiteName(context) + " Arena");
@@ -220,6 +248,71 @@ namespace FishMMO.Shared.WorldDesign
 			}
 			PointOfInterestFeatureKit.AssignSceneId(networkObject, context, 0xB055);
 			EditorUtility.SetDirty(region);
+		}
+
+		/// <summary>
+		/// The boss for <paramref name="context"/>'s lair: the table's <see cref="PointOfInterestNpcRole.Boss"/> for its camp race, as
+		/// that race and for the site's outlaw side, returning after <paramref name="minimumMinutes"/> to <paramref name="maximumMinutes"/>
+		/// at <paramref name="scale"/>. Empty for a beast's lair or when the table has no boss.
+		/// </summary>
+		public static List<SpawnableSettings> Spawnables(PointOfInterestSiteContext context, float minimumMinutes, float maximumMinutes, float scale)
+		{
+			RaceTemplate race = PointOfInterestFeatureKit.CampRace(context);
+			if (race != null && string.Equals((race.Category ?? string.Empty).Trim(), BeastCategory, StringComparison.OrdinalIgnoreCase))
+			{
+				PointOfInterestFeatureKit.Note(context, $"its boss spawner is left empty: a {race.name} lair's boss is a designer's to choose.");
+				return new List<SpawnableSettings>();
+			}
+			List<PointOfInterestNpcChoice> choices = PointOfInterestNpcTable.LoadOrDefaults().Resolve(race, PointOfInterestNpcRole.Boss, context.Notes);
+			if (choices.Count > 1)
+			{
+				// One boss to a lair: the first choice, every time it returns.
+				choices.RemoveRange(1, choices.Count - 1);
+			}
+			List<SpawnableSettings> spawnables = PointOfInterestFeatureKit.NpcSpawnables(choices, race, PointOfInterestAllegiances.For(context));
+			float minimum = Mathf.Max(0.0f, minimumMinutes) * 60.0f;
+			float maximum = Mathf.Max(minimum, Mathf.Max(0.0f, maximumMinutes) * 60.0f);
+			foreach (SpawnableSettings settings in spawnables)
+			{
+				settings.SpawnChance = 1.0f;
+				settings.MinimumRespawnTime = minimum;
+				settings.MaximumRespawnTime = maximum;
+				if (settings is NPCSpawnableSettings npc)
+				{
+					npc.MinimumScale = scale;
+					npc.MaximumScale = scale;
+				}
+			}
+			return spawnables;
+		}
+
+		/// <summary>
+		/// Fills an EMPTY boss spawner of the site in <paramref name="context"/> (<see cref="Spawnables"/>) and takes its pending
+		/// mark off. A spawner that already spawns something is a designer's, and is left alone.
+		/// </summary>
+		/// <returns>What it now spawns, or null when nothing changed.</returns>
+		public static string Fill(PointOfInterestSiteContext context, ObjectSpawner spawner)
+		{
+			if (spawner == null || (spawner.Spawnables != null && spawner.Spawnables.Exists(s => s != null && s.NetworkObject != null)))
+			{
+				return null;
+			}
+			var defaults = new BossSpawnerFeature();
+			List<SpawnableSettings> boss = Spawnables(context, defaults.MinimumRespawnMinutes, defaults.MaximumRespawnMinutes, defaults.Scale);
+			if (boss.Count == 0)
+			{
+				return null;
+			}
+			spawner.Spawnables = boss;
+			spawner.SpawnType = ObjectSpawnType.Linear;
+			spawner.MaxSpawnCount = 1;
+			spawner.InitialSpawnCount = 1;
+			if (spawner.TryGetComponent(out PendingSpawnerContent pending))
+			{
+				UnityEngine.Object.DestroyImmediate(pending);
+			}
+			EditorUtility.SetDirty(spawner);
+			return boss[0].NetworkObject.name;
 		}
 	}
 

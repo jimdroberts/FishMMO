@@ -293,11 +293,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 *
 				 * Clearing the world's characters is idempotent — the second pass finds nobody —
 				 * but the decision is not free: it walks every resident on this server and logs
-				 * that the deadline was reached. A world row normally disappears seconds later
-				 * (the world server deletes its registration as it stops), which would end the
-				 * repetition on its own; a row left behind by a world server that is simply not
-				 * running would not, and this would log and re-scan every five seconds for as
-				 * long as this scene server hosts one of its scenes. */
+				 * that the deadline was reached. A world row keeps its passed deadline until the
+				 * world server next starts, so without this it would log and re-scan every five
+				 * seconds for as long as this scene server hosts one of its scenes. */
 				if (worldCountdown.IsDue(now) && worldShutdownsApplied.Add(kvp.Key))
 				{
 					Log.Warning("SceneServerSystem",

@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1cd53d18126ae6967ba54dc2c22a9c96, type: 3}
+  m_Name: Warlord
+  m_EditorClassIdentifier: FishMMO.NPCs.Server::FishMMO.Server.Implementation.World.SceneServer.AI.BossScript
+  Phases:
+  - HealthThreshold: 1
+    BehaviorTreeOverride: {fileID: 0}
+    AttackingStateOverride: {fileID: 0}
+    AbilityRotationOverride: {fileID: 0}
+    SpawnOnEnter: []
+    SpawnOffsets: []
+    PhaseAnnouncement: 
+  - HealthThreshold: 0.66
+    BehaviorTreeOverride: {fileID: 0}
+    AttackingStateOverride: {fileID: 0}
+    AbilityRotationOverride: {fileID: 0}
+    SpawnOnEnter:
+    - {fileID: 4811273059840484731, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+    - {fileID: 4811273059840484731, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+    SpawnOffsets:
+    - {x: 3, y: 0, z: 3}
+    - {x: -3, y: 0, z: 3}
+    PhaseAnnouncement: '{boss} bellows: To me, raiders! Defend the lair!'
+  - HealthThreshold: 0.33
+    BehaviorTreeOverride: {fileID: 0}
+    AttackingStateOverride: {fileID: 0}
+    AbilityRotationOverride: {fileID: 0}
+    SpawnOnEnter:
+    - {fileID: 4811273059840484731, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+    - {fileID: 4811273059840484731, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+    - {fileID: 4811273059840484731, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+    SpawnOffsets:
+    - {x: 4, y: 0, z: 0}
+    - {x: -4, y: 0, z: 0}
+    - {x: 0, y: 0, z: -4}
+    PhaseAnnouncement: '{boss} roars: None of you leave this place alive!'
+  TimedMechanics:
+  - Interval: 12
+    AbilityTemplateID: -1725977116
+    SpawnPrefabs: []
+    SpawnOffsets: []
+    ActivePhases: 
+  - Interval: 18
+    AbilityTemplateID: 1773617096
+    SpawnPrefabs: []
+    SpawnOffsets: []
+    ActivePhases: 0100000002000000i
+  - Interval: 25
+    AbilityTemplateID: 926360718
+    SpawnPrefabs: []
+    SpawnOffsets: []
+    ActivePhases: 
+  StandingBuffs:
+  - {fileID: 11400000, guid: d76643359dd394f46a7759453cf0124c, type: 2}
+  ResetOnLeash: 1
+  MaxLiveAdds: 6
+  EnrageSeconds: 240
+  EnrageMechanicRate: 2
+  EnrageBuffs:
+  - {fileID: 11400000, guid: d35d3b06371b253b28d67e8bd1514cac, type: 2}
+  CalmResetSeconds: 20
+  PullAnnouncement: '{boss} shouts: Intruders in the lair! Cut them down!'
+  EnrageAnnouncement: '{boss} flies into a killing rage!'
+  DefeatAnnouncement: '{boss} has fallen. The lair is broken.'

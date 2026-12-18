@@ -1653,6 +1653,42 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		}
 
 		/// <summary>
+		/// Ends a boss fight that went quiet (<see cref="BossScript.CalmResetSeconds"/>): whoever pulled the boss died or got
+		/// away and it stands where the fight left it. The encounter is put back as a leash puts it: healed, threat cleared,
+		/// its adds dismissed and its script at the first phase, so the next party meets the boss whole.
+		/// </summary>
+		private void ResetBossFight()
+		{
+			if (Character == null || Character.IsFlagged(CharacterFlags.IsDead))
+			{
+				return;
+			}
+			if (Character.TryGet(out IAbilityKnowledgeController abilityController))
+			{
+				abilityController.Interrupt(null);
+			}
+			if (Character.TryGet(out ICharacterDamageController damageController))
+			{
+				damageController.CompleteHeal();
+			}
+			AggressionState?.Clear();
+			ResetBossScriptForLeash();
+		}
+
+		/// <summary>
+		/// A character died: if it was a scripted boss, its defeat is announced to those watching. Called by the AI's one
+		/// <see cref="ICharacterDamageController.OnKilled"/> subscriber (<see cref="AggressionDispatcher"/>).
+		/// </summary>
+		internal static void NoteKilled(ICharacter victim)
+		{
+			AIController brain = BrainOf(victim);
+			if (brain != null && brain.BossState != null)
+			{
+				brain.BossState.AnnounceDefeat(brain);
+			}
+		}
+
+		/// <summary>
 		/// Unsubscribes from global events on destroy to prevent memory leaks.
 		/// </summary>
 		private void OnDestroying()
@@ -2183,7 +2219,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 					{
 						BossState.TickStandingBuffs(Character, dt);
 						BossState.EvaluatePhases(this);
-						BossState.TickMechanics(this, dt);
+						// The mechanics tick inside the fight's clock, and only while the boss fights.
+						if (BossState.TickFight(this, IsInCombatState, dt))
+						{
+							ResetBossFight();
+						}
 					}
 					return;
 

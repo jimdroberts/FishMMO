@@ -27,6 +27,8 @@ namespace FishMMO.Shared.WorldDesign
 		/// <summary>The fighters of a people's own home (a goblin warren): they fight whoever their faction is at war with, and leave
 		/// the rest alone. They stand in for the pack and the elite there.</summary>
 		Homeguard = 9,
+		/// <summary>A great lair's scripted boss (its fight in a <c>BossScript</c>): one, at the arena's centre, after its pack.</summary>
+		Boss = 10,
 	}
 
 	/// <summary>One weighted NPC prefab a role can draw.</summary>
@@ -110,6 +112,8 @@ namespace FishMMO.Shared.WorldDesign
 		public const string RaiderPath = "Assets/Prefabs/Shared/Entity/NPCs/Settlement/a raider.prefab";
 		/// <summary>The raider without the raider's grudge: hostile by faction alone.</summary>
 		public const string HomeguardPath = "Assets/Prefabs/Shared/Entity/NPCs/Settlement/a warrior.prefab";
+		/// <summary>A lair's boss (BossNpcBuilder): the raider's leader, with a scripted fight, copied for the lair's race.</summary>
+		public const string WarlordPath = BossNpcBuilder.WarlordPath;
 		/// <summary>The generated monsters (WildlifeBuilder.Monster).</summary>
 		public const string MonsterFolder = "Assets/Prefabs/Shared/Entity/NPCs/Wildlife";
 		/// <summary>A beast race with no generated body of its own draws from these.</summary>
@@ -157,6 +161,7 @@ namespace FishMMO.Shared.WorldDesign
 				Row("orc", PointOfInterestNpcRole.Elite, (OrcWarriorPath, 1.0f)),
 			};
 			Entries.AddRange(SiteRows());
+			Entries.AddRange(BossRows());
 		}
 
 		/// <summary>
@@ -182,6 +187,22 @@ namespace FishMMO.Shared.WorldDesign
 			{
 				rows.Add(Row(race, PointOfInterestNpcRole.MonsterPack, ($"{MonsterFolder}/{pack}.prefab", 1.0f)));
 				rows.Add(Row(race, PointOfInterestNpcRole.Elite, ($"{MonsterFolder}/{elite}.prefab", 1.0f)));
+			}
+			return rows;
+		}
+
+		/// <summary>
+		/// The lairs' bosses, for <see cref="AddMissingSiteRows"/>: the warlord copied for the lair's race. Made by BossNpcBuilder, so
+		/// apart from <see cref="SiteRows"/> (which Build site NPCs checks): until the warlord is built the row has no choice and is skipped.
+		/// A beast's lair has no boss row; its spawner stays for a designer (see BossSpawnerFeature).
+		/// </summary>
+		public static List<PointOfInterestNpcEntry> BossRows()
+		{
+			var rows = new List<PointOfInterestNpcEntry>();
+			// Quietly none before the warlord is built: Row would warn of a missing default on every table load.
+			if (AssetDatabase.LoadAssetAtPath<GameObject>(WarlordPath) != null)
+			{
+				rows.Add(Clone(Row(null, PointOfInterestNpcRole.Boss, (WarlordPath, 1.0f))));
 			}
 			return rows;
 		}
@@ -227,6 +248,7 @@ namespace FishMMO.Shared.WorldDesign
 			int added = 0;
 			var rows = SiteRows();
 			rows.AddRange(ServiceRows());
+			rows.AddRange(BossRows());
 			foreach (PointOfInterestNpcEntry row in rows)
 			{
 				if (row.Choices.Count == 0)

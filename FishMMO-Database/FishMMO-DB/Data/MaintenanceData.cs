@@ -141,9 +141,8 @@ namespace FishMMO.Database.Data
 		/// The server's name as it read when the operation was planned.
 		/// </summary>
 		/// <remarks>
-		/// Copied rather than joined. A world server deletes its registration as it stops, which
-		/// is the completion signal — so by the time the operation reads well there is nothing
-		/// left to join to, and a window that finished successfully would list a blank name.
+		/// Copied rather than joined, so a window still names its servers after one of them has
+		/// been renamed or its row removed.
 		/// </remarks>
 		public string ServerName { get; set; }
 

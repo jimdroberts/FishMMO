@@ -95,10 +95,9 @@ namespace FishMMO.Database.Npgsql.Entities
 			builder.HasIndex(e => new { e.Kind, e.ServerID, e.Status })
 				.HasDatabaseName("ix_maintenance_targets_server");
 
-			/* No foreign key to world_servers or scene_servers. A world server DELETES its
-			 * registration as it exits, and that deletion is how this row knows the shutdown
-			 * worked — a foreign key would either stop the server exiting or cascade away the
-			 * evidence that it did. */
+			/* No foreign key to world_servers or scene_servers. This row is the record of what a
+			 * window did and has to outlive the server: a foreign key would either stop a retired
+			 * server's row being removed or cascade away the evidence of its windows. */
 		}
 	}
 }

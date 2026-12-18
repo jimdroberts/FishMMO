@@ -1854,10 +1854,18 @@ reads are separate requests, re-authorised on arrival against the level this ser
 refused read is audited like a refused command, and allowed reads are not audited (as in the
 Control Panel).
 
-> **Note on automatic restarts.** The AppHealthMonitor restarts server processes. A world server
-> deregisters itself on a graceful shutdown, so it comes back clean; a scene server clears its own
-> consumed shutdown (and the lock that came with it) as it exits, for the same reason. Either way
-> a scheduled shutdown will be followed by a restart unless you stop the monitor first.
+> **Note on automatic restarts.** The AppHealthMonitor restarts server processes. A scene server
+> clears its own consumed shutdown, and the lock that came with it, as it exits; a world server's is
+> cleared when it next starts. Without that a restarted server would stop again at once. Either way
+> a scheduled shutdown will be followed by a restart unless you stop the monitor first. A lock set on
+> its own, with no shutdown, stays set across a restart.
+
+> **A world is its `ServerName`.** The first start under a name creates the world's row in
+> `world_servers`; every later start finds the row by that name and takes the same ID back. Plots,
+> settlements, camps and parties are stored under the ID. A world can move to another address or port
+> and keep everything. A second server started under the name of a running world is refused. To rename
+> a world, stop it and change `world_servers.name` together with `ServerName`: a new name alone starts
+> a new, empty world.
 
 ---
 

@@ -776,13 +776,13 @@ namespace FishMMO.Database.Npgsql.Services
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <b>The two tiers end differently and the rules have to know it.</b> A world server
-		/// deletes its <c>world_servers</c> row as it exits, so a missing row is success and a
-		/// row that is still there did not stop. A scene server keeps its row and instead clears
-		/// its own consumed deadline and lock on teardown — without that it would restart into
-		/// the passed deadline and stop again forever — so for a scene target a cleared deadline
-		/// <em>after</em> the deadline is success, while the same thing before it is somebody
-		/// cancelling by hand.
+		/// <b>Neither tier deletes its row, and the two clear a consumed deadline at different
+		/// moments.</b> Without clearing it a server would restart into the passed deadline and
+		/// stop again forever. A scene server clears its own, and its lock, on teardown. A world
+		/// server stops pulsing at once and leaves the deadline for its next registration to clear,
+		/// because the scene servers hosting it read the same row. So for either tier a cleared
+		/// deadline <em>after</em> the deadline is success, while the same thing before it is
+		/// somebody cancelling by hand.
 		/// </para>
 		/// <para>
 		/// Every branch writes a note saying which rule fired. The columns alone cannot
@@ -852,9 +852,7 @@ namespace FishMMO.Database.Npgsql.Services
 			if (observation == null)
 			{
 				target.Status = MaintenanceStatus.Completed;
-				target.Note = isWorld
-					? "Its registration is gone, which is how a world server exits cleanly: it deletes its row on the way out."
-					: "Its registration is gone, so the process is no longer registered with the shard.";
+				target.Note = "Its registration is gone, so the process is no longer registered with the shard.";
 				return;
 			}
 
@@ -869,15 +867,10 @@ namespace FishMMO.Database.Npgsql.Services
 					return;
 				}
 
-				if (!isWorld)
-				{
-					target.Status = MaintenanceStatus.Completed;
-					target.Note = "It cleared its own deadline and lock as it exited, which is what a consumed scene-server shutdown looks like. A scene server that has since been restarted leaves the same trace.";
-					return;
-				}
-
-				target.Status = MaintenanceStatus.Cancelled;
-				target.Note = "The deadline was cleared, but the registration is still here — a world server deletes its row when it stops, so this one did not stop.";
+				target.Status = MaintenanceStatus.Completed;
+				target.Note = isWorld
+					? "Its deadline and lock were cleared after the deadline, which is what a world server does when it starts again after a scheduled shutdown."
+					: "It cleared its own deadline and lock as it exited, which is what a consumed scene-server shutdown looks like. A scene server that has since been restarted leaves the same trace.";
 				return;
 			}
 
@@ -918,7 +911,7 @@ namespace FishMMO.Database.Npgsql.Services
 			{
 				target.Status = MaintenanceStatus.Completed;
 				target.Note = isWorld
-					? "It stopped pulsing at the deadline but its registration is still here; a clean exit deletes the row, so this process was killed rather than shut down."
+					? "It stopped pulsing at the deadline. It keeps its registration while it is down, and clears the deadline and the lock when it next starts."
 					: "It stopped pulsing at the deadline without clearing its own deadline. Clear scene_servers.shutdown_at_utc before restarting it, or it will read the passed deadline and stop again immediately.";
 				return;
 			}

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
@@ -305,7 +306,9 @@ namespace FishMMO.UnitTests.PointsOfInterest
 			// A merchant, not a guard: a guard is copied for the site's race, which would save an "Orc a guard" prefab on every
 			// run (the guard rows are pinned by NpcTable_DefaultsServeEveryRaceAndOrcsFillOrcPacks).
 			new NpcSpawnerFeature { Role = PointOfInterestNpcRole.Merchant }.Build(context);
-			new BossSpawnerFeature().Build(context);
+			// Left empty, so the orc camp does not copy the table's boss for orcs (a saved prefab) on every run; the filled boss is
+			// pinned by the BossSpawner tests below, on a site with no race.
+			new BossSpawnerFeature { FillFromTable = false }.Build(context);
 
 			ObjectSpawner[] spawners = context.Root.GetComponentsInChildren<ObjectSpawner>(true);
 			Assert.AreEqual(3, spawners.Length);
@@ -324,9 +327,80 @@ namespace FishMMO.UnitTests.PointsOfInterest
 			Assert.AreEqual(1, spawners[1].Spawnables.Count, "the merchant");
 
 			ObjectSpawner boss = spawners[2];
-			Assert.IsEmpty(boss.Spawnables, "the boss spawner is empty by design");
+			Assert.IsEmpty(boss.Spawnables, "a boss spawner told not to fill from the table is empty");
+			Assert.IsNotNull(boss.GetComponent<PendingSpawnerContent>(), "and marked for a designer");
 			var gate = boss.TrueConditions.OfType<SpawnersClearedCondition>().Single();
 			CollectionAssert.AreEquivalent(new[] { spawners[0], spawners[1] }, gate.Spawners);
+		}
+
+		[Test]
+		public void BossSpawner_TakesTheTablesBoss_AsOne_SlowToReturn_AndLarger()
+		{
+			Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<GameObject>(PointOfInterestNpcTable.WarlordPath),
+				"the warlord is built (Build boss NPCs) and committed with the table's Boss row");
+			// No race: the table's boss itself, not a copy for a race (which would save a prefab).
+			PointOfInterestSiteContext context = Site(POIType.BossLair, race: string.Empty);
+			new NpcSpawnerFeature { Role = PointOfInterestNpcRole.Merchant }.Build(context);
+			var feature = new BossSpawnerFeature();
+			feature.Build(context);
+
+			ObjectSpawner boss = context.Root.GetComponentsInChildren<ObjectSpawner>(true).Last();
+			Assert.AreEqual(1, boss.Spawnables.Count, "one boss");
+			Assert.AreEqual(1, boss.MaxSpawnCount);
+			var settings = (NPCSpawnableSettings)boss.Spawnables[0];
+			Assert.AreEqual(Path.GetFileNameWithoutExtension(PointOfInterestNpcTable.WarlordPath), settings.NetworkObject.name);
+			Assert.AreEqual(1.0f, settings.SpawnChance, "a lair's boss always comes back");
+			Assert.AreEqual(feature.MinimumRespawnMinutes * 60.0f, settings.MinimumRespawnTime, 0.001f);
+			Assert.AreEqual(feature.MaximumRespawnMinutes * 60.0f, settings.MaximumRespawnTime, 0.001f);
+			Assert.GreaterOrEqual(settings.MinimumRespawnTime, 30.0f * 60.0f, "half an hour at least between kills");
+			Assert.Greater(settings.MinimumScale, 1.0f, "larger than its people");
+			Assert.AreEqual(settings.MinimumScale, settings.MaximumScale, "always the same size");
+			Assert.IsNull(boss.GetComponent<PendingSpawnerContent>(), "a filled boss spawner is no designer's to-do");
+			Assert.IsNotEmpty(boss.TrueConditions.OfType<SpawnersClearedCondition>().Single().Spawners, "still waits on the site's others");
+		}
+
+		[Test]
+		public void BossSpawner_AtABeastsLair_IsLeftEmptyForADesigner()
+		{
+			RaceTemplate beast = PointOfInterestNpcTable.FindRace("direwolf");
+			Assert.IsNotNull(beast, "a beast race to test with");
+			Assert.AreEqual(BossSpawnerFeature.BeastCategory, beast.Category);
+			PointOfInterestSiteContext context = Site(POIType.BossLair, race: "direwolf");
+			new BossSpawnerFeature().Build(context);
+
+			ObjectSpawner boss = context.Root.GetComponentInChildren<ObjectSpawner>(true);
+			Assert.IsEmpty(boss.Spawnables, "a beast is no warlord");
+			Assert.IsNotNull(boss.GetComponent<PendingSpawnerContent>());
+			Assert.IsTrue(context.Notes.Any(n => n.Contains("boss")), "and the cut says so");
+		}
+
+		[Test]
+		public void FillBossSpawners_FillsAnEmptyOne_AndLeavesADesignersAlone()
+		{
+			PointOfInterestSiteContext context = Site(POIType.BossLair, race: string.Empty);
+			new BossSpawnerFeature { FillFromTable = false }.Build(context);
+			ObjectSpawner boss = context.Root.GetComponentInChildren<ObjectSpawner>(true);
+			Assert.IsEmpty(boss.Spawnables);
+
+			Assert.IsNotNull(BossSpawnerFeature.Fill(context, boss), "an empty boss spawner is filled");
+			Assert.AreEqual(1, boss.Spawnables.Count);
+			Assert.IsNull(boss.GetComponent<PendingSpawnerContent>());
+
+			SpawnableSettings designers = boss.Spawnables[0];
+			Assert.IsNull(BossSpawnerFeature.Fill(context, boss), "a spawner that spawns something is left as it is");
+			Assert.AreSame(designers, boss.Spawnables[0]);
+		}
+
+		[Test]
+		public void TheBossRole_IsTheWarlord_CopiedForTheLairsRace()
+		{
+			List<PointOfInterestNpcEntry> rows = PointOfInterestNpcTable.BossRows();
+			Assert.AreEqual(1, rows.Count, "one boss row once the warlord is built");
+			Assert.AreEqual(PointOfInterestNpcRole.Boss, rows[0].Role);
+			Assert.IsTrue(rows[0].CloneForRace, "a lair's boss is of the lair's race");
+			Assert.IsTrue(string.IsNullOrEmpty(rows[0].Race) && string.IsNullOrEmpty(rows[0].RaceCategory), "for any race");
+			PointOfInterestNpcTable table = PointOfInterestNpcTable.LoadOrDefaults();
+			Assert.IsNotNull(table.Find(null, null, PointOfInterestNpcRole.Boss), "the project's table carries it");
 		}
 
 		/// <summary>Lays a kit piece at the site as PropsFeature would record it (a stand-in prefab named as the kit names it).</summary>

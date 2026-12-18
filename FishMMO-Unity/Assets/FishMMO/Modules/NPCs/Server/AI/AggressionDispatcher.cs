@@ -735,6 +735,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			{
 				buffers.Return(dispatch);
 			}
+
+			// A scripted boss's last word, after its killers' tables have let it go.
+			AIController.NoteKilled(victim);
 		}
 	}
 }

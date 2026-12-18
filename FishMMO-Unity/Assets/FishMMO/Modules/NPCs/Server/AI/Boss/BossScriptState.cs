@@ -8,6 +8,7 @@ using UnityEngine.SceneManagement;
 using FishMMO.Shared.Core;
 using FishMMO.Shared;
 using FishMMO.Server.Core.World.SceneServer;
+using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 
 namespace FishMMO.Server.Implementation.World.SceneServer.AI
 {
@@ -115,7 +116,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public int TickStandingBuffs(ICharacter boss, float deltaTime)
 		{
 			standingBuffTimer -= deltaTime;
-			if (standingBuffTimer > 0f || boss == null || Script == null || Script.StandingBuffs == null || Script.StandingBuffs.Count == 0)
+			bool enrageBuffs = Enraged && Script != null && Script.EnrageBuffs != null && Script.EnrageBuffs.Count > 0;
+			if (standingBuffTimer > 0f || boss == null || Script == null ||
+				((Script.StandingBuffs == null || Script.StandingBuffs.Count == 0) && !enrageBuffs))
 			{
 				return 0;
 			}
@@ -124,10 +127,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			{
 				return 0;
 			}
-			int applied = 0;
-			for (int i = 0; i < Script.StandingBuffs.Count; i++)
+			int applied = ApplyMissing(boss, buffs, Script.StandingBuffs);
+			if (enrageBuffs)
 			{
-				BaseBuffTemplate buff = Script.StandingBuffs[i];
+				applied += ApplyMissing(boss, buffs, Script.EnrageBuffs);
+			}
+			return applied;
+		}
+
+		/// <summary>Puts on each buff of <paramref name="list"/> the boss does not hold.</summary>
+		private static int ApplyMissing(ICharacter boss, IBuffController buffs, List<BaseBuffTemplate> list)
+		{
+			int applied = 0;
+			if (list == null)
+			{
+				return applied;
+			}
+			for (int i = 0; i < list.Count; i++)
+			{
+				BaseBuffTemplate buff = list[i];
 				if (buff != null && !BuffController.ReadBuffs(buffs).ContainsKey(buff.ID))
 				{
 					buffs.ApplyAuthoritative(buff, boss.GetLocalTick(), boss);
@@ -135,6 +153,121 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				}
 			}
 			return applied;
+		}
+
+		/// <summary>Seconds the current fight has lasted, counted only while the boss fights; 0 before a pull.</summary>
+		public float FightSeconds { get; private set; }
+
+		/// <summary>Whether the boss has enraged this fight (<see cref="BossScript.EnrageSeconds"/>).</summary>
+		public bool Enraged { get; private set; }
+
+		/// <summary>Seconds the started fight has been quiet: the boss out of its fighting states.</summary>
+		public float CalmSeconds { get; private set; }
+
+		/// <summary>Whether a fight has started since the last reset.</summary>
+		public bool FightStarted => FightSeconds > 0f;
+
+		/// <summary>Whether a fight that has lasted <paramref name="fightSeconds"/> has reached the enrage time. 0 never enrages.</summary>
+		public static bool ShouldEnrage(float fightSeconds, float enrageSeconds)
+		{
+			return enrageSeconds > 0f && fightSeconds >= enrageSeconds;
+		}
+
+		/// <summary>Whether a started fight, quiet for <paramref name="calmSeconds"/>, is over. 0 never ends one.</summary>
+		public static bool ShouldCalmReset(bool fightStarted, float calmSeconds, float calmResetSeconds)
+		{
+			return fightStarted && calmResetSeconds > 0f && calmSeconds >= calmResetSeconds;
+		}
+
+		/// <summary>The time the timed mechanics advance by in one tick: sped up by the enrage rate once enraged.</summary>
+		public static float MechanicDelta(float deltaTime, bool enraged, float enrageRate)
+		{
+			return enraged ? deltaTime * Mathf.Max(1f, enrageRate) : deltaTime;
+		}
+
+		/// <summary>
+		/// The encounter's clock, once per AI tick. Fighting: the fight's time runs, the boss enrages when it is due, and the
+		/// timed mechanics tick (only then: an idle boss with a player near used to slam the air and call its adds in before
+		/// anyone pulled it). Not fighting: a started fight's quiet time runs.
+		/// </summary>
+		/// <param name="controller">The boss's AI controller.</param>
+		/// <param name="fighting">Whether the boss is in a fighting state (<see cref="AIController.IsInCombatState"/>).</param>
+		/// <param name="deltaTime">Seconds since the last tick.</param>
+		/// <returns>True when the fight has been quiet for <see cref="BossScript.CalmResetSeconds"/>: the caller resets the encounter.</returns>
+		public bool TickFight(AIController controller, bool fighting, float deltaTime)
+		{
+			if (Script == null)
+			{
+				return false;
+			}
+			if (!fighting)
+			{
+				if (FightStarted)
+				{
+					CalmSeconds += deltaTime;
+				}
+				return ShouldCalmReset(FightStarted, CalmSeconds, Script.CalmResetSeconds);
+			}
+
+			if (!FightStarted)
+			{
+				Announce(controller, Script.PullAnnouncement);
+			}
+			CalmSeconds = 0f;
+			FightSeconds += Mathf.Max(deltaTime, 0.0001f);
+			if (!Enraged && ShouldEnrage(FightSeconds, Script.EnrageSeconds))
+			{
+				Enraged = true;
+				// The enrage buffs go on at once rather than at the next look-over.
+				standingBuffTimer = 0f;
+				Announce(controller, Script.EnrageAnnouncement);
+			}
+			TickMechanics(controller, MechanicDelta(deltaTime, Enraged, Script.EnrageMechanicRate));
+			return false;
+		}
+
+		/// <summary>Says the script's defeat line to the boss's observers. Called once, when the boss dies.</summary>
+		public void AnnounceDefeat(AIController controller)
+		{
+			if (Script != null)
+			{
+				Announce(controller, Script.DefeatAnnouncement);
+			}
+		}
+
+		/// <summary>An announcement with <c>{boss}</c> replaced by the boss's name, its first letter raised; null for none.</summary>
+		public static string FormatAnnouncement(string text, string bossName)
+		{
+			if (string.IsNullOrWhiteSpace(text))
+			{
+				return null;
+			}
+			string name = string.IsNullOrWhiteSpace(bossName) ? "The boss" : bossName.Trim();
+			string said = text.Replace("{boss}", name).Trim();
+			return said.Length > 0 ? char.ToUpperInvariant(said[0]) + said.Substring(1) : null;
+		}
+
+		/// <summary>
+		/// Says <paramref name="text"/> to the boss's observers on the System channel. One write for the whole observer set, not
+		/// one per observer: the set overload serialises the message once and reuses it for every recipient.
+		/// </summary>
+		private static void Announce(AIController controller, string text)
+		{
+			if (controller == null || controller.Character == null)
+			{
+				return;
+			}
+			string said = FormatAnnouncement(text, controller.Character.Name);
+			if (said == null || controller.ServerManager == null || controller.NetworkObject == null || !controller.NetworkObject.IsSpawned)
+			{
+				return;
+			}
+			Log.Info("BossScriptState", $"[BOSS] {controller.gameObject.name}: {said}");
+			controller.ServerManager.Broadcast(controller.NetworkObject, new ChatBroadcast()
+			{
+				Channel = ChatChannel.System,
+				Text = said,
+			}, true, Channel.Reliable);
 		}
 
 		/// <summary>
@@ -265,6 +398,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		{
 			CurrentPhaseIndex = 0;
 			standingBuffTimer = 0f;
+			FightSeconds = 0f;
+			CalmSeconds = 0f;
+			Enraged = false;
 			if (Script != null && Script.TimedMechanics != null)
 			{
 				for (int i = 0; i < mechanicTimers.Length; i++)
@@ -369,21 +505,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			// Spawn adds. A phase's always arrive; see MayCallInAdd.
 			SpawnAdds(controller, phase.SpawnOnEnter, phase.SpawnOffsets, phaseAdds: true);
 
-			// Phase announcement.
-			if (!string.IsNullOrEmpty(phase.PhaseAnnouncement))
-			{
-				Log.Info("BossScriptState", $"[BOSS] {controller.gameObject.name}: {phase.PhaseAnnouncement}");
-
-				/* One write for the whole observer set, not one per observer. The set overload
-				 * serialises the message once and reuses the ArraySegment for every recipient;
-				 * the per-connection overload it replaced rebuilt the same bytes for each of a
-				 * raid's worth of observers, on the tick a phase change already costs the most. */
-				controller.ServerManager.Broadcast(controller.NetworkObject, new ChatBroadcast()
-				{
-					Channel = ChatChannel.System,
-					Text = phase.PhaseAnnouncement,
-				}, true, Channel.Reliable);
-			}
+			// Phase announcement (a boss yell).
+			Announce(controller, phase.PhaseAnnouncement);
 		}
 
 		/// <summary>
@@ -475,7 +598,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				Vector3 offset = (offsets != null && i < offsets.Count) ? offsets[i] : Vector3.zero;
 				Vector3 spawnPos = bossPos + bossRot * offset;
 
-				AIController add = SpawnAdd(networkManager, host, prefabObject, scene, spawnPos, bossRot);
+				AIController add = SpawnAdd(networkManager, host, prefabObject, AddSettings(controller.Character, prefabObject), scene, spawnPos, bossRot);
 				if (add == null) continue;
 
 				AdoptAdd(add);
@@ -499,11 +622,27 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		}
 
 		/// <summary>
+		/// How an add of <paramref name="prefab"/> is set up: as the prefab made it, but of the boss's race and on the boss's side.
+		/// </summary>
+		internal static NPCSpawnableSettings AddSettings(ICharacter boss, NetworkObject prefab)
+		{
+			CachedScriptableObject allegiance = boss != null && boss.TryGet(out IFactionController faction) ? faction.AllegianceTemplate : null;
+			return new NPCSpawnableSettings
+			{
+				NetworkObject = prefab,
+				FactionOverride = (boss as NPC)?.RaceTemplate,
+				Allegiance = allegiance,
+				MinimumScale = 1f,
+				MaximumScale = 1f,
+			};
+		}
+
+		/// <summary>
 		/// Spawns one add from the pool into <paramref name="scene"/>, its brain prepared before the
 		/// network spawn, or puts it back in the pool if anything interrupts that.
 		/// </summary>
 		/// <returns>The add's brain, or null when nothing was spawned or it has none.</returns>
-		private static AIController SpawnAdd(NetworkManager networkManager, AIBrainHost host, NetworkObject prefab, Scene scene, Vector3 position, Quaternion rotation)
+		private static AIController SpawnAdd(NetworkManager networkManager, AIBrainHost host, NetworkObject prefab, NPCSpawnableSettings settings, Scene scene, Vector3 position, Quaternion rotation)
 		{
 			NetworkObject instance = networkManager.GetPooledInstantiated(prefab, position, rotation, true);
 			if (instance == null)
@@ -518,6 +657,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			try
 			{
 				UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(instance.gameObject, scene);
+
+				/* Set up as a spawner sets up its NPC, before the brain is prepared: the add comes back to the prefab's own
+				 * loot, abilities and scale rather than whatever its pooled instance last carried, and fights as the boss's
+				 * race and for the boss's side (a treefolk warlord calls treefolk, not the human its prefab was made as). */
+				settings?.OnSpawned(instance, null);
 
 				/* Prepared after the scene move and before the spawn, as a spawner's NPC is: the
 				 * agent is warped onto the boss's NavMesh at the add's own spot, which becomes its

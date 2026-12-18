@@ -15,7 +15,7 @@ MonoBehaviour:
   Description: Health is required to stay alive!
   InitialValue: 100
   MinValue: 0
-  MaxValue: 100
+  MaxValue: 2147483647
   IsPercentage: 0
   IsResourceAttribute: 1
   ClampFinalValue: 1

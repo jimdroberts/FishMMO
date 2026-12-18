@@ -15,8 +15,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	/// <list type="number">
 	///   <item>Checks health against phase thresholds.</item>
 	///   <item>On phase change, applies overrides (behavior tree, attacking state, ability rotation) and spawns adds.</item>
-	///   <item>Ticks all active timed mechanics and force-activates abilities or spawns when timers fire.</item>
+	///   <item>While the boss is fighting, ticks all active timed mechanics and force-activates abilities or spawns when timers fire.</item>
+	///   <item>Keeps the fight's clock: the boss enrages after <see cref="EnrageSeconds"/>, and a fight that has gone quiet for
+	///   <see cref="CalmResetSeconds"/> (everyone who pulled it dead or gone, the boss still at home) resets the encounter.</item>
 	/// </list>
+	/// </para>
+	/// <para>
+	/// Announcements (<see cref="PullAnnouncement"/>, <see cref="BossPhase.PhaseAnnouncement"/>, <see cref="EnrageAnnouncement"/>,
+	/// <see cref="DefeatAnnouncement"/>) go to the boss's observers on the System channel. <c>{boss}</c> in one is replaced by the
+	/// boss's name, so one script serves every race's copy of a boss.
 	/// </para>
 	/// <para>
 	/// <b>Example setup:</b>
@@ -94,6 +101,50 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		[Tooltip("Most of this boss's adds alive at once before timed mechanics stop calling more. Phase adds always arrive, and count towards it.")]
 		[Min(1)]
 		public int MaxLiveAdds = 12;
+
+		/// <summary>Seconds of fighting before the boss enrages; 0 never.</summary>
+		/// <remarks>
+		/// Enraged, its timed mechanics run <see cref="EnrageMechanicRate"/> times as often and it holds
+		/// <see cref="EnrageBuffs"/> until the fight ends. Counted only while the boss is fighting, from the pull.
+		/// </remarks>
+		[Header("Fight")]
+		[Tooltip("Seconds of fighting before the boss enrages. 0: it never does.")]
+		[Min(0f)]
+		public float EnrageSeconds;
+
+		/// <summary>How many times as often the timed mechanics fire once the boss is enraged.</summary>
+		[Tooltip("Enraged, the timed mechanics fire this many times as often.")]
+		[Min(1f)]
+		public float EnrageMechanicRate = 2f;
+
+		/// <summary>Buffs the boss holds while enraged, renewed as they run out; they lapse after the fight.</summary>
+		[Tooltip("Buffs held while enraged, renewed as they run out. Give them a short duration: they lapse once the fight is over.")]
+		public List<BaseBuffTemplate> EnrageBuffs = new List<BaseBuffTemplate>();
+
+		/// <summary>
+		/// Seconds a started fight may stay quiet (the boss out of its fighting states) before the encounter resets: healed,
+		/// adds dismissed, back to its first phase. 0 never.
+		/// </summary>
+		/// <remarks>
+		/// A leash resets a boss that is dragged away (<see cref="ResetOnLeash"/>). This is the other way a pull ends: the party
+		/// dies, or runs and is lost, and the boss stands at home hurt, in a late phase, its adds about it. Without it the next
+		/// party met that boss half dead.
+		/// </remarks>
+		[Tooltip("Seconds a started fight may stay quiet before the boss heals, dismisses its adds and returns to its first phase. 0: never.")]
+		[Min(0f)]
+		public float CalmResetSeconds;
+
+		/// <summary>Said when the fight starts. <c>{boss}</c> is the boss's name.</summary>
+		[Tooltip("Said when a fight starts. {boss} is the boss's name.")]
+		public string PullAnnouncement;
+
+		/// <summary>Said when the boss enrages. <c>{boss}</c> is the boss's name.</summary>
+		[Tooltip("Said when the boss enrages. {boss} is the boss's name.")]
+		public string EnrageAnnouncement;
+
+		/// <summary>Said when the boss dies. <c>{boss}</c> is the boss's name.</summary>
+		[Tooltip("Said when the boss dies. {boss} is the boss's name.")]
+		public string DefeatAnnouncement;
 
 #if UNITY_EDITOR
 		/// <summary>The buff every new boss script starts with.</summary>

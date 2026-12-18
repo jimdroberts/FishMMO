@@ -217,6 +217,12 @@ MonoBehaviour:
   - Prefab: {fileID: -4468559157413045786, guid: 51379c0bf6125c3bcbbf69f75ad60ef1, type: 3}
     Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
     BossScript: {fileID: 0}
+  - Prefab: {fileID: -4468559157413045786, guid: 9bf7c8777c9148652b265960809fc2bf, type: 3}
+    Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
+    BossScript: {fileID: 11400000, guid: d38c6d52cf9345bfd8140dbd07c624b1, type: 2}
+  - Prefab: {fileID: -4468559157413045786, guid: d0c0cbc0a4e7b4e8facf3f10cd693b8d, type: 3}
+    Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
+    BossScript: {fileID: 11400000, guid: d38c6d52cf9345bfd8140dbd07c624b1, type: 2}
   - Prefab: {fileID: -4468559157413045786, guid: e901c3918e7d743e0ae85a7be052f661, type: 3}
     Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
     BossScript: {fileID: 0}

@@ -28,6 +28,19 @@ namespace FishMMO.Database.Npgsql.Services
 		{
 		}
 
+		/// <summary>
+		/// How recently a world must have pulsed, in seconds, for its name to be refused to a server
+		/// starting at another address or port.
+		/// </summary>
+		/// <remarks>The age past which the server list and the server board call a server gone.</remarks>
+		public const int NameHeldSeconds = 60;
+
+		/// <summary>
+		/// How far back <see cref="RetireAsync"/> dates a stopped world's pulse, in seconds: past every
+		/// timeout a reader judges a pulse by, so the world reads as offline at once.
+		/// </summary>
+		public const int RetiredPulseAgeSeconds = 3600;
+
 		/// <inheritdoc/>
 		public async Task<DatabaseResult<(long ServerId, WorldServerData ServerData, ServerControlState Control)>> PersistAsync(
 			string name,
@@ -50,20 +63,35 @@ namespace FishMMO.Database.Npgsql.Services
 				 * Writing EXCLUDED.locked meant restarting a world server silently unlocked it —
 				 * so the one action an operator takes during maintenance undid the lock they had
 				 * set to make the maintenance safe. The row keeps whatever the operator last
-				 * said; only SetLockedAsync and SetShutdownAsync change it. */
-				var sql = $@"INSERT INTO {TableName} (name, address, port, character_count, locked)
+				 * said; only SetLockedAsync and SetShutdownAsync change it.
+				 *
+				 * The one exception is a shutdown whose deadline has passed. It has been carried out,
+				 * or the process died before it could be, and either way a server starting now would
+				 * read it and stop again at once. It is cleared here with the lock scheduling it set,
+				 * and not as the old process exits: the scene servers hosting this world read the same
+				 * row, and a deadline cleared under them reads as a shutdown called off.
+				 *
+				 * The row, and so the ID, belongs to the name and outlives the process. Plots,
+				 * settlements, camps and parties are all stored under that ID. Two live processes
+				 * under one name would therefore be one world run twice, so the WHERE refuses a name
+				 * still pulsing from somewhere else. The same address and port is a restart. */
+				var sql = $@"INSERT INTO {TableName} AS ws (name, address, port, character_count, locked)
 					VALUES ({{0}}, {{1}}, {{2}}, {{3}}, {{4}})
 					ON CONFLICT (name)
 					DO UPDATE SET
 						address = EXCLUDED.address,
 						port = EXCLUDED.port,
 						character_count = EXCLUDED.character_count,
+						locked = CASE WHEN ws.shutdown_at_utc <= timezone('UTC', CURRENT_TIMESTAMP) THEN false ELSE ws.locked END,
+						shutdown_at_utc = CASE WHEN ws.shutdown_at_utc <= timezone('UTC', CURRENT_TIMESTAMP) THEN NULL ELSE ws.shutdown_at_utc END,
 						last_pulse = timezone('UTC', CURRENT_TIMESTAMP)
-					RETURNING id, name, time_created, last_pulse, address, port, character_count, {ServerControlSql.Columns(null)}";
+					WHERE (ws.address = EXCLUDED.address AND ws.port = EXCLUDED.port)
+						OR ws.last_pulse < timezone('UTC', CURRENT_TIMESTAMP) - make_interval(secs => {NameHeldSeconds})
+					RETURNING ws.id, ws.name, ws.time_created, ws.last_pulse, ws.address, ws.port, ws.character_count, {ServerControlSql.Columns("ws")}";
 
 				// The control state is read through ServerControlSql so its shutdown countdown is
 				// measured by the database clock, as every pulse's is.
-				return await ExecuteReturningAsync(
+				var registered = await ExecuteReturningOrDefaultAsync(
 					dbContext,
 					sql,
 					new object[] { name, address, (int)port, characterCount, locked },
@@ -85,6 +113,16 @@ namespace FishMMO.Database.Npgsql.Services
 						return (Entity: entity, Control: control);
 					},
 					cancellationToken).ConfigureAwait(false);
+
+				if (registered.Entity == null)
+				{
+					throw new DatabaseException(
+						$"A world server named '{name}' is already running at another address or port. " +
+						"Every world needs its own ServerName. If this world is being moved, stop the old server first, " +
+						$"or wait {NameHeldSeconds} seconds if it crashed.",
+						errorCode: DatabaseErrorCodes.ValidationError);
+				}
+				return registered;
 			}, saveChanges: false, cancellationToken: cancellationToken).ConfigureAwait(false);
 
 			return result.IsSuccess
@@ -274,7 +312,7 @@ namespace FishMMO.Database.Npgsql.Services
 		}
 
 		/// <inheritdoc/>
-		public async Task<DatabaseResult> DeleteAsync(long serverId, CancellationToken cancellationToken = default)
+		public async Task<DatabaseResult> RetireAsync(long serverId, CancellationToken cancellationToken = default)
 		{
 			if (serverId <= 0)
 			{
@@ -283,7 +321,13 @@ namespace FishMMO.Database.Npgsql.Services
 
 			return await ExecuteWriteAsync(async dbContext =>
 			{
-				var sql = $@"DELETE FROM {TableName} WHERE id = {{0}}";
+				/* Never a DELETE. The row is what ties the world's name to its ID, and everything the
+				 * world owns is stored under that ID: deleting it gave the next start a new ID, and
+				 * every house, settlement and camp in the world came back unowned. */
+				var sql = $@"UPDATE {TableName}
+					SET character_count = 0,
+						last_pulse = timezone('UTC', CURRENT_TIMESTAMP) - make_interval(secs => {RetiredPulseAgeSeconds})
+					WHERE id = {{0}}";
 				var rowsAffected = await dbContext.Database.ExecuteSqlRawAsync(sql, new object[] { serverId }, cancellationToken)
 					.ConfigureAwait(false);
 				if (rowsAffected <= 0)

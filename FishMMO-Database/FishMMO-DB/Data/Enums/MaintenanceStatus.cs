@@ -44,10 +44,10 @@ namespace FishMMO.Database.Data.Enums
 
 		/// <summary>The target's rows now read the way a stopped server's rows read.</summary>
 		/// <remarks>
-		/// A world server deletes its registration as it exits, so a missing row is the
-		/// completion signal there. A scene server keeps its row and instead clears its own
-		/// consumed deadline and lock on teardown, so <em>that</em> is the completion signal for
-		/// a scene target. The two tiers genuinely differ; see the service for the rules.
+		/// A world server stops pulsing at the deadline, and clears the deadline and its lock when
+		/// it next starts; either is the completion signal there. A scene server clears its own on
+		/// teardown, so <em>that</em> is the signal for a scene target. See the service for the
+		/// rules.
 		/// </remarks>
 		Completed = 2,
 

@@ -87,6 +87,45 @@ namespace FishMMO.Shared.WorldDesign
 			return notes;
 		}
 
+		[DashboardTool(DashboardToolAttribute.Maintenance, "Build boss NPCs", Section = "Points of Interest", Order = 13,
+			Tooltip = "Makes the lairs' boss (a raider's warlord with a scripted fight, its enrage buff, stats and loot) and adds the Boss row to the point-of-interest NPC table (run Build site NPCs first). Then Fill boss spawners, or re-cut.")]
+		public static void BuildBossesFromDashboard() => Debug.Log("[Boss NPCs]\n  " + string.Join("\n  ", BuildBosses()));
+
+		/// <summary><c>-executeMethod FishMMO.Shared.WorldDesign.SiteNpcBuilder.BuildBossesBatch</c>: exits 0 unless something failed.</summary>
+		public static void BuildBossesBatch()
+		{
+			List<string> notes = BuildBosses();
+			Debug.Log("[Boss NPCs]\n  " + string.Join("\n  ", notes));
+			if (Application.isBatchMode)
+			{
+				EditorApplication.Exit(notes.Exists(n => n.StartsWith("FAILED")) ? 1 : 0);
+			}
+		}
+
+		/// <summary>The boss (<see cref="BossNpcBuilder"/>), made from the raider, and the table's Boss row.</summary>
+		public static List<string> BuildBosses()
+		{
+			List<string> notes = BossNpcBuilder.Build(PointOfInterestNpcTable.RaiderPath);
+			PointOfInterestNpcTable table = AssetDatabase.LoadAssetAtPath<PointOfInterestNpcTable>(PointOfInterestNpcTable.AssetPath);
+			if (table == null)
+			{
+				notes.Add($"No table at {PointOfInterestNpcTable.AssetPath}: the generator uses the code defaults, which carry the Boss row.");
+				return notes;
+			}
+			int added = table.AddMissingSiteRows();
+			if (added > 0)
+			{
+				EditorUtility.SetDirty(table);
+				AssetDatabase.SaveAssets();
+			}
+			notes.Add($"Point-of-interest NPC table: {added} row(s) added ({table.Entries.Count} in all).");
+			if (PointOfInterestNpcTable.BossRows().Count == 0)
+			{
+				notes.Add("FAILED: no warlord, so no Boss row.");
+			}
+			return notes;
+		}
+
 		/// <summary>
 		/// Renames the race copies made under the old name ("Elf a raider") to their nameplate name ("an elf raider"), GUIDs
 		/// kept, so the scenes' spawners still spawn them without a re-cut.

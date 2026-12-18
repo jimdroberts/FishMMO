@@ -251,3 +251,10 @@ MonoBehaviour:
     - Prefab: {fileID: 4811273059840484731, guid: 29e74276197b8a3ed8d5a223700d7a44, type: 3}
       Weight: 1
     CloneForRace: 0
+  - Race: 
+    RaceCategory: 
+    Role: 10
+    Choices:
+    - Prefab: {fileID: 4811273059840484731, guid: d0c0cbc0a4e7b4e8facf3f10cd693b8d, type: 3}
+      Weight: 1
+    CloneForRace: 1

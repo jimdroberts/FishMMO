@@ -10,10 +10,10 @@ namespace FishMMO.Database.Npgsql.Entities
 	/// <remarks>
 	/// <para>
 	/// <b>There is no foreign key to <c>world_servers</c> or <c>scene_servers</c>, and there
-	/// must not be.</b> A world server deletes its registration as it exits — that deletion is
-	/// precisely how this row knows the shutdown worked — so a foreign key would either block
-	/// the server from stopping or cascade away the record of the window that stopped it. The
-	/// server id and the name are copied for the same reason.
+	/// must not be.</b> This row is the record of what a window did, and it has to outlive the
+	/// server: a foreign key would either stop an operator removing a retired server's row or
+	/// cascade away the window that stopped it. The server id and the name are copied for the
+	/// same reason.
 	/// </para>
 	/// <para>
 	/// The columns split into two groups, and keeping them apart is what makes this row

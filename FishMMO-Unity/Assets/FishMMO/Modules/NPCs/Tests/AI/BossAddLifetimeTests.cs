@@ -213,14 +213,16 @@ namespace FishMMO.UnitTests.AI
 				"a leash reset rewinds the phases and leaves the adds standing");
 
 			/* The warp, the walk home that ends a fight, and the LOD soft leash: each honours
-			 * ResetOnLeash through the leash reset, never the bare phase reset a despawn uses. */
+			 * ResetOnLeash through the leash reset, never the bare phase reset a despawn uses. The
+			 * fourth call is the quiet fight's reset (ResetBossFight), which puts the encounter back
+			 * the same way. */
 			SourceScanPins.HoldsAndFires("leash call sites", brain,
 				code =>
 				{
 					int calls = System.Text.RegularExpressions.Regex.Matches(code, @"ResetBossScriptForLeash\(\);").Count;
-					if (calls != 3)
+					if (calls != 4)
 					{
-						return $"expected the three leash paths to call ResetBossScriptForLeash, found {calls}";
+						return $"expected the three leash paths and the quiet fight's reset to call ResetBossScriptForLeash, found {calls}";
 					}
 					return System.Text.RegularExpressions.Regex.IsMatch(code, @"ResetOnLeash\)\s*\{\s*ResetBossScript\(\);")
 						? "a leash path resets the phases without dismissing the adds"

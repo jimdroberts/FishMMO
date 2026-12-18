@@ -143,7 +143,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		}
 
 		/// <summary>
-		/// Called when the system is being destroyed. Deregisters the world server from the database and unregisters periodic callbacks.
+		/// Called when the system is being destroyed. Marks the world server as stopped in the database and unregisters periodic callbacks.
 		/// </summary>
 		public override void OnDeinitialize()
 		{
@@ -159,7 +159,10 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				periodicSystem.UnregisterPeriodicCallback(OnPeriodicPulse);
 			}
 
-			// Deregister world server from database on shutdown
+			/* Mark the world stopped, and keep its row. The row ties this world's name to its ID, and
+			 * plots, settlements, camps and parties are stored under that ID: the row used to be
+			 * deleted here, so each clean restart came back as a new world in which every house was
+			 * for sale. */
 			if (Server.DataContainerRegistry.TryGet<IWorldServerSystemRuntimeData>(out var runtimeData) &&
 				runtimeData.ID > 0 &&
 				Server.Database?.ServiceRegistry != null &&
@@ -172,27 +175,27 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 					// the server is shutting down, so blocking momentarily is acceptable and ensures
 					// the DB cleanup completes before process exit.
 					if (UnitySyncOverAsync.TryRun(
-						cancellationToken => worldServerService.DeleteAsync(runtimeData.ID, cancellationToken),
-						out DatabaseResult deleteResult,
+						cancellationToken => worldServerService.RetireAsync(runtimeData.ID, cancellationToken),
+						out DatabaseResult retireResult,
 						dbShutdownTimeoutMs))
 					{
-						if (!deleteResult.IsSuccess)
+						if (!retireResult.IsSuccess)
 						{
-							Log.Warning("WorldServerSystem", $"Failed to deregister world server from DB (ServerID={runtimeData.ID}): [{deleteResult.ErrorCode}] {deleteResult.ErrorMessage}");
+							Log.Warning("WorldServerSystem", $"Failed to mark the world server stopped in the DB (ServerID={runtimeData.ID}): [{retireResult.ErrorCode}] {retireResult.ErrorMessage}");
 						}
 					}
 					else
 					{
-						Log.Warning("WorldServerSystem", $"World server deregistration timed out after {dbShutdownTimeoutMs}ms (ServerID={runtimeData.ID})");
+						Log.Warning("WorldServerSystem", $"Marking the world server stopped timed out after {dbShutdownTimeoutMs}ms (ServerID={runtimeData.ID})");
 					}
 				}
 				catch (Exception ex)
 				{
-					Log.Error("WorldServerSystem", $"Failed to deregister world server from DB (ServerID={runtimeData.ID}): {ex}");
+					Log.Error("WorldServerSystem", $"Failed to mark the world server stopped in the DB (ServerID={runtimeData.ID}): {ex}");
 				}
 			}
 
-			// Last, so deregistration has the shutdown budget first: a bounded final bandwidth sample.
+			// Last, so the write above has the shutdown budget first: a bounded final bandwidth sample.
 			bandwidthRecorder?.Stop();
 			bandwidthRecorder = null;
 		}
@@ -242,9 +245,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			 * the same method every heartbeat uses.
 			 *
 			 * PersistAsync deliberately keeps an existing row's operator state on conflict, so a
-			 * world an operator locked, or scheduled for shutdown, and that then restarted without
-			 * deregistering (a crash, or a deregistration that timed out) still carries it in the
-			 * database. Dropping it here left the server unaware until the first pulse's state was
+			 * world an operator locked, or scheduled for a shutdown still to come, and that then
+			 * restarted still carries it in the database. Dropping it here left the server unaware until the first pulse's state was
 			 * adopted, two pulses in: WorldServerAuthenticator admitted players to the locked world
 			 * for that window, and a scheduled shutdown went unannounced. The registration reply
 			 * now carries both (issue #267). */

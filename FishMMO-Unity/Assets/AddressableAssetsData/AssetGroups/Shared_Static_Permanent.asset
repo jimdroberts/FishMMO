@@ -5783,6 +5783,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 4ec373e01f8ad76399beea69a530027c
+    m_Address: Warlord Loot
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 4eee1238f29945fc093e3561e030e857
     m_Address: GriffinRoost - Ledge Roost (Small)
     m_ReadOnly: 0
@@ -11193,6 +11200,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 9bf7c8777c9148652b265960809fc2bf
+    m_Address: a treefolk warlord
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 9bfd165e97f7092008314320f45c3329
     m_Address: Crossroads - Stone Cross
     m_ReadOnly: 0
@@ -14741,6 +14755,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: d0c0cbc0a4e7b4e8facf3f10cd693b8d
+    m_Address: a warlord
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: d0c938b40047485b9f34956a35ac38a0
     m_Address: Redcap
     m_ReadOnly: 0
@@ -14918,6 +14939,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: d34e57849f864805ab7268e68b368544
     m_Address: Undine
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d35d3b06371b253b28d67e8bd1514cac
+    m_Address: Enraged
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent

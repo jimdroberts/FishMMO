@@ -12,17 +12,17 @@ namespace FishMMO.Database.Npgsql.Services.Interfaces
 	/// Provides async methods for server registration, heartbeat updates, and retrieval.
 	/// </summary>
 	/// <remarks>
-	/// <para><b>Execution Strategy:</b> All write operations (PersistAsync, PulseAsync, DeleteAsync) use execution strategy wrappers to handle transient database failures with automatic retry. FromSqlRaw and ExecuteSqlRawAsync calls do not automatically retry without manual wrapping.</para>
+	/// <para><b>Execution Strategy:</b> All write operations (PersistAsync, PulseAsync, RetireAsync) use execution strategy wrappers to handle transient database failures with automatic retry. FromSqlRaw and ExecuteSqlRawAsync calls do not automatically retry without manual wrapping.</para>
 	/// <para><b>Read Operations:</b> Read operations use LINQ queries and are executed via BaseService execution wrappers for consistent exception mapping. Explicit transactions are used only when a write requires multiple database statements.</para>
 	/// <para><b>Error Handling:</b> All database operations return <see cref="DatabaseResult"/> or <see cref="DatabaseResult{T}"/> with structured error codes (e.g., STALE_STATE, NOT_FOUND, UNIQUE_VIOLATION, DATABASE_ERROR) for comprehensive, safe error handling.</para>
 	/// </remarks>
 	public interface IWorldServerService : IFetchByKeyAction<long, WorldServerData>
 	{
 		/// <summary>
-		/// Persists a world server registration (insert or update).
-		/// Uses an insert-first approach and falls back to update on unique constraint conflicts.
+		/// Registers a world server under its name: the first start of a name creates its row, and
+		/// every later start takes the same row, and so the same ID, back.
 		/// </summary>
-		/// <param name="name">Server name (unique identifier for conflict resolution).</param>
+		/// <param name="name">Server name. It identifies the world: another name is another world, with nothing in it.</param>
 		/// <param name="address">Server IP address or hostname.</param>
 		/// <param name="port">Server port number.</param>
 		/// <param name="characterCount">Current character count on server.</param>
@@ -35,8 +35,9 @@ namespace FishMMO.Database.Npgsql.Services.Interfaces
 		/// registers rather than from its first heartbeat.
 		/// </returns>
 		/// <remarks>
-		/// <para><b>Operation:</b> Attempts INSERT; on unique violation, loads the existing row and updates it.</para>
-		/// <para><b>Returns:</b> The returned ServerId is populated after SaveChanges completes inside the BaseService execution wrapper.</para>
+		/// <para><b>Operation:</b> One <c>INSERT ... ON CONFLICT (name) DO UPDATE</c>.</para>
+		/// <para><b>Operator state:</b> An existing row keeps its lock and any shutdown still to come. A shutdown whose deadline has passed is cleared, with the lock it set, so the server does not stop again as it starts.</para>
+		/// <para><b>Refused:</b> A validation error while the name is still pulsing from another address or port: two processes under one name would share one world's ID.</para>
 		/// <para><b>Returns:</b> Failure if name/address empty or operation fails; Success with (ServerId, ServerData, Control) on success.</para>
 		/// </remarks>
 		Task<DatabaseResult<(long ServerId, WorldServerData ServerData, ServerControlState Control)>> PersistAsync(
@@ -142,18 +143,25 @@ namespace FishMMO.Database.Npgsql.Services.Interfaces
 		Task<DatabaseResult<ServerControlState>> FetchControlStateAsync(long serverId, CancellationToken cancellationToken = default);
 
 		/// <summary>
-		/// Deletes a world server registration from the database.
-		/// Removes all server registration data including name, address, port, and statistics.
+		/// Marks a world server as stopped: no characters, and a pulse old enough that it leaves the
+		/// server list at once. The row stays, and with it the world's ID.
 		/// </summary>
-		/// <param name="serverId">Server ID to delete.</param>
-		/// <param name="cancellationToken">Cancellation token for async operation.</param>
-		/// <returns>DatabaseResult indicating success or failure with detailed error information.</returns>
+		/// <param name="serverId">World server row to update.</param>
+		/// <param name="cancellationToken">Cancellation token.</param>
+		/// <returns>Success, or NotFound when the row is gone.</returns>
 		/// <remarks>
-		/// <para><b>Operation:</b> Uses ExecuteSqlRawAsync to DELETE server registration by ID.</para>
-		/// <para><b>Execution Strategy:</b> Wrapped with CreateExecutionStrategy().ExecuteAsync() for transient failure retry (ExecuteSqlRawAsync doesn't auto-retry).</para>
-		/// <para><b>Returns:</b> Failure if serverId <= 0; DatabaseEntityNotFoundException if no rows affected; Success if deleted.</para>
+		/// <para>
+		/// There is deliberately no delete. Plots, settlements, camps, raids and parties are stored
+		/// under the world's ID, and <see cref="PersistAsync"/> finds that ID again by the server's
+		/// name, so a row removed on a clean stop would orphan all of them on the next start.
+		/// </para>
+		/// <para>
+		/// The lock and any scheduled shutdown are left as they are: an operator's lock is meant to
+		/// outlast the restart, and a shutdown that has been carried out is cleared by the next
+		/// registration.
+		/// </para>
 		/// </remarks>
-		Task<DatabaseResult> DeleteAsync(long serverId, CancellationToken cancellationToken = default);
+		Task<DatabaseResult> RetireAsync(long serverId, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Fetches active world servers that have pulsed within the timeout window.
