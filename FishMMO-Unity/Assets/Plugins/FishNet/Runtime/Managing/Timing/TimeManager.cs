@@ -250,6 +250,31 @@ namespace FishNet.Managing.Timing
             private set => _localTick = value;
         }
         /// <summary>
+        /// FISHMMO EDIT: the tick real time has reached. Incoming data is read on the first tick of a frame, and a frame after
+        /// a stall runs every tick it owes, so LocalTick there is the stall's start: a client input sent during the stall,
+        /// on time, read as far ahead as the stall was long (ReplicateTickGuard). The last tick this frame runs, until the
+        /// frame has run it.
+        /// </summary>
+        public uint IncomingReadTick
+        {
+            get
+            {
+                uint local = LocalTick;
+                return unchecked((int)(_incomingReadTick - local)) > 0 ? _incomingReadTick : local;
+            }
+        }
+        /// <summary>FISHMMO EDIT: IncomingReadTick as this frame's tick loop began.</summary>
+        private uint _incomingReadTick;
+
+        /// <summary>
+        /// FISHMMO EDIT: the last tick a frame starting on <paramref name = "localTick"/> runs, when it runs
+        /// <paramref name = "ticksThisFrame"/> ticks: the tick real time has reached as it starts.
+        /// </summary>
+        public static uint LastTickOfFrame(uint localTick, int ticksThisFrame)
+        {
+            return ticksThisFrame > 1 ? unchecked(localTick + (uint)(ticksThisFrame - 1)) : localTick;
+        }
+        /// <summary>
         /// Stopwatch used for pings.
         /// </summary>
         private SystemStopwatch _pingStopwatch = new();
@@ -798,6 +823,8 @@ namespace FishNet.Managing.Timing
                 if (ticksCount > _maximumFrameTicks)
                     _elapsedTickTime = timePerSimulation * (double)_maximumFrameTicks;
             }
+            // FISHMMO EDIT: see IncomingReadTick. The ticks this frame will really run: dropped ones never come.
+            _incomingReadTick = LastTickOfFrame(LocalTick, _allowTickDropping && ticksCount > _maximumFrameTicks ? _maximumFrameTicks : ticksCount);
 
             bool variableTiming = _timingType == TimingType.Variable;
             bool frameTicked = FrameTicked;

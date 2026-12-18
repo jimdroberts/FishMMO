@@ -237,13 +237,14 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>How many prefabs carry a NetworkTransform: a pin, so a new one is noticed and checked here.</summary>
-		private const int ExpectedNetworkTransformPrefabs = 81;
+		private const int ExpectedNetworkTransformPrefabs = 93;
 
 		private const string ExpectedNetworkTransformPrefabsWhy =
-			"Expected eighty-one NetworkTransform prefabs: the three playable races, the Simulated Player, fifteen wildlife, " +
+			"Expected ninety-three NetworkTransform prefabs: the three playable races, the Simulated Player, fifteen wildlife, " +
 			"two pets (the fire elementals), three orc monsters, five human interactables, the Stablemaster, the auctioneer, " +
-			"eight mercenaries (four hirelings, four for hire), and the generated site NPCs: sixteen guards (the Town Watch race " +
-			"copies among them), ten townsfolk and sixteen raiders. The set changed.";
+			"eight mercenaries (four hirelings, four for hire), and the site NPCs with their race copies: sixteen guards (the " +
+			"Town Watch race copies among them), ten townsfolk, twenty-three raiders, three warriors and two warlords (the boss " +
+			"and its treefolk copy). The set changed.";
 
 		// ── guards ───────────────────────────────────────────────────────────
 

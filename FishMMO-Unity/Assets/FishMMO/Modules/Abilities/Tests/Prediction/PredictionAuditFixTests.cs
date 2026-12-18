@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using FishNet.Managing.Timing;
 using FishNet.Object.Prediction;
 using FishMMO.Shared;
 using NUnit.Framework;
@@ -18,10 +20,168 @@ namespace FishMMO.UnitTests
 		private const uint TickRate = 30;
 		private const uint Window = TickRate * ReplicateTickGuard.WindowSeconds;
 		private const uint Settle = TickRate * ReplicateTickGuard.SettleSeconds;
+		private const uint CatchUp = TickRate * ReplicateTickGuard.CatchUpSeconds;
 
 		private static bool Accept(ref ReplicateTickGuard guard, uint inputTick, uint serverTick)
 		{
-			return guard.Accept(inputTick, serverTick, Window, ReplicateTickGuard.CreepIntervalTicks, Settle);
+			return guard.Accept(inputTick, serverTick, Window, ReplicateTickGuard.CreepIntervalTicks, Settle, CatchUp);
+		}
+
+		/// <summary>
+		/// An owner given the object on <paramref name = "begin"/> sends one input a tick from a few ticks after it; the inputs
+		/// sent in the first <paramref name = "hitchTicks"/> reach the server <paramref name = "lateTicks"/> late, the rest on
+		/// time. The server reads everything that has arrived, oldest first, and refuses what the guard refuses.
+		/// </summary>
+		private static int RefusedWhenLateAtFirst(ref ReplicateTickGuard guard, uint tickRate, uint begin, int lateTicks, int hitchTicks, int inputs)
+		{
+			uint window = tickRate * ReplicateTickGuard.WindowSeconds;
+			uint settle = tickRate * ReplicateTickGuard.SettleSeconds;
+			uint catchUp = tickRate * ReplicateTickGuard.CatchUpSeconds;
+			const uint StampBase = 5000;
+			const int StartAfterBegin = 5;
+			SortedDictionary<uint, List<uint>> arrivals = new SortedDictionary<uint, List<uint>>();
+			for (int k = 0; k < inputs; ++k)
+			{
+				uint at = (uint)(begin + StartAfterBegin + k + (k < hitchTicks ? lateTicks : 0));
+				if (!arrivals.TryGetValue(at, out List<uint> stamps))
+				{
+					arrivals[at] = stamps = new List<uint>();
+				}
+				stamps.Add((uint)(StampBase + k));
+			}
+			uint lastRead = 0;
+			int refused = 0;
+			foreach (KeyValuePair<uint, List<uint>> read in arrivals)
+			{
+				read.Value.Sort();
+				foreach (uint stamp in read.Value)
+				{
+					if (stamp <= lastRead)
+					{
+						continue;
+					}
+					if (!guard.Accept(stamp, read.Key, window, ReplicateTickGuard.CreepIntervalTicks, settle, catchUp))
+					{
+						refused++;
+						continue;
+					}
+					lastRead = stamp;
+				}
+			}
+			return refused;
+		}
+
+		/// <summary>
+		/// The live defect: the client still hitching after its scene opened, so the inputs of its first second reached the
+		/// server a second late, then on time. The reference was taken from that second and was low by the lateness, and
+		/// every on-time input read as that far ahead: at 20 ticks a second, inputs 21 ticks late at first were refused every
+		/// other tick for three and a half seconds, and 30 ticks late refused nearly everything for 25 s. Covered up to the
+		/// window and the catch-up budget late (four seconds).
+		/// </summary>
+		[TestCase(10, 60)]
+		[TestCase(21, 60)]
+		[TestCase(25, 60)]
+		[TestCase(30, 60)]
+		[TestCase(40, 60)]
+		[TestCase(60, 60)]
+		[TestCase(21, 25)]
+		[TestCase(21, 120)]
+		[TestCase(21, 200)]
+		[TestCase(30, 600)]
+		[TestCase(70, 300)]
+		[TestCase(79, 300)]
+		public void InputsReadLateWhileTheStreamSettled_AreNotRefusedOnceOnTime(int lateTicks, int hitchTicks)
+		{
+			ReplicateTickGuard guard = default;
+			guard.Begin(1000);
+			int refused = RefusedWhenLateAtFirst(ref guard, 20, 1000, lateTicks, hitchTicks, hitchTicks + 1200);
+			LogAssert.AreEqual(0, refused, $"inputs {lateTicks} ticks late for the first {hitchTicks} ticks, then on time: {refused} refused");
+		}
+
+		[Test]
+		public void TheCatchUp_IsTheSameAtThirtyTicksASecond()
+		{
+			ReplicateTickGuard guard = default;
+			guard.Begin(1000);
+			int refused = RefusedWhenLateAtFirst(ref guard, TickRate, 1000, (int)(TickRate * 3 / 2), (int)TickRate * 2, 1800);
+			LogAssert.AreEqual(0, refused, "a second and a half late while the stream settled, at 30 ticks a second");
+		}
+
+		/// <summary>
+		/// A server stall: no tick runs for seconds, and the frame after runs every tick it owes. Incoming data is read on the
+		/// first of them, so every input sent during the stall, on time, read as far ahead as the stall was long. Read against
+		/// the tick real time has reached, they are where they always were, and the catch-up budget is not touched.
+		/// </summary>
+		[TestCase(2)]
+		[TestCase(5)]
+		[TestCase(20)]
+		public void AServerStall_LeavesEveryInputSentDuringItAtItsUsualOffset(int stallSeconds)
+		{
+			ReplicateTickGuard guard = default;
+			guard.Begin(990);
+			uint input = 5000;
+			uint server = 1000;
+			for (; server < 1300; ++server)
+			{
+				LogAssert.IsTrue(Accept(ref guard, input++, server), "steady");
+			}
+			// The stall: the owner keeps sending, nothing is read. The next frame owes every tick of it and one more.
+			int owed = stallSeconds * (int)TickRate + 1;
+			uint readTick = TimeManager.LastTickOfFrame(server, owed);
+			for (int i = 0; i < owed; ++i)
+			{
+				LogAssert.IsTrue(Accept(ref guard, input++, readTick), $"input {i} sent during a {stallSeconds} s stall was refused");
+			}
+			server += (uint)owed;
+			for (int i = 0; i < 300; ++i, ++server)
+			{
+				LogAssert.IsTrue(Accept(ref guard, input++, server), "steady after the stall");
+			}
+			LogAssert.AreEqual(0L, guard.CaughtUp, "the stall was carried by the real-time tick, not by the catch-up");
+		}
+
+		[Test]
+		public void TheLastTickOfAFrame_IsTheTickRealTimeHasReached()
+		{
+			LogAssert.AreEqual(100u, TimeManager.LastTickOfFrame(100, 0), "a frame that runs no tick");
+			LogAssert.AreEqual(100u, TimeManager.LastTickOfFrame(100, 1), "the usual frame");
+			LogAssert.AreEqual(159u, TimeManager.LastTickOfFrame(100, 60), "a frame after a two-second stall at 30 ticks a second");
+			LogAssert.AreEqual(3u, TimeManager.LastTickOfFrame(uint.MaxValue - 1, 6), "the counter wraps");
+		}
+
+		/// <summary>The catch-up is one budget for the whole stream, and it never lets the counter outrun real time.</summary>
+		[Test]
+		public void TheCatchUp_IsOneBudget_AndKeepsToRealTime()
+		{
+			ReplicateTickGuard guard = default;
+			guard.Begin(500);
+			// The first input read late: the owner's counter started on time, at the Begin.
+			uint input = 5000;
+			uint server = 1000;
+			for (; server < 1100; ++server)
+			{
+				LogAssert.IsTrue(Accept(ref guard, input++, server), "steady");
+			}
+			// Real time allows this owner up to 500 ticks more, the budget only CatchUp.
+			LogAssert.IsTrue(Accept(ref guard, input + CatchUp, server++), "a jump the budget covers, inside real time");
+			LogAssert.AreEqual((long)CatchUp, guard.CaughtUp, "the whole budget is spent");
+			input += CatchUp + 1;
+			LogAssert.IsFalse(Accept(ref guard, input + Window + 1, server), "and once spent it is gone");
+			for (int i = 0; i < 300; ++i, ++server)
+			{
+				LogAssert.IsTrue(Accept(ref guard, input++, server), "the honest stream at the raised reference");
+			}
+
+			// An owner whose counter started as its first input was read has no real time to catch up into.
+			ReplicateTickGuard prompt = default;
+			prompt.Begin(999);
+			input = 5000;
+			for (server = 1000; server < 1100; ++server)
+			{
+				LogAssert.IsTrue(Accept(ref prompt, input++, server), "steady");
+			}
+			LogAssert.IsFalse(Accept(ref prompt, input + Window + 2, server), "ahead of real time: the budget does not cover it");
+			LogAssert.AreEqual(0L, prompt.CaughtUp);
 		}
 
 		/// <summary>
@@ -152,6 +312,7 @@ namespace FishMMO.UnitTests
 			}
 			long gained = (long)lastAccepted - 5000 - Span;
 			long allowed = Window + Settle + Span / ReplicateTickGuard.CreepIntervalTicks + 2;
+			// Rule 3 lets it no further: the counter was started as its first input was read, so real time leaves nothing to catch up into.
 			LogAssert.IsTrue(gained <= allowed, $"ten minutes of running the counter at double speed gained {gained} ticks; the bound is {allowed}");
 		}
 
@@ -276,7 +437,11 @@ namespace FishMMO.UnitTests
 			string fishnet = ProjectFiles.ReadAllText("Assets/Plugins/FishNet/Runtime/Object/NetworkBehaviour/NetworkBehaviour.Prediction.cs");
 			StringAssert.Contains("if (!(isServerStarted && TryStartHolding(requireRepeat: true)))", fishnet,
 				"The server holds on any empty queue, and runs late input a second time.");
-			StringAssert.Contains("if (!_replicateTickGuard.Accept(tick, guardClock.LocalTick,", fishnet, "The owner's tick is taken on trust.");
+			StringAssert.Contains("if (!_replicateTickGuard.Accept(tick, guardTick,", fishnet, "The owner's tick is taken on trust.");
+			StringAssert.Contains("uint guardTick = guardClock.IncomingReadTick;", fishnet,
+				"The guard reads the tick the server is about to run: after a stall every input sent during it looks early.");
+			string timeManager = ProjectFiles.ReadAllText("Assets/Plugins/FishNet/Runtime/Managing/Timing/TimeManager.cs");
+			StringAssert.Contains("_incomingReadTick = LastTickOfFrame(LocalTick,", timeManager, "The real-time tick is not set as the frame's ticks begin.");
 		}
 	}
 }

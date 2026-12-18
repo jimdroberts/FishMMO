@@ -1533,20 +1533,22 @@ namespace FishNet.Object
                 if (isServer && Owner.IsValid)
                 {
                     TimeManager guardClock = _networkObjectCache.TimeManager;
-                    if (!_replicateTickGuard.Accept(tick, guardClock.LocalTick, (uint)(guardClock.TickRate * ReplicateTickGuard.WindowSeconds), ReplicateTickGuard.CreepIntervalTicks,
-                            (uint)(guardClock.TickRate * ReplicateTickGuard.SettleSeconds)))
+                    // The tick real time has reached, not the one about to run: after a stall they differ by its length.
+                    uint guardTick = guardClock.IncomingReadTick;
+                    if (!_replicateTickGuard.Accept(tick, guardTick, (uint)(guardClock.TickRate * ReplicateTickGuard.WindowSeconds), ReplicateTickGuard.CreepIntervalTicks,
+                            (uint)(guardClock.TickRate * ReplicateTickGuard.SettleSeconds), (uint)(guardClock.TickRate * ReplicateTickGuard.CatchUpSeconds)))
                     {
                         ReplicateTickGuard.Refused++;
                         /* Said once per run, so a refused owner is visible in the server log rather than only stuck. Through Unity's
                          * log, not NetworkManager's: a headless server logs FishNet's errors only, and a lockout said nothing. */
                         if (_replicateTickGuardStreak++ == 0)
-                            UnityEngine.Debug.LogWarning($"Replicate tick guard refused input {tick} from {Owner} on {gameObject.name}: offset {(long)tick - guardClock.LocalTick}, reference {_replicateTickGuard.Offset}, window {(uint)(guardClock.TickRate * ReplicateTickGuard.WindowSeconds)} ticks, server tick {guardClock.LocalTick}.");
+                            UnityEngine.Debug.LogWarning($"Replicate tick guard refused input {tick} from {Owner} on {gameObject.name}: offset {(long)tick - guardTick}, reference {_replicateTickGuard.Offset}, caught up {_replicateTickGuard.CaughtUp}, window {(uint)(guardClock.TickRate * ReplicateTickGuard.WindowSeconds)} ticks, server tick {guardClock.LocalTick}, real-time tick {guardTick}.");
                         dataContainer.Dispose();
                         continue;
                     }
                     if (_replicateTickGuardStreak > 0)
                     {
-                        UnityEngine.Debug.LogWarning($"Replicate tick guard accepted input {tick} from {Owner} on {gameObject.name} again after refusing {_replicateTickGuardStreak}: offset {(long)tick - guardClock.LocalTick}, reference {_replicateTickGuard.Offset}.");
+                        UnityEngine.Debug.LogWarning($"Replicate tick guard accepted input {tick} from {Owner} on {gameObject.name} again after refusing {_replicateTickGuardStreak}: offset {(long)tick - guardTick}, reference {_replicateTickGuard.Offset}, caught up {_replicateTickGuard.CaughtUp}.");
                         _replicateTickGuardStreak = 0;
                     }
                 }

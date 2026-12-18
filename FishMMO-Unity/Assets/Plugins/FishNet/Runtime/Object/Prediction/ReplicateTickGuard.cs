@@ -24,7 +24,20 @@ namespace FishNet.Object.Prediction
      *      HIGHEST offset seen (the settling period's, then rising by one tick each CreepIntervalTicks, never falling:
      *      a reference that followed a long spell of high latency down refused the owner when its latency recovered),
      *      and an input more than the window above it is refused. A counter can be run ahead by the window once, and
-     *      by that rate after it; a server stall longer than the window loses the newest part of its backlog, once.
+     *      by that rate after it.
+     *   3. CATCH-UP, ONCE. The reference is the settling period's offsets, and those can be read late: the client is still
+     *      hitching right after its scene opened, and for that second its inputs reach the server a second or more behind.
+     *      The reference is then low by that much, and every on-time input after it reads as that far ahead: inputs just
+     *      over the window were refused every other tick for seconds, and inputs 1.5 s late at first refused nearly
+     *      everything for 25 s. An input above the window may raise the reference toward its own offset when it also
+     *      keeps rule 1 (the counter has run no further than real time since Begin, and the window), out of a budget of
+     *      CatchUpSeconds for the whole stream. A counter can be run ahead by that budget once more; an honest owner whose
+     *      first second was up to the window and the budget late is never refused for it. Later than that, the rest
+     *      waits for the creep, as before.
+     *
+     * The server tick it is given is the one real time has reached (TimeManager.IncomingReadTick), not the tick the server
+     * is about to run: incoming data is read on the first tick of a frame, and after a stall the server runs every tick it
+     * owes in that frame, so every input that arrived during the stall looked as far ahead as the stall was long.
      *
      * Pure: a struct with no clock of its own, so it is tested on its own. */
     public struct ReplicateTickGuard
@@ -35,6 +48,8 @@ namespace FishNet.Object.Prediction
         public const uint CreepIntervalTicks = 50;
         /// <summary>How long after the first read the stream is held only to rule 1 (real time since Begin), in seconds of ticks.</summary>
         public const int SettleSeconds = 1;
+        /// <summary>How far rule 3 may raise the reference, over the whole stream, in seconds of ticks.</summary>
+        public const int CatchUpSeconds = 3;
         /// <summary>Replicates refused since the server started, for diagnostics.</summary>
         public static long Refused;
 
@@ -51,9 +66,13 @@ namespace FishNet.Object.Prediction
         private long _offset;
         /// <summary>The server tick the reference was last moved on.</summary>
         private uint _creepTick;
+        /// <summary>Ticks the reference has been raised by rule 3.</summary>
+        private long _caughtUp;
 
         /// <summary>The reference offset, for tests and diagnostics.</summary>
         public long Offset => _offset;
+        /// <summary>Ticks rule 3 has raised the reference by, for tests and diagnostics.</summary>
+        public long CaughtUp => _caughtUp;
 
         /// <summary>Forgets the owner: the next replicate starts a new stream.</summary>
         public void Reset()
@@ -76,7 +95,8 @@ namespace FishNet.Object.Prediction
         /// <param name = "windowTicks">How far ahead of what rules 1 and 2 allow an input may be, in ticks.</param>
         /// <param name = "creepIntervalTicks">Server ticks for the reference to move one tick; 0 to never move it.</param>
         /// <param name = "settleTicks">How long after the first read only rule 1 applies.</param>
-        public bool Accept(uint inputTick, uint serverTick, uint windowTicks, uint creepIntervalTicks, uint settleTicks)
+        /// <param name = "catchUpTicks">How far rule 3 may raise the reference, over the whole stream; 0 for never.</param>
+        public bool Accept(uint inputTick, uint serverTick, uint windowTicks, uint creepIntervalTicks, uint settleTicks, uint catchUpTicks)
         {
             long offset = (long)inputTick - serverTick;
             if (!_set)
@@ -110,11 +130,7 @@ namespace FishNet.Object.Prediction
                 if (unchecked(serverTick - _firstReadTick) < settleTicks)
                 {
                     // Rule 1: no further ahead of the first input than real time since Begin, and the window.
-                    long advanced = unchecked((int)(inputTick - _firstInputTick));
-                    long elapsed = unchecked((int)(serverTick - _beginTick));
-                    if (elapsed < 0)
-                        elapsed = 0;
-                    if (advanced > elapsed + windowTicks)
+                    if (!WithinRealTime(inputTick, serverTick, windowTicks))
                         return false;
                     if (offset > _offset)
                         _offset = offset;
@@ -137,7 +153,31 @@ namespace FishNet.Object.Prediction
                 }
             }
 
-            return offset - _offset <= windowTicks;
+            long above = offset - _offset;
+            if (above <= windowTicks)
+                return true;
+
+            /* Rule 3: a reference read late while the stream settled is raised toward the owner's offset, out of a budget for
+             * the whole stream: all the way when the budget covers it, by what is left when the window covers the rest. */
+            long left = (long)catchUpTicks - _caughtUp;
+            if (left > 0 && above <= windowTicks + left && WithinRealTime(inputTick, serverTick, windowTicks))
+            {
+                long rise = above < left ? above : left;
+                _caughtUp += rise;
+                _offset += rise;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Rule 1: the counter has advanced since the first input by no more than real time since Begin, and the window.</summary>
+        private bool WithinRealTime(uint inputTick, uint serverTick, uint windowTicks)
+        {
+            long advanced = unchecked((int)(inputTick - _firstInputTick));
+            long elapsed = unchecked((int)(serverTick - _beginTick));
+            if (elapsed < 0)
+                elapsed = 0;
+            return advanced <= elapsed + windowTicks;
         }
     }
 }

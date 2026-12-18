@@ -458,6 +458,14 @@ regeneration are timed on the owner's own tick counter, so the server bounds how
   everything after it, which left the player stuck at the spawn point for minutes.
 - After that, an input more than `WindowSeconds` (1 s) above the highest offset seen is refused. The reference
   rises by one tick each `CreepIntervalTicks` and never falls. Slow is never refused.
+- The settling second can itself be read late: the client is still hitching after its scene opened, so the
+  reference comes out low by that much and every on-time input after it looks early. An input above the window
+  may raise the reference toward its own offset, out of a budget of `CatchUpSeconds` (3 s) for the whole stream,
+  when it also keeps the real-time rule above. An owner whose first second was up to 4 s late is never refused;
+  a counter can be run ahead by the budget once more.
+- The server tick the guard is given is `TimeManager.IncomingReadTick`, the tick real time has reached. Incoming
+  data is read on the first tick of a frame, and after a stall that frame runs every tick it owes, so against
+  `LocalTick` every input sent during the stall looked as far ahead as the stall was long.
 - `ReplicateTickGuard.Refused` counts refusals, the server log says when an owner starts and stops being
   refused, and `/admin simulate` reports the count.
 
