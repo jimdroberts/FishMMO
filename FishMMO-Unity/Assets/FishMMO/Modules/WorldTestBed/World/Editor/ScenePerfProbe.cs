@@ -79,6 +79,17 @@ namespace FishMMO.TestHarness.World.Editor
 				return;
 			}
 			weatherName = asked;
+			// The hour first, at the one Prepare holds the run at: the air and the storms are set from the clock's
+			// moment on, so a clock moved back after them lands before they began and draws the scene's own weather.
+			controller.Paused = true;
+			if (HeldHours.HasValue)
+			{
+				controller.JumpToHours(HeldHours.Value);
+			}
+			else
+			{
+				controller.JumpTo(HeldTime);
+			}
 			AirOffsets Air(float humidity = 0f, float pressure = 0f, float instability = 0f, float wind = 0f) =>
 				new AirOffsets { Humidity = humidity, Pressure = pressure, Instability = instability, Wind = wind };
 			controller.ClearAll(0f);
@@ -107,19 +118,6 @@ namespace FishMMO.TestHarness.World.Editor
 						timeline.UpsertCell(cell);
 					}
 					break;
-				}
-			}
-			if (Environment.GetEnvironmentVariable("FISHMMO_PERF_TIME") != null || HeldHours.HasValue)
-			{
-				// The hour too, before the settle, so the eased weather (fog, mist) has caught up with it by the first frame.
-				controller.Paused = true;
-				if (HeldHours.HasValue)
-				{
-					controller.JumpToHours(HeldHours.Value);
-				}
-				else
-				{
-					controller.JumpTo(HeldTime);
 				}
 			}
 			controller.ForcePresent();
@@ -1681,6 +1679,10 @@ namespace FishMMO.TestHarness.World.Editor
 						Vector4 fog = Shader.GetGlobalVector("_FishSkyFogColor");
 						Shader.SetGlobalVector("_FishSkyFogColor", new Vector4(fog.x, fog.y, fog.z, 0f));
 					});
+				case "precip":
+					// The falling rain, snow and hail not drawn (WeatherPresentation.EditorPrecipitationOff); splashes stay.
+					WeatherPresentation.EditorPrecipitationOff = true;
+					return () => WeatherPresentation.EditorPrecipitationOff = false;
 				case "clouds":
 					// The cloud march off (the editor's cloud switch): the height fog and the froxel volume then draw the
 					// fog layer in its place, and the mist and rain haze, which live only in the march, go with it.
@@ -2257,6 +2259,13 @@ namespace FishMMO.TestHarness.World.Editor
 				}
 				case "fieldskip": { Shader.SetGlobalFloat("_FishCloudFieldSkip", value); return () => Shader.SetGlobalFloat("_FishCloudFieldSkip", 0f); }
 				case "instep": { float was = d.InCloudStepShare; d.InCloudStepShare = value; return () => d.InCloudStepShare = was; }
+				case "farside": { bool was = d.FarSideFollowsLight; d.FarSideFollowsLight = value > 0.5f; return () => d.FarSideFollowsLight = was; }
+				case "multiple": { float was = d.MultipleScattering; d.MultipleScattering = value; return () => d.MultipleScattering = was; }
+				case "skylight": { float was = d.SkyAmbient; d.SkyAmbient = value; return () => d.SkyAmbient = was; }
+				case "groundlight": { float was = d.GroundBounce; d.GroundBounce = value; return () => d.GroundBounce = was; }
+				case "spike": { bool was = d.DropletSpike; d.DropletSpike = value > 0.5f; return () => d.DropletSpike = was; }
+				case "evenreach": { bool was = d.EvenLightReach; d.EvenLightReach = value > 0.5f; return () => d.EvenLightReach = was; }
+				case "pixelphase": { bool was = d.PerPixelLightPhase; d.PerPixelLightPhase = value > 0.5f; return () => d.PerPixelLightPhase = was; }
 				case "front": { float was = d.FrontStepShare; d.FrontStepShare = value; return () => d.FrontStepShare = was; }
 				case "fieldreuse": { Shader.SetGlobalFloat("_FishCloudFieldReuse", value); return () => Shader.SetGlobalFloat("_FishCloudFieldReuse", 0f); }
 				case "tail": { int was = clouds.FarTailSteps; clouds.FarTailSteps = (int)value; return () => clouds.FarTailSteps = was; }

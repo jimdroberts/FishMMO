@@ -138,7 +138,7 @@ namespace FishMMO.UnitTests.Weather
 		private const double DefaultFront = FishMMO.Client.VolumetricCloudDiagnostics.DefaultFrontStepShare;
 		private const double DefaultInShare = FishMMO.Client.VolumetricCloudDiagnostics.DefaultInCloudStepShare;
 
-		// A dark cloud's thin edge at dusk: little extinction, so the optical-depth limit lets the steps run long, and its
+		// A dark cloud's thin edge in a storm at night: little extinction, so the optical-depth limit lets the steps run long, and its
 		// light falling away within forty metres of its face. Front Step Share as shipped, Max Step Optical Depth 1.
 		private static CloudMarchTwin DarkEdge(double inShare, bool fine = false)
 		{

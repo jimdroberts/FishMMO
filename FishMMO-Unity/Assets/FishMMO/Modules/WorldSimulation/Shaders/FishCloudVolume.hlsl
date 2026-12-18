@@ -2579,7 +2579,7 @@ float4 FishCloudMarch(float3 origin, float3 direction, float depth, float jitter
         // the light runs out, over T = 0.35 to 0.05. The optical-depth limit below shortens the steps only where a cloud
         // is dense; through the thin edge of a dark cloud with a brighter one behind it, the light still fell away within
         // a few tens of metres, which steps that long crossed in two or three samples: where each fell went by the ray's
-        // jitter, and the steadying could not average it away — dots along every dark edge at dusk, and with the jitter
+        // jitter, and the steadying could not average it away — dots along every dark edge in a storm at night, and with the jitter
         // off, thin bands along it. Not the haze under a base (walked by its own optical depth) nor the fog.
         if (inside && !lastWasHaze && !fogShell && _FishCloudInStep.x > 0.0)
         {

@@ -54,6 +54,9 @@ namespace FishMMO.Client
 		private WindZone wind;
 
 		public static WeatherPresentation Instance => instance;
+		/// <summary>A diagnostic switch for the editor's probes: the falling rain, snow and hail not drawn, so a picture shows what is
+		/// behind them. Never set by the game; always false in a build.</summary>
+		public static bool EditorPrecipitationOff;
 		/// <summary>The last context the weather arrived with.</summary>
 		public WeatherContext Context => context;
 		public bool HasContext => hasContext;
@@ -379,7 +382,10 @@ namespace FishMMO.Client
 				? WeatherPhysics.HailStoneMetres(this.context.Sample.Air, this.context.Sample.Column, this.context.Sample.Planet)
 				: 0f;
 			PrecipitationMarker.Begin();
-			precipitation.Render(shown, camera, currentTier, Profile, time, falling, Underfoot(), hailStone);
+			if (!EditorPrecipitationOff)
+			{
+				precipitation.Render(shown, camera, currentTier, Profile, time, falling, Underfoot(), hailStone);
+			}
 			// Where it lands. Needs the height map, so it draws nothing until that has been built.
 			// The rain's own substance only: a volcano's ash winning the frame's one substance used to
 			// stop the rain beside it splashing at all.
