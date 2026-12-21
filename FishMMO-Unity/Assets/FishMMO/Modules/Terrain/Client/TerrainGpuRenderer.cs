@@ -1964,14 +1964,7 @@ namespace FishMMO.Client
 		/// </summary>
 		private void BuildPool(MeshPool pool)
 		{
-			var combine = new CombineInstance[pool.Parts.Count];
-			for (int i = 0; i < combine.Length; i++)
-			{
-				combine[i] = new CombineInstance { mesh = pool.Parts[i].Mesh, subMeshIndex = pool.Parts[i].Submesh, transform = Matrix4x4.identity };
-			}
-			var mesh = new Mesh { name = pool.Name, hideFlags = HideFlags.DontSave, indexFormat = IndexFormat.UInt32 };
-			mesh.CombineMeshes(combine, false, false, false);
-			BakePoolLooks(pool, mesh);
+			Mesh mesh = MergePool(pool);
 			// The pool is always merged again from its parts, never read back: keep only the GPU copy. A readable pool held a
 			// second copy of every merged vertex in the wasm heap on the web (one timber pool alone was 382 MB).
 			mesh.UploadMeshData(true);
@@ -1986,6 +1979,36 @@ namespace FishMMO.Client
 			{
 				TerrainInstancingProbe.Reason($"pool {pool.Name} merged: {pool.Parts.Count} parts");
 			}
+		}
+
+		/// <summary>
+		/// A pool's parts in one readable mesh, written once in its final form (<see cref="MeshPoolWriter"/>: a look family's
+		/// parts get their look's uv0 tiling and their look in uv3, <see cref="BakePoolLooks"/>'s data). Only a part the writer
+		/// cannot take (an unusual layout) merges the old way, CombineMeshes and then the looks baked over the merged copy.
+		/// </summary>
+		private static Mesh MergePool(MeshPool pool)
+		{
+			var parts = new MeshPoolWriter.Part[pool.Parts.Count];
+			for (int i = 0; i < parts.Length; i++)
+			{
+				int look = pool.Parts[i].Look;
+				Vector4 st = pool.HasLooks && pool.Family != null && look >= 0 && look < pool.Family.Looks.Count ? pool.Family.Looks[look].BaseMapST : new Vector4(1f, 1f, 0f, 0f);
+				parts[i] = new MeshPoolWriter.Part { Mesh = pool.Parts[i].Mesh, Submesh = pool.Parts[i].Submesh, UvST = st, Tag = look };
+			}
+			Mesh written = MeshPoolWriter.Build(pool.Name, parts, pool.HasLooks ? 3 : -1, pool.HasLooks);
+			if (written != null)
+			{
+				return written;
+			}
+			var combine = new CombineInstance[pool.Parts.Count];
+			for (int i = 0; i < combine.Length; i++)
+			{
+				combine[i] = new CombineInstance { mesh = pool.Parts[i].Mesh, subMeshIndex = pool.Parts[i].Submesh, transform = Matrix4x4.identity };
+			}
+			var mesh = new Mesh { name = pool.Name, hideFlags = HideFlags.DontSave, indexFormat = IndexFormat.UInt32 };
+			mesh.CombineMeshes(combine, false, false, false);
+			BakePoolLooks(pool, mesh);
+			return mesh;
 		}
 
 		/// <summary>Binds the instance, visible and command-base buffers on every per-draw block and on every clone material.</summary>

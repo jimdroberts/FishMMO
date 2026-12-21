@@ -957,6 +957,17 @@ namespace FishMMO.Client
 		/// </summary>
 		public static Mesh PoolMesh(IReadOnlyList<Mesh> parts, IReadOnlyList<int> rows)
 		{
+			// Written once in its final form (MeshPoolWriter); the old merge below only for a part the writer cannot take.
+			var written = new MeshPoolWriter.Part[parts.Count];
+			for (int i = 0; i < written.Length; i++)
+			{
+				written[i] = new MeshPoolWriter.Part { Mesh = parts[i], Submesh = 0, UvST = new Vector4(1f, 1f, 0f, 0f), Tag = rows != null ? rows[i] : 0 };
+			}
+			Mesh pool = MeshPoolWriter.Build("Detail scatter pool", written, rows != null ? TerrainVegTableMath.RowChannel : -1, false);
+			if (pool != null)
+			{
+				return pool;
+			}
 			var combine = new CombineInstance[parts.Count];
 			for (int i = 0; i < combine.Length; i++)
 			{
