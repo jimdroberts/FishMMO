@@ -26,6 +26,10 @@ namespace FishMMO.DiscordBot
 		/// </summary>
 		public static async Task Main(string[] args)
 		{
+			// The token (and the guild) can come from a private secrets file; wait for it rather than exit, so a
+			// supervisor does not restart the bot in a loop before the token has been put in place.
+			await BotSecrets.WaitForTokenAsync();
+
 			var host = CreateHostBuilder(args).Build();
 
 			var commandHandlingService = host.Services.GetRequiredService<CommandHandlingService>();
@@ -93,8 +97,7 @@ namespace FishMMO.DiscordBot
 					{
 						GatewayIntents = GatewayIntents.AllUnprivileged |
 										 GatewayIntents.MessageContent |
-										 GatewayIntents.GuildMembers |
-										 GatewayIntents.GuildPresences,
+										 GatewayIntents.GuildMembers,
 						LogLevel = LogSeverity.Debug,
 						AlwaysDownloadUsers = true
 					}));
@@ -137,7 +140,9 @@ namespace FishMMO.DiscordBot
 					services.AddSingleton<GameChatBridgeService>();
 					services.AddSingleton<CommandHandlingService>();
 					services.AddHostedService<ChatPollingService>();
-					services.AddHostedService<DiscordVerificationService>();
+					// Verification codes go out only when the player asks for theirs in a DM (/verify); never unasked.
+					services.AddSingleton<VerificationRequestService>();
+					services.AddHostedService<ServerStatusService>();
 				});
 	}
 }

@@ -43,7 +43,9 @@ namespace FishMMO.DiscordBot.Modules
 	/// </remarks>
 	[Group("mod")]
 	[RequireUserPermission(GuildPermission.ManageGuild)]
-	public class ModerationModule : ModuleBase<SocketCommandContext>
+	// Account names, emails, addresses and Discord links: answered by DM only.
+	[PrivateReplies]
+	public class ModerationModule : BotModuleBase
 	{
 		/* The action identifiers the Control Panel writes (AuditActions), so one query finds a ban
 		 * whichever surface placed it. Literals because the panel's constants live in its assembly. */
@@ -318,48 +320,76 @@ namespace FishMMO.DiscordBot.Modules
 		/// Messages from bridge-banned names are not forwarded in either direction.
 		/// </summary>
 		[Command("ban-bridge")]
-		[Summary("Bans a character/account from the Discord-game chat bridge.")]
-		public async Task BanBridgeAsync(string name, [Remainder] string reason = "No reason provided")
+		[Summary("Bans a character or account from the chat bridge. Usage: /mod ban-bridge character|account [name] [reason]")]
+		public async Task BanBridgeAsync(string kind, string name, [Remainder] string reason = "No reason provided")
 		{
+			if (!TryParseBanKind(kind, out bool isAccount))
+			{
+				await ReplyAsync("Say which kind of name it is: `/mod ban-bridge character [name] [reason]` or `/mod ban-bridge account [name] [reason]`.");
+				return;
+			}
 			if (string.IsNullOrWhiteSpace(name) || name.Length > MaxNameLength)
 			{
 				await ReplyAsync($"Name must be between 1 and {MaxNameLength} characters.");
 				return;
 			}
 
-			bool added = bridgeBanService.AddBridgeBan(name, isAccountBan: false, Context.User.Username, reason);
+			string label = isAccount ? "Account" : "Character";
+			bool added = bridgeBanService.AddBridgeBan(name, isAccount, Context.User.Username, reason);
 			if (!added)
 			{
-				await ReplyAsync($"'{name}' is already bridge-banned.");
+				await ReplyAsync($"{label} '{name}' is already bridge-banned.");
 				return;
 			}
 
 			await botConfigService.SavePersistentDataAsync();
 
 			logger.LogInformation(
-				"Bridge ban added for '{Name}' by {User}. Reason: {Reason}",
-				name, Context.User.Username, reason);
+				"Bridge ban added for {Kind} '{Name}' by {User}. Reason: {Reason}",
+				label, name, Context.User.Username, reason);
 
-			await ReplyAsync($"'{name}' has been **bridge-banned**. Their messages will no longer be forwarded.");
+			await ReplyAsync($"{label} '{name}' has been **bridge-banned**. Their messages will no longer be forwarded.");
+		}
+
+		private static bool TryParseBanKind(string kind, out bool isAccount)
+		{
+			switch (kind?.Trim().ToLowerInvariant())
+			{
+				case "character":
+				case "char":
+					isAccount = false;
+					return true;
+				case "account":
+					isAccount = true;
+					return true;
+				default:
+					isAccount = false;
+					return false;
+			}
 		}
 
 		/// <summary>
 		/// Removes a bridge ban from a character or account.
 		/// </summary>
 		[Command("unban-bridge")]
-		[Summary("Removes a bridge ban from a character/account.")]
-		public async Task UnbanBridgeAsync([Remainder] string name)
+		[Summary("Removes a bridge ban. Usage: /mod unban-bridge character|account [name]")]
+		public async Task UnbanBridgeAsync(string kind, [Remainder] string name)
 		{
+			if (!TryParseBanKind(kind, out bool isAccount))
+			{
+				await ReplyAsync("Say which kind of name it is: `/mod unban-bridge character [name]` or `/mod unban-bridge account [name]`.");
+				return;
+			}
 			if (string.IsNullOrWhiteSpace(name) || name.Length > MaxNameLength)
 			{
 				await ReplyAsync($"Name must be between 1 and {MaxNameLength} characters.");
 				return;
 			}
 
-			bool removed = bridgeBanService.RemoveBridgeBan(name);
+			bool removed = bridgeBanService.RemoveBridgeBan(name, isAccount);
 			if (!removed)
 			{
-				await ReplyAsync($"'{name}' is not currently bridge-banned.");
+				await ReplyAsync($"{(isAccount ? "Account" : "Character")} '{name}' is not currently bridge-banned.");
 				return;
 			}
 

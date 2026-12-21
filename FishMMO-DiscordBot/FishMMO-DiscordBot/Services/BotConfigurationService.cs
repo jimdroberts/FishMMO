@@ -24,6 +24,23 @@ namespace FishMMO.DiscordBot.Services
 		private BotPersistentData persistentData;
 
 		/// <summary>
+		/// Taken while botdata.json is serialised, and by anything that changes the data outside the command
+		/// worker (the status board, the relay switches, the bridge bans). Two saves used to share one temporary
+		/// file, and a save could serialise a dictionary another thread was changing.
+		/// </summary>
+		internal readonly object PersistentDataLock = new object();
+
+		/// <summary>One save of each file at a time: each writes a temporary file and moves it into place.</summary>
+		private readonly System.Threading.SemaphoreSlim dataSaveLock = new System.Threading.SemaphoreSlim(1, 1);
+		private readonly System.Threading.SemaphoreSlim configSaveLock = new System.Threading.SemaphoreSlim(1, 1);
+
+		/// <summary>
+		/// botdata.json existed but could not be read. Nothing is saved over it then: the defaults the bot
+		/// carries on with would replace every bridge ban, mute and command setting in the file.
+		/// </summary>
+		private bool dataLoadFailed;
+
+		/// <summary>
 		/// Initializes a new instance of the <see cref="BotConfigurationService"/> class.
 		/// </summary>
 		/// <param name="logger">Logger instance.</param>
@@ -47,10 +64,20 @@ namespace FishMMO.DiscordBot.Services
 		/// </summary>
 		public async Task SavePersistentDataAsync()
 		{
+			if (dataLoadFailed)
+			{
+				logger.LogError("Not saving {DataFilePath}: it could not be read at start, and saving now would replace it with defaults. Fix or move the file and restart the bot.", Path.GetFullPath(dataFilePath));
+				return;
+			}
 			logger.LogDebug("Saving persistent bot data to {DataFilePath}...", dataFilePath);
+			await dataSaveLock.WaitAsync();
 			try
 			{
-				string json = JsonConvert.SerializeObject(persistentData, Formatting.Indented);
+				string json;
+				lock (PersistentDataLock)
+				{
+					json = JsonConvert.SerializeObject(persistentData, Formatting.Indented);
+				}
 				string tempPath = dataFilePath + ".tmp";
 				await File.WriteAllTextAsync(tempPath, json);
 				File.Move(tempPath, dataFilePath, overwrite: true);
@@ -59,6 +86,10 @@ namespace FishMMO.DiscordBot.Services
 			catch (Exception ex)
 			{
 				logger.LogError(ex, "Error saving persistent bot data to {DataFilePath}.", dataFilePath);
+			}
+			finally
+			{
+				dataSaveLock.Release();
 			}
 		}
 
@@ -76,6 +107,14 @@ namespace FishMMO.DiscordBot.Services
 					var loaded = JsonConvert.DeserializeObject<BotPersistentData>(json);
 					if (loaded != null)
 					{
+						// Files from before a section existed, or with it written as null, get its defaults.
+						loaded.ChatRelay ??= new ChatRelaySwitches();
+						loaded.StatusBoard ??= new ServerStatusBoardState();
+						loaded.StatusBoard.Entries ??= new Dictionary<string, ServerStatusEntryState>();
+						loaded.BridgeBans ??= new Dictionary<string, BridgeBanEntry>();
+						loaded.MutedZones ??= new Dictionary<ulong, HashSet<ulong>>();
+						loaded.CommandPermissions ??= new Dictionary<ulong, CommandPermissionConfig>();
+						loaded.LinkedAccounts ??= new Dictionary<ulong, LinkedAccount>();
 						persistentData = loaded;
 						logger.LogInformation(
 							"Loaded persistent data: {LinkCount} linked accounts, {BanCount} bridge bans, {MuteCount} muted zone users.",
@@ -91,8 +130,9 @@ namespace FishMMO.DiscordBot.Services
 				}
 				catch (Exception ex)
 				{
-					logger.LogError(ex, "Error loading persistent data from {DataFilePath}. Starting with defaults.", dataFilePath);
+					logger.LogError(ex, "Error loading persistent data from {DataFilePath}. Starting with defaults, and NOT saving over the file.", Path.GetFullPath(dataFilePath));
 					persistentData = new BotPersistentData();
+					dataLoadFailed = true;
 				}
 			}
 			else
@@ -158,6 +198,7 @@ namespace FishMMO.DiscordBot.Services
 		public async Task SaveConfigurationsAsync()
 		{
 			logger.LogDebug("Saving bot configurations to {ConfigFilePath}...", configFilePath);
+			await configSaveLock.WaitAsync();
 			try
 			{
 				string json = JsonConvert.SerializeObject(dynamicChannelStates, Formatting.Indented);
@@ -169,6 +210,10 @@ namespace FishMMO.DiscordBot.Services
 			catch (Exception ex)
 			{
 				logger.LogError(ex, "Error saving bot configurations to {ConfigFilePath}.", configFilePath);
+			}
+			finally
+			{
+				configSaveLock.Release();
 			}
 		}
 
@@ -186,6 +231,37 @@ namespace FishMMO.DiscordBot.Services
 		/// <summary>
 		/// Gets the command permission configuration for a guild, or null if none exists.
 		/// </summary>
+		/// <summary>The admins' switches for each direction of the chat bridge.</summary>
+		internal ChatRelaySwitches GetChatRelaySwitches()
+		{
+			return persistentData.ChatRelay;
+		}
+
+		/// <summary>Sets one or both directions of the chat bridge and saves the switches.</summary>
+		/// <param name="gameToDiscord">The new game-to-Discord switch, or null to leave it.</param>
+		/// <param name="discordToGame">The new Discord-to-game switch, or null to leave it.</param>
+		internal async Task SetChatRelayAsync(bool? gameToDiscord, bool? discordToGame)
+		{
+			lock (PersistentDataLock)
+			{
+				if (gameToDiscord.HasValue)
+				{
+					persistentData.ChatRelay.GameToDiscord = gameToDiscord.Value;
+				}
+				if (discordToGame.HasValue)
+				{
+					persistentData.ChatRelay.DiscordToGame = discordToGame.Value;
+				}
+			}
+			await SavePersistentDataAsync();
+		}
+
+		/// <summary>The status board's saved state. Change it only under <see cref="PersistentDataLock"/>.</summary>
+		internal ServerStatusBoardState GetStatusBoard()
+		{
+			return persistentData.StatusBoard;
+		}
+
 		internal CommandPermissionConfig? GetCommandPermissionConfig(ulong guildId)
 		{
 			persistentData.CommandPermissions.TryGetValue(guildId, out var config);

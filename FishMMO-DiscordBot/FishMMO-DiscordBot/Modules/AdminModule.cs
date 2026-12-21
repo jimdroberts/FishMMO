@@ -16,7 +16,7 @@ namespace FishMMO.DiscordBot.Modules
 	/// </summary>
 	[Group("admin")]
 	[RequireUserPermission(GuildPermission.Administrator)]
-	public class AdminModule : ModuleBase<SocketCommandContext>
+	public class AdminModule : BotModuleBase
 	{
 		private readonly DynamicChannelManagerService dynamicChannelManager;
 		private readonly BotConfigurationService botConfigService;
@@ -133,6 +133,12 @@ namespace FishMMO.DiscordBot.Modules
 				await ReplyAsync($"Unknown command key `{commandKey}`. Use `/admin list-cmds` to see all command keys.");
 				return;
 			}
+			if (IsAdminCommandKey(commandKey))
+			{
+				// Disabling or role-gating an admin command could lock every admin out of undoing it.
+				await ReplyAsync("Admin commands cannot be disabled or given a role requirement.");
+				return;
+			}
 
 			var config = botConfigService.GetOrCreateCommandPermissionConfig(Context.Guild.Id);
 
@@ -188,6 +194,12 @@ namespace FishMMO.DiscordBot.Modules
 			if (!IsValidCommandKey(commandKey))
 			{
 				await ReplyAsync($"Unknown command key `{commandKey}`. Use `/admin list-cmds` to see all command keys.");
+				return;
+			}
+			if (IsAdminCommandKey(commandKey))
+			{
+				// Disabling or role-gating an admin command could lock every admin out of undoing it.
+				await ReplyAsync("Admin commands cannot be disabled or given a role requirement.");
 				return;
 			}
 
@@ -306,6 +318,69 @@ namespace FishMMO.DiscordBot.Modules
 			}
 
 			await ReplyAsync(response, allowedMentions: AllowedMentions.None);
+		}
+
+		/// <summary>
+		/// Shows or sets the game chat relay switches, one for each direction.
+		/// </summary>
+		/// <remarks>
+		/// Off from game to Discord: game chat stops being posted (link codes typed in game still work).
+		/// Off from Discord to game: messages typed in the zone channels stop reaching the game.
+		/// The switches are saved and survive a restart.
+		/// </remarks>
+		[Command("relay")]
+		[Summary("Shows or sets the chat relay. Usage: /admin relay [game-to-discord|discord-to-game|all] [on|off]")]
+		public async Task RelayAsync(string? direction = null, string? state = null)
+		{
+			if (direction == null)
+			{
+				await ReplyAsync(DescribeRelay(botConfigService.GetChatRelaySwitches()));
+				return;
+			}
+
+			bool? on = state?.Trim().ToLowerInvariant() switch
+			{
+				"on" => true,
+				"off" => false,
+				_ => null,
+			};
+			if (on == null)
+			{
+				await ReplyAsync("Usage: `/admin relay [game-to-discord|discord-to-game|all] [on|off]`");
+				return;
+			}
+
+			switch (direction.Trim().ToLowerInvariant())
+			{
+				case "game-to-discord":
+					await botConfigService.SetChatRelayAsync(on, null);
+					break;
+				case "discord-to-game":
+					await botConfigService.SetChatRelayAsync(null, on);
+					break;
+				case "all":
+					await botConfigService.SetChatRelayAsync(on, on);
+					break;
+				default:
+					await ReplyAsync("Usage: `/admin relay [game-to-discord|discord-to-game|all] [on|off]`");
+					return;
+			}
+
+			logger.LogInformation("Chat relay {Direction} turned {State} by {User}.", direction, state, Context.User.Username);
+			await ReplyAsync(DescribeRelay(botConfigService.GetChatRelaySwitches()));
+		}
+
+		private static string DescribeRelay(ChatRelaySwitches switches)
+		{
+			return "**Chat relay**\n" +
+				$"Game → Discord: **{(switches.GameToDiscord ? "on" : "off")}**\n" +
+				$"Discord → Game: **{(switches.DiscordToGame ? "on" : "off")}**";
+		}
+
+		/// <summary>True for any command in the admin group.</summary>
+		private static bool IsAdminCommandKey(string cmdKey)
+		{
+			return cmdKey == "admin" || cmdKey.StartsWith("admin ");
 		}
 
 		/// <summary>

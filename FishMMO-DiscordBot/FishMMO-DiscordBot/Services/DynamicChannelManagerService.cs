@@ -90,6 +90,21 @@ namespace FishMMO.DiscordBot.Services
 			managedChannels = botConfigService.GetDynamicChannelStates();
 			RebuildReverseLookup();
 
+			/* Activity is only saved when a channel is made or cleaned up, so the saved times can be hours old.
+			 * Every loaded channel starts a fresh inactivity period instead of being deleted at the first cleanup
+			 * after a restart, then made again by the next chat line. */
+			DateTime startedUtc = DateTime.UtcNow;
+			foreach (var guildWorlds in managedChannels.Values)
+			{
+				foreach (var worldScenes in guildWorlds.Values)
+				{
+					foreach (var channelState in worldScenes.Values)
+					{
+						channelState.LastActivity = startedUtc;
+					}
+				}
+			}
+
 			cleanupTimer = new Timer(
 				OnCleanupTimerElapsed,
 				null,
@@ -598,6 +613,16 @@ namespace FishMMO.DiscordBot.Services
 		/// <param name="guildId">The Discord guild ID.</param>
 		/// <param name="worldServerId">The game world server ID.</param>
 		/// <param name="sceneServerId">The game scene server ID.</param>
+		/// <summary>
+		/// Drops a channel Discord says is gone (404), so the next chat line for that world and scene makes a new
+		/// one instead of being refused in the old one.
+		/// </summary>
+		public async Task ForgetChannelAsync(ulong guildId, long worldServerId, long sceneServerId, ulong discordChannelId)
+		{
+			RemoveChannelState(guildId, worldServerId, sceneServerId, discordChannelId);
+			await botConfigService.SaveConfigurationsAsync();
+		}
+
 		public void UpdateChannelActivity(ulong guildId, long worldServerId, long sceneServerId)
 		{
 			if (managedChannels.TryGetValue(guildId, out var guildWorlds) &&

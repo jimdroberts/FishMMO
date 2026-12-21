@@ -22,7 +22,8 @@
                             How the account proves its contact details. Email is on by default; SMS needs
                             the phone number in the optional column, Discord the username below. A code goes
                             out on each choice the server checks (VerifyEmail, VerifySms and VerifyDiscord in
-                            LoginServer.cfg), and any one of them verifies the account. The invite hint stays
+                            LoginServer.cfg); the Discord code is handed out only when the player DMs the bot
+                            /verify with their account name. Any one of them verifies the account. The invite hint stays
                             hidden unless the panel has an invite link.
                         -->
                         <ui:Label text="Verify my account by" class="fish-label fish-label--caption register-field-label" />

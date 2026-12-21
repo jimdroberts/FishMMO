@@ -390,7 +390,7 @@ namespace FishMMO.Client
 					break;
 				case ClientAuthenticationResult.AccountDetailsInvalid:
 					OnRegistrationDialog("Some of the details were not accepted.\n\nCheck that the phone number starts with its country code (for example +44) and that the Discord username is written as it appears on your profile. " +
-						"If you chose to verify by SMS or Discord, fill in the phone number or Discord username it needs: this server has to be able to send you a verification code.");
+						"If you chose to verify by SMS or Discord, fill in the phone number or Discord username it needs: this server has to be able to give you a verification code.");
 					break;
 				case ClientAuthenticationResult.Banned:
 					OnRegistrationDialog("Account creation failed. Please contact the system administrator.");
@@ -745,8 +745,8 @@ namespace FishMMO.Client
 
 			// Said plainly as a one-time confirmation: players read "verification code" right after registering as two-factor
 			// sign-in, which they may just have turned off.
-			const string prompt = "Confirm your new account: enter the 6-digit code we just sent you, by email, by text message, " +
-				"or as a direct message from our Discord bot once you are in our Discord server. Any one of them works.\n\n" +
+			const string prompt = "Confirm your new account: enter the 6-digit code we just sent you by email or by text message. " +
+				"For Discord, join our Discord server and send our bot a direct message saying /verify and your account name: it replies with your code. Any one of them works.\n\n" +
 				"This is needed only once. It is not two-factor sign-in.";
 
 			if (UIManager.TryGetTK("UIDialogInputBox", out UITKDialogInputBox uiDialogInputBox))
@@ -1267,7 +1267,8 @@ namespace FishMMO.Client
 			{
 				return;
 			}
-			discordHint.text = $"Join our Discord server first so the bot can message you: {url}";
+			// Plain words, no angle brackets: a UI Toolkit label reads <...> as a rich-text tag.
+			discordHint.text = $"To verify by Discord, join our Discord server, then send our bot a direct message saying /verify and your account name: {url}";
 			// A method group, so a second OnStarting over the same tree does not open the link twice.
 			discordHint.RegisterCallback<ClickEvent>(OnDiscordHintClicked);
 		}

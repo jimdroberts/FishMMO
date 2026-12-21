@@ -22,6 +22,9 @@ It runs as a long-lived service alongside the rest of the FishMMO server stack.
   - [Data](#data)
 - [Account Verification by Discord](#account-verification-by-discord)
 - [Account Links](#account-links)
+- [Server Status Board](#server-status-board)
+- [Chat Bridge](#chat-bridge)
+- [Command Limits](#command-limits)
 - [Configuration](#configuration)
   - [`appsettings.json` shape](#appsettingsjson-shape)
 - [Build & Run](#build--run)
@@ -61,9 +64,9 @@ Bridging is two-way:
   servers' chat pumps page by, not by the bot host's clock, which could stamp a
   row behind a window the pumps had already passed.
 
-Account verification is one-way: the game and the Control Panel issue a code,
-`DiscordVerificationService` DMs it to the player, and the player types it back
-into the game or the panel.
+Account verification: the game and the Control Panel issue a code, the player
+asks the bot for it in a DM (`/verify <account name>`), and types it back into
+the game or the panel. The bot never messages anyone who didn't ask.
 
 ---
 
@@ -96,7 +99,8 @@ FishMMO-DiscordBot/
 │   ├── DatabaseModule.cs
 │   ├── GeneralModule.cs
 │   ├── LinkModule.cs
-│   └── ModerationModule.cs
+│   ├── ModerationModule.cs
+│   └── VerifyModule.cs
 └── Services/                  # Long-running hosted services
     ├── AccountLinkingService.cs
     ├── BotConfigurationService.cs
@@ -104,10 +108,12 @@ FishMMO-DiscordBot/
     ├── ChatPollingService.cs
     ├── ChatRelayPolicy.cs
     ├── CommandHandlingService.cs
-    ├── DiscordVerificationService.cs
+    ├── DiscordVerificationRules.cs
     ├── DynamicChannelManagerService.cs
     ├── GameChatBridgeService.cs
-    └── RateLimiterService.cs
+    ├── RateLimiterService.cs
+    ├── ServerStatusService.cs
+    └── VerificationRequestService.cs
 ```
 
 The generic host wires `IHostedService` implementations for each background
@@ -127,7 +133,7 @@ into the output directory as `appsettings.json` / `appsettings.Production.json`.
 | `CharacterModule` | `char inspect` / `char whois` — character lookup, and the game account, Discord username and linked-since date of a linked Discord user. |
 | `CommandListModule` | `help` — self-documenting command list. |
 | `DatabaseModule` | Read-only DB queries gated behind admin permissions. `getaccount` shows the account's Discord username, whether a Discord user is linked, whether Discord is verified, and whether the verification DM went out. |
-| `GeneralModule` | Ping, status, server uptime. |
+| `GeneralModule` | Ping, status, help, zone mutes. `echo` is administrators only. |
 | `LinkModule` | `/link` issues a short-lived code the player types into game chat; `/unlink` removes the link. Both read and write the link in the database. |
 | `ModerationModule` | `mod kick` / `mod ban` / `mod unban` on game accounts, and ban / unban for the chat bridge (uses `BridgeBanService`). The game-account commands need the Discord user linked to a Game Master or Admin game account, apply the Control Panel's guards (not yourself, not a peer or superior), call the same account services the panel does, and write each attempt to the admin audit log with source `discord`. |
 
@@ -137,7 +143,7 @@ into the output directory as `appsettings.json` / `appsettings.Production.json`.
 |---|---|
 | `BotConfigurationService` | Loads and saves `botconfig.json` (dynamic channels) and `botdata.json` (bridge bans, muted zones, command permissions, and legacy links awaiting import). |
 | `AccountLinkingService` | Holds pending `/link` codes in memory, writes confirmed links to the database, caches link lookups for 60 s, and imports old `botdata.json` links on start. |
-| `DiscordVerificationService` | Delivers the one Discord verification DM per account. Woken by PostgreSQL `LISTEN/NOTIFY`, a slow safety sweep, the gateway's Ready event and member joins. See [Account Verification by Discord](#account-verification-by-discord). |
+| `VerificationRequestService` | Answers `/verify` in a DM with the account's Discord verification code, when that account named the asker. See [Account Verification by Discord](#account-verification-by-discord). |
 | `ChatPollingService` | Reads new chat rows at a configured interval through `ChatService.FetchRelayAsync` and a `ChatReadWindow`, spots `/link` codes typed in game chat, and relays allowed channels to Discord. |
 | `ChatRelayPolicy` | The allowlist of in-game channels that may be republished to Discord. |
 | `GameChatBridgeService` | Writes Discord messages from managed channels into the game's chat table through `ChatService.PersistBridgedAsync`, after rate-limit and bridge-ban checks. |
@@ -145,6 +151,7 @@ into the output directory as `appsettings.json` / `appsettings.Production.json`.
 | `CommandHandlingService` | Dispatches inbound Discord messages to `Modules/` and handles command results. |
 | `BridgeBanService` | Tracks characters and accounts banned from the bridge; consulted before forwarding. A Discord author is checked by their linked account. |
 | `RateLimiterService` | Per-user sliding-window rate limiter for the bridge. |
+| `ServerStatusService` | Keeps one message per login and world server in `#server-status`, edited in place. See [Server Status Board](#server-status-board). |
 
 ### Data
 
@@ -158,84 +165,58 @@ files still load; see [Account Links](#account-links).
 ## Account Verification by Discord
 
 A player can verify their game account by email, SMS or **Discord**, and any one
-correct code verifies it. For Discord they give their Discord username at
-registration, in either form Discord uses — `fishfan`, or `FishFan#1234` for a
+correct code verifies it. For Discord, they give their Discord username at
+registration, in either form Discord uses: `fishfan`, or `FishFan#1234` for a
 name that still has its discriminator. The database stores it lowercase.
 
-The game or the Control Panel issues the code. The bot's only job is to carry
-it: **players never type a code into Discord**.
+### The player asks; the bot never messages anyone unasked
 
-### The bot sends exactly one DM, ever
+The game or the Control Panel issues the code. To get it, the player sends the bot
+a **direct message**:
 
-Each account is sent its code once. There are no resends, and there is no command
-to ask for one. A delivery is *claimed* in the database before the bot sends it
-and *marked delivered* after, so two bot instances — or a bot racing a player who
-has just verified by email — cannot both send.
+```
+/verify <account name>
+```
 
-What happens when a send fails depends on whether the message could have gone out:
+The bot replies in that DM with the code, but only if that account is waiting for
+Discord verification and was registered with the asker's own Discord username.
+The player then types the code into the game or panel, as for email and SMS.
+
+> **Why it works this way.** An older version DMed the code, unasked, to whichever
+> member had the username typed at sign-up. Anyone signing up could type a
+> stranger's username, so strangers got verification DMs (one for every account an
+> abuser made) and could be talked into reading the code back. Now a Discord user
+> only ever receives the code of an account that named them, and only by asking.
+
+- **Same answer for unknown accounts.** An account that doesn't exist gets the same
+  answer as one registered under someone else's Discord name, so `/verify` can't be
+  used to find out which account names exist.
+- **DMs only.** In a server channel, the bot deletes the command (when it may manage
+  messages there) and tells the player to DM it: an account name is half a login.
+- **Limits.** Each Discord user may ask 5 times an hour. Every code sent is at least
+  `MinDmIntervalMs` after the last one.
+- **One code per account.** A delivery is *claimed* in the database before the send
+  and *marked delivered* after, so a code goes out once per account, even with two
+  bot instances.
+- **Linked elsewhere.** A Discord user already linked to a different game account is
+  refused.
+
+What happens when a send fails:
 
 | Outcome | What the bot does |
 |---|---|
-| Delivered | Marks it delivered. Nothing is ever sent for that account again. |
-| Discord **definitely refused** it (a 4xx, e.g. `50007` — the member's DMs are closed or they blocked the bot) | Releases it with the reason, and counts an attempt. After `MaxSendAttempts` (5) it stops. |
-| Discord **rate-limited** it (429) | Releases it uncounted; it goes out on a later pass. |
-| **Unknown** — a timeout, a 5xx, a dropped connection | **Leaves it claimed** and logs an error for staff. |
+| Delivered | Marks it delivered. A later `/verify` for that account says the code is further up the DM. |
+| Discord **definitely refused** it (a 4xx) | Releases it with the reason and counts an attempt. After `MaxSendAttempts` (5) it stops. The player may ask again. |
+| Discord **rate-limited** it (429) | Releases it uncounted. The player may ask again. |
+| **Unknown**: a timeout, a 5xx, a dropped connection | **Leaves it claimed**, logs an error for staff, and tells the player to contact staff. |
 
-> **Why an ambiguous failure stays claimed.** A timed-out request may already have
-> delivered the message. Retrying it is exactly the second DM this design exists to
-> prevent, so the bot doesn't: one DM ever beats a guaranteed delivery. Staff check
-> with the player and resolve the row by hand. For the same reason the send turns off
+> **Why an unclear failure stays claimed.** A timed-out request may already have
+> delivered the message, so sending again could hand out a second copy. Staff check
+> with the player and resolve the row by hand. For the same reason, the send turns off
 > Discord.Net's automatic retry of timeouts and 502s; only rate limits are retried.
 
-The bot also will not DM a Discord user who is **already linked to a different game
-account**; that delivery is released with the reason and counts as an attempt.
-
-### Players must join the Discord server
-
-Discord only lets a bot DM someone it shares a server with, and only lets it look a
-username up among that server's members. So `Discord:DefaultGuildId` must be the
-server the game's invite link sends players to.
-
-A player who isn't a member yet is recorded as *waiting to join*, and is sent
-their code the moment they join. The join is handled from the gateway's
-member-joined event, with a read of just that member's username, not by polling.
-On a delivery's very first try, if the member isn't in the local member cache,
-the bot makes one REST member search. After that it relies on the cache and the
-join event, so a player who never joins costs nothing per sweep.
-
-A username matches a member ignoring case. A bare name (`fishfan`) matches only a
-member without a discriminator, and a tagged name (`fishfan#1234`) needs the exact
-discriminator. If a name matches more than one member, the bot sends nothing and
-records why. A DM to the wrong person puts a verification code in a stranger's
-hands.
-
-### Why LISTEN/NOTIFY and not polling
-
-Codes are rare and the accounts table is not small, so the bot doesn't query it on
-a timer. Issuing a code raises a PostgreSQL notification on
-`fishmmo_discord_verification`. The bot keeps one dedicated, **unpooled**
-connection on `LISTEN` (a LISTEN is session state, and the shared pool doesn't
-reset sessions), and runs a pass when it fires. It reconnects with capped
-exponential backoff, logging once per outage, and runs a pass after every
-reconnect, in case something was raised while it was down.
-
-A slow safety sweep (`SweepMinutes`, default 5) and the gateway's Ready event
-catch anything raised while the bot itself was down. Passes never overlap: every
-wake source signals one queue with a single reader, and wakes during a pass fold
-into one more pass.
-
-### Pacing
-
-`MinDmIntervalMs` (default 1500 ms, never below 250) is a **global** minimum gap
-between any two DMs, sent or failed. Nothing a player does can make the bot send
-faster than that.
-
-### Privileged intent
-
-Matching usernames against members needs the **Server Members** (`GUILD_MEMBERS`)
-privileged intent, enabled in the Discord developer portal. The bot already
-requests it and downloads the member list on connect. A pass waits until that
-download completes, so nobody is wrongly recorded as not having joined.
+A DM to the bot needs the player to share a server with it, so
+`Discord:DefaultGuildId` should be the server the game's invite link points to.
 
 ---
 
@@ -269,6 +250,108 @@ game or Control Panel is seen within the minute.
 
 ---
 
+## Server Status Board
+
+The bot keeps one message per **login server** and per **world server** in a
+read-only `#server-status` channel and edits it in place. It never posts a new
+message for a status change. Scene servers are not shown.
+
+- **Where.** The bot uses the channel saved in `botdata.json`, then a text channel
+  named `ServerStatus.ChannelName`. If neither exists, it makes one where
+  everyone can read and nobody but the bot can post, react or open threads. To
+  make the channel, the bot needs **Manage Channels** and **Manage Roles**.
+- **What it shows.** Each message shows one of these states:
+  - 🟢 Online
+  - 🔴 Offline
+  - 🟠 Shutting down, with a countdown
+  - 🛠️ Maintenance, with the reason
+
+  It also shows a since-time, and 🔒 when a world takes no new logins. A world's
+  message also shows the players online. The times are Discord's relative
+  timestamps, which count up in the client without any edit.
+- **Where the status comes from.** It comes from the database the servers already
+  pulse into, measured on the database's clock:
+  - A server is **offline** when its pulse is older than `OfflineAfterSeconds`.
+  - A stopped login server's row is deleted, so a login server the board knows but
+    the database no longer lists is shown offline.
+  - **Maintenance** is an active maintenance operation (draining or shutting down)
+    that names the world.
+- **It cannot flood the channel.**
+  - It edits a message only when what it shows changes.
+  - A players-count change alone waits `CountEditMinutes`, and status edits to one
+    message are at least 15 s apart.
+  - Every request is at least 1.25 s apart.
+  - A new message is posted only when a server has none: when the server first
+    appears, or after its message was deleted. That happens at most once every
+    10 minutes per server.
+  - If `botdata.json` is lost, the bot finds its own messages again by their footer
+    instead of posting a second set.
+  - A 403 pauses the board for 15 minutes. Repeated 403s and 404s count toward
+    Discord's invalid-request limit, which bans the bot's address.
+- **When the database cannot be read**, the board is left as it is rather than
+  showing every server offline.
+- **When the bot itself is down**, the board keeps showing the last state.
+- A server offline for `RemoveAfterOfflineDays` (for example, after a rename) is
+  removed from the board. Past `MaxServers`, extra servers are left off, and a
+  warning is logged.
+
+---
+
+## Chat Bridge
+
+Game chat in the allowed channels is copied into one Discord channel per world
+and scene. Messages typed in those Discord channels are written into game chat.
+
+**Admin switches.** The two directions switch on and off separately. The switches
+are saved in `botdata.json` and survive restarts.
+
+| Command | Effect |
+|---|---|
+| `/admin relay` | Shows both switches. |
+| `/admin relay game-to-discord on\|off` | Game chat is (or stops being) posted to Discord. Link codes typed in game still work when it is off. |
+| `/admin relay discord-to-game on\|off` | Discord messages are (or stop being) written into game chat. |
+| `/admin relay all on\|off` | Both at once. |
+
+**Game to Discord.**
+- Each poll's lines for a channel are joined into as few messages as fit (up to
+  1,900 characters each). One message carries many chat lines.
+- Sends are paced: at least 1.25 s apart in one channel, and 0.3 s apart across
+  channels.
+- Nothing is dropped for volume. Under a real flood, the Discord copy falls behind
+  the game.
+- Names and text are markdown-escaped, so a player cannot post masked links,
+  headings or spoilers through the bot.
+- Mentions are escaped and suppressed, and link previews are off.
+- A channel the bot may not post in is skipped for 10 minutes. A deleted channel
+  is made again.
+- On a restart, every saved channel starts a fresh inactivity period.
+
+**Discord to game.**
+- Only Discord users linked to a game account (`/link`) can talk into the game.
+  An unlinked user gets a 🔗 reaction at most once every 10 minutes.
+- Bridge bans apply to the linked account, so unlinking does not shed a ban.
+- Messages are rate-limited per user (`RateLimiting`). An over-limit message gets
+  a ⏳ reaction, at most once a minute per user.
+
+---
+
+## Command Limits
+
+- Commands are read from a bounded queue of 256 messages and run one at a time,
+  so a slow command never blocks the gateway. If the queue fills, messages are
+  dropped, and a warning is logged.
+- Each user may run 4 commands per 20 s, and the bot as a whole runs at most 30
+  per 30 s. Past either limit, the message gets a ⏳ reaction, at most once a
+  minute per user.
+- Unknown commands get no reply.
+- No reply pings anyone: every module replies through `BotModuleBase`, which
+  defaults to no allowed mentions.
+- Admin commands cannot be disabled or given a role requirement, so admins
+  cannot lock themselves out.
+- In DMs, the guild's command settings come from `Discord.DefaultGuildId`.
+
+---
+
 ## Configuration
 
 Configuration lives in `FishMMO-Setup/Development/appsettings.DiscordBot.json`
@@ -295,9 +378,16 @@ and `appsettings.json` files in the working directory override them.
   },
   "BridgeMessageMaxLength": 128,
   "DiscordVerification": {
-    "SweepMinutes": 5,
-    "BatchSize": 25,
     "MinDmIntervalMs": 1500
+  },
+  "ServerStatus": {
+    "Enabled": true,
+    "ChannelName": "server-status",
+    "PollSeconds": 30,
+    "OfflineAfterSeconds": 60,
+    "CountEditMinutes": 5,
+    "MaxServers": 10,
+    "RemoveAfterOfflineDays": 7
   },
   "RateLimiting": {
     "MaxMessagesPerWindow": 5,
@@ -314,9 +404,8 @@ and `appsettings.json` files in the working directory override them.
 | `ChatPollingIntervalSeconds` | How often `ChatPollingService` reads new chat rows. |
 | `ChatRelay.GameToDiscordChannels` | **Allowlist** of in-game channels the bot may republish to Discord. Omit for the default (`World`, `Trade`, `Region`). See the warning below. |
 | `BridgeMessageMaxLength` | Caps a Discord message bridged into the game. Keep at or below the game's `ChatBroadcast.MaxTextLength` (**128**) — clients discard anything longer, so a larger value makes long messages vanish rather than arrive truncated. |
-| `DiscordVerification.SweepMinutes` | Safety sweep for verification deliveries (default 5, clamped 1–60). Not the delivery path — `LISTEN/NOTIFY` and member joins are. |
-| `DiscordVerification.BatchSize` | Most pending deliveries one sweep pass reads (default 25, clamped 1–100). |
-| `DiscordVerification.MinDmIntervalMs` | Global minimum gap between any two verification DMs (default 1500, clamped 250–60000). |
+| `DiscordVerification.MinDmIntervalMs` | Global minimum gap between any two verification codes sent in reply to `/verify` (default 1500, clamped 250–60000). |
+| `ServerStatus` | The [Server Status Board](#server-status-board). `PollSeconds` min 15, `OfflineAfterSeconds` min 30, `MaxServers` 1–25. |
 | `RateLimiting` | Sliding-window settings for `RateLimiterService`. |
 
 > **The relay is an allowlist, and private channels are not configurable.**
@@ -357,18 +446,26 @@ Docker.
   Members the gateway refuses the connection, and verification codes cannot be
   delivered at all.
 - Required Discord scopes: `bot`, `applications.commands`.
-- Required bot permissions: read/send/manage messages in the bridged channels,
-  manage channels under the dynamic category, and (for moderation commands)
-  timeout / ban members.
-- The database user needs `LISTEN` on the FishMMO database. Point the `Npgsql`
-  settings (or `FISHMMO_DB_HOST` / `FISHMMO_DB_PORT`) at PostgreSQL directly, or
-  at a pooler in **session** mode. A transaction-mode pooler (PgBouncer's default) drops
-  `LISTEN`, and deliveries then wait for the sweep.
-- A delivery left claimed after an ambiguous send is logged at error level with
+- Required bot permissions:
+  - read, send and manage messages in the bridged channels;
+  - add reactions;
+  - Manage Channels and Manage Roles, to make `#server-status`, the zone
+    channels and zone mutes;
+  - for moderation commands, timeout and ban members.
+- The `GUILD_PRESENCES` intent is not needed.
+- **Token.** The bot reads `FISHMMO_DISCORD_TOKEN` from the environment, or from
+  a secrets file: the path in `FISHMMO_DISCORD_TOKEN_FILE`, else
+  `/etc/fishmmo/discord-bot.env`. The file holds `FISHMMO_DISCORD_TOKEN=...` and,
+  optionally, `Discord__DefaultGuildId=...`, and must be `chmod 600` (the bot
+  refuses a file other users can read). Until a token is there, the bot waits and
+  checks the file every 30 s, so a supervisor keeps one quiet process instead of
+  restarting a failing one. Putting the token in the file is enough to start it.
+- **Health monitor.** The AppHealthMonitor runs the bot as a process-only app
+  (no port): it is restarted if it exits.
+- A delivery left claimed after an unclear send is logged at error level with
   the account name. Watch for those; each one needs a person to check with the
   player.
-- Run it on the same network as the database so polling and notifications stay
-  prompt.
+- Run it on the same network as the database so polling stays prompt.
 
 ---
 
@@ -387,7 +484,8 @@ flowchart LR
         Bridge[GameChatBridgeService]
         Cmd[CommandHandlingService]
         Link[AccountLinkingService]
-        Verify[DiscordVerificationService]
+        Verify[VerificationRequestService]
+        Status[ServerStatusService]
         Dyn[DynamicChannelManagerService]
         Rate[RateLimiterService]
         Ban[BridgeBanService]
@@ -411,12 +509,13 @@ flowchart LR
     Poll -->|code seen in game chat| Link
     Link -->|link / unlink| DB
 
-    Issuers -->|issue code + NOTIFY| DB
-    DB -->|LISTEN| Verify
-    DUser -->|joins server| Verify
+    Issuers -->|issue code| DB
+    DUser -->|DM: /verify account| Verify
     Verify -->|claim / delivered / released| DB
-    Verify -->|one DM with the code| DDM
+    Verify -->|code, in the asker's DM| DDM
     DDM -->|player types code| Issuers
+
+    DB -->|server pulses| Status -->|edit one message per server| DChan
 
     Poll -->|new world / scene| Dyn --> DChan
 

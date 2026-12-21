@@ -20,6 +20,7 @@ namespace FishMMO.DiscordBot.Services
 		private readonly RateLimiterService rateLimiter;
 		private readonly BridgeBanService bridgeBanService;
 		private readonly AccountLinkingService accountLinkingService;
+		private readonly BotConfigurationService botConfigService;
 		private readonly ILogger<GameChatBridgeService> logger;
 		private readonly int maxMessageLength;
 
@@ -51,9 +52,11 @@ namespace FishMMO.DiscordBot.Services
 			RateLimiterService rateLimiter,
 			BridgeBanService bridgeBanService,
 			AccountLinkingService accountLinkingService,
+			BotConfigurationService botConfigService,
 			ILogger<GameChatBridgeService> logger,
 			IConfiguration configuration)
 		{
+			this.botConfigService = botConfigService;
 			this.chatService = chatService;
 			this.dynamicChannelManager = dynamicChannelManager;
 			this.rateLimiter = rateLimiter;
@@ -92,6 +95,12 @@ namespace FishMMO.DiscordBot.Services
 				return BridgeResult.NotManagedChannel;
 			}
 
+			// The admins' switch for this direction (/admin relay).
+			if (!botConfigService.GetChatRelaySwitches().DiscordToGame)
+			{
+				return BridgeResult.Disabled;
+			}
+
 			if (rateLimiter.IsRateLimited(message.Author.Id))
 			{
 				logger.LogWarning(
@@ -111,7 +120,14 @@ namespace FishMMO.DiscordBot.Services
 					message.Author.Username, message.Author.Id, linkLookup.ErrorCode);
 				return BridgeResult.Error;
 			}
-			if (linkLookup.Data.HasValue && bridgeBanService.IsBridgeBanned(null, linkLookup.Data.Value.AccountName))
+			/* Only Discord users linked to a game account talk into the game. Every line is then tied to an account
+			 * that bans and bridge bans apply to; an unlinked author (or one who ran /unlink to shed a bridge ban)
+			 * is not bridged at all. */
+			if (!linkLookup.Data.HasValue)
+			{
+				return BridgeResult.NotLinked;
+			}
+			if (bridgeBanService.IsBridgeBanned(null, linkLookup.Data.Value.AccountName))
 			{
 				logger.LogWarning(
 					"Bridge-banned user {User} (linked to account {AccountName}) attempted to bridge message.",
@@ -220,6 +236,10 @@ namespace FishMMO.DiscordBot.Services
 		/// <summary>The user's linked game account is bridge-banned.</summary>
 		BridgeBanned,
 		/// <summary>A database or unexpected error occurred.</summary>
-		Error
+		Error,
+		/// <summary>The author has no linked game account (/link), so nothing is bridged.</summary>
+		NotLinked,
+		/// <summary>An admin has switched the Discord-to-game direction off.</summary>
+		Disabled,
 	}
 }

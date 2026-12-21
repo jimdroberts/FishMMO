@@ -13,7 +13,7 @@ namespace FishMMO.DiscordBot.Modules
 	/// General-purpose utility commands available to all users.
 	/// </summary>
 	[Group("general")]
-	public class GeneralModule : ModuleBase<SocketCommandContext>
+	public class GeneralModule : BotModuleBase
 	{
 		private readonly CommandService commandService;
 		private readonly DynamicChannelManagerService dynamicChannelManager;
@@ -47,7 +47,8 @@ namespace FishMMO.DiscordBot.Modules
 		/// </summary>
 		/// <param name="text">The text to echo.</param>
 		[Command("echo")]
-		[Summary("Echoes the provided text.")]
+		[Summary("Echoes the provided text (administrators only).")]
+		[RequireUserPermission(GuildPermission.Administrator)]
 		public async Task EchoAsync([Remainder] string text)
 		{
 			await ReplyAsync(text, allowedMentions: AllowedMentions.None);
@@ -160,8 +161,20 @@ namespace FishMMO.DiscordBot.Modules
 		/// </summary>
 		[Command("unmute-zone")]
 		[Summary("Unhides a previously muted zone channel. Usage: /general unmute-zone [channel-mention or ID]")]
-		public async Task UnmuteZoneAsync(ulong channelId)
+		public async Task UnmuteZoneAsync(string channel)
 		{
+			// Takes "#channel" (sent as <#id>) as well as the bare ID /general my-mutes lists.
+			string idText = channel.Trim();
+			if (idText.StartsWith("<#") && idText.EndsWith(">"))
+			{
+				idText = idText.Substring(2, idText.Length - 3);
+			}
+			if (!ulong.TryParse(idText, out ulong channelId))
+			{
+				await ReplyAsync("Give the channel as a mention (#channel) or its ID from /general my-mutes.");
+				return;
+			}
+
 			var persistentData = botConfigService.GetPersistentData();
 			if (!persistentData.MutedZones.TryGetValue(Context.User.Id, out var mutedSet) || !mutedSet.Contains(channelId))
 			{
@@ -174,10 +187,10 @@ namespace FishMMO.DiscordBot.Modules
 				var guild = Context.Guild;
 				if (guild != null)
 				{
-					var channel = guild.GetTextChannel(channelId);
-					if (channel != null)
+					var zoneChannel = guild.GetTextChannel(channelId);
+					if (zoneChannel != null)
 					{
-						await channel.RemovePermissionOverwriteAsync(Context.User);
+						await zoneChannel.RemovePermissionOverwriteAsync(Context.User);
 					}
 				}
 

@@ -52,6 +52,21 @@ namespace FishMMO.DiscordBot.Services
 		/// </summary>
 		private const int RelayMaxPagesPerPoll = 5;
 
+		/// <summary>The most characters the relay puts in one Discord message (Discord's limit is 2,000).</summary>
+		private const int MaxBatchLength = 1900;
+
+		/// <summary>
+		/// The shortest gap between two relay messages to the same channel. Discord allows 5 messages per 5 s per
+		/// channel; the relay stays under it itself rather than leaning on the library to wait out 429s.
+		/// </summary>
+		private static readonly TimeSpan ChannelSendGap = TimeSpan.FromMilliseconds(1250);
+
+		/// <summary>The shortest gap between any two relay messages, whatever the channel.</summary>
+		private static readonly TimeSpan GlobalSendGap = TimeSpan.FromMilliseconds(300);
+
+		/// <summary>How long a channel the bot may not post in (or that is gone) is skipped before trying again.</summary>
+		private static readonly TimeSpan BrokenChannelBackoff = TimeSpan.FromMinutes(10);
+
 		private readonly DiscordSocketClient discordClient;
 		private readonly NpgsqlDbContextFactory dbContextFactory;
 		private readonly IChatService chatService;
@@ -70,6 +85,10 @@ namespace FishMMO.DiscordBot.Services
 		/// </summary>
 		private readonly ChatReadWindow readWindow = new ChatReadWindow(TimeSpan.FromSeconds(ChatService.PumpCommitWindowSeconds));
 		private readonly ulong? defaultGuildId;
+		private readonly BotConfigurationService botConfigService;
+		private readonly Dictionary<ulong, DateTime> lastChannelSendUtc = new Dictionary<ulong, DateTime>();
+		private readonly Dictionary<ulong, DateTime> brokenChannelUntilUtc = new Dictionary<ulong, DateTime>();
+		private DateTime lastSendUtc = DateTime.MinValue;
 		private int disposed;
 
 		/// <summary>
@@ -91,8 +110,10 @@ namespace FishMMO.DiscordBot.Services
 			DynamicChannelManagerService dynamicChannelManager,
 			BridgeBanService bridgeBanService,
 			AccountLinkingService accountLinkingService,
-			ChatRelayPolicy relayPolicy)
+			ChatRelayPolicy relayPolicy,
+			BotConfigurationService botConfigService)
 		{
+			this.botConfigService = botConfigService;
 			this.discordClient = discordClient;
 			this.dbContextFactory = dbContextFactory;
 			this.chatService = chatService;
@@ -240,6 +261,9 @@ namespace FishMMO.DiscordBot.Services
 			 * verification or send fails costs that row once and is never relayed twice; and each
 			 * is caught on its own, so one refusal costs one message. */
 			DateTime? lastRowTime = null;
+			// The admins' switch for this direction (/admin relay). Link codes are still read when it is off.
+			bool relayOn = botConfigService.GetChatRelaySwitches().GameToDiscord;
+			var batches = new Dictionary<ulong, RelayBatch>();
 			foreach (ChatData chatMessage in newChatMessages)
 			{
 				lastRowTime = chatMessage.TimeCreated;
@@ -267,9 +291,13 @@ namespace FishMMO.DiscordBot.Services
 					}
 				}
 
+				if (!relayOn)
+				{
+					continue;
+				}
 				try
 				{
-					await ForwardAsync(chatMessage, guildId, worldServerNames, sceneServerNames, characterNames);
+					await CollectAsync(chatMessage, guildId, worldServerNames, sceneServerNames, characterNames, batches);
 				}
 				catch (Exception ex)
 				{
@@ -279,6 +307,119 @@ namespace FishMMO.DiscordBot.Services
 
 			// Settled even when the read returned nothing: an idle relay's window still moves on.
 			readWindow.CompleteRead(page.ReadStartedUtc, page.Drained, lastRowTime);
+
+			await SendBatchesAsync(batches);
+		}
+
+		/// <summary>The lines one poll has for one Discord channel, in the order they were said.</summary>
+		private sealed class RelayBatch
+		{
+			internal RelayBatch(IMessageChannel channel, long worldId, long sceneId)
+			{
+				Channel = channel;
+				WorldId = worldId;
+				SceneId = sceneId;
+			}
+
+			internal IMessageChannel Channel { get; }
+			internal long WorldId { get; }
+			internal long SceneId { get; }
+			internal List<string> Lines { get; } = new List<string>();
+		}
+
+		/// <summary>
+		/// Sends each channel's lines joined into as few messages as fit, paced under Discord's per-channel limit.
+		/// </summary>
+		/// <remarks>
+		/// One message per chat line made a busy channel a queue of hundreds of sends, each waiting out Discord's
+		/// limit. Joined, a poll's lines for a channel are usually one message. Nothing is dropped for volume: under
+		/// a real flood the sends are paced and the relay falls behind the game instead. A channel the bot may not
+		/// post in, or that has gone, is skipped for <see cref="BrokenChannelBackoff"/> rather than refused once per
+		/// line: repeated 403s and 404s count against Discord's invalid-request limit, which bans the bot's address.
+		/// </remarks>
+		private async Task SendBatchesAsync(Dictionary<ulong, RelayBatch> batches)
+		{
+			foreach (var entry in batches)
+			{
+				ulong channelId = entry.Key;
+				RelayBatch batch = entry.Value;
+				foreach (string text in JoinLines(batch.Lines, MaxBatchLength))
+				{
+					DateTime now = DateTime.UtcNow;
+					if (brokenChannelUntilUtc.TryGetValue(channelId, out DateTime until) && now < until)
+					{
+						break;
+					}
+
+					TimeSpan wait = TimeSpan.Zero;
+					if (lastChannelSendUtc.TryGetValue(channelId, out DateTime lastChannel) && now - lastChannel < ChannelSendGap)
+					{
+						wait = ChannelSendGap - (now - lastChannel);
+					}
+					if (now - lastSendUtc < GlobalSendGap && GlobalSendGap - (now - lastSendUtc) > wait)
+					{
+						wait = GlobalSendGap - (now - lastSendUtc);
+					}
+					if (wait > TimeSpan.Zero)
+					{
+						await Task.Delay(wait);
+					}
+
+					try
+					{
+						// No link previews: a URL typed in game never unfurls into an embed in Discord.
+						await batch.Channel.SendMessageAsync(text, allowedMentions: AllowedMentions.None, flags: MessageFlags.SuppressEmbeds);
+						dynamicChannelManager.UpdateChannelActivity(defaultGuildId ?? 0, batch.WorldId, batch.SceneId);
+					}
+					catch (Discord.Net.HttpException ex) when (ex.HttpCode == System.Net.HttpStatusCode.NotFound)
+					{
+						// The channel was deleted. It is made again for the next poll's lines; this batch is lost.
+						logger.LogWarning("Relay channel {ChannelId} no longer exists; it will be made again.", channelId);
+						await dynamicChannelManager.ForgetChannelAsync(defaultGuildId ?? 0, batch.WorldId, batch.SceneId, channelId);
+						break;
+					}
+					catch (Discord.Net.HttpException ex) when (ex.HttpCode == System.Net.HttpStatusCode.Forbidden)
+					{
+						brokenChannelUntilUtc[channelId] = DateTime.UtcNow + BrokenChannelBackoff;
+						logger.LogError("Discord refused the relay in channel {ChannelId}; skipping that channel for {Minutes} minutes. Check the bot's permissions there.",
+							channelId, BrokenChannelBackoff.TotalMinutes);
+						break;
+					}
+					catch (Exception ex)
+					{
+						logger.LogError(ex, "Could not send relayed chat to Discord channel {ChannelId}.", channelId);
+					}
+					finally
+					{
+						lastChannelSendUtc[channelId] = DateTime.UtcNow;
+						lastSendUtc = DateTime.UtcNow;
+					}
+				}
+			}
+		}
+
+		/// <summary>Joins lines into texts of at most <paramref name="maxLength"/> characters; a longer line is cut.</summary>
+		internal static IEnumerable<string> JoinLines(IReadOnlyList<string> lines, int maxLength)
+		{
+			var builder = new System.Text.StringBuilder();
+			foreach (string raw in lines)
+			{
+				string line = raw.Length > maxLength ? raw.Substring(0, maxLength - 3) + "..." : raw;
+				if (builder.Length > 0 && builder.Length + 1 + line.Length > maxLength)
+				{
+					yield return builder.ToString();
+					builder.Clear();
+				}
+				if (builder.Length > 0)
+				{
+					builder.Append('\n');
+				}
+				builder.Append(line);
+			}
+			if (builder.Length > 0)
+			{
+				yield return builder.ToString();
+			}
 		}
 
 		/// <summary>
@@ -337,13 +478,14 @@ namespace FishMMO.DiscordBot.Services
 			}
 		}
 
-		/// <summary>Relays one chat row to its Discord channel, if it passes the relay gate.</summary>
-		private async Task ForwardAsync(
+		/// <summary>Adds one chat row's line to its Discord channel's batch, if it passes the relay gate.</summary>
+		private async Task CollectAsync(
 			ChatData chatMessage,
 			ulong guildId,
 			Dictionary<long, string> worldServerNames,
 			Dictionary<long, string> sceneServerNames,
-			Dictionary<long, string> characterNames)
+			Dictionary<long, string> characterNames,
+			Dictionary<ulong, RelayBatch> batches)
 		{
 			/* THE relay gate. Nothing reaches Discord without passing an explicit allowlist.
 			 *
@@ -428,23 +570,22 @@ namespace FishMMO.DiscordBot.Services
 				messageText = messageText.Substring(worldPrefix.Length).Trim();
 			}
 
-			// Sanitize for Discord: escape mentions to prevent @everyone/@here abuse from game chat
-			messageText = messageText
-				.Replace("@everyone", "@\u200Beveryone")
-				.Replace("@here", "@\u200Bhere");
-			characterName = characterName
-				.Replace("@everyone", "@\u200Beveryone")
-				.Replace("@here", "@\u200Bhere");
+			/* Game chat is untrusted text in Discord too. Markdown is escaped, so a player cannot post a masked
+			 * link ("[free gold](phishing site)"), a heading or a spoiler through the bot; mentions are escaped as
+			 * well as suppressed (AllowedMentions.None), so @everyone does not even show as one. */
+			messageText = EscapeForDiscord(messageText);
+			characterName = EscapeForDiscord(characterName);
 
 			var discordChannel = discordClient.GetChannel(channelState.DiscordChannelId) as IMessageChannel;
 			if (discordChannel != null)
 			{
 				string channelLabel = ((ChatChannel)chatMessage.Channel).ToString();
-				await discordChannel.SendMessageAsync(
-					$"[{chatMessage.TimeCreated:HH:mm:ss}] [{channelLabel}] {characterName}: {messageText}",
-					allowedMentions: AllowedMentions.None);
-
-				dynamicChannelManager.UpdateChannelActivity(guildId, chatMessage.WorldServerID, chatMessage.SceneServerID);
+				if (!batches.TryGetValue(discordChannel.Id, out RelayBatch? batch))
+				{
+					batch = new RelayBatch(discordChannel, chatMessage.WorldServerID, chatMessage.SceneServerID);
+					batches[discordChannel.Id] = batch;
+				}
+				batch.Lines.Add($"`{chatMessage.TimeCreated:HH:mm:ss}` [{channelLabel}] **{characterName}**: {messageText}");
 			}
 			else
 			{
@@ -452,6 +593,16 @@ namespace FishMMO.DiscordBot.Services
 					"Discord channel ID {ChannelId} for World {WorldId}/Scene {SceneId} not found or not a message channel.",
 					channelState.DiscordChannelId, chatMessage.WorldServerID, chatMessage.SceneServerID);
 			}
+		}
+
+		/// <summary>Escapes Discord markdown and mentions in text that came from the game.</summary>
+		internal static string EscapeForDiscord(string text)
+		{
+			// Format.Sanitize leaves brackets alone, and "[text](url)" is a masked link.
+			return Format.Sanitize(text ?? string.Empty)
+				.Replace("[", "\\[")
+				.Replace("]", "\\]")
+				.Replace("@", "@\u200B");
 		}
 
 		/// <summary>
@@ -463,6 +614,9 @@ namespace FishMMO.DiscordBot.Services
 			{
 				ChatLinkOutcome.Linked =>
 					$"Your Discord account has been successfully linked to **{verification.CharacterName}**!",
+				ChatLinkOutcome.AccountLinkedToAnother =>
+					$"Your code was typed by **{Format.Sanitize(verification.CharacterName)}**, but that game account is already linked to a different Discord account, so nothing was changed. " +
+					"The account must `/unlink` first.",
 				ChatLinkOutcome.LinkedToAnotherAccount =>
 					$"Your code was typed by **{verification.CharacterName}**, but this Discord account is already linked to another game account, so nothing was changed. " +
 					"Use `/unlink` first if you want to link it to a different account.",

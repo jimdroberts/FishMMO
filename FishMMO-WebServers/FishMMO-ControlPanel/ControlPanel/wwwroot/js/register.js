@@ -5,8 +5,8 @@
  * The same four required inputs in the same order — account name, email, password, age —
  * validated by the same rules, which the server publishes at api/account/policy and which
  * come from FishMMO.Shared.Authentication, the class the LoginServer validates with too.
- * After them, all optional: a phone number, a Discord username, how to verify (email, SMS and/or a
- * Discord DM — any one code verifies the account), a beta code
+ * After them, all optional: a phone number, a Discord username, how to verify (email, SMS and/or
+ * Discord — any one code verifies the account), a beta code
  * (required while the shard's beta gate is on), an opt-in authenticator (two-factor, off unless
  * ticked, as in game), and a few details that help support prove who owns an account.
  *
@@ -31,7 +31,7 @@ import * as ui from './ui.js';
 const MIN_AGE = 13;
 const MAX_AGE = 100;
 
-/** Six digits: the shape of every verification code — emailed, texted, or sent as a Discord DM. */
+/** Six digits: the shape of every verification code — emailed, texted, or asked of the Discord bot. */
 const VERIFY_CODE_LENGTH = 6;
 
 /**
@@ -69,7 +69,7 @@ function checkField(rule, value) {
 const CHANNELS = ['email', 'sms', 'discord'];
 
 /** Where each channel's code arrives, as a sentence fragment: "sent to your email address". */
-const CHANNEL_PLACES = { email: 'to your email address', sms: 'to your phone', discord: 'as a Discord direct message' };
+const CHANNEL_PLACES = { email: 'to your email address', sms: 'to your phone', discord: 'by our Discord bot when you DM it /verify and your account name' };
 
 /**
  * The Discord invite as a link, or plain words when the server has none.
@@ -192,7 +192,7 @@ function drawForm(host, rules, form, { onCancel, onRegistered }) {
 						<input id="reg-discord" name="discordUsername" autocomplete="off" autocapitalize="none" spellcheck="false"
 							maxlength="${Number(profileRules.discordUsernameMaxLength ?? 37)}"
 							placeholder="${ui.esc(profileRules.discordUsernameHint ?? 'fishfan or FishFan#1234')}" />
-						<div class="field-hint" id="hint-discordUsername">${discordJoinMarkup(verification.discordInviteUrl)} — the bot can only message members. Needed only to verify by Discord.</div>
+						<div class="field-hint" id="hint-discordUsername">${discordJoinMarkup(verification.discordInviteUrl)}, then DM our bot <code>/verify your-account-name</code> to get your code. Needed only to verify by Discord.</div>
 					</div>` : ''}
 
 				${offerChoice ? `
@@ -200,7 +200,7 @@ function drawForm(host, rules, form, { onCancel, onRegistered }) {
 						<label>Send my verification code by</label>
 						${enabledChannels.includes('email') ? '<label class="check-row"><input type="checkbox" id="reg-verify-email" name="verifyEmail" checked /> <span>Email</span></label>' : ''}
 						${enabledChannels.includes('sms') ? '<label class="check-row"><input type="checkbox" id="reg-verify-sms" name="verifySms" /> <span>SMS to my phone</span></label>' : ''}
-						${enabledChannels.includes('discord') ? '<label class="check-row"><input type="checkbox" id="reg-verify-discord" name="verifyDiscord" /> <span>A Discord direct message (sent once)</span></label>' : ''}
+						${enabledChannels.includes('discord') ? '<label class="check-row"><input type="checkbox" id="reg-verify-discord" name="verifyDiscord" /> <span>Discord (DM our bot <code>/verify</code> and your account name)</span></label>' : ''}
 						<div class="field-hint" id="hint-verifySms">Choose more than one to have more ways to receive a code. Any one code verifies the account.</div>
 					</div>` : ''}
 
@@ -477,10 +477,11 @@ export function wireHandover(host, { username, otpauthUri, recoveryCodes, onAckn
 /**
  * One code form, whichever channels the codes went out on.
  *
- * An account may have been sent a code by email, by SMS and as a Discord DM at once, and any ONE of
+ * An account may have codes by email, by SMS and from the Discord bot at once, and any ONE of
  * them verifies it — so there is one field, and the server works out which channel the code belongs
- * to. Email and SMS each get a resend. Discord does not: the bot sends that code once, as one DM, and
- * a second code would strand the first, so the page says so instead of offering a button that cannot work.
+ * to. Email and SMS each get a resend. Discord does not: the player asks the bot for that code in a DM
+ * (/verify and their account name), the bot hands it over once, and a second code would strand the first,
+ * so the page says how to ask instead of offering a button that cannot work.
  *
  * A wrong code shows the server's own words, which are the same whatever went wrong — and which say
  * that three wrong codes open a support ticket.
@@ -519,8 +520,9 @@ export function renderVerification(container, { username, pending, onVerified })
 				<div data-resend-result></div>` : ''}
 			${outstanding.includes('discord') ? `
 				<p class="xsmall muted" data-discord-note>
-					Your Discord code arrives once, as a direct message from the game's Discord bot, as soon as
-					you are in the game's Discord server. It is never re-sent.
+					For your Discord code, send the game's Discord bot a direct message saying
+					<code>/verify</code> and your account name. It replies with your code, once. The bot never
+					messages anyone who has not asked it to.
 					<span data-discord-invite></span>
 				</p>` : ''}
 		</div>`;

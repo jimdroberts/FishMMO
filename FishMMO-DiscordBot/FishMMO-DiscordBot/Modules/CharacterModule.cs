@@ -19,7 +19,9 @@ namespace FishMMO.DiscordBot.Modules
 	/// Commands for inspecting game characters and looking up linked accounts.
 	/// </summary>
 	[Group("char")]
-	public class CharacterModule : ModuleBase<SocketCommandContext>
+	// Account names, emails, addresses and Discord links: answered by DM only.
+	[PrivateReplies]
+	public class CharacterModule : BotModuleBase
 	{
 		private readonly IServiceProvider serviceProvider;
 		private readonly AccountLinkingService accountLinkingService;
@@ -122,15 +124,17 @@ namespace FishMMO.DiscordBot.Modules
 					.Include(c => c.Achievements)
 					.Include(c => c.Quests)
 					.Include(c => c.Guild)
-						.ThenInclude(g => g != null ? g.Guild : null)
+						.ThenInclude(g => g!.Guild)
 					.Include(c => c.Party)
-						.ThenInclude(p => p != null ? p.Party : null)
+						.ThenInclude(p => p!.Party)
 					.Include(c => c.Friends)
 					.Include(c => c.Faction)
 					.Include(c => c.Abilities)
 					.Include(c => c.KnownAbilities)
 					.Include(c => c.Archetypes)
 					.Include(c => c.Pets)
+					// One query per collection: joined, sixteen collections multiply into one row per combination.
+					.AsSplitQuery()
 					.FirstOrDefaultAsync(c => c.Name == characterName);
 
 				if (character == null)
@@ -185,7 +189,7 @@ namespace FishMMO.DiscordBot.Modules
 				if (pets != null && pets.Count > 0)
 				{
 					string petLines = string.Join("\n", pets.Select(p => $"Slot {p.Slot}: Template={p.TemplateID} ({(p.Spawned ? "Spawned" : "Stored")})"));
-					mainEmbed.AddField(pets.Count == 1 ? "Pet" : "Pets", petLines, true);
+					mainEmbed.AddField(pets.Count == 1 ? "Pet" : "Pets", Truncate(petLines, 1024), true);
 				}
 
 				mainEmbed.WithTimestamp(DateTimeOffset.UtcNow);
@@ -435,10 +439,22 @@ namespace FishMMO.DiscordBot.Modules
 				if (questsEmbed != null) embeds.Add(questsEmbed.Build());
 				if (achieveEmbed != null) embeds.Add(achieveEmbed.Build());
 
-				// Discord limit: 10 embeds per message
-				for (int i = 0; i < embeds.Count; i += 10)
+				// Discord limits one message to 10 embeds and 6,000 characters across all of them.
+				var batch = new List<Embed>();
+				int batchLength = 0;
+				foreach (Embed embed in embeds)
 				{
-					var batch = embeds.GetRange(i, Math.Min(10, embeds.Count - i));
+					if (batch.Count > 0 && (batch.Count == 10 || batchLength + embed.Length > 6000))
+					{
+						await ReplyAsync(embeds: batch.ToArray());
+						batch.Clear();
+						batchLength = 0;
+					}
+					batch.Add(embed);
+					batchLength += embed.Length;
+				}
+				if (batch.Count > 0)
+				{
 					await ReplyAsync(embeds: batch.ToArray());
 				}
 			}
@@ -593,8 +609,8 @@ namespace FishMMO.DiscordBot.Modules
 					.AddField("ID", guild.ID.ToString(), true)
 					.AddField("Members", (guild.Characters?.Count ?? 0).ToString(), true)
 					.AddField("Created", guild.TimeCreated.ToString("yyyy-MM-dd HH:mm"), true)
-					.AddField("Notice", string.IsNullOrEmpty(guild.Notice) ? "—" : guild.Notice)
-					.AddField("MOTD", string.IsNullOrEmpty(guild.MessageOfTheDay) ? "—" : guild.MessageOfTheDay)
+					.AddField("Notice", string.IsNullOrEmpty(guild.Notice) ? "—" : Truncate(guild.Notice, 1024))
+					.AddField("MOTD", string.IsNullOrEmpty(guild.MessageOfTheDay) ? "—" : Truncate(guild.MessageOfTheDay, 1024))
 					.WithTimestamp(DateTimeOffset.UtcNow)
 					.Build();
 

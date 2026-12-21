@@ -15,7 +15,7 @@ namespace FishMMO.DiscordBot.Modules
 	/// The flow: user runs /link [character], gets a code, types it in-game,
 	/// the bot detects the code in chat polling and confirms the link.
 	/// </summary>
-	public class LinkModule : ModuleBase<SocketCommandContext>
+	public class LinkModule : BotModuleBase
 	{
 		private readonly IServiceProvider serviceProvider;
 		private readonly AccountLinkingService accountLinkingService;
@@ -92,6 +92,11 @@ namespace FishMMO.DiscordBot.Modules
 					await ReplyAsync("Unable to start linking. Your account is already linked.");
 					return;
 				}
+				if (status == LinkRequestStatus.CharacterPending)
+				{
+					await ReplyAsync("Someone is already linking that character. Try again once their code has expired.");
+					return;
+				}
 				if (status != LinkRequestStatus.Started || code == null)
 				{
 					await ReplyAsync("An error occurred while starting the link process.");
@@ -108,7 +113,7 @@ namespace FishMMO.DiscordBot.Modules
 					.WithDescription(
 						$"To link your Discord account to **{characterName}**, please do the following:\n\n" +
 						$"1. Log in to the game as **{characterName}**\n" +
-						$"2. Type the following code in any chat channel:\n\n" +
+						$"2. Type this code on its own, nothing else on the line, in any chat channel:\n\n" +
 						$"```{code}```\n\n" +
 						$"The code expires in **5 minutes**.")
 					.WithTimestamp(DateTimeOffset.UtcNow)

@@ -27,5 +27,11 @@ namespace FishMMO.DiscordBot.Data
 
 		/// <summary>Guild ID -> command permission configuration.</summary>
 		public Dictionary<ulong, CommandPermissionConfig> CommandPermissions { get; set; } = new Dictionary<ulong, CommandPermissionConfig>();
+
+		/// <summary>The admins' on/off switches for each direction of the chat bridge.</summary>
+		public ChatRelaySwitches ChatRelay { get; set; } = new ChatRelaySwitches();
+
+		/// <summary>The server status board's channel and messages.</summary>
+		public ServerStatusBoardState StatusBoard { get; set; } = new ServerStatusBoardState();
 	}
 }

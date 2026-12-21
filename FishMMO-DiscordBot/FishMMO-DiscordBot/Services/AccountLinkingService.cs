@@ -127,6 +127,15 @@ namespace FishMMO.DiscordBot.Services
 			string code = GenerateCode();
 			string key = characterName.ToLowerInvariant();
 
+			/* One request per character at a time. A second /link for the same name used to replace the first,
+			 * so anyone could cancel another user's link by asking for the same character. */
+			if (pendingVerifications.TryGetValue(key, out var current) &&
+				current.DiscordUserId != discordUserId &&
+				DateTime.UtcNow <= current.ExpiresAtUtc)
+			{
+				return (LinkRequestStatus.CharacterPending, null);
+			}
+
 			var pending = new PendingLinkVerification
 			{
 				DiscordUserId = discordUserId,
@@ -168,9 +177,10 @@ namespace FishMMO.DiscordBot.Services
 				return null;
 			}
 
-			string trimmed = message.Trim();
-			// Check if message contains the verification code (case-insensitive)
-			if (trimmed.IndexOf(pending.VerificationCode, StringComparison.OrdinalIgnoreCase) < 0)
+			/* The code must be the whole line. A code anywhere in a line let someone ask for a link to another
+			 * player's character and talk that player into typing the code inside a sentence. World chat rows
+			 * carry the world's ID in front, which is not the player's text. */
+			if (!IsExactlyTheCode(message, pending.VerificationCode))
 			{
 				return null;
 			}
@@ -181,7 +191,23 @@ namespace FishMMO.DiscordBot.Services
 				return null;
 			}
 
-			var result = await discordAccountService.LinkAsync(accountName, unchecked((long)pending.DiscordUserId), pending.DiscordUsername);
+			/* Never replace an account's link to a different Discord user: LinkAsync writes whatever it is given, and
+			 * the moderation commands authorise by the link. The account must /unlink (or staff clear it) first. */
+			long signedUserId = unchecked((long)pending.DiscordUserId);
+			var holder = await FetchAccountDiscordUserAsync(accountName);
+			if (!holder.Read)
+			{
+				return new ChatLinkVerification(pending.DiscordUserId, characterName, ChatLinkOutcome.Failed);
+			}
+			if (holder.DiscordUserId.HasValue && holder.DiscordUserId.Value != signedUserId)
+			{
+				logger.LogWarning(
+					"Account link refused: account '{AccountName}' is already linked to a different Discord user (code typed by '{CharacterName}' for Discord user {UserId}).",
+					accountName, characterName, pending.DiscordUserId);
+				return new ChatLinkVerification(pending.DiscordUserId, characterName, ChatLinkOutcome.AccountLinkedToAnother);
+			}
+
+			var result = await discordAccountService.LinkAsync(accountName, signedUserId, pending.DiscordUsername);
 			InvalidateLink(pending.DiscordUserId);
 
 			if (result.IsSuccess)
@@ -204,6 +230,39 @@ namespace FishMMO.DiscordBot.Services
 				"Account link for Discord user {UserId} to account '{AccountName}' could not be saved ({ErrorCode}: {ErrorMessage}).",
 				pending.DiscordUserId, accountName, result.ErrorCode, result.ErrorMessage);
 			return new ChatLinkVerification(pending.DiscordUserId, characterName, ChatLinkOutcome.Failed);
+		}
+
+		/// <summary>True when the chat line is the code and nothing else, after a leading world ID.</summary>
+		internal static bool IsExactlyTheCode(string message, string code)
+		{
+			string text = (message ?? string.Empty).Trim();
+			int space = text.IndexOf(' ');
+			if (space > 0 && long.TryParse(text.AsSpan(0, space), out _))
+			{
+				text = text.Substring(space + 1).Trim();
+			}
+			return string.Equals(text, code, StringComparison.OrdinalIgnoreCase);
+		}
+
+		/// <summary>The Discord user an account is linked to. <c>Read</c> is false when the database could not be asked.</summary>
+		private async Task<(bool Read, long? DiscordUserId)> FetchAccountDiscordUserAsync(string accountName)
+		{
+			try
+			{
+				string lookup = Authentication.NormalizeAccountLookup(accountName);
+				using var dbContext = dbContextFactory.CreateDbContext();
+				var current = await dbContext.Accounts
+					.AsNoTracking()
+					.Where(a => a.NameLowercase == lookup)
+					.Select(a => new { a.DiscordUserId })
+					.FirstOrDefaultAsync();
+				return (true, current?.DiscordUserId);
+			}
+			catch (Exception ex)
+			{
+				logger.LogError(ex, "Could not read the Discord link of account '{AccountName}'.", accountName);
+				return (false, null);
+			}
 		}
 
 		/// <summary>
@@ -270,15 +329,20 @@ namespace FishMMO.DiscordBot.Services
 		public async Task ImportLegacyLinksAsync()
 		{
 			var legacy = botConfigService.GetPersistentData().LinkedAccounts;
-			if (legacy.Count == 0)
+			System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<ulong, LinkedAccount>> entries;
+			lock (botConfigService.PersistentDataLock)
+			{
+				entries = legacy.ToList();
+			}
+			if (entries.Count == 0)
 			{
 				return;
 			}
 
-			logger.LogInformation("Importing {Count} account links from botdata.json into the database.", legacy.Count);
+			logger.LogInformation("Importing {Count} account links from botdata.json into the database.", entries.Count);
 
 			int imported = 0, refused = 0, kept = 0;
-			foreach (var entry in legacy.ToList())
+			foreach (var entry in entries)
 			{
 				ulong discordUserId = entry.Key;
 				string accountName = entry.Value.GameAccountName;
@@ -289,13 +353,19 @@ namespace FishMMO.DiscordBot.Services
 				{
 					case ImportKind.Imported:
 						imported++;
-						legacy.Remove(discordUserId);
+						lock (botConfigService.PersistentDataLock)
+						{
+							legacy.Remove(discordUserId);
+						}
 						InvalidateLink(discordUserId);
 						break;
 
 					case ImportKind.Refused:
 						refused++;
-						legacy.Remove(discordUserId);
+						lock (botConfigService.PersistentDataLock)
+						{
+							legacy.Remove(discordUserId);
+						}
 						logger.LogWarning(
 							"Did not import the botdata.json link of Discord user {UserId} to account '{AccountName}': {Reason}. The entry was removed.",
 							discordUserId, accountName, outcome.Reason);
@@ -451,6 +521,8 @@ namespace FishMMO.DiscordBot.Services
 		AlreadyLinked,
 		/// <summary>The database could not be asked whether the user is linked.</summary>
 		Error,
+		/// <summary>Another Discord user is already linking that character; their code has not expired.</summary>
+		CharacterPending,
 	}
 
 	/// <summary>How a chat-code link ended once its code was seen in game chat.</summary>
@@ -462,6 +534,8 @@ namespace FishMMO.DiscordBot.Services
 		LinkedToAnotherAccount,
 		/// <summary>The link could not be saved.</summary>
 		Failed,
+		/// <summary>The game account is already linked to a different Discord user; nothing changed.</summary>
+		AccountLinkedToAnother,
 	}
 
 	/// <summary>A chat-code link whose code was typed in game chat.</summary>

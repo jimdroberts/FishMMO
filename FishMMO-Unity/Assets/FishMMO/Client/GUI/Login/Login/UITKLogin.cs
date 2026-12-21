@@ -654,7 +654,7 @@ namespace FishMMO.Client
 		/// one of the codes verifies it, so the prompt names them all.
 		/// </summary>
 		private const string VerificationPrompt = "Your account has not been verified yet.\n\n" +
-			"Enter the verification code we sent you. It may have arrived by email, by text message, or as a direct message from our Discord bot. Any one of them verifies your account.";
+			"Enter your verification code. It may have arrived by email or by text message. For Discord, send our Discord bot a direct message saying /verify and your account name, and it replies with your code. Any one of them verifies your account.";
 
 		/// <summary>
 		/// Handles AccountUnverified: asks for a verification code, then sends it.

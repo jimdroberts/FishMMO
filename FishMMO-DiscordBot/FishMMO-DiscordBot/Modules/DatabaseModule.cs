@@ -14,7 +14,9 @@ namespace FishMMO.DiscordBot.Modules
 	/// Commands for querying the game database. Restricted to server administrators.
 	/// </summary>
 	[RequireUserPermission(GuildPermission.Administrator)]
-	public class DatabaseModule : ModuleBase<SocketCommandContext>
+	// Account names, emails, addresses and Discord links: answered by DM only.
+	[PrivateReplies]
+	public class DatabaseModule : BotModuleBase
 	{
 		private readonly NpgsqlDbContextFactory dbContextFactory;
 		private readonly ILogger<DatabaseModule> logger;

@@ -12,7 +12,7 @@ namespace FishMMO.DiscordBot.Modules
 	/// Top-level /commands command that lists all commands available to the calling user,
 	/// filtered by Discord permissions, role requirements, and per-guild disabled commands.
 	/// </summary>
-	public class CommandListModule : ModuleBase<SocketCommandContext>
+	public class CommandListModule : BotModuleBase
 	{
 		private readonly CommandService commandService;
 		private readonly BotConfigurationService botConfigService;
