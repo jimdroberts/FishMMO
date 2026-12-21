@@ -4,7 +4,7 @@ using FishMMO.Client;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using FishMMO.Shared.WorldDesign;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -95,7 +95,7 @@ namespace FishMMO.UnitTests
 			MountBuffTemplate mount = Make<MountBuffTemplate>();
 			mount.Duration = 0f;
 			Assert.That(mount.LastsUntilRemoved, Is.True);
-			Assert.That(Buff.GetExpiryTick(mount, 1000u, 1f / 30f), Is.EqualTo(TimeManager.UNSET_TICK),
+			Assert.That(Buff.GetExpiryTick(mount, 1000u, 1f / 30f), Is.EqualTo(NetworkLoopManager.UnsetTick),
 				"a zero duration would otherwise expire it on its first tick");
 			Assert.That(BuffController.IsPersistedBuff(mount), Is.True, "a rider logs back in mounted");
 			Assert.That(mount.IsPermanent, Is.False, "permanent buffs are the environment's: never saved, and a death keeps them");

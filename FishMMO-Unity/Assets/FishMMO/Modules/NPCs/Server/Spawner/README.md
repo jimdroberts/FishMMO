@@ -61,7 +61,7 @@ This is also why the per-spawner override settings matter for memory and not onl
 | Linux    | Yes       | Dedicated server only; not compiled into clients |
 | WebGL    | N/A       | Server-side only system |
 
-- **Unity Version:** Unity 6.6 (6000.6.8f1)
+- **Unity Version:** Unity 6.7 (6000.7.1f1)
 - **Scripting Backend:** IL2CPP
 
 ## Features
@@ -88,7 +88,7 @@ This is also why the per-spawner override settings matter for memory and not onl
 
 ## Prerequisites
 
-- **Unity 6.6 (6000.6.8f1)**
+- **Unity 6.7 (6000.7.1f1)**
 - **FishNetworking** — `NetworkObject`, `ServerManager`, `SceneManager` load/unload events, object pooling
 - **FishMMO Shared Core** — `ISpawnable`, `ISpawnOwner`, `ICharacterDamageController`
 - **FishMMO Server AI** — `AIBrainHost` for NPC brains

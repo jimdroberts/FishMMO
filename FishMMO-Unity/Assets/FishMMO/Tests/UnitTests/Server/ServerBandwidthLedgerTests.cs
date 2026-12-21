@@ -3,7 +3,6 @@ using System.Linq;
 using FishMMO.Database.Data;
 using FishMMO.Server.Core;
 using FishMMO.Server.Implementation;
-using FishNet.Transporting.WebTransport;
 using NUnit.Framework;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 
@@ -11,8 +10,8 @@ namespace FishMMO.UnitTests
 {
 	/// <summary>
 	/// The rules a server's bandwidth sampler files its transport counters by: which minute a
-	/// byte lands in, how a minute's running total is rewritten, what a restart and a missing
-	/// layer do, and the bucket arithmetic the database side shares.
+	/// byte lands in, how a minute's running total is rewritten, what a restart does, and the
+	/// bucket arithmetic the database side shares.
 	/// </summary>
 	/// <remarks>
 	/// The ledger is pure, so every rule here runs without a network manager or a database. The
@@ -26,42 +25,15 @@ namespace FishMMO.UnitTests
 
 		private static DateTime At(int minute, int second) => Noon.AddMinutes(minute).AddSeconds(second);
 
-		/// <summary>A native snapshot with every layer measured.</summary>
-		private static TransportTrafficSnapshot Snap(double seconds, long app, long quic, long datagrams,
-			int sessionsActive = 0, long sessionsOpened = 0, long refused = 0, long handshakeFailures = 0)
+		/// <summary>The transport totals at <paramref name="seconds"/>: bytes sent, half as many received.</summary>
+		private static ServerBandwidthSnapshot Snap(double seconds, long sent, int sessionsActive = 0)
 		{
-			return new TransportTrafficSnapshot
+			return new ServerBandwidthSnapshot
 			{
 				TimestampSeconds = seconds,
-				Backend = TransportTrafficBackend.Native,
-				AppSentReliableBytes = app,
-				AppRecvReliableBytes = app / 2,
-				QuicMeasure = TrafficMeasure.Measured,
-				QuicSentBytes = quic,
-				QuicRecvBytes = quic / 2,
-				DatagramMeasure = TrafficMeasure.Measured,
-				UdpSentDatagrams = datagrams,
-				UdpRecvDatagrams = datagrams / 2,
+				AppSentBytes = sent,
+				AppRecvBytes = sent / 2,
 				SessionsActive = sessionsActive,
-				SessionsOpened = sessionsOpened,
-				Process = new TransportProcessCounters { IsValid = true, RefusedByLimits = refused, HandshakeFailures = handshakeFailures },
-			};
-		}
-
-		/// <summary>A native snapshot taken before msquic was ever loaded in the process.</summary>
-		private static TransportTrafficSnapshot BeforeLoad(double seconds)
-		{
-			return new TransportTrafficSnapshot
-			{
-				TimestampSeconds = seconds,
-				Backend = TransportTrafficBackend.Native,
-				QuicMeasure = TrafficMeasure.Unavailable,
-				QuicSentBytes = -1,
-				QuicRecvBytes = -1,
-				DatagramMeasure = TrafficMeasure.Unavailable,
-				UdpSentDatagrams = -1,
-				UdpRecvDatagrams = -1,
-				Process = TransportProcessCounters.Unknown,
 			};
 		}
 
@@ -81,10 +53,7 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void TheWireEstimate_UsesTheTransportsHeaderSize()
 		{
-			/* The database assembly cannot reference the transport, so the constant is written
-			 * twice. If IPv6 ever becomes real, both move together or the page and the client
-			 * panel disagree about the same bytes. */
-			LogAssert.AreEqual(TransportTrafficMath.IpV4UdpHeaderBytes, ServerBandwidthMath.IpV4UdpHeaderBytes, "header bytes per datagram");
+			LogAssert.AreEqual(28, ServerBandwidthMath.IpV4UdpHeaderBytes, "IPv4 20 + UDP 8 header bytes per datagram");
 			LogAssert.AreEqual(1000L + (10L * 28L), ServerBandwidthMath.EstimateWireBytes(1000, 10), "payload + 28 per datagram");
 		}
 
@@ -115,43 +84,43 @@ namespace FishMMO.UnitTests
 		// ── The ledger ──────────────────────────────────────────────────────
 
 		[Test]
-		public void TheFirstSample_CountsFromTheStart_IncludingTrafficBeforeMsquicLoaded()
+		public void TheFirstSample_CountsFromTheStart()
 		{
-			/* Recording starts before the transport opens, when the QUIC layer is Unavailable.
-			 * That is zero by construction, and the first minute — every client's handshake — must
-			 * not be lost to it. */
-			var ledger = new ServerBandwidthLedger(BeforeLoad(100));
-			var outcome = ledger.Record(Snap(160, app: 5000, quic: 9000, datagrams: 40, sessionsActive: 3, sessionsOpened: 3, refused: 2, handshakeFailures: 1), At(1, 5));
+			/* Recording starts before the transport opens, with zero totals; the first minute,
+			 * every client's handshake, must not be lost to it. */
+			var ledger = new ServerBandwidthLedger(Snap(100, 0));
+			var outcome = ledger.Record(Snap(160, 5000, sessionsActive: 3), At(1, 5));
 
 			LogAssert.AreEqual(ServerBandwidthSampleOutcome.Recorded, outcome, "recorded");
 			var row = ledger.Pending().Single();
 			LogAssert.AreEqual(At(1, 0), row.BucketStartUtc, "filed under the database minute it was taken in");
 			LogAssert.AreEqual(60_000L, row.IntervalMs, "the interval since recording began");
-			LogAssert.AreEqual(9000L, row.UdpSentBytes, "UDP payload from zero");
-			LogAssert.AreEqual(40L, row.UdpSentDatagrams, "datagrams from zero");
-			LogAssert.AreEqual(5000L, row.AppSentBytes, "application bytes");
+			LogAssert.AreEqual(5000L, row.AppSentBytes, "application bytes sent");
+			LogAssert.AreEqual(2500L, row.AppRecvBytes, "application bytes received");
 			LogAssert.AreEqual(3L, row.SessionsActive, "the session gauge");
-			LogAssert.AreEqual(3L, row.SessionsOpened, "sessions opened");
-			LogAssert.AreEqual(2L, row.ConnectionsRefused, "refusals");
-			LogAssert.AreEqual(1L, row.HandshakeFailures, "handshake failures");
+			LogAssert.AreEqual(0L, row.UdpSentBytes, "nothing on Nucleus counts the UDP payload");
+			LogAssert.AreEqual(0L, row.UdpSentDatagrams, "or datagrams");
+			LogAssert.AreEqual(0L, row.SessionsOpened, "or sessions opened");
+			LogAssert.AreEqual(0L, row.ConnectionsRefused, "or refusals");
+			LogAssert.AreEqual(0L, row.HandshakeFailures, "or handshake failures");
 			LogAssert.IsNull(row.Invalid(), "a recorded row is always writable");
 		}
 
 		[Test]
 		public void ConsecutiveMinutes_EachHoldTheirOwnInterval_AndTheTotalIsConserved()
 		{
-			var ledger = new ServerBandwidthLedger(Snap(0, 0, 0, 0));
-			ledger.Record(Snap(60, 1000, 2000, 10), At(1, 0));
-			ledger.Record(Snap(120, 1500, 2600, 13), At(2, 0));
-			ledger.Record(Snap(180, 4000, 9000, 30), At(3, 0));
+			var ledger = new ServerBandwidthLedger(Snap(0, 0));
+			ledger.Record(Snap(60, 2000), At(1, 0));
+			ledger.Record(Snap(120, 2600), At(2, 0));
+			ledger.Record(Snap(180, 9000), At(3, 0));
 
 			var rows = ledger.Pending();
 			LogAssert.AreEqual(3, rows.Count, "one row per minute");
-			LogAssert.AreEqual(2000L, rows[0].UdpSentBytes, "first minute");
-			LogAssert.AreEqual(600L, rows[1].UdpSentBytes, "second minute: its own delta");
-			LogAssert.AreEqual(6400L, rows[2].UdpSentBytes, "third minute");
-			LogAssert.AreEqual(9000L, rows.Sum(r => r.UdpSentBytes), "every byte lands in exactly one minute");
-			LogAssert.AreEqual(30L, rows.Sum(r => r.UdpSentDatagrams), "and every datagram");
+			LogAssert.AreEqual(2000L, rows[0].AppSentBytes, "first minute");
+			LogAssert.AreEqual(600L, rows[1].AppSentBytes, "second minute: its own delta");
+			LogAssert.AreEqual(6400L, rows[2].AppSentBytes, "third minute");
+			LogAssert.AreEqual(9000L, rows.Sum(r => r.AppSentBytes), "every byte lands in exactly one minute");
+			LogAssert.AreEqual(4500L, rows.Sum(r => r.AppRecvBytes), "both ways");
 		}
 
 		[Test]
@@ -160,13 +129,13 @@ namespace FishMMO.UnitTests
 			/* A late frame or a clock step can put two samples in one minute. The row is a SET of
 			 * the minute's running total, so the second contains the first and nothing is lost or
 			 * counted twice. */
-			var ledger = new ServerBandwidthLedger(Snap(0, 0, 0, 0));
-			ledger.Record(Snap(60, 1000, 2000, 10, sessionsActive: 5), At(1, 0));
-			ledger.Record(Snap(119, 1800, 3000, 16, sessionsActive: 2), At(1, 59));
+			var ledger = new ServerBandwidthLedger(Snap(0, 0));
+			ledger.Record(Snap(60, 2000, sessionsActive: 5), At(1, 0));
+			ledger.Record(Snap(119, 3000, sessionsActive: 2), At(1, 59));
 
 			var row = ledger.Pending().Single();
 			LogAssert.AreEqual(At(1, 0), row.BucketStartUtc, "one minute");
-			LogAssert.AreEqual(3000L, row.UdpSentBytes, "the running total, not the second delta");
+			LogAssert.AreEqual(3000L, row.AppSentBytes, "the running total, not the second delta");
 			LogAssert.AreEqual(119_000L, row.IntervalMs, "the interval covers both samples");
 			LogAssert.AreEqual(5L, row.SessionsActive, "the higher gauge of the two");
 		}
@@ -174,46 +143,46 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void TheDatabaseClockSteppingBack_NeverReopensAClosedMinute()
 		{
-			var ledger = new ServerBandwidthLedger(Snap(0, 0, 0, 0));
-			ledger.Record(Snap(60, 1000, 2000, 10), At(5, 0));
-			ledger.Record(Snap(120, 1500, 2500, 12), At(3, 30));
+			var ledger = new ServerBandwidthLedger(Snap(0, 0));
+			ledger.Record(Snap(60, 2000), At(5, 0));
+			ledger.Record(Snap(120, 2500), At(3, 30));
 
 			var rows = ledger.Pending();
 			LogAssert.AreEqual(1, rows.Count, "no row for the earlier minute");
 			LogAssert.AreEqual(At(5, 0), rows[0].BucketStartUtc, "filed under the open minute");
-			LogAssert.AreEqual(2500L, rows[0].UdpSentBytes, "as its running total");
+			LogAssert.AreEqual(2500L, rows[0].AppSentBytes, "as its running total");
 		}
 
 		[Test]
-		public void AnUnmeasuredLayer_DefersTheSample_AndTheNextCoversIt()
+		public void ASampleWithNoTimePassed_IsDeferred_AndTheNextCoversIt()
 		{
-			var ledger = new ServerBandwidthLedger(BeforeLoad(0));
-			LogAssert.AreEqual(ServerBandwidthSampleOutcome.Deferred, ledger.Record(BeforeLoad(60), At(1, 0)),
-				"msquic not loaded yet: nothing to difference");
+			var ledger = new ServerBandwidthLedger(Snap(0, 0));
+			LogAssert.AreEqual(ServerBandwidthSampleOutcome.Deferred, ledger.Record(Snap(0, 300), At(1, 0)),
+				"no time has passed: nothing to file");
 			LogAssert.AreEqual(0, ledger.PendingCount, "nothing filed");
 
-			LogAssert.AreEqual(ServerBandwidthSampleOutcome.Recorded, ledger.Record(Snap(120, 700, 1400, 9), At(2, 0)), "measured now");
+			LogAssert.AreEqual(ServerBandwidthSampleOutcome.Recorded, ledger.Record(Snap(120, 1400), At(2, 0)), "time has passed now");
 			var row = ledger.Pending().Single();
-			LogAssert.AreEqual(1400L, row.UdpSentBytes, "the deferred interval is carried, not lost");
+			LogAssert.AreEqual(1400L, row.AppSentBytes, "the deferred interval is carried, not lost");
 			LogAssert.AreEqual(120_000L, row.IntervalMs, "over the whole stretch");
 		}
 
 		[Test]
 		public void CountersGoingBackwards_Rebaseline_AndTheOldMinuteIsNeverRewritten()
 		{
-			/* Not one process lifetime (an editor domain reload). The interval is unknown and is
-			 * not written; the minute that holds traffic against the old baseline is closed, so
+			/* Not one network manager (a new one counts from zero). The interval is unknown and
+			 * is not written; the minute that holds traffic against the old baseline is closed, so
 			 * nothing measured against the new one is SET over it. */
-			var ledger = new ServerBandwidthLedger(Snap(0, 0, 0, 0));
-			ledger.Record(Snap(60, 10_000, 20_000, 100), At(1, 0));
-			LogAssert.AreEqual(ServerBandwidthSampleOutcome.Rebaselined, ledger.Record(Snap(90, 50, 70, 1), At(1, 30)), "backwards");
-			ledger.Record(Snap(100, 150, 270, 3), At(1, 40));
+			var ledger = new ServerBandwidthLedger(Snap(0, 0));
+			ledger.Record(Snap(60, 20_000), At(1, 0));
+			LogAssert.AreEqual(ServerBandwidthSampleOutcome.Rebaselined, ledger.Record(Snap(90, 70), At(1, 30)), "backwards");
+			ledger.Record(Snap(100, 270), At(1, 40));
 
 			var rows = ledger.Pending();
 			LogAssert.AreEqual(2, rows.Count, "the old minute and a new one");
-			LogAssert.AreEqual(20_000L, rows[0].UdpSentBytes, "the old minute keeps what was measured against the old baseline");
+			LogAssert.AreEqual(20_000L, rows[0].AppSentBytes, "the old minute keeps what was measured against the old baseline");
 			LogAssert.AreEqual(At(2, 0), rows[1].BucketStartUtc, "the next traffic takes the next minute");
-			LogAssert.AreEqual(200L, rows[1].UdpSentBytes, "measured from the new baseline");
+			LogAssert.AreEqual(200L, rows[1].AppSentBytes, "measured from the new baseline");
 		}
 
 		[Test]
@@ -221,39 +190,39 @@ namespace FishMMO.UnitTests
 		{
 			/* A restart is a new process: new counters from zero, a new ledger, a new instance id
 			 * (the recorder's). Both write the same minute without touching each other's row. */
-			var before = new ServerBandwidthLedger(Snap(0, 0, 0, 0));
-			before.Record(Snap(30, 900_000, 1_000_000, 900), At(1, 30));
-			var after = new ServerBandwidthLedger(BeforeLoad(0));
-			after.Record(Snap(20, 100, 3_000, 5), At(1, 50));
+			var before = new ServerBandwidthLedger(Snap(0, 0));
+			before.Record(Snap(30, 1_000_000), At(1, 30));
+			var after = new ServerBandwidthLedger(Snap(0, 0));
+			after.Record(Snap(20, 3_000), At(1, 50));
 
-			LogAssert.AreEqual(1_000_000L, before.Pending().Single().UdpSentBytes, "the old process's last minute");
-			LogAssert.AreEqual(3_000L, after.Pending().Single().UdpSentBytes, "the new process's first minute, never negative");
+			LogAssert.AreEqual(1_000_000L, before.Pending().Single().AppSentBytes, "the old process's last minute");
+			LogAssert.AreEqual(3_000L, after.Pending().Single().AppSentBytes, "the new process's first minute, never negative");
 			LogAssert.AreEqual(before.Pending().Single().BucketStartUtc, after.Pending().Single().BucketStartUtc, "the same minute, kept apart by instance id");
 		}
 
 		[Test]
 		public void AcknowledgedMinutes_AreForgotten_UnlessTheyGrewSince()
 		{
-			var ledger = new ServerBandwidthLedger(Snap(0, 0, 0, 0));
-			ledger.Record(Snap(60, 100, 200, 1), At(1, 0));
-			ledger.Record(Snap(120, 200, 400, 2), At(2, 0));
+			var ledger = new ServerBandwidthLedger(Snap(0, 0));
+			ledger.Record(Snap(60, 200), At(1, 0));
+			ledger.Record(Snap(120, 400), At(2, 0));
 			var batch = ledger.Pending();
-			ledger.Record(Snap(150, 300, 600, 3), At(2, 30));
+			ledger.Record(Snap(150, 600), At(2, 30));
 
 			ledger.Acknowledge(batch);
 			var left = ledger.Pending();
 			LogAssert.AreEqual(1, left.Count, "the unchanged minute is forgotten");
 			LogAssert.AreEqual(At(2, 0), left[0].BucketStartUtc, "the minute that grew stays");
-			LogAssert.AreEqual(400L, left[0].UdpSentBytes, "with its newer running total");
+			LogAssert.AreEqual(400L, left[0].AppSentBytes, "with its newer running total");
 		}
 
 		[Test]
 		public void AFailedWrite_KeepsTheMinutes_UpToTheBound_ThenDropsTheOldestVisibly()
 		{
-			var ledger = new ServerBandwidthLedger(Snap(0, 0, 0, 0), maxPending: 3);
+			var ledger = new ServerBandwidthLedger(Snap(0, 0), maxPending: 3);
 			for (int i = 1; i <= 5; i++)
 			{
-				ledger.Record(Snap(i * 60, i * 10, i * 100, i), At(i, 0));
+				ledger.Record(Snap(i * 60, i * 100), At(i, 0));
 			}
 			var held = ledger.Pending();
 			LogAssert.AreEqual(3, held.Count, "at most the bound");

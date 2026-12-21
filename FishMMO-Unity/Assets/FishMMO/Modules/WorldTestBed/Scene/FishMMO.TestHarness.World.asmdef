@@ -6,7 +6,6 @@
         "FishMMO.Shared",
         "Unity.InputSystem",
         "KinematicCharacterController",
-        "FishNet.Runtime",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime",
         "FishMMO.Water",

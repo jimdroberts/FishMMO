@@ -631,6 +631,20 @@ namespace FishMMO.Client
 				}
 			}
 
+			// Scene ids and prefab identities come from the network content (loaded from Addressables);
+			// the connection must not start before it is in hand.
+			System.Threading.Tasks.Task<bool> contentLoad = NetworkContent.LoadAsync();
+			while (!contentLoad.IsCompleted)
+			{
+				yield return null;
+			}
+			if (!contentLoad.Result)
+			{
+				Log.Error("ClientConnection", "Not connecting: the network content could not be loaded.");
+				AbortConnectAttempt(reportFailure: true);
+				yield break;
+			}
+
 			// The deliberate teardown is over. Every Stopped from here on means the connection
 			// attempt itself failed, which must still arm reconnect / fire
 			// OnConnectionAttemptFailed — so clear the flag before StartConnection, not after.

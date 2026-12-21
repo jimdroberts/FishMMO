@@ -5,7 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 using FishMMO.Shared;
 using FishMMO.Shared.NameGeneration;
@@ -293,7 +293,7 @@ namespace FishMMO.UnitTests.PointsOfInterest
 			ObjectSpawner patrol = context.Root.GetComponentsInChildren<ObjectSpawner>(true)
 				.Single(s => s.gameObject.name.Contains(PointOfInterestTownWatch.PatrolWhat));
 			Assert.AreEqual(ObjectSpawner.EditorOnlyTag, patrol.tag);
-			Assert.IsNull(patrol.GetComponent<NetworkObject>(), "a spawner is authoring-only");
+			Assert.IsNull(patrol.GetComponent<NetworkSystemObject>(), "a spawner is authoring-only");
 			Assert.AreEqual(NPCWardDuty.Patrol, patrol.Ward.Duty);
 			Assert.AreEqual(5, patrol.Ward.WardId, "one settlement, one ward");
 			Assert.AreEqual(PointOfInterestTownWatch.PatrolCount(POIType.Town, 1), patrol.MaxSpawnCount);

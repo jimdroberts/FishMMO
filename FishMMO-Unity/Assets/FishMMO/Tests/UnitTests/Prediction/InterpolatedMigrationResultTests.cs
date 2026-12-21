@@ -1,7 +1,7 @@
 using System;
 using NUnit.Framework;
 using FishMMO.Shared;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 
@@ -14,8 +14,8 @@ namespace FishMMO.UnitTests
 	/// <para>
 	/// Accounts for <b>every</b> channel an observer now receives, so the comparison is against the
 	/// finished configuration rather than against the one change that saves the most. The channels
-	/// are: position via <c>NetworkTransform</c> under the distance LOD, resources via
-	/// <c>CharacterResourcesBroadcast</c>, ability casts via <c>AbilityActivatedBroadcast</c>, buffs
+	/// are: position under the distance LOD, resources via the attribute controller's observer
+	/// members, ability casts via <c>AbilityActivatedBroadcast</c>, buffs
 	/// via the pre-existing <c>RpcSetObservedBuffs</c>, and equipment via its pre-existing
 	/// broadcasts. Reconcile and replicate no longer reach observers at all.
 	/// </para>
@@ -130,9 +130,10 @@ namespace FishMMO.UnitTests
 		/// The playable prefabs are actually configured the way the numbers above assume.
 		/// </summary>
 		/// <remarks>
-		/// Asset-level guard tying the projection to reality. Every figure above assumes forwarding
-		/// is off and a NetworkTransform is assigned; if a prefab drifts back, the projection becomes
-		/// fiction and this fails rather than quietly overstating the saving.
+		/// Asset-level guard tying the projection to reality. Every figure above assumes observers do
+		/// not predict a playable character (they are drawn from its replicated pose); if a prefab
+		/// drifts back, the projection becomes fiction and this fails rather than quietly overstating
+		/// the saving.
 		/// </remarks>
 		[Test]
 		public void PlayableCharacters_AreConfiguredForInterpolatedSpectating()
@@ -144,28 +145,21 @@ namespace FishMMO.UnitTests
 			{
 				string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
 				GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(path));
-				NetworkObject nob = prefab != null ? prefab.GetComponent<NetworkObject>() : null;
-				if (nob == null)
+				NetworkSystemObject networkSystemObject = prefab != null ? prefab.GetComponent<NetworkSystemObject>() : null;
+				if (networkSystemObject == null)
 				{
 					continue;
 				}
 
 				checkedPrefabs++;
 
-				LogAssert.IsTrue(!nob.EnableStateForwarding,
-					$"'{prefab.name}' still forwards state. Every bandwidth figure in this fixture " +
-					"assumes it does not.");
-
-				bool hasTransform =
-					prefab.GetComponent<FishNet.Component.Transforming.NetworkTransform>() != null;
-				LogAssert.IsTrue(hasTransform,
-					$"'{prefab.name}' has forwarding off and no NetworkTransform — observers would " +
-					"receive no position for it at all.");
-
-				bool hasLod = prefab.GetComponent<NetworkTransformDistanceLod>() != null;
-				LogAssert.IsTrue(hasLod,
-					$"'{prefab.name}' has no distance LOD, so the transform sends at full rate and " +
-					"the LOD band assumed above does not apply.");
+				UnityEditor.SerializedProperty observerPrediction =
+					new UnityEditor.SerializedObject(networkSystemObject).FindProperty("_observerPredictionEnabled");
+				LogAssert.IsNotNull(observerPrediction,
+					$"'{prefab.name}': the observer prediction setting was not found on its networked system object.");
+				LogAssert.IsFalse(observerPrediction.boolValue,
+					$"'{prefab.name}' is predicted by its observers. Every bandwidth figure in this fixture " +
+					"assumes it is not.");
 
 				bool hasHistory = prefab.GetComponent<CharacterPositionHistory>() != null;
 				LogAssert.IsTrue(hasHistory,

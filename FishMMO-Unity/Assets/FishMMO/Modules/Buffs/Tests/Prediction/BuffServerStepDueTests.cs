@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
@@ -127,8 +127,8 @@ namespace FishMMO.UnitTests
 
 		[TestCase(1000u, 1200u, 1100u, TestName = "A buff renewed past its observers' countdown is due before that countdown empties")]
 		[TestCase(1000u, 1102u, 1100u, TestName = "A buff within the margin of what observers hold is never due for a lapse")]
-		[TestCase(1000u, TimeManager.UNSET_TICK, 1100u, TestName = "A buff made permanent is due before its observers' countdown empties")]
-		[TestCase(1000u, 1200u, TimeManager.UNSET_TICK, TestName = "A buff observers hold as permanent never lapses")]
+		[TestCase(1000u, NetworkLoopManager.UnsetTick, 1100u, TestName = "A buff made permanent is due before its observers' countdown empties")]
+		[TestCase(1000u, 1200u, NetworkLoopManager.UnsetTick, TestName = "A buff observers hold as permanent never lapses")]
 		public void TheLapseDueTick_IsTheFirstTickTheLapseRuleFires(uint from, uint serverExpiry, uint observerExpiry)
 		{
 			const uint margin = 4u;

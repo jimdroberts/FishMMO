@@ -5,12 +5,12 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
-using FishNet.Serializing;
+using Nucleus.Connections;
+using Nucleus.Systems;
+using Nucleus.Integrations.Unity.Systems;
 using NUnit.Framework;
 using UnityEngine;
+using FishMMO.UnitTests.Harness;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 
 namespace FishMMO.UnitTests
@@ -44,42 +44,27 @@ namespace FishMMO.UnitTests
 			gameObjects.Clear();
 		}
 
-		#region The spawn payload (combat audit F2; prediction audit regressions)
+		#region The observed slots (combat audit F2; prediction audit regressions)
 
 		/// <summary>
-		/// Reading an OBSERVER-shaped equipment payload must not run the item's attribute apply;
-		/// reading an OWNER-shaped one must.
+		/// An observed slot must not run the item's attribute apply; the owner's equip must.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <c>ReadPayload</c> called <c>ItemEquippable.Equip</c> for BOTH shapes.
-		/// <c>Equip</c> raises <c>OnEquip</c>, which runs <c>ItemGenerator.ApplyAttributes</c> — and
-		/// the observer's attribute payload from the same spawn already carries the server's TOTAL
-		/// <c>ExternalModifier</c>, which by construction contains every equipped item. That is the
-		/// identical double-apply <c>ApplyObservedSlot</c> was rewritten to remove for the broadcast
-		/// path, and the rule <c>SimulatesEquipmentEffects</c> states; only the payload path was
-		/// never brought into line.
+		/// <c>Equip</c> raises <c>OnEquip</c>, which runs <c>ItemGenerator.ApplyAttributes</c> — and an observer's copy of
+		/// the character's attributes already carries the server's TOTAL <c>ExternalModifier</c>, which by construction
+		/// contains every equipped item. Applying the bonuses again on an observer is the double-apply
+		/// <c>ApplyObservedSlot</c> exists to avoid, and the rule <c>SimulatesEquipmentEffects</c> states.
 		/// </para>
 		/// <para>
-		/// <b>It was inert, not harmless.</b> The observer shape omits the item id, so
-		/// <c>ItemGenerator.TryResolveLedgerSource</c> declined for a zero id and wrote no ledger
-		/// entry. An accident of the wire format was standing in for a rule, and it would have become
-		/// a live double-apply the moment the observer payload carried an id — so the difference
-		/// cannot be measured on the attribute value, and is measured here on whether the apply path
-		/// RAN at all.
-		/// </para>
-		/// <para>
-		/// The probe is <c>ICharacter.TryGet</c>, which <c>ApplyAttributes</c> calls unconditionally
-		/// before it looks at anything else. Both receivers read a payload written from the same item
-		/// in the same slot, so the only difference between them is the shape byte and the one call
-		/// the equip handler makes.
+		/// The probe is <c>ICharacter.TryGet</c>, which <c>ApplyAttributes</c> calls unconditionally before it looks at
+		/// anything else. Both characters receive the same generated item in the same slot, so the only difference
+		/// between them is the one call the equip handler makes.
 		/// </para>
 		/// </remarks>
 		[Test]
-		public void ObserverEquipmentPayload_PointsTheItemAtTheCharacter_WithoutApplyingItsBonuses()
+		public void ObservedEquipment_PointsTheItemAtTheCharacter_WithoutApplyingItsBonuses()
 		{
-			GameObject senderHost = new GameObject("F2_Sender");
-			GameObject ownerHost = new GameObject("F2_OwnerReceiver");
 			GameObject observerHost = new GameObject("F2_ObserverReceiver");
 			FixArmorTemplate template = ScriptableObject.CreateInstance<FixArmorTemplate>();
 
@@ -98,116 +83,72 @@ namespace FishMMO.UnitTests
 				template.RandomAttributeDatabases = new ItemAttributeTemplateDatabase[0];
 				template.AddToCache(template.name);
 
-				EquipmentController sender = senderHost.AddComponent<EquipmentController>();
-				// OnAwake is what allocates the slot array; AddComponent alone does not run it here.
-				sender.OnAwake();
-				sender.InitializeOnce(new CountingCharacter());
+				// The owner's route: a real equip of the same generated item.
+				CountingCharacter owner = new CountingCharacter();
+				Item ownerItem = new Item(0L, seed: 12345, template, 1u);
+				LogAssert.IsTrue(ownerItem.IsGenerated, "The probe needs a generated item — that is what wires OnEquip.");
+				LogAssert.IsTrue(ownerItem.IsEquippable, "...and an equippable one.");
+				ownerItem.Equippable.Equip(owner);
+				int ownerCalls = owner.AttributeControllerLookups;
 
-				// Id zero on purpose: the observer shape does not carry one, so writing zero keeps
-				// the two payloads byte-identical apart from the shape flag.
-				Item item = new Item(0L, seed: 12345, template, 1u);
-				LogAssert.IsTrue(item.IsGenerated, "The probe needs a generated item — that is what wires OnEquip.");
-				LogAssert.IsTrue(item.IsEquippable, "...and an equippable one.");
-				LogAssert.IsTrue(sender.SetItemSlot(item, (int)ItemSlot.Chest),
-					"The sender must actually hold the item, or both payloads are empty and the test proves nothing.");
+				// The observer's route: the slot as the observers' layer carries it.
+				CountingCharacter observer = new CountingCharacter();
+				EquipmentController receiver = observerHost.AddComponent<EquipmentController>();
+				receiver.OnAwake();
+				receiver.InitializeOnce(observer);
+				observer.AttributeControllerLookups = 0;
+				receiver.ApplyObservedSlot((int)ItemSlot.Chest, template.ID, 12345);
+				int observerCalls = observer.AttributeControllerLookups;
 
-				int ownerCalls = ReadShapeAndCountAttributeLookups(sender, ownerHost, ownerShape: true, out Item ownerItem);
-				int observerCalls = ReadShapeAndCountAttributeLookups(sender, observerHost, ownerShape: false, out Item observerItem);
-
-				LogAssert.IsNotNull(ownerItem, "The owner must end up holding the item.");
+				Item observerItem = receiver.Items[(int)ItemSlot.Chest];
 				LogAssert.IsNotNull(observerItem, "The observer must end up holding the item — it needs the mesh.");
-
 				LogAssert.IsNotNull(observerItem.Equippable.Character,
 					"The observer's item must still be POINTED at the character. ItemGenerator.SetAttribute " +
 					"reads Equippable.Character to decide whether a later change has anywhere to go, so " +
 					"suppressing the bonuses must not also drop the owner link.");
 
-				LogAssert.AreEqual(ownerCalls - 1, observerCalls,
+				LogAssert.IsTrue(ownerCalls > 0, "The owner's equip must run the attribute apply, or the probe proves nothing.");
+				LogAssert.AreEqual(0, observerCalls,
 					$"The owner ran the attribute apply and the observer must not: owner made {ownerCalls} " +
-					$"controller lookups, observer {observerCalls}. Equal counts mean the observer is " +
-					"calling Equip for real and applying item bonuses on top of the server total it was " +
-					"just sent in the same spawn.");
+					$"controller lookups, observer {observerCalls}. A lookup means the observer is " +
+					"calling Equip for real and applying item bonuses on top of the server total.");
 			}
 			finally
 			{
 				template.RemoveFromCache();
 				UnityEngine.Object.DestroyImmediate(template);
-				UnityEngine.Object.DestroyImmediate(senderHost);
-				UnityEngine.Object.DestroyImmediate(ownerHost);
 				UnityEngine.Object.DestroyImmediate(observerHost);
 			}
 		}
 		/// <summary>
-		/// Writes <paramref name="sender"/>'s equipment in one shape, reads it into a fresh
-		/// controller, and reports how many times the receiving character was asked for its attribute
-		/// controller.
-		/// </summary>
-		private static int ReadShapeAndCountAttributeLookups(
-			EquipmentController sender, GameObject host, bool ownerShape, out Item received)
-		{
-			Writer writer = new Writer();
-			sender.WritePayload(writer, ownerShape);
-
-			CountingCharacter character = new CountingCharacter();
-			EquipmentController receiver = host.AddComponent<EquipmentController>();
-			receiver.OnAwake();
-			receiver.InitializeOnce(character);
-
-			character.AttributeControllerLookups = 0;
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			receiver.ReadPayload(null, reader);
-
-			LogAssert.AreEqual(0, reader.Remaining,
-				"The framed block must be consumed exactly, or every behaviour after this one desyncs.");
-
-			received = receiver.Items[(int)ItemSlot.Chest];
-			return character.AttributeControllerLookups;
-		}
-		/// <summary>
 		/// Item templates are immutable assets registered before anything spawns, so an id with no
-		/// template means the payload is corrupt — but the reader used to hand it straight to
-		/// <c>new Item(...)</c>, whose constructor dereferences <c>Template</c>. The throw escaped
-		/// <c>ReadPayload</c>, past the frame that exists to keep the stream aligned, taking every
-		/// later behaviour on the object and the rest of the spawn packet with it.
+		/// template means the state is corrupt — and <c>new Item(...)</c> dereferences <c>Template</c>
+		/// in its constructor. An observed slot naming such a template must be dropped, not thrown out of
+		/// the read that installs every other slot.
 		/// </summary>
 		[Test]
-		public void EquipmentPayload_WithAnUnresolvableTemplate_DoesNotThrow_AndStaysFramed()
+		public void ObservedSlot_WithAnUnresolvableTemplate_DoesNotThrow_AndStaysEmpty()
 		{
-			GameObject go = new GameObject("EquipmentPayloadProbe");
+			GameObject go = new GameObject("EquipmentObservedProbe");
 			try
 			{
 				EquipmentController equipment = go.AddComponent<EquipmentController>();
+				equipment.OnAwake();
 				equipment.InitializeOnce(new MockCharacter());
 
-				// Hand-built observer-shape block carrying one item whose template cannot resolve,
-				// then a sentinel that the next behaviour would read.
-				Writer writer = new Writer();
-				writer.Skip(4);
-				int blockStart = writer.Position;
-				writer.WriteUInt8Unpacked(0);          // observer shape
-				writer.WriteInt32(1);                  // one item
-				writer.WriteInt32(int.MaxValue);       // template id that resolves to null
-				writer.WriteUInt8Unpacked(3);          // slot
-				writer.WriteInt32(1234);               // seed
-				writer.InsertUInt32Unpacked((uint)(writer.Position - blockStart), blockStart - 4);
-				const int sentinel = 0x5A5A5A;
-				writer.WriteInt32(sentinel);
-
-				Reader reader = new Reader(writer.GetArraySegment(), null);
 				UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
 				try
 				{
-					Assert.DoesNotThrow(() => equipment.ReadPayload(null, reader),
-						"An unresolvable item template must not throw out of a spawn payload read.");
+					Assert.DoesNotThrow(() => equipment.ApplyObservedSlot(3, int.MaxValue, 1234),
+						"An unresolvable item template must not throw out of an observed slot read.");
 				}
 				finally
 				{
 					UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
 				}
 
-				LogAssert.AreEqual(sentinel, reader.ReadInt32(),
-					"The behaviour after equipment must still read its own bytes.");
-				LogAssert.AreEqual(0, reader.Remaining, "The block must be consumed exactly.");
+				LogAssert.IsFalse(equipment.TryGetItem(3, out Item held) && held != null,
+					"A slot naming an unknown template must be left empty.");
 			}
 			finally
 			{
@@ -219,8 +160,8 @@ namespace FishMMO.UnitTests
 		#region The observer route (observer synchronisation proofs; prediction audit regressions)
 
 		/// <summary>
-		/// An observed-slot broadcast reaches an observer, fills the slot with the template and
-		/// seed a mesh is chosen from, and a later empty message clears it.
+		/// An observed slot reaches an observer, fills the slot with the template and seed a mesh is chosen from, and an
+		/// emptied slot clears it.
 		/// </summary>
 		[Test]
 		public void Equipment_SlotChangesReachTheObserver_AndClearAgain()
@@ -234,54 +175,42 @@ namespace FishMMO.UnitTests
 			 * `current.IsGenerated ? current.Generator.Seed : 0`, so a non-zero seed here would
 			 * never match and every re-apply would rebuild — an artefact of the probe, not of the
 			 * production path. That the seed FIELD survives the wire is asserted separately. */
-			EquipmentObservedSlotBroadcast received = RoundTripEquipmentSlot(new EquipmentObservedSlotBroadcast
+			EquipmentObservedSlotData received = WireRoundTrip.RoundTrip(new EquipmentObservedSlotData
 			{
-				CharacterObjectID = 1234,
-				Slot = (byte)ItemSlot.Primary,
 				TemplateID = template.ID,
 				Seed = 0,
 			});
 
 			// The seed is what picks a generated item's appearance; prove it crosses the wire.
-			EquipmentObservedSlotBroadcast seeded = RoundTripEquipmentSlot(new EquipmentObservedSlotBroadcast
+			EquipmentObservedSlotData seeded = WireRoundTrip.RoundTrip(new EquipmentObservedSlotData
 			{
-				CharacterObjectID = 1234, Slot = (byte)ItemSlot.Primary, TemplateID = template.ID, Seed = 4242,
+				TemplateID = template.ID, Seed = 4242,
 			});
 			LogAssert.AreEqual(4242, seeded.Seed, "The generation seed must survive the wire.");
 			LogAssert.AreEqual(template.ID, seeded.TemplateID, "The template id must survive the wire.");
-			LogAssert.AreEqual((byte)ItemSlot.Primary, seeded.Slot, "The slot must survive the wire.");
 
-			LogAssert.IsFalse(received.IsEmpty, "A message naming a template is not an empty-slot message.");
-			ApplyObservedSlot(observer, received);
+			ApplyObservedSlot(observer, ItemSlot.Primary, received);
 
 			LogAssert.IsTrue(observer.TryGetItem((int)ItemSlot.Primary, out Item equipped),
-				"The observer's slot must be filled after the broadcast.");
+				"The observer's slot must be filled once the slot arrives.");
 			LogAssert.IsNotNull(equipped, "The slot must hold a real item.");
 			LogAssert.AreEqual(template.ID, equipped.Template.ID,
 				"The template is what EquipmentVisualController picks a mesh from; it must arrive.");
 
-			// Applying the identical message again must be a no-op, which is what makes the spawn
-			// payload and a broadcast that raced it safe to apply in either order.
+			// Applying the identical slot again must be a no-op, which is what makes the spawn
+			// state and a later change that restates it safe to apply in either order.
 			Item first = equipped;
-			ApplyObservedSlot(observer, received);
+			ApplyObservedSlot(observer, ItemSlot.Primary, received);
 			observer.TryGetItem((int)ItemSlot.Primary, out Item second);
 			LogAssert.AreSame(first, second,
 				"Re-applying the same template and seed must not rebuild the item, or the visual " +
 				"controller would redraw on every duplicate.");
 
-			// Emptying the slot.
-			EquipmentObservedSlotBroadcast cleared = RoundTripEquipmentSlot(new EquipmentObservedSlotBroadcast
-			{
-				CharacterObjectID = 1234,
-				Slot = (byte)ItemSlot.Primary,
-				TemplateID = 0,
-				Seed = 0,
-			});
-			LogAssert.IsTrue(cleared.IsEmpty, "A zero template id is the empty-slot signal.");
-			ApplyObservedSlot(observer, cleared);
+			// Emptying the slot: the server removes its entry from the observers' layer.
+			ApplyObservedSlot(observer, ItemSlot.Primary, null);
 
 			observer.TryGetItem((int)ItemSlot.Primary, out Item afterClear);
-			LogAssert.IsNull(afterClear, "An empty-slot message must clear the observer's slot.");
+			LogAssert.IsNull(afterClear, "An emptied slot must clear the observer's slot.");
 		}
 		/// <summary>
 		/// The same double-count on the observer route: watching a peer equip a generated item used
@@ -453,25 +382,10 @@ namespace FishMMO.UnitTests
 			controller.InitializeOnce(new MockCharacter(9));
 			return controller;
 		}
-		private static void ApplyObservedSlot(EquipmentController controller, EquipmentObservedSlotBroadcast msg)
+		/// <summary>What an observer does with one slot of the observers' layer: a present entry is applied, an absent one empties the slot.</summary>
+		private static void ApplyObservedSlot(EquipmentController controller, ItemSlot slot, EquipmentObservedSlotData? data)
 		{
-			controller.ApplyObservedSlot(msg.Slot, msg.TemplateID, msg.Seed);
-		}
-		private static EquipmentObservedSlotBroadcast RoundTripEquipmentSlot(EquipmentObservedSlotBroadcast m)
-		{
-			Writer w = new Writer();
-			w.WriteInt32(m.CharacterObjectID);
-			w.WriteUInt8Unpacked(m.Slot);
-			w.WriteInt32(m.TemplateID);
-			w.WriteInt32(m.Seed);
-			Reader r = new Reader(w.GetArraySegment(), null);
-			return new EquipmentObservedSlotBroadcast
-			{
-				CharacterObjectID = r.ReadInt32(),
-				Slot = r.ReadUInt8Unpacked(),
-				TemplateID = r.ReadInt32(),
-				Seed = r.ReadInt32(),
-			};
+			controller.ApplyObservedSlot((int)slot, data?.TemplateID ?? 0, data?.Seed ?? 0);
 		}
 		private BaseItemTemplate MakeItemTemplate(string name)
 		{
@@ -521,11 +435,11 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public FishNet.Connection.NetworkConnection Owner => null;
-			public FishNet.Object.NetworkObject NetworkObject => null;
-			public FishNet.Managing.Predicting.PredictionManager PredictionManager => null;
-			public System.Collections.Generic.HashSet<FishNet.Connection.NetworkConnection> Observers { get; }
-				= new System.Collections.Generic.HashSet<FishNet.Connection.NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public System.Collections.Generic.HashSet<Connection> Observers { get; }
+				= new System.Collections.Generic.HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }
@@ -551,10 +465,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

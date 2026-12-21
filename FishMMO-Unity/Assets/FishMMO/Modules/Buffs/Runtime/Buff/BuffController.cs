@@ -450,13 +450,6 @@ namespace FishMMO.Shared
 		private bool resolveAuthoritativeWarningLogged = false;
 
 		/// <summary>
-		/// Payload reference tick for buffs read before this controller has a usable local
-		/// or replicate reference tick. The first valid replicate pass consumes this so
-		/// late-join payload ticks can still be translated from the writer's domain.
-		/// </summary>
-		private uint preReplicatePayloadReferenceTick = NetworkLoopManager.UnsetTick;
-
-		/// <summary>
 		/// True while <see cref="OnReplicate"/> is executing a replayed (reconcile replay) tick.
 		/// Mutation helpers (<see cref="Apply(BaseBuffTemplate, PredictionTick)"/>, <see cref="Apply(Buff, bool)"/>,
 		/// <see cref="Remove"/>) and the per-tick <see cref="IBuffController.OnBuffTick"/>
@@ -2377,9 +2370,12 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The ticks are rebased from <see cref="BuffControllerOwnerComponent.ReferenceTick"/>, the server's domain tick when
-		/// the list was written, to this peer's own: before the server's first replicate of this character they are in the
-		/// server's own tick domain. Anything the rebase leaves off is corrected by the reconcile.
+		/// The ticks are rebased from <see cref="BuffControllerOwnerComponent.ReferenceTick"/> to this peer's own. A list the
+		/// server wrote before its first replicate of this character is in the server's own tick numbers, stamped with the
+		/// server tick it was written at, and is moved to this peer's tick now: the time the list spent on the way is not
+		/// known here, so the first checksum the server sends back corrects what that leaves off. A list written after it is
+		/// already in this peer's own tick numbers (the server steps the character on its controller's ticks), carries no
+		/// reference tick, and is taken as it is, exactly as a reconcile restores it.
 		/// </para>
 		/// <para>
 		/// A REFRESH, not a teardown: whatever is still applicable is re-applied, so the FX are preserved and what is
@@ -2445,7 +2441,9 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Server: writes <paramref name="snapshot"/> to <see cref="BuffControllerOwnerComponent.Buffs"/> when it is not the
-		/// one last written, with the domain tick it was written at (<see cref="BuffControllerOwnerComponent.ReferenceTick"/>).
+		/// one last written, with the tick numbers it is in (<see cref="BuffControllerOwnerComponent.ReferenceTick"/>): the
+		/// server tick it was written at while the buffs are still in the server's own tick numbers (before the first
+		/// replicate), unset once they are in the replicate domain, the controller's own tick numbers, which need no rebase.
 		/// </summary>
 		private void WriteReconcileSnapshot(BuffReconcileEntry[] snapshot)
 		{
@@ -2456,7 +2454,9 @@ namespace FishMMO.Shared
 				return;
 			}
 			writtenSnapshot = snapshot;
-			component.ReferenceTick.Value = GetCurrentDomainTick();
+			// GetCurrentDomainTick first: it catches up the slept ticks, which latch lastReplicateTick.
+			uint domainTick = GetCurrentDomainTick();
+			component.ReferenceTick.Value = lastReplicateTick == NetworkLoopManager.UnsetTick ? domainTick : NetworkLoopManager.UnsetTick;
 			ReconcileArrayReuse.Write(component.Buffs, snapshot);
 		}
 
@@ -2513,12 +2513,10 @@ namespace FishMMO.Shared
 				inputTick != NetworkLoopManager.UnsetTick &&
 				NetworkLoopManager != null)
 			{
-				uint sourceReferenceTick = preReplicatePayloadReferenceTick != NetworkLoopManager.UnsetTick
-					? preReplicatePayloadReferenceTick
-					: NetworkLoopManager.Tick;
-				TranslatePreReplicateBuffTicks(GetSignedTickOffset(sourceReferenceTick, inputTick,
+				/* Every buff held before the first replicate is anchored on this peer's own tick (ResolveAuthoritativeTick's
+				 * fallback, and ReadOwnedBuffs' rebase), so one offset from it to the input's tick moves them all. */
+				TranslatePreReplicateBuffTicks(GetSignedTickOffset(NetworkLoopManager.Tick, inputTick,
 					nameof(TranslatePreReplicateBuffTicks)));
-				preReplicatePayloadReferenceTick = NetworkLoopManager.UnsetTick;
 			}
 			lastReplicateTick = inputTick;
 
@@ -2580,10 +2578,10 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Converts buffs created before the first replicate tick from raw LocalTick space into
+		/// Converts buffs created before the first replicate tick from this peer's own tick numbers into
 		/// the replicate-tick domain used by <see cref="Tick"/>.
 		/// </summary>
-		/// <param name="tickOffset">Signed offset from raw LocalTick space to replicate-tick space.</param>
+		/// <param name="tickOffset">Signed offset from this peer's own tick numbers to replicate-tick space.</param>
 		private void TranslatePreReplicateBuffTicks(int tickOffset)
 		{
 			if (tickOffset == 0 || buffs.Count == 0)
@@ -3071,10 +3069,10 @@ namespace FishMMO.Shared
 		/// <paramref name="serverTick"/> is accepted as a fallback for callers that fire before
 		/// the first <see cref="OnReplicate"/> (e.g., spawn-time application). Once
 		/// <see cref="OnReplicate"/> has run at least once, raw authoritative ticks collapse to
-		/// the current replicate-domain tick. They must not preserve elapsed <c>LocalTick</c>
+		/// the current replicate-domain tick. They must not preserve elapsed own-tick
 		/// drift because <see cref="Tick(uint)"/> evaluates expiry against
 		/// <c>input.GetTick()</c>, which can lag behind or stall relative to
-		/// <c>TimeManager.LocalTick</c>.
+		/// <c>NetworkLoopManager.Tick</c>.
 		/// </para>
 		/// </summary>
 		public void ApplyAuthoritative(BaseBuffTemplate template, uint serverTick, ICharacter caster = null)
@@ -3118,28 +3116,25 @@ namespace FishMMO.Shared
 					resolveAuthoritativeWarningLogged = true;
 				}
 				// LOAD-BEARING fallback — NOT a bug. Before the first replicate there is no
-				// replicate-domain reference yet, so we return the raw authoritative tick
-				// (TimeManager.LocalTick in production). Every pre-replicate buff is therefore
-				// anchored in the SAME raw-LocalTick domain. When the first replicate arrives,
-				// OnReplicate calls TranslatePreReplicateBuffTicks with the single uniform offset
-				// (firstInputTick - LocalTickAtFirstReplicate), which shifts ALL such buffs into
+				// replicate-domain reference yet, so we return this peer's own tick
+				// (NetworkLoopManager.Tick). Every pre-replicate buff is therefore anchored in the
+				// SAME own-tick domain. When the first replicate arrives, OnReplicate calls
+				// TranslatePreReplicateBuffTicks with the single uniform offset
+				// (firstInputTick - OwnTickAtFirstReplicate), which shifts ALL such buffs into
 				// the replicate domain at once. Because each buff's raw expiry already embeds its
-				// own apply-LocalTick, one uniform offset is correct for every buff regardless of
-				// when it was applied. Returning anything other than this consistent LocalTick
+				// own apply tick, one uniform offset is correct for every buff regardless of
+				// when it was applied. Returning anything other than this consistent own-tick
 				// anchor here (e.g. a fabricated replicate tick) would break that uniform-offset
 				// translation. See AuthoritativeTickTranslationTests
 				// .PreReplicate_MixedAnchors_UniformOffsetTranslatesEveryBuffToInputDomain.
 				//
-				// CONSERVATIVE HARDENING: prefer the live TimeManager.LocalTick over the caller's
-				// serverTick. GetCurrentDomainTick already passes LocalTick, but ApplyAuthoritative
-				// forwards a RAW server tick. Substituting LocalTick here guarantees every
-				// pre-replicate buff is anchored in the SAME LocalTick domain that
-				// TranslatePreReplicateBuffTicks assumes when it later applies the uniform
-				// (firstInputTick - LocalTickAtFirstReplicate) offset. We deliberately do NOT record
-				// preReplicatePayloadReferenceTick here: the existing OnReplicate translation anchors
-				// on LocalTick-at-first-replicate (W_f), which is the correct uniform source for every
-				// buff regardless of its individual apply time. The null guard keeps this safe before
-				// the NetworkObject is initialized (returns the raw serverTick as a last resort).
+				// CONSERVATIVE HARDENING: prefer the live NetworkLoopManager.Tick over the caller's
+				// serverTick. GetCurrentDomainTick already passes it, but ApplyAuthoritative
+				// forwards a RAW server tick. Substituting the own tick here guarantees every
+				// pre-replicate buff is anchored in the SAME domain that
+				// TranslatePreReplicateBuffTicks assumes when it later applies the uniform offset.
+				// The null guard keeps this safe before the controller has a character (returns the
+				// raw serverTick as a last resort).
 				NetworkLoopManager networkLoopManager = NetworkLoopManager;
 				return networkLoopManager != null
 					? networkLoopManager.Tick
@@ -3345,7 +3340,6 @@ namespace FishMMO.Shared
 			WakeStage();
 			MarkSnapshotDirty();
 			MarkObservedBuffsDirty();
-			preReplicatePayloadReferenceTick = NetworkLoopManager.UnsetTick;
 			// Use a dedicated buffer so that a RemoveAll() triggered from within a Tick() OnTick
 			// callback does not clear the keysToRemove list that Tick() is currently iterating.
 			removeAllBuffer.Clear();
@@ -3673,7 +3667,6 @@ namespace FishMMO.Shared
 			lastReplicateTick = NetworkLoopManager.UnsetTick;
 			hasSeenFirstReplicate = false;
 			resolveAuthoritativeWarningLogged = false;
-			preReplicatePayloadReferenceTick = NetworkLoopManager.UnsetTick;
 			isReconciling = false;
 			// The next occupant's first record computes its own checksum and writes its own list.
 			checksumSnapshot = null;

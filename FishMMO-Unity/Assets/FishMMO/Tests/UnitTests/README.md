@@ -121,7 +121,7 @@ regexes.
 | Unity batch mode (headless) | Supported | `-runTests -testPlatform EditMode`; see [Running](#running). |
 | Player builds | Not applicable | Both assemblies carry the `UNITY_INCLUDE_TESTS` define constraint. |
 
-Requirements: Unity 6.6 (6000.6.8f1), the `FishMMO-Auth` DLLs present in `Assets/Dependencies/`, and the Unity Test Framework package.
+Requirements: Unity 6.7 (6000.7.1f1), the `FishMMO-Auth` DLLs present in `Assets/Dependencies/`, and the Unity Test Framework package.
 
 `FishMMO.UnitTests.asmdef` is `"includePlatforms": ["Editor"]` with
 `"defineConstraints": ["UNITY_INCLUDE_TESTS", "!UNITY_SERVER"]` — the `!UNITY_SERVER`

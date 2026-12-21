@@ -5,11 +5,6 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
-using FishNet.Object.Prediction;
-using FishNet.Serializing;
 using KinematicCharacterController;
 using NUnit.Framework;
 using UnityEngine;
@@ -27,222 +22,10 @@ namespace FishMMO.UnitTests
 	{
 		private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
-		[OneTimeSetUp]
-		public void RegisterProductionSerializers()
-		{
-			Type[] serializerTypes =
-			{
-				typeof(CharacterReconcileDataDeltaSerializer),
-				typeof(CharacterReplicateDataDeltaSerializer),
-				typeof(CharacterTransientGroundingReportDeltaSerializer),
-				typeof(KinematicCharacterMotorStateDeltaSerializer),
-				typeof(CharacterAttributeResourceStateSerializer),
-			};
-			foreach (Type serializerType in serializerTypes)
-			{
-				MethodInfo register = serializerType.GetMethod("RegisterSerializers", Any);
-				LogAssert.IsNotNull(register, $"{serializerType.Name} must expose a RegisterSerializers hook.");
-				register.Invoke(null, null);
-			}
-		}
-
 		[TearDown]
 		public void TearDownLedger()
 		{
 			DisposeLedgerFixture();
-		}
-
-		private static CharacterReconcileData BaseReconcile()
-		{
-			CharacterReconcileData data = default;
-			data.MotorState.Rotation = Quaternion.identity;
-			data.MotorState.Position = new Vector3(10f, 2f, 10f);
-			data.MotorState.BaseVelocity = new Vector3(1f, 0f, 0f);
-			data.MotorState.TimeSinceJumpRequested = float.MaxValue;
-			data.ResourceState.Health = 100;
-			return data;
-		}
-
-		// ── 1. FishNet WriteDeltaVector3 leaked its Skip(1) placeholder into Writer.Length ──
-
-		/// <summary>
-		/// A walking tick whose only change is the motor position: every Vector3 delta after
-		/// <c>Position</c> is unchanged, and the last of them used to leave a stale byte between
-		/// <c>Position</c> and <c>Length</c>. The RPC is copied up to <c>Length</c>, so the client
-		/// read one byte of garbage after the reconcile and mis-parsed the next packet id.
-		/// </summary>
-		[Test]
-		public void UnchangedVector3Delta_LeavesNoTrailingByteInTheWriter()
-		{
-			CharacterReconcileData prev = BaseReconcile();
-			CharacterReconcileData next = prev;
-			next.MotorState.Position += new Vector3(0.1f, 0f, 0f);
-
-			Writer writer = new Writer();
-			LogAssert.IsTrue(writer.WriteDelta(prev, next, DeltaSerializerOption.RootSerialize),
-				"A changed position must produce a delta.");
-			LogAssert.AreEqual(writer.Position, writer.Length,
-				"The Skip(1) placeholder of an unchanged Vector3 delta shipped as a trailing byte.");
-
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CharacterReconcileData decoded = reader.ReadDelta(prev);
-			LogAssert.AreEqual(0, reader.Remaining, "The reconcile payload must be consumed exactly.");
-			LogAssert.IsTrue((decoded.MotorState.Position - next.MotorState.Position).magnitude < 0.01f,
-				"The decoded position must match.");
-		}
-
-		/// <summary>The primitive itself, isolated from the project serializers.</summary>
-		[Test]
-		public void FishNet_WriteDeltaVector3_RewindsLengthWhenNothingChanged()
-		{
-			Writer writer = new Writer();
-			writer.WriteUInt8Unpacked(7);
-			int lengthBefore = writer.Length;
-			Vector3 v = new Vector3(1f, 2f, 3f);
-			LogAssert.IsFalse(writer.WriteDeltaVector3(v, v), "No change, no bytes.");
-			LogAssert.AreEqual(lengthBefore, writer.Length, "WriteDeltaVector3 must rewind Length with Position.");
-			LogAssert.IsFalse(writer.WriteDeltaVector2(Vector2.one, Vector2.one));
-			LogAssert.AreEqual(lengthBefore, writer.Length, "WriteDeltaVector2 must rewind Length with Position.");
-		}
-
-		// ── 2. The chain sequence counted reconciles CREATED, not SENT ──
-		/*
-		 * The 4.6.12 fork chained every delta onto the previous reconcile and numbered them, and the
-		 * defect pinned here was numbering at creation instead of at send. FishNet's delta prediction
-		 * (FISHNET_DELTA_PREDICTION) removed the chain: each delta is written against the last FULL
-		 * reconcile and FishNet's header names which one. The tests below pin the replacement — that
-		 * a skipped send cannot break anything, that FishMMO kept no counter of its own, and that the
-		 * FishNet wiring and the build define it depends on are in place.
-		 */
-
-		/// <summary>
-		/// Ticks whose send is skipped (no resends left: after any input gap longer than
-		/// RedundancyCount, and at every spawn) cost nothing. A delta is written against the full
-		/// reconcile, not against the last reconcile sent, so there is nothing for a gap to break.
-		/// </summary>
-		[Test]
-		public void SkippedSends_DoNotDisturbTheDeltas()
-		{
-			DeltaReconcileSender<CharacterReconcileData> server = new DeltaReconcileSender<CharacterReconcileData>(30);
-			DeltaReconcileReceiver<CharacterReconcileData> client = new DeltaReconcileReceiver<CharacterReconcileData>();
-			CharacterReconcileData authoritative = BaseReconcile();
-			uint tick = 0;
-
-			// Spawn: five reconciles are created before the owner's first input arrives, none sent.
-			for (int i = 0; i < 5; i++)
-			{
-				tick++;
-				authoritative.MotorState.Position += Vector3.forward;
-			}
-
-			void SendAndCheck(string context)
-			{
-				LogAssert.IsTrue(client.Receive(server.Send(authoritative, tick), tick, out CharacterReconcileData received),
-					$"{context}: the reconcile must be usable");
-				LogAssert.IsTrue((received.MotorState.Position - authoritative.MotorState.Position).magnitude < 0.05f,
-					$"{context}: decoded {received.MotorState.Position}, server holds {authoritative.MotorState.Position}");
-			}
-
-			tick++;
-			authoritative.MotorState.Position += Vector3.forward;
-			SendAndCheck("first reconcile ever sent");
-
-			for (int i = 0; i < 3; i++)
-			{
-				tick++;
-				authoritative.MotorState.Position += Vector3.forward;
-				SendAndCheck($"steady state {i}");
-			}
-
-			// A six-tick input gap during which nothing is sent.
-			for (int i = 0; i < 6; i++)
-			{
-				tick++;
-				authoritative.MotorState.Position += Vector3.forward;
-			}
-			tick++;
-			authoritative.MotorState.Position += Vector3.forward;
-			SendAndCheck("after a send gap");
-		}
-
-		/// <summary>FishMMO keeps no chain counter: the producer does not number reconciles and the payload has no field for it.</summary>
-		[Test]
-		public void NoProjectSideChainCounter_Remains()
-		{
-			LogAssert.IsNull(typeof(CharacterPredictionController).GetField("reconcileSequence", Any),
-				"CharacterPredictionController must not keep its own reconcile sequence counter.");
-			LogAssert.IsNull(typeof(CharacterReconcileData).GetField("Sequence", Any),
-				"CharacterReconcileData.Sequence was the fork's chain counter; FishNet's delta header replaced it and a " +
-				"field nothing stamps would ride every full reconcile as a constant.");
-			LogAssert.IsNull(typeof(CharacterReconcileDataDeltaSerializer).GetMethod("StampSequence", Any),
-				"The send-time stamper hook (ReconcileSequenceStamper) does not exist on FishNet's delta prediction.");
-		}
-
-		/// <summary>
-		/// Server_SendReconcileRpc and Reconcile_Reader_Remote take FishNet's delta path, and
-		/// GetDeltaSerializeOption is the real one.
-		/// </summary>
-		/// <remarks>
-		/// Upstream ships GetDeltaSerializeOption hard-coded to FullSerialize and the delta call sites
-		/// under a define. Neither shows up in a compile or in any serializer test: reconcile just
-		/// quietly goes back to the full serializer every tick, about six times the bytes. The
-		/// mirrors in ReconcileDeltaChainTests copy this code, so this also tells them when to change.
-		/// </remarks>
-		[Test]
-		public void DeltaReconcile_IsWiredThroughFishNet()
-		{
-			string source = ProjectFiles.ReadAllText(Path.Combine(Application.dataPath,
-				"Plugins/FishNet/Runtime/Object/NetworkBehaviour/NetworkBehaviour.Prediction.cs")).Replace("\r\n", "\n");
-
-			int write = source.IndexOf("Reconcile_WriteDelta(methodWriter, ref lastReconcileData, reconcileData);", StringComparison.Ordinal);
-			LogAssert.IsTrue(write >= 0, "Server_SendReconcileRpc no longer writes reconciles through Reconcile_WriteDelta.");
-			LogAssert.IsTrue(source.LastIndexOf("#if FISHNET_DELTA_PREDICTION", write, StringComparison.Ordinal) > source.LastIndexOf("#endif", write, StringComparison.Ordinal),
-				"The delta reconcile write must sit inside #if FISHNET_DELTA_PREDICTION.");
-			LogAssert.IsTrue(source.Contains("if (!Reconcile_ReadDelta(reader, out T newData))"),
-				"Reconcile_Reader_Remote no longer reads through Reconcile_ReadDelta, the guard that discards a delta against a lost full reconcile.");
-
-			int option = source.IndexOf("private DeltaSerializerOption GetDeltaSerializeOption()", StringComparison.Ordinal);
-			LogAssert.IsTrue(option >= 0, "GetDeltaSerializeOption is gone.");
-			// To the method's final return; the body is mostly comments, so no fixed window is safe.
-			int end = source.IndexOf("return DeltaSerializerOption.RootSerialize;", option, StringComparison.Ordinal);
-			LogAssert.IsTrue(end > option, "GetDeltaSerializeOption no longer ends by returning RootSerialize.");
-			string body = source.Substring(option, end - option);
-			int brace = body.IndexOf('{');
-			string firstStatement = body.Substring(brace + 1).TrimStart().Split('\n')[0].Trim();
-			LogAssert.IsFalse(firstStatement.StartsWith("return DeltaSerializerOption.FullSerialize", StringComparison.Ordinal),
-				"GetDeltaSerializeOption returns FullSerialize before any of its logic (upstream's stub): every reconcile goes out in full.");
-			LogAssert.IsTrue(body.Contains("ObserverAddedTick"),
-				"GetDeltaSerializeOption must send a full reconcile to a newly added observer.");
-		}
-
-		/// <summary>
-		/// FISHNET_DELTA_PREDICTION is set for every build target. It changes the wire format, so a
-		/// server and a client built with different settings misread every reconcile and replicate,
-		/// and nothing detects it at runtime.
-		/// </summary>
-		[Test]
-		public void DeltaPredictionDefine_IsSetForEveryBuildTarget()
-		{
-#if !FISHNET_DELTA_PREDICTION
-			LogAssert.Fail("This assembly was compiled without FISHNET_DELTA_PREDICTION; FishMMO runs delta prediction on every build.");
-#endif
-			string settings = ProjectFiles.ReadAllText(Path.Combine(Application.dataPath, "../ProjectSettings/ProjectSettings.asset")).Replace("\r\n", "\n");
-			int start = settings.IndexOf("  scriptingDefineSymbols:\n", StringComparison.Ordinal);
-			LogAssert.IsTrue(start >= 0, "ProjectSettings has no scriptingDefineSymbols block.");
-
-			int targets = 0;
-			foreach (string line in settings.Substring(start + "  scriptingDefineSymbols:\n".Length).Split('\n'))
-			{
-				if (!line.StartsWith("    ", StringComparison.Ordinal))
-				{
-					break;
-				}
-				targets++;
-				string[] defines = line.Substring(line.IndexOf(':') + 1).Trim().Split(';');
-				LogAssert.IsTrue(Array.IndexOf(defines, "FISHNET_DELTA_PREDICTION") >= 0,
-					$"Build target '{line.Trim()}' lacks FISHNET_DELTA_PREDICTION: its builds would not read the other builds' reconciles.");
-			}
-			LogAssert.IsTrue(targets > 0, "No build targets listed under scriptingDefineSymbols.");
 		}
 
 		// ── 3. TargetOrdering used the per-process instance id as a cross-peer sort key ──
@@ -407,22 +190,19 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void Platform_ClientTick_RunsTheReplicate_BecauseItForwardsState()
 		{
-			/* Inverted by issue #228. This test used to pin the OPPOSITE: with forwarding off,
-			 * FishNet's Replicate_NonAuthoritative returns before invoking the body on a client,
-			 * so the client had to step the platform by hand — which also meant no reconcile ever
-			 * rolled it back. The platform now forwards state (an ownerless object relays no
-			 * input, so the scale argument against forwarding does not apply), and the client's
-			 * platform is moved by the replicate FishNet invokes and corrected by its reconcile. */
+			/* Issue #228: a client platform stepped outside the simulated tick is never reconciled (the open-loop model).
+			 * The platform steps in its simulation step on every peer that simulates it, so a replay re-runs it and a
+			 * reconcile corrects it. */
 			string path = Path.Combine(Application.dataPath, "FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCPlatform.cs");
 			string source = ProjectFiles.ReadAllText(path);
-			int onTick = source.IndexOf("protected override void TimeManager_OnTick()", StringComparison.Ordinal);
-			int next = source.IndexOf("public override void CreateReconcile()", onTick, StringComparison.Ordinal);
-			LogAssert.IsTrue(onTick >= 0 && next > onTick, "TimeManager_OnTick must exist ahead of CreateReconcile.");
-			string body = source.Substring(onTick, next - onTick);
-			LogAssert.IsTrue(body.Contains("PerformReplicate(default);"),
-				"Every peer's OnTick must go through the replicate; that is what FishNet rolls back and replays.");
-			LogAssert.IsFalse(body.Contains("Step((float)TimeManager.TickDelta);"),
-				"A client platform stepped outside the replicate is never reconciled — the open-loop model of issue #228.");
+			int step = source.IndexOf("protected override void OnEarlyFixedUpdate(", StringComparison.Ordinal);
+			int next = source.IndexOf("protected override void OnLateFixedUpdate(", step < 0 ? 0 : step, StringComparison.Ordinal);
+			LogAssert.IsTrue(step >= 0 && next > step, "OnEarlyFixedUpdate must exist ahead of OnLateFixedUpdate.");
+			string body = source.Substring(step, next - step);
+			LogAssert.IsTrue(body.Contains("Step((float)"),
+				"Every simulating peer steps the platform inside the simulated tick; that is what a reconcile rolls back and replays.");
+			LogAssert.IsTrue(body.Contains("SimulationType.None"),
+				"...and only a peer that does not simulate it leaves it where it stands.");
 		}
 
 		// ── 6. NPC.ReadPayload overwrote the modifiers the attribute payload just delivered ──
@@ -516,203 +296,11 @@ namespace FishMMO.UnitTests
 
 		// ── 8. Equipment payload threw on an item template that failed to resolve ──
 
-		// ── 9. The owner is no longer sent a total AND the components that produced it ──
-
-		/// <summary>
-		/// The owner's payload carries base values only, so the restores that follow cannot double it.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// This test used to assert the opposite half of the same problem: that a repair pass
-		/// re-installed the server's total after the buff and equipment blocks had added their
-		/// contributions on top of it. The repair worked, but the double it repaired was created by
-		/// the payload itself — the total already contained every buff and item, and the owner
-		/// applies those components for real.
-		/// </para>
-		/// <para>
-		/// The upstream fix is that the owner is no longer sent the total. There is nothing to
-		/// double and nothing to undo, and the standing constraint the repair imposed — that
-		/// anything added to the buff or equipment restores must WRITE and never READ a derived
-		/// attribute, or capture the doubled number — goes with it.
-		/// </para>
-		/// </remarks>
-		[Test]
-		public void OwnerPayload_CarriesNoExternalModifier_SoTheRestoresCannotDoubleIt()
-		{
-			GameObject writerGo = new GameObject("AttrWriter");
-			GameObject readerGo = new GameObject("AttrReader");
-			List<UnityEngine.Object> assets = new List<UnityEngine.Object>();
-			try
-			{
-				CharacterAttributeTemplate template = ScriptableObject.CreateInstance<CharacterAttributeTemplate>();
-				template.name = "Audit_Doubling_Health"; template.InitialValue = 100;
-				template.AddToCache(template.name); assets.Add(template);
-
-				CharacterAttributeController source = writerGo.AddComponent<CharacterAttributeController>();
-				source.InitializeOnce(new MockCharacter());
-				CharacterAttribute sourceAttribute = new CharacterAttribute(source, template.ID, 100, 0);
-				source.AddAttribute(sourceAttribute);
-				// The server's total: base 100 plus 25 of equipment or buff.
-				sourceAttribute.SetModifier(25);
-
-				Writer payload = new Writer();
-				source.WritePayload(payload, ownerShape: true);
-
-				CharacterAttributeController target = readerGo.AddComponent<CharacterAttributeController>();
-				target.InitializeOnce(new MockCharacter());
-				CharacterAttribute targetAttribute = new CharacterAttribute(target, template.ID, 100, 0);
-				target.AddAttribute(targetAttribute);
-
-				target.ReadPayload(null, new Reader(payload.GetArraySegment(), null));
-				LogAssert.AreEqual(0, targetAttribute.ExternalModifier,
-					"The owner reconstructs its own modifier from the components. Receiving the " +
-					"server's total here as well is what made every buffed attribute read doubled.");
-				LogAssert.AreEqual(100, targetAttribute.Value, "The base value still travels.");
-
-				// What BuffController.ReadPayload and EquipmentController.ReadPayload do next.
-				targetAttribute.SetSource(ModifierSource.Item(1), 25);
-
-				LogAssert.AreEqual(25, targetAttribute.ExternalModifier,
-					"...so once the restores have run the owner holds exactly the server's number, " +
-					"with no repair pass in between.");
-				LogAssert.AreEqual(125, targetAttribute.FinalValue, "...and the final value agrees.");
-			}
-			finally
-			{
-				foreach (UnityEngine.Object asset in assets) UnityEngine.Object.DestroyImmediate(asset);
-				UnityEngine.Object.DestroyImmediate(writerGo);
-				UnityEngine.Object.DestroyImmediate(readerGo);
-			}
-		}
-
-		/// <summary>
-		/// An observer's payload still carries the total, because it reconstructs nothing.
-		/// </summary>
-		/// <remarks>
-		/// The other half of the shape, and the reason the fix could not simply be "send base values
-		/// only". <c>BuffController.ReadPayload</c> tracks a buff without applying it, and an
-		/// observer's items carry no id so <c>ItemGenerator.TryResolveLedgerSource</c> declines — so
-		/// an observer applies no components at all. Sending it base values alone showed every peer
-		/// unbuffed and unequipped, which is the bug the modifier was added to the payload to fix.
-		/// </remarks>
-		[Test]
-		public void ObserverPayload_StillCarriesTheAuthoritativeTotal()
-		{
-			GameObject writerGo = new GameObject("AttrWriter");
-			GameObject readerGo = new GameObject("AttrReader");
-			List<UnityEngine.Object> assets = new List<UnityEngine.Object>();
-			try
-			{
-				CharacterAttributeTemplate template = ScriptableObject.CreateInstance<CharacterAttributeTemplate>();
-				template.name = "Audit_Observer_Health"; template.InitialValue = 100;
-				template.AddToCache(template.name); assets.Add(template);
-
-				CharacterAttributeController source = writerGo.AddComponent<CharacterAttributeController>();
-				source.InitializeOnce(new MockCharacter());
-				CharacterAttribute sourceAttribute = new CharacterAttribute(source, template.ID, 100, 0);
-				source.AddAttribute(sourceAttribute);
-				sourceAttribute.SetModifier(25);
-
-				Writer payload = new Writer();
-				source.WritePayload(payload, ownerShape: false);
-
-				CharacterAttributeController target = readerGo.AddComponent<CharacterAttributeController>();
-				target.InitializeOnce(new MockCharacter());
-				CharacterAttribute targetAttribute = new CharacterAttribute(target, template.ID, 100, 0);
-				target.AddAttribute(targetAttribute);
-
-				target.ReadPayload(null, new Reader(payload.GetArraySegment(), null));
-
-				LogAssert.AreEqual(25, targetAttribute.ExternalModifier,
-					"An observer applies no buffs and no item bonuses, so the server's total is the " +
-					"only thing that can be right for it — and it is right from the first read.");
-				LogAssert.AreEqual(125, targetAttribute.FinalValue,
-					"...so a peer in +max-health gear shows its BUFFED maximum, not its base one.");
-			}
-			finally
-			{
-				foreach (UnityEngine.Object asset in assets) UnityEngine.Object.DestroyImmediate(asset);
-				UnityEngine.Object.DestroyImmediate(writerGo);
-				UnityEngine.Object.DestroyImmediate(readerGo);
-			}
-		}
-
 		// ── 12. The ungrounded ground normal is the motor's up vector, not zero ──
 
 		/// <summary>
-		/// The grounding serializer omits the three normals while airborne and the reader
-		/// reconstructs them as zero — correct only if the writer's baseline is zero too. The motor
-		/// seeds an ungrounded report's <c>GroundNormal</c> with the character's up vector, so the
-		/// two peers held different baselines for the whole airborne stretch, and the landing delta
-		/// was decoded against the wrong one.
-		/// </summary>
-		[Test]
-		public void UngroundedNormals_AreCanonicalisedByTheProducer_SoTheChainSurvivesAJump()
-		{
-			// What an airborne motor actually hands the snapshot, before canonicalisation.
-			CharacterTransientGroundingReport airborneFromMotor = default;
-			airborneFromMotor.FoundAnyGround = false;
-			airborneFromMotor.GroundNormal = Vector3.up;
-
-			CharacterTransientGroundingReport airborneCanonical = airborneFromMotor;
-			airborneCanonical.GroundNormal = Vector3.zero;
-
-			// Both peers start grounded and agree.
-			CharacterTransientGroundingReport grounded = default;
-			grounded.FoundAnyGround = true;
-			grounded.IsStableOnGround = true;
-			grounded.GroundNormal = Vector3.up;
-			grounded.InnerGroundNormal = Vector3.up;
-			grounded.OuterGroundNormal = Vector3.up;
-
-			// Airborne tick: the writer sends no normals, the reader zeroes them.
-			CharacterTransientGroundingReport clientAirborne = RoundTripGrounding(grounded, airborneCanonical);
-			LogAssert.AreEqual(Vector3.zero, clientAirborne.GroundNormal,
-				"The reader reconstructs an ungrounded normal as zero.");
-
-			// Landing on a slope, delta'd against each side's own airborne baseline.
-			CharacterTransientGroundingReport landed = default;
-			landed.FoundAnyGround = true;
-			landed.IsStableOnGround = true;
-			Vector3 slope = new Vector3(0.3f, 0.95f, 0f).normalized;
-			landed.GroundNormal = slope;
-			landed.InnerGroundNormal = slope;
-			landed.OuterGroundNormal = slope;
-
-			CharacterTransientGroundingReport clientLanded = RoundTripGrounding(airborneCanonical, landed, clientAirborne);
-			float error = Vector3.Angle(clientLanded.GroundNormal, slope);
-			LogAssert.IsTrue(error < 1f,
-				$"The landing normal must decode to the server's, within the packed resolution; was {error:F2} degrees out.");
-
-			/* Negative control: the same landing delta written against the RAW motor baseline the
-			 * producer used to hand over, and read against the zero the reader holds. */
-			CharacterTransientGroundingReport clientLandedUncanonical =
-				RoundTripGrounding(airborneFromMotor, landed, clientAirborne);
-			float uncanonicalError = Vector3.Angle(clientLandedUncanonical.GroundNormal, slope);
-			LogAssert.IsTrue(uncanonicalError > 10f,
-				$"Without canonicalisation the two baselines disagree and the landing normal decodes wrong; got only {uncanonicalError:F2} degrees of error, so this control no longer proves anything.");
-		}
-
-		/// <summary>Writes a grounding delta against <paramref name="writerBaseline"/> and reads it against <paramref name="readerBaseline"/>.</summary>
-		private static CharacterTransientGroundingReport RoundTripGrounding(
-			CharacterTransientGroundingReport writerBaseline,
-			CharacterTransientGroundingReport next,
-			CharacterTransientGroundingReport? readerBaseline = null)
-		{
-			Writer writer = new Writer();
-			bool wrote = CharacterTransientGroundingReportDeltaSerializer.WriteDelta(
-				writer, writerBaseline, next, DeltaSerializerOption.Unset);
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CharacterTransientGroundingReport result = wrote
-				? CharacterTransientGroundingReportDeltaSerializer.ReadDelta(reader, readerBaseline ?? writerBaseline)
-				: (readerBaseline ?? writerBaseline);
-			LogAssert.AreEqual(0, reader.Remaining, "The grounding block must be consumed exactly.");
-			return result;
-		}
-
-		/// <summary>
-		/// The producer is what makes the reader's zero correct; if this stops zeroing, the chain
-		/// above breaks silently on every jump.
+		/// The motor seeds an ungrounded report's <c>GroundNormal</c> with the character's up vector; the
+		/// producer zeroes all three normals while airborne so every peer records the same airborne state.
 		/// </summary>
 		[Test]
 		public void KccControllerGetState_ZeroesUngroundedNormals()
@@ -731,46 +319,6 @@ namespace FishMMO.UnitTests
 
 		// ── Round 3: the remaining confirmed defects ──
 
-		/// <summary>
-		/// Lag compensation used to rewind a constant two ticks because its "latency" term was
-		/// stamped with the current server tick immediately before the replicate body ran. The
-		/// offset now travels in the input, so it must survive the wire exactly.
-		/// </summary>
-		[Test]
-		public void ViewOffsetTicks_SurvivesTheReplicateWire()
-		{
-			CharacterReplicateData prev = default;
-			prev.AimDirection = AimDirectionCompression.QuantizedFallbackDirection;
-			prev.ViewOffsetTicks = 2;
-
-			CharacterReplicateData next = prev;
-			next.ViewOffsetTicks = 9;
-
-			// Full serializer.
-			Writer full = new Writer();
-			full.WriteCharacterReplicateData(next);
-			Reader fullReader = new Reader(full.GetArraySegment(), null);
-			LogAssert.AreEqual(9, (int)fullReader.ReadCharacterReplicateData().ViewOffsetTicks,
-				"The absolute form must carry the view offset.");
-			LogAssert.AreEqual(0, fullReader.Remaining, "Consumed exactly.");
-
-			// Delta serializer.
-			Writer delta = new Writer();
-			LogAssert.IsTrue(delta.WriteDelta(prev, next, DeltaSerializerOption.RootSerialize),
-				"A changed view offset must produce a delta.");
-			Reader deltaReader = new Reader(delta.GetArraySegment(), null);
-			LogAssert.AreEqual(9, (int)deltaReader.ReadDelta(prev).ViewOffsetTicks,
-				"The delta form must carry the view offset.");
-			LogAssert.AreEqual(0, deltaReader.Remaining, "Consumed exactly.");
-
-			// Unchanged costs nothing.
-			Writer unchanged = new Writer();
-			unchanged.WriteDelta(next, next, DeltaSerializerOption.RootSerialize);
-			Reader unchangedReader = new Reader(unchanged.GetArraySegment(), null);
-			LogAssert.AreEqual(9, (int)unchangedReader.ReadDelta(next).ViewOffsetTicks,
-				"An unchanged view offset carries forward from the baseline.");
-		}
-
 		/// <summary>The client's claim is capped before it reaches the position history.</summary>
 		[Test]
 		public void ViewOffsetClaim_IsCapped()
@@ -788,40 +336,6 @@ namespace FishMMO.UnitTests
 				"The rewind must not compute its offset from ReplicateTick.LocalTickDifference, which reads 0 on every tick that carries real input.");
 			LogAssert.IsTrue(source.Contains("MaximumCompensationTicks"),
 				"The client-supplied offset must be capped.");
-		}
-
-		/// <summary>
-		/// The motor state declares IReconcileData, so as a ROOT reconcile its full form must be
-		/// decodable by a peer with no baseline.
-		/// </summary>
-		/// <remarks>
-		/// The fork guaranteed this with a mode byte inside the delta serializer. FishNet's delta
-		/// prediction now writes a full reconcile with the REGULAR serializer behind its header, so the
-		/// property is FishNet's and the mode byte is gone; this checks the property, not the means.
-		/// </remarks>
-		[Test]
-		public void MotorStateFullReconcile_IsDecodableWithoutABaseline()
-		{
-			KinematicCharacterMotorState baseline = default;
-			baseline.Rotation = Quaternion.identity;
-			baseline.Position = new Vector3(120f, 8f, -40f);
-			baseline.BaseVelocity = new Vector3(2f, 0f, 1f);
-
-			KinematicCharacterMotorState next = baseline;
-			next.Position = new Vector3(121f, 8f, -39f);
-
-			LogAssert.IsTrue(DeltaReconcileWire.HasDeltaSerializers<KinematicCharacterMotorState>(),
-				"The motor state must have both delta serializers for this to exercise the delta path.");
-			Writer writer = new Writer();
-			DeltaReconcileWire.Write(writer, baseline, next, 1, baselineDistance: 0);
-
-			// A peer holding NOTHING must still decode it.
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			KinematicCharacterMotorState decoded = DeltaReconcileWire.Read<KinematicCharacterMotorState>(reader, default, out bool isFull, out _, out _);
-			LogAssert.IsTrue(isFull, "Written as a full reconcile.");
-			LogAssert.AreEqual(0, reader.Remaining, "Consumed exactly.");
-			LogAssert.IsTrue((decoded.Position - next.Position).magnitude < 0.05f,
-				"A full reconcile must be decodable from an empty baseline, not relative to one.");
 		}
 
 		/// <summary>
@@ -1087,81 +601,6 @@ namespace FishMMO.UnitTests
 						$"{name} has no OnTickEvents, so its TickRate must be 0 — otherwise it dirties the reconcile snapshot on every interval for nothing.");
 				}
 			}
-		}
-
-		/// <summary>
-		/// The float delta primitive quantised the magnitude of a difference by flooring it, so the
-		/// error never cancelled — it accumulated toward the previous value until the next absolute
-		/// snapshot snapped the position forward.
-		/// </summary>
-		[Test]
-		public void FloatDelta_DoesNotDriftTowardThePreviousValue()
-		{
-			// A steady 5 m/s at tick rate 30: 0.1667 per tick, which floors to 0.166.
-			const float perTick = 5f / 30f;
-			float server = 0f;
-			float client = 0f;
-
-			for (int i = 0; i < 29; i++)
-			{
-				float next = server + perTick;
-
-				Writer writer = new Writer();
-				LogAssert.IsTrue(writer.WriteUDeltaSingle(server, next), "A real movement must be written.");
-				Reader reader = new Reader(writer.GetArraySegment(), null);
-				client = reader.ReadUDeltaSingle(client);
-
-				// The writer advances its baseline to the exact value, as Reconcile_Send does.
-				server = next;
-			}
-
-			float drift = Mathf.Abs(server - client);
-
-			/* What flooring would have produced over the same chain: the whole fractional part is
-			 * lost every tick, in the same direction, so it accumulates linearly. Rounding cannot
-			 * remove the error — a constant per-tick difference rounds the same way every tick, so
-			 * some bias survives — but it halves the magnitude and stops the direction from being
-			 * guaranteed. The once-per-second absolute snapshot remains the backstop for what is
-			 * left. Comparing against the model rather than a fixed number keeps this honest if the
-			 * quantisation constant ever changes. */
-			float floorErrorPerTick = perTick - (float)(System.Math.Floor(perTick * 1000d) / 1000d);
-			float floorDrift = 29 * floorErrorPerTick;
-
-			TestContext.WriteLine($"MEASURE 29-tick float delta drift: {drift * 100f:F2} cm (flooring would give {floorDrift * 100f:F2} cm)");
-			LogAssert.IsTrue(drift < floorDrift * 0.6f,
-				$"29 ticks of walking drifted {drift * 100f:F2} cm against flooring's {floorDrift * 100f:F2} cm; the quantised difference is still biased toward the previous value.");
-		}
-
-		/// <summary>
-		/// The quaternion delta writer discarded a change below its dead zone while the caller
-		/// advanced its baseline anyway, so a slow turn was never transmitted at all.
-		/// </summary>
-		[Test]
-		public void SlowRotation_IsNotDiscardedByTheQuaternionDeadZone()
-		{
-			// ~0.25 degrees per tick — under the old 0.0025 component threshold.
-			Quaternion server = Quaternion.identity;
-			Quaternion client = Quaternion.identity;
-
-			for (int i = 0; i < 20; i++)
-			{
-				Quaternion next = Quaternion.Euler(0f, (i + 1) * 0.25f, 0f);
-
-				Writer writer = new Writer();
-				if (writer.WriteDeltaQuaternion(server, next))
-				{
-					Reader reader = new Reader(writer.GetArraySegment(), null);
-					client = reader.ReadDeltaQuaternion(client);
-				}
-
-				// The caller advances regardless of whether anything was written.
-				server = next;
-			}
-
-			float error = Quaternion.Angle(server, client);
-			TestContext.WriteLine($"MEASURE 20-tick slow-turn error: {error:F2} degrees");
-			LogAssert.IsTrue(error < 1f,
-				$"A slow turn accumulated {error:F2} degrees of unsent rotation; the dead zone discards changes the caller has already committed to.");
 		}
 
 		/// <summary>
@@ -1497,35 +936,6 @@ namespace FishMMO.UnitTests
 				"measured view lag, whole part and fraction.");
 		}
 
-		/// <summary>The sub-tick remainder must survive the wire like the whole part does.</summary>
-		[Test]
-		public void ViewOffsetFraction_SurvivesTheReplicateWire()
-		{
-			CharacterReplicateData prev = default;
-			prev.AimDirection = AimDirectionCompression.QuantizedFallbackDirection;
-			prev.ViewOffsetTicks = 3;
-			prev.ViewOffsetFraction = 0;
-
-			CharacterReplicateData next = prev;
-			next.ViewOffsetFraction = 192;   // 0.75 of a tick
-
-			Writer full = new Writer();
-			full.WriteCharacterReplicateData(next);
-			Reader fullReader = new Reader(full.GetArraySegment(), null);
-			CharacterReplicateData decodedFull = fullReader.ReadCharacterReplicateData();
-			LogAssert.AreEqual(192, (int)decodedFull.ViewOffsetFraction, "The absolute form carries the fraction.");
-			LogAssert.AreEqual(0, fullReader.Remaining, "Consumed exactly.");
-
-			Writer delta = new Writer();
-			LogAssert.IsTrue(delta.WriteDelta(prev, next, DeltaSerializerOption.RootSerialize),
-				"A changed fraction alone must produce a delta — the whole part did not move.");
-			Reader deltaReader = new Reader(delta.GetArraySegment(), null);
-			CharacterReplicateData decodedDelta = deltaReader.ReadDelta(prev);
-			LogAssert.AreEqual(192, (int)decodedDelta.ViewOffsetFraction, "The delta form carries the fraction.");
-			LogAssert.AreEqual(3, (int)decodedDelta.ViewOffsetTicks, "...alongside the unchanged whole part.");
-			LogAssert.AreEqual(0, deltaReader.Remaining, "Consumed exactly.");
-		}
-
 		// ── Engagement-range exemption: tick-exact where it can be hit, throttled elsewhere ──
 
 		[Test]
@@ -1562,8 +972,8 @@ namespace FishMMO.UnitTests
 				const float engagement = 40f;
 				float engagementSqr = engagement * engagement;
 
-				NetworkConnection engagedObserver = new NetworkConnection { ClientId = 7 };
-				NetworkConnection distantObserver = new NetworkConnection { ClientId = 8 };
+				Nucleus.Connections.Connection engagedObserver = NucleusStandIns.Peer(7);
+				Nucleus.Connections.Connection distantObserver = NucleusStandIns.Peer(8);
 
 				// 30 m: inside the radius, and inside a band that would otherwise throttle.
 				band.Invoke(lod, new object[] { engagedObserver, 30f * 30f, engagementSqr });
@@ -2637,25 +2047,6 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
-		/// With a send interval of 2 only the reconcile of the tick a packet leaves on is sent (the owner used only the newer
-		/// of the two anyway), but a reconcile carrying a one-shot report (Denied, NoSpawn) always goes, or the report is lost.
-		/// </summary>
-		[Test]
-		public void Reconciles_AreSentOnFlushTicks_AndAlwaysWithAOneShotReport()
-		{
-			LogAssert.IsTrue(CharacterPredictionController.ShouldSendReconcile(0, 7, 1), "interval 1: every tick");
-			LogAssert.IsTrue(CharacterPredictionController.ShouldSendReconcile(0, 8, 2), "interval 2: the flush tick");
-			LogAssert.IsFalse(CharacterPredictionController.ShouldSendReconcile(0, 7, 2), "interval 2: not the tick between");
-
-			int noSpawn = 0;
-			noSpawn.EnableBit(AbilityActivationFlags.NoSpawn);
-			LogAssert.IsTrue(CharacterPredictionController.ShouldSendReconcile(noSpawn, 7, 2), "a NoSpawn report goes on any tick");
-			int denied = 0;
-			denied.EnableBit(AbilityActivationFlags.Denied);
-			LogAssert.IsTrue(CharacterPredictionController.ShouldSendReconcile(denied, 7, 2), "so does a denial");
-		}
-
-		/// <summary>
 		/// Each exact view claim is kept by the input tick it came with, so an ability object's step rewinds to the view the
 		/// caster had on THAT input (AbilityObject.StepInputTick), not to whichever input the server ran last. They differed
 		/// whenever the replicate queue ran dry or doubled up for a tick, and the fireball then hit on the client and missed on
@@ -2720,9 +2111,9 @@ namespace FishMMO.UnitTests
 			LogAssert.IsFalse(AbilityController.ShouldFlagNoSpawn(101u, 100u),
 				"A report from ahead of the reconcile is equally not this reconcile's business.");
 
-			LogAssert.IsFalse(AbilityController.ShouldFlagNoSpawn(FishNet.Managing.Timing.TimeManager.UNSET_TICK, 100u),
+			LogAssert.IsFalse(AbilityController.ShouldFlagNoSpawn(Nucleus.Managers.NetworkLoop.NetworkLoopManager.UnsetTick, 100u),
 				"Nothing recorded means nothing to report.");
-			LogAssert.IsFalse(AbilityController.ShouldFlagNoSpawn(100u, FishNet.Managing.Timing.TimeManager.UNSET_TICK),
+			LogAssert.IsFalse(AbilityController.ShouldFlagNoSpawn(100u, Nucleus.Managers.NetworkLoop.NetworkLoopManager.UnsetTick),
 				"No reconcile tick means the flag cannot be attributed, so it is dropped rather than guessed.");
 		}
 
@@ -3220,10 +2611,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => transform;
 			public GameObject GameObject => gameObject;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Nucleus.Connections.Connection Owner => null;
+			public Nucleus.Integrations.Unity.Systems.NetworkSystemObject NetworkObject => null;
+			public Nucleus.Systems.NetworkSystem NetworkSystem => null;
+			public HashSet<Nucleus.Connections.Connection> Observers { get; } = new HashSet<Nucleus.Connections.Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }
@@ -3250,10 +2641,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Nucleus.Connections.Connection Owner => null;
+			public Nucleus.Integrations.Unity.Systems.NetworkSystemObject NetworkObject => null;
+			public Nucleus.Systems.NetworkSystem NetworkSystem => null;
+			public HashSet<Nucleus.Connections.Connection> Observers { get; } = new HashSet<Nucleus.Connections.Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

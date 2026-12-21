@@ -5,7 +5,7 @@ using System.Reflection;
 using FishMMO.Core;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 using NUnit.Framework;
 using UnityEngine;
 using BuffDue = FishMMO.Buffs.BuffDue;
@@ -129,13 +129,13 @@ namespace FishMMO.UnitTests
 						// A timer written straight onto a held buff, from outside the controller.
 						if (held != null)
 						{
-							held.ExpiryTick = random.Next(4) == 0 ? TimeManager.UNSET_TICK : tick + (uint)random.Next(-3, 120);
+							held.ExpiryTick = random.Next(4) == 0 ? NetworkLoopManager.UnsetTick : tick + (uint)random.Next(-3, 120);
 						}
 						break;
 					case 3:
 						if (held != null)
 						{
-							held.NextTickTick = random.Next(4) == 0 ? TimeManager.UNSET_TICK : tick + (uint)random.Next(-3, 60);
+							held.NextTickTick = random.Next(4) == 0 ? NetworkLoopManager.UnsetTick : tick + (uint)random.Next(-3, 60);
 						}
 						break;
 					case 4:
@@ -217,7 +217,7 @@ namespace FishMMO.UnitTests
 			const uint tick = 500u;
 			BuffController first = MakeController("SharedA", new StubCharacter(), tick);
 			BuffController second = MakeController("SharedB", new StubCharacter(), tick);
-			var shared = new Buff(template.ID, TimeManager.UNSET_TICK, TimeManager.UNSET_TICK, TickDelta30, 0, 0);
+			var shared = new Buff(template.ID, NetworkLoopManager.UnsetTick, NetworkLoopManager.UnsetTick, TickDelta30, 0, 0);
 			first.Buffs[template.ID] = shared;
 			second.Buffs[template.ID] = shared;
 
@@ -297,10 +297,10 @@ namespace FishMMO.UnitTests
 			controller.ApplyAuthoritative(template, tick);
 			LogAssert.IsTrue(controller.HandOffToStage(tick + 1u, created: true), "a quiet tick is handed off");
 
-			LastReplicateTickField.SetValue(controller, TimeManager.UNSET_TICK);
+			LastReplicateTickField.SetValue(controller, NetworkLoopManager.UnsetTick);
 			LogAssert.IsFalse(controller.HandOffToStage(tick + 2u, created: true), "the first replicate translates earlier buffs: it runs in full");
 			LastReplicateTickField.SetValue(controller, tick + 2u);
-			LogAssert.IsFalse(controller.HandOffToStage(TimeManager.UNSET_TICK, created: false), "no tick, no hand-off");
+			LogAssert.IsFalse(controller.HandOffToStage(NetworkLoopManager.UnsetTick, created: false), "no tick, no hand-off");
 
 			AnnouncementsPendingField.SetValue(controller, true);
 			LogAssert.IsFalse(controller.HandOffToStage(tick + 3u, created: true), "announcements owed are told by the step");
@@ -389,11 +389,11 @@ namespace FishMMO.UnitTests
 				BuffReconcileEntry entry = entries[i];
 				if (random.Next(2) == 0)
 				{
-					entry.ExpiryTick = random.Next(5) == 0 ? TimeManager.UNSET_TICK : tick + (uint)random.Next(-2, 100);
+					entry.ExpiryTick = random.Next(5) == 0 ? NetworkLoopManager.UnsetTick : tick + (uint)random.Next(-2, 100);
 				}
 				if (random.Next(2) == 0)
 				{
-					entry.NextTickTick = random.Next(5) == 0 ? TimeManager.UNSET_TICK : tick + (uint)random.Next(-2, 40);
+					entry.NextTickTick = random.Next(5) == 0 ? NetworkLoopManager.UnsetTick : tick + (uint)random.Next(-2, 40);
 				}
 				entries[i] = entry;
 			}

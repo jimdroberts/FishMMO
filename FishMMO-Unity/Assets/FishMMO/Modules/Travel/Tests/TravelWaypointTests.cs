@@ -3,10 +3,6 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
-using FishNet.Serializing;
 using FishMMO.Client;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -33,10 +29,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Nucleus.Connections.Connection Owner => null;
+			public Nucleus.Integrations.Unity.Systems.NetworkSystemObject NetworkObject => null;
+			public Nucleus.Systems.NetworkSystem NetworkSystem => null;
+			public System.Collections.Generic.HashSet<Nucleus.Connections.Connection> Observers { get; } = new System.Collections.Generic.HashSet<Nucleus.Connections.Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }
@@ -145,22 +141,6 @@ namespace FishMMO.UnitTests
 
 			WaypointTravelPolicy off = new WaypointTravelPolicy(false, 10.0f);
 			Assert.IsTrue(off.IsSatisfiedBy(null, null, null, Vector3.zero), "The rule off is satisfied everywhere.");
-		}
-
-		[Test]
-		public void Policy_PayloadRoundTrip()
-		{
-			foreach (WaypointTravelPolicy sent in new[] { new WaypointTravelPolicy(true, 12.5f), new WaypointTravelPolicy(false, 3.0f), WaypointTravelPolicy.Default })
-			{
-				Writer writer = new Writer();
-				WaypointController.WriteTravelPolicy(writer, sent);
-				Reader reader = new Reader(writer.GetArraySegment(), null);
-				WaypointTravelPolicy received = WaypointController.ReadTravelPolicy(reader);
-
-				Assert.AreEqual(0, reader.Remaining, "The owner block is framed; the policy must read back exactly what it wrote.");
-				Assert.AreEqual(sent.RequireNearbyWaypoint, received.RequireNearbyWaypoint);
-				Assert.AreEqual(sent.NearbyRange, received.NearbyRange);
-			}
 		}
 
 		[Test]
@@ -281,32 +261,6 @@ namespace FishMMO.UnitTests
 			controller.ResetState(true);
 			Assert.IsFalse(controller.IsUnlocked("Town", 0));
 			Assert.AreEqual(0, controller.UnlockedScenes.Count);
-		}
-
-		[Test]
-		public void Controller_NonOwnerPayload_IsAnEmptyFrameThatReadsBackExactly()
-		{
-			WaypointController sender = NewHost("Sender").AddComponent<WaypointController>();
-			sender.InitializeOnce(new MockCharacter(1));
-			sender.Restore("Town", 0, 0xFFUL);
-
-			/* An unspawned controller answers "not the owner" for every connection, which is the
-			 * filtered direction — so this exercises the observer shape: nothing but the frame
-			 * and the shape byte, and the reader must consume exactly that. */
-			Writer writer = new Writer();
-			sender.WritePayload(null, writer);
-
-			WaypointController receiver = NewHost("Receiver").AddComponent<WaypointController>();
-			receiver.InitializeOnce(new MockCharacter(2));
-			receiver.Restore("Elsewhere", 0, 1UL);
-
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			receiver.ReadPayload(null, reader);
-
-			Assert.AreEqual(0, reader.Remaining, "The framed block must be consumed exactly; anything else desyncs every behaviour after it.");
-			Assert.AreEqual(5, writer.Length, "Four framing bytes plus the shape byte: an observer learns nothing.");
-			Assert.IsTrue(receiver.IsUnlocked("Elsewhere", 0), "An empty observer block must not clear what the receiver already holds.");
-			Assert.IsFalse(receiver.IsUnlocked("Town", 0));
 		}
 
 		private static void SetIndex(Waypoint waypoint, int index)

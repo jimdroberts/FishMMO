@@ -109,7 +109,7 @@ namespace FishMMO.UnitTests
 				"the container template must be in the shared addressable group");
 			Assert.That(groups, Does.Contain(AssetDatabase.AssetPathToGUID(ProjectFiles.Path(AssetDatabase.GetAssetPath(prefab)))),
 				"the chest prefab must be in the shared addressable group");
-			Assert.IsTrue(prefab.GetComponent<FishNet.Object.NetworkObject>().GetIsSpawnable(), "a spawner can only spawn a spawnable prefab");
+			Assert.IsNotNull(prefab.GetComponent<Nucleus.Integrations.Unity.Systems.NetworkSystemObject>(), "a spawner can only spawn a networked prefab");
 		}
 
 		// ── Moved from ObserverPayloadShapingTests ───────────────────────────────

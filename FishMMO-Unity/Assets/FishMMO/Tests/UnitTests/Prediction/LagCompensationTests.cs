@@ -493,69 +493,13 @@ namespace FishMMO.UnitTests
 		#region Compensation arithmetic.
 
 		/// <summary>
-		/// The interpolation constant here must match what the prefabs are authored with.
-		/// </summary>
-		/// <remarks>
-		/// <c>NetworkObject._spectatorInterpolation</c> is private, so the value is mirrored in
-		/// <see cref="LagCompensationTick"/> rather than read. If the two drift apart, compensation
-		/// is wrong by the difference — and it fails quietly, as hits landing consistently ahead of
-		/// or behind where the shooter aimed rather than as an obvious break.
-		/// </remarks>
-		[Test]
-		public void CompensationConstant_MatchesTheAuthoredPrefabSetting()
-		{
-			int authored = -1;
-
-			/* Every REWINDABLE prefab, not only the playable ones. Compensation undoes the
-			 * interpolation the shooter's client applied to whatever it was aiming at, and it aims
-			 * at monsters and pets as well as at players — so an NPC authored at a different
-			 * interpolation is compensated by the wrong amount just as surely. The roots match
-			 * EveryCharacterPrefab_CarriesPositionHistory, which already covers both trees. */
-			string[] roots =
-			{
-				"Assets/Prefabs/Shared/Entity/PlayableCharacters",
-				"Assets/Prefabs/Shared/Entity/NPCs",
-			};
-
-			foreach (string guid in UnityEditor.AssetDatabase.FindAssets("t:Prefab", roots))
-			{
-				string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-				foreach (string line in ProjectFiles.ReadAllLines(path))
-				{
-					if (!line.Contains("_spectatorInterpolation:"))
-					{
-						continue;
-					}
-					int parsed = int.Parse(line.Split(':')[1].Trim());
-					if (authored >= 0)
-					{
-						LogAssert.AreEqual(authored, parsed,
-							$"Rewindable prefabs must agree on _spectatorInterpolation; " +
-							$"'{System.IO.Path.GetFileNameWithoutExtension(path)}' says {parsed} but an " +
-							$"earlier prefab says {authored}, and one constant cannot compensate two settings.");
-					}
-					authored = parsed;
-				}
-			}
-
-			TestContext.WriteLine(
-				$"MEASURE authored _spectatorInterpolation = {authored}, " +
-				$"LagCompensationTick constant = {LagCompensationTick.SpectatorInterpolationTicks}");
-
-			LogAssert.IsTrue(authored >= 0, "No rewindable prefab declared _spectatorInterpolation.");
-			LogAssert.AreEqual((uint)authored, LagCompensationTick.SpectatorInterpolationTicks,
-				$"Prefabs interpolate {authored} ticks but LagCompensationTick compensates for " +
-				$"{LagCompensationTick.SpectatorInterpolationTicks}. Hits will land offset by the difference.");
-		}
-
-		/// <summary>
 		/// The history is keyed in the same tick domain the rewind measures back from.
 		/// </summary>
 		/// <remarks>
 		/// <para>
 		/// This is the invariant the whole subsystem rests on, and it was broken silently. The
 		/// anchor was taken from <c>CharacterPredictionController.CurrentReplicateTickSnapshot</c>,
-		/// which on the server is the OWNING CLIENT'S <c>TimeManager.LocalTick</c> — an
+		/// which on the server is the OWNING CLIENT'S own tick — an
 		/// unsynchronised counter that restarts at zero when that client connects, while the history
 		/// is keyed by the server's own tick, which has been running since the process started.
 		/// </para>
@@ -613,7 +557,7 @@ namespace FishMMO.UnitTests
 		/// </summary>
 		/// <remarks>
 		/// Asserting the shared helper rather than the value it returns is the point: a future edit
-		/// that reaches for <c>TimeManager.LocalTick</c> on one side only is what this is here to
+		/// that reaches for another clock on one side only is what this is here to
 		/// stop, and a value comparison would pass right up until the two peers differed.
 		/// </remarks>
 		[Test]
@@ -622,10 +566,10 @@ namespace FishMMO.UnitTests
 			string source = ProjectFiles.ReadAllText(
 				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/LagCompensation/CharacterPositionHistory.cs");
 
-			LogAssert.IsTrue(source.Contains("LagCompensationTick.ServerTickDomain(base.TimeManager)"),
+			LogAssert.IsTrue(source.Contains("LagCompensationTick.ServerTickDomain(networkLoopManager)"),
 				"CharacterPositionHistory.RecordTick must key the ring through " +
 				"LagCompensationTick.ServerTickDomain so it cannot drift out of the domain the rewind " +
-				"anchors in. Reading TimeManager.LocalTick directly here is how that drift starts.");
+				"anchors in. Reading another clock directly here is how that drift starts.");
 
 			string tickSource = ProjectFiles.ReadAllText(
 				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/LagCompensation/LagCompensationTick.cs");
@@ -674,7 +618,7 @@ namespace FishMMO.UnitTests
 				}
 
 				// Only characters are rewound; props and spawners have no history to keep.
-				if (prefab.GetComponent<FishNet.Object.NetworkObject>() == null)
+				if (prefab.GetComponent<Nucleus.Integrations.Unity.Systems.NetworkSystemObject>() == null)
 				{
 					continue;
 				}
@@ -685,8 +629,8 @@ namespace FishMMO.UnitTests
 
 				checkedPrefabs++;
 				/* Compared to null rather than passed to IsNotNull: the assert stringifies whatever it
-				 * is given, and NetworkBehaviour.ToString() dereferences spawn-time state that does
-				 * not exist on a prefab asset, so a PASSING assert would throw while building its
+				 * is given, and a networked script's ToString() may dereference spawn-time state that
+				 * does not exist on a prefab asset, so a PASSING assert would throw while building its
 				 * own message. */
 				bool hasHistory = prefab.GetComponent<CharacterPositionHistory>() != null;
 				LogAssert.IsTrue(hasHistory,
@@ -716,9 +660,9 @@ namespace FishMMO.UnitTests
 		/// exactly the connections compensation exists for.
 		/// </para>
 		/// <para>
-		/// Pinned against the source rather than by calling <c>ResolveViewOffset</c>, which is a
-		/// private instance method on a <c>NetworkBehaviour</c> that needs a live TimeManager to say
-		/// anything at all. The arithmetic itself is one line and reverting it is one token.
+		/// Pinned against the source rather than by calling <c>KCCPlayer.ResolveViewOffset</c>, which is a
+		/// private instance method on a networked script that needs a live connection to say anything at
+		/// all. The arithmetic itself is one line and reverting it is one token.
 		/// </para>
 		/// </remarks>
 		[Test]
@@ -727,86 +671,40 @@ namespace FishMMO.UnitTests
 			string source = ReadSource(
 				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCPlayer.cs");
 
-			LogAssert.IsFalse(source.Contains("HalfRoundTripTime"),
-				"KCCPlayer must not build the view offset from HalfRoundTripTime. The anchor is the " +
-				"tick the replicate RUNS on, so the input's own trip to the server is part of the gap " +
+			LogAssert.IsFalse(source.Contains("RoundTripTimeMilliseconds / 2") || source.Contains("RoundTripTimeMilliseconds * 0.5"),
+				"KCCPlayer must not build the view offset from half the round trip. The anchor is the " +
+				"tick the input RUNS on, so the input's own trip to the server is part of the gap " +
 				"and both halves of the round trip count.");
-			LogAssert.IsTrue(source.Contains("timeManager.RoundTripTime"),
-				"The view offset must be built from the full RoundTripTime.");
+			LogAssert.IsTrue(source.Contains("serverConnection.RoundTripTimeMilliseconds, networkLoopManager.TickDelta()"),
+				"The view offset must be built from the full round trip.");
 		}
 
 		/// <summary>
-		/// The server adds its own replicate queue depth, which the client cannot see.
+		/// The client's claim is capped: an over-cap claim buys exactly what a claim at the cap buys.
 		/// </summary>
 		/// <remarks>
-		/// FishNet deliberately holds <c>StateInterpolation</c> entries in the replicates queue
-		/// before consuming one, so an input that has ARRIVED has still not RUN for that many ticks.
-		/// The client's claim ends at "sent"; without this term every player was compensated two
-		/// ticks short of their real view, whatever their ping.
+		/// <see cref="LagCompensationTick.MaximumCompensationTicks"/> bounds the attacker-controlled claim; the
+		/// rewind is counted back from the server's own tick, which no client can move.
 		/// </remarks>
 		[Test]
-		public void ViewOffset_AddsTheServerReplicateQueueDepth()
+		public void ViewOffset_CapsTheClaim()
 		{
-			LogAssert.AreEqual(0u, LagCompensationTick.ResolveReplicateQueueTicks(null),
-				"With no network object to read a PredictionManager from, the queue term is zero " +
-				"rather than a throw — that loses compensation, it does not break the hit.");
-
-			/* Asserted through the arithmetic rather than by grepping TryResolve's body. The two
-			 * halves of the derivation now live in ResolveViewOffset and ResolveAnchor precisely so
-			 * they can be exercised directly (see LagCompensationClosedLoopTests, which composes
-			 * them); a source-text assertion could only pin one spelling of the addition. */
-			const uint anchor = 50_000;
-			LogAssert.IsTrue(LagCompensationTick.ResolveAnchor(anchor, 5, 0, 0, out RewindTarget noQueue),
-				"A claim of five ticks must resolve.");
-			LogAssert.IsTrue(LagCompensationTick.ResolveAnchor(anchor, 5, 0, 2, out RewindTarget withQueue),
-				"The same claim with a queue depth must also resolve.");
-
-			LogAssert.AreEqual(anchor - 5u, noQueue.Tick,
-				"With no queue the rewind is the client's claim alone.");
-			LogAssert.AreEqual(anchor - 7u, withQueue.Tick,
-				"The server's replicate queue depth must be ADDED to the client's claim. Without it " +
-				"every player is compensated the queue depth short of their real view, whatever " +
-				"their ping.");
-
-			string source = ReadSource(
-				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/LagCompensation/LagCompensationTick.cs");
-			LogAssert.IsTrue(source.Contains("predictionManager.StateInterpolation"),
-				"The queue depth must be read live from PredictionManager.StateInterpolation rather " +
-				"than assumed — it is authored per deployment. No behavioural assertion can cover " +
-				"this one: it is about where the number comes from, not what is done with it.");
-		}
-
-		/// <summary>
-		/// The queue term is added AFTER the client's claim is capped, so it cannot be inflated.
-		/// </summary>
-		/// <remarks>
-		/// <see cref="LagCompensationTick.MaximumCompensationTicks"/> bounds the attacker-controlled
-		/// half. Adding the server's own term afterwards keeps it outside anything a client can
-		/// influence; folding it in before the cap would let a maximal claim absorb it instead.
-		/// </remarks>
-		[Test]
-		public void ViewOffset_CapsTheClaimBeforeAddingTheServerTerm()
-		{
-			/* Ordering asserted by its consequence rather than by the order two statements appear
-			 * in. An over-cap claim is the only input that can tell the two orderings apart: cap
-			 * first and the queue term survives on top of the cap; cap the sum and it is swallowed. */
 			const uint anchor = 100_000;
 			byte overCap = (byte)(LagCompensationTick.MaximumCompensationTicks + 50);
-			const uint queue = 2;
+
+			LogAssert.IsTrue(LagCompensationTick.ResolveAnchor(anchor, 5, 0, out RewindTarget five),
+				"A claim of five ticks must resolve.");
+			LogAssert.AreEqual(anchor - 5u, five.Tick, "The rewind is the client's claim.");
 
 			LogAssert.IsTrue(
-				LagCompensationTick.ResolveAnchor(anchor, overCap, 0, queue, out RewindTarget target),
+				LagCompensationTick.ResolveAnchor(anchor, overCap, 0, out RewindTarget target),
 				"An over-cap claim must still resolve; it simply buys no more than the cap.");
-
-			LogAssert.AreEqual(anchor - (LagCompensationTick.MaximumCompensationTicks + queue), target.Tick,
-				"MaximumCompensationTicks must cap the CLIENT's claim before the server's queue depth " +
-				"is added, so the server-side term is never something a client can inflate — and so a " +
-				"deployment that holds more states does not lose that many ticks of compensation for " +
-				"its worst-connected players.");
+			LogAssert.AreEqual(anchor - LagCompensationTick.MaximumCompensationTicks, target.Tick,
+				"MaximumCompensationTicks must cap the client's claim.");
 
 			LogAssert.IsTrue(
 				LagCompensationTick.ResolveAnchor(anchor, (byte)LagCompensationTick.MaximumCompensationTicks,
-					0, queue, out RewindTarget atCap),
+					0, out RewindTarget atCap),
 				"A claim exactly at the cap must resolve.");
 			LogAssert.AreEqual(atCap.Tick, target.Tick,
 				"A claim above the cap must buy exactly what a claim at the cap buys, and no more.");

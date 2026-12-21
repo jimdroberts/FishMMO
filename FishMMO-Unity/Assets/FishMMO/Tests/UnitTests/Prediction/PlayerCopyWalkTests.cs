@@ -12,9 +12,9 @@ using UnityEngine.TestTools;
 namespace FishMMO.UnitTests.Prediction
 {
 	/// <summary>
-	/// The players grouped by scene copy: walked copy by copy each copy sees exactly the order it sees today, whoever joins,
-	/// leaves or changes copy meanwhile, and the per-copy passes run once over each copy's players between the player-state
-	/// stage and the first player that acts.
+	/// The players grouped by scene copy: the schedule's walks (the pre-tick and the batch's phases), taken copy by copy, give
+	/// each copy exactly the order a walk in join order gives it, whoever joins, leaves or changes copy meanwhile, and the
+	/// per-copy passes run once over each copy's players between the player-state stage and the first player that acts.
 	/// </summary>
 	[TestFixture]
 	public class PlayerCopyWalkTests
@@ -40,18 +40,31 @@ namespace FishMMO.UnitTests.Prediction
 			}
 
 			public void ScheduledPreTick() => Run("pre");
-			public void ScheduledTick()
+
+			/// <summary>
+			/// Its own step (the network loop's fixed update of its system, between the batch's opening and its phases), holding
+			/// its motor back for the batch as the prediction controller's replicate does.
+			/// </summary>
+			public void OwnStep()
 			{
-				Run("tick");
-				if (MotorStepBatch.Collecting)
+				MotorStepBatch.Collecting = MotorStepBatch.Mode != MotorStepMode.Inline;
+				try
 				{
-					MotorStepBatch.Defer(this);
-					MotorStepBatch.TakeRequest();
+					Run("tick");
+					if (MotorStepBatch.Collecting)
+					{
+						MotorStepBatch.Defer(this);
+						MotorStepBatch.TakeRequest();
+					}
+				}
+				finally
+				{
+					MotorStepBatch.Collecting = false;
 				}
 			}
+
 			public void ScheduledTickFinish() => Run("finish");
 			public void ScheduledTickResume() => Run("resume");
-			public void ScheduledTickSend() => Run("send");
 
 			public bool MotorPending => false;
 			public bool PrepareParallel() => false;
@@ -88,7 +101,6 @@ namespace FishMMO.UnitTests.Prediction
 		{
 			PlayerCopyPasses.Clear();
 			PlayerWalk.Order = PlayerWalkOrder.Joined;
-			CharacterPredictionController.HoldReconciles = false;
 			MotorStepBatch.Mode = MotorStepMode.Inline;
 			MotorStepBatch.Clear();
 			foreach (Scene scene in scenes)
@@ -106,17 +118,30 @@ namespace FishMMO.UnitTests.Prediction
 			return player;
 		}
 
+		/// <summary>
+		/// One tick's fixed update: the schedule opens the batch, every player takes its own step in join order (the network
+		/// loop steps each player's system), then the schedule works the batch's phases.
+		/// </summary>
+		private static void Tick(PlayerTickSchedule schedule)
+		{
+			schedule.BeginTick();
+			for (int i = 0; i < schedule.Count; ++i)
+			{
+				((Player)schedule[i]).OwnStep();
+			}
+			schedule.FinishTick();
+		}
+
 		/// <summary>The lines about the players whose name starts with a copy's letter, in order.</summary>
 		private static List<string> Of(List<string> log, char copy) => log.FindAll(line => line[line.IndexOf(' ') + 1] == copy);
 
 		/// <summary>
-		/// The same events on both walks: in copy a one leaves and one joins, in copy b one leaves the moment it resumes, in
-		/// copy c nothing happens. The names say the copy.
+		/// The same events on both walks: in copy a one leaves (during a pre-tick) and one joins, in copy b one leaves the moment
+		/// it resumes, in copy c nothing happens. The names say the copy.
 		/// </summary>
 		private List<string> RunWithChurn(PlayerWalkOrder order)
 		{
 			PlayerWalk.Order = order;
-			CharacterPredictionController.HoldReconciles = true;
 			var log = new List<string>();
 			var schedule = new PlayerTickSchedule();
 			var players = new Dictionary<string, Player>();
@@ -125,7 +150,7 @@ namespace FishMMO.UnitTests.Prediction
 				players[name] = Add(schedule, log, name, scenes[name[0] - 'a']);
 			}
 			bool joined = false;
-			players["a0"].During["tick"] = () => schedule.Remove(players["a2"]);
+			players["a0"].During["pre"] = () => schedule.Remove(players["a2"]);
 			players["a1"].During["finish"] = () =>
 			{
 				if (!joined)
@@ -139,7 +164,7 @@ namespace FishMMO.UnitTests.Prediction
 			for (int tick = 0; tick < 3; tick++)
 			{
 				schedule.PreTick();
-				schedule.Tick();
+				Tick(schedule);
 			}
 			Assert.AreEqual(8, schedule.Count, "nine, less two that left, and one that joined");
 			return log;
@@ -159,9 +184,10 @@ namespace FishMMO.UnitTests.Prediction
 				}
 				Assert.AreEqual(joinedOrder.Count, byCopy.Count);
 				Assert.AreNotEqual(joinedOrder, byCopy, "between copies the walks do differ, or this proves nothing");
-				Assert.IsFalse(byCopy.Contains("finish a2"), "gone in the tick, not finished");
+				Assert.IsFalse(byCopy.Contains("finish a2"), "gone in the pre-tick, not finished");
 				Assert.AreEqual(2, byCopy.FindAll(line => line == "tick a4").Count, "joined during the first tick, stepped from the second");
-				Assert.IsFalse(byCopy.Contains("send b1"), "gone while resuming, not asked again");
+				Assert.AreEqual(1, byCopy.FindAll(line => line == "resume b1").Count, "gone while resuming, not asked again");
+				Assert.AreEqual(1, byCopy.FindAll(line => line == "pre b1").Count, "gone while resuming, not walked the next tick");
 			}
 			finally
 			{
@@ -180,13 +206,15 @@ namespace FishMMO.UnitTests.Prediction
 				Add(schedule, log, name, scenes[name[0] - 'a']);
 			}
 			Add(schedule, log, "n0", default);
-			schedule.Tick();
+			schedule.PreTick();
+			Tick(schedule);
 			Assert.AreEqual(new[]
 			{
-				"tick n0", "tick a0", "tick a1", "tick b0", "tick b1",
+				"pre n0", "pre a0", "pre a1", "pre b0", "pre b1",
+				"tick b0", "tick a0", "tick b1", "tick a1", "tick n0",
 				"finish n0", "finish a0", "finish a1", "finish b0", "finish b1",
 				"resume n0", "resume a0", "resume a1", "resume b0", "resume b1",
-			}, log, "those in no copy first, then the copies by number; nothing sent while reconciles are not held");
+			}, log, "those in no copy first, then the copies by number; each player's own step is the network loop's, in join order");
 		}
 
 		[Test]
@@ -199,11 +227,12 @@ namespace FishMMO.UnitTests.Prediction
 			Player mover = Add(schedule, log, "a1", scenes[0]);
 			Add(schedule, log, "b0", scenes[1]);
 			// Forward into a copy not yet walked, then back into one already walked.
-			first.During["tick"] = () => mover.Scene = scenes[1];
+			first.During["pre"] = () => mover.Scene = scenes[1];
 			mover.During["finish"] = () => mover.Scene = scenes[0];
 			mover.During["resume"] = () => mover.Scene = scenes[2];
-			schedule.Tick();
-			foreach (string part in new[] { "tick", "finish", "resume" })
+			schedule.PreTick();
+			Tick(schedule);
+			foreach (string part in new[] { "pre", "tick", "finish", "resume" })
 			{
 				foreach (string name in new[] { "a0", "a1", "b0" })
 				{
@@ -217,7 +246,7 @@ namespace FishMMO.UnitTests.Prediction
 		{
 			var schedule = new PlayerTickSchedule();
 			Add(schedule, new List<string>(), "a0", scenes[0]);
-			schedule.Tick();
+			Tick(schedule);
 			Assert.AreEqual(0, schedule.Groups.Copies.Count);
 		}
 
@@ -229,7 +258,7 @@ namespace FishMMO.UnitTests.Prediction
 			Add(schedule, new List<string>(), "a0", scenes[0]);
 			PlayerCopy kept = schedule.GatherCopies(1).Copies[0];
 			Assert.AreEqual(1, kept.Count);
-			schedule.Tick();
+			Tick(schedule);
 			Assert.AreEqual(0, kept.Count);
 			Assert.IsNull(kept.Copy);
 		}
@@ -273,7 +302,7 @@ namespace FishMMO.UnitTests.Prediction
 				PlayerCopyPasses.Register(first);
 				PlayerCopyPasses.Register(first);
 				PlayerCopyPasses.Register(new Pass { Order = 0, OnBegin = _ => false, OnStep = _ => throw new InvalidOperationException("sat out") });
-				schedule.Tick();
+				Tick(schedule);
 
 				int begin = log.IndexOf("begin 3");
 				Assert.AreEqual(new[]
@@ -322,7 +351,7 @@ namespace FishMMO.UnitTests.Prediction
 					}
 				},
 			});
-			schedule.Tick();
+			Tick(schedule);
 			Assert.AreEqual(main, workedOn);
 		}
 
@@ -348,7 +377,7 @@ namespace FishMMO.UnitTests.Prediction
 			PlayerCopyPasses.Register(new Pass { Order = 2, OnStep = players => CopyOutbox.Post(log.Add, "stepped " + Names(players)) });
 			LogAssert.Expect(LogType.Exception, new Regex("begin fault"));
 			LogAssert.Expect(LogType.Exception, new Regex("step fault"));
-			schedule.Tick();
+			Tick(schedule);
 			Assert.IsTrue(log.Contains("stepped a0"));
 			Assert.IsTrue(log.Contains("stepped b0"));
 			Assert.IsTrue(log.Contains("resume a0"));
@@ -365,7 +394,7 @@ namespace FishMMO.UnitTests.Prediction
 			Player gone = Add(schedule, log, "a0", scenes[0]);
 			Add(schedule, log, "a1", scenes[0]);
 			PlayerCopyPasses.Register(new Pass { OnStep = _ => CopyOutbox.Post(schedule.Remove, (IPlayerStepped)gone) });
-			schedule.Tick();
+			Tick(schedule);
 			Assert.IsFalse(log.Contains("resume a0"));
 			Assert.IsTrue(log.Contains("resume a1"));
 			Assert.AreEqual(1, schedule.Count);
@@ -425,7 +454,7 @@ namespace FishMMO.UnitTests.Prediction
 						}
 					},
 				});
-				schedule.Tick();
+				Tick(schedule);
 			}
 			threads = seen;
 			return log;

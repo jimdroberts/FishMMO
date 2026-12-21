@@ -54,40 +54,14 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void TheEquipment_SendsItsSpawnStateAsAPart_UnderAnIdOfItsOwn()
+		public void TheEquipment_SendsItsSpawnStateInAComponentOfItsOwn()
 		{
-			uint id = EquipmentController.EquipmentPayloadId;
-			LogAssert.AreNotEqual(0u, id, "a part with spawn state has a non-zero payload id (0 means none)");
-			LogAssert.AreEqual(CharacterParts.IdOf("items.equipment"), id, "from a name that never changes");
-
-			var go = new GameObject("ItemsModule_EquipmentPayload");
-			try
-			{
-				EquipmentController equipment = go.AddComponent<EquipmentController>();
-				LogAssert.AreEqual(id, equipment.PayloadId, "the part reports it");
-				// No other part of a player claims the same block.
-				foreach (System.Type part in CharacterParts.PartsFor(typeof(PlayerCharacter)))
-				{
-					if (part == typeof(EquipmentController) || part.IsAbstract)
-					{
-						continue;
-					}
-					var probe = new GameObject("ItemsModule_PartProbe");
-					try
-					{
-						CharacterPart other = (CharacterPart)probe.AddComponent(part);
-						LogAssert.AreNotEqual(id, other.PayloadId, $"{part.Name} does not share the equipment's payload id");
-					}
-					finally
-					{
-						Object.DestroyImmediate(probe);
-					}
-				}
-			}
-			finally
-			{
-				Object.DestroyImmediate(go);
-			}
+			/* A part with replicated state owns a component on a system of its own in the character's group, so no other part
+			 * can claim its state. */
+			LogAssert.IsTrue(typeof(ItemContainer<EquipmentControllerComponent>).IsAssignableFrom(typeof(EquipmentController)),
+				"the equipment's state is its own component");
+			LogAssert.IsTrue(typeof(EquipmentControllerOwnerComponent).IsAssignableFrom(typeof(EquipmentControllerComponent)),
+				"which layers the owner's sockets under what observers receive");
 		}
 
 		[Test]
@@ -103,15 +77,15 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void AnObserverClientListensForSlotChanges_FromTheFirstEquipmentItReads()
+		public void AnObserverClientReadsSlotChanges_FromTheFirstEquipmentItReads()
 		{
 			string equipment = Read(ModuleFolder + "/Runtime/EquipmentController.cs");
-			int read = equipment.IndexOf("public override void ReadPayload(NetworkConnection conn, Reader reader)", System.StringComparison.Ordinal);
-			LogAssert.IsTrue(read >= 0, "the equipment reads its spawn payload");
-			int open = equipment.IndexOf('{', read);
-			string head = equipment.Substring(open, 120);
-			LogAssert.IsTrue(head.Contains("RegisterObservedSlotHandlerOnce();"),
-				"the observer handler is registered as the payload is read: a player's OnStartCharacter runs for the local player only");
+			int read = equipment.IndexOf("protected override void ReadSlots(EquipmentControllerComponent component, bool isSpawn)", System.StringComparison.Ordinal);
+			LogAssert.IsTrue(read >= 0, "the equipment reads its component, on the spawn and on every change");
+			int end = equipment.IndexOf("\n\t\t}", read, System.StringComparison.Ordinal);
+			string body = equipment.Substring(read, end - read);
+			LogAssert.IsTrue(body.Contains("ReadObservedSlots(component, isSpawn);"),
+				"an observer reads the observers' layer from the first read: a player's OnStartCharacter runs for the local player only");
 			LogAssert.IsFalse(equipment.Contains("override void OnStartNetwork"), "a part has no OnStartNetwork");
 		}
 

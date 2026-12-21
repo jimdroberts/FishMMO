@@ -9,8 +9,8 @@
         "FishMMO.Client",
         "FishMMO.Bot",
         "FishMMO.UnitTests",
-        "FishNet.Runtime",
-        "KinematicCharacterController"
+        "KinematicCharacterController",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [
         "Editor"
@@ -20,6 +20,7 @@
     "overrideReferences": true,
     "precompiledReferences": [
         "Nucleus.dll",
+        "CodeBoost.dll",
         "nunit.framework.dll",
         "FishMMO-AuthShared.dll",
         "FishMMO-ClientAuth.dll",

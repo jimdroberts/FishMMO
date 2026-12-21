@@ -40,7 +40,7 @@ Two properties of that lifecycle are load-bearing for scene transfers and easy t
 | Windows | Yes | |
 | Linux | Yes | |
 | WebGL | N/A | Server-only module |
-| Unity 6.6 (6000.6.8f1) | Yes | Required engine version |
+| Unity 6.7 (6000.7.1f1) | Yes | Required engine version |
 | IL2CPP | Yes | Supported scripting backend |
 
 ## Features
@@ -91,7 +91,7 @@ Two properties of that lifecycle are load-bearing for scene transfers and easy t
 
 ## Prerequisites
 
-- **Unity 6.6 (6000.6.8f1)**
+- **Unity 6.7 (6000.7.1f1)**
 - **FishNetworking** — networking framework (ServerManager, SceneManager, NetworkObject, NetworkConnection, object pooling)
 - **FishMMO Server Core** — provides `ServerBehaviour`, `ICharacterSystem`, `ICharacterMappingData`, `ICharacterSystemRuntimeData`, `ICharacterSystemMainThreadQueueData`, `ISceneServerSystem`, `ISceneServerRuntimeData`, `IAsyncWorkerData`, `CharacterSessionInfo`, `SceneServerAuthenticator`, broadcast types (`ClientValidatedSceneBroadcast`, `ClientScenesUnloadedBroadcast`, `GuildAddBroadcast`, `GuildAddMultipleBroadcast`, `PartyAddBroadcast`, `PartyAddMultipleBroadcast`, `FriendAddBroadcast`, `FriendAddMultipleBroadcast`, `KnownAbilityAddBroadcast`, `KnownAbilityAddMultipleBroadcast`, `KnownAbilityEventAddBroadcast`, `KnownAbilityEventAddMultipleBroadcast`, `AchievementUpdateBroadcast`, `AchievementUpdateMultipleBroadcast`, `InventorySetItemBroadcast`, `InventorySetMultipleItemsBroadcast`, `BankSetItemBroadcast`, `BankSetMultipleItemsBroadcast`, `HotkeySetBroadcast`, `HotkeySetMultipleBroadcast`), `WorldSceneDetails`, `SceneTeleporterDetails`, `CharacterRespawnPositionDetails`, and `IPeriodicUpdateSystem`
 - **FishMMO Database** — provides `ICharacterService`, `IUnitOfWorkService`, `ICharacterSessionOwnershipService`, `ICharacterItemService`, `ICharacterAttributeService`, `ICharacterAbilityService`, `ICharacterKnownAbilityService`, `ICharacterAchievementService`, `ICharacterWaypointService`, `ICharacterFriendService`, `ICharacterGuildService`, `ICharacterPartyService`, `IPartyService`, `ICharacterHotkeyService`, `ICharacterBuffService`, `ICharacterFactionService`, `ICharacterArchetypeService`, `ICharacterQuestService`, `CharacterData`, `BulkWriteResult`, and all sub-entity data DTOs

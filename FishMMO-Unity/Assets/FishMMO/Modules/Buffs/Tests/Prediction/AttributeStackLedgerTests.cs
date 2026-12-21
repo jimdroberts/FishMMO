@@ -1,6 +1,10 @@
 using System.Collections.Generic;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
@@ -79,7 +83,7 @@ namespace FishMMO.UnitTests
 		private CharacterAttribute Attribute => controller.Attribute;
 
 		/// <summary>A buff instance for <see cref="buffTemplate"/>, permanent, at zero stacks.</summary>
-		private Buff MakeBuff() => new Buff(buffTemplate.ID, FishNet.Managing.Timing.TimeManager.UNSET_TICK, 1f / 30f);
+		private Buff MakeBuff() => new Buff(buffTemplate.ID, NetworkLoopManager.UnsetTick, 1f / 30f);
 
 		// ── stacks ─────────────────────────────────────────────────────────────
 
@@ -382,10 +386,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public FishNet.Connection.NetworkConnection Owner => null;
-			public FishNet.Object.NetworkObject NetworkObject => null;
-			public FishNet.Managing.Predicting.PredictionManager PredictionManager => null;
-			public HashSet<FishNet.Connection.NetworkConnection> Observers { get; } = new HashSet<FishNet.Connection.NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

@@ -50,7 +50,7 @@ Four architectural features keep the chat pipeline responsive under extreme load
 | Windows | Yes | |
 | Linux | Yes | |
 | WebGL | N/A | Server-only module |
-| Unity 6.6 (6000.6.8f1) | Yes | Required engine version |
+| Unity 6.7 (6000.7.1f1) | Yes | Required engine version |
 | IL2CPP | Yes | Supported scripting backend |
 
 ## Features
@@ -92,7 +92,7 @@ Four architectural features keep the chat pipeline responsive under extreme load
 
 ## Prerequisites
 
-- **Unity 6.6 (6000.6.8f1)**
+- **Unity 6.7 (6000.7.1f1)**
 - **FishNetworking** — networking framework
 - **FishMMO Server Core** — provides `ServerBehaviour`, `IChatSystem`, `IChatSystemRuntimeData`, `IChatSystemMainThreadQueueData`, `IPeriodicUpdateSystem`, `ISceneServerSystem`, `ISceneServerRuntimeData`, `ICharacterMappingData<NetworkConnection>`, `ChatCommand`, `ChatCommandDetails`, `ChatHelper`, `ChatBroadcast`, `ChatChannel`, `PendingChatPersist`, `AsyncWorkerData`, and `Authentication`
 - **FishMMO Database** — provides `IChatService`, `ICharacterPartyService`, `ICharacterGuildService`, `ICharacterService`, `ChatData`, `CharacterPartyData`, `CharacterGuildData`, `CharacterData`, and `DatabaseResult<T>`

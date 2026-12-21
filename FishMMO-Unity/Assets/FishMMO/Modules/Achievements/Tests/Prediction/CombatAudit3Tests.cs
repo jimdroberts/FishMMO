@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using NUnit.Framework;
@@ -742,10 +739,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform { get; }
 			public GameObject GameObject { get; }
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Nucleus.Connections.Connection Owner => null;
+			public Nucleus.Integrations.Unity.Systems.NetworkSystemObject NetworkObject => null;
+			public Nucleus.Systems.NetworkSystem NetworkSystem => null;
+			public System.Collections.Generic.HashSet<Nucleus.Connections.Connection> Observers { get; } = new System.Collections.Generic.HashSet<Nucleus.Connections.Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

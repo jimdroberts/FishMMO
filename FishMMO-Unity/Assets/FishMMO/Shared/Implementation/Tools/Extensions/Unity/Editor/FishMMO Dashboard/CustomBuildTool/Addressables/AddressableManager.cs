@@ -118,6 +118,10 @@ namespace FishMMO.Shared.CustomBuildTool.Addressables
 				Log.Info("Addressables", $"{group.name} has been {(exclude ? "excluded" : "included")} from the build.");
 			}
 
+			// The network prefab collection and scene manifest ship as Addressables: rebuild them and put them in place
+			// first, so the bundles carry the ids the player build uses. Throws when the content is not ready.
+			NetworkContentSetup.PrepareForContentBuild();
+
 			// Flush schema changes to disk so BuildPlayerContent reads the correct
 			// per-target values. In-memory ScriptableObject modifications may not be
 			// visible if the Addressables pipeline internally reloads settings.

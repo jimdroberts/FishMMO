@@ -4,12 +4,10 @@ using System.Reflection;
 using FishMMO.Core;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Managing.Timing;
-using FishNet.Object;
-using FishNet.Object.Prediction;
-using FishNet.Transporting;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -145,7 +143,7 @@ namespace FishMMO.UnitTests
 
 				// The reference: what the prediction controller runs on every live step.
 				CharacterReplicateData referenceInput = Input(tick);
-				reference.OnReplicate(ref referenceInput, Live, Channel.Unreliable);
+				reference.OnReplicate(ref referenceInput, Live);
 
 				if (harness.Step(tick))
 				{
@@ -204,7 +202,7 @@ namespace FishMMO.UnitTests
 				("renew a held buff", () => controller.ApplyAuthoritative(shield, tick)),
 				("apply a predicted buff", () => controller.Apply(other, new PredictionTick(tick))),
 				("apply through the template seam", () => controller.ApplyTemplate(other, new PredictionTick(tick))),
-				("apply a built buff", () => controller.Apply(new Buff(other.ID, tick + 300u, TimeManager.UNSET_TICK, TickDelta30, 0, 0))),
+				("apply a built buff", () => controller.Apply(new Buff(other.ID, tick + 300u, NetworkLoopManager.UnsetTick, TickDelta30, 0, 0))),
 				("remove a buff", () => controller.Remove(shield.ID)),
 				("remove a random buff", () => controller.RemoveRandom(new DeterministicRNG(7), includeBuffs: true, includeDebuffs: true)),
 				("remove all", () => controller.RemoveAll()),
@@ -322,7 +320,7 @@ namespace FishMMO.UnitTests
 				clock = tick;
 				harness.MarkBatched(tick);
 				CharacterReplicateData input = Input(tick);
-				reference.OnReplicate(ref input, Live, Channel.Unreliable);
+				reference.OnReplicate(ref input, Live);
 				if (!harness.Step(tick))
 				{
 					skipped++;
@@ -384,7 +382,7 @@ namespace FishMMO.UnitTests
 			AnnouncementsPendingField.SetValue(controller, false);
 
 			// Before the first replicate the step translates earlier buffs. (One that has not had it has not slept either.)
-			LastReplicateTickField.SetValue(controller, TimeManager.UNSET_TICK);
+			LastReplicateTickField.SetValue(controller, NetworkLoopManager.UnsetTick);
 			typeof(BuffController).GetField("slept", Private).SetValue(controller, false);
 			controller.TrySleep();
 			LogAssert.IsFalse(harness.IsAsleep, "no replicate yet, no sleep");
@@ -430,7 +428,7 @@ namespace FishMMO.UnitTests
 			for (uint t = start + 1u; t <= tick; t++)
 			{
 				CharacterReplicateData input = Input(t);
-				reference.OnReplicate(ref input, Live, Channel.Unreliable);
+				reference.OnReplicate(ref input, Live);
 			}
 
 			int skipped = 0;
@@ -439,7 +437,7 @@ namespace FishMMO.UnitTests
 				tick++;
 				harness.MarkBatched(tick);
 				CharacterReplicateData input = Input(tick);
-				reference.OnReplicate(ref input, Live, Channel.Unreliable);
+				reference.OnReplicate(ref input, Live);
 				if (!harness.Step(tick))
 				{
 					skipped++;
@@ -467,14 +465,14 @@ namespace FishMMO.UnitTests
 			for (int i = 0; i < 100000; i++)
 			{
 				uint around = (uint)random.Next() * 2u + (uint)random.Next(2);
-				uint observer = random.Next(10) == 0 ? TimeManager.UNSET_TICK : around + (uint)random.Next(-200, 200);
-				uint server = random.Next(10) == 0 ? TimeManager.UNSET_TICK : observer + (uint)random.Next(-20, 200);
+				uint observer = random.Next(10) == 0 ? NetworkLoopManager.UnsetTick : around + (uint)random.Next(-200, 200);
+				uint server = random.Next(10) == 0 ? NetworkLoopManager.UnsetTick : observer + (uint)random.Next(-20, 200);
 				bool can = BuffController.ObservedLapseFromTick(server, observer, margin, out uint from);
 				string at = $"server {server} observer {observer}";
 				for (int probe = 0; probe < 8; probe++)
 				{
 					uint tick = around + (uint)random.Next(-400, 400);
-					if (tick == TimeManager.UNSET_TICK)
+					if (tick == NetworkLoopManager.UnsetTick)
 					{
 						continue;
 					}
@@ -488,7 +486,7 @@ namespace FishMMO.UnitTests
 						LogAssert.IsFalse(rule, $"before the threshold {from}: tick {tick} {at}");
 					}
 				}
-				if (can && from != TimeManager.UNSET_TICK && (server == TimeManager.UNSET_TICK || (int)(from - server) < 0))
+				if (can && from != NetworkLoopManager.UnsetTick && (server == NetworkLoopManager.UnsetTick || (int)(from - server) < 0))
 				{
 					LogAssert.IsTrue(BuffController.ObservedRenewalNeedsPush(from, server, observer, margin), $"the threshold itself fires: {at}");
 				}
@@ -509,7 +507,7 @@ namespace FishMMO.UnitTests
 			LogAssert.IsFalse(volumes.HandOffToStage(10u, true), "it never hands a step to the stage");
 
 			CharacterReplicateData input = Input(10u);
-			volumes.OnReplicate(ref input, Live, Channel.Unreliable);
+			volumes.OnReplicate(ref input, Live);
 			LogAssert.AreEqual(PlayerStateWake.NoDueTick, until[0], "no volume and nothing held: asleep until woken");
 			LogAssert.IsTrue(volumes.IsListedAsSleeper);
 
@@ -525,7 +523,7 @@ namespace FishMMO.UnitTests
 				LogAssert.IsFalse(volumes.IsListedAsSleeper);
 
 				input = Input(11u);
-				volumes.OnReplicate(ref input, Live, Channel.Unreliable);
+				volumes.OnReplicate(ref input, Live);
 				LogAssert.AreEqual(PlayerStateWake.Awake, until[0], "with a volume in its scene it tests the position every step");
 			}
 			finally
@@ -534,7 +532,7 @@ namespace FishMMO.UnitTests
 			}
 
 			input = Input(12u);
-			volumes.OnReplicate(ref input, Live, Channel.Unreliable);
+			volumes.OnReplicate(ref input, Live);
 			LogAssert.AreEqual(PlayerStateWake.NoDueTick, until[0], "the volume gone, it sleeps again");
 			volumes.ResetState(true);
 			LogAssert.AreEqual(PlayerStateWake.Awake, until[0], "a reset wakes it");
@@ -602,7 +600,7 @@ namespace FishMMO.UnitTests
 				if (!withPlayerStep || !controller.HandOffToStage(tick, true))
 				{
 					CharacterReplicateData input = Input(tick);
-					controller.OnReplicate(ref input, Live, Channel.Unreliable);
+					controller.OnReplicate(ref input, Live);
 				}
 				return true;
 			}
@@ -696,13 +694,13 @@ namespace FishMMO.UnitTests
 					case 2:
 						if (held != null)
 						{
-							held.ExpiryTick = unset ? TimeManager.UNSET_TICK : tick + (uint)offset;
+							held.ExpiryTick = unset ? NetworkLoopManager.UnsetTick : tick + (uint)offset;
 						}
 						break;
 					case 3:
 						if (held != null)
 						{
-							held.NextTickTick = unset ? TimeManager.UNSET_TICK : tick + (uint)(offset / 2);
+							held.NextTickTick = unset ? NetworkLoopManager.UnsetTick : tick + (uint)(offset / 2);
 						}
 						break;
 					case 4:
@@ -753,7 +751,7 @@ namespace FishMMO.UnitTests
 						{
 							var entries = (BuffReconcileEntry[])snapshot.Clone();
 							int index = seed % entries.Length;
-							entries[index].ExpiryTick = unset ? TimeManager.UNSET_TICK : tick + (uint)Math.Max(1, offset);
+							entries[index].ExpiryTick = unset ? NetworkLoopManager.UnsetTick : tick + (uint)Math.Max(1, offset);
 							controller.RestoreFromReconcile(entries, tick);
 						}
 						break;
@@ -899,10 +897,10 @@ namespace FishMMO.UnitTests
 			public string Name => "VolumeStub";
 			public Transform Transform => go.transform;
 			public GameObject GameObject => go;
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers => null;
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers => null;
 			public bool IsTeleporting => false;
 			public bool IsSpawned => false;
 			public Transform MeshRoot { get; set; }

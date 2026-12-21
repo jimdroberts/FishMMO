@@ -124,8 +124,7 @@ namespace FishMMO.Shared
 			}
 			CatchUpSleptTicks();
 			uint last = lastReplicateTick;
-			if (last == NetworkLoopManager.UnsetTick || !hasSeenFirstReplicate ||
-				preReplicatePayloadReferenceTick != NetworkLoopManager.UnsetTick)
+			if (last == NetworkLoopManager.UnsetTick || !hasSeenFirstReplicate)
 			{
 				return;
 			}

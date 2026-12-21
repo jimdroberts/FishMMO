@@ -35,10 +35,6 @@
    "title": "Apache License 2.0",
    "file": "texts/Apache-2.0.txt"
   },
-  "FishNet-NOTICE": {
-   "title": "FishNet NOTICE (Apache 2.0 section 4(d))",
-   "file": "texts/FishNet-NOTICE.txt"
-  },
   "BSD-2-Clause-xxHash": {
    "title": "xxHash (BSD 2-Clause), from the dotnet/runtime third-party notices",
    "file": "texts/BSD-2-Clause-xxHash.txt"
@@ -83,10 +79,6 @@
    "title": "Unity Asset Store EULA (reference)",
    "file": "texts/Unity-Asset-Store-EULA.txt"
   },
-  "MinGW-w64-runtime": {
-   "title": "MinGW-w64 runtime licensing (the notice mingw-w64 provides for statically linked binaries)",
-   "file": "texts/MinGW-w64-runtime.txt"
-  },
   "Unity-Companion-License": {
    "title": "Unity Companion License v1.4",
    "file": "texts/Unity-Companion-License.txt"
@@ -98,81 +90,13 @@
   "BSL-1.0": {
    "title": "Boost Software License 1.0",
    "file": "texts/BSL-1.0.txt"
+  },
+  "Nucleus-Notice": {
+   "title": "Nucleus (FirstGearGames) notice",
+   "file": "texts/Nucleus-Notice.txt"
   }
  },
  "components": [
-  {
-   "name": "FishNet: Networking Evolved",
-   "version": "4.7.5",
-   "url": "https://github.com/FirstGearGames/FishNet",
-   "license": "Apache-2.0",
-   "copyright": [
-    "Copyright 2021-2026 First Gear Games"
-   ],
-   "texts": [
-    "Apache-2.0",
-    "FishNet-NOTICE"
-   ],
-   "products": [
-    "client",
-    "webgl",
-    "server"
-   ],
-   "notes": "Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO modifies FishNet: each changed file is marked FISHMMO EDIT where it was changed. See FishNet's NOTICE (reproduced below) and its own third-party notice for its bundled components."
-  },
-  {
-   "name": "GameKit (bundled with FishNet)",
-   "version": "4.7.5",
-   "url": "https://github.com/FirstGearGames/FishNet",
-   "license": "MIT",
-   "copyright": [
-    "Copyright (c) First Gear Games"
-   ],
-   "texts": [
-    "MIT"
-   ],
-   "products": [
-    "client",
-    "webgl",
-    "server"
-   ]
-  },
-  {
-   "name": "LiteNetLib (bundled with FishNet, Tugboat transport)",
-   "version": "as bundled with FishNet 4.7.5",
-   "url": "https://github.com/RevenantX/LiteNetLib",
-   "license": "MIT",
-   "copyright": [
-    "Copyright (c) 2020 Ruslan Pyrch",
-    "Copyright (c) 2021, Benjamin Berwick"
-   ],
-   "texts": [
-    "MIT"
-   ],
-   "products": [
-    "client",
-    "webgl",
-    "server"
-   ]
-  },
-  {
-   "name": "FishNet.CodeAnalysis (Roslyn analyzer)",
-   "version": "as bundled with FishNet 4.7.5",
-   "url": "https://github.com/Abdelfattah-Radwan/FishNet.CodeAnalysis",
-   "license": "MIT",
-   "copyright": [
-    "Copyright (c) 2022 Abdelfattah-Radwan"
-   ],
-   "texts": [
-    "MIT"
-   ],
-   "products": [
-    "client",
-    "webgl",
-    "server"
-   ],
-   "notes": "FishNet.CodeAnalysis.dll is enabled for every platform in its plugin importer, so players include it (it is listed in their ScriptingAssemblies.json); FishNet.CodeAnalysis.Analyzers.dll is the editor-side analyzer."
-  },
   {
    "name": "SerializableDictionary",
    "version": "as vendored",
@@ -210,7 +134,7 @@
   },
   {
    "name": "FXAA 3.11 (in Universal Render Pipeline FXAA3_11.hlsl)",
-   "version": "URP 17.6.0",
+   "version": "URP 17.7.0",
    "url": "https://github.com/hghdev/NVIDIAGameWorks-GraphicsSamples/blob/master/samples/es3-kepler/FXAA/FXAA3_11.h",
    "license": "LicenseRef-NVIDIA-FXAA-BSD-3-Clause",
    "copyright": [
@@ -227,7 +151,7 @@
   },
   {
    "name": "Clipper (in Cinemachine)",
-   "version": "Cinemachine 6.6.0",
+   "version": "Cinemachine 6.7.0",
    "url": "http://www.angusj.com/delphi/clipper.php",
    "license": "BSL-1.0",
    "copyright": [
@@ -245,7 +169,7 @@
   },
   {
    "name": "RadeonRays (in Universal Render Pipeline's core package, Unified Ray Tracing)",
-   "version": "4.1, as ported in com.unity.render-pipelines.core 17.6.0",
+   "version": "4.1, as ported in com.unity.render-pipelines.core 17.7.0",
    "url": "https://github.com/GPUOpen-LibrariesAndSDKs/RadeonRays_SDK",
    "license": "MIT",
    "copyright": [
@@ -263,7 +187,7 @@
   },
   {
    "name": "Sobol sampler (in Universal Render Pipeline's core package)",
-   "version": "com.unity.render-pipelines.core 17.6.0",
+   "version": "com.unity.render-pipelines.core 17.7.0",
    "url": "https://github.com/lgruen/sobol",
    "license": "MIT",
    "copyright": [
@@ -281,7 +205,7 @@
   },
   {
    "name": "Bullet Physics SDK (in Universal Render Pipeline's core package)",
-   "version": "com.unity.render-pipelines.core 17.6.0",
+   "version": "com.unity.render-pipelines.core 17.7.0",
    "url": "https://github.com/bulletphysics/bullet3",
    "license": "Zlib",
    "copyright": [
@@ -299,7 +223,7 @@
   },
   {
    "name": "SLEEF (in Burst-compiled code)",
-   "version": "as built into the Burst compiler of Unity 6000.6",
+   "version": "as built into the Burst compiler of Unity 6000.7",
    "url": "https://github.com/shibatch/sleef",
    "license": "BSL-1.0",
    "copyright": [
@@ -317,7 +241,7 @@
   },
   {
    "name": "libdecor (libdecor-0.so.0, libdecor-cairo.so)",
-   "version": "as shipped with Unity 6000.6's Linux player",
+   "version": "as shipped with Unity 6000.7's Linux player",
    "url": "https://gitlab.freedesktop.org/libdecor/libdecor",
    "license": "MIT",
    "copyright": [
@@ -335,8 +259,8 @@
    "notes": "Window decorations for Wayland; Unity's Linux player ships both libraries next to the executable, so every Linux build carries them."
   },
   {
-   "name": "MsQuic (in libfishmmo_webtransport; msquic.dll on Windows)",
-   "version": "2.5.9",
+   "name": "MsQuic (msquic.dll in the Nucleus QUIC add-on on Windows)",
+   "version": "2.5.13",
    "url": "https://github.com/microsoft/msquic",
    "license": "MIT",
    "copyright": [
@@ -349,43 +273,43 @@
     "client",
     "server"
    ],
-   "notes": "Linux and macOS (and Windows -Static) builds link msquic statically into libfishmmo_webtransport; the default Windows build ships msquic.dll from the Microsoft.Native.Quic.MsQuic.OpenSSL 2.5.9 NuGet package. FishMMO applies one local patch to msquic (FishMMO-WebTransport/patches/msquic-listener-bind-specific-address.patch); the patched code remains under msquic's MIT licence."
+   "notes": "Windows builds ship msquic.dll from the Nucleus QUIC add-on (Schannel TLS, no OpenSSL). Linux builds load the system MsQuic package (libmsquic), which is not shipped with FishMMO. Web builds use the browser's own WebTransport."
   },
   {
-   "name": "quictls (OpenSSL fork with QUIC support, inside MsQuic)",
-   "version": "3.1.7+quic",
-   "url": "https://github.com/quictls/openssl",
-   "license": "Apache-2.0",
+   "name": "Nucleus (Nucleus.dll, CodeBoost.dll, SynapseSocket.dll, Newfarm.Client.dll)",
+   "version": "0.8.0",
+   "url": "https://firstgeargames.com",
+   "license": "LicenseRef-Nucleus",
    "copyright": [
-    "Copyright (c) 1998-2024 The OpenSSL Project Authors",
-    "Copyright (c) 1995-1998 Eric A. Young, Tim J. Hudson"
+    "Copyright (c) 2026 FirstGearGames. All rights reserved."
    ],
    "texts": [
-    "Apache-2.0"
+    "Nucleus-Notice"
    ],
    "products": [
     "client",
+    "webgl",
     "server"
    ],
-   "notes": "Statically linked into MsQuic as its TLS provider (the msquic.dll from Microsoft.Native.Quic.MsQuic.OpenSSL carries it too)."
+   "notes": "Nucleus is FishMMO's networking engine, proprietary to FirstGearGames and used with their permission. FishMMO's repository holds none of its files: developers download Nucleus from FirstGearGames into FishMMO-Unity/Assets/Nucleus, which git ignores. Built players embed its runtime assemblies; the source generator and Nucleus.Testing are editor-only and do not ship."
   },
   {
-   "name": "MinGW-w64 runtime (statically linked into fishmmo_webtransport.dll)",
-   "version": "as bundled with the Zig toolchain used by FishMMO-WebTransport/build_windows_cross.sh",
-   "url": "https://www.mingw-w64.org/",
-   "license": "LicenseRef-MinGW-w64-runtime",
+   "name": "Nucleus QUIC (WebTransport transport for Nucleus)",
+   "version": "1.1.0",
+   "url": "https://github.com/FirstGearGames/Nucleus-Quic",
+   "license": "MIT",
    "copyright": [
-    "Copyright (c) 2009, 2010, 2011, 2012, 2013 by the mingw-w64 project",
-    "and the other holders listed in the notice"
+    "Copyright (c) 2026 FirstGearGames"
    ],
    "texts": [
-    "MinGW-w64-runtime"
+    "MIT"
    ],
    "products": [
     "client",
+    "webgl",
     "server"
    ],
-   "notes": "Windows builds only. The Windows native WebTransport library is cross-compiled with Zig for x86_64-windows-gnu, which statically links parts of the MinGW-w64 runtime; some of those parts require their copyright and licence notices in binary distributions, reproduced in full in the notice text. The LLVM runtime libraries Zig also links (libc++, libc++abi, libunwind) are under Apache-2.0 WITH LLVM-exception, whose exception waives the notice requirement for code embedded in compiled output."
+   "notes": "Includes Plugins/WebGL/WebTransport.jslib, the browser side of the transport in web builds."
   },
   {
    "name": "BouncyCastle.Cryptography",
@@ -1144,30 +1068,13 @@
    "notes": "Transitive references of Otp.NET 1.4.0 and srp 1.0.7 in the Control Panel and Installer; on net8.0 the shared framework's own assemblies are normally used instead."
   },
   {
-   "name": "Mono.Cecil (FishNet code generation; com.unity.nuget.mono-cecil)",
+   "name": "Mono.Cecil (com.unity.nuget.mono-cecil)",
    "version": "0.11.4",
    "url": "https://github.com/jbevain/cecil",
    "license": "MIT",
    "copyright": [
     "Copyright (c) 2008 - 2015 Jb Evain",
     "Copyright (c) 2008 - 2011 Novell, Inc."
-   ],
-   "texts": [
-    "MIT"
-   ],
-   "products": [
-    "build"
-   ]
-  },
-  {
-   "name": "FishNet CodeGen helpers",
-   "version": "as bundled with FishNet 4.7.5",
-   "url": "https://github.com/FirstGearGames/FishNet",
-   "license": "MIT",
-   "copyright": [
-    "Copyright (c) 2015, Unity Technologies",
-    "Copyright (c) 2019, vis2k, Paul and Contributors",
-    "Copyright (c) 2021, Benjamin Berwick"
    ],
    "texts": [
     "MIT"
@@ -1242,7 +1149,7 @@
   },
   {
    "name": "Universal Render Pipeline shader code (adapted in FishMMO shaders)",
-   "version": "17.6.0",
+   "version": "17.7.0",
    "url": "https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/manual/index.html",
    "license": "LicenseRef-Unity-Companion-License",
    "copyright": [

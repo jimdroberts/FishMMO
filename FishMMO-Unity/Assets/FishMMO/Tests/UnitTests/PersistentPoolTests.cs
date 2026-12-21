@@ -11,10 +11,10 @@ namespace FishMMO.UnitTests
 	/// despawned it or nothing did.
 	/// </summary>
 	/// <remarks>
-	/// FishNet leaves a despawned object in the scene it was in, so a pooled instance left there
-	/// died with the scene at its unload while the pool still counted it. The spawner's despawns
-	/// were moved out first; a corpse with no spawner and ground loot still pooled in place. These
-	/// hold every path to the one rule, <see cref="PersistentPool"/>.
+	/// A pooled instance left in the scene it was despawned in dies with the scene at its unload
+	/// while the pool still counts it. <see cref="PersistentPool"/> is the one rule: it is the
+	/// installed prefab pool, and it parks every returned instance under its own root, out of every
+	/// world scene. These hold every despawn path to it.
 	/// </remarks>
 	[TestFixture]
 	public class PersistentPoolTests
@@ -43,7 +43,7 @@ namespace FishMMO.UnitTests
 		public void NothingToDespawn_IsRefusedQuietly()
 		{
 			Assert.IsFalse(PersistentPool.Despawn(null, null));
-			Assert.DoesNotThrow(() => PersistentPool.Keep(null, null));
+			Assert.DoesNotThrow(() => PersistentPool.StorePooledInstantiated(null));
 		}
 
 		[Test]
@@ -54,7 +54,7 @@ namespace FishMMO.UnitTests
 
 			LogAssert.IsTrue(body.Contains("PersistentPool.Despawn(NetworkManager, NetworkObject);"),
 				"NPC.ReturnToPool's fallback must pool through PersistentPool");
-			LogAssert.IsFalse(body.Contains("ServerManager.Despawn("),
+			LogAssert.IsFalse(body.Contains("NetworkObject.Despawn()"),
 				"a direct pooled despawn leaves the corpse in its world scene, to die at the unload");
 		}
 
@@ -66,23 +66,23 @@ namespace FishMMO.UnitTests
 
 			LogAssert.IsTrue(body.Contains("PersistentPool.Despawn(NetworkManager, NetworkObject);"),
 				"Interactable.Despawn's fallback must pool through PersistentPool");
-			LogAssert.IsFalse(body.Contains("ServerManager.Despawn("),
+			LogAssert.IsFalse(body.Contains("NetworkObject.Despawn()"),
 				"a direct pooled despawn leaves the drop in its world scene, to die at the unload");
 		}
 
 		[Test]
 		public void TheSpawner_PoolsTheSameWay()
 		{
-			string runtime = ReadSource($"{Scripts}/Server/Implementation/World/SceneServer/Spawner/SpawnerRuntime.cs");
+			string runtime = ReadSource($"{Scripts}/Modules/NPCs/Server/Spawner/SpawnerRuntime.cs");
 			LogAssert.IsTrue(runtime.Contains("PersistentPool.Despawn(NetworkManager, spawnable.NetworkObject);"),
 				"the spawner's despawn must use the same rule as the spawner-less ones");
-			LogAssert.IsTrue(runtime.Contains("PersistentPool.Keep(NetworkManager, nob);"),
-				"an interrupted spawn's rollback must keep its instance out of the world scene");
+			LogAssert.IsTrue(runtime.Contains("PersistentPool.StorePooledInstantiated(nob);"),
+				"an interrupted spawn's rollback must hand its instance back through the same rule");
 
-			string pool = ReadSource($"{Scripts}/Server/Implementation/World/SceneServer/Spawner/SpawnerPool.cs");
-			LogAssert.IsTrue(pool.Contains("PersistentPool.Keep(networkManager, added[i]);"),
+			string pool = ReadSource($"{Scripts}/Modules/NPCs/Server/Spawner/SpawnerPool.cs");
+			LogAssert.IsTrue(pool.Contains("PersistentPool.StorePrefabObjects(prefab, shortfall);"),
 				"prewarmed instances must live where every other pooled instance does");
-			LogAssert.IsFalse(pool.Contains("public static void Keep("),
+			LogAssert.IsFalse(pool.Contains("DontDestroyOnLoad("),
 				"one rule, in one place: SpawnerPool must not grow its own copy back");
 		}
 
@@ -93,21 +93,19 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void Pets_PoolOutOfTheWorldScene()
 		{
-			string pet = MethodBody(ReadSource($"{Scripts}/Shared/Implementation/Entity/NPC/Pet/Pet.cs"),
+			string pet = MethodBody(ReadSource($"{Scripts}/Modules/Pets/Runtime/Pet/Pet.cs"),
 				"public override void Despawn()", "ReturnToPool();");
 			LogAssert.IsTrue(pet.Contains("PersistentPool.Despawn(NetworkManager, NetworkObject);"),
 				"Pet.Despawn (a pet's own death) must pool through PersistentPool");
 			LogAssert.IsFalse(pet.Contains("ServerManager.Despawn("),
 				"a direct pooled despawn leaves the pet in its world scene, to die at the unload");
 
-			string system = ReadSource($"{Scripts}/Server/Implementation/World/SceneServer/Pet/PetSystem.cs");
-			LogAssert.IsFalse(system.Contains("ServerManager.Despawn("),
+			string system = ReadSource($"{Scripts}/Modules/Pets/Server/Pet/PetSystem.cs");
+			LogAssert.IsFalse(system.Contains("NetworkObject.Despawn()"),
 				"every PetSystem despawn (dismissal, re-summon, owner despawn) goes through DespawnPet");
-			string helper = MethodBody(system, "private void DespawnPet(NetworkObject petObject)", "/// <summary>");
-			LogAssert.IsTrue(helper.Contains("PersistentPool.Despawn(Server.NetworkWrapper.NetworkManager, petObject);"),
+			string helper = MethodBody(system, "private void DespawnPet(NetworkSystemObject petObject)", "/// <summary>");
+			LogAssert.IsTrue(helper.Contains("PersistentPool.Despawn(ServerManager.CoreManager, petObject);"),
 				"and DespawnPet pools through the one rule");
-			LogAssert.IsTrue(system.Contains("PersistentPool.Keep(Server.NetworkWrapper.NetworkManager, nob);"),
-				"a pooled object that turned out not to be a pet goes back out of the world scenes too");
 		}
 
 		/// <summary>
@@ -133,23 +131,31 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(body.Contains("PersistentPool.Despawn(Server.NetworkWrapper.NetworkManager, character.NetworkObject)"),
 				"and the despawn of a lingering body");
 
-			LogAssert.IsFalse(saving.Contains("ServerManager.Despawn(") || combatLogout.Contains("ServerManager.Despawn("),
+			LogAssert.IsFalse(saving.Contains("NetworkObject.Despawn()") || combatLogout.Contains("NetworkObject.Despawn()"),
 				"no character despawn goes around the rule");
 		}
 
 		/// <summary>
-		/// FishNet never pools a scene object; it disables it in place for its scene to re-enable.
-		/// Carried into DontDestroyOnLoad it would outlive the unload and meet its own copy on the
-		/// next load.
+		/// The pool parks what it is handed out of every world scene: under its own root, which is
+		/// carried across scene loads, and is installed as the prefab pool so every despawn of a
+		/// pooled prefab instance comes back through it.
 		/// </summary>
 		[Test]
-		public void ASceneObject_IsNeverCarriedOutOfItsScene()
+		public void ThePool_ParksOutOfEveryWorldScene()
 		{
-			string body = MethodBody(ReadSource($"{Scripts}/Shared/Implementation/Tools/PersistentPool.cs"),
-				"public static void Keep(", "Object.DontDestroyOnLoad(gameObject);");
+			string source = ReadSource($"{Scripts}/Shared/Implementation/Tools/PersistentPool.cs");
 
-			LogAssert.IsTrue(body.Contains("instance.IsSceneObject ||"),
-				"Keep must refuse a scene object");
+			string install = MethodBody(source, "public static void Install()", "/// <summary>");
+			LogAssert.IsTrue(install.Contains("NucleusUnity.PrefabPool = pool;"),
+				"the pool must be the installed prefab pool, or despawns bypass it");
+
+			string giveBack = MethodBody(source, "public void Return(GameObject pooledGameObject", "/// <summary>");
+			LogAssert.IsTrue(giveBack.Contains("pooledGameObject.transform.SetParent(poolRoot, false);"),
+				"a returned instance must be parked under the pool's root");
+
+			string root = MethodBody(source, "private void EnsurePoolRoot()", "}\n\t}");
+			LogAssert.IsTrue(root.Contains("Object.DontDestroyOnLoad(poolRootGameObject);"),
+				"and that root must outlive every scene unload");
 		}
 	}
 }

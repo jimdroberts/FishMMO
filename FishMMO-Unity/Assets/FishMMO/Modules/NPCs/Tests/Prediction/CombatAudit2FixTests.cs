@@ -4,7 +4,6 @@ using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using NUnit.Framework;
 using UnityEngine;
-using FishNet.Serializing;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 using FishMMO.Server.Implementation.World.SceneServer.AI;
 
@@ -238,42 +237,6 @@ namespace FishMMO.UnitTests
 				LogAssert.IsTrue(hits[i - 1].Distance <= hits[i].Distance,
 					$"Entry {i} moved on a second sort of an already-sorted set — the comparator is " +
 					"not a consistent order.");
-			}
-		}
-
-		#endregion
-
-		#region F5 — one character's delta-chain break cannot silence another's.
-
-		/// <summary>
-		/// The reconcile delta serializers keep no state of their own.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// F5 was about a static on the delta reader: it is registered against the type, sees every
-		/// character's reconciles and receives only a reader and a baseline, so it has no identity to
-		/// attribute a lost state update to. Its boolean latch coupled unrelated characters, and the
-		/// fix was a counting throttle.
-		/// </para>
-		/// <para>
-		/// On FishNet's delta prediction there is nothing left to report from there: loss detection
-		/// moved into FishNet, per <c>NetworkBehaviour</c> (the full-reconcile id in its header), and
-		/// a delta it cannot use is discarded there. The lesson F5 taught still holds and is what this
-		/// pins: a static on a shared serializer cannot know whose state it is reading, so these
-		/// serializers must not carry mutable static state at all.
-		/// </para>
-		/// </remarks>
-		[Test]
-		public void ReconcileDeltaSerializers_KeepNoStaticState()
-		{
-			foreach (Type serializer in new[] { typeof(CharacterReconcileDataDeltaSerializer), typeof(KCCPlatformReconcileDataDeltaSerializer) })
-			{
-				foreach (FieldInfo field in serializer.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
-				{
-					LogAssert.IsTrue(field.IsLiteral || field.IsInitOnly,
-						$"{serializer.Name}.{field.Name} is mutable static state on a serializer shared by every " +
-						"character. Loss detection is FishNet's, per behaviour; see the remarks.");
-				}
 			}
 		}
 

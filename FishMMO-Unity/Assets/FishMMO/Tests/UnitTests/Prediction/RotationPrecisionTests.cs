@@ -1,4 +1,3 @@
-using FishNet.Serializing;
 using FishMMO.Shared;
 using NUnit.Framework;
 using UnityEngine;
@@ -6,15 +5,12 @@ using UnityEngine;
 namespace FishMMO.UnitTests
 {
 	/// <summary>
-	/// Guards the rotation and direction encodings that peers must agree on exactly.
+	/// Guards the direction encoding that peers must agree on exactly (<see cref="AimDirectionCompression"/>).
 	/// </summary>
 	/// <remarks>
-	/// Two distinct hazards live here. One is resolution — how far a packed rotation can be from
-	/// the value that was written. The other, and the one that actually broke prediction, is
-	/// whether re-encoding an already-decoded value returns the same bits: the reconcile delta for
-	/// ground normals derives its baseline that way on both sides, the writer from the server's raw
-	/// motor value and the reader from its own decoded copy, so anything less than an exact fixed
-	/// point is added straight onto the reader's result.
+	/// The hazard is whether re-encoding an already-decoded value returns the same bits: a producer
+	/// that quantises and then simulates with the decoded value must get the same value back from
+	/// every later round trip, or each hop moves it.
 	/// </remarks>
 	[TestFixture]
 	public class RotationPrecisionTests
@@ -24,13 +20,11 @@ namespace FishMMO.UnitTests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// This is the invariant the ground-normal delta chain depends on. It used to fail for the
-		/// 32 pitch indices nearest the two poles, because <c>Asin</c> is numerically flat there,
-		/// and — worst of all — for the perfectly flat ground normal (0,1,0), the most common value
-		/// in the game: <c>Cos(pi/2)</c> is a small NEGATIVE number in float, so the decoded vector
-		/// pointed a hair backwards and re-encoded with its yaw rotated half a turn. The owner then
-		/// replayed the next slope it stepped onto with a normal wrong by twice the slope angle,
-		/// which re-projects both its velocity and its movement basis.
+		/// A producer quantises once and then keeps the decoded value, so the decoded value must encode
+		/// to the same bits. This used to fail for the 32 pitch indices nearest the two poles, because
+		/// <c>Asin</c> is numerically flat there, and for straight up (0,1,0): <c>Cos(pi/2)</c> is a
+		/// small NEGATIVE number in float, so the decoded vector pointed a hair backwards and
+		/// re-encoded with its yaw rotated half a turn.
 		/// </para>
 		/// <para>
 		/// The poles are the one place the round trip legitimately moves: every yaw describes the
@@ -70,11 +64,11 @@ namespace FishMMO.UnitTests
 			uint expected = (pitch == 0 || pitch == 65535) ? ((uint)pitch << 16) : packed;
 
 			Assert.AreEqual(expected, reencoded,
-				$"Re-encoding a decoded direction changed it (yaw {yaw}, pitch {pitch}). The ground-normal " +
-				"delta derives its baseline this way on both peers, so this must be a fixed point.");
+				$"Re-encoding a decoded direction changed it (yaw {yaw}, pitch {pitch}). A quantised value " +
+				"is kept and re-encoded on every peer, so this must be a fixed point.");
 		}
 
-		/// <summary>The flat ground normal — the value the original bug fired on — is stable.</summary>
+		/// <summary>Straight up — the value the original bug fired on — is stable.</summary>
 		[Test]
 		public void AimDirection_FlatGroundNormal_SurvivesRepeatedRoundTrips()
 		{
@@ -86,7 +80,7 @@ namespace FishMMO.UnitTests
 			{
 				current = AimDirectionCompression.Quantize(current);
 				Assert.AreEqual(first, AimDirectionCompression.Encode(current),
-					"Repeated quantisation of straight up must not drift; a delta baseline re-encodes every tick.");
+					"Repeated quantisation of straight up must not drift.");
 			}
 
 			Assert.AreEqual(0f, current.x, 1e-6f);
@@ -115,88 +109,6 @@ namespace FishMMO.UnitTests
 				Vector3 twice = AimDirectionCompression.Quantize(once);
 				Assert.AreEqual(AimDirectionCompression.Encode(once), AimDirectionCompression.Encode(twice),
 					$"Quantize must be a projection; {direction} moved on the second application.");
-			}
-		}
-
-		/// <summary>
-		/// The motor rotation that the owner replays from must survive its packing tightly.
-		/// </summary>
-		/// <remarks>
-		/// This rides the once-per-second full reconcile snapshot, and the owner applies it to its
-		/// motor and slerps away from it, so the error persists for several ticks and feeds the
-		/// movement basis through <c>Motor.CharacterUp</c>. The 32-bit packing this replaced was
-		/// measured at 0.59 degrees on the rotation below and 1.24 degrees at its worst.
-		/// </remarks>
-		[Test]
-		public void MotorRotation_SurvivesTheReconcileSnapshotPacking()
-		{
-			Quaternion[] rotations =
-			{
-				Quaternion.Euler(12f, 200f, 0f),
-				Quaternion.Euler(0f, 90f, 0f),
-				Quaternion.Euler(45f, 45f, 45f),
-				Quaternion.Euler(-30f, 355f, 12f),
-				Quaternion.identity,
-			};
-
-			foreach (Quaternion rotation in rotations)
-			{
-				Writer writer = new Writer();
-				writer.WriteQuaternion64(rotation);
-
-				Reader reader = new Reader(writer.GetArraySegment(), null);
-				Quaternion decoded = reader.ReadQuaternion64();
-
-				Assert.Less(Quaternion.Angle(rotation, decoded), 0.01f,
-					$"{rotation.eulerAngles} lost too much precision for a value the owner replays from.");
-				Assert.AreEqual(0, reader.Remaining);
-			}
-		}
-
-		/// <summary>
-		/// A small turn must survive the delta quaternion codec, including from identity.
-		/// </summary>
-		/// <remarks>
-		/// FishNet's <c>QuaternionDeltaPrecisionCompression</c> omitted the component that CHANGED
-		/// the most and rebuilt it from the other three with a square root. A yaw from identity
-		/// changes y the most while y is near zero, and w barely moves at the codec's precision, so
-		/// y came back as sqrt(1 - w^2) of an unchanged w: a half-degree turn decoded as no turn.
-		/// The motor rotation in the reconcile delta (<c>KCCPredictionDeltaSerializers</c>) uses this
-		/// codec. Smallest-three omits the largest-magnitude component (FishNet PR #1095,
-		/// feat/delta-prediction-beta); this pins it so a FishNet update that loses the fix fails here.
-		/// </remarks>
-		[Test]
-		public void DeltaQuaternion_SmallTurn_SurvivesTheDeltaCodec()
-		{
-			Quaternion[] starts =
-			{
-				Quaternion.identity,
-				Quaternion.Euler(12f, 200f, 0f),
-				Quaternion.Euler(-30f, 355f, 12f),
-			};
-			Vector3[] axes = { Vector3.up, Vector3.right, Vector3.forward };
-			float[] degrees = { 0.5f, 1f, 2f, 5f };
-
-			foreach (Quaternion start in starts)
-			{
-				foreach (Vector3 axis in axes)
-				{
-					foreach (float angle in degrees)
-					{
-						Quaternion next = start * Quaternion.AngleAxis(angle, axis);
-
-						Writer writer = new Writer();
-						Assert.IsTrue(writer.WriteDeltaQuaternion(start, next),
-							$"A {angle} degree turn about {axis} from {start.eulerAngles} was not written at all.");
-
-						Reader reader = new Reader(writer.GetArraySegment(), null);
-						Quaternion decoded = reader.ReadDeltaQuaternion(start);
-
-						Assert.Less(Quaternion.Angle(next, decoded), 0.05f,
-							$"A {angle} degree turn about {axis} from {start.eulerAngles} decoded {Quaternion.Angle(start, decoded):F3} degrees from the start.");
-						Assert.AreEqual(0, reader.Remaining);
-					}
-				}
 			}
 		}
 	}

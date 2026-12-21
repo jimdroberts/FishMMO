@@ -26,37 +26,6 @@ information and still need checking against the upstream source.
 
 Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 
-### FishNet: Networking Evolved 4.7.5
-
-- Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `Apache-2.0`
-- Copyright 2021-2026 First Gear Games
-- Licence text: [Apache License 2.0](#text-apache-2.0), [FishNet NOTICE (Apache 2.0 section 4(d))](#text-fishnet-notice)
-- Note: Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO modifies FishNet: each changed file is marked FISHMMO EDIT where it was changed. See FishNet's NOTICE (reproduced below) and its own third-party notice for its bundled components.
-
-### GameKit (bundled with FishNet) 4.7.5
-
-- Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `MIT`
-- Copyright (c) First Gear Games
-- Licence text: [MIT License](#text-mit)
-
-### LiteNetLib (bundled with FishNet, Tugboat transport) as bundled with FishNet 4.7.5
-
-- Upstream: <https://github.com/RevenantX/LiteNetLib>
-- Licence: `MIT`
-- Copyright (c) 2020 Ruslan Pyrch
-- Copyright (c) 2021, Benjamin Berwick
-- Licence text: [MIT License](#text-mit)
-
-### FishNet.CodeAnalysis (Roslyn analyzer) as bundled with FishNet 4.7.5
-
-- Upstream: <https://github.com/Abdelfattah-Radwan/FishNet.CodeAnalysis>
-- Licence: `MIT`
-- Copyright (c) 2022 Abdelfattah-Radwan
-- Licence text: [MIT License](#text-mit)
-- Note: FishNet.CodeAnalysis.dll is enabled for every platform in its plugin importer, so players include it (it is listed in their ScriptingAssemblies.json); FishNet.CodeAnalysis.Analyzers.dll is the editor-side analyzer.
-
 ### SerializableDictionary as vendored
 
 - Upstream: <https://github.com/azixMcAze/Unity-SerializableDictionary>
@@ -72,14 +41,14 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Licence text: [Unity Asset Store EULA (reference)](#text-asset-store-eula)
 - Note: Unity Asset Store asset 99131 by Philippe St-Amand, free, under the Standard Unity Asset Store EULA with the Extension Asset licence type (EULA section 2.3.2: per seat, on up to 2 computers). The EULA allows modifying the asset (sections 2.2.1(e) and 6) and distributing it only as incorporated and embedded in a Licensed Product (2.2.1(a) and (b)); it grants no right to distribute it as source (2.2.1.1(d), 9.2). FishMMO's repository holds none of KCC's files: users download KCC from the Asset Store and FishMMO's patch (FishMMO-Unity/Assets/FishMMO/KCC) builds FishMMO's copy at the package's own path, FishMMO-Unity/Assets/KinematicCharacterController, which git ignores. That copy includes the twelve Humanoid*.fbx animation clips of KCC's root-motion walkthrough, which FishMMO's characters use. Built players embed the patched KCC and those clips.
 
-### FXAA 3.11 (in Universal Render Pipeline FXAA3_11.hlsl) URP 17.6.0
+### FXAA 3.11 (in Universal Render Pipeline FXAA3_11.hlsl) URP 17.7.0
 
 - Upstream: <https://github.com/hghdev/NVIDIAGameWorks-GraphicsSamples/blob/master/samples/es3-kepler/FXAA/FXAA3_11.h>
 - Licence: `LicenseRef-NVIDIA-FXAA-BSD-3-Clause`
 - Copyright (c) 2014-2015, NVIDIA CORPORATION. All rights reserved.
 - Licence text: [FXAA 3.11 (NVIDIA, BSD 3-Clause style), from URP's third-party notices](#text-bsd-3-clause-fxaa)
 
-### Clipper (in Cinemachine) Cinemachine 6.6.0
+### Clipper (in Cinemachine) Cinemachine 6.7.0
 
 - Upstream: <http://www.angusj.com/delphi/clipper.php>
 - Licence: `BSL-1.0`
@@ -87,7 +56,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Licence text: [Clipper (Boost Software License 1.0), from Cinemachine's third-party notices](#text-bsl-1.0-clipper)
 - Note: Present when the Cinemachine runtime assembly is included in the player.
 
-### RadeonRays (in Universal Render Pipeline's core package, Unified Ray Tracing) 4.1, as ported in com.unity.render-pipelines.core 17.6.0
+### RadeonRays (in Universal Render Pipeline's core package, Unified Ray Tracing) 4.1, as ported in com.unity.render-pipelines.core 17.7.0
 
 - Upstream: <https://github.com/GPUOpen-LibrariesAndSDKs/RadeonRays_SDK>
 - Licence: `MIT`
@@ -95,7 +64,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Licence text: [MIT License](#text-mit)
 - Note: Ported to C# and HLSL by Unity in Unity.UnifiedRayTracing.Runtime, which URP players include; listed in the package's THIRD PARTY NOTICES.md.
 
-### Sobol sampler (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.6.0
+### Sobol sampler (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.7.0
 
 - Upstream: <https://github.com/lgruen/sobol>
 - Licence: `MIT`
@@ -103,7 +72,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Licence text: [MIT License](#text-mit)
 - Note: Used by the package's runtime sampling code (Runtime/Sampling); listed in the package's THIRD PARTY NOTICES.md.
 
-### Bullet Physics SDK (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.6.0
+### Bullet Physics SDK (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.7.0
 
 - Upstream: <https://github.com/bulletphysics/bullet3>
 - Licence: `Zlib`
@@ -111,7 +80,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Licence text: [Bullet Physics SDK (zlib License), from render-pipelines.core's third-party notices](#text-zlib-bullet)
 - Note: Listed in the package's THIRD PARTY NOTICES.md, which gives the zlib licence without a copyright line; reproduced as Unity gives it.
 
-### SLEEF (in Burst-compiled code) as built into the Burst compiler of Unity 6000.6
+### SLEEF (in Burst-compiled code) as built into the Burst compiler of Unity 6000.7
 
 - Upstream: <https://github.com/shibatch/sleef>
 - Licence: `BSL-1.0`
@@ -119,7 +88,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Licence text: [Boost Software License 1.0](#text-bsl-1.0)
 - Note: Burst compiles SLEEF's vectorized math functions (sin, cos, tan, pow) into lib_burst_generated and the WebGL wasm. The Boost licence asks for no notice on machine code; listed for completeness.
 
-### libdecor (libdecor-0.so.0, libdecor-cairo.so) as shipped with Unity 6000.6's Linux player
+### libdecor (libdecor-0.so.0, libdecor-cairo.so) as shipped with Unity 6000.7's Linux player
 
 - Upstream: <https://gitlab.freedesktop.org/libdecor/libdecor>
 - Licence: `MIT`
@@ -129,31 +98,29 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Licence text: [MIT License](#text-mit)
 - Note: Window decorations for Wayland; Unity's Linux player ships both libraries next to the executable, so every Linux build carries them.
 
-### MsQuic (in libfishmmo_webtransport; msquic.dll on Windows) 2.5.9
+### MsQuic (msquic.dll in the Nucleus QUIC add-on on Windows) 2.5.13
 
 - Upstream: <https://github.com/microsoft/msquic>
 - Licence: `MIT`
 - Copyright (c) Microsoft Corporation.
 - Licence text: [MIT License](#text-mit)
-- Note: Linux and macOS (and Windows -Static) builds link msquic statically into libfishmmo_webtransport; the default Windows build ships msquic.dll from the Microsoft.Native.Quic.MsQuic.OpenSSL 2.5.9 NuGet package. FishMMO applies one local patch to msquic (FishMMO-WebTransport/patches/msquic-listener-bind-specific-address.patch); the patched code remains under msquic's MIT licence.
+- Note: Windows builds ship msquic.dll from the Nucleus QUIC add-on (Schannel TLS, no OpenSSL). Linux builds load the system MsQuic package (libmsquic), which is not shipped with FishMMO. Web builds use the browser's own WebTransport.
 
-### quictls (OpenSSL fork with QUIC support, inside MsQuic) 3.1.7+quic
+### Nucleus (Nucleus.dll, CodeBoost.dll, SynapseSocket.dll, Newfarm.Client.dll) 0.8.0
 
-- Upstream: <https://github.com/quictls/openssl>
-- Licence: `Apache-2.0`
-- Copyright (c) 1998-2024 The OpenSSL Project Authors
-- Copyright (c) 1995-1998 Eric A. Young, Tim J. Hudson
-- Licence text: [Apache License 2.0](#text-apache-2.0)
-- Note: Statically linked into MsQuic as its TLS provider (the msquic.dll from Microsoft.Native.Quic.MsQuic.OpenSSL carries it too).
+- Upstream: <https://firstgeargames.com>
+- Licence: `LicenseRef-Nucleus`
+- Copyright (c) 2026 FirstGearGames. All rights reserved.
+- Licence text: [Nucleus (FirstGearGames) notice](#text-nucleus-notice)
+- Note: Nucleus is FishMMO's networking engine, proprietary to FirstGearGames and used with their permission. FishMMO's repository holds none of its files: developers download Nucleus from FirstGearGames into FishMMO-Unity/Assets/Nucleus, which git ignores. Built players embed its runtime assemblies; the source generator and Nucleus.Testing are editor-only and do not ship.
 
-### MinGW-w64 runtime (statically linked into fishmmo_webtransport.dll) as bundled with the Zig toolchain used by FishMMO-WebTransport/build_windows_cross.sh
+### Nucleus QUIC (WebTransport transport for Nucleus) 1.1.0
 
-- Upstream: <https://www.mingw-w64.org/>
-- Licence: `LicenseRef-MinGW-w64-runtime`
-- Copyright (c) 2009, 2010, 2011, 2012, 2013 by the mingw-w64 project
-- and the other holders listed in the notice
-- Licence text: [MinGW-w64 runtime licensing (the notice mingw-w64 provides for statically linked binaries)](#text-mingw-w64-runtime)
-- Note: Windows builds only. The Windows native WebTransport library is cross-compiled with Zig for x86_64-windows-gnu, which statically links parts of the MinGW-w64 runtime; some of those parts require their copyright and licence notices in binary distributions, reproduced in full in the notice text. The LLVM runtime libraries Zig also links (libc++, libc++abi, libunwind) are under Apache-2.0 WITH LLVM-exception, whose exception waives the notice requirement for code embedded in compiled output.
+- Upstream: <https://github.com/FirstGearGames/Nucleus-Quic>
+- Licence: `MIT`
+- Copyright (c) 2026 FirstGearGames
+- Licence text: [MIT License](#text-mit)
+- Note: Includes Plugins/WebGL/WebTransport.jslib, the browser side of the transport in web builds.
 
 ### BouncyCastle.Cryptography 2.6.2
 
@@ -333,7 +300,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Copyright (c) .NET Foundation and Contributors
 - Licence text: [MIT License](#text-mit), [dotnet/runtime 5.0.0 third-party notices (shipped in the Microsoft 5.0.x packages)](#text-dotnet-runtime-5.0.0-tpn)
 
-### Universal Render Pipeline shader code (adapted in FishMMO shaders) 17.6.0
+### Universal Render Pipeline shader code (adapted in FishMMO shaders) 17.7.0
 
 - Upstream: <https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/manual/index.html>
 - Licence: `LicenseRef-Unity-Companion-License`
@@ -363,37 +330,6 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 
 Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 
-### FishNet: Networking Evolved 4.7.5
-
-- Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `Apache-2.0`
-- Copyright 2021-2026 First Gear Games
-- Licence text: [Apache License 2.0](#text-apache-2.0), [FishNet NOTICE (Apache 2.0 section 4(d))](#text-fishnet-notice)
-- Note: Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO modifies FishNet: each changed file is marked FISHMMO EDIT where it was changed. See FishNet's NOTICE (reproduced below) and its own third-party notice for its bundled components.
-
-### GameKit (bundled with FishNet) 4.7.5
-
-- Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `MIT`
-- Copyright (c) First Gear Games
-- Licence text: [MIT License](#text-mit)
-
-### LiteNetLib (bundled with FishNet, Tugboat transport) as bundled with FishNet 4.7.5
-
-- Upstream: <https://github.com/RevenantX/LiteNetLib>
-- Licence: `MIT`
-- Copyright (c) 2020 Ruslan Pyrch
-- Copyright (c) 2021, Benjamin Berwick
-- Licence text: [MIT License](#text-mit)
-
-### FishNet.CodeAnalysis (Roslyn analyzer) as bundled with FishNet 4.7.5
-
-- Upstream: <https://github.com/Abdelfattah-Radwan/FishNet.CodeAnalysis>
-- Licence: `MIT`
-- Copyright (c) 2022 Abdelfattah-Radwan
-- Licence text: [MIT License](#text-mit)
-- Note: FishNet.CodeAnalysis.dll is enabled for every platform in its plugin importer, so players include it (it is listed in their ScriptingAssemblies.json); FishNet.CodeAnalysis.Analyzers.dll is the editor-side analyzer.
-
 ### SerializableDictionary as vendored
 
 - Upstream: <https://github.com/azixMcAze/Unity-SerializableDictionary>
@@ -409,14 +345,14 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Licence text: [Unity Asset Store EULA (reference)](#text-asset-store-eula)
 - Note: Unity Asset Store asset 99131 by Philippe St-Amand, free, under the Standard Unity Asset Store EULA with the Extension Asset licence type (EULA section 2.3.2: per seat, on up to 2 computers). The EULA allows modifying the asset (sections 2.2.1(e) and 6) and distributing it only as incorporated and embedded in a Licensed Product (2.2.1(a) and (b)); it grants no right to distribute it as source (2.2.1.1(d), 9.2). FishMMO's repository holds none of KCC's files: users download KCC from the Asset Store and FishMMO's patch (FishMMO-Unity/Assets/FishMMO/KCC) builds FishMMO's copy at the package's own path, FishMMO-Unity/Assets/KinematicCharacterController, which git ignores. That copy includes the twelve Humanoid*.fbx animation clips of KCC's root-motion walkthrough, which FishMMO's characters use. Built players embed the patched KCC and those clips.
 
-### FXAA 3.11 (in Universal Render Pipeline FXAA3_11.hlsl) URP 17.6.0
+### FXAA 3.11 (in Universal Render Pipeline FXAA3_11.hlsl) URP 17.7.0
 
 - Upstream: <https://github.com/hghdev/NVIDIAGameWorks-GraphicsSamples/blob/master/samples/es3-kepler/FXAA/FXAA3_11.h>
 - Licence: `LicenseRef-NVIDIA-FXAA-BSD-3-Clause`
 - Copyright (c) 2014-2015, NVIDIA CORPORATION. All rights reserved.
 - Licence text: [FXAA 3.11 (NVIDIA, BSD 3-Clause style), from URP's third-party notices](#text-bsd-3-clause-fxaa)
 
-### Clipper (in Cinemachine) Cinemachine 6.6.0
+### Clipper (in Cinemachine) Cinemachine 6.7.0
 
 - Upstream: <http://www.angusj.com/delphi/clipper.php>
 - Licence: `BSL-1.0`
@@ -424,7 +360,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Licence text: [Clipper (Boost Software License 1.0), from Cinemachine's third-party notices](#text-bsl-1.0-clipper)
 - Note: Present when the Cinemachine runtime assembly is included in the player.
 
-### RadeonRays (in Universal Render Pipeline's core package, Unified Ray Tracing) 4.1, as ported in com.unity.render-pipelines.core 17.6.0
+### RadeonRays (in Universal Render Pipeline's core package, Unified Ray Tracing) 4.1, as ported in com.unity.render-pipelines.core 17.7.0
 
 - Upstream: <https://github.com/GPUOpen-LibrariesAndSDKs/RadeonRays_SDK>
 - Licence: `MIT`
@@ -432,7 +368,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Licence text: [MIT License](#text-mit)
 - Note: Ported to C# and HLSL by Unity in Unity.UnifiedRayTracing.Runtime, which URP players include; listed in the package's THIRD PARTY NOTICES.md.
 
-### Sobol sampler (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.6.0
+### Sobol sampler (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.7.0
 
 - Upstream: <https://github.com/lgruen/sobol>
 - Licence: `MIT`
@@ -440,7 +376,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Licence text: [MIT License](#text-mit)
 - Note: Used by the package's runtime sampling code (Runtime/Sampling); listed in the package's THIRD PARTY NOTICES.md.
 
-### Bullet Physics SDK (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.6.0
+### Bullet Physics SDK (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.7.0
 
 - Upstream: <https://github.com/bulletphysics/bullet3>
 - Licence: `Zlib`
@@ -448,13 +384,29 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Licence text: [Bullet Physics SDK (zlib License), from render-pipelines.core's third-party notices](#text-zlib-bullet)
 - Note: Listed in the package's THIRD PARTY NOTICES.md, which gives the zlib licence without a copyright line; reproduced as Unity gives it.
 
-### SLEEF (in Burst-compiled code) as built into the Burst compiler of Unity 6000.6
+### SLEEF (in Burst-compiled code) as built into the Burst compiler of Unity 6000.7
 
 - Upstream: <https://github.com/shibatch/sleef>
 - Licence: `BSL-1.0`
 - Copyright Naoki Shibata and contributors 2010 - 2025
 - Licence text: [Boost Software License 1.0](#text-bsl-1.0)
 - Note: Burst compiles SLEEF's vectorized math functions (sin, cos, tan, pow) into lib_burst_generated and the WebGL wasm. The Boost licence asks for no notice on machine code; listed for completeness.
+
+### Nucleus (Nucleus.dll, CodeBoost.dll, SynapseSocket.dll, Newfarm.Client.dll) 0.8.0
+
+- Upstream: <https://firstgeargames.com>
+- Licence: `LicenseRef-Nucleus`
+- Copyright (c) 2026 FirstGearGames. All rights reserved.
+- Licence text: [Nucleus (FirstGearGames) notice](#text-nucleus-notice)
+- Note: Nucleus is FishMMO's networking engine, proprietary to FirstGearGames and used with their permission. FishMMO's repository holds none of its files: developers download Nucleus from FirstGearGames into FishMMO-Unity/Assets/Nucleus, which git ignores. Built players embed its runtime assemblies; the source generator and Nucleus.Testing are editor-only and do not ship.
+
+### Nucleus QUIC (WebTransport transport for Nucleus) 1.1.0
+
+- Upstream: <https://github.com/FirstGearGames/Nucleus-Quic>
+- Licence: `MIT`
+- Copyright (c) 2026 FirstGearGames
+- Licence text: [MIT License](#text-mit)
+- Note: Includes Plugins/WebGL/WebTransport.jslib, the browser side of the transport in web builds.
 
 ### BouncyCastle.Cryptography 2.6.2
 
@@ -634,7 +586,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Copyright (c) .NET Foundation and Contributors
 - Licence text: [MIT License](#text-mit), [dotnet/runtime 5.0.0 third-party notices (shipped in the Microsoft 5.0.x packages)](#text-dotnet-runtime-5.0.0-tpn)
 
-### Universal Render Pipeline shader code (adapted in FishMMO shaders) 17.6.0
+### Universal Render Pipeline shader code (adapted in FishMMO shaders) 17.7.0
 
 - Upstream: <https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/manual/index.html>
 - Licence: `LicenseRef-Unity-Companion-License`
@@ -664,37 +616,6 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 
 Shipped as `Licenses/THIRD-PARTY-NOTICES-Server.txt`.
 
-### FishNet: Networking Evolved 4.7.5
-
-- Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `Apache-2.0`
-- Copyright 2021-2026 First Gear Games
-- Licence text: [Apache License 2.0](#text-apache-2.0), [FishNet NOTICE (Apache 2.0 section 4(d))](#text-fishnet-notice)
-- Note: Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO modifies FishNet: each changed file is marked FISHMMO EDIT where it was changed. See FishNet's NOTICE (reproduced below) and its own third-party notice for its bundled components.
-
-### GameKit (bundled with FishNet) 4.7.5
-
-- Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `MIT`
-- Copyright (c) First Gear Games
-- Licence text: [MIT License](#text-mit)
-
-### LiteNetLib (bundled with FishNet, Tugboat transport) as bundled with FishNet 4.7.5
-
-- Upstream: <https://github.com/RevenantX/LiteNetLib>
-- Licence: `MIT`
-- Copyright (c) 2020 Ruslan Pyrch
-- Copyright (c) 2021, Benjamin Berwick
-- Licence text: [MIT License](#text-mit)
-
-### FishNet.CodeAnalysis (Roslyn analyzer) as bundled with FishNet 4.7.5
-
-- Upstream: <https://github.com/Abdelfattah-Radwan/FishNet.CodeAnalysis>
-- Licence: `MIT`
-- Copyright (c) 2022 Abdelfattah-Radwan
-- Licence text: [MIT License](#text-mit)
-- Note: FishNet.CodeAnalysis.dll is enabled for every platform in its plugin importer, so players include it (it is listed in their ScriptingAssemblies.json); FishNet.CodeAnalysis.Analyzers.dll is the editor-side analyzer.
-
 ### SerializableDictionary as vendored
 
 - Upstream: <https://github.com/azixMcAze/Unity-SerializableDictionary>
@@ -710,14 +631,14 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Server.txt`.
 - Licence text: [Unity Asset Store EULA (reference)](#text-asset-store-eula)
 - Note: Unity Asset Store asset 99131 by Philippe St-Amand, free, under the Standard Unity Asset Store EULA with the Extension Asset licence type (EULA section 2.3.2: per seat, on up to 2 computers). The EULA allows modifying the asset (sections 2.2.1(e) and 6) and distributing it only as incorporated and embedded in a Licensed Product (2.2.1(a) and (b)); it grants no right to distribute it as source (2.2.1.1(d), 9.2). FishMMO's repository holds none of KCC's files: users download KCC from the Asset Store and FishMMO's patch (FishMMO-Unity/Assets/FishMMO/KCC) builds FishMMO's copy at the package's own path, FishMMO-Unity/Assets/KinematicCharacterController, which git ignores. That copy includes the twelve Humanoid*.fbx animation clips of KCC's root-motion walkthrough, which FishMMO's characters use. Built players embed the patched KCC and those clips.
 
-### FXAA 3.11 (in Universal Render Pipeline FXAA3_11.hlsl) URP 17.6.0
+### FXAA 3.11 (in Universal Render Pipeline FXAA3_11.hlsl) URP 17.7.0
 
 - Upstream: <https://github.com/hghdev/NVIDIAGameWorks-GraphicsSamples/blob/master/samples/es3-kepler/FXAA/FXAA3_11.h>
 - Licence: `LicenseRef-NVIDIA-FXAA-BSD-3-Clause`
 - Copyright (c) 2014-2015, NVIDIA CORPORATION. All rights reserved.
 - Licence text: [FXAA 3.11 (NVIDIA, BSD 3-Clause style), from URP's third-party notices](#text-bsd-3-clause-fxaa)
 
-### Clipper (in Cinemachine) Cinemachine 6.6.0
+### Clipper (in Cinemachine) Cinemachine 6.7.0
 
 - Upstream: <http://www.angusj.com/delphi/clipper.php>
 - Licence: `BSL-1.0`
@@ -725,7 +646,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Server.txt`.
 - Licence text: [Clipper (Boost Software License 1.0), from Cinemachine's third-party notices](#text-bsl-1.0-clipper)
 - Note: Present when the Cinemachine runtime assembly is included in the player.
 
-### RadeonRays (in Universal Render Pipeline's core package, Unified Ray Tracing) 4.1, as ported in com.unity.render-pipelines.core 17.6.0
+### RadeonRays (in Universal Render Pipeline's core package, Unified Ray Tracing) 4.1, as ported in com.unity.render-pipelines.core 17.7.0
 
 - Upstream: <https://github.com/GPUOpen-LibrariesAndSDKs/RadeonRays_SDK>
 - Licence: `MIT`
@@ -733,7 +654,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Server.txt`.
 - Licence text: [MIT License](#text-mit)
 - Note: Ported to C# and HLSL by Unity in Unity.UnifiedRayTracing.Runtime, which URP players include; listed in the package's THIRD PARTY NOTICES.md.
 
-### Sobol sampler (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.6.0
+### Sobol sampler (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.7.0
 
 - Upstream: <https://github.com/lgruen/sobol>
 - Licence: `MIT`
@@ -741,7 +662,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Server.txt`.
 - Licence text: [MIT License](#text-mit)
 - Note: Used by the package's runtime sampling code (Runtime/Sampling); listed in the package's THIRD PARTY NOTICES.md.
 
-### Bullet Physics SDK (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.6.0
+### Bullet Physics SDK (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.7.0
 
 - Upstream: <https://github.com/bulletphysics/bullet3>
 - Licence: `Zlib`
@@ -749,7 +670,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Server.txt`.
 - Licence text: [Bullet Physics SDK (zlib License), from render-pipelines.core's third-party notices](#text-zlib-bullet)
 - Note: Listed in the package's THIRD PARTY NOTICES.md, which gives the zlib licence without a copyright line; reproduced as Unity gives it.
 
-### SLEEF (in Burst-compiled code) as built into the Burst compiler of Unity 6000.6
+### SLEEF (in Burst-compiled code) as built into the Burst compiler of Unity 6000.7
 
 - Upstream: <https://github.com/shibatch/sleef>
 - Licence: `BSL-1.0`
@@ -757,7 +678,7 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Server.txt`.
 - Licence text: [Boost Software License 1.0](#text-bsl-1.0)
 - Note: Burst compiles SLEEF's vectorized math functions (sin, cos, tan, pow) into lib_burst_generated and the WebGL wasm. The Boost licence asks for no notice on machine code; listed for completeness.
 
-### libdecor (libdecor-0.so.0, libdecor-cairo.so) as shipped with Unity 6000.6's Linux player
+### libdecor (libdecor-0.so.0, libdecor-cairo.so) as shipped with Unity 6000.7's Linux player
 
 - Upstream: <https://gitlab.freedesktop.org/libdecor/libdecor>
 - Licence: `MIT`
@@ -767,31 +688,29 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Server.txt`.
 - Licence text: [MIT License](#text-mit)
 - Note: Window decorations for Wayland; Unity's Linux player ships both libraries next to the executable, so every Linux build carries them.
 
-### MsQuic (in libfishmmo_webtransport; msquic.dll on Windows) 2.5.9
+### MsQuic (msquic.dll in the Nucleus QUIC add-on on Windows) 2.5.13
 
 - Upstream: <https://github.com/microsoft/msquic>
 - Licence: `MIT`
 - Copyright (c) Microsoft Corporation.
 - Licence text: [MIT License](#text-mit)
-- Note: Linux and macOS (and Windows -Static) builds link msquic statically into libfishmmo_webtransport; the default Windows build ships msquic.dll from the Microsoft.Native.Quic.MsQuic.OpenSSL 2.5.9 NuGet package. FishMMO applies one local patch to msquic (FishMMO-WebTransport/patches/msquic-listener-bind-specific-address.patch); the patched code remains under msquic's MIT licence.
+- Note: Windows builds ship msquic.dll from the Nucleus QUIC add-on (Schannel TLS, no OpenSSL). Linux builds load the system MsQuic package (libmsquic), which is not shipped with FishMMO. Web builds use the browser's own WebTransport.
 
-### quictls (OpenSSL fork with QUIC support, inside MsQuic) 3.1.7+quic
+### Nucleus (Nucleus.dll, CodeBoost.dll, SynapseSocket.dll, Newfarm.Client.dll) 0.8.0
 
-- Upstream: <https://github.com/quictls/openssl>
-- Licence: `Apache-2.0`
-- Copyright (c) 1998-2024 The OpenSSL Project Authors
-- Copyright (c) 1995-1998 Eric A. Young, Tim J. Hudson
-- Licence text: [Apache License 2.0](#text-apache-2.0)
-- Note: Statically linked into MsQuic as its TLS provider (the msquic.dll from Microsoft.Native.Quic.MsQuic.OpenSSL carries it too).
+- Upstream: <https://firstgeargames.com>
+- Licence: `LicenseRef-Nucleus`
+- Copyright (c) 2026 FirstGearGames. All rights reserved.
+- Licence text: [Nucleus (FirstGearGames) notice](#text-nucleus-notice)
+- Note: Nucleus is FishMMO's networking engine, proprietary to FirstGearGames and used with their permission. FishMMO's repository holds none of its files: developers download Nucleus from FirstGearGames into FishMMO-Unity/Assets/Nucleus, which git ignores. Built players embed its runtime assemblies; the source generator and Nucleus.Testing are editor-only and do not ship.
 
-### MinGW-w64 runtime (statically linked into fishmmo_webtransport.dll) as bundled with the Zig toolchain used by FishMMO-WebTransport/build_windows_cross.sh
+### Nucleus QUIC (WebTransport transport for Nucleus) 1.1.0
 
-- Upstream: <https://www.mingw-w64.org/>
-- Licence: `LicenseRef-MinGW-w64-runtime`
-- Copyright (c) 2009, 2010, 2011, 2012, 2013 by the mingw-w64 project
-- and the other holders listed in the notice
-- Licence text: [MinGW-w64 runtime licensing (the notice mingw-w64 provides for statically linked binaries)](#text-mingw-w64-runtime)
-- Note: Windows builds only. The Windows native WebTransport library is cross-compiled with Zig for x86_64-windows-gnu, which statically links parts of the MinGW-w64 runtime; some of those parts require their copyright and licence notices in binary distributions, reproduced in full in the notice text. The LLVM runtime libraries Zig also links (libc++, libc++abi, libunwind) are under Apache-2.0 WITH LLVM-exception, whose exception waives the notice requirement for code embedded in compiled output.
+- Upstream: <https://github.com/FirstGearGames/Nucleus-Quic>
+- Licence: `MIT`
+- Copyright (c) 2026 FirstGearGames
+- Licence text: [MIT License](#text-mit)
+- Note: Includes Plugins/WebGL/WebTransport.jslib, the browser side of the transport in web builds.
 
 ### BouncyCastle.Cryptography 2.6.2
 
@@ -1219,21 +1138,12 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Web.txt`.
 
 ## Build-time tooling (not shipped in any product)
 
-### Mono.Cecil (FishNet code generation; com.unity.nuget.mono-cecil) 0.11.4
+### Mono.Cecil (com.unity.nuget.mono-cecil) 0.11.4
 
 - Upstream: <https://github.com/jbevain/cecil>
 - Licence: `MIT`
 - Copyright (c) 2008 - 2015 Jb Evain
 - Copyright (c) 2008 - 2011 Novell, Inc.
-- Licence text: [MIT License](#text-mit)
-
-### FishNet CodeGen helpers as bundled with FishNet 4.7.5
-
-- Upstream: <https://github.com/FirstGearGames/FishNet>
-- Licence: `MIT`
-- Copyright (c) 2015, Unity Technologies
-- Copyright (c) 2019, vis2k, Paul and Contributors
-- Copyright (c) 2021, Benjamin Berwick
 - Licence text: [MIT License](#text-mit)
 
 ### Entity Framework Core Tools 5.0.17
@@ -1477,58 +1387,6 @@ SOFTWARE.
       of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
-````
-
-<a id="text-fishnet-notice"></a>
-
-### FishNet NOTICE (Apache 2.0 section 4(d))
-
-````text
-Fish-Networking (FishNet)
-Copyright 2021-2026 First Gear Games
-
-This product is Fish-Networking, networking for the Unity engine, originally
-developed by First Gear Games.
-
-Original source: https://github.com/FirstGearGames/FishNet
-Documentation:   https://fish-networking.gitbook.io/docs/
-
-Licensed under the Apache License, Version 2.0. See LICENSE.txt.
-
-Under section 4(d) of the Apache License, Version 2.0, this NOTICE file must
-be included in any redistribution of this software or of a work derived from
-it, including forks, and its attribution must be displayed in at least one of
-the places that section describes.
-
--------------------------------------------------------------------------------
-Third-party components
--------------------------------------------------------------------------------
-
-This product includes software developed by third parties, each under its own
-license. Full license texts are in "THIRD PARTY NOTICE.md" and in the LICENSE
-file inside each component's folder.
-
-- GameKit (MIT)
-  Copyright (c) First Gear Games
-  FishNet/Runtime/Plugins/GameKit
-
-- LiteNetLib (MIT)
-  Copyright (c) 2020 Ruslan Pyrch
-  FishNet/Runtime/Transporting/Transports/Tugboat/LiteNetLib
-
-- Mono.Cecil (MIT)
-  Copyright (c) 2008-2015 Jb Evain
-  Copyright (c) 2008-2011 Novell, Inc.
-  FishNet/CodeGenerating/cecil-0.11.4
-
-- CodeGen helpers (MIT)
-  Copyright (c) 2015 Unity Technologies
-  Copyright (c) 2019 vis2k, Paul and Contributors
-  FishNet/CodeGenerating/Helpers
-
-- CodeAnalysis (MIT)
-  Copyright (c) 2022 Abdelfattah-Radwan
-  FishNet/Runtime/Plugins/CodeAnalysis
 ````
 
 <a id="text-bsd-2-clause-xxhash"></a>
@@ -4330,278 +4188,6 @@ retains all other rights. The full terms are those published at the address
 above, as they applied when the asset was acquired.
 ````
 
-<a id="text-mingw-w64-runtime"></a>
-
-### MinGW-w64 runtime licensing (the notice mingw-w64 provides for statically linked binaries)
-
-````text
-MinGW-w64 runtime licensing
-***************************
-
-This program or library was built using MinGW-w64 and statically
-linked against the MinGW-w64 runtime. Some parts of the runtime
-are under licenses which require that the copyright and license
-notices are included when distributing the code in binary form.
-These notices are listed below.
-
-
-========================
-Overall copyright notice
-========================
-
-Copyright (c) 2009, 2010, 2011, 2012, 2013 by the mingw-w64 project
-
-This license has been certified as open source. It has also been designated
-as GPL compatible by the Free Software Foundation (FSF).
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-   1. Redistributions in source code must retain the accompanying copyright
-      notice, this list of conditions, and the following disclaimer.
-   2. Redistributions in binary form must reproduce the accompanying
-      copyright notice, this list of conditions, and the following disclaimer
-      in the documentation and/or other materials provided with the
-      distribution.
-   3. Names of the copyright holders must not be used to endorse or promote
-      products derived from this software without prior written permission
-      from the copyright holders.
-   4. The right to distribute this software or to use it for any purpose does
-      not give you the right to use Servicemarks (sm) or Trademarks (tm) of
-      the copyright holders.  Use of them is covered by separate agreement
-      with the copyright holders.
-   5. If any files are modified, you must cause the modified files to carry
-      prominent notices stating that you changed the files and the date of
-      any change.
-
-Disclaimer
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY EXPRESSED
-OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
-OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO
-EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE FOR ANY DIRECT, INDIRECT,
-INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,
-OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
-LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
-NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
-EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-======================================== 
-getopt, getopt_long, and getop_long_only
-======================================== 
-
-Copyright (c) 2002 Todd C. Miller <Todd.Miller@courtesan.com> 
- 
-Permission to use, copy, modify, and distribute this software for any 
-purpose with or without fee is hereby granted, provided that the above 
-copyright notice and this permission notice appear in all copies. 
- 	 
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-
-Sponsored in part by the Defense Advanced Research Projects
-Agency (DARPA) and Air Force Research Laboratory, Air Force
-Materiel Command, USAF, under agreement number F39502-99-1-0512.
-
-        *       *       *       *       *       *       * 
-
-Copyright (c) 2000 The NetBSD Foundation, Inc.
-All rights reserved.
-
-This code is derived from software contributed to The NetBSD Foundation
-by Dieter Baron and Thomas Klausner.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions
-are met:
- 1. Redistributions of source code must retain the above copyright
-    notice, this list of conditions and the following disclaimer.
- 2. Redistributions in binary form must reproduce the above copyright
-    notice, this list of conditions and the following disclaimer in the
-    documentation and/or other materials provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE NETBSD FOUNDATION, INC. AND CONTRIBUTORS
-``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
-TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
-PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE FOUNDATION OR CONTRIBUTORS
-BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
-CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
-SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
-INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
-CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
-ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-POSSIBILITY OF SUCH DAMAGE.
-
-
-===============================================================
-gdtoa: Converting between IEEE floating point numbers and ASCII
-===============================================================
-
-The author of this software is David M. Gay.
-
-Copyright (C) 1997, 1998, 1999, 2000, 2001 by Lucent Technologies
-All Rights Reserved
-
-Permission to use, copy, modify, and distribute this software and
-its documentation for any purpose and without fee is hereby
-granted, provided that the above copyright notice appear in all
-copies and that both that the copyright notice and this
-permission notice and warranty disclaimer appear in supporting
-documentation, and that the name of Lucent or any of its entities
-not be used in advertising or publicity pertaining to
-distribution of the software without specific, written prior
-permission.
-
-LUCENT DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,
-INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.
-IN NO EVENT SHALL LUCENT OR ANY OF ITS ENTITIES BE LIABLE FOR ANY
-SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER
-IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
-ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
-THIS SOFTWARE.
-
-        *       *       *       *       *       *       *
-
-The author of this software is David M. Gay.
-
-Copyright (C) 2005 by David M. Gay
-All Rights Reserved
-
-Permission to use, copy, modify, and distribute this software and its
-documentation for any purpose and without fee is hereby granted,
-provided that the above copyright notice appear in all copies and that
-both that the copyright notice and this permission notice and warranty
-disclaimer appear in supporting documentation, and that the name of
-the author or any of his current or former employers not be used in
-advertising or publicity pertaining to distribution of the software
-without specific, written prior permission.
-
-THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,
-INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.  IN
-NO EVENT SHALL THE AUTHOR OR ANY OF HIS CURRENT OR FORMER EMPLOYERS BE
-LIABLE FOR ANY SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY
-DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
-WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
-ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
-SOFTWARE.
-
-        *       *       *       *       *       *       *
-
-The author of this software is David M. Gay.
-
-Copyright (C) 2004 by David M. Gay.
-All Rights Reserved
-Based on material in the rest of /netlib/fp/gdota.tar.gz,
-which is copyright (C) 1998, 2000 by Lucent Technologies.
-
-Permission to use, copy, modify, and distribute this software and
-its documentation for any purpose and without fee is hereby
-granted, provided that the above copyright notice appear in all
-copies and that both that the copyright notice and this
-permission notice and warranty disclaimer appear in supporting
-documentation, and that the name of Lucent or any of its entities
-not be used in advertising or publicity pertaining to
-distribution of the software without specific, written prior
-permission.
-
-LUCENT DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,
-INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.
-IN NO EVENT SHALL LUCENT OR ANY OF ITS ENTITIES BE LIABLE FOR ANY
-SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER
-IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
-ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
-THIS SOFTWARE.
-
-
-=========================
-Parts of the math library
-=========================
-
-Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
-
-Developed at SunSoft, a Sun Microsystems, Inc. business.
-Permission to use, copy, modify, and distribute this
-software is freely granted, provided that this notice
-is preserved.
-
-        *       *       *       *       *       *       *
-
-Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
-
-Developed at SunPro, a Sun Microsystems, Inc. business.
-Permission to use, copy, modify, and distribute this
-software is freely granted, provided that this notice
-is preserved.
-
-        *       *       *       *       *       *       *
-
-FIXME: Cephes math lib
-Copyright (C) 1984-1998 Stephen L. Moshier
-
-It sounds vague, but as to be found at
-<http://lists.debian.org/debian-legal/2004/12/msg00295.html>, it gives an
-impression that the author could be willing to give an explicit
-permission to distribute those files e.g. under a BSD style license. So
-probably there is no problem here, although it could be good to get a
-permission from the author and then add a license into the Cephes files
-in MinGW runtime. At least on follow-up it is marked that debian sees the
-version a-like BSD one. As MinGW.org (where those cephes parts are coming
-from) distributes them now over 6 years, it should be fine.
-
-=================================================
-Some string, memory and time conversion functions
-=================================================
-
-Copyright © 2005-2020 Rich Felker, et al.
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-===================================
-Headers and IDLs imported from Wine
-===================================
-
-Some header and IDL files were imported from the Wine project. These files
-are prominent maked in source. Their copyright belongs to contributors and
-they are distributed under LGPL license.
-
-Disclaimer
-
-This library is free software; you can redistribute it and/or
-modify it under the terms of the GNU Lesser General Public
-License as published by the Free Software Foundation; either
-version 2.1 of the License, or (at your option) any later version.
-
-This library is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
-Lesser General Public License for more details.
-````
-
 <a id="text-unity-companion-license"></a>
 
 ### Unity Companion License v1.4
@@ -4663,4 +4249,22 @@ SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
 FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
 ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+````
+
+<a id="text-nucleus-notice"></a>
+
+### Nucleus (FirstGearGames) notice
+
+````text
+================================================================================
+  NUCLEUS - CONFIDENTIAL PRE-RELEASE SOFTWARE
+  Copyright (c) 2026 FirstGearGames. All rights reserved.
+
+  Nucleus 0.8.0 is licensed, not sold, under the agreement reproduced below
+  (Nucleus Closed Beta Licence and Confidentiality Agreement, version 1.0.0).
+  Do not remove or alter this notice. It travels with the software.
+
+Nucleus.dll, CodeBoost.dll, SynapseSocket.dll and Newfarm.Client.dll are part of Nucleus. They are
+proprietary to FirstGearGames, are not covered by FishMMO's licence, and may not be copied out of
+this game or redistributed on their own.
 ````

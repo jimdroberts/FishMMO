@@ -5,7 +5,10 @@ using System.Reflection;
 using FishMMO.Auth.Core;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 using KinematicCharacterController;
 using NUnit.Framework;
 using UnityEngine;
@@ -126,7 +129,7 @@ namespace FishMMO.UnitTests
 			{
 				new BuffPoolEntry(1, 1, ApplyTick + 300u),
 				new BuffPoolEntry(2, 2, ApplyTick + 10u),
-				new BuffPoolEntry(3, 3, TimeManager.UNSET_TICK),
+				new BuffPoolEntry(3, 3, NetworkLoopManager.UnsetTick),
 			};
 			Assert.AreEqual(BuffPoolVerdict.Replace, BuffPools.Decide(pool, 3, true, ApplyTick + 11u, ApplyTick, out int replaced));
 			Assert.AreEqual(2, replaced, "The buff closest to running out goes, not the first applied.");
@@ -152,20 +155,20 @@ namespace FishMMO.UnitTests
 		{
 			List<BuffPoolEntry> endless = new List<BuffPoolEntry>
 			{
-				new BuffPoolEntry(1, 1, TimeManager.UNSET_TICK),
-				new BuffPoolEntry(2, 2, TimeManager.UNSET_TICK),
+				new BuffPoolEntry(1, 1, NetworkLoopManager.UnsetTick),
+				new BuffPoolEntry(2, 2, NetworkLoopManager.UnsetTick),
 			};
 			Assert.AreEqual(BuffPoolVerdict.Refuse, BuffPools.Decide(endless, 2, true, ApplyTick + 10000u, ApplyTick, out _),
 				"Nothing with a duration outlasts a buff with no end.");
-			Assert.AreEqual(BuffPoolVerdict.Refuse, BuffPools.Decide(endless, 2, true, TimeManager.UNSET_TICK, ApplyTick, out _),
+			Assert.AreEqual(BuffPoolVerdict.Refuse, BuffPools.Decide(endless, 2, true, NetworkLoopManager.UnsetTick, ApplyTick, out _),
 				"Nor does another endless one.");
 
 			List<BuffPoolEntry> mixed = new List<BuffPoolEntry>
 			{
-				new BuffPoolEntry(1, 1, TimeManager.UNSET_TICK),
+				new BuffPoolEntry(1, 1, NetworkLoopManager.UnsetTick),
 				new BuffPoolEntry(2, 2, ApplyTick + 50u),
 			};
-			Assert.AreEqual(BuffPoolVerdict.Replace, BuffPools.Decide(mixed, 2, true, TimeManager.UNSET_TICK, ApplyTick, out int replaced));
+			Assert.AreEqual(BuffPoolVerdict.Replace, BuffPools.Decide(mixed, 2, true, NetworkLoopManager.UnsetTick, ApplyTick, out int replaced));
 			Assert.AreEqual(2, replaced, "An endless incoming outlasts anything with an end.");
 		}
 
@@ -186,7 +189,7 @@ namespace FishMMO.UnitTests
 		{
 			Assert.AreEqual(11UL, BuffPools.RemainingTicks(4u, uint.MaxValue - 6u), "Expiry past the wrap.");
 			Assert.AreEqual(0UL, BuffPools.RemainingTicks(ApplyTick, ApplyTick + 1u), "Already expired.");
-			Assert.AreEqual(ulong.MaxValue, BuffPools.RemainingTicks(TimeManager.UNSET_TICK, ApplyTick));
+			Assert.AreEqual(ulong.MaxValue, BuffPools.RemainingTicks(NetworkLoopManager.UnsetTick, ApplyTick));
 		}
 
 		// ── Who is capped ────────────────────────────────────────────────────────────
@@ -415,10 +418,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public FishNet.Connection.NetworkConnection Owner => null;
-			public FishNet.Object.NetworkObject NetworkObject => null;
-			public FishNet.Managing.Predicting.PredictionManager PredictionManager => null;
-			public HashSet<FishNet.Connection.NetworkConnection> Observers { get; } = new HashSet<FishNet.Connection.NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

@@ -3,10 +3,9 @@ using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
-using FishNet.Serializing;
+using Nucleus.Connections;
+using Nucleus.Systems;
+using Nucleus.Integrations.Unity.Systems;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
@@ -49,10 +48,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }
@@ -130,34 +129,6 @@ namespace FishMMO.UnitTests
 			controller.SetFaction(template.ID, 40);
 			Assert.IsTrue(restored.PersistenceDirty, "SetFaction without skipEvent is a gameplay change.");
 			Assert.AreEqual(9, restored.Version);
-		}
-
-		[Test]
-		public void FactionController_ReadPayload_RefusesAFrameTooShortForItsHeader()
-		{
-			GameObject host = new GameObject("FactionReader");
-			temporaries.Add(host);
-			FactionController controller = host.AddComponent<FactionController>();
-			controller.InitializeOnce(new MockCharacter(2));
-
-			Writer writer = new Writer();
-			writer.WriteUInt8Unpacked(0);           // a framed block follows
-			writer.WriteUInt32Unpacked(0);          // a zero-length faction block
-			writer.WriteInt32(123456);              // the NEXT behaviour's bytes
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-
-			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
-			try
-			{
-				controller.ReadPayload(null, reader);
-			}
-			finally
-			{
-				UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
-			}
-
-			Assert.AreEqual(5, reader.Position, "The reader must stop at the block end, leaving the next behaviour's bytes untouched.");
-			Assert.AreEqual(0, controller.Factions.Count);
 		}
 
 		// ── Attribute persistence state across pooling ───────────────────────────

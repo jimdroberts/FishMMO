@@ -10,7 +10,7 @@ namespace FishMMO.UnitTests
 {
 	/// <summary>
 	/// Guards the moving-platform prediction contract as it stands after issue #228: the platform
-	/// is on FishNet's own forwarded model, its step is deterministic so a reconcile replay
+	/// is simulated on every peer and reconciled, its step is deterministic so a reconcile replay
 	/// reproduces the server's walk, the motor actually conveys a rider, and the rider consults the
 	/// platform's velocity ring only in its own tick domain.
 	/// </summary>
@@ -25,7 +25,8 @@ namespace FishMMO.UnitTests
 	/// </para>
 	/// <para>
 	/// The fixture keeps its historical name; the catch-up it was written for is gone, replaced by
-	/// the model it should have had: forwarding on, FishNet reconciling and replaying the platform.
+	/// the model it should have had: every peer simulating the platform, the server's state reconciling it and replays
+	/// stepping it again.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -90,43 +91,38 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
-		/// SOURCE — the platform runs FishNet's demo tick model on every peer: replicate plus
-		/// reconcile from <c>TimeManager_OnTick</c>, no server-only branch, no client-side stepping,
-		/// no payload catch-up, no hand-rolled rollback.
+		/// SOURCE — the platform steps on every peer that simulates it, in the network loop's fixed update (so a reconcile
+		/// replay steps it again), records each tick's velocity under the tick that ran, and builds its reconcile after the
+		/// step: no server-only branch, no payload catch-up, no hand-rolled rollback.
 		/// </summary>
 		/// <remarks>
-		/// Each of those absences is a thing the previous model needed because forwarding was off.
-		/// Their return would mean forwarding was switched off again (see
-		/// <c>InterestManagementWiringTests.OnlyPlatforms_ShipWithStateForwardingOn</c>) and the
-		/// open-loop client platform came back with it.
+		/// Each of those absences is a thing an open-loop client platform needed. Their return would mean the client platform
+		/// was no longer reconciled, and a replay would probe a deck up to a round trip away from where the rider stood.
 		/// </remarks>
 		[Test]
-		public void Platform_RunsTheUpstreamTickModel_OnEveryPeer()
+		public void Platform_StepsOnEveryPeerThatSimulatesIt()
 		{
 			string source = ReadSource("Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCPlatform.cs");
-			int onTick = source.IndexOf("protected override void TimeManager_OnTick()", System.StringComparison.Ordinal);
-			int next = source.IndexOf("public override void CreateReconcile()", onTick, System.StringComparison.Ordinal);
-			LogAssert.IsTrue(onTick >= 0 && next > onTick, "TimeManager_OnTick and CreateReconcile must both exist, in that order.");
-			string body = source.Substring(onTick, next - onTick);
+			int step = source.IndexOf("protected override void OnEarlyFixedUpdate(StepDelta stepDelta, SimulationContext simulationContext)", System.StringComparison.Ordinal);
+			int late = source.IndexOf("protected override void OnLateFixedUpdate(StepDelta stepDelta, SimulationContext simulationContext)", step, System.StringComparison.Ordinal);
+			LogAssert.IsTrue(step >= 0 && late > step, "The fixed update and the late fixed update must both exist, in that order.");
+			string body = source.Substring(step, late - step);
 
-			LogAssert.IsTrue(body.Contains("PerformReplicate(default);") && body.Contains("CreateReconcile();"),
-				"OnTick must run the replicate and build the reconcile on EVERY peer — the client's " +
-				"PerformReplicate is what FishNet routes through Replicate_NonAuthoritative to move the " +
-				"platform ahead of the server, and the reconcile is the client's fallback state.");
-			LogAssert.IsFalse(body.Contains("IsServerStarted") || body.Contains("Step((float)"),
-				"OnTick must not branch on the server or step the platform by hand: that was the " +
-				"forwarding-off workaround, and a client platform stepped outside the replicate is " +
-				"never rolled back by a reconcile.");
+			LogAssert.IsTrue(body.Contains("Step((float)") && body.Contains("RecordTickVelocity(stepDelta.Tick, LastCompletedTickVelocity);"),
+				"The fixed update must step the platform and record the velocity under the tick that ran (the replayed tick " +
+				"during a replay), so a rider simulating that tick reads the same value.");
+			LogAssert.IsFalse(body.Contains("IsServerStarted"),
+				"The step must not branch on the server: a client platform stepped only by the server's state is never " +
+				"ahead of the rider standing on it.");
+			int lateEnd = source.IndexOf("}", source.IndexOf("CreateReconcile();", late, System.StringComparison.Ordinal), System.StringComparison.Ordinal);
+			LogAssert.IsTrue(lateEnd > late, "The late fixed update must build the reconcile.");
 			LogAssert.IsFalse(source.Contains("ComputeObserverFastForwardTicks") || source.Contains("serverTickAtWrite"),
 				"No payload catch-up. The reconcile places the platform; a fast-forward at spawn aligned " +
 				"it to the interpolated observer frame, BEHIND the server, the opposite of what a deck " +
 				"the owner stands on needs.");
 			LogAssert.IsFalse(source.Contains("OnPreReplicateReplay") || source.Contains("TryGetPositionForTick"),
-				"No hand-rolled geometry rewind. FishNet rolls a forwarded object back itself; a second " +
-				"rewind on top of it would fight the reconcile.");
-			LogAssert.IsTrue(source.Contains("PredictionManager.ClientReplayTick, LastCompletedTickVelocity"),
-				"A replayed tick must refresh the velocity ring under the client replay tick, so a rider " +
-				"replaying the same tick reads the replayed value rather than the original prediction's.");
+				"No hand-rolled geometry rewind. The reconcile rolls the platform back; a second " +
+				"rewind on top of it would fight it.");
 		}
 
 		/// <summary>
@@ -176,55 +172,32 @@ namespace FishMMO.UnitTests
 				"the client, where the input tick and the ring share a domain.");
 		}
 
+		/// <summary>
+		/// SOURCE — the platform's rider detection is a solid contact sensor whose contacts set and clear the rider's platform.
+		/// </summary>
+		/// <remarks>
+		/// Riding regression, reported live: players stood on platforms (solid collision fine) while the deck slid out from
+		/// under them, because the rider-detection volume never saw them, so SetPlatform never ran and SetPlatformVelocity
+		/// stayed zero. The sensor must be wired to the platform's enter and exit handlers; its contact layers must include
+		/// the Player layer characters live on (authored on the sensor).
+		/// </remarks>
 		[Test]
-		public void RiderVolume_AlwaysQueriesThePlayerLayer()
+		public void RiderVolume_IsWiredToThePlatform()
 		{
-			/* Riding regression, reported live: players stood on platforms (solid
-			 * collision fine) while the deck slid out from under them. The rider-detection
-			 * NetworkCollision was scene-authored to query Default only, and BaseCharacter.Awake
-			 * moves every character to the Player layer at runtime — so OnEnter never fired,
-			 * SetPlatform never ran, and SetPlatformVelocity stayed zero. The fix forces the
-			 * Player bit into the volume's query layers at Awake, because the requirement is
-			 * intrinsic to being a platform and the failure is silent. */
 			string platformSource = ReadSource(
 				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCPlatform.cs");
-			LogAssert.IsTrue(platformSource.Contains("platformCollider.SetLayers(authored | required)"),
-				"KCCPlatform.Awake must force the Player layer into its rider volume's query " +
-				"layers — scene data authored without it silently breaks platform riding.");
-			LogAssert.IsTrue(platformSource.Contains("Constants.Layers.Index.Player"),
-				"The forced bit must come from the Player layer constant, not a hardcoded index.");
-		}
-
-		[Test]
-		public void Layers_AreExposedOnNetworkColliderBase_AndRoundTrip()
-		{
-			/* GetLayers/SetLayers on FishNet's NetworkColliderBase came upstream with the
-			 * empty-layers PR (FishNet #1093), replacing FishMMO's old QueryLayers edit. A FishNet
-			 * upgrade that loses them makes KCCPlatform.Awake stop compiling loudly — but this test
-			 * documents WHY the API matters: game code must be able to guarantee its query layers
-			 * (see the riding regression above). */
-			GameObject go = new GameObject("QueryLayersProbe");
-			try
-			{
-				FishNet.Component.Prediction.NetworkCollision collision =
-					go.AddComponent<FishNet.Component.Prediction.NetworkCollision>();
-				collision.SetLayers((LayerMask)1);
-				collision.SetLayers(collision.GetLayers() | (1 << 6));
-				LogAssert.AreEqual(65, (int)collision.GetLayers(),
-					"GetLayers must read back exactly what was composed into it.");
-			}
-			finally
-			{
-				UnityEngine.Object.DestroyImmediate(go);
-			}
+			LogAssert.IsTrue(platformSource.Contains("platformCollider.ContactKind = ContactKind.Solid;"),
+				"KCCPlatform.Awake must make its rider volume a solid contact sensor.");
+			LogAssert.IsTrue(platformSource.Contains("platformCollider.ContactEntered += PlatformCollider_OnEnter;") &&
+				platformSource.Contains("platformCollider.ContactExited += PlatformCollider_OnExit;"),
+				"KCCPlatform.Awake must hand its rider volume's contacts to the platform, or riders are never carried.");
 		}
 
 		// ── Helpers ──────────────────────────────────────────────────────────────────
 
 		/// <summary>
 		/// A platform with its goals installed directly, sidestepping Awake entirely: edit mode
-		/// does not run Awake for plain MonoBehaviours, and FishNet's IL post-processing makes
-		/// reflecting it unreliable. <c>Step</c> reads only (position, goals, goalIndex, delta),
+		/// does not run Awake for plain MonoBehaviours. <c>Step</c> reads only (position, goals, goalIndex, delta),
 		/// so identical goal lists on both twins is all the determinism test needs.
 		/// </summary>
 		private KCCPlatform MakePlatform(string name)

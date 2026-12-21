@@ -223,8 +223,8 @@ namespace FishMMO.Shared
 	/// <para>
 	/// <b>Wire format</b> is the generated serializer, in two shapes. A <b>deflection</b> carries the
 	/// heading and nothing else: the receiver applies it and returns before it looks at the impact
-	/// fields. An ordinary <b>impact</b> carries the point, the normal, the impact flags and — only
-	/// when it is not a scenery hit — the victim, and no heading. Every field that belongs to one
+	/// fields. An ordinary <b>impact</b> carries the point, the packed normal (four bytes), the impact
+	/// flags and — only when it is not a scenery hit — the victim, and no heading. Every field that belongs to one
 	/// shape only carries <c>[WriteIf(nameof(Deflected))]</c> or its <c>false</c> form, which is why
 	/// <see cref="Deflected"/> is declared ahead of them; a field the shape does not carry reads back
 	/// at its default.
@@ -302,21 +302,83 @@ namespace FishMMO.Shared
 		[Accuracy(0.00001f)]
 		public Vector3 Point;
 
-		/// <summary>Surface normal at <see cref="Point"/>. <b>Not carried on a deflection.</b></summary>
+		/// <summary>
+		/// Surface normal at <see cref="Point"/>, packed by <see cref="EncodeNormal"/>. <b>Not carried on a
+		/// deflection.</b> Read and write it through <see cref="Normal"/>.
+		/// </summary>
 		/// <remarks>
-		/// Sent on an impact only, per component at 1e-5, which bounds its direction error at about
-		/// 0.0005&#176;. It is a unit vector and the only thing a receiver does with it is orient an
-		/// impact effect. The one caller that reasoned FROM a normal rather than drawing with it — the
-		/// deflection — does not read this field at all: the heading it produced is carried absolute in
-		/// <see cref="PackedDeflectHeading"/>, resolved on the server before the message was built.
 		/// <para>
-		/// Sent as given, not normalised: a degenerate normal, which a cast that begins already
-		/// overlapping can report as zero, arrives as zero.
+		/// Four bytes rather than a quantized vector's three components. It is a unit vector and the
+		/// only thing a receiver does with it is orient an impact effect (and, off scenery, mirror a
+		/// ricochet's heading, which the server's redirect message then states exactly);
+		/// <see cref="AimDirectionCompression"/>'s 0.0055&#176; of yaw and 0.0027&#176; of pitch are
+		/// three orders of magnitude finer than either needs. The one caller that reasoned FROM a
+		/// normal rather than drawing with it — the deflection — does not read this field at all:
+		/// the heading it produced is carried absolute in <see cref="PackedDeflectHeading"/>,
+		/// resolved on the server before the message was built.
+		/// </para>
+		/// <para>
+		/// Uncompressed, because an encoded direction fills all 32 bits. Sent on an impact only, so a
+		/// deflection reads it back as <c>0</c>, which decodes to <c>Vector3.zero</c>.
 		/// </para>
 		/// </remarks>
 		[WriteIf(nameof(Deflected), false)]
-		[Accuracy(0.00001f)]
-		public Vector3 Normal;
+		[Compression(CompressionLevel.Uncompressed)]
+		public uint PackedNormal;
+
+		/// <summary>
+		/// Surface normal at <see cref="Point"/>, through <see cref="PackedNormal"/>. Not sent itself.
+		/// </summary>
+		/// <remarks>
+		/// A degenerate normal, which a cast that begins already overlapping can report as zero,
+		/// arrives as zero rather than as the packer's fallback direction, so a receiver tests it the
+		/// way the server did (the ricochet's reflection skips a zero normal on every peer alike).
+		/// </remarks>
+		[NetworkIgnore]
+		public Vector3 Normal
+		{
+			get => DecodeNormal(PackedNormal);
+			set => PackedNormal = EncodeNormal(value);
+		}
+
+		/// <summary>
+		/// The <see cref="PackedNormal"/> word for "no normal": a zero-length or non-finite vector, and
+		/// a struct left at its default.
+		/// </summary>
+		private const uint NoNormal = 0u;
+
+		/// <summary>
+		/// Where straight down goes, since <see cref="AimDirectionCompression.Encode"/> writes it as
+		/// <c>0</c>, which <see cref="NoNormal"/> takes. Pitch index 0 (a pole) with yaw 1: the packer
+		/// pins the yaw of both poles to 0, so it never writes this word itself.
+		/// </summary>
+		private const uint StraightDown = 1u;
+
+		/// <summary>Packs a hit normal into the word <see cref="PackedNormal"/> carries.</summary>
+		/// <param name="normal">The normal. Need not be normalised; zero or non-finite packs as "no normal".</param>
+		/// <returns>The packed word.</returns>
+		public static uint EncodeNormal(Vector3 normal)
+		{
+			float sqrMagnitude = normal.sqrMagnitude;
+			if (!(sqrMagnitude >= 1e-12f) || float.IsInfinity(sqrMagnitude))
+			{
+				return NoNormal;
+			}
+			uint packed = AimDirectionCompression.Encode(normal);
+			return packed == NoNormal ? StraightDown : packed;
+		}
+
+		/// <summary>Unpacks a word written by <see cref="EncodeNormal"/>.</summary>
+		/// <param name="packed">The packed word.</param>
+		/// <returns>A unit normal, or <c>Vector3.zero</c> for "no normal".</returns>
+		public static Vector3 DecodeNormal(uint packed)
+		{
+			if (packed == NoNormal)
+			{
+				return Vector3.zero;
+			}
+			return AimDirectionCompression.Decode(packed == StraightDown ? 0u : packed);
+		}
 
 		/// <summary>
 		/// True when an ECA ACTION resolved this impact rather than the object's own sweep.

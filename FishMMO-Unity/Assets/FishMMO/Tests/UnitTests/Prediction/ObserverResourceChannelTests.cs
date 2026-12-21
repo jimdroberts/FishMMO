@@ -2,7 +2,6 @@ using System.IO;
 using FishMMO.Client;
 using FishMMO.Shared;
 using FishMMO.UnitTests.Harness;
-using FishNet.Serializing;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -28,7 +27,7 @@ namespace FishMMO.UnitTests
 			"Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterAttribute/CharacterAttributeController.cs";
 
 		private const string DamagePath =
-			"Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterAttribute/CharacterDamageController.cs";
+			"Assets/FishMMO/Modules/Combat/Runtime/CharacterDamageController.cs";
 
 		private const string BroadcastPath =
 			"Assets/FishMMO/Shared/Implementation/Network/Character/Prediction/PredictionObserverBroadcasts.cs";
@@ -363,113 +362,12 @@ namespace FishMMO.UnitTests
 				"the forecast must be built from two ticks of the REPLICATE domain, not from LocalTick");
 		}
 
-		// ── DEFECT 3: the changed-field mask ───────────────────────────────
+		// ── The push sequence window ───────────────────────────────────────
 
-		/// <summary>Only fields that actually moved get a bit.</summary>
-		[Test]
-		public void MaskNamesOnlyTheFieldsThatMoved()
-		{
-			CharacterResourcesBroadcast previous = Message(health: 800, maxHealth: 1000, mana: 300, maxMana: 400, stamina: 200, maxStamina: 200);
-			CharacterResourcesBroadcast next = Message(health: 740, maxHealth: 1000, mana: 300, maxMana: 400, stamina: 200, maxStamina: 200);
-
-			byte mask = CharacterResourcesMask.ChangedFields(previous, next);
-
-			Assert.AreEqual(CharacterResourcesMask.Health, mask,
-				"A hit moves health and nothing else; the other five fields are values the observer " +
-				"has held since the spawn payload.");
-			Assert.IsFalse(CharacterResourcesMask.IncludesMaximum(mask),
-				"And no maximum moved, so this push stays on the unreliable channel.");
-		}
-
-		/// <summary>
-		/// A masked push is smaller than the sheet it replaces, and the reader consumes exactly it.
-		/// </summary>
-		/// <remarks>
-		/// The three maxima were roughly two fifths of every push and change on an equip, a buff or
-		/// a level — so during a fight they are pure duplication of what the spawn payload already
-		/// delivered. This is the same redundancy the reconcile path solved for the same struct.
-		/// </remarks>
-		[Test]
-		public void AMaskedPushCarriesOnlyWhatItNames()
-		{
-			CharacterResourcesBroadcast full = Message(health: 740, maxHealth: 1000, mana: 300, maxMana: 400, stamina: 200, maxStamina: 200);
-			full.Mask = CharacterResourcesMask.All;
-
-			CharacterResourcesBroadcast healthOnly = full;
-			healthOnly.Mask = CharacterResourcesMask.Health;
-
-			int fullBytes = Bytes(full);
-			int maskedBytes = Bytes(healthOnly);
-
-			Assert.Less(maskedBytes, fullBytes,
-				"A push that names one field must not cost what a push naming six costs.");
-
-			// And the round trip is exact for what it carries, and untouched for what it does not.
-			Writer writer = new Writer();
-			writer.WriteCharacterResourcesBroadcast(healthOnly);
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CharacterResourcesBroadcast read = reader.ReadCharacterResourcesBroadcast();
-
-			Assert.AreEqual(0, reader.Remaining, "The reader must consume exactly what was written.");
-			Assert.AreEqual(CharacterResourcesMask.Health, read.Mask);
-			Assert.AreEqual(healthOnly.Sequence, read.Sequence, "The staleness window travels on every message.");
-			Assert.AreEqual(healthOnly.CharacterObjectID, read.CharacterObjectID);
-			Assert.AreEqual(740, read.Health, "A named field arrives as an ABSOLUTE, not as a difference.");
-			Assert.AreEqual(0, read.MaxHealth,
-				"An unnamed field arrives as zero and must never be applied — zero is deliberately " +
-				"not a usable maximum, so a receiver that ignores the mask fails loudly.");
-			Assert.AreEqual(0, read.Mana);
-			Assert.AreEqual(0, read.MaxStamina);
-		}
-
-		/// <summary>
-		/// The loss-safety contract of a masked update on an unreliable channel.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// Two properties together are what make the omission safe. Every field on the wire is an
-		/// ABSOLUTE, so a receiver that missed the previous push still applies what arrives exactly
-		/// right — there is no delta chain to corrupt, which is the difference from the reconcile
-		/// serializer this borrows its shape from. What a loss can cost is an omitted field staying
-		/// where it was, and that is bounded by a send that names everything.
-		/// </para>
-		/// <para>
-		/// The confirmation is that send: all six bits, on the reliable channel. The maxima get a
-		/// second guarantee on top, because they are the fields with no successor a few ticks behind
-		/// — the push that changes one is reliable and the following pushes repeat it.
-		/// </para>
-		/// </remarks>
-		[Test]
-		public void EveryFieldIsRepairableAfterAnyLoss()
-		{
-			Assert.AreEqual(
-				CharacterResourcesMask.Health | CharacterResourcesMask.MaxHealth |
-				CharacterResourcesMask.Mana | CharacterResourcesMask.MaxMana |
-				CharacterResourcesMask.Stamina | CharacterResourcesMask.MaxStamina,
-				CharacterResourcesMask.All,
-				"A confirmation must be self-sufficient, so 'All' has to mean all six.");
-
-			Assert.IsTrue(CharacterResourcesMask.IncludesMaximum(CharacterResourcesMask.All));
-			Assert.IsTrue(CharacterResourcesMask.IncludesMaximum(CharacterResourcesMask.MaxMana));
-			Assert.IsFalse(CharacterResourcesMask.IncludesMaximum(
-				CharacterResourcesMask.Health | CharacterResourcesMask.Mana | CharacterResourcesMask.Stamina));
-
-			string source = ReadSource(ControllerPath);
-			LogAssert.IsTrue(source.Contains("changed = CharacterResourcesMask.All;"),
-				"the confirmation must set every bit, or it cannot repair a loss it knows nothing about");
-			LogAssert.IsTrue(source.Contains("bool reliable = isConfirm || maximumChanged;"),
-				"a push that changes a maximum has no successor behind it and must be delivered");
-			LogAssert.IsTrue(source.Contains("reliable ? Channel.Reliable : Channel.Unreliable"),
-				"and the change stream itself stays unreliable");
-			LogAssert.IsTrue(source.Contains("observedResourceMaximaResends = ObservedResourceMaximaResendPushes;"),
-				"the maxima are repeated on the following pushes so a discarded retransmission cannot strand them");
-		}
-
-		/// <summary>The sequence window is still what protects a masked update from a reorder.</summary>
+		/// <summary>The sequence window is what protects an observed resource update from a reorder.</summary>
 		/// <remarks>
 		/// A reordered older push carries older absolutes, so applying it would regress a bar. The
-		/// existing wrapping window drops it, and that is still the right answer with a mask —
-		/// which is why the maxima are repeated rather than sent once and trusted.
+		/// wrapping window drops it.
 		/// </remarks>
 		[Test]
 		public void AnOlderMaskedPushIsStillDiscarded()
@@ -477,7 +375,7 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(CharacterAttributeController.IsNewerObservedSequence(9, 8),
 				"the next push is newer");
 			LogAssert.IsFalse(CharacterAttributeController.IsNewerObservedSequence(8, 9),
-				"one that overtook it on the way is not, mask or no mask");
+				"one that overtook it on the way is not");
 			LogAssert.IsTrue(CharacterAttributeController.IsNewerObservedSequence(0, ushort.MaxValue),
 				"and the window wraps");
 		}
@@ -529,18 +427,15 @@ namespace FishMMO.UnitTests
 			observed = CharacterAttributeController.ResolveObservedHealthAfterDelta(observed, 1000, 60, false);
 			Assert.AreEqual(680.0f, observed, "Two reports, two deltas.");
 
-			// The push then states the server's number outright.
-			CharacterResourcesBroadcast push = Message(health: 740, maxHealth: 1000, mana: 0, maxMana: 0, stamina: 0, maxStamina: 0);
-			push.Mask = CharacterResourcesMask.Health;
-			Assert.AreEqual(740, push.Health,
-				"An absolute is idempotent: applying it after one delta, two deltas or none gives the same value.");
+			// The push then states the server's number outright (a replicated absolute), which is idempotent: applying
+			// it after one delta, two deltas or none gives the same value.
 
 			string source = ReadSource(DamagePath);
 			LogAssert.IsTrue(source.Contains("int unpredicted = msg.Amount - PredictedReportAmount(nm, msg, eventKind, targetNob);") &&
 				source.Contains("attributeController.ApplyObservedHealthDelta(unpredicted,"),
 				"the report must move the bar at the receive seam, not only draw a number (less what this client " +
 				"already applied as its own prediction, or the caster's view of the target took the hit twice)");
-			LogAssert.IsTrue(source.Contains("if (!targetNob.IsOwner)"),
+			LogAssert.IsTrue(source.Contains("if (!IsLocalClientController(targetNob))"),
 				"and never for the owner, whose own reconcile is authoritative every tick");
 		}
 
@@ -610,7 +505,7 @@ namespace FishMMO.UnitTests
 		public void PoolingClearsEveryObserverPushBaseline()
 		{
 			string source = ReadSource(ControllerPath);
-			int reset = source.IndexOf("public override void ResetState(bool asServer)", System.StringComparison.Ordinal);
+			int reset = source.IndexOf("public void ResetState(bool asServer)", System.StringComparison.Ordinal);
 			LogAssert.IsTrue(reset > 0, "ResetState must exist to be audited.");
 			// Bounded at the next member's doc comment, so a later assignment cannot pass this for it.
 			int end = source.IndexOf("\n\t\t/// <summary>", reset, System.StringComparison.Ordinal);
@@ -622,9 +517,8 @@ namespace FishMMO.UnitTests
 				"resourcePushScheduler.Reset();",
 				"lastObservedResourceCombatState = null;",
 				"observedResourceDamageControllerResolved = false;",
-				"lastSentObservedResources = default;",
-				"hasSentObservedResources = false;",
-				"observedResourceMaximaResends = 0;",
+				"NoteObservedResourcesMoved();",
+				"hasObservedResourceSequence = false;",
 				"observedResourceSequence = 0;",
 				"lastObservedResourceSequence = 0;",
 				"lastPushedAttributes = null;",
@@ -648,13 +542,13 @@ namespace FishMMO.UnitTests
 		{
 			string source = ReadSource(DamagePath);
 
-			LogAssert.IsFalse(source.Contains("ServerManager.Broadcast(conn, message"),
+			LogAssert.IsFalse(source.Contains("conn.SendMessage("),
 				"the per-connection send is what re-serialised the message for every observer");
-			LogAssert.IsTrue(source.Contains("Broadcast(combatEventReliableRecipients, message, true, Channel.Reliable)"),
+			LogAssert.IsTrue(source.Contains("SendMessage(Channel.Reliable, message, combatEventReliableRecipients)"),
 				"the source's owner still gets the reliable copy its rejection signal depends on");
-			LogAssert.IsTrue(source.Contains("Broadcast(combatEventUnreliableRecipients, message, true, Channel.Unreliable)"),
+			LogAssert.IsTrue(source.Contains("SendMessage(Channel.Unreliable, message, combatEventUnreliableRecipients)"),
 				"and every other observer gets one serialisation between them");
-			LogAssert.IsTrue(source.Contains("private static readonly HashSet<FishNet.Connection.NetworkConnection> combatEventReliableRecipients"),
+			LogAssert.IsTrue(source.Contains("private static readonly HashSet<Connection> combatEventReliableRecipients"),
 				"the recipient sets are scratch, not allocated per event");
 		}
 
@@ -677,31 +571,6 @@ namespace FishMMO.UnitTests
 				"the comment claimed the receiver could re-derive a heading the message deliberately carries");
 			LogAssert.IsTrue(source.Contains("public uint PackedDeflectHeading;"),
 				"and the absolute heading is still what actually travels");
-		}
-
-		// ── helpers ────────────────────────────────────────────────────────
-
-		private static CharacterResourcesBroadcast Message(
-			int health, int maxHealth, int mana, int maxMana, int stamina, int maxStamina)
-		{
-			return new CharacterResourcesBroadcast()
-			{
-				Sequence = 42,
-				CharacterObjectID = 1234,
-				Health = health,
-				MaxHealth = maxHealth,
-				Mana = mana,
-				MaxMana = maxMana,
-				Stamina = stamina,
-				MaxStamina = maxStamina,
-			};
-		}
-
-		private static int Bytes(CharacterResourcesBroadcast message)
-		{
-			Writer writer = new Writer();
-			writer.WriteCharacterResourcesBroadcast(message);
-			return writer.GetArraySegment().Count;
 		}
 	}
 }

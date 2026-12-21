@@ -5,13 +5,13 @@ using System.Threading;
 using FishMMO.Abilities;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 using Object = UnityEngine.Object;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 
 namespace FishMMO.UnitTests
 {
@@ -418,10 +418,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers => null;
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers => null;
 			public Nameplate CharacterNameplate { get; set; }
 			public Transform MeshRoot => null;
 			public void InstantiateRaceModelFromIndex(RaceTemplate raceTemplate, int modelIndex) { }

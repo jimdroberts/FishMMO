@@ -1,9 +1,8 @@
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Object;
 using UnityEngine;
-using FishNet.Serializing;
 using FishMMO.Shared;
+using FishMMO.UnitTests.Harness;
+using Nucleus.Connections;
 using NUnit.Framework;
 
 namespace FishMMO.UnitTests
@@ -29,34 +28,29 @@ namespace FishMMO.UnitTests
 		/// Builds a connection with a distinct identity.
 		/// </summary>
 		/// <remarks>
-		/// <see cref="NetworkConnection"/> compares and hashes by <c>ClientId</c> alone, so two
-		/// default-constructed instances are the same connection as far as a <see cref="HashSet{T}"/>
-		/// is concerned. Every connection in these tests therefore needs its own id, or the set
-		/// silently collapses them and the assertions stop meaning what they read as.
+		/// Every connection in these tests gets its own id so each reads as a distinct peer.
 		/// </remarks>
-		private static NetworkConnection Connection(int clientId)
+		private static Connection Peer(uint clientId)
 		{
-			return new NetworkConnection() { ClientId = clientId };
+			return NucleusStandIns.Peer(clientId);
 		}
 
 		/// <summary>
 		/// The recipient copy must exclude the owner and must not disturb the source set.
 		/// </summary>
 		/// <remarks>
-		/// This is the reason the helper exists. FishNet's own
-		/// <c>BroadcastExcept(HashSet, NetworkConnection, ...)</c> calls <c>Remove</c> on the set it
-		/// is handed, so passing <c>NetworkObject.Observers</c> straight to it would not exclude the
-		/// owner for one message — it would delete the owner from the observer set permanently and
-		/// silently stop every later observer message reaching them.
+		/// This is the reason the helper exists. The character's observer set is its record of who
+		/// observes it, so leaving the owner out of one message must not touch that set: removing the
+		/// owner from it would silently stop every later observer message reaching them.
 		/// </remarks>
 		[Test]
 		public void CollectRecipients_DropsOwnerAndNullsWithoutMutatingTheSource()
 		{
-			NetworkConnection owner = Connection(1);
-			NetworkConnection other = Connection(2);
+			Connection owner = Peer(1);
+			Connection other = Peer(2);
 
-			HashSet<NetworkConnection> observers = new HashSet<NetworkConnection>() { owner, other, null };
-			HashSet<NetworkConnection> into = new HashSet<NetworkConnection>();
+			HashSet<Connection> observers = new HashSet<Connection>() { owner, other, null };
+			HashSet<Connection> into = new HashSet<Connection>();
 
 			int count = ObserverBroadcastScope.CollectRecipients(observers, owner, into);
 
@@ -71,11 +65,11 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void CollectRecipients_WithNoOwner_KeepsEveryObserver()
 		{
-			NetworkConnection a = Connection(3);
-			NetworkConnection b = Connection(4);
-			HashSet<NetworkConnection> into = new HashSet<NetworkConnection>();
+			Connection a = Peer(3);
+			Connection b = Peer(4);
+			HashSet<Connection> into = new HashSet<Connection>();
 
-			int count = ObserverBroadcastScope.CollectRecipients(new HashSet<NetworkConnection>() { a, b }, null, into);
+			int count = ObserverBroadcastScope.CollectRecipients(new HashSet<Connection>() { a, b }, null, into);
 
 			Assert.AreEqual(2, count);
 		}
@@ -84,7 +78,7 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void CollectRecipients_WithNullObservers_ReturnsZero()
 		{
-			HashSet<NetworkConnection> into = new HashSet<NetworkConnection>() { Connection(5) };
+			HashSet<Connection> into = new HashSet<Connection>() { Peer(5) };
 
 			Assert.AreEqual(0, ObserverBroadcastScope.CollectRecipients(null, null, into));
 			Assert.AreEqual(0, into.Count, "The destination must be cleared even when there is nothing to collect.");
@@ -106,11 +100,7 @@ namespace FishMMO.UnitTests
 				ResourceSequence = 65000,
 			};
 
-			Writer writer = new Writer();
-			writer.WriteCombatEventBroadcast(sent);
-
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CombatEventBroadcast read = reader.ReadCombatEventBroadcast();
+			CombatEventBroadcast read = WireRoundTrip.RoundTrip(sent);
 			Assert.AreEqual(sent.ResourceSequence, read.ResourceSequence, "the push stamp survives the wire, high values included");
 
 			Assert.AreEqual(sent.TargetObjectID, read.TargetObjectID);
@@ -118,7 +108,6 @@ namespace FishMMO.UnitTests
 			Assert.AreEqual(sent.Amount, read.Amount);
 			Assert.AreEqual(sent.Kind, read.Kind);
 			Assert.AreEqual(sent.DamageTemplateID, read.DamageTemplateID);
-			Assert.AreEqual(0, reader.Remaining, "The reader must consume exactly what was written.");
 		}
 
 		// ── ObservedResourcePushScheduler ───────────────────────────────
@@ -331,40 +320,6 @@ namespace FishMMO.UnitTests
 		// ── Forwarding is a real switch ─────────────────────────────────
 
 		/// <summary>
-		/// Exactly one observer transport owns a character's state at a time.
-		/// </summary>
-		/// <remarks>
-		/// The two systems overlap completely, so the predicates that select between them must be
-		/// strict opposites. If both could answer true, equipment would have two writers on one
-		/// container and every observed buff would get two effect instances.
-		/// </remarks>
-		[Test]
-		public void ObserverSyncMode_TransportsAreMutuallyExclusive()
-		{
-			GameObject go = new GameObject("SyncModeProbe");
-			try
-			{
-				NetworkObject nob = go.AddComponent<NetworkObject>();
-
-				SetPrivate(nob, "_enableStateForwarding", false);
-				SetPrivate(nob, "_enablePrediction", true);
-				Assert.IsTrue(ObserverSyncMode.ShouldBroadcastToObservers(nob),
-					"With forwarding off, the broadcasts are the only way observers learn anything.");
-				Assert.IsFalse(ObserverSyncMode.ObserversConsumeReconcile(nob),
-					"With forwarding off the reconcile never reaches an observer, so nothing may act on it.");
-
-				SetPrivate(nob, "_enableStateForwarding", true);
-				Assert.IsFalse(ObserverSyncMode.ShouldBroadcastToObservers(nob),
-					"With forwarding on the reconcile already carries this state; broadcasting duplicates it.");
-				Assert.IsTrue(ObserverSyncMode.ObserversConsumeReconcile(nob));
-			}
-			finally
-			{
-				Object.DestroyImmediate(go);
-			}
-		}
-
-		/// <summary>
 		/// A missing or unspawned object falls to the broadcast side rather than going silent.
 		/// </summary>
 		[Test]
@@ -372,75 +327,11 @@ namespace FishMMO.UnitTests
 		{
 			Assert.IsTrue(ObserverSyncMode.ShouldBroadcastToObservers(null),
 				"Answering false here would silently disable observer sync for a controller whose " +
-				"NetworkObject is not assigned yet, which is the harder failure to notice.");
+				"networked system is not linked yet, which is the harder failure to notice.");
 			Assert.IsFalse(ObserverSyncMode.ObserversConsumeReconcile(null));
 		}
 
-		/// <summary>Sets a private serialized field by reflection.</summary>
-		private static void SetPrivate(object target, string field, object value)
-		{
-			System.Reflection.FieldInfo fi = target.GetType().GetField(field,
-				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-			Assert.IsNotNull(fi, $"Field '{field}' not found on {target.GetType().Name}; FishNet may have renamed it.");
-			fi.SetValue(target, value);
-		}
-
 		// ── Observed attribute delta ────────────────────────────────────
-
-		/// <summary>The attribute update survives its wire format, entries and flag intact.</summary>
-		[Test]
-		public void AttributesBroadcast_RoundTrips()
-		{
-			CharacterAttributesBroadcast sent = new CharacterAttributesBroadcast()
-			{
-				CharacterObjectID = 11,
-				IsFullSet = false,
-				Attributes = new AttributeReconcileEntry[]
-				{
-					new AttributeReconcileEntry() { TemplateID = 5, Value = 30, ExternalModifier = 7 },
-					new AttributeReconcileEntry() { TemplateID = 900001, Value = -4, ExternalModifier = 0 },
-				},
-			};
-
-			Writer writer = new Writer();
-			writer.WriteCharacterAttributesBroadcast(sent);
-
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CharacterAttributesBroadcast read = reader.ReadCharacterAttributesBroadcast();
-
-			Assert.AreEqual(sent.CharacterObjectID, read.CharacterObjectID);
-			Assert.IsFalse(read.IsFullSet);
-			Assert.AreEqual(2, read.Attributes.Length);
-			Assert.AreEqual(sent.Attributes[0], read.Attributes[0]);
-			Assert.AreEqual(sent.Attributes[1], read.Attributes[1]);
-			Assert.AreEqual(0, reader.Remaining, "The reader must consume exactly what was written.");
-		}
-
-		/// <summary>An empty or null set is a legal message, not a malformed one.</summary>
-		/// <remarks>
-		/// The sender never emits one — it returns early instead — but the reader must not treat a
-		/// zero count as corruption, because that is also what a full set on a character with no
-		/// attributes looks like.
-		/// </remarks>
-		[Test]
-		public void AttributesBroadcast_EmptyAndNullSetsAreLegal()
-		{
-			Writer writer = new Writer();
-			writer.WriteCharacterAttributesBroadcast(new CharacterAttributesBroadcast()
-			{
-				CharacterObjectID = 3,
-				IsFullSet = true,
-				Attributes = null,
-			});
-
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CharacterAttributesBroadcast read = reader.ReadCharacterAttributesBroadcast();
-
-			Assert.IsTrue(read.IsFullSet);
-			Assert.IsNotNull(read.Attributes, "A null array must read back as empty rather than null.");
-			Assert.AreEqual(0, read.Attributes.Length);
-			Assert.AreEqual(0, reader.Remaining);
-		}
 
 		/// <summary>
 		/// Only the attributes that moved are carried — one equip is one entry, not the whole sheet.
@@ -479,42 +370,6 @@ namespace FishMMO.UnitTests
 			Assert.AreEqual(2, changed[0].TemplateID);
 			Assert.AreEqual(15, changed[0].ExternalModifier,
 				"The modifier is what makes the receiver's FinalValue match the server's.");
-
-			Writer writer = new Writer();
-			writer.WriteCharacterAttributesBroadcast(new CharacterAttributesBroadcast()
-			{
-				CharacterObjectID = 1,
-				IsFullSet = false,
-				Attributes = changed.ToArray(),
-			});
-			int deltaBytes = writer.Position;
-
-			Writer fullWriter = new Writer();
-			fullWriter.WriteCharacterAttributesBroadcast(new CharacterAttributesBroadcast()
-			{
-				CharacterObjectID = 1,
-				IsFullSet = true,
-				Attributes = after,
-			});
-
-			Assert.Less(deltaBytes, fullWriter.Position,
-				"A one-attribute change must cost less than resending the sheet, or the delta is pointless.");
-		}
-
-		/// <summary>A count past the cap is discarded rather than allocated.</summary>
-		[Test]
-		public void AttributesBroadcast_RejectsAnImpossibleCount()
-		{
-			Writer writer = new Writer();
-			writer.WriteInt32(1);
-			writer.WriteBoolean(false);
-			writer.WriteUInt16((ushort)(CharacterAttributesBroadcastSerializer.MAX_ATTRIBUTES + 1));
-
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CharacterAttributesBroadcast read = reader.ReadCharacterAttributesBroadcast();
-
-			Assert.IsNotNull(read.Attributes);
-			Assert.AreEqual(0, read.Attributes.Length, "An over-large count must yield no entries.");
 		}
 
 	}

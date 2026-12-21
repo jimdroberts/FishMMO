@@ -14,15 +14,16 @@ namespace FishMMO.UnitTests
 	/// </summary>
 	/// <remarks>
 	/// A window fixed in milliseconds covered a 370&#160;ms round trip at 30&#160;Hz and only 300&#160;ms at 20&#160;Hz,
-	/// because the interpolation and queue terms of a rewind are counted in ticks. These run the production arithmetic
-	/// end to end (the client's claim, the server's anchor and queue, the ring sized by
-	/// <see cref="CharacterPositionHistory.WindowTicks"/>) at each rate the game may run.
+	/// because the interpolation term of a rewind is counted in ticks. These run the production arithmetic end to end (the
+	/// client's claim, the server's anchor, the ring sized by <see cref="CharacterPositionHistory.WindowTicks"/>) at each
+	/// rate the game may run.
 	/// </remarks>
 	[TestFixture]
 	public class LagCompensationWindowTests
 	{
 		private const double DesignRoundTripMs = 500d;
-		private const uint QueueTicks = 2;
+		/// <summary>No input waits in a queue on the server: it runs on the tick it arrives for, so the ring adds nothing for one.</summary>
+		private const uint QueueTicks = 0;
 
 		private GameObject go;
 		private CharacterPositionHistory history;
@@ -56,9 +57,9 @@ namespace FishMMO.UnitTests
 		public void Window_IsSizedFromTheRoundTripAtEachTickRate()
 		{
 			uint interpolation = LagCompensationTick.SpectatorInterpolationTicks;
-			LogAssert.AreEqual(12, CharacterPositionHistory.WindowTicks(DesignRoundTripMs, 1d / 15d, interpolation, QueueTicks), "15 Hz: 7.5 ticks of round trip, rounded up, + 2 + 2");
-			LogAssert.AreEqual(14, CharacterPositionHistory.WindowTicks(DesignRoundTripMs, 1d / 20d, interpolation, QueueTicks), "20 Hz: 10 + 2 + 2 (700 ms)");
-			LogAssert.AreEqual(19, CharacterPositionHistory.WindowTicks(DesignRoundTripMs, 1d / 30d, interpolation, QueueTicks), "30 Hz: 15 + 2 + 2");
+			LogAssert.AreEqual(10, CharacterPositionHistory.WindowTicks(DesignRoundTripMs, 1d / 15d, interpolation, QueueTicks), "15 Hz: 7.5 ticks of round trip, rounded up, + 2");
+			LogAssert.AreEqual(12, CharacterPositionHistory.WindowTicks(DesignRoundTripMs, 1d / 20d, interpolation, QueueTicks), "20 Hz: 10 + 2 (600 ms)");
+			LogAssert.AreEqual(17, CharacterPositionHistory.WindowTicks(DesignRoundTripMs, 1d / 30d, interpolation, QueueTicks), "30 Hz: 15 + 2");
 		}
 
 		[TestCase(15)]
@@ -97,7 +98,7 @@ namespace FishMMO.UnitTests
 		private CharacterPositionHistory.Snapshot Resolve(uint anchor, double roundTripMs, double tickDelta, out RewindTarget target)
 		{
 			LagCompensationTick.ResolveViewOffset(roundTripMs, tickDelta, out byte ticks, out byte fraction);
-			LogAssert.IsTrue(LagCompensationTick.ResolveAnchor(anchor, ticks, fraction, QueueTicks, out target), "the anchor resolves");
+			LogAssert.IsTrue(LagCompensationTick.ResolveAnchor(anchor, ticks, fraction, out target), "the anchor resolves");
 			LogAssert.IsTrue(history.TryResolve(target, out CharacterPositionHistory.Snapshot snapshot), "the history answers");
 			return snapshot;
 		}

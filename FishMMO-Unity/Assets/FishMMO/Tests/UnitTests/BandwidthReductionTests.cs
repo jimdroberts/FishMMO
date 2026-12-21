@@ -1,7 +1,5 @@
 using System;
 using System.IO;
-using FishNet.Component.Transforming;
-using FishNet.Serializing;
 using NUnit.Framework;
 using UnityEngine;
 using FishMMO.Shared;
@@ -10,90 +8,11 @@ using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 namespace FishMMO.UnitTests
 {
 	/// <summary>
-	/// The bandwidth round, each part lossless or bounded: compact NetworkTransform positions and rotations,
-	/// packet compression, quiet reconciles for an idle owner, and the idle send interval.
+	/// The bandwidth round, each part lossless or bounded: packet compression, inert input, the idle send interval,
+	/// resource pushes, settling turns and stops, and the combat audience.
 	/// </summary>
 	public class BandwidthReductionTests
 	{
-		private const float Scale = 100f;
-
-		private static float RoundTripWrapped(float value, float previousSent, float readerReference, out bool wrapped)
-		{
-			Writer writer = new Writer();
-			wrapped = NetworkTransform.TryWriteWrappedPosition(writer, value * Scale, previousSent * Scale);
-			if (!wrapped)
-			{
-				return float.NaN;
-			}
-			LogAssert.AreEqual(2, writer.Length, "A wrapped axis is two bytes.");
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			return NetworkTransform.ReadWrappedPosition(reader, readerReference, Scale);
-		}
-
-		private static float Quantised(float value) => (float)Math.Round(value * Scale, MidpointRounding.AwayFromZero) / Scale;
-
-		/// <summary>A wrapped axis decodes to exactly the 24-bit value, across the 16-bit boundary and on both sides of zero.</summary>
-		[TestCase(12.34f, 12.0f)]
-		[TestCase(655.35f, 655.10f)]
-		[TestCase(655.36f, 655.30f)]
-		[TestCase(-0.01f, 0.02f)]
-		[TestCase(-3276.81f, -3276.70f)]
-		[TestCase(81234.56f, 81230.00f)]
-		[TestCase(-81234.56f, -81230.00f)]
-		public void WrappedPosition_IsExact_AgainstTheLastValue(float value, float previous)
-		{
-			float decoded = RoundTripWrapped(value, previous, previous, out bool wrapped);
-			LogAssert.IsTrue(wrapped, "A small move from the last sent value is wrapped.");
-			Assert.AreEqual(Quantised(value), decoded, 0.004f, "The reader restores the full 24-bit value.");
-		}
-
-		/// <summary>A reader that missed updates (its reference far behind) still decodes exactly within half the range.</summary>
-		[Test]
-		public void WrappedPosition_IsExact_ForAReaderThatMissedUpdates()
-		{
-			// The writer sent 150 m ago; this reader last heard 300 m back (lost or late packets): still within 327 m.
-			float decoded = RoundTripWrapped(1300.25f, 1150f, 1000.10f, out bool wrapped);
-			LogAssert.IsTrue(wrapped, "Wrapped.");
-			Assert.AreEqual(Quantised(1300.25f), decoded, 0.004f, "Exact for any reference within half the 16-bit range.");
-		}
-
-		/// <summary>A teleport-sized jump is never wrapped: it goes out in full.</summary>
-		[Test]
-		public void WrappedPosition_FallsBackToFull_ForALargeJump()
-		{
-			RoundTripWrapped(500f, 300f, 300f, out bool wrapped);
-			LogAssert.IsFalse(wrapped, "A move of 200 m (over the 163.84 m safe distance) is sent in full.");
-		}
-
-		/// <summary>An upright rotation is a 16-bit heading, finer than the 32-bit quaternion it replaces.</summary>
-		[TestCase(0f)]
-		[TestCase(0.004f)]
-		[TestCase(90f)]
-		[TestCase(179.99f)]
-		[TestCase(-45.5f)]
-		[TestCase(359.999f)]
-		public void CompactRotation_UprightIsTwoBytes_AndPrecise(float yaw)
-		{
-			Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
-			Writer writer = new Writer();
-			NetworkTransform.WriteCompactRotation(writer, rotation);
-			LogAssert.AreEqual(2, writer.Length, "An upright rotation is two bytes.");
-			Quaternion decoded = NetworkTransform.ReadCompactRotation(new Reader(writer.GetArraySegment(), null));
-			Assert.Less(Quaternion.Angle(rotation, decoded), 0.006f, "Within half a heading step (0.0055 degrees).");
-		}
-
-		/// <summary>A tilted rotation is not forced upright: it is sent as the packed quaternion behind an escape.</summary>
-		[Test]
-		public void CompactRotation_TiltedKeepsItsTilt()
-		{
-			Quaternion rotation = Quaternion.Euler(20f, 135f, -5f);
-			Writer writer = new Writer();
-			NetworkTransform.WriteCompactRotation(writer, rotation);
-			LogAssert.AreEqual(6, writer.Length, "Escape plus the 32-bit quaternion.");
-			Quaternion decoded = NetworkTransform.ReadCompactRotation(new Reader(writer.GetArraySegment(), null));
-			Assert.Less(Quaternion.Angle(rotation, decoded), 0.5f, "As precise as the packed quaternion always was.");
-		}
-
 		private static long[] SkewedHistogram(int seed)
 		{
 			var random = new System.Random(seed);
@@ -209,21 +128,6 @@ namespace FishMMO.UnitTests
 			LogAssert.IsFalse(CharacterPredictionController.IsInertInput(equipping), "An equip asked for.");
 		}
 
-		/// <summary>A reconcile is skipped only when every condition holds; any one missing sends it.</summary>
-		[Test]
-		public void QuietReconcile_SkipsOnlyASettledRepeatToAnIdleOwner()
-		{
-			int inert = CharacterPredictionController.QuietInertTicks;
-			int confirmed = CharacterPredictionController.QuietConfirmations;
-			uint keepalive = CharacterPredictionController.QuietKeepaliveTicks;
-			LogAssert.IsTrue(CharacterPredictionController.ShouldSkipQuietReconcile(false, inert, confirmed, true, 2), "Settled and idle: skipped.");
-			LogAssert.IsFalse(CharacterPredictionController.ShouldSkipQuietReconcile(true, inert, confirmed, true, 2), "A one-shot report always goes.");
-			LogAssert.IsFalse(CharacterPredictionController.ShouldSkipQuietReconcile(false, inert - 1, confirmed, true, 2), "Not idle long enough.");
-			LogAssert.IsFalse(CharacterPredictionController.ShouldSkipQuietReconcile(false, inert, confirmed - 1, true, 2), "Not yet confirmed enough times.");
-			LogAssert.IsFalse(CharacterPredictionController.ShouldSkipQuietReconcile(false, inert, confirmed, false, 2), "The state changed.");
-			LogAssert.IsFalse(CharacterPredictionController.ShouldSkipQuietReconcile(false, inert, confirmed, true, keepalive), "Keepalive due.");
-		}
-
 		/// <summary>The idle interval is off unless it is slower than the server's, capped, and held after any sign of a fight.</summary>
 		[Test]
 		public void IdleSendInterval_IsClampedAndHeldAfterAFight()
@@ -283,21 +187,6 @@ namespace FishMMO.UnitTests
 		private static string Source(string relative) =>
 			ProjectFiles.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(), relative));
 
-		/// <summary>The three spawn duplicates are seeded from the observer payload, which is what makes them redundant.</summary>
-		[Test]
-		public void ObserverPayloads_SeedEveryPushBaseline()
-		{
-			string attributes = Source("Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterAttribute/CharacterAttributeController.cs");
-			LogAssert.IsTrue(attributes.Contains("SeedObservedAttributeBaseline();") && attributes.Contains("SeedObservedResourceBaseline();"),
-				"The observer attribute payload seeds both the attribute and the resource push.");
-			string buffs = Source("Assets/FishMMO/Shared/Implementation/Entity/Prediction/Buff/BuffController.cs");
-			LogAssert.IsTrue(buffs.Contains("observedBuffBuffer[i].WriteTo(writer);") && buffs.Contains("SeedObservedBuffBaseline();"),
-				"The observer buff payload seeds the buff push.");
-			string kcc = Source("Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCPlayer.cs");
-			LogAssert.IsTrue(kcc.Contains("public override void OnSpawnServer(NetworkConnection connection)") && !kcc.Contains("MovementModeRefreshTicks"),
-				"A new observer is told the movement mode at spawn; there is no periodic repeat to everyone.");
-		}
-
 		/// <summary>
 		/// A turn settles exactly on its heading instead of creeping toward it in the last bits forever, and the final step is
 		/// invisible. The same for coming to rest.
@@ -347,67 +236,6 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>The baked tables are complete codes for every byte and compress traffic shaped like what they were trained on.</summary>
-		/// <summary>
-		/// Packets worked out ahead of the send on several threads are the ones the layer makes at the send, and anything written
-		/// to a buffer after that discards what was worked out for it.
-		/// </summary>
-		[Test]
-		public void PacketsPreparedOnWorkers_AreTheOnesTheLayerSends()
-		{
-			const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-			var go = new GameObject("layer");
-			try
-			{
-				PacketCompressionLayer layer = go.AddComponent<PacketCompressionLayer>();
-				LogAssert.IsTrue(layer.CanPrepareOutgoing, "the tables are baked");
-				var random = new System.Random(21);
-				var packets = new byte[400][];
-				var prepared = new byte[packets.Length][];
-				var lengths = new int[packets.Length];
-				for (int i = 0; i < packets.Length; ++i)
-				{
-					packets[i] = new byte[random.Next(1, 1200)];
-					random.NextBytes(packets[i]);
-					for (int b = 0; i % 2 == 0 && b < packets[i].Length; ++b)
-					{
-						// Shaped like game traffic: mostly small values, which compress.
-						packets[i][b] = (byte)(packets[i][b] & 3);
-					}
-				}
-				System.Threading.Tasks.Parallel.For(0, packets.Length, i => lengths[i] = layer.PrepareOutgoing(new ArraySegment<byte>(packets[i]), ref prepared[i]));
-				for (int i = 0; i < packets.Length; ++i)
-				{
-					ArraySegment<byte> sent = layer.HandleOutgoing(new ArraySegment<byte>(packets[i]), false);
-					LogAssert.IsTrue(sent.AsSpan().SequenceEqual(new ReadOnlySpan<byte>(prepared[i], 0, lengths[i])), $"packet {i}");
-				}
-
-				Type bufferType = typeof(Writer).Assembly.GetType("FishNet.Connection.ByteBuffer");
-				object buffer = Activator.CreateInstance(bufferType, hidden, null, new object[] { 1200, 4 }, null);
-				System.Reflection.MethodInfo copy = bufferType.GetMethod("CopySegment", hidden, null, new[] { typeof(ArraySegment<byte>) }, null);
-				System.Reflection.MethodInfo prepare = bufferType.GetMethod("Prepare", hidden);
-				System.Reflection.MethodInfo take = bufferType.GetMethod("TakePrepared", hidden);
-				bool Take()
-				{
-					return (bool)take.Invoke(buffer, new object[] { default(ArraySegment<byte>) });
-				}
-				copy.Invoke(buffer, new object[] { new ArraySegment<byte>(new byte[] { 1, 2, 3 }) });
-				LogAssert.IsFalse(Take(), "nothing prepared");
-				prepare.Invoke(buffer, new object[] { layer });
-				LogAssert.IsTrue(Take(), "prepared");
-				LogAssert.IsFalse(Take(), "once");
-				prepare.Invoke(buffer, new object[] { layer });
-				copy.Invoke(buffer, new object[] { new ArraySegment<byte>(new byte[] { 4 }) });
-				LogAssert.IsFalse(Take(), "written to since");
-				prepare.Invoke(buffer, new object[] { layer });
-				bufferType.GetMethod("Reset", hidden).Invoke(buffer, null);
-				LogAssert.IsFalse(Take(), "emptied since");
-			}
-			finally
-			{
-				UnityEngine.Object.DestroyImmediate(go);
-			}
-		}
-
 		[Test]
 		public void TheBakedTables_AreCompleteAndCompress()
 		{
@@ -474,64 +302,34 @@ namespace FishMMO.UnitTests
 
 		/// <summary>
 		/// Casts and ability objects reach observers within the combat effect range, and everything that follows a start
-		/// (hits, redirects, the end) reaches every player the start reached and every player handed the object in a spawn
-		/// payload: an observer told of a launch and never of its end flies it its whole lifetime and sets it off in empty air.
-		/// A cast's end is never filtered: the spawn payload hands a running cast to observers wherever they stand.
+		/// (hits, redirects, the end) reaches every player the start reached and every player handed the object in the full
+		/// spawn: an observer told of a launch and never of its end flies it its whole lifetime and sets it off in empty air.
 		/// </summary>
 		[Test]
 		public void CombatEffects_FollowUpsReachEveryoneTheStartReached()
 		{
 			string root = Path.Combine(Directory.GetCurrentDirectory(), "Assets/FishMMO/Modules/Abilities/Runtime/");
 			string activation = ProjectFiles.ReadAllText(root + "Ability/AbilityController.Activation.cs");
-			LogAssert.IsTrue(activation.Contains("CombatEffectAudience.SendActivation(base.NetworkObject, ability.ID, spawnTick.Value, new AbilityActivatedBroadcast"),
+			LogAssert.IsTrue(activation.Contains("CombatEffectAudience.SendActivation(Character, ability.ID, spawnTick.Value, new AbilityActivatedBroadcast"),
 				"the activation is sent through the audience, keyed by caster, ability and spawn tick");
-			LogAssert.IsTrue(activation.Contains("CombatEffectAudience.SendCastStart(base.NetworkObject, cast, Channel.Reliable);") &&
-				activation.Contains("ObserverBroadcastScope.BroadcastToObserversExceptOwner(base.NetworkObject, cast, FishNet.Transporting.Channel.Reliable);"),
-				"a cast's start is filtered, its end goes to every observer");
 
 			string objects = ProjectFiles.ReadAllText(root + "Ability/AbilityObject.cs");
-			LogAssert.IsFalse(objects.Contains("ServerManager.Broadcast(casterNob, new AbilityObject"), "no follow-up bypasses the audience");
+			LogAssert.IsFalse(objects.Contains("ServerManager.SendMessage("), "no follow-up bypasses the audience");
 			int followUps = 0;
-			for (int at = objects.IndexOf("CombatEffectAudience.SendFollowUp(casterNob, Ability.ID, SpawnTick.Value", StringComparison.Ordinal); at >= 0;
-				at = objects.IndexOf("CombatEffectAudience.SendFollowUp(casterNob, Ability.ID, SpawnTick.Value", at + 1, StringComparison.Ordinal))
+			for (int at = objects.IndexOf("CombatEffectAudience.SendFollowUp(caster, Ability.ID, SpawnTick.Value", StringComparison.Ordinal); at >= 0;
+				at = objects.IndexOf("CombatEffectAudience.SendFollowUp(caster, Ability.ID, SpawnTick.Value", at + 1, StringComparison.Ordinal))
 			{
 				followUps++;
 			}
 			LogAssert.AreEqual(4, followUps, "both hits, the redirect and the destruction follow the start's audience");
 
 			string payload = ProjectFiles.ReadAllText(root + "Ability/AbilityController.Networking.cs");
-			LogAssert.IsTrue(payload.Contains("CombatEffectAudience.Remember(base.NetworkObject, entry.AbilityID, entry.SpawnTick, conn);"),
+			LogAssert.IsTrue(payload.Contains("CombatEffectAudience.Remember(Character, entry.AbilityID, entry.SpawnTick, connection);"),
 				"an observer handed an object in flight joins its audience");
 
 			string audience = ProjectFiles.ReadAllText(root + "Network/CombatEffectAudience.cs");
 			LogAssert.IsTrue(audience.Contains("remembered == null || remembered.Contains(connection) || IsWithinRange(connection, origin)"),
 				"a follow-up reaches the remembered audience, anyone now within range, and everyone when the start is not remembered");
-		}
-
-		/// <summary>
-		/// A connection on its own longer interval holds reliable data to that interval only when the server asks: near a
-		/// fight, reliable observer messages arrive on nearly every tick, so flushing them on the server's interval meant a
-		/// bystander's longer interval almost never sent fewer packets. Off by default, as FishNet ships.
-		/// </summary>
-		[Test]
-		public void IdleIntervalHoldsReliableDataOnlyWhenTheServerAsks()
-		{
-			string transport = ProjectFiles.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(),
-				"Assets/Plugins/FishNet/Runtime/Managing/Transporting/TransportManager.cs"));
-			int start = transport.IndexOf("internal bool ShouldFlushConnection(", StringComparison.Ordinal);
-			LogAssert.IsTrue(start >= 0, "TransportManager must still decide each connection's flush");
-			int end = transport.IndexOf("\n        }", start, StringComparison.Ordinal);
-			string body = transport.Substring(start, end - start);
-			LogAssert.IsTrue(body.Contains("!HoldReliableToConnectionInterval && connection.HasReliableDataToSend"),
-				"reliable data jumps a connection's interval only while the hold is off");
-			LogAssert.IsTrue(transport.Contains("public bool HoldReliableToConnectionInterval { get; set; }"),
-				"the hold is a plain switch, false unless set");
-
-			string schedule = ProjectFiles.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(),
-				"Assets/FishMMO/Server/Implementation/World/SceneServer/SceneServer/SceneServerSystem.NetworkSchedule.cs"));
-			LogAssert.IsTrue(schedule.Contains("TryGetInt(\"IdleIntervalHoldsReliable\"") &&
-				schedule.Contains("HoldReliableToConnectionInterval = idleHoldsReliable != 0"),
-				"the scene server sets it from IdleIntervalHoldsReliable");
 		}
 	}
 }

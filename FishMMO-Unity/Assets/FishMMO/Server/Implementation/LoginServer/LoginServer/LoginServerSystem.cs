@@ -106,7 +106,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			// files. Failure is non-fatal on platforms without prctl (Windows, macOS).
 			//
 			// Set FISHMMO_ALLOW_COREDUMPS=1 to skip this hardening step — required for
-			// debugging native crashes (SEGV, SIGBUS) in libfishmmo_webtransport or MsQuic.
+			// debugging native crashes (SEGV, SIGBUS) in MsQuic.
 			// Core dumps MUST be re-disabled before returning to production.
 			bool allowCoredumps = string.Equals(
 				Environment.GetEnvironmentVariable("FISHMMO_ALLOW_COREDUMPS"),

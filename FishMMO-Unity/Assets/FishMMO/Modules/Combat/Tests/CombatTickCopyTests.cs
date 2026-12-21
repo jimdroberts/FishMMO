@@ -1,13 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using System.Runtime.Serialization;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Managing;
-using FishNet.Managing.Server;
-using FishNet.Managing.Timing;
-using FishNet.Object;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -18,13 +13,12 @@ using Object = UnityEngine.Object;
 namespace FishMMO.UnitTests
 {
 	/// <summary>
-	/// The server's combat ticks kept per scene copy: every way of running them (<see cref="CombatTickRun"/>) ends each fight on
-	/// the same tick and in the same order within its copy as one list walked in joining order does; a member that is skipped
-	/// had nothing to do; and what a pass takes from a character is what it had then.
+	/// The server's combat ticks kept per scene copy (<see cref="CombatTickRun"/>): a member that is skipped had nothing to do,
+	/// what a pass takes from a character is what it had then, and a send asked for inside a pass waits in the copy's outbox.
 	/// </summary>
 	/// <remarks>
-	/// The server is three objects made without their constructors: the managers read as running, while the engine counts them as
-	/// destroyed, so every send stops at its null check and the rest of the tick runs as it does on a server.
+	/// No server runs here: the fighters are made in preview scenes with no network behind them, so every send stops at its
+	/// started check and what is asserted is the per-copy bookkeeping around it.
 	/// </remarks>
 	[TestFixture]
 	public class CombatTickCopyTests
@@ -102,98 +96,11 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(idle > 1000 && expired > 1000 && wentBack > 1000, $"every answer came up ({idle}, {expired}, {wentBack})");
 		}
 
-		[TestCase(CombatTickRun.Direct)]
-		[TestCase(CombatTickRun.CopiesOnMain)]
-		[TestCase(CombatTickRun.CopiesOnWorkers)]
-		public void EveryCopysFightsEnd_OnTheTicksAndInTheOrder_OfOneListInJoiningOrder(CombatTickRun run)
-		{
-			const int copies = 4;
-			const int fighters = 7;
-			CharacterDamageController.CombatTickRun = run;
-			var server = new Server(1000u);
-			var controllers = new CharacterDamageController[copies, fighters];
-			var ids = new Dictionary<ICharacter, (int Copy, int Fighter)>();
-			for (int c = 0; c < copies; c++)
-			{
-				Scene scene = NewScene();
-				for (int f = 0; f < fighters; f++)
-				{
-					controllers[c, f] = MakeFighter(server, scene, c * 100 + f + 1, out PlayerCharacter character);
-					ids[character] = (c, f);
-				}
-			}
-
-			uint tick = 1000u;
-			var actual = new List<string>[copies];
-			var expected = new List<string>[copies];
-			var joined = new List<int>[copies];
-			var last = new uint[copies, fighters];
-			for (int c = 0; c < copies; c++)
-			{
-				actual[c] = new List<string>();
-				expected[c] = new List<string>();
-				joined[c] = new List<int>();
-			}
-			ICharacterDamageController.OnCombatStateChanged = (character, fighting) =>
-			{
-				(int copy, int fighter) = ids[character];
-				actual[copy].Add($"{tick}:{fighter}:{fighting}");
-			};
-
-			var random = new System.Random(77);
-			int ended = 0;
-			for (int n = 0; n < 600; n++)
-			{
-				tick++;
-				server.SetTick(tick);
-				for (int blows = random.Next(4); blows > 0; blows--)
-				{
-					int c = random.Next(copies);
-					int f = random.Next(fighters);
-					if (!joined[c].Contains(f))
-					{
-						joined[c].Add(f);
-						expected[c].Add($"{tick}:{f}:True");
-					}
-					last[c, f] = tick;
-					controllers[c, f].EnterCombat();
-				}
-				for (int c = 0; c < copies; c++)
-				{
-					for (int i = 0; i < joined[c].Count; i++)
-					{
-						int f = joined[c][i];
-						if (tick - last[c, f] >= Duration)
-						{
-							expected[c].Add($"{tick}:{f}:False");
-							joined[c].RemoveAt(i--);
-							ended++;
-						}
-					}
-				}
-				server.RaiseTick();
-				for (int c = 0; c < copies; c++)
-				{
-					for (int f = 0; f < fighters; f++)
-					{
-						Assert.AreEqual(joined[c].Contains(f), controllers[c, f].IsInCombat, $"{run} tick {tick} copy {c} fighter {f}");
-					}
-				}
-			}
-
-			for (int c = 0; c < copies; c++)
-			{
-				CollectionAssert.AreEqual(expected[c], actual[c], $"{run}: copy {c}");
-			}
-			LogAssert.IsTrue(ended > 60, $"fights ended ({ended}), or this proves nothing");
-		}
-
 		[Test]
 		public void APassTakesTheEventsQueuedByThen_AndLeavesALaterOneForTheNextTick()
 		{
-			var server = new Server(50u);
 			Scene scene = NewScene();
-			CharacterDamageController victim = MakeFighter(server, scene, 1, out PlayerCharacter _);
+			CharacterDamageController victim = MakeFighter(scene, 1, out PlayerCharacter _);
 			var queued = (CombatEventCoalescer)typeof(CharacterDamageController).GetField("combatEvents", Any).GetValue(victim);
 			MethodInfo report = typeof(CharacterDamageController).GetMethod("ReportCombatEvents", Any);
 			FieldInfo taken = typeof(CharacterDamageController).GetField("takenCombatEvents", Any);
@@ -249,13 +156,13 @@ namespace FishMMO.UnitTests
 			int waiting = 0;
 			CopyPass.Run(new List<SceneCopy> { copy }, worked =>
 			{
-				handed = ObserverBroadcastScope.BroadcastToObserversExceptOwner(null, new CharacterCombatStateBroadcast { InCombat = true });
+				handed = ObserverBroadcastScope.BroadcastToObserversExceptOwner(null, new CombatEventBroadcast { Amount = 1 });
 				waiting = worked.Outbox.Count;
 			}, CopyPassMode.Main);
 			LogAssert.IsTrue(handed);
 			LogAssert.AreEqual(1, waiting);
 			LogAssert.AreEqual(0, copy.Outbox.Count, "and is gone after the pass");
-			LogAssert.IsFalse(ObserverBroadcastScope.BroadcastToObserversExceptOwner(null, new CharacterCombatStateBroadcast()),
+			LogAssert.IsFalse(ObserverBroadcastScope.BroadcastToObserversExceptOwner(null, new CombatEventBroadcast()),
 				"outside a pass the answer is given at once");
 		}
 
@@ -267,17 +174,16 @@ namespace FishMMO.UnitTests
 			return scene;
 		}
 
-		private CharacterDamageController MakeFighter(Server server, Scene scene, long id, out PlayerCharacter character)
+		private CharacterDamageController MakeFighter(Scene scene, long id, out PlayerCharacter character)
 		{
 			var go = new GameObject("CombatTickCopy_" + id);
 			go.SetActive(false);
 			gameObjects.Add(go);
 			SceneManager.MoveGameObjectToScene(go, scene);
-			// FishNet logs edit-mode noise for its RequireComponents. Said here: what SetUp sets does not reach the test.
+			// Adding a networked character outside a session logs edit-mode noise. Said here: what SetUp sets does not reach the test.
 			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
 			character = go.AddComponent<PlayerCharacter>();
 			character.ID = id;
-			server.Attach(character);
 			CharacterDamageController controller = go.GetComponent<CharacterDamageController>();
 			if (controller == null)
 			{
@@ -287,44 +193,6 @@ namespace FishMMO.UnitTests
 			controller.InitializeOnce(character);
 			typeof(CharacterDamageController).GetField("combatDurationTicks", Any).SetValue(controller, Duration);
 			return controller;
-		}
-
-		/// <summary>A running server's managers with nothing behind them: see the fixture's remarks.</summary>
-		private sealed class Server
-		{
-			private static readonly FieldInfo HostObject = typeof(NetworkBehaviour).GetField("_networkObjectCache", Any);
-			private static readonly FieldInfo OnTick = typeof(TimeManager).GetField("OnTick", Any);
-
-			private readonly NetworkManager manager = Make<NetworkManager>();
-			private readonly ServerManager serverManager = Make<ServerManager>();
-			private readonly TimeManager time = Make<TimeManager>();
-
-			public Server(uint tick)
-			{
-				Set(serverManager, nameof(ServerManager.Started), true);
-				Set(manager, nameof(NetworkManager.ServerManager), serverManager);
-				Set(manager, nameof(NetworkManager.TimeManager), time);
-				Set(time, nameof(TimeManager.NetworkManager), manager);
-				SetTick(tick);
-			}
-
-			public void Attach(NetworkBehaviour host)
-			{
-				NetworkObject networkObject = Make<NetworkObject>();
-				Set(networkObject, nameof(NetworkObject.NetworkManager), manager);
-				Set(networkObject, nameof(NetworkObject.ServerManager), serverManager);
-				Set(networkObject, nameof(NetworkObject.TimeManager), time);
-				HostObject.SetValue(host, networkObject);
-			}
-
-			public void SetTick(uint tick) => Set(time, nameof(TimeManager.Tick), tick);
-
-			public void RaiseTick() => ((Action)OnTick.GetValue(time))?.Invoke();
-
-			private static T Make<T>() where T : class => (T)FormatterServices.GetUninitializedObject(typeof(T));
-
-			private static void Set(object on, string property, object value) =>
-				on.GetType().GetProperty(property, Any).GetSetMethod(true).Invoke(on, new[] { value });
 		}
 	}
 }

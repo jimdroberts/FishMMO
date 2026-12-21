@@ -208,8 +208,8 @@ namespace FishMMO.UnitTests
 		public void AGivenUpPrediction_ReportsWhatItMoved_SoTheBarCanBePutBack()
 		{
 			ICharacter target = MakeCharacter("ShieldedTarget", objectId: 21);
-			var undone = new System.Collections.Generic.List<(int target, int amount, PredictedCombatEvents.Kind kind, int stamp)>();
-			System.Action<int, int, PredictedCombatEvents.Kind, int> listener = (id, amount, kind, stamp) => undone.Add((id, amount, kind, stamp));
+			var undone = new System.Collections.Generic.List<(uint target, int amount, PredictedCombatEvents.Kind kind, int stamp)>();
+			System.Action<uint, int, PredictedCombatEvents.Kind, int> listener = (id, amount, kind, stamp) => undone.Add((id, amount, kind, stamp));
 			System.Func<ICharacter, int> previousStamp = PredictedCombatEvents.HealthPushStampOf;
 			PredictedCombatEvents.HealthPushStampOf = _ => 5;
 			PredictedCombatEvents.OnPredictionUndone += listener;
@@ -224,7 +224,7 @@ namespace FishMMO.UnitTests
 
 				PredictedCombatEvents.Sweep(PredictedCombatEvents.ConfirmationWindowSeconds + 0.1f);
 				LogAssert.AreEqual(1, undone.Count, "The second hit was never confirmed: it is given up, once.");
-				LogAssert.AreEqual(21, undone[0].target);
+				LogAssert.AreEqual(21u, undone[0].target);
 				LogAssert.AreEqual(9, undone[0].amount, "With the amount this client moved the bar by.");
 				LogAssert.AreEqual(5, undone[0].stamp,
 					"And the target's health-push count from when it was predicted: if the server has sent that health since, the bar is already right and is left alone.");
@@ -376,38 +376,36 @@ namespace FishMMO.UnitTests
 		// ── Helpers ──────────────────────────────────────────────────────────────────
 
 		/// <summary>
-		/// A character stand-in whose network object id can be set.
+		/// A character stand-in whose network system id can be set.
 		/// </summary>
 		/// <remarks>
-		/// The tracker pairs on <c>NetworkObject.ObjectId</c>, which an unspawned object reports as
-		/// 0 — and 0 is the "no identity" case the tracker refuses. A real <c>NetworkObject</c> with
-		/// its id assigned by reflection is what lets the pairing rules be tested at all.
+		/// The tracker pairs on <c>NetworkSystem.Id</c>, which a system no session has started reports as
+		/// 0 — and 0 is the "no identity" case the tracker refuses. A system with its id assigned by
+		/// reflection is what lets the pairing rules be tested at all.
 		/// </remarks>
 		private ICharacter MakeCharacter(string name, int objectId)
 		{
 			GameObject go = new GameObject(name);
 			gameObjects.Add(go);
 
-			FishNet.Object.NetworkObject nob = go.AddComponent<FishNet.Object.NetworkObject>();
-			typeof(FishNet.Object.NetworkObject)
-				.GetProperty("ObjectId")
-				.SetValue(nob, objectId);
-
-			return go.AddComponent<ProbeCombatCharacter>();
+			ProbeCombatCharacter character = go.AddComponent<ProbeCombatCharacter>();
+			character.System = NucleusStandIns.System((uint)objectId);
+			return character;
 		}
 
-		/// <summary>Minimal character exposing a real NetworkObject, which is all the tracker reads.</summary>
+		/// <summary>Minimal character exposing a network system, which is all the tracker reads.</summary>
 		private sealed class ProbeCombatCharacter : MonoBehaviour, ICharacter
 		{
+			public Nucleus.Systems.NetworkSystem System;
 			public long ID { get; set; }
 			public string Name => name;
 			public Transform Transform => transform;
 			public GameObject GameObject => gameObject;
 			public Collider Collider { get; set; }
-			public FishNet.Connection.NetworkConnection Owner => null;
-			public FishNet.Object.NetworkObject NetworkObject => GetComponent<FishNet.Object.NetworkObject>();
-			public FishNet.Managing.Predicting.PredictionManager PredictionManager => null;
-			public HashSet<FishNet.Connection.NetworkConnection> Observers { get; } = new HashSet<FishNet.Connection.NetworkConnection>();
+			public Nucleus.Connections.Connection Owner => null;
+			public Nucleus.Integrations.Unity.Systems.NetworkSystemObject NetworkObject => null;
+			public Nucleus.Systems.NetworkSystem NetworkSystem => System;
+			public HashSet<Nucleus.Connections.Connection> Observers { get; } = new HashSet<Nucleus.Connections.Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

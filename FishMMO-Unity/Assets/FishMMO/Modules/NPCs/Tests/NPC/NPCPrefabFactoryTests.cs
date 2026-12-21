@@ -228,14 +228,14 @@ namespace FishMMO.UnitTests.NPCs
 			Assert.AreSame(recipe.AttributeDatabase, created.GetComponent<CharacterAttributeController>().CharacterAttributeDatabase);
 
 			// The boilerplate came along.
-			Assert.IsNotNull(created.GetComponent<FishNet.Object.NetworkObject>());
+			Assert.IsNotNull(created.GetComponent<Nucleus.Integrations.Unity.Systems.NetworkSystemObject>());
 			Assert.IsNotNull(created.GetComponent<CharacterPredictionController>());
 			// The cooldown and ability controllers are parts the character adds at wake, never the prefab's.
 			Assert.IsNull(created.GetComponent<CooldownController>());
 			Assert.IsNull(created.GetComponent<AbilityController>());
 			Assert.IsNotNull(created.GetComponent<NPC>().CharacterNameplate, "the overhead nameplate must survive the clone");
 
-			// Nothing inside it points at another asset's NetworkObject.
+			// Nothing inside it points at another asset's network object.
 			Assert.IsEmpty(NetworkObjectBindingValidator.Scan(AssetDatabase.GetAssetPath(created)),
 				"a cloned prefab must own every NetworkBehaviour it carries");
 

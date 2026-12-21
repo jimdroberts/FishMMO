@@ -4,13 +4,12 @@ using System.Reflection;
 using NUnit.Framework;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
-using FishNet.Serializing;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 
 namespace FishMMO.UnitTests
 {
@@ -28,94 +27,6 @@ namespace FishMMO.UnitTests
 	public class RiskRemediationTests
 	{
 		private const float TickDelta30 = 1f / 30f;
-
-		// ── Buff spawn payload filtering ─────────────────────────────────────────────
-
-		/// <summary>
-		/// A non-owner connection must not receive HiddenFromOthers buffs in the spawn payload.
-		/// </summary>
-		/// <remarks>
-		/// The receiver is simulated with a null connection, which the filter classifies as
-		/// "not the owner" — the same answer FishNet's EmptyConnection and any observer get.
-		/// The owner path needs a spawned object with a valid owning connection, which an
-		/// EditMode test cannot construct; the filtered direction is the security-relevant one.
-		/// <para>
-		/// A non-owner's block is the display list rather than the simulation, so the buffs land in
-		/// <c>ObservedBuffs</c> and the simulation dictionary stays empty — see BuffObserverStateTests
-		/// for why that shape matters.
-		/// </para>
-		/// <para>
-		/// <b>This used to assert a filter that no longer exists.</b> <c>HiddenFromOthers</c> was
-		/// authored on no buff in the project and buffs are not hidden from other players, so it was
-		/// removed. The test is kept, inverted: what it now guards is that EVERY buff reaches an
-		/// observer, so a filter cannot be reintroduced by accident and quietly blank somebody's
-		/// target frame.
-		/// </para>
-		/// </remarks>
-		[Test]
-		public void BuffPayload_CarriesEveryBuff_ForNonOwnerConnections()
-		{
-			GameObject senderObject = new GameObject("BuffPayloadSender");
-			GameObject receiverObject = new GameObject("BuffPayloadReceiver");
-			PayloadBuffTemplate visible = ScriptableObject.CreateInstance<PayloadBuffTemplate>();
-			PayloadBuffTemplate hidden = ScriptableObject.CreateInstance<PayloadBuffTemplate>();
-
-			try
-			{
-				visible.name = "RiskRemediation_VisibleBuff";
-				visible.Duration = 10f;
-				visible.AddToCache(visible.name);
-
-				hidden.name = "RiskRemediation_SecondBuff";
-				hidden.Duration = 10f;
-				hidden.AddToCache(hidden.name);
-
-				BuffController sender = senderObject.AddComponent<BuffController>();
-				SetPrivateField(sender, "tickDelta", TickDelta30);
-				SetPrivateField(sender, "lastReplicateTick", 100u);
-				SetPrivateField(sender, "hasSeenFirstReplicate", true);
-				sender.InitializeOnce(new MockCharacter(1));
-
-				sender.Apply(visible, new PredictionTick(100u));
-				sender.Apply(hidden, new PredictionTick(100u));
-				LogAssert.AreEqual(2, sender.Buffs.Count, "Both buffs must be live on the sender before the payload is written.");
-
-				Writer writer = new Writer();
-				sender.WritePayload(null, writer);
-
-				BuffController receiver = receiverObject.AddComponent<BuffController>();
-				SetPrivateField(receiver, "tickDelta", TickDelta30);
-				SetPrivateField(receiver, "lastReplicateTick", 100u);
-				SetPrivateField(receiver, "hasSeenFirstReplicate", true);
-				receiver.InitializeOnce(new MockCharacter(2));
-
-				Reader reader = new Reader(writer.GetArraySegment(), null);
-				receiver.ReadPayload(null, reader);
-
-				TestContext.WriteLine(
-					$"MEASURE buff payload to non-owner: {sender.Buffs.Count} live on server → " +
-					$"{receiver.Buffs.Count} on the wire ({writer.Length} B)");
-
-				LogAssert.AreEqual(2, receiver.Buffs.Count,
-					"A non-owner holds the real entries and ticks their durations locally; what it does " +
-					"not do is apply their effects. See BuffController.SimulatesBuffEffects.");
-				LogAssert.AreEqual(2, receiver.Buffs.Count,
-					"Every buff must survive the payload round trip. Buffs are not hidden from other " +
-					"players, so a count below this means a visibility filter was reintroduced and is " +
-					"silently blanking part of the target frame.");
-				LogAssert.AreEqual(0, reader.Remaining,
-					"The framed block must be consumed exactly; a count/entry mismatch would desync every behaviour after this one.");
-			}
-			finally
-			{
-				visible.RemoveFromCache();
-				hidden.RemoveFromCache();
-				Object.DestroyImmediate(visible);
-				Object.DestroyImmediate(hidden);
-				Object.DestroyImmediate(senderObject);
-				Object.DestroyImmediate(receiverObject);
-			}
-		}
 
 		// ── Charged hold cap ─────────────────────────────────────────────────────────
 
@@ -291,10 +202,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

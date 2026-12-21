@@ -136,54 +136,22 @@ MonoBehaviour:
   m_GameObject: {fileID: 8720837753690381471}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 26b716c41e9b56b4baafaf13a523ba2e, type: 3}
+  m_Script: {fileID: 11500000, guid: b9ab50a8315df2942902375218017f5e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _localLevelOfDetailCalculationType: 0
-  _useLevelOfDetail: 0
-  _useRootLevelOfDetail: 1
-  NetworkObserver: {fileID: 0}
-  _enablePrediction: 0
-  _predictionType: 0
-  _localReconcileCorrectionType: 2
-  _graphicalObject: {fileID: 0}
-  _detachGraphicalObject: 0
-  _enableStateForwarding: 0
-  _networkTransform: {fileID: 0}
-  _ownerInterpolation: 1
-  _ownerSmoothedProperties: 255
-  _adaptiveInterpolation: 3
-  _spectatorSmoothedProperties: 255
-  _spectatorInterpolation: 2
-  _enableTeleport: 0
-  _teleportThreshold: 1
-  <PrefabId>k__BackingField: 3
-  <SpawnableCollectionId>k__BackingField: 0
-  <AssetPathHash>k__BackingField: 8589236702192180483
-  SceneId: 0
-  SerializedTransformProperties:
-    Position: {x: 0, y: 0, z: 0}
-    Rotation: {x: 0, y: 0, z: 0, w: 1}
-    Scale: {x: 0, y: 0, z: 0}
-    IsValid: 0
-  <IsNested>k__BackingField: 0
-  WasActiveDuringEdit: 0
-  WasActiveDuringEdit_Set1: 1
-  <ComponentIndex>k__BackingField: 0
-  <PredictedSpawn>k__BackingField: {fileID: 0}
-  <PredictedOwner>k__BackingField: {fileID: 0}
-  NetworkBehaviours: []
-  InitializedParentNetworkBehaviour: {fileID: 0}
-  InitializedNestedNetworkObjects: []
-  RuntimeParentNetworkBehaviour: {fileID: 0}
-  RuntimeChildNetworkBehaviours: []
-  _isNetworked: 1
-  _isSpawnable: 1
-  _isGlobal: 0
-  _initializeOrder: 0
-  _preventDespawnOnDisconnect: 0
-  _defaultDespawnType: 0
-  _initializedTimestamp: 0
+  _prefabId: 374
+  _prefabBundleId: 0
+  _sceneObjectId: 0
+  _requiredBundleOverrideEnabled: 0
+  _requiredBundleId: 0
+  _controllerRetentionOverrideEnabled: 0
+  _controllerRetentionPolicy: 1
+  _predictedSpawnPolicy: 0
+  _observerPredictionEnabled: 0
+  _globalEnabled: 0
+  _excludeWorldConditionsEnabled: 1
+  _spawnPayloadTypeName: 
+  _spawnPayloadAutomaticTransformEnabled: 1
 --- !u!114 &9003306097705807681
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -193,13 +161,23 @@ MonoBehaviour:
   m_GameObject: {fileID: 8720837753690381471}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c71fd7f855ec523429999fc4e14a1928, type: 3}
+  m_Script: {fileID: 11500000, guid: f41074cc0f2e4b11ac376e8443c9388b, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: FishNet.Runtime::FishNet.Observing.NetworkObserver
-  _overrideType: 1
-  _updateHostVisibility: 1
-  _observerConditions:
-  - {fileID: 11400000, guid: fd1b280444649d6b4962cd57b0298cb3, type: 2}
+  m_EditorClassIdentifier: 
+  _conditions:
+  - rid: 4498240654591792936
+  - rid: 118718688535929846
+  _despawnWhenAllSystemsStoppedEnabled: 1
+  references:
+    version: 2
+    RefIds:
+    - rid: 118718688535929846
+      type: {class: AuthoredObserverBudgetCondition, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data: 
+    - rid: 4498240654591792936
+      type: {class: AuthoredClassifiedDistanceCondition, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        condition: {fileID: 11400000, guid: fd1b280444649d6b4962cd57b0298cb3, type: 2}
 --- !u!65 &1524371029302317332
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -233,9 +211,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 062bf3d012d45c24daab9ccf68ee2be6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.SceneObjectNamer
-  _componentIndexCache: 255
-  _addedNetworkObject: {fileID: 7260598054390996014}
-  _networkObjectCache: {fileID: 7260598054390996014}
+  _systemLink: 0
+  _systemSource: {fileID: 0}
+  _simulationOrder: 0
   settings:
     Mode: 5
     RaceOverrideID: 0
@@ -266,9 +244,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 64bb661949e0941f885a3bc3d80292c8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.GatheringNode
-  _componentIndexCache: 255
-  _addedNetworkObject: {fileID: 7260598054390996014}
-  _networkObjectCache: {fileID: 7260598054390996014}
+  _systemLink: 0
+  _systemSource: {fileID: 0}
+  _simulationOrder: 0
   InteractionRange: 3.5
   onInteractTriggers:
   - {fileID: 11400000, guid: 461d9c4527ea3caff9e27fb5ac4a845c, type: 2}

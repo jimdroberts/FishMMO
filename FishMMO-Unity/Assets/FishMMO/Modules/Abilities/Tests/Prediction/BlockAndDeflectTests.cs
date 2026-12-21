@@ -1,15 +1,14 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
-using FishNet.Serializing;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 
 namespace FishMMO.UnitTests
 {
@@ -205,12 +204,11 @@ namespace FishMMO.UnitTests
 
 		/// <summary>
 		/// <see cref="BuffReconcileEntry"/> carries the pool through its wire format and its
-		/// equality, or the delta serialiser would never notice a shield being spent.
+		/// equality, or a replicated buff list would never notice a shield being spent.
 		/// </summary>
 		/// <remarks>
-		/// <see cref="BuffReconcileEntry.WriteArrayDelta"/> decides what to send by comparing entries
-		/// with <c>Equals</c>. A field left out of that comparison is a field that never reaches the
-		/// owner, however faithfully it is written.
+		/// A changed entry is found by comparing entries with <c>Equals</c>. A field left out of that
+		/// comparison is a field that never reaches the owner, however faithfully it is written.
 		/// </remarks>
 		[Test]
 		public void ReconcileEntry_CarriesTheChargePool()
@@ -229,60 +227,14 @@ namespace FishMMO.UnitTests
 			BuffReconcileEntry spent = entry;
 			spent.RemainingCharges = 12;
 			LogAssert.IsFalse(entry.Equals(spent),
-				"Two entries differing only in RemainingCharges must compare unequal, or WriteArrayDelta " +
+				"Two entries differing only in RemainingCharges must compare unequal, or the buff list " +
 				"would decide nothing changed and the owner would never learn its shield was spent.");
 
-			Writer writer = new Writer();
-			entry.WriteTo(writer);
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			BuffReconcileEntry round = BuffReconcileEntry.ReadFrom(reader);
+			// The round trip itself fails when the reader does not consume exactly what the writer produced.
+			BuffReconcileEntry round = FishMMO.UnitTests.Harness.WireRoundTrip.RoundTrip(entry);
 
-			LogAssert.AreEqual(0, reader.Remaining,
-				"WriteTo and ReadFrom must agree on the entry's width; a mismatch misaligns every entry after it.");
 			LogAssert.IsTrue(entry.Equals(round), "The entry must survive a wire round trip intact.");
 			LogAssert.AreEqual(64, round.RemainingCharges, "Including the pool.");
-		}
-
-		/// <summary>
-		/// The absolute reconcile snapshot writes the pool too, not just the index-delta path.
-		/// </summary>
-		/// <remarks>
-		/// <c>CharacterReconcileDataDeltaSerializer</c> writes buff fields INLINE in its full
-		/// snapshot rather than calling <see cref="BuffReconcileEntry.WriteTo"/>, so a field added to
-		/// the entry is covered in one path and silently missing from the other. FishNet emits that
-		/// absolute form once a second, and it is what a fresh observer decodes from — a field
-		/// missing there misaligns everything after the buff array.
-		/// </remarks>
-		[Test]
-		public void AbsoluteReconcileSnapshot_RoundTripsTheChargePool()
-		{
-			CharacterReconcileData data = default;
-			data.Buffs = new[]
-			{
-				new BuffReconcileEntry
-				{
-					TemplateID = 11,
-					ExpiryTick = 900u,
-					NextTickTick = 905u,
-					Stacks = 0,
-					TickCount = 0,
-					CumulativeTickMultiplier = 0,
-					RemainingCharges = 250,
-				},
-			};
-
-			Writer writer = new Writer();
-			writer.WriteCharacterReconcileData(data);
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CharacterReconcileData round = reader.ReadCharacterReconcileData();
-
-			LogAssert.IsNotNull(round.Buffs, "The buff array must survive the absolute snapshot.");
-			LogAssert.AreEqual(1, round.Buffs.Length, "One entry in, one entry out.");
-			LogAssert.AreEqual(250, round.Buffs[0].RemainingCharges,
-				"The absolute snapshot must carry RemainingCharges. It writes buff fields inline rather " +
-				"than through BuffReconcileEntry.WriteTo, so this path has to be pinned separately.");
-			LogAssert.AreEqual(11, round.Buffs[0].TemplateID,
-				"And every field after the pool must still line up.");
 		}
 
 		// ── DamageMitigation.Negate ──────────────────────────────────────────────────
@@ -1057,10 +1009,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform { get; }
 			public GameObject GameObject { get; }
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

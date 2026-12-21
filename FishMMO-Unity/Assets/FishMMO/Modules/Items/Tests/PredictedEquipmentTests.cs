@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Managing.Timing;
-using FishNet.Object;
+using Nucleus.Connections;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Systems;
+using Nucleus.Integrations.Unity.Systems;
 using NUnit.Framework;
 using UnityEngine;
 using FishMMO.Shared;
@@ -21,7 +21,7 @@ namespace FishMMO.UnitTests
 	/// <remarks>
 	/// These run the controller's replicate and reconcile entry points directly, on an unspawned
 	/// controller, with the peer's role passed in — which is exactly why those seams exist. The
-	/// sequence each test walks is the one FishNet produces: the owner applies its input on tick T,
+	/// sequence each test walks is the one a predicting owner goes through: the owner applies its input on tick T,
 	/// then receives the state for an earlier tick (queued behind the input by the interpolation
 	/// buffer), restores it, and replays T. Before equipment was input, the "restore" half of that
 	/// sequence had nothing to replay, and undid the equip for good.
@@ -115,22 +115,6 @@ namespace FishMMO.UnitTests
 				"zero decodes to nothing asked");
 		}
 
-		[Test]
-		public void ReplicateSerializers_CarryTheRequest()
-		{
-			CharacterReplicateData next = default;
-			LogAssert.IsTrue(EquipmentReplicateInput.TryPack(EquipmentRequestKind.Equip, InventoryType.Bank, ItemSlot.Feet, out next.EquipmentRequest), "pack");
-			next.EquipmentIndex = 17;
-
-			FishNet.Serializing.Writer full = new FishNet.Serializing.Writer();
-			full.WriteCharacterReplicateData(next);
-			FishNet.Serializing.Reader fullReader = new FishNet.Serializing.Reader(full.GetArraySegment(), null);
-			CharacterReplicateData back = fullReader.ReadCharacterReplicateData();
-			LogAssert.AreEqual(next.EquipmentRequest, back.EquipmentRequest, "full serializer: request");
-			LogAssert.AreEqual(next.EquipmentIndex, back.EquipmentIndex, "full serializer: index");
-			LogAssert.AreEqual(0, fullReader.Remaining, "full serializer: no trailing bytes");
-		}
-
 		// ── The snapshot the reconcile carries ─────────────────────────────
 
 		/// <summary>
@@ -144,23 +128,18 @@ namespace FishMMO.UnitTests
 			{
 				equipment.ResetState(true);
 			}
-			CharacterReconcileData data = default;
-			equipment.OnCreateReconcile(ref data);
-			LogAssert.IsTrue(data.Equipment == null, "nothing worn");
+			LogAssert.IsTrue(Snapshot() == null, "nothing worn");
 
 			Item first = new Item(100, 0, sword, 1);
 			LogAssert.IsTrue(equipment.SetItemSlot(first, PrimarySocket), "loaded straight into its slot");
-			equipment.OnCreateReconcile(ref data);
-			LogAssert.AreEqual(1, data.Equipment != null ? data.Equipment.Length : 0, "the loaded item is in the reconcile");
-			LogAssert.AreEqual(100L, data.Equipment[0].ItemID, "and it is that item");
+			EquipmentReconcileEntry[] loaded = Snapshot();
+			LogAssert.AreEqual(1, loaded != null ? loaded.Length : 0, "the loaded item is in the reconcile");
+			LogAssert.AreEqual(100L, loaded[0].ItemID, "and it is that item");
 
-			EquipmentReconcileEntry[] before = data.Equipment;
-			equipment.OnCreateReconcile(ref data);
-			LogAssert.IsTrue(ReferenceEquals(before, data.Equipment), "unchanged, it is not built again");
+			LogAssert.IsTrue(ReferenceEquals(loaded, Snapshot()), "unchanged, it is not built again");
 
 			LogAssert.IsTrue(equipment.SetItemSlot(null, PrimarySocket), "taken off");
-			equipment.OnCreateReconcile(ref data);
-			LogAssert.IsTrue(data.Equipment == null, "nothing worn again");
+			LogAssert.IsTrue(Snapshot() == null, "nothing worn again");
 		}
 
 		// ── Prediction ─────────────────────────────────────────────────────
@@ -182,7 +161,7 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(ReferenceEquals(Get(inventory, 3), a), "the item goes back to the index the request took it from, not the first free slot");
 			LogAssert.IsTrue(equipment.HasPredictedMove(PrimarySocket), "a snapshot before the request does not settle it");
 
-			// FishNet now replays tick 50 with the same input.
+			// The owner now replays tick 50 with the same input.
 			LogAssert.IsTrue(equipment.ApplyEquipmentInput(ref input, authoritative: false, owner: true, replayed: true), "the replay re-applies the request");
 			AssertSocket(a, "after the replay");
 			LogAssert.IsTrue(inventory.IsSlotEmpty(3), "the source slot is vacated again");
@@ -464,12 +443,13 @@ namespace FishMMO.UnitTests
 
 			equipment.HandOffToStage(62u, created: false);
 			LogAssert.IsTrue(equipment.IsAsleepOnStage, "asleep");
-			equipment.RestoreFromReconcile(Array.Empty<EquipmentReconcileEntry>(), TimeManager.UNSET_TICK);
+			equipment.RestoreFromReconcile(Array.Empty<EquipmentReconcileEntry>(), NetworkLoopManager.UnsetTick);
 			LogAssert.IsFalse(equipment.IsAsleepOnStage, "and so does a reconcile");
 		}
 
 		[TestCase("public override void ResetState(bool asServer)")]
-		[TestCase("public override void ReadPayload(NetworkConnection conn, Reader reader)")]
+		[TestCase("private void ReadOwnedSlots(EquipmentControllerComponent component)")]
+		[TestCase("private void ReadObservedSlots(EquipmentControllerComponent component, bool isSpawn)")]
 		public void ThePathsThatNeedASpawnedObject_WakeIt(string signature)
 		{
 			string source = ProjectFiles.ReadAllText("Assets/FishMMO/Modules/Items/Runtime/EquipmentController.cs").Replace("\r\n", "\n");
@@ -480,6 +460,16 @@ namespace FishMMO.UnitTests
 		}
 
 		// ── Helpers ────────────────────────────────────────────────────────
+
+		/// <summary>The snapshot the next reconcile carries: built by <see cref="EquipmentController.OnCreateReconcile"/>, read from the controller.</summary>
+		private EquipmentReconcileEntry[] Snapshot()
+		{
+			CharacterReconcileData data = default;
+			equipment.OnCreateReconcile(ref data);
+			return (EquipmentReconcileEntry[])typeof(EquipmentController)
+				.GetField("cachedEquipmentSnapshot", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+				.GetValue(equipment);
+		}
 
 		private Item PutInInventory(long id, int slot)
 		{
@@ -552,10 +542,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; } = 1 << (int)CharacterFlags.IsLoaded;

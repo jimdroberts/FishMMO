@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
-using FishNet.Serializing;
+using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Systems;
+using Nucleus.Integrations.Unity.Systems;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
@@ -18,15 +18,9 @@ namespace FishMMO.UnitTests
 	/// side ever read it.
 	/// </summary>
 	/// <remarks>
-	/// <para>
-	/// Six of the eight fixes are here. The two that are not are the ones with no seam in this
-	/// assembly: <c>FactionController</c>'s spawn-payload seeding of the owner and observer
-	/// baselines, and its demand-driven tick subscription, both live behind <c>#if UNITY_SERVER</c>
-	/// and the unit-test assembly is built <c>!UNITY_SERVER</c>. The rule those two paths consume —
-	/// <see cref="FactionController.ObserverNeedsSignUpdate"/> — is pinned below, and the arm itself
-	/// is type-checked by building <c>FishMMO.Shared</c> with <c>UNITY_SERVER</c> added to
-	/// <c>DefineConstants</c>.
-	/// </para>
+	/// The server writes the faction state (<c>WriteStandings</c>, <c>WriteRow</c>, <c>WriteGroup</c>) only on a started
+	/// server, which an edit-mode test does not have, so the shaping is pinned by the component's layers, the sign rules
+	/// the two sides share, and the write in the controller's source.
 	/// </remarks>
 	[TestFixture]
 	public class FactionPayloadShapingTests
@@ -73,10 +67,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }
@@ -110,16 +104,6 @@ namespace FishMMO.UnitTests
 			T behaviour = host.AddComponent<T>();
 			behaviour.InitializeOnce(character);
 			return behaviour;
-		}
-
-		/// <summary>A character part on its own host, initialised for <paramref name="character"/> (no network: Host is null).</summary>
-		private T NewPart<T>(string hostName, ICharacter character) where T : CharacterPart
-		{
-			GameObject host = new GameObject(hostName);
-			temporaries.Add(host);
-			T part = host.AddComponent<T>();
-			part.InitializeOnce(character);
-			return part;
 		}
 
 		/// <summary>Declared-only lookup, so an inherited implementation does not count as one.</summary>
@@ -178,10 +162,10 @@ namespace FishMMO.UnitTests
 
 			string controller = ProjectFiles.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(),
 				"Assets/FishMMO/Modules/Factions/Runtime/FactionController.cs"));
-			Assert.IsTrue(controller.Contains(": ObserverStandIn(DecodeStandingSign(reader.ReadUInt8Unpacked()));"),
-				"the spawn payload installs the stand-in");
-			Assert.IsTrue(controller.Contains("SetFaction(subMsg.TemplateID, ObserverStandIn(System.Math.Sign(subMsg.NewValue)), true);"),
-				"and so does the observer update");
+			Assert.IsTrue(controller.Contains("ApplyFactionValue(row.Key, ObserverStandIn(DecodeStandingSign(row.Value)));"),
+				"the spawn state installs the stand-in");
+			Assert.IsTrue(controller.Contains("SetFaction(change.Key, ObserverStandIn(DecodeStandingSign(change.Value)), true);"),
+				"and so does a change of sign");
 		}
 
 		[Test]
@@ -254,218 +238,57 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
-		/// The observer flush sends a row only when its sign differs from what observers hold: the sign last sent, else the
-		/// sign of the baseline they work out themselves. A row earned inside the baseline's band is not news to them.
+		/// Observers are sent the sign of a row, never the row: the server writes the sign to the observers' layer beside
+		/// the exact row in the owner's, and a write of the sign observers already hold sends them nothing.
 		/// </summary>
-		/// <remarks>The flush is server-only (<c>#if UNITY_SERVER</c>), so the rule is pinned in its source.</remarks>
 		[Test]
-		public void ObserverFlush_ComparesAgainstTheBaselinesSign_WhenNothingWasSent()
+		public void ObserversAreWrittenTheSign_BesideTheOwnersExactRow()
 		{
 			string controller = ProjectFiles.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(),
 				"Assets/FishMMO/Modules/Factions/Runtime/FactionController.cs"));
-			Assert.IsTrue(controller.Contains(": StandingSign(FactionRelations.BaselineStanding(BaselineFaction, faction.Template));"),
-				"an observer never sent a row holds the baseline's sign");
-			Assert.IsTrue(controller.Contains("if (previousSign != sign)"), "and is told only when the sign differs");
+			Assert.IsTrue(controller.Contains("component.Factions[templateID] = faction.Value;"), "the owner is written the exact row");
+			Assert.IsTrue(controller.Contains("component.FactionSigns[templateID] = EncodeStandingSign(faction.Value);"),
+				"and observers only its sign");
 		}
 
+		/// <summary>
+		/// A non-owner's layer carries a sign per row, and only the controlling client receives the exact rows: a bystander
+		/// is not entitled to a peer's exact standing.
+		/// </summary>
 		[Test]
-		public void FactionPayload_NonOwnerReceivesSignsRatherThanStandings()
+		public void FactionState_NonOwnersReceiveSignsRatherThanStandings()
 		{
-			FactionTemplate allied = NewFaction("ObserverShaping_Allied");
-			FactionTemplate neutral = NewFaction("ObserverShaping_Neutral");
-			FactionTemplate hostile = NewFaction("ObserverShaping_Hostile");
+			Assert.AreEqual(ComponentAudience.ControllerOnly,
+				typeof(FactionControllerOwnerComponent).GetCustomAttribute<AudienceAttribute>(false).Audience,
+				"the exact rows and group numbers reach the owner alone");
+			Assert.AreEqual(ComponentAudience.ObserversExceptController,
+				typeof(FactionControllerObserverComponent).GetCustomAttribute<AudienceAttribute>(false).Audience,
+				"everyone else gets the signs and coarse group numbers");
+			Assert.IsNull(typeof(FactionControllerComponent).GetCustomAttribute<AudienceAttribute>(false),
+				"what every reader gets (allegiance, aggression, derived flag, baseline) is in the layer that reaches everyone");
 
-			FactionController source = NewPart<FactionController>("FactionSource", new RecordingCharacter(1));
-			source.SetFaction(allied.ID, 4321, skipEvent: true);
-			source.SetFaction(neutral.ID, 0, skipEvent: true);
-			source.SetFaction(hostile.ID, -8765, skipEvent: true);
+			Assert.AreEqual(typeof(NetworkDictionaryMember<int, byte>), typeof(FactionControllerObserverComponent).GetField("FactionSigns").FieldType,
+				"an observer's row is one byte: the sign");
+			Assert.AreEqual(typeof(NetworkDictionaryMember<byte, sbyte>), typeof(FactionControllerObserverComponent).GetField("GroupSteps").FieldType,
+				"and a group's number whole steps");
 
-			/* conn is null, so PayloadVisibility.IsOwner answers false — the filtered direction, and
-			 * the shape every connection but the owner receives. */
-			Writer writer = new Writer();
-			source.WritePayload(null, writer);
-
-			FactionController receiver = NewPart<FactionController>("FactionReceiver", new RecordingCharacter(2));
-			receiver.ReadPayload(null, new Reader(writer.GetArraySegment(), null));
-
-			Assert.AreEqual(3, receiver.Factions.Count);
-			Assert.AreEqual(FactionController.ObserverStandIn(1), receiver.Factions[allied.ID].Value,
-				"A non-owner holds a SIGN (as the stand-in past the neutral band). 4321 must not survive the trip; a bystander is not entitled to a peer's exact standing.");
-			Assert.AreEqual(0, receiver.Factions[neutral.ID].Value);
-			Assert.AreEqual(FactionController.ObserverStandIn(-1), receiver.Factions[hostile.ID].Value);
-
-			// The levels — the only thing GetAllianceLevel consults — are unchanged by the reshaping.
-			Assert.AreEqual(FactionAllianceLevel.Ally, FactionController.GetAllianceLevelForStanding(receiver.GetStanding(allied)));
-			Assert.AreEqual(FactionAllianceLevel.Neutral, FactionController.GetAllianceLevelForStanding(receiver.GetStanding(neutral)));
-			Assert.AreEqual(FactionAllianceLevel.Enemy, FactionController.GetAllianceLevelForStanding(receiver.GetStanding(hostile)));
-		}
-
-		[Test]
-		public void FactionPayload_OwnerShapeStillCarriesExactStandings()
-		{
-			FactionTemplate faction = NewFaction("ObserverShaping_OwnerExact");
-
-			FactionTemplate baseline = NewFaction("ObserverShaping_OwnerBaseline");
-
-			/* Hand-written because PayloadVisibility.IsOwner cannot answer true without a spawned
-			 * NetworkObject. This is the owner's shape, byte for byte: allegiance id, aggression,
-			 * lock, "not derived", baseline id, shape 0, one entry. */
-			Writer inner = new Writer();
-			inner.WriteInt32Unpacked(0);      // allegiance id: none
-			inner.WriteBoolean(false);        // aggression off
-			inner.WriteUInt32Unpacked(0u);    // no lock
-			inner.WriteBoolean(false);        // an owned roster, not a derived one
-			inner.WriteInt32Unpacked(baseline.ID);
-			inner.WriteUInt8Unpacked(0);      // FACTION_PAYLOAD_SHAPE_VALUES
-			inner.WriteInt32(1);              // one entry
-			inner.WriteInt32Unpacked(faction.ID);
-			inner.WriteInt32(4321);
-
-			Writer framed = new Writer();
-			framed.WriteUInt8Unpacked(0);     // FACTION_PAYLOAD_FRAMED
-			framed.WriteUInt32Unpacked((uint)inner.Length);
-			framed.WriteArraySegment(inner.GetArraySegment());
-
-			FactionController receiver = NewPart<FactionController>("FactionOwnerReceiver", new RecordingCharacter(3));
-			receiver.ReadPayload(null, new Reader(framed.GetArraySegment(), null));
-
-			Assert.AreEqual(1, receiver.Factions.Count);
-			Assert.AreEqual(4321, receiver.Factions[faction.ID].Value,
-				"The owner's own faction panel renders the numbers, so the owner's shape keeps full precision.");
-			Assert.AreSame(baseline, receiver.BaselineFaction, "The baseline faction id is read before the roster.");
-		}
-
-		[Test]
-		public void FactionPayload_AnOrdinaryNpcIsOneByte_AndASwornOneFive()
-		{
-			/* An NPC's standings never change and follow from its race, which the NPC's own block carries, so its faction block
-			 * says only that: one byte, or the byte and the ID of the faction a spawner swore it to. */
-			FactionTemplate brigands = NewFaction("ObserverShaping_OneByte");
-			foreach (FactionTemplate sworn in new[] { null, brigands })
-			{
-				FactionController source = NewPart<FactionController>("FactionNpcSource", new RecordingCharacter(4));
-				source.InitializeTemplateFactions();
-				source.SetAllegiance(sworn);
-				Writer writer = new Writer();
-				source.WritePayload(null, writer);
-				Assert.AreEqual(sworn == null ? 1 : 5, writer.Length);
-				writer.WriteInt32Unpacked(0x5EC0ADDE);   // the NEXT behaviour's bytes
-
-				FactionController receiver = NewPart<FactionController>("FactionNpcReceiver", new RecordingCharacter(8));
-				receiver.SetFaction(brigands.ID, 5000, skipEvent: true);   // what a pooled copy might still hold
-				Reader reader = new Reader(writer.GetArraySegment(), null);
-				receiver.ReadPayload(null, reader);
-				Assert.AreEqual(0x5EC0ADDE, reader.ReadInt32Unpacked(), "The behaviour after this one must still be aligned.");
-				Assert.IsTrue(receiver.FactionsAreTemplateDerived);
-				Assert.AreSame(sworn, receiver.Allegiance);
-				Assert.AreEqual(0, receiver.Factions.Count);
-			}
+			// What an observer installs for each sign keeps the level, the only thing GetAllianceLevel consults.
+			Assert.AreEqual(FactionAllianceLevel.Ally, FactionController.GetAllianceLevelForStanding(
+				FactionController.ObserverStandIn(FactionController.DecodeStandingSign(FactionController.EncodeStandingSign(4321)))));
+			Assert.AreEqual(FactionAllianceLevel.Neutral, FactionController.GetAllianceLevelForStanding(
+				FactionController.ObserverStandIn(FactionController.DecodeStandingSign(FactionController.EncodeStandingSign(0)))));
+			Assert.AreEqual(FactionAllianceLevel.Enemy, FactionController.GetAllianceLevelForStanding(
+				FactionController.ObserverStandIn(FactionController.DecodeStandingSign(FactionController.EncodeStandingSign(-8765)))));
 		}
 
 		/// <summary>An ID is a hash over the whole signed range: "greater than zero" dropped half the factions' live updates.</summary>
 		[Test]
-		public void AFactionWithANegativeId_IsFlushedLikeAnyOther()
+		public void AFactionWithANegativeId_IsWrittenLikeAnyOther()
 		{
 			string controller = ProjectFiles.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(),
 				"Assets/FishMMO/Modules/Factions/Runtime/FactionController.cs"));
 			Assert.IsFalse(controller.Contains("templateID > 0"));
-			Assert.IsTrue(controller.Contains("if (templateID != 0)"));
-		}
-
-		[Test]
-		public void FactionPayload_UnrecognisedShapeSeeksToTheFrameEndRatherThanGuessing()
-		{
-			Writer inner = new Writer();
-			inner.WriteInt32Unpacked(0);
-			inner.WriteBoolean(false);        // aggression off
-			inner.WriteUInt32Unpacked(0u);    // no lock
-			inner.WriteBoolean(false);
-			inner.WriteInt32Unpacked(0);      // baseline: none
-			inner.WriteUInt8Unpacked(200);    // a shape this build does not know
-			inner.WriteInt32(1);
-			inner.WriteInt32Unpacked(1234);
-			inner.WriteInt32(4321);
-
-			Writer framed = new Writer();
-			framed.WriteUInt8Unpacked(0);     // FACTION_PAYLOAD_FRAMED
-			framed.WriteUInt32Unpacked((uint)inner.Length);
-			framed.WriteArraySegment(inner.GetArraySegment());
-			int frameEnd = framed.Length;
-			framed.WriteInt32Unpacked(0x0B00B1E5);
-
-			FactionController receiver = NewPart<FactionController>("FactionBadShapeReceiver", new RecordingCharacter(5));
-			Reader reader = new Reader(framed.GetArraySegment(), null);
-
-			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
-			try
-			{
-				receiver.ReadPayload(null, reader);
-			}
-			finally
-			{
-				UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
-			}
-
-			Assert.AreEqual(0, receiver.Factions.Count);
-			Assert.AreEqual(frameEnd, reader.Position, "The entry width follows from the shape, so an unknown shape must seek, not walk.");
-			Assert.AreEqual(0x0B00B1E5, reader.ReadInt32Unpacked());
-		}
-
-		[Test]
-		public void FactionPayload_AnOwnedRosterWithNoRoomForItsHeaderSeeksToTheFrameEnd()
-		{
-			Writer inner = new Writer();
-			inner.WriteInt32Unpacked(0);
-			inner.WriteBoolean(false);        // aggression off
-			inner.WriteUInt32Unpacked(0u);    // no lock
-			inner.WriteBoolean(false);        // owned, but the baseline, shape and count are missing
-
-			Writer framed = new Writer();
-			framed.WriteUInt8Unpacked(0);     // FACTION_PAYLOAD_FRAMED
-			framed.WriteUInt32Unpacked((uint)inner.Length);
-			framed.WriteArraySegment(inner.GetArraySegment());
-			int frameEnd = framed.Length;
-			framed.WriteInt32Unpacked(0x0DDBA11);
-
-			FactionController receiver = NewPart<FactionController>("FactionShortOwnedReceiver", new RecordingCharacter(6));
-			Reader reader = new Reader(framed.GetArraySegment(), null);
-
-			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
-			try
-			{
-				receiver.ReadPayload(null, reader);
-			}
-			finally
-			{
-				UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
-			}
-
-			Assert.AreEqual(0, receiver.Factions.Count);
-			Assert.AreEqual(frameEnd, reader.Position, "The header is bounded against the frame, not read from the next behaviour.");
-			Assert.AreEqual(0x0DDBA11, reader.ReadInt32Unpacked());
-		}
-
-		[Test]
-		public void FactionPayload_ADerivedRosterCarriesItsAllegiance()
-		{
-			FactionTemplate brigands = NewFaction("ObserverShaping_Brigands");
-
-			FactionController source = NewPart<FactionController>("FactionSwornSource", new RecordingCharacter(7));
-			source.InitializeTemplateFactions();
-			source.SetAllegiance(brigands);
-
-			Writer writer = new Writer();
-			source.WritePayload(null, writer);
-
-			FactionController receiver = NewPart<FactionController>("FactionSwornReceiver", new RecordingCharacter(9));
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			receiver.ReadPayload(null, reader);
-
-			Assert.AreEqual(0, reader.Remaining, "The block is consumed exactly.");
-			Assert.IsTrue(receiver.FactionsAreTemplateDerived);
-			Assert.AreSame(brigands, receiver.Allegiance, "The allegiance is the one fact about an NPC's side that travels.");
-			Assert.AreSame(brigands, receiver.OwnFaction);
-			Assert.AreEqual(0, receiver.Factions.Count);
+			Assert.IsFalse(controller.Contains("faction.Key > 0"));
 		}
 
 		// ── Defect 4: an observed archetype announces nothing ────────────────────

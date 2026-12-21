@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using FishMMO.UnitTests.Harness;
-using FishNet.Object.Prediction;
 using NUnit.Framework;
 using UnityEngine;
 

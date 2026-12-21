@@ -51,8 +51,11 @@ FishMMO-Installer is a cross-platform .NET 8 console tool that automates FishMMO
 | 1 | Install dotnet-ef global tool |
 | 2 | Install ASP.NET Core Runtime (8.0.x) |
 | 3 | Install Visual Studio Build Tools *(Windows only)* |
+| 4 | Install MsQuic *(Linux)*: the QUIC library the game transport loads |
 
 VS Build Tools installs the **`.NET desktop development`** and **`Desktop development with C++`** workloads plus the Windows 10 SDK silently via the VS 2022 bootstrapper.
+
+MsQuic (`libmsquic` 2.5.13 or newer) is needed on Linux by the Nucleus QUIC add-on for native clients and servers. On apt, dnf and yum systems the installer adds Microsoft's package repository (packages.microsoft.com) and installs `libmsquic`. On other distributions (Arch, CachyOS) it downloads the pinned Microsoft `.deb`, checks its SHA256, and installs `libmsquic.so.2.6.5` to `/usr/local/lib` with `libmsquic.so.2` and `libmsquic.so` links. Where the loader does not search `/usr/local/lib` (Arch and its derivatives) it adds `/etc/ld.so.conf.d/fishmmo-msquic.conf`. On Windows the add-on ships `msquic.dll`, so nothing is installed. Needs `sudo`.
 
 ### 2 — Database
 
@@ -134,7 +137,7 @@ Swap already used stays where it is until it is touched; the change stops new sw
 | Option | Description |
 |---|---|
 | 1 | Install Unity Hub |
-| 2 | Install Unity Editor `6000.6.8f1` with selectable modules |
+| 2 | Install Unity Editor `6000.7.1f1` with selectable modules |
 | 3 | Build all C# projects under a selected root directory |
 | 4 | Build FishMMO-Unity (Client/Server/Addressables via headless batch mode) |
 | 5 | Set up Kinematic Character Controller: applies FishMMO's KCC patch to your own Asset Store download (see the root README) |
@@ -261,6 +264,7 @@ report a blocking error in a CLI mode other than `--validate`.
 | `dotnet-ef` | dotnet-ef global tool (required for database migrations) |
 | `aspnet-runtime` | ASP.NET Core Runtime 8.0 |
 | `vs-build-tools` | Visual Studio Build Tools (Windows only) |
+| `msquic` | MsQuic QUIC library for the game transport (Linux) |
 | `postgresql` | PostgreSQL server |
 | `pgbouncer` | PgBouncer connection pooler |
 | `fishmmo-db` | FishMMO database, user, and initial migration |
@@ -298,10 +302,11 @@ The installer runs pre-flight checks at startup in all modes. In non-interactive
 | PostgreSQL | latest via package manager (Linux) / EnterpriseDB installer (Windows) |
 | PgBouncer | latest via package manager, default port `6432` |
 | NGINX | `1.29.5` (Windows ZIP), package manager (Linux) |
-| Unity Editor | `6000.6.8f1` (`InstallationConstants.UnityDefaultVersion`, overridable at prompt) |
+| Unity Editor | `6000.7.1f1` (`InstallationConstants.UnityDefaultVersion`, overridable at prompt) |
 | win-acme | `2.2.9.1701` (Windows TLS automation) |
 | NSSM | `2.24` (Windows service wrapper for NGINX) |
 | Visual Studio Build Tools | VS 2022 bootstrapper (`aka.ms/vs/17/release/vs_buildtools.exe`) |
+| MsQuic (Linux) | `2.5.13` minimum; Microsoft repository on apt/dnf/yum, pinned `2.6.5` `.deb` (SHA256-checked) elsewhere |
 
 > **Note:** The .NET SDK is a prerequisite for running this installer and is not installed by it. The ASP.NET Core Runtime download URL and SHA512 hash are resolved dynamically from Microsoft's official release metadata API, providing cryptographically-verifiable integrity for the hosting bundle download.
 
@@ -319,6 +324,7 @@ The installer runs pre-flight checks at startup in all modes. In non-interactive
 | `DotNetInstaller.cs` | ASP.NET Runtime install and version detection, dotnet-ef tool install, EF migration/database-update commands |
 | `DatabaseSecretsInstaller.cs` | Interactive wizard for the installer's own DB connection (username, password, host, port, database) — writes the secrets file or exports the values as env vars; uses sudo on Linux when the secrets path needs root |
 | `VSBuildToolsInstaller.cs` | VS Build Tools silent install (Windows only) |
+| `MsQuicInstaller.cs` | MsQuic (`libmsquic`) install on Linux for the Nucleus QUIC transport: Microsoft repository or pinned `.deb`, version check, `libmsquic.so` link |
 | `PostgreSQLInstaller.cs` | PostgreSQL install, database/user creation, EF migrations, permission grants, database deletion |
 | `PostgreSQLHardening.cs` | PostgreSQL security hardening — rewrites `pg_hba.conf` to `scram-sha-256`, updates `postgresql.conf` (partial class of `PostgreSQLInstaller`) |
 | `PgBouncerInstaller.cs` | PgBouncer install, systemd service setup, `pgbouncer.ini` generation with auth_query (recommended) or auth_file/userlist.txt SCRAM-SHA-256 modes |

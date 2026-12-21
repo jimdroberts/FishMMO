@@ -1,9 +1,6 @@
-using System;
 using System.IO;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using FishMMO.Shared;
-using FishNet.Serializing;
 using NUnit.Framework;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 
@@ -20,34 +17,10 @@ namespace FishMMO.UnitTests
 	[TestFixture]
 	public class AuditFollowUpFixTests
 	{
-		/// <summary>
-		/// The reconcile serializers register from <c>[RuntimeInitializeOnLoadMethod]</c>, which never
-		/// fires in EditMode. Without this the F1 delta assertions only passed when another fixture
-		/// happened to register them first; run alone, <c>ReadDelta</c> had no reader and returned default.
-		/// </summary>
-		[OneTimeSetUp]
-		public void RegisterProductionSerializers()
-		{
-			Type[] serializerTypes =
-			{
-				typeof(CharacterReconcileDataDeltaSerializer),
-				typeof(CharacterTransientGroundingReportDeltaSerializer),
-				typeof(KinematicCharacterMotorStateDeltaSerializer),
-				typeof(CharacterAttributeResourceStateSerializer),
-			};
-			foreach (Type serializerType in serializerTypes)
-			{
-				MethodInfo register = serializerType.GetMethod("RegisterSerializers",
-					BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-				LogAssert.IsNotNull(register, $"{serializerType.Name} must expose a RegisterSerializers hook.");
-				register.Invoke(null, null);
-			}
-		}
-
 		#region F1 — the charged hold counter survives a reconcile.
 
 		/// <summary>
-		/// <c>ChargedHoldTicks</c> round-trips through both wire forms.
+		/// <c>ChargedHoldTicks</c> is recorded with the tick's result and handed back by a restore.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -58,62 +31,22 @@ namespace FishMMO.UnitTests
 		/// the server's own counter finally expires.
 		/// </para>
 		/// <para>
-		/// Both forms are asserted because they are written by different code: the delta carries the
-		/// field only when it changed, and the absolute snapshot always carries it. A field added to
-		/// one and not the other misaligns every field after it in that form only, which is the
-		/// failure mode the framing exists to contain rather than prevent.
+		/// Both directions are asserted because they are written separately: a field recorded and
+		/// never read back (or the reverse) leaves the owner's copy uncorrected. Asserted on the
+		/// source, because the members only hold values inside a running session.
 		/// </para>
 		/// </remarks>
 		[Test]
-		public void ChargedHoldTicks_RoundTripsThroughBothWireForms()
+		public void ChargedHoldTicks_IsRecordedAndRestoredByTheReconcileComponent()
 		{
-			CharacterReconcileData previous = default;
-			CharacterReconcileData next = default;
-			next.ChargedHoldTicks = 17u;
+			string source = ReadSource("Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterPredictionControllerComponent.cs");
 
-			// Absolute form.
-			Writer absoluteWriter = new Writer();
-			absoluteWriter.WriteCharacterReconcileData(next);
-			Reader absoluteReader = new Reader(absoluteWriter.GetArraySegment(), null);
-			CharacterReconcileData fromAbsolute = absoluteReader.ReadCharacterReconcileData();
-			LogAssert.AreEqual(17u, fromAbsolute.ChargedHoldTicks,
-				"The absolute snapshot must carry the charged-hold counter. It is the form a peer " +
-				"with no baseline decodes, and the periodic resync.");
-
-			// Delta form.
-			Writer deltaWriter = new Writer();
-			deltaWriter.WriteDelta(previous, next, DeltaSerializerOption.RootSerialize);
-			Reader deltaReader = new Reader(deltaWriter.GetArraySegment(), null);
-			CharacterReconcileData fromDelta = deltaReader.ReadDelta(previous);
-			LogAssert.AreEqual(17u, fromDelta.ChargedHoldTicks,
-				"The delta must carry the counter when it moved, or the owner's copy is never corrected.");
-		}
-
-		/// <summary>
-		/// A delta that does not move the counter leaves the reader's value alone.
-		/// </summary>
-		/// <remarks>
-		/// The delta writer omits an unchanged field, and the reader has to carry the previous value
-		/// forward rather than zeroing it. Zeroing would reset the hold on every tick the counter
-		/// happened not to move, which is most of them.
-		/// </remarks>
-		[Test]
-		public void ChargedHoldTicks_SurvivesADeltaThatDoesNotMoveIt()
-		{
-			CharacterReconcileData previous = default;
-			previous.ChargedHoldTicks = 9u;
-
-			CharacterReconcileData next = previous;
-			next.RemainingTicks = 3u;
-
-			Writer writer = new Writer();
-			writer.WriteDelta(previous, next, DeltaSerializerOption.RootSerialize);
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CharacterReconcileData read = reader.ReadDelta(previous);
-
-			LogAssert.AreEqual(9u, read.ChargedHoldTicks,
-				"An unchanged counter must survive the delta, not be reset to zero.");
-			LogAssert.AreEqual(3u, read.RemainingTicks, "And the field that did move must land.");
+			LogAssert.IsTrue(source.Contains("public readonly NetworkMember<uint> ChargedHoldTicks = new(role: PredictionRole.Validate);"),
+				"The charged-hold counter must be one of the tick's validated results, so a misprediction of it is corrected.");
+			LogAssert.IsTrue(source.Contains("ChargedHoldTicks.Value = data.ChargedHoldTicks;"),
+				"The tick's result must record the counter.");
+			LogAssert.IsTrue(source.Contains("data.ChargedHoldTicks = ChargedHoldTicks.Value;"),
+				"And a restore must hand the server's counter back, or the owner's copy is never corrected.");
 		}
 
 		#endregion
@@ -125,8 +58,8 @@ namespace FishMMO.UnitTests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Asserted on the source, because reproducing it needs a spawned NetworkObject with an
-		/// owning connection, a motor and a live buff simulation — none of which an EditMode test
+		/// Asserted on the source, because reproducing it needs a spawned networked system with a
+		/// controlling connection, a motor and a live buff simulation — none of which an EditMode test
 		/// can build. The same approach <c>PositionConditionTests</c> takes for the rewind rule.
 		/// </para>
 		/// <para>
@@ -219,7 +152,7 @@ namespace FishMMO.UnitTests
 		public void CombatContributorQuery_IsAPeekAndNotAConsume()
 		{
 			string source = ReadSource(
-				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterAttribute/CharacterDamageController.cs");
+				"Assets/FishMMO/Modules/Combat/Runtime/CharacterDamageController.cs");
 
 			Match method = Regex.Match(source,
 				@"public bool HasCombatContributor\(long characterID\)\s*\{(?<body>[^}]*)\}");

@@ -1,7 +1,7 @@
 # FishMMO — Complete Feature List
 
 > Generated from the FishMMO-Dev monorepo, with module owners.  
-> Built on Unity 6000.6.8f1, FishNet, PostgreSQL, .NET 8.0, WebTransport (QUIC/HTTP3).
+> Built on Unity 6000.7.1f1, Nucleus, PostgreSQL, .NET 8.0, WebTransport (QUIC/HTTP3) through the Nucleus QUIC add-on.
 >
 > Items marked *scaffolded*, *planned*, *projected*, or *not yet wired* are **not** shipped functionality — read those qualifiers literally.
 
@@ -26,7 +26,6 @@
 - [FishMMO-Unity — Server](#fishmmo-unity--server)
 - [FishMMO-Unity — Shared](#fishmmo-unity--shared)
 - [FishMMO-WebServers](#fishmmo-webservers)
-- [FishMMO-WebTransport](#fishmmo-webtransport)
 
 ## Core and modules
 
@@ -418,7 +417,7 @@ its database tables stay.
 18. **logging.json** — Single shared FishMMO-Logger sink configuration.
 
 ### Build System
-19. **WebTransport Build** — Per-platform scripts in `FishMMO-WebTransport/`; there is **no** `build_all.sh` master script. `build_linux.sh` (native CMake), `build_windows.ps1` / `build_windows_nuget.ps1` (native on Windows — prebuilt msquic NuGet, OpenSSL flavour by default; `-Static` for CMake), `build_windows_cross.sh` (Zig 0.13+ cross-compile from Linux — downloads the msquic NuGet package for the import library and runtime DLL, compiles with `zig c++ -target x86_64-windows-gnu`, links via `lld-link --out-implib`), `build_macos.sh` (must build on a Mac — msquic’s quictls dependency contains platform-specific assembly that cannot be cross-compiled), plus `rebuild_only.*` incremental helpers.  
+19. **Transport, No Native Build Step** — Game traffic runs on the Nucleus QUIC add-on, installed with Nucleus into `FishMMO-Unity/Assets/Nucleus` (not in the repository). Windows builds use the `msquic.dll` the add-on ships, Linux loads the system MsQuic (2.5.13 or newer, `libmsquic`), and web builds use the browser's own WebTransport.
 20. **Cross-Platform Paths** — Forward-slash paths in `.csproj` files. `$(Configuration)` used directly (no redundant `BuildConfiguration` property).
 
 ---
@@ -765,7 +764,7 @@ Both login panels additionally report a connection that stopped **without** the 
 61. **Comprehensive CanAct Coverage** — All server-side broadcast handlers validated: CharacterInventory (6 ops), Bank (2 ops), Equipment (2 ops), Quest (3 ops), Guild (7 ops), Party (7 ops), Friend (2 ops), Pet (4 ops), Hotkey (2 ops), Chat, Interactable. Movement pipeline also gated server-side in KCCPlayer.OnReplicate.
 62. **Per-Account Rate Limiting** — Auth callback rate limit keyed by account name (not ClientId), preventing multi-connection bypass. Separate per-connection rate limit for scene unload broadcasts.
 63. **Respawn/Resurrect IngressGuard** *(Combat module)* — Per-operation IngressGuard (2s debounce) on respawn-at-bind-point and resurrect-accept handlers. Prevents spam and concurrent-operation races.
-64. **QUIC/TLS 1.3 Transport Encryption** — All game traffic is encrypted at the transport layer by QUIC's mandatory TLS 1.3. **There is no TCP and no WSS game port to fall back to** — WebTransport over HTTP/3 is the only game transport (see FishMMO-WebTransport).
+64. **QUIC/TLS 1.3 Transport Encryption** — All game traffic is encrypted at the transport layer by QUIC's mandatory TLS 1.3. **There is no TCP and no WSS game port to fall back to** — WebTransport over HTTP/3 is the only game transport (the Nucleus QUIC add-on).
 62a. **Item operations are one transaction, guarded by session ownership.** A move, swap, deposit or withdraw touches two containers; those used to be three ordered but independent transactions, so a crash or a disconnect between them destroyed or duplicated the item. Each operation now runs as `Begin → AssertOwnership → TryClaimSequence → steps → Commit`, rolling the lot back on any failure, and equip/unequip carry their attribute rows inside the same unit. The invariant is stated in code: **the in-memory containers are authoritative and the database is a replica converging on them** — memory is never rolled back, and divergence is repaired by a reconcile snapshot. Ownership is asserted with `SELECT … FOR NO KEY UPDATE` on the character row *inside* the transaction, so a competing claim blocks rather than races, and every batch quotes the session triple held when the mutation happened. `TryClaimSequence` is an indivisible test-and-claim under that row lock, replacing an ordering check that had been evaluated outside the transaction and was a genuine item-resurrection hole.
 62b. **One-time dialogue choices are refused server-side.** The "already chosen" test lived only in the client panel, so the server re-set the bit and re-ran `OnSelectActions` for every `DialogueChoiceBroadcast` it received without ever reading `ChoicesMade` — a patched client or a replayed packet could re-collect a one-time reward immediately, needing no restart, transfer or cache eviction. The mask is now both persisted (`character_dialogue_choices`, a write-through cache hydrated on character load) and enforced at the point of selection; persisting it alone would have stored the evidence of the exploit rather than preventing it.
 62c. **Ability crafting and hotkeys are validated against what the character actually has.** The per-ability `AdditionalEventSlots` limit was applied only by the client while the server capped at a global 32, so a hacked client could stack 32 events onto a zero-slot ability; the server now enforces the per-ability limit and allows at most one `AbilityTypeOverride`. Hotkey ability bindings were being validated against *template* IDs via `KnowsAbility` while the client sends *instance* IDs truncated to `int`.
@@ -1065,47 +1064,6 @@ Both login panels additionally report a connection that stopped **without** the 
 149. **AddressablesPlayModeSceneHandleFix** — Editor-only workaround for the "Attempting to use an invalid operation handle" exception Addressables throws from its own Play Mode teardown. `AddressablesImpl.Dispose()` releases each scene handle twice (once from `m_resultToHandle`, once from `m_SceneInstances`) with no `IsValid()` guard. Subscribes from `[InitializeOnLoadMethod]` so it runs ahead of the Addressables package's own handler, which our runtime shutdown path cannot do.
 
 ---
-
-## FishMMO-WebTransport
-
-The native transport every platform connects over: WebTransport-over-HTTP/3 (QUIC), wrapping
-Microsoft **msquic v2.5.9** and exposing a C ABI that the C# FishNet transport plugin P/Invokes.
-
-### Transport Core
-1. **QUIC Server and Client** — `server.cpp` (listener, connection array, broadcast) and
-   `client.cpp` (connection, polling, deferred shutdown), over a ref-counted per-connection
-   `session` that owns its streams and datagrams.
-2. **Two Channels, Two QUIC Primitives** — Channel 0 maps to QUIC **bidirectional streams**
-   (reliable, ordered); Channel 1 maps to QUIC **DATAGRAM frames** (unreliable). FishNet's reliable
-   and unreliable channels therefore cost what they say they cost, rather than both riding one
-   ordered stream where a lost packet would head-of-line block state updates behind it.
-3. **Length-Delimited Stream Framing** — Every application message on a stream carries a QUIC
-   varint length (RFC 9000 §16). A stream delivers *bytes*, not messages, and a peer's writes may
-   be coalesced or split arbitrarily, so without a length prefix a reader cannot tell where one
-   message ends. **This is a wire-format contract: peers built before it cannot interoperate with
-   peers built after it — deploy both ends together.**
-4. **Browser and Native on One Port** — The server auto-detects the peer from the first byte of the
-   initial stream (`0x00` → HTTP/3 browser client, anything else → raw QUIC native client) and
-   handles both transparently. Browser sessions additionally carry the `WEBTRANSPORT_STREAM` header
-   once per data stream and encode datagrams as HTTP/3 Datagrams (RFC 9297) with a Quarter Stream
-   ID varint; native peers exchange bare payloads.
-5. **HTTP/3 Handshake** — `http3.cpp` implements the SETTINGS exchange, the extended CONNECT that
-   establishes a WebTransport session, and the QPACK encoding it needs.
-6. **Thread-Safe Datagram Ring** — `datagram_queue` is a lock-light ring buffer, because datagrams
-   arrive on msquic's callback threads and are drained on Unity's main thread.
-
-### Build
-7. **Static msquic, Straight Into the Plugin Folder** — CMake fetches msquic from source and links
-   it statically, writing the artifact directly into
-   `FishMMO-Unity/Assets/Plugins/FishNet/Plugins/WebTransport/Plugins/{platform}/`. There is no
-   copy step to forget.
-8. **Per-Platform Scripts, No Master Build** — `build_linux.sh`, `build_windows.ps1` /
-   `build_windows_nuget.ps1` (native; prebuilt msquic NuGet, OpenSSL flavour by default so the
-   PEM server certificates load — Schannel is client-only; `-Static` for CMake),
-   `build_windows_cross.sh` (Zig 0.13+ cross-compile from Linux, using the OpenSSL msquic NuGet
-   import library and `lld-link --out-implib`), and `build_macos.sh`
-   — which **must** run on a Mac, because msquic's quictls dependency contains platform-specific
-   assembly that cannot be cross-compiled. `rebuild_only.*` are the incremental helpers.
 
 ## FishMMO-WebServers
 

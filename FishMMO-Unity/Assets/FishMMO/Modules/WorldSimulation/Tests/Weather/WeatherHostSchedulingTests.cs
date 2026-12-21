@@ -86,14 +86,6 @@ namespace FishMMO.UnitTests.Weather
 			Assert.AreEqual(0f, credits);
 		}
 
-		[Test]
-		public void ResyncWanted_RefusesOnlyARequestThatIsAlreadyCurrent()
-		{
-			Assert.IsFalse(WeatherHost.ResyncWanted(7u, 7u), "The client already has everything sent.");
-			Assert.IsTrue(WeatherHost.ResyncWanted(5u, 7u), "A real gap is answered.");
-			Assert.IsTrue(WeatherHost.ResyncWanted(9u, 7u), "Another scene's counter: answered, not guessed at.");
-		}
-
 		// --- Terrain lookup ---------------------------------------------------------------------
 
 		[Test]

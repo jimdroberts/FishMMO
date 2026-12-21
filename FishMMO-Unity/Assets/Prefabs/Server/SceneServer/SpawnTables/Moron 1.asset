@@ -4929,7 +4929,7 @@ MonoBehaviour:
       Radius: 0
       Duty: 0
     PatrolRoute: []
-  SceneNetworkObjects: 207
+  SceneNetworkObjects: 329
   references:
     version: 2
     RefIds:

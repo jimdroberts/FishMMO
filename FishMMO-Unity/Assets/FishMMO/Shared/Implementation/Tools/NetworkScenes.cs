@@ -65,10 +65,10 @@ namespace FishMMO.Shared
 
 			if (sceneIdsByName == null)
 			{
-				NetworkSceneManifest manifest = NetworkSceneManifest.Load();
+				NetworkSceneManifest manifest = NetworkContent.SceneManifest;
 				if (manifest == null)
 				{
-					Log.Error("NetworkScenes", $"No {NetworkSceneManifest.ResourceName} was found in Resources.");
+					Log.Error("NetworkScenes", "The scene manifest is not loaded yet: await NetworkContent.LoadAsync before naming scenes.");
 					return false;
 				}
 

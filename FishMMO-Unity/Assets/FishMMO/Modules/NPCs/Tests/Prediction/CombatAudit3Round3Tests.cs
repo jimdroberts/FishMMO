@@ -565,15 +565,12 @@ namespace FishMMO.UnitTests
 			GameObject go = new GameObject(name);
 			gameObjects.Add(go);
 
-			FishNet.Object.NetworkObject nob = go.AddComponent<FishNet.Object.NetworkObject>();
-			typeof(FishNet.Object.NetworkObject)
-				.GetProperty("ObjectId")
-				.SetValue(nob, objectId);
-
-			return go.AddComponent<ProbeCharacter>();
+			ProbeCharacter character = go.AddComponent<ProbeCharacter>();
+			character.NetworkSystem = NucleusStandIns.System((uint)objectId);
+			return character;
 		}
 
-		/// <summary>Minimal character exposing a real NetworkObject and a settable ID.</summary>
+		/// <summary>Minimal character exposing a network system with a known id and a settable ID.</summary>
 		private sealed class ProbeCharacter : MonoBehaviour, ICharacter
 		{
 			public long ID { get; set; }
@@ -581,10 +578,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => transform;
 			public GameObject GameObject => gameObject;
 			public Collider Collider { get; set; }
-			public FishNet.Connection.NetworkConnection Owner => null;
-			public FishNet.Object.NetworkObject NetworkObject => GetComponent<FishNet.Object.NetworkObject>();
-			public FishNet.Managing.Predicting.PredictionManager PredictionManager => null;
-			public HashSet<FishNet.Connection.NetworkConnection> Observers { get; } = new HashSet<FishNet.Connection.NetworkConnection>();
+			public Nucleus.Connections.Connection Owner => null;
+			public Nucleus.Integrations.Unity.Systems.NetworkSystemObject NetworkObject => null;
+			public Nucleus.Systems.NetworkSystem NetworkSystem { get; set; }
+			public HashSet<Nucleus.Connections.Connection> Observers { get; } = new HashSet<Nucleus.Connections.Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

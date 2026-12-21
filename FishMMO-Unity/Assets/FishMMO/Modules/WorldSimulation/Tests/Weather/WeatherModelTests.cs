@@ -402,27 +402,6 @@ namespace FishMMO.UnitTests.Weather
 			return timeline;
 		}
 
-		[Test]
-		public void TheNextDeltaApplies()
-		{
-			WeatherTimeline timeline = TimelineAt(4);
-			var delta = new WeatherDeltaBroadcast
-			{
-				SceneName = "Test",
-				Revision = 5,
-				RemovedCells = new List<ushort> { 1 },
-				Cells = new List<StormCell> { new StormCell { ID = 2, Kind = StormKind.Haboob, DeathSeconds = 1000 * TickDelta } },
-				HasAir = true,
-				Air = new AirOffsetEntry { To = new AirOffsets { Temperature = -4f } },
-			};
-			LogAssert.IsTrue(timeline.TryApply(delta));
-			LogAssert.AreEqual(5u, timeline.Revision);
-			LogAssert.AreEqual(1, timeline.Cells.Count);
-			LogAssert.AreEqual((ushort)2, timeline.Cells[0].ID);
-			LogAssert.AreEqual(StormKind.Haboob, timeline.Cells[0].Kind);
-			LogAssert.AreEqual(-4f, timeline.Air.To.Temperature);
-		}
-
 		/// <summary>An instant change to <paramref name="temperature"/> K at <paramref name="seconds"/>, as every setter makes it.</summary>
 		private static AirOffsetEntry ChangeTo(WeatherTimeline timeline, float temperature, double seconds)
 		{
@@ -450,24 +429,21 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
-		public void TheAirHistory_ReachesTheSameStateByDeltaAndByFullTimeline()
+		public void TheAirHistory_ReachesTheSameStateByFullTimeline()
 		{
 			WeatherTimeline server = TimelineAt(1);
-			WeatherTimeline early = TimelineAt(1);
 			for (int i = 0; i < 4; i++)
 			{
 				AirOffsetEntry next = ChangeTo(server, -10f * (i + 1), 1000.0 + 600.0 * i);
 				server.ReplaceAir(next);
 				server.Revision++;
-				LogAssert.IsTrue(early.TryApply(new WeatherDeltaBroadcast { SceneName = "Test", Revision = server.Revision, HasAir = true, Air = next }));
 			}
 			WeatherTimeline late = TimelineAt(1);
-			late.Apply(server.ToBroadcast());
+			late.Apply(server);
 
 			foreach (double seconds in new[] { 0.0, 1300.0, 1900.0, 2500.0, 3100.0, 9000.0 })
 			{
 				float expected = server.AirAtSeconds(seconds).Temperature;
-				LogAssert.AreEqual(expected, early.AirAtSeconds(seconds).Temperature, $"by delta at {seconds}");
 				LogAssert.AreEqual(expected, late.AirAtSeconds(seconds).Temperature, $"by full timeline at {seconds}");
 			}
 		}
@@ -505,28 +481,6 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
-		public void ADuplicateDeltaIsHarmless()
-		{
-			WeatherTimeline timeline = TimelineAt(5);
-			var stale = new WeatherDeltaBroadcast { SceneName = "Test", Revision = 5, RemovedCells = new List<ushort> { 1 } };
-			LogAssert.IsTrue(timeline.TryApply(stale), "an old delta needs no resync");
-			LogAssert.AreEqual(1, timeline.Cells.Count, "an old delta changes nothing");
-			LogAssert.AreEqual(5u, timeline.Revision);
-		}
-
-		[Test]
-		public void AGapChangesNothingAndAsksForTheWholeTimeline()
-		{
-			WeatherTimeline timeline = TimelineAt(5);
-			var skipped = new WeatherDeltaBroadcast { SceneName = "Test", Revision = 7, RemovedCells = new List<ushort> { 1 }, HasDirector = true, Director = true };
-			LogAssert.IsTrue(timeline.IsGap(skipped));
-			LogAssert.IsFalse(timeline.TryApply(skipped));
-			LogAssert.AreEqual(5u, timeline.Revision);
-			LogAssert.AreEqual(1, timeline.Cells.Count);
-			LogAssert.IsFalse(timeline.Director);
-		}
-
-		[Test]
 		public void AFullTimelineReplacesEverything()
 		{
 			WeatherTimeline source = TimelineAt(9);
@@ -538,7 +492,7 @@ namespace FishMMO.UnitTests.Weather
 
 			WeatherTimeline target = TimelineAt(2);
 			target.Cells.Add(new StormCell { ID = 99 });
-			target.Apply(source.ToBroadcast());
+			target.Apply(source);
 
 			LogAssert.AreEqual(9u, target.Revision);
 			LogAssert.AreEqual(42u, target.Seed);
@@ -549,9 +503,8 @@ namespace FishMMO.UnitTests.Weather
 			LogAssert.IsTrue(target.Director);
 			LogAssert.AreEqual(new Rect(10f, 20f, 3000f, 4000f), target.Area);
 
-			WeatherTimelineBroadcast copy = source.ToBroadcast();
-			copy.Cells.Clear();
-			LogAssert.AreEqual(1, source.Cells.Count, "the broadcast must not share the timeline's lists");
+			target.Cells.Clear();
+			LogAssert.AreEqual(1, source.Cells.Count, "the copy must not share the timeline's lists");
 		}
 
 		// ── Storm cells ───────────────────────────────────────────────

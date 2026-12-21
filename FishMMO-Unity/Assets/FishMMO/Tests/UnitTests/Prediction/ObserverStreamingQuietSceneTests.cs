@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using FishMMO.Shared;
-using FishNet.Object;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -274,88 +273,6 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(3, ObserverStreamingRegistry.LastPassQuietScenes, "Three empty copies, one occupied.");
 			LogAssert.AreEqual(120, computed, "The occupied one is computed every pass.");
 			LogAssert.AreEqual(0L, bytes, "Bytes allocated by steady-state passes.");
-		}
-	}
-
-	/// <summary>
-	/// The same behaviour with real objects in real scenes: the scene an entry is filed under is read from the object when
-	/// it registers. Needs the editor (preview scenes, GameObjects), so it does not run outside Unity.
-	/// </summary>
-	[TestFixture]
-	public class ObserverStreamingQuietSceneObjectTests
-	{
-		private readonly List<GameObject> objects = new List<GameObject>();
-		private readonly List<Scene> scenes = new List<Scene>();
-
-		[TearDown]
-		public void TearDown()
-		{
-			ObserverStreamingRegistry.Clear();
-			for (int i = 0; i < objects.Count; ++i)
-			{
-				if (objects[i] != null)
-				{
-					UnityEngine.Object.DestroyImmediate(objects[i]);
-				}
-			}
-			objects.Clear();
-			for (int i = 0; i < scenes.Count; ++i)
-			{
-				EditorSceneManager.ClosePreviewScene(scenes[i]);
-			}
-			scenes.Clear();
-		}
-
-		/// <summary>An object in <paramref name="scene"/> that reads as spawned (an object id, set as a spawn would).</summary>
-		private NetworkObject ObjectIn(Scene scene, string name, int objectId)
-		{
-			GameObject go = new GameObject(name);
-			objects.Add(go);
-			SceneManager.MoveGameObjectToScene(go, scene);
-			NetworkObject nob = go.AddComponent<NetworkObject>();
-			System.Reflection.FieldInfo id = typeof(NetworkObject).GetField("<ObjectId>k__BackingField",
-				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-			LogAssert.IsNotNull(id, "NetworkObject.ObjectId must be an auto property.");
-			id.SetValue(nob, objectId);
-			System.Reflection.FieldInfo deinitializing = typeof(NetworkObject).GetField("<IsDeinitializing>k__BackingField",
-				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-			LogAssert.IsNotNull(deinitializing, "NetworkObject.IsDeinitializing must be an auto property.");
-			deinitializing.SetValue(nob, false);
-			LogAssert.IsTrue(nob.IsSpawned, "The probe object must read as spawned, or the pass that stamps it drops it.");
-			return nob;
-		}
-
-		[Test]
-		public void ObjectsInTwoEmptyPreviewScenes_AreFiledApart_AndBothReadNoViewer()
-		{
-			Scene first = EditorSceneManager.NewPreviewScene();
-			Scene second = EditorSceneManager.NewPreviewScene();
-			scenes.Add(first);
-			scenes.Add(second);
-			NetworkObject a = ObjectIn(first, "QuietSceneProbeA", 7001);
-			NetworkObject b = ObjectIn(second, "QuietSceneProbeB", 7002);
-			NetworkObject c = ObjectIn(second, "QuietSceneProbeC", 7003);
-
-			ObserverStreamingRegistry.Register(a, null);
-			ObserverStreamingRegistry.Register(b, null);
-			ObserverStreamingRegistry.Register(c, null);
-			LogAssert.AreEqual(2, ObserverStreamingRegistry.SceneCount, "Filed by the scene each object is in.");
-			LogAssert.IsFalse(ObserverStreamingRegistry.TryGetNearestViewerDistance(a, out _), "Unmeasured before a pass.");
-
-			ObserverStreamingRegistry.RunPass();
-			LogAssert.AreEqual(2, ObserverStreamingRegistry.LastPassQuietScenes, "Neither scene has a player.");
-			LogAssert.AreEqual(3, ObserverStreamingRegistry.LastPassEntriesStamped, "Every entry stamped.");
-			LogAssert.AreEqual(0, ObserverStreamingRegistry.LastPassEntriesRefreshed, "None read.");
-			foreach (NetworkObject nob in new[] { a, b, c })
-			{
-				LogAssert.IsTrue(ObserverStreamingRegistry.TryGetNearestViewerDistance(nob, out float distance), "Measured: no viewer.");
-				LogAssert.AreEqual(ObserverStreamingEntry.NoViewerDistance, distance, "No viewer.");
-			}
-
-			ObserverStreamingRegistry.Unregister(b);
-			ObserverStreamingRegistry.Unregister(c);
-			LogAssert.AreEqual(1, ObserverStreamingRegistry.SceneCount, "A scene with nothing registered is released.");
-			LogAssert.AreEqual(1, ObserverStreamingRegistry.Count, "One left.");
 		}
 	}
 }

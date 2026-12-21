@@ -1,7 +1,9 @@
 # FishMMO Connection Pipeline
 
 > **Complete end-to-end connection flow** — from client launch through authentication, world entry, and gameplay.
-> Built on QUIC/WebTransport (UDP) via MsQuic, NGINX L4 stream proxy, and FishNetworking.
+> Built on QUIC/WebTransport (UDP) through the Nucleus QUIC add-on (MsQuic on desktop and servers, the browser's
+> WebTransport on WebGL), an NGINX L4 stream proxy, and Nucleus. The move from FishNet to Nucleus is in progress
+> ([NUCLEUS_PORT.md](NUCLEUS_PORT.md)): sections that still name FishNet describe the pipeline before the port.
 
 ---
 
@@ -1275,7 +1277,7 @@ every other save — and a body whose claim has lapsed is refused with `Forbidde
 │         TRANSPORT LAYER                      │
 │  QUIC (RFC 9000) over UDP, ALPN "h3"         │
 │  TLS 1.3 (mandatory for QUIC)                │
-│  Native:  MsQuic C++ (P/Invoke from C#)      │
+│  Native:  MsQuic via Nucleus QUIC (P/Invoke) │
 │  WebGL:   browser W3C WebTransport API       │
 │           (HTTP/3 CONNECT, via .jslib)       │
 ├─────────────────────────────────────────────┤
@@ -1549,25 +1551,21 @@ scene transfer or bind-point respawn.
 
 | Feature | Windows x64 | Linux x64 | macOS x64 | WebGL (Browser) |
 |---------|-------------|-----------|-----------|-----------------|
-| **Native client** | ✅ | ✅ | ✅ | N/A |
-| **Server** | ✅ | ✅ | ✅ | N/A |
-| **WebTransport (QUIC)** | ✅ (via C++ lib) | ✅ (via C++ lib) | ✅ (via C++ lib, built locally with `build_macos.sh` — must be built on a Mac) | ✅ (via browser WebTransport API + server HTTP/3) |
+| **Native client** | ✅ | ✅ | ❌ (no MsQuic build; use the browser) | N/A |
+| **Server** | ✅ | ✅ | ❌ (no MsQuic build) | N/A |
+| **WebTransport (QUIC)** | ✅ (`msquic.dll` in the Nucleus QUIC add-on) | ✅ (system MsQuic 2.5.13+, `libmsquic`) | ❌ | ✅ (browser WebTransport API) |
 | **TLS certificate pinning** | ✅ | ✅ | ✅ | N/A (browser handles) |
 | **API request signing** | ✅ | ✅ | ✅ | ✅ |
 | **IL2CPP scripting** | ✅ | ✅ | ✅ | ✅ (WASM) |
 
-> **Native plugin note:** No native WebTransport binary is tracked for any platform —
-> `FishMMO-Unity/.gitignore` excludes `Assets/Plugins/FishNet/Plugins/WebTransport/Plugins/*/`.
-> Each platform's library is produced locally by the matching script in `FishMMO-WebTransport/`
-> (`build_windows.ps1`, `build_linux.sh`, `build_macos.sh`) and must be built on that platform.
+> **Transport note:** No native transport is built from this repository. The Nucleus QUIC add-on, installed with
+> Nucleus into `FishMMO-Unity/Assets/Nucleus` (not tracked), ships `msquic.dll` for Windows; Linux loads the system
+> MsQuic (2.5.13 or newer, `libmsquic` from packages.microsoft.com). MsQuic has no supported macOS build.
 
-> **WebGL note:** The C++ msquic server includes a full HTTP/3 WebTransport handshake implementation
-> in `src/http3.cpp`. The server auto-detects browser clients by inspecting the first byte of the
-> initial peer stream: `0x00` = HTTP/3 control stream (browser), any other byte = raw QUIC (native).
-> Browser WebTransport clients connect via `new WebTransport("https://game.fishmmo.com:{port}")`
-> and the server handles SETTINGS exchange, CONNECT validation with Origin CORS checking, and
-> WebTransport session establishment transparently. The CSP headers on `play.fishmmo.com` are
-> configured with `connect-src ... https://game.fishmmo.com:*` for cross-origin WebTransport.
+> **WebGL note:** Browsers join the same game servers as native clients: the Nucleus QUIC server accepts the
+> browser's WebTransport sessions (HTTP/3), and the web build connects through the add-on's
+> `Plugins/WebGL/WebTransport.jslib`. The CSP headers on `play.fishmmo.com` are configured with
+> `connect-src ... https://game.fishmmo.com:*` for cross-origin WebTransport.
 
 ---
 
@@ -1794,9 +1792,7 @@ reaps its scene rows once `last_pulse` is older than `SceneServerPulseStaleSecon
 
 - **Server fails to start ("Initialization Complete" not logged):** Check the `.cfg` file path and format. Verify `CertificatePath` and `PrivateKeyPath` exist and are readable. Ensure `Address`/`Port` are not already in use.
 - **Client gets "Token Invalid" on World/Scene connect:** The auth token has expired (default 10 min lifetime) or the signing key was rotated. The client must re-authenticate through the LoginServer. Verify that a `signing_key_kek` row exists in the `deployment_secrets` database table -- all servers load the KEK from the database at startup via `IDeploymentSecretService`.
-- **WebGL client cannot connect:** Verify the browser supports WebTransport (Chromium 97+). Check that CSP headers on `play.fishmmo.com` include `connect-src https://game.fishmmo.com:*`. The server must be compiled with HTTP/3 support enabled.
-- **WebGL session opens but the handshake never lands (`WIRE SEND FAIL` in the browser console, `prefill=0` on the server):** The bridge refused the first reliable send. This is what happens when a send path is gated on `wt.readyState === 'connected'` instead of the `_isLive()` helper in `WebTransport.jslib` — some Chromium builds omit that property or still report `'connecting'` after `ready()` resolves. The bridge treats a session as live once `ready()` resolves and opens the outgoing bidirectional stream before signalling Started; see the "WebGL bridge" section of the [WebTransport plugin README](FishMMO-Unity/Assets/Plugins/FishNet/Plugins/WebTransport/README.md).
-- **WebGL build fails to link with `undefined symbol: _free`:** Managed code is importing Emscripten's allocator under the wrong name. IL2CPP resolves a `DllImport` entry point against the linked libc symbol, which modern Emscripten (Unity 6) emits as `free`. Free heap pointers through the `WTFree` jslib export (wrapped by `WebTransportJSLib.WASMFree`) rather than `EntryPoint = "_free"`.
+- **WebGL client cannot connect:** Verify the browser supports WebTransport (Chromium 97+). Check that CSP headers on `play.fishmmo.com` include `connect-src https://game.fishmmo.com:*`.
 - **TLS handshake fails between client and game server:** Ensure the server's certificate is valid for the `game.fishmmo.com` hostname. If using a self-signed cert for development, the client must skip certificate validation (not supported in production builds due to TLS certificate pinning).
 - **Client sits on "Connecting..." then the login form just resets, with no message:** The login server closed the connection before authenticating it — an unverifiable or expired connection token, a protocol version outside the supported range, or a tripped handshake rate limit. The server deliberately says nothing (see [A drop before authentication has no notice to carry](#a-drop-before-authentication-has-no-notice-to-carry)); the client now reports it as *"the connection was closed before it answered"*. Check the login server log for the matching `connection-token verify FAILED` / `handshake rate-limited` / `rejected: no connection token and no known real IP` line.
 - **Queued clients are dropped the moment they are admitted:** The re-handshake cleared the credentials it still needed. `RetryHandshakeAsync` must call `ClientAuthenticatorCore.OnRehandshakeRequired()`, never `OnDisconnected()` — see [Phase 5a](#phase-5a-login-admission-queue).

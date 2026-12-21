@@ -112,6 +112,7 @@ namespace FishMMO.Installer
             Console.WriteLine("  dotnet-ef         dotnet-ef global tool");
             Console.WriteLine("  aspnet-runtime    ASP.NET Core Runtime 8.0");
             Console.WriteLine("  vs-build-tools    Visual Studio Build Tools (Windows only)");
+            Console.WriteLine("  msquic            MsQuic QUIC library for the game transport (Linux)");
             Console.WriteLine("  postgresql        PostgreSQL server");
             Console.WriteLine("  pgbouncer         PgBouncer connection pooler");
             Console.WriteLine("  fishmmo-db        FishMMO database, user, and initial migration");
@@ -152,6 +153,7 @@ namespace FishMMO.Installer
             Console.WriteLine("  dotnet-ef         dotnet-ef global tool");
             Console.WriteLine("  aspnet-runtime    ASP.NET Core Runtime 8.0");
             Console.WriteLine("  vs-build-tools    Visual Studio Build Tools (Windows only)");
+            Console.WriteLine("  msquic            MsQuic QUIC library for the game transport (Linux)");
             Console.WriteLine("  postgresql        PostgreSQL server");
             Console.WriteLine("  pgbouncer         PgBouncer connection pooler");
             Console.WriteLine("  fishmmo-db        FishMMO database, user, and initial migration");

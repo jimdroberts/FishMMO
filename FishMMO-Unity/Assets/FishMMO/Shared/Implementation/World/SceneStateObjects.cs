@@ -99,7 +99,7 @@ namespace FishMMO.Shared
 			{
 				return found;
 			}
-			NetworkPrefabCollection collection = Resources.Load<NetworkPrefabCollection>("NetworkPrefabCollection");
+			NetworkPrefabCollection collection = NetworkContent.PrefabCollection;
 			if (collection != null)
 			{
 				IReadOnlyList<GameObject> collectionPrefabs = collection.Prefabs;

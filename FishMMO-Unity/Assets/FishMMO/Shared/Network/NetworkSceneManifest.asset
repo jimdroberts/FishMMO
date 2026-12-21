@@ -1,0 +1,130 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a1ee7dd400d2724aa6939b6f6f3855c, type: 3}
+  m_Name: NetworkSceneManifest
+  m_EditorClassIdentifier: Nucleus.Integrations.Unity::Nucleus.Integrations.Unity.Scenes.NetworkSceneManifest
+  _sceneEntries:
+  - SceneId: 1
+    SceneGuid: 1543472ad0644ec4fbae5c4413d88243
+    ScenePath: Assets/Scenes/MainBootstrap.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 2
+    SceneGuid: 0db15b28788af338fb4957d42bcb3288
+    ScenePath: Assets/Scenes/WorldScene/Moron/Moron 2.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 3
+    SceneGuid: 1f8858b6b5cf0eefd856fdf4c043e317
+    ScenePath: Assets/Scenes/WorldScene/Moron/Moron 1.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 4
+    SceneGuid: 23b5cf170c94a974ba419bf15e943864
+    ScenePath: Assets/Scenes/Client/ClientWorldGUI.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 5
+    SceneGuid: 281f8763085371bc096a40c05b078e04
+    ScenePath: Assets/Scenes/Test/WorldSim.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 6
+    SceneGuid: 2949d14c8927ebabca6f70ddc6bf0f1b
+    ScenePath: Assets/Scenes/WorldScene/Galris/Galris 1.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 7
+    SceneGuid: 2f9b6832506387e4f914d2365d583a47
+    ScenePath: Assets/Scenes/Client/ClientLauncher.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 8
+    SceneGuid: 40249726afffb674b809a9d0c1f41227
+    ScenePath: Assets/Scenes/Client/ClientLoginGUI.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 9
+    SceneGuid: 4421ff33e86120247a8ae615ef06f2c7
+    ScenePath: Assets/Scenes/WorldScene/Dungeon.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 10
+    SceneGuid: 446fad4033bc3a1d791121d912efd766
+    ScenePath: Assets/Scenes/WorldScene/Moron/Moron 3.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 11
+    SceneGuid: 4687cf31330e7c1499e44fba9490c8ac
+    ScenePath: Assets/Scenes/Server/ServerLauncher.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 12
+    SceneGuid: 6645529da48a29b4fb1f95fe470c9520
+    ScenePath: Assets/Scenes/Client/ClientPostboot.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 13
+    SceneGuid: 7e1b8e5abbda71a4b9f84cee5252b68c
+    ScenePath: Assets/Scenes/Server/SceneServer.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 14
+    SceneGuid: 99c9720ab356a0642a771bea13969a05
+    ScenePath: Assets/Scenes/Client/ClientPreboot.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 15
+    SceneGuid: a47b11ff0cd05e735af9ac470b463348
+    ScenePath: Assets/Scenes/Test/RegionSim.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 16
+    SceneGuid: a62283ffe50a807b8a46c72e7873dd64
+    ScenePath: Assets/Scenes/WorldScene/Ithaewyn/Ithaewyn 1.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 17
+    SceneGuid: a69e26cb1c4ef6302864dcebfd0d5045
+    ScenePath: Assets/Scenes/WorldScene/Moron/LoginBackdrop.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 18
+    SceneGuid: c3f7f35295862928c98a14ef55691e63
+    ScenePath: Assets/Scenes/Test/InteractableSim.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 19
+    SceneGuid: c5c748f123bdc7e41bcb72c4f239ca6b
+    ScenePath: Assets/Scenes/Server/WorldServer.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 20
+    SceneGuid: dbe5e535a84be2c5bb53ddda0ff50677
+    ScenePath: Assets/Scenes/Test/PlatformSim.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 21
+    SceneGuid: ddbfc3c417398fc05b32c828a316a13c
+    ScenePath: Assets/Scenes/Test/CombatSim.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 22
+    SceneGuid: e4f01a5d084fafb47a77f7552e2af05e
+    ScenePath: Assets/Scenes/Server/LoginServer.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 23
+    SceneGuid: ef54e782690c56edaa44747f1b6d820e
+    ScenePath: Assets/Scenes/WorldScene/Belron/Belron 1.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1

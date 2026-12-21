@@ -8,8 +8,6 @@
         "FishMMO.Shared",
         "FishMMO.Client",
         "FishMMO.Server",
-        "FishNet.Runtime",
-        "WebTransport",
         "Unity.InputSystem",
         "KinematicCharacterController",
         "Unity.RenderPipelines.Universal.Runtime",
@@ -48,7 +46,8 @@
         "FishMMO.NPCs",
         "FishMMO.NPCs.Server",
         "FishMMO.Matchmaking",
-        "FishMMO.Housing"
+        "FishMMO.Housing",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [
         "Editor"
@@ -58,6 +57,7 @@
     "overrideReferences": true,
     "precompiledReferences": [
         "Nucleus.dll",
+        "CodeBoost.dll",
         "nunit.framework.dll",
         "FishMMO-AuthShared.dll",
         "FishMMO-ClientAuth.dll",

@@ -4,7 +4,8 @@ using System.IO;
 using System.Linq;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Object;
+using Nucleus.Components;
+using Nucleus.Integrations.Unity.Systems;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -106,14 +107,13 @@ namespace FishMMO.UnitTests.AI
 		[Test]
 		public void TheBrain_IsAPlainComponentThatSharedCodeReachesThroughINPCBrain()
 		{
-			/* FishNet indexes a NetworkObject's behaviours by the components present at spawn; a
-			 * server-only NetworkBehaviour would shift that index on the server alone. */
-			Assert.IsFalse(typeof(NetworkBehaviour).IsAssignableFrom(typeof(AIController)),
-				"the brain is added at runtime on the server only, so it must not be a NetworkBehaviour");
+			/* A networked component must exist on every peer; the brain is added on the server alone. */
+			Assert.IsFalse(typeof(NetworkComponent).IsAssignableFrom(typeof(AIController)),
+				"the brain is added at runtime on the server only, so it must not be a networked component");
 			Assert.IsTrue(typeof(INPCBrain).IsAssignableFrom(typeof(AIController)));
 			Assert.IsTrue(typeof(ICharacterBehaviour).IsAssignableFrom(typeof(AIController)),
 				"the brain must register with its character so TryGet finds it");
-			Assert.IsFalse(typeof(NetworkBehaviour).IsAssignableFrom(typeof(ObjectSpawner)),
+			Assert.IsFalse(typeof(NetworkComponent).IsAssignableFrom(typeof(ObjectSpawner)),
 				"the spawner is authoring-only and must not be networked");
 		}
 
@@ -140,8 +140,8 @@ namespace FishMMO.UnitTests.AI
 		public void TheCatalogue_FindsAnNPCsBrainByItsPrefabIdentity()
 		{
 			AIBrainCatalogue catalogue = LoadCatalogue();
-			NetworkObject orc = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(ORC)).GetComponent<NetworkObject>();
-			NetworkObject banker = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(BANKER)).GetComponent<NetworkObject>();
+			NetworkSystemObject orc = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(ORC)).GetComponent<NetworkSystemObject>();
+			NetworkSystemObject banker = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(BANKER)).GetComponent<NetworkSystemObject>();
 
 			Assert.IsTrue(catalogue.TryGetEntry(orc, out AIBrainCatalogue.Entry orcEntry));
 			Assert.IsTrue(catalogue.TryGetEntry(banker, out AIBrainCatalogue.Entry bankerEntry));
@@ -151,7 +151,7 @@ namespace FishMMO.UnitTests.AI
 			/* A spawned instance carries its prefab's identity, so an instance finds the same entry. */
 			GameObject instance = UnityEngine.Object.Instantiate(orc.gameObject);
 			created.Add(instance);
-			Assert.IsTrue(catalogue.TryGetEntry(instance.GetComponent<NetworkObject>(), out AIBrainCatalogue.Entry instanceEntry));
+			Assert.IsTrue(catalogue.TryGetEntry(instance.GetComponent<NetworkSystemObject>(), out AIBrainCatalogue.Entry instanceEntry));
 			Assert.AreSame(orcEntry, instanceEntry);
 		}
 

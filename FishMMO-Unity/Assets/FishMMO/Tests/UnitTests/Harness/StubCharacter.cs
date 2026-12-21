@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using FishMMO.Shared;
 using EntityLink = FishMMO.Core.EntityLink;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 using UnityEngine;
 
 namespace FishMMO.UnitTests.Harness
@@ -56,10 +56,10 @@ namespace FishMMO.UnitTests.Harness
 		public string Name => "Stub";
 		public Transform Transform { get; set; }
 		public GameObject GameObject => null;
-		public NetworkConnection Owner => null;
-		public NetworkObject NetworkObject => null;
-		public PredictionManager PredictionManager => null;
-		public HashSet<NetworkConnection> Observers => null;
+		public Connection Owner => null;
+		public NetworkSystemObject NetworkObject => null;
+		public NetworkSystem NetworkSystem => null;
+		public HashSet<Connection> Observers => null;
 		public bool IsTeleporting => false;
 		public bool IsSpawned => false;
 		/// <summary>

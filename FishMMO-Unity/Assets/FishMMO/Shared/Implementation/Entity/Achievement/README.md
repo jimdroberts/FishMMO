@@ -29,7 +29,7 @@ The Achievement system is a data-driven, template-based framework for tracking p
 | Linux    | ✅ Supported | Server and client builds |
 | WebGL    | ✅ Supported | Via Unity WebGL export |
 
-**Engine:** Unity 6.6 (6000.6.8f1)
+**Engine:** Unity 6.7 (6000.7.1f1)
 **Backend:** IL2CPP
 
 ## Features
@@ -48,7 +48,7 @@ The Achievement system is a data-driven, template-based framework for tracking p
 
 | Dependency | Purpose |
 |------------|---------|
-| Unity 6.6 (6000.6.8f1) | Game engine |
+| Unity 6.7 (6000.7.1f1) | Game engine |
 | FishNetworking | Networking layer (NetworkBehaviour, broadcasts) |
 | FishMMO Shared Core | `CharacterBehaviour`, `CachedScriptableObject`, `ICharacter`, base templates |
 

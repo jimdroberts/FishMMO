@@ -13,7 +13,7 @@ namespace FishMMO.UnitTests
 	/// <para>
 	/// The reliable acknowledgement was the bug. A broadcast is applied the moment it is parsed,
 	/// while the state updates for the ticks before the server processed the request are still
-	/// queued behind it — FishNet holds each one until it is a few ticks old. So every equip was
+	/// queued behind it — the client held each one until it was a few ticks old. So every equip was
 	/// undone by a stale snapshot and re-done by the next (the item "in the inventory briefly,
 	/// then equipped"), and every unequip was re-equipped by the stale snapshot and then dropped
 	/// into the first container with room by the next (the item "in the inventory and stuck",

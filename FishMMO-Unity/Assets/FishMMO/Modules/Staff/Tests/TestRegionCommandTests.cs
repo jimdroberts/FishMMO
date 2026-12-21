@@ -1,6 +1,6 @@
 using System.Linq;
-using FishNet.Object;
-using FishNet.Serializing;
+using Nucleus.Integrations.Unity.Physics;
+using Nucleus.Integrations.Unity.Systems;
 using NUnit.Framework;
 using UnityEngine;
 using FishMMO.Server.Implementation.World.SceneServer;
@@ -131,7 +131,7 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void Settings_RoundTripThePayload()
+		public void Settings_RoundTripTheComponent()
 		{
 			var settings = new StaffTestRegionSettings
 			{
@@ -143,11 +143,10 @@ namespace FishMMO.UnitTests
 				PulseTicks = 30,
 				FogDensity = 0.05f,
 			};
-			Writer writer = new Writer();
-			settings.Write(writer);
-			writer.WriteInt32(0x5EED);
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			StaffTestRegionSettings back = StaffTestRegionSettings.Read(reader);
+			// Both peers build the region from what its component carries.
+			var component = new StaffTestRegionComponent();
+			settings.Write(component);
+			StaffTestRegionSettings back = StaffTestRegionSettings.Read(component);
 			LogAssert.AreEqual(settings.Kind, back.Kind);
 			LogAssert.AreEqual(settings.Size, back.Size);
 			LogAssert.AreEqual(settings.Label, back.Label);
@@ -155,7 +154,6 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(settings.Amount, back.Amount);
 			LogAssert.AreEqual(settings.PulseTicks, back.PulseTicks);
 			LogAssert.AreEqual(settings.FogDensity, back.FogDensity);
-			LogAssert.AreEqual(0x5EED, reader.ReadInt32(), "reads exactly what it wrote, so behaviours after it in the payload are not misread");
 		}
 
 		[Test]
@@ -224,28 +222,17 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void ThePrefab_IsASpawnableRegion_ThatSeesPlayers()
 		{
-			NetworkObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<NetworkObject>(PrefabPath);
-			LogAssert.IsNotNull(prefab, PrefabPath + " exists and carries a NetworkObject");
+			NetworkSystemObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<NetworkSystemObject>(PrefabPath);
+			LogAssert.IsNotNull(prefab, PrefabPath + " exists and carries a NetworkSystemObject");
 			LogAssert.IsNotNull(prefab.GetComponent<StaffTestRegion>());
 			LogAssert.IsNotNull(prefab.GetComponent<Region>());
 			LogAssert.IsNotNull(prefab.GetComponent<BoxCollider>());
-			LogAssert.IsFalse(prefab.EnableStateForwarding, "state forwarding is for platforms only");
 
-			var trigger = prefab.GetComponent<FishNet.Component.Prediction.NetworkTrigger>();
-			LogAssert.IsNotNull(trigger);
+			var sensor = prefab.GetComponent<PredictedContactSensor>();
+			LogAssert.IsNotNull(sensor);
 			// Layers 0 detects nothing, silently: the region would never see anyone walk in.
-			LogAssert.IsTrue((trigger.GetLayers().value & LayerMask.GetMask("Player")) != 0, "the trigger polls the Player layer");
-
-			string[] collections = UnityEditor.AssetDatabase.FindAssets("t:DefaultPrefabObjects");
-			LogAssert.IsTrue(collections.Length > 0);
-			var objects = UnityEditor.AssetDatabase.LoadAssetAtPath<FishNet.Managing.Object.DefaultPrefabObjects>(
-				UnityEditor.AssetDatabase.GUIDToAssetPath(collections[0]));
-			bool listed = false;
-			for (int i = 0; i < objects.GetObjectCount() && !listed; ++i)
-			{
-				listed = objects.GetObject(true, i) == prefab;
-			}
-			LogAssert.IsTrue(listed, "the prefab is in the spawnable prefabs, or clients cannot spawn it");
+			int layers = new UnityEditor.SerializedObject(sensor).FindProperty("_contactLayers").intValue;
+			LogAssert.IsTrue((layers & LayerMask.GetMask("Player")) != 0, "the sensor senses the Player layer");
 		}
 #endif
 	}

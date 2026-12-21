@@ -6,8 +6,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using FishNet.Component.Prediction;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 using FishMMO.Shared;
 using FishMMO.Shared.NameGeneration;
@@ -256,7 +255,7 @@ namespace FishMMO.UnitTests.PointsOfInterest
 			Assert.IsNotNull(waypoint, string.Join("\n", context.Notes));
 			Assert.AreEqual(3, waypoint.WaypointIndex);
 			Assert.AreEqual("Testford", waypoint.WaypointName);
-			Assert.IsTrue(waypoint.GetComponent<NetworkObject>().IsSceneObject, "a generated scene NetworkObject must carry a SceneId");
+			Assert.IsTrue(waypoint.GetComponent<NetworkSystemObject>().IsSceneObject, "a generated scene NetworkSystemObject must carry a SceneObjectId");
 
 			new WaypointFeature().Build(context);
 			Assert.AreEqual(1, context.Root.GetComponentsInChildren<Waypoint>(true).Length, "one waypoint per site");
@@ -272,7 +271,7 @@ namespace FishMMO.UnitTests.PointsOfInterest
 			Assert.IsNotNull(stone, string.Join("\n", context.Notes));
 			Assert.AreEqual(FishMMO.Shared.Core.WaypointKind.GateStone, stone.Kind);
 			Assert.AreEqual(3, stone.WaypointIndex);
-			Assert.IsTrue(stone.GetComponent<NetworkObject>().IsSceneObject, "a generated scene NetworkObject must carry a SceneId");
+			Assert.IsTrue(stone.GetComponent<NetworkSystemObject>().IsSceneObject, "a generated scene NetworkSystemObject must carry a SceneObjectId");
 
 			new WaypointFeature().Build(context);
 			Assert.AreEqual(1, context.Root.GetComponentsInChildren<Waypoint>(true).Length, "a site has a waypoint or a Gate Stone, not both");
@@ -315,7 +314,7 @@ namespace FishMMO.UnitTests.PointsOfInterest
 			foreach (ObjectSpawner spawner in spawners)
 			{
 				Assert.IsTrue(spawner.CompareTag(ObjectSpawner.EditorOnlyTag), spawner.name);
-				Assert.IsNull(spawner.GetComponent<NetworkObject>(), "spawners are not networked");
+				Assert.IsNull(spawner.GetComponent<NetworkSystemObject>(), "spawners are not networked");
 			}
 
 			ObjectSpawner pack = spawners[0];
@@ -541,8 +540,8 @@ namespace FishMMO.UnitTests.PointsOfInterest
 			Assert.AreEqual(1, regions.Length, "the exploration feature rides the region rather than making another");
 			Region region = regions[0];
 			Assert.AreEqual("Testford", region.Name);
-			Assert.AreNotEqual(0, region.GetComponent<NetworkTrigger>().GetLayers().value, "a region with no layers detects nothing");
-			Assert.IsTrue(region.GetComponent<NetworkObject>().IsSceneObject);
+			Assert.AreNotEqual(0, new SerializedObject(region.GetComponent<Nucleus.Integrations.Unity.Physics.PredictedContactSensor>()).FindProperty("_contactLayers").intValue, "a region with no layers detects nothing");
+			Assert.IsTrue(region.GetComponent<NetworkSystemObject>().IsSceneObject);
 			Assert.AreEqual(3, region.GetComponent<PointOfInterestDiscovery>().SiteIndex);
 			Assert.AreEqual(2, region.OnRegionEnter.Count, "the name toast and the discovery trigger");
 		}
@@ -575,7 +574,7 @@ namespace FishMMO.UnitTests.PointsOfInterest
 			DungeonEntrance entrance = context.Root.GetComponentInChildren<DungeonEntrance>(true);
 			Assert.IsNotNull(entrance);
 			Assert.IsEmpty(entrance.DungeonName);
-			Assert.IsTrue(entrance.GetComponent<NetworkObject>().IsSceneObject);
+			Assert.IsTrue(entrance.GetComponent<NetworkSystemObject>().IsSceneObject);
 			Assert.IsFalse(entrance.GetComponent<MapMarker>().ShowOnWorldMap, "the site is the map entry, behind discovery");
 			Assert.IsFalse(entrance.GetComponent<MapMarker>().ShowOnMinimap, "the baked entry marks it on the minimap too; the streamed marker would draw it twice");
 		}

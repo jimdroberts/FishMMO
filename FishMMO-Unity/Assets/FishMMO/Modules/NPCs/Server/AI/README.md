@@ -56,7 +56,7 @@ Because the decision is a pure function over plain floats, an archetype's behavi
 | Linux | Yes | Dedicated server only; not compiled into clients |
 | WebGL | N/A | Server-only system |
 
-- **Unity Version:** Unity 6.6 (6000.6.8f1)
+- **Unity Version:** Unity 6.7 (6000.7.1f1)
 - **Scripting Backend:** IL2CPP
 
 ## Features
@@ -298,7 +298,7 @@ and `HasReachedRaidGoal` (`AIController.Raid.cs`, `Raid/`). The rules are pure s
 
 ## Prerequisites
 
-- **Unity 6.6 (6000.6.8f1)**
+- **Unity 6.7 (6000.7.1f1)**
 - **Unity AI Navigation** — `NavMeshAgent`, `NavMesh`
 - **FishNetworking** — `NetworkObject`, `TimeManager`, object pooling
 - **FishMMO Shared Core** — `ICharacter`, `INPCBrain`, `IAbilityKnowledgeController`, `ICooldownController`, `ICharacterDamageController`, `IFactionController`

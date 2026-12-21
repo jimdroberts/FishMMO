@@ -55,51 +55,26 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void At_SetsThePlace_AndSaysSo()
 		{
-			LogAssert.IsFalse(Parse("1000 120 connected combat", out _).At.HasValue, "Round whoever asked, unless told otherwise.");
-			StaffSystem.SimulatedSettings settings = Parse("1000 120 connected at:1060.5/17/-824 combat", out _);
+			LogAssert.IsFalse(Parse("1000 120 combat", out _).At.HasValue, "Round whoever asked, unless told otherwise.");
+			StaffSystem.SimulatedSettings settings = Parse("1000 120 at:1060.5/17/-824 combat", out _);
 			LogAssert.AreEqual(new UnityEngine.Vector3(1060.5f, 17f, -824f), settings.At.Value);
 			LogAssert.IsTrue(settings.Describe().Contains("within 25 m of 1060.5/17/-824"), settings.Describe());
-			AssertRefused("1000 120 connected at:1060/17");
-			AssertRefused("1000 120 connected at:here/17/0");
-			AssertRefused("1000 120 connected at:nan/17/0");
-			AssertRefused("1000 120 connected at:9999999/17/0");
+			AssertRefused("1000 120 at:1060/17");
+			AssertRefused("1000 120 at:here/17/0");
+			AssertRefused("1000 120 at:nan/17/0");
+			AssertRefused("1000 120 at:9999999/17/0");
 		}
 
 		[Test]
 		public void Lean_LeavesOutTheRunsOwnCounting_AndSaysSo()
 		{
-			StaffSystem.SimulatedSettings settings = Parse("1000 120 connected copies:5 LEAN combat", out _);
+			StaffSystem.SimulatedSettings settings = Parse("1000 120 LEAN combat", out _);
 			LogAssert.IsTrue(settings.Lean);
-			LogAssert.AreEqual(5, settings.Copies);
 			LogAssert.AreEqual(Activity.Combat, settings.Activity);
 			LogAssert.IsTrue(settings.Describe().Contains("traffic not counted by type"), settings.Describe());
-			settings = Parse("1000 120 connected copies:5 combat", out _);
+			settings = Parse("1000 120 combat", out _);
 			LogAssert.IsFalse(settings.Lean, "A run counts its traffic unless told not to.");
 			LogAssert.IsFalse(settings.Describe().Contains("not counted"), settings.Describe());
-		}
-
-		[Test]
-		public void Copies_DealTheRunAcrossStackedCopiesOfTheScene()
-		{
-			LogAssert.AreEqual(1, Parse("200 120 connected", out _).Copies, "One scene unless asked.");
-			StaffSystem.SimulatedSettings settings = Parse("2000 120 connected copies:10", out int seconds);
-			LogAssert.AreEqual(120, seconds);
-			LogAssert.IsTrue(settings.Connected);
-			LogAssert.AreEqual(10, settings.Copies);
-			LogAssert.IsTrue(settings.Describe().Contains("10 copies"), settings.Describe());
-			AssertRefused("2000 120 connected copies:0");
-			AssertRefused("2000 120 connected copies:99");
-			AssertRefused("2000 120 connected copies:many");
-		}
-
-		[Test]
-		public void ConnectedCombat_SaysThePlayersCast()
-		{
-			StaffSystem.SimulatedSettings settings = Parse("1000 120 connected combat copies:5", out _);
-			LogAssert.IsTrue(settings.Connected);
-			LogAssert.AreEqual(Activity.Combat, settings.Activity);
-			LogAssert.IsTrue(settings.Describe().Contains("casting at each other"), settings.Describe());
-			LogAssert.IsFalse(Parse("1000 120 connected copies:5", out _).Describe().Contains("casting"), "A walking run casts nothing.");
 		}
 
 		[Test]
@@ -138,7 +113,7 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void CountZero_WithARunLength_IsAMeasureOnlyRun()
 		{
-			// The external bot clients' measurement: the report over the players connected, nothing spawned.
+			// The external bot clients' measurement: the report over the players, nothing spawned.
 			Parse("0 600", out int seconds);
 			LogAssert.AreEqual(600, seconds);
 			LogAssert.IsNull(StaffSystem.CheckSimulateCount(0, seconds), "0 with a run length is accepted");

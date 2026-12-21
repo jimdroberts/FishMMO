@@ -85,8 +85,8 @@ namespace FishMMO.UnitTests
 			{
 				AccessLevel = (byte)AccessLevel.GameMaster,
 				Open = true,
-				Views = views,
-				Commands = new[]
+				Views = new System.Collections.Generic.List<string>(views),
+				Commands = new System.Collections.Generic.List<StaffCommandEntry>
 				{
 					new StaffCommandEntry
 					{
@@ -305,7 +305,7 @@ namespace FishMMO.UnitTests
 				SceneName = "Somewhere",
 				TotalInScene = 2,
 				TotalOnServer = 9,
-				Characters = new[]
+				Characters = new System.Collections.Generic.List<StaffRosterEntry>
 				{
 					new StaffRosterEntry { CharacterID = 1, Name = "Bob", Account = "bob_acct", AccessLevel = (byte)AccessLevel.Player, Dead = true, Muted = true, Distance = 3.4f },
 					new StaffRosterEntry { CharacterID = 2, Name = "Ann", Account = "ann_acct", AccessLevel = (byte)AccessLevel.Admin, InCombat = true, Distance = 40f },
@@ -357,13 +357,13 @@ namespace FishMMO.UnitTests
 
 			console.ApplyTicketQueue(new StaffTicketQueueBroadcast
 			{
-				Filter = StaffTicketFilter.AllOpen, Page = 1, TotalCount = 1, Tickets = new[] { summary },
+				Filter = StaffTicketFilter.AllOpen, Page = 1, TotalCount = 1, Tickets = new System.Collections.Generic.List<StaffTicketSummary> { summary },
 			});
 			LogAssert.AreEqual(0, Live.Q("staff-ticket-list").childCount, "a page for a filter that is not selected is stale");
 
 			console.ApplyTicketQueue(new StaffTicketQueueBroadcast
 			{
-				Filter = StaffTicketFilter.Unassigned, Page = 1, TotalCount = 1, Tickets = new[] { summary },
+				Filter = StaffTicketFilter.Unassigned, Page = 1, TotalCount = 1, Tickets = new System.Collections.Generic.List<StaffTicketSummary> { summary },
 			});
 			VisualElement ticketRows = Live.Q("staff-ticket-list");
 			LogAssert.AreEqual(1, ticketRows.childCount, "one ticket row");
@@ -386,7 +386,7 @@ namespace FishMMO.UnitTests
 				Body = "I walked into the wall and cannot leave.",
 				SceneName = "Somewhere",
 				Resolution = "",
-				Messages = new[]
+				Messages = new System.Collections.Generic.List<StaffTicketMessageEntry>
 				{
 					new StaffTicketMessageEntry { CreatedUtcTicks = now, Author = "rep_acct", Body = "Please help." },
 					new StaffTicketMessageEntry { CreatedUtcTicks = now, Author = "staff_acct", AuthorIsStaff = true, Internal = true, Body = "Checked the logs." },

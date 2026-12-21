@@ -600,6 +600,8 @@ namespace FishMMO.Client
 			 * client's own queries (nameplate and label occlusion, item drops) read the default physics scene. */
 			PersistentPool.Install();
 			AddressableSceneProcessor.Install(this.unityCoreManager, localPhysicsEnabled: false);
+			// Started now so the scene manifest and prefab collection are in hand long before the first connection waits on them.
+			_ = NetworkContent.LoadAsync();
 			NetworkManager.MessageManager.RegisterMessageHandler<WorldSceneConnectBroadcast>(OnWorldSceneConnect);
 			NetworkManager.MessageManager.RegisterMessageHandler<ConnectionTokenBroadcast>(OnConnectionTokenReceived);
 			NetworkManager.MessageManager.RegisterMessageHandler<ClientValidatedSceneBroadcast>(OnValidatedScene);

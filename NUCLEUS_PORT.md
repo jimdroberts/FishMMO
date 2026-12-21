@@ -13,7 +13,7 @@ Nucleus is not in this repository. Each developer installs their own copy:
    `FishMMO-Unity/Assets/Nucleus/Integrations/Nucleus-Quic`, so it is gitignored with the rest.
 3. The rest of the setup is unchanged (README: build the C# projects, set up the Kinematic Character Controller).
 
-Without Nucleus, any file that has been ported does not compile. The project has been compiled with Unity 6000.6.4f1.
+Without Nucleus, any file that has been ported does not compile. The project is on Unity 6000.7.1f1 (6.7).
 
 ## How the port is done
 

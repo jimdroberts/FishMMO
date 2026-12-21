@@ -22,6 +22,8 @@ namespace FishMMO.Installer
                 ["dotnet-ef"] = 0,
                 ["aspnet-runtime"] = 1,
                 ["vs-build-tools"] = 1,
+                // The game servers load it on Linux (Nucleus QUIC transport).
+                ["msquic"] = 1,
                 ["postgresql"] = 2,
                 ["pgbouncer"] = 3,
                 ["fishmmo-db"] = 4,
@@ -66,6 +68,7 @@ namespace FishMMO.Installer
                         await VSBuildToolsInstaller.InstallVSBuildTools();
                         return true;
                     }),
+                    "msquic" => await FromBoolAsync("msquic", () => MsQuicInstaller.InstallAsync()),
                     "postgresql" => await FromVoidAsync("postgresql", async () =>
                     {
                         await PostgreSQLInstaller.InstallPostgreSQL(appSettings);

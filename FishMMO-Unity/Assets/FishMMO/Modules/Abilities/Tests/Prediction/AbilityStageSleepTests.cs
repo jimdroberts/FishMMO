@@ -27,7 +27,7 @@ namespace FishMMO.UnitTests
 			host = new GameObject("AbilityStageSleep");
 			controller = host.AddComponent<AbilityController>();
 			// The role a spawned part has noted before its lifecycle calls: read without a network object.
-			controller.NoteNetworkRole(false);
+			((ICharacterPart)controller).NoteNetworkRole(false);
 			until = new uint[1];
 			inputs = new byte[1];
 			controller.BindWake(new PlayerStateWake(until, inputs, 0));

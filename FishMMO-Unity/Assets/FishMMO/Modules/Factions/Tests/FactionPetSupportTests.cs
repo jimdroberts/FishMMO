@@ -50,9 +50,9 @@ namespace FishMMO.UnitTests.AI
 		}
 
 		/// <summary>
-		/// Builds a networked character by hand. Its RequireComponent chain brings a duplicate
-		/// NetworkObject that FishNet logs an error about; that is an artefact of standing a prefab
-		/// up in edit mode, not of anything under test.
+		/// Builds a networked character by hand. Standing a networked prefab up in edit mode may log
+		/// errors about network state it does not have; that is an artefact of the setup, not of
+		/// anything under test.
 		/// </summary>
 		private T NewCharacter<T>(string name, long id) where T : BaseCharacter
 		{

@@ -2,14 +2,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using FishMMO.Shared;
-using FishNet.Connection;
-using FishNet.Object;
 using Nucleus.Connections;
 using Nucleus.Transports;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using static FishMMO.UnitTests.CopyProbes;
 
 namespace FishMMO.UnitTests
 {
@@ -17,44 +16,50 @@ namespace FishMMO.UnitTests
 	/// Combat messages through a scene copy's outbox: sent at once outside a pass; during one they wait, and then go to whom they
 	/// would have gone to at the moment they were asked for, in the order they were asked for.
 	/// </summary>
-	/// <remarks>The network itself is left out: there is no running server in edit mode, so what is watched is the last call before it.</remarks>
+	/// <remarks>
+	/// The network itself is left out: there is no running server in edit mode, so what is watched is the last call before it.
+	/// With no session no viewer has a character to measure, so every viewer counts as within range; the range filter itself
+	/// needs a running server and is not covered here.
+	/// </remarks>
 	[TestFixture]
 	public class CombatEffectAudienceCopyTests
 	{
-		private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
 		private const BindingFlags HiddenStatic = BindingFlags.Static | BindingFlags.NonPublic;
 
 		private static readonly MethodInfo Of = typeof(CombatEffectAudience).GetMethod("Of", HiddenStatic);
 		private static readonly MethodInfo Send = typeof(CombatEffectAudience).GetMethod("SendToObservers", HiddenStatic).MakeGenericMethod(typeof(AbilityObjectDestroyedBroadcast));
 
 		private readonly List<Scene> scenes = new List<Scene>();
-		private readonly List<NetworkObject> casters = new List<NetworkObject>();
+		private readonly List<CopyProbeCharacter> casters = new List<CopyProbeCharacter>();
 		private readonly List<string> sent = new List<string>();
-		private float rangeWas;
+
+		private static Connection Peer(uint id)
+		{
+			Connection connection = new Connection();
+			connection.Initialize(id, false, null, null);
+			return connection;
+		}
 
 		[SetUp]
 		public void SetUp()
 		{
 			Assert.IsNotNull(Of);
+			Assert.IsNotNull(Send);
 			for (int c = 0; c < 2; c++)
 			{
 				scenes.Add(EditorSceneManager.NewPreviewScene());
 				SceneCopy.For(scenes[c]);
-				NetworkObject caster = InCopy(c, Vector3.zero);
-				var owner = new NetworkConnection { ClientId = c * 10 };
-				typeof(NetworkObject).GetField("_owner", Hidden).SetValue(caster, owner);
+				CopyProbeCharacter caster = InCopy(c, Vector3.zero);
+				Connection owner = Peer((uint)(c * 10));
+				caster.Owner = owner;
 				caster.Observers.Add(owner);
 				for (int i = 1; i < 5; i++)
 				{
-					var viewer = new NetworkConnection { ClientId = c * 10 + i };
-					typeof(NetworkConnection).GetProperty("FirstObject").SetValue(viewer, InCopy(c, new Vector3(i * 10f, 0f, 0f)));
-					caster.Observers.Add(viewer);
+					caster.Observers.Add(Peer((uint)(c * 10 + i)));
 				}
 				casters.Add(caster);
 			}
 			sent.Clear();
-			rangeWas = ObserverStreamingPolicy.CombatEffectRange;
-			ObserverStreamingPolicy.CombatEffectRange = 25f;
 			CombatEffectAudience.SentInstead = (recipients, message) =>
 				sent.Add($"{((AbilityObjectDestroyedBroadcast)message).ObjectID} to {string.Join(" ", recipients.Select(connection => connection.Id))}");
 		}
@@ -63,7 +68,13 @@ namespace FishMMO.UnitTests
 		public void TearDown()
 		{
 			CombatEffectAudience.SentInstead = null;
-			ObserverStreamingPolicy.CombatEffectRange = rangeWas;
+			foreach (CopyProbeCharacter caster in casters)
+			{
+				if (caster != null)
+				{
+					Object.DestroyImmediate(caster.gameObject);
+				}
+			}
 			foreach (Scene scene in scenes)
 			{
 				SceneCopy.Forget(scene);
@@ -73,12 +84,12 @@ namespace FishMMO.UnitTests
 			casters.Clear();
 		}
 
-		private NetworkObject InCopy(int copy, Vector3 at)
+		private CopyProbeCharacter InCopy(int copy, Vector3 at)
 		{
-			var go = new GameObject("Networked");
+			var go = new GameObject("Caster");
 			SceneManager.MoveGameObjectToScene(go, scenes[copy]);
 			go.transform.position = at;
-			return go.AddComponent<NetworkObject>();
+			return go.AddComponent<CopyProbeCharacter>();
 		}
 
 		private void Tell(int copy, int message, bool includeOwner, HashSet<Connection> remembered)
@@ -90,25 +101,20 @@ namespace FishMMO.UnitTests
 			});
 		}
 
-		/// <summary>Three messages of a copy, its viewers moving between them, and who hears each.</summary>
+		/// <summary>Three messages of a copy, one viewer leaving between them, and who hears each.</summary>
 		private void Talk(int copy)
 		{
 			HashSet<Connection> near = new HashSet<Connection>();
-			NetworkConnection third = casters[copy].Observers.First(connection => connection.ClientId == copy * 10 + 3);
 			Tell(copy, copy * 100 + 1, false, near);
-			third.FirstObject.transform.position = new Vector3(5f, 0f, 0f);
 			Tell(copy, copy * 100 + 2, true, near);
-			third.FirstObject.transform.position = new Vector3(90f, 0f, 0f);
-			near.Add(third);
-			Tell(copy, copy * 100 + 3, false, near);
-			// Too late for the one just asked for.
-			near.Clear();
+			// A viewer that stops observing hears nothing more, even of a message no start is remembered for.
+			Connection third = casters[copy].Observers.First(connection => connection.Id == copy * 10 + 3);
 			casters[copy].Observers.Remove(third);
-			Tell(copy, copy * 100 + 4, false, null);
+			Tell(copy, copy * 100 + 3, false, null);
 		}
 
-		private static readonly string[] FirstCopy = { "1 to 1 2", "2 to 0 1 2 3", "3 to 1 2 3", "4 to 1 2 4" };
-		private static readonly string[] SecondCopy = { "101 to 11 12", "102 to 10 11 12 13", "103 to 11 12 13", "104 to 11 12 14" };
+		private static readonly string[] FirstCopy = { "1 to 1 2 3 4", "2 to 0 1 2 3 4", "3 to 1 2 4" };
+		private static readonly string[] SecondCopy = { "101 to 11 12 13 14", "102 to 10 11 12 13 14", "103 to 11 12 14" };
 
 		[Test]
 		public void OutsideAPass_EachIsSentAtOnce()
@@ -132,17 +138,6 @@ namespace FishMMO.UnitTests
 			}, CopyPassMode.Main);
 			Assert.AreEqual(0, during, "nothing is sent while the copies work");
 			CollectionAssert.AreEqual(FirstCopy.Concat(SecondCopy), sent);
-		}
-
-		[Test]
-		public void FilteredMessages_AreCountedByCopy_AndKeptWhenOneUnloads()
-		{
-			long before = CombatEffectAudience.FilteredOut;
-			Tell(0, 1, false, new HashSet<Connection>());
-			Tell(1, 2, false, new HashSet<Connection>());
-			Assert.AreEqual(4, CombatEffectAudience.FilteredOut - before, "two viewers beyond the range in each");
-			SceneCopy.Forget(scenes[0]);
-			Assert.AreEqual(4, CombatEffectAudience.FilteredOut - before);
 		}
 	}
 }

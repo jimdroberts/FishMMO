@@ -3,9 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
@@ -61,9 +58,14 @@ namespace FishMMO.UnitTests
 
 		private readonly List<GameObject> spawned = new List<GameObject>();
 
+		/// <summary>The idle session an observed character's system answers through; made on first use.</summary>
+		private Nucleus.Managers.Core.CoreManager session;
+
 		[TearDown]
 		public void TearDown()
 		{
+			session?.Deinitialize();
+			session = null;
 			for (int i = 0; i < spawned.Count; ++i)
 			{
 				if (spawned[i] != null)
@@ -91,7 +93,7 @@ namespace FishMMO.UnitTests
 
 			ICharacter observedCaster = MakeNetworkedCharacter("notOurCaster");
 			LogAssert.IsFalse(EcaAuthority.MayPredict(observedCaster, null),
-				"Precondition: a character whose NetworkObject we do not own must not be predictable.");
+				"Precondition: a character whose system we do not control must not be predictable.");
 
 			AreaTargetSelector selector = new AreaTargetSelector { Radius = 20f, TargetLayer = ~0, MaxHits = 5 };
 			List<GameObject> picked = Select(selector, context, observedCaster);
@@ -126,7 +128,7 @@ namespace FishMMO.UnitTests
 		/// </summary>
 		/// <remarks>
 		/// This closes the middle link of the chain the two behavioural tests above cannot reach.
-		/// Edit mode cannot produce an OWNED <see cref="NetworkObject"/> — <c>IsOwner</c> needs a
+		/// Edit mode cannot produce a CONTROLLED system — <c>IsController</c> needs a
 		/// live local client — so the one case that actually separates the two gates (a client that
 		/// owns the caster: server-only says no, predicting says yes) is not constructible here.
 		/// Both gates refuse an observer and both allow the un-networked case, which is why
@@ -145,7 +147,7 @@ namespace FishMMO.UnitTests
 				"IsServer the whole family silently stops predicting while still passing the sweep below.");
 			LogAssert.IsTrue(source.Contains("return abilityObject.ResolvesHitsLocally;"),
 				"An ability-driven selection must be judged by the OBJECT, so a DETACHED object — " +
-				"whose phantom caster has no NetworkObject and therefore passes the undecidable case " +
+				"whose phantom caster has no network system and therefore passes the undecidable case " +
 				"of both peer gates — cannot let a third-party client resolve selections for it.");
 		}
 
@@ -326,29 +328,32 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
-		/// A character carrying a real, UNOWNED <see cref="NetworkObject"/> — the shape of a peer
+		/// A character whose system this peer neither serves nor controls — the shape of a peer
 		/// this client is merely observing, which is the case the gate must refuse.
 		/// </summary>
 		private ICharacter MakeNetworkedCharacter(string name)
 		{
 			GameObject go = new GameObject(name);
 			spawned.Add(go);
-			go.AddComponent<NetworkObject>();
-			return go.AddComponent<ProbeSelectionCharacter>();
+			session ??= NucleusStandIns.IdleCoreManager();
+			ProbeSelectionCharacter character = go.AddComponent<ProbeSelectionCharacter>();
+			character.System = NucleusStandIns.System(1u, session);
+			return character;
 		}
 
-		/// <summary>Minimal character exposing a real NetworkObject, which is all the gate reads.</summary>
+		/// <summary>Minimal character exposing a network system, which is all the gate reads.</summary>
 		private sealed class ProbeSelectionCharacter : MonoBehaviour, ICharacter
 		{
+			public Nucleus.Systems.NetworkSystem System;
 			public long ID { get; set; }
 			public string Name => name;
 			public Transform Transform => transform;
 			public GameObject GameObject => gameObject;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => GetComponent<NetworkObject>();
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Nucleus.Connections.Connection Owner => null;
+			public Nucleus.Integrations.Unity.Systems.NetworkSystemObject NetworkObject => null;
+			public Nucleus.Systems.NetworkSystem NetworkSystem => System;
+			public HashSet<Nucleus.Connections.Connection> Observers { get; } = new HashSet<Nucleus.Connections.Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

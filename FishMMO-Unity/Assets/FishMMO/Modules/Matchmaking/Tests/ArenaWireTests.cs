@@ -33,7 +33,7 @@ namespace FishMMO.UnitTests
 				Format = 3,
 				WinnerTeam = 0,
 				TeamScores = new[] { 3, 1 },
-				Placements = new[]
+				Placements = new System.Collections.Generic.List<ArenaMemberEntry>
 				{
 					new ArenaMemberEntry
 					{
@@ -63,7 +63,7 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(1514, received.NewRating, "the new rating must still arrive");
 
 			LogAssert.IsNotNull(received.Placements, "the podium must arrive carrying seats, not null");
-			LogAssert.AreEqual(2, received.Placements.Length, "every seat must survive");
+			LogAssert.AreEqual(2, received.Placements.Count, "every seat must survive");
 
 			LogAssert.AreEqual(11L, received.Placements[0].CharacterID, "the first seat must be the winner");
 			LogAssert.AreEqual(300, received.Placements[0].Score, "the first seat must keep its score");

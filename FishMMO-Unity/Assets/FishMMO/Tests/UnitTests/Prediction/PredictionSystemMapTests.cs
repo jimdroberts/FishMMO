@@ -92,37 +92,55 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
-		/// Every observer-facing channel exists and is a broadcast.
+		/// Every observer-facing channel exists: replicated state that observers receive, or a message.
 		/// </summary>
 		/// <remarks>
-		/// The replacement paths for everything the reconcile used to carry to observers. Asserted
-		/// as broadcast types rather than RPCs because that is the project's stated preference and
-		/// because a broadcast can be scoped to a NetworkObject's observers, which makes interest
-		/// management bound the traffic for free.
+		/// The replacement paths for everything the reconcile used to carry to observers. Steady state rides the members
+		/// of components whose audience includes observers (interest management bounds that traffic for free); a one-off
+		/// event (a cast) is a message. A component held to the controller alone would never reach an observer.
 		/// </remarks>
 		[Test]
-		public void Map_ObserverChannelsAreBroadcasts()
+		public void Map_ObserverChannelsReachObservers()
 		{
-			(Type Type, string Carries, string Rate)[] channels =
+			(string TypeName, string Carries, string Rate)[] components =
 			{
-				(typeof(CharacterResourcesBroadcast),  "health / mana / stamina", "<=5Hz, on change"),
-				(typeof(CharacterBuffsBroadcast),      "server-filtered buff list", "on change + spawn replay"),
-				(typeof(AbilityActivatedBroadcast),    "ability cast + resolved target", "per cast"),
-				(typeof(CharacterDeathStateBroadcast), "death / revive pose", "on change (payload covers late join)"),
+				("FishMMO.Shared.CharacterAttributeControllerComponent", "health / mana / stamina", "<=5Hz, on change"),
+				("FishMMO.Shared.BuffControllerComponent", "server-filtered buff list", "on change, whole to a late joiner"),
+				("FishMMO.Shared.CharacterDamageControllerComponent", "death / combat flags", "on change"),
 			};
 
-			TestContext.WriteLine("MEASURE BROADCAST — server to observers, scoped to NetworkObject.Observers");
-			foreach ((Type type, string carries, string rate) in channels)
+			TestContext.WriteLine("MEASURE REPLICATED — server to observers, members of components observers receive");
+			foreach ((string typeName, string carries, string rate) in components)
 			{
-				bool isBroadcast = typeof(FishNet.Broadcast.IBroadcast).IsAssignableFrom(type);
-				TestContext.WriteLine($"MEASURE     {type.Name,-32} {carries,-32} {rate}");
-				LogAssert.IsTrue(isBroadcast,
-					$"{type.Name} must implement IBroadcast; the project uses broadcasts rather than RPCs " +
-					"for observer-facing state.");
+				Type type = FindType(typeName);
+				LogAssert.IsNotNull(type, $"{typeName} must exist; it carries {carries} to observers.");
+				LogAssert.IsTrue(typeof(Nucleus.Components.NetworkComponent).IsAssignableFrom(type),
+					$"{type.Name} must be a network component.");
+				Nucleus.Components.AudienceAttribute audience = type.GetCustomAttribute<Nucleus.Components.AudienceAttribute>(true);
+				LogAssert.IsTrue(audience == null || audience.Audience != Nucleus.Components.ComponentAudience.ControllerOnly,
+					$"{type.Name} must reach observers, not the controller alone.");
+				TestContext.WriteLine($"MEASURE     {type.Name,-40} {carries,-32} {rate}");
 			}
 
-			TestContext.WriteLine("MEASURE INTERPOLATED — NetworkTransform under NetworkTransformDistanceLod");
-			TestContext.WriteLine("MEASURE     position / rotation              every 1-6 ticks by distance band");
+			TestContext.WriteLine("MEASURE MESSAGE — server to observers, one per event");
+			LogAssert.IsTrue(typeof(Nucleus.Managers.Messages.IMessage).IsAssignableFrom(typeof(AbilityActivatedBroadcast)),
+				"AbilityActivatedBroadcast must be a message: a cast is an event, not state.");
+			TestContext.WriteLine($"MEASURE     {nameof(AbilityActivatedBroadcast),-40} {"ability cast + resolved target",-32} per cast");
+
+			TestContext.WriteLine("MEASURE POSE — the motor pose component, drawn between ticks by a graphical smoother");
+		}
+
+		/// <summary>The network component of that full name in any loaded assembly (several live in modules), or null.</summary>
+		private static Type FindType(string fullName)
+		{
+			foreach (Type type in UnityEditor.TypeCache.GetTypesDerivedFrom<Nucleus.Components.NetworkComponent>())
+			{
+				if (type.FullName == fullName)
+				{
+					return type;
+				}
+			}
+			return null;
 		}
 
 		/// <summary>
@@ -214,7 +232,7 @@ namespace FishMMO.UnitTests
 				}
 			}
 
-			// Sanity: the correction must stay well inside what FishNet's owner smoothing absorbs.
+			// Sanity: the correction must stay well inside what the owner's smoothing absorbs.
 			float worst = (baseSpeed * 2.00f - baseSpeed) * (100 * 2 / 1000f);
 			TestContext.WriteLine(
 				$"MEASURE worst modelled owner correction: {worst:F2}m (a 2x buff at 100ms one-way)");

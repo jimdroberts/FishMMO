@@ -37,9 +37,9 @@ namespace FishMMO.UnitTests.PointsOfInterest
 		/// <summary>
 		/// A NAMED scene for the portals: the store keys activations by scene name and ignores an empty one, and the runner's
 		/// own scene is untitled. A preview scene opened from a path takes that scene's name (NewPreviewScene's is empty).
-		/// The region test bed: small, tracked and carrying no portals of its own (Tutorial Regions formerly).
+		/// The Core Gate world: small, tracked and carrying no portals of its own.
 		/// </summary>
-		private const string NamedScenePath = "Assets/Scenes/Test/RegionSim.unity";
+		private const string NamedScenePath = "Assets/Scenes/Test/Core Gate.unity";
 		private Scene named;
 
 		[SetUp]

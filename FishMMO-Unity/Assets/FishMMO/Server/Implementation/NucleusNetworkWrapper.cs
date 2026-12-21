@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using FishMMO.Server.Core;
+using FishMMO.Shared;
 using UnityEngine;
 
 namespace FishMMO.Server.Implementation
@@ -97,6 +98,12 @@ namespace FishMMO.Server.Implementation
 		{
 			try
 			{
+				// Scene ids and prefab identities come from the network content; nothing may start before it is loaded.
+				if (!await NetworkContent.LoadAsync())
+				{
+					Log.Error("NucleusNetworkWrapper", "The server did not start: the network content could not be loaded.");
+					return;
+				}
 				await unityTransportManager.EnsureAddedAsync();
 				ConfigureTransport();
 				await unityTransportManager.StartServerAsync();

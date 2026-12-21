@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 using FishMMO.Shared.Core;
 using FishMMO.Core;
 using Nucleus.Connections;
@@ -248,6 +249,7 @@ namespace FishMMO.Shared
 			linkedCharacter = simulatedCharacter as IEntityLinked;
 			host = simulatedCharacter as BaseCharacter;
 			TryGetComponent(out kccPlayer);
+			TryGetComponent(out smoother);
 		}
 
 		/// <summary>
@@ -258,6 +260,31 @@ namespace FishMMO.Shared
 
 		/// <summary>The character's motor, or null (an NPC its agent moves): what an observer places at the server's pose.</summary>
 		private KCCPlayer kccPlayer;
+
+		/// <summary>The smoother drawing the character between ticks, or null: cut, not slid, after a teleport (<see cref="GraphicalSmootherSnap"/>).</summary>
+		private Nucleus.Integrations.Unity.Components.GraphicalSmoother smoother;
+
+		/// <summary>A client: where the character stood at the end of its last live (or observed) tick, to tell a teleport from a step.</summary>
+		private Vector3 lastTickPosition;
+
+		/// <summary>A client: true once <see cref="lastTickPosition"/> holds a tick of this life.</summary>
+		private bool hasLastTickPosition;
+
+		/// <summary>
+		/// A client, once a live or observed tick has placed the character: asks for its graphic to be cut to the new pose
+		/// rather than slid when the tick moved it further than a step can (<see cref="GraphicalSmootherSnap.Distance"/>) — a
+		/// teleport the owner learnt from a reconcile, or one an observer learnt from the pose.
+		/// </summary>
+		/// <param name="position">Where the tick left the character.</param>
+		private void NoteTickPosition(Vector3 position)
+		{
+			if (hasLastTickPosition && smoother is not null && (position - lastTickPosition).sqrMagnitude > GraphicalSmootherSnap.DistanceSquared)
+			{
+				GraphicalSmootherSnap.Request(smoother);
+			}
+			lastTickPosition = position;
+			hasLastTickPosition = true;
+		}
 
 		/// <summary>The character's <see cref="BaseCharacter.IsServerStarted"/>; false without a character.</summary>
 		private bool IsServerStarted => host is not null && host.IsServerStarted;
@@ -848,6 +875,8 @@ namespace FishMMO.Shared
 			CurrentRemoteTick = NetworkLoopManager.UnsetTick;
 			ClientStateTick = NetworkLoopManager.UnsetTick;
 			ServerStateTick = NetworkLoopManager.UnsetTick;
+			// The next life's first tick is a spawn, not a move.
+			hasLastTickPosition = false;
 			// Every controller awake for the next spawn from the pool.
 			sleeps.WakeAll();
 			ClearViewOffset();
@@ -1185,11 +1214,18 @@ namespace FishMMO.Shared
 		{
 			if (simulationContext.Type == SimulationType.None)
 			{
-				// An observed character, player or NPC, stands where the server last put it.
+				// An observed character, player or NPC, stands where the server last put it: a player through its motor, an NPC
+				// (no motor; the server's agent moves it) by its transform, as FishNet's NetworkTransform once placed it.
+				Vector3 observedPosition = Component3.Position.Value;
 				if (kccPlayer is not null)
 				{
-					kccPlayer.ApplyObservedPose(Component3.Position.Value, Component3.Rotation.Value);
+					kccPlayer.ApplyObservedPose(observedPosition, Component3.Rotation.Value);
 				}
+				else
+				{
+					transform.SetPositionAndRotation(observedPosition, Component3.Rotation.Value);
+				}
+				NoteTickPosition(observedPosition);
 				return;
 			}
 			NetworkSystem networkSystem = NetworkSystem;
@@ -1209,6 +1245,13 @@ namespace FishMMO.Shared
 						Component3.Position.Value = kccPlayer.Motor.TransientPosition;
 						Component3.Rotation.Value = kccPlayer.Motor.TransientRotation;
 					}
+					if (kccPlayer is null)
+					{
+						// An NPC has no motor: its agent moves the transform, which is the pose observers draw. A sleeping NPC
+						// writes the same values, which send nothing.
+						Component3.Position.Value = transform.position;
+						Component3.Rotation.Value = transform.rotation;
+					}
 					return;
 				case TickMode.Observed:
 					return;
@@ -1226,6 +1269,11 @@ namespace FishMMO.Shared
 			if (!isServer)
 			{
 				RecordFrame(CurrentReplicateTickSnapshot);
+				if (simulationContext.Type == SimulationType.Forward)
+				{
+					// The live tick only: a replay walks back through ticks already drawn.
+					NoteTickPosition(Component3.Position.Value);
+				}
 				return;
 			}
 			// Every recorded server tick: the cast's report bookkeeping, the frame, then the parts' observer pushes.

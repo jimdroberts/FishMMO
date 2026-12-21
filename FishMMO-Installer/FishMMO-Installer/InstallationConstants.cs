@@ -166,7 +166,28 @@ namespace FishMMO.Installer
 		/// <summary>
 		/// Default Unity Editor version to install.
 		/// </summary>
-		public const string UnityDefaultVersion = "6000.6.8f1";
+		public const string UnityDefaultVersion = "6000.7.1f1";
+
+		/// <summary>
+		/// Oldest MsQuic the Nucleus QUIC transport accepts on Linux; older builds lack security fixes.
+		/// </summary>
+		public const string MsQuicMinimumVersion = "2.5.13";
+
+		/// <summary>
+		/// MsQuic installed where no package manager carries a recent enough one (Arch, CachyOS): Microsoft's
+		/// Ubuntu 24.04 package, checked against <see cref="MsQuicPinnedPackageSha256"/>.
+		/// </summary>
+		public const string MsQuicPinnedVersion = "2.6.5";
+
+		/// <summary>Download URL of the pinned MsQuic package.</summary>
+		public const string MsQuicPinnedPackageUrl =
+			"https://packages.microsoft.com/ubuntu/24.04/prod/pool/main/libm/libmsquic/libmsquic_2.6.5_amd64.deb";
+
+		/// <summary>SHA-256 of the pinned MsQuic package.</summary>
+		public const string MsQuicPinnedPackageSha256 = "b28f00c7816375ef1983f48883ed9cdff74fa6f7504756fb85d7b8be48d24cc5";
+
+		/// <summary>Base URL of Microsoft's repository configuration packages (<c>/{distro}/{version}/packages-microsoft-prod.*</c>).</summary>
+		public const string MicrosoftPackagesConfigUrl = "https://packages.microsoft.com/config";
 
 		/// <summary>
 		/// Available Unity modules that can be installed alongside the editor.

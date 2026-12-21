@@ -8,7 +8,6 @@
         "FishMMO.Shared",
         "FishMMO.Client",
         "FishMMO.Server",
-        "FishNet.Runtime",
         "Unity.Addressables",
         "Unity.Addressables.Editor",
         "FishMMO.UnitTests",
@@ -16,7 +15,8 @@
         "FishMMO.Matchmaking",
         "FishMMO.Matchmaking.Server",
         "FishMMO.Matchmaking.Client",
-        "FishMMO.Wildlife"
+        "FishMMO.Wildlife",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [
         "Editor"
@@ -26,6 +26,7 @@
     "overrideReferences": true,
     "precompiledReferences": [
         "Nucleus.dll",
+        "CodeBoost.dll",
         "nunit.framework.dll",
         "FishMMO-AuthShared.dll",
         "FishMMO-ClientAuth.dll",

@@ -1,8 +1,3 @@
-# --- Built native plugins (not tracked) ---
-/Assets/Plugins/FishNet/Plugins/WebTransport/Plugins/*/
-/Assets/Plugins/FishNet/Plugins/WebTransport/Plugins/windows_x86_64.meta
-/Assets/Plugins/FishNet/Plugins/WebTransport/Plugins/mac_x86_64.meta
-
 # --- Unity Folders (Root Only) ---
 /[Ll]ibrary/
 /[Dd]ocs/

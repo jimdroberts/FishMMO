@@ -4,14 +4,13 @@ using System.Reflection;
 using NUnit.Framework;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Managing.Timing;
-using FishNet.Object;
-using FishNet.Serializing;
 using UnityEngine;
 using AuthTestTrace = FishMMO.UnitTests.Harness.AuthTestTrace;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.UnitTests
 {
@@ -34,8 +33,8 @@ namespace FishMMO.UnitTests
 	/// </para>
 	///
 	/// <para>
-	/// Most tests mirror the production arithmetic directly because a live FishNet
-	/// <c>NetworkObject</c> + <c>TimeManager</c> is impractical in edit mode. The
+	/// Most tests mirror the production arithmetic directly because a live networked
+	/// character and its tick loop are impractical in edit mode. The
 	/// branchhang regression also instantiates a real <c>BuffController</c> and drives
 	/// <c>ApplyAuthoritative</c> with its private replicate snapshot fields set to the
 	/// same values the prediction pipeline captures at runtime.
@@ -56,7 +55,7 @@ namespace FishMMO.UnitTests
 		/// </summary>
 		private static uint ResolveAuthoritativeTick(uint serverTick, uint lastReplicateTick, uint lastReplicateLocalTick)
 		{
-			if (lastReplicateTick == TimeManager.UNSET_TICK)
+			if (lastReplicateTick == NetworkLoopManager.UnsetTick)
 			{
 				return serverTick;
 			}
@@ -133,9 +132,9 @@ namespace FishMMO.UnitTests
 					"The server/client reference gap is large but still comfortably inside the signed tick-offset range.");
 				LogAssert.AreEqual(clientReferenceTick + durationTicks, translatedExpiry,
 					"Initial payload sync must preserve the 30 remaining ticks in the receiver's current domain.");
-				LogAssert.IsFalse(new Buff(1, translatedExpiry, TimeManager.UNSET_TICK, TickDelta30, 0, 0).HasExpired(clientReferenceTick + durationTicks - 1u),
+				LogAssert.IsFalse(new Buff(1, translatedExpiry, NetworkLoopManager.UnsetTick, TickDelta30, 0, 0).HasExpired(clientReferenceTick + durationTicks - 1u),
 					"The late-join translated buff must still be active one receiver tick before expiry.");
-				LogAssert.IsTrue(new Buff(1, translatedExpiry, TimeManager.UNSET_TICK, TickDelta30, 0, 0).HasExpired(clientReferenceTick + durationTicks),
+				LogAssert.IsTrue(new Buff(1, translatedExpiry, NetworkLoopManager.UnsetTick, TickDelta30, 0, 0).HasExpired(clientReferenceTick + durationTicks),
 					"The late-join translated buff must expire exactly after the preserved remaining duration.");
 
 				AuthTestTrace.Log("AuthoritativeTickTranslationTests", "SUCCESS", nameof(BuffPayloadTickTranslation_LateJoinHugeServerOffset_PreservesRemainingDuration)).GetAwaiter().GetResult();
@@ -234,7 +233,7 @@ namespace FishMMO.UnitTests
 		/// Anchor-invariant proof (refutes the "double/zero translation" hazard in the
 		/// 6-bug report). Before the first replicate, ALL buff stamps — whether they came
 		/// from <c>ApplyAuthoritative</c> (raw LocalTick anchor) or from
-		/// <c>ReadPayload</c> (payload-reference anchored to the current LocalTick) — are
+		/// the owner's spawn read (rebased to the current LocalTick) — are
 		/// expressed in the SAME raw LocalTick domain. <c>TranslatePreReplicateBuffTicks</c>
 		/// then applies ONE uniform signed offset <c>(firstInputTick - localTickAtFirstReplicate)</c>
 		/// to every buff. This test proves that a single uniform offset maps buffs stamped
@@ -259,7 +258,7 @@ namespace FishMMO.UnitTests
 					.GetAwaiter().GetResult();
 
 				// Two buffs applied at DIFFERENT raw LocalTicks before the first replicate.
-				uint payloadApplyLocalTick = 1_000u;   // ReadPayload stamped remaining duration here.
+				uint payloadApplyLocalTick = 1_000u;   // The spawn read stamped remaining duration here.
 				uint payloadRemaining = 20u;
 				uint payloadExpiryRaw = payloadApplyLocalTick + payloadRemaining; // 1020
 
@@ -292,13 +291,13 @@ namespace FishMMO.UnitTests
 					"Authoritative buff (anchored at LocalTick 1003) must land at input tick 423 with the SAME uniform offset — proving anchors are not mixed.");
 
 				// Expiry parity: each buff stays active until exactly its input-domain expiry tick.
-				LogAssert.IsFalse(new Buff(1, payloadFinal, TimeManager.UNSET_TICK, TickDelta30, 0, 0).HasExpired(payloadCorrect - 1u),
+				LogAssert.IsFalse(new Buff(1, payloadFinal, NetworkLoopManager.UnsetTick, TickDelta30, 0, 0).HasExpired(payloadCorrect - 1u),
 					"Payload buff must still be active one tick before its input-domain expiry.");
-				LogAssert.IsTrue(new Buff(1, payloadFinal, TimeManager.UNSET_TICK, TickDelta30, 0, 0).HasExpired(payloadCorrect),
+				LogAssert.IsTrue(new Buff(1, payloadFinal, NetworkLoopManager.UnsetTick, TickDelta30, 0, 0).HasExpired(payloadCorrect),
 					"Payload buff must expire exactly at its input-domain expiry tick.");
-				LogAssert.IsFalse(new Buff(2, authFinal, TimeManager.UNSET_TICK, TickDelta30, 0, 0).HasExpired(authCorrect - 1u),
+				LogAssert.IsFalse(new Buff(2, authFinal, NetworkLoopManager.UnsetTick, TickDelta30, 0, 0).HasExpired(authCorrect - 1u),
 					"Authoritative buff must still be active one tick before its input-domain expiry.");
-				LogAssert.IsTrue(new Buff(2, authFinal, TimeManager.UNSET_TICK, TickDelta30, 0, 0).HasExpired(authCorrect),
+				LogAssert.IsTrue(new Buff(2, authFinal, NetworkLoopManager.UnsetTick, TickDelta30, 0, 0).HasExpired(authCorrect),
 					"Authoritative buff must expire exactly at its input-domain expiry tick.");
 
 				AuthTestTrace.Log("AuthoritativeTickTranslationTests", "SUCCESS", nameof(PreReplicate_MixedAnchors_UniformOffsetTranslatesEveryBuffToInputDomain)).GetAwaiter().GetResult();
@@ -381,7 +380,7 @@ namespace FishMMO.UnitTests
 					.GetAwaiter().GetResult();
 
 				uint clientInputTick = 100u;     // The replicate tick currently being processed.
-				uint serverLocalTick = 105u;     // TimeManager.LocalTick on the server.
+				uint serverLocalTick = 105u;     // The server's own tick.
 				uint durationTicks = 30u;        // Buff template duration in ticks.
 
 				// State captured at the start of OnReplicate(inputTick=100):
@@ -552,7 +551,7 @@ namespace FishMMO.UnitTests
 		/// <summary>
 		/// Before <c>OnReplicate</c> has fired for the first time, neither
 		/// <c>lastReplicateTick</c> nor <c>lastReplicateLocalTick</c> have been
-		/// captured (both are <see cref="TimeManager.UNSET_TICK"/>). In that window
+		/// captured (both are <see cref="NetworkLoopManager.UnsetTick"/>). In that window
 		/// <c>ResolveAuthoritativeTick</c> must return the raw server tick unchanged
 		/// so spawn-time buff application still produces a sensible
 		/// <c>ExpiryTick</c>. The first replicate then runs
@@ -571,13 +570,13 @@ namespace FishMMO.UnitTests
 				uint serverTick = 42_000u;
 
 				LogAssert.AreEqual(serverTick,
-					ResolveAuthoritativeTick(serverTick, TimeManager.UNSET_TICK, TimeManager.UNSET_TICK),
+					ResolveAuthoritativeTick(serverTick, NetworkLoopManager.UnsetTick, NetworkLoopManager.UnsetTick),
 					"Both fields unset → return serverTick unchanged.");
 				LogAssert.AreEqual(serverTick,
-					ResolveAuthoritativeTick(serverTick, TimeManager.UNSET_TICK, 9_999u),
+					ResolveAuthoritativeTick(serverTick, NetworkLoopManager.UnsetTick, 9_999u),
 					"lastReplicateTick unset → return serverTick unchanged.");
 				LogAssert.AreEqual(9_999u,
-					ResolveAuthoritativeTick(serverTick, 9_999u, TimeManager.UNSET_TICK),
+					ResolveAuthoritativeTick(serverTick, 9_999u, NetworkLoopManager.UnsetTick),
 					"lastReplicateTick set → use the replicate-domain tick even if the local reference is unset.");
 
 				AuthTestTrace.Log("AuthoritativeTickTranslationTests", "SUCCESS",
@@ -600,7 +599,7 @@ namespace FishMMO.UnitTests
 
 		/// <summary>
 		/// Callers that have no usable raw tick (e.g., an ECA action lacking
-		/// <c>TickEventData</c> and TimeManager) pass either <see cref="TimeManager.UNSET_TICK"/>
+		/// <c>TickEventData</c> and a tick loop) pass either <see cref="NetworkLoopManager.UnsetTick"/>
 		/// or the legacy <c>0u</c> sentinel. Both must collapse to <c>lastReplicateTick</c>
 		/// so the buff/cooldown is stamped in the current replicate-tick domain instead
 		/// of being silently rooted at tick 0 (which would expire instantly or at uint
@@ -619,7 +618,7 @@ namespace FishMMO.UnitTests
 				uint lastReplicateLocalTick = 5_010u;
 
 				LogAssert.AreEqual(lastReplicateTick,
-					ResolveAuthoritativeTick(TimeManager.UNSET_TICK, lastReplicateTick, lastReplicateLocalTick),
+					ResolveAuthoritativeTick(NetworkLoopManager.UnsetTick, lastReplicateTick, lastReplicateLocalTick),
 					"UNSET_TICK → fall back to lastReplicateTick.");
 				LogAssert.AreEqual(lastReplicateTick,
 					ResolveAuthoritativeTick(0u, lastReplicateTick, lastReplicateLocalTick),
@@ -753,8 +752,8 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
-		/// AbilityObject.OnTick can run before CharacterPredictionController.TimeManager_OnTick
-		/// in the same TimeManager tick. In that window CurrentReplicateTickSnapshot and
+		/// AbilityObject.OnTick can run before CharacterPredictionController's tick step
+		/// in the same network tick. In that window CurrentReplicateTickSnapshot and
 		/// lastReplicateTick still describe the previous replicate tick. The pending snapshot
 		/// captured from OnPreTick must win so ApplyAuthoritative stamps the new tick.
 		/// </summary>
@@ -813,252 +812,11 @@ namespace FishMMO.UnitTests
 			}
 		}
 
-		/// <summary>
-		/// If spawn payload arrives before the receiver has a usable local or replicate
-		/// tick, <see cref="BuffController.ReadPayload"/> cannot translate immediately.
-		/// It must remember the writer's reference tick so the first valid replicate can
-		/// translate from the payload domain rather than the receiver's raw LocalTick.
-		/// </summary>
-		[Test]
-		public void BuffReadPayload_UnsetCurrentReference_DefersPayloadReferenceForFirstReplicate()
-		{
-			GameObject gameObject = new GameObject("BuffDeferredPayloadReferenceTest");
-			ProductionBuffTemplate template = ScriptableObject.CreateInstance<ProductionBuffTemplate>();
-
-			try
-			{
-				template.name = "LateJoinDeferredPayloadBuff";
-				template.Duration = 1.0f;
-				template.TickRate = 0.0f;
-				template.AddToCache(template.name);
-
-				uint serverReferenceTick = 1_020_404u;
-				uint firstInputTick = 1u;
-				uint durationTicks = 30u;
-
-				BuffController controller = gameObject.AddComponent<BuffController>();
-				SetPrivateField(controller, "tickDelta", TickDelta30);
-
-				// The production apply path gates on Character.IsFlagged(IsDead). Character
-				// is only assigned by InitializeOnce, so wire in a living character the way
-				// the spawn pipeline does instead of reaching for the backing field.
-				controller.InitializeOnce(new MockCharacter(42));
-
-				Writer writer = WriteFramedBuffPayload(serverReferenceTick, w =>
-				{
-					w.WriteInt32(1);
-					// Unpacked, matching BuffController's owner shape: a template id is a
-					// full-range deterministic hash and is never written packed.
-					w.WriteInt32Unpacked(template.ID);
-					w.WriteUInt32(serverReferenceTick + durationTicks);
-					w.WriteUInt32(TimeManager.UNSET_TICK);
-					w.WriteInt32(0);
-					w.WriteInt32(0);
-					w.WriteInt32(0);
-				});
-
-				var reader = new Reader(writer.GetArraySegment(), null);
-				controller.ReadPayload(null, reader);
-
-				Assert.AreEqual(serverReferenceTick,
-					GetPrivateField<uint>(controller, "preReplicatePayloadReferenceTick"),
-					"ReadPayload must remember the writer reference tick when the receiver reference is unset.");
-
-				int offset = BuffController.GetSignedTickOffset(serverReferenceTick, firstInputTick,
-					nameof(BuffReadPayload_UnsetCurrentReference_DefersPayloadReferenceForFirstReplicate));
-				InvokePrivateMethod(controller, "TranslatePreReplicateBuffTicks", offset);
-
-				Assert.IsTrue(controller.Buffs.TryGetValue(template.ID, out Buff buff));
-				Assert.AreEqual(firstInputTick + durationTicks, buff.ExpiryTick,
-					"Deferred payload translation must preserve the remaining duration in the first input tick domain.");
-			}
-			finally
-			{
-				if (template != null)
-				{
-					template.RemoveFromCache();
-					UnityEngine.Object.DestroyImmediate(template);
-				}
-
-				UnityEngine.Object.DestroyImmediate(gameObject);
-			}
-		}
-
-		/// <summary>
-		/// Even an empty buff payload carries a valid writer reference tick. Preserve it
-		/// until first replicate so any pre-replicate buff additions can be translated
-		/// from the server payload domain rather than the receiver's local domain.
-		/// </summary>
-		[Test]
-		public void BuffReadPayload_EmptyPayload_PreservesReferenceForFirstReplicate()
-		{
-			GameObject gameObject = new GameObject("BuffEmptyPayloadReferenceTest");
-
-			try
-			{
-				uint serverReferenceTick = 1_020_404u;
-				BuffController controller = gameObject.AddComponent<BuffController>();
-				SetPrivateField(controller, "tickDelta", TickDelta30);
-
-				Writer writer = WriteFramedBuffPayload(serverReferenceTick, w => w.WriteInt32(0));
-
-				var reader = new Reader(writer.GetArraySegment(), null);
-				controller.ReadPayload(null, reader);
-
-				Assert.AreEqual(serverReferenceTick,
-					GetPrivateField<uint>(controller, "preReplicatePayloadReferenceTick"),
-					"An empty payload must still preserve its valid writer reference tick until first replicate.");
-			}
-			finally
-			{
-				UnityEngine.Object.DestroyImmediate(gameObject);
-			}
-		}
-
-		/// <summary>
-		/// Cooldown payloads share the same late-join reference-tick hazard as buffs.
-		/// This pins the mirrored cooldown fix so ability readiness cannot drift during
-		/// initial sync when the receiver has not reached a non-zero tick yet.
-		/// </summary>
-		[Test]
-		public void CooldownRead_UnsetCurrentReference_DefersPayloadReferenceForFirstReplicate()
-		{
-			GameObject gameObject = new GameObject("CooldownDeferredPayloadReferenceTest");
-
-			try
-			{
-				uint serverReferenceTick = 1_020_404u;
-				uint firstInputTick = 1u;
-				uint durationTicks = 30u;
-				long abilityID = 771L;
-
-				CooldownController controller = gameObject.AddComponent<CooldownController>();
-				SetPrivateField(controller, "cachedTickDelta", TickDelta30);
-
-				Writer writer = WriteFramedTickPayload(serverReferenceTick, w =>
-				{
-					w.WriteInt32(1);
-					w.WriteInt64(abilityID);
-					w.WriteUInt32(serverReferenceTick);
-					w.WriteUInt32(durationTicks);
-				});
-
-				var reader = new Reader(writer.GetArraySegment(), null);
-				controller.Read(reader, TimeManager.UNSET_TICK);
-
-				Assert.AreEqual(serverReferenceTick,
-					GetPrivateField<uint>(controller, "preReplicatePayloadReferenceTick"),
-					"Cooldown Read must remember the writer reference tick when the receiver reference is unset.");
-
-				int offset = CooldownController.GetSignedTickOffset(serverReferenceTick, firstInputTick,
-					nameof(CooldownRead_UnsetCurrentReference_DefersPayloadReferenceForFirstReplicate));
-				InvokePrivateMethod(controller, "TranslatePreReplicateCooldownTicks", offset);
-
-				Assert.IsTrue(controller.IsOnCooldown(abilityID, firstInputTick + durationTicks - 1u),
-					"Deferred cooldown payload translation must stay active one input tick before elapse.");
-				Assert.IsFalse(controller.IsOnCooldown(abilityID, firstInputTick + durationTicks),
-					"Deferred cooldown payload translation must elapse exactly after the preserved duration.");
-			}
-			finally
-			{
-				UnityEngine.Object.DestroyImmediate(gameObject);
-			}
-		}
-
-		/// <summary>
-		/// Empty cooldown payloads also carry a valid writer reference tick. Preserve it
-		/// for symmetry with buffs and to keep initial-sync timing stable before first
-		/// replicate.
-		/// </summary>
-		[Test]
-		public void CooldownRead_EmptyPayload_PreservesReferenceForFirstReplicate()
-		{
-			GameObject gameObject = new GameObject("CooldownEmptyPayloadReferenceTest");
-
-			try
-			{
-				uint serverReferenceTick = 1_020_404u;
-				CooldownController controller = gameObject.AddComponent<CooldownController>();
-				SetPrivateField(controller, "cachedTickDelta", TickDelta30);
-
-				Writer writer = WriteFramedTickPayload(serverReferenceTick, w => w.WriteInt32(0));
-
-				var reader = new Reader(writer.GetArraySegment(), null);
-				controller.Read(reader, TimeManager.UNSET_TICK);
-
-				Assert.AreEqual(serverReferenceTick,
-					GetPrivateField<uint>(controller, "preReplicatePayloadReferenceTick"),
-					"An empty cooldown payload must still preserve its valid writer reference tick until first replicate.");
-			}
-			finally
-			{
-				UnityEngine.Object.DestroyImmediate(gameObject);
-			}
-		}
-
-		/// <summary>
-		/// Builds a tick-anchored payload in the production wire format: the reference tick, then
-		/// a four-byte block length, then the block itself. Shared by <see cref="BuffController"/>
-		/// and <see cref="CooldownController"/>, which use an identical layout.
-		/// </summary>
-		/// <remarks>
-		/// The length frame is not decoration — it is what lets <c>ReadPayload</c> resynchronise the
-		/// shared spawn stream after rejecting an untrustworthy buff count, since FishNet packs every
-		/// NetworkBehaviour's payload into one buffer with no per-behaviour framing. A hand-built
-		/// payload that omits it is simply not the format the reader parses, so these tests mirror
-		/// the production writer here rather than open-coding a stale layout.
-		/// </remarks>
-		/// <param name="referenceTick">Writer-domain reference tick.</param>
-		/// <param name="writeBlock">Writes the framed portion: entry count followed by entries.</param>
-		/// <returns>A writer positioned at the end of the completed payload.</returns>
-		/// <summary>
-		/// Frames a BUFF payload: the shared frame, opened with the owner's shape flag.
-		/// </summary>
-		/// <remarks>
-		/// BuffController's framed block starts with a shape byte — the owner is sent the simulation
-		/// (absolute ticks, hidden buffs, tick counters), every other connection the display list in
-		/// seconds. Tick translation only exists for the first, so every buff payload written here is
-		/// the owner's. CooldownController's frame has no such byte, which is why this is a buff-only
-		/// wrapper rather than a change to the shared framer.
-		/// </remarks>
-		private static Writer WriteFramedBuffPayload(uint referenceTick, Action<Writer> writeBlock)
-		{
-			const byte BuffSimulationShape = 0;
-
-			return WriteFramedTickPayload(referenceTick, w =>
-			{
-				w.WriteUInt8Unpacked(BuffSimulationShape);
-				writeBlock(w);
-			});
-		}
-
-		private static Writer WriteFramedTickPayload(uint referenceTick, Action<Writer> writeBlock)
-		{
-			const int PayloadLengthBytes = 4;
-
-			Writer writer = new Writer();
-			writer.WriteUInt32(referenceTick);
-			writer.Skip(PayloadLengthBytes);
-			int blockStart = writer.Position;
-
-			writeBlock(writer);
-
-			writer.InsertUInt32Unpacked((uint)(writer.Position - blockStart), blockStart - PayloadLengthBytes);
-			return writer;
-		}
-
 		private static void SetPrivateField<T>(object instance, string fieldName, T value)
 		{
 			instance.GetType()
 				.GetField(fieldName, PrivateInstanceFlags)
 				.SetValue(instance, value);
-		}
-
-		private static T GetPrivateField<T>(object instance, string fieldName)
-		{
-			return (T)instance.GetType()
-				.GetField(fieldName, PrivateInstanceFlags)
-				.GetValue(instance);
 		}
 
 		private static void SetAutoProperty<T>(object instance, string propertyName, T value)
@@ -1070,13 +828,6 @@ namespace FishMMO.UnitTests
 				return;
 			}
 			instance.GetType().GetProperty(propertyName).SetValue(instance, value);
-		}
-
-		private static void InvokePrivateMethod(object instance, string methodName, int tickOffset)
-		{
-			instance.GetType()
-				.GetMethod(methodName, PrivateInstanceFlags)
-				.Invoke(instance, new object[] { tickOffset });
 		}
 
 		private sealed class ProductionBuffTemplate : BaseBuffTemplate
@@ -1101,10 +852,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }
@@ -1247,7 +998,7 @@ namespace FishMMO.UnitTests
 		/// <summary>
 		/// Gameplay decision paths, including NPC ability selection, must query cooldowns
 		/// with a current tick in the same replicate domain as <see cref="CooldownInstance.StartTick"/>.
-		/// This pins the bug where a raw <c>TimeManager.LocalTick</c> comparison can make
+		/// This pins the bug where a raw server tick comparison can make
 		/// an ability appear ready several ticks before the prediction-domain cooldown elapses.
 		/// </summary>
 		[Test]

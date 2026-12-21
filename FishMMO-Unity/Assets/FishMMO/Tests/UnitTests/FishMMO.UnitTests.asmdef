@@ -8,9 +8,7 @@
         "FishMMO.Shared",
         "FishMMO.Client",
         "FishMMO.Server",
-        "FishNet.Runtime",
-        "GameKit.Dependencies",
-        "WebTransport",
+        "Nucleus.Integrations.Unity",
         "Unity.InputSystem",
         "KinematicCharacterController",
         "FishMMO.KCCPatch.Editor",
@@ -47,6 +45,7 @@
         "BouncyCastle.Cryptography.dll",
         "Otp.NET.dll",
         "Nucleus.dll",
+        "CodeBoost.dll",
         ""
     ],
     "autoReferenced": false,

@@ -1153,9 +1153,7 @@ namespace FishMMO.Client
 			RefreshVisibility();
 
 			// The scene's name, as the world scene details key it: the file name of its asset in the manifest.
-			NetworkSceneManifest manifest = NetworkSceneManifest.Load();
-			if (manifest == null ||
-				!manifest.TryGetSceneEntry(sceneId, out NetworkSceneManifest.SceneEntry sceneEntry) ||
+			if (!NetworkContent.TryGetSceneEntry(sceneId, out NetworkSceneManifest.SceneEntry sceneEntry) ||
 				string.IsNullOrEmpty(sceneEntry.ScenePath))
 			{
 				return;

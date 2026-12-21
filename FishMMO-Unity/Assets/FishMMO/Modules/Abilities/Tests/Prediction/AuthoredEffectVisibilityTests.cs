@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using FishNet.Object.Prediction;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using NUnit.Framework;

@@ -27,8 +27,6 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(CharacterParts.PartsFor(typeof(PlayerCharacter)).Contains(typeof(FriendController)),
 				"a player character gets its friend list as a part");
 			LogAssert.IsFalse(CharacterParts.PartsFor(typeof(NPC)).Contains(typeof(FriendController)), "an NPC does not");
-			LogAssert.IsFalse(typeof(FishNet.Object.NetworkBehaviour).IsAssignableFrom(typeof(FriendController)),
-				"the part is not a NetworkBehaviour, so no prefab's behaviour list depends on it");
 		}
 
 		[Test]

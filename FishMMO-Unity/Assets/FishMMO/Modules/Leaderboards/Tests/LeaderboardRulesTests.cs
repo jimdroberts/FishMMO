@@ -121,7 +121,7 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(1234, reply.TotalRanked, "every character on the board is counted");
 			LogAssert.AreEqual(40, reply.PageCount, "but only 1,000 ranks are browsable");
 			LogAssert.AreEqual(12, reply.AgeSeconds, "the read's age travels with it");
-			LogAssert.AreEqual(3, reply.Entries.Length);
+			LogAssert.AreEqual(3, reply.Entries.Count);
 			LogAssert.AreEqual(26, reply.Entries[1].Rank, "ranks come from the database, ties included");
 			LogAssert.AreEqual("C41", reply.Entries[1].CharacterName);
 			LogAssert.AreEqual(311, reply.YourRank, "a player far down the board is told where they are");
@@ -135,7 +135,7 @@ namespace FishMMO.UnitTests
 			LeaderboardPageBroadcast reply = LeaderboardSystem.ComposePage(1, 1, Page(0, 0), LeaderboardStandingData.Unranked(Now), 1000, Now);
 			LogAssert.AreEqual(0, reply.YourRank, "0 is the wire's 'not on the board'");
 			LogAssert.AreEqual(0L, reply.YourScore);
-			LogAssert.AreEqual(0, reply.Entries.Length, "an empty board is an empty page, not a failure");
+			LogAssert.AreEqual(0, reply.Entries.Count, "an empty board is an empty page, not a failure");
 			LogAssert.AreEqual(1, reply.PageCount);
 		}
 

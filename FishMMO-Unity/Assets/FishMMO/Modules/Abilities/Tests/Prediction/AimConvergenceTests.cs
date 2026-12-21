@@ -1,7 +1,6 @@
 using System;
 using System.Reflection;
 using FishMMO.Shared;
-using FishNet.Serializing;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
@@ -28,15 +27,6 @@ namespace FishMMO.UnitTests
 
 		/// <summary>How far the camera sits behind the eye along its own forward: where the trace begins.</summary>
 		private const float CameraBehindEye = 2.5f;
-
-		[OneTimeSetUp]
-		public void RegisterProductionSerializers()
-		{
-			MethodInfo register = typeof(CharacterReplicateDataDeltaSerializer).GetMethod("RegisterSerializers",
-				BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-			LogAssert.IsNotNull(register, "CharacterReplicateDataDeltaSerializer must expose RegisterSerializers.");
-			register.Invoke(null, null);
-		}
 
 		/// <summary>Where a ray from <paramref name="origin"/> along <paramref name="direction"/> crosses the plane z = <paramref name="z"/>.</summary>
 		private static Vector3 AtDepth(Vector3 origin, Vector3 direction, float z)
@@ -174,48 +164,56 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(aimRotation, AimConvergence.MovementRotation(aimRotation, 0), "No offset is exactly the aim.");
 		}
 
+		/// <summary>The component the tick's input travels in, as the project has it.</summary>
+		private const string ReplicateComponentSource = "Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterPredictionControllerComponent.cs";
+
+		/// <summary>
+		/// Every input field, the heading offset and the rare launch-line and claim fields included, travels in a Predict
+		/// member of its own on <see cref="CharacterReplicateDataComponent"/>, and the component writes and reads each one.
+		/// </summary>
+		/// <remarks>
+		/// A member of its own is what lets a heading offset change alone, or hold still while the aim turns: each member
+		/// carries its own change, so a steady offset costs nothing and a changed one is sent whatever else did not change.
+		/// A field the component does not write and read back would reach the owner's prediction and never the server's.
+		/// </remarks>
 		[Test]
-		public void TheHeadingOffset_RoundTripsWithTheAim_EvenWhenOnlyTheOffsetChanges()
+		public void EveryInputField_TravelsInAPredictMemberOfItsOwn()
 		{
-			CharacterReplicateData prev = default;
-			prev.AimDirection = AimDirectionCompression.Quantize(Forward);
-			prev.HeadingOffset = 250;
-
-			CharacterReplicateData next = prev;
-			next.HeadingOffset = -731;
-
-			Writer writer = new Writer();
-			LogAssert.IsTrue(writer.WriteDelta(prev, next, DeltaSerializerOption.Unset),
-				"A change to the offset alone must still be sent.");
-			const int Sentinel = 0x51DE;
-			writer.WriteInt32(Sentinel);
-
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CharacterReplicateData result = reader.ReadDelta(prev);
-			LogAssert.AreEqual(next.HeadingOffset, result.HeadingOffset, "The offset must survive the delta.");
-			LogAssert.AreEqual(AimDirectionCompression.Encode(next.AimDirection), AimDirectionCompression.Encode(result.AimDirection),
-				"The aim must be unchanged by a forced, zero difference.");
-			LogAssert.AreEqual(Sentinel, reader.ReadInt32(), "The reader must land exactly where the writer finished.");
-
-			Writer full = new Writer();
-			full.WriteCharacterReplicateData(next);
-			full.WriteInt32(Sentinel);
-			Reader fullReader = new Reader(full.GetArraySegment(), null);
-			LogAssert.AreEqual(next.HeadingOffset, fullReader.ReadCharacterReplicateData().HeadingOffset,
-				"The offset must survive the full serializer.");
-			LogAssert.AreEqual(Sentinel, fullReader.ReadInt32(), "The full reader must land exactly where the writer finished.");
+			string source = ProjectFiles.ReadAllText(ReplicateComponentSource);
+			int fields = 0;
+			foreach (FieldInfo field in typeof(CharacterReplicateData).GetFields(BindingFlags.Instance | BindingFlags.Public))
+			{
+				fields++;
+				FieldInfo member = typeof(CharacterReplicateDataComponent).GetField(field.Name, BindingFlags.Instance | BindingFlags.Public);
+				LogAssert.IsNotNull(member, $"{field.Name} has no member on the replicate component: it would never be sent.");
+				LogAssert.AreEqual(typeof(Nucleus.Components.NetworkMember<>).MakeGenericType(field.FieldType), member.FieldType,
+					$"{field.Name} must travel as a member of its own type.");
+				LogAssert.IsTrue(System.Text.RegularExpressions.Regex.IsMatch(source,
+						@"NetworkMember<\w+> " + field.Name + @" = new\(role: PredictionRole\.Predict"),
+					$"{field.Name} must be a Predict member: input the owner writes and every peer simulates.");
+				LogAssert.IsTrue(source.Contains($"{field.Name}.Value = input.{field.Name};"),
+					$"The component must write {field.Name} from the owner's input.");
+				LogAssert.IsTrue(source.Contains($"input.{field.Name} = {field.Name}.Value;"),
+					$"The component must read {field.Name} back into the simulated input.");
+			}
+			LogAssert.IsTrue(fields >= 20, $"Only {fields} input fields were found; the scan is wrong.");
 		}
 
+		/// <summary>
+		/// A hit claim happens on its own tick only: on a server tick whose input never arrived the last input is carried
+		/// forward, but never its claim, or the server would run it a second time.
+		/// </summary>
 		[Test]
-		public void AnUnchangedInput_StillSendsNothing()
+		public void TheHitClaim_IsNeverCarriedForward()
 		{
-			CharacterReplicateData input = default;
-			input.AimDirection = AimDirectionCompression.Quantize(Forward);
-			input.HeadingOffset = 123;
-
-			Writer writer = new Writer();
-			LogAssert.IsFalse(writer.WriteDelta(input, input, DeltaSerializerOption.Unset),
-				"An identical input must still collapse to nothing on the wire.");
+			string source = ProjectFiles.ReadAllText(ReplicateComponentSource);
+			foreach (string name in new[] { nameof(CharacterReplicateData.HitClaimVictim), nameof(CharacterReplicateData.HitClaimSpawnAge),
+				nameof(CharacterReplicateData.HitClaimObject) })
+			{
+				LogAssert.IsTrue(System.Text.RegularExpressions.Regex.IsMatch(source,
+						@"NetworkMember<\w+> " + name + @" = new\(role: PredictionRole\.Predict, isCarriedForward: false\)"),
+					$"{name} must be declared isCarriedForward: false: a claim must not survive into the next input.");
+			}
 		}
 
 		[Test]
@@ -329,109 +327,6 @@ namespace FishMMO.UnitTests
 			AimConvergence.LaunchLine(Eye, Forward, new AimConvergence.AimLaunch(AimConvergence.EncodeDistance(0.5f), 50, 0),
 				out _, out Vector3 direction);
 			LogAssert.IsTrue(Vector3.Angle(direction, Forward) < 1e-3f, "Too near to aim through: the aim itself is used.");
-		}
-
-		[Test]
-		public void TheRareFields_AreOneShot_AndGoneOnTheNextInput()
-		{
-			CharacterReplicateData idle = default;
-			idle.AimDirection = AimDirectionCompression.Quantize(Forward);
-
-			CharacterReplicateData claim = idle;
-			claim.ConvergenceDistance = AimConvergence.EncodeDistance(12f);
-			claim.AimOriginRight = 55;
-			claim.AimOriginUp = -10;
-			claim.HitClaimVictim = 4321;
-			claim.HitClaimSpawnAge = 37;
-			claim.HitClaimObject = 2;
-
-			Writer writer = new Writer();
-			LogAssert.IsTrue(writer.WriteDelta(idle, claim, DeltaSerializerOption.Unset), "An input with a claim must be sent.");
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CharacterReplicateData read = reader.ReadDelta(idle);
-			LogAssert.AreEqual(claim.ConvergenceDistance, read.ConvergenceDistance, "The distance must arrive.");
-			LogAssert.AreEqual(claim.AimOriginRight, read.AimOriginRight, "The launch line's start, right.");
-			LogAssert.AreEqual(claim.AimOriginUp, read.AimOriginUp, "The launch line's start, up.");
-			LogAssert.AreEqual(claim.HitClaimVictim, read.HitClaimVictim, "The victim must arrive.");
-			LogAssert.AreEqual(claim.HitClaimSpawnAge, read.HitClaimSpawnAge, "The cast's age must arrive.");
-			LogAssert.AreEqual(claim.HitClaimObject, read.HitClaimObject, "The object's index must arrive.");
-			LogAssert.AreEqual(0, reader.Remaining, "Nothing may be left unread.");
-
-			// The next input carries none. That alone has to reach the reader, or it would run the claim a second time.
-			Writer next = new Writer();
-			LogAssert.IsTrue(next.WriteDelta(claim, idle, DeltaSerializerOption.Unset),
-				"An input that drops a one-shot field must be sent even when nothing else changed.");
-			Reader nextReader = new Reader(next.GetArraySegment(), null);
-			CharacterReplicateData cleared = nextReader.ReadDelta(claim);
-			LogAssert.AreEqual(0, cleared.HitClaimVictim, "A claim must not survive into the next input.");
-			LogAssert.AreEqual((byte)0, cleared.ConvergenceDistance, "Nor the distance.");
-			LogAssert.AreEqual((sbyte)0, cleared.AimOriginRight, "Nor the launch line's start.");
-			LogAssert.AreEqual((sbyte)0, cleared.AimOriginUp, "Nor the launch line's start.");
-			LogAssert.AreEqual(1, next.GetArraySegment().Count, "Clearing them costs the flags byte and nothing else.");
-		}
-
-		[Test]
-		public void TheFullForm_CarriesEveryField_AndARareByteWhenThereIsNothingRare()
-		{
-			CharacterReplicateData value = default;
-			value.AimDirection = AimDirectionCompression.Quantize(Forward);
-			value.MoveAxisForward = MoveAxisCompression.Quantize(1f);
-			value.HeadingOffset = -17;
-
-			Writer plain = new Writer();
-			plain.WriteCharacterReplicateData(value);
-			int plainLength = plain.GetArraySegment().Count;
-
-			value.EquipmentRequest = 3;
-			value.EquipmentIndex = 12;
-			value.ConvergenceDistance = 200;
-			value.AimOriginRight = -42;
-			value.AimOriginUp = 17;
-			value.HitClaimVictim = 77;
-			value.HitClaimSpawnAge = 300;
-			value.HitClaimObject = 1;
-
-			Writer full = new Writer();
-			full.WriteCharacterReplicateData(value);
-			Reader reader = new Reader(full.GetArraySegment(), null);
-			CharacterReplicateData read = reader.ReadCharacterReplicateData();
-			LogAssert.AreEqual(value.HeadingOffset, read.HeadingOffset, "Heading offset.");
-			LogAssert.AreEqual(value.EquipmentRequest, read.EquipmentRequest, "Equipment request.");
-			LogAssert.AreEqual(value.EquipmentIndex, read.EquipmentIndex, "Equipment index.");
-			LogAssert.AreEqual(value.ConvergenceDistance, read.ConvergenceDistance, "Convergence distance.");
-			LogAssert.AreEqual(value.AimOriginRight, read.AimOriginRight, "Launch line start, right.");
-			LogAssert.AreEqual(value.AimOriginUp, read.AimOriginUp, "Launch line start, up.");
-			LogAssert.AreEqual(value.HitClaimVictim, read.HitClaimVictim, "Claim victim.");
-			LogAssert.AreEqual(value.HitClaimSpawnAge, read.HitClaimSpawnAge, "Claim age.");
-			LogAssert.AreEqual(value.HitClaimObject, read.HitClaimObject, "Claim object.");
-			LogAssert.AreEqual(0, reader.Remaining, "The full reader must land exactly where the writer finished.");
-			LogAssert.IsTrue(full.GetArraySegment().Count > plainLength, "The rare fields cost bytes only when they are there.");
-		}
-
-		[Test]
-		public void TheHeadingOffset_HasItsOwnBit_SoASteadyOneCostsNothingWhileTheAimTurns()
-		{
-			CharacterReplicateData prev = default;
-			prev.AimDirection = AimDirectionCompression.Quantize(Forward);
-			prev.HeadingOffset = 9;
-			CharacterReplicateData turned = prev;
-			turned.AimDirection = AimDirectionCompression.Quantize(Quaternion.Euler(0f, 1f, 0f) * Forward);
-
-			Writer withSteadyOffset = new Writer();
-			withSteadyOffset.WriteDelta(prev, turned, DeltaSerializerOption.Unset);
-
-			CharacterReplicateData both = turned;
-			both.HeadingOffset = 10;
-			Writer withChangedOffset = new Writer();
-			withChangedOffset.WriteDelta(prev, both, DeltaSerializerOption.Unset);
-
-			LogAssert.AreEqual(withSteadyOffset.GetArraySegment().Count + 1, withChangedOffset.GetArraySegment().Count,
-				"A turning aim with an unchanged heading offset must not pay for the offset.");
-
-			Reader reader = new Reader(withChangedOffset.GetArraySegment(), null);
-			CharacterReplicateData read = reader.ReadDelta(prev);
-			LogAssert.AreEqual((short)10, read.HeadingOffset, "The changed offset must arrive.");
-			LogAssert.AreEqual(AimDirectionCompression.Encode(both.AimDirection), AimDirectionCompression.Encode(read.AimDirection), "With the aim.");
 		}
 
 		[Test]
@@ -645,8 +540,9 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
-		/// The conversion puts the graphical object back at an IDENTITY local pose. Every prefab with a graphical object
-		/// has to author it that way, or the server and the owner would both spawn from a hand the body never had.
+		/// The conversion puts the graphical object (the character's mesh root) back at an IDENTITY local pose. Every
+		/// character prefab has to author it that way, or the server and the owner would both spawn from a hand the body
+		/// never had.
 		/// </summary>
 		[Test]
 		public void EveryGraphicalObject_RestsAtIdentityOnItsParent()
@@ -655,7 +551,7 @@ namespace FishMMO.UnitTests
 			foreach (string path in System.IO.Directory.GetFiles("Assets/Prefabs", "*.prefab", System.IO.SearchOption.AllDirectories))
 			{
 				string text = System.IO.File.ReadAllText(path);
-				System.Text.RegularExpressions.Match graphical = System.Text.RegularExpressions.Regex.Match(text, @"_graphicalObject: \{fileID: (\d+)");
+				System.Text.RegularExpressions.Match graphical = System.Text.RegularExpressions.Regex.Match(text, @"meshRoot: \{fileID: (\d+)");
 				if (!graphical.Success || graphical.Groups[1].Value == "0")
 				{
 					continue;

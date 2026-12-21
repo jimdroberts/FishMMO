@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Serializing;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 
 namespace FishMMO.UnitTests
 {
@@ -28,7 +30,7 @@ namespace FishMMO.UnitTests
 	/// the damage path. The live-brain half of that is in <c>AILeashPhaseSweepTests</c>.
 	/// </para>
 	/// <para>
-	/// What needs a spawned NetworkObject or a connected client — the flush's recipient sets, the
+	/// What needs a spawned network object or a connected client — the flush's recipient sets, the
 	/// label re-text — is asserted on the SOURCE, as the neighbouring audit fixtures do.
 	/// </para>
 	/// </remarks>
@@ -153,73 +155,15 @@ namespace FishMMO.UnitTests
 				Occurrences = 3,
 			};
 
-			Writer writer = new Writer();
-			writer.WriteCombatEventBroadcast(sent);
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CombatEventBroadcast read = reader.ReadCombatEventBroadcast();
+			// The round trip itself fails when the reader does not consume exactly what the writer produced.
+			CombatEventBroadcast read = FishMMO.UnitTests.Harness.WireRoundTrip.RoundTrip(sent);
 
 			Assert.AreEqual((byte)CombatEventKind.Immune, read.Kind);
 			Assert.AreEqual(0, read.Amount);
 			Assert.AreEqual(99, read.DamageTemplateID);
 			Assert.AreEqual(3, read.Occurrences);
-			Assert.AreEqual(0, reader.Remaining, "the layout is unchanged: the kind is the same byte it always was");
-		}
-
-		// --- The prediction pairing ----------------------------------------------------------------
-
-		[Test]
-		public void ARefusal_SettlesTheCastersPredictions_AsRefused()
-		{
-			ICharacter attacker = MakeCharacter("RefusalAttacker", 1);
-			ICharacter target = MakeCharacter("RefusalTarget", 2);
-			DamageAttributeTemplate fire = MakeDamageType("RefusalFire");
-
-			PredictedCombatEvents.Predict(attacker, target, 30, PredictedCombatEvents.Kind.Damage, fire, 0f);
-			PredictedCombatEvents.Predict(attacker, target, 31, PredictedCombatEvents.Kind.Damage, fire, 0f);
-
-			Assert.IsTrue(PredictedCombatEvents.TryRefuse(attacker, target, CombatEventKind.Evade, 2, fire));
-			Assert.AreEqual(0, PredictedCombatEvents.PendingCount, "both refused hits are settled at once, not left to time out");
-			Assert.AreEqual(2, refused.Count);
-			Assert.AreEqual(CombatEventKind.Evade, refused[0].Reason, "the display is told WHY, so it can say it");
-			Assert.AreEqual(0, confirmed.Count, "a refused hit is not a confirmed one");
-
-			PredictedCombatEvents.Sweep(100f);
-			Assert.AreEqual(0, rejected.Count, "and it is never greyed out later as if lost");
-		}
-
-		[Test]
-		public void ARefusal_PairsOnSourceAndType_AndNeverOnAHeal()
-		{
-			ICharacter attacker = MakeCharacter("PairAttacker", 11);
-			ICharacter other = MakeCharacter("PairOther", 12);
-			ICharacter target = MakeCharacter("PairTarget", 13);
-			DamageAttributeTemplate fire = MakeDamageType("PairFire");
-			DamageAttributeTemplate frost = MakeDamageType("PairFrost");
-
-			PredictedCombatEvents.Predict(attacker, target, 30, PredictedCombatEvents.Kind.Damage, fire, 0f);
-			PredictedCombatEvents.Predict(attacker, target, 30, PredictedCombatEvents.Kind.Heal, null, 0f);
-
-			Assert.IsFalse(PredictedCombatEvents.TryRefuse(other, target, CombatEventKind.Immune, 1, fire),
-				"another player's refusal must not settle this client's prediction");
-			Assert.IsFalse(PredictedCombatEvents.TryRefuse(attacker, target, CombatEventKind.Immune, 1, frost),
-				"a refusal of a different stream must not settle this one");
-			Assert.IsFalse(PredictedCombatEvents.TryRefuse(attacker, target, CombatEventKind.Damage, 1, fire),
-				"only a refusal kind refuses");
-			Assert.AreEqual(2, PredictedCombatEvents.PendingCount);
-
-			Assert.IsTrue(PredictedCombatEvents.TryRefuse(attacker, target, CombatEventKind.Immune, 5, fire));
-			Assert.AreEqual(1, PredictedCombatEvents.PendingCount, "the heal prediction is untouched — heals are never refused");
-			Assert.AreEqual(1, refused.Count, "five claimed, one pending: settles what there is and no more");
-		}
-
-		[Test]
-		public void ARefusalWithNothingPredicted_IsLeftForTheDisplayToDraw()
-		{
-			ICharacter attacker = MakeCharacter("NothingAttacker", 21);
-			ICharacter target = MakeCharacter("NothingTarget", 22);
-
-			Assert.IsFalse(PredictedCombatEvents.TryRefuse(attacker, target, CombatEventKind.Immune),
-				"an immortal target refused the hit on the caster's own client too, so no number was drawn; the word is new");
+			Assert.AreEqual(42u, read.TargetObjectID);
+			Assert.AreEqual(7u, read.SourceObjectID);
 		}
 
 		// --- The shared evade gate -----------------------------------------------------------------
@@ -320,30 +264,6 @@ namespace FishMMO.UnitTests
 			return template;
 		}
 
-		private DamageAttributeTemplate MakeDamageType(string name)
-		{
-			DamageAttributeTemplate template = NewTemplate<DamageAttributeTemplate>(name);
-			template.AddToCache(template.name);
-			return template;
-		}
-
-		/// <summary>
-		/// A character with a real NetworkObject whose id is set: the pairing reads the id, and an
-		/// unspawned object reports 0, which the tracker refuses.
-		/// </summary>
-		private ICharacter MakeCharacter(string name, int objectId)
-		{
-			GameObject go = new GameObject(name);
-			gameObjects.Add(go);
-
-			FishNet.Object.NetworkObject nob = go.AddComponent<FishNet.Object.NetworkObject>();
-			typeof(FishNet.Object.NetworkObject)
-				.GetProperty("ObjectId")
-				.SetValue(nob, objectId);
-
-			return go.AddComponent<ProbeRefusalCharacter>();
-		}
-
 		private static string Read(string relativePath)
 		{
 			string path = Path.Combine(Directory.GetCurrentDirectory(), relativePath);
@@ -387,37 +307,6 @@ namespace FishMMO.UnitTests
 			}
 			LogAssert.Fail($"unbalanced body after: {signature}");
 			return string.Empty;
-		}
-
-		/// <summary>Minimal character exposing a real NetworkObject, which is all the pairing reads.</summary>
-		private sealed class ProbeRefusalCharacter : MonoBehaviour, ICharacter
-		{
-			public long ID { get; set; }
-			public string Name => name;
-			public Transform Transform => transform;
-			public GameObject GameObject => gameObject;
-			public Collider Collider { get; set; }
-			public FishNet.Connection.NetworkConnection Owner => null;
-			public FishNet.Object.NetworkObject NetworkObject => GetComponent<FishNet.Object.NetworkObject>();
-			public FishNet.Managing.Predicting.PredictionManager PredictionManager => null;
-			public HashSet<FishNet.Connection.NetworkConnection> Observers { get; } = new HashSet<FishNet.Connection.NetworkConnection>();
-			public bool IsTeleporting => false;
-			public bool IsSpawned => true;
-			public int Flags { get; set; }
-			/// <inheritdoc/>
-			public Nameplate CharacterNameplate { get; set; }
-			public Transform MeshRoot => null;
-#if !UNITY_SERVER
-			public void InstantiateRaceModelFromIndex(RaceTemplate raceTemplate, int modelIndex) { }
-			public void InstantiateRaceModelFromIndex(RaceTemplate raceTemplate, int modelIndex, CharacterGender gender) { }
-#endif
-			public void EnableFlags(CharacterFlags flags) => Flags |= (int)flags;
-			public void DisableFlags(CharacterFlags flags) => Flags &= ~(int)flags;
-			public bool IsFlagged(CharacterFlags flags) => (Flags & (int)flags) != 0;
-			public void RegisterCharacterBehaviour(ICharacterBehaviour characterBehaviour) { }
-			public void UnregisterCharacterBehaviour(ICharacterBehaviour characterBehaviour) { }
-			public bool TryGet<T>(out T control) where T : class, ICharacterBehaviour { control = null; return false; }
-			public void Invoke(List<Trigger> triggers, EventData eventData) { }
 		}
 
 		[Test]

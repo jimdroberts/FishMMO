@@ -103,7 +103,7 @@ namespace FishMMO.UnitTests
 				changes = 0;
 				LogAssert.IsFalse(DuelClient.FillSheetFor(7, rows), "no record yet: no section");
 
-				DuelClient.SetRecord(7, new DuelRecordBroadcast { Rating = 1532, Wins = 3, Losses = 1, Draws = 2 });
+				DuelClient.SetRecord(7, 1532, 3, 1, 2);
 				LogAssert.AreEqual(1, changes, "an open sheet is told the record moved");
 				LogAssert.IsTrue(DuelClient.FillSheetFor(7, rows), "the character the record is for");
 				LogAssert.AreEqual(4, rows.Count, "Rating, Wins, Losses, Draws");

@@ -80,19 +80,6 @@ core.[0-9]*
 # Generated per project and applied locally, not shared through source control.
 [Mm]igrations/
 
-# Native WebTransport build directories and cache.
-# build/ is already covered by the [Bb]uild/ rule above; the other trees are not,
-# because that rule matches the exact directory name only.
-# build_win_nuget/  - build_windows_nuget.ps1 (NuGet msquic, OpenSSL or Schannel)
-# build_win/        - build_windows_cross.sh (Zig cross-compile)
-# build_win_schannel/ - the old name of build_win_nuget/; safe to delete
-# build_asan/       - tests/build_asan.sh (AddressSanitizer library + e2e tests)
-FishMMO-WebTransport/build_win_nuget/
-FishMMO-WebTransport/build_win/
-FishMMO-WebTransport/build_win_schannel/
-FishMMO-WebTransport/build_asan/
-FishMMO-WebTransport/openssl_cache.cmake
-
 # Per-deployment server config, copied to the working directory to run a server.
 # In the Editor, Constants.GetWorkingDirectory() resolves to this repo root, so these
 # land here. The tracked source templates live under FishMMO-Setup/Development|Production/.

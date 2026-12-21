@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using FishMMO.Shared;
-using FishNet.Serializing;
 using KinematicCharacterController;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -513,14 +512,6 @@ namespace FishMMO.UnitTests
 
 		// ── The reconcile ────────────────────────────────────────────────────
 
-		private static void RegisterSerializers()
-		{
-			foreach (Type t in new[] { typeof(CharacterTransientGroundingReportDeltaSerializer), typeof(KinematicCharacterMotorStateDeltaSerializer) })
-			{
-				t.GetMethod("RegisterSerializers", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).Invoke(null, null);
-			}
-		}
-
 		private static KinematicCharacterMotorState Climber(ushort climbable, ClimbPhase phase, byte ticks)
 		{
 			KinematicCharacterMotorState state = default;
@@ -532,46 +523,28 @@ namespace FishMMO.UnitTests
 			return state;
 		}
 
+		/// <summary>
+		/// The climb rides the reconcile: the motor-state component records the climbable, the phase and the ticks, and a
+		/// restore reads them back; a tick that changes only the ticks leaves the rest as it was.
+		/// </summary>
 		[Test]
-		public void TheClimbRidesTheReconcileFullAndDelta()
+		public void TheClimbRidesTheReconcile()
 		{
-			RegisterSerializers();
 			KinematicCharacterMotorState climbing = Climber(43, ClimbPhase.SteppingOff, 61);
+			climbing.IsCrouching = true;
+			KinematicCharacterMotorStateComponent component = new KinematicCharacterMotorStateComponent();
+			component.Write(climbing);
+			KinematicCharacterMotorState back = Climber(0, ClimbPhase.None, 0);
+			component.Read(ref back);
+			Assert.That(back.Climbable == 43 && back.ClimbPhase == (byte)ClimbPhase.SteppingOff && back.ClimbTicks == 61, Is.True, "restored");
+			Assert.That(back.IsCrouching, Is.True, "the rest of the motor's state rides with it");
 
-			Writer full = new Writer();
-			full.Write(climbing);
-			KinematicCharacterMotorState fullBack = new Reader(full.GetArraySegment(), null).Read<KinematicCharacterMotorState>();
-			Assert.That(fullBack.Climbable == 43 && fullBack.ClimbPhase == (byte)ClimbPhase.SteppingOff && fullBack.ClimbTicks == 61, Is.True, "full");
-
-			KinematicCharacterMotorState prev = Climber(0, ClimbPhase.None, 0);
-			Writer delta = new Writer();
-			delta.WriteDelta(prev, climbing, DeltaSerializerOption.RootSerialize);
-			KinematicCharacterMotorState deltaBack = new Reader(delta.GetArraySegment(), null).ReadDelta(prev);
-			Assert.That(deltaBack.Climbable == 43 && deltaBack.ClimbPhase == (byte)ClimbPhase.SteppingOff && deltaBack.ClimbTicks == 61, Is.True, "delta");
-			Assert.That(deltaBack.Position, Is.EqualTo(climbing.Position));
-
-			// Only the ticks change: the extension carries that one field and nothing else is disturbed.
 			KinematicCharacterMotorState next = climbing;
 			next.ClimbTicks = 60;
-			Writer tick = new Writer();
-			tick.WriteDelta(climbing, next, DeltaSerializerOption.RootSerialize);
-			KinematicCharacterMotorState tickBack = new Reader(tick.GetArraySegment(), null).ReadDelta(climbing);
+			component.Write(next);
+			KinematicCharacterMotorState tickBack = climbing;
+			component.Read(ref tickBack);
 			Assert.That(tickBack.ClimbTicks == 60 && tickBack.Climbable == 43 && tickBack.ClimbPhase == (byte)ClimbPhase.SteppingOff, Is.True, "ticks only");
-			Assert.That(tick.Length, Is.EqualTo(2 + 1 + 1), "the mask, the extension's flags and the one byte");
-		}
-
-		[Test]
-		public void AStateWithNoClimbChangeSendsNoExtension()
-		{
-			RegisterSerializers();
-			KinematicCharacterMotorState a = Climber(5, ClimbPhase.Holding, 0);
-			KinematicCharacterMotorState b = a;
-			b.IsCrouching = true;
-			Writer delta = new Writer();
-			delta.WriteDelta(a, b, DeltaSerializerOption.RootSerialize);
-			Assert.That(delta.Length, Is.EqualTo(2 + 1), "the mask and the crouch flag: the climb costs nothing on a tick it does not change");
-			KinematicCharacterMotorState back = new Reader(delta.GetArraySegment(), null).ReadDelta(a);
-			Assert.That(back.IsCrouching && back.Climbable == 5 && back.ClimbPhase == (byte)ClimbPhase.Holding, Is.True);
 		}
 	}
 }

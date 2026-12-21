@@ -410,10 +410,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public FishNet.Connection.NetworkConnection Owner => null;
-			public FishNet.Object.NetworkObject NetworkObject => null;
-			public FishNet.Managing.Predicting.PredictionManager PredictionManager => null;
-			public System.Collections.Generic.HashSet<FishNet.Connection.NetworkConnection> Observers { get; } = new System.Collections.Generic.HashSet<FishNet.Connection.NetworkConnection>();
+			public Nucleus.Connections.Connection Owner => null;
+			public Nucleus.Integrations.Unity.Systems.NetworkSystemObject NetworkObject => null;
+			public Nucleus.Systems.NetworkSystem NetworkSystem => null;
+			public System.Collections.Generic.HashSet<Nucleus.Connections.Connection> Observers { get; } = new System.Collections.Generic.HashSet<Nucleus.Connections.Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

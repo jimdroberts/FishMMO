@@ -8863,12 +8863,6 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: 7d40862968a2aed4f859067648b24444
-    m_Address: Assets/DefaultPrefabObjects.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: 7d65d0d0b51e917a5b3fa1791f3600f8
     m_Address: Dioptase
     m_ReadOnly: 0
@@ -14071,13 +14065,6 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: c6482286eaad13d26a4306951540dd8c
     m_Address: Faction/Phoenix
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: c66ed2b42bcd6b14194a796e70a740e0
-    m_Address: Assets/Prefabs/LevelLoggingConfiguration.asset
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent

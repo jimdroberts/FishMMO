@@ -3231,7 +3231,7 @@ MonoBehaviour:
       Radius: 0
       Duty: 0
     PatrolRoute: []
-  SceneNetworkObjects: 302
+  SceneNetworkObjects: 532
   references:
     version: 2
     RefIds:

@@ -8,7 +8,6 @@
         "FishMMO.Shared",
         "FishMMO.Client",
         "FishMMO.Server",
-        "FishNet.Runtime",
         "KinematicCharacterController",
         "Unity.Addressables",
         "Unity.Addressables.Editor",
@@ -22,7 +21,8 @@
         "FishMMO.Wildlife",
         "FishMMO.NPCs",
         "FishMMO.NPCs.Server",
-        "FishMMO.WorldDesign.Editor"
+        "FishMMO.WorldDesign.Editor",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [
         "Editor"
@@ -32,6 +32,7 @@
     "overrideReferences": true,
     "precompiledReferences": [
         "Nucleus.dll",
+        "CodeBoost.dll",
         "nunit.framework.dll",
         "FishMMO-Logger.dll",
         "FishMMO-SharedUtility.dll"

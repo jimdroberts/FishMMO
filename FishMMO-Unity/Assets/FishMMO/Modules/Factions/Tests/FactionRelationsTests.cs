@@ -3,10 +3,9 @@ using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
-using FishNet.Serializing;
+using Nucleus.Connections;
+using Nucleus.Systems;
+using Nucleus.Integrations.Unity.Systems;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using UITKTarget = FishMMO.Client.UITKTarget;
@@ -65,10 +64,10 @@ namespace FishMMO.UnitTests
 			/// <summary>Null unless a test stands the character in a scene.</summary>
 			public GameObject GameObject { get; set; }
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }
@@ -823,7 +822,7 @@ namespace FishMMO.UnitTests
 			KillGroups g = NewKillGroups();
 			FactionController client = PlayerOf("ReportQuest", 9762, g.Victim);
 			int before = client.GetStanding(g.Enemy);
-			StandingsReport report = client.ApplyAndReport(new[] { new FactionUpdateBroadcast { TemplateID = g.Enemy.ID, NewValue = before + 150 } }, null, out bool shifted);
+			StandingsReport report = client.ApplyAndReport(new[] { new KeyValuePair<int, int>(g.Enemy.ID, before + 150) }, null, out bool shifted);
 			Assert.IsFalse(shifted);
 			Assert.AreEqual(1, report.Shifts.Count);
 			Assert.AreEqual(g.Enemy.Name, report.Shifts[0].Name);
@@ -916,7 +915,7 @@ namespace FishMMO.UnitTests
 		// ── Allegiance ───────────────────────────────────────────────────────────
 
 		[Test]
-		public void AnAllegianceOverridesTheRace_AndTravelsInTheSpawnPayload()
+		public void AnAllegianceOverridesTheRace()
 		{
 			FactionKinTemplate folk = NewKin("Folk");
 			FactionKinTemplate lawless = NewKin("Lawless", disposition: -4000);
@@ -943,21 +942,6 @@ namespace FishMMO.UnitTests
 			Assert.AreSame(own, source.RaceFaction, "its race is unchanged");
 			Assert.AreEqual(FactionRelations.BaselineStanding(brigands, own), source.GetStanding(own));
 
-			Writer payload = new Writer();
-			source.WritePayload(null, payload);
-
-			NPC readerNpc = NewCharacter<NPC>("AllegianceReader", -9722);
-			readerNpc.SetRaceTemplateOnSpawn(race);
-			FactionController target = FactionsOf(readerNpc);
-			Assert.AreSame(own, target.OwnFaction, "precondition: the receiver knows only the race");
-			Reader reader = new Reader(payload.GetArraySegment(), null);
-			target.ReadPayload(null, reader);
-			Assert.AreEqual(0, reader.Remaining, "the block is consumed exactly");
-			Assert.AreSame(brigands, target.Allegiance, "the allegiance id travels");
-			Assert.AreSame(brigands, target.OwnFaction);
-			Assert.AreEqual(brigands.name, target.FactionName, "so a client can name the faction it fights for");
-			Assert.IsTrue(target.FactionsAreTemplateDerived, "and nothing else does");
-
 			source.SetAllegiance(null);
 			Assert.AreSame(own, source.OwnFaction, "cleared: back to its race");
 			Assert.AreEqual(own.name, source.FactionName);
@@ -966,39 +950,10 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void APlayersPayload_CarriesItsBaselineFaction_SoObserversDeriveTheRest()
-		{
-			FactionKinTemplate folk = NewKin("Folk");
-			RaceTemplate race = NewRace("Settler");
-			FactionTemplate own = NewFaction("Settlers", folk, 0, cache: true, race: race);
-			FactionTemplate neighbours = NewFaction("Neighbours", folk, 20, cache: true);
-			FactionTemplate rivals = NewFaction("Rivals", folk, 150, cache: true);
-
-			PlayerCharacter player = NewCharacter<PlayerCharacter>("BaselinePlayer", 9731);
-			player.RaceID = race.ID;
-			FactionController source = FactionsOf(player);
-			source.SetFaction(rivals.ID, 4000, skipEvent: true);
-
-			Writer payload = new Writer();
-			source.WritePayload(null, payload);
-
-			FactionController observed = Standalone("BaselineObserver", 9732);
-			Reader reader = new Reader(payload.GetArraySegment(), null);
-			observed.ReadPayload(null, reader);
-			Assert.AreEqual(0, reader.Remaining, "the block is consumed exactly");
-
-			Assert.IsFalse(observed.FactionsAreTemplateDerived);
-			Assert.AreSame(own, observed.BaselineFaction, "the baseline faction id travels");
-			Assert.AreEqual(1, observed.Factions.Count, "only the earned row is on the wire");
-			Assert.AreEqual(FactionController.ObserverStandIn(1), observed.GetStanding(rivals), "an observer holds its sign");
-			Assert.AreEqual(source.GetStanding(neighbours), observed.GetStanding(neighbours), "and derives every unearned standing itself");
-		}
-
-		[Test]
-		public void APayloadWithNothingEarned_StillCarriesItsBaselineFaction()
+		public void APetWithNothingEarned_StillHasItsOwnersBaselineFaction()
 		{
 			/* A new player's pet: no earned rows, and a baseline (its owner's) that its own race does not give it. The
-			 * roster is then the baseline id, the shape and a one-byte count, the shortest an owned roster can be. */
+			 * baseline is what its state carries for observers to derive every standing from. */
 			FactionKinTemplate folk = NewKin("Folk");
 			RaceTemplate race = NewRace("Settler");
 			FactionTemplate own = NewFaction("Settlers", folk, 0, cache: true, race: race);
@@ -1006,21 +961,14 @@ namespace FishMMO.UnitTests
 
 			PlayerCharacter owner = NewCharacter<PlayerCharacter>("UnearnedOwner", 9741);
 			owner.RaceID = race.ID;
+			FactionController ownerFactions = FactionsOf(owner);
 			FactionController pet = Standalone("UnearnedPet", 9742);
-			pet.CopyFrom(FactionsOf(owner));
+			pet.CopyFrom(ownerFactions);
 			Assert.AreEqual(0, pet.Factions.Count, "nothing is earned");
 
-			Writer payload = new Writer();
-			pet.WritePayload(null, payload);
-
-			FactionController observed = Standalone("UnearnedObserver", 9743);
-			Reader reader = new Reader(payload.GetArraySegment(), null);
-			observed.ReadPayload(null, reader);
-
-			Assert.AreEqual(0, reader.Remaining, "the block is consumed exactly");
-			Assert.IsFalse(observed.FactionsAreTemplateDerived);
-			Assert.AreSame(own, observed.BaselineFaction, "the owner's faction travels with no earned rows beside it");
-			Assert.AreEqual(pet.GetStanding(neighbours), observed.GetStanding(neighbours));
+			Assert.IsFalse(pet.FactionsAreTemplateDerived, "a copied roster is the pet's own state");
+			Assert.AreSame(own, pet.BaselineFaction, "the owner's faction is the pet's baseline with no earned rows beside it");
+			Assert.AreEqual(ownerFactions.GetStanding(neighbours), pet.GetStanding(neighbours));
 		}
 
 		// ── Who is whose enemy ───────────────────────────────────────────────────
@@ -1220,15 +1168,12 @@ namespace FishMMO.UnitTests
 			FactionController server = PlayerOf("SideServer", 9931, r.Orcs);
 			FactionController man = PlayerOf("SideViewer", 9932, r.Men);
 			FactionController victim = DerivedMember("SideVictim", 9933, r.Orcs);
-			FactionController observer = Standalone("SideObserver", 9934);
+			// The allegiance (and with it the baseline) is in the layer every reader receives.
+			FactionController observer = PlayerOf("SideObserver", 9934, r.Orcs);
 			var seen = new HashSet<FactionAllianceLevel>();
 			for (int step = 0; step < 60; ++step)
 			{
-				Writer payload = new Writer();
-				server.WritePayload(null, payload);
-				Reader reader = new Reader(payload.GetArraySegment(), null);
-				observer.ReadPayload(null, reader);
-				Assert.AreEqual(0, reader.Remaining);
+				Observe(server, observer);
 
 				Assert.AreEqual(FactionController.StandingBetween(server, man), FactionController.StandingBetween(observer, man), $"step {step}");
 				Assert.AreEqual(man.GetAllianceLevel(server), man.GetAllianceLevel(observer), $"step {step}");
@@ -1236,6 +1181,26 @@ namespace FishMMO.UnitTests
 				Kill(server, victim, 4);
 			}
 			Assert.AreEqual(3, seen.Count, "from enemy, through neutral, to ally");
+		}
+
+		/// <summary>
+		/// What an observer installs from the observers' layer of <paramref name="server"/>: each earned row's sign as the
+		/// stand-in past the neutral band, and each group's number in whole steps.
+		/// </summary>
+		private static void Observe(FactionController server, FactionController observer)
+		{
+			foreach (KeyValuePair<int, Faction> row in server.Factions)
+			{
+				int sign = FactionController.DecodeStandingSign(FactionController.EncodeStandingSign(row.Value.Value));
+				observer.SetFaction(row.Key, FactionController.ObserverStandIn(sign), skipEvent: true);
+			}
+			var steps = new List<FactionGroupUpdate>();
+			for (int i = 0; i < FactionRelations.Groups.Count; ++i)
+			{
+				int step = server.GroupStandings.TryGetValue(FactionRelations.Groups[i].ID, out FactionGroupStanding standing) ? standing.Step : 0;
+				steps.Add(new FactionGroupUpdate { Place = (byte)i, Value = (short)step });
+			}
+			observer.ApplyGroupUpdates(steps, exact: false);
 		}
 
 		// ── What a kill counts against, and when ─────────────────────────────────

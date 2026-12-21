@@ -1,27 +1,57 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using FishMMO.Server.Implementation;
-using FishNet.Managing.Timing;
+using FishMMO.Shared;
+using Nucleus.Managers.NetworkLoop;
 using NUnit.Framework;
 
 namespace FishMMO.UnitTests
 {
 	/// <summary>
 	/// The per-phase tick timer every per-connection optimisation is measured against (stage 1 of the connection plan):
-	/// FishNet's tick loop adds each phase's main-thread time to <see cref="TickPhaseClock"/>, and the scene server logs it
-	/// once a minute and in the simulate report.
+	/// the network loop's step callbacks add each step's main-thread time to <see cref="TickPhaseClock"/>, and the scene
+	/// server logs it once a minute and in the simulate report.
 	/// </summary>
 	[TestFixture]
 	public class TickPhaseClockTests
 	{
+		private static readonly MethodInfo StampStepMethod =
+			typeof(TickPhaseClock).GetMethod("StampStep", BindingFlags.NonPublic | BindingFlags.Static);
+
 		private bool wasEnabled;
 
 		[SetUp]
-		public void SetUp() => wasEnabled = TickPhaseClock.Enabled;
+		public void SetUp()
+		{
+			wasEnabled = TickPhaseClock.Enabled;
+			// Off for one step clears whatever phase a previous test left open.
+			TickPhaseClock.Enabled = false;
+			StampStep(NetworkLoopSteps.LateVariableUpdate);
+			TickPhaseClock.TakeWorstTickMilliseconds();
+		}
 
 		[TearDown]
 		public void TearDown() => TickPhaseClock.Enabled = wasEnabled;
+
+		/// <summary>What the loop callback does on <paramref name="step"/>: closes the open phase and opens the step's own.</summary>
+		private static void StampStep(NetworkLoopSteps step)
+		{
+			Assert.IsNotNull(StampStepMethod, "TickPhaseClock must still stamp each loop step in StampStep");
+			StampStepMethod.Invoke(null, new object[] { step });
+		}
+
+		/// <summary>Keeps the thread busy, so wall and CPU time both pass.</summary>
+		private static void Spin(double milliseconds)
+		{
+			var spin = Stopwatch.StartNew();
+			double sink = 0;
+			while (spin.Elapsed.TotalMilliseconds < milliseconds)
+			{
+				sink += Math.Sqrt(sink + 1);
+			}
+		}
 
 		[Test]
 		public void WhileOff_NothingIsMeasured()
@@ -29,28 +59,55 @@ namespace FishMMO.UnitTests
 			TickPhaseClock.Enabled = false;
 			Assert.AreEqual(0, TickPhaseClock.Now().Wall, "off: no timestamp is read");
 			TickPhaseClock.Snapshot before = TickPhaseClock.Capture();
-			TickPhaseClock.AddPhase(TickPhaseClock.Phase.Tick, TickPhaseClock.Now());
-			TickPhaseClock.AddSpot(TickPhaseClock.Spot.Frames, TickPhaseClock.Now());
+			StampStep(NetworkLoopSteps.EarlyStateUpdate);
+			Spin(5);
+			StampStep(NetworkLoopSteps.LateVariableUpdate);
+			TickPhaseClock.AddSpot(TickPhaseClock.Spot.LagCompensation, TickPhaseClock.Now());
 			TickPhaseClock.Window window = TickPhaseClock.Between(before, TickPhaseClock.Capture());
 			Assert.AreEqual(0, window.TotalMilliseconds);
-			Assert.AreEqual(0, window.SpotMilliseconds[(int)TickPhaseClock.Spot.Frames]);
+			Assert.AreEqual(0, window.SpotMilliseconds[(int)TickPhaseClock.Spot.LagCompensation]);
 		}
 
 		[Test]
-		public void WhileOn_PhasesAndSpotsAddUp_BetweenSnapshots()
+		public void WhileOn_SpotsAddUp_BetweenSnapshots_AndAreNotPhases()
 		{
 			TickPhaseClock.Enabled = true;
 			TickPhaseClock.Snapshot before = TickPhaseClock.Capture();
 			long ticks = Stopwatch.Frequency / 100; // 10 ms
-			TickPhaseClock.AddPhase(TickPhaseClock.Phase.Read, new TickPhaseClock.Stamp(Stopwatch.GetTimestamp() - ticks, 0));
-			TickPhaseClock.AddSpot(TickPhaseClock.Spot.Observers, new TickPhaseClock.Stamp(Stopwatch.GetTimestamp() - ticks, 0));
+			TickPhaseClock.AddSpot(TickPhaseClock.Spot.ObserverPass, new TickPhaseClock.Stamp(Stopwatch.GetTimestamp() - ticks, 0));
 			TickPhaseClock.Window window = TickPhaseClock.Between(before, TickPhaseClock.Capture());
 
-			Assert.That(window.PhaseMilliseconds[(int)TickPhaseClock.Phase.Read], Is.InRange(10.0, 15.0));
-			Assert.That(window.SpotMilliseconds[(int)TickPhaseClock.Spot.Observers], Is.InRange(10.0, 15.0));
-			Assert.That(window.TotalMilliseconds, Is.InRange(10.0, 15.0), "spots are not added to the phase total");
+			Assert.That(window.SpotMilliseconds[(int)TickPhaseClock.Spot.ObserverPass], Is.InRange(10.0, 15.0));
+			Assert.AreEqual(0, window.TotalMilliseconds, "spots are not added to the phase total");
 			Assert.AreEqual(0, TickPhaseClock.Between(TickPhaseClock.Capture(), TickPhaseClock.Capture()).TotalMilliseconds,
 				"a second reader's window starts where its own snapshot was taken");
+		}
+
+		/// <summary>Each step's time lands in its own phase, and a tick and a frame are counted once each.</summary>
+		[Test]
+		public void TheLoopSteps_TimeTheirOwnPhase_AndCountTicksAndFrames()
+		{
+			TickPhaseClock.Enabled = true;
+			TickPhaseClock.Snapshot before = TickPhaseClock.Capture();
+			StampStep(NetworkLoopSteps.EarlyVariableUpdate);
+			Spin(4);
+			StampStep(NetworkLoopSteps.EarlyStateUpdate);
+			Spin(8);
+			StampStep(NetworkLoopSteps.EarlyFixedUpdate);
+			Spin(12);
+			StampStep(NetworkLoopSteps.TickAdvance);
+			StampStep(NetworkLoopSteps.LateVariableUpdate);
+			// Between frames: not loop time.
+			Spin(10);
+			TickPhaseClock.Window window = TickPhaseClock.Between(before, TickPhaseClock.Capture());
+
+			Assert.AreEqual(1, window.NetworkTicks, "one tick ended");
+			Assert.AreEqual(1, window.Frames, "in one frame");
+			Assert.That(window.PhaseMilliseconds[(int)TickPhaseClock.Phase.EarlyVariableUpdate], Is.InRange(4.0, 7.0));
+			Assert.That(window.PhaseMilliseconds[(int)TickPhaseClock.Phase.EarlyStateUpdate], Is.InRange(8.0, 11.0));
+			Assert.That(window.PhaseMilliseconds[(int)TickPhaseClock.Phase.EarlyFixedUpdate], Is.InRange(12.0, 15.0));
+			Assert.That(window.TotalMilliseconds, Is.InRange(24.0, 30.0), "the time after the last step is not counted");
+			Assert.That(TickPhaseClock.TakeWorstTickMilliseconds(), Is.InRange(20.0, 26.0), "the tick ran from its start to its advance");
 		}
 
 		/// <summary>
@@ -66,21 +123,16 @@ namespace FishMMO.UnitTests
 			}
 			TickPhaseClock.Enabled = true;
 			TickPhaseClock.Snapshot before = TickPhaseClock.Capture();
-			TickPhaseClock.Stamp start = TickPhaseClock.Now();
+			StampStep(NetworkLoopSteps.EarlyFixedUpdate);
 			System.Threading.Thread.Sleep(30);
-			var spin = Stopwatch.StartNew();
-			double sink = 0;
-			while (spin.ElapsedMilliseconds < 30)
-			{
-				sink += Math.Sqrt(sink + 1);
-			}
-			TickPhaseClock.AddPhase(TickPhaseClock.Phase.Tick, start);
+			Spin(30);
+			StampStep(NetworkLoopSteps.LateVariableUpdate);
 			TickPhaseClock.Window window = TickPhaseClock.Between(before, TickPhaseClock.Capture());
 
-			double wall = window.PhaseMilliseconds[(int)TickPhaseClock.Phase.Tick];
-			double cpu = window.PhaseCpuMilliseconds[(int)TickPhaseClock.Phase.Tick];
+			double wall = window.PhaseMilliseconds[(int)TickPhaseClock.Phase.EarlyFixedUpdate];
+			double cpu = window.PhaseCpuMilliseconds[(int)TickPhaseClock.Phase.EarlyFixedUpdate];
 			Assert.That(wall, Is.GreaterThanOrEqualTo(55.0), "wall: the sleep and the spin");
-			Assert.That(cpu, Is.InRange(20.0, 45.0), $"cpu: the spin only (sink {sink:0})");
+			Assert.That(cpu, Is.InRange(20.0, 45.0), "cpu: the spin only");
 		}
 
 		[Test]
@@ -90,13 +142,13 @@ namespace FishMMO.UnitTests
 			var phasesCpu = new double[TickPhaseClock.PhaseCount];
 			var spots = new double[TickPhaseClock.SpotCount];
 			var spotsCpu = new double[TickPhaseClock.SpotCount];
-			phases[(int)TickPhaseClock.Phase.PrePhysics] = 1800 * 6.8;
-			phasesCpu[(int)TickPhaseClock.Phase.PrePhysics] = 1800 * 1.2;
+			phases[(int)TickPhaseClock.Phase.LateFixedUpdate] = 1800 * 6.8;
+			phasesCpu[(int)TickPhaseClock.Phase.LateFixedUpdate] = 1800 * 1.2;
 			var window = new TickPhaseClock.Window(phases, spots, 1800, 3600, phasesCpu, spotsCpu);
 
 			string line = ServerTickPhaseMeter.Describe(window, 60);
 			StringAssert.Contains("ms per tick, wall/cpu", line);
-			StringAssert.Contains("physics 6.80/1.20", line);
+			StringAssert.Contains("fixed 0.00/0.00 + 6.80/1.20", line);
 			StringAssert.Contains("20.4% of a core wall, 3.6% cpu", line);
 		}
 
@@ -105,17 +157,18 @@ namespace FishMMO.UnitTests
 		{
 			var phases = new double[TickPhaseClock.PhaseCount];
 			var spots = new double[TickPhaseClock.SpotCount];
-			phases[(int)TickPhaseClock.Phase.Read] = 600;      // 1,800 ticks: 0.33 ms a tick
-			phases[(int)TickPhaseClock.Phase.Tick] = 3600;     // 2.00 ms a tick
+			phases[(int)TickPhaseClock.Phase.EarlyStateUpdate] = 600;  // 1,800 ticks: 0.33 ms a tick
+			phases[(int)TickPhaseClock.Phase.EarlyFixedUpdate] = 3600; // 2.00 ms a tick
 			spots[(int)TickPhaseClock.Spot.CharacterPrediction] = 1800; // 1.00 ms a tick
-			phases[(int)TickPhaseClock.Phase.Update] = 1800;   // 3,600 frames: 0.50 ms a frame
+			phases[(int)TickPhaseClock.Phase.VariableUpdate] = 1800;   // 3,600 frames: 0.50 ms a frame
 			var window = new TickPhaseClock.Window(phases, spots, 1800, 3600);
 
 			string line = ServerTickPhaseMeter.Describe(window, 60, 9.5);
 			StringAssert.Contains("1800 ticks, 3600 frames in 60 s", line);
-			StringAssert.Contains("read 0.33", line);
-			StringAssert.Contains("tick 2.00 (characters 1.00, motor 0.00, after the motor 0.00)", line);
-			StringAssert.Contains("(lag-comp 0.00, visibility pass 0.00, transforms 0.00, distance LOD 0.00)", line);
+			StringAssert.Contains("ms per tick: tick start 0.33", line);
+			StringAssert.Contains("fixed 2.00 + 0.00", line);
+			StringAssert.Contains("characters 1.00 (motor 0.00, after the motor 0.00)", line);
+			StringAssert.Contains("(lag-comp 0.00, visibility pass 0.00)", line);
 			StringAssert.Contains("update 0.50", line);
 			StringAssert.Contains("main thread 10.0% of a core", line, "6,000 ms of 60 s");
 			StringAssert.Contains("worst tick 9.5 ms", line);
@@ -170,14 +223,18 @@ namespace FishMMO.UnitTests
 				TickPhaseClock.Enabled = true;
 				TickPhaseClock.SlowFrameMilliseconds = 40;
 				long millisecond = Stopwatch.Frequency / 1000;
-				long now = Stopwatch.GetTimestamp();
 				// Before the frame: none of it may be counted in it.
-				TickPhaseClock.AddPhase(TickPhaseClock.Phase.Tick, new TickPhaseClock.Stamp(Stopwatch.GetTimestamp() - 500 * millisecond, 0));
+				StampStep(NetworkLoopSteps.EarlyFixedUpdate);
+				Spin(5);
+				StampStep(NetworkLoopSteps.LateVariableUpdate);
+				long now = Stopwatch.GetTimestamp();
 				TickPhaseClock.WatchFrame(now);
 				seen = null;
 				TickPhaseClock.WatchFrame(now + 39 * millisecond);
 				Assert.IsNull(seen, "39 ms is not slow");
-				TickPhaseClock.AddPhase(TickPhaseClock.Phase.Read, new TickPhaseClock.Stamp(Stopwatch.GetTimestamp() - 20 * millisecond, 0));
+				StampStep(NetworkLoopSteps.EarlyStateUpdate);
+				Spin(20);
+				StampStep(NetworkLoopSteps.LateVariableUpdate);
 				TickPhaseClock.AddSpot(TickPhaseClock.Spot.SceneOpening, new TickPhaseClock.Stamp(Stopwatch.GetTimestamp() - 10 * millisecond, 0));
 				TickPhaseClock.WatchFrame(now + 100 * millisecond);
 
@@ -186,9 +243,9 @@ namespace FishMMO.UnitTests
 				Assert.That(seen.Value.Window.TotalMilliseconds, Is.InRange(20.0, 25.0), "only this frame's phases");
 				string line = ServerTickPhaseMeter.DescribeSlowFrame(seen.Value);
 				StringAssert.Contains("Slow frame: 61.0 ms", line);
-				Assert.Less(line.IndexOf("everything else", StringComparison.Ordinal), line.IndexOf("Read 2", StringComparison.Ordinal), "the longest part first");
+				Assert.Less(line.IndexOf("everything else", StringComparison.Ordinal), line.IndexOf("EarlyStateUpdate 2", StringComparison.Ordinal), "the longest part first");
 				StringAssert.Contains("opening a scene 1", line);
-				StringAssert.DoesNotContain("Tick ", line, "parts under a millisecond are left out");
+				StringAssert.DoesNotContain("EarlyFixedUpdate", line, "time before the frame is not in it");
 			}
 			finally
 			{
@@ -198,23 +255,19 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void EveryPhaseAndSpot_IsTimedWhereItRuns()
+		public void EverySpot_IsTimedWhereItRuns()
 		{
-			string timeManager = File.ReadAllText("Assets/Plugins/FishNet/Runtime/Managing/Timing/TimeManager.cs");
-			foreach (TickPhaseClock.Phase phase in Enum.GetValues(typeof(TickPhaseClock.Phase)))
-			{
-				StringAssert.Contains($"TickPhaseClock.AddPhase(TickPhaseClock.Phase.{phase},", timeManager, $"{phase} is timed in the tick loop");
-			}
-			StringAssert.Contains("TickPhaseClock.BeginNetworkTick();", timeManager);
-			StringAssert.Contains("TickPhaseClock.EndNetworkTick();", timeManager);
-
-			AssertSpot("Assets/Plugins/FishNet/Runtime/Managing/Server/Object/ServerObjects.cs", TickPhaseClock.Spot.Observers);
-			AssertSpot("Assets/Plugins/FishNet/Runtime/Generated/Component/NetworkTransform/NetworkTransformFrames.cs", TickPhaseClock.Spot.Frames);
 			AssertSpot("Assets/FishMMO/Shared/Implementation/Entity/Prediction/LagCompensation/LagCompensationRegistry.cs", TickPhaseClock.Spot.LagCompensation);
-			AssertSpot("Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterPredictionController.cs", TickPhaseClock.Spot.CharacterPrediction);
+			AssertSpot("Assets/FishMMO/Shared/Implementation/Entity/Prediction/PlayerTickSchedule.cs", TickPhaseClock.Spot.CharacterPrediction);
+			AssertSpot("Assets/FishMMO/Shared/Implementation/Entity/Prediction/PlayerTickSchedule.cs", TickPhaseClock.Spot.CharacterFinish);
+			AssertSpot("Assets/FishMMO/Shared/Implementation/Entity/Prediction/ObserverStreaming/ObserverStreamingRegistry.cs", TickPhaseClock.Spot.ObserverPass);
+			AssertSpot("Assets/FishMMO/Server/Implementation/ServerBehaviour.cs", TickPhaseClock.Spot.MainThreadQueue);
+			AssertSpot("Assets/FishMMO/Server/Implementation/World/SceneServer/SceneServer/SceneServerSystem.cs", TickPhaseClock.Spot.SceneOpening);
 
 			string sceneServer = File.ReadAllText("Assets/FishMMO/Server/Implementation/World/SceneServer/SceneServer/SceneServerSystem.cs");
 			StringAssert.Contains("ServerTickPhaseMeter.TryStart(Server)", sceneServer, "the scene server turns the clock on and reports");
+			string meter = File.ReadAllText("Assets/FishMMO/Server/Implementation/ServerTickPhaseMeter.cs");
+			StringAssert.Contains("TickPhaseClock.Register(", meter, "the meter hangs the clock on the server's network loop");
 		}
 
 		private static void AssertSpot(string path, TickPhaseClock.Spot spot)

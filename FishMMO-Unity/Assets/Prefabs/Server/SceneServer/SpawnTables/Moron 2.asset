@@ -6822,7 +6822,7 @@ MonoBehaviour:
       Radius: 0
       Duty: 0
     PatrolRoute: []
-  SceneNetworkObjects: 363
+  SceneNetworkObjects: 626
   references:
     version: 2
     RefIds:

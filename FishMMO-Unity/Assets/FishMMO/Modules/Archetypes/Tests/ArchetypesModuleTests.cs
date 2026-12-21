@@ -2,10 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
-using FishNet.Serializing;
 using UnityEditor;
 using FishMMO.Server.Implementation.World.SceneServer;
 using FishMMO.Shared;
@@ -67,10 +63,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Nucleus.Connections.Connection Owner => null;
+			public Nucleus.Integrations.Unity.Systems.NetworkSystemObject NetworkObject => null;
+			public Nucleus.Systems.NetworkSystem NetworkSystem => null;
+			public System.Collections.Generic.HashSet<Nucleus.Connections.Connection> Observers { get; } = new System.Collections.Generic.HashSet<Nucleus.Connections.Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }
@@ -97,7 +93,7 @@ namespace FishMMO.UnitTests
 			return template;
 		}
 
-		private T NewBehaviour<T>(string hostName, ICharacter character) where T : CharacterPart
+		private T NewBehaviour<T>(string hostName, ICharacter character) where T : MonoBehaviour, ICharacterBehaviour
 		{
 			GameObject host = new GameObject(hostName);
 			temporaries.Add(host);
@@ -150,53 +146,6 @@ namespace FishMMO.UnitTests
 			Assert.AreSame(template, controller.Template, "The restore path still installs the value.");
 			Assert.IsFalse(changed, "A stranger streaming into range must not raise this character's archetype event on the onlooker.");
 			Assert.AreEqual(0, character.InvokeCount, "Nor run that character's ECA triggers on the onlooker's machine.");
-		}
-
-		/// <summary>
-		/// Template IDs are hashes, so about half are negative. The reader used to take every negative ID for "no
-		/// archetype", and a third of the shipped archetypes never arrived on any client.
-		/// </summary>
-		[Test]
-		public void TheSpawnPayload_CarriesAnArchetype_WhateverTheSignOfItsID()
-		{
-			ArchetypeTemplate positive = null;
-			ArchetypeTemplate negative = null;
-			for (int i = 0; i < 256 && (positive == null || negative == null); ++i)
-			{
-				ArchetypeTemplate template = NewArchetype($"PayloadSign_{i}");
-				if (template.ID > 0)
-				{
-					positive ??= template;
-				}
-				else if (template.ID < -1)
-				{
-					negative ??= template;
-				}
-			}
-			Assert.IsNotNull(positive, "No test template got a positive ID.");
-			Assert.IsNotNull(negative, "No test template got a negative ID.");
-
-			Assert.AreSame(positive, SendThroughPayload(positive), "An archetype with a positive ID arrives.");
-			Assert.AreSame(negative, SendThroughPayload(negative), "An archetype with a negative ID arrives.");
-			Assert.IsNull(SendThroughPayload(null), "A character without an archetype arrives without one.");
-		}
-
-		/// <summary>Writes a character's archetype payload and returns what a fresh peer reads from it.</summary>
-		private ArchetypeTemplate SendThroughPayload(ArchetypeTemplate template)
-		{
-			ArchetypeController source = NewBehaviour<ArchetypeController>("ArchetypePayloadSource", new RecordingCharacter(8));
-			if (template != null)
-			{
-				source.RestoreArchetype(template.ID);
-			}
-			Writer writer = new Writer();
-			source.WritePayload(null, writer);
-
-			ArchetypeController receiver = NewBehaviour<ArchetypeController>("ArchetypePayloadReceiver", new RecordingCharacter(9));
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			receiver.ReadPayload(null, reader);
-			Assert.AreEqual(0, reader.Remaining, "The reader takes exactly what was written.");
-			return receiver.Template;
 		}
 
 		[Test]

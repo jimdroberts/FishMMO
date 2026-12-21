@@ -2,10 +2,9 @@ using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
-using FishNet.Serializing;
+using Nucleus.Connections;
+using Nucleus.Systems;
+using Nucleus.Integrations.Unity.Systems;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
@@ -80,10 +79,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }
@@ -118,44 +117,6 @@ namespace FishMMO.UnitTests
 		}
 
 		// ── Defect 1 / 6: state that is not on the wire at all ───────────────────
-
-		// ── Defect 5: a pet's orders are the owner's business ────────────────────
-
-		[Test]
-		public void PetSpawnPayload_IsIdenticalWhateverTheOrdersAre()
-		{
-			GameObject host = new GameObject("PetPayload");
-			temporaries.Add(host);
-
-			/* Adding the component runs NetworkBehaviour.Reset, which logs an error about duplicate
-			 * NetworkObjects because Pet's RequireComponent chain brings one in more than once on a
-			 * bare GameObject. That is an artefact of building the component by hand, not of the
-			 * payload under test. */
-			Pet pet;
-			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
-			try
-			{
-				pet = host.AddComponent<Pet>();
-			}
-			finally
-			{
-				UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
-			}
-
-			pet.Stance = PetStance.Defensive;
-			pet.MovementOrder = PetMovementOrder.Follow;
-			Writer defaults = new Writer();
-			pet.WritePayload(null, defaults);
-
-			pet.Stance = PetStance.Aggressive;
-			pet.MovementOrder = PetMovementOrder.Stay;
-			Writer commanded = new Writer();
-			pet.WritePayload(null, commanded);
-
-			CollectionAssert.AreEqual(defaults.GetArraySegment(), commanded.GetArraySegment(),
-				"Stance and MovementOrder reach the owner in PetAddBroadcast. Nothing a non-owner reads depends on them, " +
-				"so moving them must not move a single byte of the payload every observer receives.");
-		}
 
 		// ── Defect 8: one serialisation per message, not one per recipient ───────
 

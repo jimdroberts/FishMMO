@@ -2,11 +2,8 @@ using System.Collections.Generic;
 using FishMMO.Server.Implementation;
 using FishMMO.Shared;
 using FishMMO.UnitTests.Harness;
-using FishNet.Connection;
-using FishNet.Serializing;
-using FishNet.Utility.Performance;
+using Nucleus.Connections;
 using NUnit.Framework;
-using UnityEngine.SceneManagement;
 
 namespace FishMMO.UnitTests
 {
@@ -94,52 +91,18 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void CollectRecipients_FromAnObserverSet_AllocatesNothing()
 		{
-			var observers = new HashSet<NetworkConnection>();
+			var observers = new HashSet<Connection>();
 			for (int i = 0; i < 16; i++)
 			{
-				observers.Add(new NetworkConnection() { ClientId = i });
+				observers.Add(new Connection());
 			}
-			NetworkConnection owner = new NetworkConnection() { ClientId = 99 };
+			Connection owner = new Connection();
 			observers.Add(owner);
-			var into = new HashSet<NetworkConnection>();
+			var into = new HashSet<Connection>();
 
 			LogAssert.AreEqual(16, ObserverBroadcastScope.CollectRecipients(observers, owner, into), "the owner is still left out");
 			AllocationAssert.Nothing(() => ObserverBroadcastScope.CollectRecipients(observers, owner, into),
-				"ObserverBroadcastScope.CollectRecipients over NetworkObject.Observers (every observer broadcast)");
-		}
-
-		[Test]
-		public void ConnectionSceneLookup_AllocatesNothing()
-		{
-			var connection = new NetworkConnection() { ClientId = 1 };
-			Scene scene = default;
-			connection.Scenes.Add(scene);
-
-			LogAssert.IsTrue(connection.Scenes.Contains(scene), "a scene is still found by its handle");
-			AllocationAssert.Nothing(() => connection.Scenes.Contains(scene),
-				"NetworkConnection.Scenes.Contains (SceneCondition, for every observer check)");
-		}
-
-		[Test]
-		public void LengthWriter_RetrievedAndStoredByLength_AllocatesNothing()
-		{
-			AllocationAssert.Nothing(() =>
-			{
-				PooledWriter writer = WriterPool.Retrieve(1500);
-				writer.StoreLength();
-			}, "WriterPool.Retrieve(length) and StoreLength (an RPC's writer)");
-		}
-
-		[Test]
-		public void ByteArrayPool_MixedPacketSizes_AllocateNothing()
-		{
-			AllocationAssert.Nothing(() =>
-			{
-				byte[] small = ByteArrayPool.Retrieve(64);
-				byte[] large = ByteArrayPool.Retrieve(900);
-				ByteArrayPool.Store(small);
-				ByteArrayPool.Store(large);
-			}, "ByteArrayPool with small and MTU-sized packets drawn in turn (every queued transport packet)");
+				"ObserverBroadcastScope.CollectRecipients over a character's Observers (every observer message)");
 		}
 	}
 }

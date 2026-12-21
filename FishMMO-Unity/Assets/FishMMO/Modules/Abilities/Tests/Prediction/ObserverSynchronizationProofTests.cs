@@ -5,13 +5,12 @@ using System.Reflection;
 using NUnit.Framework;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
-using FishNet.Serializing;
-using FishNet.Transporting;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
+using FishMMO.UnitTests.Harness;
 
 namespace FishMMO.UnitTests
 {
@@ -35,7 +34,7 @@ namespace FishMMO.UnitTests
 	/// only called the apply method would not catch a serializer that dropped a field.
 	/// </para>
 	/// <para>
-	/// An "observer" here is a controller whose <c>NetworkObject</c> is unspawned or not owned
+	/// An "observer" here is a controller whose network object is unspawned or not owned
 	/// locally — which is exactly what the controllers read as "not the server, not the owner".
 	/// </para>
 	/// </remarks>
@@ -48,26 +47,6 @@ namespace FishMMO.UnitTests
 		private const int HealthTemplateID = 9101;
 		private const int ManaTemplateID = 9102;
 		private const int StaminaTemplateID = 9103;
-
-		[OneTimeSetUp]
-		public void RegisterProductionSerializers()
-		{
-			Type[] serializerTypes =
-			{
-				typeof(CharacterReconcileDataDeltaSerializer),
-				typeof(CharacterReplicateDataDeltaSerializer),
-				typeof(CharacterTransientGroundingReportDeltaSerializer),
-				typeof(KinematicCharacterMotorStateDeltaSerializer),
-				typeof(CharacterAttributeResourceStateSerializer),
-			};
-			foreach (Type t in serializerTypes)
-			{
-				MethodInfo register = t.GetMethod("RegisterSerializers",
-					BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-				LogAssert.IsNotNull(register, $"{t.Name} must expose RegisterSerializers.");
-				register.Invoke(null, null);
-			}
-		}
 
 		[TearDown]
 		public void TearDown()
@@ -111,14 +90,9 @@ namespace FishMMO.UnitTests
 				new AttributeReconcileEntry { TemplateID = ids[1], Value = 31, ExternalModifier = 44 },
 			};
 
-			CharacterAttributesBroadcast received = RoundTripAttributes(new CharacterAttributesBroadcast
-			{
-				CharacterObjectID = 1234,
-				IsFullSet = false,
-				Attributes = changed,
-			});
+			AttributeReconcileEntry[] received = RoundTripAttributes(changed);
 
-			observer.ApplyObservedAttributes(received.Attributes);
+			observer.ApplyObservedAttributes(received);
 
 			LogAssert.AreEqual(77, observer.Attributes[ids[0]].Value,
 				"The observer must hold the server's base value after the broadcast.");
@@ -144,15 +118,9 @@ namespace FishMMO.UnitTests
 				sheet[i] = new AttributeReconcileEntry { TemplateID = ids[i], Value = 500 + i, ExternalModifier = i };
 			}
 
-			CharacterAttributesBroadcast received = RoundTripAttributes(new CharacterAttributesBroadcast
-			{
-				CharacterObjectID = 1234,
-				IsFullSet = true,
-				Attributes = sheet,
-			});
+			AttributeReconcileEntry[] received = RoundTripAttributes(sheet);
 
-			LogAssert.IsTrue(received.IsFullSet, "The full-set flag must survive the wire.");
-			observer.ApplyObservedAttributes(received.Attributes);
+			observer.ApplyObservedAttributes(received, isFullSet: true);
 
 			for (int i = 0; i < ids.Length; ++i)
 			{
@@ -173,24 +141,10 @@ namespace FishMMO.UnitTests
 		{
 			CharacterAttributeController observer = MakeAttributeController("ObserverResources", out _);
 
-			CharacterResourcesBroadcast sent = new CharacterResourcesBroadcast
-			{
-				CharacterObjectID = 1234,
-				/* Every bit: this is the shape of a confirmation, and of the first push of a
-				 * character's life. A push that names fewer fields leaves the rest alone — see
-				 * ObserverResourceChannelTests for the masked cases. */
-				Mask = CharacterResourcesMask.All,
-				Health = 812, MaxHealth = 1200,
-				Mana = 240, MaxMana = 800,
-				Stamina = 310, MaxStamina = 400,
-			};
-
-			CharacterResourcesBroadcast received = RoundTripResources(sent);
-
-			LogAssert.AreEqual(CharacterResourcesMask.All, received.Mask,
-				"The mask decides what may be applied, so it has to survive the round trip first.");
-
-			observer.ApplyObservedResourceFields(received);
+			/* Every resource member at once: the shape of a character's first push, and of what a
+			 * spawn applies. The members are whole units; the controller is handed the values the
+			 * observers' members carry. */
+			observer.ApplyObservedResourceState(812, 1200, 240, 800, 310, 400);
 
 			LogAssert.IsTrue(observer.TryGetHealthAttribute(out CharacterResourceAttribute health),
 				"The probe controller must expose a health resource.");
@@ -335,9 +289,7 @@ namespace FishMMO.UnitTests
 					SpawnRotation = Quaternion.Euler(12f, 200f, 0f),
 				};
 
-				Writer w = new Writer();
-				w.WriteAbilityActivatedBroadcast(sent);
-				AbilityActivatedBroadcast got = new Reader(w.GetArraySegment(), null).ReadAbilityActivatedBroadcast();
+				AbilityActivatedBroadcast got = WireRoundTrip.RoundTrip(sent);
 
 				// The reproduction is a pure function of these four. If any of them changes on the
 				// wire the observer's object is not the server's object.
@@ -360,60 +312,20 @@ namespace FishMMO.UnitTests
 				{
 					LogAssert.AreEqual(sent.PackedAimDirection, got.PackedAimDirection,
 						"[Camera] the aim is what the pose is re-derived from.");
-					LogAssert.AreEqual(sent.AimOrigin, got.AimOrigin, "[Camera] aim origin");
+					LogAssert.IsTrue(Vector3.Distance(sent.AimOrigin, got.AimOrigin) < 1e-4f, "[Camera] aim origin, within its quantization");
 				}
 				else
 				{
-					LogAssert.AreEqual(sent.SpawnPosition, got.SpawnPosition, $"[{mode}] spawn position");
+					LogAssert.IsTrue(Vector3.Distance(sent.SpawnPosition, got.SpawnPosition) < 1e-4f, $"[{mode}] spawn position, within its quantization");
 					float angle = Quaternion.Angle(sent.SpawnRotation, got.SpawnRotation);
 					LogAssert.IsTrue(angle < 0.05f,
-						$"[{mode}] spawn rotation must survive 64-bit packing to well under a tenth " +
+						$"[{mode}] spawn rotation must survive its quantization to well under a tenth " +
 						$"of a degree; measured {angle:F4}.");
 				}
 			}
 		}
 
 		// ── MODE GUARDS ──────────────────────────────────────────────────────
-
-		/// <summary>
-		/// With forwarding off, a non-owner must not apply the reconcile for any controller — the
-		/// broadcast channels own that state.
-		/// </summary>
-		/// <remarks>
-		/// In Mode A the reconcile never reaches a non-owner, so this asserts the stated contract
-		/// rather than a reachable failure. It becomes load-bearing the moment forwarding is turned
-		/// on for a scene: without it, <see cref="CooldownController"/> would apply a peer's exact
-		/// cooldowns, which the spawn payload deliberately withholds.
-		/// </remarks>
-		[Test]
-		public void ModeGuards_NonOwnerIgnoresReconcile_WhenForwardingIsOff()
-		{
-			CooldownController cooldowns = MakeGuardedCooldownController("GuardCooldownsOff", forwarding: false);
-
-			CharacterReconcileData rd = default;
-			rd.Cooldowns = new[] { new CooldownReconcileEntry { AbilityID = 42, StartTick = 100, DurationTicks = 60 } };
-
-			cooldowns.OnReconcile(rd, Channel.Unreliable);
-
-			LogAssert.AreEqual(0, cooldowns.Cooldowns.Count,
-				"With forwarding off, a non-owner must not take cooldowns from the reconcile. " +
-				"AbilityController.WritePayload withholds them from observers for the same reason.");
-		}
-
-		/// <summary>With forwarding on, the same non-owner must apply it — that is the mode.</summary>
-		[Test]
-		public void ModeGuards_NonOwnerAppliesReconcile_WhenForwardingIsOn()
-		{
-			CooldownController cooldowns = MakeGuardedCooldownController("GuardCooldownsOn", forwarding: true);
-
-			CharacterReconcileData rd = default;
-			rd.Cooldowns = new[] { new CooldownReconcileEntry { AbilityID = 42, StartTick = 100, DurationTicks = 60 } };
-
-			cooldowns.OnReconcile(rd, Channel.Unreliable);
-
-			LogAssert.AreEqual(1, cooldowns.Cooldowns.Count,
-				"With forwarding on the reconcile IS the observer's channel; the guard must let it through.");
-		}
 
 		/// <summary>
 		/// Every reconcile consumer that mutates observer-visible state consults
@@ -430,17 +342,16 @@ namespace FishMMO.UnitTests
 		{
 			(string file, string reason)[] mustGuard =
 			{
-				("KCC/KCCPlayer.cs", "applying a motor state would give the transform two writers"),
-				("Buff/BuffController.cs", "two writers spawn two effect instances for one buff"),
-				("Ability/Cooldown/CooldownController.cs", "the spawn payload withholds a peer's cooldowns"),
-				("CharacterAttribute/CharacterAttributeController.cs", "the broadcast carries the same fields at a coarser precision"),
+				("Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCPlayer.cs", "applying a motor state would give the transform two writers"),
+				("Assets/FishMMO/Modules/Buffs/Runtime/Buff/BuffController.cs", "two writers spawn two effect instances for one buff"),
+				("Assets/FishMMO/Modules/Abilities/Runtime/Ability/Cooldown/CooldownController.cs", "an observer does not run a peer's cooldowns"),
+				("Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterAttribute/CharacterAttributeController.cs", "the observers' members carry the same fields at a coarser precision"),
+				("Assets/FishMMO/Shared/Implementation/Entity/Prediction/Weather/WeatherExposureController.cs", "an observer does not simulate a peer's exposure"),
 			};
 
 			foreach ((string file, string reason) in mustGuard)
 			{
-				string path = Path.Combine(
-					Directory.GetCurrentDirectory(),
-					"Assets/FishMMO/Shared/Implementation/Entity/Prediction", file);
+				string path = Path.Combine(Directory.GetCurrentDirectory(), file);
 				LogAssert.IsTrue(ProjectFiles.Exists(path), $"{file} not found at {path}.");
 
 				string source = ProjectFiles.ReadAllText(path);
@@ -457,152 +368,18 @@ namespace FishMMO.UnitTests
 			}
 		}
 
-		// ── PREDICTED SCENE OBJECTS ──────────────────────────────────────────
-
-		/// <summary>
-		/// A predicted platform seeds a late joiner from its spawn payload, which is what lets it
-		/// run with state forwarding off.
-		/// </summary>
-		/// <remarks>
-		/// With forwarding off a scene object has no owner to reconcile to — <c>Reconcile_Send</c>
-		/// returns immediately when <c>!Owner.IsValid &amp;&amp; !stateForwarding</c> — so nothing
-		/// corrects a client that arrives mid-cycle. Per-tick movement needs no wire because
-		/// <c>PerformReplicate</c> is autonomous and deterministic; only the starting point does.
-		/// </remarks>
-		[Test]
-		public void PredictedPlatform_SeedsALateJoinerFromItsSpawnPayload()
-		{
-			GameObject go = new GameObject("PlatformProbe");
-			gameObjects.Add(go);
-			KCCPlatform platform = go.AddComponent<KCCPlatform>();
-
-			// Awake does not run on AddComponent in EditMode; stand in for what it builds.
-			SetPrivate(platform, "goals", new List<Vector3>
-			{
-				new Vector3(0f, 0f, 0f), new Vector3(10f, 0f, 0f), new Vector3(10f, 0f, 10f),
-			});
-			platform.ID = -42L;
-			go.transform.position = new Vector3(7.25f, 3f, -1.5f);
-			SetPrivate(platform, "goalIndex", (byte)2);
-
-			Writer writer = new Writer();
-			platform.WritePayload(null, writer);
-
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			LogAssert.AreEqual(-42L, reader.ReadInt64(), "The scene-object id must still lead the payload.");
-			LogAssert.AreEqual(new Vector3(7.25f, 3f, -1.5f), reader.ReadVector3(),
-				"The platform's live position must travel, or a late joiner starts a lap out of phase.");
-			LogAssert.AreEqual((byte)2, reader.ReadUInt8Unpacked(),
-				"The goal index must travel, or the receiver heads for the wrong waypoint.");
-
-			TestContext.WriteLine($"MEASURE platform spawn payload = {writer.Length} B, once per observer");
-
-			// And the reader puts it back where the writer had it.
-			GameObject lateGo = new GameObject("PlatformLateJoiner");
-			gameObjects.Add(lateGo);
-			KCCPlatform late = lateGo.AddComponent<KCCPlatform>();
-			SetPrivate(late, "goals", new List<Vector3>
-			{
-				new Vector3(0f, 0f, 0f), new Vector3(10f, 0f, 0f), new Vector3(10f, 0f, 10f),
-			});
-			try
-			{
-				late.ReadPayload(null, new Reader(writer.GetArraySegment(), null));
-				LogAssert.AreEqual(new Vector3(7.25f, 3f, -1.5f), lateGo.transform.position,
-					"The late joiner must start from the server's position.");
-				LogAssert.AreEqual((byte)2, GetPrivate<byte>(late, "goalIndex"),
-					"The late joiner must head for the server's waypoint.");
-			}
-			finally
-			{
-				SceneObject.Unregister(late);
-			}
-		}
-
-		/// <summary>
-		/// A goal index the local route cannot address restarts the cycle rather than throwing.
-		/// </summary>
-		/// <remarks>
-		/// The waypoints come from the scene asset; a client whose asset disagrees with the server's
-		/// would otherwise index past the end of <c>goals</c> inside the replicate on the very next
-		/// tick. Wrong by at most one leg beats an exception in the tick loop.
-		/// </remarks>
-		[Test]
-		public void PredictedPlatform_OutOfRangeGoalIndex_RestartsTheCycle()
-		{
-			GameObject go = new GameObject("PlatformShortRoute");
-			gameObjects.Add(go);
-			KCCPlatform platform = go.AddComponent<KCCPlatform>();
-			SetPrivate(platform, "goals", new List<Vector3> { Vector3.zero, Vector3.one });
-
-			Writer writer = new Writer();
-			writer.WriteInt64(-7L);
-			writer.WriteVector3(new Vector3(1f, 2f, 3f));
-			writer.WriteUInt8Unpacked(9); // beyond a two-waypoint route
-
-			try
-			{
-				platform.ReadPayload(null, new Reader(writer.GetArraySegment(), null));
-				LogAssert.AreEqual((byte)0, GetPrivate<byte>(platform, "goalIndex"),
-					"An unaddressable goal index must fall back to the start of the route.");
-			}
-			finally
-			{
-				SceneObject.Unregister(platform);
-			}
-		}
-
 		// ── MODE DETECTION AT INITIALISATION ─────────────────────────────────
 
 		/// <summary>
-		/// The transport mode is decided from the inspector's <c>_enableStateForwarding</c> at
-		/// initialisation, and the rule needs BOTH inputs.
+		/// The observer mode is read live on every send rather than cached.
 		/// </summary>
 		/// <remarks>
-		/// An NPC keeps its <c>NetworkTransform</c> in either mode: prediction does not move it, so
-		/// its <c>MotorState</c> is default every tick and the transform is the only thing carrying
-		/// it anywhere. Silencing it because forwarding happened to be on would freeze it for every
-		/// observer while it carried on fighting.
-		/// </remarks>
-		[TestCase(true, false, false, TestName = "Player, forwarding off -> transform stays on")]
-		[TestCase(true, true, true, TestName = "Player, forwarding on -> transform is redundant")]
-		[TestCase(false, false, false, TestName = "NPC, forwarding off -> transform stays on")]
-		[TestCase(false, true, false, TestName = "NPC, forwarding on -> transform STILL stays on")]
-		public void ModeDetection_TransportRuleNeedsBothInputs(bool hasKccPlayer, bool forwarding, bool expectRedundant)
-		{
-			LogAssert.AreEqual(expectRedundant,
-				CharacterPredictionController.IsTransformRedundant(hasKccPlayer, forwarding),
-				$"KCCPlayer={hasKccPlayer}, forwarding={forwarding}: the NetworkTransform is only " +
-				"redundant when prediction genuinely moves this character AND the reconcile is " +
-				"being forwarded to observers.");
-		}
-
-		/// <summary>
-		/// The mode is applied at network initialisation, and the flag itself is read live on every
-		/// send rather than cached.
-		/// </summary>
-		/// <remarks>
-		/// Two halves. <c>ApplyObserverTransportMode</c> is state that has to be <i>set</i> — the
-		/// NetworkTransform's synchronised properties — so it runs once from
-		/// <c>OnStartNetwork</c>, which is where the inspector value is first available. Everything
-		/// else asks <c>ObserverSyncMode</c> per send, so a runtime flip needs no re-initialisation
-		/// at those sites.
+		/// Everything asks <c>ObserverSyncMode</c> per send, so a runtime flip needs no
+		/// re-initialisation at those sites.
 		/// </remarks>
 		[Test]
-		public void ModeDetection_AppliedAtInitialisation_AndTheFlagIsReadLive()
+		public void ModeDetection_TheFlagIsReadLive()
 		{
-			string path = Path.Combine(
-				Directory.GetCurrentDirectory(),
-				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterPredictionController.cs");
-			string source = ProjectFiles.ReadAllText(path);
-
-			int start = source.IndexOf("public override void OnStartNetwork()", StringComparison.Ordinal);
-			LogAssert.IsTrue(start >= 0, "CharacterPredictionController must override OnStartNetwork.");
-			string body = ExtractMethodBody(source, start);
-			LogAssert.IsTrue(body.Contains("ApplyObserverTransportMode()"),
-				"The transport mode must be applied from OnStartNetwork, so a prefab authored with " +
-				"state forwarding on or off gets the matching transport without any further call.");
-
 			// ObserverSyncMode must never cache: the property is re-read per send.
 			string modePath = Path.Combine(
 				Directory.GetCurrentDirectory(),
@@ -619,7 +396,7 @@ namespace FishMMO.UnitTests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The simulation must advance on <c>TimeManager</c> ticks alone: every peer runs the same
+		/// The simulation must advance on network ticks alone: every peer runs the same
 		/// tick with the same fixed <c>TickDelta</c>, so a frame-rate-dependent value would make the
 		/// same tick produce different results on the server and the owner and diverge them.
 		/// </para>
@@ -629,7 +406,7 @@ namespace FishMMO.UnitTests
 		/// purpose: an observed buff's remaining duration travels in SECONDS precisely because the
 		/// receiving client's tick domain is its own, and the value is only ever used to age a
 		/// display number. <c>KCCController</c>'s two accumulators are fed the fixed
-		/// <c>TimeManager.TickDelta</c> from <c>KCCPlayer.OnReplicate</c> and are themselves
+		/// fixed tick delta from <c>KCCPlayer.OnReplicate</c> and are themselves
 		/// reconciled fields of <c>KinematicCharacterMotorState</c>.
 		/// </para>
 		/// </remarks>
@@ -681,36 +458,8 @@ namespace FishMMO.UnitTests
 
 			TestContext.WriteLine($"MEASURE wall-clock reads in the prediction path: {offenders.Count}");
 			LogAssert.AreEqual(0, offenders.Count,
-				"The prediction path must advance on TimeManager ticks only. Offenders:\n  " +
+				"The prediction path must advance on network ticks only. Offenders:\n  " +
 				string.Join("\n  ", offenders));
-		}
-
-		/// <summary>
-		/// The per-observer LOD scheduler runs on the tick clock, not the frame clock.
-		/// </summary>
-		/// <remarks>
-		/// It decides how often each observer hears from a transform, and the sends themselves are
-		/// gated on <c>tick % interval</c> — so scheduling it from <c>Update()</c> put the scheduler
-		/// and the thing it schedules on two different clocks, and on a headless server the frame
-		/// rate is unrelated to the tick rate.
-		/// </remarks>
-		[Test]
-		public void Determinism_DistanceLodSchedulerIsTickDriven()
-		{
-			string path = Path.Combine(
-				Directory.GetCurrentDirectory(),
-				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/NetworkTransformDistanceLod.cs");
-			string source = ProjectFiles.ReadAllText(path);
-
-			LogAssert.IsFalse(source.Contains("private void Update()"),
-				"The LOD scheduler must not run from Update(); a headless server's frame rate is " +
-				"unrelated to its tick rate.");
-			LogAssert.IsTrue(source.Contains("timeManager.OnPostTick += list.PostTick"),
-				"The LOD scheduler must run from TimeManager.OnPostTick (one shared subscription).");
-			LogAssert.IsTrue(source.Contains("ObservedLodList.Leave(this);"),
-				"The LOD scheduler must leave the shared list on stop, or a pooled object stays on it.");
-			LogAssert.IsTrue(source.Contains("evaluateIntervalTicks"),
-				"The evaluation cadence must be expressed in ticks.");
 		}
 
 		// ── helpers ──────────────────────────────────────────────────────────
@@ -739,30 +488,18 @@ namespace FishMMO.UnitTests
 			return source.Substring(open);
 		}
 
-		private static CharacterAttributesBroadcast RoundTripAttributes(CharacterAttributesBroadcast m)
-		{
-			Writer w = new Writer();
-			w.WriteCharacterAttributesBroadcast(m);
-			return new Reader(w.GetArraySegment(), null).ReadCharacterAttributesBroadcast();
-		}
-
 		/// <summary>
-		/// Round-trips the resource broadcast through its real wire format.
+		/// Round-trips each attribute entry through the generated serializer of the observers' attribute member, so a field
+		/// the wire drops is caught before the apply.
 		/// </summary>
-		/// <remarks>
-		/// The project's own serializer, not a hand-rolled copy of what FishNet's codegen used to
-		/// emit. The message is masked now — only the fields the mask names are on the wire — and a
-		/// duplicate of the format here could drift from it without anything noticing, which is
-		/// exactly what this proof is supposed to rule out.
-		/// </remarks>
-		private static CharacterResourcesBroadcast RoundTripResources(CharacterResourcesBroadcast m)
+		private static AttributeReconcileEntry[] RoundTripAttributes(AttributeReconcileEntry[] entries)
 		{
-			Writer w = new Writer();
-			w.WriteCharacterResourcesBroadcast(m);
-			Reader r = new Reader(w.GetArraySegment(), null);
-			CharacterResourcesBroadcast read = r.ReadCharacterResourcesBroadcast();
-			LogAssert.AreEqual(0, r.Remaining, "The reader must consume exactly what the writer wrote.");
-			return read;
+			AttributeReconcileEntry[] received = new AttributeReconcileEntry[entries.Length];
+			for (int i = 0; i < entries.Length; ++i)
+			{
+				received[i] = FishMMO.UnitTests.Harness.WireRoundTrip.RoundTrip(entries[i]);
+			}
+			return received;
 		}
 
 		private CharacterAttributeController MakeAttributeController(string name, out int[] attributeIDs)
@@ -821,33 +558,6 @@ namespace FishMMO.UnitTests
 			return controller;
 		}
 
-		/// <summary>
-		/// Builds a cooldown controller whose NetworkObject exists but is not owned locally — the
-		/// observer's position — with state forwarding set as requested.
-		/// </summary>
-		private CooldownController MakeGuardedCooldownController(string name, bool forwarding)
-		{
-			GameObject go = new GameObject(name);
-			gameObjects.Add(go);
-
-			NetworkObject nob = go.AddComponent<NetworkObject>();
-			SetPrivate(nob, "_enablePrediction", true);
-			SetPrivate(nob, "_enableStateForwarding", forwarding);
-
-			CooldownController controller = go.AddComponent<CooldownController>();
-			controller.NetworkObjectOverride = nob; // a part answers with its character's object
-			/* OnStartNetwork never runs on an unspawned probe, and TickDelta throws rather than
-			 * falling back to a wall clock — deliberately, so a cooldown can never be computed from
-			 * a non-deterministic delta. Seed the cache the way OnStartNetwork would. */
-			SetPrivate(controller, "cachedTickDelta", 1f / 30f);
-			controller.InitializeOnce(new MockCharacter(9));
-
-			LogAssert.AreEqual(forwarding, ObserverSyncMode.ObserversConsumeReconcile(nob),
-				"The probe must actually be in the mode the test asked for.");
-			LogAssert.IsFalse(nob.IsOwner, "The probe must not be locally owned; it stands in for an observer.");
-			return controller;
-		}
-
 		private static void ApplyObservedBuffs(BuffController controller, ObservedBuffEntry[] entries)
 		{
 			MethodInfo m = typeof(BuffController).GetMethod("ApplyObservedBuffs",
@@ -890,10 +600,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

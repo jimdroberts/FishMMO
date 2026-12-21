@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using FishMMO.Shared.Core;
-using FishNet.Object;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 
 namespace FishMMO.UnitTests.AI
@@ -72,7 +71,7 @@ namespace FishMMO.UnitTests.AI
 
 		public ISpawnOwner Spawner { get; set; }
 
-		public NetworkObject NetworkObject => null;
+		public Nucleus.Integrations.Unity.Systems.NetworkSystemObject NetworkObject => null;
 
 		public long ID { get; }
 

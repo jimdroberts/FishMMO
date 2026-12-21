@@ -19,9 +19,18 @@ namespace FishMMO.Shared
 	/// whichever is shorter, so a packet never grows by more than <see cref="MaximumGrowth"/>.
 	/// </para>
 	/// <para>
-	/// <b>Not installed.</b> On FishNet it ran as a transport intermediate layer on every peer of the same build. The codec,
-	/// its tables and <c>PacketCompressionSampler</c>'s estimates remain; the tables were trained on FishNet's traffic and
-	/// need retraining on today's traffic before any use.
+	/// <b>Switched on by the tables.</b> <see cref="GamePacketTransform"/> runs it as the network manager's packet transform on
+	/// every peer of the same build (client, login, world and scene servers) when both trained tables exist, so the two ends
+	/// always agree. Set both tables to null and nothing is compressed anywhere: the wire is the engine's own packets. Any
+	/// complete code decodes correctly, so a table trained on older traffic only compresses less; retrain from the simulate
+	/// report's histograms (<c>PacketCompressionSampler</c>) when the traffic mix changes.
+	/// </para>
+	/// <para>
+	/// <b>A packet shrinks by at most <see cref="MaximumShrink"/>.</b> The engine hands an arriving packet's transform a buffer
+	/// only guaranteed to hold the arriving bytes plus the transform's declared reserve, so a decompressed packet may be at
+	/// most that much longer than what crossed the wire. A packet the code would shrink further is padded up to that limit
+	/// (the decoder stops at the packet's length and never reads the padding), so it still saves the full
+	/// <see cref="MaximumShrink"/> bytes. The reserve is withheld from every packet the engine builds, so it is kept small.
 	/// </para>
 	/// </remarks>
 	public static class PacketCompression
@@ -32,6 +41,12 @@ namespace FishMMO.Shared
 		public const byte HuffmanPacket = 1;
 		/// <summary>The most a packet can grow by: the header byte of a raw packet.</summary>
 		public const int MaximumGrowth = 1;
+		/// <summary>
+		/// The most a packet shrinks by when written by <see cref="Compress(HuffmanCode, ReadOnlySpan{byte}, Span{byte}, int)"/>
+		/// with this limit, and so the reserve <see cref="GamePacketTransform"/> declares while compressing. About the saving the
+		/// trained codes make on a full packet to clients, and more than they make on a typical packet to a server.
+		/// </summary>
+		public const int MaximumShrink = 64;
 
 		private static HuffmanCode toClients;
 		private static HuffmanCode toServer;
@@ -73,20 +88,40 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static int Compress(HuffmanCode code, ReadOnlySpan<byte> source, Span<byte> destination)
 		{
+			return Compress(code, source, destination, int.MaxValue);
+		}
+
+		/// <summary>
+		/// Compresses <paramref name="source"/> into <paramref name="destination"/> (header included), choosing raw when the
+		/// code would not be shorter, and never writing fewer than <paramref name="source"/>.Length -
+		/// <paramref name="maximumShrink"/> bytes: a packet the code shrinks further is padded up to that. Returns the bytes
+		/// written; <paramref name="destination"/> must hold source + growth.
+		/// </summary>
+		/// <param name="code">The code to write with, or null to write the packet raw.</param>
+		/// <param name="source">The packet.</param>
+		/// <param name="destination">Where the written packet goes.</param>
+		/// <param name="maximumShrink">The most the written packet may be shorter than <paramref name="source"/>.</param>
+		public static int Compress(HuffmanCode code, ReadOnlySpan<byte> source, Span<byte> destination, int maximumShrink)
+		{
 			int lengthBytes = VarintLength(source.Length);
 			// Worth trying only when the bits could beat the raw form, header and length included.
-			if (code != null)
+			if (code != null && maximumShrink > 0)
 			{
 				long bits = code.EncodedBits(source);
 				int huffmanTotal = 1 + lengthBytes + (int)((bits + 7) / 8);
-				if (huffmanTotal < 1 + source.Length && huffmanTotal <= destination.Length)
+				int floor = source.Length > maximumShrink ? source.Length - maximumShrink : 0;
+				int total = Math.Max(huffmanTotal, floor);
+				if (total < 1 + source.Length && total <= destination.Length)
 				{
 					destination[0] = HuffmanPacket;
 					int offset = 1 + WriteVarint(destination.Slice(1), source.Length);
 					int written = code.Encode(source, destination.Slice(offset));
 					if (written >= 0)
 					{
-						return offset + written;
+						int end = offset + written;
+						// Padding past the code bits, which the decoder never reads: it stops at the packet's length.
+						destination.Slice(end, total - end).Clear();
+						return total;
 					}
 				}
 			}

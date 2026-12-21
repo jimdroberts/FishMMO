@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using FishMMO.Shared;
-using FishNet.Connection;
+using Nucleus.Connections;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -16,12 +16,12 @@ namespace FishMMO.UnitTests
 	public class ObserverSlotsTests
 	{
 		private readonly List<GameObject> created = new List<GameObject>();
-		private readonly List<NetworkConnection> connections = new List<NetworkConnection>();
+		private readonly List<Connection> connections = new List<Connection>();
 
 		[TearDown]
 		public void TearDown()
 		{
-			foreach (NetworkConnection connection in connections)
+			foreach (Connection connection in connections)
 			{
 				ObserverSlots.Release(connection);
 			}
@@ -33,9 +33,9 @@ namespace FishMMO.UnitTests
 			created.Clear();
 		}
 
-		private NetworkConnection Connection(int clientId)
+		private Connection Viewer(uint id)
 		{
-			var connection = new NetworkConnection { ClientId = clientId };
+			Connection connection = NucleusStandIns.Peer(id);
 			connections.Add(connection);
 			return connection;
 		}
@@ -44,7 +44,6 @@ namespace FishMMO.UnitTests
 		{
 			var go = new GameObject(name);
 			created.Add(go);
-			go.AddComponent<FishNet.Object.NetworkObject>();
 			return go.AddComponent<NetworkTransformDistanceLod>();
 		}
 
@@ -54,20 +53,20 @@ namespace FishMMO.UnitTests
 		public void AFreedSlot_IsTakenAgain_AndItsNewHolderStartsFresh()
 		{
 			NetworkTransformDistanceLod lod = Lod("SlotReuse");
-			NetworkConnection leaving = Connection(501);
+			Connection leaving = Viewer(501);
 			lod.BandObserver(leaving, 100f * 100f);
 			LogAssert.IsTrue(lod.GetInterval(leaving) > 1, "The far observer is throttled, or this proves nothing.");
-			int slot = leaving.ObserverSlot;
-			uint stamp = leaving.ObserverSlotStamp;
+			int slot = ObserverSlots.SlotOf(leaving);
+			uint stamp = ObserverSlots.StampOf(leaving);
 
 			ObserverSlots.Release(leaving);
-			LogAssert.AreEqual(-1, leaving.ObserverSlot, "A released connection holds no slot.");
+			LogAssert.AreEqual(-1, ObserverSlots.SlotOf(leaving), "A released connection holds no slot.");
 			LogAssert.AreEqual(1, lod.GetInterval(leaving), "...and reads as untracked: full rate.");
 
-			NetworkConnection arriving = Connection(502);
+			Connection arriving = Viewer(502);
 			ObserverSlots.Table table = ObserverSlots.Assign(arriving, Here);
-			LogAssert.AreEqual(slot, arriving.ObserverSlot, "The freed slot is taken before the table grows.");
-			LogAssert.AreNotEqual(stamp, arriving.ObserverSlotStamp, "...with a stamp of its own.");
+			LogAssert.AreEqual(slot, ObserverSlots.SlotOf(arriving), "The freed slot is taken before the table grows.");
+			LogAssert.AreNotEqual(stamp, ObserverSlots.StampOf(arriving), "...with a stamp of its own.");
 			LogAssert.AreEqual(1, lod.GetInterval(arriving), "The new holder does not inherit the old holder's band.");
 			LogAssert.AreEqual(-1, lod.GetBand(arriving), "...nor any record at all.");
 			LogAssert.IsTrue(table.SlotOf(arriving) == slot && table.SlotOf(leaving) == -1, "The table knows who holds the slot.");
@@ -77,7 +76,7 @@ namespace FishMMO.UnitTests
 		public void AConnectionMovedToAnotherSceneInstance_ReadsAsUntrackedInTheOldOne()
 		{
 			NetworkTransformDistanceLod lod = Lod("SlotMove");
-			NetworkConnection mover = Connection(511);
+			Connection mover = Viewer(511);
 			lod.BandObserver(mover, 100f * 100f);
 			LogAssert.IsTrue(lod.GetInterval(mover) > 1, "Throttled while it stands here.");
 
@@ -93,37 +92,34 @@ namespace FishMMO.UnitTests
 		public void AssigningTheSameSceneAgain_KeepsTheSlotAndItsState()
 		{
 			NetworkTransformDistanceLod lod = Lod("SlotKeep");
-			NetworkConnection stayer = Connection(521);
+			Connection stayer = Viewer(521);
 			lod.BandObserver(stayer, 100f * 100f);
-			int slot = stayer.ObserverSlot;
-			uint stamp = stayer.ObserverSlotStamp;
+			int slot = ObserverSlots.SlotOf(stayer);
+			uint stamp = ObserverSlots.StampOf(stayer);
 			byte interval = lod.GetInterval(stayer);
 
 			ObserverSlots.Assign(stayer, Here);
-			LogAssert.AreEqual(slot, stayer.ObserverSlot, "Same slot.");
-			LogAssert.AreEqual(stamp, stayer.ObserverSlotStamp, "Same stamp: the per-tick refresh must not wipe what it re-files.");
+			LogAssert.AreEqual(slot, ObserverSlots.SlotOf(stayer), "Same slot.");
+			LogAssert.AreEqual(stamp, ObserverSlots.StampOf(stayer), "Same stamp: the per-tick refresh must not wipe what it re-files.");
 			LogAssert.AreEqual(interval, lod.GetInterval(stayer), "Same band.");
 		}
 
 		[Test]
 		public void AnEntrysInterval_ClearedForAnEarlierHolder_LeavesTheNewHoldersAlone()
 		{
-			var go = new GameObject("SlotEntry");
-			created.Add(go);
-			FishNet.Object.NetworkObject nob = go.AddComponent<FishNet.Object.NetworkObject>();
-			var entry = new ObserverStreamingEntry(nob, null);
+			var entry = new ObserverStreamingEntry(Here, false);
 			{
-				NetworkConnection first = Connection(531);
+				Connection first = Viewer(531);
 				entry.SetInterval(first, 4, ObserverStreamingEntry.IntervalOrigin.RelevanceCap);
 				LogAssert.AreEqual(4, (int)entry.GetInterval(first));
 				LogAssert.AreEqual(1, entry.LimitedObserverCount);
-				int slot = first.ObserverSlot;
-				uint firstStamp = first.ObserverSlotStamp;
+				int slot = ObserverSlots.SlotOf(first);
+				uint firstStamp = ObserverSlots.StampOf(first);
 
 				ObserverSlots.Release(first);
-				NetworkConnection second = Connection(532);
+				Connection second = Viewer(532);
 				entry.SetInterval(second, 3, ObserverStreamingEntry.IntervalOrigin.ByteBudget);
-				LogAssert.AreEqual(slot, second.ObserverSlot, "The second takes the first's slot.");
+				LogAssert.AreEqual(slot, ObserverSlots.SlotOf(second), "The second takes the first's slot.");
 				LogAssert.AreEqual(1, entry.LimitedObserverCount, "Its record replaces the stale one; the count does not double.");
 
 				// The registry clears a departed viewer's limits by the slot and stamp it set them with.
@@ -136,19 +132,6 @@ namespace FishMMO.UnitTests
 				LogAssert.AreEqual(0, entry.LimitedObserverCount, "An interval of 1 removes the limit.");
 				LogAssert.AreEqual(1, (int)entry.GetInterval(second));
 			}
-		}
-
-		[Test]
-		public void TheLodPrune_ForgetsAnObserverNoLongerObserving_ByItsSlot()
-		{
-			NetworkTransformDistanceLod lod = Lod("SlotPrune");
-			NetworkConnection gone = Connection(541);
-			lod.BandObserver(gone, 100f * 100f);
-			LogAssert.AreEqual(1, lod.LimitedObserverCount);
-			// The object has no observers, so a pass bands nobody and forgets every record it holds.
-			lod.Evaluate();
-			LogAssert.AreEqual(0, lod.LimitedObserverCount, "A pass that does not find the observer forgets it.");
-			LogAssert.AreEqual(1, lod.GetInterval(gone));
 		}
 	}
 }

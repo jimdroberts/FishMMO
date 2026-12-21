@@ -150,7 +150,7 @@ namespace FishMMO.Shared
 			Either,
 			/// <summary>Client builds only (FishMMO.Client).</summary>
 			Client,
-			/// <summary>Server builds only (FishMMO.Server, FishMMO.TestHarness.Server).</summary>
+			/// <summary>Server builds only (FishMMO.Server).</summary>
 			Server,
 		}
 

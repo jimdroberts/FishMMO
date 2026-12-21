@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using FishMMO.Logging;
 using Nucleus.Integrations.Unity.Managers.Core;
 using Nucleus.Integrations.Unity.Scenes;
 using UnityEngine.SceneManagement;
@@ -57,6 +58,27 @@ namespace FishMMO.Shared
 			processor.LocalPhysicsEnabled = localPhysicsEnabled;
 			processor.Initialize(unityCoreManager.CoreManager);
 			return processor;
+		}
+
+		/// <inheritdoc/>
+		/// <remarks>
+		/// Reads the manifest <see cref="NetworkContent"/> loaded from Addressables, as FishMMO loads no content from
+		/// <c>Resources</c>.
+		/// </remarks>
+		protected override bool TryGetSceneEntry(ushort sceneId, out NetworkSceneManifest.SceneEntry sceneEntry)
+		{
+			if (NetworkContent.SceneManifest == null)
+			{
+				Log.Error("AddressableSceneProcessor", $"Scene [{sceneId}] cannot be loaded: the scene manifest has not been loaded from Addressables. The transport must not start before NetworkContent.LoadAsync finishes.");
+				sceneEntry = default;
+				return false;
+			}
+			if (NetworkContent.TryGetSceneEntry(sceneId, out sceneEntry))
+			{
+				return true;
+			}
+			Log.Error("AddressableSceneProcessor", $"Scene [{sceneId}] is not in the scene manifest; this build's Addressables content was built from a different manifest than the server's.");
+			return false;
 		}
 
 		/// <inheritdoc/>

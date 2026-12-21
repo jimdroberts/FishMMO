@@ -90,7 +90,7 @@ and the scene server creates one at start (`Server.AdoptDeclaredModuleSystems`; 
 
 | Requirement | Version |
 |---|---|
-| Unity | 6.6 (6000.6.8f1) |
+| Unity | 6.7 (6000.7.1f1) |
 | Scripting Backend | IL2CPP |
 | FishNet | Runtime dependency |
 
@@ -128,7 +128,7 @@ and the scene server creates one at start (`Server.AdoptDeclaredModuleSystems`; 
 
 ## Prerequisites
 
-- Unity 6000.6 (the project's editor version is in `ProjectSettings/ProjectVersion.txt`) with the IL2CPP scripting backend.
+- Unity 6000.7 (the project's editor version is in `ProjectSettings/ProjectVersion.txt`) with the IL2CPP scripting backend.
 - FishNet networking framework (imported via Plugins).
 - Kinematic Character Controller, set up from your own Asset Store download (root README, "Set Up the Kinematic Character Controller").
 - PostgreSQL database (configured via `appsettings.json`).
@@ -210,7 +210,6 @@ The second command-line argument selects the server type. If no argument is prov
 | `EnableIPv6` / `IPv6Address` | Server `.cfg` | Dual-stack bind on the same port |
 | `BroadcastMaxMessagesPerSecond` / `BroadcastMessageBurst` | Server `.cfg` | Transport-agnostic per-connection broadcast budget (defaults 100 / 200). `0` disables |
 | `TransportMaxInboundMessagesPerSecond` / `TransportInboundMessageBurst` | Server `.cfg` | WebTransport receive-thread budget (defaults 200 / 400) |
-| `TransportConnectIntervalMs`, `TransportMaxConnectionsPerIP`, `TransportMaxHalfOpenConnections`, `TransportMaxQueuedDatagramsPerConnection`, `TransportMaxH3StreamsPerConnection` | Server `.cfg` | Native WebTransport connection limits applied pre-handshake. `-1` = library default, `0` = disabled. The two per-IP limits default to `0`: behind the UDP proxy every player is 127.0.0.1 to this library |
 | `AuthMaxConnectionsPerIP` | Server `.cfg` | Connections one real IP (from the connection token) may hold on this server. Default 16, `0` = disabled |
 | `AuthSignInBurstPerIP` | Server `.cfg` | Sign-ins one real IP may complete within 2 s. Default 8 |
 | `LoginQueueUpdateRateSeconds` / `LoginQueueAdmissionRatePerSecond` / `LoginQueueMaxSize` / `LoginQueueTimeoutSeconds` | Server `.cfg` | `LoginQueueSystem` position-broadcast interval (default 2 s), admissions per second (default 50), queue length (default 500) and longest wait (default 300 s) |

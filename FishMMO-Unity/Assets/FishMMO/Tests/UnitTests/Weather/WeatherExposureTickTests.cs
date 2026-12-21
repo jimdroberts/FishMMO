@@ -1,10 +1,8 @@
 using System;
 using System.Reflection;
 using NUnit.Framework;
+using FishMMO.Shared;
 using FishMMO.Shared.Weather;
-using FishNet.Managing.Client;
-using FishNet.Managing.Predicting;
-using FishNet.Transporting;
 using UnityEngine;
 
 namespace FishMMO.UnitTests.Weather
@@ -22,10 +20,10 @@ namespace FishMMO.UnitTests.Weather
 	/// buff flickers on a player's screen with no error anywhere to explain it.
 	/// </para>
 	/// <para>
-	/// The loop closes because FishNet advances <c>ClientReplayTick</c> and <c>ServerReplayTick</c>
-	/// together during a reconcile replay. So the formula in
+	/// The loop closes because Nucleus advances the replayed step's local tick and the server tick it
+	/// was paired with together during a replay. So the formula in
 	/// <see cref="WeatherExposureTick.Resolve"/> must return, for the replicate being replayed at a
-	/// client tick, precisely the server tick FishNet is replaying it as. That identity is what most
+	/// client tick, precisely the server tick Nucleus is replaying it as. That identity is what most
 	/// of these check, over the tick ranges a real session produces — including the wrap.
 	/// </para>
 	/// </remarks>
@@ -45,18 +43,17 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
-		public void TheFormulaMatchesFishNetsReplayCountersEveryStep()
+		public void TheFormulaMatchesTheReplayCountersEveryStep()
 		{
-			// FishNet's replay loop, reproduced: both counters start one past the reconciled pair
-			// and advance in lockstep (PredictionManager, the while (ClientReplayTick < localTick)
-			// loop). For every step of it the mapping must return the server tick FishNet is using.
+			// The replay loop, reproduced: both counters start one past the reconciled pair
+			// and advance in lockstep, one tick per replayed step. For every step of it the mapping must return the server tick the replay is using.
 			uint clientReplayTick = ClientStateTick + 1;
 			uint serverReplayTick = ServerStateTick + 1;
 
 			for (int step = 0; step < 512; step++)
 			{
 				Assert.That(Owner(clientReplayTick), Is.EqualTo(serverReplayTick),
-					$"replay step {step}: the weather tick must be the one FishNet is replaying");
+					$"replay step {step}: the weather tick must be the one being replayed");
 				Assert.That(WeatherExposureTick.ReplayAgrees(ClientStateTick, ServerStateTick, clientReplayTick, serverReplayTick),
 					Is.True, $"replay step {step}: the closed-loop check must agree with itself");
 
@@ -160,7 +157,7 @@ namespace FishMMO.UnitTests.Weather
 			 * Clamping reads the oldest weather there is; wrapping would read the forecast for four
 			 * billion ticks hence.
 			 *
-			 * Note the input tick is 1 and not 0. FishNet's UNSET_TICK is literally zero, so a zero
+			 * Note the input tick is 1 and not 0. Nucleus's UnsetTick is literally zero, so a zero
 			 * input tick is indistinguishable from "no input" and takes the fallback above instead —
 			 * which is correct, and is why this case has to be built out of a non-zero tick. */
 			Assert.That(WeatherExposureTick.Resolve(false, WeatherExposureTick.Unset, 50u, 100u, 5u, 1u), Is.EqualTo(0u));
@@ -179,53 +176,63 @@ namespace FishMMO.UnitTests.Weather
 	}
 
 	/// <summary>
-	/// FishNet 4.7 clears <c>PredictionManager.ClientStateTick</c>/<c>ServerStateTick</c> after every
-	/// reconcile. <see cref="WeatherExposureTick.ReconcilePairing"/> keeps the last pairing so a live
-	/// tick maps through the same offset its replay will use, and forgets it when the connection stops.
+	/// The reconcile pairing a client maps its input ticks through: the (client, server) tick pair of the last replayed
+	/// step, which the character's prediction controller records on every replay and keeps standing until the next, so
+	/// live prediction maps through the same offset the replay used.
 	/// </summary>
 	[TestFixture]
 	public class WeatherExposureReconcilePairingTests
 	{
 		private GameObject gameObject;
-		private PredictionManager predictionManager;
-		private ClientManager clientManager;
+		private CharacterPredictionController controller;
 
 		[SetUp]
 		public void SetUp()
 		{
-			WeatherExposureTick.ReconcilePairing.Clear();
+			// Inactive: the controller is never woken, so it needs no network session.
 			gameObject = new GameObject("ReconcilePairingTest");
-			predictionManager = gameObject.AddComponent<PredictionManager>();
-			clientManager = gameObject.AddComponent<ClientManager>();
+			gameObject.SetActive(false);
+			controller = gameObject.AddComponent<CharacterPredictionController>();
 		}
 
 		[TearDown]
 		public void TearDown()
 		{
-			WeatherExposureTick.ReconcilePairing.Clear();
 			if (gameObject != null)
 			{
 				UnityEngine.Object.DestroyImmediate(gameObject);
 			}
 		}
 
-		/// <summary>Raises a field-like event the way its owner would.</summary>
-		private static void Raise(object owner, string eventName, params object[] args)
+		/// <summary>What the controller records on a replayed step.</summary>
+		private void Replayed(uint clientTick, uint serverTick)
 		{
-			FieldInfo field = owner.GetType().GetField(eventName, BindingFlags.Instance | BindingFlags.NonPublic);
-			Assert.That(field, Is.Not.Null, $"{owner.GetType().Name}.{eventName} must be a field-like event.");
-			Delegate handler = (Delegate)field.GetValue(owner);
-			Assert.That(handler, Is.Not.Null, $"nothing subscribed to {owner.GetType().Name}.{eventName}");
-			handler.DynamicInvoke(args);
+			SetTick("ClientStateTick", clientTick);
+			SetTick("ServerStateTick", serverTick);
+		}
+
+		private void SetTick(string name, uint tick)
+		{
+			PropertyInfo property = typeof(CharacterPredictionController).GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+			Assert.That(property, Is.Not.Null, $"CharacterPredictionController.{name} must still hold the pairing");
+			property.SetValue(controller, tick);
 		}
 
 		private void Pairing(out uint clientStateTick, out uint serverStateTick)
 		{
-			WeatherExposureTick.ReconcilePairing.Get(predictionManager, clientManager, out clientStateTick, out serverStateTick);
+			WeatherExposureTick.ReconcilePairing.Get(controller, out clientStateTick, out serverStateTick);
 		}
 
 		[Test]
-		public void BeforeAnyReconcile_ThereIsNoPairing()
+		public void WithoutAController_ThereIsNoPairing()
+		{
+			WeatherExposureTick.ReconcilePairing.Get(null, out uint client, out uint server);
+			Assert.That(client, Is.EqualTo(WeatherExposureTick.Unset));
+			Assert.That(server, Is.EqualTo(WeatherExposureTick.Unset));
+		}
+
+		[Test]
+		public void BeforeAnyReplay_ThereIsNoPairing()
 		{
 			Pairing(out uint client, out uint server);
 			Assert.That(client, Is.EqualTo(WeatherExposureTick.Unset));
@@ -233,22 +240,16 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
-		public void TheLastReconcilesPairing_OutlivesTheReconcile_SoLivePredictionMatchesReplay()
+		public void TheLastReplaysPairing_OutlivesTheReplay_SoLivePredictionMatchesReplay()
 		{
 			const uint clientStateTick = 640u;
 			const uint serverStateTick = 1_250_000u;
+			Replayed(clientStateTick, serverStateTick);
 
-			Pairing(out _, out _); // subscribes, as the first Resolve on a client would
-			Raise(predictionManager, "OnPreReconcile", clientStateTick, serverStateTick);
-
-			// After the reconcile: FishNet 4.7 has reset its own state ticks to UNSET_TICK.
-			Assert.That(predictionManager.ClientStateTick, Is.EqualTo(WeatherExposureTick.Unset),
-				"precondition: the PredictionManager does not hold the pairing outside a reconcile");
 			Pairing(out uint client, out uint server);
 			Assert.That(client, Is.EqualTo(clientStateTick));
 			Assert.That(server, Is.EqualTo(serverStateTick));
 
-			// A live tick predicted forward lands where the next replay of that tick will.
 			uint inputTick = clientStateTick + 7u;
 			uint live = WeatherExposureTick.Resolve(false, WeatherExposureTick.Unset, 99u, client, server, inputTick);
 			Assert.That(WeatherExposureTick.ReplayAgrees(clientStateTick, serverStateTick, inputTick, live), Is.True);
@@ -256,11 +257,10 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
-		public void ANewerReconcile_ReplacesThePairing()
+		public void ANewerReplay_ReplacesThePairing()
 		{
-			Pairing(out _, out _);
-			Raise(predictionManager, "OnPreReconcile", 100u, 5_000u);
-			Raise(predictionManager, "OnPreReconcile", 130u, 5_031u);
+			Replayed(100u, 5_000u);
+			Replayed(130u, 5_031u);
 
 			Pairing(out uint client, out uint server);
 			Assert.That(client, Is.EqualTo(130u));
@@ -268,13 +268,12 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
-		public void StoppingTheClientConnection_ForgetsThePairing()
+		public void StoppingTheCharacter_ForgetsThePairing()
 		{
-			Pairing(out _, out _);
-			Raise(predictionManager, "OnPreReconcile", 640u, 1_250_000u);
+			Replayed(640u, 1_250_000u);
 
-			// LocalTick restarts at zero on the next connection, so the old offset must not survive it.
-			Raise(clientManager, "OnClientConnectionState", new ClientConnectionStateArgs(LocalConnectionState.Stopped, 0));
+			// The next spawn counts from a new loop, so the old offset must not survive the stop.
+			controller.OnStopNetwork();
 
 			Pairing(out uint client, out uint server);
 			Assert.That(client, Is.EqualTo(WeatherExposureTick.Unset));

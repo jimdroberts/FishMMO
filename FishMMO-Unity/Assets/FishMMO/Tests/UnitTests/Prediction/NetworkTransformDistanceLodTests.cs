@@ -1,7 +1,6 @@
 ﻿using NUnit.Framework;
 using FishMMO.Shared;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 
@@ -11,8 +10,9 @@ namespace FishMMO.UnitTests
 	/// Band-selection, hysteresis and per-observer coverage for <see cref="NetworkTransformDistanceLod"/>.
 	/// </summary>
 	/// <remarks>
-	/// The band decision is the whole component — everything else is a dictionary keyed by
-	/// observer and the <c>IObserverSendFilter</c> plumbing. Three properties matter: that a
+	/// The band decision is the whole component; everything else is per-observer records. Nucleus
+	/// sends a member at one rate to every observer, so nothing applies the bands at run time; the
+	/// rules are kept, with the authored tables, for when a per-observer rate exists. Three properties matter: that a
 	/// distance maps to the band a designer would expect, that an observer sitting on a band edge
 	/// <b>settles</b> rather than flipping every evaluation, and that the decision is made per
 	/// observer — a near spectator keeps full rate while a far one is limited, and the owner is
@@ -37,7 +37,6 @@ namespace FishMMO.UnitTests
 		public void CreateComponent()
 		{
 			go = new GameObject("LodTest");
-			// RequireComponent pulls in NetworkTransform, which pulls in NetworkObject.
 			lod = go.AddComponent<NetworkTransformDistanceLod>();
 		}
 
@@ -53,7 +52,7 @@ namespace FishMMO.UnitTests
 		private static int Resolve(float distance, int currentBand)
 			=> NetworkTransformDistanceLod.ResolveBand(Defaults, Hysteresis, distance * distance, currentBand);
 
-		private static NetworkConnection Connection(int clientId) => new NetworkConnection { ClientId = clientId };
+		private static Connection Viewer(uint id) => NucleusStandIns.Peer(id);
 
 		[Test]
 		public void Distance_SelectsTheExpectedBand()
@@ -162,8 +161,8 @@ namespace FishMMO.UnitTests
 			/* The reason this component exists in its per-observer form. Under the old
 			 * nearest-observer rule the near spectator would have pinned the far one at full rate;
 			 * here each is answered on its own distance. */
-			NetworkConnection near = Connection(1);
-			NetworkConnection far = Connection(2);
+			Connection near = Viewer(1);
+			Connection far = Viewer(2);
 
 			lod.BandObserver(near, 5f * 5f);
 			lod.BandObserver(far, 100f * 100f);
@@ -171,83 +170,39 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(1, lod.GetInterval(near), "A spectator 5 m away must receive every tick.");
 			LogAssert.AreEqual(2, lod.GetInterval(far), "A spectator 100 m away must be in the coarsest band.");
 			LogAssert.AreEqual(1, lod.LimitedObserverCount, "Exactly one observer is limited.");
-			LogAssert.AreEqual(1, lod.GetInterval(Connection(3)), "An observer never banded is at full rate.");
+			LogAssert.AreEqual(1, lod.GetInterval(Viewer(3)), "An observer never banded is at full rate.");
 		}
 
 		[Test]
-		public void ShouldSend_NeverDeclinesReliable_OrTheOwner_OrAFullRateObserver()
+		public void TheSendRule_NeverDeclinesReliable_OrTheOwner_OrAFullRateObserver()
 		{
-			NetworkConnection far = Connection(2);
+			Connection far = Viewer(2);
 			lod.BandObserver(far, 100f * 100f);
+			byte interval = lod.GetInterval(far);
+			LogAssert.IsTrue(interval > 1, "The 100 m observer must actually be throttled, or this proves nothing.");
+			int phase = (int)far.Id;
 
-			FishNet.Object.NetworkObject nob = go.GetComponent<FishNet.Object.NetworkObject>();
-
-			LogAssert.IsTrue(lod.ShouldSend(nob, far, Channel.Reliable),
+			LogAssert.IsTrue(ObserverStreamingPolicy.ShouldSendToObserver(true, false, false, interval, 1u, phase),
 				"A reliable send (the settle after a stop) must reach every observer regardless of band.");
-			LogAssert.IsTrue(lod.ShouldSend(nob, Connection(1), Channel.Unreliable),
+			LogAssert.IsTrue(ObserverStreamingPolicy.ShouldSendToObserver(false, true, false, interval, 1u, phase),
+				"The owner is never throttled.");
+			LogAssert.IsTrue(ObserverStreamingPolicy.ShouldSendToObserver(false, false, false, lod.GetInterval(Viewer(1)), 1u, 1),
 				"An observer at full rate must always be sent to.");
-			LogAssert.IsTrue(lod.ShouldSend(nob, null, Channel.Unreliable),
-				"A null connection must not be declined.");
 
-			/* Phase-spread by client id: exactly one send in any window the width of the interval.
+			/* Phase-spread by connection id: exactly one send in any window the width of the interval.
 			 * The window is read from the band rather than written as a literal — the far band's
 			 * interval has been retuned twice, and both times a literal here had to be chased. The
 			 * property being asserted is "one send per window, never zero", which is what makes the
 			 * throttle a throttle rather than a mute. */
-			byte interval = lod.GetInterval(far);
-			LogAssert.IsTrue(interval > 1, "The 100 m observer must actually be throttled, or this proves nothing.");
-
 			int sent = 0;
 			for (uint tick = 0; tick < interval; tick++)
 			{
-				if (ObserverStreamingPolicy.ShouldSendThisTick(tick, interval, far.ClientId))
+				if (ObserverStreamingPolicy.ShouldSendThisTick(tick, interval, phase))
 				{
 					sent++;
 				}
 			}
 			LogAssert.AreEqual(1, sent, $"A coarsest-band observer must hear exactly once per {interval} ticks, never zero.");
-		}
-
-		[Test]
-		public void EveryNetworkTransformPrefab_CarriesTheLodComponent()
-		{
-			/* Asset-level guard. The component was attached by editing prefab YAML directly, so this
-			 * asserts the result imported as a live component rather than a missing script — a
-			 * malformed block would leave GetComponent returning null while the file still looks
-			 * plausible. It also catches a new NetworkTransform prefab being added without one,
-			 * which would quietly send at full rate forever. */
-			int checkedPrefabs = 0;
-
-			foreach (string guid in UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs" }))
-			{
-				string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-				GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(path));
-				if (prefab == null)
-				{
-					continue;
-				}
-
-				FishNet.Component.Transforming.NetworkTransform nt =
-					prefab.GetComponent<FishNet.Component.Transforming.NetworkTransform>();
-				if (nt == null)
-				{
-					continue;
-				}
-
-				checkedPrefabs++;
-				/* Compared to null rather than passed to IsNotNull: the assert stringifies whatever
-				 * it is handed, and NetworkBehaviour.ToString() dereferences spawn-time state that
-				 * a prefab asset does not have — so a PASSING assert throws while building its own
-				 * message. */
-				bool hasLod = prefab.GetComponent<NetworkTransformDistanceLod>() != null;
-				LogAssert.IsTrue(hasLod,
-					$"'{prefab.name}' has a NetworkTransform but no NetworkTransformDistanceLod, so it " +
-					"synchronises at full rate no matter how far away every observer is.");
-			}
-
-			TestContext.WriteLine($"MEASURE prefabs with a NetworkTransform checked: {checkedPrefabs}");
-			LogAssert.IsTrue(checkedPrefabs > 0,
-				"No prefab with a NetworkTransform was found — this guard is not actually checking anything.");
 		}
 
 		[Test]

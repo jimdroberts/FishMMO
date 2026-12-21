@@ -1,0 +1,11 @@
+================================================================================
+  NUCLEUS - CONFIDENTIAL PRE-RELEASE SOFTWARE
+  Copyright (c) 2026 FirstGearGames. All rights reserved.
+
+  Nucleus 0.8.0 is licensed, not sold, under the agreement reproduced below
+  (Nucleus Closed Beta Licence and Confidentiality Agreement, version 1.0.0).
+  Do not remove or alter this notice. It travels with the software.
+
+Nucleus.dll, CodeBoost.dll, SynapseSocket.dll and Newfarm.Client.dll are part of Nucleus. They are
+proprietary to FirstGearGames, are not covered by FishMMO's licence, and may not be copied out of
+this game or redistributed on their own.

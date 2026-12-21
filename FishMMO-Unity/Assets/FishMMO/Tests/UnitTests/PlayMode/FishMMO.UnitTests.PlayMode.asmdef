@@ -3,12 +3,10 @@
     "rootNamespace": "FishMMO.UnitTests.PlayMode",
     "references": [
         "UnityEngine.TestRunner",
-        "FishMMO.TestHarness",
-        "FishMMO.TestHarness.Server",
         "FishMMO.Shared",
-        "FishNet.Runtime",
         "FishMMO.Abilities",
-        "FishMMO.Combat"
+        "FishMMO.Combat",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -16,6 +14,7 @@
     "overrideReferences": true,
     "precompiledReferences": [
         "Nucleus.dll",
+        "CodeBoost.dll",
         "nunit.framework.dll"
     ],
     "autoReferenced": false,

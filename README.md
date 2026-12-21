@@ -3,7 +3,7 @@
 
 # FishMMO
 
-A modular, open-source MMO framework built on **Unity 6.6**, **FishNet**, **QUIC/WebTransport**, and **PostgreSQL**.
+A modular, open-source MMO framework built on **Unity 6.7**, **Nucleus**, **QUIC/WebTransport**, and **PostgreSQL**.
 
 ---
 
@@ -17,7 +17,7 @@ A modular, open-source MMO framework built on **Unity 6.6**, **FishNet**, **QUIC
   - [1. Clone the Repository](#1-clone-the-repository)
   - [2. Build the FishMMO-Installer](#2-build-the-fishmmo-installer)
   - [3. Run the Installer](#3-run-the-installer)
-  - [4. Build the WebTransport C++ Library](#4-build-the-webtransport-c-library)
+  - [4. Install Nucleus and the QUIC Add-on](#4-install-nucleus-and-the-quic-add-on)
   - [5. Set Up the Kinematic Character Controller](#5-set-up-the-kinematic-character-controller)
   - [6. Open the Unity Project](#6-open-the-unity-project)
 - [Database Setup](#database-setup)
@@ -81,7 +81,7 @@ FishMMO is a complete multiplayer online game framework consisting of:
 | **FishMMO-Unity** | Unity project containing client, server, and shared game code (about 3,600 C# files: the core and 18 optional modules) — a unified client-side prediction pipeline with lag-compensated hit resolution, modular character visuals, tick-driven archetype AI with threat and pet systems, ECA trigger system |
 | **FishMMO-Auth** | Transport-agnostic .NET authentication library (SRP-6a, X25519 ECDH, token auth, TOTP 2FA) |
 | **FishMMO-Database (FishMMO-DB)** | PostgreSQL data-access layer using Entity Framework Core + Npgsql (74 tables, 74 services) |
-| **FishMMO-WebTransport** | C++ native library wrapping MsQuic (QUIC/HTTP3) — P/Invoked from C# as a FishNet transport plugin |
+| **Nucleus + Nucleus QUIC** (not in the repo) | FirstGearGames' Nucleus netcode engine and its QUIC add-on (WebTransport over MsQuic on desktop and servers, the browser's own WebTransport on WebGL); each developer installs their own copy into `FishMMO-Unity/Assets/Nucleus` |
 | **FishMMO-Installer** | Cross-platform .NET 8 console tool that automates dependency installation |
 | **FishMMO-Dependencies** | Centralised NuGet dependency aggregator (42 packages, netstandard2.1) — copies DLLs to Unity |
 | **FishMMO-Logger** | Flexible logging library with file, email, and console backends |
@@ -182,11 +182,10 @@ For the complete end-to-end connection flow, see [CONNECTION_PIPELINE.md](CONNEC
 
 | Requirement | Version |
 |---|---|
-| Unity | 6.6 (6000.6.8f1) |
+| Unity | 6.7 (6000.7.1f1) |
 | .NET SDK | 8.0+ |
 | PostgreSQL | 14+ |
-| CMake | 3.20+ (for WebTransport C++ library) |
-| C++ Compiler | GCC 9+/Clang 10+/MSVC 2022+ (C11/C++17) |
+| MsQuic (Linux servers and Linux clients) | 2.5.13+ (`libmsquic`) |
 | Scripting Backend | IL2CPP |
 
 ---
@@ -195,14 +194,14 @@ For the complete end-to-end connection flow, see [CONNECTION_PIPELINE.md](CONNEC
 
 - **Git** for cloning the repository
 - **.NET 8.0 SDK**
-- **Unity Hub** with **Unity 6.6 (6000.6.8f1)** (the installer can install these for you)
-- **CMake 3.20+** and a C++17 compiler (for building the WebTransport native library)
-- **OpenSSL 3+** development headers (libssl-dev / openssl-devel)
+- **Unity Hub** with **Unity 6.7 (6000.7.1f1)** (the installer can install these for you)
+- **Nucleus** (closed beta) and the **Nucleus QUIC** add-on — see [step 4](#4-install-nucleus-and-the-quic-add-on)
+- **MsQuic 2.5.13+** on Linux machines that run a server or a native client (`libmsquic`)
 - **PostgreSQL 14+** (the installer can install this for you)
 - Administrator/root privileges for system-level installs
 - Internet connectivity
 
-> **Note:** The C++ WebTransport library links statically against msquic (fetched automatically by CMake), so you do **not** need to install msquic separately. OpenSSL is the only system-level dependency needed beyond a C++ compiler.
+> **Note:** Game traffic runs on the Nucleus QUIC transport. Windows builds use the `msquic.dll` that ships in the add-on, web builds use the browser's WebTransport, and Linux needs the system MsQuic package (`sudo apt install libmsquic` from packages.microsoft.com; if only `libmsquic.so.2` is installed, add a `libmsquic.so` link beside it). MsQuic has no supported macOS build, so a Mac player connects from a browser.
 
 ---
 
@@ -451,111 +450,26 @@ The full template maps to:
 > - `FishMMO-AppHealthMonitor` — server health monitor daemon
 > - `FishMMO-DiscordBot` — Discord chat bridge bot
 
-### 4. Build the WebTransport C++ Library
+### 4. Install Nucleus and the QUIC Add-on
 
-The WebTransport native library (`libfishmmo_webtransport`) is a C++ shared library that wraps Microsoft's [MsQuic](https://github.com/microsoft/msquic) QUIC implementation. It is P/Invoked from C# as FishNet's transport plugin. **This must be built before running the game server** — the Unity project expects the native binary at `Assets/Plugins/FishNet/Plugins/WebTransport/Plugins/{platform}/`.
+FishMMO runs on [Nucleus](https://github.com/FirstGearGames), FirstGearGames' tick-based netcode engine, and its QUIC
+add-on, which carries all game traffic over WebTransport. Nucleus is in closed beta, so neither is in this repository:
+each developer installs their own copy, and `FishMMO-Unity/.gitignore` ignores `Assets/Nucleus/` and its `.meta`.
+Without them the project does not compile.
 
-#### Linux (Native Build)
+1. **Nucleus.** Import the Nucleus release's `.unitypackage` (Assets > Import Package > Custom Package) or copy its
+   `Assets/Nucleus` folder into `FishMMO-Unity/Assets/Nucleus`. Check that
+   `Assets/Nucleus/Nucleus.CodeAnalysis.SourceGenerators.dll.meta` lists the `RoslynAnalyzer` label: without it the
+   source generator never runs, the project compiles and nothing replicates. `Assets/Nucleus/VERSION.txt` names the
+   installed release.
+2. **Nucleus QUIC.** Copy the add-on from [FirstGearGames/Nucleus-Quic](https://github.com/FirstGearGames/Nucleus-Quic)
+   into `FishMMO-Unity/Assets/Nucleus/Integrations/Nucleus-Quic`, so it is ignored with the rest of Nucleus. Use a
+   version built for the installed Nucleus release: the add-on follows the engine's API renames.
+3. **MsQuic on Linux.** A Linux server or native client loads the system MsQuic (2.5.13 or newer, `libmsquic` from
+   packages.microsoft.com). Windows uses the `msquic.dll` inside the add-on, and the web client uses the browser's own
+   WebTransport.
 
-**Prerequisites:**
-```bash
-# Arch / CachyOS
-sudo pacman -S cmake openssl gcc
-
-# Ubuntu / Debian
-sudo apt-get install cmake libssl-dev build-essential
-
-# Fedora
-sudo dnf install cmake openssl-devel gcc-c++
-```
-
-**Build:**
-```bash
-cd FishMMO-WebTransport
-./build_linux.sh
-```
-
-**Output:** `libfishmmo_webtransport.so` placed directly into `../FishMMO-Unity/Assets/Plugins/FishNet/Plugins/WebTransport/Plugins/linux_x86_64/`
-
-> **No native binary is tracked for any platform** (the plugin subdirectories are gitignored), so this step is required on Linux too, on a fresh clone as much as on a deployment server. After a pull that changes `FishMMO-WebTransport/src/`, rebuild: the transport checks the library's ABI version at start-up and refuses a stale one with the rebuild command in the log.
-
-#### Windows (Native Build)
-
-**Prerequisites (default):**
-- Visual Studio 2022+ with the C++ desktop workload — nothing else
-
-**Build:**
-```powershell
-cd FishMMO-WebTransport
-.\build_windows.ps1
-```
-
-The default build compiles only the wrapper sources against the prebuilt
-`Microsoft.Native.Quic.MsQuic.OpenSSL` NuGet package, whose `msquic.dll` has quictls built in.
-That is the flavour that loads the PEM certificate/key files the server configs point at
-(`CertificatePath` / `PrivateKeyPath`). msquic's Schannel flavour cannot (it reads the Windows
-certificate store only), so it is not a server option; `-Tls Schannel` exists for client-only builds.
-
-**Output:** `fishmmo_webtransport.dll` + `msquic.dll` in `.../Plugins/windows_x86_64/`
-
-**Optional static build** (`.\build_windows.ps1 -Static`) fetches and builds msquic + quictls with
-CMake 3.20+ (`winget install Kitware.CMake`; Ninja recommended) and needs an OpenSSL install for the
-configure step (`vcpkg install openssl:x64-windows`). It produces a single self-contained
-`fishmmo_webtransport.dll` and is slow the first time.
-
-#### Windows Cross-Compile from Linux (Zig)
-
-If you develop on Linux but need a Windows `.dll` for client builds:
-
-**Prerequisites:**
-```bash
-# Arch / CachyOS
-sudo pacman -S zig
-# Or download from https://ziglang.org/download/
-```
-
-**Build:**
-```bash
-cd FishMMO-WebTransport
-./build_windows_cross.sh
-```
-
-This script:
-1. Downloads the OpenSSL flavour of the msquic NuGet package (`Microsoft.Native.Quic.MsQuic.OpenSSL/2.5.9`) — the one that loads PEM certificates
-2. Extracts headers and DLL from the NuGet package
-3. Compiles all `.cpp` files with `zig c++ -target x86_64-windows-gnu`
-4. Links into a DLL importing `msquic.dll`
-5. Copies both `fishmmo_webtransport.dll` and `msquic.dll` to the Unity plugins directory (the same pair the default native build produces; only `-Static` folds msquic into a single DLL)
-
-#### macOS (Native Build)
-
-Must be built on a Mac:
-```bash
-brew install cmake openssl@3
-cd FishMMO-WebTransport
-./build_macos.sh
-```
-
-**Output:** `libfishmmo_webtransport.dylib` in `.../Plugins/mac_x86_64/`
-
-#### What CMake Does
-
-The `CMakeLists.txt`:
-- Fetches msquic v2.5.9 from GitHub (`FetchContent`) and statically links it
-- Uses `quictls` (OpenSSL fork) as msquic's TLS backend
-- Finds system OpenSSL because msquic's `quictls` build requires it at configure time — the
-  wrapper itself never calls OpenSSL directly, and with `WT_STATIC_MSQUIC=ON` it does not link
-  the system OpenSSL either (TLS comes from the quictls copy inside msquic)
-- Compiles 7 `.cpp` source files (server, client, session, stream_manager, datagram_queue, http3, webtransport_api)
-- Outputs the shared library directly to the Unity project's Plugins directory
-
-#### Build Options
-
-| CMake Option | Default | Description |
-|---|---|---|
-| `BUILD_SHARED_LIBS` | ON | Build as shared library (`.so`/`.dylib`/`.dll`) |
-| `WT_STATIC_MSQUIC` | ON | Statically link msquic (recommended) |
-| `WT_BUILD_TESTS` | OFF | Build test programs |
+[NUCLEUS_PORT.md](NUCLEUS_PORT.md) describes the move from FishNet to Nucleus and what is still open.
 
 ### 5. Set Up the Kinematic Character Controller
 
@@ -584,11 +498,11 @@ maintainers update it.
 
 ### 6. Open the Unity Project
 
-After building all C# projects and the WebTransport native library, and setting up KCC, open the Unity project:
+After building all C# projects, installing Nucleus and its QUIC add-on, and setting up KCC, open the Unity project:
 
 1. Open **Unity Hub**
 2. Click **ADD** → Select the `FishMMO-Unity` directory
-3. Open the project with **Unity 6.6 (6000.6.8f1)**
+3. Open the project with **Unity 6.7 (6000.7.1f1)**
 4. Wait for the initial asset import and script compilation to complete
 5. Follow the [Unity Project Setup](#unity-project-setup) section below
 
@@ -1268,7 +1182,7 @@ The authentication library's security limits (in `BaseAuthenticatorCore` and `Sr
 
 2. **Install Required Modules:**
    - Go to the **Installs** tab.
-   - Click the gear icon next to your Unity 6.6 version → **Add Modules**.
+   - Click the gear icon next to your Unity 6.7 version → **Add Modules**.
    - Install:
      - **Linux Build Support (IL2CPP and Mono)**
      - **Linux Dedicated Server Build Support**

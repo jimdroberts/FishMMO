@@ -2,7 +2,6 @@ using System.IO;
 using System.Reflection;
 using FishMMO.Client;
 using FishMMO.Shared;
-using FishNet.Transporting.WebTransport;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -144,15 +143,13 @@ namespace FishMMO.UnitTests
 			}
 		}
 
-		/// <summary>Seven seconds of a steady desktop client: 40 kB/s down, 8 kB/s up.</summary>
-		private void FeedSteadyDesktop()
+		/// <summary>Seven seconds of a steady client: 40 kB/s down, 8 kB/s up.</summary>
+		private void FeedSteadyClient()
 		{
 			for (int t = 0; t < 7; ++t)
 			{
-				TransportTrafficSnapshot s = NetworkStatsPresentationTests.Native(200.0 + t,
-					1_000_000 + 40_000L * t, 200_000 + 8_000L * t,
-					1_100_000 + 44_000L * t, 250_000 + 10_000L * t,
-					50_000 + 60L * t, 30_000 + 40L * t);
+				NetworkStatsSnapshot s = NetworkStatsPresentationTests.Connected(200.0 + t,
+					1_000_000 + 40_000L * t, 200_000 + 8_000L * t);
 				panel.Ingest(in s);
 			}
 			panel.Refresh();
@@ -171,9 +168,6 @@ namespace FishMMO.UnitTests
 				{
 					Q<VisualElement>(stem + suffix);
 				}
-			}
-			foreach (string stem in new[] { "netstats-app", "netstats-quic", "netstats-wire", "netstats-link" })
-			{
 				Q<Label>(stem + "-down-total");
 				Q<Label>(stem + "-up-total");
 			}
@@ -188,7 +182,7 @@ namespace FishMMO.UnitTests
 		public void EveryBadgeClass_IsDeclaredInTheStylesheet()
 		{
 			/* A class the panel adds but the stylesheet never declares draws the neutral badge:
-			 * an estimate that looks exactly like a measurement. */
+			 * an unknown row that looks exactly like a measured one. */
 			string uss = ProjectFiles.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(), UssPath));
 			foreach (string badgeClass in NetworkStatsPresentation.BadgeClasses)
 			{
@@ -213,86 +207,43 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void ASteadyDesktopClient_ShowsEveryLayer_WithItsBadge()
+		public void ASteadyClient_ShowsEveryRow_WithItsBadge()
 		{
 			Mount();
-			FeedSteadyDesktop();
+			FeedSteadyClient();
 
-			LogAssert.AreEqual("NATIVE QUIC", Text("netstats-backend"), "backend");
-			LogAssert.AreEqual("365 kbps", Text("netstats-headline-down"), "headline: wire down in bits");
-			LogAssert.AreEqual("89.0 kbps", Text("netstats-headline-up"), "headline: wire up in bits");
-			AssertBadge("netstats-headline", "ESTIMATE", "netstats-badge--estimated");
+			LogAssert.AreEqual("320 kbps", Text("netstats-headline-down"), "headline: game data down in bits");
+			LogAssert.AreEqual("64.0 kbps", Text("netstats-headline-up"), "headline: game data up in bits");
+			AssertBadge("netstats-headline", "MEASURED", "netstats-badge--measured");
 
 			LogAssert.AreEqual("40.0 kB/s", Text("netstats-app-down"), "app down");
 			LogAssert.AreEqual("8.00 kB/s", Text("netstats-app-up"), "app up");
 			LogAssert.AreEqual("1.24 MB", Text("netstats-app-down-total"), "app total down: 1,000,000 + 6 × 40,000");
 			AssertBadge("netstats-app", "MEASURED", "netstats-badge--measured");
 
-			LogAssert.AreEqual("44.0 kB/s", Text("netstats-quic-down"), "QUIC down");
-			LogAssert.AreEqual("10.0 kB/s", Text("netstats-quic-up"), "QUIC up");
-			AssertBadge("netstats-quic", "MEASURED", "netstats-badge--measured");
-
-			LogAssert.AreEqual("45.7 kB/s", Text("netstats-wire-down"), "wire down: 44,000 + 60 × 28");
-			LogAssert.AreEqual("11.1 kB/s", Text("netstats-wire-up"), "wire up: 10,000 + 40 × 28");
-			AssertBadge("netstats-wire", "ESTIMATE", "netstats-badge--estimated");
-
-			LogAssert.AreEqual("60/s", Text("netstats-dgram-down"), "datagrams down");
-			LogAssert.AreEqual("40/s", Text("netstats-dgram-up"), "datagrams up");
-			AssertBadge("netstats-dgram", "MEASURED", "netstats-badge--measured");
-
-			LogAssert.AreEqual("×1.14", Text("netstats-overhead-down"), "overhead down");
-			LogAssert.AreEqual("×1.39", Text("netstats-overhead-up"), "overhead up");
-			AssertBadge("netstats-overhead", "ESTIMATE", "netstats-badge--estimated");
-
 			LogAssert.AreEqual("38 ms", Text("netstats-link-down"), "round trip");
 			LogAssert.AreEqual("0.20%", Text("netstats-link-up"), "loss");
-			LogAssert.AreEqual("1472 B", Text("netstats-link-down-total"), "path MTU");
-			LogAssert.AreEqual("61.4 kB", Text("netstats-link-up-total"), "congestion window");
+			LogAssert.AreEqual(Dash, Text("netstats-link-down-total"), "no path MTU from Nucleus");
+			LogAssert.AreEqual(Dash, Text("netstats-link-up-total"), "no congestion window from Nucleus");
 			AssertBadge("netstats-link", "MEASURED", "netstats-badge--measured");
 		}
 
 		[Test]
-		public void AnUnconnectedDesktopClient_ShowsDashes_NeverZero()
+		public void AnUnconnectedClient_ShowsDashes_NeverZero()
 		{
 			Mount();
 			for (int t = 0; t < 3; ++t)
 			{
-				TransportTrafficSnapshot s = NetworkStatsPresentationTests.NativeNotStarted(10.0 + t);
+				NetworkStatsSnapshot s = NetworkStatsPresentationTests.NotConnected(10.0 + t);
 				panel.Ingest(in s);
 			}
 			panel.Refresh();
 
-			LogAssert.AreEqual("0 B/s", Text("netstats-app-down"), "nothing sent yet, and the app layer can say so");
+			LogAssert.AreEqual("0 B/s", Text("netstats-app-down"), "nothing sent yet, and the app row can say so");
 			AssertBadge("netstats-app", "MEASURED", "netstats-badge--measured");
-			foreach (string stem in new[] { "netstats-quic", "netstats-wire", "netstats-dgram", "netstats-overhead", "netstats-link" })
-			{
-				LogAssert.AreEqual(Dash, Text(stem + "-down"), $"{stem} down is unknown, not zero");
-				LogAssert.AreEqual(Dash, Text(stem + "-up"), $"{stem} up is unknown, not zero");
-				AssertBadge(stem, "N/A", "netstats-badge--unavailable");
-			}
-			LogAssert.AreEqual(Dash, Text("netstats-quic-down-total"), "no QUIC total either");
-			LogAssert.AreEqual(Dash, Text("netstats-headline-down"), "and no headline");
-		}
-
-		[Test]
-		public void AChromeClient_WearsEstimateBadges_WhereTheBrowserIsSilent()
-		{
-			Mount();
-			for (int t = 0; t < 3; ++t)
-			{
-				TransportTrafficSnapshot s = NetworkStatsPresentationTests.Browser(50.0 + t, 100_000 + 20_000L * t, 20_000 + 4_000L * t, firefox: false);
-				panel.Ingest(in s);
-			}
-			panel.Refresh();
-
-			LogAssert.AreEqual("BROWSER", Text("netstats-backend"), "backend");
-			AssertBadge("netstats-app", "MEASURED", "netstats-badge--measured");
-			AssertBadge("netstats-quic", "ESTIMATE", "netstats-badge--estimated");
-			AssertBadge("netstats-dgram", "ESTIMATE", "netstats-badge--estimated");
-			AssertBadge("netstats-wire", "ESTIMATE", "netstats-badge--estimated");
+			LogAssert.AreEqual(Dash, Text("netstats-link-down"), "round trip is unknown, not zero");
+			LogAssert.AreEqual(Dash, Text("netstats-link-up"), "loss is unknown, not zero");
 			AssertBadge("netstats-link", "N/A", "netstats-badge--unavailable");
-			LogAssert.AreNotEqual(Dash, Text("netstats-quic-down"), "an estimate is still shown");
-			LogAssert.AreEqual(Dash, Text("netstats-link-down"), "Chrome gives no round trip");
 		}
 
 		// ── Visibility, sampling and the graph ───────────────────────────────────────────────
@@ -330,7 +281,7 @@ namespace FishMMO.UnitTests
 		public void ReopeningTheOverlay_StartsAFreshWindowAndGraph()
 		{
 			Mount();
-			FeedSteadyDesktop();
+			FeedSteadyClient();
 			LogAssert.IsTrue(panel.Sampler.HistoryCount > 0, "a graph was drawn");
 
 			ClientNetworkStatsSettings.SetEnabled(false);
@@ -347,10 +298,10 @@ namespace FishMMO.UnitTests
 			VisualElement graph = Q<VisualElement>("netstats-graph");
 			LogAssert.AreEqual(2, graph.Query<NetworkStatsGraphSeries>().ToList().Count, "one line each way");
 
-			FeedSteadyDesktop();
+			FeedSteadyClient();
 			double scale = NetworkStatsPresentation.GraphScale(panel.Sampler.HistoryPeak());
 			LogAssert.AreEqual(NetworkStatsPresentation.ByteRate(scale), Text("netstats-graph-scale"), "the scale is labelled");
-			LogAssert.AreEqual("50.0 kB/s", Text("netstats-graph-scale"), "a 45.7 kB/s peak rounds up to 50 kB/s");
+			LogAssert.AreEqual("50.0 kB/s", Text("netstats-graph-scale"), "a 40 kB/s peak rounds up to 50 kB/s");
 
 			ClientNetworkStatsSettings.SetShowGraph(false);
 			LogAssert.AreEqual(DisplayStyle.None, graph.style.display.value, "turned off, the graph leaves the layout");

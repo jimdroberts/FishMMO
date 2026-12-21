@@ -1,4 +1,6 @@
 using System.IO;
+using System.Reflection;
+using Nucleus.Components;
 using NUnit.Framework;
 using FishMMO.Shared;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
@@ -203,21 +205,24 @@ namespace FishMMO.UnitTests
 		public void AggressionIsServerWrittenAndObserved()
 		{
 			string controller = ReadModule("Runtime/FactionController.cs");
-			/* Was a SyncVar (server-written, observer-read). A character part has none: the toggle rides the spawn
-			 * payload for every reader and each change goes to the owner and every observer. */
-			LogAssert.IsTrue(controller.Contains("writer.WriteBoolean(aggressionEnabled);") &&
-				controller.Contains("ObserverBroadcastScope.BroadcastToObserversExceptOwner(NetworkObject, state, Channel.Reliable);") &&
-				controller.Contains("owner.Broadcast(state, true, Channel.Reliable);"),
-				"the aggression toggle is in the spawn payload and each change reaches the owner and every observer");
-			LogAssert.IsTrue(controller.Contains("if (IsServerStarted && Character != null && NetworkObject != null)"),
-				"only the server sends a change");
+			/* The toggle is a member of the layer every reader receives, written by the server only, and every client write
+			 * of it is rejected. */
+			LogAssert.IsTrue(controller.Contains("component.AggressionEnabled.Value = enabled;") &&
+				controller.Contains("component.AggressionEnabled.Value = aggressionEnabled;"),
+				"each change and the opening value are written to the component");
+			LogAssert.IsNull(typeof(FactionControllerComponent).GetCustomAttribute<AudienceAttribute>(false),
+				"the toggle's layer reaches the owner and every observer");
+			LogAssert.IsTrue(typeof(IMemberWriteValidator<bool>).IsAssignableFrom(typeof(FactionControllerComponent)),
+				"a client's write of the toggle is refused");
+			LogAssert.IsTrue(controller.Contains("if (component != null && base.IsStarted(NetworkRole.Server))"),
+				"only the server writes a change");
 			LogAssert.IsTrue(FactionController.AggressionLockSeconds > 0f,
 				"turning aggression off is locked for a while after a hit that needed it");
 		}
 
 		/// <summary>
 		/// The lock: 5 minutes, restarted by any hit or kill made with aggression on and by any hit taken with it on; the owner
-		/// learns the server's lock (hits taken are seen only there) through an owner-only SyncVar.
+		/// learns the server's lock (hits taken are seen only there) through the owner-only layer of its faction state.
 		/// </summary>
 		[Test]
 		public void AggressionLockIsFiveMinutesRestartedByHitsMadeOrTaken()
@@ -235,8 +240,9 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(allowedBody.Contains("RefreshLockIfAggressive(attackerSide)") && allowedBody.Contains("RefreshLockIfAggressive(defenderSide)"),
 				"an allowed hit restarts the lock of each side whose aggression is on, attacker and defender");
 			string controller = ReadModule("Runtime/FactionController.cs");
-			LogAssert.IsTrue(controller.Contains("PayloadVisibility.IsOwner(Host, conn) ? aggressionLockedUntilTick : 0u") &&
-				controller.Contains("new FactionAggressionLockBroadcast { LockedUntilTick = aggressionLockedUntilTick }"),
+			LogAssert.IsTrue(controller.Contains("component.AggressionLockedUntilTick.Value = aggressionLockedUntilTick;") &&
+				typeof(FactionControllerOwnerComponent).GetField("AggressionLockedUntilTick") != null &&
+				typeof(FactionControllerOwnerComponent).GetCustomAttribute<AudienceAttribute>(false)?.Audience == ComponentAudience.ControllerOnly,
 				"the lock end is sent to the owner only");
 		}
 

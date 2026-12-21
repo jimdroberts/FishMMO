@@ -14,9 +14,8 @@ namespace FishMMO.Shared
 	/// <para>
 	/// The server writes <see cref="Buffs"/> from its reconcile snapshot whenever that snapshot changes, and both peers write
 	/// <see cref="BuffsChecksum"/> on every recorded tick. Nucleus compares the checksums; only a mismatch restores and replays
-	/// the character, and the controller then takes the server's buffs back out of <see cref="Buffs"/>. Replaces the reconcile's
-	/// buff array and the owner shape of the spawn payload: the spawn's full apply carries the list, rebased from
-	/// <see cref="ReferenceTick"/> to the owner's own tick as that payload was.
+	/// the character, and the controller then takes the server's buffs back out of <see cref="Buffs"/>. The spawn's full apply carries the
+	/// list too, which the owner rebases from <see cref="ReferenceTick"/> to its own tick numbers when the list still needs it.
 	/// </para>
 	/// <para>Server-written: every client write is rejected.</para>
 	/// </remarks>
@@ -32,8 +31,10 @@ namespace FishMMO.Shared
 		public readonly NetworkMember<uint> BuffsChecksum = new(role: PredictionRole.Validate);
 
 		/// <summary>
-		/// The server's domain tick (<c>BuffController.GetCurrentDomainTick</c>) <see cref="Buffs"/> was last written at: the
-		/// reference the owner's spawn rebases the list's absolute ticks from.
+		/// The tick numbers <see cref="Buffs"/>' absolute ticks are in. While the server has not yet stepped the character on
+		/// its controller's ticks the list is in the server's own tick numbers, and this is the server tick it was written at:
+		/// the reference the owner's spawn rebases the list from. Afterwards the list is in the controller's own tick numbers,
+		/// and this is unset: nothing to rebase.
 		/// </summary>
 		public readonly NetworkMember<uint> ReferenceTick = new(options: MemberOptionPresets.ExtrapolationDisabled);
 

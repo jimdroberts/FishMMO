@@ -1,17 +1,15 @@
 using System;
 using System.Collections.Generic;
 using FishMMO.Shared;
-using FishNet.Connection;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 using NUnit.Framework;
 
 namespace FishMMO.UnitTests.Prediction
 {
 	/// <summary>
 	/// The players' walks from the schedule's rows (<see cref="PlayerWalk.Rows"/>): the same work, in the same order, as the
-	/// walks without them, with the finishing and resuming passes leaving out only members with nothing to do; the check mode
-	/// changes nothing and counts a pass the rows would have left out wrongly. And the pre-tick's pending tick worked out from
-	/// a row: the same answer as the player's own rule on a dedicated server.
+	/// walks without them; a member that is not a prediction controller (whose own step marks its work) is called in every
+	/// pass; the check mode changes nothing. And the last resort for a row's pending tick: the tick after the previous one.
 	/// </summary>
 	[TestFixture]
 	public class PlayerTickRowsTests
@@ -44,16 +42,28 @@ namespace FishMMO.UnitTests.Prediction
 				Log.Add("pre " + Name);
 			}
 
-			public void ScheduledTick()
+			/// <summary>
+			/// Its own step (the network loop's fixed update of its system, between the batch's opening and its phases),
+			/// holding its motor back for the batch as the prediction controller's replicate does.
+			/// </summary>
+			public void OwnStep()
 			{
-				Log.Add("tick " + Name);
-				if (HasMotor && MotorStepBatch.Collecting)
+				MotorStepBatch.Collecting = MotorStepBatch.Mode != MotorStepMode.Inline;
+				try
 				{
-					Held = true;
-					MotorStepBatch.Defer(this);
-					MotorStepBatch.TakeRequest();
+					Log.Add("tick " + Name);
+					if (HasMotor && MotorStepBatch.Collecting)
+					{
+						Held = true;
+						MotorStepBatch.Defer(this);
+						MotorStepBatch.TakeRequest();
+					}
+					DuringTick?.Invoke();
 				}
-				DuringTick?.Invoke();
+				finally
+				{
+					MotorStepBatch.Collecting = false;
+				}
 			}
 
 			public void ScheduledTickFinish()
@@ -74,11 +84,6 @@ namespace FishMMO.UnitTests.Prediction
 					ResumePending = false;
 					Log.Add("resume " + Name);
 				}
-			}
-
-			public void ScheduledTickSend()
-			{
-				Log.Add("send " + Name);
 			}
 
 			public bool MotorPending => Held && !Stepped;
@@ -120,6 +125,29 @@ namespace FishMMO.UnitTests.Prediction
 			MotorStepBatch.Clear();
 			PlayerWalk.Rows = PlayerTickRowsMode.Off;
 			PlayerWalk.Order = PlayerWalkOrder.Joined;
+		}
+
+		/// <summary>
+		/// One tick's fixed update: the schedule opens the batch, every player scheduled at its start takes its own step in
+		/// join order unless it left meanwhile (the network loop steps each player's system, and a despawned one no more), then
+		/// the schedule works the batch's phases.
+		/// </summary>
+		private static void Tick(PlayerTickSchedule schedule)
+		{
+			schedule.BeginTick();
+			var stepping = new List<Player>();
+			for (int i = 0; i < schedule.Count; ++i)
+			{
+				stepping.Add((Player)schedule[i]);
+			}
+			foreach (Player player in stepping)
+			{
+				if (player.PlayerScheduleIndex != PlayerTickSchedule.Unscheduled)
+				{
+					player.OwnStep();
+				}
+			}
+			schedule.FinishTick();
 		}
 
 		/// <summary>
@@ -171,7 +199,7 @@ namespace FishMMO.UnitTests.Prediction
 				}
 				log.Add("-- tick " + tick);
 				schedule.PreTick();
-				schedule.Tick();
+				Tick(schedule);
 			}
 			finishCalls = resumeCalls = 0;
 			foreach (Player player in players)
@@ -187,23 +215,21 @@ namespace FishMMO.UnitTests.Prediction
 		public void Rows_DoTheSameWork_InTheSameOrder([Values(PlayerWalkOrder.Joined, PlayerWalkOrder.ByCopy)] PlayerWalkOrder order)
 		{
 			PlayerWalk.Order = order;
-			int finishWithout = 0, finishWith = 0;
 			for (int seed = 1; seed <= 40; seed++)
 			{
-				List<string> without = Run(PlayerTickRowsMode.Off, seed, 12, out int f0, out _);
-				List<string> with = Run(PlayerTickRowsMode.On, seed, 12, out int f1, out _);
+				List<string> without = Run(PlayerTickRowsMode.Off, seed, 12, out int f0, out int r0);
+				List<string> with = Run(PlayerTickRowsMode.On, seed, 12, out int f1, out int r1);
 				CollectionAssert.AreEqual(without, with, $"seed {seed}");
-				finishWithout += f0;
-				finishWith += f1;
+				Assert.AreEqual(f0, f1, "a member that is not a prediction controller is called in every finishing pass");
+				Assert.AreEqual(r0, r1, "and in every resuming pass");
 			}
-			Assert.Less(finishWith, finishWithout, "the rows left out finishing passes with nothing to do");
 		}
 
 		/// <summary>The check mode does exactly what the walk without rows does, and finds nothing wrong in an honest run.</summary>
 		[Test]
 		public void Check_ChangesNothing_AndFindsNothingWrong()
 		{
-			long wrong = PlayerWalk.RowsDisagreed, checkedBefore = PlayerWalk.RowsChecked;
+			long wrong = PlayerWalk.RowsDisagreed;
 			for (int seed = 1; seed <= 20; seed++)
 			{
 				List<string> without = Run(PlayerTickRowsMode.Off, seed, 10, out int f0, out int r0);
@@ -213,12 +239,14 @@ namespace FishMMO.UnitTests.Prediction
 				Assert.AreEqual(r0, r1, "every resuming pass is still called");
 			}
 			Assert.AreEqual(wrong, PlayerWalk.RowsDisagreed);
-			Assert.Greater(PlayerWalk.RowsChecked, checkedBefore, "passes the rows would have left out were compared");
 		}
 
-		/// <summary>A member with no motor is not called in the finishing or resuming pass with the rows; it is without them.</summary>
+		/// <summary>
+		/// A member that is not a prediction controller has no step that marks its work, so the rows call it in every finishing
+		/// and resuming pass, with work or without, exactly as the walk without them does.
+		/// </summary>
 		[Test]
-		public void Rows_PassOverAMemberWithNothingToDo()
+		public void Rows_CallAMemberThatIsNotAPredictionControllerInEveryPass()
 		{
 			var log = new List<string>();
 			var schedule = new PlayerTickSchedule();
@@ -227,111 +255,29 @@ namespace FishMMO.UnitTests.Prediction
 			schedule.Add(still);
 			schedule.Add(moving);
 			PlayerWalk.Rows = PlayerTickRowsMode.On;
-			// The first tick with rows calls everyone once (nothing is known of them yet); from the second, only those with work.
-			schedule.Tick();
+			Tick(schedule);
 			still.FinishCalls = still.ResumeCalls = moving.FinishCalls = moving.ResumeCalls = 0;
-			schedule.Tick();
-			Assert.AreEqual(0, still.FinishCalls);
-			Assert.AreEqual(0, still.ResumeCalls);
+			Tick(schedule);
+			Assert.AreEqual(1, still.FinishCalls);
+			Assert.AreEqual(1, still.ResumeCalls);
 			Assert.AreEqual(1, moving.FinishCalls);
 			Assert.AreEqual(1, moving.ResumeCalls);
+			CollectionAssert.Contains(log, "resume moving", "the held tick was finished and resumed");
 			PlayerWalk.Rows = PlayerTickRowsMode.Off;
-			schedule.Tick();
-			Assert.AreEqual(1, still.FinishCalls, "without the rows every member is called");
-			Assert.AreEqual(1, still.ResumeCalls);
-		}
-
-		/// <summary>
-		/// The rows' one assumption: a member's finishing work is decided by its own tick. Work handed to a member by another
-		/// player's tick, after its own, would be passed over; the check counts exactly that, and the walk still does it.
-		/// </summary>
-		[Test]
-		public void Check_CountsWorkTheRowsWouldLeaveOut()
-		{
-			var log = new List<string>();
-			var schedule = new PlayerTickSchedule();
-			var first = new Player("first", log) { HasMotor = false };
-			var second = new Player("second", log) { HasMotor = false };
-			schedule.Add(first);
-			schedule.Add(second);
-			PlayerWalk.Rows = PlayerTickRowsMode.Check;
-			schedule.Tick();
-			long wrong = PlayerWalk.RowsDisagreed;
-			second.DuringTick = () => first.Held = true;
-			schedule.Tick();
-			Assert.AreEqual(wrong + 1, PlayerWalk.RowsDisagreed, "the pass the rows would have left out is counted");
-			CollectionAssert.Contains(log, "finish first", "and the check mode still does it");
+			Tick(schedule);
+			Assert.AreEqual(2, still.FinishCalls, "without the rows every member is called too");
+			Assert.AreEqual(2, still.ResumeCalls);
 		}
 
 		// ── The pre-tick from a row ─────────────────────────────────────────────
-
-		/// <summary>The player's own rule (CharacterPredictionController.ResolvePendingReplicateTick), written out.</summary>
-		private static uint OwnRule(bool isOwner, bool isServerInitialized, bool serverDriven, bool serverStarted, NetworkConnection owner,
-			uint localTick, uint previous)
-		{
-			bool isController = isOwner || (isServerInitialized && !owner.IsValid);
-			if (isController || (serverDriven && serverStarted))
-			{
-				return localTick;
-			}
-			// An owner whose replicate tick is known is the other answer; these owners have none (it needs a running clock).
-			if (owner.IsValid && !owner.ReplicateTick.IsUnset)
-			{
-				Assert.Fail("an owner with a known replicate tick is not made here");
-			}
-			return previous != TimeManager.UNSET_TICK ? unchecked(previous + 1u) : TimeManager.UNSET_TICK;
-		}
-
-		/// <summary>The row's answer as the schedule takes it.</summary>
-		private static uint RowRule(NetworkConnection owner, uint localTick, uint previous)
-		{
-			return CharacterPredictionController.TryResolveServerPlayerPendingTick(owner, null, localTick, out uint pending)
-				? pending
-				: CharacterPredictionController.NextReplicateTick(previous);
-		}
-
-		/// <summary>
-		/// On a dedicated server (not the owner's peer, server-initialised, not server-driven) the row's answer is the player's
-		/// own, for owners live and gone and previous ticks unset, ordinary and at the wrap.
-		/// </summary>
-		[Test]
-		public void PendingTick_FromARow_IsThePlayersOwn()
-		{
-			var random = new Random(7);
-			uint[] edges = { TimeManager.UNSET_TICK, 1u, 2u, 1000u, uint.MaxValue - 1u, uint.MaxValue };
-			for (int i = 0; i < 2000; i++)
-			{
-				var owner = new NetworkConnection { ClientId = random.Next(3) == 0 ? -1 : random.Next(0, 5000) };
-				uint localTick = i < edges.Length ? edges[i] : (uint)random.Next(1, int.MaxValue);
-				uint previous = edges[random.Next(edges.Length)];
-				if (random.Next(2) == 0)
-				{
-					previous = (uint)random.Next();
-				}
-				uint expected = OwnRule(false, true, false, true, owner, localTick, previous);
-				Assert.AreEqual(expected, RowRule(owner, localTick, previous), $"owner {owner.ClientId}, local {localTick}, previous {previous}");
-			}
-		}
 
 		/// <summary>The last resort: the tick after the previous one, unset after unset, and the wrap as the rule had it.</summary>
 		[Test]
 		public void NextReplicateTick_IsTheTickAfter()
 		{
-			Assert.AreEqual(TimeManager.UNSET_TICK, CharacterPredictionController.NextReplicateTick(TimeManager.UNSET_TICK));
+			Assert.AreEqual(NetworkLoopManager.UnsetTick, CharacterPredictionController.NextReplicateTick(NetworkLoopManager.UnsetTick));
 			Assert.AreEqual(8u, CharacterPredictionController.NextReplicateTick(7u));
 			Assert.AreEqual(0u, CharacterPredictionController.NextReplicateTick(uint.MaxValue));
-		}
-
-		/// <summary>A gone owner (no live connection): the server controls the player, so its pending tick is the server's own.</summary>
-		[Test]
-		public void PendingTick_WithNoLiveOwner_IsTheServersTick()
-		{
-			var gone = new NetworkConnection { ClientId = -1 };
-			Assert.IsTrue(CharacterPredictionController.TryResolveServerPlayerPendingTick(gone, null, 4321u, out uint pending));
-			Assert.AreEqual(4321u, pending);
-			var live = new NetworkConnection { ClientId = 3 };
-			Assert.IsFalse(CharacterPredictionController.TryResolveServerPlayerPendingTick(live, null, 4321u, out _),
-				"a live owner whose replicate tick is unknown leaves it to the player's previous tick");
 		}
 	}
 }

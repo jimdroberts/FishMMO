@@ -5,11 +5,15 @@ using System.Reflection;
 using FishMMO.Client;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Serializing;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
-using StubCharacter = FishMMO.UnitTests.Harness.StubCharacter;
+using WireRoundTrip = FishMMO.UnitTests.Harness.WireRoundTrip;
+using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 
 namespace FishMMO.UnitTests
 {
@@ -26,7 +30,7 @@ namespace FishMMO.UnitTests
 	/// </para>
 	/// <para>
 	/// The rules under test are deliberately pure functions rather than inline conditions, so the
-	/// table each one implements can be asserted without a NetworkManager — the same shape
+	/// table each one implements can be asserted without a running session — the same shape
 	/// <c>AbilityObject.ResolvesHitsOnThisPeer</c> and <c>TargetOrdering.CappedCount</c> take.
 	/// </para>
 	/// </remarks>
@@ -34,17 +38,20 @@ namespace FishMMO.UnitTests
 	public class AbilityObserverMessageEconomyTests
 	{
 		private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic;
+		private const string ControllerPath =
+			"Assets/FishMMO/Modules/Abilities/Runtime/Ability/AbilityController.cs";
+
 		private const string ActivationPath =
-			"Assets/FishMMO/Shared/Implementation/Entity/Prediction/Ability/AbilityController.Activation.cs";
+			"Assets/FishMMO/Modules/Abilities/Runtime/Ability/AbilityController.Activation.cs";
 
 		private const string NetworkingPath =
-			"Assets/FishMMO/Shared/Implementation/Entity/Prediction/Ability/AbilityController.Networking.cs";
+			"Assets/FishMMO/Modules/Abilities/Runtime/Ability/AbilityController.Networking.cs";
 
 		private const string ObjectPath =
-			"Assets/FishMMO/Shared/Implementation/Entity/Prediction/Ability/AbilityObject.cs";
+			"Assets/FishMMO/Modules/Abilities/Runtime/Ability/AbilityObject.cs";
 
 		private const string DisplayPath =
-			"Assets/FishMMO/Client/World/ClientCastNameplateDisplay.cs";
+			"Assets/FishMMO/Modules/Abilities/Client/ClientCastNameplateDisplay.cs";
 
 		private readonly List<GameObject> gameObjects = new List<GameObject>();
 		private readonly List<UnityEngine.Object> assets = new List<UnityEngine.Object>();
@@ -99,7 +106,7 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void TheCastStopIsSuppressedOnlyForAnUnheldSameTickActivation()
 		{
-			const uint unset = FishNet.Managing.Timing.TimeManager.UNSET_TICK;
+			const uint unset = NetworkLoopManager.UnsetTick;
 
 			LogAssert.IsTrue(AbilityController.SuppressesRedundantCastStop(100u, 100u, isHeld: false),
 				"An instant cast begins and ends inside one replicate call; its stop says nothing the " +
@@ -170,122 +177,92 @@ namespace FishMMO.UnitTests
 		#region Defect 2 — an observer arriving mid-cast learns the cast.
 
 		/// <summary>
-		/// The spawn payload carries the running activation, and both shapes read it back exactly.
+		/// The running activation is replicated state on the observers' layer, so a whole
+		/// serialization carries it to an observer that arrives mid-cast.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <c>CharacterCastBroadcast</c> is sent once, on the tick a cast begins, to whoever was
-		/// observing at that instant. An observer that walked into range — or was un-culled, which
-		/// the streaming budget treats as routine — three seconds into a five second cast saw a
-		/// nameplate that said nothing, and then received the STOP for a cast it had never been told
-		/// about, whose handler finds no row and returns.
+		/// A cast announced once, on the tick it began, reaches only whoever was observing at that
+		/// instant. An observer that walked into range — or was un-culled, which the streaming budget
+		/// treats as routine — three seconds into a five second cast saw a nameplate that said
+		/// nothing, and then received the STOP for a cast it had never been told about.
 		/// </para>
 		/// <para>
-		/// The exactness assertions are the load-bearing half. The payload is ONE unframed buffer
-		/// shared by every behaviour on the prefab, so a write without a matching read desynchronises
-		/// everything that reads after it; the block's own length prefix absorbs a shape change only
-		/// if the reader actually consumes what the writer produced.
+		/// Held as members rather than sent as a message, the reference id, the consumable bit, the
+		/// start tick and the started flag are part of what every whole serialization serves. The
+		/// owner predicted its own cast and is never sent them, and no client may write them.
 		/// </para>
 		/// </remarks>
 		[Test]
-		public void TheSpawnPayloadCarriesTheActivationThatIsAlreadyRunning()
+		public void TheRunningActivationIsReplicatedStateALateObserverIsServed()
 		{
-			AbilityTemplate template = NewAsset<AbilityTemplate>("Economy_Payload_Ability");
+			const BindingFlags PublicInstance = BindingFlags.Instance | BindingFlags.Public;
+			Type layer = typeof(AbilityControllerObserverComponent);
 
-			AbilityController writer = NewController("PayloadWriter");
-			writer.LearnAbility(new Ability(9101L, template));
-
-			// ── Idle: one shape byte and nothing else.
-			Writer idleWriter = new Writer();
-			writer.WritePayload(null, idleWriter);
-			int idleBytes = idleWriter.Position;
-
-			// ── Mid-cast: the reference id, the consumable bit, and the tick it started on.
-			SetPrivate(writer, "currentAbilityID", 9101L);
-			SetPrivate(writer, "castStartServerTick", 4242u);
-
-			Writer castingWriter = new Writer();
-			writer.WritePayload(null, castingWriter);
-			int castingBytes = castingWriter.Position;
-
-			TestContext.WriteLine($"MEASURE activation block: idle {idleBytes} B, mid-cast {castingBytes} B");
-			LogAssert.IsTrue(castingBytes > idleBytes,
-				"A running activation must actually reach the wire.");
-
-			AbilityController idleReader = NewController("PayloadIdleReader");
-			Reader r1 = new Reader(idleWriter.GetArraySegment(), null);
-			idleReader.ReadPayload(null, r1);
-			LogAssert.AreEqual(0, r1.Remaining,
-				"The idle shape must be consumed exactly; a leftover byte is read as the next behaviour's state.");
-			LogAssert.AreEqual(AbilityController.NO_ABILITY,
-				(long)GetPrivate(idleReader, "pendingActivationReferenceID"),
-				"An idle caster must not hand its observer a cast to draw.");
-
-			AbilityController castingReader = NewController("PayloadCastingReader");
-			Reader r2 = new Reader(castingWriter.GetArraySegment(), null);
-			castingReader.ReadPayload(null, r2);
-			LogAssert.AreEqual(0, r2.Remaining, "The mid-cast shape must be consumed exactly too.");
-			LogAssert.AreEqual(9101L, (long)GetPrivate(castingReader, "pendingActivationReferenceID"),
+			AssertMember<long>(layer, nameof(AbilityControllerObserverComponent.CastReferenceID),
 				"The receiver must learn WHICH ability is being cast, by instance id, so the row can name " +
 				"the crafted ability rather than its base template.");
-			LogAssert.AreEqual(4242u, (uint)GetPrivate(castingReader, "pendingActivationStartTick"),
-				"And the tick it started on, or the row restarts a cast that is nearly over.");
-			LogAssert.IsFalse((bool)GetPrivate(castingReader, "pendingActivationIsConsumable"),
-				"An ability is not a consumable.");
-
-			// ── A consumable travels through the same block under its own bit.
-			SetPrivate(writer, "currentAbilityID", 55L);
-			/* Through the bit helper, because AbilityActivationFlags members are bit POSITIONS
-			 * rather than masks — the same EnableBit the controller uses. */
-			int consumableFlags = 0;
-			consumableFlags.EnableBit(AbilityActivationFlags.IsConsumable);
-			SetPrivate(writer, "replicatedFlags", consumableFlags);
-
-			Writer itemWriter = new Writer();
-			writer.WritePayload(null, itemWriter);
-
-			AbilityController itemReader = NewController("PayloadItemReader");
-			Reader r3 = new Reader(itemWriter.GetArraySegment(), null);
-			itemReader.ReadPayload(null, r3);
-			LogAssert.AreEqual(0, r3.Remaining, "The consumable shape must be consumed exactly.");
-			LogAssert.IsTrue((bool)GetPrivate(itemReader, "pendingActivationIsConsumable"),
+			AssertMember<bool>(layer, nameof(AbilityControllerObserverComponent.CastIsConsumable),
 				"A consumable's reference id is an ITEM template id, and the receiver has to know that " +
 				"before it looks the id up.");
+			AssertMember<uint>(layer, nameof(AbilityControllerObserverComponent.CastServerTick),
+				"And the tick it started on, or the row restarts a cast that is nearly over.");
+			AssertMember<bool>(layer, nameof(AbilityControllerObserverComponent.CastStarted),
+				"Whether the activation is still running is what separates a late observer's catch-up " +
+				"from a cast that already ended.");
+
+			AudienceAttribute audience = layer.GetCustomAttribute<AudienceAttribute>(inherit: false);
+			LogAssert.IsNotNull(audience, "The cast members must sit on a layer with a declared audience.");
+			LogAssert.AreEqual(ComponentAudience.ObserversExceptController, audience.Audience,
+				"Every observer but the owner: the owner predicted its own cast and draws it from that.");
+
+			AbilityControllerComponent component = new AbilityControllerComponent();
+			LogAssert.AreEqual(MemberWriteAction.Reject,
+				component.ValidateMemberWrite(component.CastReferenceID, 9101L, null),
+				"Only the server writes the running activation.");
+			LogAssert.AreEqual(MemberWriteAction.Reject,
+				component.ValidateMemberWrite(component.CastStarted, true, null),
+				"...including whether it is running.");
+
+			void AssertMember<T>(Type type, string name, string because)
+			{
+				FieldInfo field = type.GetField(name, PublicInstance);
+				LogAssert.IsNotNull(field, $"{type.Name}.{name} must exist.");
+				LogAssert.IsTrue(typeof(NetworkMember<T>).IsAssignableFrom(field.FieldType), because);
+			}
 		}
 
 		/// <summary>
-		/// The catch-up is announced from <c>OnStartClient</c> and drawn down the live message's path.
+		/// The catch-up is raised from a whole apply and drawn down the live message's path.
 		/// </summary>
 		/// <remarks>
-		/// Asserted on the source because reproducing it needs a spawned NetworkObject, a nameplate
-		/// and a client TimeManager. What matters is that the payload activation is replayed as a
-		/// <c>CharacterCastBroadcast</c> into the SAME handler the live message uses, so the
-		/// <c>ComputeObserverCatchUpTicks</c> correction applies to both and the row opens partway
-		/// through rather than restarting — the same approach <c>CastVisibilityTests</c> takes for
-		/// the sender.
+		/// Asserted on the source because reproducing it needs a linked networked system, a nameplate
+		/// and a client loop. What matters is that an activation found already running when the
+		/// caster is served whole is replayed as a <c>CharacterCastBroadcast</c> START into the SAME
+		/// handler the live start uses, so the <c>ComputeObserverCatchUpTicks</c> correction applies
+		/// to both and the row opens partway through rather than restarting — the same approach
+		/// <c>CastVisibilityTests</c> takes for the sender.
 		/// </remarks>
 		[Test]
 		public void TheMidCastCatchUpOpensTheRowThroughTheLiveMessagePath()
 		{
 			string networking = ReadSource(NetworkingPath);
-			int start = networking.IndexOf("public override void OnStartClient", StringComparison.Ordinal);
-			LogAssert.IsTrue(start >= 0, "OnStartClient must still be the hook that drains the payload.");
-			string body = networking.Substring(start, Math.Min(900, networking.Length - start));
-			LogAssert.IsTrue(body.Contains("AnnouncePayloadActivation()"),
-				"The drain hook is the one callback that runs for observers as well as the owner — " +
-				"OnStartCharacter is owner-only, which is why the in-flight drain moved here.");
-
-			LogAssert.IsTrue(networking.Contains("OnObservedActivationCatchUp"),
-				"The announcement must reach the client assembly through a hook, since Shared cannot " +
-				"reference it.");
-			LogAssert.IsTrue(networking.Contains("Started = true,"),
+			int start = networking.IndexOf("private void ReadCast(", StringComparison.Ordinal);
+			LogAssert.IsTrue(start >= 0, "ReadCast must still be what acts out the observers' layer.");
+			string body = networking.Substring(start, Math.Min(1600, networking.Length - start));
+			int whole = body.IndexOf("if (isFull)", StringComparison.Ordinal);
+			int raise = body.IndexOf("OnObservedActivationCatchUp?.Invoke(", StringComparison.Ordinal);
+			LogAssert.IsTrue(whole >= 0 && raise > whole,
+				"A whole apply — a spawn, or the caster coming back into view — is what raises the " +
+				"catch-up: that is the one read a late observer is guaranteed.");
+			LogAssert.IsTrue(body.Substring(whole, raise - whole).Contains("CreateObservedCast(component, started: true)"),
 				"It is replayed as a START, in the live message's own shape.");
 
 			string display = ReadSource(DisplayPath);
 			LogAssert.IsTrue(display.Contains("AbilityController.OnObservedActivationCatchUp += OnCastCatchUp"),
-				"The display must subscribe where it registers the broadcast.");
+				"The display must subscribe where it subscribes to the live cast.");
 			LogAssert.IsTrue(display.Contains("AbilityController.OnObservedActivationCatchUp -= OnCastCatchUp"),
-				"...and unsubscribe where it unregisters, or a static event outlives the session.");
+				"...and unsubscribe where it unsubscribes, or a static event outlives the session.");
 
 			int catchUp = display.IndexOf("private void OnCastCatchUp", StringComparison.Ordinal);
 			LogAssert.IsTrue(catchUp >= 0, "The catch-up entry point must exist.");
@@ -305,8 +282,8 @@ namespace FishMMO.UnitTests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <c>WritePayload</c> refuses to hand a non-owner the four xoshiro128** state words and says
-		/// why: 128 bits is the whole generator, so a modified client holding a peer's state can
+		/// The owner's layer (<c>AbilityControllerOwnerComponent</c>, controller only) never hands a
+		/// non-owner the four xoshiro128** state words, and for a reason: 128 bits is the whole generator, so a modified client holding a peer's state can
 		/// compute every seed that peer will ever cast with. The reconcile carries the same words and
 		/// its consumer installed them outside any ownership gate — while every broadcast site in the
 		/// project asks <c>ObserverSyncMode</c> whose turn it is.
@@ -329,16 +306,15 @@ namespace FishMMO.UnitTests
 				"The owner still installs it with forwarding on.");
 
 			LogAssert.IsFalse(AbilityController.InstallsReconciledRngState(isOwner: false, observersConsumeReconcile: false),
-				"A non-owner in the interpolated mode must not install a peer's generator. FishNet sends " +
-				"that reconcile to the owner alone, so this row is the gate rather than the behaviour.");
+				"A non-owner in the interpolated mode must not install a peer's generator. The reconcile " +
+				"reaches the owner alone in that mode, so this row is the gate rather than the behaviour.");
 
 			LogAssert.IsTrue(AbilityController.InstallsReconciledRngState(isOwner: false, observersConsumeReconcile: true),
 				"With forwarding on the observer simulates the caster from relayed input, so the generator " +
 				"is the authority it spawns from rather than a disclosure.");
 
 			/* The gate has to sit around the RESTORE, not merely exist. */
-			string controller = ReadSource(
-				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/Ability/AbilityController.cs");
+			string controller = ReadSource(ControllerPath);
 			int apply = controller.IndexOf("private void ApplyAuthoritativeReconcileState", StringComparison.Ordinal);
 			LogAssert.IsTrue(apply >= 0, "The reconcile consumer must still exist.");
 			string body = controller.Substring(apply, Math.Min(4200, controller.Length - apply));
@@ -456,60 +432,49 @@ namespace FishMMO.UnitTests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Both are header bits, so neither costs the impact shape a byte. The deflect masking is
-		/// what keeps the header a true statement of what follows: a deflection gives the projectile
-		/// back on a new heading, so it ends nothing and strikes nobody, and its shape carries only
-		/// the heading.
+		/// Stating a block and an end on the hit costs the impact shape nothing it did not already
+		/// send, while the destroy it replaces was another reliable message naming the same caster,
+		/// ability, container and object. The deflect masking is what keeps the message a true
+		/// statement of what happened: a deflection gives the projectile back on a new heading, so it
+		/// ends nothing and strikes nobody, and its shape carries only the heading.
 		/// </para>
 		/// <para>
-		/// Written through the hand-written pair directly, because EditMode runs neither
-		/// <c>RuntimeInitializeOnLoadMethod</c> nor FishNet's IL post-processor — and that pair is
-		/// what ships, the struct carrying <c>[UseGlobalCustomSerializer]</c>.
+		/// Read back through the generated serializers, so the assertions are about what a peer
+		/// actually receives.
 		/// </para>
 		/// </remarks>
 		[Test]
-		public void TheHitMessageCarriesTheBlockAndTheEndWithoutGrowing()
+		public void TheHitMessageCarriesTheBlockAndTheEnd()
 		{
 			AbilityObjectHitBroadcast plain = new AbilityObjectHitBroadcast
 			{
-				CasterObjectID = 7,
+				CasterObjectID = 7u,
 				AbilityID = 31L,
 				ContainerID = unchecked((int)0xDEADBEEF),
 				ObjectID = 0,
-				VictimObjectID = 12,
+				VictimObjectID = 12u,
 				Point = new Vector3(1f, 2f, 3f),
 				Normal = Vector3.up,
 			};
-
-			Writer plainWriter = new Writer();
-			plainWriter.WriteAbilityObjectHitBroadcast(plain);
 
 			AbilityObjectHitBroadcast blocked = plain;
 			blocked.Blocked = true;
 			blocked.Ended = true;
 
-			Writer blockedWriter = new Writer();
-			blockedWriter.WriteAbilityObjectHitBroadcast(blocked);
-
-			LogAssert.AreEqual(plainWriter.Position, blockedWriter.Position,
-				"Both flags share the header byte the shape already paid for, so stating a block and an " +
-				"end costs nothing over an ordinary impact — while the destroy it replaces cost another " +
-				"reliable message of fifteen to twenty bytes.");
-
-			AbilityObjectHitBroadcast readBlocked =
-				new Reader(blockedWriter.GetArraySegment(), null).ReadAbilityObjectHitBroadcast();
+			AbilityObjectHitBroadcast readBlocked = WireRoundTrip.RoundTrip(blocked);
 			LogAssert.IsTrue(readBlocked.Blocked,
 				"Without this bit an observer cannot tell a blocked shot from a landed one: the echo " +
 				"path deliberately skips mitigation, so it ran the whole OnHit chain for a hit the " +
 				"server had rejected.");
 			LogAssert.IsTrue(readBlocked.Ended, "And the end must travel with it, or the copy is a ghost.");
-			LogAssert.AreEqual(12, readBlocked.VictimObjectID, "The victim still travels.");
+			LogAssert.AreEqual(12u, readBlocked.VictimObjectID, "The victim still travels.");
 			LogAssert.IsFalse(readBlocked.DirectImpact, "A swept block is not an action impact.");
 
-			AbilityObjectHitBroadcast readPlain =
-				new Reader(plainWriter.GetArraySegment(), null).ReadAbilityObjectHitBroadcast();
+			AbilityObjectHitBroadcast readPlain = WireRoundTrip.RoundTrip(plain);
 			LogAssert.IsFalse(readPlain.Blocked, "An ordinary impact is not a block.");
 			LogAssert.IsFalse(readPlain.Ended, "...and does not claim to end the object.");
+			LogAssert.AreEqual(unchecked((int)0xDEADBEEF), readPlain.ContainerID,
+				"The container id is full entropy and must survive whole.");
 
 			// ── A deflection masks both off: it ends nothing and strikes nobody.
 			AbilityObjectHitBroadcast deflected = plain;
@@ -518,15 +483,12 @@ namespace FishMMO.UnitTests
 			deflected.Ended = true;
 			deflected.PackedDeflectHeading = 0x1234ABCDu;
 
-			Writer deflectWriter = new Writer();
-			deflectWriter.WriteAbilityObjectHitBroadcast(deflected);
-			AbilityObjectHitBroadcast readDeflected =
-				new Reader(deflectWriter.GetArraySegment(), null).ReadAbilityObjectHitBroadcast();
+			AbilityObjectHitBroadcast readDeflected = WireRoundTrip.RoundTrip(deflected);
 
 			LogAssert.IsTrue(readDeflected.Deflected, "The deflect shape survives.");
 			LogAssert.IsFalse(readDeflected.Blocked,
-				"A deflect and a block are exclusive outcomes; the writer masks rather than trusting " +
-				"its producers, so the header stays a true statement of what follows.");
+				"A deflect and a block are exclusive outcomes; the deflect shape does not carry the block " +
+				"whatever its producer set, so the message stays a true statement of what happened.");
 			LogAssert.IsFalse(readDeflected.Ended, "A deflected object is still flying.");
 			LogAssert.AreEqual(0x1234ABCDu, readDeflected.PackedDeflectHeading,
 				"And the absolute heading is all the deflect shape carries.");
@@ -581,7 +543,7 @@ namespace FishMMO.UnitTests
 		/// </summary>
 		/// <remarks>
 		/// Asserted on the source: the sending half needs a live shield buff on a spawned defender
-		/// inside a rewind scope, and the receiving half needs a client NetworkManager with the
+		/// inside a rewind scope, and the receiving half needs a client session with the
 		/// caster in its spawned map. What the assertions pin is the pairing — one message states
 		/// both facts, the destroy that used to accompany it is gone, and the receiver acts on the
 		/// end even when it could not resolve the victim.
@@ -665,68 +627,45 @@ namespace FishMMO.UnitTests
 		#region Defect 7 — a stop carries only what a stop is read for.
 
 		/// <summary>
-		/// A cast stop round-trips and costs fewer bytes than a start.
+		/// A cast stop writes only the started flag.
 		/// </summary>
 		/// <remarks>
-		/// The handler branches on <c>Started</c> and returns having read only the caster id and the
-		/// reference id, so the tick and the consumable flag are dead on a stop — and the generated
-		/// serializer wrote all five fields unconditionally on both. <c>Started</c> therefore leads
-		/// the format as a header bit, because it is the field that says which shape follows.
+		/// The receiver tells an end from the started flag alone and keys it on the reference and the
+		/// tick it already holds from the start, so the tick and the consumable flag are dead on a
+		/// stop. Asserted on the source because the writer runs only on a started server with a
+		/// linked component: what it pins is that the start writes all four cast members and the stop
+		/// rewrites only the one that changed.
 		/// </remarks>
 		[Test]
 		public void ACastStopCarriesNeitherTheTickNorTheConsumableFlag()
 		{
-			CharacterCastBroadcast start = new CharacterCastBroadcast
-			{
-				CasterObjectID = 9,
-				ReferenceID = 4242L,
-				IsConsumable = false,
-				ServerTick = 123456u,
-				Started = true,
-			};
+			string activation = ReadSource(ActivationPath);
+			int start = activation.IndexOf("private void BroadcastCastState(", StringComparison.Ordinal);
+			LogAssert.IsTrue(start >= 0, "The cast writer must still exist.");
+			int end = activation.IndexOf("NoteCastForHitboxes(", start, StringComparison.Ordinal);
+			LogAssert.IsTrue(end > start, "The cast writer's extent must be locatable.");
+			string body = activation.Substring(start, end - start);
 
-			Writer startWriter = new Writer();
-			startWriter.WriteCharacterCastBroadcast(start);
+			int startBranch = body.IndexOf("if (started)", StringComparison.Ordinal);
+			int stopBranch = startBranch >= 0 ? body.IndexOf("else", startBranch, StringComparison.Ordinal) : -1;
+			LogAssert.IsTrue(startBranch >= 0 && stopBranch > startBranch,
+				"The start and stop branches must be locatable.");
 
-			CharacterCastBroadcast stop = start;
-			stop.Started = false;
+			string startWrites = body.Substring(startBranch, stopBranch - startBranch);
+			LogAssert.IsTrue(startWrites.Contains("component.CastReferenceID.Value = referenceID;") &&
+				startWrites.Contains("component.CastIsConsumable.Value = isConsumable;") &&
+				startWrites.Contains("component.CastServerTick.Value = tick;") &&
+				startWrites.Contains("component.CastStarted.Value = true;"),
+				"A start names what is cast, whether it is an item, and the tick it began on — or a late " +
+				"message cannot be corrected.");
 
-			Writer stopWriter = new Writer();
-			stopWriter.WriteCharacterCastBroadcast(stop);
-
-			TestContext.WriteLine($"MEASURE cast message: start {startWriter.Position} B, stop {stopWriter.Position} B");
-			LogAssert.IsTrue(stopWriter.Position < startWriter.Position,
-				"A stop must be smaller than a start: it is read for two fields and was written for five.");
-
-			CharacterCastBroadcast readStart =
-				new Reader(startWriter.GetArraySegment(), null).ReadCharacterCastBroadcast();
-			LogAssert.IsTrue(readStart.Started, "A start reads back as a start.");
-			LogAssert.AreEqual(9, readStart.CasterObjectID, "The caster is what the row is keyed on.");
-			LogAssert.AreEqual(4242L, readStart.ReferenceID, "The reference id names what is being cast.");
-			LogAssert.AreEqual(123456u, readStart.ServerTick,
-				"And the start tick must survive, or a late message cannot be corrected.");
-
-			CharacterCastBroadcast readStop =
-				new Reader(stopWriter.GetArraySegment(), null).ReadCharacterCastBroadcast();
-			LogAssert.IsFalse(readStop.Started, "A stop reads back as a stop.");
-			LogAssert.AreEqual(9, readStop.CasterObjectID, "The caster still travels.");
-			LogAssert.AreEqual(4242L, readStop.ReferenceID,
-				"And so does the reference, in the SAME encoding the start used — the receiver compares " +
-				"a stop's reference against the row's.");
-			LogAssert.AreEqual(0u, readStop.ServerTick, "The tick does not, and the handler never reads it.");
-
-			// A starting consumable keeps its flag; the bit shares the header byte.
-			CharacterCastBroadcast item = start;
-			item.IsConsumable = true;
-			Writer itemWriter = new Writer();
-			itemWriter.WriteCharacterCastBroadcast(item);
-			LogAssert.AreEqual(startWriter.Position, itemWriter.Position,
-				"The consumable bit rides the header rather than costing a byte of its own.");
-
-			CharacterCastBroadcast readItem =
-				new Reader(itemWriter.GetArraySegment(), null).ReadCharacterCastBroadcast();
-			LogAssert.IsTrue(readItem.IsConsumable,
-				"A start must say whether the reference is an item template id or an ability instance id.");
+			string stopWrites = body.Substring(stopBranch);
+			LogAssert.IsTrue(stopWrites.Contains("component.CastStarted.Value = false;"),
+				"A stop says the activation ended.");
+			LogAssert.IsFalse(stopWrites.Contains("CastServerTick") || stopWrites.Contains("CastIsConsumable") ||
+				stopWrites.Contains("CastReferenceID"),
+				"...and nothing else: rewriting the reference or the tick would read as a new activation " +
+				"on the receiver, which tells a new cast from a change of either.");
 		}
 
 		#endregion
@@ -796,29 +735,6 @@ namespace FishMMO.UnitTests
 			return go.AddComponent<AbilityObject>();
 		}
 
-		/// <summary>
-		/// Builds an <see cref="AbilityController"/> usable outside a live network session.
-		/// </summary>
-		/// <remarks>
-		/// <c>AddComponent</c> never runs <c>Awake</c> in EditMode, so the collections are built by
-		/// hand, and the seed generator is pre-seeded so <c>WritePayload</c> never consults
-		/// <c>IsServerStarted</c> — every NetworkBehaviour convenience property throws on an unspawned
-		/// object. The same harness <c>AbilityObserverReproductionTests</c> uses.
-		/// </remarks>
-		private AbilityController NewController(string name)
-		{
-			GameObject go = new GameObject(name);
-			gameObjects.Add(go);
-
-			AbilityController controller = go.AddComponent<AbilityController>();
-			controller.OnAwake();
-			SetPrivate(controller, "abilitySeedGenerator", new DeterministicRNG(1));
-			SetPrivate(controller, "abilitySeed", 424242);
-			SetPrivate(controller, "currentSeed", 777);
-			controller.InitializeOnce(new StubCharacter());
-			return controller;
-		}
-
 		private static FieldInfo Field(object target, string name)
 		{
 			Type type = target.GetType();
@@ -851,11 +767,11 @@ namespace FishMMO.UnitTests
 			public Transform Transform => transform;
 			public GameObject GameObject => gameObject;
 			public Collider Collider { get; set; }
-			public FishNet.Connection.NetworkConnection Owner => null;
-			public FishNet.Object.NetworkObject NetworkObject => null;
-			public FishNet.Managing.Predicting.PredictionManager PredictionManager => null;
-			public HashSet<FishNet.Connection.NetworkConnection> Observers { get; } =
-				new HashSet<FishNet.Connection.NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } =
+				new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

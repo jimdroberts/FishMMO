@@ -467,7 +467,7 @@ namespace FishMMO.Installer
             }
         }
 
-        /// <summary>Runtime &amp; Tooling sub-menu: dotnet-ef, ASP.NET Runtime, VS Build Tools.</summary>
+        /// <summary>Runtime &amp; Tooling sub-menu: dotnet-ef, ASP.NET Runtime, VS Build Tools, MsQuic.</summary>
         private static async Task RuntimeMenu()
         {
             while (true)
@@ -478,6 +478,7 @@ namespace FishMMO.Installer
                 Console.WriteLine("1 : Install dotnet-ef Tool");
                 Console.WriteLine("2 : Install ASP.NET Runtime");
                 Console.WriteLine("3 : Install Visual Studio Build Tools (Windows Only)");
+                Console.WriteLine("4 : Install MsQuic (Linux; the game transport's QUIC library)");
                 Console.WriteLine("0 : Back");
 
                 ConsoleKeyInfo key = Console.ReadKey(true);
@@ -493,6 +494,9 @@ namespace FishMMO.Installer
                         break;
                     case ConsoleKey.D3:
                         await VSBuildToolsInstaller.InstallVSBuildTools();
+                        break;
+                    case ConsoleKey.D4:
+                        _ = await MsQuicInstaller.InstallAsync();
                         break;
                     case ConsoleKey.D0:
                     case ConsoleKey.NumPad0:

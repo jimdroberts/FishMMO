@@ -11,8 +11,8 @@ produces `Builds/FishMMO-Installer/Release/net8.0/`. `dotnet publish` places dep
 files in the `publish/` subdirectory of that build variant. Projects retain their
 own local `obj/` for NuGet restore and incremental build bookkeeping. Framework,
 configuration, and runtime subdirectories prevent concurrent build variants from
-sharing files. Unity-generated projects and native WebTransport builds retain
-their existing output rules; Unity player builds use the Dashboard's build path.
+sharing files. Unity-generated projects retain their existing output rules; Unity
+player builds use the Dashboard's build path.
 
 Use `dotnet clean <project-or-solution> -c Release` (and the same runtime/framework
 properties used to build) to clean a variant. The root `Directory.Build.targets`

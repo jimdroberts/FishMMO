@@ -4,7 +4,6 @@ using System.Linq;
 using System.Reflection;
 using FishMMO.Core;
 using FishMMO.Shared;
-using FishNet.Object.Prediction;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;

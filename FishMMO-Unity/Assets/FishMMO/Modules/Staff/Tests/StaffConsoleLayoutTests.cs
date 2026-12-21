@@ -66,8 +66,8 @@ namespace FishMMO.UnitTests
 			{
 				AccessLevel = (byte)AccessLevel.GameMaster,
 				Open = true,
-				Views = new[] { "players", "tickets" },
-				Commands = new[]
+				Views = new System.Collections.Generic.List<string> { "players", "tickets" },
+				Commands = new System.Collections.Generic.List<StaffCommandEntry>
 				{
 					new StaffCommandEntry
 					{
@@ -188,7 +188,7 @@ namespace FishMMO.UnitTests
 				SceneName = "Somewhere",
 				TotalInScene = 2,
 				TotalOnServer = 2,
-				Characters = new[]
+				Characters = new System.Collections.Generic.List<StaffRosterEntry>
 				{
 					new StaffRosterEntry { CharacterID = 1, Name = "Bob", Account = "bob_acct", AccessLevel = (byte)AccessLevel.Player, InCombat = true, Distance = 8f },
 					new StaffRosterEntry { CharacterID = 2, Name = "Ann", Account = "ann_acct", AccessLevel = (byte)AccessLevel.Player, Dead = true, Muted = true, Distance = 24f },
@@ -214,7 +214,7 @@ namespace FishMMO.UnitTests
 				Filter = StaffTicketFilter.Unassigned,
 				Page = 1,
 				TotalCount = 1,
-				Tickets = new[]
+				Tickets = new System.Collections.Generic.List<StaffTicketSummary>
 				{
 					new StaffTicketSummary
 					{

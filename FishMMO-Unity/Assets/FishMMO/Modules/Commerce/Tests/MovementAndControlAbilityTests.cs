@@ -6,7 +6,6 @@ using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEngine;
 using FishMMO.Shared;
-using FishNet.Serializing;
 using KinematicCharacterController;
 
 namespace FishMMO.UnitTests
@@ -87,44 +86,6 @@ namespace FishMMO.UnitTests
 			Assert.That(KCCController.QuantizeMotionSpeed(19.286f), Is.EqualTo(1929));
 			Assert.That(KCCController.QuantizeMotionSpeed(0f), Is.EqualTo(1), "never zero: a rush always moves");
 			Assert.That(KCCController.QuantizeMotionSpeed(1e6f), Is.EqualTo(ushort.MaxValue));
-		}
-
-		[Test]
-		public void TheRushRidesTheReconcileFullAndDelta()
-		{
-			foreach (Type t in new[] { typeof(CharacterTransientGroundingReportDeltaSerializer), typeof(KinematicCharacterMotorStateDeltaSerializer) })
-			{
-				t.GetMethod("RegisterSerializers", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).Invoke(null, null);
-			}
-			KinematicCharacterMotorState rushing = default;
-			rushing.Rotation = Quaternion.identity;
-			rushing.Position = new Vector3(3f, 1f, 4f);
-			rushing.MotionTicks = 14;
-			rushing.MotionSpeed = 1929;
-			rushing.MotionYaw = 40000;
-
-			Writer full = new Writer();
-			full.Write(rushing);
-			KinematicCharacterMotorState fullBack = new Reader(full.GetArraySegment(), null).Read<KinematicCharacterMotorState>();
-			Assert.That(fullBack.MotionTicks == 14 && fullBack.MotionSpeed == 1929 && fullBack.MotionYaw == 40000, Is.True, "full");
-
-			KinematicCharacterMotorState still = rushing;
-			still.MotionTicks = 0;
-			still.MotionSpeed = 0;
-			still.MotionYaw = 0;
-			Writer delta = new Writer();
-			delta.WriteDelta(still, rushing, DeltaSerializerOption.RootSerialize);
-			KinematicCharacterMotorState deltaBack = new Reader(delta.GetArraySegment(), null).ReadDelta(still);
-			Assert.That(deltaBack.MotionTicks == 14 && deltaBack.MotionSpeed == 1929 && deltaBack.MotionYaw == 40000, Is.True, "delta");
-
-			// Counting down changes one byte: the mask, the extension's flags and that byte.
-			KinematicCharacterMotorState next = rushing;
-			next.MotionTicks = 13;
-			Writer tick = new Writer();
-			tick.WriteDelta(rushing, next, DeltaSerializerOption.RootSerialize);
-			KinematicCharacterMotorState tickBack = new Reader(tick.GetArraySegment(), null).ReadDelta(rushing);
-			Assert.That(tickBack.MotionTicks == 13 && tickBack.MotionSpeed == 1929 && tickBack.MotionYaw == 40000, Is.True);
-			Assert.That(tick.Length, Is.EqualTo(2 + 1 + 1));
 		}
 
 		// ── Root ─────────────────────────────────────────────────────────────────────────────

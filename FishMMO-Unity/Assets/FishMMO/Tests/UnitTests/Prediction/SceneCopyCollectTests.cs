@@ -177,7 +177,7 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>What switches with no announcement (network objects, animated ones, pooled ability objects) is asked every check.</summary>
-		[TestCase(typeof(FishNet.Object.NetworkObject))]
+		[TestCase(typeof(Nucleus.Integrations.Unity.Systems.NetworkSystemObject))]
 		[TestCase(typeof(Animator))]
 		public void AColliderUnderSomethingThatSwitchesSilently_IsSeenAtTheNextCheck(Type kind)
 		{

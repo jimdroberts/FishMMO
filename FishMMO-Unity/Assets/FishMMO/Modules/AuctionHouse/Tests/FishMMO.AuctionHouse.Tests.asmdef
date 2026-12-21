@@ -8,14 +8,14 @@
         "FishMMO.Shared",
         "FishMMO.Client",
         "FishMMO.Server",
-        "FishNet.Runtime",
         "Unity.Addressables",
         "Unity.Addressables.Editor",
         "FishMMO.UnitTests",
         "KinematicCharacterController",
         "FishMMO.AuctionHouse",
         "FishMMO.AuctionHouse.Server",
-        "FishMMO.AuctionHouse.Client"
+        "FishMMO.AuctionHouse.Client",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [
         "Editor"
@@ -25,6 +25,7 @@
     "overrideReferences": true,
     "precompiledReferences": [
         "Nucleus.dll",
+        "CodeBoost.dll",
         "nunit.framework.dll",
         "FishMMO-AuthShared.dll",
         "FishMMO-ClientAuth.dll",

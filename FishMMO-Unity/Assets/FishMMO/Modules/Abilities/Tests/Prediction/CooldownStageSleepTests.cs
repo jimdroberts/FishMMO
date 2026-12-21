@@ -1,10 +1,10 @@
 using System.Reflection;
 using FishMMO.Shared;
-using FishNet.Managing.Timing;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 using Object = UnityEngine.Object;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.UnitTests
 {
@@ -57,7 +57,7 @@ namespace FishMMO.UnitTests
 			LogAssert.IsFalse(controller.IsAsleepOnStage, "and it stays awake");
 
 			typeof(CooldownController).GetField("lastReplicateTick", PrivateInstanceFlags).SetValue(controller, 99u);
-			LogAssert.IsFalse(controller.HandOffToStage(TimeManager.UNSET_TICK, false), "no tick to record");
+			LogAssert.IsFalse(controller.HandOffToStage(NetworkLoopManager.UnsetTick, false), "no tick to record");
 			LogAssert.IsFalse(controller.HandOffToStage(100u, false), "no entity for the stage to expire its cooldowns on");
 			LogAssert.IsFalse(controller.IsAsleepOnStage, "so it runs its own replicate, awake");
 			LogAssert.AreEqual(99u, (uint)typeof(CooldownController).GetField("lastReplicateTick", PrivateInstanceFlags).GetValue(controller),

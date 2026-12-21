@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using FishMMO.Shared;
-using FishNet.Observing;
-using FishNet.Component.Observing;
+using Nucleus.Integrations.Unity.Interest;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 
 namespace FishMMO.UnitTests
 {
@@ -14,7 +16,7 @@ namespace FishMMO.UnitTests
 	/// </summary>
 	/// <remarks>
 	/// Every scene-budget projection in the plan assumes a culled visible set; without a
-	/// <c>NetworkObserver</c> on the player prefabs the "visible peers" figure is the whole
+	/// <c>NetworkInterestObject</c> on the player prefabs the "visible peers" figure is the whole
 	/// population. These are asset-level invariants, so they are asserted against the prefabs
 	/// themselves rather than against a description of them.
 	/// </remarks>
@@ -28,13 +30,11 @@ namespace FishMMO.UnitTests
 
 		[TestCase(PlayerRoot, PlayerCondition, 100f)]
 		[TestCase(WorldItemRoot, WorldItemCondition, 40f)]
-		public void Prefabs_CarryANetworkObserver_WithTheirDistanceCondition(string root, string conditionPath, float expectedDistance)
+		public void Prefabs_CarryAnInterestObject_WithTheirDistanceCondition(string root, string conditionPath, float expectedDistance)
 		{
-			ObserverCondition condition = UnityEditor.AssetDatabase.LoadAssetAtPath<ObserverCondition>(ProjectFiles.Path(conditionPath));
-			LogAssert.IsTrue(condition != null, $"Condition asset missing: {conditionPath}");
-
-			DistanceCondition distance = condition as DistanceCondition;
-			LogAssert.IsTrue(distance != null, $"{conditionPath} must be a DistanceCondition.");
+			ClassifiedDistanceCondition condition = UnityEditor.AssetDatabase.LoadAssetAtPath<ClassifiedDistanceCondition>(ProjectFiles.Path(conditionPath));
+			LogAssert.IsTrue(condition != null, $"Condition asset missing or not a ClassifiedDistanceCondition: {conditionPath}");
+			LogAssert.AreEqual(expectedDistance, condition.GetMaximumDistance(), $"{conditionPath} range.");
 
 			string[] guids = UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { root });
 			LogAssert.IsTrue(guids.Length > 0, $"No prefabs found under {root}.");
@@ -44,22 +44,26 @@ namespace FishMMO.UnitTests
 			{
 				string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
 				GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(path));
-				if (prefab == null || prefab.GetComponent<FishNet.Object.NetworkObject>() == null)
+				if (prefab == null || prefab.GetComponent<NetworkSystemObject>() == null)
 				{
 					continue;
 				}
 
-				NetworkObserver observer = prefab.GetComponent<NetworkObserver>();
+				NetworkInterestObject observer = prefab.GetComponent<NetworkInterestObject>();
 				if (observer == null)
 				{
-					missing.Add(prefab.name + " (no NetworkObserver)");
+					missing.Add(prefab.name + " (no NetworkInterestObject)");
 					continue;
 				}
 
+				// Read the authored list the way the dashboard wiring tool writes it.
+				UnityEditor.SerializedObject so = new UnityEditor.SerializedObject(observer);
+				UnityEditor.SerializedProperty conditions = so.FindProperty("_conditions");
 				bool hasCondition = false;
-				foreach (ObserverCondition c in observer.ObserverConditions)
+				for (int i = 0; conditions != null && i < conditions.arraySize; i++)
 				{
-					if (c == condition)
+					if (conditions.GetArrayElementAtIndex(i).managedReferenceValue is AuthoredClassifiedDistanceCondition authored &&
+						authored.Condition == condition)
 					{
 						hasCondition = true;
 						break;

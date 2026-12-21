@@ -1,9 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using FishMMO.Server.Implementation.World.SceneServer.AI;
@@ -293,10 +290,10 @@ namespace FishMMO.UnitTests.Prediction
 			public Transform Transform { get; }
 			public GameObject GameObject { get; }
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers => null;
+			public Nucleus.Connections.Connection Owner => null;
+			public Nucleus.Integrations.Unity.Systems.NetworkSystemObject NetworkObject => null;
+			public Nucleus.Systems.NetworkSystem NetworkSystem => null;
+			public HashSet<Nucleus.Connections.Connection> Observers => null;
 			public bool IsTeleporting => false;
 			public bool IsSpawned => false;
 			public int Flags { get; set; }

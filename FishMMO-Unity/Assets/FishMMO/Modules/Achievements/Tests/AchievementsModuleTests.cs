@@ -49,6 +49,7 @@ namespace FishMMO.UnitTests
 			public void SetAchievement(int templateID, byte tier, uint value, bool skipEvent = false) =>
 				Achievements[templateID] = new Achievement(templateID, tier, value);
 			public bool TryGetAchievement(int templateID, out Achievement achievement) => Achievements.TryGetValue(templateID, out achievement);
+			public void WriteAchievement(Achievement achievement) { }
 			public void Increment(AchievementTemplate template, uint amount) => Increments.Add((template, amount));
 			public void Increment(int templateID, uint amount) { }
 		}

@@ -14,7 +14,9 @@ namespace FishMMO.Shared
 	/// <para>
 	/// On a server tick whose input never arrived the controller carries the last input forward
 	/// (<see cref="NetworkComponent.TryCarryForwardLastState(bool)"/>), except the one-tick presses, declared
-	/// <c>isCarriedForward: false</c>: an ability or equipment request, or a hit claim, happens on its own tick only.
+	/// <c>isCarriedForward: false</c>: an ability or equipment request, a projectile's launch line or a hit claim, happens on
+	/// its own tick only. A projectile spawned on a lost tick then launches along the aim from the eye, the line both peers
+	/// rebuild when no launch line is given.
 	/// </para>
 	/// <para>
 	/// The only component a client writes. Every member is the controller's own input, so its writes are accepted; a facing the
@@ -53,14 +55,14 @@ namespace FishMMO.Shared
 		/// <summary><see cref="CharacterReplicateData.HeadingOffset"/>.</summary>
 		public readonly NetworkMember<short> HeadingOffset = new(role: PredictionRole.Predict);
 
-		/// <summary><see cref="CharacterReplicateData.ConvergenceDistance"/>.</summary>
-		public readonly NetworkMember<byte> ConvergenceDistance = new(role: PredictionRole.Predict);
+		/// <summary><see cref="CharacterReplicateData.ConvergenceDistance"/>; the launch line is one-shot, so never carried.</summary>
+		public readonly NetworkMember<byte> ConvergenceDistance = new(role: PredictionRole.Predict, isCarriedForward: false);
 
-		/// <summary><see cref="CharacterReplicateData.AimOriginRight"/>.</summary>
-		public readonly NetworkMember<sbyte> AimOriginRight = new(role: PredictionRole.Predict);
+		/// <summary><see cref="CharacterReplicateData.AimOriginRight"/>; part of the one-shot launch line, never carried.</summary>
+		public readonly NetworkMember<sbyte> AimOriginRight = new(role: PredictionRole.Predict, isCarriedForward: false);
 
-		/// <summary><see cref="CharacterReplicateData.AimOriginUp"/>.</summary>
-		public readonly NetworkMember<sbyte> AimOriginUp = new(role: PredictionRole.Predict);
+		/// <summary><see cref="CharacterReplicateData.AimOriginUp"/>; part of the one-shot launch line, never carried.</summary>
+		public readonly NetworkMember<sbyte> AimOriginUp = new(role: PredictionRole.Predict, isCarriedForward: false);
 
 		/// <summary><see cref="CharacterReplicateData.HitClaimVictim"/>; a claim is made on one tick only.</summary>
 		public readonly NetworkMember<int> HitClaimVictim = new(role: PredictionRole.Predict, isCarriedForward: false);

@@ -3,7 +3,10 @@ using System.IO;
 using System.Reflection;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
@@ -110,7 +113,7 @@ namespace FishMMO.UnitTests
 
 			ApplyObserved(observer, Entry(template, stacks: 0, remaining: 0f));
 
-			LogAssert.AreEqual(TimeManager.UNSET_TICK, observer.Buffs[template.ID].ExpiryTick,
+			LogAssert.AreEqual(NetworkLoopManager.UnsetTick, observer.Buffs[template.ID].ExpiryTick,
 				"A permanent buff must carry UNSET_TICK, which Buff.HasExpired reads as 'never'. " +
 				"Mapping zero onto the current tick instead would expire every permanent buff on the " +
 				"observer's very next tick.");
@@ -337,7 +340,7 @@ namespace FishMMO.UnitTests
 		public void BuffController_HasNoParallelObservedContainer()
 		{
 			string source = ProjectFiles.ReadAllText(Path.Combine(Application.dataPath,
-				"FishMMO/Shared/Implementation/Entity/Prediction/Buff/BuffController.cs"));
+				"FishMMO/Modules/Buffs/Runtime/Buff/BuffController.cs"));
 
 			LogAssert.IsFalse(source.Contains("private ObservedBuffEntry[] observedBuffs"),
 				"The parallel display list is gone; Buffs is the single container on every peer.");
@@ -448,10 +451,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public FishNet.Connection.NetworkConnection Owner => null;
-			public FishNet.Object.NetworkObject NetworkObject => null;
-			public FishNet.Managing.Predicting.PredictionManager PredictionManager => null;
-			public HashSet<FishNet.Connection.NetworkConnection> Observers { get; } = new HashSet<FishNet.Connection.NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

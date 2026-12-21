@@ -7,9 +7,9 @@ using FishMMO.Shared;
 namespace FishMMO.UnitTests.Prediction
 {
 	/// <summary>
-	/// The server's player schedule: one pre-tick and one tick subscription step every player in join order. A player that
-	/// leaves mid-loop is never stepped again, one that joins mid-loop first steps next tick, and one player's fault does not
-	/// stop the others.
+	/// The server's player schedule: its walks (the pre-tick, and the batch's phases around every player's own step) take every
+	/// player in join order. A player that leaves mid-walk is never stepped again, one that joins mid-walk first steps next
+	/// tick, and one player's fault does not stop the others.
 	/// </summary>
 	[TestFixture]
 	public class PlayerTickScheduleTests
@@ -20,7 +20,9 @@ namespace FishMMO.UnitTests.Prediction
 			public readonly List<string> Log;
 			public int PlayerScheduleIndex { get; set; } = PlayerTickSchedule.Unscheduled;
 			public Action DuringTick;
-			public bool Throw;
+			/// <summary>Runs inside its pre-tick, while the schedule walks the players.</summary>
+			public Action DuringPreTick;
+			public bool ThrowInPreTick;
 			public int PreTicks, Ticks;
 			/// <summary>Holds its motor back when the schedule collects (as a player's movement does on the server).</summary>
 			public bool HasMotor = true;
@@ -89,22 +91,38 @@ namespace FishMMO.UnitTests.Prediction
 			{
 				++PreTicks;
 				Log.Add("pre " + Name);
-			}
-
-			public void ScheduledTick()
-			{
-				++Ticks;
-				Log.Add(Name);
-				if (HasMotor && MotorStepBatch.Collecting)
-				{
-					held = true;
-					MotorStepBatch.Defer(this);
-					MotorStepBatch.TakeRequest();
-				}
-				DuringTick?.Invoke();
-				if (Throw)
+				DuringPreTick?.Invoke();
+				if (ThrowInPreTick)
 				{
 					throw new InvalidOperationException("test fault " + Name);
+				}
+			}
+
+			/// <summary>
+			/// The player's own step (the network loop's fixed update of its system, between the batch's opening and its phases):
+			/// up to its motor, which it holds back when the motors are batched, as the prediction controller's replicate does.
+			/// </summary>
+			public void OwnStep()
+			{
+				bool collecting = MotorStepBatch.Mode != MotorStepMode.Inline;
+				MotorStepBatch.Collecting = collecting;
+				MotorStepBatch.DeferAllowed = collecting;
+				try
+				{
+					++Ticks;
+					Log.Add(Name);
+					if (HasMotor && MotorStepBatch.Collecting)
+					{
+						held = true;
+						MotorStepBatch.Defer(this);
+						MotorStepBatch.TakeRequest();
+					}
+					DuringTick?.Invoke();
+				}
+				finally
+				{
+					MotorStepBatch.Collecting = false;
+					MotorStepBatch.DeferAllowed = false;
 				}
 			}
 		}
@@ -139,7 +157,21 @@ namespace FishMMO.UnitTests.Prediction
 		private void RunTick()
 		{
 			schedule.PreTick();
-			schedule.Tick();
+			Tick();
+		}
+
+		/// <summary>
+		/// One tick's fixed update: the schedule opens the batch, every player takes its own step in join order (the network
+		/// loop steps each player's system), then the schedule works the batch's phases.
+		/// </summary>
+		private void Tick()
+		{
+			schedule.BeginTick();
+			for (int i = 0; i < schedule.Count; ++i)
+			{
+				((Player)schedule[i]).OwnStep();
+			}
+			schedule.FinishTick();
 		}
 
 		[Test]
@@ -191,7 +223,7 @@ namespace FishMMO.UnitTests.Prediction
 			Assert.AreEqual(1, schedule.Count);
 		}
 
-		/// <summary>A player that leaves while the loop runs (its tick despawns another, or itself) is not stepped after it.</summary>
+		/// <summary>A player that leaves while the walk runs (its pre-tick despawns another, or itself) is not stepped after it.</summary>
 		[Test]
 		public void LeavingMidLoop_IsNotSteppedAgain_NoOneIsSkipped()
 		{
@@ -199,10 +231,10 @@ namespace FishMMO.UnitTests.Prediction
 			Player b = Add("b");
 			Player c = Add("c");
 			Player d = Add("d");
-			a.DuringTick = () => schedule.Remove(c);
-			b.DuringTick = () => schedule.Remove(b);
-			schedule.Tick();
-			CollectionAssert.AreEqual(new[] { "a", "b", "d" }, log);
+			a.DuringPreTick = () => schedule.Remove(c);
+			b.DuringPreTick = () => schedule.Remove(b);
+			schedule.PreTick();
+			CollectionAssert.AreEqual(new[] { "pre a", "pre b", "pre d" }, log);
 			Assert.AreEqual(2, schedule.Count);
 			Assert.AreSame(a, schedule[0]);
 			Assert.AreSame(d, schedule[1]);
@@ -212,8 +244,8 @@ namespace FishMMO.UnitTests.Prediction
 			Assert.AreEqual(PlayerTickSchedule.Unscheduled, c.PlayerScheduleIndex);
 
 			log.Clear();
-			schedule.Tick();
-			CollectionAssert.AreEqual(new[] { "a", "d" }, log);
+			schedule.PreTick();
+			CollectionAssert.AreEqual(new[] { "pre a", "pre d" }, log);
 		}
 
 		[Test]
@@ -222,38 +254,38 @@ namespace FishMMO.UnitTests.Prediction
 			Add("a");
 			Player late = new Player("late", log);
 			Player b = Add("b");
-			b.DuringTick = () => schedule.Add(late);
-			schedule.Tick();
-			CollectionAssert.AreEqual(new[] { "a", "b" }, log);
+			b.DuringPreTick = () => schedule.Add(late);
+			schedule.PreTick();
+			CollectionAssert.AreEqual(new[] { "pre a", "pre b" }, log);
 			Assert.AreEqual(3, schedule.Count);
 
 			log.Clear();
-			b.DuringTick = null;
-			schedule.Tick();
-			CollectionAssert.AreEqual(new[] { "a", "b", "late" }, log);
+			b.DuringPreTick = null;
+			schedule.PreTick();
+			CollectionAssert.AreEqual(new[] { "pre a", "pre b", "pre late" }, log);
 		}
 
-		/// <summary>Leave and rejoin in one loop: the slot left behind is cleared, the player steps once, from next tick.</summary>
+		/// <summary>Leave and rejoin in one walk: the slot left behind is cleared, the player steps once, from next tick.</summary>
 		[Test]
 		public void LeavingAndRejoiningMidLoop_StepsOnceNextTick()
 		{
 			Player a = Add("a");
 			Player b = Add("b");
-			a.DuringTick = () =>
+			a.DuringPreTick = () =>
 			{
 				schedule.Remove(b);
 				schedule.Add(b);
 			};
-			schedule.Tick();
-			CollectionAssert.AreEqual(new[] { "a" }, log);
+			schedule.PreTick();
+			CollectionAssert.AreEqual(new[] { "pre a" }, log);
 			Assert.AreEqual(2, schedule.Count);
 			Assert.AreSame(b, schedule[1]);
 			Assert.AreEqual(1, b.PlayerScheduleIndex);
 
 			log.Clear();
-			a.DuringTick = null;
-			schedule.Tick();
-			CollectionAssert.AreEqual(new[] { "a", "b" }, log);
+			a.DuringPreTick = null;
+			schedule.PreTick();
+			CollectionAssert.AreEqual(new[] { "pre a", "pre b" }, log);
 		}
 
 		[Test]
@@ -262,10 +294,10 @@ namespace FishMMO.UnitTests.Prediction
 			Add("a");
 			Player b = Add("b");
 			Add("c");
-			b.Throw = true;
+			b.ThrowInPreTick = true;
 			long before = PlayerTickSchedule.Failures;
-			schedule.Tick();
-			CollectionAssert.AreEqual(new[] { "a", "b", "c" }, log);
+			schedule.PreTick();
+			CollectionAssert.AreEqual(new[] { "pre a", "pre b", "pre c" }, log);
 			Assert.AreEqual(before + 1, PlayerTickSchedule.Failures);
 			Assert.AreEqual(3, schedule.Count, "a fault does not remove the player");
 		}
@@ -278,9 +310,9 @@ namespace FishMMO.UnitTests.Prediction
 			{
 				players.Add(Add("p" + i));
 			}
-			schedule.Tick();
+			schedule.PreTick();
 			Assert.AreEqual(600, log.Count);
-			Assert.AreEqual("p599", log[599]);
+			Assert.AreEqual("pre p599", log[599]);
 			for (int i = 0; i < 600; i += 2)
 			{
 				schedule.Remove(players[i]);
@@ -300,7 +332,7 @@ namespace FishMMO.UnitTests.Prediction
 			Add("a");
 			Add("b");
 			Add("c");
-			schedule.Tick();
+			Tick();
 			CollectionAssert.AreEqual(new[] { "a", "b", "c", "motor a", "motor b", "motor c", "finish a", "finish b", "finish c" }, log);
 			Assert.AreEqual(0, MotorStepBatch.Count, "the batch is cleared after the tick");
 			Assert.IsFalse(MotorStepBatch.Collecting);
@@ -312,7 +344,7 @@ namespace FishMMO.UnitTests.Prediction
 		{
 			Add("a");
 			Add("b");
-			schedule.Tick();
+			Tick();
 			CollectionAssert.AreEqual(new[] { "a", "b" }, log);
 		}
 
@@ -324,7 +356,7 @@ namespace FishMMO.UnitTests.Prediction
 			Player a = Add("a");
 			Add("b");
 			a.DuringTick = () => a.FinishDeferredMotor();
-			schedule.Tick();
+			Tick();
 			CollectionAssert.AreEqual(new[] { "a", "motor a", "finish a", "b", "motor b", "finish b" }, log);
 		}
 
@@ -335,7 +367,7 @@ namespace FishMMO.UnitTests.Prediction
 			MotorStepBatch.Mode = MotorStepMode.Batched;
 			Add("a").ThrowInMotor = true;
 			Add("b");
-			schedule.Tick();
+			Tick();
 			Assert.Contains("finish b", log);
 			Assert.Contains("motor b", log);
 		}
@@ -359,7 +391,7 @@ namespace FishMMO.UnitTests.Prediction
 			long parallelBefore = MotorStepBatch.ParallelSteps, mainBefore = MotorStepBatch.MainSteps;
 			int mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
 
-			schedule.Tick();
+			Tick();
 
 			int firstFinish = log.FindIndex(l => l.StartsWith("finish ", StringComparison.Ordinal));
 			int lastMotor = log.FindLastIndex(l => l.StartsWith("motor ", StringComparison.Ordinal));
@@ -408,7 +440,7 @@ namespace FishMMO.UnitTests.Prediction
 						log.Add("while stepping");
 					}
 				};
-				schedule.Tick();
+				Tick();
 				Assert.AreEqual(1, calls, "once per pass");
 				Assert.AreEqual(mainThread, calledOn, "on the main thread");
 				Assert.IsFalse(offMainWhenCalled, "the main thread is not marked off it");
@@ -419,7 +451,7 @@ namespace FishMMO.UnitTests.Prediction
 				MotorStepBatch.WhileStepping = () => throw new InvalidOperationException("test while-stepping fault");
 				// Logged as it happens; the pass goes on.
 				UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Exception, new System.Text.RegularExpressions.Regex("test while-stepping fault"));
-				schedule.Tick();
+				Tick();
 				Assert.AreEqual(1, MotorStepBatch.WhileSteppingFaults - faultsBefore, "the fault is counted");
 				foreach (Player player in players)
 				{
@@ -464,7 +496,7 @@ namespace FishMMO.UnitTests.Prediction
 				{
 					log.Clear();
 					long parallelBefore = MotorStepBatch.ParallelSteps, mainBefore = MotorStepBatch.MainSteps;
-					schedule.Tick();
+					Tick();
 					int firstFinish = log.FindIndex(l => l.StartsWith("finish ", StringComparison.Ordinal));
 					int lastMotor = log.FindLastIndex(l => l.StartsWith("motor ", StringComparison.Ordinal));
 					Assert.That(lastMotor, Is.LessThan(firstFinish), "every motor before any finish");
@@ -499,7 +531,7 @@ namespace FishMMO.UnitTests.Prediction
 		{
 			MotorStepBatch.Mode = MotorStepMode.Parallel;
 			Player only = Add("only");
-			schedule.Tick();
+			Tick();
 			Assert.AreEqual(1, only.Steps);
 			Assert.IsFalse(only.SteppedOffMain);
 			Assert.AreEqual(0, only.Prepared, "nothing to prepare for a step that stays put");
@@ -530,18 +562,18 @@ namespace FishMMO.UnitTests.Prediction
 				"an unset MotorStepMode steps the motors in parallel");
 		}
 
-		/// <summary>The controller steps from the schedule on the server only; NPCs keep the NPC schedule, clients their own subscriptions.</summary>
+		/// <summary>The controller joins the players' schedule on the server only; NPCs keep the NPC schedule, clients none.</summary>
 		[Test]
 		public void TheController_StepsFromTheScheduleOnTheServer()
 		{
 			string cpc = File.ReadAllText("Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterPredictionController.cs");
 			StringAssert.Contains("IServerStepWaker, IPlayerStepped", cpc);
 			int npc = cpc.IndexOf("stepSchedule.Add(this)", StringComparison.Ordinal);
-			int player = cpc.IndexOf("playerSchedule = PlayerTickSchedule.For(base.TimeManager);", StringComparison.Ordinal);
-			int client = cpc.IndexOf("base.TimeManager.OnTick += TimeManager_OnTick;", StringComparison.Ordinal);
+			int player = cpc.IndexOf("playerSchedule = PlayerTickSchedule.For(NetworkLoopManager);", StringComparison.Ordinal);
+			int serverOnly = cpc.LastIndexOf("else if (IsServerStarted && NetworkLoopManager != null)", player, StringComparison.Ordinal);
 			Assert.That(npc, Is.GreaterThan(0));
 			Assert.That(player, Is.GreaterThan(npc), "an NPC takes the NPC schedule first");
-			Assert.That(client, Is.GreaterThan(player), "a client keeps its own subscription");
+			Assert.That(serverOnly, Is.GreaterThan(npc), "only a server's player joins the players' schedule");
 			StringAssert.Contains("playerSchedule.Remove(this);", cpc);
 		}
 	}

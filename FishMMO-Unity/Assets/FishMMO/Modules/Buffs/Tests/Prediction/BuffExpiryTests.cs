@@ -3,9 +3,8 @@ using System;
 using NUnit.Framework;
 using FishMMO.Shared;
 using UnityEngine;
-// Avoid compile-time dependency on FishNet runtime types; use reflection in serializer tests.
 using System.Reflection;
-using FishNet.Serializing;
+using Nucleus.Managers.NetworkLoop;
 using System.Linq;
 using FishMMO.Shared.Core;
 using AuthTestTrace = FishMMO.UnitTests.Harness.AuthTestTrace;
@@ -15,7 +14,7 @@ namespace FishMMO.UnitTests
 {
 	/// <summary>
 	/// Determinism proofs for the Buff system across the two surviving creation paths and the
-	/// reconcile delta-serialiser:
+	/// reconcile wire entry:
 	///
 	///   1. Fresh apply  — Buff(templateID, currentTick, tickDelta)
 	///                     Called by BuffController.Apply(BaseBuffTemplate, PredictionTick) on the
@@ -25,22 +24,15 @@ namespace FishMMO.UnitTests
 	///                     match on both sides.
 	///
 	///   2. Restore      — Buff(templateID, expiryTick, nextTickTick, tickDelta, stacks, tickCount)
-	///                     Called by BuffController.ReadPayload (owner shape only) and
-	///                     RestoreFromReconcile. Absolute network ticks are written by the server
+	///                     Called by RestoreFromReconcile. Absolute network ticks are written by the server
 	///                     and read verbatim by the owner — tick-space is shared, so no translation
 	///                     is required.
 	///
-	/// State forwarding is authored OFF on every prefab in this project, so
-	/// <c>CharacterReconcileData</c> — buffs included — reaches the OWNER and nobody else. It never
-	/// reached observers for players even when the FishNet default was on, because a player object
-	/// has an owner; now it reaches no observer for any object. What observers get instead is the
-	/// server-built observer message, in seconds rather than ticks,
-	/// carried by the spawn payload's observer block and by CharacterBuffsBroadcast. The legacy
-	/// observer broadcast path (CharacterObserverBuffAdd/RemoveBroadcast) was deleted because it
-	/// used <c>TimeManager.LocalTick</c> as the apply tick, which diverges from the source
-	/// character's tick by an arbitrary session offset. A regression sentinel below pins the math of
-	/// that divergence so any future re-introduction of a LocalTick-based apply path is caught
-	/// immediately.
+	/// The owner's reconcile list (<see cref="BuffControllerOwnerComponent"/>) reaches the
+	/// controlling client and nobody else. What observers get instead is the server-built observed
+	/// strip (<see cref="BuffControllerComponent.ObservedBuffs"/>), in seconds rather than ticks,
+	/// because an observer's tick domain is its own. A regression sentinel below pins the math of a
+	/// local-tick apply so any future re-introduction of one is caught immediately.
 	///
 	/// Core invariants enforced:
 	///   - HasExpired:                (int)(currentTick - ExpiryTick) >= 0  — signed wrap-safe.
@@ -135,10 +127,10 @@ namespace FishMMO.UnitTests
 		/// be at the exact same tick.
 		/// </summary>
 		[Test]
-		public void TheCoreTimerRules_UseFishNetsUnsetTick()
+		public void TheCoreTimerRules_UseTheNetworkUnsetTick()
 		{
-			// Buff ticks compare against FishNet's unset tick; the Core rules hold the same value as their own constant.
-			LogAssert.AreEqual(FishNet.Managing.Timing.TimeManager.UNSET_TICK, FishMMO.Buffs.BuffTimerRules.NoTick);
+			// Buff ticks compare against the network loop's unset tick; the Core rules hold the same value as their own constant.
+			LogAssert.AreEqual(NetworkLoopManager.UnsetTick, FishMMO.Buffs.BuffTimerRules.NoTick);
 		}
 
 		[Test]
@@ -191,7 +183,7 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
-		/// Permanent buffs use <see cref="TimeManager.UNSET_TICK"/> for expiry so they
+		/// Permanent buffs use <see cref="NetworkLoopManager.UnsetTick"/> for expiry so they
 		/// never expire merely because their template duration is zero.
 		/// </summary>
 		[Test]
@@ -242,7 +234,7 @@ namespace FishMMO.UnitTests
 		// coupling the active suite to a deleted legacy broadcast path.
 
 		/// <summary>
-		/// Determinism across realistic FishNet tick rates. The ceiling formula must produce
+		/// Determinism across realistic network tick rates. The ceiling formula must produce
 		/// identical ExpiryTick at 20 / 30 / 60 / 100 tps without floating-point drift.
 		/// Verifies that <c>DurationToTicks</c> never produces an off-by-one between two
 		/// invocations with the same inputs.
@@ -1078,17 +1070,17 @@ namespace FishMMO.UnitTests
 		}
 
 		// ─────────────────────────────────────────────────────────────────────────
-		//  SetTickDelta — UI duration bar self-heals when TimeManager was late
+		//  SetTickDelta — UI duration bar self-heals when the tick clock was late
 		// ─────────────────────────────────────────────────────────────────────────
 
 		/// <summary>
 		/// Defensive-guard contract for the constructor. The "RemainingSeconds stuck at 0"
 		/// failure mode used to occur when a buff was constructed before
-		/// <c>TimeManager.TickDelta</c> was available (incoming <c>tickDelta == 0</c>).
+		/// the network tick delta was available (incoming <c>tickDelta == 0</c>).
 		/// The constructor now substitutes a 30 tps fallback (<c>1f/30f</c>) so the UI
 		/// duration bar is never stuck at zero. <see cref="Buff.SetTickDelta"/> (called
 		/// every tick by <c>BuffController.Tick</c>) still repairs the cache to the
-		/// session's authoritative <c>TimeManager.TickDelta</c> when it differs from 30 tps.
+		/// session's authoritative the network tick delta when it differs from 30 tps.
 		/// </summary>
 		[Test]
 		public void SetTickDelta_RepairsZeroInitializedTickDelta_RemainingSecondsCorrects()
@@ -1104,7 +1096,7 @@ namespace FishMMO.UnitTests
 				uint applyTick = 1_000u;
 				uint expiryTick = applyTick + 900u; // 900 ticks at 30 tps = 30 s
 
-				// Simulate the historical bug condition: TimeManager not ready, caller passed 0.
+				// Simulate the historical bug condition: tick clock not ready, caller passed 0.
 				var buff = new Buff(TemplateID, expiryTick, expiryTick, 0f, 0, 0);
 
 				float fallback = 1f / 30f;
@@ -1140,7 +1132,7 @@ namespace FishMMO.UnitTests
 
 		/// <summary>
 		/// <see cref="Buff.SetTickDelta"/> must reject non-positive values so a transient
-		/// TimeManager glitch (returning 0) cannot wipe out a previously-good cached delta
+		/// tick clock glitch (returning 0) cannot wipe out a previously-good cached delta
 		/// and re-introduce the stuck-at-0 RemainingSeconds bug.
 		/// </summary>
 		[Test]
@@ -1195,89 +1187,27 @@ namespace FishMMO.UnitTests
 		}
 
 		// ─────────────────────────────────────────────────────────────────────────
-		//  Snapshot ordering — reconcile diff stability
+		//  Reconcile entry wire round trip
 		// ─────────────────────────────────────────────────────────────────────────
 
 		/// <summary>
-		/// <see cref="BuffController.CreateReconcileSnapshot"/> iterates a
-		/// <see cref="System.Collections.Generic.SortedDictionary{TKey,TValue}"/> whose
-		/// enumeration order is key-ascending. The delta serializer relies on this
-		/// stability — if server and client iterated in different orders the per-index
-		/// <c>Equals</c> diff would flag every entry as changed and the wire payload would
-		/// balloon. This test pins the sort guarantee so any future swap to a non-ordered
-		/// dictionary is caught.
+		/// Every <see cref="BuffReconcileEntry"/> field must survive the network serializer exactly:
+		/// a drifted tick or stack count on the owner's reconcile is a silent client/server desync.
 		/// </summary>
 		[Test]
-		public void ReconcileSnapshot_Serialization_RoundTrip_IndexDeltaAndFullArray()
+		public void ReconcileEntry_WireRoundTrip_PreservesEveryField()
 		{
-			try
+			BuffReconcileEntry[] entries = new BuffReconcileEntry[]
 			{
-				AuthTestTrace.LogTestStart(nameof(ReconcileSnapshot_Serialization_RoundTrip_IndexDeltaAndFullArray),
-					"BuffReconcileEntry write/read must round-trip for index-delta and full-array paths.")
-					.GetAwaiter().GetResult();
+				new BuffReconcileEntry { TemplateID = 1, ExpiryTick = 100u, NextTickTick = 90u, Stacks = 1, TickCount = 0 },
+				new BuffReconcileEntry { TemplateID = unchecked((int)0xDEADBEEF), ExpiryTick = uint.MaxValue - 3u, NextTickTick = 240u, Stacks = 7, TickCount = 12 },
+				new BuffReconcileEntry { TemplateID = -9, ExpiryTick = NetworkLoopManager.UnsetTick, NextTickTick = NetworkLoopManager.UnsetTick, Stacks = 0, TickCount = 0 },
+			};
 
-				// prev: template IDs [1, 5, 9]
-				BuffReconcileEntry[] prev = new BuffReconcileEntry[]
-				{
-					new BuffReconcileEntry { TemplateID = 1, ExpiryTick = 100u, NextTickTick = 90u,  Stacks = 1, TickCount = 0 },
-					new BuffReconcileEntry { TemplateID = 5, ExpiryTick = 200u, NextTickTick = 190u, Stacks = 1, TickCount = 0 },
-					new BuffReconcileEntry { TemplateID = 9, ExpiryTick = 300u, NextTickTick = 290u, Stacks = 1, TickCount = 0 },
-				};
-
-				// next: id 5 removed, id 7 added → still 3 entries, sorted: [1, 7, 9]
-				BuffReconcileEntry[] next = new BuffReconcileEntry[]
-				{
-					new BuffReconcileEntry { TemplateID = 1, ExpiryTick = 100u, NextTickTick = 90u,  Stacks = 1, TickCount = 0 },
-					new BuffReconcileEntry { TemplateID = 7, ExpiryTick = 250u, NextTickTick = 240u, Stacks = 1, TickCount = 0 },
-					new BuffReconcileEntry { TemplateID = 9, ExpiryTick = 300u, NextTickTick = 290u, Stacks = 1, TickCount = 0 },
-				};
-
-				// Index-delta path (same length) — write a delta header and changed index.
-				var writer = new Writer();
-				bool wrote = BuffReconcileEntry.WriteArrayDelta(writer, prev, next, DeltaSerializerOption.Unset);
-				LogAssert.IsTrue(wrote, "Serializer must write when entries changed.");
-
-				// Verify header indicates index-delta mode (high bit set).
-				var seg = writer.GetArraySegment();
-				var headerReader = new Reader(seg, null);
-				ushort header = headerReader.ReadUInt16();
-				bool isDelta = (header & 0x8000) != 0;
-				LogAssert.IsTrue(isDelta, "Index-delta header bit must be set for same-length changed arrays.");
-
-				// Round-trip using ReadArrayDelta.
-				var reader = new Reader(seg, null);
-				var result = BuffReconcileEntry.ReadArrayDelta(reader, prev);
-				LogAssert.IsNotNull(result, "ReadArrayDelta result must not be null for non-empty arrays.");
-				LogAssert.AreEqual(next.Length, result.Length, "Round-tripped array must have same length.");
-				for (int i = 0; i < next.Length; i++)
-					LogAssert.IsTrue(next[i].Equals(result[i]), $"Entry at index {i} must match after round-trip.");
-
-				// Full-array path: prev == null
-				writer = new Writer();
-				wrote = BuffReconcileEntry.WriteArrayDelta(writer, null, next, DeltaSerializerOption.Unset);
-				LogAssert.IsTrue(wrote, "Serializer must write full array when prev==null and next non-null.");
-				seg = writer.GetArraySegment();
-				reader = new Reader(seg, null);
-				result = BuffReconcileEntry.ReadArrayDelta(reader, null);
-				LogAssert.IsNotNull(result, "Full-array round-trip result must not be null.");
-				LogAssert.AreEqual(next.Length, result.Length, "Full-array round-trip must preserve length.");
-				for (int i = 0; i < next.Length; i++)
-					LogAssert.IsTrue(next[i].Equals(result[i]), $"Full-array round-trip entry {i} must match.");
-
-				AuthTestTrace.Log("BuffExpiryTests", "SUCCESS",
-					nameof(ReconcileSnapshot_Serialization_RoundTrip_IndexDeltaAndFullArray)).GetAwaiter().GetResult();
-			}
-			catch (Exception ex)
+			for (int i = 0; i < entries.Length; i++)
 			{
-				AuthTestTrace.Log("BuffExpiryTests", "FAILURE",
-					$"{nameof(ReconcileSnapshot_Serialization_RoundTrip_IndexDeltaAndFullArray)}: {ex.Message}\n{ex.StackTrace}")
-					.GetAwaiter().GetResult();
-				throw;
-			}
-			finally
-			{
-				AuthTestTrace.LogTestEnd(nameof(ReconcileSnapshot_Serialization_RoundTrip_IndexDeltaAndFullArray))
-					.GetAwaiter().GetResult();
+				BuffReconcileEntry received = FishMMO.UnitTests.Harness.WireRoundTrip.RoundTrip(entries[i]);
+				LogAssert.IsTrue(entries[i].Equals(received), $"Reconcile entry {i} must match after the wire round trip.");
 			}
 		}
 	}

@@ -5,11 +5,9 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
-using FishNet.Object.Prediction;
-using FishNet.Serializing;
+using Nucleus.Connections;
+using Nucleus.Systems;
+using Nucleus.Integrations.Unity.Systems;
 using KinematicCharacterController;
 using NUnit.Framework;
 using UnityEngine;
@@ -26,64 +24,6 @@ namespace FishMMO.UnitTests
 	public class FactionPredictionAuditTests
 	{
 		private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-
-		[OneTimeSetUp]
-		public void RegisterProductionSerializers()
-		{
-			Type[] serializerTypes =
-			{
-				typeof(CharacterReconcileDataDeltaSerializer),
-				typeof(CharacterReplicateDataDeltaSerializer),
-				typeof(CharacterTransientGroundingReportDeltaSerializer),
-				typeof(KinematicCharacterMotorStateDeltaSerializer),
-				typeof(CharacterAttributeResourceStateSerializer),
-			};
-			foreach (Type serializerType in serializerTypes)
-			{
-				MethodInfo register = serializerType.GetMethod("RegisterSerializers", Any);
-				LogAssert.IsNotNull(register, $"{serializerType.Name} must expose a RegisterSerializers hook.");
-				register.Invoke(null, null);
-			}
-		}
-
-
-		private static CharacterReconcileData BaseReconcile()
-		{
-			CharacterReconcileData data = default;
-			data.MotorState.Rotation = Quaternion.identity;
-			data.MotorState.Position = new Vector3(10f, 2f, 10f);
-			data.MotorState.BaseVelocity = new Vector3(1f, 0f, 0f);
-			data.MotorState.TimeSinceJumpRequested = float.MaxValue;
-			data.ResourceState.Health = 100;
-			return data;
-		}
-
-		// ── 1. FishNet WriteDeltaVector3 leaked its Skip(1) placeholder into Writer.Length ──
-
-		/// <summary>
-		/// The owner's deferred resource values are applied after every behaviour has read.
-		/// </summary>
-		/// <remarks>
-		/// A depletable value is clamped against its maximum, and the owner's maximum is not complete
-		/// until the buff and equipment restores have run. <c>OnStartNetwork</c> is the first hook
-		/// that runs after every behaviour on the object has read its payload — FishNet initialises
-		/// objects in a later loop than the one that reads them — so it is where the clamp may
-		/// finally run honestly.
-		/// </remarks>
-		[Test]
-		public void DeferredResourceValues_AreAppliedAfterEveryBehaviourHasRead()
-		{
-			string path = Path.Combine(Application.dataPath,
-				"FishMMO/Shared/Implementation/Entity/Prediction/CharacterAttribute/CharacterAttributeController.cs");
-			string source = ProjectFiles.ReadAllText(path);
-			int start = source.IndexOf("public override void OnStartNetwork()", StringComparison.Ordinal);
-			LogAssert.IsTrue(start >= 0, "CharacterAttributeController must override OnStartNetwork.");
-			int call = source.IndexOf("ApplyDeferredResourceValues();", start, StringComparison.Ordinal);
-			LogAssert.IsTrue(call > start && call - start < 800,
-				"OnStartNetwork must apply the owner's deferred resource current values; it is the " +
-				"first hook that runs after every behaviour on the object has read its payload, and " +
-				"so the first point at which the maximum they are clamped against is complete.");
-		}
 
 		// ── 10. NPC factions: derived from the race's faction, not sent; pet rosters were discarded ──
 
@@ -135,9 +75,9 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
-		/// An NPC's standings are a pure function of immutable template data, so the payload carries
-		/// the race — which a spawner may have overridden server-side — and the receiver rebuilds the
-		/// roster itself instead of being told it.
+		/// An NPC's standings are a pure function of immutable template data, so the race travels — which
+		/// a spawner may have overridden server-side — and the receiver rebuilds the roster itself instead
+		/// of being told it.
 		/// </summary>
 		[Test]
 		public void NpcFactions_AreRebuiltFromTheRace_AndTheRaceOverrideTravels()
@@ -170,38 +110,20 @@ namespace FishMMO.UnitTests
 				LogAssert.AreEqual(FactionAllianceLevel.Ally, FactionController.GetAllianceLevelForStanding(source.GetStanding(allied)),
 					"Allied relations follow the race.");
 
-				Writer payload = new Writer();
-				source.WritePayload(null, payload);
-
 				// The reader's NPC has no race yet: no faction.
 				FactionController target = readerGo.GetComponent<FactionController>();
 				LogAssert.IsNull(target.OwnFaction, "The reader starts with nothing.");
 
-				/* The NPC's own payload block carries the race and is read before the parts' blocks, so by the time the
-				 * faction block is read the race is in place. */
+				/* The race travels with the NPC itself; the faction state carries only the derived flag (and an allegiance,
+				 * when a spawner swore one), so with the race in place the receiver builds the same roster on its own. */
 				readerNpc.SetRaceTemplateOnSpawn(race);
-				Reader reader = new Reader(payload.GetArraySegment(), null);
-				target.ReadPayload(null, reader);
-				LogAssert.AreEqual(0, reader.Remaining, "The faction block must be consumed exactly.");
 
 				LogAssert.IsTrue(target.FactionsAreTemplateDerived, "The receiver rebuilds rather than being told.");
 				LogAssert.AreEqual(race.ID, target.RaceTemplate.ID, "The faction part judges by the NPC's race.");
 				LogAssert.AreSame(source.OwnFaction, target.OwnFaction, "Both peers judge it as one faction.");
 				LogAssert.AreEqual(source.GetStanding(allied), target.GetStanding(allied), "Both peers derive the same standings...");
 				LogAssert.AreEqual(source.GetStanding(hostile), target.GetStanding(hostile), "...including which factions are hostile.");
-
-				/* And the roster itself is not on the wire: an owned roster of the same two entries
-				 * costs more than a derived one, which carries only the race and a shape flag. */
-				GameObject ownedGo = new GameObject("FactionOwned");
-				FactionController owned = ownedGo.AddComponent<FactionController>();
-				owned.InitializeOnce(new MockCharacter());
-				owned.SetFaction(allied.ID, FactionTemplate.Maximum);
-				owned.SetFaction(hostile.ID, FactionTemplate.Minimum);
-				Writer ownedPayload = new Writer();
-				owned.WritePayload(null, ownedPayload);
-				LogAssert.IsTrue(ownedPayload.Position > payload.Position,
-					$"A derived roster must not put its entries on the wire (derived {payload.Position} B, owned {ownedPayload.Position} B).");
-				UnityEngine.Object.DestroyImmediate(ownedGo);
+				LogAssert.AreEqual(0, target.Factions.Count, "And it holds no rows to be sent.");
 			}
 			finally
 			{
@@ -213,10 +135,9 @@ namespace FishMMO.UnitTests
 
 		/// <summary>
 		/// A pet's roster is copied from its owner and cannot be derived from any template, so it
-		/// travels — and must survive arrival. <c>ReadPayload</c> used to install it through
-		/// <c>SetFaction</c>, which refuses to move an NPC's standing, so every entry was dropped on
-		/// the floor and a summoned pet reached its owner's client with an empty roster no matter
-		/// what the server sent. A pet is an NPC, so the guard always fired.
+		/// travels — and must survive arrival. Installing it through <c>SetFaction</c>, which refuses
+		/// to move an NPC's standing, dropped every entry on the floor: a pet is an NPC, so the guard
+		/// always fired. The copy and the read install through the restore path instead.
 		/// </summary>
 		[Test]
 		public void PetFactionRoster_CopiedFromItsOwner_SurvivesArrivalOnAnNpc()
@@ -245,9 +166,8 @@ namespace FishMMO.UnitTests
 				AttachParts(clientPet);
 
 				FactionController serverFactions = serverPetGo.GetComponent<FactionController>();
-				// Not LogAssert.IsNotNull: that helper stringifies the object, and FishNet's
-				// NetworkBehaviour.ToString() dereferences network state an unspawned behaviour
-				// does not have.
+				// Not LogAssert.IsNotNull: that helper stringifies the object, which reads network
+				// state an unspawned behaviour does not have.
 				LogAssert.IsTrue(serverFactions != null, "A pet gets the faction part at wake.");
 				serverPet.SetRaceTemplateOnSpawn(race);
 				LogAssert.IsTrue(serverFactions.FactionsAreTemplateDerived,
@@ -258,35 +178,21 @@ namespace FishMMO.UnitTests
 					"A copied roster is owned state and must travel.");
 				LogAssert.AreSame(own, serverFactions.BaselineFaction, "A pet's unearned standings are its owner's baseline's.");
 
-				Writer payload = new Writer();
-				serverFactions.WritePayload(null, payload);
+				LogAssert.AreEqual(2, serverFactions.Factions.Count,
+					"A pet must hold the standings its owner handed it, or there is nothing for it to send.");
+				LogAssert.AreEqual(FactionRelations.BaselineStanding(own, own), serverFactions.GetStanding(own),
+					"An unearned standing is derived from that baseline.");
 
+				/* What a receiving pet installs: the observers' layer carries each row's sign, and an observer installs it
+				 * as the stand-in past the neutral band through the restore path, which skips the NPC guard. */
 				FactionController clientFactions = clientPetGo.GetComponent<FactionController>();
 				LogAssert.IsTrue(clientFactions.Character as NPC != null,
 					"A pet is an NPC; SetFaction would refuse every entry.");
 
-				Reader reader = new Reader(payload.GetArraySegment(), null);
-				clientFactions.ReadPayload(null, reader);
-				LogAssert.AreEqual(0, reader.Remaining, "The faction block must be consumed exactly.");
-
-				LogAssert.AreEqual(2, clientFactions.Factions.Count,
-					"A pet must arrive holding the standings its owner handed it.");
-				LogAssert.AreSame(own, clientFactions.BaselineFaction, "...and the owner's baseline faction with them.");
-				LogAssert.AreEqual(FactionRelations.BaselineStanding(own, own), clientFactions.GetStanding(own),
-					"An unearned standing is derived from that baseline on arrival.");
-
-				/* A non-owner receives the SIGN of each standing, not the standing itself — the
-				 * payload is shaped per receiver, and the only thing any observer does with a peer's
-				 * factions is ask GetAllianceLevel which side they are on. A pet is spawned with no
-				 * owning connection, so every recipient reads the observer shape, including the
-				 * summoner. What must survive arrival is the alliance stance, and it does: the two
-				 * entries above are present and grouped exactly as the owner had them. */
-				LogAssert.AreEqual(FactionController.ObserverStandIn(-1), clientFactions.Factions[hostile.ID].Value,
-					"A hostile standing arrives as its sign (the stand-in past the neutral band), not as its magnitude.");
-
 				// And the guard the restore path bypasses is still in force for gameplay adjustments.
-				clientFactions.SetFaction(hostile.ID, FactionTemplate.Maximum);
-				LogAssert.AreEqual(FactionController.ObserverStandIn(-1), clientFactions.Factions[hostile.ID].Value,
+				int held = serverFactions.Factions[hostile.ID].Value;
+				serverFactions.SetFaction(hostile.ID, FactionTemplate.Maximum);
+				LogAssert.AreEqual(held, serverFactions.Factions[hostile.ID].Value,
 					"An NPC still refuses a gameplay faction adjustment.");
 			}
 			finally
@@ -306,10 +212,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers { get; } = new HashSet<NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }
@@ -333,9 +239,9 @@ namespace FishMMO.UnitTests
 		private static void AttachParts(BaseCharacter character)
 		{
 			CharacterParts.Attach(character);
-			foreach (CharacterPart part in character.GetComponents<CharacterPart>())
+			foreach (ICharacterPart part in character.GetComponents<ICharacterPart>())
 			{
-				part.InitializeOnce(character);
+				(part as ICharacterBehaviour)?.InitializeOnce(character);
 			}
 		}
 	}

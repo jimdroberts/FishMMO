@@ -2,7 +2,10 @@ using System.Collections.Generic;
 using System.Reflection;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
@@ -85,10 +88,10 @@ namespace FishMMO.UnitTests
 			uint imminent = now + MarginTicks;   // their countdown empties inside the margin
 			uint distant = now + 500;            // ...and well outside it
 
-			LogAssert.IsFalse(BuffController.ObservedRenewalNeedsPush(TimeManager.UNSET_TICK, now + 900, imminent, MarginTicks),
+			LogAssert.IsFalse(BuffController.ObservedRenewalNeedsPush(NetworkLoopManager.UnsetTick, now + 900, imminent, MarginTicks),
 				"With no clock there is no comparison to make, and a push cannot be justified by a tick nobody has.");
 
-			LogAssert.IsFalse(BuffController.ObservedRenewalNeedsPush(now, now + 900, TimeManager.UNSET_TICK, MarginTicks),
+			LogAssert.IsFalse(BuffController.ObservedRenewalNeedsPush(now, now + 900, NetworkLoopManager.UnsetTick, MarginTicks),
 				"Observers told 'permanent' count towards nothing. Their bar never empties, so there is " +
 				"nothing to get ahead of.");
 
@@ -96,7 +99,7 @@ namespace FishMMO.UnitTests
 				"A renewal nobody is about to lose costs nothing to leave unsent — the whole point of " +
 				"the gate is that ordinary countdown needs no message.");
 
-			LogAssert.IsTrue(BuffController.ObservedRenewalNeedsPush(now, TimeManager.UNSET_TICK, imminent, MarginTicks),
+			LogAssert.IsTrue(BuffController.ObservedRenewalNeedsPush(now, NetworkLoopManager.UnsetTick, imminent, MarginTicks),
 				"Permanent here and finite there means observers are about to delete something this " +
 				"peer holds forever. Unreachable while IsPermanent is authored per template, and still " +
 				"the honest answer.");
@@ -135,13 +138,13 @@ namespace FishMMO.UnitTests
 				BuffController.ComputeObserverExpiryTick(500, 7.5f, TickDelta30),
 				"The tick the baseline records must be the tick the receiver actually counts down to.");
 
-			LogAssert.AreEqual(TimeManager.UNSET_TICK,
+			LogAssert.AreEqual(NetworkLoopManager.UnsetTick,
 				BuffController.ComputeObserverExpiryTick(500, 0f, TickDelta30),
 				"Zero remaining is PERMANENT on this wire, so it maps to 'never' — not to 'now', which " +
 				"would make every permanent buff look like it lapses on the next tick.");
 
-			LogAssert.AreEqual(TimeManager.UNSET_TICK,
-				BuffController.ComputeObserverExpiryTick(TimeManager.UNSET_TICK, 7.5f, TickDelta30),
+			LogAssert.AreEqual(NetworkLoopManager.UnsetTick,
+				BuffController.ComputeObserverExpiryTick(NetworkLoopManager.UnsetTick, 7.5f, TickDelta30),
 				"A number that could not be measured cannot be counted down from.");
 		}
 
@@ -458,12 +461,12 @@ namespace FishMMO.UnitTests
 			SetDomainTick(observer, 100);
 			ApplyObserved(observer, Entry(permanent, stacks: 0, remaining: 0f));
 
-			LogAssert.AreEqual(TimeManager.UNSET_TICK, observer.Buffs[permanent.ID].ExpiryTick,
+			LogAssert.AreEqual(NetworkLoopManager.UnsetTick, observer.Buffs[permanent.ID].ExpiryTick,
 				"Sanity: a permanent buff carries UNSET_TICK, which Buff.HasExpired reads as 'never'.");
 
 			Merge(observer, new[] { Entry(other, stacks: 0, remaining: 5f) }, System.Array.Empty<int>());
 
-			LogAssert.AreEqual(TimeManager.UNSET_TICK, observer.Buffs[permanent.ID].ExpiryTick,
+			LogAssert.AreEqual(NetworkLoopManager.UnsetTick, observer.Buffs[permanent.ID].ExpiryTick,
 				"A delta that never mentioned the permanent buff must not give it an expiry. Reading " +
 				"its authored Duration as 'remaining' made every unrelated push start a countdown on " +
 				"a buff the character holds forever.");
@@ -613,10 +616,10 @@ namespace FishMMO.UnitTests
 			public Transform Transform => null;
 			public GameObject GameObject => null;
 			public Collider Collider { get; set; }
-			public FishNet.Connection.NetworkConnection Owner => null;
-			public FishNet.Object.NetworkObject NetworkObject => null;
-			public FishNet.Managing.Predicting.PredictionManager PredictionManager => null;
-			public HashSet<FishNet.Connection.NetworkConnection> Observers { get; } = new HashSet<FishNet.Connection.NetworkConnection>();
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
 			public bool IsTeleporting => false;
 			public bool IsSpawned => true;
 			public int Flags { get; set; }

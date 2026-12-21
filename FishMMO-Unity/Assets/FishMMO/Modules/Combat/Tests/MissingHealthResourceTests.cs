@@ -5,9 +5,9 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing.Predicting;
-using FishNet.Object;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
@@ -97,7 +97,7 @@ namespace FishMMO.UnitTests
 			 * makes every genuine fault compete for attention during triage. That is most of what
 			 * made issue #157 painful: not only the volume, but that the volume was Errors. */
 			string source = ReadSource(
-				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterAttribute/CharacterDamageController.cs");
+				"Assets/FishMMO/Modules/Combat/Runtime/CharacterDamageController.cs");
 
 			const string message = "is missing ICharacterAttributeController";
 			int report = source.IndexOf(message, StringComparison.Ordinal);
@@ -238,10 +238,10 @@ namespace FishMMO.UnitTests
 			public string Name => "Stub";
 			public Transform Transform => null;
 			public GameObject GameObject => null;
-			public NetworkConnection Owner => null;
-			public NetworkObject NetworkObject => null;
-			public PredictionManager PredictionManager => null;
-			public HashSet<NetworkConnection> Observers => null;
+			public Connection Owner => null;
+			public NetworkSystemObject NetworkObject => null;
+			public NetworkSystem NetworkSystem => null;
+			public HashSet<Connection> Observers => null;
 			public bool IsTeleporting => false;
 			public bool IsSpawned => false;
 			public Transform MeshRoot => null;

@@ -24,9 +24,6 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(CharacterParts.PartsFor(typeof(PlayerCharacter)).Contains(typeof(WaypointController)),
 				"a player character gets the waypoint record as a part");
 			LogAssert.IsFalse(CharacterParts.PartsFor(typeof(NPC)).Contains(typeof(WaypointController)), "an NPC does not");
-			LogAssert.IsFalse(typeof(FishNet.Object.NetworkBehaviour).IsAssignableFrom(typeof(WaypointController)),
-				"the part is not a NetworkBehaviour, so no prefab's behaviour list depends on it");
-			LogAssert.AreEqual(CharacterParts.IdOf("travel.waypoints"), WaypointController.PayloadKey, "its payload id never changes");
 		}
 
 		[Test]

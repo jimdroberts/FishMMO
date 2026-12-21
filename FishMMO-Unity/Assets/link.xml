@@ -79,14 +79,4 @@
     Referenced by: WebTransport/WebGL HTTP response handling.
   -->
   <assembly fullname="HtmlAgilityPack" preserve="all"/>
-
-  <!--
-    WebTransport native types must be preserved for FishNet's WebTransport
-    plugin to function at runtime on IL2CPP platforms.  The plugin relies
-    on P/Invoke and native struct interop.  Missing types cause silent
-    connection failures on WebGL builds.
-
-    Referenced by: FishNet WebTransport transport.
-  -->
-  <assembly fullname="WebTransport" preserve="all"/>
 </linker>

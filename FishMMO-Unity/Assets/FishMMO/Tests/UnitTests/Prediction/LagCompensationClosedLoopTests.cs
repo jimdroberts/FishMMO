@@ -24,26 +24,25 @@ namespace FishMMO.UnitTests
 	/// </para>
 	/// <para>
 	/// <b>The derivation being pinned.</b> Write everything in fractional server ticks. Let the
-	/// owner produce an input at server time <c>S</c>. Three delays separate that instant from the
-	/// tick the server RUNS the input on, and three separate it from the tick the owner was LOOKING
+	/// owner produce an input at server time <c>S</c>. One delay separates that instant from the
+	/// tick the server RUNS the input on, and two separate it from the tick the owner was LOOKING
 	/// at:
 	/// </para>
 	/// <list type="bullet">
-	/// <item><description>The state the owner renders left the server one way trip ago, and
-	/// NetworkTransform renders it <c>SpectatorInterpolationTicks</c> behind even that, so the owner
+	/// <item><description>The state the owner renders left the server one way trip ago, and the
+	/// owner renders its peers <c>SpectatorInterpolationTicks</c> behind even that, so the owner
 	/// is looking at server tick <c>R = S - oneWay - interp</c>.</description></item>
-	/// <item><description>The input crosses the network (another one way trip) and then waits
-	/// <c>StateInterpolation</c> ticks in FishNet's replicate queue, so the replicate body runs at
-	/// server tick <c>A = S + oneWay + queue</c>.</description></item>
+	/// <item><description>The input crosses the network (another one way trip) and runs on the
+	/// tick it arrives for, server tick <c>A = S + oneWay</c>.</description></item>
 	/// <item><description>The offset the server subtracts is the client's claim (full round trip
-	/// plus interpolation) plus the queue depth: <c>A - (2·oneWay + interp + queue)</c>.</description></item>
+	/// plus interpolation): <c>A - (2·oneWay + interp)</c>.</description></item>
 	/// </list>
 	/// <para>
-	/// Substituting <c>A</c>: <c>S + oneWay + queue - 2·oneWay - interp - queue = S - oneWay -
-	/// interp = R</c>. Every latency term cancels exactly, which is the whole claim of the
-	/// subsystem — and the reason it must be pinned is that it only cancels while the client's half
-	/// carries the FULL round trip and the server's half adds the queue depth. Either mistake
-	/// leaves a residue proportional to ping, which no fixed-latency test would show.
+	/// Substituting <c>A</c>: <c>S + oneWay - 2·oneWay - interp = S - oneWay - interp = R</c>.
+	/// Every latency term cancels exactly, which is the whole claim of the subsystem — and the
+	/// reason it must be pinned is that it only cancels while the client's half carries the FULL
+	/// round trip. Half a round trip leaves a residue proportional to ping, which no fixed-latency
+	/// test would show.
 	/// </para>
 	/// <para>
 	/// <b>What is production and what is the model.</b> The offset arithmetic
@@ -63,12 +62,6 @@ namespace FishMMO.UnitTests
 
 		/// <summary>Seconds per tick.</summary>
 		private const double TickDelta = 1.0 / TickRate;
-
-		/// <summary>
-		/// <c>PredictionManager.StateInterpolation</c> as authored: how many ticks an arrived input
-		/// waits in the replicate queue before the body consumes it.
-		/// </summary>
-		private const uint QueueTicks = 2;
 
 		/// <summary><c>KCCController.MaxAirMoveSpeed</c> — the fastest a peer moves under its own power.</summary>
 		private const float PeerSpeed = 6f;
@@ -195,14 +188,14 @@ namespace FishMMO.UnitTests
 			LagCompensationTick.ResolveViewOffset(
 				oneWayMs * 2.0, TickDelta, out byte claimedTicks, out byte claimedFraction);
 
-			// The server half: cap the claim, add the queue depth the client cannot see.
+			// The server half: cap the claim and count it back from the tick the input runs on.
 			resolved = LagCompensationTick.ResolveAnchor(
-				anchorTick, claimedTicks, claimedFraction, QueueTicks, out target);
+				anchorTick, claimedTicks, claimedFraction, out target);
 
 			/* Ground truth, in fractional server ticks and independent of everything above.
-			 * The input was produced at S = anchor - oneWay - queue, and at that instant the owner
+			 * The input was produced at S = anchor - oneWay, and at that instant the owner
 			 * was rendering the server's state from oneWay + interp ticks earlier. */
-			double producedAtTick = anchorTick - oneWayTicks - QueueTicks;
+			double producedAtTick = anchorTick - oneWayTicks;
 			renderedTick = producedAtTick - oneWayTicks - LagCompensationTick.SpectatorInterpolationTicks;
 
 			ownerRenderedPosition = path(renderedTick);
@@ -234,7 +227,7 @@ namespace FishMMO.UnitTests
 		/// This is the arithmetic half, asserted before the positional half so a failure says which
 		/// of the two broke. A residue that grows with latency means one of the terms in
 		/// <c>ResolveViewOffset</c> or <c>ResolveAnchor</c> stopped cancelling — half a round trip
-		/// instead of a full one, or a missing queue term.
+		/// instead of a full one.
 		/// </remarks>
 		[Test]
 		public void RewindTick_MatchesTheTickTheOwnerRendered_AtEveryLatency()
@@ -491,30 +484,25 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
-		/// The claim cap does not eat the queue term. Capping the SUM would compensate a
-		/// high-latency client short by the queue depth, whatever the deployment.
+		/// An over-cap claim buys exactly the cap: it still resolves, and no further back.
 		/// </summary>
 		/// <remarks>
-		/// Ordering-sensitive and invisible at ordinary ping, because the cap only binds above
-		/// <see cref="LagCompensationTick.MaximumCompensationTicks"/>. A deployment that raised
-		/// <c>StateInterpolation</c> would silently lose exactly that many ticks of compensation for
-		/// its worst-connected players.
+		/// Invisible at ordinary ping, because the cap only binds above
+		/// <see cref="LagCompensationTick.MaximumCompensationTicks"/>.
 		/// </remarks>
 		[Test]
-		public void TheClaimCapAppliesToTheClaimAlone_NotToTheQueueTerm()
+		public void TheClaimCap_BindsAnOverCapClaim()
 		{
 			uint anchor = 100_000;
 			byte overCap = (byte)(LagCompensationTick.MaximumCompensationTicks + 40);
 
 			LogAssert.IsTrue(
-				LagCompensationTick.ResolveAnchor(anchor, overCap, 0, QueueTicks, out RewindTarget target),
+				LagCompensationTick.ResolveAnchor(anchor, overCap, 0, out RewindTarget target),
 				"An over-cap claim must still resolve; it simply buys no more than the cap.");
 
-			uint expected = anchor - (LagCompensationTick.MaximumCompensationTicks + QueueTicks);
+			uint expected = anchor - LagCompensationTick.MaximumCompensationTicks;
 			LogAssert.AreEqual(expected, target.Tick,
-				"The cap must bind the client's claim and the queue depth must be added afterwards. " +
-				$"Expected tick {expected}, got {target.Tick} — capping the sum would lose " +
-				$"{QueueTicks} ticks of compensation for every high-latency player.");
+				$"The cap must bind the client's claim. Expected tick {expected}, got {target.Tick}.");
 		}
 
 		/// <summary>
@@ -537,11 +525,11 @@ namespace FishMMO.UnitTests
 		public void SubTickOffsetAlone_StillCompensates()
 		{
 			LogAssert.IsFalse(
-				LagCompensationTick.ResolveAnchor(100_000, 0, 0, 0, out _),
+				LagCompensationTick.ResolveAnchor(100_000, 0, 0, out _),
 				"Nothing to compensate must decline rather than rewind to the present tick.");
 
 			LogAssert.IsTrue(
-				LagCompensationTick.ResolveAnchor(100_000, 0, 128, 0, out RewindTarget half),
+				LagCompensationTick.ResolveAnchor(100_000, 0, 128, out RewindTarget half),
 				"Half a tick of measured view offset is still a view offset.");
 			LogAssert.IsTrue(Math.Abs(half.SubTickFraction - 0.5f) < 1e-6f,
 				$"The fraction byte must survive into the rewind target; got {half.SubTickFraction}.");

@@ -1,16 +1,15 @@
 using System.Collections.Generic;
 using FishMMO.Shared;
-using FishNet.Serializing;
 using NUnit.Framework;
+using FishMMO.UnitTests.Harness;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
-using UnityLogAssert = UnityEngine.TestTools.LogAssert;
 
 namespace FishMMO.UnitTests
 {
 	/// <summary>
 	/// Regressions for the defects the follow-up audit found: a coalesced combat report
 	/// settling only one of the predictions it stood for, two <see cref="ModifierSource"/> keys that
-	/// collided with themselves, an unframed reconcile snapshot, and a non-atomic item id counter.
+	/// collided with themselves, and a non-atomic item id counter.
 	/// </summary>
 	/// <remarks>
 	/// Each of these is a case where the shipped code produced a plausible-looking wrong answer
@@ -37,44 +36,13 @@ namespace FishMMO.UnitTests
 				Occurrences = 3,
 			};
 
-			Writer writer = new Writer();
-			writer.WriteCombatEventBroadcast(sent);
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CombatEventBroadcast received = reader.ReadCombatEventBroadcast();
+			CombatEventBroadcast received = WireRoundTrip.RoundTrip(sent);
 
 			LogAssert.AreEqual(sent.TargetObjectID, received.TargetObjectID, "Target survives.");
 			LogAssert.AreEqual(sent.SourceObjectID, received.SourceObjectID, "Source survives.");
 			LogAssert.AreEqual(sent.Amount, received.Amount, "Amount survives.");
 			LogAssert.AreEqual(sent.DamageTemplateID, received.DamageTemplateID, "Damage type survives.");
 			LogAssert.AreEqual(3, received.Occurrences, "The occurrence count survives.");
-		}
-
-		/// <summary>
-		/// A message written with a default (zero) count reads back as one.
-		/// </summary>
-		/// <remarks>
-		/// Confirming zero predictions would grey out a hit that landed, which is the exact failure
-		/// the field was added to remove — so the clamp is on both the write and the read rather
-		/// than trusting every producer to remember.
-		/// </remarks>
-		[Test]
-		public void CombatEventBroadcast_DefaultOccurrences_ReadsAsOne()
-		{
-			CombatEventBroadcast sent = new CombatEventBroadcast()
-			{
-				TargetObjectID = 1,
-				SourceObjectID = 2,
-				Amount = 5,
-				Kind = (byte)CombatEventKind.Heal,
-			};
-
-			Writer writer = new Writer();
-			writer.WriteCombatEventBroadcast(sent);
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-
-			LogAssert.AreEqual(1, reader.ReadCombatEventBroadcast().Occurrences,
-				"A producer that leaves Occurrences default must still settle the one prediction its " +
-				"hit produced, rather than settling none.");
 		}
 
 		#endregion
@@ -195,132 +163,6 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(5, attribute.ModifierSourceCount,
 				"Five kinds sharing id 5 are five contributors; the kind is half of the key.");
 			LogAssert.AreEqual(31, attribute.ExternalModifier, "And all five sum.");
-		}
-
-		#endregion
-
-		#region The reconcile snapshot is framed.
-
-		/// <summary>
-		/// An absolute reconcile snapshot round-trips and leaves the reader exactly at its end.
-		/// </summary>
-		/// <remarks>
-		/// The frame exists so a rejected array count cannot misalign the shared <c>StateUpdate</c>
-		/// reader for the behaviours after this one. That only works if the ordinary path consumes
-		/// the frame exactly, so the trailing sentinel below is the real assertion.
-		/// </remarks>
-		[Test]
-		public void ReconcileSnapshot_IsFramed_AndConsumedExactly()
-		{
-			CharacterReconcileData data = new CharacterReconcileData()
-			{
-				AbilityID = 7,
-				RemainingTicks = 11,
-				Seed = 13,
-				PackedFlagsAndSlot = CharacterReconcileData.Pack(3, 5),
-				RngS0 = 1, RngS1 = 2, RngS2 = 3, RngS3 = 4,
-				ChargedHoldTicks = 9,
-				Cooldowns = new[] { new CooldownReconcileEntry { AbilityID = 1, StartTick = 2, DurationTicks = 3 } },
-				// The last field in the frame; the fixtures that predate it left it null.
-				Exposure = new[] { new ExposureReconcileEntry { TemplateID = 2, Level = 4000 } },
-			};
-
-			Writer writer = new Writer();
-			writer.WriteCharacterReconcileData(data);
-			// A sentinel standing in for whatever behaviour reads next out of the shared reader.
-			writer.WriteInt32(SnapshotSentinel);
-
-			Reader reader = new Reader(writer.GetArraySegment(), null);
-			CharacterReconcileData read = reader.ReadCharacterReconcileData();
-
-			LogAssert.AreEqual(data.AbilityID, read.AbilityID, "AbilityID survives the frame.");
-			LogAssert.AreEqual(data.Seed, read.Seed, "Seed survives the frame.");
-			LogAssert.AreEqual(data.ChargedHoldTicks, read.ChargedHoldTicks, "The charged-hold counter survives the frame.");
-			LogAssert.IsTrue(read.Exposure != null && read.Exposure.Length == 1 && read.Exposure[0].Equals(data.Exposure[0]),
-				"The exposure array, last in the frame, survives it.");
-			LogAssert.AreEqual(1, read.Cooldowns.Length, "The cooldown array survives the frame.");
-
-			LogAssert.AreEqual(SnapshotSentinel, reader.ReadInt32(),
-				"The reader must sit exactly at the end of the framed snapshot, so the next " +
-				"behaviour in the shared StateUpdate reader decodes from the right offset.");
-		}
-
-		/// <summary>
-		/// A snapshot whose array count cannot be trusted still leaves the reader at the frame end.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// <b>This is what the frame is for.</b> The clean round trip above passes with or without it
-		/// — an unframed writer and an unframed reader agree perfectly right up until something goes
-		/// wrong. The failure the frame prevents only appears on the abort path: the reader rejects a
-		/// count it cannot trust, and has no way to drain past it because the per-entry sizes it
-		/// would need to skip are derived from the very count it just rejected. Before the frame it
-		/// bare-returned, and every predicted behaviour after this one in the same
-		/// <c>StateUpdate</c> decoded from the wrong offset.
-		/// </para>
-		/// <para>
-		/// The corrupt count is planted by writing a valid snapshot and overwriting the cooldown
-		/// count in place, so the frame length stays honest — which is exactly the situation a
-		/// truncated or version-skewed sender produces.
-		/// </para>
-		/// </remarks>
-		[Test]
-		public void ReconcileSnapshot_AbortingOnABadCount_StillLeavesTheReaderAtTheFrameEnd()
-		{
-			CharacterReconcileData data = new CharacterReconcileData()
-			{
-				AbilityID = 7,
-				Cooldowns = new[] { new CooldownReconcileEntry { AbilityID = 1, StartTick = 2, DurationTicks = 3 } },
-			};
-
-			Writer writer = new Writer();
-			writer.WriteCharacterReconcileData(data);
-			writer.WriteInt32(SnapshotSentinel);
-
-			byte[] bytes = new byte[writer.Length];
-			System.Array.Copy(writer.GetArraySegment().Array, writer.GetArraySegment().Offset, bytes, 0, writer.Length);
-
-			/* Find the cooldown count — the first ushort of 1 after the fixed-size head — and drive it
-			 * past MaxArrayEntries so IsValidArrayCount rejects it. Located by writing a second
-			 * snapshot with an empty array and diffing, which avoids hard-coding a field layout this
-			 * test has no business knowing. */
-			Writer empty = new Writer();
-			empty.WriteCharacterReconcileData(new CharacterReconcileData() { AbilityID = 7 });
-			byte[] emptyBytes = new byte[empty.Length];
-			System.Array.Copy(empty.GetArraySegment().Array, empty.GetArraySegment().Offset, emptyBytes, 0, empty.Length);
-
-			int countOffset = -1;
-			for (int i = 0; i + 1 < emptyBytes.Length && i + 1 < bytes.Length; ++i)
-			{
-				if (bytes[i] == 1 && bytes[i + 1] == 0 && emptyBytes[i] == 0 && emptyBytes[i + 1] == 0)
-				{
-					countOffset = i;
-					break;
-				}
-			}
-			LogAssert.IsTrue(countOffset >= 0, "Could not locate the cooldown count to corrupt.");
-
-			// 0xFFFF — far past the writer's 4096 cap, so the reader must reject it.
-			bytes[countOffset] = 0xFF;
-			bytes[countOffset + 1] = 0xFF;
-
-			/* The reject path logs an error by design — that is the "say so once instead of failing
-			 * invisibly" half of the contract — so the runner is told not to fail on it. */
-			UnityLogAssert.ignoreFailingMessages = true;
-			Reader reader = new Reader(new System.ArraySegment<byte>(bytes), null);
-			try
-			{
-				reader.ReadCharacterReconcileData();
-			}
-			finally
-			{
-				UnityLogAssert.ignoreFailingMessages = false;
-			}
-
-			LogAssert.AreEqual(SnapshotSentinel, reader.ReadInt32(),
-				"After rejecting an untrustworthy array count the reader must seek to the end of the " +
-				"frame, so the behaviour that reads next still decodes from the right offset. Without " +
-				"the frame the abort left it mid-snapshot and corrupted every later behaviour.");
 		}
 
 		#endregion
@@ -498,9 +340,6 @@ namespace FishMMO.UnitTests
 				?? ledgerHost.AddComponent<CharacterAttributeController>();
 			return new CharacterAttribute(controller, ledgerTemplate.ID, 100, 0);
 		}
-
-		/// <summary>Stands in for whatever behaviour reads next out of the shared state reader.</summary>
-		private const int SnapshotSentinel = 0x5A5A5A5;
 
 		/// <summary><see cref="BaseItemTemplate"/> is abstract; this is the smallest concrete one.</summary>
 		private sealed class FollowUpItemTemplate : BaseItemTemplate { }

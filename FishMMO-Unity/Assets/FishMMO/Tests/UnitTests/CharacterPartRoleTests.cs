@@ -37,26 +37,13 @@ namespace FishMMO.UnitTests
 			}
 		}
 
-		/// <summary>A part with spawn state: its id, then one byte of its own.</summary>
-		public class PayloadProbePart : CharacterPart
-		{
-			public byte Mark;
-			public override uint PayloadId => CharacterParts.IdOf("PayloadProbePart" + Mark);
-			public override void WritePayload(FishNet.Connection.NetworkConnection conn, FishNet.Serializing.Writer writer) => writer.WriteUInt8Unpacked(Mark);
-		}
-
-		/// <summary>A second part type, so two of them can sit on one character.</summary>
-		public class SecondPayloadProbePart : PayloadProbePart
-		{
-		}
-
 		private GameObject host;
 		private PlayerCharacter character;
 
 		[SetUp]
 		public void SetUp()
 		{
-			// A PlayerCharacter stood up by hand logs FishNet edit-mode noise for its RequireComponents (see CharacterBehaviourSlotTests).
+			// A PlayerCharacter stood up by hand logs edit-mode noise for its RequireComponents (see CharacterBehaviourSlotTests).
 			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
 			host = new GameObject("RoleProbeCharacter");
 			host.SetActive(false);
@@ -132,53 +119,6 @@ namespace FishMMO.UnitTests
 			LogAssert.IsFalse(part.OnTick, "and the note stands after it");
 		}
 
-		/// <summary>The spawn payload's bytes, written as for an observer.</summary>
-		private byte[] PartPayload()
-		{
-			var writer = new FishNet.Serializing.Writer();
-			CharacterParts.WritePayload(character, null, writer);
-			System.ArraySegment<byte> segment = writer.GetArraySegment();
-			var bytes = new byte[segment.Count];
-			System.Array.Copy(segment.Array, segment.Offset, bytes, 0, segment.Count);
-			return bytes;
-		}
-
-		/// <summary>The bytes a fresh look at the components writes (the kept list dropped first).</summary>
-		private byte[] FreshPartPayload()
-		{
-			character.PartsKept = false;
-			return PartPayload();
-		}
-
-		[Test]
-		public void ThePartsAreKeptBetweenSpawnWrites_AndFoundAgainAfterALifecycleCall()
-		{
-			PayloadProbePart first = host.AddComponent<PayloadProbePart>();
-			first.Mark = 1;
-			first.InitializeOnce(character);
-			byte[] once = PartPayload();
-			LogAssert.IsTrue(character.PartsKept, "the parts are kept after a write");
-			System.Collections.Generic.List<CharacterPart> kept = character.KeptParts;
-			CollectionAssert.AreEqual(once, PartPayload(), "written again: the same bytes");
-			LogAssert.IsTrue(ReferenceEquals(kept, character.KeptParts), "from the same kept list");
-			CollectionAssert.AreEqual(once, FreshPartPayload(), "the bytes a fresh look writes");
-
-			// A part added, then a lifecycle call (a spawn, the pool's reset): the next write finds it.
-			SecondPayloadProbePart second = host.AddComponent<SecondPayloadProbePart>();
-			second.Mark = 2;
-			second.InitializeOnce(character);
-			CharacterParts.Forward(character, p => p.ResetState(true));
-			LogAssert.IsFalse(character.PartsKept, "a lifecycle call drops the kept list");
-			byte[] both = PartPayload();
-			LogAssert.AreEqual(1 + 2 * (4 + 4 + 1), both.Length, "a count, then each part's id, length and byte");
-			CollectionAssert.AreEqual(both, FreshPartPayload(), "the bytes a fresh look writes, in component order");
-			CollectionAssert.AreEqual(both, PartPayload(), "and kept again");
-
-			// Attach drops it too (it adds the declared parts).
-			CharacterParts.Attach(character);
-			LogAssert.IsFalse(character.PartsKept, "attaching drops the kept list");
-		}
-
 		[Test]
 		public void EveryLifecycleCallTheCharacterForwardsGoesThroughTheNote()
 		{
@@ -212,7 +152,7 @@ namespace FishMMO.UnitTests
 			string source = ProjectFiles.ReadAllText("Assets/FishMMO/Modules/Abilities/Runtime/Ability/AbilityController.cs").Replace("\r\n", "\n");
 			string[] methods =
 			{
-				"public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)",
+				"public void OnReplicate(ref CharacterReplicateData input, ReplicateState state)",
 				"private void ReplicateInternal(ref CharacterReplicateData input, ReplicateState state)",
 				"private void HandlePrediction(ref AbilityActivationReplicateData activationData, ReplicateState state)",
 				"private void ApplyHitClaim(ref CharacterReplicateData input)",

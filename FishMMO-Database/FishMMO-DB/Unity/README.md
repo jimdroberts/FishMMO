@@ -36,9 +36,9 @@ Production-ready Unity MonoBehaviour for comprehensive database monitoring in Un
 
 | Target | Status |
 |---|---|
-| Unity 6.6 — headless Linux server build | Yes (recommended) |
-| Unity 6.6 — headless Windows server build | Yes |
-| Unity 6.6 — Editor (Play Mode) | Yes (for development) |
+| Unity 6.7 — headless Linux server build | Yes (recommended) |
+| Unity 6.7 — headless Windows server build | Yes |
+| Unity 6.7 — Editor (Play Mode) | Yes (for development) |
 
 | Requirement | Notes |
 |---|---|

@@ -17,94 +17,81 @@ Generated from Licenses/components.json by Licenses/generate_notices.py. Do not 
 COMPONENTS
 ===============================================================================
 
-1. FishNet: Networking Evolved 4.7.5
-   https://github.com/FirstGearGames/FishNet
-   Licence: Apache-2.0
-   Copyright 2021-2026 First Gear Games
-   Licence text: [Apache-2.0] Apache License 2.0; [FishNet-NOTICE] FishNet NOTICE (Apache 2.0 section 4(d))
-   Note: Includes the bundled ColliderRollback and Yak plugins, which use the FishNet licence. FishMMO modifies FishNet: each changed file is marked FISHMMO EDIT where it was changed. See FishNet's NOTICE (reproduced below) and its own third-party notice for its bundled components.
-
-2. GameKit (bundled with FishNet) 4.7.5
-   https://github.com/FirstGearGames/FishNet
-   Licence: MIT
-   Copyright (c) First Gear Games
-   Licence text: [MIT] MIT License
-
-3. LiteNetLib (bundled with FishNet, Tugboat transport) as bundled with FishNet 4.7.5
-   https://github.com/RevenantX/LiteNetLib
-   Licence: MIT
-   Copyright (c) 2020 Ruslan Pyrch
-   Copyright (c) 2021, Benjamin Berwick
-   Licence text: [MIT] MIT License
-
-4. FishNet.CodeAnalysis (Roslyn analyzer) as bundled with FishNet 4.7.5
-   https://github.com/Abdelfattah-Radwan/FishNet.CodeAnalysis
-   Licence: MIT
-   Copyright (c) 2022 Abdelfattah-Radwan
-   Licence text: [MIT] MIT License
-   Note: FishNet.CodeAnalysis.dll is enabled for every platform in its plugin importer, so players include it (it is listed in their ScriptingAssemblies.json); FishNet.CodeAnalysis.Analyzers.dll is the editor-side analyzer.
-
-5. SerializableDictionary as vendored
+1. SerializableDictionary as vendored
    https://github.com/azixMcAze/Unity-SerializableDictionary
    Licence: MIT
    Copyright (c) 2017 Mathieu Le Ber
    Licence text: [MIT] MIT License
 
-6. Kinematic Character Controller 3.4.4 (with FishMMO's changes applied locally)
+2. Kinematic Character Controller 3.4.4 (with FishMMO's changes applied locally)
    https://assetstore.unity.com/packages/tools/physics/kinematic-character-controller-99131
    Licence: LicenseRef-Unity-Asset-Store-EULA
    Copyright (c) Philippe St-Amand
    Licence text: [Asset-Store-EULA] Unity Asset Store EULA (reference)
    Note: Unity Asset Store asset 99131 by Philippe St-Amand, free, under the Standard Unity Asset Store EULA with the Extension Asset licence type (EULA section 2.3.2: per seat, on up to 2 computers). The EULA allows modifying the asset (sections 2.2.1(e) and 6) and distributing it only as incorporated and embedded in a Licensed Product (2.2.1(a) and (b)); it grants no right to distribute it as source (2.2.1.1(d), 9.2). FishMMO's repository holds none of KCC's files: users download KCC from the Asset Store and FishMMO's patch (FishMMO-Unity/Assets/FishMMO/KCC) builds FishMMO's copy at the package's own path, FishMMO-Unity/Assets/KinematicCharacterController, which git ignores. That copy includes the twelve Humanoid*.fbx animation clips of KCC's root-motion walkthrough, which FishMMO's characters use. Built players embed the patched KCC and those clips.
 
-7. FXAA 3.11 (in Universal Render Pipeline FXAA3_11.hlsl) URP 17.6.0
+3. FXAA 3.11 (in Universal Render Pipeline FXAA3_11.hlsl) URP 17.7.0
    https://github.com/hghdev/NVIDIAGameWorks-GraphicsSamples/blob/master/samples/es3-kepler/FXAA/FXAA3_11.h
    Licence: LicenseRef-NVIDIA-FXAA-BSD-3-Clause
    Copyright (c) 2014-2015, NVIDIA CORPORATION. All rights reserved.
    Licence text: [BSD-3-Clause-FXAA] FXAA 3.11 (NVIDIA, BSD 3-Clause style), from URP's third-party notices
 
-8. Clipper (in Cinemachine) Cinemachine 6.6.0
+4. Clipper (in Cinemachine) Cinemachine 6.7.0
    http://www.angusj.com/delphi/clipper.php
    Licence: BSL-1.0
    Copyright (c) 2010-2014 Angus Johnson
    Licence text: [BSL-1.0-Clipper] Clipper (Boost Software License 1.0), from Cinemachine's third-party notices
    Note: Present when the Cinemachine runtime assembly is included in the player.
 
-9. RadeonRays (in Universal Render Pipeline's core package, Unified Ray Tracing) 4.1, as ported in com.unity.render-pipelines.core 17.6.0
+5. RadeonRays (in Universal Render Pipeline's core package, Unified Ray Tracing) 4.1, as ported in com.unity.render-pipelines.core 17.7.0
    https://github.com/GPUOpen-LibrariesAndSDKs/RadeonRays_SDK
    Licence: MIT
    Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
    Licence text: [MIT] MIT License
    Note: Ported to C# and HLSL by Unity in Unity.UnifiedRayTracing.Runtime, which URP players include; listed in the package's THIRD PARTY NOTICES.md.
 
-10. Sobol sampler (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.6.0
+6. Sobol sampler (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.7.0
    https://github.com/lgruen/sobol
    Licence: MIT
    Copyright (c) 2023 Leonhard Gruenschloss
    Licence text: [MIT] MIT License
    Note: Used by the package's runtime sampling code (Runtime/Sampling); listed in the package's THIRD PARTY NOTICES.md.
 
-11. Bullet Physics SDK (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.6.0
+7. Bullet Physics SDK (in Universal Render Pipeline's core package) com.unity.render-pipelines.core 17.7.0
    https://github.com/bulletphysics/bullet3
    Licence: Zlib
    Bullet Continuous Collision Detection and Physics Library, http://bulletphysics.org
    Licence text: [Zlib-Bullet] Bullet Physics SDK (zlib License), from render-pipelines.core's third-party notices
    Note: Listed in the package's THIRD PARTY NOTICES.md, which gives the zlib licence without a copyright line; reproduced as Unity gives it.
 
-12. SLEEF (in Burst-compiled code) as built into the Burst compiler of Unity 6000.6
+8. SLEEF (in Burst-compiled code) as built into the Burst compiler of Unity 6000.7
    https://github.com/shibatch/sleef
    Licence: BSL-1.0
    Copyright Naoki Shibata and contributors 2010 - 2025
    Licence text: [BSL-1.0] Boost Software License 1.0
    Note: Burst compiles SLEEF's vectorized math functions (sin, cos, tan, pow) into lib_burst_generated and the WebGL wasm. The Boost licence asks for no notice on machine code; listed for completeness.
 
-13. BouncyCastle.Cryptography 2.6.2
+9. Nucleus (Nucleus.dll, CodeBoost.dll, SynapseSocket.dll, Newfarm.Client.dll) 0.8.0
+   https://firstgeargames.com
+   Licence: LicenseRef-Nucleus
+   Copyright (c) 2026 FirstGearGames. All rights reserved.
+   Licence text: [Nucleus-Notice] Nucleus (FirstGearGames) notice
+   Note: Nucleus is FishMMO's networking engine, proprietary to FirstGearGames and used with their permission. FishMMO's repository holds none of its files: developers download Nucleus from FirstGearGames into FishMMO-Unity/Assets/Nucleus, which git ignores. Built players embed its runtime assemblies; the source generator and Nucleus.Testing are editor-only and do not ship.
+
+10. Nucleus QUIC (WebTransport transport for Nucleus) 1.1.0
+   https://github.com/FirstGearGames/Nucleus-Quic
+   Licence: MIT
+   Copyright (c) 2026 FirstGearGames
+   Licence text: [MIT] MIT License
+   Note: Includes Plugins/WebGL/WebTransport.jslib, the browser side of the transport in web builds.
+
+11. BouncyCastle.Cryptography 2.6.2
    https://github.com/bcgit/bc-csharp
    Licence: MIT
    Copyright (c) 2000-2025 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org)
    Licence text: [MIT] MIT License
 
-14. Entity Framework Core 5.0.17
+12. Entity Framework Core 5.0.17
    https://github.com/dotnet/efcore
    Licence: Apache-2.0
    Copyright (c) .NET Foundation and Contributors (Microsoft Corporation)
@@ -114,13 +101,13 @@ COMPONENTS
    Package: Microsoft.EntityFrameworkCore.Relational 5.0.17
    Licence text: [Apache-2.0] Apache License 2.0
 
-15. EFCore.NamingConventions 5.0.2
+13. EFCore.NamingConventions 5.0.2
    https://github.com/efcore/EFCore.NamingConventions
    Licence: Apache-2.0
    Copyright 2020 Shay Rojansky
    Licence text: [Apache-2.0] Apache License 2.0
 
-16. Npgsql (FishMMO Unity AOT build) 5.0.18
+14. Npgsql (FishMMO Unity AOT build) 5.0.18
    https://github.com/npgsql/npgsql
    Licence: PostgreSQL
    Copyright (c) 2002-2019, Npgsql
@@ -128,45 +115,45 @@ COMPONENTS
    Licence text: [PostgreSQL] PostgreSQL License (Npgsql)
    Note: Built from the upstream v5.0.18 source with three methods changed for IL2CPP; see FishMMO-Dependencies/ThirdParty/Npgsql.UnityAot/README.md.
 
-17. Npgsql.EntityFrameworkCore.PostgreSQL 5.0.10
+15. Npgsql.EntityFrameworkCore.PostgreSQL 5.0.10
    https://github.com/npgsql/efcore.pg
    Licence: PostgreSQL
    Copyright 2021 The Npgsql Development Team
    Licence text: [PostgreSQL] PostgreSQL License (Npgsql)
 
-18. HtmlAgilityPack 1.11.61
+16. HtmlAgilityPack 1.11.61
    https://github.com/zzzprojects/html-agility-pack
    Licence: MIT
    Copyright (c) ZZZ Projects Inc.
    Licence text: [MIT] MIT License
 
-19. Humanizer 2.14.1
+17. Humanizer 2.14.1
    https://github.com/Humanizr/Humanizer
    Licence: MIT
    Copyright (c) .NET Foundation and Contributors
    Package: Humanizer.Core 2.14.1 and its Humanizer.Core.<culture> resource packages
    Licence text: [MIT] MIT License
 
-20. Newtonsoft.Json 13.0.2
+18. Newtonsoft.Json 13.0.2
    https://github.com/JamesNK/Newtonsoft.Json
    Licence: MIT
    Copyright (c) 2007 James Newton-King
    Licence text: [MIT] MIT License
    Note: Shipped from Unity's com.unity.nuget.newtonsoft-json 3.2.2 package (its IL2CPP AOT build in players); FishMMO-Dependencies no longer copies its own.
 
-21. OpenAI-API-dotnet (NuGet: OpenAI) 1.7.2
+19. OpenAI-API-dotnet (NuGet: OpenAI) 1.7.2
    https://github.com/OkGoDoIt/OpenAI-API-dotnet
    Licence: CC0-1.0
    Dedicated to the public domain by OkGoDoIt (Roger Pincombe) under CC0 1.0
    Licence text: [CC0-1.0] Creative Commons Zero v1.0 Universal
 
-22. Otp.NET 1.4.1
+20. Otp.NET 1.4.1
    https://github.com/kspearrin/Otp.NET
    Licence: MIT
    Copyright (c) 2017 Kyle Spearrin
    Licence text: [MIT] MIT License
 
-23. srp (srp.net) 1.0.7
+21. srp (srp.net) 1.0.7
    https://github.com/secure-remote-password/srp.net
    Licence: MIT
    Copyright (c) 2017 Linus Unnebäck
@@ -174,52 +161,52 @@ COMPONENTS
    Licence text: [MIT] MIT License
    Note: The package names its licence by URL only and carries no licence file; the copyright lines and MIT text are those of upstream's LICENSE at tag v1.0.7.
 
-24. StackExchange.Redis 2.8.0
+22. StackExchange.Redis 2.8.0
    https://github.com/StackExchange/StackExchange.Redis
    Licence: MIT
    Copyright (c) 2014-2024 Stack Exchange, Inc.
    Licence text: [MIT] MIT License
 
-25. Pipelines.Sockets.Unofficial 2.2.8
+23. Pipelines.Sockets.Unofficial 2.2.8
    https://github.com/mgravell/Pipelines.Sockets.Unofficial
    Licence: MIT
    Copyright (c) 2018 Marc Gravell
    Licence text: [MIT] MIT License
 
-26. StackExchange.Redis.Extensions.Core 10.0.0
+24. StackExchange.Redis.Extensions.Core 10.0.0
    https://github.com/imperugo/StackExchange.Redis.Extensions
    Licence: MIT
    Copyright (c) Ugo Lattanzi
    Licence text: [MIT] MIT License
 
-27. ZString 2.6.0
+25. ZString 2.6.0
    https://github.com/Cysharp/ZString
    Licence: MIT
    Copyright (c) Cysharp, Inc.
    Licence text: [MIT] MIT License
 
-28. ZstdSharp (NuGet: ZstdSharp.Port) 0.8.8
+26. ZstdSharp (NuGet: ZstdSharp.Port) 0.8.8
    https://github.com/oleg-st/ZstdSharp
    Licence: MIT
    Copyright (c) 2021 Oleg Stepanischev
    Licence text: [MIT] MIT License
    Note: The package carries no licence file (its nuspec gives the MIT expression and 'Copyright Oleg Stepanischev 2026'); the MIT text is the standard text. ZstdSharp is a C# port of Zstandard, whose notice follows.
 
-29. Zstandard (zstd) as ported by ZstdSharp 0.8.8
+27. Zstandard (zstd) as ported by ZstdSharp 0.8.8
    https://github.com/facebook/zstd
    Licence: BSD-3-Clause
    Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
    Licence text: [BSD-3-Clause-zstd] Zstandard (BSD 3-Clause)
    Note: zstd is dual-licensed BSD-3-Clause or GPL-2.0; FishMMO uses it under BSD-3-Clause.
 
-30. System.IO.Hashing 9.0.4
+28. System.IO.Hashing 9.0.4
    https://github.com/dotnet/runtime
    Licence: MIT
    Copyright (c) .NET Foundation and Contributors
    Licence text: [MIT] MIT License; [BSD-2-Clause-xxHash] xxHash (BSD 2-Clause), from the dotnet/runtime third-party notices
    Note: Implements xxHash; the xxHash notice below is reproduced from the package's third-party notices.
 
-31. Microsoft .NET libraries 9.0.x (dotnet/runtime) 9.0.4
+29. Microsoft .NET libraries 9.0.x (dotnet/runtime) 9.0.4
    https://github.com/dotnet/runtime
    Licence: MIT
    Copyright (c) .NET Foundation and Contributors
@@ -250,27 +237,27 @@ COMPONENTS
    Package: System.Threading.Channels 9.0.4
    Licence text: [MIT] MIT License; [dotnet-runtime-9.0.4-TPN] dotnet/runtime 9.0.4 third-party notices (shipped in the Microsoft 9.0.x packages)
 
-32. System.ComponentModel.Annotations 5.0.0
+30. System.ComponentModel.Annotations 5.0.0
    https://github.com/dotnet/runtime
    Licence: MIT
    Copyright (c) .NET Foundation and Contributors
    Licence text: [MIT] MIT License; [dotnet-runtime-5.0.0-TPN] dotnet/runtime 5.0.0 third-party notices (shipped in the Microsoft 5.0.x packages)
 
-33. Universal Render Pipeline shader code (adapted in FishMMO shaders) 17.6.0
+31. Universal Render Pipeline shader code (adapted in FishMMO shaders) 17.7.0
    https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/manual/index.html
    Licence: LicenseRef-Unity-Companion-License
    com.unity.render-pipelines.universal copyright © 2020 Unity Technologies ApS
    Licence text: [Unity-Companion-License] Unity Companion License v1.4
    Note: Several FishMMO shaders adapt URP's shader code; each such file says so in its header. Those parts are under the Unity Companion License, not FishMMO's MIT licence.
 
-34. Hash without Sine (shader hash functions) as published
+32. Hash without Sine (shader hash functions) as published
    https://www.shadertoy.com/view/4djSRW
    Licence: MIT
    Copyright (c) 2014 David Hoskins
    Licence text: [MIT] MIT License
    Note: Used in FishMMO's lava, water, heat shimmer, weathering and ground path shaders.
 
-35. TestHuman character model n/a
+33. TestHuman character model n/a
    https://www.tripo3d.ai
    Licence: LicenseRef-TestHuman-Permission
    Made by Ungh (Discord) with Tripo
@@ -280,6 +267,172 @@ COMPONENTS
 ===============================================================================
 LICENCE TEXTS
 ===============================================================================
+
+-------------------------------------------------------------------------------
+[MIT] MIT License
+-------------------------------------------------------------------------------
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+[Asset-Store-EULA] Unity Asset Store EULA (reference)
+-------------------------------------------------------------------------------
+
+This component was obtained from the Unity Asset Store and is used under the
+Unity Asset Store End User License Agreement (Standard Unity Asset Store EULA),
+https://unity.com/legal/as-terms
+
+Under that agreement the asset may be modified, and may be distributed only as
+incorporated and embedded in a product made with it (for example a built game);
+it may not be distributed on its own or as source. The asset's publisher
+retains all other rights. The full terms are those published at the address
+above, as they applied when the asset was acquired.
+
+-------------------------------------------------------------------------------
+[BSD-3-Clause-FXAA] FXAA 3.11 (NVIDIA, BSD 3-Clause style), from URP's third-party notices
+-------------------------------------------------------------------------------
+
+Component Name: FXAA3_11.h (renamed to FXAA3_11.hlsl)
+
+License Type: FXAA3_11.h License
+
+Copyright (c) 2014-2015, NVIDIA CORPORATION. All rights reserved.
+
+https://github.com/hghdev/NVIDIAGameWorks-GraphicsSamples/blob/master/samples/es3-kepler/FXAA/FXAA3_11.h
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+ * Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+ * Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+ * Neither the name of NVIDIA CORPORATION nor the names of its
+   contributors may be used to endorse or promote products derived
+   from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY
+EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+-------------------------------------------------------------------------------
+[BSL-1.0-Clipper] Clipper (Boost Software License 1.0), from Cinemachine's third-party notices
+-------------------------------------------------------------------------------
+
+# [Clipper](http://www.angusj.com/delphi/clipper.php)
+
+Copyright © 2010-2014 Angus Johnson
+Boost Software License - Version 1.0 - August 17th, 2003
+
+Permission is hereby granted, free of charge, to any person or organization
+obtaining a copy of the software and accompanying documentation covered by
+this license (the "Software") to use, reproduce, display, distribute,
+execute, and transmit the Software, and to prepare derivative works of the
+Software, and to permit third-parties to whom the Software is furnished to
+do so, all subject to the following:
+
+The copyright notices in the Software and this entire statement, including
+the above license grant, this restriction and the following disclaimer,
+must be included in all copies of the Software, in whole or in part, and
+all derivative works of the Software, unless such copies or derivative
+works are solely in the form of machine-executable object code generated by
+a source language processor.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
+SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
+FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+-------------------------------------------------------------------------------
+[Zlib-Bullet] Bullet Physics SDK (zlib License), from render-pipelines.core's third-party notices
+-------------------------------------------------------------------------------
+
+The files in this repository are licensed under the zlib license, except for the files under 'Extras' and examples/ThirdPartyLibs.
+
+Bullet Continuous Collision Detection and Physics Library
+http://bulletphysics.org
+
+This software is provided 'as-is', without any express or implied warranty.
+In no event will the authors be held liable for any damages arising from the use of this software.
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it freely,
+subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If you use this software in a product, an acknowledgment in the product documentation would be appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+
+-------------------------------------------------------------------------------
+[BSL-1.0] Boost Software License 1.0
+-------------------------------------------------------------------------------
+
+Boost Software License - Version 1.0 - August 17th, 2003
+
+Permission is hereby granted, free of charge, to any person or organization
+obtaining a copy of the software and accompanying documentation covered by
+this license (the "Software") to use, reproduce, display, distribute,
+execute, and transmit the Software, and to prepare derivative works of the
+Software, and to permit third-parties to whom the Software is furnished to
+do so, all subject to the following:
+
+The copyright notices in the Software and this entire statement, including
+the above license grant, this restriction and the following disclaimer,
+must be included in all copies of the Software, in whole or in part, and
+all derivative works of the Software, unless such copies or derivative
+works are solely in the form of machine-executable object code generated by
+a source language processor.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
+SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
+FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+-------------------------------------------------------------------------------
+[Nucleus-Notice] Nucleus (FirstGearGames) notice
+-------------------------------------------------------------------------------
+
+================================================================================
+  NUCLEUS - CONFIDENTIAL PRE-RELEASE SOFTWARE
+  Copyright (c) 2026 FirstGearGames. All rights reserved.
+
+  Nucleus 0.8.0 is licensed, not sold, under the agreement reproduced below
+  (Nucleus Closed Beta Licence and Confidentiality Agreement, version 1.0.0).
+  Do not remove or alter this notice. It travels with the software.
+
+Nucleus.dll, CodeBoost.dll, SynapseSocket.dll and Newfarm.Client.dll are part of Nucleus. They are
+proprietary to FirstGearGames, are not covered by FishMMO's licence, and may not be copied out of
+this game or redistributed on their own.
 
 -------------------------------------------------------------------------------
 [Apache-2.0] Apache License 2.0
@@ -461,206 +614,6 @@ LICENCE TEXTS
       of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
-
--------------------------------------------------------------------------------
-[FishNet-NOTICE] FishNet NOTICE (Apache 2.0 section 4(d))
--------------------------------------------------------------------------------
-
-Fish-Networking (FishNet)
-Copyright 2021-2026 First Gear Games
-
-This product is Fish-Networking, networking for the Unity engine, originally
-developed by First Gear Games.
-
-Original source: https://github.com/FirstGearGames/FishNet
-Documentation:   https://fish-networking.gitbook.io/docs/
-
-Licensed under the Apache License, Version 2.0. See LICENSE.txt.
-
-Under section 4(d) of the Apache License, Version 2.0, this NOTICE file must
-be included in any redistribution of this software or of a work derived from
-it, including forks, and its attribution must be displayed in at least one of
-the places that section describes.
-
--------------------------------------------------------------------------------
-Third-party components
--------------------------------------------------------------------------------
-
-This product includes software developed by third parties, each under its own
-license. Full license texts are in "THIRD PARTY NOTICE.md" and in the LICENSE
-file inside each component's folder.
-
-- GameKit (MIT)
-  Copyright (c) First Gear Games
-  FishNet/Runtime/Plugins/GameKit
-
-- LiteNetLib (MIT)
-  Copyright (c) 2020 Ruslan Pyrch
-  FishNet/Runtime/Transporting/Transports/Tugboat/LiteNetLib
-
-- Mono.Cecil (MIT)
-  Copyright (c) 2008-2015 Jb Evain
-  Copyright (c) 2008-2011 Novell, Inc.
-  FishNet/CodeGenerating/cecil-0.11.4
-
-- CodeGen helpers (MIT)
-  Copyright (c) 2015 Unity Technologies
-  Copyright (c) 2019 vis2k, Paul and Contributors
-  FishNet/CodeGenerating/Helpers
-
-- CodeAnalysis (MIT)
-  Copyright (c) 2022 Abdelfattah-Radwan
-  FishNet/Runtime/Plugins/CodeAnalysis
-
--------------------------------------------------------------------------------
-[MIT] MIT License
--------------------------------------------------------------------------------
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
--------------------------------------------------------------------------------
-[Asset-Store-EULA] Unity Asset Store EULA (reference)
--------------------------------------------------------------------------------
-
-This component was obtained from the Unity Asset Store and is used under the
-Unity Asset Store End User License Agreement (Standard Unity Asset Store EULA),
-https://unity.com/legal/as-terms
-
-Under that agreement the asset may be modified, and may be distributed only as
-incorporated and embedded in a product made with it (for example a built game);
-it may not be distributed on its own or as source. The asset's publisher
-retains all other rights. The full terms are those published at the address
-above, as they applied when the asset was acquired.
-
--------------------------------------------------------------------------------
-[BSD-3-Clause-FXAA] FXAA 3.11 (NVIDIA, BSD 3-Clause style), from URP's third-party notices
--------------------------------------------------------------------------------
-
-Component Name: FXAA3_11.h (renamed to FXAA3_11.hlsl)
-
-License Type: FXAA3_11.h License
-
-Copyright (c) 2014-2015, NVIDIA CORPORATION. All rights reserved.
-
-https://github.com/hghdev/NVIDIAGameWorks-GraphicsSamples/blob/master/samples/es3-kepler/FXAA/FXAA3_11.h
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions
-are met:
- * Redistributions of source code must retain the above copyright
-   notice, this list of conditions and the following disclaimer.
- * Redistributions in binary form must reproduce the above copyright
-   notice, this list of conditions and the following disclaimer in the
-   documentation and/or other materials provided with the distribution.
- * Neither the name of NVIDIA CORPORATION nor the names of its
-   contributors may be used to endorse or promote products derived
-   from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY
-EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
-PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR
-CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
-EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
-PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
-PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
-OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
--------------------------------------------------------------------------------
-[BSL-1.0-Clipper] Clipper (Boost Software License 1.0), from Cinemachine's third-party notices
--------------------------------------------------------------------------------
-
-# [Clipper](http://www.angusj.com/delphi/clipper.php)
-
-Copyright © 2010-2014 Angus Johnson
-Boost Software License - Version 1.0 - August 17th, 2003
-
-Permission is hereby granted, free of charge, to any person or organization
-obtaining a copy of the software and accompanying documentation covered by
-this license (the "Software") to use, reproduce, display, distribute,
-execute, and transmit the Software, and to prepare derivative works of the
-Software, and to permit third-parties to whom the Software is furnished to
-do so, all subject to the following:
-
-The copyright notices in the Software and this entire statement, including
-the above license grant, this restriction and the following disclaimer,
-must be included in all copies of the Software, in whole or in part, and
-all derivative works of the Software, unless such copies or derivative
-works are solely in the form of machine-executable object code generated by
-a source language processor.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
-SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
-FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
-ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
--------------------------------------------------------------------------------
-[Zlib-Bullet] Bullet Physics SDK (zlib License), from render-pipelines.core's third-party notices
--------------------------------------------------------------------------------
-
-The files in this repository are licensed under the zlib license, except for the files under 'Extras' and examples/ThirdPartyLibs.
-
-Bullet Continuous Collision Detection and Physics Library
-http://bulletphysics.org
-
-This software is provided 'as-is', without any express or implied warranty.
-In no event will the authors be held liable for any damages arising from the use of this software.
-Permission is granted to anyone to use this software for any purpose,
-including commercial applications, and to alter it and redistribute it freely,
-subject to the following restrictions:
-
-1. The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If you use this software in a product, an acknowledgment in the product documentation would be appreciated but is not required.
-2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
-3. This notice may not be removed or altered from any source distribution.
-
--------------------------------------------------------------------------------
-[BSL-1.0] Boost Software License 1.0
--------------------------------------------------------------------------------
-
-Boost Software License - Version 1.0 - August 17th, 2003
-
-Permission is hereby granted, free of charge, to any person or organization
-obtaining a copy of the software and accompanying documentation covered by
-this license (the "Software") to use, reproduce, display, distribute,
-execute, and transmit the Software, and to prepare derivative works of the
-Software, and to permit third-parties to whom the Software is furnished to
-do so, all subject to the following:
-
-The copyright notices in the Software and this entire statement, including
-the above license grant, this restriction and the following disclaimer,
-must be included in all copies of the Software, in whole or in part, and
-all derivative works of the Software, unless such copies or derivative
-works are solely in the form of machine-executable object code generated by
-a source language processor.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
-SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
-FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
-ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
 
 -------------------------------------------------------------------------------
 [PostgreSQL] PostgreSQL License (Npgsql)

@@ -1,7 +1,7 @@
 # FishMMO-Unity
 
 The Unity project: the game client (WebGL/WebGPU and standalone) and the Login, World and Scene servers (Linux
-dedicated server, IL2CPP). Editor version **6000.6.8f1** (`ProjectSettings/ProjectVersion.txt`), Universal Render
+dedicated server, IL2CPP). Editor version **6000.7.1f1** (`ProjectSettings/ProjectVersion.txt`), Universal Render
 Pipeline 17.6, FishNet networking over QUIC / WebTransport.
 
 The repository root [README](../README.md) covers installation, the database, the web servers, configuration and
@@ -27,7 +27,7 @@ deployment. This file covers the Unity project itself.
 
 ## Opening the project
 
-Open `FishMMO-Unity` in Unity 6000.6.8f1. On first open, the generated files are restored from
+Open `FishMMO-Unity` in Unity 6000.7.1f1. On first open, the generated files are restored from
 `GeneratedFileTemplates/` (see its README); set the real values through **FishMMO Dashboard → Game Settings**.
 Everything FishMMO adds to the editor is in the **FishMMO Dashboard** window, as dashboard tools and pages, not as Unity
 menu items.

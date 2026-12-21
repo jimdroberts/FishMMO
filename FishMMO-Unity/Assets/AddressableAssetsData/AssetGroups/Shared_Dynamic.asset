@@ -15,12 +15,6 @@ MonoBehaviour:
   m_GroupName: Shared_Dynamic
   m_GUID: c49c5cb7ebcee532e8ae3cf39921d60b
   m_SerializeEntries:
-  - m_GUID: 0ec5fa7d8138f079d884affdc44738da
-    m_Address: CombatSimManifest
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: 1d234ea97070a47a5a82e57050746c40
     m_Address: WorldSimPanel
     m_ReadOnly: 0
@@ -65,11 +59,23 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 8d21796f0779b292480288c7964474a7
+    m_Address: Network/NetworkSceneManifest
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 8f629fde6505bb188be91d9698c01088
     m_Address: GrassLayer
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 933478277d0257db0801f3ce7f5c1f94
+    m_Address: Network/NetworkPrefabCollection
+    m_ReadOnly: 0
+    m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: a0f2e2dfb049684459f356b4502cc0d6
@@ -110,12 +116,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Dynamic
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: e24c70deddf6cf726a84a9e1e96936fc
-    m_Address: CombatSimNetwork
-    m_ReadOnly: 0
-    m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: fd1b280444649d6b4962cd57b0298cb3

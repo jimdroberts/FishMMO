@@ -15,7 +15,8 @@
         "Unity.ScriptableBuildPipeline.Editor",
         "Unity.ScriptableBuildPipeline",
         "Unity.RenderPipelines.Universal.Runtime",
-        "Nucleus.Integrations.Unity"
+        "Nucleus.Integrations.Unity",
+        "Nucleus.Integrations.Unity.Editor"
     ],
     "includePlatforms": [
         "Editor"

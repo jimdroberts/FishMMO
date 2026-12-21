@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
-using FishNet.Serializing;
 using FishMMO.Shared;
 using FishMMO.Shared.Celestial;
 using FishMMO.Shared.Weather;
@@ -741,35 +740,12 @@ namespace FishMMO.UnitTests.Weather
 		}
 
 		[Test]
-		public void TheArrayRoundTripsThroughTheRealSerializer()
+		public void AnEntryRoundTripsThroughTheRealSerializer()
 		{
-			var previous = new[]
-			{
-				new ExposureReconcileEntry { TemplateID = 1, Level = 0 },
-				new ExposureReconcileEntry { TemplateID = 2, Level = 30_000 },
-			};
-			var next = new[]
-			{
-				new ExposureReconcileEntry { TemplateID = 1, Level = 0 },
-				new ExposureReconcileEntry { TemplateID = 2, Level = 45_000 },
-			};
-
-			var writer = new Writer();
-			bool wrote = ExposureReconcileEntry.WriteArrayDelta(writer, previous, next, DeltaSerializerOption.Unset);
-			Assert.That(wrote, Is.True, "a changed level must be written");
-
-			var reader = new Reader(writer.GetArraySegment(), null);
-			ExposureReconcileEntry[] read = ExposureReconcileEntry.ReadArrayDelta(reader, previous);
-
-			Assert.That(read.Length, Is.EqualTo(2));
-			Assert.That(read[0].Level, Is.EqualTo(0), "the unchanged entry comes back unchanged");
-			Assert.That(read[1].Level, Is.EqualTo(45_000), "the changed one comes back changed");
-
-			// Nothing changed: nothing on the wire, and the reader keeps what it had. This is the
-			// common case — exposure moves slowly — so it has to cost nothing.
-			var quiet = new Writer();
-			Assert.That(ExposureReconcileEntry.WriteArrayDelta(quiet, next, next, DeltaSerializerOption.Unset), Is.False);
-			Assert.That(quiet.Length, Is.EqualTo(0), "an unchanged array must not leave bytes behind");
+			var sent = new ExposureReconcileEntry { TemplateID = -123456, Level = 45_000 };
+			ExposureReconcileEntry read = FishMMO.UnitTests.Harness.WireRoundTrip.RoundTrip(sent);
+			Assert.That(read.TemplateID, Is.EqualTo(-123456), "template ids are hashes, so negative ones must survive");
+			Assert.That(read.Level, Is.EqualTo(45_000));
 		}
 	}
 }
