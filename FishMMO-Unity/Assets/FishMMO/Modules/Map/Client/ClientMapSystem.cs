@@ -66,9 +66,6 @@ namespace FishMMO.Client
 		/// <summary>The rule deciding which markers may be drawn.</summary>
 		public static MapMarkerFilter Filter { get; } = new MapMarkerFilter();
 
-		/// <summary>The overhead camera feeding the minimap.</summary>
-		public static MinimapCameraRenderer Renderer { get; } = new MinimapCameraRenderer();
-
 		/// <summary>The baked overhead image for the current scene, or null when there is none.</summary>
 		public static Texture2D MapImage { get; private set; }
 
@@ -901,7 +898,6 @@ namespace FishMMO.Client
 			MapGuide.Clear();
 			MapRelationshipTracker.Untrack();
 			MapMarkerRegistry.Clear();
-			Renderer.Dispose();
 		}
 	}
 

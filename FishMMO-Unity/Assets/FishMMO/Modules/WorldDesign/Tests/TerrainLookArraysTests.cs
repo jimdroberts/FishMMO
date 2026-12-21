@@ -331,7 +331,7 @@ namespace FishMMO.UnitTests
 			StringAssert.Contains("PoolOf(command.Params.material, command.SourceMesh, command.SourceSubmesh, command.Look)", SourceScanPins.Body(code, "private void GroupCommands()"));
 			StringAssert.Contains("c.Submesh = pool.Index[(c.SourceMesh, c.SourceSubmesh, c.Look)];", SourceScanPins.Body(code, "private void GroupCommands()"));
 			StringAssert.Contains("PoolOf(command.Params.material, command.SourceMesh, command.SourceSubmesh, command.Look)", SourceScanPins.Body(code, "private bool PoolsReady()"));
-			Ordered(SourceScanPins.Body(code, "private void BuildPool(MeshPool pool)"), "mesh.CombineMeshes(combine, false, false, false);", "BakePoolLooks(pool, mesh);");
+			Ordered(SourceScanPins.Body(code, "private void BuildPool(MeshPool pool)"), "mesh.CombineMeshes(combine, false, false, false);", "BakePoolLooks(pool, mesh);", "mesh.UploadMeshData(true);");
 			StringAssert.Contains("|| LooksChanged ||", code);
 			StringAssert.Contains("BindLooks();", SourceScanPins.Body(code, "private void BindBlocks()"));
 			StringAssert.Contains("DisposeLooks();", SourceScanPins.Body(code, "public void Dispose()"));

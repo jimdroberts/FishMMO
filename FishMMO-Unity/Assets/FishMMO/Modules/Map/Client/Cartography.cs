@@ -99,15 +99,5 @@ namespace FishMMO.Client
 		/// map-making profession.
 		/// </remarks>
 		public static int NoteCapacity => 8 + (DetailTier * 8);
-
-		/// <summary>
-		/// The edge length, in pixels, the minimap's render texture is created at.
-		/// </summary>
-		/// <remarks>
-		/// Sharper maps at higher skill, and a real cost saved at low skill: the texture is
-		/// re-rendered thirty times a second, so a quarter of the pixels is a quarter of the fill.
-		/// Powers of two because the renderer rounds to one anyway.
-		/// </remarks>
-		public static int MinimapResolution => DetailTier >= 3 ? 512 : 256;
 	}
 }

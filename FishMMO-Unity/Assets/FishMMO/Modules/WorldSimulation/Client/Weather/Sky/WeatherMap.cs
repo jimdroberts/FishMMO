@@ -1,8 +1,11 @@
 using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Profiling;
 using UnityEngine.Rendering;
 using FishMMO.Shared.Weather;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace FishMMO.Client
 {
@@ -58,6 +61,11 @@ namespace FishMMO.Client
 	/// read by the sky's shaders and the rain curtains.
 	/// </para>
 	/// <para>
+	/// The kernel draws a cascade in one go. The CPU raster, which the web client uses, draws it a few rows a
+	/// frame into a second pair of textures, from the storms as they stood when it began, and swaps the pair in
+	/// whole: the sky goes on reading the last finished map, never one half drawn.
+	/// </para>
+	/// <para>
 	/// <b>Rasterised on the GPU where it can be</b> (FishWeatherMap.compute, when
 	/// <see cref="FishCloudsFeature.WeatherMapShader"/> is there): each storm is still worked out once
 	/// per build here (<see cref="Prepare"/>), packed into <see cref="StormFloat4s"/> float4s
@@ -90,12 +98,23 @@ namespace FishMMO.Client
 		/// <summary>
 		/// The coarse cascade's texels a side: 175 m each. At 700 m a storm's core, a few kilometres across, was drawn
 		/// in a handful of texels, and the filter between them put straight, axis-aligned edges on its cloud: blocks
-		/// and squared-off columns standing in a stormy sky past the fine cascade. Raster time is unchanged (a few
-		/// microseconds, rebuilt every FarRefreshSeconds); the two textures take 6.5 MB.
+		/// and squared-off columns standing in a stormy sky past the fine cascade. The kernel lays all of it down in a
+		/// few microseconds; the CPU raster (the web client's) would hold a frame up by itself, so it is spread over
+		/// many (<see cref="FarShare"/>). The two textures take 6.5 MB, twice that on the CPU raster.
 		/// </summary>
 		public const int FarResolution = 640;
 		/// <summary>How often the coarse cascade is rebuilt when nothing else asks for it, s.</summary>
 		public const float FarRefreshSeconds = 1.5f;
+
+		/// <summary>
+		/// The share of each frame the CPU raster may spend on the fine and on the coarse cascade. A share of the frame
+		/// and not a fixed time, so a rebuild takes about as long by the clock at 20 frames a second as at 60.
+		/// </summary>
+		public const float NearShare = 0.03f, FarShare = 0.05f;
+		/// <summary>The same for a cascade with no map to show yet: the sky has no storms until it is done.</summary>
+		public const float FirstShare = 0.2f;
+		/// <summary>The least and the most one frame spends on one cascade, ms; and the most for one with no map yet.</summary>
+		public const float LeastMilliseconds = 0.25f, MostMilliseconds = 4f, FirstMostMilliseconds = 8f;
 
 		/// <summary>How many float4s one storm is packed into for the kernel (FISH_STORM_FLOAT4S).</summary>
 		public const int StormFloat4s = 8;
@@ -105,7 +124,7 @@ namespace FishMMO.Client
 
 		/// <summary>
 		/// What a rebuild costs the main thread, by raster, for the profiler: the CPU raster's cost grows
-		/// with every texel a storm reaches, the kernel's does not.
+		/// with every texel a storm reaches and is spread over frames, the kernel's does not and is not.
 		/// </summary>
 		private static readonly Unity.Profiling.ProfilerMarker CpuBuildMarker = new Unity.Profiling.ProfilerMarker("WeatherMap.Build (CPU raster)");
 		private static readonly Unity.Profiling.ProfilerMarker GpuBuildMarker = new Unity.Profiling.ProfilerMarker("WeatherMap.Build (GPU raster)");
@@ -282,22 +301,59 @@ namespace FishMMO.Client
 			}
 		}
 
+		/// <summary>One pair of the CPU raster's textures, and what is in them.</summary>
+		private sealed class CpuMap
+		{
+			public readonly Texture2D A, B;
+			/// <summary>The rows that may hold anything: the rest are known to be clear and need no clearing.</summary>
+			public readonly bool[] Filled;
+			/// <summary>Whether each has been written since it was last sent to the GPU.</summary>
+			public bool PendingA = true, PendingB = true;
+
+			public CpuMap(Texture2D a, Texture2D b)
+			{
+				A = a;
+				B = b;
+				// A new texture's memory holds anything.
+				Filled = new bool[a.height];
+				for (int i = 0; i < Filled.Length; i++)
+				{
+					Filled[i] = true;
+				}
+			}
+		}
+
+		/// <summary>One build of a cascade by the CPU raster: the world as it stood when it began, and how far it has got.</summary>
+		private sealed class CpuBuild
+		{
+			public bool Active;
+			public readonly List<StormCloud> Storms = new List<StormCloud>();
+			/// <summary>Per storm, whether its cloud or its anvil has landed on the map.</summary>
+			public readonly List<bool> Touched = new List<bool>();
+			public WeatherSample Around;
+			public Vector2 Corner, At;
+			public uint Tick;
+			public int Signature;
+			/// <summary>The next row to draw.</summary>
+			public int Row;
+		}
+
 		/// <summary>One map: a square round the viewer, its two textures and when it was built.</summary>
 		private sealed class Cascade
 		{
 			public readonly string Name;
 			public readonly float Size;
 			public readonly int Resolution;
-			/// <summary>The textures the CPU raster fills.</summary>
-			public Texture2D CpuA, CpuB;
+			/// <summary>The CPU raster's textures: the pair the sky reads and the pair being drawn.</summary>
+			public CpuMap Front, Back;
+			/// <summary>The CPU raster's build under way.</summary>
+			public readonly CpuBuild Job = new CpuBuild();
 			/// <summary>The targets the kernel writes.</summary>
 			public RenderTexture GpuA, GpuB;
 			/// <summary>The storms packed for the kernel.</summary>
 			public ComputeBuffer Storms;
 			/// <summary>Whether the textures in use are the kernel's.</summary>
 			public bool Gpu;
-			public Color[] PixelsA, PixelsB;
-			public Accumulator[] Sums;
 			public Vector2 Corner;
 			public bool Valid;
 			/// <summary>Whether any storm put anything on it.</summary>
@@ -319,8 +375,8 @@ namespace FishMMO.Client
 			public Rect Area => new Rect(Corner, new Vector2(Size, Size));
 
 			/// <summary>The textures in use: the kernel's or the CPU raster's.</summary>
-			public Texture A => Gpu ? GpuA : CpuA;
-			public Texture B => Gpu ? GpuB : CpuB;
+			public Texture A => Gpu ? GpuA : Front?.A;
+			public Texture B => Gpu ? GpuB : Front?.B;
 
 			/// <summary>Makes the textures the chosen raster writes; a switch of raster starts the map again.</summary>
 			public void Ensure(bool gpu)
@@ -329,6 +385,7 @@ namespace FishMMO.Client
 				{
 					Valid = false;
 					Any = false;
+					Job.Active = false;
 				}
 				Gpu = gpu;
 				if (gpu)
@@ -343,15 +400,21 @@ namespace FishMMO.Client
 					}
 					return;
 				}
-				if (CpuA != null)
+				if (Front != null && Front.A != null && Front.B != null && Back.A != null && Back.B != null)
 				{
 					return;
 				}
-				CpuA = Make(Name);
-				CpuB = Make(Name + " B");
-				PixelsA = new Color[Resolution * Resolution];
-				PixelsB = new Color[Resolution * Resolution];
-				Sums = new Accumulator[Resolution * Resolution];
+				DisposeCpu();
+				Front = new CpuMap(Make(Name), Make(Name + " B"));
+				Back = new CpuMap(Make(Name), Make(Name + " B"));
+				Valid = false;
+			}
+
+			private void DisposeCpu()
+			{
+				Job.Active = false;
+				Destroy(ref Front);
+				Destroy(ref Back);
 			}
 
 			private Texture2D Make(string name)
@@ -396,8 +459,7 @@ namespace FishMMO.Client
 
 			public void Dispose()
 			{
-				Destroy(ref CpuA);
-				Destroy(ref CpuB);
+				DisposeCpu();
 				DestroyTarget(ref GpuA);
 				DestroyTarget(ref GpuB);
 				Storms?.Release();
@@ -405,14 +467,24 @@ namespace FishMMO.Client
 				Valid = false;
 			}
 
-			private static void Destroy(ref Texture2D texture)
+			private static void Destroy(ref CpuMap map)
+			{
+				if (map == null)
+				{
+					return;
+				}
+				Destroy(map.A);
+				Destroy(map.B);
+				map = null;
+			}
+
+			private static void Destroy(Texture2D texture)
 			{
 				if (texture == null)
 				{
 					return;
 				}
 				if (Application.isPlaying) Object.Destroy(texture); else Object.DestroyImmediate(texture);
-				texture = null;
 			}
 
 			private static void DestroyTarget(ref RenderTexture texture)
@@ -431,14 +503,25 @@ namespace FishMMO.Client
 		private readonly Cascade far = new Cascade("Weather Map (far)", FarSizeMeters, FarResolution);
 		private readonly StormFrames storms = new StormFrames();
 		private readonly List<StormCloud> clouds = new List<StormCloud>();
+		// One row of the CPU raster: what the storms put on it, and its texels packed as the textures hold them.
+		private Accumulator[] rowSums;
+		private ushort[] rowA, rowB;
 		private readonly List<Vector4> packed = new List<Vector4>();
 		private CommandBuffer rasterCommands;
 		// The raster kernel's index, looked up once for the compute shader (FindKernel compares strings).
 		private ComputeShader rasterKernelOf;
 		private int rasterKernel;
+		private ComputeShader checkedKernel;
+		private bool kernelThere;
 
 		/// <summary>The fine cascade's texture A.</summary>
 		public Texture Texture => near.A;
+
+		/// <summary>The coarse cascade's texture A.</summary>
+		public Texture FarTexture => far.A;
+
+		/// <summary>Whether the CPU raster has a cascade part drawn.</summary>
+		public bool Building => near.Job.Active || far.Job.Active;
 
 		/// <summary>Whether the fine cascade was last laid down by the kernel, for the probes to report.</summary>
 		public bool RasterisedOnGpu => near.Valid && near.Gpu;
@@ -871,40 +954,64 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Brings both cascades up to date where they need it, and publishes them. Call every frame.
+		/// Brings both cascades up to date where they need it, and publishes them. Call every frame: the CPU raster
+		/// draws a little of a cascade each time.
 		/// </summary>
 		/// <param name="around">The weather at the viewer: what each storm's kind makes in this air.</param>
 		/// <param name="nearSeconds">How often the fine cascade is rebuilt when nothing else asks for it.</param>
 		public void Update(WeatherTimeline timeline, Vector3 viewer, uint tick, in WeatherSample around, float deltaTime, float nearSeconds)
 		{
+			Update(timeline, viewer, tick, around, deltaTime, nearSeconds, false);
+		}
+
+		private void Update(WeatherTimeline timeline, Vector3 viewer, uint tick, in WeatherSample around, float deltaTime, float nearSeconds, bool whole)
+		{
 			int signature = Signature(timeline);
 			near.Timer -= deltaTime;
 			far.Timer -= deltaTime;
+			// The kernel where it runs (FishCloudsFeature decides where that is), the CPU elsewhere.
+			ComputeShader kernel = FishCloudsFeature.WeatherMapShader;
+			if (kernel != checkedKernel)
+			{
+				// By name, once a shader: this is asked every frame.
+				checkedKernel = kernel;
+				kernelThere = kernel != null && kernel.HasKernel("Raster");
+			}
+			if (kernel == null || !kernelThere)
+			{
+				bool drawn = UpdateOnCpu(near, timeline, viewer, tick, around, deltaTime, nearSeconds, NearShare, signature, whole);
+				drawn |= UpdateOnCpu(far, timeline, viewer, tick, around, deltaTime, FarRefreshSeconds, FarShare, signature, whole);
+				if (drawn)
+				{
+					Publish(true);
+				}
+				return;
+			}
 			bool nearDue = Due(near, timeline, viewer, tick, signature);
 			bool farDue = Due(far, timeline, viewer, tick, signature);
 			if (!nearDue && !farDue)
 			{
 				return;
 			}
-			PrepareAll(timeline, tick, around);
+			PrepareAll(timeline, tick, around, clouds);
 			if (farDue)
 			{
-				Build(far, viewer, tick, signature, around);
+				Build(far, kernel, viewer, tick, signature, around);
 				far.Timer = FarRefreshSeconds;
 			}
 			if (nearDue)
 			{
-				Build(near, viewer, tick, signature, around);
+				Build(near, kernel, viewer, tick, signature, around);
 				near.Timer = nearSeconds;
 			}
 			Publish(true);
 		}
 
-		/// <summary>Redraws both cascades centred near a position now, and publishes them.</summary>
+		/// <summary>Redraws both cascades centred near a position now, whole, and publishes them.</summary>
 		public void Build(WeatherTimeline timeline, Vector3 centre, uint tick, in WeatherSample around)
 		{
 			Invalidate();
-			Update(timeline, centre, tick, around, 0f, 0.35f);
+			Update(timeline, centre, tick, around, 0f, 0.35f, true);
 		}
 
 		/// <summary>Draws both cascades afresh on the next update: for storms that have just been set down or moved all at once.</summary>
@@ -912,11 +1019,13 @@ namespace FishMMO.Client
 		{
 			near.Valid = false;
 			far.Valid = false;
+			near.Job.Active = false;
+			far.Job.Active = false;
 		}
 
-		private void PrepareAll(WeatherTimeline timeline, uint tick, in WeatherSample around)
+		private void PrepareAll(WeatherTimeline timeline, uint tick, in WeatherSample around, List<StormCloud> into)
 		{
-			clouds.Clear();
+			into.Clear();
 			if (timeline == null || timeline.SceneMode != WeatherSceneMode.Own || timeline.Cells.Count == 0)
 			{
 				return;
@@ -926,22 +1035,24 @@ namespace FishMMO.Client
 			{
 				if (Prepare(timeline, timeline.Cells[i], tick, timeline.TickDelta, timeline.LatitudeDegrees, storms, around, out StormCloud cloud))
 				{
-					clouds.Add(cloud);
+					into.Add(cloud);
 				}
 			}
 		}
 
-		private void Build(Cascade cascade, Vector3 viewer, uint tick, int signature, in WeatherSample around)
+		/// <summary>A cascade's corner for a viewer, snapped so the map does not crawl as the camera moves.</summary>
+		private static Vector2 CornerFor(Cascade cascade, Vector3 viewer)
 		{
-			// The kernel where it runs (FishCloudsFeature decides where that is), the CPU elsewhere.
-			ComputeShader kernel = FishCloudsFeature.WeatherMapShader;
-			bool gpu = kernel != null && kernel.HasKernel("Raster");
-			cascade.Ensure(gpu);
 			float texel = cascade.TexelMeters;
-			// Snapped, so the map does not crawl as the camera moves.
-			cascade.Corner = new Vector2(
+			return new Vector2(
 				Mathf.Round((viewer.x - cascade.Size * 0.5f) / texel) * texel,
 				Mathf.Round((viewer.z - cascade.Size * 0.5f) / texel) * texel);
+		}
+
+		private void Build(Cascade cascade, ComputeShader kernel, Vector3 viewer, uint tick, int signature, in WeatherSample around)
+		{
+			cascade.Ensure(true);
+			cascade.Corner = CornerFor(cascade, viewer);
 			cascade.BuiltAt = new Vector2(viewer.x, viewer.z);
 			cascade.BuiltTick = tick;
 			cascade.BuiltSignature = signature;
@@ -950,74 +1061,226 @@ namespace FishMMO.Client
 				// Clear, and it was clear: nothing to draw again, and the shader reads neither map.
 				return;
 			}
-			if (gpu)
+			using (GpuBuildMarker.Auto())
 			{
-				using (GpuBuildMarker.Auto())
-				{
-					BuildOnGpu(cascade, kernel, around);
-				}
-				return;
-			}
-			using (CpuBuildMarker.Auto())
-			{
-				BuildOnCpu(cascade, around);
+				BuildOnGpu(cascade, kernel, around);
 			}
 		}
 
-		/// <summary>Lays a cascade down on the main thread: the reference, and the fallback where the kernel cannot run.</summary>
-		private void BuildOnCpu(Cascade cascade, in WeatherSample around)
+		// ── The CPU raster, a few rows a frame ───────────────────────────────
+
+		/// <summary>
+		/// Takes a cascade's build on by this frame's share, beginning one where it is due. True when the map the sky
+		/// reads has changed.
+		/// </summary>
+		/// <remarks>
+		/// A build under way is never begun again because the storms or the viewer have moved on: it would be, over and
+		/// over, and never finish. It is finished as it stood and the next begins at once.
+		/// </remarks>
+		private bool UpdateOnCpu(Cascade cascade, WeatherTimeline timeline, Vector3 viewer, uint tick, in WeatherSample around,
+			float deltaTime, float refreshSeconds, float share, int signature, bool whole)
 		{
-			int resolution = cascade.Resolution;
-			float texel = cascade.TexelMeters;
-			System.Array.Clear(cascade.Sums, 0, cascade.Sums.Length);
+			cascade.Ensure(false);
+			CpuBuild job = cascade.Job;
+			var at = new Vector2(viewer.x, viewer.z);
+			// Carried off to somewhere else altogether, the old place's storms are no stand-in for this one's.
+			if (cascade.Valid && Vector2.Distance(at, cascade.BuiltAt) > 0.5f * cascade.Size)
+			{
+				cascade.Valid = false;
+				job.Active = false;
+			}
+			if (job.Active && Vector2.Distance(at, job.At) > 0.5f * cascade.Size)
+			{
+				job.Active = false;
+			}
+			if (!job.Active)
+			{
+				if (!Due(cascade, timeline, viewer, tick, signature))
+				{
+					return false;
+				}
+				PrepareAll(timeline, tick, around, job.Storms);
+				cascade.Timer = refreshSeconds;
+				job.Around = around;
+				job.Corner = CornerFor(cascade, viewer);
+				job.At = at;
+				job.Tick = tick;
+				job.Signature = signature;
+				if (job.Storms.Count == 0 && cascade.Valid && !cascade.Any)
+				{
+					// Clear, and it was clear: nothing to draw again, and the shader reads neither map.
+					TakeOver(cascade);
+					return true;
+				}
+				job.Row = 0;
+				job.Touched.Clear();
+				for (int i = 0; i < job.Storms.Count; i++)
+				{
+					job.Touched.Add(false);
+				}
+				job.Active = true;
+			}
+			using (CpuBuildMarker.Auto())
+			{
+				long deadline = long.MaxValue;
+				if (!whole)
+				{
+					float milliseconds = cascade.Valid
+						? Mathf.Clamp(deltaTime * 1000f * share, LeastMilliseconds, MostMilliseconds)
+						: Mathf.Clamp(deltaTime * 1000f * FirstShare, LeastMilliseconds, FirstMostMilliseconds);
+					deadline = Stopwatch.GetTimestamp() + (long)(milliseconds * (Stopwatch.Frequency / 1000.0));
+				}
+				return Step(cascade, deadline, whole);
+			}
+		}
+
+		/// <summary>
+		/// Draws rows until the deadline (one at the least), then sends the two textures to the GPU, one a frame, and
+		/// swaps them in. True when it has.
+		/// </summary>
+		private bool Step(Cascade cascade, long deadline, bool whole)
+		{
+			CpuBuild job = cascade.Job;
+			CpuMap back = cascade.Back;
+			if (job.Row < cascade.Resolution)
+			{
+				NativeArray<ushort> a = back.A.GetRawTextureData<ushort>();
+				NativeArray<ushort> b = back.B.GetRawTextureData<ushort>();
+				do
+				{
+					DrawRow(cascade, job.Row++, a, b);
+				}
+				while (job.Row < cascade.Resolution && Stopwatch.GetTimestamp() < deadline);
+				if (!whole)
+				{
+					return false;
+				}
+			}
+			if (back.PendingA)
+			{
+				back.A.Apply(false, false);
+				back.PendingA = false;
+				if (!whole)
+				{
+					return false;
+				}
+			}
+			if (back.PendingB)
+			{
+				back.B.Apply(false, false);
+				back.PendingB = false;
+			}
 
 			var extremes = new Extremes
 			{
 				LowestFloor = float.MaxValue,
 				AnvilBottom = float.MaxValue,
 			};
-			/* Each storm is laid down only over the texels it can reach: most of a map is clear of
-			 * any one storm, and a cell's centre is not worked out again for every texel. */
-			for (int n = 0; n < clouds.Count; n++)
+			for (int n = 0; n < job.Storms.Count; n++)
 			{
-				StormCloud cloud = clouds[n];
-				int x0 = Mathf.Max(0, Mathf.FloorToInt((cloud.Centre.x - cloud.Reach - cascade.Corner.x) / texel));
-				int x1 = Mathf.Min(resolution - 1, Mathf.CeilToInt((cloud.Centre.x + cloud.Reach - cascade.Corner.x) / texel));
-				int y0 = Mathf.Max(0, Mathf.FloorToInt((cloud.Centre.y - cloud.Reach - cascade.Corner.y) / texel));
-				int y1 = Mathf.Min(resolution - 1, Mathf.CeilToInt((cloud.Centre.y + cloud.Reach - cascade.Corner.y) / texel));
-				bool touched = false;
-				for (int y = y0; y <= y1; y++)
+				if (job.Touched[n])
 				{
-					for (int x = x0; x <= x1; x++)
-					{
-						var p = new Vector2(cascade.Corner.x + (x + 0.5f) * texel, cascade.Corner.y + (y + 0.5f) * texel);
-						if (Contribute(cloud, p, texel, out Contribution c))
-						{
-							cascade.Sums[y * resolution + x].Add(c);
-							touched |= c.Cover > 0f || c.Anvil > 0f;
-						}
-					}
-				}
-				if (touched)
-				{
-					AddExtremes(ref extremes, cloud, around);
+					AddExtremes(ref extremes, job.Storms[n], job.Around);
 				}
 			}
 			FinishExtremes(ref extremes);
 			cascade.Extremes = extremes;
 			cascade.Any = extremes.Any;
-
-			for (int i = 0; i < cascade.Sums.Length; i++)
-			{
-				Texel t = cascade.Sums[i].ToTexel();
-				cascade.PixelsA[i] = t.A;
-				cascade.PixelsB[i] = t.B;
-			}
-			cascade.CpuA.SetPixels(cascade.PixelsA);
-			cascade.CpuA.Apply(false, false);
-			cascade.CpuB.SetPixels(cascade.PixelsB);
-			cascade.CpuB.Apply(false, false);
+			cascade.Back = cascade.Front;
+			cascade.Front = back;
 			cascade.Valid = true;
+			job.Active = false;
+			TakeOver(cascade);
+			return true;
+		}
+
+		/// <summary>The cascade is now where and when its build began.</summary>
+		private static void TakeOver(Cascade cascade)
+		{
+			CpuBuild job = cascade.Job;
+			cascade.Corner = job.Corner;
+			cascade.BuiltAt = job.At;
+			cascade.BuiltTick = job.Tick;
+			cascade.BuiltSignature = job.Signature;
+		}
+
+		/// <summary>
+		/// One row of a cascade: the reference raster. Each storm is laid down only over the texels it can reach, since
+		/// most of a map is clear of any one storm, and a row no storm reaches is only cleared, and only if it was not.
+		/// </summary>
+		private void DrawRow(Cascade cascade, int y, NativeArray<ushort> intoA, NativeArray<ushort> intoB)
+		{
+			CpuBuild job = cascade.Job;
+			CpuMap back = cascade.Back;
+			int resolution = cascade.Resolution;
+			float texel = cascade.TexelMeters;
+			if (rowSums == null || rowSums.Length < resolution)
+			{
+				rowSums = new Accumulator[resolution];
+				rowA = new ushort[resolution * 4];
+				rowB = new ushort[resolution * 4];
+			}
+			int lo = resolution, hi = -1;
+			for (int n = 0; n < job.Storms.Count; n++)
+			{
+				StormCloud cloud = job.Storms[n];
+				if (y < Mathf.FloorToInt((cloud.Centre.y - cloud.Reach - job.Corner.y) / texel)
+					|| y > Mathf.CeilToInt((cloud.Centre.y + cloud.Reach - job.Corner.y) / texel))
+				{
+					continue;
+				}
+				int x0 = Mathf.Max(0, Mathf.FloorToInt((cloud.Centre.x - cloud.Reach - job.Corner.x) / texel));
+				int x1 = Mathf.Min(resolution - 1, Mathf.CeilToInt((cloud.Centre.x + cloud.Reach - job.Corner.x) / texel));
+				if (x0 > x1)
+				{
+					continue;
+				}
+				if (hi < 0)
+				{
+					System.Array.Clear(rowSums, 0, resolution);
+				}
+				lo = Mathf.Min(lo, x0);
+				hi = Mathf.Max(hi, x1);
+				bool touched = false;
+				for (int x = x0; x <= x1; x++)
+				{
+					var p = new Vector2(job.Corner.x + (x + 0.5f) * texel, job.Corner.y + (y + 0.5f) * texel);
+					if (Contribute(cloud, p, texel, out Contribution c))
+					{
+						rowSums[x].Add(c);
+						touched |= c.Cover > 0f || c.Anvil > 0f;
+					}
+				}
+				if (touched)
+				{
+					job.Touched[n] = true;
+				}
+			}
+			if (hi < 0 && !back.Filled[y])
+			{
+				return;
+			}
+			System.Array.Clear(rowA, 0, resolution * 4);
+			System.Array.Clear(rowB, 0, resolution * 4);
+			for (int x = lo; x <= hi; x++)
+			{
+				Texel t = rowSums[x].ToTexel();
+				Pack(t.A, rowA, x * 4);
+				Pack(t.B, rowB, x * 4);
+			}
+			NativeArray<ushort>.Copy(rowA, 0, intoA, y * resolution * 4, resolution * 4);
+			NativeArray<ushort>.Copy(rowB, 0, intoB, y * resolution * 4, resolution * 4);
+			back.Filled[y] = hi >= 0;
+			back.PendingA = true;
+			back.PendingB = true;
+		}
+
+		private static void Pack(in Color c, ushort[] into, int at)
+		{
+			into[at] = (ushort)math.f32tof16(c.r);
+			into[at + 1] = (ushort)math.f32tof16(c.g);
+			into[at + 2] = (ushort)math.f32tof16(c.b);
+			into[at + 3] = (ushort)math.f32tof16(c.a);
 		}
 
 		/// <summary>

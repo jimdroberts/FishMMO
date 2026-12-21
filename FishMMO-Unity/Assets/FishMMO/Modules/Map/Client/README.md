@@ -3,8 +3,8 @@
 > The client half below is the [Map module](../README.md) (`Assets/FishMMO/Modules/Map/Client`); the
 > data, the bake and true north stay in the core.
 
-Two panels, one subsystem. `UITKMinimap` (HUD) shows a live overhead render centred on the
-player; `UITKMap` (window) shows the whole scene from a baked image. Both draw through the same
+Two panels, one subsystem. `UITKMinimap` (HUD) shows a window of the scene's baked image centred on
+the player; `UITKMap` (window) shows the whole scene from a baked image. Both draw through the same
 `UITKMapView` element and read the same shared state from `ClientMapSystem`, so anything pinned,
 revealed or filtered on one appears identically on the other.
 
@@ -18,7 +18,6 @@ revealed or filtered on one appears identically on the other.
 | Bounds fallback when nothing is authored | `MapBoundsResolver` | Core (`FishMMO.Shared`) |
 | Bake | `WorldMapBaker` | Core (`FishMMO.Shared.Map.Editor`) |
 | Shared runtime state | `ClientMapSystem` | Map module (`FishMMO.Map.Client`) |
-| Overhead camera and frame cap | `MinimapCameraRenderer` | Map module (`FishMMO.Map.Client`) |
 | Visibility rules and throttling | `MapMarkerFilter`, `MapRelationshipTracker` | Map module (`FishMMO.Map.Client`) |
 | Landmarks, notes and waypoints as markers | `MapContent` | Map module (`FishMMO.Map.Client`) |
 | Which categories the player wants drawn | `MapFilters`, `MapFilterCategory` | Map module (`FishMMO.Map.Client`) |
@@ -73,8 +72,8 @@ written, and the world map falls back to markers over a plain background; `xvfb-
 get the photograph headlessly.
 
 Nothing above is required for a scene to work: with no definition at all, bounds come from the
-scene's `SceneBoundary`, the minimap renders normally, and the world map draws markers and fog
-over the background colour.
+scene's `SceneBoundary`, and both maps draw markers and fog over the background colour until an
+image is baked.
 
 ## Which scene is being mapped
 
@@ -236,9 +235,8 @@ The observer system decides which entities exist on a client at all; nothing wit
 can have a marker at any setting. On top of that, `MapMarkerFilter` never *produces* an exact
 position for a `Detection` marker — the value it hands to the UI is already stale and coarse, and
 the detection radius is smaller than `ObserverStreamingPolicy.MinimumRange`, so the honest client's
-map is strictly less informative than the network stream it is drawn from. `MinimapCameraRenderer`
-re-applies the camera's whole configuration on every render, so a widened field of view survives at
-most one frame — and widening it only ever reveals terrain, which is public.
+map is strictly less informative than the network stream it is drawn from. The minimap draws the same baked image as the world
+map, so widening its view only ever reveals terrain the world map already shows.
 
 A client that edits its own memory defeats all of this. The point is that doing so gains nothing the
 map subsystem was protecting, because the map never held anything better.
@@ -318,7 +316,7 @@ opens on the character's scene every time.
 **Cartography experience must be awarded by the server**, from the positions it already
 receives. Implement `ICartographyProvider` and
 register it with `Cartography.SetProvider` when the profession lands; every map feature that scales
-with skill — world-map zoom range, label detail tier, note capacity, minimap resolution,
+with skill — world-map zoom range, label detail tier, note capacity,
 coordinates, grid — already reads it from there. Chunk size is deliberately not one of them: it
 belongs to the scene, and making it vary per player would mean two characters disagreeing about
 what a chunk is and neither one's saved file surviving a change in skill. Until then the provider is absent and

@@ -76,7 +76,3 @@ MonoBehaviour:
   ReleasesCursor: 0
   CloseOnEscape: 0
   WorldSceneDetails: {fileID: 11400000, guid: 3f3e421dc58c81d4e94dcea943cfcd35, type: 2}
-  MinimapCamera: {fileID: 1180360727}
-  AdditionalLayers:
-    serializedVersion: 2
-    m_Bits: 0

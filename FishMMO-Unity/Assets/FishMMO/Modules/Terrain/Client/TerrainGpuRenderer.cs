@@ -1972,6 +1972,9 @@ namespace FishMMO.Client
 			var mesh = new Mesh { name = pool.Name, hideFlags = HideFlags.DontSave, indexFormat = IndexFormat.UInt32 };
 			mesh.CombineMeshes(combine, false, false, false);
 			BakePoolLooks(pool, mesh);
+			// The pool is always merged again from its parts, never read back: keep only the GPU copy. A readable pool held a
+			// second copy of every merged vertex in the wasm heap on the web (one timber pool alone was 382 MB).
+			mesh.UploadMeshData(true);
 			if (pool.Mesh != null)
 			{
 				Object.Destroy(pool.Mesh);

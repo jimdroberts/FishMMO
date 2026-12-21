@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using UnityEngine;
+using Unity.Profiling;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.SceneManagement;
 using FishMMO.Shared;
@@ -14,7 +15,9 @@ namespace FishMMO.Client
 	/// What the client holds in GPU memory, as rows in the log: every loaded texture, render target and mesh, sized from
 	/// its real format, dimensions, mips, slices and samples, then totalled by kind, by format and by name family, with
 	/// the largest items listed. Logged 15, 45 and 90 s after a world scene loads (the biome art arrives in between).
-	/// Search the log (the browser console on the web) for "[GPU census]".
+	/// Search the log (the browser console on the web) for "[GPU census]". Each is followed by a "[Heap census]": what
+	/// the program's own memory (the wasm heap on the web) holds, by Unity's release-build memory counters, CPU copies of
+	/// meshes and textures, terrain data and loaded asset bundles (<see cref="HeapReport"/>).
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -82,11 +85,19 @@ namespace FishMMO.Client
 		private void OnEnable()
 		{
 			SceneManager.sceneLoaded += OnSceneLoaded;
+			for (int i = 0; i < MemoryCounters.Length; i++)
+			{
+				recorders[i] = ProfilerRecorder.StartNew(ProfilerCategory.Memory, MemoryCounters[i]);
+			}
 		}
 
 		private void OnDisable()
 		{
 			SceneManager.sceneLoaded -= OnSceneLoaded;
+			for (int i = 0; i < recorders.Length; i++)
+			{
+				recorders[i].Dispose();
+			}
 		}
 
 		private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -111,6 +122,7 @@ namespace FishMMO.Client
 					string reason = due[i].Reason;
 					due.RemoveAt(i);
 					Debug.Log(Report(reason));
+					Debug.Log(HeapReport(reason));
 				}
 			}
 		}
@@ -190,6 +202,148 @@ namespace FishMMO.Client
 			{
 				Item item = items[i];
 				text.Append($"\n    {Mb(item.Bytes),9}  {item.Kind,-16} {item.Shape,-22} {item.Format,-26} {(string.IsNullOrEmpty(item.Name) ? "(unnamed)" : item.Name)}");
+			}
+			return text.ToString();
+		}
+
+		/// <summary>Unity's memory counters that release players keep, in the order they are reported.</summary>
+		private static readonly string[] MemoryCounters =
+		{
+			"Total Used Memory", "Total Reserved Memory", "System Used Memory", "GC Used Memory", "GC Reserved Memory",
+			"Gfx Used Memory", "Gfx Reserved Memory", "Audio Used Memory", "Video Used Memory", "Profiler Used Memory",
+		};
+
+		/// <summary>The running recorders for <see cref="MemoryCounters"/>, kept from start-up so each has a value.</summary>
+		private static readonly ProfilerRecorder[] recorders = new ProfilerRecorder[MemoryCounters.Length];
+
+		/// <summary>
+		/// What the program's own memory holds at this moment, as one multi-line log message: on the web, the wasm heap the
+		/// browser counts against the page.
+		/// </summary>
+		/// <remarks>
+		/// Counters come from recorders started with the census (a release player keeps the memory counters). Mesh and
+		/// texture sizes are CPU copies only: a readable mesh or texture keeps its data in the heap besides the GPU's copy.
+		/// Terrain data is estimated from its resolutions (heights, holes, splat weights, detail density). Asset bundles
+		/// are listed by name; their sizes are not visible from script.
+		/// </remarks>
+		public static string HeapReport(string reason)
+		{
+			var text = new StringBuilder(4096);
+			text.Append($"[Heap census] {reason}:");
+			text.Append("\n  counters:");
+			for (int i = 0; i < MemoryCounters.Length; i++)
+			{
+				ProfilerRecorder recorder = recorders[i];
+				text.Append(recorder.Valid ? $" {MemoryCounters[i]} {Mb(recorder.CurrentValue)};" : $" {MemoryCounters[i]} n/a;");
+			}
+			text.Append($"\n  managed: GC.GetTotalMemory {Mb(GC.GetTotalMemory(false))}, mono heap {Mb(UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong())}, mono used {Mb(UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong())}; Unity allocated {Mb(UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong())}, reserved {Mb(UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong())}");
+
+			var meshFamilies = new Dictionary<string, (long Bytes, int Count)>();
+			long meshBytes = 0;
+			int meshes = 0, readableMeshes = 0;
+			foreach (Mesh mesh in Resources.FindObjectsOfTypeAll<Mesh>())
+			{
+				if (mesh == null)
+				{
+					continue;
+				}
+				meshes++;
+				if (!mesh.isReadable)
+				{
+					continue;
+				}
+				long bytes = MeshBytes(mesh);
+				if (bytes <= 0)
+				{
+					continue;
+				}
+				readableMeshes++;
+				meshBytes += bytes;
+				Add(meshFamilies, Family(mesh.name), bytes);
+			}
+			text.Append($"\n  readable meshes (CPU copy): {readableMeshes} of {meshes}, {Mb(meshBytes)}");
+			foreach (KeyValuePair<string, (long Bytes, int Count)> family in Top(meshFamilies, FamiliesShown))
+			{
+				text.Append($"\n    {Mb(family.Value.Bytes),9} ×{family.Value.Count,-5} {family.Key}");
+			}
+
+			var textureFamilies = new Dictionary<string, (long Bytes, int Count)>();
+			long textureBytes = 0;
+			int readableTextures = 0;
+			foreach (Texture texture in Resources.FindObjectsOfTypeAll<Texture>())
+			{
+				if (texture == null || texture is RenderTexture || !texture.isReadable)
+				{
+					continue;
+				}
+				Item item = Measure(texture);
+				if (item.Bytes <= 0)
+				{
+					continue;
+				}
+				readableTextures++;
+				textureBytes += item.Bytes;
+				Add(textureFamilies, $"{item.Kind} {item.Format}: {Family(item.Name)}", item.Bytes);
+			}
+			text.Append($"\n  readable textures (CPU copy): {readableTextures}, {Mb(textureBytes)}");
+			foreach (KeyValuePair<string, (long Bytes, int Count)> family in Top(textureFamilies, FamiliesShown))
+			{
+				text.Append($"\n    {Mb(family.Value.Bytes),9} ×{family.Value.Count,-5} {family.Key}");
+			}
+
+			long terrainBytes = 0;
+			int terrains = 0;
+			var terrainLines = new List<(long Bytes, string Line)>();
+			foreach (TerrainData data in Resources.FindObjectsOfTypeAll<TerrainData>())
+			{
+				if (data == null)
+				{
+					continue;
+				}
+				terrains++;
+				long heights = (long)data.heightmapResolution * data.heightmapResolution * 2;
+				long holes = (long)data.holesResolution * data.holesResolution;
+				long splat = (long)data.alphamapWidth * data.alphamapHeight * data.alphamapLayers * 4;
+				long detail = (long)data.detailWidth * data.detailHeight * data.detailPrototypes.Length * 4;
+				long bytes = heights + holes + splat + detail;
+				terrainBytes += bytes;
+				terrainLines.Add((bytes, $"{Mb(bytes),9}  {data.name}: heights {data.heightmapResolution}², splat {data.alphamapWidth}×{data.alphamapHeight}×{data.alphamapLayers}, detail {data.detailWidth}×{data.detailHeight}×{data.detailPrototypes.Length}, trees {data.treeInstanceCount}"));
+			}
+			terrainLines.Sort((a, b) => b.Bytes.CompareTo(a.Bytes));
+			text.Append($"\n  terrain data (estimated): {terrains}, {Mb(terrainBytes)}");
+			for (int i = 0; i < terrainLines.Count && i < 10; i++)
+			{
+				text.Append("\n    ").Append(terrainLines[i].Line);
+			}
+
+			int clips = 0, decompressed = 0;
+			foreach (AudioClip clip in Resources.FindObjectsOfTypeAll<AudioClip>())
+			{
+				if (clip == null)
+				{
+					continue;
+				}
+				clips++;
+				if (clip.loadType == AudioClipLoadType.DecompressOnLoad && clip.loadState == AudioDataLoadState.Loaded)
+				{
+					decompressed++;
+				}
+			}
+			text.Append($"\n  audio clips: {clips}, decompressed and loaded {decompressed} (decoded audio lives outside the heap on the web)");
+
+			var bundles = new List<string>();
+			foreach (AssetBundle bundle in AssetBundle.GetAllLoadedAssetBundles())
+			{
+				if (bundle != null)
+				{
+					bundles.Add(bundle.name);
+				}
+			}
+			bundles.Sort(StringComparer.Ordinal);
+			text.Append($"\n  loaded asset bundles: {bundles.Count}");
+			foreach (string name in bundles)
+			{
+				text.Append("\n    ").Append(name);
 			}
 			return text.ToString();
 		}

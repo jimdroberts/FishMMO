@@ -992,6 +992,8 @@ namespace FishMMO.Client
 				rows |= row >= 0;
 			}
 			Mesh mesh = PoolMesh(pool.Parts, rows ? pool.Rows : null);
+			// Merged again from its parts on any change, never read back: keep only the GPU copy (frees the heap copy on the web).
+			mesh.UploadMeshData(true);
 			if (pool.Mesh != null)
 			{
 				Object.Destroy(pool.Mesh);

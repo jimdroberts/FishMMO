@@ -21,7 +21,7 @@ Assets/FishMMO/Modules/Map/
 ├── Server/               FishMMO.Map.Server       MapOperatorCommands (/gm reveal map|waypoints|sites|all), MapFogSystem
 │                                                  (account-wide fog of war: reveal, save to account_map_fog, send)
 ├── Client/               FishMMO.Map.Client       UITKMap (+ UIMap.prefab/uxml/uss), UITKMinimap (+ UIMinimap.prefab/uxml/uss),
-│                                                  UITKMapView, MapViewTransform, ClientMapSystem, MinimapCameraRenderer,
+│                                                  UITKMapView, MapViewTransform, ClientMapSystem,
 │                                                  MapMarkerFilter, MapRelationshipTracker, MapContent, MapFilters,
 │                                                  FogOfWarMap, MapNote/Store, MapSceneChoices, MapCompass, Cartography; UIMapShared.uss,
 │                                                  UIMapPOI.uss

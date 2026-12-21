@@ -110,7 +110,7 @@ files.
 | Sky, weather, ambient life | `Clouds.Quality`, `Weather.Effects`, `Life.WildlifeAmount` (ordinal of `VisualLevel`: Auto/Low/Medium/High, default Auto); `Clouds.Shadows`, `Sky.GodRays`, `Weather.VolumetricFog`, `Weather.HeatHaze`, `Weather.LightningFlashes`, `Weather.FallingLeaves`, `Life.Wildlife`, `Life.SeaLife`, `Life.FloatingDebris` (default on) — the **Graphics** tab |
 | Accessibility | `Accessibility.ColorVision` (ordinal of `ColorVisionMode`, default Normal), `Accessibility.ColorFilter` (default on), `Accessibility.ColorFilterStrength` (0–1, default 1) |
 | Nameplates | `Nameplates.Opacity`, `Nameplates.Scale`, `Nameplates.BackgroundOpacity`, `Nameplates.MaxVisible`, `Nameplates.ShowGuild`, `Nameplates.ShowTitles`, `Nameplates.ShowIcons` |
-| Map | `Map.MinimapZoom`, `Map.MinimapRotates`, `Map.MinimapFrameRate`, `Map.ShowCoordinates` |
+| Map | `Map.MinimapZoom`, `Map.MinimapRotates`, `Map.ShowCoordinates` |
 | Interface | `UI.Scale`, `UI.SnapGridSize`, `UI.Panel.<PanelName>.X` / `.Y`, `UIThemeVersion`, `<Name>ColorR/G/B/A` |
 | Input | `InputBindingOverrides` (the Input System's override JSON) |
 

@@ -7,16 +7,14 @@ using FishMMO.Shared;
 namespace FishMMO.RenderScratch
 {
 	/// <summary>
-	/// The play-mode leak probe's minimap and marker modes (<c>minimap</c>, <c>minimap-render</c>, <c>minimap-refresh</c>,
-	/// <c>minimap-standard</c>, <c>markers</c>, <c>markers-still</c>): the real minimap renderer and map view in the probe's
-	/// document. Moved out of <see cref="PlayLeakProbe"/> with the Map module; registered by
+	/// The play-mode leak probe's minimap and marker modes (<c>minimap</c>, <c>markers</c>, <c>markers-still</c>): the real
+	/// map view in the probe's document, drawing a window of a baked image as the minimap does. Moved out of <see cref="PlayLeakProbe"/> with the Map module; registered by
 	/// <see cref="MapRenderScratch"/>.
 	/// </summary>
 	public sealed class MinimapLeakModes : PlayLeakProbe.ILeakProbeMode
 	{
-		private MinimapCameraRenderer minimapRenderer;
+		private Texture2D bakedImage;
 		private UITKMapView mapView;
-		private GameObject minimapCameraObject;
 		private int minimapRenders;
 		private int frame;
 
@@ -28,7 +26,6 @@ namespace FishMMO.RenderScratch
 		{
 			frame = 0;
 			minimapRenders = 0;
-			nextStandardTime = 0;
 			markerRefreshes = 0;
 			nextMarkerRefresh = 0;
 			markerBuffer.Clear();
@@ -42,18 +39,12 @@ namespace FishMMO.RenderScratch
 			switch (mode)
 			{
 				case "minimap":
-				case "minimap-render":
-				case "minimap-refresh":
-					StepMinimap(mode);
+					StepMinimap();
 					return;
 
 				case "markers":
 				case "markers-still":
 					StepMarkers(mode == "markers");
-					return;
-
-				case "minimap-standard":
-					StepMinimapStandard();
 					return;
 			}
 		}
@@ -61,17 +52,15 @@ namespace FishMMO.RenderScratch
 		/// <inheritdoc />
 		public string Describe()
 		{
-			string map = mapView == null ? "n/a" : $"{mapView.resolvedStyle.width}x{mapView.resolvedStyle.height} panel={(mapView.panel == null ? "none" : "attached")} texture={(minimapRenderer?.Texture == null ? "none" : minimapRenderer.Texture.width + "x" + minimapRenderer.Texture.height)}";
-			return $"minimap {map}, minimap renders {minimapRenders}, marker refreshes {markerRefreshes}, markers laid out {mapView?.childCount}";
+			string map = mapView == null ? "n/a" : $"{mapView.resolvedStyle.width}x{mapView.resolvedStyle.height} panel={(mapView.panel == null ? "none" : "attached")} texture={(bakedImage == null ? "none" : bakedImage.width + "x" + bakedImage.height)}";
+			return $"minimap {map}, minimap repaints {minimapRenders}, marker refreshes {markerRefreshes}, markers laid out {mapView?.childCount}";
 		}
 
 		/// <inheritdoc />
 		public void Release()
 		{
 			if (mapView != null) { mapView.RemoveFromHierarchy(); mapView = null; }
-			minimapRenderer?.Dispose();
-			minimapRenderer = null;
-			if (minimapCameraObject != null) { UnityEngine.Object.Destroy(minimapCameraObject); minimapCameraObject = null; }
+			if (bakedImage != null) { UnityEngine.Object.Destroy(bakedImage); bakedImage = null; }
 		}
 
 		private const int MarkerCount = 40;
@@ -80,25 +69,18 @@ namespace FishMMO.RenderScratch
 		private int markerRefreshes;
 
 		/// <summary>
-		/// UITKMinimap.LateUpdate with NPC markers: render at the capped rate, collect and set markers
+		/// UITKMinimap.LateUpdate with NPC markers: a still view over the baked image, collect and set markers
 		/// ten times a second, and re-lay them out on every other frame. Positions move every frame
 		/// when <paramref name="moving"/>, as wandering NPCs do; the still mode is the control.
 		/// </summary>
 		private void StepMarkers(bool moving)
 		{
-			if (minimapRenderer == null || mapView == null)
+			if (mapView == null)
 			{
 				return;
 			}
 
-			MapViewTransform view = new MapViewTransform(Vector3.zero, 25.0f, 0.0f);
-			mapView.View = view;
-			if (minimapRenderer.Render(view))
-			{
-				++minimapRenders;
-				mapView.MapTexture = minimapRenderer.Texture;
-				mapView.RefreshSurface();
-			}
+			mapView.View = new MapViewTransform(Vector3.zero, 25.0f, 0.0f);
 
 			double now = Time.unscaledTimeAsDouble;
 			if (now >= nextMarkerRefresh)
@@ -148,19 +130,15 @@ namespace FishMMO.RenderScratch
 			}
 		}
 
-		/// <summary>Builds the minimap exactly as UITKMinimap does: a view-aligned map view fed by the shared renderer.</summary>
+		/// <summary>Builds the minimap as UITKMinimap does: a map view drawing a window of a baked image.</summary>
 		private void BuildMinimap(UIDocument document)
 		{
-			minimapCameraObject = new GameObject("LeakProbeMinimapCamera");
-			Camera camera = minimapCameraObject.AddComponent<Camera>();
-			camera.enabled = false;
-
-			minimapRenderer = new MinimapCameraRenderer();
-			minimapRenderer.Configure(camera, 0, Cartography.MinimapResolution);
-			minimapRenderer.FramesPerSecond = 30.0f;
+			bakedImage = new Texture2D(2048, 2048, TextureFormat.RGB24, false) { name = "LeakProbeBakedMap", wrapMode = TextureWrapMode.Clamp };
 
 			mapView = new UITKMapView();
-			mapView.MapTextureIsViewAligned = true;
+			mapView.MapTextureIsViewAligned = false;
+			mapView.MapTexture = bakedImage;
+			mapView.MapTextureRect = new Rect(-2000.0f, -2000.0f, 4000.0f, 4000.0f);
 			mapView.style.position = Position.Absolute;
 			mapView.style.left = 20;
 			mapView.style.top = 20;
@@ -173,84 +151,17 @@ namespace FishMMO.RenderScratch
 			document.rootVisualElement.Add(mapView);
 		}
 
-		/// <summary>UITKMinimap.LateUpdate's render path, optionally split into its render and surface-refresh halves.</summary>
-		private void StepMinimap(string mode)
+		/// <summary>UITKMinimap.LateUpdate's surface path: the view moves and turns every frame, and the surface is rebuilt.</summary>
+		private void StepMinimap()
 		{
-			if (minimapRenderer == null || mapView == null)
+			if (mapView == null)
 			{
 				return;
 			}
 
-			MapViewTransform view = new MapViewTransform(new Vector3(Mathf.Sin(frame * 0.01f) * 5f, 0f, 0f), 25.0f, 0.0f);
-			mapView.View = view;
-
-			if (mode == "minimap-refresh")
-			{
-				// Refresh half only: one render to have a texture, then reassign and repaint at the render rate.
-				if (minimapRenderer.Texture == null || minimapRenders == 0)
-				{
-					if (minimapRenderer.Render(view, true)) { ++minimapRenders; mapView.MapTexture = minimapRenderer.Texture; }
-					return;
-				}
-				if (frame % 2 == 0)
-				{
-					mapView.MapTexture = minimapRenderer.Texture;
-					mapView.RefreshSurface();
-				}
-				return;
-			}
-
-			if (minimapRenderer.Render(view))
-			{
-				++minimapRenders;
-				if (mode == "minimap")
-				{
-					mapView.MapTexture = minimapRenderer.Texture;
-					mapView.RefreshSurface();
-				}
-			}
-		}
-
-		private double nextStandardTime;
-
-		/// <summary>
-		/// The minimap path exactly as the shipped client ran it before the working-tree change: the
-		/// renderer's texture and settings, but a RenderPipeline.StandardRequest at 30 per second,
-		/// then the surface refresh.
-		/// </summary>
-		private void StepMinimapStandard()
-		{
-			if (minimapRenderer == null || mapView == null)
-			{
-				return;
-			}
-
-			MapViewTransform view = new MapViewTransform(new Vector3(Mathf.Sin(frame * 0.01f) * 5f, 0f, 0f), 25.0f, 0.0f);
-			mapView.View = view;
-
-			if (minimapRenderer.Texture == null)
-			{
-				// One ordinary render creates the texture and applies the camera settings.
-				if (minimapRenderer.Render(view, true)) { ++minimapRenders; mapView.MapTexture = minimapRenderer.Texture; }
-				return;
-			}
-
-			double now = Time.unscaledTimeAsDouble;
-			if (now < nextStandardTime)
-			{
-				return;
-			}
-			nextStandardTime = now + (1.0 / 30.0);
-
-			Camera camera = minimapCameraObject.GetComponent<Camera>();
-			UnityEngine.Rendering.RenderPipeline.StandardRequest request = new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = minimapRenderer.Texture };
-			if (UnityEngine.Rendering.RenderPipeline.SupportsRenderRequest(camera, request))
-			{
-				camera.SubmitRenderRequest(request);
-				++minimapRenders;
-				mapView.MapTexture = minimapRenderer.Texture;
-				mapView.RefreshSurface();
-			}
+			mapView.View = new MapViewTransform(new Vector3(Mathf.Sin(frame * 0.01f) * 50.0f, 0.0f, frame * 0.05f), 107.0f, frame * 0.2f);
+			mapView.RefreshSurface();
+			++minimapRenders;
 		}
 	}
 }

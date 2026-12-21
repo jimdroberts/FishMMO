@@ -9,28 +9,25 @@ using Nucleus.Managers.Messages;
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// The heads-up minimap: a live overhead view centred on the player, with markers, fog of war,
+	/// The heads-up minimap: the scene's baked map centred on the player, with markers, fog of war,
 	/// a location readout and a way into the world map.
 	/// </summary>
 	/// <remarks>
-	/// <para><b>What this panel owns and what it borrows.</b> It owns its zoom, its rotation mode
-	/// and the decision of when to render; everything else — the overhead camera, the explored
-	/// map, the notes, the marker rules — lives in <see cref="ClientMapSystem"/> and is shared
+	/// <para><b>What this panel owns and what it borrows.</b> It owns its zoom and its rotation
+	/// mode; everything else — the baked map image, the explored map, the notes, the marker
+	/// rules — lives in <see cref="ClientMapSystem"/> and is shared
 	/// with the world map. The panel is also the map subsystem's heartbeat: it drives
 	/// <see cref="ClientMapSystem.Tick"/> from its own update whether or not it is visible,
 	/// because exploration happens when the character walks, not when the player looks at a
 	/// map.</para>
 	///
-	/// <para><b>The bugs this replaced.</b> The previous implementation rendered nothing at all,
-	/// and had four independent reasons for it: it overwrote the camera's culling mask with an
-	/// inspector field that was left at zero, so only an empty layer was drawn; the only component
-	/// that put anything on that layer was used by no prefab in the project; the camera sat at a
-	/// height of 1000 against a far clip plane of 1000, placing the ground exactly on the far
-	/// plane; and the camera's own transform started below the world with the panel closed, so
-	/// nothing positioned it until the player pressed the minimap key. Each of those alone would
-	/// have produced the same black square, which is why reading the code never explained it. The
-	/// camera is now configured entirely in code and re-asserted on every render — see
-	/// <see cref="MinimapCameraRenderer"/>.</para>
+	/// <para><b>Why the baked image and not a camera.</b> The minimap used to photograph the world
+	/// with its own overhead camera thirty times a second: a second render of the world for a
+	/// 192-point square, measured at 3.6 ms a frame in the web client. The world map's baked image
+	/// (<see cref="ClientMapSystem.MapImage"/>) is the same top-down picture, already loaded, so the
+	/// minimap now draws a window of it, turned with the view, and costs two quads. The price is
+	/// detail: the image is baked at a few metres a pixel for a large scene, so the closest zoom is
+	/// set from the image (<see cref="ImageRangeFloor"/>) rather than from the definition alone.</para>
 	/// </remarks>
 	public class UITKMinimap : UITKCharacterControl
 	{
@@ -84,24 +81,6 @@ namespace FishMMO.Client
 		[Tooltip("World scene details cache. Supplies each scene's map definition and boundaries.")]
 		public WorldSceneDetailsCache WorldSceneDetails;
 
-		/// <summary>
-		/// A camera in the scene to use for the overhead render instead of creating one.
-		/// </summary>
-		/// <remarks>
-		/// Optional, and entirely reconfigured when it is used: position, rotation, projection,
-		/// clipping planes, clear flags and culling mask are all written by the renderer on every
-		/// render. Leaving this empty is the recommended setup — the renderer then makes its own
-		/// camera and there is nothing in a scene to drift out of step.
-		/// </remarks>
-		[Tooltip("Optional scene camera for the overhead render. Leave empty to have one created.")]
-		public Camera MinimapCamera;
-
-		/// <summary>
-		/// Extra layers the overhead camera photographs beyond Default, Ground and Water.
-		/// </summary>
-		[Tooltip("Extra layers the minimap camera photographs, beyond Default, Ground and Water.")]
-		public LayerMask AdditionalLayers;
-
 		/// <summary>The map view mounted into the panel.</summary>
 		private UITKMapView mapView;
 
@@ -123,11 +102,30 @@ namespace FishMMO.Client
 		/// <summary>The current zoom, as the view's half-extent in world metres.</summary>
 		private float zoom = 25.0f;
 
-		/// <summary>Whether the renderer has been configured for the current settings.</summary>
-		private bool rendererConfigured;
+		/// <summary>
+		/// The most the baked image may be magnified on the minimap: one image pixel over this many
+		/// screen points.
+		/// </summary>
+		/// <remarks>
+		/// Two, because bilinear filtering still reads as a map at twice its size; past that a
+		/// large scene's image turns into a smear of a few dozen pixels across the whole panel.
+		/// </remarks>
+		public const float MaximumImageMagnification = 2.0f;
 
-		/// <summary>The Cartography tier the renderer was configured for.</summary>
-		private int configuredDetailTier = -1;
+		/// <summary>The minimap's size in points, used before its layout has been resolved.</summary>
+		private const float DefaultViewPoints = 192.0f;
+
+		/// <summary>The image the view was last pointed at.</summary>
+		private Texture2D shownImage;
+
+		/// <summary>The world rectangle the view was last told the image covers.</summary>
+		private Rect shownRect;
+
+		/// <summary>The view last drawn, so a still character costs no repaint.</summary>
+		private MapViewTransform shownView;
+
+		/// <summary>Whether <see cref="shownView"/> holds a drawn view.</summary>
+		private bool hasShownView;
 
 		/// <summary>
 		/// Builds the view, mounts it, and wires the panel's controls.
@@ -162,7 +160,7 @@ namespace FishMMO.Client
 				pickingMode = PickingMode.Position,
 			};
 			mapView.style.flexGrow = 1.0f;
-			mapView.MapTextureIsViewAligned = true;
+			mapView.MapTextureIsViewAligned = false;
 			mapView.OnMapScrolled += MapView_OnScrolled;
 			host.Clear();
 			host.Add(mapView);
@@ -189,7 +187,7 @@ namespace FishMMO.Client
 				zoomOut.clicked += () => ApplyZoom(zoom * ZoomStep);
 			}
 
-			zoom = ClientSettings.GetFloat(ClientSettings.MinimapZoomKey, 25.0f, 5.0f, 200.0f);
+			zoom = ClientSettings.GetFloat(ClientSettings.MinimapZoomKey, 25.0f, 5.0f, 2000.0f);
 
 			/* Removed before adding. OnStarting runs again whenever the panel's visual tree is
 			 * replaced (UITKControl.ReinitializeIfTreeReplaced), and these are static events, so
@@ -343,7 +341,7 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Follows the character, renders the overhead view, and refreshes the markers.
+		/// Follows the character over the baked map, and refreshes the markers.
 		/// </summary>
 		/// <remarks>
 		/// <c>LateUpdate</c> so the view is centred on the position the character actually finished
@@ -357,7 +355,7 @@ namespace FishMMO.Client
 				return;
 			}
 
-			EnsureRenderer();
+			bool imageChanged = ApplySceneImage();
 
 			Vector3 center = Character.Transform.position;
 			float rotation = ClientSettings.MinimapRotates && Character.MeshRoot != null
@@ -367,9 +365,13 @@ namespace FishMMO.Client
 			MapViewTransform view = new MapViewTransform(center, ClampZoom(zoom), rotation);
 			mapView.View = view;
 
-			if (ClientMapSystem.Renderer.Render(view))
+			/* The image and fog are one quad each, sampled through the view, so they are rebuilt
+			 * only when the view moves; a character standing still costs no repaint at all. */
+			if (imageChanged || !hasShownView || view.Center != shownView.Center
+				|| view.Range != shownView.Range || view.RotationDegrees != shownView.RotationDegrees)
 			{
-				mapView.MapTexture = ClientMapSystem.Renderer.Texture;
+				shownView = view;
+				hasShownView = true;
 				mapView.RefreshSurface();
 			}
 
@@ -468,24 +470,33 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Configures the overhead renderer, and reconfigures it when the settings change.
+		/// Points the view at the current scene's baked map, once it has loaded and whenever the
+		/// scene changes.
 		/// </summary>
-		private void EnsureRenderer()
+		/// <returns>True when the view was pointed at a different image or rectangle.</returns>
+		/// <remarks>
+		/// Checked every frame because the image loads asynchronously: it can arrive frames after
+		/// the scene changed, and until it does the panel shows the map's background colour.
+		/// </remarks>
+		private bool ApplySceneImage()
 		{
-			int detailTier = Cartography.DetailTier;
-
-			if (!rendererConfigured || configuredDetailTier != detailTier)
+			Texture2D image = ClientMapSystem.MapImage;
+			Rect rect = ClientMapSystem.MapRect;
+			if (image == shownImage && rect == shownRect)
 			{
-				ClientMapSystem.Renderer.Configure(MinimapCamera, AdditionalLayers, Cartography.MinimapResolution);
-				rendererConfigured = true;
-				configuredDetailTier = detailTier;
-				mapView.MapTexture = ClientMapSystem.Renderer.Texture;
+				return false;
 			}
 
-			/* Read every frame rather than cached. It is one dictionary lookup against a store that
-			 * is already in memory, and caching it means a player who changes the setting sees no
-			 * effect until something else happens to reconfigure the renderer. */
-			ClientMapSystem.Renderer.FramesPerSecond = ClientSettings.MinimapFrameRate;
+			shownImage = image;
+			shownRect = rect;
+
+			WorldMapDefinition definition = ClientMapSystem.Definition;
+			mapView.MapTexture = image;
+			mapView.MapTextureRect = rect;
+			mapView.MapTextureNorthDegrees = definition != null ? definition.NorthOffsetDegrees : 0.0f;
+			mapView.MapTint = definition != null ? definition.MapTint : Color.white;
+			mapView.MapBackground = definition != null ? definition.MapBackground : new Color(0.02f, 0.04f, 0.06f, 1.0f);
+			return true;
 		}
 
 		/// <summary>
@@ -567,16 +578,67 @@ namespace FishMMO.Client
 		/// <returns>The clamped value.</returns>
 		/// <remarks>
 		/// The bounds come from the scene's map definition, so a cramped interior can forbid the
-		/// wide view that suits an open zone. Applied here <i>and</i> in the renderer: this one is
-		/// what the player experiences, the renderer's is what holds when something writes to the
-		/// camera behind the panel's back.
+		/// wide view that suits an open zone, raised where the baked image is too coarse for the
+		/// definition's closest zoom (<see cref="ClampRange"/>).
 		/// </remarks>
-		private static float ClampZoom(float value)
+		private float ClampZoom(float value)
 		{
-			WorldMapDefinition definition = ClientMapSystem.Definition;
+			float points = DefaultViewPoints;
+			if (mapView != null)
+			{
+				float measured = Mathf.Max(mapView.contentRect.width, mapView.contentRect.height);
+				if (!float.IsNaN(measured) && measured > 0.0f)
+				{
+					points = measured;
+				}
+			}
+
+			return ClampRange(value, ClientMapSystem.Definition, ClientMapSystem.MapRect, ClientMapSystem.MapImage, points);
+		}
+
+		/// <summary>
+		/// Clamps a minimap range to the definition's bounds, raised to what the baked image can show.
+		/// </summary>
+		/// <param name="value">The requested half-extent in world metres.</param>
+		/// <param name="definition">The scene's map definition, or null for the defaults.</param>
+		/// <param name="mapRect">The world rectangle the image covers.</param>
+		/// <param name="image">The baked image, or null while none is loaded.</param>
+		/// <param name="viewPoints">The minimap's size in points.</param>
+		/// <returns>The clamped half-extent.</returns>
+		/// <remarks>
+		/// When the image forces the closest zoom out, the farthest zoom moves out by the same
+		/// ratio, so the player keeps the same zoom range the definition meant to give.
+		/// </remarks>
+		public static float ClampRange(float value, WorldMapDefinition definition, Rect mapRect, Texture image, float viewPoints)
+		{
 			float minimum = definition != null ? definition.MinimapMinimumRange : 12.0f;
 			float maximum = definition != null ? definition.MinimapMaximumRange : 60.0f;
+			float floor = ImageRangeFloor(mapRect, image, viewPoints);
+			if (floor > minimum && minimum > 0.0f)
+			{
+				maximum = Mathf.Max(maximum, maximum * (floor / minimum));
+				minimum = floor;
+			}
 			return Mathf.Clamp(value, minimum, maximum);
+		}
+
+		/// <summary>
+		/// The closest range at which the baked image is magnified no more than
+		/// <see cref="MaximumImageMagnification"/>.
+		/// </summary>
+		/// <param name="mapRect">The world rectangle the image covers.</param>
+		/// <param name="image">The baked image, or null while none is loaded.</param>
+		/// <param name="viewPoints">The minimap's size in points.</param>
+		/// <returns>The half-extent in metres, or zero when there is no image to limit it.</returns>
+		public static float ImageRangeFloor(Rect mapRect, Texture image, float viewPoints)
+		{
+			if (image == null || image.width <= 0 || image.height <= 0 || viewPoints <= 0.0f)
+			{
+				return 0.0f;
+			}
+
+			float metresPerPixel = Mathf.Max(mapRect.width / image.width, mapRect.height / image.height);
+			return metresPerPixel * viewPoints / (2.0f * MaximumImageMagnification);
 		}
 
 		/// <summary>
@@ -598,6 +660,7 @@ namespace FishMMO.Client
 			if (mapView != null)
 			{
 				mapView.Fog = ClientMapSystem.Fog;
+				ApplySceneImage();
 				mapView.RefreshSurface();
 			}
 
