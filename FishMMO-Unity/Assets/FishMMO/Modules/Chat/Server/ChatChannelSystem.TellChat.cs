@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using System;
 using System.Threading.Tasks;
 using FishMMO.Database;
@@ -52,7 +52,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					Channel = msg.Channel,
 					SenderID = msg.SenderID,
 					Text = ChatHelper.TELL_ERROR_MESSAGE_SELF + " ",
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 				return false;
 			}
 
@@ -78,7 +78,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * on the sender's server, and the pumped copy on every other scene server, each only to
 			 * learn whether the target was one of its own players (hot-path audit M17). Whether a
 			 * character is here is a question this server answers exactly and for free. */
-			if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var mappingData) &&
+			if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var mappingData) &&
 				mappingData.CharactersByLowerCaseName.TryGetValue(targetName.ToLowerInvariant(), out IPlayerCharacter localTarget) &&
 				localTarget != null)
 			{
@@ -102,7 +102,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// Capture immutable data for the async path
 			long senderID = msg.SenderID;
 			ChatChannel channel = msg.Channel;
-			NetworkConnection senderConn = sender?.Owner;
+			Connection senderConn = sender?.Owner;
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint senderConnId = senderConn != null ? senderConn.Id : 0;
 			string characterName = sender?.CharacterName ?? string.Empty;
 			string accountName = sender?.Account ?? string.Empty;
 			long worldServerID = sender != null ? sender.WorldServerID : 0;
@@ -111,7 +113,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			long receivedTicks = msg.ReceivedUtcTicks;
 
 			bool persist = sender != null;
-			EnqueuePersistence(() => OnTellChatAsync(senderConn, senderID, channel, targetName, trimmed, characterName, accountName, worldServerID, persist, receivedTicks), senderID);
+			EnqueuePersistence(() => OnTellChatAsync(senderConn, senderConnId, senderID, channel, targetName, trimmed, characterName, accountName, worldServerID, persist, receivedTicks), senderID);
 			return false; // suppress synchronous save — async path handles it
 		}
 
@@ -137,7 +139,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						Channel = msg.Channel,
 						SenderID = msg.SenderID,
 						Text = ChatHelper.TELL_ERROR_MESSAGE_SELF + " ",
-					}, true, Channel.Reliable);
+					}, Channel.Reliable);
 					return;
 				}
 
@@ -146,7 +148,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					Channel = msg.Channel,
 					SenderID = target.ID,
 					Text = ChatHelper.TELL_RELAYED + " " + trimmed,
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 			}
 
 			Server.NetworkWrapper.Broadcast(target.Owner, new ChatBroadcast()
@@ -154,7 +156,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Channel = msg.Channel,
 				SenderID = msg.SenderID,
 				Text = trimmed,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 
 			// Only live player messages: a pumped line is already a row.
 			if (sender != null)
@@ -168,6 +170,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// and persists the chat message on success (unless called from the message pump).
 		/// </summary>
 		/// <param name="senderConn">Sender connection for relay/status responses.</param>
+		/// <param name="senderConnId">Id of <paramref name="senderConn"/> when the line was queued; a different Id means the pooled object now belongs to another client.</param>
 		/// <param name="senderID">Sender character identifier.</param>
 		/// <param name="channel">Chat channel to broadcast.</param>
 		/// <param name="targetName">Target character name.</param>
@@ -177,7 +180,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="worldServerId">Sender world server identifier.</param>
 		/// <param name="receivedTicks">UTC ticks when the server received the message, for legal audit persistence.</param>
 		/// <returns>Asynchronous tell chat processing task.</returns>
-		private async Task OnTellChatAsync(NetworkConnection senderConn, long senderID, ChatChannel channel, string targetName, string trimmed, string characterName, string accountName, long worldServerId, bool persist, long receivedTicks)
+		private async Task OnTellChatAsync(Connection senderConn, uint senderConnId, long senderID, ChatChannel channel, string targetName, string trimmed, string characterName, string accountName, long worldServerId, bool persist, long receivedTicks)
 		{
 			try
 			{
@@ -213,7 +216,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					TryEnqueueMainThread(() =>
 					{
-						if (senderConn == null || !senderConn.IsActive)
+						if (senderConn == null || !senderConn.IsUsable || senderConn.Id != senderConnId)
 						{
 							return;
 						}
@@ -222,7 +225,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							Channel = channel,
 							SenderID = senderID,
 							Text = ChatHelper.TARGET_OFFLINE + " " + targetName,
-						}, true, Channel.Reliable);
+						}, Channel.Reliable);
 					});
 					return;
 				}
@@ -235,7 +238,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				TryEnqueueMainThread(() =>
 				{
 					// if the sender exists then we can send a return message if the target character is valid
-					if (senderConn != null && senderConn.IsActive)
+					if (senderConn != null && senderConn.IsUsable && senderConn.Id == senderConnId)
 					{
 						// are we messaging ourself?
 						if (senderID == targetID)
@@ -245,7 +248,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 								Channel = channel,
 								SenderID = senderID,
 								Text = ChatHelper.TELL_ERROR_MESSAGE_SELF + " ",
-							}, true, Channel.Reliable);
+							}, Channel.Reliable);
 							return;
 						}
 						else if (!online)
@@ -256,7 +259,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 								Channel = channel,
 								SenderID = senderID,
 								Text = ChatHelper.TARGET_OFFLINE + " " + targetName,
-							}, true, Channel.Reliable);
+							}, Channel.Reliable);
 							return;
 						}
 						else if (targetID > 0)
@@ -266,11 +269,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 								Channel = channel,
 								SenderID = targetID,
 								Text = ChatHelper.TELL_RELAYED + " " + trimmed,
-							}, true, Channel.Reliable);
+							}, Channel.Reliable);
 						}
 					}
 
-					if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var mappingData))
+					if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var mappingData))
 					{
 						// if the target character is on this server we send them the message
 						if (mappingData.CharactersByID.TryGetValue(targetID, out IPlayerCharacter targetCharacter))
@@ -280,7 +283,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 								Channel = channel,
 								SenderID = senderID,
 								Text = trimmed,
-							}, true, Channel.Reliable);
+							}, Channel.Reliable);
 						}
 					}
 				});

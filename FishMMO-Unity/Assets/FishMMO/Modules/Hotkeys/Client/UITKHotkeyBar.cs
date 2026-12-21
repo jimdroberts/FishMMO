@@ -3,8 +3,9 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet;
-using FishNet.Transporting;
+using Nucleus.Integrations.Unity;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 
 namespace FishMMO.Client
 {
@@ -296,21 +297,26 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Registers the hotkey assignment broadcasts when the client connection is set.
+		/// Registers the server's answers to hotkey requests and subscribes to the replicated bar when the client connection is set.
 		/// </summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<HotkeySetBroadcast>(OnClientHotkeySetBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<HotkeySetMultipleBroadcast>(OnClientHotkeySetMultipleBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<HotkeySetBroadcast>(OnClientHotkeySetBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<HotkeySetMultipleBroadcast>(OnClientHotkeySetMultipleBroadcastReceived);
+
+			IHotkeyController.OnSetHotkey -= HotkeyController_OnSetHotkey;
+			IHotkeyController.OnSetHotkey += HotkeyController_OnSetHotkey;
 		}
 
 		/// <summary>
-		/// Unregisters the hotkey assignment broadcasts when the client connection is unset.
+		/// Unregisters the server's answers to hotkey requests and the replicated bar when the client connection is unset.
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<HotkeySetBroadcast>(OnClientHotkeySetBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<HotkeySetMultipleBroadcast>(OnClientHotkeySetMultipleBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<HotkeySetBroadcast>(OnClientHotkeySetBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<HotkeySetMultipleBroadcast>(OnClientHotkeySetMultipleBroadcastReceived);
+
+			IHotkeyController.OnSetHotkey -= HotkeyController_OnSetHotkey;
 		}
 
 		/// <summary>
@@ -329,6 +335,16 @@ namespace FishMMO.Client
 			base.OnPostSetCharacter();
 
 			SubscribeCharacterEvents();
+
+			// The bar may have arrived before this character was set: take what the character holds now.
+			if (Character != null && Character.TryGet(out IHotkeyController hotkeyController))
+			{
+				IReadOnlyList<HotkeyData> hotkeys = hotkeyController.Slots;
+				for (int i = 0; i < hotkeys.Count; ++i)
+				{
+					ApplyHotkey(hotkeys[i]);
+				}
+			}
 
 			bindingsDirty = true;
 			RefreshAllSlots();
@@ -730,40 +746,63 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Handles a broadcast that assigns or clears a single hotkey slot.
+		/// Handles the server's answer to a single-slot request: the slot it holds, which assigns or clears it here.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The broadcast message.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientHotkeySetBroadcastReceived(HotkeySetBroadcast msg, Channel channel)
+		private void OnClientHotkeySetBroadcastReceived(in MessageContext context, HotkeySetBroadcast msg)
+		{
+			ApplyHotkey(msg.HotkeyData);
+		}
+
+		/// <summary>
+		/// Handles a slot of the local character's replicated bar: the whole bar as it arrives, and each slot the server sets.
+		/// </summary>
+		/// <param name="character">The character whose bar it is.</param>
+		/// <param name="hotkeyData">The slot's binding.</param>
+		private void HotkeyController_OnSetHotkey(ICharacter character, HotkeyData hotkeyData)
+		{
+			if (character == null || character != Character)
+			{
+				return;
+			}
+			ApplyHotkey(hotkeyData);
+		}
+
+		/// <summary>
+		/// Assigns or clears one hotkey slot from the server's binding.
+		/// </summary>
+		/// <param name="hotkeyData">The slot's binding.</param>
+		private void ApplyHotkey(HotkeyData hotkeyData)
 		{
 			EnsureBindings();
 
-			int index = msg.HotkeyData.Slot;
+			int index = hotkeyData.Slot;
 			if (index < 0 || index >= bindings.Length)
 			{
 				return;
 			}
 
-			if (msg.HotkeyData.Type == 0)
+			if (hotkeyData.Type == 0)
 			{
 				bindings[index].Type = ReferenceButtonType.None;
 				bindings[index].ReferenceID = ReferenceButton.NULL_REFERENCE_ID;
 			}
 			else
 			{
-				bindings[index].Type = (ReferenceButtonType)msg.HotkeyData.Type;
-				bindings[index].ReferenceID = msg.HotkeyData.ReferenceID;
+				bindings[index].Type = (ReferenceButtonType)hotkeyData.Type;
+				bindings[index].ReferenceID = hotkeyData.ReferenceID;
 			}
 
 			bindingsDirty = true;
 		}
 
 		/// <summary>
-		/// Handles a broadcast that assigns or clears multiple hotkey slots.
+		/// Handles the server's answer to a bulk request: every slot it holds.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The broadcast message.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientHotkeySetMultipleBroadcastReceived(HotkeySetMultipleBroadcast msg, Channel channel)
+		private void OnClientHotkeySetMultipleBroadcastReceived(in MessageContext context, HotkeySetMultipleBroadcast msg)
 		{
 			if (msg.Hotkeys == null)
 			{
@@ -772,7 +811,7 @@ namespace FishMMO.Client
 
 			foreach (HotkeySetBroadcast subMsg in msg.Hotkeys)
 			{
-				OnClientHotkeySetBroadcastReceived(subMsg, channel);
+				OnClientHotkeySetBroadcastReceived(context, subMsg);
 			}
 		}
 
@@ -1541,7 +1580,7 @@ namespace FishMMO.Client
 		/// <returns>The authoritative tick.</returns>
 		private uint GetCurrentCooldownTick()
 		{
-			uint localTick = InstanceFinder.TimeManager != null ? InstanceFinder.TimeManager.LocalTick : 0u;
+			uint localTick = NucleusUnity.CoreManager != null ? NucleusUnity.CoreManager.NetworkLoopManager.Tick : 0u;
 			if (Character != null && Character.TryGet(out ICooldownController cooldownController))
 			{
 				return cooldownController.ResolveAuthoritativeTick(localTick);

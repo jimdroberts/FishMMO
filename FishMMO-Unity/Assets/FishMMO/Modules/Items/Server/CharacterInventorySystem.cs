@@ -1,5 +1,5 @@
-﻿using FishNet.Connection;
-using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
@@ -166,9 +166,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Inventory broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<InventoryRemoveItemBroadcast>(OnServerInventoryRemoveItemBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<InventorySwapItemSlotsBroadcast>(OnServerInventorySwapItemSlotsBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<InventorySplitItemBroadcast>(OnServerInventorySplitItemBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<InventoryRemoveItemBroadcast>(OnServerInventoryRemoveItemBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<InventorySwapItemSlotsBroadcast>(OnServerInventorySwapItemSlotsBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<InventorySplitItemBroadcast>(OnServerInventorySplitItemBroadcastReceived);
 
 			/* No equipment broadcasts. Equip and unequip are replicate INPUT now — applied by the
 			 * EquipmentController inside the owner's replicate tick on both peers — and this system
@@ -176,9 +176,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * character below. See EquipmentBroadcasts.cs for why the acknowledgements had to go. */
 
 			// Bank broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<BankRemoveItemBroadcast>(OnServerBankRemoveItemBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<BankSwapItemSlotsBroadcast>(OnServerBankSwapItemSlotsBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<BankSplitItemBroadcast>(OnServerBankSplitItemBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<BankRemoveItemBroadcast>(OnServerBankRemoveItemBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<BankSwapItemSlotsBroadcast>(OnServerBankSwapItemSlotsBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<BankSplitItemBroadcast>(OnServerBankSplitItemBroadcastReceived);
 
 			ingressDebounceMilliseconds = Mathf.Max(0, ingressDebounceMilliseconds);
 			ingressSweepIntervalSeconds = Mathf.Max(0.25f, ingressSweepIntervalSeconds);
@@ -195,7 +195,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// forgets the character's write bookkeeping. The logout snapshot is not taken on despawn:
 			// CharacterSystem captures it through CaptureDespawnFlush while the character is still
 			// resident, and awaits it before the release.
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, UnityEngine.SceneManagement.Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, UnityEngine.SceneManagement.Scene> characterSystem))
 			{
 				characterSystem.OnSpawnCharacter += CharacterSystem_OnSpawnCharacter;
 				characterSystem.OnDespawnCharacter += CharacterSystem_OnDespawnCharacter;
@@ -233,7 +233,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.UnregisterBroadcast<BankSwapItemSlotsBroadcast>(OnServerBankSwapItemSlotsBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<BankSplitItemBroadcast>(OnServerBankSplitItemBroadcastReceived);
 
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, UnityEngine.SceneManagement.Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, UnityEngine.SceneManagement.Scene> characterSystem))
 			{
 				characterSystem.OnSpawnCharacter -= CharacterSystem_OnSpawnCharacter;
 				characterSystem.OnDespawnCharacter -= CharacterSystem_OnDespawnCharacter;
@@ -1449,7 +1449,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private CharacterSessionLeaseData ResolveSessionLease(long characterID)
 		{
 			if (Server != null &&
-				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData) &&
+				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData) &&
 				mappingData.SessionTokens.TryGetValue(characterID, out CharacterSessionInfo live))
 			{
 				itemWriteJournal.RememberLease(characterID, live);
@@ -1506,134 +1506,43 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Sends the owner the current contents of the slots these items occupy.
+		/// States the slots these items occupy to the owner again.
 		/// </summary>
 		/// <remarks>
-		/// The same set-item message every other path uses, so the client has one way of learning
-		/// what a slot holds. An item that has not been persisted yet goes out with id 0, and the
-		/// client treats that as "waiting"; the identity write-back re-sends the slot with the
-		/// assigned id.
+		/// The container's state carries every slot write to the owner (<c>ItemContainer.WriteSlot</c>), removals included,
+		/// so this matters only for an item changed in place (an amount taken off a stack, an identity issued), which no slot
+		/// write announced: the item is set into its slot again, which writes it. An unchanged item writes nothing. An item
+		/// that has not been persisted yet goes out with id 0, and the client treats that as "waiting"; the identity
+		/// write-back sets the slot again with the assigned id.
 		/// </remarks>
 		private void BroadcastSlots(IPlayerCharacter character, InventoryType container, IReadOnlyList<Item> items)
 		{
-			if (character.Owner == null || items == null || items.Count == 0)
+			// Equipment is left alone, as before: its sockets reach the owner through prediction and its own state.
+			if (character == null ||
+				items == null ||
+				items.Count == 0 ||
+				(container != InventoryType.Inventory && container != InventoryType.Bank))
 			{
 				return;
 			}
 
-			switch (container)
-			{
-				case InventoryType.Inventory:
-				{
-					var updates = new List<InventorySetItemBroadcast>(items.Count);
-					for (int i = 0; i < items.Count; ++i)
-					{
-						Item item = items[i];
-						if (item == null || item.Template == null || item.Slot < 0)
-						{
-							continue;
-						}
-						updates.Add(new InventorySetItemBroadcast()
-						{
-							InstanceID = item.ID,
-							TemplateID = item.Template.ID,
-							Slot = item.Slot,
-							Seed = item.IsGenerated ? item.Generator.Seed : 0,
-							StackSize = item.IsStackable ? item.Stackable.Amount : 0,
-						});
-					}
-					if (updates.Count > 0)
-					{
-						Server.NetworkWrapper.Broadcast(character.Owner, new InventorySetMultipleItemsBroadcast()
-						{
-							Items = updates.ToArray(),
-						}, true, Channel.Reliable);
-					}
-					break;
-				}
-				case InventoryType.Bank:
-				{
-					var updates = new List<BankSetItemBroadcast>(items.Count);
-					for (int i = 0; i < items.Count; ++i)
-					{
-						Item item = items[i];
-						if (item == null || item.Template == null || item.Slot < 0)
-						{
-							continue;
-						}
-						updates.Add(new BankSetItemBroadcast()
-						{
-							InstanceID = item.ID,
-							TemplateID = item.Template.ID,
-							Slot = item.Slot,
-							Seed = item.IsGenerated ? item.Generator.Seed : 0,
-							StackSize = item.IsStackable ? item.Stackable.Amount : 0,
-						});
-					}
-					if (updates.Count > 0)
-					{
-						Server.NetworkWrapper.Broadcast(character.Owner, new BankSetMultipleItemsBroadcast()
-						{
-							Items = updates.ToArray(),
-						}, true, Channel.Reliable);
-					}
-					break;
-				}
-				default:
-					// Equipment has no set-item message; the reconcile carries its sockets.
-					break;
-			}
-		}
-
-		/// <summary>Tells the owner that inventory slots emptied.</summary>
-		private void BroadcastRemovedSlots(IPlayerCharacter character, IReadOnlyList<RemovedItemRecord> removed)
-		{
-			if (character.Owner == null || removed == null)
+			IItemContainer target = ResolveContainer(character, container.ToContainerType());
+			if (target == null)
 			{
 				return;
 			}
-			for (int i = 0; i < removed.Count; ++i)
+
+			for (int i = 0; i < items.Count; ++i)
 			{
-				if (removed[i].Slot < 0)
+				Item item = items[i];
+				if (item == null ||
+					item.Slot < 0 ||
+					!target.TryGetItem(item.Slot, out Item atSlot) ||
+					!ReferenceEquals(atSlot, item))
 				{
 					continue;
 				}
-				Server.NetworkWrapper.Broadcast(character.Owner, new InventoryRemoveItemBroadcast()
-				{
-					Slot = removed[i].Slot,
-				}, true, Channel.Reliable);
-			}
-		}
-
-		/// <summary>Tells the owner that one slot of a container emptied.</summary>
-		/// <remarks>
-		/// <see cref="BroadcastRemovedSlots"/> speaks only for the inventory, because the ECA
-		/// remove action that feeds it only ever touches the inventory. A merge can empty a bank
-		/// slot too, so this one takes the container.
-		/// </remarks>
-		private void BroadcastEmptiedSlot(IPlayerCharacter character, InventoryType container, int slot)
-		{
-			if (character.Owner == null || slot < 0)
-			{
-				return;
-			}
-
-			switch (container)
-			{
-				case InventoryType.Inventory:
-					Server.NetworkWrapper.Broadcast(character.Owner, new InventoryRemoveItemBroadcast()
-					{
-						Slot = slot,
-					}, true, Channel.Reliable);
-					break;
-				case InventoryType.Bank:
-					Server.NetworkWrapper.Broadcast(character.Owner, new BankRemoveItemBroadcast()
-					{
-						Slot = slot,
-					}, true, Channel.Reliable);
-					break;
-				default:
-					break;
+				target.SetItemSlot(item, item.Slot);
 			}
 		}
 
@@ -1688,8 +1597,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			PersistInventoryChanges(playerCharacter, changed, removed);
+			// The removals were slot writes, which the inventory's state carried; the changes may have been in place.
 			BroadcastSlots(playerCharacter, InventoryType.Inventory, changed);
-			BroadcastRemovedSlots(playerCharacter, removed);
 		}
 
 		/// <inheritdoc />
@@ -2155,7 +2064,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			if (slots == null || slots.Count == 0 ||
 				Server == null ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData) ||
+				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData) ||
 				!mappingData.CharactersByID.TryGetValue(characterID, out IPlayerCharacter character) ||
 				character == null)
 			{
@@ -2180,28 +2089,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <inheritdoc />
 		public void NotifyInventorySlots(IPlayerCharacter character, IReadOnlyList<Item> set, IReadOnlyList<int> emptied)
 		{
-			if (character?.Owner == null)
+			if (character == null)
 			{
 				return;
 			}
 
-			/* Removes first, and only for slots that are still empty: a slot one side vacated
-			 * may have been filled by the other side's item in the same exchange, and a remove
-			 * landing after the set would blank the item the client was just told about. */
-			if (emptied != null)
-			{
-				IItemContainer inventory = ResolveContainer(character, ItemContainerType.Inventory);
-				for (int i = 0; i < emptied.Count; ++i)
-				{
-					int slot = emptied[i];
-					if (slot < 0 || (inventory != null && !inventory.IsSlotEmpty(slot)))
-					{
-						continue;
-					}
-					BroadcastEmptiedSlot(character, InventoryType.Inventory, slot);
-				}
-			}
-
+			/* The emptied slots were slot writes, which the inventory's state carried in the order
+			 * they were made; only an item changed in place needs stating again. */
 			if (set != null && set.Count > 0)
 			{
 				BroadcastSlots(character, InventoryType.Inventory, set);
@@ -2486,7 +2380,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private void UnlockSlots(long characterID, List<(ItemContainerType Container, int Slot)> slots)
 		{
 			if (Server == null ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData) ||
+				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData) ||
 				!mappingData.CharactersByID.TryGetValue(characterID, out IPlayerCharacter character) ||
 				character == null)
 			{
@@ -2521,9 +2415,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <b>The owning client is told, too.</b> Its copy of a granted item still carries the
 		/// InstanceID 0 and seed 0 the grant broadcast quoted, so until now its tooltip lied and a
 		/// generated item displayed attributes rolled from the wrong seed until a relog rebuilt it
-		/// from the row. Re-sending the slot with the identity the database issued is the same
-		/// set-item message the grant used, so the client needs no new handling — SetItemSlot
-		/// replaces the slot's item wholesale.
+		/// from the row. Setting the item into its slot again writes the identity the database
+		/// issued to the container's state, the same way the grant reached the client, so the
+		/// client needs no new handling.
 		/// </para>
 		/// </remarks>
 		/// <param name="characterID">The character the batch belonged to.</param>
@@ -2536,7 +2430,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			if (Server == null ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData) ||
+				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData) ||
 				!mappingData.CharactersByID.TryGetValue(characterID, out IPlayerCharacter character) ||
 				character == null)
 			{
@@ -2545,9 +2439,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				itemWriteJournal.ForgetPendingIdentities(characterID, assignments);
 				return;
 			}
-
-			List<InventorySetItemBroadcast> inventoryUpdates = null;
-			List<BankSetItemBroadcast> bankUpdates = null;
 
 			for (int i = 0; i < assignments.Count; ++i)
 			{
@@ -2606,33 +2497,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				container.UnlockSlot(assignment.Slot);
 
 				/* AssignPersistentID has just derived the real seed (when the item had none), so
-				 * the values quoted here are the ones the item will be reloaded with. Equipment has
-				 * no set-item broadcast, and should never need one: an item cannot be equipped
-				 * without an identity, so a socket only ever holds identified items. */
-				switch (assignment.Container)
+				 * setting the item into its slot again states the identity and seed the item will be
+				 * reloaded with to the owner (the container's state). Equipment never needs it: an
+				 * item cannot be equipped without an identity, so a socket only ever holds identified
+				 * items. */
+				if (assignment.Container == ItemContainerType.Inventory ||
+					assignment.Container == ItemContainerType.Bank)
 				{
-					case ItemContainerType.Inventory:
-						(inventoryUpdates ??= new List<InventorySetItemBroadcast>(assignments.Count)).Add(new InventorySetItemBroadcast()
-						{
-							InstanceID = item.ID,
-							TemplateID = item.Template.ID,
-							Slot = item.Slot,
-							Seed = item.IsGenerated ? item.Generator.Seed : 0,
-							StackSize = item.IsStackable ? item.Stackable.Amount : 0,
-						});
-						break;
-					case ItemContainerType.Bank:
-						(bankUpdates ??= new List<BankSetItemBroadcast>(assignments.Count)).Add(new BankSetItemBroadcast()
-						{
-							InstanceID = item.ID,
-							TemplateID = item.Template.ID,
-							Slot = item.Slot,
-							Seed = item.IsGenerated ? item.Generator.Seed : 0,
-							StackSize = item.IsStackable ? item.Stackable.Amount : 0,
-						});
-						break;
-					default:
-						break;
+					container.SetItemSlot(item, assignment.Slot);
 				}
 			}
 
@@ -2640,28 +2512,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * rather than dropped: a snapshot captured before this point still has these items with
 			 * no identity and may yet run. See ItemWriteJournal.pendingIdentities. */
 			itemWriteJournal.MarkIdentitiesApplied(characterID, assignments);
-
-			if (character.Owner == null)
-			{
-				// Resident but disconnected (logout in progress). The relog load path reads the row
-				// directly, so there is nobody to tell and nothing left stale.
-				return;
-			}
-
-			if (inventoryUpdates != null)
-			{
-				Server.NetworkWrapper.Broadcast(character.Owner, new InventorySetMultipleItemsBroadcast()
-				{
-					Items = inventoryUpdates.ToArray(),
-				}, true, Channel.Reliable);
-			}
-			if (bankUpdates != null)
-			{
-				Server.NetworkWrapper.Broadcast(character.Owner, new BankSetMultipleItemsBroadcast()
-				{
-					Items = bankUpdates.ToArray(),
-				}, true, Channel.Reliable);
-			}
 		}
 
 		/// <summary>
@@ -2995,7 +2845,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData))
+			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData))
 			{
 				return;
 			}
@@ -3099,7 +2949,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			if (dueSlices == 0 ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData))
+				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData))
 			{
 				return;
 			}
@@ -3179,7 +3029,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private void CollectLingeringCharacters(List<IPlayerCharacter> results)
 		{
 			if (Server?.BehaviourRegistry != null &&
-				Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, UnityEngine.SceneManagement.Scene> characterSystem) &&
+				Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, UnityEngine.SceneManagement.Scene> characterSystem) &&
 				characterSystem != null)
 			{
 				characterSystem.CollectLingeringCharacters(results);
@@ -3187,7 +3037,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Finds a resident character — connected or lingering — by ID. Main thread only.</summary>
-		private bool TryGetResidentCharacter(ICharacterMappingData<NetworkConnection> mappingData, long characterID, out IPlayerCharacter character)
+		private bool TryGetResidentCharacter(ICharacterMappingData<Connection> mappingData, long characterID, out IPlayerCharacter character)
 		{
 			if (mappingData.CharactersByID.TryGetValue(characterID, out character) && character != null)
 			{
@@ -3436,7 +3286,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// batch machinery. Per character rather than through a static hook so a pooled controller
 		/// cannot keep reporting for its previous occupant.
 		/// </remarks>
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, UnityEngine.SceneManagement.Scene scene)
+		private void CharacterSystem_OnSpawnCharacter(Connection conn, IPlayerCharacter character, UnityEngine.SceneManagement.Scene scene)
 		{
 			if (character == null)
 			{
@@ -3479,7 +3329,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// superseded -- which is exactly what it did.
 		/// </para>
 		/// </remarks>
-		private void CharacterSystem_OnDespawnCharacter(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnDespawnCharacter(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null)
 			{
@@ -3549,9 +3399,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// of truth about them.
 		/// </para>
 		/// </remarks>
-		private void SendItemOperationFailed(NetworkConnection conn, ItemOperationType operation, ItemOperationFailureReason reason, InventoryType container, int slot, int secondarySlot = -1)
+		private void SendItemOperationFailed(Connection conn, ItemOperationType operation, ItemOperationFailureReason reason, InventoryType container, int slot, int secondarySlot = -1)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
@@ -3563,7 +3413,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Container = container,
 				Slot = slot,
 				SecondarySlot = secondarySlot,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		#endregion
@@ -3571,7 +3421,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Attempts to acquire ingress debounce and in-flight guard for a connection operation.
 		/// </summary>
-		private bool TryBeginIngressGuard(int connectionId, IngressOperation operation, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, IngressOperation operation, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<ICharacterInventorySystemRuntimeData>(out var runtimeData))
 			{
@@ -3801,12 +3651,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// the outcome the handler reports from its <c>finally</c>.
 		/// </para>
 		/// <para>
-		/// <b>Not echoed.</b> The client applies an echoed swap by exchanging two slots, which is
-		/// the wrong thing for a merge, so the outcome goes out as a set-slot message for the
-		/// receiving stack and either a set-slot or a remove for the donor. Those go out whether or
-		/// not the batch was queued normally: the containers have already changed and the client
-		/// has to be told what they now hold — a <c>ServerBusy</c> on top of them means only that
-		/// the acknowledgement is uncertain, as it does everywhere else.
+		/// <b>Not echoed.</b> The outcome reaches the client as the containers' state: the receiving
+		/// stack and the donor are set into their slots again (their amounts changed in place), and
+		/// an emptied donor was already a slot write. That happens whether or not the batch was
+		/// queued normally: the containers have already changed and the client has to be told what
+		/// they now hold — a <c>ServerBusy</c> on top of them means only that the acknowledgement is
+		/// uncertain, as it does everywhere else.
 		/// </para>
 		/// <para>
 		/// Split and merge are a pair (see <see cref="ItemStackTransfer"/>): between them a player
@@ -3814,7 +3664,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// recombine.
 		/// </para>
 		/// </remarks>
-		private bool TryMergeStacks(NetworkConnection conn, IPlayerCharacter character,
+		private bool TryMergeStacks(Connection conn, IPlayerCharacter character,
 			IItemContainer from, InventoryType fromType, int fromIndex,
 			IItemContainer to, InventoryType toType, int toIndex,
 			string operation, out bool succeeded, out ItemOperationFailureReason failureReason)
@@ -3853,12 +3703,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			bool enqueued = EnqueueItemBatch(batch);
 
+			// An emptied source was a slot write, which the container's state carried.
 			BroadcastSlots(character, toType, new List<Item>(1) { destination });
-			if (sourceEmptied)
-			{
-				BroadcastEmptiedSlot(character, fromType, fromIndex);
-			}
-			else
+			if (!sourceEmptied)
 			{
 				BroadcastSlots(character, fromType, new List<Item>(1) { source });
 			}
@@ -3878,7 +3725,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles a request to split part of a stack into an inventory slot. Issue #198.
 		/// </summary>
-		private void OnServerInventorySplitItemBroadcastReceived(NetworkConnection conn, InventorySplitItemBroadcast msg, Channel channel)
+		private void OnServerInventorySplitItemBroadcastReceived(Connection conn, InventorySplitItemBroadcast msg, Channel channel)
 		{
 			HandleSplitRequest(conn, IngressOperation.InventorySplit, ItemOperationType.InventorySplit,
 				msg.FromInventory, msg.From, InventoryType.Inventory, msg.To, msg.Amount);
@@ -3887,7 +3734,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles a request to split part of a stack into a bank slot. Issue #198.
 		/// </summary>
-		private void OnServerBankSplitItemBroadcastReceived(NetworkConnection conn, BankSplitItemBroadcast msg, Channel channel)
+		private void OnServerBankSplitItemBroadcastReceived(Connection conn, BankSplitItemBroadcast msg, Channel channel)
 		{
 			HandleSplitRequest(conn, IngressOperation.BankSplit, ItemOperationType.BankSplit,
 				msg.FromInventory, msg.From, InventoryType.Bank, msg.To, msg.Amount);
@@ -3918,16 +3765,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// withdrawal.
 		/// </para>
 		/// </remarks>
-		private void HandleSplitRequest(NetworkConnection conn, IngressOperation ingress, ItemOperationType operation,
+		private void HandleSplitRequest(Connection conn, IngressOperation ingress, ItemOperationType operation,
 			InventoryType fromInventory, int from, InventoryType toInventory, int to, uint amount)
 		{
 			if (conn == null ||
-				conn.FirstObject == null)
+				conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, ingress, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, ingress, out long guardKey))
 			{
 				// Refused by the ingress debounce, or an identical request is still in flight.
 				// The client is holding a pending lock on both slots; with no reply it holds them forever.
@@ -3943,7 +3790,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			try
 			{
-				IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+				IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 				if (character == null ||
 					!CharacterStateValidation.CanAct(character))
 				{
@@ -4000,8 +3847,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				batch.AddItemWrite(BuildItemData(characterID, taken, toInventory.ToContainerType()));
 				bool enqueued = EnqueueItemBatch(batch);
 
-				// Set-slot messages for both halves, never an echo: the client has never seen the
-				// split half and cannot construct it from two indices.
+				// Both halves are stated (the container's state), never an echo: the client has never
+				// seen the split half and cannot construct it from two indices.
 				BroadcastSlots(character, fromInventory, new List<Item>(1) { remainder });
 				BroadcastSlots(character, toInventory, new List<Item>(1) { taken });
 
@@ -4036,15 +3883,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the client.</param>
 		/// <param name="msg">InventoryRemoveItemBroadcast message.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		private void OnServerInventoryRemoveItemBroadcastReceived(NetworkConnection conn, InventoryRemoveItemBroadcast msg, Channel channel)
+		private void OnServerInventoryRemoveItemBroadcastReceived(Connection conn, InventoryRemoveItemBroadcast msg, Channel channel)
 		{
 			if (conn == null ||
-				conn.FirstObject == null)
+				conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.InventoryRemove, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.InventoryRemove, out long guardKey))
 			{
 				// Refused by the ingress debounce, or an identical request is still in flight.
 				// The client is holding a pending lock on this slot; with no reply it holds it forever.
@@ -4061,7 +3908,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			try
 			{
 
-				IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+				IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 				if (character != null &&
 					CharacterStateValidation.CanAct(character) &&
 					character.TryGet(out IInventoryController inventoryController))
@@ -4087,7 +3934,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					batch.AddItemDelete(item.ID, item.Version);
 					if (EnqueueItemBatch(batch))
 					{
-						Server.NetworkWrapper.Broadcast(conn, msg, true, Channel.Reliable);
+						// The removal reaches the client as the container's state; no echo.
 						succeeded = true;
 					}
 					else
@@ -4116,15 +3963,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the client.</param>
 		/// <param name="msg">InventorySwapItemSlotsBroadcast message.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		private void OnServerInventorySwapItemSlotsBroadcastReceived(NetworkConnection conn, InventorySwapItemSlotsBroadcast msg, Channel channel)
+		private void OnServerInventorySwapItemSlotsBroadcastReceived(Connection conn, InventorySwapItemSlotsBroadcast msg, Channel channel)
 		{
 			if (conn == null ||
-				conn.FirstObject == null)
+				conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.InventorySwap, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.InventorySwap, out long guardKey))
 			{
 				// Refused by the ingress debounce, or an identical request is still in flight.
 				// The client is holding a pending lock on this slot; with no reply it holds it forever.
@@ -4141,7 +3988,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			try
 			{
 
-				IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+				IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 				if (character == null ||
 					!CharacterStateValidation.CanAct(character) ||
 					!character.TryGet(out IInventoryController inventoryController))
@@ -4182,8 +4029,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							batch.AddItemWrites(BuildItemDataList(characterID, invAffected, ItemContainerType.Inventory));
 							if (EnqueueItemBatch(batch))
 							{
-								// tell the client we succeeded
-								Server.NetworkWrapper.Broadcast(conn, msg, true, Channel.Reliable);
+								// The swap reaches the client as the containers' state; no echo.
 								succeeded = true;
 							}
 							else
@@ -4245,8 +4091,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 								if (EnqueueItemBatch(batch))
 								{
-									// Tell the client
-									Server.NetworkWrapper.Broadcast(conn, msg, true, Channel.Reliable);
+									// The swap reaches the client as the containers' state; no echo.
 									succeeded = true;
 								}
 								else
@@ -4363,7 +4208,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						Slot = (byte)change.Socket,
 						ToInventory = change.ContainerType,
 						ToSlot = change.ContainerIndex,
-					}, true, Channel.Reliable);
+					}, Channel.Reliable);
 
 					if (!enqueued)
 					{
@@ -4402,8 +4247,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			/* And the owner is told the slot as the server now has it. The owner predicts the use and changes its own copy,
 			 * but a use whose finish it only ran inside a correction's replay (where nothing is consumed) left it a charge
-			 * too many, and nothing else carries the inventory to it. */
-			SendConsumableSlot(playerCharacter, slot);
+			 * too many. The charge was taken off the stack in place, which no slot write announced, so the item is set into
+			 * its slot again and the inventory's state carries the amount; a destroyed item's slot was already emptied by a
+			 * slot write. */
+			if (!destroyed)
+			{
+				BroadcastSlots(playerCharacter, InventoryType.Inventory, new[] { item });
+			}
 		}
 
 		/// <summary>Server: a consumable use ended without consuming; the owner may have taken the charge already, so the slot is sent as the server holds it.</summary>
@@ -4415,7 +4265,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		/// <summary>Sends the owner one inventory slot as the server holds it: the item, or that it is empty.</summary>
+		/// <summary>
+		/// Tells the owner to put one inventory slot back to what the server holds: the item, or that it is empty.
+		/// </summary>
+		/// <remarks>
+		/// A message, not state: a use the server cancelled changed nothing on the server, so the inventory's state has no
+		/// change to carry, while the owner may have taken the charge in its prediction. The owner reads the slot from the
+		/// inventory's state (<c>InventoryController</c>).
+		/// </remarks>
 		private void SendConsumableSlot(IPlayerCharacter character, int slot)
 		{
 			if (character?.Owner == null || slot < 0 || !character.TryGet(out IInventoryController inventory))
@@ -4424,15 +4281,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			if (inventory.TryGetItem(slot, out Item item) && item != null && item.Template != null)
 			{
-				item.Slot = slot;
-				BroadcastSlots(character, InventoryType.Inventory, new[] { item });
+				Server.NetworkWrapper.Broadcast(character.Owner, new InventorySetItemBroadcast()
+				{
+					InstanceID = item.ID,
+					TemplateID = item.Template.ID,
+					Slot = slot,
+					Seed = item.IsGenerated ? item.Generator.Seed : 0,
+					StackSize = item.IsStackable ? item.Stackable.Amount : 0,
+				}, Channel.Reliable);
 			}
 			else
 			{
 				Server.NetworkWrapper.Broadcast(character.Owner, new InventoryRemoveItemBroadcast()
 				{
 					Slot = slot,
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 			}
 		}
 
@@ -4444,15 +4307,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the client.</param>
 		/// <param name="msg">BankRemoveItemBroadcast message.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		private void OnServerBankRemoveItemBroadcastReceived(NetworkConnection conn, BankRemoveItemBroadcast msg, Channel channel)
+		private void OnServerBankRemoveItemBroadcastReceived(Connection conn, BankRemoveItemBroadcast msg, Channel channel)
 		{
 			if (conn == null ||
-				conn.FirstObject == null)
+				conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.BankRemove, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.BankRemove, out long guardKey))
 			{
 				// Refused by the ingress debounce, or an identical request is still in flight.
 				// The client is holding a pending lock on this slot; with no reply it holds it forever.
@@ -4469,7 +4332,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			try
 			{
 
-				IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+				IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 				if (character != null &&
 					CharacterStateValidation.CanAct(character) &&
 					character.TryGet(out IBankController bankController))
@@ -4501,7 +4364,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					batch.AddItemDelete(item.ID, item.Version);
 					if (EnqueueItemBatch(batch))
 					{
-						Server.NetworkWrapper.Broadcast(conn, msg, true, Channel.Reliable);
+						// The removal reaches the client as the container's state; no echo.
 						succeeded = true;
 					}
 					else
@@ -4530,15 +4393,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the client.</param>
 		/// <param name="msg">BankSwapItemSlotsBroadcast message.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		private void OnServerBankSwapItemSlotsBroadcastReceived(NetworkConnection conn, BankSwapItemSlotsBroadcast msg, Channel channel)
+		private void OnServerBankSwapItemSlotsBroadcastReceived(Connection conn, BankSwapItemSlotsBroadcast msg, Channel channel)
 		{
 			if (conn == null ||
-				conn.FirstObject == null)
+				conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.BankSwap, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.BankSwap, out long guardKey))
 			{
 				// Refused by the ingress debounce, or an identical request is still in flight.
 				// The client is holding a pending lock on this slot; with no reply it holds it forever.
@@ -4555,7 +4418,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			try
 			{
 
-				IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+				IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 				if (character == null ||
 					!CharacterStateValidation.CanAct(character) ||
 					!character.TryGet(out IBankController bankController))
@@ -4619,8 +4482,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 							if (EnqueueItemBatch(batch))
 							{
-								// tell the client
-								Server.NetworkWrapper.Broadcast(conn, msg, true, Channel.Reliable);
+								// The swap reaches the client as the containers' state; no echo.
 								succeeded = true;
 							}
 							else
@@ -4663,8 +4525,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							}
 							if (EnqueueItemBatch(batch))
 							{
-								// tell the client we succeeded
-								Server.NetworkWrapper.Broadcast(conn, msg, true, Channel.Reliable);
+								// The swap reaches the client as the containers' state; no echo.
 								succeeded = true;
 							}
 							else

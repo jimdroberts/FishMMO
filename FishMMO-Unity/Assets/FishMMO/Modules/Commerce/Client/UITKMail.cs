@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -93,6 +94,9 @@ namespace FishMMO.Client
 		/// <summary>The inbox as the server last reported it.</summary>
 		private MailEntryData[] entries = new MailEntryData[0];
 
+		/// <summary>The character's commerce state, which holds the inbox, or null.</summary>
+		private CommerceController commerceController;
+
 		/// <summary>ID of the mail shown in the read pane, or 0 for none.</summary>
 		private long selectedMailID;
 
@@ -137,19 +141,61 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<MailboxBroadcast>(OnClientMailboxBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<MailListBroadcast>(OnClientMailListBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<MailSendResultBroadcast>(OnClientMailSendResultBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<MailClaimResultBroadcast>(OnClientMailClaimResultBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<MailboxBroadcast>(OnClientMailboxBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<MailSendResultBroadcast>(OnClientMailSendResultBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<MailClaimResultBroadcast>(OnClientMailClaimResultBroadcastReceived);
 		}
 
 		/// <inheritdoc />
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<MailboxBroadcast>(OnClientMailboxBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<MailListBroadcast>(OnClientMailListBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<MailSendResultBroadcast>(OnClientMailSendResultBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<MailClaimResultBroadcast>(OnClientMailClaimResultBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<MailboxBroadcast>(OnClientMailboxBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<MailSendResultBroadcast>(OnClientMailSendResultBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<MailClaimResultBroadcast>(OnClientMailClaimResultBroadcastReceived);
+		}
+
+		/// <summary>
+		/// Drops the outgoing character's commerce subscription. Paired with <see cref="OnPostSetCharacter"/>, which re-runs
+		/// on every visual tree rebuild.
+		/// </summary>
+		public override void OnPreSetCharacter()
+		{
+			UnsubscribeCommerce();
+		}
+
+		/// <summary>
+		/// Listens to the character's inbox, which the server writes after every fetch.
+		/// </summary>
+		public override void OnPostSetCharacter()
+		{
+			base.OnPostSetCharacter();
+
+			UnsubscribeCommerce();
+			if (Character != null && Character.TryGet(out CommerceController controller))
+			{
+				commerceController = controller;
+				controller.OnMailEntriesChanged += CommerceController_OnMailEntriesChanged;
+			}
+		}
+
+		/// <summary>
+		/// Drops the commerce subscription before the character is cleared.
+		/// </summary>
+		public override void OnPreUnsetCharacter()
+		{
+			UnsubscribeCommerce();
+		}
+
+		/// <summary>
+		/// Removes the inbox handler from whichever character it was added to.
+		/// </summary>
+		private void UnsubscribeCommerce()
+		{
+			if (commerceController != null)
+			{
+				commerceController.OnMailEntriesChanged -= CommerceController_OnMailEntriesChanged;
+				commerceController = null;
+			}
 		}
 
 		/// <inheritdoc />
@@ -175,12 +221,17 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Opens the mailbox and asks the server for the inbox.
 		/// </summary>
-		private void OnClientMailboxBroadcastReceived(MailboxBroadcast msg, Channel channel)
+		/// <remarks>
+		/// Shows the inbox the character holds from its last fetch at once: a fetch that reads the same mail changes
+		/// nothing, so no change would follow to fill an empty one.
+		/// </remarks>
+		private void OnClientMailboxBroadcastReceived(in MessageContext context, MailboxBroadcast msg)
 		{
 			mailboxID = msg.InteractableID;
 			selectedMailID = 0;
 			composing = false;
 			requestInFlight = false;
+			entries = commerceController != null ? commerceController.GetMailEntries() : new MailEntryData[0];
 
 			// The status lines persist with the tree; the last mailbox's outcome must not greet this one.
 			SetStatus(string.Empty);
@@ -201,16 +252,16 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Replaces the inbox with the server's snapshot.
 		/// </summary>
-		private void OnClientMailListBroadcastReceived(MailListBroadcast msg, Channel channel)
+		private void CommerceController_OnMailEntriesChanged()
 		{
-			/* A reply for a mailbox the player has since closed. Hide empties the inbox, and storing
-			 * this would put the old letters back in front of the next open until its fetch lands. */
-			if (!Visible || mailboxID == 0)
+			/* A reply for a mailbox the player has since closed. Hide empties the panel's copy; the
+			 * next open reads the character's inbox again. */
+			if (!Visible || mailboxID == 0 || commerceController == null)
 			{
 				return;
 			}
 
-			entries = msg.Entries ?? new MailEntryData[0];
+			entries = commerceController.GetMailEntries();
 
 			/* Keep the selection if the mail is still there. A refresh follows every claim, and
 			 * dropping the selection would close the letter the player just took something from,
@@ -226,7 +277,7 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Releases the send lock and reports the outcome.
 		/// </summary>
-		private void OnClientMailSendResultBroadcastReceived(MailSendResultBroadcast msg, Channel channel)
+		private void OnClientMailSendResultBroadcastReceived(in MessageContext context, MailSendResultBroadcast msg)
 		{
 			requestInFlight = false;
 
@@ -246,7 +297,7 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Releases the claim lock, reports the outcome, and re-reads the inbox.
 		/// </summary>
-		private void OnClientMailClaimResultBroadcastReceived(MailClaimResultBroadcast msg, Channel channel)
+		private void OnClientMailClaimResultBroadcastReceived(in MessageContext context, MailClaimResultBroadcast msg)
 		{
 			requestInFlight = false;
 			SetStatus(msg.Success ? "Taken." : DescribeFailure(msg.Reason));

@@ -1,44 +1,45 @@
 using System;
 using System.Collections.Generic;
 using FishMMO.Core;
-using FishNet.Managing;
-using FishNet.Managing.Timing;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Transports;
 using Unity.Profiling;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Runs a <see cref="FishMMO.Core.World"/> on the network tick: the adapter between FishNet and the
-	/// engine-free simulation. One per <see cref="NetworkManager"/> and side (server, client), made on first use
+	/// Runs a <see cref="FishMMO.Core.World"/> on the network tick: the adapter between Nucleus and the
+	/// engine-free simulation. One per <see cref="CoreManager"/> and side (server, client), made on first use
 	/// and stopped with that side's connection.
 	/// </summary>
 	/// <remarks>
 	/// <para>
 	/// Its systems come from every installed <see cref="GameModule"/>'s side; the host names none.
-	/// One subscription to <see cref="TimeManager.OnTick"/> ticks every Core system, in phase order, instead
-	/// of each object subscribing for itself. Simulation time is the tick times the tick length, so it is a
-	/// pure function of the shared clock.
+	/// One registration on the network loop's tick step (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>, FishNet's
+	/// <c>OnTick</c>) ticks every Core system, in phase order, instead of each object subscribing for itself. Simulation
+	/// time is the tick times the tick length, so it is a pure function of the shared clock.
 	/// </para>
 	/// <para>
 	/// A system that throws is logged and the rest of the tick skipped; the exception does not escape into
-	/// FishNet's tick, where it would stop every later subscriber.
+	/// the loop's step, so the step's later callbacks still run.
 	/// </para>
 	/// </remarks>
-	public sealed class CoreWorldHost
+	public sealed class CoreWorldHost : INetworkLoopStepCallback
 	{
-		private static readonly Dictionary<(NetworkManager, SimulationSide), CoreWorldHost> hosts = new Dictionary<(NetworkManager, SimulationSide), CoreWorldHost>();
+		private static readonly Dictionary<(CoreManager, SimulationSide), CoreWorldHost> hosts = new Dictionary<(CoreManager, SimulationSide), CoreWorldHost>();
 
 		private static ModuleCatalog catalog;
 
-		private readonly NetworkManager networkManager;
-		private TimeManager timeManager;
+		private readonly CoreManager coreManager;
+		private NetworkLoopManager networkLoopManager;
 		private bool running;
 		private LiveWorld listing;
 
-		private CoreWorldHost(NetworkManager networkManager, SimulationSide side)
+		private CoreWorldHost(CoreManager coreManager, SimulationSide side)
 		{
-			this.networkManager = networkManager;
+			this.coreManager = coreManager;
 			Side = side;
 			World = new World();
 			Timings = new SystemTimings { Inner = new MarkerProfiler() };
@@ -92,67 +93,80 @@ namespace FishMMO.Shared
 		public SystemScheduler Scheduler { get; }
 
 		/// <summary>Simulation time of the latest tick, in seconds: the tick times the tick length.</summary>
-		public double Now => timeManager != null ? timeManager.Tick * timeManager.TickDelta : 0d;
+		public double Now => networkLoopManager != null ? CurrentTick() * networkLoopManager.TickDelta() : 0d;
 
 		/// <summary>Ticks run since the host started.</summary>
 		public long TicksRun { get; private set; }
 
 		/// <summary>
-		/// The host for <paramref name="networkManager"/>'s server, started now if it is not yet running.
+		/// The host for <paramref name="coreManager"/>'s server, started now if it is not yet running.
 		/// False when that server is not running.
 		/// </summary>
-		public static bool TryGetOrStart(NetworkManager networkManager, out CoreWorldHost host) =>
-			TryGetOrStart(networkManager, SimulationSide.Server, out host);
+		public static bool TryGetOrStart(CoreManager coreManager, out CoreWorldHost host) =>
+			TryGetOrStart(coreManager, SimulationSide.Server, out host);
 
 		/// <summary>
-		/// The host for <paramref name="networkManager"/>'s <paramref name="side"/>, started now if it is not yet
+		/// The host for <paramref name="coreManager"/>'s <paramref name="side"/>, started now if it is not yet
 		/// running. False when that side is not running.
 		/// </summary>
-		public static bool TryGetOrStart(NetworkManager networkManager, SimulationSide side, out CoreWorldHost host)
+		public static bool TryGetOrStart(CoreManager coreManager, SimulationSide side, out CoreWorldHost host)
 		{
-			if (TryGet(networkManager, side, out host))
+			if (TryGet(coreManager, side, out host))
 			{
 				return true;
 			}
 			host = null;
-			if (networkManager == null || networkManager.TimeManager == null || !IsSideStarted(networkManager, side))
+			if (coreManager == null || !IsSideStarted(coreManager, side))
 			{
 				return false;
 			}
-			host = new CoreWorldHost(networkManager, side);
+			host = new CoreWorldHost(coreManager, side);
 			host.Start();
 			return true;
 		}
 
-		/// <summary>The running server host for <paramref name="networkManager"/>, if there is one.</summary>
-		public static bool TryGet(NetworkManager networkManager, out CoreWorldHost host) =>
-			TryGet(networkManager, SimulationSide.Server, out host);
+		/// <summary>The running server host for <paramref name="coreManager"/>, if there is one.</summary>
+		public static bool TryGet(CoreManager coreManager, out CoreWorldHost host) =>
+			TryGet(coreManager, SimulationSide.Server, out host);
 
-		/// <summary>The running host for <paramref name="networkManager"/>'s <paramref name="side"/>, if there is one.</summary>
-		public static bool TryGet(NetworkManager networkManager, SimulationSide side, out CoreWorldHost host)
+		/// <summary>The running host for <paramref name="coreManager"/>'s <paramref name="side"/>, if there is one.</summary>
+		public static bool TryGet(CoreManager coreManager, SimulationSide side, out CoreWorldHost host)
 		{
 			host = null;
-			return networkManager != null && hosts.TryGetValue((networkManager, side), out host) && host.running;
+			return coreManager != null && hosts.TryGetValue((coreManager, side), out host) && host.running;
 		}
 
-		private static bool IsSideStarted(NetworkManager networkManager, SimulationSide side) =>
-			side == SimulationSide.Server ? networkManager.IsServerStarted :
-			side == SimulationSide.Client && networkManager.IsClientStarted;
+		private static bool IsSideStarted(CoreManager coreManager, SimulationSide side) =>
+			side == SimulationSide.Server ? coreManager.TransportManager.IsServerStarted :
+			side == SimulationSide.Client && coreManager.TransportManager.IsClientStarted;
+
+		/// <summary>
+		/// The tick this side's world runs on: the server's tick, which a client estimates from the state it receives (FishNet's
+		/// <c>TimeManager.Tick</c>), or the client's own tick until it has an estimate.
+		/// </summary>
+		private uint CurrentTick()
+		{
+			if (Side == SimulationSide.Client && coreManager.TryGetServerTick(out uint serverTick))
+			{
+				return serverTick;
+			}
+			return networkLoopManager.Tick;
+		}
 
 		private void Start()
 		{
-			hosts[(networkManager, Side)] = this;
-			timeManager = networkManager.TimeManager;
-			timeManager.OnTick += OnTick;
+			hosts[(coreManager, Side)] = this;
+			networkLoopManager = coreManager.NetworkLoopManager;
+			networkLoopManager.RegisterNetworkLoopStepCallbacks(this);
 			if (Side == SimulationSide.Server)
 			{
-				networkManager.ServerManager.OnServerConnectionState += OnServerConnectionState;
+				coreManager.TransportManager.ConnectionLocalStateChanged += OnServerConnectionState;
 			}
 			else
 			{
-				networkManager.ClientManager.OnClientConnectionState += OnClientConnectionState;
+				coreManager.TransportManager.ConnectionLocalStateChanged += OnClientConnectionState;
 			}
-			listing = LiveWorlds.Register($"{(Side == SimulationSide.Server ? "Server" : "Client")}: {networkManager.name}", World, Scheduler, Timings);
+			listing = LiveWorlds.Register($"{(Side == SimulationSide.Server ? "Server" : "Client")}", World, Scheduler, Timings);
 			running = true;
 		}
 
@@ -169,35 +183,31 @@ namespace FishMMO.Shared
 				LiveWorlds.Unregister(listing);
 				listing = null;
 			}
-			if (timeManager != null)
+			if (networkLoopManager != null)
 			{
-				timeManager.OnTick -= OnTick;
+				networkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
 			}
-			if (networkManager != null && networkManager.ServerManager != null)
+			coreManager.TransportManager.ConnectionLocalStateChanged -= OnServerConnectionState;
+			coreManager.TransportManager.ConnectionLocalStateChanged -= OnClientConnectionState;
+			if (hosts.TryGetValue((coreManager, Side), out CoreWorldHost current) && current == this)
 			{
-				networkManager.ServerManager.OnServerConnectionState -= OnServerConnectionState;
-			}
-			if (networkManager != null && networkManager.ClientManager != null)
-			{
-				networkManager.ClientManager.OnClientConnectionState -= OnClientConnectionState;
-			}
-			if (hosts.TryGetValue((networkManager, Side), out CoreWorldHost current) && current == this)
-			{
-				hosts.Remove((networkManager, Side));
+				hosts.Remove((coreManager, Side));
 			}
 		}
 
-		private void OnClientConnectionState(ClientConnectionStateArgs args)
+		private void OnClientConnectionState(ConnectionStateChange change)
 		{
-			if (args.ConnectionState == LocalConnectionState.Stopped)
+			if (change.NetworkRole != NetworkRole.Client) return;
+			if (change.Connection.LocalState == LocalConnectionState.Disconnected)
 			{
 				Stop();
 			}
 		}
 
-		private void OnServerConnectionState(ServerConnectionStateArgs args)
+		private void OnServerConnectionState(ConnectionStateChange change)
 		{
-			if (args.ConnectionState == LocalConnectionState.Stopped && !networkManager.IsServerStarted)
+			if (change.NetworkRole != NetworkRole.Server) return;
+			if (change.Connection.LocalState == LocalConnectionState.Disconnected && !coreManager.TransportManager.IsServerStarted)
 			{
 				Stop();
 			}
@@ -209,12 +219,12 @@ namespace FishMMO.Shared
 		/// </summary>
 		public bool RunStage(int stage)
 		{
-			if (!running || timeManager == null)
+			if (!running || networkLoopManager == null)
 			{
 				return false;
 			}
-			uint tick = timeManager.Tick;
-			double delta = timeManager.TickDelta;
+			uint tick = CurrentTick();
+			double delta = networkLoopManager.TickDelta();
 			try
 			{
 				return Scheduler.RunStage(stage, new TickContext(tick, tick * delta, (float)delta, Side == SimulationSide.Server)) > 0;
@@ -226,10 +236,16 @@ namespace FishMMO.Shared
 			}
 		}
 
+		/// <inheritdoc />
+		public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyFixedUpdate;
+
+		/// <inheritdoc />
+		public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => OnTick();
+
 		private void OnTick()
 		{
-			uint tick = timeManager.Tick;
-			double delta = timeManager.TickDelta;
+			uint tick = CurrentTick();
+			double delta = networkLoopManager.TickDelta();
 			try
 			{
 				Scheduler.Tick(new TickContext(tick, tick * delta, (float)delta, Side == SimulationSide.Server));

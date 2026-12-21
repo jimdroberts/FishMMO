@@ -1,7 +1,7 @@
 using System;
 using FishMMO.Core;
 using FishMMO.Shared.Core;
-using FishNet.Managing;
+using Nucleus.Managers.Core;
 
 namespace FishMMO.Shared
 {
@@ -26,14 +26,14 @@ namespace FishMMO.Shared
 	public static class CharacterLinks
 	{
 		/// <summary>
-		/// A new entity of <paramref name="archetype"/> in <paramref name="networkManager"/>'s
+		/// A new entity of <paramref name="archetype"/> in <paramref name="coreManager"/>'s
 		/// <paramref name="side"/> world, standing for <paramref name="character"/>. False when that side runs no
 		/// world (it is not started).
 		/// </summary>
-		public static bool TryCreate(NetworkManager networkManager, SimulationSide side, string archetype, ICharacter character, out EntityLink link)
+		public static bool TryCreate(CoreManager coreManager, SimulationSide side, string archetype, ICharacter character, out EntityLink link)
 		{
 			link = EntityLink.None;
-			if (!CoreWorldHost.TryGetOrStart(networkManager, side, out CoreWorldHost host))
+			if (!CoreWorldHost.TryGetOrStart(coreManager, side, out CoreWorldHost host))
 			{
 				return false;
 			}

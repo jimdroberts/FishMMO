@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
@@ -249,14 +250,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private void RegisterBroadcasts()
 		{
-			Server.NetworkWrapper.RegisterBroadcast<TradeRequestBroadcast>(OnServerTradeRequestReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<TradeRequestResponseBroadcast>(OnServerTradeRequestResponseReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<TradeOfferItemBroadcast>(OnServerTradeOfferItemReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<TradeWithdrawItemBroadcast>(OnServerTradeWithdrawItemReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<TradeSetCurrencyBroadcast>(OnServerTradeSetCurrencyReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<TradeConfirmBroadcast>(OnServerTradeConfirmReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<TradeAcceptBroadcast>(OnServerTradeAcceptReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<TradeCancelBroadcast>(OnServerTradeCancelReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<TradeRequestBroadcast>(OnServerTradeRequestReceived);
+			Server.NetworkWrapper.RegisterBroadcast<TradeRequestResponseBroadcast>(OnServerTradeRequestResponseReceived);
+			Server.NetworkWrapper.RegisterBroadcast<TradeOfferItemBroadcast>(OnServerTradeOfferItemReceived);
+			Server.NetworkWrapper.RegisterBroadcast<TradeWithdrawItemBroadcast>(OnServerTradeWithdrawItemReceived);
+			Server.NetworkWrapper.RegisterBroadcast<TradeSetCurrencyBroadcast>(OnServerTradeSetCurrencyReceived);
+			Server.NetworkWrapper.RegisterBroadcast<TradeConfirmBroadcast>(OnServerTradeConfirmReceived);
+			Server.NetworkWrapper.RegisterBroadcast<TradeAcceptBroadcast>(OnServerTradeAcceptReceived);
+			Server.NetworkWrapper.RegisterBroadcast<TradeCancelBroadcast>(OnServerTradeCancelReceived);
 		}
 
 		private void UnregisterBroadcasts()
@@ -278,7 +279,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SubscribeToCharacterLifecycle()
 		{
-			if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				Log.Warning("TradeSystem", "No character system found; trades will only close on the range tick.");
 				return;
@@ -292,7 +293,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private void UnsubscribeFromCharacterLifecycle()
 		{
-			if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				return;
 			}
@@ -301,7 +302,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			characterSystem.OnDespawnCharacter -= CharacterSystem_OnCharacterLeft;
 		}
 
-		private void CharacterSystem_OnCharacterLeft(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnCharacterLeft(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null)
 			{
@@ -338,7 +339,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		// ── Ingress guard ───────────────────────────────────────────────────────────────────
 
-		private bool TryBeginIngressGuard(int connectionId, IngressOperation operation, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, IngressOperation operation, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<ITradeSystemRuntimeData>(out var runtimeData))
 			{
@@ -380,7 +381,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			character = null;
 			return Server != null &&
-				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData) &&
+				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData) &&
 				mappingData.CharactersByID.TryGetValue(characterID, out character) &&
 				character != null;
 		}
@@ -391,22 +392,29 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			return character != null && character.TryGet(out inventory) && inventory != null;
 		}
 
-		private void Send<T>(IPlayerCharacter character, T message) where T : struct, FishNet.Broadcast.IBroadcast
+		/// <summary>The character's commerce state, where its trade window lives.</summary>
+		private static bool TryGetCommerceController(IPlayerCharacter character, out CommerceController commerceController)
+		{
+			commerceController = null;
+			return character != null && character.TryGet(out commerceController) && commerceController != null;
+		}
+
+		private void Send<T>(IPlayerCharacter character, T message) where T : struct, IMessage
 		{
 			if (character?.Owner == null)
 			{
 				return;
 			}
-			Server.NetworkWrapper.Broadcast(character.Owner, message, true, Channel.Reliable);
+			Server.NetworkWrapper.Broadcast(character.Owner, message, Channel.Reliable);
 		}
 
-		private void Send<T>(NetworkConnection conn, T message) where T : struct, FishNet.Broadcast.IBroadcast
+		private void Send<T>(Connection conn, T message) where T : struct, IMessage
 		{
 			if (conn == null)
 			{
 				return;
 			}
-			Server.NetworkWrapper.Broadcast(conn, message, true, Channel.Reliable);
+			Server.NetworkWrapper.Broadcast(conn, message, Channel.Reliable);
 		}
 
 		// ── Invitations ─────────────────────────────────────────────────────────────────────
@@ -536,8 +544,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			SubscribeToInventory(first);
 			SubscribeToInventory(second);
 
-			Send(first, new TradeOpenedBroadcast { PartnerCharacterID = second.ID, PartnerName = second.CharacterName, MaxDistance = maxTradeDistance });
-			Send(second, new TradeOpenedBroadcast { PartnerCharacterID = first.ID, PartnerName = first.CharacterName, MaxDistance = maxTradeDistance });
+			// The window opens on each client as its commerce state names the session; the table rides beside it.
+			if (TryGetCommerceController(first, out CommerceController firstCommerce))
+			{
+				firstCommerce.SetTradeOpened(session.ID, second.ID, second.CharacterName, maxTradeDistance);
+			}
+			if (TryGetCommerceController(second, out CommerceController secondCommerce))
+			{
+				secondCommerce.SetTradeOpened(session.ID, first.ID, first.CharacterName, maxTradeDistance);
+			}
 			BroadcastState(session);
 
 			Log.Debug("TradeSystem", $"Session {session.ID} opened between {first.ID} and {second.ID}.");
@@ -605,8 +620,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			sessions.Remove(session);
 
+			// The reason is a message, sent before the session's state empties: the window closes and says why, then the
+			// state empties.
 			Send(first, new TradeClosedBroadcast { Reason = firstReason });
 			Send(second, new TradeClosedBroadcast { Reason = secondReason });
+			if (TryGetCommerceController(first, out CommerceController firstCommerce))
+			{
+				firstCommerce.ClearTrade(session.ID);
+			}
+			if (TryGetCommerceController(second, out CommerceController secondCommerce))
+			{
+				secondCommerce.ClearTrade(session.ID);
+			}
 
 			Log.Debug("TradeSystem", $"Session {session.ID} closed ({firstReason}/{secondReason}).");
 		}
@@ -624,16 +649,28 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		/// <summary>Sends each party its own view of the table.</summary>
+		/// <summary>
+		/// Writes each party its own view of the table, to its character's commerce state (only that client receives it; an
+		/// unchanged value sends nothing).
+		/// </summary>
 		private void BroadcastState(TradeSession session)
 		{
 			if (TryGetResidentCharacter(session.First.CharacterID, out IPlayerCharacter first))
 			{
-				Send(first, session.BuildStateFor(first.ID));
+				SendState(first, session);
 			}
 			if (TryGetResidentCharacter(session.Second.CharacterID, out IPlayerCharacter second))
 			{
-				Send(second, session.BuildStateFor(second.ID));
+				SendState(second, session);
+			}
+		}
+
+		/// <summary>Writes one party's view of the table to its character's commerce state.</summary>
+		private void SendState(IPlayerCharacter character, TradeSession session)
+		{
+			if (TryGetCommerceController(character, out CommerceController commerceController))
+			{
+				commerceController.SetTradeState(session.BuildStateFor(character.ID));
 			}
 		}
 

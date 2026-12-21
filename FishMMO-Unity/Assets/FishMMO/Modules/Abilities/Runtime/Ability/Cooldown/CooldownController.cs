@@ -1,9 +1,8 @@
 ﻿using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using FishNet.Managing.Timing;
-using FishNet.Object.Prediction;
-using FishNet.Serializing;
-using FishNet.Transporting;
+using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Managers.NetworkLoop;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
@@ -24,18 +23,27 @@ namespace FishMMO.Shared
 	/// The cooldowns themselves are a <see cref="CooldownSet"/> component on the character's Core entity (the Abilities
 	/// module gives one to every player and NPC); the rules that change them are the engine-free ones in the module's Core
 	/// part. This controller is the prediction adapter over that data: it runs expiry on the replicate's tick, repeats it
-	/// on replays, writes and restores the reconcile snapshot and the spawn payload, and announces changes to the local UI.
-	/// Before the character has an entity (a spawn payload is read before the client makes it) the cooldowns are held
-	/// here and moved onto the entity as soon as it has its set (<see cref="Set"/>).
+	/// on replays, writes the server's cooldowns into <see cref="CooldownControllerComponent"/> and restores them from it, and
+	/// announces changes to the local UI. Before the character has an entity the cooldowns are held here and moved onto the
+	/// entity as soon as it has its set (<see cref="Set"/>).
 	/// </remarks>
-	public partial class CooldownController : CharacterPart, ICooldownController, IPredictableController, IServerStepTimed, IPlayerStateStaged, INpcStateStaged
+	public partial class CooldownController : CharacterPart<CooldownControllerComponent>, ICooldownController, IPredictableController, IServerStepTimed, IPlayerStateStaged, INpcStateStaged
 	{
 		/// <summary>
 		/// Execution order in the unified prediction pipeline.
 		/// Runs before <see cref="AbilityController"/> so newly elapsed cooldowns
 		/// are removed before ability start checks in the same tick.
 		/// </summary>
-		public int Order => 90;
+		public int Order => PredictionOrder.Cooldowns;
+
+		/// <summary>The snapshot last written into <see cref="CooldownControllerComponent.Cooldowns"/> on the server.</summary>
+		private CooldownReconcileEntry[] writtenSnapshot;
+
+		/// <summary>The snapshot <see cref="snapshotChecksum"/> is of: worked out again only when the snapshot is a new array.</summary>
+		private CooldownReconcileEntry[] checksumSnapshot;
+
+		/// <summary><see cref="CooldownReconcileEntry.Checksum"/> of <see cref="checksumSnapshot"/>.</summary>
+		private uint snapshotChecksum = ReconcileArrayReuse.EmptyChecksum;
 
 		/// <summary>
 		/// The cooldowns while the character has no entity with a <see cref="CooldownSet"/>: not yet spawned, a client
@@ -80,7 +88,7 @@ namespace FishMMO.Shared
 		/// Used by server-authoritative cooldown queries to compare against cooldown start ticks
 		/// in the same domain as <see cref="ExpireElapsed"/>.
 		/// </summary>
-		private uint lastReplicateTick = TimeManager.UNSET_TICK;
+		private uint lastReplicateTick = NetworkLoopManager.UnsetTick;
 
 		/// <summary>
 		/// When true, <see cref="cachedSnapshot"/> is stale and must be rebuilt.
@@ -99,13 +107,6 @@ namespace FishMMO.Shared
 		private bool resolveAuthoritativeWarningLogged = false;
 
 		/// <summary>
-		/// Payload reference tick for cooldowns read before this controller has a usable
-		/// local or replicate reference tick. The first valid replicate pass consumes it
-		/// so late-join payload ticks can still be translated from the writer's domain.
-		/// </summary>
-		private uint preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
-
-		/// <summary>
 		/// True while <see cref="OnReplicate"/> is executing a replayed (reconcile replay) tick.
 		/// Mutation helpers (<see cref="RemoveCooldown"/>) check this flag to suppress UI / ECA
 		/// events that would otherwise fire on every replayed tick.
@@ -115,7 +116,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Cached tick delta for converting between seconds and ticks.
-		/// Eagerly initialized from <see cref="TimeManager.TickDelta"/> in
+		/// Eagerly initialized from the <see cref="NetworkLoopManager"/>'s tick delta in
 		/// <see cref="OnStartNetwork"/>.
 		/// </summary>
 		private float cachedTickDelta;
@@ -136,14 +137,14 @@ namespace FishMMO.Shared
 		{
 			get
 			{
-				if (cachedTickDelta <= 0f && base.TimeManager != null)
+				if (cachedTickDelta <= 0f && base.NetworkLoopManager != null)
 				{
-					cachedTickDelta = (float)base.TimeManager.TickDelta;
+					cachedTickDelta = (float)base.NetworkLoopManager.TickDelta();
 				}
 				if (cachedTickDelta <= 0f)
 				{
 					throw new System.InvalidOperationException(
-						"CooldownController.TickDelta: TimeManager not available. " +
+						"CooldownController.TickDelta: NetworkLoopManager not available. " +
 						"Cooldown calculations require a deterministic tick delta — " +
 						"ensure OnStartNetwork has run before invoking cooldown logic.");
 				}
@@ -155,9 +156,9 @@ namespace FishMMO.Shared
 		{
 			base.OnStartNetwork();
 
-			if (base.TimeManager != null)
+			if (base.NetworkLoopManager != null)
 			{
-				cachedTickDelta = (float)base.TimeManager.TickDelta;
+				cachedTickDelta = (float)base.NetworkLoopManager.TickDelta();
 			}
 			predictionController = GetComponent<CharacterPredictionController>();
 		}
@@ -275,28 +276,24 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <param name="input">Unified replicate input containing the network tick.</param>
 		/// <param name="state">Current replicate execution state.</param>
-		/// <param name="channel">Transport channel.</param>
-		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
+		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state)
 		{
 			/* Called while asleep only on a step outside the batch (the batch skips a sleeping controller): awake again, so
 			 * every tick it then sleeps through is a batched one and the player's newest batched tick is the one it would
 			 * have recorded (RecordedReplicateTick). */
 			WakeFromStage();
 			uint inputTick = input.GetTick();
-			if (lastReplicateTick == TimeManager.UNSET_TICK &&
-				inputTick != TimeManager.UNSET_TICK &&
-				base.TimeManager != null)
+			if (lastReplicateTick == NetworkLoopManager.UnsetTick &&
+				inputTick != NetworkLoopManager.UnsetTick &&
+				base.NetworkLoopManager != null)
 			{
-				uint sourceReferenceTick = preReplicatePayloadReferenceTick != TimeManager.UNSET_TICK
-					? preReplicatePayloadReferenceTick
-					: base.TimeManager.LocalTick;
-				TranslatePreReplicateCooldownTicks(GetSignedTickOffset(sourceReferenceTick, inputTick,
+				// Cooldowns added before the first replicate are in the local tick's domain (ResolveAuthoritativeTick).
+				TranslatePreReplicateCooldownTicks(GetSignedTickOffset(base.NetworkLoopManager.Tick, inputTick,
 					nameof(TranslatePreReplicateCooldownTicks)));
-				preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
 			}
 			lastReplicateTick = inputTick;
 
-			if (inputTick != TimeManager.UNSET_TICK)
+			if (inputTick != NetworkLoopManager.UnsetTick)
 			{
 				hasSeenFirstReplicate = true;
 			}
@@ -337,8 +334,8 @@ namespace FishMMO.Shared
 		/// <see cref="PlayerStep.LastBatchedTick"/>.
 		/// </para>
 		/// <para>
-		/// Read by the two places that fall back to the recorded tick (<see cref="ResolveAuthoritativeTick"/> before the
-		/// prediction controller has a snapshot, and a payload written outside a tick).
+		/// Read by <see cref="ResolveAuthoritativeTick"/>, which falls back to the recorded tick before the prediction
+		/// controller has a snapshot.
 		/// </para>
 		/// </remarks>
 		private uint RecordedReplicateTick
@@ -412,7 +409,7 @@ namespace FishMMO.Shared
 
 		private bool HandOff(uint tick, bool sleep)
 		{
-			if (lastReplicateTick == TimeManager.UNSET_TICK || tick == TimeManager.UNSET_TICK)
+			if (lastReplicateTick == NetworkLoopManager.UnsetTick || tick == NetworkLoopManager.UnsetTick)
 			{
 				return false;
 			}
@@ -460,12 +457,35 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Writes cooldown reconcile state for this tick.
+		/// Records this tick's cooldowns: their <see cref="CooldownControllerComponent.CooldownsChecksum"/> on every simulating
+		/// peer, so a wrong prediction of them opens a replay, and on the server the cooldowns themselves
+		/// (<see cref="CooldownControllerComponent.Cooldowns"/>) when they changed, which a restore reads back.
 		/// </summary>
+		/// <remarks>
+		/// Runs on the predicting client and on replayed ticks too, so it changes no cooldown: it reads the set, and only the
+		/// server writes the list. The snapshot is the cached one while the set is unchanged, so an unchanged tick compares
+		/// one reference, works out no checksum and writes nothing.
+		/// </remarks>
 		/// <param name="reconcileData">Mutable unified reconcile payload.</param>
 		public void OnCreateReconcile(ref CharacterReconcileData reconcileData)
 		{
-			reconcileData.Cooldowns = CreateReconcileSnapshot();
+			CooldownReconcileEntry[] entries = CreateReconcileSnapshot();
+			if (!ReferenceEquals(entries, checksumSnapshot))
+			{
+				snapshotChecksum = CooldownReconcileEntry.Checksum(entries);
+				checksumSnapshot = entries;
+			}
+			CooldownControllerComponent component = base.Component;
+			if (component is null)
+			{
+				return;
+			}
+			component.CooldownsChecksum.Value = snapshotChecksum;
+			if (base.IsServerStarted && !ReferenceEquals(entries, writtenSnapshot))
+			{
+				ReconcileArrayReuse.Write(component.Cooldowns, entries);
+				writtenSnapshot = entries;
+			}
 		}
 
 		/// <inheritdoc/>
@@ -477,7 +497,8 @@ namespace FishMMO.Shared
 		public bool RunsServerTick => false;
 
 		/// <summary>
-		/// Restores cooldowns from authoritative reconcile state.
+		/// Restores cooldowns from authoritative reconcile state: the server's cooldowns of the restored tick, which
+		/// <see cref="CooldownControllerComponent.Cooldowns"/> holds at a restore.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -487,25 +508,24 @@ namespace FishMMO.Shared
 		/// <para>
 		/// A non-owner only reconciles a forwarded object, because that is the only mode in which
 		/// it runs the ability simulation at all and therefore the only mode in which a peer's
-		/// cooldowns mean anything to it. With forwarding off an observer never receives this
-		/// reconcile, so the guard states the contract rather than defending against a message that
-		/// cannot arrive — and it keeps the reconcile path aligned with what the spawn payload
-		/// already decided: <c>AbilityController.WritePayload</c> writes the cooldown block with
-		/// <c>includeEntries: isOwner</c>, framed with a zero count for everyone else, because
-		/// observers never read a peer's cooldowns. Without this guard the two paths disagreed about
-		/// the same fact the moment forwarding was switched on. See <see cref="ObserverSyncMode"/>.
+		/// cooldowns mean anything to it. The component is the controller's alone
+		/// (<see cref="ComponentAudience.ControllerOnly"/>), so the guard states the contract. See <see cref="ObserverSyncMode"/>.
 		/// </para>
 		/// </remarks>
 		/// <param name="rd">Unified reconcile payload.</param>
-		/// <param name="channel">Transport channel.</param>
-		public void OnReconcile(CharacterReconcileData rd, Channel channel)
+		public void OnReconcile(CharacterReconcileData rd)
 		{
-			if (!base.IsOwner && !ObserverSyncMode.ObserversConsumeReconcile(base.NetworkObject))
+			if (!base.IsOwner && !ObserverSyncMode.ObserversConsumeReconcile(Host))
+			{
+				return;
+			}
+			CooldownControllerComponent component = base.Component;
+			if (component == null)
 			{
 				return;
 			}
 
-			RestoreFromReconcile(rd.Cooldowns);
+			RestoreFromReconcile(component.Cooldowns.Values);
 		}
 
 		/// <inheritdoc/>
@@ -513,10 +533,12 @@ namespace FishMMO.Shared
 		{
 			base.ResetState(asServer);
 			stageWake?.Wake();
-			lastReplicateTick = TimeManager.UNSET_TICK;
+			lastReplicateTick = NetworkLoopManager.UnsetTick;
 			hasSeenFirstReplicate = false;
 			resolveAuthoritativeWarningLogged = false;
-			preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
+			writtenSnapshot = null;
+			checksumSnapshot = null;
+			snapshotChecksum = ReconcileArrayReuse.EmptyChecksum;
 			// Both: the entity's set (the character drops its entity right after its parts reset) and anything held here.
 			CooldownSetRules.Clear(ref Set);
 			CooldownSetRules.Clear(ref localSet);
@@ -525,19 +547,6 @@ namespace FishMMO.Shared
 			keysToRemove.Clear();
 		}
 
-		/// <summary>
-		/// Reads cooldown data from a network reader, discarding any entries that have
-		/// already expired relative to <paramref name="currentTick"/>.
-		/// Wire format: uint payloadReferenceTick, int count, then per cooldown:
-		/// long abilityID, uint startTick, uint durationTicks.
-		/// </summary>
-		/// <remarks>
-		/// This is a <b>payload / initial-sync</b> path (e.g., spawning, scene load),
-		/// not a prediction path. Prediction uses the delta serializer registered in
-		/// <see cref="CooldownReconcileEntry"/> via <c>WriteArrayDelta</c>/<c>ReadArrayDelta</c>.
-		/// </remarks>
-		/// <param name="reader">The network reader.</param>
-		/// <param name="currentTick">Current network tick used to translate and discard expired entries.</param>
 		/// <summary>
 		/// True when this controller belongs to the local player's own spawned object.
 		/// </summary>
@@ -548,217 +557,21 @@ namespace FishMMO.Shared
 		/// <para>
 		/// Every use of this gates a LOCAL-UI announcement, and an object with no network identity has
 		/// no local player to announce to — so "not spawned" and "not owner" want the same answer.
-		/// <see cref="Read"/> and <see cref="RestoreFromReconcile"/> are the ones that made this matter:
-		/// they are plain deserialisation entry points, perfectly callable — and unit-testable — without
-		/// a spawned object, until the ownership gate at the end of each of them dereferenced a
-		/// NetworkObject that was not there.
+		/// <see cref="RestoreFromReconcile"/> is the one that made this matter: it is a plain
+		/// deserialisation entry point, perfectly callable — and unit-testable — without a spawned
+		/// object, until the ownership gate at its end dereferenced a NetworkObject that was not there.
 		/// </para>
 		/// </remarks>
 		private bool IsLocalOwner => base.NetworkObject != null && base.IsOwner;
 
 		/// <summary>
-		/// Width of the byte count that frames this controller's cooldown block.
-		/// </summary>
-		/// <remarks>
-		/// Four bytes, written unpacked so the width is fixed and the slot can be reserved before
-		/// the length is known. A packed integer would vary in size and could not be backfilled.
-		/// </remarks>
-		private const int COOLDOWN_PAYLOAD_LENGTH_BYTES = 4;
-
-		public void Read(Reader reader, uint currentTick)
-		{
-			const int maxPayloadCooldowns = 4096;
-
-			WakeFromStage();
-			CooldownSetRules.Clear(ref Set);
-			keysToRemove.Clear();
-
-			uint payloadReferenceTick = reader.ReadUInt32();
-
-			/* Where this block ends, whatever happens below. This runs nested inside
-			 * AbilityController's own frame, on the shared spawn payload buffer that FishNet fills
-			 * for every NetworkBehaviour with no per-behaviour framing — so an early return here
-			 * used to leave the outer reader misaligned. The length is validated against what the
-			 * reader actually holds first, because a frame that exists to survive a corrupt payload
-			 * must not trust its own length: Reader.Position is a plain field with no bounds check. */
-			uint declaredLength = reader.ReadUInt32Unpacked();
-			int remainingBytes = reader.Remaining;
-			if (declaredLength > (uint)remainingBytes)
-			{
-				Log.Error("CooldownController",
-					$"Read: framed length {declaredLength} exceeds the {remainingBytes} bytes remaining in the " +
-					"payload. The stream cannot be resynchronised; discarding the remainder.");
-				preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
-				reader.Position += remainingBytes;
-				return;
-			}
-			int cooldownBlockLength = (int)declaredLength;
-			int cooldownBlockEnd = reader.Position + cooldownBlockLength;
-
-			bool deferPayloadTranslation = currentTick == TimeManager.UNSET_TICK &&
-				payloadReferenceTick != TimeManager.UNSET_TICK;
-			int tickOffset = deferPayloadTranslation ? 0 :
-				GetSignedTickOffset(payloadReferenceTick, currentTick, nameof(Read));
-
-			int cooldownCount = reader.ReadInt32();
-			if (cooldownCount < 0 || cooldownCount > maxPayloadCooldowns)
-			{
-				Log.Error("CooldownController",
-					$"Read: cooldown count {cooldownCount} is outside [0, {maxPayloadCooldowns}]. Aborting payload read.");
-				preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
-				/* Seek, do not drain. The per-entry sizes a drain would need come from the count
-				 * that was just rejected, so the old capped drain silently desynchronised the
-				 * stream for every count above the cap. */
-				reader.Position = cooldownBlockEnd;
-				return;
-			}
-			preReplicatePayloadReferenceTick = deferPayloadTranslation
-				? payloadReferenceTick
-				: TimeManager.UNSET_TICK;
-
-			float td = TickDelta;
-			for (int i = 0; i < cooldownCount; ++i)
-			{
-				long abilityID = reader.ReadInt64();
-				uint startTick = AddSignedTickOffset(reader.ReadUInt32(), tickOffset);
-				uint durationTicks = reader.ReadUInt32();
-
-				// Skip cooldowns that have already expired by the time we receive them.
-				if (currentTick != TimeManager.UNSET_TICK)
-				{
-					int elapsedTicks = (int)(currentTick - startTick);
-					if (elapsedTicks >= 0 && (uint)elapsedTicks >= durationTicks)
-					{
-						continue;
-					}
-				}
-
-				var entry = new CooldownEntry { Id = abilityID, StartTick = startTick, DurationTicks = durationTicks, TickDelta = td };
-				CooldownSetRules.Set(ref Set, in entry);
-			}
-
-			/* Belt and braces on the success path too. If the two sides ever disagree about the
-			 * shape of this block the frame absorbs it here rather than corrupting whatever the
-			 * outer reader parses next, and says so once instead of failing invisibly. */
-			if (reader.Position != cooldownBlockEnd)
-			{
-				Log.Error("CooldownController",
-					$"Read consumed {reader.Position - (cooldownBlockEnd - cooldownBlockLength)} of " +
-					$"{cooldownBlockLength} framed bytes. Seeking to the end of the block; the cooldown " +
-					"state read above may be incomplete.");
-				reader.Position = cooldownBlockEnd;
-			}
-
-			snapshotDirty = true;
-
-			/* Restored cooldowns are ANNOUNCED, not just stored. This is the relog / zone-change
-			 * path: the server hands back the bar's live cooldowns in the spawn payload, and
-			 * writing them straight into the dictionary meant nothing downstream ever heard about
-			 * them. The hotkey bar only starts its sweep when an add or update event arrives, so
-			 * after every relog the player saw no cooldown overlay at all while the server went on
-			 * refusing the casts — the worst shape this can take, because the UI actively says the
-			 * ability is ready.
-			 *
-			 * Fired after the loop so a handler cannot observe a half-filled dictionary, and gated
-			 * on ownership exactly as AddCooldown is: these events drive the LOCAL player's UI, and
-			 * every remote character's payload comes through here too. */
-			if (!IsLocalOwner || ICooldownController.OnAddCooldown == null)
-			{
-				return;
-			}
-
-			// The set is taken again for each: a handler could add an entity and move the store.
-			for (int i = 0; i < Set.Count; i++)
-			{
-				CooldownEntry restored = Set.Entries[i];
-				ICooldownController.OnAddCooldown.Invoke(restored.Id, ToInstance(in restored));
-			}
-		}
-
-		/// <summary>
-		/// Writes cooldown data to a network writer.
-		/// Wire format: uint payloadReferenceTick, int count, then per cooldown:
-		/// long abilityID, uint startTick, uint durationTicks.
-		/// </summary>
-		/// <remarks>
-		/// This is a <b>payload / initial-sync</b> path. See <see cref="Read"/> remarks.
-		/// </remarks>
-		/// <param name="writer">The network writer.</param>
-		public void Write(Writer writer) => Write(writer, includeEntries: true);
-
-		/// <summary>
-		/// Writes cooldown data, optionally as an empty block.
-		/// </summary>
-		/// <remarks>
-		/// <paramref name="includeEntries"/> is false for connections that are not this
-		/// character's owner. Cooldowns gate the owner's own activations and drive the owner's
-		/// hotkey bar; an observer never reads a peer's — <c>IsOnCooldown</c> is only consulted
-		/// inside the caster's own replicate, which observers do not run for peers. The one case
-		/// where an observer does run it, forwarded mode, is served by the absolute reconcile
-		/// FishNet sends on the tick an observer is added, which carries the cooldown array.
-		/// Writing the same framed block with a zero count keeps <see cref="Read"/> unchanged.
-		/// </remarks>
-		/// <param name="writer">The network writer.</param>
-		/// <param name="includeEntries">False to write an empty, still-framed block.</param>
-		public void Write(Writer writer, bool includeEntries)
-		{
-			writer.WriteUInt32(GetCurrentDomainTick());
-
-			/* Everything below is framed by a byte count so Read can resynchronise after rejecting
-			 * an untrustworthy count. See COOLDOWN_PAYLOAD_LENGTH_BYTES. */
-			writer.Skip(COOLDOWN_PAYLOAD_LENGTH_BYTES);
-			int cooldownBlockStart = writer.Position;
-
-			if (!includeEntries)
-			{
-				writer.WriteInt32(0);
-				writer.InsertUInt32Unpacked((uint)(writer.Position - cooldownBlockStart),
-					cooldownBlockStart - COOLDOWN_PAYLOAD_LENGTH_BYTES);
-				return;
-			}
-
-			ref CooldownSet set = ref Set;
-			writer.WriteInt32(set.Count);
-			for (int i = 0; i < set.Count; i++)
-			{
-				writer.WriteInt64(set.Entries[i].Id);
-				writer.WriteUInt32(set.Entries[i].StartTick);
-				writer.WriteUInt32(set.Entries[i].DurationTicks);
-			}
-
-			writer.InsertUInt32Unpacked((uint)(writer.Position - cooldownBlockStart),
-				cooldownBlockStart - COOLDOWN_PAYLOAD_LENGTH_BYTES);
-		}
-
-		/// <summary>
-		/// Returns the current domain tick for payload serialization. Prefers the
-		/// authoritative resolve from <see cref="ResolveAuthoritativeTick"/> when the
-		/// NetworkObject is initialised, falling back to <see cref="lastReplicateTick"/>.
-		/// </summary>
-		private uint GetCurrentDomainTick()
-		{
-			// base.TimeManager dereferences _networkObjectCache, which is null on a controller that
-			// has never been spawned (a pooled instance before its first spawn, or a test) — not
-			// during a client's payload read, where InitializeEarly has already assigned it. Null until the
-			// NetworkObject is initialized. Guard through the null-safe NetworkObject accessor
-			// so we report "no domain yet" (lastReplicateTick) instead of throwing during
-			// pre-spawn payload writes.
-			if (base.NetworkObject == null || base.TimeManager == null)
-			{
-				return RecordedReplicateTick;
-			}
-
-			return ResolveAuthoritativeTick(base.TimeManager.LocalTick);
-		}
-
-		/// <summary>
 		/// Computes the signed tick offset from a source reference tick to a target reference tick.
-		/// Returns 0 if either tick is <see cref="TimeManager.UNSET_TICK"/> or the delta exceeds
+		/// Returns 0 if either tick is <see cref="NetworkLoopManager.UnsetTick"/> or the delta exceeds
 		/// the supported signed range.
 		/// </summary>
 		internal static int GetSignedTickOffset(uint sourceReferenceTick, uint targetReferenceTick, string context)
 		{
-			if (sourceReferenceTick == TimeManager.UNSET_TICK || targetReferenceTick == TimeManager.UNSET_TICK)
+			if (sourceReferenceTick == NetworkLoopManager.UnsetTick || targetReferenceTick == NetworkLoopManager.UnsetTick)
 			{
 				return 0;
 			}
@@ -850,17 +663,17 @@ namespace FishMMO.Shared
 			uint replicateReferenceTick = RecordedReplicateTick;
 			if (predictionController != null)
 			{
-				if (predictionController.PendingReplicateTickSnapshot != TimeManager.UNSET_TICK)
+				if (predictionController.PendingReplicateTickSnapshot != NetworkLoopManager.UnsetTick)
 				{
 					replicateReferenceTick = predictionController.PendingReplicateTickSnapshot;
 				}
-				else if (predictionController.CurrentReplicateTickSnapshot != TimeManager.UNSET_TICK)
+				else if (predictionController.CurrentReplicateTickSnapshot != NetworkLoopManager.UnsetTick)
 				{
 					replicateReferenceTick = predictionController.CurrentReplicateTickSnapshot;
 				}
 			}
 
-			if (replicateReferenceTick == TimeManager.UNSET_TICK)
+			if (replicateReferenceTick == NetworkLoopManager.UnsetTick)
 			{
 				// Logged for the local player's own character only: every observed character takes this path once on
 				// spawn (its state arrives before any replicate), which is expected and would flood the log in a crowd.
@@ -871,12 +684,12 @@ namespace FishMMO.Shared
 						$"ResolveAuthoritativeTick called before first OnReplicate. serverTick={serverTick} returned untranslated. StartTick will be corrected by reconcile.");
 					resolveAuthoritativeWarningLogged = true;
 				}
-				// CONSERVATIVE HARDENING: prefer the live TimeManager.LocalTick over the caller's
-				// raw serverTick so every pre-replicate cooldown is anchored in the SAME LocalTick
-				// domain that TranslatePreReplicateCooldownTicks assumes for its uniform offset. The
-				// null guard keeps this safe before the NetworkObject is initialized.
-				return (base.NetworkObject != null && base.TimeManager != null)
-					? base.TimeManager.LocalTick
+				// CONSERVATIVE HARDENING: prefer the live local tick over the caller's raw serverTick so
+				// every pre-replicate cooldown is anchored in the SAME local-tick domain that
+				// TranslatePreReplicateCooldownTicks assumes for its uniform offset. The null guard keeps
+				// this safe before the system is linked.
+				return base.NetworkLoopManager != null
+					? base.NetworkLoopManager.Tick
 					: serverTick;
 			}
 
@@ -978,7 +791,6 @@ namespace FishMMO.Shared
 		public void Clear()
 		{
 			CooldownSetRules.Clear(ref Set);
-			preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
 			snapshotDirty = true;
 			WakeFromStage();
 		}
@@ -1038,13 +850,19 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Restores cooldown state from a reconcile snapshot, replacing current entries only when they differ.
 		/// </summary>
-		public void RestoreFromReconcile(CooldownReconcileEntry[] entries)
+		public void RestoreFromReconcile(CooldownReconcileEntry[] entries) => RestoreFromReconcile((IReadOnlyList<CooldownReconcileEntry>)entries);
+
+		/// <summary>
+		/// Restores cooldown state from the server's cooldowns (<see cref="CooldownControllerComponent.Cooldowns"/> at a
+		/// restore), replacing current entries only when they differ.
+		/// </summary>
+		public void RestoreFromReconcile(IReadOnlyList<CooldownReconcileEntry> entries)
 		{
 			ref CooldownSet set = ref Set;
-			bool changed = set.Count != (entries == null ? 0 : entries.Length);
+			bool changed = set.Count != (entries == null ? 0 : entries.Count);
 			if (!changed && entries != null)
 			{
-				for (int i = 0; i < entries.Length; i++)
+				for (int i = 0; i < entries.Count; i++)
 				{
 					CooldownReconcileEntry entry = entries[i];
 					if (!CooldownSetRules.TryGet(in set, entry.AbilityID, out CooldownEntry cooldown) ||
@@ -1068,7 +886,7 @@ namespace FishMMO.Shared
 			reconcileIDs.Clear();
 			if (entries != null)
 			{
-				for (int i = 0; i < entries.Length; i++)
+				for (int i = 0; i < entries.Count; i++)
 				{
 					reconcileIDs.Add(entries[i].AbilityID);
 				}
@@ -1112,7 +930,7 @@ namespace FishMMO.Shared
 			}
 
 			float td = TickDelta;
-			for (int i = 0; i < entries.Length; i++)
+			for (int i = 0; i < entries.Count; i++)
 			{
 				var restoredEntry = new CooldownEntry
 				{
@@ -1124,11 +942,12 @@ namespace FishMMO.Shared
 				CooldownSetRules.Set(ref Set, in restoredEntry);
 			}
 
-			/* Restored cooldowns are announced for the same reason as in Read: a reconcile that
-			 * hands back a cooldown the client had dropped left the dictionary correct and the UI
-			 * silent, because the hotkey bar's sweep is started by these events and by nothing
-			 * else. Fired after the set is whole, and gated on ownership like AddCooldown —
-			 * reconcile also runs for predicted objects the local player does not own. */
+			/* Restored cooldowns are ANNOUNCED, not just stored: a reconcile that hands back a
+			 * cooldown the client had dropped left the set correct and the UI silent, because the
+			 * hotkey bar's sweep is started by these events and by nothing else — the UI then says
+			 * the ability is ready while the server goes on refusing the casts. Fired after the set
+			 * is whole, and gated on ownership like AddCooldown — reconcile also runs for predicted
+			 * objects the local player does not own. */
 			if (!IsLocalOwner)
 			{
 				return;
@@ -1147,5 +966,35 @@ namespace FishMMO.Shared
 				}
 			}
 		}
+	}
+
+	/// <summary>
+	/// A character's cooldowns as the server holds them (<see cref="CooldownController"/>), for its controlling client: the
+	/// list the reconcile frame's cooldown array was, and the checksum that makes a wrong prediction of it open a replay.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The list is not predicted: it is server-written and read back at a restore
+	/// (<see cref="CooldownController.OnReconcile"/>), when it holds the server's cooldowns of the restored tick; the
+	/// <see cref="PredictionRole.Validate"/> checksum is written by every simulating peer each tick
+	/// (<see cref="CooldownController.OnCreateReconcile"/>) and compared for the same client tick.
+	/// </para>
+	/// <para>The controlling client could otherwise write a member of a system it controls, so every client write is rejected.</para>
+	/// </remarks>
+	[Audience(ComponentAudience.ControllerOnly)]
+	public partial class CooldownControllerComponent : NetworkComponent, IMemberWriteValidator<uint>,
+		ICollectionWriteValidator<NetworkListMember<CooldownReconcileEntry>, List<CooldownReconcileEntry>>
+	{
+		/// <summary>The server's cooldowns, in id order, written when they change.</summary>
+		public readonly NetworkListMember<CooldownReconcileEntry> Cooldowns = new();
+
+		/// <summary><see cref="CooldownReconcileEntry.Checksum"/> of this tick's cooldowns, compared with the server's.</summary>
+		public readonly NetworkMember<uint> CooldownsChecksum = new(role: PredictionRole.Validate);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<uint> networkMember, uint proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkListMember<CooldownReconcileEntry> networkMember, List<CooldownReconcileEntry> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
 	}
 }

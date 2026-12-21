@@ -10,7 +10,7 @@ namespace FishMMO.Server.Implementation
 	{
 		private readonly object gate = new object();
 		private readonly Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-		private readonly Dictionary<int, string> holders = new Dictionary<int, string>();
+		private readonly Dictionary<uint, string> holders = new Dictionary<uint, string>();
 
 		/// <summary>
 		/// Takes a slot for a connection. A connection holds one slot; presenting the same address
@@ -20,7 +20,7 @@ namespace FishMMO.Server.Implementation
 		/// <param name="ip">The connection's address. Empty is always allowed, and takes no slot.</param>
 		/// <param name="maximum">Slots an address may hold; zero or less means no limit.</param>
 		/// <returns>False when the address already holds <paramref name="maximum"/> slots.</returns>
-		public bool TryAcquire(int connectionId, string ip, int maximum)
+		public bool TryAcquire(uint connectionId, string ip, int maximum)
 		{
 			if (string.IsNullOrEmpty(ip))
 			{
@@ -54,7 +54,7 @@ namespace FishMMO.Server.Implementation
 		}
 
 		/// <summary>Gives back a connection's slot, if it holds one.</summary>
-		public void Release(int connectionId)
+		public void Release(uint connectionId)
 		{
 			lock (gate)
 			{
@@ -74,7 +74,7 @@ namespace FishMMO.Server.Implementation
 			}
 		}
 
-		private void ReleaseLocked(int connectionId, string ip)
+		private void ReleaseLocked(uint connectionId, string ip)
 		{
 			holders.Remove(connectionId);
 			int remaining = counts[ip] - 1;

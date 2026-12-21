@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -100,7 +100,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="details">The instance they are standing in.</param>
 		/// <param name="data">Character mapping for this scene server.</param>
 		/// <returns>Who leads, and whether the viewer is them.</returns>
-		private InstanceAuthority ResolveInstanceAuthority(IPlayerCharacter viewer, ISceneInstanceDetails details, ICharacterMappingData<NetworkConnection> data)
+		private InstanceAuthority ResolveInstanceAuthority(IPlayerCharacter viewer, ISceneInstanceDetails details, ICharacterMappingData<Connection> data)
 		{
 			InstanceAuthority authority = default;
 
@@ -156,14 +156,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Requesting connection.</param>
 		/// <param name="msg">Request payload (empty).</param>
 		/// <param name="channel">Transport channel.</param>
-		private void OnClientRequestInstanceDetailsBroadcastReceived(NetworkConnection conn, RequestInstanceDetailsBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnClientRequestInstanceDetailsBroadcastReceived(Connection conn, RequestInstanceDetailsBroadcast msg, Nucleus.Transports.Channel channel)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
 
-			if (!TryBeginRespawnResurrectGuard(conn.ClientId, InstanceDetailsOperation, out long guardKey))
+			if (!TryBeginRespawnResurrectGuard(conn.Id, InstanceDetailsOperation, out long guardKey))
 			{
 				return;
 			}
@@ -188,20 +188,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// failure the scene-transfer refusals exist to eliminate.
 		/// </remarks>
 		/// <param name="conn">Connection to answer.</param>
-		private void SendInstanceDetails(NetworkConnection conn)
+		private void SendInstanceDetails(Connection conn)
 		{
-			if (conn == null || !conn.IsActive || Server?.NetworkWrapper == null)
+			if (conn == null || !conn.IsUsable || Server?.NetworkWrapper == null)
 			{
 				return;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) ||
+			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) ||
 				!data.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter viewer) ||
 				!viewer.IsInInstance())
 			{
 				Server.NetworkWrapper.Broadcast(conn,
-					new InstanceDetailsBroadcast { InInstance = false, Members = Array.Empty<InstanceMemberData>() },
-					true, FishNet.Transporting.Channel.Reliable);
+					new InstanceDetailsBroadcast { InInstance = false, Members = new List<InstanceMemberData>() },
+					Nucleus.Transports.Channel.Reliable);
 				return;
 			}
 
@@ -211,7 +211,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			string difficultyName = null;
 			bool isPrivate = false;
 
-			if (Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem))
+			if (Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem))
 			{
 				if (sceneServerSystem.TryGetSceneInstanceDetails(viewer.WorldServerID, viewer.InstanceSceneName, instanceSceneID, out ISceneInstanceDetails details))
 				{
@@ -269,10 +269,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * Any other value is an ID the client resolves through its own naming system. */
 				LeaderCharacterID = authority.LeaderCharacterID,
 				ViewerIsLeader = authority.ViewerIsLeader,
-				Members = members.ToArray(),
+				Members = members,
 				DifficultyName = difficultyName,
 				IsPrivate = isPrivate,
-			}, true, FishNet.Transporting.Channel.Reliable);
+			}, Nucleus.Transports.Channel.Reliable);
 		}
 
 		/// <summary>
@@ -319,21 +319,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Requesting connection.</param>
 		/// <param name="msg">Which character to remove.</param>
 		/// <param name="channel">Transport channel.</param>
-		private void OnClientInstanceKickBroadcastReceived(NetworkConnection conn, InstanceKickBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnClientInstanceKickBroadcastReceived(Connection conn, InstanceKickBroadcast msg, Nucleus.Transports.Channel channel)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
 
-			if (!TryBeginRespawnResurrectGuard(conn.ClientId, InstanceKickOperation, out long guardKey))
+			if (!TryBeginRespawnResurrectGuard(conn.Id, InstanceKickOperation, out long guardKey))
 			{
 				return;
 			}
 
 			try
 			{
-				if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) ||
+				if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) ||
 					!data.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter leader) ||
 					!leader.IsInInstance())
 				{
@@ -351,7 +351,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				long instanceSceneID = leader.InstanceSceneHandle;
 
-				if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem) ||
+				if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem) ||
 					!sceneServerSystem.TryGetSceneInstanceDetails(leader.WorldServerID, leader.InstanceSceneName, instanceSceneID, out ISceneInstanceDetails details))
 				{
 					SendSystemMessage(conn, "The dungeon could not be read. Please try again.");
@@ -426,14 +426,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Requesting connection.</param>
 		/// <param name="msg">The visibility being asked for.</param>
 		/// <param name="channel">Transport channel.</param>
-		private void OnClientInstancePrivacyBroadcastReceived(NetworkConnection conn, InstancePrivacyBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnClientInstancePrivacyBroadcastReceived(Connection conn, InstancePrivacyBroadcast msg, Nucleus.Transports.Channel channel)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
 
-			if (!TryBeginRespawnResurrectGuard(conn.ClientId, InstancePrivacyOperation, out long guardKey))
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
+
+			if (!TryBeginRespawnResurrectGuard(conn.Id, InstancePrivacyOperation, out long guardKey))
 			{
 				return;
 			}
@@ -441,14 +444,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			bool asyncOwnsGuard = false;
 			try
 			{
-				if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) ||
+				if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) ||
 					!data.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter leader) ||
 					!leader.IsInInstance())
 				{
 					return;
 				}
 
-				if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem) ||
+				if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem) ||
 					!sceneServerSystem.TryGetSceneInstanceDetails(leader.WorldServerID, leader.InstanceSceneName, leader.InstanceSceneHandle, out ISceneInstanceDetails details))
 				{
 					SendSystemMessage(conn, "The dungeon could not be read. Please try again.");
@@ -475,7 +478,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long ownerCharacterID = details.OwnerCharacterID;
 				bool requested = msg.IsPrivate;
 
-				if (TryEnqueueAsyncWork(() => SetInstancePrivacyAsync(conn, instanceSceneID, owningPartyID, ownerCharacterID, requested, guardKey), conn, leader.ID))
+				if (TryEnqueueAsyncWork(() => SetInstancePrivacyAsync(conn, connId, instanceSceneID, owningPartyID, ownerCharacterID, requested, guardKey), conn, leader.ID))
 				{
 					asyncOwnsGuard = true;
 				}
@@ -502,14 +505,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// disagreed with the database would make the panel claim a run was private while the
 		/// finder went on offering it.
 		/// </remarks>
-		private async Task SetInstancePrivacyAsync(NetworkConnection conn, long sceneID, long owningPartyID, long ownerCharacterID, bool isPrivate, long guardKey)
+		private async Task SetInstancePrivacyAsync(Connection conn, uint connId, long sceneID, long owningPartyID, long ownerCharacterID, bool isPrivate, long guardKey)
 		{
 			try
 			{
 				if (Server?.Database?.ServiceRegistry == null ||
 					!Server.Database.ServiceRegistry.TryGet<ISceneService>(out var sceneService))
 				{
-					TryEnqueueMainThread(() => SendSystemMessage(conn, "The dungeon could not be updated. Please try again."));
+					TryEnqueueMainThread(() => SendSystemMessage(conn, connId, "The dungeon could not be updated. Please try again."));
 					return;
 				}
 
@@ -519,7 +522,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					await Log.Warning("CharacterSystem",
 						$"Could not change the visibility of instance {sceneID}: {result.ErrorCode} - {result.ErrorMessage}");
-					TryEnqueueMainThread(() => SendSystemMessage(conn, "The dungeon could not be updated. Please try again."));
+					TryEnqueueMainThread(() => SendSystemMessage(conn, connId, "The dungeon could not be updated. Please try again."));
 					return;
 				}
 
@@ -528,16 +531,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					/* No row matched, so the ownership test inside the UPDATE failed. The
 					 * authorisation this server made was against a roster that has since moved —
 					 * the party changed, or the instance did. Reported rather than retried. */
-					TryEnqueueMainThread(() => SendSystemMessage(conn, "You are no longer in control of this dungeon."));
+					TryEnqueueMainThread(() => SendSystemMessage(conn, connId, "You are no longer in control of this dungeon."));
 					return;
 				}
 
 				TryEnqueueMainThread(() =>
 				{
+					if (conn == null || !conn.IsUsable || conn.Id != connId)
+					{
+						return;
+					}
+
 					if (Server != null &&
-						Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem) &&
-						conn != null && conn.IsActive &&
-						Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) &&
+						Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem) &&
+						conn != null && conn.IsUsable &&
+						Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) &&
 						data.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter leader) &&
 						leader.IsInInstance() &&
 						sceneServerSystem.TryGetSceneInstanceDetails(leader.WorldServerID, leader.InstanceSceneName, leader.InstanceSceneHandle, out ISceneInstanceDetails details) &&
@@ -555,7 +563,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			catch (Exception ex)
 			{
 				await Log.Error("CharacterSystem", $"Error changing the visibility of instance {sceneID}: {ex}");
-				TryEnqueueMainThread(() => SendSystemMessage(conn, "The dungeon could not be updated. Please try again."));
+				TryEnqueueMainThread(() => SendSystemMessage(conn, connId, "The dungeon could not be updated. Please try again."));
 			}
 			finally
 			{
@@ -658,7 +666,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			instanceDeathCounts[player.ID] = deaths;
 
 			int remaining = difficulty.LivesPerCharacter - deaths;
-			NetworkConnection conn = player.Owner;
+			Connection conn = player.Owner;
 
 			if (remaining > 0)
 			{
@@ -700,9 +708,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Sends one system-channel line to a connection, if it is still there. Main thread only.
 		/// </summary>
-		private void SendSystemMessage(NetworkConnection conn, string text)
+		private void SendSystemMessage(Connection conn, string text)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
@@ -711,7 +719,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				Channel = ChatChannel.System,
 				Text = text,
-			}, true, FishNet.Transporting.Channel.Reliable);
+			}, Nucleus.Transports.Channel.Reliable);
+		}
+
+		/// <summary>
+		/// <see cref="SendSystemMessage(Connection, string)"/> for a connection kept across asynchronous
+		/// work: sends nothing once the pooled object belongs to another client. Main thread only.
+		/// </summary>
+		private void SendSystemMessage(Connection conn, uint connId, string text)
+		{
+			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			{
+				return;
+			}
+
+			SendSystemMessage(conn, text);
 		}
 	}
 }

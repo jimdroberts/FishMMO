@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Logging;
@@ -17,10 +18,10 @@ namespace FishMMO.Client
 	/// <para>
 	/// <b>Display only.</b> Every change the player makes here is a request to the server —
 	/// an inventory slot and a quantity, a currency amount, an accept that quotes the state
-	/// version it saw — and everything drawn here comes back from the server in a
-	/// <see cref="TradeStateBroadcast"/>. The window never assumes a request succeeded; it
-	/// repaints from the next state message, which is also what makes it correct after a
-	/// tree rebuild or a missed message.
+	/// version it saw — and everything drawn here comes back from the server as the character's
+	/// trade state (<see cref="CommerceController"/>, read as a <see cref="TradeStateBroadcast"/>). The
+	/// window never assumes a request succeeded; it repaints from the state, which is also what
+	/// makes it correct after a tree rebuild or a missed update.
 	/// </para>
 	/// <para>
 	/// <b>Offered slots are locked locally</b> from the authoritative state, so the bag greys
@@ -138,7 +139,7 @@ namespace FishMMO.Client
 		/// <summary>The range the server enforces for the open session.</summary>
 		public float MaxDistance { get; private set; } = TradeRules.DefaultMaxDistance;
 
-		/// <summary>True between <see cref="TradeOpenedBroadcast"/> and <see cref="TradeClosedBroadcast"/>.</summary>
+		/// <summary>True between the session opening (<see cref="CommerceController.TradeSessionID"/>) and <see cref="TradeClosedBroadcast"/>.</summary>
 		public bool SessionOpen { get; private set; }
 
 		/// <summary>
@@ -163,6 +164,15 @@ namespace FishMMO.Client
 
 		/// <summary>True while the window is being hidden by a server close, so no cancel is sent.</summary>
 		private bool closingFromServer;
+
+		/// <summary>The character's commerce state, which holds the trade, or null.</summary>
+		private CommerceController commerceController;
+
+		/// <summary>
+		/// The session the state named last, or zero. Kept apart from <see cref="SessionOpen"/>: a window the player closed
+		/// stays closed while the server's state still names the session, until its close arrives.
+		/// </summary>
+		private long tradeSessionID;
 
 		// ── Lifecycle ───────────────────────────────────────────────────────────────────────
 
@@ -230,6 +240,7 @@ namespace FishMMO.Client
 
 		public override void OnDestroying()
 		{
+			UnsubscribeCommerce();
 			ReleaseLocalLocks();
 			ownSlots.Clear();
 			partnerSlots.Clear();
@@ -237,29 +248,64 @@ namespace FishMMO.Client
 
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<TradeInviteBroadcast>(OnClientTradeInviteReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<TradeRequestResultBroadcast>(OnClientTradeRequestResultReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<TradeOpenedBroadcast>(OnClientTradeOpenedReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<TradeStateBroadcast>(OnClientTradeStateReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<TradeClosedBroadcast>(OnClientTradeClosedReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<TradeRefusedBroadcast>(OnClientTradeRefusedReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<TradeInviteBroadcast>(OnClientTradeInviteReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<TradeRequestResultBroadcast>(OnClientTradeRequestResultReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<TradeClosedBroadcast>(OnClientTradeClosedReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<TradeRefusedBroadcast>(OnClientTradeRefusedReceived);
 		}
 
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<TradeInviteBroadcast>(OnClientTradeInviteReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<TradeRequestResultBroadcast>(OnClientTradeRequestResultReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<TradeOpenedBroadcast>(OnClientTradeOpenedReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<TradeStateBroadcast>(OnClientTradeStateReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<TradeClosedBroadcast>(OnClientTradeClosedReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<TradeRefusedBroadcast>(OnClientTradeRefusedReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<TradeInviteBroadcast>(OnClientTradeInviteReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<TradeRequestResultBroadcast>(OnClientTradeRequestResultReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<TradeClosedBroadcast>(OnClientTradeClosedReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<TradeRefusedBroadcast>(OnClientTradeRefusedReceived);
+		}
+
+		/// <summary>
+		/// Drops the outgoing character's commerce subscription. Paired with <see cref="OnPostSetCharacter"/>, which re-runs
+		/// on every visual tree rebuild.
+		/// </summary>
+		public override void OnPreSetCharacter()
+		{
+			UnsubscribeCommerce();
+		}
+
+		/// <summary>
+		/// Listens to the character's trade state: the session opening and its table.
+		/// </summary>
+		public override void OnPostSetCharacter()
+		{
+			base.OnPostSetCharacter();
+
+			UnsubscribeCommerce();
+			if (Character != null && Character.TryGet(out CommerceController controller))
+			{
+				commerceController = controller;
+				// A session already open is this window's already (a tree rebuild); the next one is a change from here.
+				tradeSessionID = controller.TradeSessionID;
+				controller.OnTradeStateChanged += CommerceController_OnTradeStateChanged;
+			}
 		}
 
 		public override void OnPreUnsetCharacter()
 		{
+			UnsubscribeCommerce();
 			// The character is going away; its bag's locks go with it.
 			ReleaseLocalLocks();
 			ResetSession();
+		}
+
+		/// <summary>
+		/// Removes the trade handler from whichever character it was added to.
+		/// </summary>
+		private void UnsubscribeCommerce()
+		{
+			if (commerceController != null)
+			{
+				commerceController.OnTradeStateChanged -= CommerceController_OnTradeStateChanged;
+				commerceController = null;
+			}
 		}
 
 		protected override void OnAfterShow()
@@ -489,7 +535,7 @@ namespace FishMMO.Client
 
 		// ── Broadcast handlers ──────────────────────────────────────────────────────────────
 
-		private void OnClientTradeInviteReceived(TradeInviteBroadcast msg, Channel channel)
+		private void OnClientTradeInviteReceived(in MessageContext context, TradeInviteBroadcast msg)
 		{
 			pendingRequesterID = msg.RequesterCharacterID;
 			pendingInviteExpiresAt = Time.unscaledTime + Mathf.Max(1.0f, msg.ExpiresInSeconds);
@@ -539,35 +585,61 @@ namespace FishMMO.Client
 			}, Channel.Reliable);
 		}
 
-		private void OnClientTradeRequestResultReceived(TradeRequestResultBroadcast msg, Channel channel)
+		private void OnClientTradeRequestResultReceived(in MessageContext context, TradeRequestResultBroadcast msg)
 		{
 			Toast(DescribeRequestFailure(msg.Failure), ToastSeverity.Warning);
 		}
 
-		private void OnClientTradeOpenedReceived(TradeOpenedBroadcast msg, Channel channel)
+		/// <summary>
+		/// Follows the character's trade state: a new session opens the window, and every change repaints the table.
+		/// </summary>
+		/// <remarks>
+		/// The session ending is <see cref="TradeClosedBroadcast"/>'s, which says why and arrives before the state empties,
+		/// so an empty state only forgets the session.
+		/// </remarks>
+		private void CommerceController_OnTradeStateChanged()
 		{
-			// An invitation we had up is moot once a trade is open.
-			pendingRequesterID = 0;
-			OpenWith(msg.PartnerCharacterID, msg.PartnerName, msg.MaxDistance);
-		}
+			if (commerceController == null)
+			{
+				return;
+			}
 
-		private void OnClientTradeStateReceived(TradeStateBroadcast msg, Channel channel)
-		{
-			ApplyState(msg);
+			long sessionID = commerceController.TradeSessionID;
+			if (sessionID == 0)
+			{
+				tradeSessionID = 0;
+				return;
+			}
+
+			if (sessionID != tradeSessionID)
+			{
+				tradeSessionID = sessionID;
+				// An invitation we had up is moot once a trade is open.
+				pendingRequesterID = 0;
+				OpenWith(commerceController.TradePartnerCharacterID, commerceController.TradePartnerName, commerceController.TradeMaxDistance);
+			}
+
+			ApplyState(commerceController.GetTradeState());
 		}
 
 		/// <summary>
-		/// A refused change: the reason goes on the status line (the window is up) and as a
-		/// toast, and the table that follows it repaints the truth.
+		/// A refused change: the table repaints the truth the character holds (an unchanged table sends nothing, and a
+		/// changed one repaints again as it arrives), and the reason goes on the status line (the window is up) and as a
+		/// toast.
 		/// </summary>
-		private void OnClientTradeRefusedReceived(TradeRefusedBroadcast msg, Channel channel)
+		private void OnClientTradeRefusedReceived(in MessageContext context, TradeRefusedBroadcast msg)
 		{
+			if (commerceController != null && SessionOpen && commerceController.TradeSessionID == tradeSessionID)
+			{
+				ApplyState(commerceController.GetTradeState());
+			}
+
 			string text = DescribeRefusal(msg.Reason);
 			SetStatus(text);
 			Toast(text, ToastSeverity.Warning);
 		}
 
-		private void OnClientTradeClosedReceived(TradeClosedBroadcast msg, Channel channel)
+		private void OnClientTradeClosedReceived(in MessageContext context, TradeClosedBroadcast msg)
 		{
 			if (!SessionOpen)
 			{

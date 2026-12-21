@@ -1,8 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using FishMMO.Shared.Core;
-using FishNet.Component.Prediction;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Physics;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Scripting.APIUpdating;
@@ -14,9 +13,12 @@ namespace FishMMO.Shared.WorldDesign
 	/// get a name-toast region).
 	/// </summary>
 	/// <remarks>
-	/// <para>The region is a networked scene object (NetworkObject + <see cref="NetworkTrigger"/>, like every region in
-	/// the shipped scenes) named after the site, because the toast shows <see cref="Region.Name"/>, the GameObject's
-	/// name. Its enter list gets the shipped <c>AreaOfInterestDisplayNameAction</c> trigger.</para>
+	/// <para>The region is a scene object (a trigger box and the <see cref="PredictedContactSensor"/> a <see cref="Region"/>
+	/// requires) named after the site, because the toast shows <see cref="Region.Name"/>, the GameObject's name. Its enter
+	/// list gets the shipped <c>AreaOfInterestDisplayNameAction</c> trigger.</para>
+	/// <para>It is not networked: each peer finds its own contacts through the sensor, so it carries no NetworkSystemObject,
+	/// which FishNet's <c>NetworkTrigger</c> needed. One would also make the region read its collider's bounds every tick,
+	/// as it does for an object that can move.</para>
 	/// <para>Other features ride the same region (<see cref="Ensure"/>): the exploration feature adds its discovery
 	/// trigger to it.</para>
 	/// </remarks>
@@ -24,8 +26,11 @@ namespace FishMMO.Shared.WorldDesign
 	[MovedFrom(false, sourceAssembly: "FishMMO.Shared.Tools.Editor")]
 	public class RegionFeature : PointOfInterestFeature
 	{
-		/// <summary>Layers a region's trigger reacts to; the shipped regions use Default and Player.</summary>
-		public static int TriggerLayers => LayerMask.GetMask("Default", "Player");
+		/// <summary>
+		/// Layers a region's sensor reacts to: Player alone, which every character's body is on. With Default as well the
+		/// sensor's overlap tests every prop in the region, every tick (<see cref="Region"/>).
+		/// </summary>
+		public static int TriggerLayers => LayerMask.GetMask("Player");
 
 		[Tooltip("The region's half-width as a share of the site's footprint radius.")]
 		[Min(0.1f)]
@@ -90,7 +95,6 @@ namespace FishMMO.Shared.WorldDesign
 			// Named after the site: Region.Name is the GameObject's name, and that is what the toast shows.
 			GameObject host = context.AddChild(PointOfInterestFeatureKit.SiteName(context));
 			host.transform.SetPositionAndRotation(context.Record.Position, Quaternion.Euler(0.0f, context.Record.Yaw, 0.0f));
-			NetworkObject networkObject = PointOfInterestFeatureKit.AddNetworkObject(host);
 
 			// The box round the site's outline in its own frame (its disc's square where it has none), grown by the share.
 			Rect extent = Extent(context.Record);
@@ -100,20 +104,45 @@ namespace FishMMO.Shared.WorldDesign
 			box.size = new Vector3(halfX * 2.0f, height, halfZ * 2.0f);
 			box.center = new Vector3(extent.center.x, height * 0.25f, extent.center.y);
 
+			// The region requires its sensor, so adding the region adds it.
 			Region region = host.AddComponent<Region>();
 			region.Collider = box;
-			NetworkTrigger trigger = host.GetComponent<NetworkTrigger>();
-			if (trigger == null)
-			{
-				trigger = host.AddComponent<NetworkTrigger>();
-			}
-			// Layers 0 detects nothing, silently (fishnet-networkcollider-layers-trap).
-			trigger.SetLayers(TriggerLayers);
+			ConfigureSensor(region);
 
-			PointOfInterestFeatureKit.AssignSceneId(networkObject, context, 0x4E61);
 			EditorUtility.SetDirty(region);
-			EditorUtility.SetDirty(trigger);
 			return region;
+		}
+
+		/// <summary>
+		/// Authors a region's <see cref="PredictedContactSensor"/> as <see cref="Region"/> requires: trigger contacts, on
+		/// <see cref="TriggerLayers"/>, with stay on enter off (the region raises the entry tick's stay itself).
+		/// </summary>
+		/// <remarks>
+		/// The sensor's contact layers and stay on enter are written through <see cref="SerializedObject"/>. Its layers left
+		/// at Nothing would test every layer the region's own collides with.
+		/// </remarks>
+		/// <param name="region">The region whose sensor is authored; null, or a region with no sensor, does nothing.</param>
+		public static void ConfigureSensor(Region region)
+		{
+			PredictedContactSensor sensor = region != null ? region.GetComponent<PredictedContactSensor>() : null;
+			if (sensor == null)
+			{
+				return;
+			}
+			sensor.ContactKind = ContactKind.Trigger;
+			SerializedObject serialized = new SerializedObject(sensor);
+			SerializedProperty layers = serialized.FindProperty("_contactLayers");
+			if (layers != null)
+			{
+				layers.intValue = TriggerLayers;
+			}
+			SerializedProperty stayOnEnter = serialized.FindProperty("_stayOnEnterEnabled");
+			if (stayOnEnter != null)
+			{
+				stayOnEnter.boolValue = false;
+			}
+			serialized.ApplyModifiedPropertiesWithoutUndo();
+			EditorUtility.SetDirty(sensor);
 		}
 	}
 

@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using FishMMO.Server.Core.World.SceneServer;
@@ -43,7 +43,7 @@ namespace FishMMO.Server.Implementation
 			claim = default;
 			if (characterID <= 0 ||
 				Server?.DataContainerRegistry == null ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData) ||
+				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData) ||
 				mappingData.SessionTokens == null ||
 				!mappingData.SessionTokens.TryGetValue(characterID, out CharacterSessionInfo held))
 			{

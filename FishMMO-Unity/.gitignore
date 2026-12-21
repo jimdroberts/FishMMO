@@ -149,5 +149,10 @@ crashlytics-build.properties
 /Assets/FishMMO/Shared/Collision/MotorKernel.cs
 /Assets/FishMMO/Shared/Collision/MotorKernel.cs.meta
 
+# Nucleus networking engine: not part of this repository. Each developer installs their own copy at Assets/Nucleus
+# (see NUCLEUS_PORT.md at the repository root).
+/Assets/Nucleus/
+/Assets/Nucleus.meta
+
 # Burst's WebGL output, rewritten by every WebGL build.
 /Data/Plugins/lib_burst_generated.wasm

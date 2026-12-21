@@ -113,7 +113,7 @@ namespace FishMMO.UnitTests
 			 * is a row deleted behind a panel that goes on showing it. */
 			string body = MethodBody(ReadSource(SystemPath),
 				"private void CompleteForget(long characterID, long abilityID, AbilityForgetFailure failure)",
-				"private void SendForgetResult(NetworkConnection conn");
+				"private void SendForgetResult(Connection conn");
 
 			LogAssert.IsTrue(body.Contains("abilityController.RemoveAbility(abilityID)"),
 				"the landed forget must drop the ability from the controller the panel is built from");
@@ -206,7 +206,7 @@ namespace FishMMO.UnitTests
 				"and it must be unregistered, or a character change leaves the handler on a dead controller");
 
 			string activation = ReadSource(ControllerActivationPath);
-			LogAssert.IsTrue(activation.Contains("RegisterBroadcast<AbilityForgottenObserverBroadcast>(OnAbilityForgottenObserverBroadcast)"),
+			LogAssert.IsTrue(activation.Contains("RegisterMessageHandler<AbilityForgottenObserverBroadcast>(OnAbilityForgottenObserverBroadcast)"),
 				"observers apply it through the shared activation registration, beside the learn message");
 
 			string system = ReadSource(SystemPath);

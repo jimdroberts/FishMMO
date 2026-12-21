@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -58,13 +59,18 @@ namespace FishMMO.Client
 		private long auctioneerID;
 		private Tab tab = Tab.Browse;
 
-		private AuctionListingEntry[] results = Array.Empty<AuctionListingEntry>();
+		private readonly List<AuctionListingEntry> results = new List<AuctionListingEntry>();
 		private int page;
 		private int totalCount;
 		private bool searched;
 		private bool descending;
 
-		private AuctionListingEntry[] mine;
+		/// <summary>The character's auction house state, while subscribed to it.</summary>
+		private IAuctionHouseController auctionHouseController;
+		/// <summary>A copy of the player's listings: the state's own list changes as the next read arrives.</summary>
+		private readonly List<AuctionListingEntry> mine = new List<AuctionListingEntry>();
+		/// <summary>True once the server has read the player's listings.</summary>
+		private bool mineKnown;
 		private int maxListings = AuctionRules.DefaultMaxActiveListings;
 
 		private int sellSlot = -1;
@@ -220,21 +226,58 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<AuctioneerBroadcast>(OnOpen);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<AuctionSearchResultBroadcast>(OnResults);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<AuctionMyListingsBroadcast>(OnMine);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<AuctionPriceHintBroadcast>(OnHint);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<AuctionResultBroadcast>(OnResult);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<AuctioneerBroadcast>(OnOpen);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<AuctionSearchResultBroadcast>(OnResults);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<AuctionPriceHintBroadcast>(OnHint);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<AuctionResultBroadcast>(OnResult);
 		}
 
 		/// <inheritdoc />
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<AuctioneerBroadcast>(OnOpen);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<AuctionSearchResultBroadcast>(OnResults);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<AuctionMyListingsBroadcast>(OnMine);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<AuctionPriceHintBroadcast>(OnHint);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<AuctionResultBroadcast>(OnResult);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<AuctioneerBroadcast>(OnOpen);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<AuctionSearchResultBroadcast>(OnResults);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<AuctionPriceHintBroadcast>(OnHint);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<AuctionResultBroadcast>(OnResult);
+		}
+
+		/// <summary>Drops the outgoing character's auction house state.</summary>
+		public override void OnPreSetCharacter()
+		{
+			UnsubscribeAuctionHouse();
+		}
+
+		/// <summary>Subscribes to the character's auction house state and shows the listings it already holds.</summary>
+		public override void OnPostSetCharacter()
+		{
+			base.OnPostSetCharacter();
+
+			if (Character == null || !Character.TryGet(out IAuctionHouseController controller))
+			{
+				return;
+			}
+			auctionHouseController = controller;
+			auctionHouseController.OnMyListingsChanged += AuctionHouseController_OnMyListingsChanged;
+			ReadMine();
+			FillMine();
+		}
+
+		/// <summary>Drops the character's auction house state.</summary>
+		public override void OnPreUnsetCharacter()
+		{
+			UnsubscribeAuctionHouse();
+		}
+
+		/// <summary>Removes the handler from the state it was added to, which the character may no longer resolve.</summary>
+		private void UnsubscribeAuctionHouse()
+		{
+			if (auctionHouseController != null)
+			{
+				auctionHouseController.OnMyListingsChanged -= AuctionHouseController_OnMyListingsChanged;
+				auctionHouseController = null;
+			}
+			mine.Clear();
+			mineKnown = false;
 		}
 
 		/// <inheritdoc />
@@ -320,7 +363,7 @@ namespace FishMMO.Client
 
 		// ── Broadcasts ────────────────────────────────────────────────────────
 
-		private void OnOpen(AuctioneerBroadcast msg, Channel channel)
+		private void OnOpen(in MessageContext context, AuctioneerBroadcast msg)
 		{
 			auctioneerID = msg.InteractableID;
 			requestInFlight = false;
@@ -336,24 +379,47 @@ namespace FishMMO.Client
 			RequestMine();
 		}
 
-		private void OnResults(AuctionSearchResultBroadcast msg, Channel channel)
+		private void OnResults(in MessageContext context, AuctionSearchResultBroadcast msg)
 		{
-			results = msg.Entries ?? Array.Empty<AuctionListingEntry>();
+			// Copied: the message's list is not this window's to keep.
+			results.Clear();
+			if (msg.Entries != null)
+			{
+				results.AddRange(msg.Entries);
+			}
 			page = msg.Page;
 			totalCount = msg.TotalCount;
 			searched = true;
 			FillResults();
 		}
 
-		private void OnMine(AuctionMyListingsBroadcast msg, Channel channel)
+		/// <summary>The player's listings arrived: the answer to <see cref="RequestMine"/>, or the spawn's.</summary>
+		private void AuctionHouseController_OnMyListingsChanged()
 		{
-			mine = msg.Entries ?? Array.Empty<AuctionListingEntry>();
-			maxListings = Math.Max(1, msg.MaxListings);
+			ReadMine();
 			FillMine();
 			FillSell();
 		}
 
-		private void OnHint(AuctionPriceHintBroadcast msg, Channel channel)
+		/// <summary>Copies the player's listings out of the character's auction house state.</summary>
+		private void ReadMine()
+		{
+			mine.Clear();
+			mineKnown = false;
+			if (auctionHouseController == null || auctionHouseController.MaxListings < 1)
+			{
+				return;
+			}
+			IReadOnlyList<AuctionListingEntry> listings = auctionHouseController.MyListings;
+			for (int i = 0; i < listings.Count; i++)
+			{
+				mine.Add(listings[i]);
+			}
+			maxListings = auctionHouseController.MaxListings;
+			mineKnown = true;
+		}
+
+		private void OnHint(in MessageContext context, AuctionPriceHintBroadcast msg)
 		{
 			if (msg.TemplateID != hintTemplateID)
 			{
@@ -373,7 +439,7 @@ namespace FishMMO.Client
 			FillSell();
 		}
 
-		private void OnResult(AuctionResultBroadcast msg, Channel channel)
+		private void OnResult(in MessageContext context, AuctionResultBroadcast msg)
 		{
 			requestInFlight = false;
 			armedListing = 0;
@@ -554,7 +620,7 @@ namespace FishMMO.Client
 				return false;
 			}
 			deposit = AuctionRules.Deposit(item.Template.Price, quantity, duration, depositPercent, minimumDeposit);
-			if (mine != null && mine.Length >= maxListings)
+			if (mineKnown && mine.Count >= maxListings)
 			{
 				problem = AuctionRules.Describe(AuctionOperation.Post, AuctionResult.LimitReached);
 				return false;
@@ -628,14 +694,14 @@ namespace FishMMO.Client
 				return;
 			}
 			resultList.Clear();
-			for (int i = 0; i < results.Length; i++)
+			for (int i = 0; i < results.Count; i++)
 			{
 				resultList.Add(MakeRow(results[i], mineRow: false));
 			}
 			if (resultEmpty != null)
 			{
 				resultEmpty.text = !searched ? "Searching..." : "Nothing for sale matches.";
-				resultEmpty.EnableInClassList(CSS_HIDDEN, results.Length > 0);
+				resultEmpty.EnableInClassList(CSS_HIDDEN, results.Count > 0);
 			}
 			int pages = Math.Max(1, (totalCount + AuctionRules.PageSize - 1) / AuctionRules.PageSize);
 			if (pageLabel != null)
@@ -657,14 +723,14 @@ namespace FishMMO.Client
 				return;
 			}
 			mineList.Clear();
-			int count = mine?.Length ?? 0;
+			int count = mine.Count;
 			for (int i = 0; i < count; i++)
 			{
 				mineList.Add(MakeRow(mine[i], mineRow: true));
 			}
 			if (mineEmpty != null)
 			{
-				mineEmpty.text = mine == null ? "Loading..." : "You have nothing for sale.";
+				mineEmpty.text = !mineKnown ? "Loading..." : "You have nothing for sale.";
 				mineEmpty.EnableInClassList(CSS_HIDDEN, count > 0);
 			}
 			if (mineCount != null)

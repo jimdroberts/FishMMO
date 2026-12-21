@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.Shared
 {
@@ -54,11 +54,11 @@ namespace FishMMO.Shared
 					// Tick would expire it at once (a missing template counts as expired): let it run.
 					return ServerStepDue.Now;
 				}
-				if (buff.NextTickTick != TimeManager.UNSET_TICK)
+				if (buff.NextTickTick != NetworkLoopManager.UnsetTick)
 				{
 					due = ServerStepDue.Min(due, ServerStepDue.Until(tick, buff.NextTickTick));
 				}
-				if (buff.ExpiryTick != TimeManager.UNSET_TICK)
+				if (buff.ExpiryTick != NetworkLoopManager.UnsetTick)
 				{
 					due = ServerStepDue.Min(due, ServerStepDue.Until(tick, buff.ExpiryTick));
 				}
@@ -80,11 +80,11 @@ namespace FishMMO.Shared
 		/// the NPC. A renewal that the buff's own expiry overtakes is caught at the expiry, which is a due tick anyway.</remarks>
 		internal static uint ObservedLapseTicksUntilDue(uint tick, uint serverExpiryTick, uint observerExpiryTick, uint marginTicks)
 		{
-			if (observerExpiryTick == TimeManager.UNSET_TICK)
+			if (observerExpiryTick == NetworkLoopManager.UnsetTick)
 			{
 				return ServerStepDue.Never;
 			}
-			bool renewedPastObservers = serverExpiryTick == TimeManager.UNSET_TICK ||
+			bool renewedPastObservers = serverExpiryTick == NetworkLoopManager.UnsetTick ||
 				(int)(serverExpiryTick - observerExpiryTick) > (int)marginTicks;
 			return renewedPastObservers ? ServerStepDue.Until(tick, observerExpiryTick - marginTicks) : ServerStepDue.Never;
 		}

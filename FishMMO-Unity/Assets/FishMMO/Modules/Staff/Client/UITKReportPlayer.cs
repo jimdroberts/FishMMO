@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using FishMMO.Shared;
 
 namespace FishMMO.Client
@@ -333,7 +334,7 @@ namespace FishMMO.Client
 		/// <summary>Registers for the server's answer.</summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ReportPlayerResultBroadcast>(OnReportResultReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ReportPlayerResultBroadcast>(OnReportResultReceived);
 		}
 
 		/// <summary>Unregisters what <see cref="OnClientSet"/> registered.</summary>
@@ -341,13 +342,13 @@ namespace FishMMO.Client
 		{
 			if (Client != null && Client.NetworkManager != null)
 			{
-				Client.NetworkManager.ClientManager.UnregisterBroadcast<ReportPlayerResultBroadcast>(OnReportResultReceived);
+				Client.NetworkManager.MessageManager.UnregisterMessageHandler<ReportPlayerResultBroadcast>(OnReportResultReceived);
 			}
 		}
 
 		// ── Internals ───────────────────────────────────────────────────────────────────────
 
-		private void OnReportResultReceived(ReportPlayerResultBroadcast message, Channel channel) => ApplyResult(message);
+		private void OnReportResultReceived(in MessageContext context, ReportPlayerResultBroadcast message) => ApplyResult(message);
 
 		private void OnReasonChanged(ChangeEvent<string> evt)
 		{

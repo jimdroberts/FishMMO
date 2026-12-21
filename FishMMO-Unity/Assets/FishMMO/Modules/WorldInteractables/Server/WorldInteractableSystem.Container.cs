@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared.Core;
@@ -18,9 +18,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// and transfers it into the player's inventory. Despawns the container if it is
 		/// configured to despawn when empty.
 		/// </summary>
-		private void OnServerContainerTakeItemBroadcastReceived(NetworkConnection conn, ContainerTakeItemBroadcast msg, Channel channel)
+		private void OnServerContainerTakeItemBroadcastReceived(Connection conn, ContainerTakeItemBroadcast msg, Channel channel)
 		{
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return;
 			}
@@ -30,7 +30,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			 * before the throttle is an answer the throttle does not cover: a dead or teleporting
 			 * client spamming a chest slot got one reply and one log line per packet. Keyed on the
 			 * connection, the guard needs no character to be taken. */
-			if (!TryBeginIngressGuard(conn.ClientId, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
 			{
 				SendContainerResult(conn, msg.InteractableID, msg.Slot, false, ContainerFailureReason.ServerError);
 				return;
@@ -42,7 +42,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			try
 			{
-				IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+				IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 
 				if (character == null ||
 					!character.TryGet(out IInventoryController inventoryController) ||
@@ -160,9 +160,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Sends the reply that releases the client's pending lock on a container slot.
 		/// </summary>
-		private void SendContainerResult(NetworkConnection conn, long interactableID, int slot, bool success, ContainerFailureReason reason)
+		private void SendContainerResult(Connection conn, long interactableID, int slot, bool success, ContainerFailureReason reason)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
@@ -173,7 +173,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				Slot = slot,
 				Success = success,
 				Reason = reason,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
@@ -184,9 +184,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// client has exactly one code path for "here is what is in the box" and cannot end up
 		/// with an open window whose contents came from two different shapes of update.
 		/// </remarks>
-		private void SendContainerContents(NetworkConnection conn, IContainer container)
+		private void SendContainerContents(Connection conn, IContainer container)
 		{
-			if (conn == null || !conn.IsActive || container?.Template == null)
+			if (conn == null || !conn.IsUsable || container?.Template == null)
 			{
 				return;
 			}
@@ -216,8 +216,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				InteractableID = container.ID,
 				TemplateID = container.Template.ID,
-				Items = slots.ToArray(),
-			}, true, Channel.Reliable);
+				Items = slots,
+			}, Channel.Reliable);
 		}
 	}
 }

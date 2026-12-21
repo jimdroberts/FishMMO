@@ -163,7 +163,7 @@ namespace FishMMO.UnitTests
 					return "a forward handler does not resolve through the shared, coalescing path";
 				}
 				string joinThenFetch = SourceScanPins.InOrder(resolve,
-					"table.Join(id, waiter, now, InFlightStaleAfter) == InFlightLookupTable<long, NamingWaiter<NetworkConnection>>.JoinResult.Started",
+					"table.Join(id, waiter, now, InFlightStaleAfter) == InFlightLookupTable<long, NamingWaiter<Connection>>.JoinResult.Started",
 					"idsToFetch.Add(id)",
 					"FetchNamesAsync(type, fetchIds)");
 				if (joinThenFetch != null)
@@ -173,7 +173,7 @@ namespace FishMMO.UnitTests
 				return reverse.Contains("BeginLookup(runtimeData.CharacterByNameInFlight") ? null : "the reverse lookup does not coalesce";
 			};
 			SourceScanPins.HoldsAndFires("M18 naming", code, check,
-				SourceScanPins.Replace("table.Join(id, waiter, now, InFlightStaleAfter) == InFlightLookupTable<long, NamingWaiter<NetworkConnection>>.JoinResult.Started",
+				SourceScanPins.Replace("table.Join(id, waiter, now, InFlightStaleAfter) == InFlightLookupTable<long, NamingWaiter<Connection>>.JoinResult.Started",
 					"table.Count < 5000"),
 				"a lookup that bypasses the coalescing table");
 		}

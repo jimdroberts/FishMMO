@@ -1,11 +1,13 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Sent server to client when a player dies. Triggers the death dialog UI.
 	/// </summary>
-	public struct DeathBroadcast : IBroadcast
+	[NetworkType]
+	public struct DeathBroadcast : IMessage
 	{
 	}
 
@@ -13,7 +15,8 @@ namespace FishMMO.Shared
 	/// Sent server to client when another player offers a resurrect.
 	/// The client adds an "Accept Resurrect" button to the death dialog.
 	/// </summary>
-	public struct ResurrectOfferBroadcast : IBroadcast
+	[NetworkType]
+	public struct ResurrectOfferBroadcast : IMessage
 	{
 		/// <summary>Character ID of the player offering the resurrect.</summary>
 		public long ResurrectorID;
@@ -22,7 +25,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Sent client to server when the dead player accepts a resurrect.
 	/// </summary>
-	public struct ResurrectAcceptBroadcast : IBroadcast
+	[NetworkType]
+	public struct ResurrectAcceptBroadcast : IMessage
 	{
 		/// <summary>Character ID of the resurrector (must match the offer).</summary>
 		public long ResurrectorID;
@@ -31,7 +35,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Sent client to server when the dead player chooses to respawn at their bind point.
 	/// </summary>
-	public struct RespawnAtBindPointBroadcast : IBroadcast
+	[NetworkType]
+	public struct RespawnAtBindPointBroadcast : IMessage
 	{
 	}
 }

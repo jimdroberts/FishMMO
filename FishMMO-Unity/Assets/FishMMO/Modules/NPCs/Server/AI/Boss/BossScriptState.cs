@@ -1,9 +1,9 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 using FishMMO.Logging;
-using FishNet.Managing;
-using FishNet.Object;
-using FishNet.Transporting;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Transports;
 using UnityEngine.SceneManagement;
 using FishMMO.Shared.Core;
 using FishMMO.Shared;
@@ -258,16 +258,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return;
 			}
 			string said = FormatAnnouncement(text, controller.Character.Name);
-			if (said == null || controller.ServerManager == null || controller.NetworkObject == null || !controller.NetworkObject.IsSpawned)
+			if (said == null || controller.ServerManager == null || !controller.Character.IsSpawned)
 			{
 				return;
 			}
 			Log.Info("BossScriptState", $"[BOSS] {controller.gameObject.name}: {said}");
-			controller.ServerManager.Broadcast(controller.NetworkObject, new ChatBroadcast()
+			controller.ServerManager.SendMessage(Channel.Reliable, new ChatBroadcast()
 			{
 				Channel = ChatChannel.System,
 				Text = said,
-			}, true, Channel.Reliable);
+			}, controller.Character.Observers);
 		}
 
 		/// <summary>
@@ -334,7 +334,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// </remarks>
 		/// <param name="networkManager">The network manager the boss and its adds are spawned under.</param>
 		/// <returns>How many adds were despawned.</returns>
-		internal int DismissAdds(NetworkManager networkManager)
+		internal int DismissAdds(CoreManager networkManager)
 		{
 			int dismissed = 0;
 			for (int i = liveAdds.Count - 1; i >= 0; --i)
@@ -566,7 +566,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		{
 			if (prefabs == null || prefabs.Count == 0) return;
 
-			NetworkManager networkManager = controller.NetworkManager;
+			CoreManager networkManager = controller.NetworkManager;
 			if (networkManager == null || controller.Character == null) return;
 
 			Scene scene = controller.Character.GameObject.scene;
@@ -588,10 +588,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				// Counted per add, so a mechanic naming several tops the boss up to its cap.
 				if (!MayCallInAdd(phaseAdds, liveAdds.Count, maxLiveAdds)) break;
 
-				NetworkObject prefabObject = prefab.GetComponent<NetworkObject>();
+				NetworkSystemObject prefabObject = prefab.GetComponent<NetworkSystemObject>();
 				if (prefabObject == null)
 				{
-					Log.Warning("BossScriptState", $"Boss {controller.gameObject.name} cannot call in add '{prefab.name}': it has no NetworkObject.");
+					Log.Warning("BossScriptState", $"Boss {controller.gameObject.name} cannot call in add '{prefab.name}': it has no NetworkSystemObject.");
 					continue;
 				}
 
@@ -624,7 +624,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>
 		/// How an add of <paramref name="prefab"/> is set up: as the prefab made it, but of the boss's race and on the boss's side.
 		/// </summary>
-		internal static NPCSpawnableSettings AddSettings(ICharacter boss, NetworkObject prefab)
+		internal static NPCSpawnableSettings AddSettings(ICharacter boss, NetworkSystemObject prefab)
 		{
 			CachedScriptableObject allegiance = boss != null && boss.TryGet(out IFactionController faction) ? faction.AllegianceTemplate : null;
 			return new NPCSpawnableSettings
@@ -642,12 +642,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// network spawn, or puts it back in the pool if anything interrupts that.
 		/// </summary>
 		/// <returns>The add's brain, or null when nothing was spawned or it has none.</returns>
-		private static AIController SpawnAdd(NetworkManager networkManager, AIBrainHost host, NetworkObject prefab, NPCSpawnableSettings settings, Scene scene, Vector3 position, Quaternion rotation)
+		private static AIController SpawnAdd(CoreManager networkManager, AIBrainHost host, NetworkSystemObject prefab, NPCSpawnableSettings settings, Scene scene, Vector3 position, Quaternion rotation)
 		{
-			NetworkObject instance = networkManager.GetPooledInstantiated(prefab, position, rotation, true);
+			NetworkSystemObject instance = PersistentPool.GetPooledInstantiated(prefab, position, rotation);
 			if (instance == null)
 			{
-				Log.Warning("BossScriptState", $"The pool produced no instance of add '{prefab.name}'; is it among the network manager's spawnable prefabs?");
+				Log.Warning("BossScriptState", $"The pool produced no instance of add '{prefab.name}'; is it in the network prefab collection?");
 				return null;
 			}
 
@@ -671,8 +671,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 					brain = host.Prepare(npc, position);
 				}
 
-				networkManager.ServerManager.Spawn(instance, null, scene);
-				completed = true;
+				completed = PersistentPool.Spawn(instance, null, scene);
 			}
 			finally
 			{
@@ -681,28 +680,24 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 					RollBackAdd(networkManager, instance);
 				}
 			}
-			return brain;
+			return completed ? brain : null;
 		}
 
 		/// <summary>
 		/// Puts an add whose spawn was interrupted back into the pool, out of the world scenes.
 		/// Runs while an exception is on its way out, so it must not throw one of its own.
 		/// </summary>
-		private static void RollBackAdd(NetworkManager networkManager, NetworkObject instance)
+		private static void RollBackAdd(CoreManager networkManager, NetworkSystemObject instance)
 		{
 			try
 			{
-				if (instance.IsSpawned)
-				{
-					networkManager.ServerManager.Despawn(instance, DespawnType.Pool);
-				}
-				else
+				if (instance.FirstSystem == null || !instance.FirstSystem.IsStarted)
 				{
 					// Never spawned, so no despawn will reset the brain prepared for it.
 					AIBrainHost.RetireBrainOf(networkManager, instance);
-					networkManager.StorePooledInstantiated(instance, true);
 				}
-				PersistentPool.Keep(networkManager, instance);
+				// Despawns a spawned instance; one never spawned is destroyed, releasing its held systems.
+				PersistentPool.StorePooledInstantiated(instance);
 			}
 			catch (System.Exception ex)
 			{

@@ -1,4 +1,5 @@
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using System;
@@ -787,7 +788,7 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ChatBroadcast>(OnClientChatBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ChatBroadcast>(OnClientChatBroadcastReceived);
 		}
 
 		/// <summary>
@@ -795,7 +796,7 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ChatBroadcast>(OnClientChatBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ChatBroadcast>(OnClientChatBroadcastReceived);
 		}
 
 		/// <summary>
@@ -1432,7 +1433,7 @@ namespace FishMMO.Client
 				return;
 			}
 
-			if (Client.NetworkManager.IsClientStarted)
+			if (Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				if (Character != null)
 				{
@@ -2300,9 +2301,9 @@ namespace FishMMO.Client
 		/// configured for a different channel set showed nothing that had arrived while it was
 		/// not the active tab — which is most of what a second tab is for.
 		/// </remarks>
+		/// <param name="context">The message's delivery context.</param>
 		/// <param name="msg">The chat broadcast message.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientChatBroadcastReceived(ChatBroadcast msg, Channel channel)
+		private void OnClientChatBroadcastReceived(in MessageContext context, ChatBroadcast msg)
 		{
 			ParseLocalMessage(Character, msg);
 		}

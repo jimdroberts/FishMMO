@@ -1,3 +1,4 @@
+using Nucleus.Managers.NetworkLoop;
 using FishMMO.Shared.Core;
 using CharacterAttributeSheet = FishMMO.Core.CharacterAttributeSheet;
 using CharacterVitals = FishMMO.Core.CharacterVitals;
@@ -326,12 +327,12 @@ namespace FishMMO.Shared
 				lastBreathTick = sleptTick;
 				hasLastBreathTick = true;
 			}
-			if (pulseThisServerTick && base.IsServerStarted)
+			if (pulseThisServerTick && IsServerStarted)
 			{
 				// As StepBreath records it: a pulse tick, a living character (a dry pulse deals nothing, it only takes the tick).
-				FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
+				NetworkLoopManager networkLoopManager = NetworkLoopManager;
 				ICharacter character = Character;
-				if (timeManager is not null && BreathRules.IsPulseTick(serverTick, timeManager.TickDelta) &&
+				if (networkLoopManager is not null && BreathRules.IsPulseTick(serverTick, networkLoopManager.TickDelta()) &&
 					character != null && character.TryGet(out ICharacterDamageController damage) && damage.IsAlive)
 				{
 					lastPulseTick = serverTick;

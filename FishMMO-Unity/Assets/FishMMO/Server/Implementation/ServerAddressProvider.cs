@@ -1,18 +1,19 @@
-using FishNet.Transporting;
 using FishMMO.Logging;
 using FishMMO.Shared;
 using FishMMO.Server.Core;
 using System;
 using System.Net;
+using System.Net.Sockets;
 
 namespace FishMMO.Server.Implementation
 {
 	/// <summary>
-	/// Provides various IP address formats by interacting with the FishNet transport layer and server overrides.
+	/// Provides various IP address formats from the transport's bind address and port and the server overrides.
 	/// </summary>
 	public class ServerAddressProvider : IServerAddressProvider
 	{
-		private readonly Transport transport;
+		private readonly string bindAddress;
+		private readonly ushort transportPort;
 		private readonly string addressOverride;
 		private readonly ushort portOverride;
 		private readonly string coreServerAddress;
@@ -21,14 +22,16 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Initializes a new instance of the <see cref="ServerAddressProvider"/> class.
 		/// </summary>
-		/// <param name="transport">The FishNet transport instance.</param>
+		/// <param name="bindAddress">The address the transport binds to.</param>
+		/// <param name="port">The port the transport listens on.</param>
 		/// <param name="addressOverride">An optional address override.</param>
 		/// <param name="portOverride">An optional port override.</param>
 		/// <param name="coreServerAddress">The core server's address.</param>
 		/// <param name="coreServerRemoteAddress">The core server's remote address.</param>
-		public ServerAddressProvider(Transport transport, string addressOverride, ushort portOverride, string coreServerAddress, string coreServerRemoteAddress)
+		public ServerAddressProvider(string bindAddress, ushort port, string addressOverride, ushort portOverride, string coreServerAddress, string coreServerRemoteAddress)
 		{
-			this.transport = transport;
+			this.bindAddress = bindAddress;
+			this.transportPort = port;
 			this.addressOverride = addressOverride;
 			this.portOverride = portOverride;
 			this.coreServerAddress = coreServerAddress;
@@ -42,18 +45,16 @@ namespace FishMMO.Server.Implementation
 		/// <returns><c>true</c> if the IPv4 address was found; otherwise, <c>false</c>.</returns>
 		public bool TryGetServerIPv4AddressFromTransport(out ServerAddress address)
 		{
-			if (transport != null)
+			// The transport binds one address: it is the IPv4 one unless it is an IPv6 literal.
+			if (!string.IsNullOrWhiteSpace(bindAddress) &&
+				!(IPAddress.TryParse(bindAddress, out IPAddress parsedAddress) && parsedAddress.AddressFamily == AddressFamily.InterNetworkV6))
 			{
-				string bindAddress = transport.GetServerBindAddress(IPAddressType.IPv4);
-				if (!string.IsNullOrWhiteSpace(bindAddress))
+				address = new ServerAddress()
 				{
-					address = new ServerAddress()
-					{
-						Address = bindAddress,
-						Port = transport.GetPort(),
-					};
-					return true;
-				}
+					Address = bindAddress,
+					Port = transportPort,
+				};
+				return true;
 			}
 			address = default;
 			return false;
@@ -66,18 +67,16 @@ namespace FishMMO.Server.Implementation
 		/// <returns><c>true</c> if the IPv6 address was found; otherwise, <c>false</c>.</returns>
 		public bool TryGetServerIPv6AddressFromTransport(out ServerAddress address)
 		{
-			if (transport != null)
+			// The transport binds one address: it is the IPv6 one only when it is an IPv6 literal.
+			if (!string.IsNullOrWhiteSpace(bindAddress) &&
+				IPAddress.TryParse(bindAddress, out IPAddress parsedAddress) && parsedAddress.AddressFamily == AddressFamily.InterNetworkV6)
 			{
-				string bindAddress = transport.GetServerBindAddress(IPAddressType.IPv6);
-				if (!string.IsNullOrWhiteSpace(bindAddress))
+				address = new ServerAddress()
 				{
-					address = new ServerAddress()
-					{
-						Address = bindAddress,
-						Port = transport.GetPort(),
-					};
-					return true;
-				}
+					Address = bindAddress,
+					Port = transportPort,
+				};
+				return true;
 			}
 			address = default;
 			return false;
@@ -108,7 +107,7 @@ namespace FishMMO.Server.Implementation
 				}
 				else
 				{
-					ushort port = portOverride > 0 ? portOverride : (transport != null ? transport.GetPort() : (ushort)0);
+					ushort port = portOverride > 0 ? portOverride : transportPort;
 					if (port == 0)
 					{
 						Log.Warning("ServerAddressProvider", $"Address override and transport both provided port 0 — server may not be reachable.");
@@ -122,38 +121,32 @@ namespace FishMMO.Server.Implementation
 				}
 			}
 
-			if (transport != null)
+			string actualAddress;
+			if (!string.IsNullOrWhiteSpace(coreServerAddress) &&
+				!NetHelper.IsLoopbackAddress(coreServerAddress))
 			{
-				string actualAddress;
-				if (!string.IsNullOrWhiteSpace(coreServerAddress) &&
-					!NetHelper.IsLoopbackAddress(coreServerAddress))
-				{
-					actualAddress = coreServerAddress;
-				}
-				else if (!string.IsNullOrWhiteSpace(coreServerRemoteAddress))
-				{
-					actualAddress = coreServerRemoteAddress;
-				}
-				else
-				{
-					actualAddress = "127.0.0.1";
-				}
-
-				ushort port = transport.GetPort();
-				if (port == 0)
-				{
-					Log.Warning("ServerAddressProvider", $"Transport returned port 0 — server may not be reachable.");
-				}
-
-				address = new ServerAddress()
-				{
-					Address = actualAddress,
-					Port = port,
-				};
-				return true;
+				actualAddress = coreServerAddress;
 			}
-			address = default;
-			return false;
+			else if (!string.IsNullOrWhiteSpace(coreServerRemoteAddress))
+			{
+				actualAddress = coreServerRemoteAddress;
+			}
+			else
+			{
+				actualAddress = "127.0.0.1";
+			}
+
+			if (transportPort == 0)
+			{
+				Log.Warning("ServerAddressProvider", $"Transport port is 0 — server may not be reachable.");
+			}
+
+			address = new ServerAddress()
+			{
+				Address = actualAddress,
+				Port = transportPort,
+			};
+			return true;
 		}
 
 		/// <summary>

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using FishMMO.Logging;
 using FishMMO.Shared;
 
@@ -47,7 +47,7 @@ namespace FishMMO.Client
 		/// <summary>Number of panels currently attached to the broadcast handler.</summary>
 		private static int attachCount;
 
-		/// <summary>True while the failure handler is registered with FishNet.</summary>
+		/// <summary>True while the failure handler is registered with Nucleus.</summary>
 		private static bool attached;
 
 		/// <summary>
@@ -258,7 +258,7 @@ namespace FishMMO.Client
 			}
 
 			attached = true;
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ItemOperationFailedBroadcast>(OnItemOperationFailed);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ItemOperationFailedBroadcast>(OnItemOperationFailed);
 		}
 
 		/// <summary>
@@ -287,7 +287,7 @@ namespace FishMMO.Client
 		{
 			if (attached && Client.NetworkManager != null)
 			{
-				Client.NetworkManager.ClientManager.UnregisterBroadcast<ItemOperationFailedBroadcast>(OnItemOperationFailed);
+				Client.NetworkManager.MessageManager.UnregisterMessageHandler<ItemOperationFailedBroadcast>(OnItemOperationFailed);
 			}
 
 			attached = false;
@@ -306,7 +306,7 @@ namespace FishMMO.Client
 		/// the slot indices the client itself sent. It is an instruction to look again at those
 		/// slots, never a source of truth about them, so nothing here writes to a container.
 		/// </remarks>
-		private static void OnItemOperationFailed(ItemOperationFailedBroadcast msg, Channel channel)
+		private static void OnItemOperationFailed(in MessageContext context, ItemOperationFailedBroadcast msg)
 		{
 			ReferenceButtonType source = FromInventoryType(msg.Container);
 

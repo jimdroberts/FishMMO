@@ -1,6 +1,6 @@
 using System;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
@@ -140,12 +140,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// The first sweep a little after start, not at it: a server coming up has enough to do.
 			expirySweepIn = Mathf.Min(10f, expirySweepIntervalSeconds);
 
-			Server.NetworkWrapper.RegisterBroadcast<AuctionSearchBroadcast>(OnSearch, true);
-			Server.NetworkWrapper.RegisterBroadcast<AuctionMyListingsRequestBroadcast>(OnMyListings, true);
-			Server.NetworkWrapper.RegisterBroadcast<AuctionPriceHintRequestBroadcast>(OnPriceHint, true);
-			Server.NetworkWrapper.RegisterBroadcast<AuctionPostBroadcast>(OnPost, true);
-			Server.NetworkWrapper.RegisterBroadcast<AuctionBuyBroadcast>(OnBuy, true);
-			Server.NetworkWrapper.RegisterBroadcast<AuctionCancelBroadcast>(OnCancel, true);
+			Server.NetworkWrapper.RegisterBroadcast<AuctionSearchBroadcast>(OnSearch);
+			Server.NetworkWrapper.RegisterBroadcast<AuctionMyListingsRequestBroadcast>(OnMyListings);
+			Server.NetworkWrapper.RegisterBroadcast<AuctionPriceHintRequestBroadcast>(OnPriceHint);
+			Server.NetworkWrapper.RegisterBroadcast<AuctionPostBroadcast>(OnPost);
+			Server.NetworkWrapper.RegisterBroadcast<AuctionBuyBroadcast>(OnBuy);
+			Server.NetworkWrapper.RegisterBroadcast<AuctionCancelBroadcast>(OnCancel);
 
 			Log.Debug(LOG, "Initialized");
 			return ServerComponentInitializationStatus.Initialized;
@@ -198,7 +198,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Acquires the request guard for one operation.</summary>
-		private bool TryBeginGuard(NetworkConnection conn, Operation operation, out long guardKey)
+		private bool TryBeginGuard(Connection conn, Operation operation, out long guardKey)
 		{
 			guardKey = 0;
 			if (!Server.DataContainerRegistry.TryGet<IAuctionHouseSystemRuntimeData>(out var runtimeData))
@@ -208,7 +208,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			int debounce = operation == Operation.Search || operation == Operation.MyListings || operation == Operation.PriceHint
 				? searchDebounceMilliseconds
 				: tradeDebounceMilliseconds;
-			return runtimeData.IngressGuard.TryBegin(conn.ClientId, (byte)operation, debounce, out guardKey);
+			return runtimeData.IngressGuard.TryBegin(conn.Id, (byte)operation, debounce, out guardKey);
 		}
 
 		/// <summary>Releases the request guard. Safe from a worker thread.</summary>
@@ -247,10 +247,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// ungated, because a refund is owed to a player who died or was stunned while the request was answered just the
 		/// same.
 		/// </remarks>
-		private IPlayerCharacter StillHere(NetworkConnection conn, long characterID)
+		private IPlayerCharacter StillHere(Connection conn, long characterID)
 		{
-			if (conn == null || !conn.IsActive ||
-				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var mapping) ||
+			if (conn == null || !conn.IsUsable ||
+				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var mapping) ||
 				!mapping.CharactersByID.TryGetValue(characterID, out IPlayerCharacter character) ||
 				character == null || character.Owner != conn)
 			{
@@ -260,9 +260,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Sends a result. Main thread.</summary>
-		private void SendResult(NetworkConnection conn, AuctionOperation operation, AuctionResult result, long listingID = 0, int quantity = 0, long amount = 0)
+		private void SendResult(Connection conn, AuctionOperation operation, AuctionResult result, long listingID = 0, int quantity = 0, long amount = 0)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
@@ -273,13 +273,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				ListingID = listingID,
 				Quantity = quantity,
 				Amount = amount,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>Sends a result from a worker thread.</summary>
-		private void SendResultLater(NetworkConnection conn, AuctionOperation operation, AuctionResult result, long listingID = 0, int quantity = 0, long amount = 0)
+		private void SendResultLater(Connection conn, uint connId, AuctionOperation operation, AuctionResult result, long listingID = 0, int quantity = 0, long amount = 0)
 		{
-			if (!TryEnqueueMainThread(() => SendResult(conn, operation, result, listingID, quantity, amount)))
+			if (!TryEnqueueMainThread(() =>
+			{
+				// Connections are pooled: a changed Id means this object now belongs to another client.
+				if (!conn.IsUsable || conn.Id != connId)
+				{
+					return;
+				}
+				SendResult(conn, operation, result, listingID, quantity, amount);
+			}))
 			{
 				Log.Warning(LOG, $"The main-thread queue refused a {operation} reply ({result}).");
 			}

@@ -48,7 +48,7 @@ The Target system provides raycast-based targeting for FishMMO characters. It ha
 ## Prerequisites
 
 - **Unity 6.6 (6000.6.8f1)**
-- **FishNetworking** — Network transport and `CharacterBehaviour` base class
+- **Nucleus** — Network transport, systems and the character's network lifecycle
 - **FishMMO Shared Core** — `PlayerCharacter`, `CharacterBehaviour`, scene/physics infrastructure
 
 ## Installation / Build
@@ -120,7 +120,7 @@ This is an integrated module within the FishMMO project. No separate installatio
 | `TogglePinnedTarget` | `bool TogglePinnedTarget()`                            | Pins the hovered character, or releases the pin when nothing (or the pinned character) is hovered |
 | `TryPinTarget`   | `bool TryPinTarget(Transform)`                            | Pins a specific character; refused for non-characters, unspawned objects and oneself |
 | `ClearPinnedTarget` | `void ClearPinnedTarget()`                             | Releases the pin |
-| `ClientSelectedTargetObjectId` | `int`                                      | Server-side: the `NetworkObject.ObjectId` the owning client last reported it is following, or 0 |
+| `ClientSelectedTargetObjectId` | `int`                                      | Server-side: the `NetworkSystem.Id` (its bits as an int) of the character the owning client last reported it is following, or 0 |
 | `HasClientSelectedTarget` | `bool`                                          | Server-side: whether a report has been received at all |
 | `ServerSetClientSelectedTarget` | `void ServerSetClientSelectedTarget(int)` | Records a verified report; ignored off-server |
 

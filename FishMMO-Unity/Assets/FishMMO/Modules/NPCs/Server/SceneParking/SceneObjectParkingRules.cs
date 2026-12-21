@@ -60,7 +60,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		/// <summary>Its observer is set to ignore the manager's conditions.</summary>
 		public bool IgnoresManagerConditions;
 
-		/// <summary>Behaviours in its hierarchy, FishNet's NetworkObject and NetworkObserver aside.</summary>
+		/// <summary>Behaviours in its hierarchy, its NetworkSystemObject marker and NetworkInterestObject aside.</summary>
 		public int Behaviours;
 
 		/// <summary>How many of <see cref="Behaviours"/> agree to parking.</summary>

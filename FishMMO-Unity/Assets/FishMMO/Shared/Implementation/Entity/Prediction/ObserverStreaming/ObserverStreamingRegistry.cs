@@ -1,7 +1,11 @@
 ﻿using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Managing.Timing;
-using FishNet.Object;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Interest;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Managers.Server;
+using Nucleus.Systems;
 using Unity.Jobs;
 using Unity.Profiling;
 using UnityEngine;
@@ -21,14 +25,21 @@ namespace FishMMO.Shared
 	/// <para>
 	/// Characters register from <c>CharacterPredictionController.OnStartServer</c> — players,
 	/// monsters, pets, and the service NPCs built on the same prefab stack — because their
-	/// NetworkTransform and other per-tick traffic is what an observer's bandwidth is spent on.
+	/// motor pose and other per-tick traffic is what an observer's bandwidth is spent on.
 	/// Static classified objects (world items, waypoints) have no such hook and are adopted by
-	/// <see cref="ObserverBudgetCondition"/> on first evaluation, so that every classification can
+	/// their <see cref="ClassifiedDistanceInterestCondition"/> on first evaluation, so that every classification can
 	/// be budgeted; they cost a position read per pass and nothing on the wire.
 	/// </para>
 	/// <para>
+	/// What the registry decides reaches Nucleus through interest conditions: the object's
+	/// <see cref="ClassifiedDistanceInterestCondition"/> measures the density-scaled range, and the world's
+	/// <see cref="ObserverBudgetInterestCondition"/> applies the ranking. The per-observer send intervals it also decides
+	/// have nothing to apply them (see <see cref="ObserverStreamingPolicy"/>).
+	/// </para>
+	/// <para>
 	/// Runs one pass every <see cref="ObserverStreamingPolicy.RescheduleIntervalTicks"/> ticks
-	/// off <see cref="TimeManager.OnPostTick"/>. A pass is O(entries) for density (uniform grid)
+	/// from a <see cref="NetworkLoopSteps.LateSerialize"/> callback (FishNet's post tick, <see cref="OnPostTick"/>): after the
+	/// tick's state was sent, so what a pass decides is evaluated from the next tick. A pass is O(entries) for density (uniform grid)
 	/// plus, for ranking, each viewer against the objects in the grid cells within reach of it
 	/// (the widest admitting range and the AI's declared proximity reach) and every wide-range
 	/// object, with entries grouped by Unity scene so characters in different scenes never compare
@@ -44,7 +55,51 @@ namespace FishMMO.Shared
 	{
 		private const string LogTag = "ObserverStreaming";
 
-		private static readonly Dictionary<NetworkObject, ObserverStreamingEntry> entriesByObject = new Dictionary<NetworkObject, ObserverStreamingEntry>(FishMMO.Core.KeyComparers.For<NetworkObject>());
+		private static readonly Dictionary<NetworkSystemObject, ObserverStreamingEntry> entriesByObject = new Dictionary<NetworkSystemObject, ObserverStreamingEntry>(FishMMO.Core.KeyComparers.For<NetworkSystemObject>());
+
+		/// <summary>The same entries by the object's first system, for the world budget condition, which is handed a system.</summary>
+		private static readonly Dictionary<NetworkSystem, ObserverStreamingEntry> entriesBySystem = new Dictionary<NetworkSystem, ObserverStreamingEntry>();
+
+		/// <summary>
+		/// An object's id: its first system's Id, the id FishMMO names a networked object by (FishNet's <c>ObjectId</c>).
+		/// 0 for none.
+		/// </summary>
+		public static int ObjectIdOf(NetworkSystemObject networkObject)
+		{
+			NetworkSystem networkSystem = networkObject != null ? networkObject.FirstSystem : null;
+			return networkSystem != null ? (int)networkSystem.Id : 0;
+		}
+
+		/// <summary>The connection controlling an object (FishNet's <c>Owner</c>), or null.</summary>
+		public static Connection OwnerOf(NetworkSystemObject networkObject)
+		{
+			NetworkSystem networkSystem = networkObject != null ? networkObject.FirstSystem : null;
+			return networkSystem != null ? networkSystem.ControllerConnection : null;
+		}
+
+		/// <summary>A connection's client id, the key the per-viewer state is kept by (FishNet's <c>ClientId</c>).</summary>
+		private static int ClientIdOf(Connection connection) => (int)connection.Id;
+
+		/// <summary>A connection that is still a client (FishNet's <c>IsValid</c>).</summary>
+		private static bool IsValid(Connection connection) => connection is not null && !connection.IsIdUnset;
+
+		/// <summary>
+		/// Whether <paramref name="connection"/> is streamed <paramref name="networkObject"/> now (FishNet's
+		/// <c>Observers.Contains</c>), registered or not; see <see cref="ObserverStreamingEntry.IsObservedBy"/>.
+		/// </summary>
+		internal static bool IsObservedBy(NetworkSystemObject networkObject, Connection connection)
+		{
+			if (networkObject == null || connection is null)
+			{
+				return false;
+			}
+			if (entriesByObject.TryGetValue(networkObject, out ObserverStreamingEntry entry))
+			{
+				return entry.IsObservedBy(connection);
+			}
+			NetworkSystem networkSystem = networkObject.FirstSystem;
+			return networkSystem != null && networkSystem.GetInterestMembership(connection) == InterestMembership.Streamed;
+		}
 
 		/// <summary>
 		/// The registered entries of one scene instance (one scene handle: stacked copies of a scene are separate groups),
@@ -251,7 +306,7 @@ namespace FishMMO.Shared
 		/// True when the viewer's last pass found it near combat: a target it may harm or a fight it is part of. Refreshed
 		/// every pass (<see cref="ObserverStreamingPolicy.RescheduleIntervalTicks"/>).
 		/// </summary>
-		public static bool IsViewerNearCombat(int clientId) => nearCombatClientIds.Contains(clientId);
+		public static bool IsViewerNearCombat(uint clientId) => nearCombatClientIds.Contains((int)clientId);
 
 		/// <summary>
 		/// Least time, in ticks, a character the budget let in stays in view before the budget may take it out again: 10 s at
@@ -270,7 +325,7 @@ namespace FishMMO.Shared
 		public static uint MinimumHiddenTicks = 300;
 
 		/// <summary>(viewer connection, struck or striking object) pairs noted since the last tick, admitted on the next post tick.</summary>
-		private static readonly List<(NetworkConnection Viewer, NetworkObject Other)> pendingBlowAdmissions = new List<(NetworkConnection, NetworkObject)>();
+		private static readonly List<(Connection Viewer, NetworkSystemObject Other)> pendingBlowAdmissions = new List<(Connection, NetworkSystemObject)>();
 
 		/// <summary>Longest scheduling pass since the last <see cref="ResetLongestPass"/>, milliseconds (a diagnostic, never simulation).</summary>
 		public static double LongestPassMilliseconds { get; private set; }
@@ -284,7 +339,29 @@ namespace FishMMO.Shared
 		/// <summary>(viewer, observed) pairs the byte budget slowed in the last pass.</summary>
 		public static int LastPassByteSlowed { get; private set; }
 
-		private static TimeManager timeManager;
+		/// <summary>The network loop the passes run on (FishNet's <c>TimeManager</c>), while anything is registered.</summary>
+		private static NetworkLoopManager timeManager;
+
+		/// <summary>The server manager whose departing clients <see cref="OnClientDisconnecting"/> forgets, while anything is registered.</summary>
+		private static ServerManager serverManager;
+
+		/// <summary>The <see cref="NetworkLoopSteps.LateSerialize"/> callback the passes run from.</summary>
+		private static readonly PostTickCallback postTickCallback = new PostTickCallback();
+
+		/// <summary>Cached, so subscribing allocates nothing.</summary>
+		private static readonly ServerManager.ClientDisconnectingHandler onClientDisconnecting = OnClientDisconnecting;
+
+		/// <summary>Cached, so an entry's object takes the entry with it when it leaves the network.</summary>
+		private static readonly NetworkSystemObject.SystemsUnlinkedHandler onSystemsUnlinked = Unregister;
+
+		/// <summary>Runs <see cref="OnPostTick"/> on the loop's <see cref="NetworkLoopSteps.LateSerialize"/> step: FishNet's post tick.</summary>
+		private sealed class PostTickCallback : INetworkLoopStepCallback
+		{
+			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.LateSerialize;
+
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => OnPostTick();
+		}
+
 		private static uint nextPassTick;
 
 		/// <remarks>
@@ -356,7 +433,7 @@ namespace FishMMO.Shared
 		{
 			public SceneGroup Group;
 			public ObserverStreamingEntry Viewer;
-			public NetworkConnection Connection;
+			public Connection Connection;
 			/// <summary>The viewer's pairs, which only this ranking writes while the batch runs.</summary>
 			public ViewerPairs Pairs;
 			/// <summary>The ranking's number (<see cref="ViewerPairs.Gen"/>).</summary>
@@ -473,9 +550,9 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// <see cref="IsWithinVisibilityBudget(int, int, bool, out bool)"/> for a viewer connection, reading its per-viewer
-		/// state through the lookup cached on the connection (<see cref="LookupFor(NetworkConnection)"/>). Main thread only.
+		/// state through the lookup cached for the connection (<see cref="LookupFor(Connection)"/>). Main thread only.
 		/// </summary>
-		public static bool IsWithinVisibilityBudget(NetworkConnection viewer, int observedObjectId, bool currentlyVisible, out bool hasRanking)
+		public static bool IsWithinVisibilityBudget(Connection viewer, int observedObjectId, bool currentlyVisible, out bool hasRanking)
 			=> IsWithinVisibilityBudget(LookupFor(viewer), observedObjectId, currentlyVisible, out hasRanking);
 
 		private static bool IsWithinVisibilityBudget(ViewerLookup viewer, int observedObjectId, bool currentlyVisible, out bool hasRanking)
@@ -492,29 +569,10 @@ namespace FishMMO.Shared
 			return VisibilityPairRules.Decide(pairs.Cells, pairs.Gen, observedObjectId, currentlyVisible, PairTick(), HoldSettings);
 		}
 
-		/// <summary>The tick a timed observer pass's pairs were last decided on, and that pass (<see cref="FishNet.Managing.Server.ServerObjects.TimedPassStamp"/>).</summary>
-		private static uint pairTick, pairTickPass;
-
 		/// <summary>
-		/// The server's tick for a pair's decision: read once a timed observer pass when that pass reads once
-		/// (<see cref="FishNet.Managing.Server.ServerObjects.CacheTimedPassReads"/>), the tick cannot move inside it; asked
-		/// every time otherwise. Main thread only.
+		/// The server's tick for a pair's decision, read as it is. Main thread only.
 		/// </summary>
-		private static uint PairTick()
-		{
-			uint pass = FishNet.Managing.Server.ServerObjects.TimedPassStamp;
-			if (pass != 0u && pass == pairTickPass)
-			{
-				return pairTick;
-			}
-			uint now = timeManager != null ? timeManager.LocalTick : 0u;
-			if (pass != 0u)
-			{
-				pairTick = now;
-				pairTickPass = pass;
-			}
-			return now;
-		}
+		private static uint PairTick() => timeManager != null ? timeManager.Tick : 0u;
 
 		internal static bool IsWithinVisibilityBudgetRanked(int viewerClientId, int observedObjectId, bool currentlyVisible, out bool hasRanking)
 			=> IsWithinVisibilityBudgetRanked(LookupFor(viewerClientId), observedObjectId, currentlyVisible, out hasRanking);
@@ -546,7 +604,7 @@ namespace FishMMO.Shared
 			public ViewerPairs Pairs;
 			public bool Ranked => Pairs != null && Pairs.Ranked;
 			/// <summary>The viewer's character and its entry, as of <see cref="EntriesVersion"/>.</summary>
-			public NetworkObject ViewerObject;
+			public NetworkSystemObject ViewerObject;
 			public ObserverStreamingEntry ViewerEntry;
 			public uint EntriesVersion;
 		}
@@ -578,16 +636,18 @@ namespace FishMMO.Shared
 		/// <summary>A viewer's collections by client id, freshly looked up into the calling thread's scratch.</summary>
 		private static ViewerLookup LookupFor(int clientId) => Fill(scratchLookup ??= new ViewerLookup(), clientId);
 
-		/// <summary>The viewer's collections, from the lookup cached on its connection (refreshed when stale). Main thread only.</summary>
-		internal static ViewerLookup LookupFor(NetworkConnection viewer)
+		/// <summary>The viewer's collections, from the lookup cached for its connection (refreshed when stale). Main thread only.</summary>
+		internal static ViewerLookup LookupFor(Connection viewer)
 		{
-			if (!(viewer.ObserverViewerCache is ViewerLookup lookup))
+			ObserverSlots.Holder holder = ObserverSlots.HolderOf(viewer);
+			if (!(holder.ObserverViewerCache is ViewerLookup lookup))
 			{
-				viewer.ObserverViewerCache = lookup = new ViewerLookup();
+				holder.ObserverViewerCache = lookup = new ViewerLookup();
 			}
-			if (lookup.Version != viewerMapsVersion || lookup.ClientId != viewer.ClientId)
+			int clientId = ClientIdOf(viewer);
+			if (lookup.Version != viewerMapsVersion || lookup.ClientId != clientId)
 			{
-				Fill(lookup, viewer.ClientId);
+				Fill(lookup, clientId);
 			}
 			return lookup;
 		}
@@ -601,7 +661,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>The entry of the viewer's character <paramref name="viewerObject"/>, cached on the lookup.</summary>
-		private static ObserverStreamingEntry ViewerEntryOf(ViewerLookup lookup, NetworkObject viewerObject)
+		private static ObserverStreamingEntry ViewerEntryOf(ViewerLookup lookup, NetworkSystemObject viewerObject)
 		{
 			if (lookup.EntriesVersion != EntriesVersion || !ReferenceEquals(lookup.ViewerObject, viewerObject))
 			{
@@ -613,52 +673,74 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Registers a character. Installs the entry as the object's observer send filter.
+		/// Registers a character.
 		/// </summary>
-		public static ObserverStreamingEntry Register(NetworkObject networkObject, ICharacter character)
+		public static ObserverStreamingEntry Register(NetworkSystemObject networkObject, ICharacter character)
 		{
-			if (networkObject == null)
+			if (networkObject == null || networkObject.FirstSystem == null)
 			{
 				return null;
 			}
+			ClassifiedDistanceCondition classified = null;
 			if (entriesByObject.TryGetValue(networkObject, out ObserverStreamingEntry existing))
 			{
-				/* An entry adopted by the budget condition before the character's own registration
+				/* An entry adopted by the distance condition before the character's own registration
 				 * ran has no character behind it: it is never a viewer and scores no party, guild
-				 * or combat. Spawn order (OnStartServer precedes the first observer rebuild) means
+				 * or combat. Spawn order (OnStartServer precedes the first interest evaluation) means
 				 * this should not happen today, but pooling or a new spawn path must not be able to
 				 * quietly demote a player to scenery. Replace rather than patch — the entry's
-				 * cached inputs are rebuilt every pass anyway. */
+				 * cached inputs are rebuilt every pass anyway — keeping the classification it was given. */
 				if (existing.Character != null || character == null)
 				{
 					return existing;
 				}
-				Unfile(existing);
-				entriesByObject.Remove(networkObject);
-				EntriesChanged();
+				classified = existing.ClassifiedCondition;
+				Detach(existing);
 			}
 
-			return Adopt(networkObject, new ObserverStreamingEntry(networkObject, character));
+			ObserverStreamingEntry entry = new ObserverStreamingEntry(networkObject, character);
+			entry.AdoptClassification(classified);
+			return Adopt(networkObject, entry);
 		}
 
 		/// <summary>Files an entry and starts the scheduler if this is the first one.</summary>
-		private static ObserverStreamingEntry Adopt(NetworkObject networkObject, ObserverStreamingEntry entry)
+		private static ObserverStreamingEntry Adopt(NetworkSystemObject networkObject, ObserverStreamingEntry entry)
 		{
 			entriesByObject[networkObject] = entry;
+			if (entry.NetworkSystem != null)
+			{
+				entriesBySystem[entry.NetworkSystem] = entry;
+			}
 			EntriesChanged();
 			File(entry);
-			networkObject.ObserverSendFilter = entry;
+			networkObject.SystemsUnlinked += onSystemsUnlinked;
 
-			if (timeManager == null && networkObject.TimeManager != null)
+			CoreManager coreManager = entry.NetworkSystem != null ? entry.NetworkSystem.CoreManager : null;
+			if (timeManager == null && coreManager != null && coreManager.NetworkLoopManager != null)
 			{
-				timeManager = networkObject.TimeManager;
-				timeManager.OnPostTick += OnPostTick;
-				nextPassTick = timeManager.LocalTick;
-				// Subscribed in the middle of a post tick, its first turn is the next one: nothing is left to it on this one.
+				timeManager = coreManager.NetworkLoopManager;
+				timeManager.RegisterNetworkLoopStepCallbacks(postTickCallback);
+				serverManager = coreManager.ServerManager;
+				if (serverManager != null)
+				{
+					serverManager.ClientDisconnecting += onClientDisconnecting;
+				}
+				nextPassTick = timeManager.Tick;
+				// Registered in the middle of a step, its first turn is the next tick's: nothing is left to it on this one.
 				postTickRan = true;
 				postTickRanOn = nextPassTick;
 			}
 			return entry;
+		}
+
+		/// <summary>
+		/// A client is leaving: forgets its slot and cached lookup before the pooled connection is used again
+		/// (FishNet reset a connection's fields itself). Its per-viewer state is dropped by the next pass, which no longer
+		/// finds it among the viewers.
+		/// </summary>
+		private static void OnClientDisconnecting(Connection connection)
+		{
+			ObserverSlots.Release(connection);
 		}
 
 		/// <summary>
@@ -757,16 +839,19 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Registers a classified object that nothing else registered — a dropped item, a waypoint.
+		/// Registers a classified object that nothing else registered — a dropped item, a waypoint — or gives a registered
+		/// one its classification.
 		/// </summary>
 		/// <remarks>
 		/// <para>
 		/// These have no <c>CharacterPredictionController</c> to register them from, so the call
-		/// comes from <see cref="ObserverBudgetCondition"/> the first time the object is evaluated:
-		/// that condition runs on the server for every object carrying the manager's defaults, and
-		/// it already holds the <c>NetworkObject</c>. The first evaluation defers (the object is
-		/// unranked, which is admitted) and the next scheduling pass ranks it — the same deferral a
+		/// comes from the object's <see cref="ClassifiedDistanceInterestCondition"/> the first time it is evaluated:
+		/// it already holds the object and its <see cref="ClassifiedDistanceCondition"/>. The first evaluation defers (the
+		/// object is unranked, which is admitted) and the next scheduling pass ranks it — the same deferral a
 		/// freshly connected viewer gets, and the reason neither shows as a pop-in.
+		/// </para>
+		/// <para>
+		/// A character registered itself without a classification, so the same call hands it the asset.
 		/// </para>
 		/// <para>
 		/// Only objects that declare a <see cref="ClassifiedDistanceCondition"/> are taken. Anything
@@ -775,20 +860,20 @@ namespace FishMMO.Shared
 		/// </para>
 		/// </remarks>
 		/// <param name="networkObject">The object to track.</param>
+		/// <param name="classified">The object's classified distance condition.</param>
 		/// <returns>The entry, or null when the object is not classified.</returns>
-		public static ObserverStreamingEntry RegisterObject(NetworkObject networkObject)
+		public static ObserverStreamingEntry RegisterObject(NetworkSystemObject networkObject, ClassifiedDistanceCondition classified)
 		{
-			if (networkObject == null || entriesByObject.ContainsKey(networkObject))
+			if (networkObject == null)
 			{
-				return Get(networkObject);
+				return null;
 			}
-
-			/* Probe before building. This runs on every timed evaluation of every object that
-			 * carries the manager's default conditions — for every connection — and almost all of
-			 * those objects (scene props, ability objects) are unclassified. Constructing an entry
-			 * just to discover that would allocate a dictionary and read a transform per
-			 * evaluation, forever. */
-			if (ObserverStreamingEntry.FindClassifiedCondition(networkObject) == null)
+			if (entriesByObject.TryGetValue(networkObject, out ObserverStreamingEntry existing))
+			{
+				existing.AdoptClassification(classified);
+				return existing;
+			}
+			if (classified == null || networkObject.FirstSystem == null)
 			{
 				return null;
 			}
@@ -796,15 +881,19 @@ namespace FishMMO.Shared
 			/* If the object is a character after all, register it as one: IsPlayer, party, guild
 			 * and combat all come from the ICharacter, and an entry without it ranks as scenery. */
 			networkObject.TryGetComponent(out ICharacter character);
-			return Adopt(networkObject, new ObserverStreamingEntry(networkObject, character));
+			ObserverStreamingEntry entry = new ObserverStreamingEntry(networkObject, character);
+			entry.AdoptClassification(classified);
+			return Adopt(networkObject, entry);
 		}
 
-		/// <summary>Unregisters a character, restoring its prefab range and removing the send filter.</summary>
+		/// <summary>Unregisters a character or object, restoring its prefab range.</summary>
 		/// <remarks>
-		/// A destroyed object is still looked up by reference: a pass over an empty scene never prunes, so an entry whose
-		/// object goes away there must leave through this.
+		/// Called by the character's stop callback and, for every entry, as its object's last system unlinks (despawned,
+		/// returned to the pool or destroyed; FishNet's budget condition did this from its <c>Deinitialize</c>). A destroyed
+		/// object is still looked up by reference: a pass over an empty scene never prunes, so an entry whose object goes away
+		/// there must leave through this.
 		/// </remarks>
-		public static void Unregister(NetworkObject networkObject)
+		public static void Unregister(NetworkSystemObject networkObject)
 		{
 			if (ReferenceEquals(networkObject, null) || !entriesByObject.TryGetValue(networkObject, out ObserverStreamingEntry entry))
 			{
@@ -820,17 +909,14 @@ namespace FishMMO.Shared
 		/// <para>
 		/// The single teardown, called from every removal path. It was not: the prune in
 		/// <see cref="RunPass"/> dropped the entry from both collections and stopped there, so an
-		/// object came back out of the pool with its <c>ObserverSendFilter</c> still pointing at a
+		/// object came back out of the pool with its FishNet send filter still pointing at a
 		/// dead entry whose interval map was frozen at the last pass's values, with the density
 		/// scaled range still applied, and with the scheduler still subscribed to
-		/// <c>OnPostTick</c> after the last entry went. Latent rather than live only because the two
-		/// static classifications ship without a <c>NetworkTransform</c> — nothing consults the
-		/// stale filter — but the asymmetry is a trap for the first classified object that moves.
+		/// the post tick after the last entry went.
 		/// </para>
 		/// <para>
-		/// A destroyed object gets the collection removals and nothing else: its cloned distance
-		/// condition is gone with it, so there is no range to restore and no filter slot to clear.
-		/// The dictionary key is still the same reference, so the removal finds it.
+		/// A destroyed object gets the collection removals and nothing else. The dictionary key is still the same reference,
+		/// so the removal finds it.
 		/// </para>
 		/// </remarks>
 		/// <param name="entry">Entry to detach.</param>
@@ -841,7 +927,7 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			NetworkObject networkObject = entry.NetworkObject;
+			NetworkSystemObject networkObject = entry.NetworkObject;
 			Unfile(entry);
 			if (!ReferenceEquals(networkObject, null) &&
 				entriesByObject.TryGetValue(networkObject, out ObserverStreamingEntry filed) && ReferenceEquals(filed, entry))
@@ -849,28 +935,46 @@ namespace FishMMO.Shared
 				entriesByObject.Remove(networkObject);
 				EntriesChanged();
 			}
+			if (entry.NetworkSystem != null &&
+				entriesBySystem.TryGetValue(entry.NetworkSystem, out ObserverStreamingEntry bySystem) && ReferenceEquals(bySystem, entry))
+			{
+				entriesBySystem.Remove(entry.NetworkSystem);
+			}
 
 			entry.ClearIntervals();
 			if (networkObject != null)
 			{
 				entry.ApplyRange(entry.BaseRange);
-				if (ReferenceEquals(networkObject.ObserverSendFilter, entry))
-				{
-					networkObject.ObserverSendFilter = null;
-				}
+				networkObject.SystemsUnlinked -= onSystemsUnlinked;
 			}
 
 			if (registeredCount == 0 && timeManager != null)
 			{
-				timeManager.OnPostTick -= OnPostTick;
+				timeManager.UnregisterNetworkLoopStepCallbacks(postTickCallback);
 				timeManager = null;
+				if (serverManager != null)
+				{
+					serverManager.ClientDisconnecting -= onClientDisconnecting;
+					serverManager = null;
+				}
 			}
 		}
 
 		/// <summary>Returns the entry for a registered object, or null.</summary>
-		public static ObserverStreamingEntry Get(NetworkObject networkObject)
+		public static ObserverStreamingEntry Get(NetworkSystemObject networkObject)
 		{
 			return networkObject != null && entriesByObject.TryGetValue(networkObject, out ObserverStreamingEntry entry) ? entry : null;
+		}
+
+		/// <summary>The entry filed under <paramref name="networkSystem"/>, an object's first system, when there is one.</summary>
+		public static bool TryGetEntry(NetworkSystem networkSystem, out ObserverStreamingEntry entry)
+		{
+			if (networkSystem == null)
+			{
+				entry = null;
+				return false;
+			}
+			return entriesBySystem.TryGetValue(networkSystem, out entry);
 		}
 
 		/// <summary>
@@ -879,7 +983,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// The proximity primitive server-side simulation should ask, in place of
-		/// <c>NetworkObject.Observers</c>. Observer membership answers "who is this object being
+		/// the object's observers. Observer membership answers "who is this object being
 		/// streamed to", which the visibility budget bounds — a monster outside every viewer's budget
 		/// has no observers and is still standing in a crowd. This answers "how close is the nearest
 		/// player", which is what a leash, a wake-up or an aggro sweep actually wants to know.
@@ -892,7 +996,7 @@ namespace FishMMO.Shared
 		/// <param name="networkObject">The object to measure from.</param>
 		/// <param name="distance">Distance to the nearest player, or <c>PositiveInfinity</c> when the scene holds none.</param>
 		/// <returns>True when a pass has measured this object.</returns>
-		public static bool TryGetNearestViewerDistance(NetworkObject networkObject, out float distance)
+		public static bool TryGetNearestViewerDistance(NetworkSystemObject networkObject, out float distance)
 		{
 			ObserverStreamingEntry entry = Get(networkObject);
 			if (entry == null || !entry.HasViewerMeasurement)
@@ -958,6 +1062,7 @@ namespace FishMMO.Shared
 				}
 			}
 			entriesByObject.Clear();
+			entriesBySystem.Clear();
 			EntriesChanged();
 			ViewerMapsChanged();
 			movedEntries.Clear();
@@ -979,8 +1084,8 @@ namespace FishMMO.Shared
 			batchClientIds.Clear();
 		}
 
-		/// <summary>The TimeManager whose post tick <see cref="companion"/> belongs to.</summary>
-		private static FishNet.Managing.Timing.TimeManager companionTimeManager;
+		/// <summary>The network loop whose post tick (its <see cref="NetworkLoopSteps.LateSerialize"/> step) <see cref="companion"/> belongs to.</summary>
+		private static NetworkLoopManager companionTimeManager;
 		private static System.Action companion;
 		/// <summary>Waits for what the companion left running on the workers.</summary>
 		private static System.Action companionFinish;
@@ -999,11 +1104,16 @@ namespace FishMMO.Shared
 		/// neither read what a ranking writes (pairs, intervals) nor write what one reads (the entries' cached state, observers,
 		/// combat state). While it is not called, its own post-tick turn does the work (<see cref="RunsCompanionLater"/>).
 		/// </summary>
+		/// <remarks>
+		/// The post tick is the loop's <see cref="NetworkLoopSteps.LateSerialize"/> step, and the companion's own turn must be
+		/// a callback on that same step: callbacks of a step run in registration order, which neither side controls, and
+		/// <see cref="RunsCompanionLater"/> is what makes either order do the work once.
+		/// </remarks>
 		/// <param name="finish">
 		/// Waits for jobs the work leaves running that read the physics scenes. Called once the rankings are applied, which is
 		/// bookkeeping that touches no collider, and in any case before the registry's post tick returns.
 		/// </param>
-		internal static void SetCompanion(FishNet.Managing.Timing.TimeManager owner, System.Action work, System.Action finish = null)
+		internal static void SetCompanion(NetworkLoopManager owner, System.Action work, System.Action finish = null)
 		{
 			companionTimeManager = owner;
 			companion = work;
@@ -1014,13 +1124,13 @@ namespace FishMMO.Shared
 		/// True when this tick's <see cref="OnPostTick"/> has yet to run on <paramref name="owner"/> and will rank: the companion,
 		/// whose turn came first, leaves its work to be called from there. <see cref="OnPostTick"/> always calls it.
 		/// </summary>
-		internal static bool RunsCompanionLater(FishNet.Managing.Timing.TimeManager owner)
+		internal static bool RunsCompanionLater(NetworkLoopManager owner)
 		{
 			if (timeManager is null || !ReferenceEquals(owner, timeManager) || !ReferenceEquals(owner, companionTimeManager) || companion == null)
 			{
 				return false;
 			}
-			uint tick = owner.LocalTick;
+			uint tick = owner.Tick;
 			return !(postTickRan && postTickRanOn == tick) && (passOpen || (int)(tick - nextPassTick) >= 0);
 		}
 
@@ -1031,7 +1141,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			FishNet.Managing.Timing.TickPhaseClock.Stamp start = FishNet.Managing.Timing.TickPhaseClock.Now();
+			TickPhaseClock.Stamp start = TickPhaseClock.Now();
 			try
 			{
 				companion();
@@ -1040,7 +1150,7 @@ namespace FishMMO.Shared
 			{
 				Log.Error(LogTag, $"The work run beside the ranking threw: {e}");
 			}
-			FishNet.Managing.Timing.TickPhaseClock.Stamp end = FishNet.Managing.Timing.TickPhaseClock.Now();
+			TickPhaseClock.Stamp end = TickPhaseClock.Now();
 			if (start.Wall != 0 && end.Wall != 0)
 			{
 				companionWall += end.Wall - start.Wall;
@@ -1048,14 +1158,15 @@ namespace FishMMO.Shared
 			}
 		}
 
+		/// <summary>The post tick: the loop's <see cref="NetworkLoopSteps.LateSerialize"/> step, after the tick's state was sent.</summary>
 		private static void OnPostTick()
 		{
-			FishNet.Managing.Timing.TimeManager owner = timeManager;
+			NetworkLoopManager owner = timeManager;
 			companionWall = companionCpu = 0;
 			if (owner is not null)
 			{
 				postTickRan = true;
-				postTickRanOn = owner.LocalTick;
+				postTickRanOn = owner.Tick;
 			}
 			try
 			{
@@ -1079,7 +1190,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			AdmitPendingBlows();
-			uint tick = timeManager.LocalTick;
+			uint tick = timeManager.Tick;
 			bool due = (int)(tick - nextPassTick) >= 0;
 			if (!due && !passOpen)
 			{
@@ -1096,7 +1207,7 @@ namespace FishMMO.Shared
 			 * share of the viewers left over the ticks left before the next pass is due, and the tick that ranks the last
 			 * one ends it. At 350 players in one crowd the whole pass was ~40 ms in one tick every half second. */
 			long started = System.Diagnostics.Stopwatch.GetTimestamp();
-			FishNet.Managing.Timing.TickPhaseClock.Stamp spotStart = FishNet.Managing.Timing.TickPhaseClock.Now();
+			TickPhaseClock.Stamp spotStart = TickPhaseClock.Now();
 			using (Markers.Pass.Auto())
 			{
 				if (due)
@@ -1122,15 +1233,15 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>One tick's share of the visibility work: counted in the tick phases and as the longest step.</summary>
-		private static void NoteStepTime(long started, FishNet.Managing.Timing.TickPhaseClock.Stamp spotStart)
+		private static void NoteStepTime(long started, TickPhaseClock.Stamp spotStart)
 		{
 			// The companion's work inside it is its own spot.
 			if (spotStart.Wall != 0)
 			{
-				spotStart = new FishNet.Managing.Timing.TickPhaseClock.Stamp(spotStart.Wall + companionWall, spotStart.Cpu != 0 ? spotStart.Cpu + companionCpu : 0);
+				spotStart = new TickPhaseClock.Stamp(spotStart.Wall + companionWall, spotStart.Cpu != 0 ? spotStart.Cpu + companionCpu : 0);
 				started += companionWall;
 			}
-			FishNet.Managing.Timing.TickPhaseClock.AddSpot(FishNet.Managing.Timing.TickPhaseClock.Spot.ObserverPass, spotStart);
+			TickPhaseClock.AddSpot(TickPhaseClock.Spot.ObserverPass, spotStart);
 			double milliseconds = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000d / System.Diagnostics.Stopwatch.Frequency;
 			if (milliseconds > LongestPassMilliseconds)
 			{
@@ -1266,7 +1377,7 @@ namespace FishMMO.Shared
 		/// middle of an ability's tick work.
 		/// </para>
 		/// </remarks>
-		public static void NoteBlow(NetworkObject attacker, NetworkObject victim)
+		public static void NoteBlow(NetworkSystemObject attacker, NetworkSystemObject victim)
 		{
 			if (attacker == null || victim == null || attacker == victim || !HasBlowClock)
 			{
@@ -1276,25 +1387,26 @@ namespace FishMMO.Shared
 			NoteBlowFor(attacker, victim);
 		}
 
-		private static void NoteBlowFor(NetworkObject viewer, NetworkObject other)
+		private static void NoteBlowFor(NetworkSystemObject viewer, NetworkSystemObject other)
 		{
 			if (!entriesByObject.TryGetValue(viewer, out ObserverStreamingEntry viewerEntry) || !viewerEntry.IsPlayer)
 			{
 				return;
 			}
-			NetworkConnection connection = viewer.Owner;
-			if (connection == null || !connection.IsValid)
+			Connection connection = OwnerOf(viewer);
+			if (!IsValid(connection))
 			{
 				return;
 			}
-			ViewerPairs pairs = PairsFor(connection.ClientId);
-			bool known = VisibilityPairRules.NoteBlow(pairs.Cells, other.ObjectId, BlowClockTick);
+			int otherId = ObjectIdOf(other);
+			ViewerPairs pairs = PairsFor(ClientIdOf(connection));
+			bool known = VisibilityPairRules.NoteBlow(pairs.Cells, otherId, BlowClockTick);
 			if (!known)
 			{
 				pairs.Blows++;
 			}
-			NoteResourceWant(connection, other.ObjectId);
-			if (!known || !other.Observers.Contains(connection))
+			NoteResourceWant(connection, otherId);
+			if (!known || !IsObservedBy(other, connection))
 			{
 				pendingBlowAdmissions.Add((connection, other));
 			}
@@ -1316,9 +1428,9 @@ namespace FishMMO.Shared
 		/// viewer has not been ranked yet (no pass since it arrived) or <see cref="ObserverStreamingPolicy.ResourceInterest"/> is off.
 		/// </para>
 		/// </remarks>
-		public static bool WantsLiveResources(NetworkConnection viewer, int objectId)
+		public static bool WantsLiveResources(Connection viewer, int objectId)
 		{
-			if (!ObserverStreamingPolicy.ResourceInterest || viewer == null)
+			if (!ObserverStreamingPolicy.ResourceInterest || viewer is null)
 			{
 				return true;
 			}
@@ -1327,7 +1439,7 @@ namespace FishMMO.Shared
 			{
 				return true;
 			}
-			NetworkObject viewerObject = viewer.FirstObject;
+			NetworkSystemObject viewerObject = viewer.FirstObject();
 			if (viewerObject != null)
 			{
 				ObserverStreamingEntry viewerEntry = ViewerEntryOf(lookup, viewerObject);
@@ -1370,9 +1482,12 @@ namespace FishMMO.Shared
 		/// <summary>Stands in for the server's tick in the blow memory, for tests without a NetworkManager. Null uses the server's.</summary>
 		public static uint? BlowClockOverride { get; set; }
 		private static bool HasBlowClock => BlowClockOverride.HasValue || timeManager != null;
-		private static uint BlowClockTick => BlowClockOverride ?? (timeManager != null ? timeManager.LocalTick : 0u);
+		private static uint BlowClockTick => BlowClockOverride ?? (timeManager != null ? timeManager.Tick : 0u);
 
-		/// <summary>Pins each pending (viewer, other) pair and asks FishNet to re-test that pair now.</summary>
+		/// <summary>
+		/// Pins each pending (viewer, other) pair and refreshes the other object's interest (FishNet re-tested the one pair at
+		/// once).
+		/// </summary>
 		private static void AdmitPendingBlows()
 		{
 			if (pendingBlowAdmissions.Count == 0)
@@ -1381,15 +1496,16 @@ namespace FishMMO.Shared
 			}
 			for (int i = 0; i < pendingBlowAdmissions.Count; ++i)
 			{
-				(NetworkConnection viewer, NetworkObject other) = pendingBlowAdmissions[i];
-				if (viewer == null || !viewer.IsActive || other == null || !other.IsSpawned || other.Observers.Contains(viewer))
+				(Connection viewer, NetworkSystemObject other) = pendingBlowAdmissions[i];
+				NetworkSystem otherSystem = other != null ? other.FirstSystem : null;
+				if (viewer is null || !viewer.IsUsable || otherSystem == null || !otherSystem.IsStarted || IsObservedBy(other, viewer))
 				{
 					continue;
 				}
 				// Pinned under the viewer's current ranking, until the next one decides afresh.
-				ViewerPairs pairs = PairsFor(viewer.ClientId);
-				pairs.Cells.At(VisibilityPairRules.ForRanking(pairs.Cells, other.ObjectId, pairs.Gen)).Flags |= VisibilityPairRules.Pinned;
-				other.NetworkManager.ServerManager.Objects.RebuildObservers(other, viewer);
+				ViewerPairs pairs = PairsFor(ClientIdOf(viewer));
+				pairs.Cells.At(VisibilityPairRules.ForRanking(pairs.Cells, ObjectIdOf(other), pairs.Gen)).Flags |= VisibilityPairRules.Pinned;
+				otherSystem.CoreManager.InterestManager.RefreshInterest(otherSystem);
 			}
 			pendingBlowAdmissions.Clear();
 		}
@@ -1401,7 +1517,7 @@ namespace FishMMO.Shared
 		public static void RunPass()
 		{
 			long started = System.Diagnostics.Stopwatch.GetTimestamp();
-			FishNet.Managing.Timing.TickPhaseClock.Stamp spotStart = FishNet.Managing.Timing.TickPhaseClock.Now();
+			TickPhaseClock.Stamp spotStart = TickPhaseClock.Now();
 			using (Markers.Pass.Auto())
 			{
 				RunPassCore();
@@ -1596,13 +1712,13 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			NetworkObject viewerObject = viewer.NetworkObject;
-			NetworkConnection viewerConnection = ReferenceEquals(viewerObject, null) ? null : viewerObject.Owner;
-			if (viewerConnection == null || !viewerConnection.IsValid)
+			NetworkSystemObject viewerObject = viewer.NetworkObject;
+			Connection viewerConnection = ReferenceEquals(viewerObject, null) ? null : OwnerOf(viewerObject);
+			if (!IsValid(viewerConnection))
 			{
 				return;
 			}
-			int clientId = viewerConnection.ClientId;
+			int clientId = ClientIdOf(viewerConnection);
 			if (rankedThisPass.Contains(clientId) || !batchClientIds.Add(clientId))
 			{
 				return;
@@ -1639,8 +1755,8 @@ namespace FishMMO.Shared
 			batchRateCap = ObserverStreamingPolicy.FullRateObserverCap;
 			batchEngagedBudget = ObserverStreamingPolicy.EngagedFullRateBudget;
 			batchEngagedOverflow = ObserverStreamingPolicy.EngagedOverflowInterval;
-			batchTickRate = timeManager != null ? timeManager.TickRate : 30;
-			batchNow = timeManager != null ? timeManager.LocalTick : 0u;
+			batchTickRate = timeManager != null ? (int)timeManager.TickRate : 30;
+			batchNow = timeManager != null ? timeManager.Tick : 0u;
 			batchHasBlowClock = HasBlowClock;
 			batchBlowTick = BlowClockTick;
 			batchAppliesLimits = ApplyLimitsOnWorkers;
@@ -1650,7 +1766,7 @@ namespace FishMMO.Shared
 				for (int i = 0; i < batchCount; ++i)
 				{
 					ViewerRanking viewer = batch[i];
-					limitedByClientId.TryGetValue(viewer.Connection.ClientId, out viewer.Limited);
+					limitedByClientId.TryGetValue(ClientIdOf(viewer.Connection), out viewer.Limited);
 					viewer.LimitedIsNew = false;
 					viewer.Applied = false;
 				}
@@ -1661,7 +1777,7 @@ namespace FishMMO.Shared
 				Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount > 0)
 			{
 				JobHandle ranking = new RankJob().Schedule(batchCount, System.Math.Max(1, ObserverStreamingPolicy.ParallelRankingBatchSize));
-				if (companion != null && ReferenceEquals(timeManager, companionTimeManager) && postTickRan && timeManager is not null && postTickRanOn == timeManager.LocalTick)
+				if (companion != null && ReferenceEquals(timeManager, companionTimeManager) && postTickRan && timeManager is not null && postTickRanOn == timeManager.Tick)
 				{
 					JobHandle.ScheduleBatchedJobs();
 					RunCompanion();
@@ -1725,7 +1841,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private static void ApplyRanking(ViewerRanking ranking)
 		{
-			int clientId = ranking.Connection.ClientId;
+			int clientId = ClientIdOf(ranking.Connection);
 			if (ranking.Fault != null)
 			{
 				// Left unranked: the pass's end drops what the last pass gave it, as for a viewer gone.
@@ -1813,14 +1929,16 @@ namespace FishMMO.Shared
 		/// </summary>
 		private static void ApplyLimitsOnRankingThread(ViewerRanking ranking)
 		{
-			NetworkConnection connection = ranking.Connection;
-			if (connection is null || !(connection.ObserverSlotTable is ObserverSlots.Table table))
+			// The slot holders are only read here: the main thread gives slots when it applies the batch, after the workers.
+			Connection connection = ranking.Connection;
+			if (connection is null || !ObserverSlots.TryGetHolder(connection, out ObserverSlots.Holder holder) ||
+				!(holder.ObserverSlotTable is ObserverSlots.Table table))
 			{
 				System.Threading.Interlocked.Increment(ref LimitsAppliedOnMain);
 				return;
 			}
-			int slot = connection.ObserverSlot;
-			uint stamp = connection.ObserverSlotStamp;
+			int slot = holder.ObserverSlot;
+			uint stamp = holder.ObserverSlotStamp;
 			List<LimitedPair> limited = ranking.Limited;
 			List<(ObserverStreamingEntry Entry, byte Interval, ObserverStreamingEntry.IntervalOrigin Origin)> limits = ranking.Limits;
 			bool simple = slot >= 0 && stamp != 0u;
@@ -1987,7 +2105,7 @@ namespace FishMMO.Shared
 
 		/// <summary>Sets one observer's send interval on an entry and remembers it, so the viewer's next ranking clears it.</summary>
 		/// <param name="limited">The viewer's list, looked up once for all its pairs; made and filed here when it has none yet.</param>
-		private static void Limit(ObserverStreamingEntry entry, NetworkConnection viewerConnection, byte interval, ObserverStreamingEntry.IntervalOrigin origin,
+		private static void Limit(ObserverStreamingEntry entry, Connection viewerConnection, byte interval, ObserverStreamingEntry.IntervalOrigin origin,
 			ref List<LimitedPair> limited)
 		{
 			entry.SetInterval(viewerConnection, interval, origin);
@@ -1997,9 +2115,10 @@ namespace FishMMO.Shared
 			}
 			if (limited == null)
 			{
-				limitedByClientId[viewerConnection.ClientId] = limited = new List<LimitedPair>();
+				limitedByClientId[ClientIdOf(viewerConnection)] = limited = new List<LimitedPair>();
 			}
-			limited.Add(new LimitedPair { Entry = entry, Slot = viewerConnection.ObserverSlot, Stamp = viewerConnection.ObserverSlotStamp });
+			ObserverSlots.Holder holder = ObserverSlots.HolderOf(viewerConnection);
+			limited.Add(new LimitedPair { Entry = entry, Slot = holder.ObserverSlot, Stamp = holder.ObserverSlotStamp });
 		}
 
 		/// <summary>
@@ -2322,7 +2441,7 @@ namespace FishMMO.Shared
 
 			/* Recorded BEFORE the range filter, and so a true proximity measurement rather
 			 * than a restatement of who can see whom. AIController reads it to answer "is any
-			 * player near", a question it used to answer from NetworkObject.Observers — a
+			 * player near", a question it used to answer from the object's observers — a
 			 * BANDWIDTH set, emptied by the visibility budget, which made a budget-evicted
 			 * monster full-heal, drop its threat table and reset its boss phases with players
 			 * standing next to it. */
@@ -2336,7 +2455,7 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			int objectId = observed.NetworkObject.ObjectId;
+			int objectId = observed.ObjectId;
 			int cell = VisibilityPairRules.ForRanking(ranking.Pairs.Cells, objectId, ranking.Gen);
 
 			bool sameParty = viewer.PartyID != 0 && viewer.PartyID == observed.PartyID;
@@ -2382,7 +2501,7 @@ namespace FishMMO.Shared
 			 * explicit now that the id can be client-reported: a forged or stale id naming
 			 * something across the map must not hold a budget slot. */
 			bool targeted = viewerTargetId != 0 &&
-				observed.NetworkObject.ObjectId == viewerTargetId &&
+				observed.ObjectId == viewerTargetId &&
 				distance <= ObserverStreamingPolicy.EngagementRangeCeiling;
 			/* The viewer's own pets, inside the ceiling. The owner commands them and reads their health on the pet panel;
 			 * evicted by a crowd, a pet was despawned on its owner's client and spawned again as a new object, and the
@@ -2438,7 +2557,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private static void RankCandidates(ViewerRanking ranking, RankScratch scratch)
 		{
-			NetworkConnection viewerConnection = ranking.Connection;
+			Connection viewerConnection = ranking.Connection;
 			CellMap<VisibilityPair> cells = ranking.Pairs.Cells;
 			List<Candidate> candidates = scratch.Candidates;
 			Dictionary<int, int> classRanks = scratch.ClassRanks;
@@ -2489,7 +2608,7 @@ namespace FishMMO.Shared
 					/* Only what the count budget lets the viewer see competes for its bytes, with the same hysteresis as
 					 * IsWithinVisibilityBudget so the two agree about who is visible. Recorded BEFORE the rate rules below
 					 * count this candidate against the engaged budget, so DesiredInterval sees the earlier ones only. */
-					bool currentlyVisible = entry.NetworkObject.Observers.Contains(viewerConnection);
+					bool currentlyVisible = entry.IsObservedBy(viewerConnection);
 					int countLimit = budget <= 0 ? int.MaxValue
 						: currentlyVisible ? Mathf.CeilToInt(budget * (1f + ObserverStreamingPolicy.VisibilityBudgetHysteresis)) : budget;
 					if (candidate.Pinned || classRank < countLimit)

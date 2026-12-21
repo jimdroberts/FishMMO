@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using FishMMO.Core;
-using FishNet.Managing;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.Core;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.NetworkLoop;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
 using FishMMO.Shared;
@@ -14,7 +15,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 {
 	/// <summary>
 	/// Attaches, drives and detaches the server-side brain of every NPC spawned under one
-	/// <see cref="FishNet.Managing.NetworkManager"/>.
+	/// <see cref="CoreManager"/>.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -58,17 +59,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	/// FishNet server; <see cref="AISystem"/> is the production wrapper.
 	/// </para>
 	/// </remarks>
-	public sealed partial class AIBrainHost
+	public sealed partial class AIBrainHost : INetworkLoopStepCallback
 	{
 		/// <summary>
 		/// Running hosts by network manager.
 		/// </summary>
-		private static readonly Dictionary<NetworkManager, AIBrainHost> hosts = new Dictionary<NetworkManager, AIBrainHost>();
+		private static readonly Dictionary<CoreManager, AIBrainHost> hosts = new Dictionary<CoreManager, AIBrainHost>();
 
 		/// <summary>
 		/// The network manager whose NPCs this host drives.
 		/// </summary>
-		public NetworkManager NetworkManager { get; }
+		public CoreManager NetworkManager { get; }
 
 		/// <summary>
 		/// Which brain each NPC prefab runs. Null leaves every NPC without an archetype unless its
@@ -230,9 +231,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		private readonly List<AIController> tickSnapshot = new List<AIController>();
 
 		/// <summary>
-		/// The time manager subscribed to, kept so the subscription is released from the same one.
+		/// The network loop manager registered with, kept so the registration is released from the same one.
 		/// </summary>
-		private TimeManager timeManager;
+		private NetworkLoopManager networkLoopManager;
 
 		/// <summary>
 		/// Seconds per network tick.
@@ -309,7 +310,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// </summary>
 		/// <param name="networkManager">The network manager whose NPCs this host drives.</param>
 		/// <param name="catalogue">Which brain each NPC prefab runs.</param>
-		public AIBrainHost(NetworkManager networkManager, AIBrainCatalogue catalogue)
+		public AIBrainHost(CoreManager networkManager, AIBrainCatalogue catalogue)
 		{
 			NetworkManager = networkManager;
 			Catalogue = catalogue;
@@ -318,7 +319,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>
 		/// The running host for <paramref name="networkManager"/>, if there is one.
 		/// </summary>
-		public static bool TryGet(NetworkManager networkManager, out AIBrainHost host)
+		public static bool TryGet(CoreManager networkManager, out AIBrainHost host)
 		{
 			host = null;
 			return networkManager != null && hosts.TryGetValue(networkManager, out host);
@@ -336,16 +337,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 			if (hosts.TryGetValue(NetworkManager, out AIBrainHost existing) && existing != this)
 			{
-				Log.Warning("AIBrainHost", $"A brain host is already running for {NetworkManager.name}; the new one replaces it.");
+				Log.Warning("AIBrainHost", "A brain host is already running for this network manager; the new one replaces it.");
 				existing.Stop();
 			}
 			hosts[NetworkManager] = this;
 
-			timeManager = NetworkManager.TimeManager;
-			if (timeManager != null)
+			networkLoopManager = NetworkManager.NetworkLoopManager;
+			if (networkLoopManager != null)
 			{
-				tickDelta = (float)timeManager.TickDelta;
-				timeManager.OnTick += OnTick;
+				tickDelta = (float)networkLoopManager.TickDelta();
+				networkLoopManager.RegisterNetworkLoopStepCallbacks(this);
 			}
 			groupTicksPerAiUpdate = AIController.ResolveTicksPerAiUpdate(AIController.DEFAULT_AI_TICK_RATE, tickDelta);
 
@@ -381,10 +382,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			NPC.OnServerSpawned -= OnNPCSpawned;
 			NPC.OnServerDespawned -= OnNPCDespawned;
 
-			if (timeManager != null)
+			if (networkLoopManager != null)
 			{
-				timeManager.OnTick -= OnTick;
-				timeManager = null;
+				networkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
+				networkLoopManager = null;
 			}
 			Watch.Clear();
 
@@ -584,7 +585,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// </summary>
 		/// <param name="networkManager">The network manager whose host prepared the brain.</param>
 		/// <param name="instance">The pooled instance; one with no brain is left alone.</param>
-		public static void RetireBrainOf(NetworkManager networkManager, FishNet.Object.NetworkObject instance)
+		public static void RetireBrainOf(CoreManager networkManager, NetworkSystemObject instance)
 		{
 			AIController brain = instance != null ? instance.GetComponent<AIController>() : null;
 			if (brain == null)
@@ -1477,6 +1478,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			long id = brain != null && brain.Character != null ? brain.Character.ID : 0;
 			return $"'{name}' (ID {id}, archetype '{archetype}', scene '{scene}')";
 		}
+
+		/// <inheritdoc/>
+		/// <remarks>FishNet's <c>OnTick</c>: the brains think before the step's physics and movement prediction.</remarks>
+		NetworkLoopSteps INetworkLoopStepCallback.GetNetworkLoopSteps() => NetworkLoopSteps.EarlyFixedUpdate;
+
+		/// <inheritdoc/>
+		void INetworkLoopStepCallback.OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => OnTick();
 
 		/// <summary>
 		/// Runs one network tick of every brain: the tier walk for brains with a row, then the brains

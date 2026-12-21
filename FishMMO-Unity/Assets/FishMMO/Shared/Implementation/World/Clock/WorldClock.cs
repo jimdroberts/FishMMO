@@ -1,4 +1,5 @@
 using System;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared.Celestial
 {
@@ -7,6 +8,7 @@ namespace FishMMO.Shared.Celestial
 	/// <see cref="Rate"/> world seconds to each second of ticks."
 	/// </summary>
 	[Serializable]
+	[NetworkType]
 	public struct WorldClockAnchor
 	{
 		public uint Tick;

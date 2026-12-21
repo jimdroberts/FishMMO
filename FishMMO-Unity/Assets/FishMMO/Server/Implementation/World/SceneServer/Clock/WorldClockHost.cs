@@ -3,10 +3,9 @@ using System.Data.Common;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
-using FishNet.Connection;
-using FishNet.Managing;
-using FishNet.Managing.Timing;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
 using Microsoft.EntityFrameworkCore;
 using FishMMO.Database;
 using FishMMO.Logging;
@@ -17,7 +16,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 {
 	/// <summary>
 	/// Keeps this scene server's <see cref="WorldClock"/> anchored to the database server's clock
-	/// and tells clients the anchor.
+	/// and tells clients the anchor (<see cref="WorldClockState"/>).
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -31,12 +30,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 	/// <c>world_clock_control</c>: world time = base + rate × (database clock − reference). It is read
 	/// with the database clock in one round trip every <see cref="ControlPollSeconds"/>; a new
 	/// revision is adopted at once (<see cref="WorldClock.Override"/>) at the tick it is read on, and
-	/// broadcast, so every scene server and client jumps to it within a poll. Between revisions only
+	/// written to the clients, so every scene server and client jumps to it within a poll. Between revisions only
 	/// the clock's own drift is corrected, eased in over ten seconds as before.
 	/// </para>
 	/// <para>
 	/// Without the table (the migration not yet applied) it runs as it always did: world time is the
 	/// database clock less the epoch, at real time.
+	/// </para>
+	/// <para>
+	/// <b>Clients.</b> The anchor is state: the server's global <see cref="WorldClockState"/> object, spawned once the
+	/// server has started (its behaviours start before it does), every client receiving it as it connects. It is written
+	/// only when the anchor changes (<see cref="WorldClock.OnAnchorChanged"/>), never per tick.
 	/// </para>
 	/// </remarks>
 	public sealed class WorldClockHost
@@ -56,7 +60,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 			"SELECT (extract(epoch from clock_timestamp()) * 1000)::bigint, c.base_world_ms, c.base_reference_ms, c.rate, c.revision " +
 			"FROM (SELECT 1) AS one LEFT JOIN world_clock_control AS c ON c.id = 1";
 
-		private readonly NetworkManager networkManager;
+		private readonly CoreManager networkManager;
 		private readonly IDatabase database;
 		private readonly long epochUnixSeconds;
 		private readonly CancellationTokenSource cancellation = new CancellationTokenSource();
@@ -69,6 +73,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 		private float untilControlRetry;
 		private long adoptedRevision = long.MinValue;
 		private bool seedRequested;
+		/// <summary>The spawned clock object the clients read the anchor from; null until the server has started.</summary>
+		private WorldClockState clockState;
+		/// <summary>Set when the clock object could not be rented or spawned: it is not tried again every tick.</summary>
+		private bool clockStateRefused;
 
 		private struct Measurement
 		{
@@ -88,7 +96,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 		}
 
 		/// <param name="seedControl">Writes the control row if there is none (the world clock service), true when one exists after.</param>
-		public WorldClockHost(NetworkManager networkManager, IDatabase database, long epochUnixSeconds, Func<Task<bool>> seedControl = null)
+		public WorldClockHost(CoreManager networkManager, IDatabase database, long epochUnixSeconds, Func<Task<bool>> seedControl = null)
 		{
 			this.networkManager = networkManager;
 			this.database = database;
@@ -118,12 +126,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 		{
 			WorldClock clock = WorldClock.Shared;
 			clock.Reset();
-			clock.TickDelta = networkManager.TimeManager.TickDelta;
+			clock.TickDelta = networkManager.NetworkLoopManager.TickDelta();
 			clock.OnAnchorChanged += Clock_OnAnchorChanged;
 			// The tick "now" means for everything derived from the clock (tides, water, weather): the server's own.
-			WorldTick.Source = () => networkManager.TimeManager.Tick;
+			WorldTick.Source = () => networkManager.NetworkLoopManager.Tick;
 			// Anchor on the host clock at once so time exists from the first tick; the database check replaces it.
-			clock.Propose(networkManager.TimeManager.Tick, WorldClock.WorldSecondsFromUtc(DateTime.UtcNow, epochUnixSeconds), verified: false);
+			clock.Propose(networkManager.NetworkLoopManager.Tick, WorldClock.WorldSecondsFromUtc(DateTime.UtcNow, epochUnixSeconds), verified: false);
 			untilCheck = 0f;
 		}
 
@@ -132,10 +140,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 			cancellation.Cancel();
 			WorldClock.Shared.OnAnchorChanged -= Clock_OnAnchorChanged;
 			WorldTick.Source = null;
+			SceneStateObjects.Despawn(clockState);
+			clockState = null;
 		}
 
 		public void Tick(float deltaTime)
 		{
+			EnsureClockState();
 			if (inflight != null)
 			{
 				if (!inflight.IsCompleted)
@@ -181,33 +192,54 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 			inflight = Task.Run(() => MeasureAsync(db, withControl, token), token);
 		}
 
-		/// <summary>Sends the current anchor to one client, on arrival.</summary>
-		public void SendTo(NetworkConnection connection)
+		/// <summary>
+		/// An arriving client's anchor: nothing is sent, since every client receives the clock object as it connects; this
+		/// only makes sure the object exists.
+		/// </summary>
+		public void SendTo(Connection connection)
 		{
-			if (connection == null || !connection.IsActive || !WorldClock.Shared.HasAnchor)
+			EnsureClockState();
+		}
+
+		/// <summary>
+		/// Spawns the clock object once the server has started and the clock has an anchor, with the anchor as its opening
+		/// value. A despawned object (the server stopped) is replaced when the server runs again.
+		/// </summary>
+		private void EnsureClockState()
+		{
+			if (clockState != null && clockState.NetworkSystem != null)
 			{
 				return;
 			}
-			networkManager.ServerManager.Broadcast(connection, CurrentBroadcast(), true, Channel.Reliable);
-		}
-
-		private static WorldClockBroadcast CurrentBroadcast()
-		{
-			WorldClock clock = WorldClock.Shared;
-			return new WorldClockBroadcast
+			clockState = null;
+			if (clockStateRefused || networkManager == null || !networkManager.TransportManager.IsServerStarted || !WorldClock.Shared.HasAnchor)
 			{
-				Anchor = clock.Current,
-				Previous = clock.Previous,
-				HasPrevious = clock.HasPrevious,
-				SlewTicks = clock.SlewTicks,
-			};
+				return;
+			}
+			if (!SceneStateObjects.TryRent(out WorldClockState rented))
+			{
+				// No prefab carries it (reported once): the clock runs here, and clients run on their own UTC.
+				clockStateRefused = true;
+				return;
+			}
+			rented.Write(WorldClock.Shared);
+			// Global: it belongs to no scene, so it is spawned where it stands.
+			if (SceneStateObjects.Spawn(rented, default))
+			{
+				clockState = rented;
+			}
+			else
+			{
+				clockStateRefused = true;
+			}
 		}
 
+		/// <summary>The anchor changed (a correction or an admin's set): written to the clock object every client reads.</summary>
 		private void Clock_OnAnchorChanged(WorldClock clock)
 		{
-			if (networkManager.IsServerStarted)
+			if (clockState != null)
 			{
-				networkManager.ServerManager.Broadcast(CurrentBroadcast(), true, Channel.Reliable);
+				clockState.Write(clock);
 			}
 		}
 
@@ -242,10 +274,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 				: WorldClock.WorldSecondsFromUnixMilliseconds(measurement.UnixMilliseconds, epochUnixSeconds);
 			double reference = atDatabase + (roundTrip * 0.5 + sinceEnd) * rate;
 
-			TimeManager tm = networkManager.TimeManager;
-			double preciseTick = tm.Tick + tm.GetTickPercentAsDouble();
+			NetworkLoopManager tm = networkManager.NetworkLoopManager;
+			double preciseTick = tm.Tick + (double)tm.SubtickPercentage;
 			// At the whole tick: shift the reference back by the fraction already elapsed, at the world's pace.
-			reference -= (preciseTick - tm.Tick) * tm.TickDelta * rate;
+			reference -= (preciseTick - tm.Tick) * tm.TickDelta() * rate;
 
 			if (measurement.HasControl && (measurement.Revision != adoptedRevision || Math.Abs(rate - clock.Rate) > 1e-9))
 			{
@@ -271,7 +303,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 				}
 			}
 			// With the control table, polled often enough that an admin's change is seen within seconds; slower while idle.
-			untilCheck = measurement.ControlTable ? ControlPollFor(networkManager?.ServerManager?.Clients.Count ?? 0) : VerifiedIntervalSeconds;
+			untilCheck = measurement.ControlTable ? ControlPollFor(networkManager?.TransportManager?.ActiveConnections.Count ?? 0) : VerifiedIntervalSeconds;
 		}
 
 		private async Task SeedAsync()

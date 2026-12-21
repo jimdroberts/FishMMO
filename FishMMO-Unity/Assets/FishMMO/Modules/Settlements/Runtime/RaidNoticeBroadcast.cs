@@ -1,5 +1,6 @@
 using FishMMO.Shared.NameGeneration;
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -12,7 +13,8 @@ namespace FishMMO.Shared
 	/// town's present name may change in the same moment). Whether a won town was occupied or sacked is not sent: the
 	/// client derives it from the raiders' race and faction (<see cref="RaidRules.Settles"/>).
 	/// </remarks>
-	public struct RaidNoticeBroadcast : IBroadcast
+	[NetworkType]
+	public struct RaidNoticeBroadcast : IMessage
 	{
 		/// <summary>The scene (by name: every copy reads the same).</summary>
 		public string SceneName;

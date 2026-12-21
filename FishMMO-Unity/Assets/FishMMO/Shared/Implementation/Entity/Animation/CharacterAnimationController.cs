@@ -180,8 +180,9 @@ namespace FishMMO.Shared
 		}
 
 #if !UNITY_SERVER
-		private void OnDestroy()
+		protected override void OnDestroy()
 		{
+			base.OnDestroy();
 			DropBody();
 			appear.End();
 			fade.Restore();
@@ -245,8 +246,9 @@ namespace FishMMO.Shared
 		}
 #if !UNITY_SERVER
 
-		private void OnEnable()
+		protected override void OnEnable()
 		{
+			base.OnEnable();
 			body?.SetPlaying(poseHolds == 0);
 		}
 
@@ -267,8 +269,9 @@ namespace FishMMO.Shared
 			body?.SetPlaying(poseHolds == 0 && isActiveAndEnabled);
 		}
 
-		private void OnDisable()
+		protected override void OnDisable()
 		{
+			base.OnDisable();
 			body?.SetPlaying(false);
 			// Forget the told movement mode when the object goes back to the pool.
 			observedModeKnown = false;
@@ -376,7 +379,7 @@ namespace FishMMO.Shared
 				{
 					motion.Grounded = true;
 				}
-				// The server's word, once it has spoken, over the guess (CharacterMovementModeBroadcast).
+				// The server's word, once it has spoken, over the guess (CharacterMotorPoseComponent.MovementMode, via KCCPlayer).
 				if (observedModeKnown)
 				{
 					motion.Swimming = (observedMode & MovementModeBits.Swimming) != 0;
@@ -491,6 +494,11 @@ namespace FishMMO.Shared
 		/// An observed character's movement mode as the server tells it (<see cref="MovementModeBits"/>). Used instead of
 		/// guessing it from where the body is; until it is told, the guess stands.
 		/// </summary>
+		/// <remarks>
+		/// Fed from <see cref="CharacterMotorPoseComponent.MovementMode"/>'s change (KCCPlayer follows the component's
+		/// <c>MembersChanged</c> on the client and calls this and <see cref="SetFaded"/>), so the controller does not follow it
+		/// a second time.
+		/// </remarks>
 		public void SetObservedMovementMode(byte mode)
 		{
 #if !UNITY_SERVER

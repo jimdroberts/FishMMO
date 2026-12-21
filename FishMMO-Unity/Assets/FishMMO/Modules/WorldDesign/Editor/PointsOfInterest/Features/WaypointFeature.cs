@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using FishMMO.Shared.NameGeneration;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Scripting.APIUpdating;
@@ -13,7 +13,7 @@ namespace FishMMO.Shared.WorldDesign
 	/// discovery of it (settlements get a waypoint).
 	/// </summary>
 	/// <remarks>
-	/// An instance of the shipped <c>Waypoint.prefab</c>, named after the site, given a deterministic SceneId
+	/// An instance of the shipped <c>Waypoint.prefab</c>, named after the site, given a deterministic SceneObjectId
 	/// (<see cref="PointOfInterestFeatureKit.AssignSceneId"/>). The world scene details cache harvests it on its next
 	/// rebuild, which is what puts it on the map. One per site: a second waypoint feature on the same template is skipped.
 	/// </remarks>
@@ -53,7 +53,7 @@ namespace FishMMO.Shared.WorldDesign
 			serialized.FindProperty("waypointIndex").intValue = index;
 			serialized.ApplyModifiedPropertiesWithoutUndo();
 
-			PointOfInterestFeatureKit.AssignSceneId(instance.GetComponent<NetworkObject>(), context, 0x57A1);
+			PointOfInterestFeatureKit.AssignSceneId(instance.GetComponent<NetworkSystemObject>(), context, 0x57A1);
 		}
 	}
 

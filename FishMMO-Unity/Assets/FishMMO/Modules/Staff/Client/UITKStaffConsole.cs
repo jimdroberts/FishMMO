@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UIElements;
-using FishNet.Broadcast;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using FishMMO.Auth.Core;
 using FishMMO.Shared;
 
@@ -476,18 +477,17 @@ namespace FishMMO.Client
 
 		/// <summary>Registers the staff broadcasts and a second chat handler for the output log.</summary>
 		/// <remarks>
-		/// FishNet keeps a list of handlers per broadcast type (<c>ServerBroadcastHandler&lt;T&gt;</c>
-		/// adds with <c>AddUnique</c> and invokes every entry), so this chat handler sits beside
-		/// <see cref="UITKChat"/>'s rather than replacing it.
+		/// A message type can have more than one registered handler, and every one is invoked, so this chat handler sits
+		/// beside <see cref="UITKChat"/>'s rather than replacing it.
 		/// </remarks>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<StaffConsoleCatalogBroadcast>(OnCatalogueReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<StaffRosterBroadcast>(OnRosterReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<StaffTicketQueueBroadcast>(OnTicketQueueReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<StaffTicketDetailBroadcast>(OnTicketDetailReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ChatBroadcast>(OnChatReceived);
-			Client.NetworkManager.ClientManager.OnClientConnectionState += OnClientConnectionState;
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<StaffConsoleCatalogBroadcast>(OnCatalogueReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<StaffRosterBroadcast>(OnRosterReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<StaffTicketQueueBroadcast>(OnTicketQueueReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<StaffTicketDetailBroadcast>(OnTicketDetailReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ChatBroadcast>(OnChatReceived);
+			Client.NetworkManager.TransportManager.ConnectionLocalStateChanged += OnClientConnectionState;
 		}
 
 		/// <summary>Unregisters everything <see cref="OnClientSet"/> registered and forgets the catalogue.</summary>
@@ -495,12 +495,12 @@ namespace FishMMO.Client
 		{
 			if (Client != null && Client.NetworkManager != null)
 			{
-				Client.NetworkManager.ClientManager.UnregisterBroadcast<StaffConsoleCatalogBroadcast>(OnCatalogueReceived);
-				Client.NetworkManager.ClientManager.UnregisterBroadcast<StaffRosterBroadcast>(OnRosterReceived);
-				Client.NetworkManager.ClientManager.UnregisterBroadcast<StaffTicketQueueBroadcast>(OnTicketQueueReceived);
-				Client.NetworkManager.ClientManager.UnregisterBroadcast<StaffTicketDetailBroadcast>(OnTicketDetailReceived);
-				Client.NetworkManager.ClientManager.UnregisterBroadcast<ChatBroadcast>(OnChatReceived);
-				Client.NetworkManager.ClientManager.OnClientConnectionState -= OnClientConnectionState;
+				Client.NetworkManager.MessageManager.UnregisterMessageHandler<StaffConsoleCatalogBroadcast>(OnCatalogueReceived);
+				Client.NetworkManager.MessageManager.UnregisterMessageHandler<StaffRosterBroadcast>(OnRosterReceived);
+				Client.NetworkManager.MessageManager.UnregisterMessageHandler<StaffTicketQueueBroadcast>(OnTicketQueueReceived);
+				Client.NetworkManager.MessageManager.UnregisterMessageHandler<StaffTicketDetailBroadcast>(OnTicketDetailReceived);
+				Client.NetworkManager.MessageManager.UnregisterMessageHandler<ChatBroadcast>(OnChatReceived);
+				Client.NetworkManager.TransportManager.ConnectionLocalStateChanged -= OnClientConnectionState;
 			}
 			ClearCatalogue();
 		}
@@ -513,19 +513,20 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>Forgets the catalogue when the connection it was issued on stops.</summary>
-		private void OnClientConnectionState(ClientConnectionStateArgs args)
+		private void OnClientConnectionState(ConnectionStateChange change)
 		{
-			if (args.ConnectionState == LocalConnectionState.Stopped)
+			if (change.NetworkRole != NetworkRole.Client) return;
+			if (change.Connection.LocalState == LocalConnectionState.Disconnected)
 			{
 				ClearCatalogue();
 			}
 		}
 
-		private void OnCatalogueReceived(StaffConsoleCatalogBroadcast message, Channel channel) => ApplyCatalogue(message);
-		private void OnRosterReceived(StaffRosterBroadcast message, Channel channel) => ApplyRoster(message);
-		private void OnTicketQueueReceived(StaffTicketQueueBroadcast message, Channel channel) => ApplyTicketQueue(message);
-		private void OnTicketDetailReceived(StaffTicketDetailBroadcast message, Channel channel) => ApplyTicketDetail(message);
-		private void OnChatReceived(ChatBroadcast message, Channel channel) => ReceiveChat(message);
+		private void OnCatalogueReceived(in MessageContext context, StaffConsoleCatalogBroadcast message) => ApplyCatalogue(message);
+		private void OnRosterReceived(in MessageContext context, StaffRosterBroadcast message) => ApplyRoster(message);
+		private void OnTicketQueueReceived(in MessageContext context, StaffTicketQueueBroadcast message) => ApplyTicketQueue(message);
+		private void OnTicketDetailReceived(in MessageContext context, StaffTicketDetailBroadcast message) => ApplyTicketDetail(message);
+		private void OnChatReceived(in MessageContext context, ChatBroadcast message) => ReceiveChat(message);
 
 		// ── Model entry points (the broadcast handlers forward here) ────────────────────────
 
@@ -928,7 +929,7 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>Sends a staff request, but only under a catalogue and on a live client.</summary>
-		private bool SendRequest<T>(T request) where T : struct, IBroadcast
+		private bool SendRequest<T>(T request) where T : struct, IMessage
 		{
 			if (!HasCatalogue || Client == null)
 			{
@@ -1123,7 +1124,7 @@ namespace FishMMO.Client
 
 			rosterList.Clear();
 
-			StaffRosterEntry[] entries = hasRoster && roster.Characters != null ? roster.Characters : Array.Empty<StaffRosterEntry>();
+			IReadOnlyList<StaffRosterEntry> entries = hasRoster && roster.Characters != null ? (IReadOnlyList<StaffRosterEntry>)roster.Characters : Array.Empty<StaffRosterEntry>();
 			StaffRosterEntry? selected = null;
 
 			foreach (StaffRosterEntry entry in entries)
@@ -1156,14 +1157,14 @@ namespace FishMMO.Client
 			if (rosterEmpty != null)
 			{
 				rosterEmpty.text = hasRoster ? "Nobody to list." : "Waiting for the roster.";
-				rosterEmpty.style.display = entries.Length == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+				rosterEmpty.style.display = entries.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
 			}
 
 			if (rosterSummary != null)
 			{
 				rosterSummary.text = hasRoster
 					? $"{roster.SceneName} · {roster.TotalInScene} here · {roster.TotalOnServer} on server" +
-						(roster.TotalInScene > entries.Length ? $" · showing {entries.Length}" : string.Empty)
+						(roster.TotalInScene > entries.Count ? $" · showing {entries.Count}" : string.Empty)
 					: string.Empty;
 			}
 
@@ -1232,7 +1233,7 @@ namespace FishMMO.Client
 			{
 				ticketList.Clear();
 
-				StaffTicketSummary[] tickets = hasQueue && queue.Tickets != null ? queue.Tickets : Array.Empty<StaffTicketSummary>();
+				IReadOnlyList<StaffTicketSummary> tickets = hasQueue && queue.Tickets != null ? (IReadOnlyList<StaffTicketSummary>)queue.Tickets : Array.Empty<StaffTicketSummary>();
 				long now = DateTime.UtcNow.Ticks;
 
 				foreach (StaffTicketSummary ticket in tickets)
@@ -1264,7 +1265,7 @@ namespace FishMMO.Client
 				if (ticketEmpty != null)
 				{
 					ticketEmpty.text = hasQueue ? "No tickets." : "Waiting for the queue.";
-					ticketEmpty.style.display = tickets.Length == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+					ticketEmpty.style.display = tickets.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
 				}
 			}
 
@@ -1343,8 +1344,8 @@ namespace FishMMO.Client
 				ticketDetail.Add(NewLabel(detail.Resolution, "staff-body-text"));
 			}
 
-			StaffTicketMessageEntry[] messages = detail.Messages ?? Array.Empty<StaffTicketMessageEntry>();
-			ticketDetail.Add(NewLabel($"MESSAGES ({messages.Length})", "fish-section", "staff-section"));
+			IReadOnlyList<StaffTicketMessageEntry> messages = detail.Messages != null ? (IReadOnlyList<StaffTicketMessageEntry>)detail.Messages : Array.Empty<StaffTicketMessageEntry>();
+			ticketDetail.Add(NewLabel($"MESSAGES ({messages.Count})", "fish-section", "staff-section"));
 			foreach (StaffTicketMessageEntry message in messages)
 			{
 				VisualElement box = new VisualElement();

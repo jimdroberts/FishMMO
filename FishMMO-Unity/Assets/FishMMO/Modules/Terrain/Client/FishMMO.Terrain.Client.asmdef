@@ -6,7 +6,7 @@
         "FishMMO.Shared",
         "FishMMO.Client",
         "FishMMO.Terrain",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "Unity.Mathematics",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime",

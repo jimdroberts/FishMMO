@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using FishMMO.Server.Core;
 using FishMMO.Shared;
-using FishNet.Managing.Scened;
 using UnityEngine;
 
 namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
@@ -11,7 +10,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 	/// </summary>
 	/// <remarks>
 	/// Scenes never carry their NavMesh data (see <see cref="SceneNavMeshCatalogue"/>); this is the only thing that
-	/// adds it, on FishNet's server-side load and unload. A scene's spawners start, and players are let in, only once its
+	/// adds it, on the server's open and close of a scene (<see cref="NetworkScenes.SceneOpened"/>,
+	/// <see cref="NetworkScenes.SceneClosed"/>). A scene's spawners start, and players are let in, only once its
 	/// NavMesh is in place (<see cref="SceneNavMeshes.IsPending"/>), so it is there before the first NPC is warped onto it.
 	/// </remarks>
 	[CreateAssetMenu(fileName = "NavMeshSystem", menuName = "FishMMO/Server/Scene Server/NavMesh System", order = 1)]
@@ -23,7 +23,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 		/// <summary>The scenes' NavMeshes currently in the world.</summary>
 		public SceneNavMeshes NavMeshes { get; private set; }
 
-		private SceneManager sceneManager;
+		/// <summary>The name of each scene this system began, by its network handle: a closed scene no longer tells its own.</summary>
+		private readonly Dictionary<uint, string> sceneNameByHandle = new Dictionary<uint, string>();
 
 		public override ServerComponentInitializationStatus InitializeOnce()
 		{
@@ -31,7 +32,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 			{
 				return ServerComponentInitializationStatus.FailedToFindServer;
 			}
-			FishNet.Managing.NetworkManager networkManager = Server.NetworkWrapper?.NetworkManager;
+			Nucleus.Managers.Core.CoreManager networkManager = Server.NetworkWrapper?.NetworkManager;
 			if (networkManager == null)
 			{
 				return ServerComponentInitializationStatus.FailedToFindServerManager;
@@ -41,54 +42,42 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 				FishMMO.Logging.Log.Warning("NavMeshSystem", "No NavMesh catalogue is assigned; NPCs will have no NavMesh in any world scene.");
 			}
 			NavMeshes = new SceneNavMeshes(Catalogue);
-			sceneManager = networkManager.SceneManager;
-			if (sceneManager != null)
-			{
-				sceneManager.OnLoadEnd += OnLoadEnd;
-				sceneManager.OnUnloadEnd += OnUnloadEnd;
-			}
+			NetworkScenes.SceneOpened += OnLoadEnd;
+			NetworkScenes.SceneClosed += OnUnloadEnd;
 			return ServerComponentInitializationStatus.Initialized;
 		}
 
 		public override void OnDeinitialize()
 		{
-			if (sceneManager != null)
-			{
-				sceneManager.OnLoadEnd -= OnLoadEnd;
-				sceneManager.OnUnloadEnd -= OnUnloadEnd;
-				sceneManager = null;
-			}
+			NetworkScenes.SceneOpened -= OnLoadEnd;
+			NetworkScenes.SceneClosed -= OnUnloadEnd;
+			sceneNameByHandle.Clear();
 			NavMeshes?.Clear();
 			NavMeshes = null;
 		}
 
-		private void OnLoadEnd(SceneLoadEndEventArgs args)
+		private void OnLoadEnd(UnityEngine.SceneManagement.Scene scene, uint sceneHandle)
 		{
-			if (!args.QueueData.AsServer || args.LoadedScenes == null || NavMeshes == null)
+			if (NavMeshes == null)
 			{
 				return;
 			}
-			for (int i = 0; i < args.LoadedScenes.Length; ++i)
-			{
-				// The scene's climbables are registered by now (its objects enabled as it loaded): they become its NavMesh's links.
-				UnityEngine.SceneManagement.Scene scene = args.LoadedScenes[i];
-				SceneClimbables.TryGetAll(scene, out IReadOnlyList<SceneClimbable> climbables);
-				NavMeshes.Begin(scene.name, climbables);
-			}
+			// The scene's climbables are registered by now (its objects enabled as it loaded): they become its NavMesh's links.
+			SceneClimbables.TryGetAll(scene, out IReadOnlyList<SceneClimbable> climbables);
+			sceneNameByHandle[sceneHandle] = scene.name;
+			NavMeshes.Begin(scene.name, climbables);
 		}
 
 		protected override void OnUpdate(float deltaTime) => NavMeshes?.Advance();
 
-		private void OnUnloadEnd(SceneUnloadEndEventArgs args)
+		private void OnUnloadEnd(UnityEngine.SceneManagement.Scene scene, uint sceneHandle)
 		{
-			if (!args.QueueData.AsServer || args.UnloadedScenesV2 == null || NavMeshes == null)
+			if (NavMeshes == null || !sceneNameByHandle.TryGetValue(sceneHandle, out string sceneName))
 			{
 				return;
 			}
-			for (int i = 0; i < args.UnloadedScenesV2.Count; ++i)
-			{
-				NavMeshes.Remove(args.UnloadedScenesV2[i].Name);
-			}
+			sceneNameByHandle.Remove(sceneHandle);
+			NavMeshes.Remove(sceneName);
 		}
 	}
 }

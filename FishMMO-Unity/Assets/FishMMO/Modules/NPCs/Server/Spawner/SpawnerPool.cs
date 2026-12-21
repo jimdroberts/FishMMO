@@ -1,7 +1,6 @@
 using System.Collections.Generic;
-using FishNet.Managing;
-using FishNet.Object;
-using FishNet.Utility.Performance;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared;
@@ -15,7 +14,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// FishNet's <see cref="DefaultObjectPool"/> already recycles despawned objects, so nothing was
+	/// <see cref="PersistentPool"/> already recycles despawned objects, so nothing was
 	/// leaking — but it fills lazily. The first time a spawner needs a prefab it instantiates one,
 	/// which means a freshly loaded map pays for every NPC it will ever show as players walk into
 	/// each spawner's range: hitching during play, and a heap that only reaches its true size once
@@ -29,7 +28,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 	/// </para>
 	/// <para>
 	/// <b>The pool outlives the scenes.</b> A pooled instance is kept out of every world scene
-	/// (<see cref="PersistentPool.Keep"/>): FishNet leaves a despawned object wherever it was, and
+	/// (<see cref="PersistentPool"/>): FishNet left a despawned object wherever it was, and
 	/// a spawned one is moved into its world scene, so every instance that had ever been used died
 	/// with that scene when it unloaded, while the reservation still counted it. The next instance
 	/// of a dungeon then saw no shortfall, skipped the prewarm and instantiated everything lazily
@@ -49,8 +48,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// prefab reserve the union of their needs rather than the sum.
 		/// </summary>
 		/// <remarks>
-		/// Keyed on (collectionId, prefabId) because a prefab id is only unique within its
-		/// spawnable collection.
+		/// Keyed on (bundleId, prefabId) because a prefab id is only unique within its
+		/// prefab bundle.
 		/// </remarks>
 		private static readonly Dictionary<(ushort CollectionId, int PrefabId), int> reserved =
 			new Dictionary<(ushort, int), int>();
@@ -84,21 +83,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// <param name="prefab">The prefab to reserve instances of.</param>
 		/// <param name="count">How many instances should exist.</param>
 		/// <returns>The number of instances newly created.</returns>
-		public static int Reserve(NetworkManager networkManager, NetworkObject prefab, int count)
+		public static int Reserve(CoreManager networkManager, NetworkSystemObject prefab, int count)
 		{
 			if (networkManager == null || prefab == null || count < 1)
 			{
 				return 0;
 			}
 
-			DefaultObjectPool pool = networkManager.ObjectPool as DefaultObjectPool;
-			if (pool == null)
-			{
-				// A custom pool implementation may have its own strategy; do not fight it.
-				return 0;
-			}
-
-			(ushort, int) key = (prefab.SpawnableCollectionId, prefab.PrefabId);
+			(ushort, int) key = (prefab.PrefabBundleId, prefab.PrefabLocalId);
 			reserved.TryGetValue(key, out int already);
 
 			int shortfall = count - already;
@@ -107,22 +99,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				return 0;
 			}
 
-			// StorePrefabObjects rather than the obsolete CacheObjects wrapper.
-			List<NetworkObject> added = pool.StorePrefabObjects(prefab, shortfall, asServer: true);
-			if (added != null)
+			/* Parked under the pool's own root, out of every world scene, like every other pooled object. Nothing is made
+			 * when another pool is installed: a custom pool may have its own strategy, and this does not fight it. */
+			int added = PersistentPool.StorePrefabObjects(prefab, shortfall);
+			if (added < 1)
 			{
-				/* Instantiated into whichever scene is active, which is not something the pool
-				 * should depend on: kept out of the world scenes like every other pooled object. */
-				for (int i = 0; i < added.Count; ++i)
-				{
-					PersistentPool.Keep(networkManager, added[i]);
-				}
+				return 0;
 			}
 
-			reserved[key] = count;
-			TotalReserved += shortfall;
+			reserved[key] = already + added;
+			TotalReserved += added;
 
-			return shortfall;
+			return added;
 		}
 
 		/// <summary>
@@ -137,14 +125,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// </remarks>
 		/// <param name="prefab">The prefab the lost instances were made from.</param>
 		/// <param name="count">How many were lost.</param>
-		public static void Forget(NetworkObject prefab, int count)
+		public static void Forget(NetworkSystemObject prefab, int count)
 		{
 			if (prefab == null || count < 1)
 			{
 				return;
 			}
 
-			(ushort, int) key = (prefab.SpawnableCollectionId, prefab.PrefabId);
+			(ushort, int) key = (prefab.PrefabBundleId, prefab.PrefabLocalId);
 			if (!reserved.TryGetValue(key, out int already) || already < 1)
 			{
 				return;

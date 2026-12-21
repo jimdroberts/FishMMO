@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using FishNet.Managing;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
@@ -80,7 +80,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private sealed class SpawnedTestRegion
 		{
 			public int Number;
-			public NetworkObject Instance;
+			public NetworkSystemObject Instance;
 			public string Description;
 			public string SceneName;
 			public Vector3 Position;
@@ -88,7 +88,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private readonly List<SpawnedTestRegion> testRegions = new List<SpawnedTestRegion>();
 		private int testRegionNumber;
-		private NetworkObject testRegionPrefab;
+		private NetworkSystemObject testRegionPrefab;
 
 		private IEnumerable<OperatorCommand> BuildAdminRegionCommands()
 		{
@@ -132,8 +132,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			NetworkManager networkManager = Server?.NetworkWrapper?.NetworkManager;
-			NetworkObject prefab = networkManager != null ? FindTestRegionPrefab(networkManager) : null;
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			NetworkSystemObject prefab = networkManager != null ? FindTestRegionPrefab() : null;
 			if (prefab == null)
 			{
 				Reply(character, "This build has no test region prefab (a network prefab carrying StaffTestRegion).");
@@ -141,7 +141,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			PruneTestRegions();
 
-			int pulseTicks = Mathf.Max(1, (int)networkManager.TimeManager.TickRate);
+			int pulseTicks = Mathf.Max(1, (int)networkManager.NetworkLoopManager.TickRate);
 			var settings = new List<StaffTestRegionSettings>();
 			if (request.All)
 			{
@@ -502,46 +502,48 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		/// <summary>The one spawnable network prefab carrying a <see cref="StaffTestRegion"/>, found once.</summary>
-		private NetworkObject FindTestRegionPrefab(NetworkManager networkManager)
+		/// <summary>The one registered network prefab carrying a <see cref="StaffTestRegion"/>, found once.</summary>
+		private NetworkSystemObject FindTestRegionPrefab()
 		{
 			if (testRegionPrefab != null)
 			{
 				return testRegionPrefab;
 			}
-			FishNet.Managing.Object.PrefabObjects prefabs = networkManager.SpawnablePrefabs;
-			if (prefabs == null)
+			NetworkPrefabCollection collection = Resources.Load<NetworkPrefabCollection>("NetworkPrefabCollection");
+			if (collection == null)
 			{
 				return null;
 			}
-			int count = prefabs.GetObjectCount();
-			for (int i = 0; i < count; ++i)
+			IReadOnlyList<GameObject> prefabs = collection.Prefabs;
+			for (int i = 0; i < prefabs.Count; ++i)
 			{
-				NetworkObject prefab = prefabs.GetObject(true, i);
-				if (prefab != null && prefab.GetComponent<StaffTestRegion>() != null)
+				GameObject prefab = prefabs[i];
+				if (prefab != null && prefab.GetComponent<StaffTestRegion>() != null && prefab.TryGetComponent(out NetworkSystemObject networkSystemObject))
 				{
-					testRegionPrefab = prefab;
+					testRegionPrefab = networkSystemObject;
 					break;
 				}
 			}
 			return testRegionPrefab;
 		}
 
-		private bool TrySpawnTestRegion(NetworkManager networkManager, NetworkObject prefab, Scene scene, Vector3 center, Quaternion rotation,
+		private bool TrySpawnTestRegion(CoreManager networkManager, NetworkSystemObject prefab, Scene scene, Vector3 center, Quaternion rotation,
 			StaffTestRegionSettings settings, out SpawnedTestRegion spawned)
 		{
 			spawned = null;
-			/* Instantiated, not taken from the pool: the triggers it makes belong to this one instance and are destroyed with
-			 * it, which a pooled copy would carry into its next life. */
-			NetworkObject instance = UnityEngine.Object.Instantiate(prefab, center, rotation);
+			/* From the pool, as every networked object: the region tears down the triggers it made when its system unlinks
+			 * (StaffTestRegion), so a pooled copy carries none into its next life. */
+			NetworkSystemObject instance = PersistentPool.GetPooledInstantiated(prefab, center, rotation);
+			if (instance == null)
+			{
+				return false;
+			}
 			bool completed = false;
 			try
 			{
-				SceneManager.MoveGameObjectToScene(instance.gameObject, scene);
 				StaffTestRegion region = instance.GetComponent<StaffTestRegion>();
 				region.Configure(settings);
-				networkManager.ServerManager.Spawn(instance, null, scene);
-				completed = true;
+				completed = PersistentPool.Spawn(instance, null, scene);
 			}
 			catch (Exception ex)
 			{
@@ -551,14 +553,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				if (!completed)
 				{
-					if (instance.IsSpawned)
-					{
-						networkManager.ServerManager.Despawn(instance, DespawnType.Destroy);
-					}
-					else
-					{
-						UnityEngine.Object.Destroy(instance.gameObject);
-					}
+					// Despawns it if it did spawn; otherwise destroys the held instance.
+					PersistentPool.StorePooledInstantiated(instance);
 				}
 			}
 			if (!completed)
@@ -581,7 +577,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Forgets regions that are gone (their scene unloaded, or something else despawned them).</summary>
 		private void PruneTestRegions()
 		{
-			testRegions.RemoveAll(r => r.Instance == null || !r.Instance.IsSpawned);
+			testRegions.RemoveAll(r => !IsSpawned(r.Instance));
 		}
 
 		private void ListTestRegions(IPlayerCharacter character)
@@ -606,7 +602,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Reply(character, "Clear all test regions, or one by its number from /admin region list: /admin region clear [number].");
 				return;
 			}
-			NetworkManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
 			int removed = 0;
 			for (int i = testRegions.Count - 1; i >= 0; --i)
 			{
@@ -615,10 +611,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					continue;
 				}
-				if (region.Instance != null && region.Instance.IsSpawned && networkManager != null)
+				if (IsSpawned(region.Instance) && networkManager != null)
 				{
 					// Despawning raises every member's Exit (Region.OnDisable), which releases its contributions.
-					networkManager.ServerManager.Despawn(region.Instance, DespawnType.Destroy);
+					PersistentPool.Despawn(networkManager, region.Instance);
 				}
 				testRegions.RemoveAt(i);
 				++removed;

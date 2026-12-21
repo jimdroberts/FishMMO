@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
 using FishMMO.Logging;
@@ -129,7 +129,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private static async Task DropAsync(ICharacterPersistenceHost host, CharacterPartyData membership, string reason)
 		{
-			if (!host.TryGetSystem(out IPartySystem<NetworkConnection> partySystem))
+			if (!host.TryGetSystem(out IPartySystem<Connection> partySystem))
 			{
 				await Log.Warning("PartySystem",
 					$"Character {membership.CharacterID} should have been removed from party {membership.PartyID} ({reason}) but the party system is unavailable.");

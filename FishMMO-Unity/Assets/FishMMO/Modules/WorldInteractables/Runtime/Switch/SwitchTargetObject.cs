@@ -19,7 +19,7 @@ namespace FishMMO.Shared
 	/// Runs identically on server and client. The server toggles because colliders in these
 	/// hierarchies are real to the character controller; the client toggles because the player has
 	/// to see it. Neither derives the state locally — <see cref="Switch"/> is authoritative and the
-	/// client is driven by <c>SwitchStateBroadcast</c>.
+	/// client is driven by the switch's <see cref="SwitchState"/>.
 	/// </para>
 	/// </remarks>
 	public class SwitchTargetObject : MonoBehaviour, ISwitchTarget

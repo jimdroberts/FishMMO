@@ -7,48 +7,51 @@ using FishMMO.Logging;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
-using FishNet.Managing;
-using FishNet.Managing.Scened;
-using FishNet.Object;
-using FishNet.Observing;
+using Nucleus.Integrations.Unity.Interest;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Systems;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using FishNetSceneManager = FishNet.Managing.Scened.SceneManager;
 using UnitySceneManager = UnityEngine.SceneManagement.SceneManager;
 
 namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 {
 	/// <summary>
-	/// Keeps network objects placed in world scenes out of the world while no player is near enough to see them: despawned
-	/// as FishNet despawns a scene object, kept as a Core row, and spawned again before a player can see them.
+	/// Keeps network objects placed in world scenes out of the server's world while no player is near: deactivated on the
+	/// server where they stand, still spawned, kept as a Core row, and activated again before a player can reach them.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <b>What it is for.</b> A world scene carries a few hundred network objects placed in it, mostly doors. FishNet spawns
-	/// them all as the scene loads and they stay spawned: every one is in the timed observer pass (tested against every
-	/// player in its scene every half second or so, and lengthening that pass for everything else), and a door's mover runs
-	/// an <c>Update</c> every frame and a tick pose every tick, all with nobody within kilometres. A parked object is in
-	/// none of that.
+	/// <b>What it is for.</b> A world scene carries a few hundred network objects placed in it, mostly doors. They are all
+	/// spawned as the scene loads and stay spawned, and a door's mover runs an <c>Update</c> every frame and a tick pose
+	/// every tick, with nobody within kilometres. A parked object runs none of that on the server.
 	/// </para>
 	/// <para>
-	/// <b>Which objects.</b> Only one every behaviour on which has agreed to it (<see cref="IParkableSceneBehaviour"/>; FishNet's
-	/// NetworkObject and NetworkObserver aside), spawned, not global, not nested and holding no network objects, and seen
-	/// through the observer grid (<see cref="SceneObjectParkingRules.Classify"/>). In the world scenes that is the doors;
-	/// regions, housing plots, dungeon entrances and waypoints stay in the world (see the verdicts).
+	/// <b>Which objects.</b> Only one every behaviour on which has agreed to it (<see cref="IParkableSceneBehaviour"/>; the
+	/// <see cref="NetworkSystemObject"/> marker and its <see cref="NetworkInterestObject"/> aside), spawned, not global, not
+	/// nested and holding no network objects (<see cref="SceneObjectParkingRules.Classify"/>). In the world scenes that is the
+	/// doors; regions, housing plots, dungeon entrances and waypoints stay in the world (see the verdicts).
 	/// </para>
 	/// <para>
-	/// <b>How.</b> <c>ServerManager.Despawn</c> on a scene object deactivates it where it stands and sends observers a
-	/// despawn (a client deactivates its copy, as when it walks out of range); <c>ServerManager.Spawn</c> activates it again
-	/// with a fresh object id and sends the spawn, payload and all, to whoever the observer conditions now admit, exactly as
-	/// a late joiner gets it. Nothing is destroyed, so the behaviours' fields are kept; FishNet resets only sync types on a
-	/// despawn, which is why a behaviour that keeps state in one must not opt in. The state a late arrival needs is also
-	/// captured into the parked row and checked as the object wakes, counted when it had to be put back.
+	/// <b>How.</b> Parking deactivates the object's GameObject on the server and leaves its systems started: a scene object
+	/// is never despawned or culled to park it. So a parked object stays streamed to every client in its scene. At rest it
+	/// changes nothing, so it sends nothing, and each client keeps showing it as it stood.
+	/// Deactivating drops its behaviours' frame steps, tick poses and loop steps (their <c>OnDisable</c>), as
+	/// FishNet's despawn of a scene object did; activating it again puts them back. Nothing is reset: the behaviours' fields
+	/// and the component members stay as they were. The state a late arrival needs is still captured into the parked row and
+	/// checked as the object wakes, counted when it had to be put back.
 	/// </para>
 	/// <para>
-	/// <b>When.</b> In observer grid cells, not metres: these objects have no distance condition, so the hash grid alone
-	/// decides who sees them (<see cref="SceneObjectParkingRules"/>). One wakes a cell before the grid can admit a player and
-	/// parks after a while with no player near (<see cref="SceneObjectParkingSettings"/>). The players come from the shared
+	/// <b>When.</b> In grid cells, not metres, worked out as FishNet's observer hash grid worked them out
+	/// (<see cref="SceneObjectParkingRules"/>). One wakes a full cell of lead before a player can reach it and parks after a
+	/// while with no player near (<see cref="SceneObjectParkingSettings"/>). The players come from the shared
 	/// <see cref="ViewerFeed"/>, the same refresh slot parking and the AI LOD pass read.
+	/// </para>
+	/// <para>
+	/// What FishNet's despawn did that this cannot: a client deactivated its own copy of a parked object, and the object left
+	/// FishNet's observer pass. Now every client in the scene keeps every door active (at rest, they sleep), and the object's
+	/// interest conditions still run for each of them.
 	/// </para>
 	/// <para>
 	/// Fixed memory: the two tables, the cell indexes and the per-slot arrays are sized once from the slot capacity. An
@@ -63,13 +66,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		/// <summary>The most parkable behaviours one object may have (a door has three).</summary>
 		public const int MaxBehavioursPerObject = 8;
 
-		private static readonly Dictionary<NetworkManager, SceneObjectParkingHost> hosts = new Dictionary<NetworkManager, SceneObjectParkingHost>();
+		private static readonly Dictionary<CoreManager, SceneObjectParkingHost> hosts = new Dictionary<CoreManager, SceneObjectParkingHost>();
 
 		/// <summary>The running host for <paramref name="networkManager"/>'s server, if parking started.</summary>
 		/// <param name="networkManager">The server.</param>
 		/// <param name="host">The host, or null.</param>
 		/// <returns>True when it runs there.</returns>
-		public static bool TryGet(NetworkManager networkManager, out SceneObjectParkingHost host)
+		public static bool TryGet(CoreManager networkManager, out SceneObjectParkingHost host)
 		{
 			host = null;
 			return networkManager != null && hosts.TryGetValue(networkManager, out host) && host.Enabled;
@@ -82,18 +85,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			public int Partition = -1;
 		}
 
-		private readonly NetworkManager networkManager;
+		private readonly CoreManager networkManager;
 		private readonly int slotCapacity;
 		private FishMMO.Core.World world;
 		private TableStorage tables;
 		private Table parkedTable, liveTable;
 		private ViewerFeedHost viewers;
-		private FishNetSceneManager sceneManager;
 		private bool begun;
 		private bool startFailed;
 
 		// Per slot: the object, its parkable behaviours (a fixed stride), its partition.
-		private NetworkObject[] objects;
+		private NetworkSystemObject[] objects;
 		private IParkableSceneBehaviour[] behaviours;
 		private int[] behaviourCounts;
 		private int[] partitions;
@@ -102,13 +104,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		private readonly Dictionary<SceneHandle, SceneEntry> scenes = new Dictionary<SceneHandle, SceneEntry>();
 		private readonly List<Scene> pendingScenes = new List<Scene>();
 
-		/// <summary>The frame each pending scene was queued on: it is looked at only from the frame after next, once FishNet has spawned its objects.</summary>
+		/// <summary>The frame each pending scene was queued on: it is looked at only from the frame after next, once the server has started its objects.</summary>
 		private readonly List<int> pendingSince = new List<int>();
 
 		// Scene-load scratch, reused.
 		private readonly List<GameObject> rootScratch = new List<GameObject>();
-		private readonly List<NetworkObject> objectScratch = new List<NetworkObject>();
-		private readonly List<NetworkObject> sceneObjectScratch = new List<NetworkObject>();
+		private readonly List<NetworkSystemObject> objectScratch = new List<NetworkSystemObject>();
+		private readonly List<NetworkSystemObject> sceneObjectScratch = new List<NetworkSystemObject>();
 		private readonly List<MonoBehaviour> behaviourScratch = new List<MonoBehaviour>();
 		private readonly IParkableSceneBehaviour[] parkableScratch = new IParkableSceneBehaviour[MaxBehavioursPerObject];
 		private readonly int[] verdictCounts = new int[Enum.GetValues(typeof(SceneObjectVerdict)).Length];
@@ -131,7 +133,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		/// <param name="networkManager">The server whose Core world holds the rows.</param>
 		/// <param name="slotCapacity">The most objects at once.</param>
 		/// <param name="settings">The reach and timings; the defaults when null.</param>
-		public SceneObjectParkingHost(NetworkManager networkManager, int slotCapacity = DefaultSlotCapacity, SceneObjectParkingSettings settings = null)
+		public SceneObjectParkingHost(CoreManager networkManager, int slotCapacity = DefaultSlotCapacity, SceneObjectParkingSettings settings = null)
 		{
 			this.networkManager = networkManager;
 			this.slotCapacity = Math.Max(1, slotCapacity);
@@ -152,17 +154,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		public int WakesPerFrame = 16;
 
 		/// <summary>
-		/// Main-thread time spent waking per frame, in milliseconds: each spawn rebuilds the object's observers. At least one
-		/// wake runs every frame, so the queue always moves.
+		/// Main-thread time spent waking per frame, in milliseconds: each wake activates the object, running its behaviours'
+		/// <c>OnEnable</c>. At least one wake runs every frame, so the queue always moves.
 		/// </summary>
 		public float WakeBudgetMilliseconds = 1f;
 
-		/// <summary>The most objects despawned per frame from the park queue.</summary>
+		/// <summary>The most objects deactivated per frame from the park queue.</summary>
 		public int ParksPerFrame = 16;
 
 		/// <summary>
-		/// Main-thread time spent parking per frame, in milliseconds: each despawn tells the object's observers. A town's doors
-		/// reach their park delay together once its players leave. At least one park runs every frame, so the queue always moves.
+		/// Main-thread time spent parking per frame, in milliseconds: each park deactivates the object, running its behaviours'
+		/// <c>OnDisable</c>. A town's doors reach their park delay together once its players leave. At least one park runs every
+		/// frame, so the queue always moves.
 		/// </summary>
 		public float ParkBudgetMilliseconds = 1f;
 
@@ -181,7 +184,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		/// <summary>Park requests refused because something on the object was not at rest (a door mid-swing).</summary>
 		public long ParksRefusedBusy { get; private set; }
 
-		/// <summary>Wakes refused because the live table was full or the spawn failed; the object stays parked.</summary>
+		/// <summary>Wakes refused because the live table was full or the object did not come back active; it stays parked.</summary>
 		public long WakesRefused { get; private set; }
 
 		/// <summary>
@@ -193,7 +196,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		/// <summary>Wakes whose object no longer matched its parked row and was put back to it. Expected to stay 0.</summary>
 		public long StateRestores { get; private set; }
 
-		/// <summary>Slots dropped because their object was destroyed, or despawned by something else, behind parking's back.</summary>
+		/// <summary>
+		/// Slots dropped because their object was destroyed, despawned, or activated or deactivated by something else, behind
+		/// parking's back.
+		/// </summary>
 		public long Lost { get; private set; }
 
 		/// <summary>Objects parked now.</summary>
@@ -233,16 +239,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 				return;
 			}
 			begun = true;
-			sceneManager = networkManager.SceneManager;
-			if (sceneManager != null)
-			{
-				sceneManager.OnLoadEnd += OnLoadEnd;
-				sceneManager.OnUnloadEnd += OnUnloadEnd;
-			}
+			// The server's scene opens and closes come through NetworkScenes.
+			NetworkScenes.SceneOpened += OnLoadEnd;
+			NetworkScenes.SceneClosed += OnUnloadEnd;
 			TryStart();
 		}
 
-		/// <summary>Stops following scenes and stops parking. Parked objects are spawned again first, so nothing is left out of the world.</summary>
+		/// <summary>Stops following scenes and stops parking. Parked objects are activated again first, so nothing is left out of the world.</summary>
 		public void End()
 		{
 			if (!begun)
@@ -250,12 +253,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 				return;
 			}
 			begun = false;
-			if (sceneManager != null)
-			{
-				sceneManager.OnLoadEnd -= OnLoadEnd;
-				sceneManager.OnUnloadEnd -= OnUnloadEnd;
-				sceneManager = null;
-			}
+			NetworkScenes.SceneOpened -= OnLoadEnd;
+			NetworkScenes.SceneClosed -= OnUnloadEnd;
 			pendingScenes.Clear();
 			pendingSince.Clear();
 			if (!Enabled)
@@ -263,15 +262,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 				return;
 			}
 			// Back into the world: a server that keeps running without parking must not keep doors it can never wake.
-			if (networkManager != null && networkManager.IsServerStarted)
+			bool isServerStarted = networkManager != null && networkManager.TransportManager.IsServerStarted;
+			for (int slot = 0; slot < slotCapacity; slot++)
 			{
-				for (int slot = 0; slot < slotCapacity; slot++)
+				if (slots.IsInUse(slot) && State.Parked.Contains(slot) && objects[slot] != null && !objects[slot].gameObject.activeSelf)
 				{
-					if (slots.IsInUse(slot) && State.Parked.Contains(slot) && objects[slot] != null && !objects[slot].IsSpawned)
+					// The restore tells observers, so only while the server runs; activating needs no network.
+					if (isServerStarted)
 					{
 						RestoreCarrierState(slot, State.SlotEntities[slot]);
-						TrySpawn(objects[slot]);
 					}
+					TryActivate(objects[slot]);
 				}
 			}
 			for (int slot = 0; slot < slotCapacity; slot++)
@@ -299,7 +300,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			{
 				return true;
 			}
-			if (startFailed || networkManager == null || !networkManager.IsServerStarted)
+			if (startFailed || networkManager == null || !networkManager.TransportManager.IsServerStarted)
 			{
 				return false;
 			}
@@ -326,7 +327,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			world.SetResource(State);
 			core.Scheduler.GetOrAdd<SceneObjectProximitySystem>();
 
-			objects = new NetworkObject[slotCapacity];
+			objects = new NetworkSystemObject[slotCapacity];
 			behaviours = new IParkableSceneBehaviour[slotCapacity * MaxBehavioursPerObject];
 			behaviourCounts = new int[slotCapacity];
 			partitions = new int[slotCapacity];
@@ -412,16 +413,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			State.PassDue = true;
 		}
 
-		private void OnLoadEnd(SceneLoadEndEventArgs args)
+		/// <summary>The server opened a scene (<see cref="NetworkScenes.SceneOpened"/>, FishNet's <c>OnLoadEnd</c> as server).</summary>
+		private void OnLoadEnd(Scene scene, uint sceneHandle)
 		{
-			if (!args.QueueData.AsServer || args.LoadedScenes == null)
-			{
-				return;
-			}
-			for (int i = 0; i < args.LoadedScenes.Length; i++)
-			{
-				QueueScene(args.LoadedScenes[i]);
-			}
+			QueueScene(scene);
 		}
 
 		private void QueueScene(Scene scene)
@@ -430,16 +425,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			pendingSince.Add(Time.frameCount);
 		}
 
-		private void OnUnloadEnd(SceneUnloadEndEventArgs args)
+		/// <summary>The server closed a scene (FishNet's <c>OnUnloadEnd</c>): the scene is gone, so only its handle is read.</summary>
+		private void OnUnloadEnd(Scene scene, uint sceneHandle)
 		{
-			if (!args.QueueData.AsServer || args.UnloadedScenesV2 == null)
-			{
-				return;
-			}
-			for (int i = 0; i < args.UnloadedScenesV2.Count; i++)
-			{
-				ForgetScene(SceneHandle.FromRawData(args.UnloadedScenesV2[i].Handle));
-			}
+			ForgetScene(scene.handle);
 		}
 
 		/// <summary>
@@ -468,7 +457,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			int taken = 0;
 			for (int i = 0; i < sceneObjectScratch.Count; i++)
 			{
-				NetworkObject networkObject = sceneObjectScratch[i];
+				NetworkSystemObject networkObject = sceneObjectScratch[i];
 				if (networkObject == null)
 				{
 					continue;
@@ -500,14 +489,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		}
 
 		/// <summary>What is on <paramref name="networkObject"/>, judged by the rules; fills the parkable scratch.</summary>
-		private SceneObjectVerdict Inspect(NetworkObject networkObject, out int parkable)
+		/// <remarks>
+		/// <see cref="SceneObjectTraits.IgnoresManagerConditions"/> is never found: it stood for FishNet's <c>IgnoreManager</c>,
+		/// and a parked object stays streamed whatever its conditions say.
+		/// </remarks>
+		private SceneObjectVerdict Inspect(NetworkSystemObject networkObject, out int parkable)
 		{
-			var traits = new SceneObjectTraits
+			Transform parent = networkObject.transform.parent;
+			SceneObjectTraits traits = new SceneObjectTraits
 			{
 				IsSceneObject = networkObject.IsSceneObject,
-				IsSpawned = networkObject.IsSpawned,
+				IsSpawned = IsSpawned(networkObject),
 				IsGlobal = networkObject.IsGlobal,
-				IsNested = networkObject.IsNested,
+				IsNested = parent != null && parent.GetComponentInParent<NetworkSystemObject>(true) != null,
 			};
 			parkable = 0;
 			behaviourScratch.Clear();
@@ -519,14 +513,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 				{
 					continue;
 				}
-				if (behaviour is NetworkObject other)
+				if (behaviour is NetworkSystemObject other)
 				{
 					traits.HoldsNetworkObjects |= !ReferenceEquals(other, networkObject);
 					continue;
 				}
-				if (behaviour is NetworkObserver observer)
+				if (behaviour is NetworkInterestObject)
 				{
-					traits.IgnoresManagerConditions |= observer.OverrideType == NetworkObserver.ConditionOverrideType.IgnoreManager;
 					continue;
 				}
 				traits.Behaviours++;
@@ -568,7 +561,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			Log.Info("SceneObjectParkingHost", line.ToString());
 		}
 
-		private bool AllocateLive(NetworkObject networkObject, int partition, int parkable)
+		private bool AllocateLive(NetworkSystemObject networkObject, int partition, int parkable)
 		{
 			// Tables never change mid-phase.
 			if (world.IsTicking || liveTable.Count >= liveTable.Capacity)
@@ -695,10 +688,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			{
 				return false;
 			}
-			NetworkObject networkObject = objects[slot];
-			if (networkObject == null || networkObject.IsSpawned)
+			NetworkSystemObject networkObject = objects[slot];
+			if (networkObject == null || !IsSpawned(networkObject) || networkObject.gameObject.activeSelf)
 			{
-				// Destroyed without its scene's unload reaching us, or spawned by something else: no longer parking's to wake.
+				/* Destroyed or despawned without its scene's unload reaching us, or activated by something else: no longer
+				 * parking's to wake. */
 				Lost++;
 				FreeSlot(slot);
 				return false;
@@ -709,7 +703,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 				return false;
 			}
 			RestoreCarrierState(slot, wake.Entity);
-			if (!TrySpawn(networkObject))
+			if (!TryActivate(networkObject))
 			{
 				WakesRefused++;
 				return false;
@@ -752,10 +746,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			{
 				return false;
 			}
-			NetworkObject networkObject = objects[slot];
-			if (networkObject == null || !networkObject.IsSpawned)
+			NetworkSystemObject networkObject = objects[slot];
+			if (networkObject == null || !IsSpawned(networkObject) || !networkObject.gameObject.activeSelf)
 			{
-				// Destroyed, or despawned by something else: parking must never spawn what another system took away.
+				// Destroyed, or despawned or deactivated by something else: parking must never wake what another system took away.
 				Lost++;
 				FreeSlot(slot);
 				return false;
@@ -783,7 +777,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 					break;
 				}
 			}
-			if (!TryDespawn(networkObject))
+			if (!TryDeactivate(networkObject))
 			{
 				return false;
 			}
@@ -796,33 +790,53 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			return true;
 		}
 
-		private bool TrySpawn(NetworkObject networkObject)
+		/// <summary>
+		/// Whether the object is spawned on the server: its first system started, or its start accepted for the next tick (its
+		/// scene may open a tick before its start runs).
+		/// </summary>
+		/// <param name="networkObject">The object.</param>
+		/// <returns>True while it is spawned, parked or not.</returns>
+		private static bool IsSpawned(NetworkSystemObject networkObject) =>
+			networkObject.FirstSystem != null && networkObject.FirstSystem.State is NetworkSystemState.Starting or NetworkSystemState.Started;
+
+		/// <summary>
+		/// Wakes a parked object: activates its GameObject on the server, so its behaviours' <c>OnEnable</c> put their frame
+		/// steps, tick poses and loop steps back. Its systems stayed started and streamed while it was parked.
+		/// </summary>
+		/// <param name="networkObject">The parked object.</param>
+		/// <returns>True when it is active now.</returns>
+		private static bool TryActivate(NetworkSystemObject networkObject)
 		{
 			try
 			{
-				networkManager.ServerManager.Spawn(networkObject);
+				networkObject.gameObject.SetActive(true);
 			}
 			catch (Exception ex)
 			{
 				Log.Warning("SceneObjectParkingHost", $"Waking '{networkObject.name}' failed; it stays parked: {ex.Message}");
 				return false;
 			}
-			return networkObject.IsSpawned;
+			return networkObject.gameObject.activeSelf;
 		}
 
-		private bool TryDespawn(NetworkObject networkObject)
+		/// <summary>
+		/// Parks an object: deactivates its GameObject on the server where it stands, as FishNet's despawn of a scene object
+		/// did there, and leaves its systems started: a parked scene object is never despawned.
+		/// </summary>
+		/// <param name="networkObject">The live object.</param>
+		/// <returns>True when it is inactive now.</returns>
+		private static bool TryDeactivate(NetworkSystemObject networkObject)
 		{
 			try
 			{
-				// The object's own despawn type: FishNet deactivates a scene object whatever it is, on the server and on clients.
-				networkManager.ServerManager.Despawn(networkObject);
+				networkObject.gameObject.SetActive(false);
 			}
 			catch (Exception ex)
 			{
 				Log.Warning("SceneObjectParkingHost", $"Parking '{networkObject.name}' failed; it stays in the world: {ex.Message}");
 				return false;
 			}
-			return !networkObject.IsSpawned;
+			return !networkObject.gameObject.activeSelf;
 		}
 
 		/// <summary>

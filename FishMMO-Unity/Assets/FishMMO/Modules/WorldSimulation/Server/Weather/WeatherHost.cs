@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Managing;
-using FishNet.Managing.Scened;
-using FishNet.Transporting;
+using Nucleus.Managers.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
@@ -19,14 +16,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 {
 	/// <summary>
 	/// The scene server's weather: one timeline per hosted world scene, its own storms
-	/// (<see cref="StormSchedule"/>), surface cover and climate offsets, and the messages that keep
-	/// clients in step.
+	/// (<see cref="StormSchedule"/>), surface cover and climate offsets, and the state that keeps
+	/// clients in step (<see cref="WeatherTimelineState"/>).
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Clients evaluate the same timeline against the same tick, so the only traffic is a full
-	/// timeline when a character arrives and a small delta when something is started, edited or
-	/// ended. Edits in one frame are batched into one revision.
+	/// Clients evaluate the same timeline against the same tick, so the only traffic is the scene's
+	/// timeline object: its spawn carries the whole timeline to every client in the scene, one who
+	/// arrives later too, and each edit is written to it as it is made. Edits in one frame are
+	/// batched into one revision.
 	/// </para>
 	/// <para>
 	/// <b>Nothing of the scene's own weather is sent.</b> Its storms and its ground are pure functions
@@ -56,14 +54,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 		/// once per <see cref="ScenePassSeconds"/>; below it passes slow in proportion, never burst.
 		/// </summary>
 		public const int MinimumFramesPerScenePass = 30;
-		/// <summary>
-		/// Shortest gap the server allows between one connection's full-timeline requests. Half the
-		/// honest client's own two-second cooldown, so jitter never refuses a real one.
-		/// </summary>
-		public const int ResyncDebounceMilliseconds = 1000;
-
-		/// <summary>The <see cref="IngressGuard"/> operation code for a resync request.</summary>
-		private const byte ResyncOperation = 1;
 
 		private sealed class SceneWeather
 		{
@@ -76,7 +66,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 			public ushort NextCellID = 1;
 			/// <summary>The scene's ground, worked out from the world time.</summary>
 			public readonly SceneCover Cover = new SceneCover();
-			public WeatherDeltaBroadcast Pending;
+			/// <summary>The scene's timeline object, which carries it to the clients; null until it has spawned.</summary>
+			public WeatherTimelineState State;
+			/// <summary>Set when the scene's timeline object could not be spawned: it is not tried again every pass.</summary>
+			public bool StateRefused;
+			/// <summary>Edits are waiting for this frame's flush to move the revision.</summary>
 			public bool HasPending;
 			/// <summary>The scene's storms and ground being worked out for the first time (<see cref="PrepareScenes"/>); null before and after.</summary>
 			public IEnumerator<bool> Preparing;
@@ -90,9 +84,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 			public RepeatingFaultLog FlushFaults;
 		}
 
-		private readonly INetworkManagerWrapper network;
-		private readonly NetworkManager networkManager;
-		private readonly ICharacterMappingData<NetworkConnection> characters;
+		private readonly CoreManager networkManager;
 		private readonly Dictionary<SceneHandle, SceneWeather> scenes = new Dictionary<SceneHandle, SceneWeather>();
 
 		/// <summary>The scenes in the order their passes take turns.</summary>
@@ -113,23 +105,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 		/// <summary>Seconds of game time since this host started, advanced by each tick.</summary>
 		private double clock;
 
-		/// <summary>Scenes with a delta waiting for this frame's flush, in the order they queued.</summary>
+		/// <summary>Scenes with edits waiting for this frame's flush, in the order they queued.</summary>
 		private readonly List<SceneWeather> flushList = new List<SceneWeather>();
-
-		/// <summary>Debounces full-timeline requests per connection.</summary>
-		private readonly IngressGuard resyncGuard = new IngressGuard();
 
 		/// <summary>The schedule's storms born on a pass, to announce.</summary>
 		private readonly List<StormCell> born = new List<StormCell>();
 
-		public WeatherHost(INetworkManagerWrapper network, ICharacterMappingData<NetworkConnection> characters)
+		public WeatherHost(INetworkManagerWrapper network)
 		{
-			this.network = network ?? throw new ArgumentNullException(nameof(network));
+			if (network == null)
+			{
+				throw new ArgumentNullException(nameof(network));
+			}
 			networkManager = network.NetworkManager;
-			this.characters = characters;
 		}
 
-		private uint NowTick => networkManager.TimeManager.Tick;
+		private uint NowTick => networkManager.NetworkLoopManager.Tick;
 
 		/// <summary>World seconds now, by a scene's timeline (the world clock, at the pace an admin set).</summary>
 		private double NowSeconds(SceneWeather sw) => sw.Timeline.WorldSecondsAt(NowTick);
@@ -139,9 +130,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 		public void Start()
 		{
 			WeatherTimelines.Clear();
-			networkManager.SceneManager.OnLoadEnd += SceneManager_OnLoadEnd;
-			networkManager.SceneManager.OnUnloadEnd += SceneManager_OnUnloadEnd;
-			networkManager.ServerManager.RegisterBroadcast<WeatherResyncRequestBroadcast>(OnResyncRequest, true);
+			NetworkScenes.SceneOpened += SceneManager_OnLoadEnd;
+			NetworkScenes.SceneClosed += SceneManager_OnUnloadEnd;
 			for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
 			{
 				TryAddScene(UnityEngine.SceneManagement.SceneManager.GetSceneAt(i));
@@ -150,48 +140,43 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 
 		public void Stop()
 		{
-			networkManager.SceneManager.OnLoadEnd -= SceneManager_OnLoadEnd;
-			networkManager.SceneManager.OnUnloadEnd -= SceneManager_OnUnloadEnd;
-			networkManager.ServerManager.UnregisterBroadcast<WeatherResyncRequestBroadcast>(OnResyncRequest);
+			NetworkScenes.SceneOpened -= SceneManager_OnLoadEnd;
+			NetworkScenes.SceneClosed -= SceneManager_OnUnloadEnd;
+			foreach (SceneWeather sw in scenes.Values)
+			{
+				SceneStateObjects.Despawn(sw.State);
+				sw.State = null;
+			}
 			scenes.Clear();
 			copies.Clear();
 			rotation.Clear();
 			rotationCursor = 0;
 			passCredits = 0f;
 			flushList.Clear();
-			resyncGuard.Clear();
 			WeatherTimelines.Clear();
 		}
 
-		private void SceneManager_OnLoadEnd(SceneLoadEndEventArgs args)
+		/// <summary>A scene this server opened has loaded (<see cref="NetworkScenes.SceneOpened"/>, FishNet's <c>OnLoadEnd</c>).</summary>
+		private void SceneManager_OnLoadEnd(Scene scene, uint sceneHandle)
 		{
-			if (args.LoadedScenes == null)
-			{
-				return;
-			}
-			foreach (Scene scene in args.LoadedScenes)
-			{
-				TryAddScene(scene);
-			}
+			TryAddScene(scene);
 		}
 
-		private void SceneManager_OnUnloadEnd(SceneUnloadEndEventArgs args)
+		/// <summary>
+		/// A scene this server opened has unloaded (<see cref="NetworkScenes.SceneClosed"/>, FishNet's <c>OnUnloadEnd</c>). The
+		/// scene is gone: only its handle is read. Its timeline object went with it.
+		/// </summary>
+		private void SceneManager_OnUnloadEnd(Scene scene, uint sceneHandle)
 		{
-			if (args.UnloadedScenesV2 == null)
+			if (scenes.TryGetValue(scene.handle, out SceneWeather sw))
 			{
-				return;
-			}
-			foreach (UnloadedScene unloaded in args.UnloadedScenesV2)
-			{
-				if (scenes.TryGetValue(SceneHandle.FromRawData(unloaded.Handle), out SceneWeather sw))
-				{
-					WeatherTimelines.Unregister(sw.Scene);
-					scenes.Remove(SceneHandle.FromRawData(unloaded.Handle));
-					RemoveFromRotation(sw);
-					RemoveCopy(sw.Timeline);
-					sw.Removed = true;
-					flushList.Remove(sw);
-				}
+				WeatherTimelines.Unregister(sw.Scene);
+				scenes.Remove(scene.handle);
+				RemoveFromRotation(sw);
+				RemoveCopy(sw.Timeline);
+				sw.Removed = true;
+				sw.State = null;
+				flushList.Remove(sw);
 			}
 		}
 
@@ -213,10 +198,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 				SceneName = scene.name,
 				Seed = seed,
 				SceneMode = mode,
-				TickDelta = networkManager.TimeManager.TickDelta,
+				TickDelta = networkManager.NetworkLoopManager.TickDelta(),
 			};
-			// The rectangle the scene's own storms are born in and its cover is read over: measured here, and sent, so a
-			// client works its storms out over the same ground whatever of the scene it has loaded.
+			// The rectangle the scene's own storms are born in and its cover is read over: measured here, and carried to the
+			// clients, so a client works its storms out over the same ground whatever of the scene it has loaded.
 			timeline.Area = SceneCoverSampling.TryGetArea(settings, scene, out Rect area) ? area : default;
 			timeline.Director = settings.WeatherDirector() && mode == WeatherSceneMode.Own;
 			timeline.LatitudeDegrees = settings.Latitude();
@@ -242,6 +227,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 			rotation.Add(sw);
 			WeatherTimelines.Register(scene, timeline);
 			_ = Log.Debug("WeatherHost", $"Weather for {scene.name} (handle {scene.handle}): {mode}, director {(timeline.Director ? "on" : "off")}.");
+			EnsureState(sw);
 		}
 
 		private void RemoveCopy(WeatherTimeline timeline)
@@ -261,105 +247,62 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 
 		// ── Clients ───────────────────────────────────────────────────
 
-		/// <summary>Sends a newly arrived character its scene's whole timeline.</summary>
-		public void OnCharacterSpawned(NetworkConnection connection, Scene scene)
-		{
-			if (connection != null && scenes.TryGetValue(scene.handle, out SceneWeather sw))
-			{
-				network.Broadcast(connection, sw.Timeline.ToBroadcast(), true, Channel.Reliable);
-			}
-		}
-
 		/// <summary>
-		/// Answers a client that found a gap in its deltas with the whole timeline.
+		/// Spawns a scene's timeline object, with the whole timeline as its opening values, once the server runs and the
+		/// scene is one Nucleus opened. Tried as the scene is added and again on each of its passes until it has spawned
+		/// (the scenes found at start may be added before the server starts).
 		/// </summary>
 		/// <remarks>
-		/// <para>
-		/// Each answer copies the layer and cell lists and sends the full timeline reliably, and
-		/// only the honest client paces itself, so a modified one could make the server amplify
-		/// traffic at will. Two checks stop that. A request whose revision is already the
-		/// current one is answered with nothing (<see cref="ResyncWanted"/>), and a connection
-		/// gets at most one answer per <see cref="ResyncDebounceMilliseconds"/>.
-		/// </para>
-		/// <para>
-		/// A dropped request costs an honest client nothing it cannot recover: it only asks after
-		/// a delta skips a revision, and the next delta that does so asks again.
-		/// </para>
+		/// Where and when the scene is goes with the spawn and is not written again: worked out here first, from the world
+		/// clock, so a client that has no anchor yet still drives the server's weather.
 		/// </remarks>
-		private void OnResyncRequest(NetworkConnection connection, WeatherResyncRequestBroadcast msg, Channel channel)
+		private void EnsureState(SceneWeather sw)
 		{
-			if (connection == null || !characters.ConnectionCharacters.TryGetValue(connection, out IPlayerCharacter character) || character?.GameObject == null)
+			if (sw.State != null || sw.StateRefused || sw.Removed || networkManager == null ||
+				!networkManager.TransportManager.IsServerStarted || !NetworkScenes.TryGetSceneHandle(sw.Scene, out _))
 			{
 				return;
 			}
-			if (!scenes.TryGetValue(character.GameObject.scene.handle, out SceneWeather sw) ||
-				!ResyncWanted(msg.HaveRevision, sw.Timeline.Revision))
+			if (!SceneStateObjects.TryRent(out WeatherTimelineState state))
 			{
+				// No prefab carries it (reported once): the scene's weather runs here, and its clients see none of it.
+				sw.StateRefused = true;
 				return;
 			}
-			if (!resyncGuard.TryBegin(connection.ClientId, ResyncOperation, ResyncDebounceMilliseconds, out long guardKey))
+			if (sw.Settings != null && WorldClock.Shared.HasAnchor)
 			{
-				return;
+				uint now = NowTick;
+				DriveWeather(sw, now, WorldClock.Shared.WorldHoursAt(now));
 			}
-			try
+			state.Write(sw.Timeline);
+			if (SceneStateObjects.Spawn(state, sw.Scene))
 			{
-				network.Broadcast(connection, sw.Timeline.ToBroadcast(), true, Channel.Reliable);
+				sw.State = state;
 			}
-			finally
+			else
 			{
-				resyncGuard.End(guardKey);
+				sw.StateRefused = true;
 			}
 		}
 
-		/// <summary>
-		/// Whether a resync request needs an answer.
-		/// </summary>
-		/// <remarks>
-		/// Not when the client already holds the current revision: the server's revision moves
-		/// only when a delta is sent, so there is nothing it lacks. An honest client never asks in
-		/// that state — it asks when a delta arrives more than one revision ahead of it, and the
-		/// server is at least there — so only a client asking for the sake of it is refused.
-		/// Anything else is answered, including a revision AHEAD of the server's: that is another
-		/// scene's counter, left over from a scene change whose own timeline is on its way.
-		/// </remarks>
-		/// <param name="haveRevision">The revision the client says it holds.</param>
-		/// <param name="currentRevision">The scene's current revision.</param>
-		internal static bool ResyncWanted(uint haveRevision, uint currentRevision)
-		{
-			return haveRevision != currentRevision;
-		}
-
-		/// <summary>
-		/// Sends a message to every connection in a scene, serialised once.
-		/// </summary>
-		/// <remarks>
-		/// FishNet's own per-scene connection set rather than a walk over every character on the
-		/// server asking each for its scene, and one serialisation rather than one per recipient.
-		/// A delta that reaches a client which has not yet received its full timeline, or holds
-		/// another scene's, is ignored there by scene name and revision.
-		/// </remarks>
-		private void SendToScene<T>(SceneWeather sw, T message) where T : struct, FishNet.Broadcast.IBroadcast
-		{
-			network.BroadcastToScene(sw.Scene, message, true, Channel.Reliable);
-		}
-
-		private ref WeatherDeltaBroadcast Pending(SceneWeather sw)
+		/// <summary>Notes a scene's edits for this frame's flush, which moves its revision once for all of them.</summary>
+		private void MarkPending(SceneWeather sw)
 		{
 			if (!sw.HasPending)
 			{
-				sw.Pending = new WeatherDeltaBroadcast { SceneName = sw.Timeline.SceneName };
 				sw.HasPending = true;
 				flushList.Add(sw);
 			}
-			return ref sw.Pending;
 		}
 
 		private void QueueCell(SceneWeather sw, StormCell cell, bool isNew)
 		{
 			sw.Timeline.UpsertCell(cell);
-			ref WeatherDeltaBroadcast d = ref Pending(sw);
-			(d.Cells ??= new List<StormCell>()).RemoveAll(c => c.ID == cell.ID);
-			d.Cells.Add(cell);
+			if (sw.State != null)
+			{
+				sw.State.WriteCell(cell);
+			}
+			MarkPending(sw);
 			if (isNew)
 			{
 				WeatherEvents.RaiseCellSpawned(sw.Scene, cell);
@@ -369,27 +312,31 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 		private void QueueAir(SceneWeather sw, AirOffsetEntry air)
 		{
 			sw.Timeline.ReplaceAir(air);
-			ref WeatherDeltaBroadcast d = ref Pending(sw);
-			d.HasAir = true;
-			d.Air = air;
+			if (sw.State != null)
+			{
+				sw.State.WriteAir(sw.Timeline);
+			}
+			MarkPending(sw);
 		}
 
 		private void QueueDirector(SceneWeather sw, bool enabled)
 		{
 			sw.Timeline.Director = enabled;
-			ref WeatherDeltaBroadcast d = ref Pending(sw);
-			d.HasDirector = true;
-			d.Director = enabled;
+			if (sw.State != null)
+			{
+				sw.State.WriteDirector(enabled);
+			}
+			MarkPending(sw);
 		}
 
 		/// <summary>
-		/// Sends each scene's batched edits as one delta.
+		/// Moves each scene's revision once for the frame's batch of edits, which were written to its timeline object as they
+		/// were made, and tells the scene's listeners.
 		/// </summary>
 		/// <remarks>
-		/// Each scene is isolated, like its pass. The delta is taken off the scene before it is
-		/// sent, so a send that throws is not retried every frame under a fresh revision; the
-		/// clients see the gap on the next delta and ask for the whole timeline. Anything queued
-		/// while flushing — a timeline listener making an edit — waits for the next frame.
+		/// Each scene is isolated, like its pass. The batch is taken off the scene first, so a listener that throws is not
+		/// called again every frame under a fresh revision. Anything queued while flushing — a timeline listener making an
+		/// edit — waits for the next frame.
 		/// </remarks>
 		private void Flush()
 		{
@@ -405,14 +352,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 				{
 					continue;
 				}
-				WeatherDeltaBroadcast delta = sw.Pending;
 				sw.HasPending = false;
-				sw.Pending = default;
 				sw.Timeline.Revision++;
-				delta.Revision = sw.Timeline.Revision;
 				try
 				{
-					SendToScene(sw, delta);
+					if (sw.State != null)
+					{
+						sw.State.WriteRevision(sw.Timeline.Revision);
+					}
 					WeatherEvents.RaiseTimelineChanged(sw.Scene, sw.Timeline);
 					sw.FlushFaults?.ReportSuccess();
 				}
@@ -443,7 +390,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 			}
 
 			Flush();
-			resyncGuard.Sweep(sweepIntervalSeconds: 10f, entryTtlSeconds: 30f, maxRemovals: 256);
 		}
 
 		/// <summary>
@@ -561,10 +507,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 			}
 			try
 			{
+				EnsureState(sw);
 				uint now = NowTick;
 				double worldHours = WorldClock.Shared.HasAnchor ? WorldClock.Shared.WorldHoursAt(now) : 0;
 				double nowSeconds = sw.Timeline.WorldSecondsAt(now);
 				sw.Timeline.Prune(now);
+				if (sw.State != null)
+				{
+					// What the prune let go of is not handed to a client entering later; those here prune it themselves.
+					sw.State.RemoveCells(sw.Timeline);
+				}
 				SceneClimate.Apply(sw.Settings, sw.Timeline, nowSeconds);
 				DriveWeather(sw, now, worldHours);
 				if (sw.Preparing != null)

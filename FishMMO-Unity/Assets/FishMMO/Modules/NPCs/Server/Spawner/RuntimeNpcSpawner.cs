@@ -3,9 +3,8 @@ using FishMMO.Logging;
 using FishMMO.Server.Implementation.World.SceneServer.AI;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Managing;
-using FishNet.Object;
-using FishNet.Utility.Performance;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -44,7 +43,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// <param name="allegiance">The faction it fights for instead of the entry's (a Factions module template); null keeps the entry's.</param>
 		/// <param name="npc">The NPC spawned, or null.</param>
 		/// <returns>True when it is in the world.</returns>
-		public static bool TrySpawn(NetworkManager nm, Scene scene, NPCSpawnableSettings entry, Vector3 position, Quaternion rotation,
+		public static bool TrySpawn(CoreManager nm, Scene scene, NPCSpawnableSettings entry, Vector3 position, Quaternion rotation,
 			RaceTemplate overrideRace, CachedScriptableObject allegiance, out NPC npc)
 		{
 			npc = null;
@@ -52,15 +51,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			{
 				return false;
 			}
-			NetworkObject prefab = nm.SpawnablePrefabs != null ? nm.SpawnablePrefabs.GetObject(true, entry.NetworkObject.PrefabId) : null;
-			if (prefab == null)
+			NetworkSystemObject prefabObject = entry.NetworkObject;
+			if (!PersistentPool.TryGetPrefab(prefabObject.PrefabBundleId, prefabObject.PrefabLocalId, out NetworkSystemObject prefab))
 			{
-				Log.Warning("RuntimeNpcSpawner", $"Cannot spawn {entry.NetworkObject.name}: its prefab (id {entry.NetworkObject.PrefabId}) is not among the network manager's spawnable prefabs.");
+				Log.Warning("RuntimeNpcSpawner", $"Cannot spawn {prefabObject.name}: its prefab (id {prefabObject.PrefabLocalId}) is not in the network prefab collection.");
 				return false;
 			}
 
-			NetworkObject nob = nm.GetPooledInstantiated(entry.NetworkObject.PrefabId, entry.NetworkObject.SpawnableCollectionId,
-				ObjectPoolRetrieveOption.MakeActive, null, position, rotation, null, true);
+			// Its start is held: what is written before the spawn rides it.
+			NetworkSystemObject nob = PersistentPool.GetPooledInstantiated(prefab, position, rotation);
 			if (nob == null)
 			{
 				Log.Warning("RuntimeNpcSpawner", $"The pool returned nothing for {entry.NetworkObject.name}.");
@@ -95,8 +94,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				made.Spawner = null;
 				made.PackId = 0;
 
+				// Moved now so the brain below is prepared in its scene; the spawn finds it moved.
 				SceneManager.MoveGameObjectToScene(nob.gameObject, scene);
-				nob.ForgetSceneThisTick();
 
 				// After the scene move and before the spawn, as a spawner's NPC: the agent is warped onto the NavMesh here.
 				if (AIBrainHost.TryGet(nm, out AIBrainHost host))
@@ -108,8 +107,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 					Log.Warning("RuntimeNpcSpawner", $"No AI brain host is running; {made.gameObject.name} spawned without a brain.");
 				}
 
-				nm.ServerManager.Spawn(nob, null, scene);
-				completed = true;
+				completed = PersistentPool.Spawn(nob, null, scene);
 			}
 			finally
 			{
@@ -119,6 +117,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				}
 			}
 
+			if (!completed)
+			{
+				return false;
+			}
 			npc = made;
 			return true;
 		}
@@ -136,8 +138,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			{
 				return;
 			}
-			NetworkObject nob = npc.NetworkObject;
-			if (nob == null || !nob.IsSpawned)
+			NetworkSystemObject nob = npc.NetworkObject;
+			if (nob == null || !npc.IsSpawned)
 			{
 				return;
 			}
@@ -145,20 +147,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			{
 				// Off its books, pooled, and its slot owed back: the spawner's own despawn, which kills nothing.
 				runtime.Despawn(npc);
-				if (!nob.IsSpawned)
+				// A spawner that tracked it let it go (its Spawner is cleared) and despawned it.
+				if (npc.Spawner == null || !npc.IsSpawned)
 				{
 					return;
 				}
 			}
 			npc.Spawner = null;
-			PersistentPool.Despawn(nob.NetworkManager, nob);
+			PersistentPool.Despawn(npc.NetworkManager, nob);
 		}
 
 		/// <summary>
 		/// Puts an instance whose spawn was interrupted back into the pool, its brain retired. Runs while an exception may be
 		/// on its way out, so it throws nothing of its own.
 		/// </summary>
-		private static void RollBack(NetworkManager nm, NetworkObject nob)
+		private static void RollBack(CoreManager nm, NetworkSystemObject nob)
 		{
 			try
 			{
@@ -166,18 +169,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				{
 					return;
 				}
-				if (nob.IsSpawned)
-				{
-					// The despawn resets the brain.
-					nm.ServerManager.Despawn(nob, DespawnType.Pool);
-				}
-				else
+				if (nob.FirstSystem == null || !nob.FirstSystem.IsStarted)
 				{
 					// Never spawned, so no despawn will reset the brain prepared for it.
 					AIBrainHost.RetireBrainOf(nm, nob);
-					nm.StorePooledInstantiated(nob, true);
 				}
-				PersistentPool.Keep(nm, nob);
+				// A spawned instance is despawned (which resets the brain); one never spawned is destroyed, releasing its held systems.
+				PersistentPool.StorePooledInstantiated(nob);
 			}
 			catch (Exception ex)
 			{

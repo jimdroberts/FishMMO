@@ -14,10 +14,10 @@ namespace FishMMO.Server.Implementation.LoginServer
 	public class AccountCreationSystemRuntimeData : RuntimeDataContainer, IAccountCreationSystemRuntimeData
 	{
 		/// <inheritdoc/>
-		public LastSeenCacheTracker<int, string> ConnectionIpCache { get; private set; }
+		public LastSeenCacheTracker<uint,string> ConnectionIpCache { get; private set; }
 
 		/// <inheritdoc/>
-		public LastSeenCacheTracker<int, ConnectionEncryptionData> ConnectionEncryptionCache { get; private set; }
+		public LastSeenCacheTracker<uint,ConnectionEncryptionData> ConnectionEncryptionCache { get; private set; }
 
 		private long totalProcessed;
 		private long totalRejected;
@@ -63,8 +63,8 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// </summary>
 		public override ServerComponentInitializationStatus InitializeOnce()
 		{
-			ConnectionIpCache = new LastSeenCacheTracker<int, string>();
-			ConnectionEncryptionCache = new LastSeenCacheTracker<int, ConnectionEncryptionData>();
+			ConnectionIpCache = new LastSeenCacheTracker<uint,string>();
+			ConnectionEncryptionCache = new LastSeenCacheTracker<uint,ConnectionEncryptionData>();
 			Interlocked.Exchange(ref totalProcessed, 0);
 			Interlocked.Exchange(ref totalRejected, 0);
 			Interlocked.Exchange(ref totalFailed, 0);

@@ -1,17 +1,16 @@
 using System;
 using System.Collections.Generic;
 using FishMMO.Logging;
-using FishNet.Managing;
-using FishNet.Managing.Scened;
 using FishMMO.Server.Implementation.World.SceneServer.AI;
+using FishMMO.Shared;
+using Nucleus.Managers.Core;
 using UnityEngine.SceneManagement;
-using FishNetSceneManager = FishNet.Managing.Scened.SceneManager;
 
 namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 {
 	/// <summary>
 	/// Runs the baked spawners of every world scene instance loaded under one
-	/// <see cref="FishNet.Managing.NetworkManager"/>.
+	/// <see cref="CoreManager"/>.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -64,7 +63,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// <summary>
 		/// The network manager whose scenes this host populates.
 		/// </summary>
-		public NetworkManager NetworkManager { get; }
+		public CoreManager NetworkManager { get; }
 
 		/// <summary>
 		/// Every world scene's baked spawn table.
@@ -136,11 +135,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		private readonly List<SceneStart> starting = new List<SceneStart>();
 
 		/// <summary>
-		/// The scene manager subscribed to, kept so the subscription is released from the same one.
-		/// </summary>
-		private FishNetSceneManager sceneManager;
-
-		/// <summary>
 		/// Number of scene instances with running spawners. Diagnostics.
 		/// </summary>
 		public int SceneCount => byScene.Count;
@@ -155,7 +149,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// </summary>
 		/// <param name="networkManager">The server's network manager.</param>
 		/// <param name="catalogue">Every world scene's baked spawn table.</param>
-		public SpawnerHost(NetworkManager networkManager, SpawnTableCatalogue catalogue)
+		public SpawnerHost(CoreManager networkManager, SpawnTableCatalogue catalogue)
 		{
 			NetworkManager = networkManager;
 			Catalogue = catalogue;
@@ -171,12 +165,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				return;
 			}
 
-			sceneManager = NetworkManager.SceneManager;
-			if (sceneManager != null)
-			{
-				sceneManager.OnLoadEnd += OnLoadEnd;
-				sceneManager.OnUnloadEnd += OnUnloadEnd;
-			}
+			// The server's scene opens and closes come through NetworkScenes.
+			NetworkScenes.SceneOpened += OnLoadEnd;
+			NetworkScenes.SceneClosed += OnUnloadEnd;
 			Running = true;
 		}
 
@@ -204,7 +195,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			{
 				return true;
 			}
-			if (NetworkManager == null || !NetworkManager.IsServerStarted)
+			if (NetworkManager == null || !NetworkManager.TransportManager.IsServerStarted)
 			{
 				return false;
 			}
@@ -240,12 +231,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			}
 			Running = false;
 
-			if (sceneManager != null)
-			{
-				sceneManager.OnLoadEnd -= OnLoadEnd;
-				sceneManager.OnUnloadEnd -= OnUnloadEnd;
-				sceneManager = null;
-			}
+			NetworkScenes.SceneOpened -= OnLoadEnd;
+			NetworkScenes.SceneClosed -= OnUnloadEnd;
 
 			foreach (List<SpawnerRuntime> spawners in byScene.Values)
 			{
@@ -654,30 +641,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			}
 		}
 
-		private void OnLoadEnd(SceneLoadEndEventArgs args)
+		/// <summary>The server opened a scene (FishNet's <c>OnLoadEnd</c> as server): its spawners start on a later tick.</summary>
+		private void OnLoadEnd(Scene scene, uint sceneHandle)
 		{
-			if (!args.QueueData.AsServer || args.LoadedScenes == null)
-			{
-				return;
-			}
-
-			for (int i = 0; i < args.LoadedScenes.Length; ++i)
-			{
-				pendingScenes.Add(args.LoadedScenes[i]);
-			}
+			pendingScenes.Add(scene);
 		}
 
-		private void OnUnloadEnd(SceneUnloadEndEventArgs args)
+		/// <summary>The server closed a scene (FishNet's <c>OnUnloadEnd</c>): the scene is gone, so only its handle is read.</summary>
+		private void OnUnloadEnd(Scene scene, uint sceneHandle)
 		{
-			if (!args.QueueData.AsServer || args.UnloadedScenesV2 == null)
-			{
-				return;
-			}
-
-			for (int i = 0; i < args.UnloadedScenesV2.Count; ++i)
-			{
-				StopScene(SceneHandle.FromRawData(args.UnloadedScenesV2[i].Handle));
-			}
+			StopScene(scene.handle);
 		}
 	}
 }

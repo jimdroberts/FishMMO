@@ -1,43 +1,18 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
-	/// <summary>
-	/// Broadcast for adding a pet to a character.
-	/// Contains the pet's unique ID and its current orders.
-	/// </summary>
-	public struct PetAddBroadcast : IBroadcast
-	{
-		/// <summary>Unique ID of the pet to add.</summary>
-		public long ID;
-
-		/// <summary>The pet slot it holds (<see cref="PetSlotRules"/>); the panel lists pets in slot order.</summary>
-		public byte Slot;
-
-		/// <summary>The pet's current combat stance, so the UI opens showing the truth.</summary>
-		public PetStance Stance;
-
-		/// <summary>The pet's current movement order.</summary>
-		public PetMovementOrder MovementOrder;
-
-		/// <summary>The packed attack priority the server holds for this pet; see <c>PetAttackPriority</c>.</summary>
-		public int AttackPriority;
-	}
-
-	/// <summary>
-	/// Broadcast for removing a pet from a character.
-	/// </summary>
-	public struct PetRemoveBroadcast : IBroadcast
-	{
-		/// <summary>Unique ID of the pet that left; 0 when every pet left at once.</summary>
-		public long ID;
-	}
+	/* The owner's pets (ID and slot) and their orders (stance, movement order, attack priority) are
+	 * PetControllerComponent's, on the owner's own character: what the pet add, pet remove and movement order broadcasts,
+	 * and the stance confirmation, carried. */
 
 	/// <summary>
 	/// Broadcast for commanding a pet to follow its owner.
 	/// No additional data required.
 	/// </summary>
-	public struct PetFollowBroadcast : IBroadcast
+	[NetworkType]
+	public struct PetFollowBroadcast : IMessage
 	{
 	}
 
@@ -45,7 +20,8 @@ namespace FishMMO.Shared
 	/// Broadcast for commanding a pet to stay in its current location.
 	/// No additional data required.
 	/// </summary>
-	public struct PetStayBroadcast : IBroadcast
+	[NetworkType]
+	public struct PetStayBroadcast : IMessage
 	{
 	}
 
@@ -53,7 +29,8 @@ namespace FishMMO.Shared
 	/// Broadcast for summoning a pet to the owner's location.
 	/// No additional data required.
 	/// </summary>
-	public struct PetSummonBroadcast : IBroadcast
+	[NetworkType]
+	public struct PetSummonBroadcast : IMessage
 	{
 	}
 
@@ -61,7 +38,8 @@ namespace FishMMO.Shared
 	/// Broadcast for releasing a pet (removing it from ownership).
 	/// No additional data required.
 	/// </summary>
-	public struct PetReleaseBroadcast : IBroadcast
+	[NetworkType]
+	public struct PetReleaseBroadcast : IMessage
 	{
 	}
 
@@ -70,7 +48,7 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Carries the owner's pinned and hovered targets separately, each as a NetworkObject id or
+	/// Carries the owner's pinned and hovered targets separately, each as a network system id or
 	/// 0, because the owner's attack priority (see <c>PetAttackPriority</c>) may try them in
 	/// either order. Both are claims, not orders: the server accepts one only if it resolves to
 	/// a spawned character in the owner's own scene, within
@@ -86,47 +64,42 @@ namespace FishMMO.Shared
 	/// message names nothing, and the highest-threat step needs nothing from the client.
 	/// </para>
 	/// </remarks>
-	public struct PetAttackBroadcast : IBroadcast
+	[NetworkType]
+	public struct PetAttackBroadcast : IMessage
 	{
-		/// <summary>The NetworkObject id of the owner's pinned target, or 0.</summary>
-		public int PinnedTargetObjectID;
+		/// <summary>The network system id (<c>FirstSystem.Id</c>) of the owner's pinned target, or 0.</summary>
+		public uint PinnedTargetObjectID;
 
-		/// <summary>The NetworkObject id of the owner's hovered target, or 0.</summary>
-		public int HoveredTargetObjectID;
+		/// <summary>The network system id (<c>FirstSystem.Id</c>) of the owner's hovered target, or 0.</summary>
+		public uint HoveredTargetObjectID;
 	}
 
 	/// <summary>
 	/// Client-to-server: set the order the pet attack command tries its target choices in.
-	/// Also sent server-to-client to confirm the authoritative order.
+	/// Also sent server-to-client when a request is refused, to restore the order in force.
 	/// </summary>
 	/// <remarks>
 	/// The value is a packed <c>PetAttackPriority</c>. The server rejects anything that is not a
-	/// permutation of the three steps and confirms what it holds, so the panel always shows the
-	/// order actually in force.
+	/// permutation of the three steps. An accepted order reaches the owner as
+	/// <c>PetControllerComponent.AttackPriority</c>; a refused one changes nothing there, so this message corrects the
+	/// panel, which applied the request at once.
 	/// </remarks>
-	public struct PetAttackPriorityBroadcast : IBroadcast
+	[NetworkType]
+	public struct PetAttackPriorityBroadcast : IMessage
 	{
 		/// <summary>The requested (or, from the server, the authoritative) packed order.</summary>
 		public int Priority;
 	}
 
 	/// <summary>
-	/// Client-to-server: change the pet's combat stance.
-	/// Also sent server-to-client to confirm the authoritative stance.
+	/// Client-to-server: change the pet's combat stance. The stance in force reaches the owner as
+	/// <c>PetControllerComponent.Stance</c>.
 	/// </summary>
-	public struct PetStanceBroadcast : IBroadcast
+	[NetworkType]
+	public struct PetStanceBroadcast : IMessage
 	{
-		/// <summary>The requested (or, from the server, the authoritative) stance.</summary>
+		/// <summary>The requested stance.</summary>
 		public PetStance Stance;
-	}
-
-	/// <summary>
-	/// Server-to-client: the pet's movement order changed.
-	/// </summary>
-	public struct PetMovementOrderBroadcast : IBroadcast
-	{
-		/// <summary>The authoritative movement order.</summary>
-		public PetMovementOrder MovementOrder;
 	}
 }
 
@@ -150,7 +123,8 @@ namespace FishMMO.Shared
 	/// gets it, and only for what the client cannot see for itself: which target the server chose (the attack priority
 	/// decides it) and when the pet joined a fight on its own. Stance and movement confirmations already say the rest.
 	/// </summary>
-	public struct PetActionBroadcast : IBroadcast
+	[NetworkType]
+	public struct PetActionBroadcast : IMessage
 	{
 		/// <summary>Which pet (its ID): an owner with several pets hears each by name.</summary>
 		public long PetID;

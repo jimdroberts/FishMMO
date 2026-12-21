@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Nucleus.Managers.Messages;
 using FishMMO.Shared;
 
 namespace FishMMO.Client
@@ -80,13 +81,13 @@ namespace FishMMO.Client
 		/// <summary>Subscribes to server-sent toasts.</summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ToastBroadcast>(OnClientToastBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ToastBroadcast>(OnClientToastBroadcastReceived);
 		}
 
 		/// <summary>Unsubscribes from server-sent toasts.</summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ToastBroadcast>(OnClientToastBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ToastBroadcast>(OnClientToastBroadcastReceived);
 		}
 
 		/// <summary>Clears any live toasts when the panel goes away.</summary>
@@ -99,7 +100,7 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Shows a toast sent by the server.
 		/// </summary>
-		private void OnClientToastBroadcastReceived(ToastBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnClientToastBroadcastReceived(in MessageContext context, ToastBroadcast msg)
 		{
 			Show(msg.Text, msg.Severity);
 		}

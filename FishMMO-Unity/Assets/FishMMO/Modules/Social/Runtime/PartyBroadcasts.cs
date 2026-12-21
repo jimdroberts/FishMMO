@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -6,7 +7,8 @@ namespace FishMMO.Shared
 	/// Broadcast for creating a new party.
 	/// Contains the party ID.
 	/// </summary>
-	public struct PartyCreateBroadcast : IBroadcast
+	[NetworkType]
+	public struct PartyCreateBroadcast : IMessage
 	{
 		/// <summary>ID of the newly created party.</summary>
 		public long PartyID;
@@ -16,7 +18,8 @@ namespace FishMMO.Shared
 	/// Broadcast for inviting a character to a party.
 	/// Contains the inviter and target character IDs.
 	/// </summary>
-	public struct PartyInviteBroadcast : IBroadcast
+	[NetworkType]
+	public struct PartyInviteBroadcast : IMessage
 	{
 		/// <summary>Character ID of the player sending the invite.</summary>
 		public long InviterCharacterID;
@@ -34,7 +37,8 @@ namespace FishMMO.Shared
 	/// server re-verifies this against its own pending record and refuses a mismatch; the field is
 	/// a claim to be checked, never a value to be trusted.
 	/// </remarks>
-	public struct PartyAcceptInviteBroadcast : IBroadcast
+	[NetworkType]
+	public struct PartyAcceptInviteBroadcast : IMessage
 	{
 		/// <summary>Character ID of the player whose invitation is being accepted.</summary>
 		public long InviterCharacterID;
@@ -47,22 +51,23 @@ namespace FishMMO.Shared
 	/// arrives after the pending slot has been refilled would otherwise throw away an invitation
 	/// the player has not seen yet.
 	/// </remarks>
-	public struct PartyDeclineInviteBroadcast : IBroadcast
+	[NetworkType]
+	public struct PartyDeclineInviteBroadcast : IMessage
 	{
 		/// <summary>Character ID of the player whose invitation is being declined.</summary>
 		public long InviterCharacterID;
 	}
 
 	/// <summary>
-	/// One party roster row on the wire: everything about a member EXCEPT which party they are in.
+	/// One party roster row: everything about a member EXCEPT which party they are in.
 	/// </summary>
 	/// <remarks>
-	/// The party identity lives on the message, not on the row. A roster payload describes exactly
-	/// one party, so repeating its id against every member spent eight or nine bytes per row to
-	/// restate a value the reader already had. Carrying it once on
-	/// <see cref="PartyAddMultipleBroadcast"/> — and once on the single-member
-	/// <see cref="PartyAddBroadcast"/> — says the same thing without paying per member.
+	/// The party identity lives once on the owner's state (<see cref="PartyControllerComponent.ID"/>), not on the row:
+	/// a roster describes exactly one party, so repeating its id against every member would restate a value the reader
+	/// already had. The rows are the values of <see cref="PartyControllerComponent.Members"/>, keyed by
+	/// <see cref="CharacterID"/>.
 	/// </remarks>
+	[NetworkType]
 	public struct PartyAddEntry
 	{
 		/// <summary>Character ID of the member being added.</summary>
@@ -91,41 +96,21 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast for adding a single member to a party.
-	/// </summary>
-	public struct PartyAddBroadcast : IBroadcast
-	{
-		/// <summary>ID of the party the member is being added to.</summary>
-		public long PartyID;
-		/// <summary>The member's roster row.</summary>
-		public PartyAddEntry Member;
-	}
-
-	/// <summary>
-	/// Broadcast for adding multiple members to a party at once.
-	/// Used for bulk member addition or synchronization.
-	/// </summary>
-	public struct PartyAddMultipleBroadcast : IBroadcast
-	{
-		/// <summary>ID of the party every row below belongs to.</summary>
-		public long PartyID;
-		/// <summary>List of members to add to the party.</summary>
-		public PartyAddEntry[] Members;
-	}
-
-	/// <summary>
-	/// Broadcast for a member leaving a party.
+	/// Broadcast for a member leaving a party: the client's request.
 	/// No additional data required.
 	/// </summary>
-	public struct PartyLeaveBroadcast : IBroadcast
+	/// <remarks>The departure reaches the leaver as state: its party ID returning to 0 (<see cref="PartyControllerComponent.ID"/>).</remarks>
+	[NetworkType]
+	public struct PartyLeaveBroadcast : IMessage
 	{
 	}
 
 	/// <summary>
-	/// Broadcast for removing a member from a party.
+	/// Broadcast for removing a member from a party: the client's request.
 	/// Contains the character ID to be removed.
 	/// </summary>
-	public struct PartyRemoveBroadcast : IBroadcast
+	[NetworkType]
+	public struct PartyRemoveBroadcast : IMessage
 	{
 		/// <summary>Character ID of the party member to remove.</summary>
 		public long CharacterID;
@@ -135,7 +120,8 @@ namespace FishMMO.Shared
 	/// Broadcast for changing a member's rank within a party.
 	/// Contains the character ID and the new rank.
 	/// </summary>
-	public struct PartyChangeRankBroadcast : IBroadcast
+	[NetworkType]
+	public struct PartyChangeRankBroadcast : IMessage
 	{
 		/// <summary>Character ID of the party member whose rank is changing.</summary>
 		public long CharacterID;
@@ -148,12 +134,12 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Only sent for members the sending scene server hosts <b>in the same Unity scene as the
+	/// Only written for members the writing scene server hosts <b>in the same Unity scene as the
 	/// recipient</b>. A member the recipient cannot be standing next to — different zone,
 	/// different dungeon instance, different scene server, or offline — is absent from the
-	/// payload entirely, and the client greys their row out rather than drawing values it has no
-	/// reason to believe. Absence is therefore meaningful: see
-	/// <see cref="PartyMemberVitalsUpdateBroadcast"/>.
+	/// recipient's <see cref="PartyControllerComponent.Vitals"/> entirely, and the client greys their row out rather
+	/// than drawing values it has no reason to believe. Absence is therefore meaningful: the set is complete for the
+	/// recipient's scene, the recipient included.
 	/// </para>
 	/// <para>
 	/// <b>Quantised.</b> Fractions travel as one byte (0..255) and rates as an unsigned short,
@@ -161,8 +147,14 @@ namespace FishMMO.Shared
 	/// anyway; the previous four-byte floats carried precision nothing rendered. Use
 	/// <see cref="PartyVitalsQuantiser"/> to convert in both directions.
 	/// </para>
+	/// <para>
+	/// <b>The buffs are not on the wire here.</b> They are their own collection,
+	/// <see cref="PartyControllerComponent.Buffs"/>, written only when a row's set changes; <see cref="BuffsChanged"/>
+	/// and <see cref="Buffs"/> are filled by <see cref="PartyController"/> on the receiving client when it raises
+	/// <see cref="IPartyMembership.OnUpdatePartyVitals"/>.
+	/// </para>
 	/// </remarks>
-	[FishNet.CodeGenerating.UseGlobalCustomSerializer]
+	[NetworkType]
 	public struct PartyMemberVitalsEntry
 	{
 		/// <summary>Character ID of the member.</summary>
@@ -186,16 +178,15 @@ namespace FishMMO.Shared
 		public ushort HealPerSecond;
 		/// <summary>
 		/// True when <see cref="Buffs"/> is authoritative for this entry. False means the buff set
-		/// has not changed since the last payload that carried it, and <see cref="Buffs"/> is null
+		/// has not changed since the last time the event carried it, and <see cref="Buffs"/> is null
 		/// and must not be applied.
 		/// </summary>
 		/// <remarks>
-		/// The buff list is by far the largest part of the payload and by far the least often
-		/// changed. Sending it only on change is what takes this message from "every second" to
-		/// "when something happened". A client that receives its first payload for a member always
-		/// gets the set, because the server tracks what it last sent per scene group and a member
-		/// new to a group has nothing sent yet.
+		/// The buff list is by far the largest part of a row and by far the least often
+		/// changed, so the server writes it only on change (<see cref="PartyControllerComponent.Buffs"/>). Set by the
+		/// receiving client, never sent.
 		/// </remarks>
+		[NetworkIgnore]
 		public bool BuffsChanged;
 		/// <summary>
 		/// The buffs and debuffs the member is showing, exactly as the SERVER chose them.
@@ -207,46 +198,36 @@ namespace FishMMO.Shared
 		/// own <c>IsDebuff</c> flag, because that flag is a property of the template rather than
 		/// of the wire format and duplicating it into two arrays would let the two disagree.
 		/// <para>
-		/// <see cref="ObservedBuffEntry.RemainingSeconds"/> is re-based to the moment this payload
-		/// was built rather than to the last observed-buff push, so the client's local countdown
-		/// starts from a current figure however long ago the buff was applied.
+		/// <see cref="ObservedBuffEntry.RemainingSeconds"/> is the time left when the server wrote
+		/// the row's set, so the client's local countdown starts from the moment the set arrived.
 		/// </para>
-		/// <para>Only meaningful when <see cref="BuffsChanged"/> is true. Null means "none".</para>
+		/// <para>Only meaningful when <see cref="BuffsChanged"/> is true. Null means "none". Set by the receiving client, never sent.</para>
 		/// </remarks>
+		[NetworkIgnore]
 		public ObservedBuffEntry[] Buffs;
 	}
 
 	/// <summary>
-	/// Broadcast carrying live state for the party members sharing a scene with the recipient.
+	/// One buff or debuff on one row of the party's live state: an <see cref="ObservedBuffEntry"/> with the row it belongs to.
 	/// </summary>
 	/// <remarks>
-	/// <para>
-	/// The roster payload (<see cref="PartyAddMultipleBroadcast"/>) gets its health figure from
-	/// the party database row, and that row is written on connect and on disconnect and at no
-	/// other time — so every party bar sat frozen at the value its owner logged in with, for the
-	/// whole session. This message is built on the party update pump from the in-memory
-	/// controllers of the members the scene server actually hosts, which is the only place a
-	/// current value exists without a database write per member per second.
-	/// </para>
-	/// <para>
-	/// <b>Sent only when something changed.</b> The server keeps, per party and scene, the
-	/// quantised state it last sent and the set of members it sent it for; a pump on which
-	/// neither differs sends nothing. A full copy still goes out periodically as a safety net,
-	/// and whenever the member set changes — someone zoning in or out, joining or leaving — so
-	/// the absence semantics below hold without a heartbeat. Reliable, because it is state and
-	/// not a stream: a skipped pump is a deliberate "nothing changed", never a lost packet.
-	/// </para>
-	/// <para>
-	/// <b>The payload is complete for its scene.</b> Every member the recipient shares a scene
-	/// with appears in it, including the recipient. A client may therefore treat a roster member
-	/// missing from the latest payload as being somewhere else, which is exactly what drives the
-	/// greyed-out facade — no separate presence message, and no way for the two to disagree.
-	/// </para>
+	/// The values of <see cref="PartyControllerComponent.Buffs"/>, one collection for every row so a row's set is a run
+	/// of entries rather than an array inside a row. The same widths an observed buff entry has always had on the wire: the
+	/// stack count as a byte and the time left in deciseconds; the full duration is authored template data the receiver
+	/// resolves itself.
 	/// </remarks>
-	[FishNet.CodeGenerating.UseGlobalCustomSerializer]
-	public struct PartyMemberVitalsUpdateBroadcast : IBroadcast
+	[NetworkType]
+	public struct PartyMemberBuffEntry
 	{
-		/// <summary>Live state for each party member sharing the recipient's scene.</summary>
-		public PartyMemberVitalsEntry[] Members;
+		/// <summary>The row: a member's character ID, or a seated companion's <c>PartySeatCompanions.RosterKey</c>.</summary>
+		public long CharacterID;
+		/// <summary>The buff template's cached ID.</summary>
+		public int TemplateID;
+		/// <summary>The stack count, clamped to <see cref="ObservedBuffEntry.MaxEncodableStacks"/>.</summary>
+		public byte Stacks;
+		/// <summary>
+		/// Time left when the server wrote the row's set, in deciseconds (<see cref="ObservedBuffEntry.EncodeSeconds"/>).
+		/// </summary>
+		public ushort RemainingDeciseconds;
 	}
 }

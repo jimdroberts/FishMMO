@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -199,12 +200,12 @@ namespace FishMMO.Client
 		/// </remarks>
 		public override void OnClientSet()
 		{
-			if (Client == null || Client.NetworkManager == null || Client.NetworkManager.ClientManager == null)
+			if (Client == null || Client.NetworkManager == null || Client.NetworkManager.MessageManager == null)
 			{
 				return;
 			}
 
-			Client.NetworkManager.ClientManager.RegisterBroadcast<AbilityForgetResultBroadcast>(OnClientAbilityForgetResultReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<AbilityForgetResultBroadcast>(OnClientAbilityForgetResultReceived);
 		}
 
 		/// <summary>
@@ -212,12 +213,12 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			if (Client == null || Client.NetworkManager == null || Client.NetworkManager.ClientManager == null)
+			if (Client == null || Client.NetworkManager == null || Client.NetworkManager.MessageManager == null)
 			{
 				return;
 			}
 
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<AbilityForgetResultBroadcast>(OnClientAbilityForgetResultReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<AbilityForgetResultBroadcast>(OnClientAbilityForgetResultReceived);
 		}
 
 		/// <summary>
@@ -764,7 +765,7 @@ namespace FishMMO.Client
 			if (Character == null ||
 				Client == null ||
 				Client.NetworkManager == null ||
-				!Client.NetworkManager.IsClientStarted)
+				!Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				return;
 			}
@@ -807,7 +808,7 @@ namespace FishMMO.Client
 		/// Reports a refused forget. The accepted case is handled by the ability controller, which
 		/// removes the ability and raises the event this panel already listens to.
 		/// </summary>
-		private void OnClientAbilityForgetResultReceived(AbilityForgetResultBroadcast msg, Channel channel)
+		private void OnClientAbilityForgetResultReceived(in MessageContext context, AbilityForgetResultBroadcast msg)
 		{
 			if (msg.Failure == AbilityForgetFailure.None)
 			{

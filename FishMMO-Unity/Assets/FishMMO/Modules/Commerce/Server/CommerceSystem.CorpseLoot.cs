@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Logging;
 using FishMMO.Shared;
 using FishMMO.Server.Core.World.SceneServer;
@@ -63,7 +63,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="conn">The looting connection.</param>
 		/// <param name="character">The looting character.</param>
 		/// <param name="corpse">The corpse being opened.</param>
-		private void OpenCorpseLoot(NetworkConnection conn, IPlayerCharacter character, ILootableCorpse corpse)
+		private void OpenCorpseLoot(Connection conn, IPlayerCharacter character, ILootableCorpse corpse)
 		{
 			if (conn == null || character == null || corpse == null)
 			{
@@ -87,7 +87,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			WatchCorpse(corpse);
 			corpse.AddLootViewer(conn);
-			SendCorpseLootContents(conn, corpse);
+			SendCorpseLootContents(conn, corpse, open: true);
 		}
 
 		/// <summary>
@@ -127,30 +127,27 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>
-		/// Tells every viewer of a corpse to close its loot window, and clears the viewer list.
+		/// Closes every viewer's loot window on a corpse (the viewer's corpse loot state goes to closed), and clears the
+		/// viewer list.
 		/// </summary>
 		/// <param name="corpse">The corpse whose windows should close.</param>
 		private void CloseCorpseWindows(ILootableCorpse corpse)
 		{
-			IReadOnlyCollection<NetworkConnection> viewers = corpse.LootViewers;
+			IReadOnlyCollection<Connection> viewers = corpse.LootViewers;
 			if (viewers == null || viewers.Count < 1)
 			{
 				return;
 			}
 
 			// Copied before iterating: RemoveLootViewer below mutates the collection being walked.
-			List<NetworkConnection> snapshot = new List<NetworkConnection>(viewers);
+			List<Connection> snapshot = new List<Connection>(viewers);
 			for (int i = 0; i < snapshot.Count; ++i)
 			{
-				NetworkConnection viewer = snapshot[i];
-				if (viewer == null || !viewer.IsActive)
+				// Only a window still on this corpse: a viewer who has opened another keeps that one.
+				if (TryGetCommerceController(snapshot[i], out CommerceController commerceController))
 				{
-					continue;
+					commerceController.CloseCorpseLoot(corpse.ID);
 				}
-				Server.NetworkWrapper.Broadcast(viewer, new CorpseLootCloseWindowBroadcast()
-				{
-					InteractableID = corpse.ID,
-				}, true, Channel.Reliable);
 			}
 
 			for (int i = 0; i < snapshot.Count; ++i)
@@ -160,13 +157,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>
-		/// Sends one connection the corpse's current contents.
+		/// Writes the corpse's current contents to the corpse loot state of the character <paramref name="conn"/> plays.
 		/// </summary>
 		/// <param name="conn">The connection to send to.</param>
 		/// <param name="corpse">The corpse being described.</param>
-		private void SendCorpseLootContents(NetworkConnection conn, ILootableCorpse corpse)
+		/// <param name="open">
+		/// True to open the window on this corpse; false to refresh a window that already shows it (a window on another
+		/// corpse, or a closed one, is left alone).
+		/// </param>
+		private void SendCorpseLootContents(Connection conn, ILootableCorpse corpse, bool open = false)
 		{
-			if (conn == null || !conn.IsActive || corpse == null)
+			if (corpse == null || !TryGetCommerceController(conn, out CommerceController commerceController))
 			{
 				return;
 			}
@@ -194,13 +195,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				}
 			}
 
-			Server.NetworkWrapper.Broadcast(conn, new CorpseLootBroadcast()
+			if (open)
 			{
-				InteractableID = corpse.ID,
-				CorpseName = corpse.Name,
-				Items = slots.ToArray(),
-				Currency = corpse.LootCurrency,
-			}, true, Channel.Reliable);
+				commerceController.OpenCorpseLoot(corpse.ID, corpse.Name, slots, corpse.LootCurrency);
+			}
+			else
+			{
+				commerceController.SetCorpseLoot(corpse.ID, slots, corpse.LootCurrency);
+			}
 		}
 
 		/// <summary>
@@ -208,19 +210,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </summary>
 		/// <remarks>
 		/// The pile is shared, so one player's take changes what every other viewer is looking at.
-		/// Pushing the whole contents rather than a "slot N is gone" delta means a viewer who
-		/// missed an earlier update still converges on the truth.
+		/// Each viewer's state holds the whole contents, and replication converges a viewer who
+		/// missed an earlier update on the truth.
 		/// </remarks>
 		/// <param name="corpse">The corpse whose viewers should be refreshed.</param>
 		private void RefreshCorpseViewers(ILootableCorpse corpse)
 		{
-			IReadOnlyCollection<NetworkConnection> viewers = corpse.LootViewers;
+			IReadOnlyCollection<Connection> viewers = corpse.LootViewers;
 			if (viewers == null || viewers.Count < 1)
 			{
 				return;
 			}
 
-			List<NetworkConnection> snapshot = new List<NetworkConnection>(viewers);
+			List<Connection> snapshot = new List<Connection>(viewers);
 			for (int i = 0; i < snapshot.Count; ++i)
 			{
 				SendCorpseLootContents(snapshot[i], corpse);
@@ -235,9 +237,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="slot">The slot the request named, or -1.</param>
 		/// <param name="success">Whether anything was transferred.</param>
 		/// <param name="reason">Why the request was refused.</param>
-		private void SendCorpseLootResult(NetworkConnection conn, long interactableID, int slot, bool success, CorpseLootFailureReason reason)
+		private void SendCorpseLootResult(Connection conn, long interactableID, int slot, bool success, CorpseLootFailureReason reason)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
@@ -248,7 +250,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				Slot = slot,
 				Success = success,
 				Reason = reason,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
@@ -267,7 +269,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="reason">Receives why validation failed.</param>
 		/// <returns>True when the request may proceed.</returns>
 		private bool TryResolveCorpseRequest(
-			NetworkConnection conn,
+			Connection conn,
 			long interactableID,
 			out IPlayerCharacter character,
 			out IInventoryController inventoryController,
@@ -279,12 +281,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			corpse = null;
 			reason = CorpseLootFailureReason.ServerError;
 
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return false;
 			}
 
-			character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null ||
 				!character.TryGet(out inventoryController) ||
 				!CharacterStateValidation.CanAct(character))
@@ -345,20 +347,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="guardKey">Receives the guard key to release.</param>
 		/// <returns>True when the guard was acquired.</returns>
-		private bool TryBeginCorpseLootGuard(NetworkConnection conn, out long guardKey)
+		private bool TryBeginCorpseLootGuard(Connection conn, out long guardKey)
 		{
 			guardKey = 0;
 			if (!Server.DataContainerRegistry.TryGet<IInteractableSystemRuntimeData>(out var runtimeData))
 			{
 				return false;
 			}
-			return runtimeData.IngressGuard.TryBegin(conn.ClientId, CorpseLootOperation, CorpseLootDebounceMilliseconds, out guardKey);
+			return runtimeData.IngressGuard.TryBegin(conn.Id, CorpseLootOperation, CorpseLootDebounceMilliseconds, out guardKey);
 		}
 
 		/// <summary>
 		/// Handles a request to take a single item from a corpse.
 		/// </summary>
-		private void OnServerCorpseLootTakeItemBroadcastReceived(NetworkConnection conn, CorpseLootTakeItemBroadcast msg, Channel channel)
+		private void OnServerCorpseLootTakeItemBroadcastReceived(Connection conn, CorpseLootTakeItemBroadcast msg, Channel channel)
 		{
 			if (conn == null)
 			{
@@ -417,7 +419,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Handles a request to take a corpse's currency.
 		/// </summary>
-		private void OnServerCorpseLootTakeCurrencyBroadcastReceived(NetworkConnection conn, CorpseLootTakeCurrencyBroadcast msg, Channel channel)
+		private void OnServerCorpseLootTakeCurrencyBroadcastReceived(Connection conn, CorpseLootTakeCurrencyBroadcast msg, Channel channel)
 		{
 			if (conn == null)
 			{
@@ -539,7 +541,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// A partial result is a success: a player with two free slots looting a five-item corpse
 		/// should get the two and be told the rest is still there, not be refused outright.
 		/// </remarks>
-		private void OnServerCorpseLootTakeAllBroadcastReceived(NetworkConnection conn, CorpseLootTakeAllBroadcast msg, Channel channel)
+		private void OnServerCorpseLootTakeAllBroadcastReceived(Connection conn, CorpseLootTakeAllBroadcast msg, Channel channel)
 		{
 			if (conn == null)
 			{
@@ -631,9 +633,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// refusing the close would leave them receiving refresh broadcasts for a window they can
 		/// no longer see.
 		/// </remarks>
-		private void OnServerCorpseLootCloseBroadcastReceived(NetworkConnection conn, CorpseLootCloseBroadcast msg, Channel channel)
+		private void OnServerCorpseLootCloseBroadcastReceived(Connection conn, CorpseLootCloseBroadcast msg, Channel channel)
 		{
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return;
 			}
@@ -645,10 +647,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 			EndIngressGuard(closeGuardKey);
 
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null)
 			{
 				return;
+			}
+
+			/* The window's state closes with it, before the corpse is resolved: a corpse that no longer
+			 * resolves has no window left to keep open. Only a window still on this corpse: the client also
+			 * sends this for the corpse it leaves when the server opens another. */
+			if (character.TryGet(out CommerceController commerceController))
+			{
+				commerceController.CloseCorpseLoot(msg.InteractableID);
 			}
 
 			if (!ValidateSceneObject(msg.InteractableID, character.GameObject.scene.handle, out ISceneObject sceneObject))
@@ -675,6 +685,26 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				}
 			}
 			watchedCorpses.Clear();
+		}
+
+		/// <summary>
+		/// Takes a leaving connection off the viewers of every corpse it had open.
+		/// </summary>
+		/// <remarks>
+		/// A connection that disconnects never sends the close, so without this each corpse it had open would keep
+		/// holding it until the corpse expires. Every corpse a connection can view is in <see cref="watchedCorpses"/>:
+		/// <see cref="OpenCorpseLoot"/> watches a corpse before adding a viewer to it.
+		/// </remarks>
+		/// <param name="conn">The connection that stopped.</param>
+		protected override void OnRemoteConnectionStopped(Connection conn)
+		{
+			foreach (ILootableCorpse corpse in watchedCorpses)
+			{
+				if (corpse != null)
+				{
+					corpse.RemoveLootViewer(conn);
+				}
+			}
 		}
 	}
 }

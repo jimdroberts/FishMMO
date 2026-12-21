@@ -6,8 +6,8 @@
         "FishMMO.Shared",
         "FishMMO.Client",
         "FishMMO.Factions",
-        "FishNet.Runtime",
-        "KinematicCharacterController"
+        "KinematicCharacterController",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [

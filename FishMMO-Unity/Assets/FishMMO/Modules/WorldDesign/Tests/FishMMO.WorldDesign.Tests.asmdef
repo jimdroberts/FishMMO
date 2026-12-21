@@ -57,6 +57,7 @@
     "allowUnsafeCode": false,
     "overrideReferences": true,
     "precompiledReferences": [
+        "Nucleus.dll",
         "nunit.framework.dll",
         "FishMMO-AuthShared.dll",
         "FishMMO-ClientAuth.dll",

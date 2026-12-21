@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using System.Collections.Generic;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared.Core;
@@ -128,7 +128,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private void SendToLocalGroupMembers(long groupID, bool isGuild, ChatBroadcast relay)
 		{
 			if (groupID < 1 ||
-				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var mappingData) ||
+				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var mappingData) ||
 				!Server.DataContainerRegistry.TryGet<IChatChannelRuntimeData>(out var chatData) ||
 				chatData.ConnectionBroadcastSet == null)
 			{
@@ -153,7 +153,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			HashSet<NetworkConnection> recipients = chatData.ConnectionBroadcastSet;
+			HashSet<Connection> recipients = chatData.ConnectionBroadcastSet;
 			recipients.Clear();
 			try
 			{
@@ -169,7 +169,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				if (recipients.Count > 0)
 				{
-					Server.NetworkWrapper.Broadcast(recipients, relay, true, Channel.Reliable);
+					Server.NetworkWrapper.Broadcast(recipients, relay, Channel.Reliable);
 				}
 			}
 			finally

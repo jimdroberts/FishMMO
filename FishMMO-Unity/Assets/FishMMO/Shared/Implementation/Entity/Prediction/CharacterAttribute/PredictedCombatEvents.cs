@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Nucleus.Systems;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
@@ -72,8 +73,10 @@ namespace FishMMO.Shared
 		private struct Pending
 		{
 			public long Id;
-			public int SourceObjectId;
-			public int TargetObjectId;
+			/// <summary>The source's <see cref="NetworkSystem.Id"/>.</summary>
+			public uint SourceObjectId;
+			/// <summary>The target's <see cref="NetworkSystem.Id"/>.</summary>
+			public uint TargetObjectId;
 			public Kind Kind;
 			/// <summary>Damage attribute template id, 0 for heals and typeless damage. Part of the pairing key.</summary>
 			public int DamageTypeId;
@@ -105,8 +108,9 @@ namespace FishMMO.Shared
 		public static event Action<long> OnPredictionRejected;
 
 		/// <summary>
-		/// Raised when a prediction is given up (the server never confirmed it, or refused it): the target's object id, the
-		/// amount this client moved its health by, the kind, and the target's health-push count when it was predicted.
+		/// Raised when a prediction is given up (the server never confirmed it, or refused it): the target's system id
+		/// (<see cref="NetworkSystem.Id"/>), the amount this client moved its health by, the kind, and the target's health-push
+		/// count when it was predicted.
 		/// </summary>
 		/// <remarks>
 		/// The label was greyed out and the BAR was left where the prediction put it. A hit the server absorbed with a
@@ -115,7 +119,7 @@ namespace FishMMO.Shared
 		/// (CharacterDamageController) undoes the amount, unless the server has sent that target's health since, in which
 		/// case the bar is already the server's.
 		/// </remarks>
-		public static event Action<int, int, Kind, int> OnPredictionUndone;
+		public static event Action<uint, int, Kind, int> OnPredictionUndone;
 
 		/// <summary>Reads a target's health-push count when a prediction is made; set by CharacterDamageController.</summary>
 		public static Func<ICharacter, int> HealthPushStampOf;
@@ -155,9 +159,9 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			int targetObjectId = ResolveObjectId(target);
-			int sourceObjectId = ResolveObjectId(source);
-			if (targetObjectId < 0 || sourceObjectId < 0)
+			uint targetObjectId = ResolveObjectId(target);
+			uint sourceObjectId = ResolveObjectId(source);
+			if (targetObjectId == NetworkSystem.UnsetId || sourceObjectId == NetworkSystem.UnsetId)
 			{
 				/* No network identity to match a report against, so this could never be confirmed
 				 * and would always end up greyed out. Better to draw nothing than to draw a number
@@ -277,9 +281,9 @@ namespace FishMMO.Shared
 				return 0;
 			}
 
-			int targetObjectId = ResolveObjectId(target);
-			int sourceObjectId = ResolveObjectId(source);
-			if (targetObjectId < 0 || sourceObjectId < 0)
+			uint targetObjectId = ResolveObjectId(target);
+			uint sourceObjectId = ResolveObjectId(source);
+			if (targetObjectId == NetworkSystem.UnsetId || sourceObjectId == NetworkSystem.UnsetId)
 			{
 				return 0;
 			}
@@ -347,9 +351,9 @@ namespace FishMMO.Shared
 			{
 				return 0;
 			}
-			int targetObjectId = ResolveObjectId(target);
-			int sourceObjectId = ResolveObjectId(source);
-			if (targetObjectId < 0 || sourceObjectId < 0)
+			uint targetObjectId = ResolveObjectId(target);
+			uint sourceObjectId = ResolveObjectId(source);
+			if (targetObjectId == NetworkSystem.UnsetId || sourceObjectId == NetworkSystem.UnsetId)
 			{
 				return 0;
 			}
@@ -404,7 +408,6 @@ namespace FishMMO.Shared
 			pending.Clear();
 		}
 
-		/// <summary>Network object id for a character, or 0 when it has no network identity.</summary>
 		/// <summary>The target's current health on this peer, or NaN when it has none.</summary>
 		public static float CurrentHealth(ICharacter target)
 		{
@@ -430,10 +433,11 @@ namespace FishMMO.Shared
 			return Math.Max(0, (int)Math.Round(Math.Abs(before - after)));
 		}
 
-		private static int ResolveObjectId(ICharacter character)
+		/// <summary>A character's system id (<see cref="NetworkSystem.Id"/>), or <see cref="NetworkSystem.UnsetId"/> when it has no network identity.</summary>
+		private static uint ResolveObjectId(ICharacter character)
 		{
-			FishNet.Object.NetworkObject networkObject = character?.NetworkObject;
-			return networkObject != null ? networkObject.ObjectId : -1;
+			NetworkSystem networkSystem = character?.NetworkSystem;
+			return networkSystem is not null ? networkSystem.Id : NetworkSystem.UnsetId;
 		}
 	}
 }

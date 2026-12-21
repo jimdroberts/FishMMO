@@ -16,7 +16,7 @@ the archetype condition.
 
 ```
 Assets/FishMMO/Modules/Archetypes/
-├── Runtime/   FishMMO.Archetypes          ArchetypeController (a CharacterPart), IArchetypeController, broadcasts,
+├── Runtime/   FishMMO.Archetypes          ArchetypeController (a CharacterPart<ArchetypeControllerComponent>), IArchetypeController,
 │                                          ArchetypeEventData, IsArchetypeCondition, ArchetypesModule
 ├── Server/    FishMMO.Archetypes.Server   ArchetypePersistenceParticipant (load, and the versioned save through the
 │                                          ownership gate)
@@ -28,7 +28,7 @@ Assets/FishMMO/Modules/Archetypes/
 
 | Seam | What the module does |
 |---|---|
-| `[assembly: CharacterPart]` | `ArchetypeController` is added to every player at wake; its template ID rides the spawn payload (`archetypes.archetype`). |
+| `[assembly: CharacterPart]` | `ArchetypeController` is added to every player at wake; its template ID is the `TemplateID` member of its own component (`ArchetypeControllerComponent`), on a system of its own in the character's group. |
 | `[assembly: CharacterPersistence]` | `ArchetypePersistenceParticipant` over `character_archetypes`. |
 | `[assembly: GameModule]` | `ArchetypesModule` ("archetypes"). |
 
@@ -52,15 +52,14 @@ stays in place, unused.
 ID is a no-op), raise `OnArchetypeChanged(old, new)` and run `Trigger.InvokeAll(onArchetypeChangeTriggers)`. Nothing in
 the game calls it yet; it is the entry point for whatever assigns archetypes.
 
-**Restoring it.** The spawn payload and the observer broadcast run on every peer for every character that comes into
+**Restoring it.** The spawn state and an observer's change run on every peer for every character that comes into
 range, and `Trigger.InvokeAll` has no authority gate, so those paths call `RestoreArchetype(int)` instead: it installs
-the value and raises nothing. The load path calls `Restore(templateID, version)`: no events, no requirement check, not
-dirty.
+the value and raises nothing. Only a change on the owner's client calls `SetArchetype(int)`. The load path calls
+`Restore(templateID, version)`: no events, no requirement check, not dirty.
 
-**On the wire.** The payload writes the template ID unpacked (template IDs are full-range 32-bit hashes, so the packed
-form would spend five bytes), or `-1` for none. Changes go to the owner as `ArchetypeUpdateBroadcast` and to observers as
-`CharacterObserverArchetypeUpdateBroadcast`, which carries the character ID and is routed through
-`BaseCharacter.ClientCharacters`.
+**On the wire.** The server writes the template ID, or `-1` for none, to `ArchetypeControllerComponent.TemplateID` at
+its start and on every change; the component rejects client writes. Every peer observing the character receives it, the
+owner included, and the controller reacts to the component's `OnMembersChanged` (a spawn reports every member).
 
 **Saving it.** `Version` and `PersistenceDirty` advance on change; `MarkPersisted(version)` clears the dirty mark only if
 nothing changed since that snapshot, so a change during an in-flight write is not lost. `ResetState` clears the template,

@@ -1,5 +1,5 @@
 using System;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.Core;
 using UnityEngine;
 
 namespace FishMMO.Shared.Celestial
@@ -72,7 +72,7 @@ namespace FishMMO.Shared.Celestial
 		/// The tick the world clock is read at. Set by whoever owns the connection (the client's
 		/// weather); without one the clock is this machine's UTC, which is all an editor has.
 		/// </summary>
-		public static TimeManager TimeManager { get; set; }
+		public static CoreManager NetworkManager { get; set; }
 
 		/// <summary>Follows a world clock running at this many world seconds per real second.</summary>
 		public static void FollowClock(double worldSecondsPerSecond)
@@ -248,7 +248,7 @@ namespace FishMMO.Shared.Celestial
 				return 1.0;
 			}
 			WorldClock clock = WorldClock.Shared;
-			return clock.HasAnchor && (TimeManager != null || LocalWorldClock.Active != null) ? clock.Rate : 1.0;
+			return clock.HasAnchor && (NetworkManager != null || LocalWorldClock.Active != null) ? clock.Rate : 1.0;
 		}
 
 		/// <summary>The world clock now, in seconds: a preview's when one holds the sky, else the shared one.</summary>
@@ -258,7 +258,7 @@ namespace FishMMO.Shared.Celestial
 			{
 				return WorldClockPreview.ShownHours.Value * 3600.0;
 			}
-			return WorldTime.CurrentHours(TimeManager) * 3600.0;
+			return WorldTime.CurrentHours(NetworkManager) * 3600.0;
 		}
 
 		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -269,7 +269,7 @@ namespace FishMMO.Shared.Celestial
 			lastReal = double.NaN;
 			lastWorld = 0.0;
 			frame = -1;
-			TimeManager = null;
+			NetworkManager = null;
 		}
 	}
 }

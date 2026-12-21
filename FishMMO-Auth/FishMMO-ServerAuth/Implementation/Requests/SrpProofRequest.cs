@@ -14,6 +14,13 @@ namespace FishMMO.Auth.Implementation
 		public readonly TConnection Connection;
 
 		/// <summary>
+		/// The client ID <see cref="Connection"/> had when the request arrived. A host that pools its
+		/// connection objects may hand the object to a later client, under a new client ID, while the
+		/// request waits.
+		/// </summary>
+		public readonly int ConnectionId;
+
+		/// <summary>
 		/// Encrypted client proof bytes (AES). Decryption deferred to worker thread.
 		/// </summary>
 		public readonly byte[] EncryptedClientProof;
@@ -33,13 +40,15 @@ namespace FishMMO.Auth.Implementation
 		/// Creates a new SRP proof request with encrypted data for deferred processing.
 		/// </summary>
 		/// <param name="connection">The originating network connection.</param>
+		/// <param name="connectionId">The client ID of <paramref name="connection"/> when the request arrived.</param>
 		/// <param name="encryptedClientProof">Encrypted client proof bytes.</param>
 		/// <param name="encryptionData">Per-connection encryption state for nonce derivation.</param>
 		/// <param name="seq">Broadcast sequence number for replay protection and nonce derivation.</param>
-		public SrpProofRequest(TConnection connection, byte[] encryptedClientProof,
+		public SrpProofRequest(TConnection connection, int connectionId, byte[] encryptedClientProof,
 			ConnectionEncryptionData encryptionData, uint seq)
 		{
 			Connection = connection;
+			ConnectionId = connectionId;
 			EncryptedClientProof = encryptedClientProof;
 			EncryptionData = encryptionData;
 			Seq = seq;

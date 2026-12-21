@@ -1,4 +1,5 @@
 using System;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -28,7 +29,7 @@ namespace FishMMO.Shared
 	/// <remarks>
 	/// <para>
 	/// Kept per scene NAME (<see cref="SettlementStates"/>), not per loaded copy: every stacked copy of a scene, on every
-	/// scene server, shows the same holder. Only overrides travel (<see cref="SettlementStatesBroadcast"/>); everything else
+	/// scene server, shows the same holder. Only overrides travel (<see cref="SettlementSceneState"/>); everything else
 	/// about a site is read from the scene on both peers (<see cref="SettlementRegistry"/>).
 	/// </para>
 	/// <para>
@@ -38,6 +39,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// </remarks>
 	[Serializable]
+	[NetworkType]
 	public struct SettlementState
 	{
 		/// <summary>The site (<see cref="SettlementSite.SiteId"/>).</summary>

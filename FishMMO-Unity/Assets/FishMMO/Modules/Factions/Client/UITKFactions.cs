@@ -330,7 +330,7 @@ namespace FishMMO.Client
 			}
 			aggressionRequested = evt.newValue;
 			aggressionRequestExpires = Time.unscaledTime + AggressionRequestSeconds;
-			Client.Broadcast(new FactionAggressionBroadcast() { Enabled = evt.newValue }, FishNet.Transporting.Channel.Reliable);
+			Client.Broadcast(new FactionAggressionBroadcast() { Enabled = evt.newValue }, Nucleus.Transports.Channel.Reliable);
 			ShowAggression();
 		}
 

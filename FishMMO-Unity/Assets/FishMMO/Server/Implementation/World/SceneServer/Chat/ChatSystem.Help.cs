@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using System.Collections.Generic;
 using FishMMO.Auth.Core;
 using FishMMO.Shared;
@@ -58,8 +58,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <returns>Always <c>true</c>: the command is consumed, never echoed to chat.</returns>
 		private bool OnHelpCommand(IPlayerCharacter character, ChatBroadcast msg)
 		{
-			NetworkConnection conn = character?.Owner;
-			if (conn == null || !conn.IsActive)
+			Connection conn = character?.Owner;
+			if (conn == null || !conn.IsUsable)
 			{
 				return true;
 			}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Components;
+using Nucleus.Connections;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
@@ -38,9 +39,9 @@ namespace FishMMO.Shared
 
 	/// <summary>
 	/// The player's mercenary controller (a character part every player gets). The server holds the truth and the parts of
-	/// it that are saved; the owner holds what <see cref="MercenaryStateBroadcast"/> told it.
+	/// it that are saved; the owner holds what <see cref="MercenaryControllerComponent"/> carries.
 	/// </summary>
-	public class MercenaryController : CharacterPart, IMercenaryController
+	public class MercenaryController : CharacterPart<MercenaryControllerComponent>, IMercenaryController
 	{
 		/// <inheritdoc />
 		public int KitID { get; private set; }
@@ -103,12 +104,75 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc />
+		/// <remarks>The server's is also written to the component, which carries it to the owner.</remarks>
 		public void SetState(int kitID, string mercenaryName, bool resting, PetStance stance)
 		{
 			KitID = kitID;
 			MercenaryName = kitID != 0 ? (mercenaryName ?? string.Empty) : string.Empty;
 			Resting = kitID != 0 && resting;
 			Stance = stance;
+
+			MercenaryControllerComponent component = base.Component;
+			if (component != null && base.IsStarted(NetworkRole.Server))
+			{
+				component.KitID.Value = KitID;
+				component.Name.Value = MercenaryName;
+				component.Resting.Value = Resting;
+				component.Stance.Value = Stance;
+			}
+			OnChanged?.Invoke(this);
+		}
+
+		/// <summary>
+		/// Subscribes to the component's changes. The server writes the state it holds (a pooled character's component may
+		/// carry a previous owner's); a receiving client reads the state the spawn carried at once: its values arrive before
+		/// the link.
+		/// </summary>
+		protected override void OnSystemLinked()
+		{
+			base.Component.MembersChanged += OnComponentMembersChanged;
+			if (base.IsStarted(NetworkRole.Server))
+			{
+				base.Component.KitID.Value = KitID;
+				base.Component.Name.Value = MercenaryName;
+				base.Component.Resting.Value = Resting;
+				base.Component.Stance.Value = Stance;
+				return;
+			}
+			ReadState();
+		}
+
+		/// <summary>Unsubscribes from the component's changes.</summary>
+		protected override void OnSystemUnlinked()
+		{
+			base.Component.MembersChanged -= OnComponentMembersChanged;
+		}
+
+		/// <summary>
+		/// A client takes the state as it arrives or changes (what the state broadcast did); only what was read from the wire is
+		/// taken. A host's server already set it and raised <see cref="OnChanged"/> as it wrote it.
+		/// </summary>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read || base.IsStarted(NetworkRole.Server))
+			{
+				return;
+			}
+			ReadState();
+		}
+
+		/// <summary>Client: sets the state from the component and raises <see cref="OnChanged"/>.</summary>
+		private void ReadState()
+		{
+			MercenaryControllerComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			KitID = component.KitID.Value;
+			MercenaryName = KitID != 0 ? (component.Name.Value ?? string.Empty) : string.Empty;
+			Resting = KitID != 0 && component.Resting.Value;
+			Stance = component.Stance.Value;
 			OnChanged?.Invoke(this);
 		}
 
@@ -146,6 +210,7 @@ namespace FishMMO.Shared
 
 #if !UNITY_SERVER
 		/// <inheritdoc />
+		/// <remarks>The state is raised again from the start, because this part's system may have linked, and its state been read, before the UI bound.</remarks>
 		public override void OnStartCharacter()
 		{
 			base.OnStartCharacter();
@@ -154,8 +219,14 @@ namespace FishMMO.Shared
 				enabled = false;
 				return;
 			}
-			ClientManager.RegisterBroadcast<MercenaryStateBroadcast>(OnClientStateBroadcastReceived);
 			Mercenary.OnClientMercenaryChanged += OnClientMercenaryChanged;
+			if (base.IsStarted(NetworkRole.Server))
+			{
+				// A host's state is the server's own, already set.
+				OnChanged?.Invoke(this);
+				return;
+			}
+			ReadState();
 		}
 
 		/// <inheritdoc />
@@ -164,14 +235,8 @@ namespace FishMMO.Shared
 			base.OnStopCharacter();
 			if (base.IsOwner)
 			{
-				ClientManager.UnregisterBroadcast<MercenaryStateBroadcast>(OnClientStateBroadcastReceived);
 				Mercenary.OnClientMercenaryChanged -= OnClientMercenaryChanged;
 			}
-		}
-
-		private void OnClientStateBroadcastReceived(MercenaryStateBroadcast msg, Channel channel)
-		{
-			SetState(msg.KitID, msg.Name, msg.Resting, msg.Stance);
 		}
 
 		/// <summary>The owner's own mercenary came into view or left it: the window rebinds.</summary>
@@ -183,5 +248,52 @@ namespace FishMMO.Shared
 			}
 		}
 #endif
+	}
+
+	/// <summary>
+	/// A player's mercenary as its owner sees it (<see cref="MercenaryController"/>): what the mercenary state broadcast
+	/// carried. The server writes it; only the owner receives it.
+	/// </summary>
+	/// <remarks>
+	/// On the owner's own character, not on the mercenary: a mercenary is server-controlled, so an owner-only layer on it would
+	/// reach nobody. The controlling client could otherwise write a member of a system it controls, so every client write is
+	/// rejected.
+	/// </remarks>
+	[Audience(ComponentAudience.ControllerOnly)]
+	public partial class MercenaryControllerComponent : NetworkComponent,
+		IMemberWriteValidator<int>,
+		IMemberWriteValidator<string>,
+		IMemberWriteValidator<bool>,
+		IMemberWriteValidator<PetStance>
+	{
+		/// <summary>The kit hired, or 0 for none.</summary>
+		public readonly NetworkMember<int> KitID = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>Its name.</summary>
+		public readonly NetworkMember<string> Name = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>True while resting (not out, holding no seat).</summary>
+		public readonly NetworkMember<bool> Resting = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>When it fights.</summary>
+		public readonly NetworkMember<PetStance> Stance = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>Raised from <see cref="OnMembersChanged"/>, for the controller.</summary>
+		public event Action<ulong, MemberChangeDirection> MembersChanged;
+
+		/// <inheritdoc />
+		public override void OnMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection) => MembersChanged?.Invoke(memberFlags, memberChangeDirection);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<int> networkMember, int proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<string> networkMember, string proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<bool> networkMember, bool proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<PetStance> networkMember, PetStance proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
 	}
 }

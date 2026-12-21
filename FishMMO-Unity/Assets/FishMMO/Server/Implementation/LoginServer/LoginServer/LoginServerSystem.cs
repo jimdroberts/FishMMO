@@ -191,7 +191,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			// (required so TotpMasterKey exists before InitializeWorkers). Only generate a
 			// fresh key if one was not already assigned.
 			byte[] hmacKey;
-			if (Server.NetworkWrapper.NetworkManager.ServerManager.GetAuthenticator() is ServerAuthenticator existingAuth
+			if (Server.NetworkWrapper.Authenticator is ServerAuthenticator existingAuth
 				&& existingAuth.TokenSigningKey != null
 				&& existingAuth.TokenSigningKey.Length == CryptoHelper.HmacKeyLength)
 			{
@@ -249,7 +249,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 
 			// Configure the authenticator for token issuance
 			signingKeyIssuedSeconds = MonotonicClock.NowSeconds;
-			if (Server.NetworkWrapper.NetworkManager.ServerManager.GetAuthenticator() is ServerAuthenticator authenticator)
+			if (Server.NetworkWrapper.Authenticator is ServerAuthenticator authenticator)
 			{
 				authenticator.TokenSigningKey = hmacKey;
 				authenticator.LoginServerId = runtimeData.ID;
@@ -306,7 +306,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 				// Wire the same TOTP master key to the account creation system.
 				// Each consumer gets its own copy so a ZeroMemory on one does not
 				// corrupt the other's key material.
-				if (Server.BehaviourRegistry.TryGet<IAccountCreationSystem<FishNet.Connection.NetworkConnection>>(out var accountSystem))
+				if (Server.BehaviourRegistry.TryGet<IAccountCreationSystem<Nucleus.Connections.Connection>>(out var accountSystem))
 				{
 					if (accountSystem is AccountCreationSystem concreteAccountSystem)
 					{
@@ -357,7 +357,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			}
 
 			// Zero the authenticator's signing key and TOTP master key before shutdown
-			if (Server.NetworkWrapper.NetworkManager.ServerManager.GetAuthenticator() is ServerAuthenticator authenticator)
+			if (Server.NetworkWrapper.Authenticator is ServerAuthenticator authenticator)
 			{
 				if (authenticator.TokenSigningKey != null)
 				{
@@ -372,7 +372,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			}
 
 			// Zero the account creation system's TOTP master key
-			if (Server.BehaviourRegistry.TryGet<IAccountCreationSystem<FishNet.Connection.NetworkConnection>>(out var accountSystem) &&
+			if (Server.BehaviourRegistry.TryGet<IAccountCreationSystem<Nucleus.Connections.Connection>>(out var accountSystem) &&
 				accountSystem is AccountCreationSystem concreteAccountSystem &&
 				concreteAccountSystem.TotpMasterKey != null)
 			{
@@ -544,7 +544,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 				 * every rotation. Passing null tells AtomicSwapSigningKey to leave it alone. */
 				byte[] newTotpMasterKey = null;
 
-				if (Server.NetworkWrapper.NetworkManager.ServerManager.GetAuthenticator() is ServerAuthenticator authenticator)
+				if (Server.NetworkWrapper.Authenticator is ServerAuthenticator authenticator)
 				{
 					// Use atomic swap so concurrent token-issuance always sees a consistent
 					// (key, keyId, totpMasterKey) tuple. Prior key material is zeroed inside.

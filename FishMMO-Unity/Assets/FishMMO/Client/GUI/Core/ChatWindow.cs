@@ -1,4 +1,4 @@
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using FishMMO.Shared;
 
 namespace FishMMO.Client
@@ -82,7 +82,7 @@ namespace FishMMO.Client
 		/// The client's own receiver of chat messages, registered once with the network. Only used with no chat window: the
 		/// window receives every message itself, so this then does nothing.
 		/// </summary>
-		public static void OnChatBroadcastFallback(ChatBroadcast msg, Channel channel)
+		public static void OnChatBroadcastFallback(in MessageContext context, ChatBroadcast msg)
 		{
 			if (Current == null && msg.Channel == ChatChannel.System)
 			{

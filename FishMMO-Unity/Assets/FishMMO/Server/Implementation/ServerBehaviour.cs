@@ -1,6 +1,6 @@
-using FishNet.Connection;
-using FishNet.Managing.Server;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Server;
+using Nucleus.Transports;
 using UnityEngine;
 using FishMMO.Server.Core;
 using FishMMO.Shared;
@@ -16,7 +16,7 @@ namespace FishMMO.Server.Implementation
 	/// Base class for all server-side behaviours in the FishMMO server architecture.
 	/// Provides registration, initialization, and lifecycle management for server behaviours.
 	/// </summary>
-	public abstract partial class ServerBehaviour : ScriptableObject, IServerBehaviour<INetworkManagerWrapper, ServerManager, NetworkConnection, IServerBehaviour>
+	public abstract partial class ServerBehaviour : ScriptableObject, IServerBehaviour<INetworkManagerWrapper, ServerManager, Connection, IServerBehaviour>
 	{
 		/// <summary>
 		/// Indicates whether this behaviour has been initialized.
@@ -25,7 +25,7 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Reference to the server instance associated with this behaviour.
 		/// </summary>
-		public IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> Server { get; private set; }
+		public IServer<INetworkManagerWrapper, Connection, IServerBehaviour> Server { get; private set; }
 		/// <summary>
 		/// Reference to the server manager instance associated with this behaviour.
 		/// </summary>
@@ -43,7 +43,7 @@ namespace FishMMO.Server.Implementation
 		/// </summary>
 		/// <param name="server">The server instance.</param>
 		/// <param name="serverManager">The server manager instance.</param>
-		internal ServerComponentInitializationStatus InternalInitializeOnce(IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> server, ServerManager serverManager)
+		internal ServerComponentInitializationStatus InternalInitializeOnce(IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server, ServerManager serverManager)
 		{
 			if (Initialized)
 			{
@@ -79,7 +79,7 @@ namespace FishMMO.Server.Implementation
 		/// <param name="serverManager">The server manager instance.</param>
 		/// <param name="cancellationToken">Cancelled when the server shuts down mid-startup.</param>
 		internal async Task<ServerComponentInitializationStatus> InternalInitializeOnceAsync(
-			IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> server,
+			IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server,
 			ServerManager serverManager,
 			CancellationToken cancellationToken)
 		{
@@ -167,9 +167,9 @@ namespace FishMMO.Server.Implementation
 		protected void DrainMainThreadQueue<TQueue>(int maxActions, bool drainAll)
 			where TQueue : class, IMainThreadQueueData
 		{
-			FishNet.Managing.Timing.TickPhaseClock.Stamp started = FishNet.Managing.Timing.TickPhaseClock.Now();
+			TickPhaseClock.Stamp started = TickPhaseClock.Now();
 			MainThreadQueueHelper.Drain<TQueue>(Server, maxActions, drainAll);
-			FishNet.Managing.Timing.TickPhaseClock.AddSpot(FishNet.Managing.Timing.TickPhaseClock.Spot.MainThreadQueue, started);
+			TickPhaseClock.AddSpot(TickPhaseClock.Spot.MainThreadQueue, started);
 		}
 
 		/// <summary>
@@ -197,29 +197,26 @@ namespace FishMMO.Server.Implementation
 		/// that the server cannot process the request right now.
 		/// Uses Unreliable channel to avoid amplifying server-side send-queue pressure.
 		/// </summary>
-		protected void SendServerBusy(NetworkConnection conn)
+		protected void SendServerBusy(Connection conn)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 				return;
 
-			Server?.NetworkWrapper?.Broadcast(conn, new ServerBusyBroadcast(), true, Channel.Unreliable);
+			Server?.NetworkWrapper?.Broadcast(conn, new ServerBusyBroadcast(), Channel.Unreliable);
 		}
 
 		/// <summary>
 		/// Closes <paramref name="conn"/> after telling it why.
 		/// </summary>
 		/// <remarks>
-		/// Use this instead of <c>NetworkConnection.Kick</c> for any disconnect the server
-		/// decides on. FishNet does not deliver a kick reason to the client, so a plain kick
-		/// drops the player back at the login screen with nothing to go on — unable to tell a
-		/// transient routing hiccup from a character they will never be able to log in to.
+		/// Use this instead of a plain <c>Connection.Kick()</c> for any disconnect the server
+		/// decides on. A plain kick delivers no reason to the client, so it drops the player
+		/// back at the login screen with nothing to go on — unable to tell a transient routing
+		/// hiccup from a character they will never be able to log in to.
 		/// <para>
-		/// <c>Disconnect(false)</c> rather than <c>Kick</c> is load-bearing: <c>Kick</c> stops
-		/// the transport immediately and throws away everything still queued for this tick,
-		/// including the notice written on the line above. <c>Disconnect(false)</c> flushes the
-		/// tick first, marks the connection invalid so nothing further is sent or received on
-		/// it, and closes roughly 100ms later — so the notice arrives and the connection is
-		/// still shut out of the server just as promptly.
+		/// <c>Kick(notice)</c> is load-bearing: Nucleus sends the notice first and closes the
+		/// connection after it, so the notice arrives and the connection is still shut out of
+		/// the server just as promptly.
 		/// </para>
 		/// </remarks>
 		/// <param name="conn">Connection to close.</param>
@@ -229,21 +226,16 @@ namespace FishMMO.Server.Implementation
 		/// spending it on an outcome that cannot change. See
 		/// <see cref="DisconnectNoticeBroadcast.Terminal"/>.
 		/// </param>
-		protected void DisconnectWithNotice(NetworkConnection conn, DisconnectNoticeReason reason, bool terminal = false)
+		protected void DisconnectWithNotice(Connection conn, DisconnectNoticeReason reason, bool terminal = false)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 				return;
 
-			// requireAuthentication: false — a connection can be refused before it finishes
-			// authenticating, and those refusals are exactly the ones with nothing else to
-			// explain them.
-			Server?.NetworkWrapper?.Broadcast(conn, new DisconnectNoticeBroadcast
+			conn.Kick(new DisconnectNoticeBroadcast
 			{
 				Reason = reason,
 				Terminal = terminal,
-			}, false, Channel.Reliable);
-
-			conn.Disconnect(false);
+			});
 		}
 
 		/// <summary>
@@ -284,7 +276,7 @@ namespace FishMMO.Server.Implementation
 		/// <param name="entityKey">Optional entity key for consistent hashing.</param>
 		/// <param name="callerName">Caller name for diagnostics.</param>
 		/// <returns>True if the work was enqueued successfully.</returns>
-		protected bool TryEnqueueAsyncWork(Func<Task> work, NetworkConnection conn, long entityKey = 0, [CallerMemberName] string callerName = null)
+		protected bool TryEnqueueAsyncWork(Func<Task> work, Connection conn, long entityKey = 0, [CallerMemberName] string callerName = null)
 		{
 			if (TryEnqueueAsyncWork(work, entityKey, callerName))
 				return true;
@@ -406,9 +398,9 @@ namespace FishMMO.Server.Implementation
 
 		/// <summary>
 		/// Generic helper to attempt acquiring an in-flight slot from a runtime data container.
-		/// Caller supplies a lambda that performs the actual add (e.g. runtimeData.InFlightRequests.TryAdd(conn.ClientId, 0)).
+		/// Caller supplies a lambda that performs the actual add (e.g. runtimeData.InFlightRequests.TryAdd(conn.Id, 0)).
 		/// </summary>
-		protected bool TryBeginInFlightRequest<TRuntime>(NetworkConnection conn, Func<TRuntime, bool> tryAdd)
+		protected bool TryBeginInFlightRequest<TRuntime>(Connection conn, Func<TRuntime, bool> tryAdd)
 			where TRuntime : class, FishMMO.Server.Core.IRuntimeDataContainer
 		{
 			if (conn == null || tryAdd == null)
@@ -432,7 +424,7 @@ namespace FishMMO.Server.Implementation
 		/// Generic helper to release an in-flight slot from a runtime data container.
 		/// Caller supplies an action that performs the remove/cleanup on the runtime data.
 		/// </summary>
-		protected void EndInFlightRequest<TRuntime>(NetworkConnection conn, Action<TRuntime> onEnd)
+		protected void EndInFlightRequest<TRuntime>(Connection conn, Action<TRuntime> onEnd)
 			where TRuntime : class, FishMMO.Server.Core.IRuntimeDataContainer
 		{
 			if (conn == null || onEnd == null)
@@ -478,15 +470,15 @@ namespace FishMMO.Server.Implementation
 		/// Systems must call <see cref="SubscribeToConnectionEvents"/> in <see cref="InitializeOnce"/>
 		/// and <see cref="UnsubscribeFromConnectionEvents"/> in <see cref="OnDeinitialize"/> to use this.
 		/// </summary>
-		protected virtual void OnRemoteConnectionStopped(NetworkConnection conn) { }
+		protected virtual void OnRemoteConnectionStopped(Connection conn) { }
 
 		/// <summary>
 		/// Where this behaviour's disconnects come from: the server's authenticator when it is a
-		/// <see cref="BaseServerAuthenticator"/>, else null for FishNet's own event.
+		/// <see cref="BaseServerAuthenticator"/>, else null for Nucleus's own event.
 		/// </summary>
 		private BaseServerAuthenticator connectionEventSource;
 
-		/// <summary>True while <see cref="HandleRemoteConnectionState"/> is subscribed to FishNet's event (the fallback).</summary>
+		/// <summary>True while <see cref="HandleRemoteConnectionState"/> is subscribed to Nucleus's event (the fallback).</summary>
 		private bool subscribedToServerManager;
 
 		/// <summary>
@@ -495,9 +487,9 @@ namespace FishMMO.Server.Implementation
 		/// <remarks>
 		/// Through <see cref="BaseServerAuthenticator.ConnectionStopping"/>, which the authenticator raises ahead of its
 		/// own teardown, so <c>Server.AccountManager.GetAccountNameByConnection</c> still answers inside
-		/// <see cref="OnRemoteConnectionStopped"/>. Subscribing to <see cref="ServerManager.OnRemoteConnectionState"/>
-		/// directly put every behaviour after the authenticator, which FishNet initialises first, and so after the
-		/// account was gone. Any other authenticator falls back to FishNet's event.
+		/// <see cref="OnRemoteConnectionStopped"/>. Subscribing to the server's disconnect event directly could put a
+		/// behaviour after the authenticator, and so after the account was gone. Any other authenticator falls back to
+		/// <see cref="ServerManager.ClientDisconnecting"/>.
 		/// </remarks>
 		protected void SubscribeToConnectionEvents()
 		{
@@ -508,7 +500,7 @@ namespace FishMMO.Server.Implementation
 			{
 				return;
 			}
-			if (ServerManager.GetAuthenticator() is BaseServerAuthenticator authenticator)
+			if (Server?.NetworkWrapper?.Authenticator is BaseServerAuthenticator authenticator)
 			{
 				connectionEventSource = authenticator;
 				authenticator.ConnectionStopping += HandleConnectionStopping;
@@ -516,7 +508,7 @@ namespace FishMMO.Server.Implementation
 			else
 			{
 				subscribedToServerManager = true;
-				ServerManager.OnRemoteConnectionState += HandleRemoteConnectionState;
+				ServerManager.ClientDisconnecting += HandleRemoteConnectionState;
 			}
 		}
 
@@ -535,13 +527,13 @@ namespace FishMMO.Server.Implementation
 				subscribedToServerManager = false;
 				if (ServerManager != null)
 				{
-					ServerManager.OnRemoteConnectionState -= HandleRemoteConnectionState;
+					ServerManager.ClientDisconnecting -= HandleRemoteConnectionState;
 				}
 			}
 		}
 
 		/// <summary>Dispatches the authenticator's <see cref="BaseServerAuthenticator.ConnectionStopping"/> to <see cref="OnRemoteConnectionStopped"/>.</summary>
-		private void HandleConnectionStopping(NetworkConnection conn)
+		private void HandleConnectionStopping(Connection conn)
 		{
 			if (conn != null)
 			{
@@ -550,12 +542,12 @@ namespace FishMMO.Server.Implementation
 		}
 
 		/// <summary>
-		/// Handles remote connection state changes from FishNet and dispatches disconnect
-		/// events to <see cref="OnRemoteConnectionStopped"/>.
+		/// Handles Nucleus's <see cref="ServerManager.ClientDisconnecting"/> and dispatches the disconnect
+		/// to <see cref="OnRemoteConnectionStopped"/>.
 		/// </summary>
-		private void HandleRemoteConnectionState(NetworkConnection conn, RemoteConnectionStateArgs args)
+		private void HandleRemoteConnectionState(Connection conn)
 		{
-			if (args.ConnectionState == RemoteConnectionState.Stopped && conn != null)
+			if (conn != null)
 			{
 				OnRemoteConnectionStopped(conn);
 			}

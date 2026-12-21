@@ -1,7 +1,7 @@
 using System;
 using UnityEngine.Scripting.APIUpdating;
 using System.Collections.Generic;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEngine;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -89,7 +89,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// </summary>
 		/// <param name="nob">The instantiated network object to configure.</param>
 		/// <param name="spawner">The spawner that created this object.</param>
-		public override void OnSpawned(NetworkObject nob, SpawnerRuntime spawner)
+		public override void OnSpawned(NetworkSystemObject nob, SpawnerRuntime spawner)
 		{
 			WorldItem worldItem = nob.GetComponent<WorldItem>();
 			if (worldItem == null)

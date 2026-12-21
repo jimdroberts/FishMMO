@@ -7,8 +7,8 @@
         "FishMMO.Naming",
         "FishMMO.Factions",
         "FishMMO.WorldSimulation",
-        "FishNet.Runtime",
-        "KinematicCharacterController"
+        "KinematicCharacterController",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

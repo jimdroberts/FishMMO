@@ -5,9 +5,8 @@ using FishMMO.Server.Core;
 using FishMMO.Server.Implementation.World.SceneServer.AI;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Managing;
-using FishNet.Object;
-using FishNet.Utility.Performance;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -81,7 +80,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// <summary>
 		/// The network manager that spawns and pools the objects.
 		/// </summary>
-		public NetworkManager NetworkManager { get; }
+		public CoreManager NetworkManager { get; }
 
 		/// <summary>
 		/// The scheduler this spawner reports its outstanding work to.
@@ -357,7 +356,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 
 		/// <summary>Wildlife spawners keep one combat pack per species (herd or hunting pack), by prefab id.</summary>
 		private readonly Dictionary<int, NPCGroup> wildlifePacks = new Dictionary<int, NPCGroup>();
-		public SpawnerRuntime(SpawnerDefinition definition, Scene scene, NetworkManager networkManager, SpawnerScheduler scheduler, IReadOnlyList<SpawnerRuntime> siblings = null)
+		public SpawnerRuntime(SpawnerDefinition definition, Scene scene, CoreManager networkManager, SpawnerScheduler scheduler, IReadOnlyList<SpawnerRuntime> siblings = null)
 		{
 			WildlifePackId = System.Threading.Interlocked.Increment(ref nextWildlifePackId) & int.MaxValue;
 			if (WildlifePackId == 0)
@@ -580,9 +579,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 
 			/* Wildlife: a pack per species. A big area holds deer and wolves together; one shared group would have the wolves
 			 * answer a deer's alarm and the deer join the wolves' hunts. */
-			if (brain.Character is NPC wild && wild.Wildlife != null && settings != null && settings.NetworkObject != null)
+			if (brain.Character is NPC wild && wild.Wildlife != null && wild.NetworkObject != null)
 			{
-				int key = settings.NetworkObject.PrefabId;
+				int key = wild.NetworkObject.PrefabLocalId;
 				if (!wildlifePacks.TryGetValue(key, out NPCGroup speciesPack) || speciesPack == null || speciesPack.Released)
 				{
 					speciesPack = new NPCGroup(packSettings);
@@ -666,7 +665,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			// It left the world for good (death, pickup): its live slot ends, and the respawn timer owns the place now.
 			Parking?.OnViewGone(this, spawnable);
 
-			/* DespawnType.Pool returns the object to FishNet's pool rather than destroying it.
+			/* The despawn returns the object to the pool rather than destroying it.
 			 * Combined with the pre-warm above, a map's network objects are instantiated once at
 			 * load and then recycled — and PersistentPool takes the pooled object out of this
 			 * world scene, so the scene's unload cannot destroy what the pool is holding. The
@@ -1380,15 +1379,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		private SpawnOutcome SpawnView(int spawnIndex, SpawnableSettings spawnableSettings, Vector3 spawnPosition, bool fromParked, out ISpawnable spawnedView)
 		{
 			spawnedView = null;
-			NetworkObject prefab = NetworkManager.SpawnablePrefabs.GetObject(true, spawnableSettings.NetworkObject.PrefabId);
-			if (prefab == null)
+			NetworkSystemObject prefabObject = spawnableSettings.NetworkObject;
+			if (!PersistentPool.TryGetPrefab(prefabObject.PrefabBundleId, prefabObject.PrefabLocalId, out NetworkSystemObject prefab))
 			{
 				return ReportOnce(SpawnOutcome.Misconfigured, spawnIndex,
-					$"spawnable {spawnIndex}'s prefab {spawnableSettings.NetworkObject.name} (id {spawnableSettings.NetworkObject.PrefabId}) is not among the network manager's spawnable prefabs.");
+					$"spawnable {spawnIndex}'s prefab {prefabObject.name} (id {prefabObject.PrefabLocalId}) is not in the network prefab collection.");
 			}
 
-			// Instantiate the object using object pooling.
-			NetworkObject nob = NetworkManager.GetPooledInstantiated(spawnableSettings.NetworkObject.PrefabId, spawnableSettings.NetworkObject.SpawnableCollectionId, ObjectPoolRetrieveOption.MakeActive, null, spawnPosition, Definition.Rotation, null, true);
+			// Instantiate the object using object pooling. Its start is held: what is written before the spawn rides it.
+			NetworkSystemObject nob = PersistentPool.GetPooledInstantiated(prefab, spawnPosition, Definition.Rotation);
 			if (nob == null)
 			{
 				return ReportOnce(SpawnOutcome.Failed, spawnIndex, $"the pool returned nothing for spawnable {spawnIndex}.");
@@ -1402,9 +1401,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				// Delegate type-specific data injection to the settings subclass.
 				spawnableSettings.OnSpawned(nob, this);
 
-				// Move the spawned object to the correct scene.
+				// Move the object to the correct scene now, so the brain below is prepared there; the spawn finds it moved.
 				SceneManager.MoveGameObjectToScene(nob.gameObject, Scene);
-				nob.ForgetSceneThisTick();
 
 				/* Prepare the brain after the scene move. Initialising warps the NavMeshAgent onto the
 				 * mesh at the spawn point, which is what a recycled NPC needs: it comes out of the pool
@@ -1443,10 +1441,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				// wolves and deer share a spawner and must still be hunter and hunted.
 				if (nob.TryGetComponent(out NPC wildNpc) && wildNpc.Wildlife != null)
 				{
-					wildNpc.PackId = WildlifePackFor(spawnableSettings.NetworkObject.PrefabId);
+					wildNpc.PackId = WildlifePackFor(nob.PrefabLocalId);
 				}
 
-				NetworkManager.ServerManager.Spawn(nob, null, Scene);
+				if (!PersistentPool.Spawn(nob, null, Scene))
+				{
+					return ReportOnce(SpawnOutcome.Failed, spawnIndex, $"spawnable {spawnIndex} ({spawnableSettings.NetworkObject.name}) did not spawn.");
+				}
 
 				// In the world now, so its mount can be put on (AIController.Mount): a patrol starts its loop riding.
 				if (brain != null && brain.RideMount != null)
@@ -1455,7 +1456,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				}
 
 				/* Tracked AFTER the spawn, because the key is the scene-object ID and that ID is
-				 * assigned in OnStartServer — which runs inside ServerManager.Spawn. Registering
+				 * assigned in OnStartServer — which ran inside the spawn. Registering
 				 * beforehand filed every first-time instance under ID 0: repeated spawns overwrote one
 				 * another, so the count never approached MaxSpawnCount and the cap at the top of this
 				 * method never engaged, while Despawn looked up the real (negative) ID, missed, and
@@ -1665,10 +1666,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				{
 					view.Spawner = null;
 				}
-				NetworkObject nob = view.NetworkObject;
-				if (nob != null && nob.IsSpawned && NetworkManager != null)
+				NetworkSystemObject nob = view.NetworkObject;
+				if (nob != null && NetworkManager != null && PersistentPool.Despawn(NetworkManager, nob))
 				{
-					PersistentPool.Despawn(NetworkManager, nob);
 					removed++;
 				}
 			}
@@ -1715,7 +1715,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// Runs in a <c>finally</c> while an exception is on its way out, so it must not throw one
 		/// of its own: that would replace the original, which is the one worth reading.
 		/// </remarks>
-		private void RollBackUnfinishedSpawn(NetworkObject nob, ISpawnable nobSpawnable)
+		private void RollBackUnfinishedSpawn(NetworkSystemObject nob, ISpawnable nobSpawnable)
 		{
 			try
 			{
@@ -1737,19 +1737,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 					return;
 				}
 
-				if (nob.IsSpawned)
+				if (nob.FirstSystem == null || !nob.FirstSystem.IsStarted)
 				{
-					// The despawn resets the brain and takes it out of its pack (NPC.OnServerDespawned).
-					NetworkManager.ServerManager.Despawn(nob, DespawnType.Pool);
-				}
-				else
-				{
-					/* Never spawned, so FishNet raises no despawn: the brain prepared for it would stay
-					 * on the host's tick, stepping an inactive pooled body. Retire it explicitly. */
+					/* Never spawned, so no despawn is raised: the brain prepared for it would stay
+					 * on the host's tick, stepping a body that is gone. Retire it explicitly. */
 					AIBrainHost.RetireBrainOf(NetworkManager, nob);
-					NetworkManager.StorePooledInstantiated(nob, true);
 				}
-				PersistentPool.Keep(NetworkManager, nob);
+				// A spawned instance is despawned, which resets the brain and takes it out of its pack
+				// (NPC.OnServerDespawned); one never spawned is destroyed, releasing its held systems.
+				PersistentPool.StorePooledInstantiated(nob);
 			}
 			catch (Exception ex)
 			{

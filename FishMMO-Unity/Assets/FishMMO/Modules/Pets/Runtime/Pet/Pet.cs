@@ -1,8 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Managing.Timing;
-using FishNet.Serializing;
+using Nucleus.Managers.NetworkLoop;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
 
@@ -75,6 +73,11 @@ namespace FishMMO.Shared
 				}
 
 				petOwner = value;
+				// Spawn state: the owner's ID travels with the pet (CharacterComponent.OwnerID).
+				if (TryGetServerComponent(out CharacterComponent component))
+				{
+					component.OwnerID.Value = value != null ? value.ID : 0;
+				}
 				OnPetOwnerChanged?.Invoke(this, value);
 				AICompanions.RaiseOwnerChanged(this, value);
 			}
@@ -101,7 +104,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// Server-authoritative, and owner-scoped: the owning client learns it from
-		/// <c>PetAddBroadcast</c> and from <see cref="PetStanceBroadcast"/>, never from the spawn
+		/// <see cref="PetControllerComponent"/> on its own character, never from the spawn
 		/// payload, and never sets it locally — so a modified client cannot put its pet into a
 		/// stance the server disagrees with, and an onlooker is not told what orders somebody
 		/// else's pet is under.
@@ -119,7 +122,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Which of its owner's pet slots this pet holds, for as long as it is out; the database stores the pet under it.
-		/// See <see cref="PetSlotRules"/>. The server assigns it; the owner learns it from <c>PetAddBroadcast</c>.
+		/// See <see cref="PetSlotRules"/>. The server assigns it; the owner learns it from the roster (<see cref="PetControllerComponent.Pets"/>).
 		/// </summary>
 		/// <inheritdoc />
 		int IPersistedPet.PersistedTemplateID => PetAbilityTemplate != null ? PetAbilityTemplate.ID : 0;
@@ -178,6 +181,11 @@ namespace FishMMO.Shared
 		public override void OnStartServer()
 		{
 			base.OnStartServer();
+			// Rented held: the start runs again when the system starts, after the pet system set the owner and the persisted state.
+			if (base.IsServerStartHeld)
+			{
+				return;
+			}
 
 			/* Counted here, in the pet's own start, rather than where the pet system spawns it: the stop below is the one
 			 * place every way out (a dismissal, a death, the owner leaving, a scene unloading, the pool) passes, and the
@@ -274,19 +282,19 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			TimeManager timeManager = base.TimeManager;
-			if (timeManager == null)
+			NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
+			if (networkLoopManager == null)
 			{
 				return;
 			}
 
-			float tickDelta = (float)timeManager.TickDelta;
+			float tickDelta = (float)networkLoopManager.TickDelta();
 			if (tickDelta <= 0f)
 			{
 				return;
 			}
 
-			uint currentTick = buffController.ResolveAuthoritativeTick(timeManager.LocalTick);
+			uint currentTick = buffController.ResolveAuthoritativeTick(networkLoopManager.Tick);
 
 			for (int i = 0; i < PersistedBuffs.Count; ++i)
 			{
@@ -330,18 +338,21 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Reads the pet's payload from the network: the owner's character ID and nothing else.
+		/// Reads the pet's spawn state: the owner's character ID (<see cref="CharacterComponent.OwnerID"/>) and nothing else.
 		/// </summary>
 		/// <remarks>
 		/// See <see cref="WritePayload"/> for why the orders are not here.
 		/// </remarks>
-		/// <param name="connection">The network connection.</param>
-		/// <param name="reader">The network reader.</param>
-		public override void ReadPayload(NetworkConnection connection, Reader reader)
+		public override void ReadPayload()
 		{
-			base.ReadPayload(connection, reader);
+			base.ReadPayload();
+			CharacterComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
 
-			long ownerID = reader.ReadInt64();
+			long ownerID = component.OwnerID.Value;
 			payloadOwnerID = ownerID;
 
 			// Notify listeners that the owner ID has been read for this pet.
@@ -349,7 +360,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Writes the pet's payload to the network: the owner's character ID.
+		/// Writes the pet's spawn state: the owner's character ID (<see cref="CharacterComponent.OwnerID"/>).
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -359,24 +370,26 @@ namespace FishMMO.Shared
 		/// <para>
 		/// <see cref="Stance"/> and <see cref="MovementOrder"/> are NOT written. They are the
 		/// owner's private command state and no non-owner path reads them; the owner receives both
-		/// — plus <see cref="AttackPriority"/>, which was never in the payload at all — in
-		/// <c>PetAddBroadcast</c>, which the pet system sends immediately after
-		/// <c>ServerManager.Spawn</c> on both spawn paths (a fresh summon and the database load a
-		/// relog goes through). That broadcast is also what assigns <c>PetController.Pet</c>, so it
-		/// is already load-bearing: without it the pet UI never binds, and with it the two bytes
-		/// here were only ever overwritten by the same values a moment later.
+		/// — plus <see cref="AttackPriority"/>, which was never in the payload at all — from
+		/// <see cref="PetControllerComponent"/> on its own character, which the pet system writes
+		/// immediately after <c>PersistentPool.Spawn</c> on both spawn paths (a fresh summon and the
+		/// database load a relog goes through). That roster is also what lists the pet in
+		/// <c>PetController.Pets</c>, so it is already load-bearing: without it the pet UI never binds,
+		/// and with it the two bytes here were only ever overwritten by the same values a moment later.
 		/// </para>
 		/// </remarks>
-		/// <param name="connection">The network connection.</param>
-		/// <param name="writer">The network writer.</param>
-		public override void WritePayload(NetworkConnection connection, Writer writer)
+		public override void WritePayload()
 		{
-			base.WritePayload(connection, writer);
+			base.WritePayload();
+			CharacterComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
 
-			// PetOwner can legitimately be null for a frame if the owner despawned between spawn
-			// and payload write; writing 0 lets the client resolve "no owner" instead of throwing
-			// inside FishNet's serializer and dropping the whole spawn message.
-			writer.WriteInt64(PetOwner != null ? PetOwner.ID : 0);
+			// PetOwner can legitimately be null (no owner yet, or the owner despawned); 0 lets the
+			// client resolve "no owner". The owner's setter keeps the member current afterwards.
+			component.OwnerID.Value = PetOwner != null ? PetOwner.ID : 0;
 		}
 
 		/// <summary>
@@ -404,7 +417,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public override void Despawn()
 		{
-			if (NetworkObject != null && NetworkObject.IsSpawned && base.IsServerStarted)
+			if (NetworkObject != null && base.IsSpawned && base.IsServerStarted)
 			{
 				PersistentPool.Despawn(NetworkManager, NetworkObject);
 				return;

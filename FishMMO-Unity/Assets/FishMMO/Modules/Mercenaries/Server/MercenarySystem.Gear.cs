@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -13,7 +13,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Puts an item from the bags into the mercenary gear, in the slot it goes in (swapping out what is there), and onto
 		/// the mercenary when one is out. Allowed with no mercenary: the gear is the player's, kept for the next hire.
 		/// </summary>
-		private void OnEquip(NetworkConnection conn, MercenaryEquipBroadcast msg, Channel channel)
+		private void OnEquip(Connection conn, MercenaryEquipBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -63,8 +63,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					}
 				}
 
+				// The gear's slots reach the owner through the container's own component, as it was changed.
 				inventorySystem.NotifyInventorySlots(character, nowInBags, nowInBags.Count == 0 ? new[] { msg.InventorySlot } : null);
-				SendGear(character);
 			}
 			finally
 			{
@@ -73,7 +73,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Takes an item out of the mercenary gear (and off the mercenary) into the first free bag slot.</summary>
-		private void OnUnequip(NetworkConnection conn, MercenaryUnequipBroadcast msg, Channel channel)
+		private void OnUnequip(Connection conn, MercenaryUnequipBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -115,7 +115,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 
 				inventorySystem.NotifyInventorySlots(character, nowInBags, null);
-				SendGear(character);
 			}
 			finally
 			{

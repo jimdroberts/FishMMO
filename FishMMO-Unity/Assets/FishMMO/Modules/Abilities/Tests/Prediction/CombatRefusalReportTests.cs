@@ -262,7 +262,7 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(flush.Contains("!entry.Kind.ReachesBystanders() && (sourceOwner == null"),
 				"a refusal with no connection behind its source is sent to nobody");
 
-			string receive = MethodBody(damage, "private static void OnCombatEventBroadcast(CombatEventBroadcast msg, Channel channel)");
+			string receive = MethodBody(damage, "private static void OnCombatEventBroadcast(in MessageContext context, CombatEventBroadcast msg)");
 			LogAssert.IsTrue(receive.Contains("eventKind.MovesHealth()"), "a refusal never moves an observer's health bar");
 			LogAssert.IsTrue(receive.Contains("kind.CarriesDamageType()"), "a refusal's damage type reaches the pairing");
 		}

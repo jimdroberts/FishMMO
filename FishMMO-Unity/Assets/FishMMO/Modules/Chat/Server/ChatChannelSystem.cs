@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using UnityEngine;
 using System;
 using System.Collections.Generic;
@@ -235,7 +235,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (!Initialized ||
 				Server == null ||
 				Server.ServerState != ConnectionState.Started ||
-				!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> _) ||
+				!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> _) ||
 				!Server.DataContainerRegistry.TryGet(out IChatChannelRuntimeData runtimeData))
 			{
 				return;
@@ -294,7 +294,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			guildIds.Clear();
 			names.Clear();
 
-			if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var mappingData))
+			if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var mappingData))
 			{
 				foreach (KeyValuePair<long, Dictionary<long, IPlayerCharacter>> world in mappingData.CharactersByWorld)
 				{
@@ -995,7 +995,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var mappingData))
+			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var mappingData))
 			{
 				return;
 			}
@@ -1011,7 +1011,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/* One recipient set per world, and each message serialised once for all of them. This
 			 * looped a single-connection send over every character in the world for every
 			 * message, serialising the same line once per player (hot-path audit S1). */
-			HashSet<NetworkConnection> recipients = runtimeData.ConnectionBroadcastSet;
+			HashSet<Connection> recipients = runtimeData.ConnectionBroadcastSet;
 			if (recipients == null)
 			{
 				return;
@@ -1034,7 +1034,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					{
 						for (int m = 0; m < sendCount; m++)
 						{
-							Server.NetworkWrapper.Broadcast(recipients, messages[m], true, Channel.Reliable);
+							Server.NetworkWrapper.Broadcast(recipients, messages[m], Channel.Reliable);
 						}
 					}
 					finally
@@ -1236,7 +1236,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Routes one line the core intake accepted to its channel and queues it for persistence. Moved from the tail of
 		/// <c>ChatSystem.ProcessNewChatMessage</c>.
 		/// </summary>
-		public void HandleChatLine(NetworkConnection conn, IPlayerCharacter sender, ChatBroadcast msg, string command, long receivedTicks, int maxMessageLength)
+		public void HandleChatLine(Connection conn, IPlayerCharacter sender, ChatBroadcast msg, string command, long receivedTicks, int maxMessageLength)
 		{
 			if (!Initialized || Server == null || sender == null || msg.Text == null)
 			{

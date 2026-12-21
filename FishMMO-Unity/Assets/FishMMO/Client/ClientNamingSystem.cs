@@ -1,4 +1,6 @@
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -61,6 +63,9 @@ namespace FishMMO.Client
 		/// <summary>Seconds after which a still-pending name or ID request is sent again on the next ask.</summary>
 		private const double NameRequestRetrySeconds = 2.0;
 
+		/// <summary>Runs <see cref="FlushNameRequests"/> at the network loop's late update.</summary>
+		private static readonly FlushNameRequestsStep flushNameRequestsStep = new FlushNameRequestsStep();
+
 		/// <summary>
 		/// Initializes the naming system, registers broadcast handlers, and loads cached names from disk (outside Unity Editor).
 		/// </summary>
@@ -74,17 +79,14 @@ namespace FishMMO.Client
 
 			ClientNamingSystem.client = client;
 
-			Client.NetworkManager.ClientManager.RegisterBroadcast<NamingBroadcast>(OnClientNamingBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<NamingBatchBroadcast>(OnClientNamingBatchBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ReverseNamingBroadcast>(OnClientReverseNamingBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<NamingBroadcast>(OnClientNamingBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<NamingBatchBroadcast>(OnClientNamingBatchBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ReverseNamingBroadcast>(OnClientReverseNamingBroadcastReceived);
 
 			/* LateUpdate: after every script's Update and every handler of the frame has asked, so
 			 * one frame's asks leave as one request per type. */
-			if (Client.NetworkManager.TimeManager != null)
-			{
-				Client.NetworkManager.TimeManager.OnLateUpdate -= FlushNameRequests;
-				Client.NetworkManager.TimeManager.OnLateUpdate += FlushNameRequests;
-			}
+			Client.NetworkManager.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(flushNameRequestsStep);
+			Client.NetworkManager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(flushNameRequestsStep);
 
 #if !UNITY_EDITOR && !UNITY_WEBGL
 			string workingDirectory = Constants.GetWorkingDirectory();
@@ -111,13 +113,10 @@ namespace FishMMO.Client
 		{
 			if (client != null)
 			{
-				Client.NetworkManager.ClientManager.UnregisterBroadcast<NamingBroadcast>(OnClientNamingBroadcastReceived);
-				Client.NetworkManager.ClientManager.UnregisterBroadcast<NamingBatchBroadcast>(OnClientNamingBatchBroadcastReceived);
-				Client.NetworkManager.ClientManager.UnregisterBroadcast<ReverseNamingBroadcast>(OnClientReverseNamingBroadcastReceived);
-				if (Client.NetworkManager.TimeManager != null)
-				{
-					Client.NetworkManager.TimeManager.OnLateUpdate -= FlushNameRequests;
-				}
+				Client.NetworkManager.MessageManager.UnregisterMessageHandler<NamingBroadcast>(OnClientNamingBroadcastReceived);
+				Client.NetworkManager.MessageManager.UnregisterMessageHandler<NamingBatchBroadcast>(OnClientNamingBatchBroadcastReceived);
+				Client.NetworkManager.MessageManager.UnregisterMessageHandler<ReverseNamingBroadcast>(OnClientReverseNamingBroadcastReceived);
+				Client.NetworkManager.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(flushNameRequestsStep);
 			}
 
 #if !UNITY_EDITOR && !UNITY_WEBGL
@@ -179,7 +178,7 @@ namespace FishMMO.Client
 			if (client == null ||
 				pendingNameRequests.Count == 0 ||
 				Client.NetworkManager == null ||
-				!Client.NetworkManager.IsClientStarted)
+				!Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				return;
 			}
@@ -263,9 +262,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handler for naming broadcasts from the server. Invokes pending name callbacks and updates local cache.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The naming broadcast message.</param>
-		/// <param name="channel">The network channel used.</param>
-		private static void OnClientNamingBroadcastReceived(NamingBroadcast msg, Channel channel)
+		private static void OnClientNamingBroadcastReceived(in MessageContext context, NamingBroadcast msg)
 		{
 			ApplyNameAnswer(msg.Type, msg.ID, msg.Name, UnityEngine.Time.unscaledTimeAsDouble);
 		}
@@ -273,9 +272,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handler for batched naming answers from the server. Applies each entry as a single answer.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The batched naming broadcast.</param>
-		/// <param name="channel">The network channel used.</param>
-		private static void OnClientNamingBatchBroadcastReceived(NamingBatchBroadcast msg, Channel channel)
+		private static void OnClientNamingBatchBroadcastReceived(in MessageContext context, NamingBatchBroadcast msg)
 		{
 			if (msg.IDs == null || msg.Names == null)
 			{
@@ -283,7 +282,7 @@ namespace FishMMO.Client
 			}
 
 			double now = UnityEngine.Time.unscaledTimeAsDouble;
-			int count = Math.Min(Math.Min(msg.IDs.Length, msg.Names.Length), NamingBatchBroadcast.MaxEntries);
+			int count = Math.Min(Math.Min(msg.IDs.Length, msg.Names.Count), NamingBatchBroadcast.MaxEntries);
 			for (int i = 0; i < count; i++)
 			{
 				ApplyNameAnswer(msg.Type, msg.IDs[i], msg.Names[i], now);
@@ -334,9 +333,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handler for reverse naming broadcasts from the server. Invokes pending ID callbacks and updates local cache.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The reverse naming broadcast message.</param>
-		/// <param name="channel">The network channel used.</param>
-		private static void OnClientReverseNamingBroadcastReceived(ReverseNamingBroadcast msg, Channel channel)
+		private static void OnClientReverseNamingBroadcastReceived(in MessageContext context, ReverseNamingBroadcast msg)
 		{
 			if (pendingIdRequests.TryGetValue(msg.Type, out Dictionary<string, Action<long>> pendingRequests))
 			{
@@ -372,6 +371,17 @@ namespace FishMMO.Client
 			}
 			knownNames[id] = name;
 			nameToID[name] = id;
+		}
+
+		/// <summary>
+		/// <see cref="FlushNameRequests"/> on the network loop's late update (FishNet's <c>TimeManager.OnLateUpdate</c>): after
+		/// every script's Update and every handler of the frame has asked.
+		/// </summary>
+		private sealed class FlushNameRequestsStep : INetworkLoopStepCallback
+		{
+			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.LateVariableUpdate;
+
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => FlushNameRequests();
 		}
 	}
 }

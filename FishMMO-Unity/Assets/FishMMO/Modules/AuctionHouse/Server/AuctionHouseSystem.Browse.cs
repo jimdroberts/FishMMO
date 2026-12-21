@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
@@ -16,12 +16,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	public partial class AuctionHouseSystem
 	{
 		/// <summary>Answers a page of the browse list.</summary>
-		private void OnSearch(NetworkConnection conn, AuctionSearchBroadcast msg, Channel channel)
+		private void OnSearch(Connection conn, AuctionSearchBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request, PlayerRequestGate.SkipCanAct))
 			{
 				return;
 			}
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
 			IPlayerCharacter character = request.Character;
 			if (!AtAuctioneer(character, msg.InteractableID) || !TryBeginGuard(conn, Operation.Search, out long guardKey))
 			{
@@ -57,14 +59,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				int total = result.Data.TotalCount;
 				TryEnqueueMainThread(() =>
 				{
-					if (conn != null && conn.IsActive)
+					if (conn != null && conn.IsUsable && conn.Id == connId)
 					{
 						Server.NetworkWrapper.Broadcast(conn, new AuctionSearchResultBroadcast()
 						{
-							Entries = entries,
+							Entries = new List<AuctionListingEntry>(entries),
 							Page = page,
 							TotalCount = total,
-						}, true, Channel.Reliable);
+						}, Channel.Reliable);
 					}
 				});
 			}, EndGuard, guardKey, characterID))
@@ -74,25 +76,29 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Answers the player's own listings.</summary>
-		private void OnMyListings(NetworkConnection conn, AuctionMyListingsRequestBroadcast msg, Channel channel)
+		private void OnMyListings(Connection conn, AuctionMyListingsRequestBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request, PlayerRequestGate.SkipCanAct))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 			if (!AtAuctioneer(request.Character, msg.InteractableID) || !TryBeginGuard(conn, Operation.MyListings, out long guardKey))
 			{
 				return;
 			}
 			long characterID = request.Character.ID;
-			if (!TryEnqueueGuardedAsyncWork(() => SendMyListingsAsync(conn, characterID), EndGuard, guardKey, characterID))
+			if (!TryEnqueueGuardedAsyncWork(() => SendMyListingsAsync(conn, connId, characterID), EndGuard, guardKey, characterID))
 			{
 				EndGuard(guardKey);
 			}
 		}
 
-		/// <summary>Reads a seller's listings and sends them. Worker thread.</summary>
-		private async Task SendMyListingsAsync(NetworkConnection conn, long characterID)
+		/// <summary>
+		/// Reads a seller's listings and writes them to the seller's <see cref="IAuctionHouseController"/>, which only the seller
+		/// is sent. Worker thread.
+		/// </summary>
+		private async Task SendMyListingsAsync(Connection conn, uint connId, long characterID)
 		{
 			if (!TryGetDbService(out IAuctionHouseService service))
 			{
@@ -108,24 +114,27 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			int max = maxActiveListings;
 			TryEnqueueMainThread(() =>
 			{
-				if (conn != null && conn.IsActive)
+				// Connections are pooled: a changed Id means this object now belongs to another client.
+				if (conn == null || !conn.IsUsable || conn.Id != connId)
 				{
-					Server.NetworkWrapper.Broadcast(conn, new AuctionMyListingsBroadcast()
-					{
-						Entries = entries,
-						MaxListings = max,
-					}, true, Channel.Reliable);
+					return;
+				}
+				IPlayerCharacter character = StillHere(conn, characterID);
+				if (character != null && character.TryGet(out IAuctionHouseController auctionHouseController))
+				{
+					auctionHouseController.SetMyListings(entries, max);
 				}
 			});
 		}
 
 		/// <summary>Answers the cheapest current price of an item the player is about to sell, with the server's fees.</summary>
-		private void OnPriceHint(NetworkConnection conn, AuctionPriceHintRequestBroadcast msg, Channel channel)
+		private void OnPriceHint(Connection conn, AuctionPriceHintRequestBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request, PlayerRequestGate.SkipCanAct))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 			if (BaseItemTemplate.Get<BaseItemTemplate>(msg.TemplateID) == null ||
 				!AtAuctioneer(request.Character, msg.InteractableID) ||
 				!TryBeginGuard(conn, Operation.PriceHint, out long guardKey))
@@ -153,7 +162,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				AuctionPriceHintData hint = result.Data;
 				TryEnqueueMainThread(() =>
 				{
-					if (conn != null && conn.IsActive)
+					if (conn != null && conn.IsUsable && conn.Id == connId)
 					{
 						Server.NetworkWrapper.Broadcast(conn, new AuctionPriceHintBroadcast()
 						{
@@ -163,7 +172,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							DepositPercent = deposit,
 							MinimumDeposit = minimum,
 							CutPercent = cut,
-						}, true, Channel.Reliable);
+						}, Channel.Reliable);
 					}
 				});
 			}, EndGuard, guardKey, characterID))

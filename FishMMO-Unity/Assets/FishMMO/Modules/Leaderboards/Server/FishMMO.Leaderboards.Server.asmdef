@@ -6,8 +6,7 @@
         "FishMMO.Shared",
         "FishMMO.Server",
         "FishMMO.Leaderboards",
-        "FishNet.Runtime",
-        "GameKit.Dependencies",
+        "Nucleus.Integrations.Unity",
         "Unity.Addressables",
         "Unity.ResourceManager"
     ],

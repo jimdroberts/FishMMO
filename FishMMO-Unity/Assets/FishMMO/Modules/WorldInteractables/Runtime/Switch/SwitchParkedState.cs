@@ -4,7 +4,7 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// What a parked switch keeps in its parked row: the same state its spawn payload carries to a late arrival
-	/// (<see cref="Switch.WritePayload"/>), captured as it parks and checked as it wakes.
+	/// (<see cref="SwitchState.Write"/>), captured as it parks and checked as it wakes.
 	/// </summary>
 	/// <remarks>
 	/// Pure over <see cref="ISwitchTarget"/>, so the round trip is tested without a scene. The switch is the carrier rather

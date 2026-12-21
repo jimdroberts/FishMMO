@@ -2,7 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
@@ -147,7 +147,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			// left". The conservative direction here is "slightly under-admit" if a username
 			// is already counted in ConnectionCount; the cost is at most one rejected reconnect
 			// within the 30 s window, which the client retries.
-			int sceneCount = Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var sceneData)
+			int sceneCount = Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var sceneData)
 				? sceneData.ConnectionCount
 				: 0;
 			int recentCount = CountRecentAdmissions(MonotonicClock.NowSeconds);

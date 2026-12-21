@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using FishNet.Transporting;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
@@ -1095,18 +1095,22 @@ namespace FishMMO.Client
 					continue;
 				}
 
-				/* Counted, then applied unconditionally.
+				/* Away at once, then applied unconditionally.
+				 *
+				 * At once because the set is now state the server writes, raised only when it
+				 * changes, not a payload once a second that could be lost: there is no second
+				 * payload to wait for, and a member missing from the set is elsewhere. A member
+				 * who has just joined beside the local player is not raised as missing, because
+				 * the set is raised when it changes and the server's next write is the one that
+				 * adds them.
 				 *
 				 * Unconditionally because a member who has been elsewhere since before the panel
-				 * had any payload starts at zero misses, so a "did it change?" test here would
-				 * never fire for them — and the FIRST payload is also what makes absence
+				 * had any set starts at zero misses, so a "did it change?" test here would
+				 * never fire for them — and the FIRST set is also what makes absence
 				 * meaningful at all, so that is exactly the member the facade exists for.
 				 * ApplyPresence does its own change test against what the row is actually
 				 * wearing, which is the state that matters. */
-				if (model.VitalsMisses < AWAY_MISS_THRESHOLD)
-				{
-					++model.VitalsMisses;
-				}
+				model.VitalsMisses = AWAY_MISS_THRESHOLD;
 
 				ApplyPresence(model);
 			}
@@ -1182,7 +1186,7 @@ namespace FishMMO.Client
 			if (Character != null &&
 				Character.TryGet(out IPartyMembership partyController) &&
 				partyController.ID > 0 &&
-				Client.NetworkManager.IsClientStarted)
+				Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				if (TryResolveTargetCharacter(Character, out IPlayerCharacter targetCharacter))
 				{

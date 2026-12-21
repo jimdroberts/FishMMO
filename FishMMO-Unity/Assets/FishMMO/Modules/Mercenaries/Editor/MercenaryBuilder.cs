@@ -5,7 +5,7 @@ using System.IO;
 using FishMMO.Server.Implementation.World.SceneServer;
 using FishMMO.Server.Implementation.World.SceneServer.AI;
 using FishMMO.Shared.Core;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Settings;
@@ -153,7 +153,7 @@ namespace FishMMO.Shared
 				{
 					return notes;
 				}
-				kit.Prefab = hired.GetComponent<NetworkObject>();
+				kit.Prefab = hired.GetComponent<NetworkSystemObject>();
 				EditorUtility.SetDirty(kit);
 				if (EnsureRecruiterPrefab(spec, kit, banker, trigger, notes) == null)
 				{

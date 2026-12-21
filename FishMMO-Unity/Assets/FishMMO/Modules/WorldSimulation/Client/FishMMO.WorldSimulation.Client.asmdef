@@ -5,9 +5,6 @@
         "FishMMO.Core",
         "FishMMO.Shared",
         "FishMMO.Client.Input.Generated",
-        "FishNet.Runtime",
-        "GameKit.Dependencies",
-        "WebTransport",
         "KinematicCharacterController",
         "Unity.InputSystem",
         "Unity.Splines",
@@ -19,7 +16,8 @@
         "Unity.Burst",
         "Unity.Collections",
         "FishMMO.Client",
-        "FishMMO.WorldSimulation"
+        "FishMMO.WorldSimulation",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [

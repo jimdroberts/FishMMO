@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
@@ -17,12 +17,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		// ── Post ─────────────────────────────────────────────────────────────────────
 
 		/// <summary>Lists a stack from the seller's bags.</summary>
-		private void OnPost(NetworkConnection conn, AuctionPostBroadcast msg, Channel channel)
+		private void OnPost(Connection conn, AuctionPostBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request, PlayerRequestGate.SkipCanAct))
 			{
 				return;
 			}
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
 			IPlayerCharacter character = request.Character;
 			// Checked here rather than by the gate, so the window is told instead of waiting for an answer that never comes.
 			if (!CharacterStateValidation.CanAct(character))
@@ -53,7 +55,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 				BaseItemTemplate template = item.Template;
-				if (!TryTakeItem(conn, character, msg.Slot, item, quantity, ref escrow))
+				if (!TryTakeItem(character, msg.Slot, item, quantity, ref escrow))
 				{
 					Refund(conn, character.ID, escrow, "the item moved");
 					result = AuctionResult.InvalidItem;
@@ -116,6 +118,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							if (final != AuctionResult.Success)
 							{
 								Refund(conn, characterID, escrow, AuctionRules.Describe(AuctionOperation.Post, final));
+							}
+							if (!conn.IsUsable || conn.Id != connId)
+							{
+								return;
 							}
 							SendResult(conn, AuctionOperation.Post, final, id, quantity, final == AuctionResult.Success ? deposit : 0);
 						}))
@@ -193,12 +199,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		// ── Buy ──────────────────────────────────────────────────────────────────────
 
 		/// <summary>Buys from a listing.</summary>
-		private void OnBuy(NetworkConnection conn, AuctionBuyBroadcast msg, Channel channel)
+		private void OnBuy(Connection conn, AuctionBuyBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request, PlayerRequestGate.SkipCanAct))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 			IPlayerCharacter character = request.Character;
 			// Checked here rather than by the gate, so the window is told instead of waiting for an answer that never comes.
 			if (!CharacterStateValidation.CanAct(character))
@@ -291,6 +298,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							{
 								Refund(conn, characterID, escrow, AuctionRules.Describe(AuctionOperation.Buy, final));
 							}
+							if (!conn.IsUsable || conn.Id != connId)
+							{
+								return;
+							}
 							SendResult(conn, AuctionOperation.Buy, final, listingID, final == AuctionResult.Success ? buy.Quantity : remaining,
 								final == AuctionResult.Success ? total : 0);
 						}))
@@ -336,12 +347,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		// ── Cancel ───────────────────────────────────────────────────────────────────
 
 		/// <summary>Takes one of the seller's listings down; the stack comes back by mail. The deposit is kept.</summary>
-		private void OnCancel(NetworkConnection conn, AuctionCancelBroadcast msg, Channel channel)
+		private void OnCancel(Connection conn, AuctionCancelBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request, PlayerRequestGate.SkipCanAct))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 			IPlayerCharacter character = request.Character;
 			// Checked here rather than by the gate, so the window is told instead of waiting for an answer that never comes.
 			if (!CharacterStateValidation.CanAct(character))
@@ -390,7 +402,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 				finally
 				{
-					SendResultLater(conn, AuctionOperation.Cancel, outcome, listingID, quantity);
+					SendResultLater(conn, connId, AuctionOperation.Cancel, outcome, listingID, quantity);
 				}
 			}, EndGuard, guardKey, characterID))
 			{

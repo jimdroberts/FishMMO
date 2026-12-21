@@ -1,5 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
 
@@ -20,7 +20,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The absolute network tick at which this buff expires.
 		/// A buff has expired when <c>(int)(currentTick - ExpiryTick) &gt;= 0</c>.
-		/// Permanent buffs use <see cref="TimeManager.UNSET_TICK"/>.
+		/// Permanent buffs use <see cref="NetworkLoopManager.UnsetTick"/>.
 		/// </summary>
 		/// <remarks>A change tells the controller that holds the buff (<see cref="NoteChanged"/>).</remarks>
 		public uint ExpiryTick
@@ -330,7 +330,7 @@ namespace FishMMO.Shared
 			if (Template == null)
 			{
 				ExpiryTick = currentTick;  // treat missing template as instantly expired
-				NextTickTick = TimeManager.UNSET_TICK;
+				NextTickTick = NetworkLoopManager.UnsetTick;
 				Stacks = stacks;
 				TickCount = tickCount;
 				return;
@@ -442,7 +442,7 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public float RemainingSeconds(uint currentTick)
 		{
-			if (ExpiryTick == TimeManager.UNSET_TICK)
+			if (ExpiryTick == NetworkLoopManager.UnsetTick)
 			{
 				return Template != null && Template.Duration > 0f ? Template.Duration : 0f;
 			}
@@ -475,7 +475,7 @@ namespace FishMMO.Shared
 		// inlining this method regardless, so the attribute would be silently ignored.
 		public bool TryTick(ICharacter target, uint currentTick, float tickDelta, bool isReplaying = false, bool isAuthoritative = true)
 		{
-			if (Template == null || NextTickTick == TimeManager.UNSET_TICK)
+			if (Template == null || NextTickTick == NetworkLoopManager.UnsetTick)
 			{
 				return false;
 			}
@@ -529,7 +529,7 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			if (Template == null || NextTickTick == TimeManager.UNSET_TICK)
+			if (Template == null || NextTickTick == NetworkLoopManager.UnsetTick)
 			{
 				return true;
 			}
@@ -543,7 +543,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		internal void NoteQuietTick(bool isReplaying, bool isAuthoritative)
 		{
-			if (Template == null || NextTickTick == TimeManager.UNSET_TICK)
+			if (Template == null || NextTickTick == NetworkLoopManager.UnsetTick)
 			{
 				return;
 			}
@@ -570,13 +570,13 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Computes the absolute network tick at which this buff expires based on the template's duration.
-		/// Returns <see cref="TimeManager.UNSET_TICK"/> for permanent buffs, or
+		/// Returns <see cref="NetworkLoopManager.UnsetTick"/> for permanent buffs, or
 		/// <c>currentTick + ceil(duration / tickDelta)</c> for timed buffs.
 		/// </summary>
 		/// <param name="template">The buff template providing duration and permanent flag.</param>
 		/// <param name="currentTick">The application tick.</param>
 		/// <param name="tickDelta">Fixed seconds-per-tick for the active session.</param>
-		/// <returns>The expiry tick, or <see cref="TimeManager.UNSET_TICK"/> for permanent buffs.</returns>
+		/// <returns>The expiry tick, or <see cref="NetworkLoopManager.UnsetTick"/> for permanent buffs.</returns>
 		internal static uint GetExpiryTick(BaseBuffTemplate template, uint currentTick, float tickDelta)
 		{
 			if (template == null)
@@ -585,7 +585,7 @@ namespace FishMMO.Shared
 			}
 			if (template.IsPermanent || template.LastsUntilRemoved)
 			{
-				return TimeManager.UNSET_TICK;
+				return NetworkLoopManager.UnsetTick;
 			}
 			return currentTick + DurationToTicks(template.Duration, tickDelta);
 		}
@@ -593,20 +593,20 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Computes the absolute network tick at which the next <see cref="BaseBuffTemplate.OnTick"/>
 		/// should fire, based on the template's tick rate.
-		/// Returns <see cref="TimeManager.UNSET_TICK"/> when the template or tick rate yields zero ticks.
+		/// Returns <see cref="NetworkLoopManager.UnsetTick"/> when the template or tick rate yields zero ticks.
 		/// </summary>
 		/// <param name="template">The buff template providing the tick rate.</param>
 		/// <param name="currentTick">The application tick.</param>
 		/// <param name="tickDelta">Fixed seconds-per-tick for the active session.</param>
-		/// <returns>The next tick tick, or <see cref="TimeManager.UNSET_TICK"/> if no tick is scheduled.</returns>
+		/// <returns>The next tick tick, or <see cref="NetworkLoopManager.UnsetTick"/> if no tick is scheduled.</returns>
 		internal static uint GetNextTickTick(BaseBuffTemplate template, uint currentTick, float tickDelta)
 		{
 			if (template == null)
 			{
-				return TimeManager.UNSET_TICK;
+				return NetworkLoopManager.UnsetTick;
 			}
 			uint tickRateTicks = DurationToTicks(template.TickRate, tickDelta);
-			return tickRateTicks == 0u ? TimeManager.UNSET_TICK : currentTick + tickRateTicks;
+			return tickRateTicks == 0u ? NetworkLoopManager.UnsetTick : currentTick + tickRateTicks;
 		}
 
 		/// <summary>

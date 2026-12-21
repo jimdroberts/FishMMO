@@ -1,4 +1,5 @@
-﻿using FishNet.Transporting;
+﻿using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using UnityEngine;
@@ -153,15 +154,15 @@ namespace FishMMO.Client
 		/// </remarks>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ResurrectOfferBroadcast>(OnResurrectOfferReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ArenaRespawnBroadcast>(OnArenaRespawnReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ResurrectOfferBroadcast>(OnResurrectOfferReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ArenaRespawnBroadcast>(OnArenaRespawnReceived);
 		}
 
 		/// <summary>Unregisters the resurrect-offer handler when the client is cleared.</summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ResurrectOfferBroadcast>(OnResurrectOfferReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ArenaRespawnBroadcast>(OnArenaRespawnReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ResurrectOfferBroadcast>(OnResurrectOfferReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ArenaRespawnBroadcast>(OnArenaRespawnReceived);
 		}
 
 		/// <summary>Unscaled time the arena will respawn this player, or 0 when eliminated for the match.</summary>
@@ -179,7 +180,7 @@ namespace FishMMO.Client
 		/// spawn, after the arena's delay — so the dialog shows the wait and offers nothing, since
 		/// a bind-point respawn would take them out of the match.
 		/// </summary>
-		private void OnArenaRespawnReceived(ArenaRespawnBroadcast msg, Channel channel)
+		private void OnArenaRespawnReceived(in MessageContext context, ArenaRespawnBroadcast msg)
 		{
 			EnsureElementsBound();
 			arenaRespawnPending = true;
@@ -416,9 +417,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles a resurrect offer broadcast from another player.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The resurrect offer broadcast message.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnResurrectOfferReceived(ResurrectOfferBroadcast msg, Channel channel)
+		private void OnResurrectOfferReceived(in MessageContext context, ResurrectOfferBroadcast msg)
 		{
 			EnsureElementsBound();
 

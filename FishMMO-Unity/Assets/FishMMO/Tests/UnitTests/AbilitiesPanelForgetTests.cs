@@ -136,9 +136,9 @@ namespace FishMMO.UnitTests
 				"nor may it reach into the panel's own list directly");
 
 			string source = ReadSource(PanelPath);
-			LogAssert.IsTrue(source.Contains("RegisterBroadcast<AbilityForgetResultBroadcast>(OnClientAbilityForgetResultReceived)"),
+			LogAssert.IsTrue(source.Contains("RegisterMessageHandler<AbilityForgetResultBroadcast>(OnClientAbilityForgetResultReceived)"),
 				"the refusal has to be registered for, or a refused forget is silence");
-			LogAssert.IsTrue(source.Contains("UnregisterBroadcast<AbilityForgetResultBroadcast>"),
+			LogAssert.IsTrue(source.Contains("UnregisterMessageHandler<AbilityForgetResultBroadcast>"),
 				"and unregistered, or a panel that closes and reopens leaks a handler onto a dead instance");
 		}
 

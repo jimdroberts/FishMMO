@@ -1,38 +1,34 @@
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Transporting.WebTransport;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// A small heads-up overlay of what this client sends and receives, layer by layer: the game's
-	/// own messages, the QUIC/UDP payload the transport puts on the network, and the estimated
-	/// bytes on the wire once the IP and UDP headers are added. Toggled from the options panel.
+	/// A small heads-up overlay of what this client sends and receives: the game data the network
+	/// manager hands its transport and gets back, and the round trip and loss of the link to the
+	/// server. Toggled from the options panel.
 	/// </summary>
 	/// <remarks>
 	/// <para><b>Where the numbers come from.</b> Everything is read through
-	/// <see cref="TransportTraffic.Capture"/>, the transport's own accounting, and never through
-	/// FishNet's statistics manager (off in release builds, internal, and double-counting in
-	/// development ones). Every figure carries the transport's <see cref="TrafficMeasure"/>, and
-	/// every row shows it as a badge whose tooltip says why: a layer this process cannot see is
-	/// labelled an estimate, and a value it cannot know is a dash. The rules between the counters
-	/// and the text are in <see cref="NetworkStatsPresentation"/>; the smoothing and the graph's
-	/// memory are in <see cref="NetworkStatsSampler"/>. Both are pure, and both are tested.</para>
+	/// <see cref="NetworkStatsSnapshot.Capture"/>: the transport manager's byte totals and the
+	/// figures on the server connection. The overlay shows no QUIC, UDP or wire figures rather than
+	/// guessing them. Every row shows a badge whose tooltip says what it counts, and an unknown
+	/// value is a dash.
+	/// The rules between the counters and the text are in <see cref="NetworkStatsPresentation"/>;
+	/// the smoothing and the graph's memory are in <see cref="NetworkStatsSampler"/>. Both are pure,
+	/// and both are tested.</para>
 	///
 	/// <para><b>Cost.</b> Nothing happens while the overlay is hidden: <see cref="OnTick"/> runs
 	/// for hidden panels too and returns at once. While shown it captures one snapshot a second
 	/// (allocation-free) and rewrites its labels only when a new sample has arrived, at most
 	/// <see cref="MaxRefreshesPerSecond"/> times a second — nothing it shows changes faster than
-	/// the sample. Capturing is also what keeps the transport refreshing the connection's
-	/// round-trip figures, which it stops doing a few seconds after the last capture, so a hidden
-	/// overlay costs the connection nothing either.</para>
+	/// the sample.</para>
 	///
 	/// <para><b>Why it lives in ClientPreboot.</b> That scene persists for the whole session, so
 	/// the overlay works on the login, server-select and character-select screens as well as in
-	/// the world — and those hops are exactly where handshakes show up in the numbers. The
-	/// process-lifetime totals survive every hop.</para>
+	/// the world. The totals are the network manager's, so they survive every hop.</para>
 	///
 	/// <para><b>Visibility has one owner</b>, <see cref="ClientNetworkStatsSettings.Enabled"/>,
 	/// applied in <see cref="ApplySettings"/>. Quit-to-login re-applies it rather than following
@@ -60,7 +56,6 @@ namespace FishMMO.Client
 
 		private const string TOOLTIP_NAME = "UITooltip";
 
-		private const string BACKEND_NAME = "netstats-backend";
 		private const string HEADLINE_NAME = "netstats-headline";
 		private const string HEADLINE_DOWN_NAME = "netstats-headline-down";
 		private const string HEADLINE_UP_NAME = "netstats-headline-up";
@@ -72,10 +67,6 @@ namespace FishMMO.Client
 		public static readonly string[] RowStems =
 		{
 			"netstats-app",
-			"netstats-quic",
-			"netstats-wire",
-			"netstats-dgram",
-			"netstats-overhead",
 			"netstats-link",
 		};
 
@@ -123,7 +114,7 @@ namespace FishMMO.Client
 				if (graph)
 				{
 					NetworkStatsPresentation.BuildGraphTooltip(content, panel.sampler.HistoryPeak(),
-						NetworkStatsPresentation.RowMeasure(NetworkStatsRow.Wire, in readout));
+						NetworkStatsPresentation.RowKnown(NetworkStatsRow.App, in readout));
 					return;
 				}
 				NetworkStatsPresentation.BuildTooltip(content, row, in readout);
@@ -133,8 +124,7 @@ namespace FishMMO.Client
 		private readonly NetworkStatsSampler sampler = new NetworkStatsSampler();
 		private NetworkStatsReadout readout = NetworkStatsReadout.Empty;
 
-		private readonly RowView[] rows = new RowView[6];
-		private Label backendLabel;
+		private readonly RowView[] rows = new RowView[RowStems.Length];
 		private VisualElement headline;
 		private Label headlineDown;
 		private Label headlineUp;
@@ -155,9 +145,9 @@ namespace FishMMO.Client
 		/// <summary>The source of that tooltip.</summary>
 		private RowTooltip hoveredSource;
 
-		/// <summary>Stopwatch time the next snapshot is due.</summary>
+		/// <summary>Real time (<see cref="Time.realtimeSinceStartupAsDouble"/>) the next snapshot is due.</summary>
 		private double nextSampleAt;
-		/// <summary>Stopwatch time before which the labels are not rewritten again.</summary>
+		/// <summary>Real time (<see cref="Time.realtimeSinceStartupAsDouble"/>) before which the labels are not rewritten again.</summary>
 		private double nextRefreshAt;
 		/// <summary>True when a sample has arrived that the labels do not show yet.</summary>
 		private bool refreshOwed;
@@ -179,7 +169,6 @@ namespace FishMMO.Client
 				return;
 			}
 
-			backendLabel = Root.Q<Label>(BACKEND_NAME);
 			headline = Root.Q<VisualElement>(HEADLINE_NAME);
 			headlineDown = Root.Q<Label>(HEADLINE_DOWN_NAME);
 			headlineUp = Root.Q<Label>(HEADLINE_UP_NAME);
@@ -197,8 +186,8 @@ namespace FishMMO.Client
 				{
 					rowTooltips[i] = new RowTooltip(this, (NetworkStatsRow)i, false);
 				}
-				headlineTooltip = new RowTooltip(this, NetworkStatsRow.Wire, false);
-				graphTooltip = new RowTooltip(this, NetworkStatsRow.Wire, true);
+				headlineTooltip = new RowTooltip(this, NetworkStatsRow.App, false);
+				graphTooltip = new RowTooltip(this, NetworkStatsRow.App, true);
 			}
 
 			for (int i = 0; i < RowStems.Length; ++i)
@@ -281,10 +270,10 @@ namespace FishMMO.Client
 				return;
 			}
 
-			double now = TransportTraffic.NowSeconds;
+			double now = Time.realtimeSinceStartupAsDouble;
 			if (now >= nextSampleAt)
 			{
-				TransportTraffic.Capture(out TransportTrafficSnapshot snapshot);
+				NetworkStatsSnapshot snapshot = NetworkStatsSnapshot.Capture(Client.NetworkManager, now);
 				Ingest(in snapshot);
 
 				/* On a one-second grid, so a slow frame does not push every later sample back; a
@@ -308,12 +297,10 @@ namespace FishMMO.Client
 		/// Feeds one snapshot into the window and the graph. <see cref="OnTick"/> calls this once a
 		/// second; tests and the render harness call it with fabricated snapshots.
 		/// </summary>
-		public void Ingest(in TransportTrafficSnapshot snapshot)
+		public void Ingest(in NetworkStatsSnapshot snapshot)
 		{
-			if (sampler.Add(in snapshot))
-			{
-				refreshOwed = true;
-			}
+			sampler.Add(in snapshot);
+			refreshOwed = true;
 		}
 
 		/// <summary>Writes the current readout into every label, badge and graph line.</summary>
@@ -321,8 +308,6 @@ namespace FishMMO.Client
 		{
 			refreshOwed = false;
 			readout = sampler.Readout();
-
-			SetText(backendLabel, NetworkStatsPresentation.BackendCaption(in readout));
 
 			// Prediction health, last minute: corrections over 1 cm (largest in brackets), and rejected predicted hits.
 			int corrections = PredictionHealth.CorrectionsPerMinute;
@@ -338,7 +323,7 @@ namespace FishMMO.Client
 			SetText(headlineDown, down);
 			SetText(headlineUp, up);
 			SetBadge(headlineBadge,
-				NetworkStatsPresentation.RowMeasure(NetworkStatsRow.Wire, in readout), !readout.HasSnapshot);
+				NetworkStatsPresentation.RowKnown(NetworkStatsRow.App, in readout), !readout.HasSnapshot);
 
 			for (int i = 0; i < rows.Length; ++i)
 			{
@@ -348,7 +333,7 @@ namespace FishMMO.Client
 				SetText(view.Up, figures.Up);
 				SetText(view.DownTotal, figures.DownTotal);
 				SetText(view.UpTotal, figures.UpTotal);
-				SetBadge(view.Badge, figures.Measure, figures.Pending);
+				SetBadge(view.Badge, figures.Known, figures.Pending);
 			}
 
 			double scale = NetworkStatsPresentation.GraphScale(sampler.HistoryPeak());
@@ -435,14 +420,17 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>Puts one badge's word and colour class on it, clearing the others.</summary>
-		private static void SetBadge(Label badge, TrafficMeasure measure, bool pending)
+		/// <param name="badge">The badge label, or null when the markup has none.</param>
+		/// <param name="known">True when the row's figures are known.</param>
+		/// <param name="pending">True before the first sample.</param>
+		private static void SetBadge(Label badge, bool known, bool pending)
 		{
 			if (badge == null)
 			{
 				return;
 			}
-			SetText(badge, NetworkStatsPresentation.BadgeText(measure, pending));
-			string wanted = NetworkStatsPresentation.BadgeClass(measure, pending);
+			SetText(badge, NetworkStatsPresentation.BadgeText(known, pending));
+			string wanted = NetworkStatsPresentation.BadgeClass(known, pending);
 			for (int i = 0; i < NetworkStatsPresentation.BadgeClasses.Length; ++i)
 			{
 				string c = NetworkStatsPresentation.BadgeClasses[i];

@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using FishMMO.Shared.Core;
 
@@ -44,11 +47,11 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			ClientManager.RegisterBroadcast<GateChooseBroadcast>(OnGateChoose);
-			ClientManager.RegisterBroadcast<GatePortalBroadcast>(OnGatePortal);
-			ClientManager.RegisterBroadcast<GateStoneLitBroadcast>(OnGateStoneLit);
-			ClientManager.RegisterBroadcast<TravelTicketBroadcast>(OnTravelTicket);
-			ClientManager.RegisterBroadcast<CallToArmsSummonBroadcast>(OnCallToArmsReceived);
+			NucleusUnity.CoreManager.MessageManager.RegisterMessageHandler<GateChooseBroadcast>(OnGateChoose);
+			NucleusUnity.CoreManager.MessageManager.RegisterMessageHandler<GatePortalBroadcast>(OnGatePortal);
+			NucleusUnity.CoreManager.MessageManager.RegisterMessageHandler<GateStoneLitBroadcast>(OnGateStoneLit);
+			NucleusUnity.CoreManager.MessageManager.RegisterMessageHandler<TravelTicketBroadcast>(OnTravelTicket);
+			NucleusUnity.CoreManager.MessageManager.RegisterMessageHandler<CallToArmsSummonBroadcast>(OnCallToArmsReceived);
 
 			GateStoneChoice.Submitter = SubmitChoice;
 			GateStoneChoice.Canceller = CancelChoice;
@@ -57,7 +60,10 @@ namespace FishMMO.Shared
 			List<byte[]> live = TravelTicketWallet.Live(Character.ID);
 			for (int i = 0; i < live.Count; ++i)
 			{
-				ClientManager.Broadcast(new TravelTicketPresentBroadcast() { Ticket = live[i] }, Channel.Reliable);
+				if (NucleusUnity.CoreManager.TransportManager.TryGetServerConnection(out Connection serverConnection))
+				{
+					serverConnection.SendMessage(Channel.Reliable, new TravelTicketPresentBroadcast() { Ticket = live[i] });
+				}
 			}
 		}
 
@@ -69,11 +75,11 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			ClientManager.UnregisterBroadcast<GateChooseBroadcast>(OnGateChoose);
-			ClientManager.UnregisterBroadcast<GatePortalBroadcast>(OnGatePortal);
-			ClientManager.UnregisterBroadcast<GateStoneLitBroadcast>(OnGateStoneLit);
-			ClientManager.UnregisterBroadcast<TravelTicketBroadcast>(OnTravelTicket);
-			ClientManager.UnregisterBroadcast<CallToArmsSummonBroadcast>(OnCallToArmsReceived);
+			NucleusUnity.CoreManager.MessageManager.UnregisterMessageHandler<GateChooseBroadcast>(OnGateChoose);
+			NucleusUnity.CoreManager.MessageManager.UnregisterMessageHandler<GatePortalBroadcast>(OnGatePortal);
+			NucleusUnity.CoreManager.MessageManager.UnregisterMessageHandler<GateStoneLitBroadcast>(OnGateStoneLit);
+			NucleusUnity.CoreManager.MessageManager.UnregisterMessageHandler<TravelTicketBroadcast>(OnTravelTicket);
+			NucleusUnity.CoreManager.MessageManager.UnregisterMessageHandler<CallToArmsSummonBroadcast>(OnCallToArmsReceived);
 
 			if (GateStoneChoice.Submitter == (Action<string, int>)SubmitChoice)
 			{
@@ -87,21 +93,23 @@ namespace FishMMO.Shared
 
 		private void SubmitChoice(string sceneName, int waypointIndex)
 		{
-			if (ClientManager != null && ClientManager.Started)
+			if (NucleusUnity.CoreManager != null && NucleusUnity.CoreManager.TransportManager.IsClientStarted &&
+				NucleusUnity.CoreManager.TransportManager.TryGetServerConnection(out Connection serverConnection))
 			{
-				ClientManager.Broadcast(new GateChoiceBroadcast() { SceneName = sceneName, WaypointIndex = waypointIndex }, Channel.Reliable);
+				serverConnection.SendMessage(Channel.Reliable, new GateChoiceBroadcast() { SceneName = sceneName, WaypointIndex = waypointIndex });
 			}
 		}
 
 		private void CancelChoice()
 		{
-			if (ClientManager != null && ClientManager.Started)
+			if (NucleusUnity.CoreManager != null && NucleusUnity.CoreManager.TransportManager.IsClientStarted &&
+				NucleusUnity.CoreManager.TransportManager.TryGetServerConnection(out Connection serverConnection))
 			{
-				ClientManager.Broadcast(new GateChoiceCancelBroadcast(), Channel.Reliable);
+				serverConnection.SendMessage(Channel.Reliable, new GateChoiceCancelBroadcast());
 			}
 		}
 
-		private void OnGateChoose(GateChooseBroadcast msg, Channel channel)
+		private void OnGateChoose(in MessageContext context, GateChooseBroadcast msg)
 		{
 			FishMMO.Logging.Log.Info("GateController", $"Gate choice from the server: {msg.Seconds:0} s; {GateStoneChoice.BeganListeners} map listener(s).");
 			if (msg.Seconds > 0.0f)
@@ -114,22 +122,22 @@ namespace FishMMO.Shared
 			}
 		}
 
-		private void OnGatePortal(GatePortalBroadcast msg, Channel channel)
+		private void OnGatePortal(in MessageContext context, GatePortalBroadcast msg)
 		{
 			GateVisuals.SetPortal(Character, msg.GateID, msg.Position, msg.Yaw, msg.Radius, msg.RemainingSeconds);
 		}
 
-		private void OnGateStoneLit(GateStoneLitBroadcast msg, Channel channel)
+		private void OnGateStoneLit(in MessageContext context, GateStoneLitBroadcast msg)
 		{
 			GateVisuals.SetStone(Character, msg.WaypointIndex, msg.Position, msg.Yaw, msg.RemainingSeconds);
 		}
 
-		private void OnTravelTicket(TravelTicketBroadcast msg, Channel channel)
+		private void OnTravelTicket(in MessageContext context, TravelTicketBroadcast msg)
 		{
 			TravelTicketWallet.Keep(Character.ID, msg.Ticket, msg.Seconds);
 		}
 
-		private void OnCallToArmsReceived(CallToArmsSummonBroadcast msg, Channel channel)
+		private void OnCallToArmsReceived(in MessageContext context, CallToArmsSummonBroadcast msg)
 		{
 			byte[] ticket = msg.Ticket;
 			if (ticket == null || ticket.Length == 0)
@@ -139,9 +147,10 @@ namespace FishMMO.Shared
 			double expires = Time.realtimeSinceStartupAsDouble + Mathf.Max(0.0f, msg.Seconds);
 			void Accept()
 			{
-				if (Time.realtimeSinceStartupAsDouble <= expires && ClientManager != null && ClientManager.Started)
+				if (Time.realtimeSinceStartupAsDouble <= expires && NucleusUnity.CoreManager != null && NucleusUnity.CoreManager.TransportManager.IsClientStarted &&
+					NucleusUnity.CoreManager.TransportManager.TryGetServerConnection(out Connection serverConnection))
 				{
-					ClientManager.Broadcast(new CallToArmsAnswerBroadcast() { Ticket = ticket }, Channel.Reliable);
+					serverConnection.SendMessage(Channel.Reliable, new CallToArmsAnswerBroadcast() { Ticket = ticket });
 				}
 			}
 

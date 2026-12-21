@@ -1,8 +1,8 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using FishNet.Transporting;
+using Nucleus.Transports;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
@@ -86,7 +86,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			}
 
 			// Network broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<RequestServerListBroadcast>(OnServerRequestServerListBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<RequestServerListBroadcast>(OnServerRequestServerListBroadcastReceived);
 			SubscribeToConnectionEvents();
 
 			maxMainThreadResponsesPerFrame = Mathf.Max(1, maxMainThreadResponsesPerFrame);
@@ -126,29 +126,32 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// <param name="conn">Network connection of the client.</param>
 		/// <param name="msg">RequestServerListBroadcast message.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		private void OnServerRequestServerListBroadcastReceived(NetworkConnection conn, RequestServerListBroadcast msg, Channel channel)
+		private void OnServerRequestServerListBroadcastReceived(Connection conn, RequestServerListBroadcast msg, Channel channel)
 		{
-			if (!conn.IsActive)
+			if (!conn.IsUsable)
 			{
 				return;
 			}
 
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
+
 			// M5: Verify the connection is authenticated before processing server list requests
 			if (!Server.AccountManager.GetAccountNameByConnection(conn, out _))
 			{
-				conn.Kick(FishNet.Managing.Server.KickReason.UnusualActivity);
+				conn.Kick();
 				return;
 			}
 
 			if (!TryBeginServerListRequest(conn))
 			{
-				SendEmptyServerList(conn);
+				SendEmptyServerList(conn, connId);
 				return;
 			}
 
-			if (!TryEnqueueAsyncWork(() => ProcessServerListRequestAsync(conn)))
+			if (!TryEnqueueAsyncWork(() => ProcessServerListRequestAsync(conn, connId)))
 			{
-				EndServerListRequest(conn);
+				EndServerListRequest(conn, connId);
 				SendServerBusy(conn);
 			}
 		}
@@ -158,14 +161,15 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// database only when no fresh read exists or is running.
 		/// </summary>
 		/// <param name="conn">Network connection of the requesting client.</param>
-		private async Task ProcessServerListRequestAsync(NetworkConnection conn)
+		/// <param name="connId">The Id <paramref name="conn"/> had when the request was queued.</param>
+		private async Task ProcessServerListRequestAsync(Connection conn, uint connId)
 		{
 			try
 			{
 				if (!Server.DataContainerRegistry.TryGet<ServerSelectSystemRuntimeData>(out var runtimeData) ||
 					runtimeData.ServerList == null)
 				{
-					SendEmptyServerList(conn);
+					SendEmptyServerList(conn, connId);
 					return;
 				}
 
@@ -177,26 +181,26 @@ namespace FishMMO.Server.Implementation.LoginServer
 
 				// A failed read yields null, which is returned to the requests that shared it but
 				// never kept: the next request reads again.
-				WorldServerDetails[] worldServerList = await runtimeData.ServerList.GetOrFetchAsync(
+				List<WorldServerDetails> worldServerList = await runtimeData.ServerList.GetOrFetchAsync(
 					ServerListKey, cacheLifetime, FetchServerListAsync, list => list != null);
 
 				if (worldServerList == null)
 				{
-					SendEmptyServerList(conn);
+					SendEmptyServerList(conn, connId);
 					return;
 				}
 
-				// Marshal response back to main thread - FishNet Broadcast is not thread-safe.
-				// The array is shared by every request served from this read; nothing mutates it
+				// Marshal response back to main thread - Broadcast is not thread-safe.
+				// The list is shared by every request served from this read; nothing mutates it
 				// after the read, and each broadcast serializes it when sent.
 				TryEnqueueMainThread(() =>
 				{
-					if (conn != null && conn.IsActive)
+					if (conn != null && conn.IsUsable && conn.Id == connId)
 					{
 						Server.NetworkWrapper.Broadcast(conn, new ServerListBroadcast()
 						{
 							Servers = worldServerList,
-						}, true, Channel.Reliable);
+						}, Channel.Reliable);
 					}
 				});
 			}
@@ -205,11 +209,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 				await Log.Error("ServerSelectSystem", $"Error processing server list request: {ex}");
 				// A read shared by many requests can fault for all of them at once; answer each
 				// rather than leave its client waiting on a list that will not come.
-				SendEmptyServerList(conn);
+				SendEmptyServerList(conn, connId);
 			}
 			finally
 			{
-				EndServerListRequest(conn);
+				EndServerListRequest(conn, connId);
 			}
 		}
 
@@ -217,7 +221,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// One read of the active world-server list, mapped to the broadcast type.
 		/// </summary>
 		/// <returns>The list, or null when it could not be read (logged once per read, not per requester).</returns>
-		private async Task<WorldServerDetails[]> FetchServerListAsync()
+		private async Task<List<WorldServerDetails>> FetchServerListAsync()
 		{
 			if (!TryGetDbService(out IWorldServerService worldServerService))
 			{
@@ -234,17 +238,17 @@ namespace FishMMO.Server.Implementation.LoginServer
 			}
 
 			// Map database DTOs to network broadcast type
-			WorldServerDetails[] worldServerList = new WorldServerDetails[dbResult.Data.Count];
+			List<WorldServerDetails> worldServerList = new List<WorldServerDetails>(dbResult.Data.Count);
 			for (int i = 0; i < dbResult.Data.Count; i++)
 			{
 				WorldServerData data = dbResult.Data[i];
-				worldServerList[i] = new WorldServerDetails()
+				worldServerList.Add(new WorldServerDetails()
 				{
 					Name = data.Name,
 					Port = (ushort)data.Port,
 					CharacterCount = data.CharacterCount,
 					Locked = data.Locked,
-				};
+				});
 			}
 			return worldServerList;
 		}
@@ -283,16 +287,17 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// Prevents the client from hanging indefinitely waiting for a response.
 		/// </summary>
 		/// <param name="conn">Network connection to send the empty list to.</param>
-		private void SendEmptyServerList(NetworkConnection conn)
+		/// <param name="connId">The Id <paramref name="conn"/> had when the request arrived.</param>
+		private void SendEmptyServerList(Connection conn, uint connId)
 		{
 			TryEnqueueMainThread(() =>
 			{
-				if (conn != null && conn.IsActive)
+				if (conn != null && conn.IsUsable && conn.Id == connId)
 				{
 					Server.NetworkWrapper.Broadcast(conn, new ServerListBroadcast()
 					{
-						Servers = Array.Empty<WorldServerDetails>(),
-					}, true, Channel.Reliable);
+						Servers = new List<WorldServerDetails>(),
+					}, Channel.Reliable);
 				}
 			});
 		}
@@ -302,7 +307,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// </summary>
 		/// <param name="conn">Requesting connection.</param>
 		/// <returns><c>true</c> if the slot was acquired; otherwise <c>false</c>.</returns>
-		private bool TryBeginServerListRequest(NetworkConnection conn)
+		private bool TryBeginServerListRequest(Connection conn)
 		{
 			if (conn == null) return false;
 
@@ -310,11 +315,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 			return TryBeginInFlightRequest<ServerSelectSystemRuntimeData>(conn, runtimeData =>
 			{
 				double now = MonotonicClock.NowSeconds;
-				if (runtimeData.NextAllowedRequestSecondsByClientId.TryGetValue(conn.ClientId, out double nextAllowed) && now < nextAllowed)
+				if (runtimeData.NextAllowedRequestSecondsByClientId.TryGetValue(conn.Id, out double nextAllowed) && now < nextAllowed)
 				{
 					return false;
 				}
-				return runtimeData.InFlightRequests.TryAdd(conn.ClientId, 0);
+				return runtimeData.InFlightRequests.TryAdd(conn.Id, 0);
 			});
 		}
 
@@ -322,26 +327,27 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// Releases the per-connection in-flight server-list slot.
 		/// </summary>
 		/// <param name="conn">Connection to release.</param>
-		private void EndServerListRequest(NetworkConnection conn)
+		/// <param name="connId">Its Id as it was when the request began.</param>
+		private void EndServerListRequest(Connection conn, uint connId)
 		{
 			if (conn == null) return;
 
 			EndInFlightRequest<ServerSelectSystemRuntimeData>(conn, runtimeData =>
 			{
-				runtimeData.InFlightRequests.TryRemove(conn.ClientId, out _);
-				runtimeData.NextAllowedRequestSecondsByClientId[conn.ClientId] = MonotonicClock.NowSeconds + serverListCooldownMilliseconds / 1000.0;
+				runtimeData.InFlightRequests.TryRemove(connId, out _);
+				runtimeData.NextAllowedRequestSecondsByClientId[connId] = MonotonicClock.NowSeconds + serverListCooldownMilliseconds / 1000.0;
 			});
 		}
 
 		/// <summary>
 		/// Releases per-connection in-flight server-list state when a client disconnects.
 		/// </summary>
-		protected override void OnRemoteConnectionStopped(NetworkConnection conn)
+		protected override void OnRemoteConnectionStopped(Connection conn)
 		{
 			if (Server.DataContainerRegistry.TryGet<ServerSelectSystemRuntimeData>(out var runtimeData))
 			{
-				runtimeData.InFlightRequests.TryRemove(conn.ClientId, out _);
-				runtimeData.NextAllowedRequestSecondsByClientId.TryRemove(conn.ClientId, out _);
+				runtimeData.InFlightRequests.TryRemove(conn.Id, out _);
+				runtimeData.NextAllowedRequestSecondsByClientId.TryRemove(conn.Id, out _);
 			}
 		}
 	}

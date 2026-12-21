@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Logging;
@@ -185,7 +185,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </summary>
 		/// <param name="conn">The character's connection.</param>
 		/// <param name="character">The loaded character.</param>
-		private void CharacterSystem_OnDialogueCharacterLoaded(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnDialogueCharacterLoaded(Connection conn, IPlayerCharacter character)
 		{
 			if (character != null)
 			{
@@ -331,7 +331,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </summary>
 		/// <param name="conn">The character's connection.</param>
 		/// <param name="character">The character that disconnected.</param>
-		private void CharacterSystem_OnDialogueCharacterDisconnected(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnDialogueCharacterDisconnected(Connection conn, IPlayerCharacter character)
 		{
 			if (character != null)
 			{
@@ -470,14 +470,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				InteractableID = interactableID,
 				TemplateID = template.ID,
 				CachedChoices = cachedChoices,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
 		/// Handles a <see cref="DialogueChoiceBroadcast"/> from the client.
 		/// Validates the session, range, node, choice conditions, executes actions, and advances the dialogue.
 		/// </summary>
-		private void OnServerDialogueChoiceBroadcastReceived(NetworkConnection conn, DialogueChoiceBroadcast msg, Channel channel)
+		private void OnServerDialogueChoiceBroadcastReceived(Connection conn, DialogueChoiceBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -485,7 +485,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
 			{
 				return;
 			}
@@ -749,7 +749,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					{
 						NextNodeId = choice.NextNodeId,
 						UpdatedChoices = session.ChoicesMade,
-					}, true, Channel.Reliable);
+					}, Channel.Reliable);
 				}
 			}
 			finally
@@ -781,7 +781,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 			activeDialogueSessions.Remove(character.ID);
-			Server.NetworkWrapper.Broadcast(character.Owner, new DialogueEndBroadcast(), true, Channel.Reliable);
+			Server.NetworkWrapper.Broadcast(character.Owner, new DialogueEndBroadcast(), Channel.Reliable);
 		}
 
 		/// <summary>

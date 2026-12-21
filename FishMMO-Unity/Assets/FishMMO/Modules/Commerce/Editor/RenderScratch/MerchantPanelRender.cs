@@ -4,7 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -343,7 +343,7 @@ namespace FishMMO.RenderScratch
 			var msg = new MerchantBroadcast { InteractableID = 9001, TemplateID = template.ID };
 			MethodInfo handler = typeof(UITKMerchant).GetMethod("OnClientMerchantBroadcastReceived",
 				BindingFlags.Instance | BindingFlags.NonPublic);
-			handler?.Invoke(panel, new object[] { msg, Channel.Reliable });
+			handler?.Invoke(panel, new object[] { default(MessageContext), msg });
 		}
 
 		private static void Invoke(string method, params object[] args)

@@ -1,6 +1,6 @@
 using System;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using UnityEngine;
 using FishMMO.Database;
 using FishMMO.Database.Data;
@@ -21,7 +21,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// seat is taken in the database (forming a party when the player has none), and only once it is held is the fee
 		/// taken and the mercenary put at the player's side. A seat that cannot be paid for is given back.
 		/// </summary>
-		private void OnHire(NetworkConnection conn, MercenaryHireBroadcast msg, Channel channel)
+		private void OnHire(Connection conn, MercenaryHireBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -132,9 +132,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Takes a party seat for a hire or a return, forming a party first when the player has none, then finishes on the
 		/// main thread. One request at a time per player.
 		/// </summary>
-		private void BeginSeat(NetworkConnection conn, IPlayerCharacter character, MercenaryController controller, long partyID, HireTerms terms)
+		private void BeginSeat(Connection conn, IPlayerCharacter character, MercenaryController controller, long partyID, HireTerms terms)
 		{
-			if (!Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem))
+			if (!Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 			{
 				// No party module: a mercenary needs a party seat, so there can be none.
 				ReleaseRecruiter(terms);
@@ -147,6 +147,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			float healthPCT = character.TryGet(out ICharacterAttributeController attributes)
 				? attributes.GetHealthResourceAttributeCurrentPercentage()
 				: 1f;
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
 			controller.RequestInFlight = true;
 
 			bool queued = TryEnqueueAsyncWork(async () =>
@@ -155,7 +157,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				PartyJoinOutcome outcome = PartyJoinOutcome.Failed;
 				try
 				{
-					if (seatParty <= 0)
+					// No party is formed for another client; FinishSeat drops the rest.
+					if (seatParty <= 0 && conn.Id == connId)
 					{
 						// Hiring forces a party: the player leads a new one, and the mercenary takes the second seat.
 						seatParty = await partySystem.TryCreatePartyForInstanceAsync(conn, characterID, worldServerID, healthPCT);
@@ -173,7 +176,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				long finalParty = seatParty;
 				PartyJoinOutcome finalOutcome = outcome;
-				if (!TryEnqueueMainThread<IMercenarySystemMainThreadQueueData>(() => FinishSeat(characterID, conn, finalParty, finalOutcome, terms)) &&
+				if (!TryEnqueueMainThread<IMercenarySystemMainThreadQueueData>(() => FinishSeat(characterID, conn, connId, finalParty, finalOutcome, terms)) &&
 					finalOutcome == PartyJoinOutcome.Joined)
 				{
 					await partySystem.UnseatMercenaryAsync(characterID, finalParty);
@@ -204,7 +207,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private static bool TryGetHiredRecruiter(HireTerms terms, out NPC recruiter)
 		{
 			recruiter = terms != null ? terms.Recruiter : null;
-			return recruiter != null && recruiter.NetworkObject != null && recruiter.NetworkObject.IsSpawned &&
+			return recruiter != null && recruiter.IsSpawned &&
 				recruiter.ID == terms.RecruiterID && !recruiter.IsFlagged(CharacterFlags.IsDead) && recruiter.GameObject.activeInHierarchy;
 		}
 
@@ -212,11 +215,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// The seat's answer, on the main thread: refused, the player is told why; held, the fee is taken (a hire), the
 		/// mercenary comes out and is saved. A seat the player is no longer here for, or cannot pay for, is freed again.
 		/// </summary>
-		private void FinishSeat(long characterID, NetworkConnection conn, long partyID, PartyJoinOutcome outcome, HireTerms terms)
+		private void FinishSeat(long characterID, Connection conn, uint connId, long partyID, PartyJoinOutcome outcome, HireTerms terms)
 		{
 			// Decided here, on this frame, whatever the answer: nobody else can be waiting on the hold past it.
 			ReleaseRecruiter(terms);
-			if (!TryGetResidentCharacter(characterID, out IPlayerCharacter character) || character.Owner != conn ||
+			if (!TryGetResidentCharacter(characterID, out IPlayerCharacter character) || character.Owner != conn || conn.Id != connId ||
 				!TryGetController(character, out MercenaryController controller))
 			{
 				if (outcome == PartyJoinOutcome.Joined)
@@ -316,14 +319,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				FreeSeatLater(characterID, partyID);
 				SendResult(character, MercenaryResult.Failed, terms.Name);
 			}
+			// The state reached the owner as SetState wrote it (MercenaryControllerComponent).
 			PersistRecord(character, controller);
-			SendState(character, controller);
 		}
 
 		/// <summary>Frees a seat taken for a hire or return that did not go through.</summary>
 		private void FreeSeatLater(long characterID, long partyID)
 		{
-			if (!Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem))
+			if (!Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 			{
 				return;
 			}
@@ -333,7 +336,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		// ── Rest, return, release ─────────────────────────────────────────────────────────
 
 		/// <summary>Sends the mercenary to rest: it leaves the world and frees its party seat, so the party can take a player.</summary>
-		private void OnDismiss(NetworkConnection conn, MercenaryDismissBroadcast msg, Channel channel)
+		private void OnDismiss(Connection conn, MercenaryDismissBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -378,7 +381,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Brings a resting mercenary back: free, but it needs a seat (the leader's to give), as a hire does.</summary>
-		private void OnReturn(NetworkConnection conn, MercenaryReturnBroadcast msg, Channel channel)
+		private void OnReturn(Connection conn, MercenaryReturnBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -433,7 +436,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Lets the mercenary go for good: its record and its seat go; its gear is the player's and stays.</summary>
-		private void OnRelease(NetworkConnection conn, MercenaryReleaseBroadcast msg, Channel channel)
+		private void OnRelease(Connection conn, MercenaryReleaseBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -468,7 +471,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				controller.Clear();
 				controller.MarkDirty();
 				PersistRelease(character.ID, seatedParty);
-				SendState(character, controller);
 			}
 			finally
 			{
@@ -477,7 +479,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Sets when the mercenary fights. Passive also breaks it off whatever it is doing.</summary>
-		private void OnStance(NetworkConnection conn, MercenaryStanceBroadcast msg, Channel channel)
+		private void OnStance(Connection conn, MercenaryStanceBroadcast msg, Channel channel)
 		{
 			// Gated like a pet's stance: a player who cannot act gives no orders.
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
@@ -505,7 +507,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						Recall(entry.Mercenary);
 					}
 				}
-				SendState(character, controller);
 			}
 			finally
 			{
@@ -523,7 +524,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			CharacterMercenaryData data = MercenaryRecords.Capture(character.ID, controller,
 				live.TryGetValue(character.ID, out LiveEntry entry) ? entry.Mercenary : null,
-				Server.NetworkWrapper.NetworkManager.TimeManager);
+				Server.NetworkWrapper.NetworkManager.NetworkLoopManager);
 			if (data == null)
 			{
 				return;
@@ -549,7 +550,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Deletes the player's mercenary (released or dead) and frees its seat, on the player's lane.</summary>
 		private void PersistRelease(long characterID, long seatedPartyID)
 		{
-			Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem);
+			Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem);
 			int changeCount = TryGetResidentCharacter(characterID, out IPlayerCharacter character) && TryGetController(character, out MercenaryController controller)
 				? controller.ChangeCount
 				: 0;

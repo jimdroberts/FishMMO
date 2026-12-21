@@ -1,5 +1,7 @@
 using System;
-using FishNet.Broadcast;
+using System.Collections.Generic;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -9,7 +11,8 @@ namespace FishMMO.Shared
 	/// Server → Client broadcast to start a dialogue session.
 	/// The client resolves the <see cref="DialogueTemplate"/> from the cache and displays the start node.
 	/// </summary>
-	public struct DialogueStartBroadcast : IBroadcast
+	[NetworkType]
+	public struct DialogueStartBroadcast : IMessage
 	{
 		/// <summary>ID of the dialogue interactable scene object. 0 when triggered via ECA without an interactable.</summary>
 		public long InteractableID;
@@ -28,7 +31,8 @@ namespace FishMMO.Shared
 	/// Client → Server broadcast when the player selects a dialogue choice.
 	/// The server validates the choice and responds with a result or end broadcast.
 	/// </summary>
-	public struct DialogueChoiceBroadcast : IBroadcast
+	[NetworkType]
+	public struct DialogueChoiceBroadcast : IMessage
 	{
 		/// <summary>ID of the dialogue interactable scene object.</summary>
 		public long InteractableID;
@@ -42,7 +46,8 @@ namespace FishMMO.Shared
 	/// Server → Client broadcast when the server accepts a dialogue choice.
 	/// Tells the client which node to display next and the updated choice bitmask.
 	/// </summary>
-	public struct DialogueChoiceResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct DialogueChoiceResultBroadcast : IMessage
 	{
 		/// <summary>The next node to display. -1 indicates the dialogue has ended.</summary>
 		public int NextNodeId;
@@ -53,7 +58,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Server → Client broadcast to forcibly end a dialogue session (e.g., out of range).
 	/// </summary>
-	public struct DialogueEndBroadcast : IBroadcast
+	[NetworkType]
+	public struct DialogueEndBroadcast : IMessage
 	{
 	}
 
@@ -67,7 +73,8 @@ namespace FishMMO.Shared
 	/// codebase has had to chase out of several other paths. <see cref="RemainingCooldownSeconds"/>
 	/// is what lets the client say <em>why</em> rather than merely that nothing happened.
 	/// </remarks>
-	public struct ShrineBroadcast : IBroadcast
+	[NetworkType]
+	public struct ShrineBroadcast : IMessage
 	{
 		/// <summary>ID of the shrine interactable.</summary>
 		public long InteractableID;
@@ -80,27 +87,11 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Server → Client broadcast when a switch is toggled. Communicates the new state.
-	/// </summary>
-	public struct SwitchStateBroadcast : IBroadcast
-	{
-		/// <summary>ID of the switch interactable.</summary>
-		public long InteractableID;
-		/// <summary>True if the switch target is now activated.</summary>
-		public bool Activated;
-		/// <summary>The server tick the change began at, for a target that plays it out (<see cref="ITimedSwitchTarget"/>).</summary>
-		public uint ChangeTick;
-		/// <summary>How far along its travel that target stood when the change began, 0..1.</summary>
-		public float ChangeTravel;
-		/// <summary>The server tick its resting pose turns solid from (<see cref="ITimedSwitchTarget.SolidTick"/>; 0: not yet).</summary>
-		public uint SolidTick;
-	}
-
-	/// <summary>
 	/// Server → Client broadcast to display the UILore window.
 	/// The client resolves the <see cref="LoreObjectTemplate"/> from the cache.
 	/// </summary>
-	public struct LoreObjectBroadcast : IBroadcast
+	[NetworkType]
+	public struct LoreObjectBroadcast : IMessage
 	{
 		/// <summary>ID of the lore object interactable.</summary>
 		public long InteractableID;
@@ -111,7 +102,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Server → Client broadcast when gathering starts. Used for progress bar display.
 	/// </summary>
-	public struct GatheringNodeBroadcast : IBroadcast
+	[NetworkType]
+	public struct GatheringNodeBroadcast : IMessage
 	{
 		/// <summary>ID of the gathering node interactable.</summary>
 		public long InteractableID;
@@ -122,28 +114,10 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Server → Client broadcast when a capture point's state changes.
-	/// </summary>
-	public struct CapturePointUpdateBroadcast : IBroadcast
-	{
-		/// <summary>ID of the capture point interactable.</summary>
-		public long InteractableID;
-		/// <summary>Template ID of the capture point.</summary>
-		public int TemplateID;
-		/// <summary>Character ID of the current owner, or 0 if neutral.</summary>
-		public long OwnerCharacterID;
-		/// <summary>Current objective state.</summary>
-		public ObjectiveState State;
-		/// <summary>Current capture progress (interactions applied).</summary>
-		public int CaptureProgress;
-		/// <summary>Total interactions required to capture.</summary>
-		public int InteractionsToCapture;
-	}
-
-	/// <summary>
 	/// Data structure for a single item slot within a <see cref="ContainerOpenBroadcast"/>.
 	/// </summary>
 	[Serializable]
+	[NetworkType]
 	public struct ContainerSlotData
 	{
 		/// <summary>Slot index in the container.</summary>
@@ -157,20 +131,26 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Server → Client broadcast to open the container UI with its current contents.
 	/// </summary>
-	public struct ContainerOpenBroadcast : IBroadcast
+	/// <remarks>
+	/// A reply to the player who opened the container alone, not state for every observer: what a container holds is shown
+	/// only to whoever looks inside.
+	/// </remarks>
+	[NetworkType]
+	public struct ContainerOpenBroadcast : IMessage
 	{
 		/// <summary>ID of the container interactable.</summary>
 		public long InteractableID;
 		/// <summary>Template ID of the container.</summary>
 		public int TemplateID;
 		/// <summary>List of filled item slots.</summary>
-		public ContainerSlotData[] Items;
+		public List<ContainerSlotData> Items;
 	}
 
 	/// <summary>
 	/// Client → Server broadcast requesting to take an item from a container slot.
 	/// </summary>
-	public struct ContainerTakeItemBroadcast : IBroadcast
+	[NetworkType]
+	public struct ContainerTakeItemBroadcast : IMessage
 	{
 		/// <summary>ID of the container interactable.</summary>
 		public long InteractableID;
@@ -188,7 +168,8 @@ namespace FishMMO.Shared
 	/// snapshot-not-delta contract corpse loot uses, so a client that missed an update still
 	/// converges on what the container actually holds.
 	/// </remarks>
-	public struct ContainerTakeResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct ContainerTakeResultBroadcast : IMessage
 	{
 		/// <summary>ID of the container interactable.</summary>
 		public long InteractableID;

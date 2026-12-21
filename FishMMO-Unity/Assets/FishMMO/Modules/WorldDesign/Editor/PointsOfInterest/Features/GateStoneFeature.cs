@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using FishMMO.Shared.Core;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEngine;
 
@@ -15,7 +15,7 @@ namespace FishMMO.Shared.WorldDesign
 	/// </summary>
 	/// <remarks>
 	/// An instance of the shipped <c>Waypoint.prefab</c> set to the Gate Stone kind and named after the site, with a
-	/// deterministic SceneId. It takes the site's one unlock index, so a site has a waypoint or a Gate Stone, never both: a
+	/// deterministic SceneObjectId. It takes the site's one unlock index, so a site has a waypoint or a Gate Stone, never both: a
 	/// site that already has one skips this. Given by default to the old stone sites (stone circles, henges, ley nexuses,
 	/// elf waystones, rune stones).
 	/// <para>It stands at <see cref="Offset"/> unless a piece laid at the site is in the way (a ley nexus's obelisk fills the
@@ -58,7 +58,7 @@ namespace FishMMO.Shared.WorldDesign
 			serialized.FindProperty("kind").enumValueIndex = (int)WaypointKind.GateStone;
 			serialized.ApplyModifiedPropertiesWithoutUndo();
 
-			PointOfInterestFeatureKit.AssignSceneId(instance.GetComponent<NetworkObject>(), context, 0x6A7E);
+			PointOfInterestFeatureKit.AssignSceneId(instance.GetComponent<NetworkSystemObject>(), context, 0x6A7E);
 		}
 
 		/// <summary>

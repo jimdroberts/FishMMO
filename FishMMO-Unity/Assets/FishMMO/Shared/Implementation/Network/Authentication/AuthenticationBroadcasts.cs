@@ -1,6 +1,7 @@
-using FishNet.Broadcast;
 using FishMMO.Auth.Core;
 using System.Runtime.InteropServices;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -121,16 +122,21 @@ namespace FishMMO.Shared
 	/// torn down by the time the user logs out. Because the only purpose is to
 	/// revoke the token the eavesdropper would have captured anyway, this is safe.
 	/// </summary>
-	public struct RevokeTokenBroadcast : IBroadcast
+	[NetworkType]
+	public struct RevokeTokenBroadcast : IMessage
 	{
 		/// <summary>Raw (HMAC-signed) auth token bytes the LoginServer originally issued.</summary>
 		public byte[] Token;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
 	/// Broadcast sent by the client to create a new account, containing SRP username, salt, and verifier.
 	/// </summary>
-	public struct CreateAccountBroadcast : IBroadcast
+	[NetworkType]
+	public struct CreateAccountBroadcast : IMessage
 	{
 		/// <summary>SRP username as a byte array.</summary>
 		public byte[] Username;
@@ -154,13 +160,17 @@ namespace FishMMO.Shared
 		/// the player filled in.
 		/// </summary>
 		public byte[] Profile;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
 	/// Broadcast sent by the client to initiate a handshake, containing the ephemeral
 	/// X25519 public key for ECDH key agreement and supported protocol version range.
 	/// </summary>
-	public struct ClientHandshake : IBroadcast
+	[NetworkType]
+	public struct ClientHandshake : IMessage
 	{
 		/// <summary>Client's ephemeral X25519 public key (32 bytes).</summary>
 		public byte[] PublicKey;
@@ -194,6 +204,9 @@ namespace FishMMO.Shared
 		/// Empty if the version is unavailable (development builds).
 		/// </summary>
 		public string GameVersion;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
@@ -216,7 +229,8 @@ namespace FishMMO.Shared
 	/// so that any future wire-format changes remain isolated to this struct.
 	/// </para>
 	/// </remarks>
-	public struct ServerHandshake : IBroadcast
+	[NetworkType]
+	public struct ServerHandshake : IMessage
 	{
 		/// <summary>
 		/// Server's ephemeral X25519 public key (32 bytes).
@@ -250,13 +264,17 @@ namespace FishMMO.Shared
 		/// Mutually exclusive with <see cref="IsChallenge"/>.
 		/// </summary>
 		public bool IsHandshakeResponse => PublicKey != null && Cookie == null;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
 	/// Broadcast sent by the client to initiate SRP authentication (client→server only).
 	/// Carries the encrypted username/email and the client's SRP public ephemeral A.
 	/// </summary>
-	public struct SrpVerifyRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct SrpVerifyRequestBroadcast : IMessage
 	{
 		/// <summary>Encrypted username or email (AES-GCM).</summary>
 		public byte[] Username;
@@ -265,13 +283,17 @@ namespace FishMMO.Shared
 
 		/// <summary>Explicit message sequence number (client→server).</summary>
 		public uint Seq;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
 	/// Broadcast sent by the server in response to SRP verification (server→client only).
 	/// Carries the encrypted SRP salt s and the server's SRP public ephemeral B.
 	/// </summary>
-	public struct SrpVerifyResponseBroadcast : IBroadcast
+	[NetworkType]
+	public struct SrpVerifyResponseBroadcast : IMessage
 	{
 		/// <summary>Encrypted SRP salt s (AES-GCM).</summary>
 		public byte[] Salt;
@@ -282,24 +304,32 @@ namespace FishMMO.Shared
 		/// Echoed from the corresponding <see cref="SrpVerifyRequestBroadcast.Seq"/>
 		/// so the client can correlate the response with its request.</summary>
 		public uint Seq;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
 	/// Broadcast sent by the client to prove SRP authentication, containing the proof value.
 	/// </summary>
-	public struct SrpProofBroadcast : IBroadcast
+	[NetworkType]
+	public struct SrpProofBroadcast : IMessage
 	{
 		/// <summary>SRP proof value for authentication.</summary>
 		public byte[] Proof;
 
 		/// <summary>Explicit message sequence number (client->server).</summary>
 		public uint Seq;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
 	/// Broadcast sent by the server to indicate successful SRP authentication, containing proof and result.
 	/// </summary>
-	public struct SrpSuccessBroadcast : IBroadcast
+	[NetworkType]
+	public struct SrpSuccessBroadcast : IMessage
 	{
 		/// <summary>SRP proof value for successful authentication.</summary>
 		public byte[] Proof;
@@ -311,12 +341,16 @@ namespace FishMMO.Shared
 
 		/// <summary>Encrypted signed auth token for World/Scene server authentication. Null if token issuance is not enabled.</summary>
 		public byte[] Token;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
 	/// Broadcast sent by the server to communicate the result of client authentication.
 	/// </summary>
-	public struct ClientAuthResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct ClientAuthResultBroadcast : IMessage
 	{
 		/// <summary>Result of client authentication.</summary>
 		public ClientAuthenticationResult Result;
@@ -327,19 +361,26 @@ namespace FishMMO.Shared
 		/// so a client with a wrong clock still reports the right wait.
 		/// </summary>
 		public int RetryAfterSeconds;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
 	/// Broadcast sent by the client to authenticate with a World or Scene server using
 	/// a signed token issued by the LoginServer after SRP success.
 	/// </summary>
-	public struct TokenAuthBroadcast : IBroadcast
+	[NetworkType]
+	public struct TokenAuthBroadcast : IMessage
 	{
 		/// <summary>AES-GCM encrypted signed auth token.</summary>
 		public byte[] Token;
 
 		/// <summary>Explicit message sequence number (client->server).</summary>
 		public uint Seq;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
@@ -350,7 +391,8 @@ namespace FishMMO.Shared
 	/// token so that future reconnects continue working past the original
 	/// LoginServer-issued token's expiration.
 	/// </summary>
-	public struct RenewTokenResponseBroadcast : IBroadcast
+	[NetworkType]
+	public struct RenewTokenResponseBroadcast : IMessage
 	{
 		/// <summary>AES-GCM encrypted signed auth token (server->client).</summary>
 		public byte[] Token;
@@ -367,13 +409,17 @@ namespace FishMMO.Shared
 		/// successful decrypt at an attacker-chosen sequence.
 		/// </summary>
 		public uint Seq;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
 	/// Broadcast sent by the client to verify an account using a verification code
 	/// received after account creation.
 	/// </summary>
-	public struct AccountVerifyBroadcast : IBroadcast
+	[NetworkType]
+	public struct AccountVerifyBroadcast : IMessage
 	{
 		/// <summary>Encrypted account username (AES-GCM).</summary>
 		public byte[] Username;
@@ -392,6 +438,9 @@ namespace FishMMO.Shared
 		/// both channels count against the same per-IP and per-username verification lockouts.
 		/// </remarks>
 		public VerificationCodeChannel Channel;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
@@ -420,7 +469,8 @@ namespace FishMMO.Shared
 	/// nonce labels) to eliminate the declaration-order dependency.
 	/// Reordering these fields WILL break TOTP setup. DO NOT reorder.</para>
 	[StructLayout(LayoutKind.Sequential)] // Documentation only -- actual ordering is enforced by FishNet declaration-order serializer
-	public struct TwoFactorSetupBroadcast : IBroadcast
+	[NetworkType]
+	public struct TwoFactorSetupBroadcast : IMessage
 	{
 		/// <summary>
 		/// Encrypted otpauth:// URI for authenticator app setup (AES-GCM, server->client).
@@ -460,18 +510,25 @@ namespace FishMMO.Shared
 		/// computing per-field nonces.
 		/// </summary>
 		public uint Seq;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
 	/// Broadcast sent by the client to submit a TOTP code during login when
 	/// two-factor authentication is required.
 	/// </summary>
-	public struct TwoFactorVerifyBroadcast : IBroadcast
+	[NetworkType]
+	public struct TwoFactorVerifyBroadcast : IMessage
 	{
 		/// <summary>Encrypted 6-digit TOTP code as UTF-8 string bytes (AES-GCM).</summary>
 		public byte[] Code;
 
 		/// <summary>Explicit message sequence number (client->server).</summary>
 		public uint Seq;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 }

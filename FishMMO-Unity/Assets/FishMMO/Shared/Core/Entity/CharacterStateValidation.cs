@@ -1,4 +1,5 @@
-using FishNet.Connection;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
 using FishMMO.Logging;
 using FishMMO.Shared;
 
@@ -106,12 +107,13 @@ namespace FishMMO.Shared.Core
 		/// <param name="conn">The network connection to resolve the player from.</param>
 		/// <param name="player">The resolved and validated player character, or null.</param>
 		/// <returns>True if the player was resolved and is in a valid state to act.</returns>
-		public static bool TryGetPlayerAndValidate(NetworkConnection conn, out IPlayerCharacter player)
+		public static bool TryGetPlayerAndValidate(Connection conn, out IPlayerCharacter player)
 		{
 			player = null;
-			if (conn == null || conn.FirstObject == null)
+			NetworkSystemObject firstObject = conn?.FirstObject();
+			if (firstObject == null)
 				return false;
-			player = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			player = firstObject.GetComponent<IPlayerCharacter>();
 			return CanAct(player);
 		}
 	}

@@ -1,28 +1,36 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// The server's players, stepped from one place: one pre-tick and one tick subscription per time manager, a loop over a
-	/// dense array, instead of two delegates on the time manager per player.
+	/// The server's players, batched from one place: their pre-ticks and the batch around their steps, registered once per
+	/// network loop, a loop over a dense array. Each player's step itself is Nucleus's fixed update of its system
+	/// (<see cref="CharacterPredictionController"/>).
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// A player is never skipped (its owner's input must run on its tick), so unlike the NPCs' <see cref="ServerStepSchedule"/>
-	/// nobody naps here. What it gives is the shape the batched stages need: every player's tick in one loop, in a stable
-	/// order, so the work of all of them can be split into phases (all inputs dequeued, all motors stepped as one batch,
-	/// all reconciles built) without each character owning a subscription.
+	/// A player is never skipped (its controlling client's input must run on its tick), so unlike the NPCs'
+	/// <see cref="ServerStepSchedule"/> nobody naps here. What it gives is the shape the batched stages need: each player's
+	/// own step runs it up to its motor, and the schedule then works the rest of all of them in
+	/// phases (all motors stepped as one batch, every held tick up to the player-state stage, the stage once, the rest of
+	/// every held tick) before any player records its frame.
 	/// </para>
 	/// <para>
-	/// Order: members step in the order they joined, which is spawn order, as their own subscriptions did. One that leaves
-	/// during the loop is cleared and the array compacted after it, so no member is skipped or stepped twice; one that joins
-	/// during the loop first steps next tick.
+	/// The loop steps (<see cref="NetworkLoopSteps"/>): the pre-tick on <see cref="NetworkLoopSteps.EarlyStateUpdate"/>; the
+	/// batch opened on <see cref="NetworkLoopSteps.EarlyFixedUpdate"/>, before any system's step; its phases on
+	/// <see cref="NetworkLoopSteps.LateFixedUpdate"/>, before any system's late step. The players' state is written later
+	/// in the tick, not here.
 	/// </para>
 	/// <para>
-	/// The whole loop is the character-prediction spot of the tick timer (one clock read pair per tick instead of one per
-	/// player: the thread CPU clock is a system call).
+	/// Order: the phases walk the members in the order they joined, which is spawn order. One that leaves during a walk is
+	/// cleared and the array compacted after it, so no member is skipped or stepped twice; one that joins during a walk is
+	/// first walked next phase.
+	/// </para>
+	/// <para>
+	/// From the batch's opening to its close is the character-prediction spot of the tick timer (one clock read pair per
+	/// tick instead of one per player: the thread CPU clock is a system call); every system's early step lies inside it.
 	/// </para>
 	/// </remarks>
 	internal interface IPlayerStepped
@@ -39,9 +47,6 @@ namespace FishMMO.Shared
 		/// <summary>Its pre-tick work.</summary>
 		void ScheduledPreTick();
 
-		/// <summary>Its tick (up to its motor, when the motors are batched: <see cref="MotorStepBatch"/>).</summary>
-		void ScheduledTick();
-
 		/// <summary>
 		/// The rest of a tick whose motor was held back for the batch, up to the player-state stage (the controllers ordered
 		/// below <see cref="FishMMO.Core.PlayerStepRules.ResumeOrder"/>); nothing otherwise.
@@ -50,19 +55,14 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// After the player-state stage (<see cref="CoreStages.PlayerState"/>): the controllers from
-		/// <see cref="FishMMO.Core.PlayerStepRules.ResumeOrder"/> on, and the tick's reconcile; nothing when the tick was not held.
+		/// <see cref="FishMMO.Core.PlayerStepRules.ResumeOrder"/> on; nothing when the tick was not held.
 		/// </summary>
 		void ScheduledTickResume();
 
 		/// <summary>
-		/// After every player's <see cref="ScheduledTickResume"/>, when reconciles are held
-		/// (<see cref="CharacterPredictionController.HoldReconciles"/>): writes the one this tick built. Main thread.
-		/// </summary>
-		void ScheduledTickSend() { }
-
-		/// <summary>
-		/// False only when <see cref="ScheduledTickFinish"/> would do nothing now: asked right after the member's tick, while it
-		/// is at hand, so a walk from the schedule's rows (<see cref="PlayerWalk.Rows"/>) can pass over it. True by default.
+		/// False only when <see cref="ScheduledTickFinish"/> would do nothing now, so a walk from the schedule's rows
+		/// (<see cref="PlayerWalk.Rows"/>) can pass over it. True by default. A prediction controller is not asked: it tells
+		/// the schedule when its step holds its motor (<see cref="PlayerTickSchedule.NoteHeldMotor"/>).
 		/// </summary>
 		bool HasTickToFinish => true;
 
@@ -110,7 +110,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Whether the walks use the schedule's rows (<see cref="PlayerTickRowsMode"/>); off unless the server says otherwise.
-		/// Read once at the start of each pre-tick and each tick.
+		/// Read once at the start of each pre-tick and each batch.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -120,18 +120,18 @@ namespace FishMMO.Shared
 		/// </para>
 		/// <para>
 		/// <b>What it changes: nothing a player or a connection can see.</b> The pre-tick's three values are worked out from
-		/// the owner the schedule keeps for each player and written to the player in the same order, with the same answer
-		/// (<see cref="CharacterPredictionController.TryResolveServerPlayerPendingTick"/>; only on a dedicated server, in join
-		/// order, otherwise the players' own pre-ticks run). A pass is left out only for a player whose own state, read right
-		/// after its previous pass, said that pass would return at once; every other is called as before, in the same order.
-		/// A held tick clears the mark on its player-state step at the place it found the step when it set the mark, while the
-		/// store has kept its shape, instead of looking the step up again through the character's link.
+		/// each player's last replicate tick and written to the player in the same order, with the same answer
+		/// (<see cref="CharacterPredictionController.NextReplicateTick"/>; only on a dedicated server, in join order, otherwise
+		/// the players' own pre-ticks run). A pass is left out only for a player whose own state said that pass would return at
+		/// once; every other is called as before, in the same order. A held tick clears the mark on its player-state step at
+		/// the place it found the step when it set the mark, while the store has kept its shape, instead of looking the step up
+		/// again through the character's link.
 		/// </para>
 		/// <para>
-		/// <b>What it rests on.</b> Only a player's own tick holds its motor and only its own finishing pass leaves the rest of
-		/// its tick pending, so the marks read from its state then cannot miss work; a player's owner changes only through its
-		/// network object's ownership change, which tells the schedule (<see cref="PlayerTickSchedule.NoteOwner"/>).
-		/// <see cref="PlayerTickRowsMode.Check"/> compares every one of these answers through a run.
+		/// <b>What it rests on.</b> Only a player's own step holds its motor, and it tells the schedule when it does
+		/// (<see cref="PlayerTickSchedule.NoteHeldMotor"/>); only its own finishing pass leaves the rest of its tick pending,
+		/// read from its state right after that pass. So the marks cannot miss work. <see cref="PlayerTickRowsMode.Check"/>
+		/// compares every one of these answers through a run.
 		/// </para>
 		/// </remarks>
 		public static PlayerTickRowsMode Rows = PlayerTickRowsMode.Off;
@@ -144,7 +144,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>The players' tick schedule; see the type's remarks above.</summary>
-	internal sealed class PlayerTickSchedule
+	internal sealed class PlayerTickSchedule : INetworkLoopStepCallback
 	{
 		/// <summary><see cref="IPlayerStepped.PlayerScheduleIndex"/> of a member in no schedule.</summary>
 		internal const int Unscheduled = -1;
@@ -154,21 +154,19 @@ namespace FishMMO.Shared
 		/// <summary>The member at <paramref name="index"/> (tests).</summary>
 		internal IPlayerStepped this[int index] => members[index];
 
-		private static readonly Dictionary<TimeManager, PlayerTickSchedule> schedules = new Dictionary<TimeManager, PlayerTickSchedule>();
+		private static readonly Dictionary<NetworkLoopManager, PlayerTickSchedule> schedules = new Dictionary<NetworkLoopManager, PlayerTickSchedule>();
 
 		private IPlayerStepped[] members = new IPlayerStepped[InitialCapacity];
 
 		/* The schedule's rows, by place, kept beside members (moved, grown and cleared with them, whatever the mode). */
 		/// <summary>Each member as a prediction controller, or null (a test's member): the direct calls of <see cref="PlayerWalk.Rows"/>.</summary>
 		private CharacterPredictionController[] players = new CharacterPredictionController[InitialCapacity];
-		/// <summary>Each player's owner, as its network object holds it: kept up to date by <see cref="NoteOwner"/>.</summary>
-		private FishNet.Connection.NetworkConnection[] owners = new FishNet.Connection.NetworkConnection[InitialCapacity];
 		/// <summary>The passes each member may have work in (<see cref="FinishWork"/>, <see cref="ResumeWork"/>).</summary>
 		private byte[] work = new byte[InitialCapacity];
 
 		private const byte FinishWork = 1, ResumeWork = 2, AllWork = FinishWork | ResumeWork;
 
-		/// <summary>The rows mode of the tick under way (read once at its start).</summary>
+		/// <summary>The rows mode of the batch under way (read once as it opens).</summary>
 		private PlayerTickRowsMode rows;
 		/// <summary>True while the last tick kept the work marks; a tick that starts using them without it marks everyone.</summary>
 		private bool workKept;
@@ -177,11 +175,20 @@ namespace FishMMO.Shared
 		private int stepping = -1;
 		private bool holes;
 
+		/// <summary>True from the batch's opening (<see cref="BeginTick"/>) until its close (<see cref="FinishTick"/>).</summary>
+		private bool tickOpen;
+		/// <summary>When the batch opened, for the character-prediction spot.</summary>
+		private TickPhaseClock.Stamp tickStart;
+
 		/// <summary>Players stepped each tick.</summary>
 		public int Count => count;
 
-		/// <summary>The schedule for <paramref name="timeManager"/>, subscribed to its ticks on first use.</summary>
-		public static PlayerTickSchedule For(TimeManager timeManager)
+		/// <summary>
+		/// The schedule for <paramref name="timeManager"/> (the network loop), registered on its tick steps on first use: the
+		/// pre-tick on <see cref="NetworkLoopSteps.EarlyStateUpdate"/>, the batch's opening on
+		/// <see cref="NetworkLoopSteps.EarlyFixedUpdate"/> and its phases on <see cref="NetworkLoopSteps.LateFixedUpdate"/>.
+		/// </summary>
+		public static PlayerTickSchedule For(NetworkLoopManager timeManager)
 		{
 			if (timeManager == null)
 			{
@@ -191,10 +198,29 @@ namespace FishMMO.Shared
 			{
 				schedule = new PlayerTickSchedule { timeManager = timeManager };
 				schedules[timeManager] = schedule;
-				timeManager.OnPreTick += schedule.PreTick;
-				timeManager.OnTick += schedule.Tick;
+				timeManager.RegisterNetworkLoopStepCallbacks(schedule);
 			}
 			return schedule;
+		}
+
+		/// <inheritdoc />
+		public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyStateUpdate | NetworkLoopSteps.EarlyFixedUpdate | NetworkLoopSteps.LateFixedUpdate;
+
+		/// <inheritdoc />
+		public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta)
+		{
+			if (networkLoopStep == NetworkLoopSteps.EarlyStateUpdate)
+			{
+				PreTick();
+			}
+			else if (networkLoopStep == NetworkLoopSteps.EarlyFixedUpdate)
+			{
+				BeginTick();
+			}
+			else if (networkLoopStep == NetworkLoopSteps.LateFixedUpdate)
+			{
+				FinishTick();
+			}
 		}
 
 		/// <summary>Adds a player; it steps from the next tick on.</summary>
@@ -208,28 +234,25 @@ namespace FishMMO.Shared
 			{
 				System.Array.Resize(ref members, members.Length * 2);
 				System.Array.Resize(ref players, members.Length);
-				System.Array.Resize(ref owners, members.Length);
 				System.Array.Resize(ref work, members.Length);
 			}
 			member.PlayerScheduleIndex = count;
-			CharacterPredictionController player = member as CharacterPredictionController;
-			players[count] = player;
-			owners[count] = player is not null ? player.ScheduleOwner : null;
+			players[count] = member as CharacterPredictionController;
 			// Every pass until its own state says otherwise.
 			work[count] = AllWork;
 			members[count++] = member;
 		}
 
 		/// <summary>
-		/// Keeps the owner of <paramref name="player"/> its rows hold up to date: called by the player whenever its network
-		/// object changes owner on the server (main thread).
+		/// Marks <paramref name="player"/>'s finishing pass as having work: called by the player as its step holds its motor
+		/// for the batch (main thread), so a walk from the rows (<see cref="PlayerWalk.Rows"/>) calls it.
 		/// </summary>
-		internal void NoteOwner(CharacterPredictionController player)
+		internal void NoteHeldMotor(CharacterPredictionController player)
 		{
 			int index = player is not null ? ((IPlayerStepped)player).PlayerScheduleIndex : Unscheduled;
 			if (index >= 0 && index < count && ReferenceEquals(members[index], player))
 			{
-				owners[index] = player.ScheduleOwner;
+				work[index] |= FinishWork;
 			}
 		}
 
@@ -250,7 +273,6 @@ namespace FishMMO.Shared
 			{
 				members[index] = null;
 				players[index] = null;
-				owners[index] = null;
 				holes = true;
 				return;
 			}
@@ -265,7 +287,6 @@ namespace FishMMO.Shared
 				IPlayerStepped moved = members[i];
 				members[i - 1] = moved;
 				players[i - 1] = players[i];
-				owners[i - 1] = owners[i];
 				work[i - 1] = work[i];
 				if (moved != null)
 				{
@@ -274,7 +295,6 @@ namespace FishMMO.Shared
 			}
 			members[--count] = null;
 			players[count] = null;
-			owners[count] = null;
 		}
 
 		/// <summary>The players grouped by scene copy; gathered only when something walks them by copy.</summary>
@@ -293,8 +313,8 @@ namespace FishMMO.Shared
 			return groups;
 		}
 
-		/// <summary>The parts of the players' tick, each walked over every player before the next begins.</summary>
-		private enum Phase : byte { PreTick, Tick, Finish, Resume, Send }
+		/// <summary>The schedule's parts of the players' tick, each walked over every player before the next begins.</summary>
+		private enum Phase : byte { PreTick, Finish, Resume }
 
 		/// <summary>
 		/// Walks one phase over the players below <paramref name="end"/>. One that leaves during the walk is not stepped after
@@ -344,17 +364,11 @@ namespace FishMMO.Shared
 					case Phase.PreTick:
 						member.ScheduledPreTick();
 						break;
-					case Phase.Tick:
-						member.ScheduledTick();
-						break;
 					case Phase.Finish:
 						member.ScheduledTickFinish();
 						break;
 					case Phase.Resume:
 						member.ScheduledTickResume();
-						break;
-					case Phase.Send:
-						member.ScheduledTickSend();
 						break;
 				}
 			}
@@ -372,21 +386,22 @@ namespace FishMMO.Shared
 		/// </summary>
 		private bool PreTickFromRows()
 		{
-			TimeManager clock = timeManager;
-			return clock is not null && PlayerWalk.Order == PlayerWalkOrder.Joined && clock.NetworkManager is not null &&
-				!clock.NetworkManager.IsClientStarted;
+			NetworkLoopManager clock = timeManager;
+			return clock is not null && PlayerWalk.Order == PlayerWalkOrder.Joined && clock.CoreManager is not null &&
+				!clock.CoreManager.TransportManager.IsClientStarted;
 		}
 
 		/// <summary>
-		/// Every player's pre-tick, worked out from its row: the server's tick and, from the owner the row keeps, the pending
-		/// replicate tick (<see cref="CharacterPredictionController.TryResolveServerPlayerPendingTick"/>), written to the player in
-		/// join order. A member that is not a prediction controller takes its own pre-tick. <paramref name="check"/>: each
-		/// player takes its own pre-tick as before, and the rows' answer, worked out just before it, is compared with it.
+		/// Every player's pre-tick, worked out from its row: the server's tick and the pending replicate tick, the one after
+		/// the player's last (<see cref="CharacterPredictionController.NextReplicateTick"/>: a remote client's tick is only known
+		/// at its step), written to the player in join order. A member that is not a prediction controller takes its own
+		/// pre-tick. <paramref name="check"/>: each player takes its own pre-tick as before, and the rows' answer, worked out
+		/// just before it, is compared with it.
 		/// </summary>
 		private void PreTickRows(int end, bool check)
 		{
-			TimeManager clock = timeManager;
-			uint localTick = clock.LocalTick;
+			NetworkLoopManager clock = timeManager;
+			uint localTick = clock.Tick;
 			for (stepping = 0; stepping < end; ++stepping)
 			{
 				CharacterPredictionController player = players[stepping];
@@ -397,17 +412,13 @@ namespace FishMMO.Shared
 				}
 				try
 				{
-					if (!CharacterPredictionController.TryResolveServerPlayerPendingTick(owners[stepping], clock, localTick, out uint pending))
-					{
-						// An owner whose replicate tick is not known yet: the tick after the player's last, which only it holds.
-						pending = CharacterPredictionController.NextReplicateTick(player.CurrentReplicateTickSnapshot);
-					}
+					uint pending = CharacterPredictionController.NextReplicateTick(player.CurrentReplicateTickSnapshot);
 					if (check)
 					{
 						player.StepScheduledPreTick();
 						PlayerWalk.RowsChecked++;
 						if (player.CurrentLocalTickSnapshot != localTick ||
-							player.CurrentReplicateTickSnapshot != TimeManager.UNSET_TICK ||
+							player.CurrentReplicateTickSnapshot != NetworkLoopManager.UnsetTick ||
 							player.PendingReplicateTickSnapshot != pending)
 						{
 							PlayerWalk.RowsDisagreed++;
@@ -479,12 +490,16 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The member at <paramref name="place"/>'s part of a phase, with the rows: passed over in a finishing or resuming pass
-		/// its mark says has nothing for it (<see cref="PlayerTickRowsMode.On"/>), called directly when it is a prediction
-		/// controller; then the mark of its next pass is set from its own state, read while it is at hand.
-		/// <see cref="PlayerTickRowsMode.Check"/> calls everyone through the interface, as with the rows off, and counts a
-		/// member that had work in a pass its mark would have left out.
+		/// The member at <paramref name="place"/>'s part of a phase, with the rows: a prediction controller is passed over in a
+		/// finishing or resuming pass its mark says has nothing for it (<see cref="PlayerTickRowsMode.On"/>), and called
+		/// directly otherwise; then the mark of its next pass is set from its own state, read while it is at hand. Any other
+		/// member is called in every pass. <see cref="PlayerTickRowsMode.Check"/> calls everyone through the interface, as with
+		/// the rows off, and counts a member that had work in a pass its mark would have left out.
 		/// </summary>
+		/// <remarks>
+		/// The finishing pass's mark is set by the player's own step, which runs between the batch's opening and its
+		/// phases (<see cref="NoteHeldMotor"/>); a member that is not a prediction controller has no step that could set it.
+		/// </remarks>
 		private void StepAt(Phase phase, int place)
 		{
 			IPlayerStepped member = members[place];
@@ -492,9 +507,10 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			CharacterPredictionController player = players[place];
 			bool check = rows == PlayerTickRowsMode.Check;
 			byte mark = WorkOf(phase);
-			if (mark != 0)
+			if (mark != 0 && player is not null)
 			{
 				if ((work[place] & mark) == 0)
 				{
@@ -510,7 +526,6 @@ namespace FishMMO.Shared
 				}
 				work[place] &= (byte)~mark;
 			}
-			CharacterPredictionController player = players[place];
 			if (player is not null && !check)
 			{
 				StepDirect(phase, player);
@@ -524,19 +539,9 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			if (phase == Phase.Tick)
+			if (phase == Phase.Finish && player is not null && player.IsTickHeld)
 			{
-				if (player is not null ? player.HasHeldMotor : member.HasTickToFinish)
-				{
-					work[place] |= FinishWork;
-				}
-			}
-			else if (phase == Phase.Finish)
-			{
-				if (player is not null ? player.IsTickHeld : member.HasTickToResume)
-				{
-					work[place] |= ResumeWork;
-				}
+				work[place] |= ResumeWork;
 			}
 		}
 
@@ -550,17 +555,11 @@ namespace FishMMO.Shared
 					case Phase.PreTick:
 						player.StepScheduledPreTick();
 						break;
-					case Phase.Tick:
-						player.StepScheduledTick();
-						break;
 					case Phase.Finish:
 						player.StepScheduledFinish();
 						break;
 					case Phase.Resume:
 						player.StepScheduledResume();
-						break;
-					case Phase.Send:
-						player.StepScheduledSend();
 						break;
 				}
 			}
@@ -588,7 +587,6 @@ namespace FishMMO.Shared
 				}
 				members[write] = member;
 				players[write] = players[read];
-				owners[write] = owners[read];
 				work[write] = work[read];
 				member.PlayerScheduleIndex = write;
 				++write;
@@ -597,7 +595,6 @@ namespace FishMMO.Shared
 			{
 				members[i] = null;
 				players[i] = null;
-				owners[i] = null;
 			}
 			count = write;
 		}
@@ -624,8 +621,8 @@ namespace FishMMO.Shared
 		/// <summary>A schedule driven by hand (tests); <see cref="For"/> gives the time manager's.</summary>
 		internal PlayerTickSchedule() { }
 
-		/// <summary>The time manager this schedule ticks on; null for a schedule a test made.</summary>
-		private TimeManager timeManager;
+		/// <summary>The network loop this schedule ticks on; null for a schedule a test made.</summary>
+		private NetworkLoopManager timeManager;
 
 		/// <summary>
 		/// Runs the player-state stage (<see cref="CoreStages.PlayerState"/>) in the server's Core world, between the two
@@ -633,7 +630,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void RunPlayerStateStage()
 		{
-			if (timeManager is null || !CoreWorldHost.TryGet(timeManager.NetworkManager, out CoreWorldHost host))
+			if (timeManager is null || !CoreWorldHost.TryGet(timeManager.CoreManager, out CoreWorldHost host))
 			{
 				return;
 			}
@@ -676,24 +673,39 @@ namespace FishMMO.Shared
 		/// <summary>Ticks this schedule has stepped: picks the ticks the motor's batch shadow checks.</summary>
 		private uint ticksStepped;
 
-		internal void Tick()
+		/// <summary>
+		/// Opens the players' batch (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>, before any system's step): each player's
+		/// own step then runs up to its motor and holds the rest (<see cref="MotorStepBatch"/>).
+		/// </summary>
+		internal void BeginTick()
 		{
-			TickPhaseClock.Stamp start = TickPhaseClock.Now();
+			tickStart = TickPhaseClock.Now();
 			// Records the players' motor queries on the ticks the batch shadow checks (off unless the server turns it on).
 			KinematicCharacterController.MotorQueryShadow.BeginTick(ticksStepped++);
 			// A collision backend that mirrors moving colliders refreshes its world on the first query of a new tick.
 			KinematicCharacterController.MotorCollisionTick.Current++;
-			bool batched = MotorStepBatch.Mode != MotorStepMode.Inline;
 			BeginRows(PlayerWalk.Rows);
+			tickOpen = true;
+		}
+
+		/// <summary>
+		/// The batch's phases (<see cref="NetworkLoopSteps.LateFixedUpdate"/>, before any system's late step, so before any
+		/// player records its frame): every held motor, then the rest of every held tick; then the batch closes. Nothing when no
+		/// batch was opened this tick.
+		/// </summary>
+		internal void FinishTick()
+		{
+			if (!tickOpen)
+			{
+				return;
+			}
+			tickOpen = false;
 			try
 			{
-				// Batched: every tick up to its motor, then every motor, then the rest of every tick (MotorStepBatch).
-				MotorStepBatch.Collecting = batched;
-				int end = count;
-				Walk(Phase.Tick, end);
-				MotorStepBatch.Collecting = false;
-				if (batched)
+				// Batched: every tick up to its motor (the players' own steps), then every motor, then the rest of every tick.
+				if (MotorStepBatch.Mode != MotorStepMode.Inline)
 				{
+					int end = count;
 					StepMotors();
 					// The weather exposure samples due this tick, on the workers while the players stand where their motors put them (off unless the server says otherwise).
 					WeatherExposureWorkers.AfterMotors(timeManager);
@@ -709,13 +721,7 @@ namespace FishMMO.Shared
 					{
 						PlayerCopyPasses.Run(GatherCopies(end));
 					}
-					bool holdReconciles = CharacterPredictionController.HoldReconciles;
 					Walk(Phase.Resume, end);
-					// Asked again, so a reconcile held by a setting changed meanwhile is still written.
-					if (holdReconciles || CharacterPredictionController.HoldReconciles)
-					{
-						Walk(Phase.Send, end);
-					}
 					TickPhaseClock.AddSpot(TickPhaseClock.Spot.CharacterFinish, finishStart);
 				}
 			}
@@ -725,7 +731,7 @@ namespace FishMMO.Shared
 				stepping = -1;
 				Compact();
 				groups.Forget();
-				TickPhaseClock.AddSpot(TickPhaseClock.Spot.CharacterPrediction, start);
+				TickPhaseClock.AddSpot(TickPhaseClock.Spot.CharacterPrediction, tickStart);
 				// After the spot: the shadow's batches are a check, not part of stepping players.
 				KinematicCharacterController.MotorQueryShadow.EndTick();
 			}

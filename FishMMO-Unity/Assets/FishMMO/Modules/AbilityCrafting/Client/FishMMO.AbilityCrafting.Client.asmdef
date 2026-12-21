@@ -4,9 +4,9 @@
     "references": [
         "FishMMO.Core",
         "FishMMO.Shared",
+        "Nucleus.Integrations.Unity",
         "FishMMO.Client",
         "FishMMO.AbilityCrafting",
-        "FishNet.Runtime",
         "KinematicCharacterController",
         "Unity.Addressables",
         "Unity.ResourceManager",

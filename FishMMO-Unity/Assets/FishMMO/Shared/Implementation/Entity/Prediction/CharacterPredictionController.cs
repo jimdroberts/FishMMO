@@ -1,77 +1,128 @@
 using System;
-using FishNet.Object;
-using FishNet.Object.Prediction;
-using FishNet.Transporting;
-using FishNet.Connection;
-using FishNet.Managing.Timing;
-using FishNet.Serializing;
 using System.Collections.Generic;
 using FishMMO.Shared.Core;
 using FishMMO.Core;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Interest;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Systems;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Unified prediction controller that replaces per-subsystem [Replicate]/[Reconcile].
+	/// Unified prediction controller that replaces per-subsystem replicate/reconcile.
 	/// Discovers all <see cref="IPredictableController"/> components on the same GameObject,
 	/// sorts them by <see cref="IPredictableController.Order"/>, and drives them through
-	/// a single FishNet Prediction V2 pipeline. This avoids the issues caused by having
-	/// multiple predicted NetworkBehaviours on the same NetworkObject.
+	/// the character's main Nucleus system: the tick's input as Predict members
+	/// (<see cref="CharacterReplicateDataComponent"/>), the tick's result as Validate members
+	/// (<see cref="CharacterReconcileDataComponent"/>, <see cref="KinematicCharacterMotorStateComponent"/>,
+	/// <see cref="CharacterMotorPoseComponent"/>). Nucleus sends, compares, restores and replays them; this controller
+	/// still runs every part in FishMMO's order.
 	/// </summary>
 	/// <remarks>
+	/// <para>
+	/// <b>One system, one order.</b> A part may sit on a system of its own, but the parts never step themselves for
+	/// prediction: this controller calls them, in
+	/// <see cref="IPredictableController.Order"/>, from its own fixed updates (<see cref="OnEarlyFixedUpdate"/>,
+	/// <see cref="OnLateFixedUpdate"/>) and its restore hooks (<see cref="OnReplayStarting"/>,
+	/// <see cref="OnServerValuesRestored"/>).
+	/// </para>
+	/// <para>
+	/// <b>Authoring.</b> Placed on every character prefab with <c>SystemLink.First</c> (set by the phase 6 prefab
+	/// conversion), so its four components join the character's main system, the one <see cref="BaseCharacter"/> declares:
+	/// one client-state channel, one echo, one carry-forward and one restore for the whole frame. Its lifecycle comes from
+	/// the character under FishMMO's names (<see cref="ICharacterPart"/>, <see cref="CharacterParts.Forward"/>).
+	/// </para>
+	/// <para>
 	/// <b>Dynamic components:</b> The sorted <see cref="IPredictableController"/> array
 	/// is built in <c>Awake</c> and once more at the object's first network start, after every
 	/// Awake on the object, so a module's controller added as a <see cref="CharacterPart"/> by
 	/// <c>BaseCharacter.Awake</c> takes part (the Items module's equipment). Components added
 	/// later than that do not participate in the prediction pipeline.
+	/// </para>
 	/// </remarks>
-	public partial class CharacterPredictionController : NetworkBehaviour, IServerStepStaged, IServerStepWaker, IPlayerStepped
+	public partial class CharacterPredictionController : NucleusBehaviour<NetworkSystem, CharacterReplicateDataComponent, CharacterReconcileDataComponent, KinematicCharacterMotorStateComponent, CharacterMotorPoseComponent>,
+		ICharacterPart, IServerStepStaged, IServerStepWaker, IPlayerStepped
 	{
 		/// <summary>
-		/// Snapshot of the current LocalTick (TimeManager.LocalTick) captured at the start of the
-		/// <see cref="TimeManager_OnTick"/> pipeline. This is the raw local authoritative tick
-		/// observed at the TimeManager level — it is NOT a replicate-domain tick.
-		/// Consumers that require a replicate-domain tick must translate this value via the
+		/// Snapshot of the local tick (<see cref="NetworkLoopManager.Tick"/>, the server's own on the server) captured by the
+		/// pre-tick and again by each live step, before any controller runs. This is the raw local tick, NOT a
+		/// replicate-domain tick. Consumers that require a replicate-domain tick must translate this value via the
 		/// appropriate controller helpers (e.g., <c>ResolveAuthoritativeTick</c> on target controllers).
-		/// Used by external consumers (e.g., <see cref="AbilityObject"/>) to avoid subscription-order drift
-		/// between tick callbacks.
+		/// Used by external consumers (e.g., <see cref="AbilityObject"/>) to avoid callback-order drift
+		/// between systems.
 		/// </summary>
 		public uint CurrentLocalTickSnapshot
 		{
 			get => IsNapping ? LiveTick : currentLocalTickSnapshot;
 			private set => currentLocalTickSnapshot = value;
 		}
-		private uint currentLocalTickSnapshot = TimeManager.UNSET_TICK;
+		private uint currentLocalTickSnapshot = NetworkLoopManager.UnsetTick;
 
 		/// <summary>
 		/// Snapshot of the replicate input tick captured at the start of the current
-		/// <see cref="Replicate"/> pass. Controllers that receive callbacks before their
-		/// own ordered <c>OnReplicate</c> has run can use this as the current
-		/// replicate-domain reference instead of projecting elapsed raw <c>LocalTick</c>
+		/// <see cref="Replicate"/> pass: the controlling client's tick (on the server, Nucleus's
+		/// <see cref="SimulationContext.RemoteTick"/>; during a replay, the replayed tick). Controllers that receive callbacks
+		/// before their own ordered <c>OnReplicate</c> has run can use this as the current
+		/// replicate-domain reference instead of projecting elapsed raw local tick
 		/// time into prediction state.
 		/// </summary>
-		public uint CurrentReplicateTickSnapshot { get; private set; } = TimeManager.UNSET_TICK;
+		public uint CurrentReplicateTickSnapshot { get; private set; } = NetworkLoopManager.UnsetTick;
 
 		/// <summary>
 		/// Best available replicate-domain tick for the upcoming <see cref="Replicate"/>
-		/// pass, captured during <see cref="TimeManager.OnPreTick"/> before arbitrary
-		/// <see cref="TimeManager.OnTick"/> subscribers can run. This closes the window
-		/// where ability objects or region callbacks execute before this controller's
-		/// own <see cref="TimeManager_OnTick"/> subscription and would otherwise observe
+		/// pass, captured during the pre-tick (<see cref="NetworkLoopSteps.EarlyStateUpdate"/>) before any system's fixed
+		/// update can run. This closes the window where ability objects or region callbacks execute before this
+		/// controller's own step and would otherwise observe
 		/// the previous tick's <see cref="CurrentReplicateTickSnapshot"/>.
 		/// </summary>
-		/// <remarks>A napping NPC (<see cref="ServerStepSchedule"/>) answers the live tick: it is the tick its next step
+		/// <remarks>
+		/// <para>
+		/// On the server a remote client's tick is only known at its step (<see cref="SimulationContext.RemoteTick"/>), so a
+		/// player's pending tick is the one after its last (<see cref="NextReplicateTick"/>).
+		/// </para>
+		/// <para>
+		/// A napping NPC (<see cref="ServerStepSchedule"/>) answers the live tick: it is the tick its next step
 		/// would run, exactly what its pre-tick would have published, so a buff landing on it is stamped as it would be on
-		/// an awake one.</remarks>
+		/// an awake one.
+		/// </para>
+		/// </remarks>
 		public uint PendingReplicateTickSnapshot
 		{
 			get => IsNapping ? LiveTick : pendingReplicateTickSnapshot;
 			private set => pendingReplicateTickSnapshot = value;
 		}
-		private uint pendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
+		private uint pendingReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
 
-		/// <summary>The server's tick now, or unset without a TimeManager.</summary>
-		private uint LiveTick => base.TimeManager != null ? base.TimeManager.LocalTick : TimeManager.UNSET_TICK;
+		/// <summary>The local tick now (the server's on the server), or unset without a network loop.</summary>
+		private uint LiveTick
+		{
+			get
+			{
+				NetworkLoopManager networkLoopManager = NetworkLoopManager;
+				return networkLoopManager is not null ? networkLoopManager.Tick : NetworkLoopManager.UnsetTick;
+			}
+		}
+
+		/// <summary>
+		/// The opposite end's tick the step running now pairs with (Nucleus's <see cref="SimulationContext.RemoteTick"/>): on
+		/// the server, the controlling client's tick its input was written on; on a client, the server tick of the state it
+		/// applied. <see cref="NetworkLoopManager.UnsetTick"/> when there is none. Set at the start of every simulated step.
+		/// </summary>
+		internal uint CurrentRemoteTick { get; private set; } = NetworkLoopManager.UnsetTick;
+
+		/// <summary>
+		/// The reconcile pairing of the last replayed step, for <see cref="Weather.WeatherExposureTick"/>: its client tick
+		/// (<see cref="ClientStateTick"/>) and the server tick Nucleus paired it with (<see cref="ServerStateTick"/>), so an
+		/// input tick maps to the server's as <c>ServerStateTick + (inputTick - ClientStateTick)</c>, live and in replay alike.
+		/// Recorded on every replayed step (the server tick is unset while no state has arrived); unset
+		/// (<see cref="NetworkLoopManager.UnsetTick"/>) until the first, and again when the character stops.
+		/// </summary>
+		internal uint ClientStateTick { get; private set; } = NetworkLoopManager.UnsetTick;
+
+		/// <inheritdoc cref="ClientStateTick"/>
+		internal uint ServerStateTick { get; private set; } = NetworkLoopManager.UnsetTick;
 
 		/// <summary>
 		/// The view offset carried by the most recent replicate input — how many ticks behind
@@ -86,8 +137,8 @@ namespace FishMMO.Shared
 		/// </para>
 		/// <para>
 		/// <b>Latched from real input only</b> — see <see cref="CaptureViewOffset"/>. This is not the
-		/// value from the most recent <i>invocation</i> of the replicate body, because plenty of those
-		/// carry no input at all.
+		/// value from the most recent replicate, because a tick whose input did not arrive carries
+		/// none at all.
 		/// </para>
 		/// </remarks>
 		public byte CurrentViewOffsetTicks { get; private set; }
@@ -97,7 +148,10 @@ namespace FishMMO.Shared
 		/// </summary>
 		public byte CurrentViewOffsetFraction { get; private set; }
 
-		/// <summary>The latched input's own tick (the owner's tick domain), which the exact view tick is an offset from.</summary>
+		/// <summary>
+		/// The latched input's own tick (the controlling client's tick domain; <see cref="SimulationContext.RemoteTick"/> on the
+		/// server), which the exact view tick is an offset from.
+		/// </summary>
 		public uint CurrentViewInputTick { get; private set; }
 
 		/// <summary>The latched exact view tick offset (CharacterReplicateData.ViewTickOffset).</summary>
@@ -140,7 +194,7 @@ namespace FishMMO.Shared
 		/// Ownership alone cannot answer "who writes this character's input?". A monster is
 		/// server-owned and has no owning connection, while a pet is owned by the connection of
 		/// the player that summoned it — yet both are driven entirely by a server-side brain.
-		/// Gating input on <see cref="NetworkBehaviour.IsOwner"/> therefore left monsters with
+		/// Gating input on <c>IsOwner</c> (the client controlling the character) therefore left monsters with
 		/// nobody producing input at all, and would let a pet owner's client produce input for a
 		/// brain that does not run there.
 		/// </para>
@@ -157,24 +211,68 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// True when this peer is the one responsible for producing this character's replicate
 		/// input for the current tick. AI characters answer "the server"; everyone else answers
-		/// "the owning client".
+		/// "the controlling client".
 		/// </summary>
-		public bool HasInputAuthority => serverDrivenInput ? base.IsServerStarted : base.IsOwner;
+		public bool HasInputAuthority => serverDrivenInput ? IsServerStarted : IsOwner;
 
 		/// <summary>
 		/// Discovers all <see cref="IPredictableController"/> components on this GameObject,
-		/// sorts them by <see cref="IPredictableController.Order"/>, and caches the sorted array.
+		/// sorts them by <see cref="IPredictableController.Order"/>, and caches the sorted array; finds the character.
 		/// </summary>
-		private void Awake()
+		protected override void Awake()
 		{
 			DiscoverControllers();
+			FindCharacter();
+			base.Awake();
+		}
 
+		/// <summary>True once <see cref="FindCharacter"/> has run.</summary>
+		private bool characterFound;
+
+		/// <summary>
+		/// Finds the character and what this controller reads of it, once: from <see cref="Awake"/>, or from the first
+		/// lifecycle call when the character forwards one before this behaviour has woken (the character runs its starts
+		/// at the end of its own <c>Awake</c>, which may come first).
+		/// </summary>
+		private void FindCharacter()
+		{
+			if (characterFound)
+			{
+				return;
+			}
+			characterFound = true;
 			// An NPC — monster, townsperson or pet — is driven by the server's brain on every peer.
 			serverDrivenInput = GetComponent<NPC>() != null;
 			TryGetComponent(out simulatedCharacter);
 			// Cast once: the player step is looked up twice per player per tick.
 			linkedCharacter = simulatedCharacter as IEntityLinked;
+			host = simulatedCharacter as BaseCharacter;
+			TryGetComponent(out kccPlayer);
 		}
+
+		/// <summary>
+		/// The character, whose network state this controller reads (as a part reads its <c>Host</c>): this behaviour's own
+		/// system link may not exist yet when the character forwards a start. Null on an object that is not a character.
+		/// </summary>
+		private BaseCharacter host;
+
+		/// <summary>The character's motor, or null (an NPC its agent moves): what an observer places at the server's pose.</summary>
+		private KCCPlayer kccPlayer;
+
+		/// <summary>The character's <see cref="BaseCharacter.IsServerStarted"/>; false without a character.</summary>
+		private bool IsServerStarted => host is not null && host.IsServerStarted;
+
+		/// <summary>The character's <see cref="BaseCharacter.IsClientStarted"/>; false without a character.</summary>
+		private bool IsClientStarted => host is not null && host.IsClientStarted;
+
+		/// <summary>The character's <see cref="BaseCharacter.IsOwner"/> (this client controls it); false without a character.</summary>
+		private bool IsOwner => host is not null && host.IsOwner;
+
+		/// <summary>The character's <see cref="BaseCharacter.IsSpawned"/>; false without a character.</summary>
+		private bool IsSpawned => host is not null && host.IsSpawned;
+
+		/// <summary>The character's network loop, or null.</summary>
+		private NetworkLoopManager NetworkLoopManager => host is not null ? host.NetworkLoopManager : null;
 
 		/// <summary>True once the controllers were found again after every Awake on the object (see <see cref="OnStartNetwork"/>).</summary>
 		private bool controllersSettled;
@@ -318,13 +416,17 @@ namespace FishMMO.Shared
 			return byOrder != 0 ? byOrder : Comparer<string>.Default.Compare(a.GetType().FullName, b.GetType().FullName);
 		}
 
+		/// <summary>Nothing: this controller reads the character's roles through the character itself (<see cref="host"/>).</summary>
+		public void NoteNetworkRole(bool serverStarted) { }
+
 		/// <summary>
-		/// Subscribes to <see cref="TimeManager.OnPreTick"/> and <see cref="TimeManager.OnTick"/> events
-		/// and validates that state forwarding is enabled for observer prediction.
+		/// Settles the controllers, keeps a client from predicting an NPC, and joins the server's schedules: an NPC the
+		/// NPCs' (<see cref="ServerStepSchedule"/>), a player the players' (<see cref="PlayerTickSchedule"/>). A client joins
+		/// none: its pre-tick is its own (<see cref="OnEarlyStateUpdate"/>) and its steps are Nucleus's fixed updates.
 		/// </summary>
-		public override void OnStartNetwork()
+		public void OnStartNetwork()
 		{
-			base.OnStartNetwork();
+			FindCharacter();
 
 			/* Once more, now that every Awake on the object has run: a module's predicted controller is a CharacterPart that
 			 * BaseCharacter.Awake adds (the Items module's equipment), and the two Awakes run in no fixed order, so the first
@@ -335,97 +437,58 @@ namespace FishMMO.Shared
 				controllersSettled = true;
 			}
 
-			/* State forwarding off is the INTENDED configuration for playable characters, not a
-			 * misconfiguration. It used to warn here that "predicted observers will desync", which
-			 * was true of the old design: observers ran the predicted state machine from the
-			 * owner's relayed input, so cutting the relay left them simulating nothing.
-			 *
-			 * Observers no longer predict their peers. Position arrives via NetworkTransform,
-			 * resources via CharacterResourcesBroadcast, buffs via CharacterBuffsBroadcast,
-			 * equipment via its own broadcasts, and ability casts via AbilityActivatedBroadcast. The owner
-			 * still predicts itself and still receives every reconcile — Server_SendReconcileRpc
-			 * writes to the owner in both modes.
-			 *
-			 * What genuinely breaks is forwarding off with nothing to replicate position, so that
-			 * is what is checked now. Without it a character simulates correctly for its owner and
-			 * stands still for everyone else, while server-resolved damage keeps landing — a
-			 * failure that presents as a content bug rather than a networking one. */
-			if (base.NetworkObject != null &&
-				!base.NetworkObject.EnableStateForwarding &&
-				GetComponent<FishNet.Component.Transforming.NetworkTransform>() == null)
+			NetworkSystem networkSystem = host is not null ? host.NetworkSystem : null;
+
+			/* A client never runs an NPC (ResolveTickMode: its brain runs on the server only), so observer prediction of one
+			 * would only have Nucleus simulate and replay a system nothing steps here: off, whatever was set. On the server the
+			 * setting only decides whether its frame is recorded (OnLateFixedUpdate). */
+			if (serverDrivenInput && !IsServerStarted && networkSystem is not null && networkSystem.ObserverPredictionEnabled)
+			{
+				networkSystem.ObserverPredictionEnabled = false;
+			}
+
+			/* An AI character must have no controlling connection so the server alone drives it. With one, Nucleus simulates
+			 * its system on that client's ticks and takes its input from that client, which does not run the brain, so the
+			 * server's decisions never reach the character and the NPC can never act. This is silent at runtime, hence the
+			 * warning. */
+			if (serverDrivenInput && IsServerStarted && host.Owner is not null)
 			{
 				FishMMO.Logging.Log.Warning(
 					"CharacterPredictionController",
-					$"'{base.NetworkObject.name}' has state forwarding disabled but no NetworkTransform. " +
-					"Observers will receive no position updates for it at all: it will appear frozen " +
-					"while still taking and dealing damage. Add a NetworkTransform and assign it to " +
-					"the NetworkObject's Prediction settings.");
-			}
-
-			/* An NPC builds no reconcile (see SimulateOnServer), so its observers must take its state from the broadcasts:
-			 * forwarding off, whatever its prefab says. Both peers decide it from the character's type, so they agree. */
-			if (serverDrivenInput && base.NetworkObject != null && base.NetworkObject.EnableStateForwarding)
-			{
-				base.NetworkObject.SetStateForwarding(false);
-			}
-
-			ApplyObserverTransportMode();
-
-			/* An AI character must be ownerless so the server is FishNet's controller for it.
-			 * Replicate_Authoritative only accepts server-produced input when the object has no
-			 * owner; hand an AI character to a client connection and the server's decisions are
-			 * discarded while that client — which does not run the brain — is expected to supply
-			 * the input, so the NPC can never act. This is silent at runtime, hence the warning. */
-			if (serverDrivenInput && base.IsServerStarted && base.Owner.IsValid)
-			{
-				FishMMO.Logging.Log.Warning(
-					"CharacterPredictionController",
-					$"AI character '{gameObject.name}' was spawned with an owning connection " +
-					$"(clientId {base.Owner.ClientId}). Server-side AI input will be ignored and the " +
-					"character will never act. Spawn AI characters without an owner.");
+					$"AI character '{gameObject.name}' was spawned with a controlling connection " +
+					$"(connection {host.Owner.Id}). Server-side AI input will be ignored and the " +
+					"character will never act. Spawn AI characters without a controller.");
 			}
 
 			/* An NPC on the server steps from the shared schedule, which lets it sleep out of the tick until its controllers
-			 * next have work; everything else keeps its own subscriptions. */
-			if (serverDrivenInput && base.IsServerStarted)
+			 * next have work; a player on the server steps around the players' schedule's batch. */
+			if (serverDrivenInput && IsServerStarted)
 			{
-				stepSchedule = ServerStepSchedule.For(base.TimeManager);
+				stepSchedule = ServerStepSchedule.For(NetworkLoopManager);
 			}
 			if (stepSchedule != null)
 			{
-				napPhase = base.NetworkObject != null ? base.NetworkObject.ObjectId : 0;
+				napPhase = networkSystem is not null ? unchecked((int)networkSystem.Id) : 0;
 				nextServerStepDue = ServerStepDue.Now;
 				hasLastControllersTick = false;
 				BindTimedControllers(this);
 				stepSchedule.Add(this);
 			}
-			// A player on the server steps from the players' schedule (one loop for all of them); a client keeps its own.
-			else if (base.IsServerStarted && base.TimeManager != null)
+			// A player on the server steps around the players' schedule (one batch for all of them); a client has its own.
+			else if (IsServerStarted && NetworkLoopManager != null)
 			{
-				playerSchedule = PlayerTickSchedule.For(base.TimeManager);
+				playerSchedule = PlayerTickSchedule.For(NetworkLoopManager);
 				playerSchedule.Add(this);
-			}
-			else if (base.TimeManager != null)
-			{
-				base.TimeManager.OnPreTick += TimeManager_OnPreTick;
-				base.TimeManager.OnTick += TimeManager_OnTick;
 			}
 		}
 
-		/// <summary>The players' schedule this character steps from on the server; null for an NPC and on a client.</summary>
+		/// <summary>The players' schedule this character steps around on the server; null for an NPC and on a client.</summary>
 		private PlayerTickSchedule playerSchedule;
 
 		int IPlayerStepped.PlayerScheduleIndex { get; set; } = PlayerTickSchedule.Unscheduled;
 
-		/// <summary>The scene it stands in, read from the engine once in a while (<see cref="NetworkObject.SceneThisTick"/>).</summary>
-		UnityEngine.SceneManagement.Scene IPlayerStepped.StepScene
-		{
-			get
-			{
-				NetworkObject networkObject = base.NetworkObject;
-				return networkObject is not null ? networkObject.SceneThisTick : gameObject.scene;
-			}
-		}
+		/// <summary>The scene it stands in, read from the engine.</summary>
+		UnityEngine.SceneManagement.Scene IPlayerStepped.StepScene => gameObject.scene;
 
 		/// <summary>
 		/// Server, during the players' tick: true from the moment this player's controllers have run up to the player-state
@@ -441,10 +504,7 @@ namespace FishMMO.Shared
 		public ReplicateState HeldState => deferredState;
 
 		/// <summary>The players' schedule's pre-tick for this character.</summary>
-		void IPlayerStepped.ScheduledPreTick() => TimeManager_OnPreTick();
-
-		/// <summary>The players' schedule's tick for this character (the schedule times the whole loop).</summary>
-		void IPlayerStepped.ScheduledTick() => TickCharacter();
+		void IPlayerStepped.ScheduledPreTick() => PreTick();
 
 		/// <summary>
 		/// The players' schedule's finishing pass: a tick whose motor was held back for the batch finishes its motor and runs
@@ -476,13 +536,12 @@ namespace FishMMO.Shared
 			RunHeldControllers(from, until);
 			resumeFrom = until;
 			resumePending = true;
-			if (HoldReconciles)
-			{
-				TakeReconcileGate();
-			}
 		}
 
-		/// <summary>After the player-state stage: the rest of the held tick's controllers, then its reconcile.</summary>
+		/// <summary>
+		/// After the player-state stage: the rest of the held tick's controllers. Its frame is recorded by the player's own late
+		/// step (<see cref="OnLateFixedUpdate"/>), which runs after the schedule's.
+		/// </summary>
 		void IPlayerStepped.ScheduledTickResume() => ResumeHeldTick();
 
 		/// <summary>The second half of a held tick (<see cref="IPlayerStepped.ScheduledTickResume"/>); nothing when none is pending.</summary>
@@ -496,17 +555,8 @@ namespace FishMMO.Shared
 			RunHeldControllers(resumeFrom, controllers.Length);
 			stepBatched = false;
 			ClearBatchedStep();
-			PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
-			if (reconcileGate.Taken)
-			{
-				BuildHeldReconcile();
-				return;
-			}
-			CreateReconcile();
+			PendingReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
 		}
-
-		/// <summary>The reconcile this tick built and held, judged and written (<see cref="HoldReconciles"/>); nothing without one.</summary>
-		void IPlayerStepped.ScheduledTickSend() => SendHeldReconcile();
 
 		/// <summary>True between the two halves of a held tick (<see cref="IPlayerStepped.ScheduledTickFinish"/>, then Resume).</summary>
 		private bool resumePending;
@@ -526,11 +576,11 @@ namespace FishMMO.Shared
 			}
 			RememberPlayerStep(store, index);
 			ref PlayerStep step = ref store.At(index);
-			step.ServerTick = base.TimeManager.Tick;
+			step.ServerTick = LiveTick;
 			step.Tick = tick;
 			step.State = (int)state;
 			step.Created = state.ContainsCreated() ? (byte)1 : (byte)0;
-			step.Batched = !base.IsClientStarted && !state.ContainsReplayed() ? (byte)1 : (byte)0;
+			step.Batched = !IsClientStarted && !state.ContainsReplayed() ? (byte)1 : (byte)0;
 			if (step.Batched != 0)
 			{
 				step.LastBatchedTick = tick;
@@ -581,9 +631,6 @@ namespace FishMMO.Shared
 		/// <summary>The replicate the held controllers finish with. Plain values: left as it is once used, and replaced by the next.</summary>
 		private CharacterReplicateData deferredInput;
 		private ReplicateState deferredState;
-		private Channel deferredChannel;
-		/// <summary>True while this tick's first input may still hold its motor back.</summary>
-		private bool mayDeferMotor;
 
 		/// <summary>
 		/// Finishes a replicate cut at a held motor: the motor's controller finishes its movement (stepping first if the
@@ -601,7 +648,7 @@ namespace FishMMO.Shared
 			{
 				ReportReplicateFailure(controllers[index], ex);
 			}
-			RunControllers(index + 1, controllers.Length, ref deferredInput, deferredState, deferredChannel);
+			RunControllers(index + 1, controllers.Length, ref deferredInput, deferredState);
 		}
 
 		/// <summary>Part of a held tick: its controllers from <paramref name="from"/> up to <paramref name="until"/>, on a batched step only those awake or due.</summary>
@@ -609,11 +656,11 @@ namespace FishMMO.Shared
 		{
 			if (stepBatched)
 			{
-				RunBatchedControllers(from, until, ref deferredInput, deferredState, deferredChannel);
+				RunBatchedControllers(from, until, ref deferredInput, deferredState);
 			}
 			else
 			{
-				RunControllers(from, until, ref deferredInput, deferredState, deferredChannel);
+				RunControllers(from, until, ref deferredInput, deferredState);
 			}
 		}
 
@@ -626,7 +673,7 @@ namespace FishMMO.Shared
 		/// The sleepers are read again after every call: a controller may wake one after it (a cooldown started by a cast),
 		/// which then runs on this same tick. After the motor, so none of them can hold it back.
 		/// </remarks>
-		private void RunBatchedControllers(int from, int until, ref CharacterReplicateData input, ReplicateState state, Channel channel)
+		private void RunBatchedControllers(int from, int until, ref CharacterReplicateData input, ReplicateState state)
 		{
 			if (from >= until)
 			{
@@ -664,7 +711,7 @@ namespace FishMMO.Shared
 				{
 					try
 					{
-						controllers[i].OnReplicate(ref input, state, channel);
+						controllers[i].OnReplicate(ref input, state);
 					}
 					catch (Exception ex)
 					{
@@ -676,17 +723,17 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>The controllers from <paramref name="from"/> up to <paramref name="until"/>, each in its own try; false when one held its motor back.</summary>
-		private bool RunControllers(int from, int until, ref CharacterReplicateData input, ReplicateState state, Channel channel)
+		private bool RunControllers(int from, int until, ref CharacterReplicateData input, ReplicateState state)
 		{
 			for (int i = from; i < until; i++)
 			{
-				/* One controller's failure stays its own. This runs inside TimeManager.OnTick, a plain multicast event: an
-				 * exception escaping here skipped every subscriber after this character for that tick — every other
-				 * character's prediction tick. On 11-16 a pet with no ability spawner threw on each cast (1,438 times), and
-				 * while it fought, the wolves' attacks never resolved, so no hit landed on the player or the pet. */
+				/* One controller's failure stays its own. This runs inside a shared tick (the server's NPC schedule, the
+				 * players' batch): an exception escaping here skipped every character after this one for that tick — every
+				 * other character's prediction tick. On 11-16 a pet with no ability spawner threw on each cast (1,438 times),
+				 * and while it fought, the wolves' attacks never resolved, so no hit landed on the player or the pet. */
 				try
 				{
-					controllers[i].OnReplicate(ref input, state, channel);
+					controllers[i].OnReplicate(ref input, state);
 				}
 				catch (Exception ex)
 				{
@@ -696,12 +743,12 @@ namespace FishMMO.Shared
 				{
 					// Its motor is held for the batch: the rest of this replicate runs once the batch has stepped.
 					MotorStepBatch.DeferAllowed = false;
-					mayDeferMotor = false;
 					deferredController = i;
 					heldMotor = (IDeferredMotorStep)controllers[i];
 					deferredInput = input;
 					deferredState = state;
-					deferredChannel = channel;
+					// The schedule's finishing pass calls this player (PlayerWalk.Rows marks only what holds).
+					playerSchedule?.NoteHeldMotor(this);
 					return false;
 				}
 			}
@@ -710,38 +757,53 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Registers this character for per-observer streaming (density-scaled range and the
-		/// full-rate observer cap). See <see cref="ObserverStreamingRegistry"/>.
+		/// full-rate observer cap; see <see cref="ObserverStreamingRegistry"/>), and an NPC for the moves of its observers.
 		/// </summary>
-		public override void OnStartServer()
+		public void OnStartServer()
 		{
-			base.OnStartServer();
-			if (TryGetComponent(out ICharacter character))
+			FindCharacter();
+			if (simulatedCharacter is not null && host is not null)
 			{
-				ObserverStreamingRegistry.Register(base.NetworkObject, character);
+				ObserverStreamingRegistry.Register(host.NetworkObject, simulatedCharacter);
 			}
-			if (stepSchedule != null && base.NetworkObject != null && !observersHooked)
+			NetworkSystem networkSystem = host is not null ? host.NetworkSystem : null;
+			if (stepSchedule != null && networkSystem is not null && interestSystem is null)
 			{
-				base.NetworkObject.OnObserversActive += NetworkObject_OnObserversActive;
-				observersHooked = true;
+				networkSystem.InterestChanged += OnInterestChanged;
+				interestSystem = networkSystem;
 			}
 		}
 
 		/// <summary>Removes this character from per-observer streaming.</summary>
-		public override void OnStopServer()
+		public void OnStopServer()
 		{
-			ObserverStreamingRegistry.Unregister(base.NetworkObject);
-			if (observersHooked && base.NetworkObject != null)
+			if (host is not null)
 			{
-				base.NetworkObject.OnObserversActive -= NetworkObject_OnObserversActive;
+				ObserverStreamingRegistry.Unregister(host.NetworkObject);
 			}
-			observersHooked = false;
-			base.OnStopServer();
+			if (interestSystem is not null)
+			{
+				interestSystem.InterestChanged -= OnInterestChanged;
+				interestSystem = null;
+			}
 		}
 
+		/// <summary>Nothing: the client's start needs nothing of this controller.</summary>
+		public void OnStartClient() { }
+
+		/// <summary>Nothing: the client's stop needs nothing of this controller.</summary>
+		public void OnStopClient() { }
+
+		/// <summary>Nothing: a client's change of controller needs nothing of this controller (the server's is <see cref="OnControllerChanged"/>).</summary>
+		public void OnOwnershipClient(Connection prevOwner) { }
+
+		/// <summary>Nothing: <see cref="OnStopNetwork"/> already left the character ready for the next spawn from the pool.</summary>
+		public void ResetState(bool asServer) { }
+
 		/// <summary>
-		/// Unsubscribes from <see cref="TimeManager"/> tick events and resets all tick snapshots to unset.
+		/// Leaves the schedules and resets all tick snapshots to unset.
 		/// </summary>
-		public override void OnStopNetwork()
+		public void OnStopNetwork()
 		{
 			npcResumePending = false;
 			npcResumeInput = default;
@@ -755,80 +817,74 @@ namespace FishMMO.Shared
 			{
 				playerSchedule.Remove(this);
 				playerSchedule = null;
-				/* Stopped between the schedule's passes (despawned by another player's tick): a held motor still finishes its
-				 * movement, so the controller is not left mid-step for the next spawn from the pool; the controllers after it
-				 * and the reconcile are not run for an object that has left the game. */
-				if (deferredController >= 0)
-				{
-					int index = deferredController;
-					deferredController = -1;
-					deferredInput = default;
-					try
-					{
-						((IDeferredMotorStep)controllers[index]).FinishDeferredMotor();
-					}
-					catch (Exception ex)
-					{
-						ReportReplicateFailure(controllers[index], ex);
-					}
-				}
-				// Stopped between the stage's two halves: the rest of the tick is not run for an object that has left.
-				if (resumePending)
-				{
-					resumePending = false;
-					stepBatched = false;
-					ClearBatchedStep();
-				}
-				reconcileGate = default;
-				// One already built is written, as it was when each was written where it was built.
-				SendHeldReconcile();
 			}
-			else if (base.TimeManager != null)
+			/* Stopped between the schedule's passes (despawned by another player's tick): a held motor still finishes its
+			 * movement, so the controller is not left mid-step for the next spawn from the pool; the controllers after it
+			 * and the frame are not run for an object that has left the game. */
+			if (deferredController >= 0)
 			{
-				base.TimeManager.OnPreTick -= TimeManager_OnPreTick;
-				base.TimeManager.OnTick -= TimeManager_OnTick;
+				int index = deferredController;
+				deferredController = -1;
+				deferredInput = default;
+				try
+				{
+					heldMotor.FinishDeferredMotor();
+				}
+				catch (Exception ex)
+				{
+					ReportReplicateFailure(controllers[index], ex);
+				}
 			}
-			CurrentLocalTickSnapshot = TimeManager.UNSET_TICK;
-			CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
-			PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
+			// Stopped between the stage's two halves: the rest of the tick is not run for an object that has left.
+			if (resumePending)
+			{
+				resumePending = false;
+				stepBatched = false;
+				ClearBatchedStep();
+			}
+			CurrentLocalTickSnapshot = NetworkLoopManager.UnsetTick;
+			CurrentReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
+			PendingReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
+			CurrentRemoteTick = NetworkLoopManager.UnsetTick;
+			ClientStateTick = NetworkLoopManager.UnsetTick;
+			ServerStateTick = NetworkLoopManager.UnsetTick;
 			// Every controller awake for the next spawn from the pool.
 			sleeps.WakeAll();
 			ClearViewOffset();
-			ClearQuietReconcileState();
-
-			base.OnStopNetwork();
 		}
 
 		/// <summary>
-		/// Drops the latched view offset when this object changes hands.
+		/// Drops the latched view offset when this object changes hands, on the server.
 		/// </summary>
 		/// <remarks>
 		/// The offset describes ONE connection's latency, and <see cref="CaptureViewOffset"/> holds the
 		/// last measured value across input gaps on purpose. That makes it stale rather than merely
 		/// absent when the connection behind it changes, so the two places the connection can change —
-		/// a new owner, and a pooled object's despawn — clear it rather than letting the next owner
+		/// a new controller, and a pooled object's despawn — clear it rather than letting the next controller
 		/// inherit the previous one's latency until its first input arrives.
 		/// </remarks>
-		/// <param name="prevOwner">The connection that owned this object before.</param>
-		public override void OnOwnershipServer(NetworkConnection prevOwner)
+		/// <param name="previousControllerConnection">The connection that controlled this object before, or null.</param>
+		/// <param name="currentControllerConnection">The connection that controls it now, or null.</param>
+		protected override void OnControllerChanged(Connection previousControllerConnection, Connection currentControllerConnection)
 		{
-			base.OnOwnershipServer(prevOwner);
-			// The players' schedule keeps each player's owner for its pre-tick (PlayerTickSchedule.PreTickRows).
-			playerSchedule?.NoteOwner(this);
-			// Judged with what was known of the owner it was built for, before that is forgotten.
-			SendHeldReconcile();
+			if (!IsServerStarted)
+			{
+				return;
+			}
 			ClearViewOffset();
-			ClearQuietReconcileState();
 		}
 
-		/// <summary>A new owner (or a pooled reuse) starts with every reconcile sent until it is known to be idle.</summary>
-		private void ClearQuietReconcileState()
+		/// <summary>The system whose <see cref="NetworkSystem.InterestChanged"/> this NPC is subscribed to, or null.</summary>
+		private NetworkSystem interestSystem;
+
+		/// <summary>An NPC a player can now see steps again: a new observer's state (its resource interest, the first
+		/// pushes) is settled by a step.</summary>
+		private void OnInterestChanged(Connection connection, InterestMembership previousInterestMembership, InterestMembership currentInterestMembership)
 		{
-			inertInputStreak = 0;
-			identicalReconcileSends = 0;
-			lastReconcileSentTick = TimeManager.UNSET_TICK;
-			hasLastQuietData = false;
-			ForgetKeptReconcile();
+			if (currentInterestMembership == InterestMembership.Streamed)
+			{
+				WakeServerStep();
+			}
 		}
 
 		/// <summary>Resets the latched view offset to "nothing to compensate".</summary>
@@ -843,137 +899,70 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
+		/// Client: the pre-tick (<see cref="NetworkLoopSteps.EarlyStateUpdate"/>), before any system's fixed update. On the
+		/// server the schedules run it (<see cref="IPlayerStepped.ScheduledPreTick"/>, <see cref="IServerStepped.ServerPreTick"/>).
+		/// </summary>
+		/// <param name="stepDelta">The step's timing.</param>
+		protected override void OnEarlyStateUpdate(StepDelta stepDelta)
+		{
+			if (playerSchedule != null || stepSchedule != null)
+			{
+				return;
+			}
+			PreTick();
+		}
+
+		/// <summary>
 		/// Called before each tick. Captures the current local tick and computes the pending
 		/// replicate-domain tick for the upcoming <see cref="Replicate"/> pass.
 		/// </summary>
-		private void TimeManager_OnPreTick()
+		private void PreTick()
 		{
-			// Read once: each read of the clock is a chain of network property calls.
-			TimeManager timeManager = base.TimeManager;
-			if (timeManager == null)
+			// Read once: each read of the loop goes through the character.
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			if (networkLoopManager is null)
 			{
-				CurrentLocalTickSnapshot = TimeManager.UNSET_TICK;
-				CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
-				PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
+				CurrentLocalTickSnapshot = NetworkLoopManager.UnsetTick;
+				CurrentReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
+				PendingReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
 				return;
 			}
 
 			uint previousReplicateTick = CurrentReplicateTickSnapshot;
-			CurrentLocalTickSnapshot = timeManager.LocalTick;
-			CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
-			PendingReplicateTickSnapshot = ResolvePendingReplicateTick(previousReplicateTick, timeManager);
+			uint localTick = networkLoopManager.Tick;
+			CurrentLocalTickSnapshot = localTick;
+			CurrentReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
+			PendingReplicateTickSnapshot = ResolvePendingReplicateTick(previousReplicateTick, localTick);
 		}
 
 		/// <summary>
 		/// Resolves the best available replicate-domain tick for the upcoming replicate pass.
-		/// For the owning client, returns <see cref="TimeManager.LocalTick"/>.
-		/// For non-owners, uses the owner's replicate tick or extrapolates from the previous tick.
+		/// Where this peer's own tick is the input's (the controlling client, and the server for a character no client
+		/// drives), returns <paramref name="localTick"/>; otherwise extrapolates from the previous tick, since a remote
+		/// client's tick is only known at its step (<see cref="SimulationContext.RemoteTick"/>).
 		/// </summary>
 		/// <param name="previousReplicateTick">The replicate tick from the previous pass.</param>
-		/// <param name="timeManager">This object's clock, already checked by the caller.</param>
-		/// <returns>The resolved replicate tick, or <see cref="TimeManager.UNSET_TICK"/> if unavailable.</returns>
-		private uint ResolvePendingReplicateTick(uint previousReplicateTick, TimeManager timeManager)
+		/// <param name="localTick">This peer's tick now.</param>
+		/// <returns>The resolved replicate tick, or <see cref="NetworkLoopManager.UnsetTick"/> if unavailable.</returns>
+		private uint ResolvePendingReplicateTick(uint previousReplicateTick, uint localTick)
 		{
 			// Server-driven AI characters resolve against the server's own tick even when a
-			// client owns the NetworkObject, because the server is what produces their input.
-			if (base.IsController || (serverDrivenInput && base.IsServerStarted))
+			// client controls the object, because the server is what produces their input.
+			if (IsOwner || (IsServerStarted && (serverDrivenInput || host.Owner is null)))
 			{
-				return timeManager.LocalTick;
-			}
-
-			// Shared with the players' schedule, which works the same answer out for each player from its own rows.
-			if (TryOwnerReplicateTick(base.Owner, timeManager, out uint ownerReplicateTick))
-			{
-				return ownerReplicateTick;
+				return localTick;
 			}
 			return NextReplicateTick(previousReplicateTick);
-		}
-
-		/// <summary>
-		/// Stops the NetworkTransform duplicating position when prediction already carries it.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// A forwarded object's observers simulate it: they receive the owner's replicate input and
-		/// the server's reconcile, and run the same motor. The NetworkTransform on top of that is
-		/// the same position a second time, on its own channel, and the two writers also fight over
-		/// the transform on the observing client.
-		/// </para>
-		/// <para>
-		/// <b>Only when prediction genuinely moves this character.</b> That means a
-		/// <see cref="KCCPlayer"/>, which is the only thing that fills
-		/// <c>CharacterReconcileData.MotorState</c>. NPCs run the same prediction pipeline for their
-		/// abilities, buffs and attributes but are moved by a NavMeshAgent, so their MotorState is
-		/// default every tick and the NetworkTransform is the only thing that moves them anywhere.
-		/// Silencing it for an NPC because forwarding happened to be on would freeze it for every
-		/// observer while it carried on fighting.
-		/// </para>
-		/// <para>
-		/// Position and rotation are switched rather than the component disabled, because
-		/// <c>NetworkTransform.enabled</c> does not stop it: it sends from a TimeManager
-		/// subscription taken in OnStartNetwork and receives through an ObserversRpc, and neither
-		/// consults <c>enabled</c>. Scale is left alone — prediction does not carry it.
-		/// </para>
-		/// <para>
-		/// Server side only. The server decides what it sends, and a client flipping its own copy
-		/// would change nothing except what that client itself transmits.
-		/// </para>
-		/// <para>
-		/// Public because the mode can change at runtime: whatever flips
-		/// <c>NetworkObject.SetStateForwarding</c> — an arena or tournament handing out precision
-		/// for the duration of a match — must call this afterwards, or the character keeps the
-		/// transport it started with.
-		/// </para>
-		/// </remarks>
-		public void ApplyObserverTransportMode()
-		{
-			if (!base.IsServerStarted || base.NetworkObject == null)
-			{
-				return;
-			}
-
-			FishNet.Component.Transforming.NetworkTransform networkTransform =
-				GetComponent<FishNet.Component.Transforming.NetworkTransform>();
-			if (networkTransform == null)
-			{
-				return;
-			}
-
-			bool predictionMovesThisCharacter = GetComponent<KCCPlayer>() != null;
-			bool transformIsRedundant = IsTransformRedundant(
-				predictionMovesThisCharacter, base.NetworkObject.EnableStateForwarding);
-
-			networkTransform.SetSynchronizePosition(!transformIsRedundant);
-			networkTransform.SetSynchronizeRotation(!transformIsRedundant);
-		}
-
-		/// <summary>
-		/// The whole rule <see cref="ApplyObserverTransportMode"/> applies, as a pure function.
-		/// </summary>
-		/// <remarks>
-		/// Named and separated so the truth table can be asserted directly rather than inferred
-		/// from the two <c>SetSynchronize*</c> calls it drives. Both inputs matter and neither alone
-		/// is sufficient: forwarding on makes the reconcile carry position, but only for a character
-		/// prediction actually moves — an NPC's <c>MotorState</c> is default every tick because a
-		/// NavMeshAgent moves it, so silencing its transform would freeze it for every observer
-		/// while it carried on fighting.
-		/// </remarks>
-		/// <param name="predictionMovesThisCharacter">True when a <see cref="KCCPlayer"/> is present.</param>
-		/// <param name="stateForwardingEnabled">The object's live <c>EnableStateForwarding</c>.</param>
-		/// <returns>True when the NetworkTransform would be sending position a second time.</returns>
-		internal static bool IsTransformRedundant(bool predictionMovesThisCharacter, bool stateForwardingEnabled)
-		{
-			return predictionMovesThisCharacter && stateForwardingEnabled;
 		}
 
 		/// <summary>How this peer runs this character each tick (see <see cref="ResolveTickMode"/>).</summary>
 		public enum TickMode
 		{
-			/// <summary>FishNet prediction: the owner predicts itself, the server runs the owner's input and reconciles.</summary>
+			/// <summary>Nucleus prediction: the controller predicts itself, the server runs the controller's input and Nucleus reconciles.</summary>
 			Predicted,
 			/// <summary>The server alone simulates it: an NPC. No replicate, no reconcile.</summary>
 			ServerSimulated,
-			/// <summary>Nothing to simulate here: a character this client does not own, shown by NetworkTransform and broadcasts.</summary>
+			/// <summary>Nothing to simulate here: a character this client does not control, shown by its pose and broadcasts.</summary>
 			Observed,
 		}
 
@@ -982,15 +971,14 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Prediction is the owning client's feature. An NPC has no owner, and nobody predicts it: its brain and every
-		/// controller run on the server only, so the server steps it directly, without FishNet's replicate (input queue,
-		/// history) or reconcile. Observers see it as they see another player: position through the NetworkTransform,
-		/// state through the controllers' observer broadcasts (<see cref="IPredictableController.OnServerTick"/>).
+		/// Prediction is the controlling client's feature. An NPC has no controller, and nobody predicts it: its brain and
+		/// every controller run on the server only, so the server steps it directly (<see cref="ServerStepSchedule"/>), and
+		/// ignores Nucleus's steps of its system. Observers see it as they see another player: by its pose, state through
+		/// the controllers' observer broadcasts (<see cref="IPredictableController.OnServerTick"/>).
 		/// </para>
 		/// <para>
-		/// A client runs nothing for a character it does not own while state forwarding is off: FishNet's
-		/// non-authoritative replicate would return at once. With forwarding on (a match that hands observers the owner's
-		/// input), the observed character is predicted again.
+		/// A client runs nothing for a character it does not control while observer prediction is off
+		/// (<see cref="NetworkSystem.ObserverPredictionEnabled"/>). With it on, the observed character is predicted again.
 		/// </para>
 		/// </remarks>
 		internal static TickMode ResolveTickMode(bool isServerStarted, bool serverDrivenInput, bool isOwner, bool stateForwarding)
@@ -1024,67 +1012,335 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Called on each tick. Runs this character the way <see cref="ResolveTickMode"/> says: predicted, simulated by
-		/// the server alone, or not at all.
+		/// The character's step, Nucleus's early fixed update of its system: its input, then every controller in order, the
+		/// way <see cref="ResolveTickMode"/> says (predicted, simulated by the server alone, or not at all).
 		/// </summary>
-		private void TimeManager_OnTick()
+		/// <remarks>
+		/// <para>
+		/// The input comes from where the tick's pass says: written by the controlling client (and the host for its own
+		/// player) from the parts' <see cref="IPredictableController.PopulateInput"/>; read back from the Predict members on
+		/// a replay (the replayed tick's history) and on the server for a remote client's tick (what that client sent, or,
+		/// when it did not arrive, the last tick's carried forward with its one-tick presses cleared, or nothing).
+		/// </para>
+		/// <para>
+		/// Its tick is the controlling client's (<see cref="SimulationContext.RemoteTick"/> on the server,
+		/// <see cref="StepDelta.Tick"/> on a client). On the server the players' batch is collecting while this player's
+		/// controllers run (<see cref="MotorStepBatch"/>): its motor and every part after it are held, and finished by the
+		/// schedule's late passes (<see cref="FinishHeldTick"/>, <see cref="ResumeHeldTick"/>).
+		/// </para>
+		/// </remarks>
+		/// <param name="stepDelta">The step's timing; its tick is the local one (the replayed one on a replay).</param>
+		/// <param name="simulationContext">The pass the step belongs to and the opposite end's tick.</param>
+		protected override void OnEarlyFixedUpdate(StepDelta stepDelta, SimulationContext simulationContext)
 		{
-			// Timed as the character-prediction spot of the tick (TickPhaseClock; inert while it is off).
-			FishNet.Managing.Timing.TickPhaseClock.Stamp tickStart = FishNet.Managing.Timing.TickPhaseClock.Now();
-			try
+			SimulationType simulationType = simulationContext.Type;
+			if (simulationType == SimulationType.None)
 			{
-				TickCharacter();
+				// A character this client only observes runs nothing; what its step leaves: the local tick, no replicate tick,
+				// and the pending one spent.
+				CurrentLocalTickSnapshot = stepDelta.Tick;
+				CurrentReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
+				PendingReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
+				return;
 			}
-			finally
+			// Read once: this runs inside the system's own step.
+			NetworkSystem networkSystem = NetworkSystem;
+			bool isServer = IsStarted(NetworkRole.Server);
+			bool isOwner = IsController(ControllerType.Client);
+			if (ResolveTickMode(isServer, serverDrivenInput, isOwner, networkSystem.ObserverPredictionEnabled) != TickMode.Predicted)
 			{
-				FishNet.Managing.Timing.TickPhaseClock.AddSpot(FishNet.Managing.Timing.TickPhaseClock.Spot.CharacterPrediction, tickStart);
+				// An NPC on the server steps from its schedule (IServerStepped); a character this client only observes runs nothing.
+				return;
+			}
+
+			CurrentRemoteTick = simulationContext.RemoteTick;
+			if (simulationType == SimulationType.Replayed)
+			{
+				// The reconcile pairing, for the weather's input-tick mapping (WeatherExposureTick) and the posed world below.
+				ClientStateTick = stepDelta.Tick;
+				ServerStateTick = simulationContext.RemoteTick;
+			}
+			if (!isServer)
+			{
+				/* A client: the tick-posed world (ships, doors, pack ice) where it stood on the server tick this step runs at,
+				 * live or replayed, before anything of the step reads it (OnPreReplicate). The server poses at its tick's start. */
+				PreReplicate(stepDelta.Tick, FishMMO.Shared.Weather.WeatherExposureTick.Resolve(false, NetworkLoopManager.UnsetTick,
+					CurrentRemoteTick, ClientStateTick, ServerStateTick, stepDelta.Tick));
+			}
+			CharacterReplicateData input = default;
+			ReplicateState state;
+			uint tick;
+			if (simulationType == SimulationType.Replayed)
+			{
+				// The replayed tick's input, as this client wrote it then (Nucleus restored the members' history).
+				Component0.Read(ref input);
+				state = ReplicateState.Replayed | ReplicateState.Created;
+				tick = stepDelta.Tick;
+			}
+			else
+			{
+				CurrentLocalTickSnapshot = stepDelta.Tick;
+				if (isServer && networkSystem.IsSimulatedOnControllerTicks)
+				{
+					// A remote client's tick: its input, on its own tick (the pre-tick's guess when the remote tick is unset).
+					tick = simulationContext.RemoteTick != NetworkLoopManager.UnsetTick ? simulationContext.RemoteTick : PendingReplicateTickSnapshot;
+					state = ReadInput(stepDelta.IsClientStateMissing, ref input);
+				}
+				else if (isOwner)
+				{
+					// The controlling client, or the host for its own player: the parts write this tick's input.
+					if (!isServer && kccPlayer is not null)
+					{
+						kccPlayer.SyncCollidersBeforeTick();
+					}
+					for (int i = 0; i < controllers.Length; i++)
+					{
+						controllers[i].PopulateInput(ref input);
+					}
+					KeepIdleViewClaim(ref input);
+					Component0.Write(input);
+					state = ReplicateState.Ticked | ReplicateState.Created;
+					tick = stepDelta.Tick;
+				}
+				else if (isServer)
+				{
+					// A player no client drives: no input, on the server's own tick.
+					state = ReplicateState.Ticked | ReplicateState.Created;
+					tick = stepDelta.Tick;
+				}
+				else
+				{
+					// An observer predicting it (ObserverPredictionEnabled): the controller's input, as the server forwards it.
+					state = ReadInput(stepDelta.IsClientStateMissing, ref input);
+					tick = stepDelta.Tick;
+				}
+			}
+			input.SetTick(tick);
+			Replicate(input, state);
+		}
+
+		/// <summary>
+		/// A client: raised before a predicted character's step runs, live or replayed, with the step's local tick and the
+		/// server tick it runs at (FishNet's <c>OnPreTick</c> and <c>PredictionManager.OnPreReplicateReplay</c> in one), so
+		/// what a character collides with and is a function of the tick (<see cref="TickPoser"/>, <see cref="FloatingBoats"/>)
+		/// is posed where it stood on that tick. The controller raises it. Once per server tick however many characters
+		/// predict it.
+		/// </summary>
+		public static event Action<uint, uint> OnPreReplicate;
+
+		/// <summary>The server tick <see cref="OnPreReplicate"/> was last raised for, and whether it has been.</summary>
+		private static uint preReplicateServerTick;
+		private static bool preReplicateRaised;
+
+		/// <summary>
+		/// Raises <see cref="OnPreReplicate"/> unless it was raised for <paramref name="serverTick"/> last (the world stands
+		/// posed there) or the server tick is not known yet.
+		/// </summary>
+		private static void PreReplicate(uint clientTick, uint serverTick)
+		{
+			if (serverTick == NetworkLoopManager.UnsetTick || (preReplicateRaised && preReplicateServerTick == serverTick))
+			{
+				return;
+			}
+			preReplicateRaised = true;
+			preReplicateServerTick = serverTick;
+			OnPreReplicate?.Invoke(clientTick, serverTick);
+		}
+
+		/// <summary>
+		/// Reads the tick's input from the Predict members. When its client state did not arrive, the last one is carried
+		/// forward (movement, aim and view held; the one-tick presses not) and runs as real input with its one-shot move
+		/// flags cleared; with nothing to carry, the tick runs blank (<see cref="ReplicateState.Ticked"/> alone, no
+		/// <see cref="ReplicateState.Created"/>), the blank tick a missing input always ran as.
+		/// </summary>
+		/// <returns>The replicate state the tick runs with.</returns>
+		private ReplicateState ReadInput(bool isClientStateMissing, ref CharacterReplicateData input)
+		{
+			if (!isClientStateMissing)
+			{
+				Component0.Read(ref input);
+				return ReplicateState.Ticked | ReplicateState.Created;
+			}
+			if (Component0.TryCarryForwardLastState(isEveryMemberCarried: false))
+			{
+				Component0.Read(ref input);
+				KCCMoveFlagsHelper.ClearOneShotFlags(ref input.MoveFlags);
+				return ReplicateState.Ticked | ReplicateState.Created;
+			}
+			input = default;
+			return ReplicateState.Ticked;
+		}
+
+		/// <summary>
+		/// The end of the character's step, Nucleus's late fixed update of its system: an observed character is placed at the
+		/// server's pose; a simulated one records its frame (and, on the server, runs the parts' once-a-tick work).
+		/// </summary>
+		/// <remarks>
+		/// On the server the players' schedule has already finished every held tick (its late callback runs before any
+		/// system's), so the frame holds the whole tick. A tick still held here (no batch ran) finishes in place first.
+		/// </remarks>
+		/// <param name="stepDelta">The step's timing.</param>
+		/// <param name="simulationContext">The pass the step belongs to.</param>
+		protected override void OnLateFixedUpdate(StepDelta stepDelta, SimulationContext simulationContext)
+		{
+			if (simulationContext.Type == SimulationType.None)
+			{
+				// An observed character, player or NPC, stands where the server last put it.
+				if (kccPlayer is not null)
+				{
+					kccPlayer.ApplyObservedPose(Component3.Position.Value, Component3.Rotation.Value);
+				}
+				return;
+			}
+			NetworkSystem networkSystem = NetworkSystem;
+			bool isServer = IsStarted(NetworkRole.Server);
+			switch (ResolveTickMode(isServer, serverDrivenInput, IsController(ControllerType.Client), networkSystem.ObserverPredictionEnabled))
+			{
+				case TickMode.ServerSimulated:
+					// Its schedule ran its step and its hooks. Nobody else receives its frame's members (ControllerOnly), so it is
+					// recorded only while its system has observer prediction set; otherwise only its pose is written, the one thing
+					// observers draw it by (two members, sent only when they change).
+					if (networkSystem.ObserverPredictionEnabled && !IsNapping)
+					{
+						RecordFrame(stepDelta.Tick);
+					}
+					else if (kccPlayer is not null && kccPlayer.Motor is not null)
+					{
+						Component3.Position.Value = kccPlayer.Motor.TransientPosition;
+						Component3.Rotation.Value = kccPlayer.Motor.TransientRotation;
+					}
+					return;
+				case TickMode.Observed:
+					return;
+			}
+
+			if (deferredController >= 0)
+			{
+				FinishDeferredReplicate();
+			}
+			if (resumePending)
+			{
+				ResumeHeldTick();
+			}
+			PendingReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
+			if (!isServer)
+			{
+				RecordFrame(CurrentReplicateTickSnapshot);
+				return;
+			}
+			// Every recorded server tick: the cast's report bookkeeping, the frame, then the parts' observer pushes.
+			ResolveReportSource();
+			if (reportSource != null)
+			{
+				reportSource.AdvanceReconcileReports();
+			}
+			RecordFrame(CurrentReplicateTickSnapshot);
+			RunServerTickHooks();
+		}
+
+		/// <summary>
+		/// Records the tick's frame: every part's <see cref="IPredictableController.OnCreateReconcile"/> in order, then the
+		/// Validate members, which Nucleus compares with the server's, sends and restores, and the pose observers draw.
+		/// </summary>
+		/// <param name="tick">The frame's tick: the input's (the controlling client's).</param>
+		private void RecordFrame(uint tick)
+		{
+			CharacterReconcileData frame = default;
+			frame.SetTick(tick);
+			for (int i = 0; i < controllers.Length; i++)
+			{
+				try
+				{
+					controllers[i].OnCreateReconcile(ref frame);
+				}
+				catch (Exception ex)
+				{
+					ReportReplicateFailure(controllers[i], ex);
+				}
+			}
+			Component1.Write(frame);
+			Component2.Write(frame.MotorState);
+			Component3.Position.Value = frame.MotorState.Position;
+			Component3.Rotation.Value = frame.MotorState.Rotation;
+		}
+
+		/// <summary>Client: a replay is starting from the restored tick; every part takes the server's frame.</summary>
+		/// <param name="replayReport">The replay; its rewound tick is the restored one.</param>
+		protected override void OnReplayStarting(ReplayReport replayReport) => RestoreFrame(replayReport.RewoundTick);
+
+		/// <summary>Client: the server's values were restored with no replay to run; every part takes them.</summary>
+		/// <param name="replayReport">The restore; its rewound tick is the restored one.</param>
+		protected override void OnServerValuesRestored(ReplayReport replayReport) => RestoreFrame(replayReport.RewoundTick);
+
+		/// <summary>The object whose <see cref="NetworkSystemObject.SystemsLinked"/> a receiving client waits on for the spawn's frame, or null.</summary>
+		private NetworkSystemObject spawnFrameObject;
+
+		/// <summary>
+		/// A receiving client waits for every behaviour on the object to link (<see cref="NetworkSystemObject.SystemsLinked"/>),
+		/// then hands the spawn's frame to every part (<see cref="RestoreSpawnFrame"/>).
+		/// </summary>
+		protected override void OnSystemLinked()
+		{
+			if (base.IsStarted(NetworkRole.Server) || !TryGetComponent(out NetworkSystemObject networkSystemObject))
+			{
+				return;
+			}
+			spawnFrameObject = networkSystemObject;
+			spawnFrameObject.SystemsLinked += RestoreSpawnFrame;
+		}
+
+		/// <summary>Stops waiting for the spawn's frame of a life that ended before the object finished linking.</summary>
+		protected override void OnSystemUnlinked()
+		{
+			if (spawnFrameObject != null)
+			{
+				spawnFrameObject.SystemsLinked -= RestoreSpawnFrame;
+				spawnFrameObject = null;
 			}
 		}
 
-		private void TickCharacter()
+		/// <summary>
+		/// Client: the frame the spawn carried, handed to every part's <see cref="IPredictableController.OnReconcile"/> once the
+		/// whole object has linked. By then the Validate members already hold the server's frame; the owner starts from it rather
+		/// than from its parts' defaults corrected at its first restore.
+		/// Once per life, stamped with this peer's tick.
+		/// </summary>
+		/// <param name="networkSystemObject">The object that finished linking.</param>
+		private void RestoreSpawnFrame(NetworkSystemObject networkSystemObject)
 		{
-			// Snapshot the local authoritative tick (TimeManager.LocalTick) before any controller runs.
-			// AbilityObject.OnTick callbacks subscribe to the same TimeManager.OnTick and may fire before
-			// or after this method. Using CurrentLocalTickSnapshot avoids one-tick subscription-order drift.
-			TimeManager timeManager = base.TimeManager;
-			CurrentLocalTickSnapshot = timeManager != null ? timeManager.LocalTick : TimeManager.UNSET_TICK;
-			CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
+			networkSystemObject.SystemsLinked -= RestoreSpawnFrame;
+			spawnFrameObject = null;
+			RestoreFrame(NetworkLoopManager != null ? NetworkLoopManager.Tick : NetworkLoopManager.UnsetTick);
+		}
 
-			// Read once, and a reference test for the object: this runs inside that object's own tick.
-			bool isServer = base.IsServerStarted;
-			NetworkObject nob = base.NetworkObject;
-			switch (ResolveTickMode(isServer, serverDrivenInput, base.IsOwner, nob is not null && nob.EnableStateForwarding))
+		/// <summary>
+		/// The server's frame of the restored tick, read from the Validate members Nucleus restored, handed to every part's
+		/// <see cref="IPredictableController.OnReconcile"/> in order. Nothing on a peer that does not predict the character.
+		/// </summary>
+		/// <param name="tick">The tick the frame is of.</param>
+		private void RestoreFrame(uint tick)
+		{
+			if (!IsPredicting)
 			{
-				case TickMode.ServerSimulated:
-					SimulateOnServer();
-					return;
-				case TickMode.Observed:
-					// What the empty replicate left behind: no replicate tick, and the pending one spent.
-					PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
-					return;
-			}
-
-			CharacterReplicateData input = default;
-			if (HasInputAuthority)
-			{
-				for (int i = 0; i < controllers.Length; i++)
-				{
-					controllers[i].PopulateInput(ref input);
-				}
-				KeepIdleViewClaim(ref input);
-			}
-			// The schedule's first pass on the server: this tick's first input may hold its motor back for the batch.
-			mayDeferMotor = MotorStepBatch.Collecting && isServer;
-			Replicate(input);
-			mayDeferMotor = false;
-			MotorStepBatch.DeferAllowed = false;
-			if (deferredController >= 0)
-			{
-				// Finished, and reconciled, by the schedule's last pass (ScheduledTickFinish).
 				return;
 			}
-			PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
-			CreateReconcile();
+			CharacterReconcileData frame = default;
+			Component1.Read(ref frame);
+			Component2.Read(ref frame.MotorState);
+			frame.MotorState.Position = Component3.Position.Value;
+			frame.MotorState.Rotation = Component3.Rotation.Value;
+			frame.SetTick(tick);
+			for (int i = 0; i < controllers.Length; i++)
+			{
+				try
+				{
+					controllers[i].OnReconcile(frame);
+				}
+				catch (Exception ex)
+				{
+					ReportReplicateFailure(controllers[i], ex);
+				}
+			}
 		}
 
 		/// <summary>
@@ -1105,10 +1361,7 @@ namespace FishMMO.Shared
 		/// <summary>The schedule this NPC steps from on the server; null for every other character and peer.</summary>
 		private ServerStepSchedule stepSchedule;
 
-		/// <summary>Whether <see cref="NetworkObject_OnObserversActive"/> is subscribed.</summary>
-		private bool observersHooked;
-
-		/// <summary>This NPC's look phase: its object id, so a scene's sleeping NPCs spread over every tick.</summary>
+		/// <summary>This NPC's look phase: its system's id, so a scene's sleeping NPCs spread over every tick.</summary>
 		private int napPhase;
 
 		/// <summary>What the last step returned to the schedule: ticks until the next step this NPC needs.</summary>
@@ -1136,14 +1389,14 @@ namespace FishMMO.Shared
 
 		void IServerStepped.ServerPreTick()
 		{
-			TimeManager_OnPreTick();
+			PreTick();
 		}
 
 		uint IServerStepped.ServerStep()
 		{
-			// The ServerSimulated branch of TimeManager_OnTick, without re-deciding a mode an NPC on the server always has.
-			CurrentLocalTickSnapshot = base.TimeManager != null ? base.TimeManager.LocalTick : TimeManager.UNSET_TICK;
-			CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
+			// The ServerSimulated mode's step, without re-deciding a mode an NPC on the server always has.
+			CurrentLocalTickSnapshot = LiveTick;
+			CurrentReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
 			SimulateOnServer();
 			return nextServerStepDue;
 		}
@@ -1151,8 +1404,8 @@ namespace FishMMO.Shared
 		/// <summary>The NPC's step up to the NPC-state stage (<see cref="ServerStepSchedule"/>); true when its second half is pending.</summary>
 		bool IServerStepStaged.ServerStepToStage(out uint ticksUntilDue)
 		{
-			CurrentLocalTickSnapshot = base.TimeManager != null ? base.TimeManager.LocalTick : TimeManager.UNSET_TICK;
-			CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
+			CurrentLocalTickSnapshot = LiveTick;
+			CurrentReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
 			bool stopped = SimulateOnServer(true);
 			ticksUntilDue = nextServerStepDue;
 			return stopped;
@@ -1177,7 +1430,7 @@ namespace FishMMO.Shared
 		void IServerStepped.OnNapped()
 		{
 			// What the skipped step left: no replicate tick. The two others answer the live tick while it naps.
-			CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
+			CurrentReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
 		}
 
 		void IServerStepped.OnWoken()
@@ -1185,7 +1438,7 @@ namespace FishMMO.Shared
 			// What its pre-tick would have published, for the rest of this tick (woken mid-tick, it steps this tick or next).
 			uint now = LiveTick;
 			CurrentLocalTickSnapshot = now;
-			CurrentReplicateTickSnapshot = TimeManager.UNSET_TICK;
+			CurrentReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
 			PendingReplicateTickSnapshot = now;
 		}
 
@@ -1280,16 +1533,6 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>An NPC a player can now see steps again: a new observer's state (its resource interest, the first
-		/// pushes) is settled by a step.</summary>
-		private void NetworkObject_OnObserversActive(NetworkObject networkObject)
-		{
-			if (networkObject != null && networkObject.Observers.Count > 0)
-			{
-				WakeServerStep();
-			}
-		}
-
 		/// <summary>The character this controller steps, for the quiet test (<see cref="CanSkipServerStep"/>).</summary>
 		private ICharacter simulatedCharacter;
 		/// <summary><see cref="simulatedCharacter"/> as the holder of its Core entity, or null.</summary>
@@ -1310,9 +1553,12 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// What FishNet's authoritative replicate did for an ownerless object, minus what only prediction needs: the input
-		/// queue and history, and the reconcile nobody receives. The input tick is the server's own, as it always was for an
-		/// ownerless object (its replicate domain IS the server tick).
+		/// What the server's replicate of an object no client controls does, minus what only prediction needs: the input
+		/// members and their history, and the frame nobody receives (written only while its system has
+		/// <see cref="NetworkSystem.ObserverPredictionEnabled"/> set, from <see cref="OnLateFixedUpdate"/>). Nucleus's own steps
+		/// of the NPC's system do nothing else. The input tick is the
+		/// server's own (<see cref="StepDelta.Tick"/>), as it always was for an object no client controls (its replicate
+		/// domain IS the server tick).
 		/// </para>
 		/// <para>
 		/// <b>Quiet, and nothing due</b> (<see cref="CanSkipServerStep"/>): the controllers do not run. Every controller's
@@ -1337,12 +1583,13 @@ namespace FishMMO.Shared
 		private bool SimulateOnServer(bool toStage)
 		{
 			nextServerStepDue = ServerStepDue.Now;
-			if (!base.IsSpawned || base.TimeManager == null)
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			if (!IsSpawned || networkLoopManager is null)
 			{
-				PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
+				PendingReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
 				return false;
 			}
-			uint tick = base.TimeManager.LocalTick;
+			uint tick = networkLoopManager.Tick;
 			CharacterReplicateData input = default;
 			for (int i = 0; i < controllers.Length; i++)
 			{
@@ -1357,7 +1604,7 @@ namespace FishMMO.Shared
 				uint due = TicksUntilControllersDue(tick);
 				if (CanSkipServerStep(true, false, false, due == ServerStepDue.Now))
 				{
-					if (base.NetworkObject.Observers.Count > 0)
+					if (host.Observers.Count > 0)
 					{
 						ObservedStepsSkipped++;
 					}
@@ -1365,7 +1612,7 @@ namespace FishMMO.Shared
 					{
 						UnobservedStepsSkipped++;
 					}
-					PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
+					PendingReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
 					nextServerStepDue = due;
 					return false;
 				}
@@ -1383,7 +1630,7 @@ namespace FishMMO.Shared
 			hasLastControllersTick = true;
 
 			CurrentReplicateTickSnapshot = tick;
-			PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
+			PendingReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
 			bool staged = toStage && npcStagedAny && resumeIndex > 0 && resumeIndex < controllers.Length &&
 				controllers[resumeIndex].Order >= PlayerStepRules.ResumeOrder && MarkNpcStep(tick);
 			RunServerStepControllers(0, staged ? resumeIndex : controllers.Length, ref input, staged);
@@ -1433,7 +1680,7 @@ namespace FishMMO.Shared
 				// One controller's failure stays its own, as in the replicate.
 				try
 				{
-					controllers[i].OnReplicate(ref input, ServerStepState, Channel.Unreliable);
+					controllers[i].OnReplicate(ref input, ServerStepState);
 				}
 				catch (Exception ex)
 				{
@@ -1449,7 +1696,7 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			NpcStepRules.Mark(ref store.At(index), base.TimeManager.Tick, tick, true);
+			NpcStepRules.Mark(ref store.At(index), LiveTick, tick, true);
 			return true;
 		}
 
@@ -1490,27 +1737,30 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <param name="input">The unified replicate input data.</param>
 		/// <param name="state">The current replicate state.</param>
-		/// <param name="channel">The network channel.</param>
-		[Replicate]
-		private void Replicate(CharacterReplicateData input, ReplicateState state = ReplicateState.Invalid, Channel channel = Channel.Unreliable)
+		private void Replicate(CharacterReplicateData input, ReplicateState state)
 		{
 			CurrentReplicateTickSnapshot = input.GetTick();
 			CaptureViewOffset(input, state);
-			if (base.IsServerStarted)
-			{
-				// Counted on real input only: a tick that ran default data (an empty queue) is never "known idle".
-				inertInputStreak = state.ContainsCreated() && IsInertInput(input) ? inertInputStreak + 1 : 0;
-			}
-			PendingReplicateTickSnapshot = TimeManager.UNSET_TICK;
-			/* A second input run in the same tick (the server draining a deep queue) after the first held its motor: the
-			 * first finishes here, on this thread, before this one starts, and this one steps its motor in place. */
+			PendingReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
+			/* A step run while an earlier one still holds its motor (no batch finished it): the earlier one finishes here, on
+			 * this thread, before this one starts. */
 			if (deferredController >= 0)
 			{
 				FinishDeferredReplicate();
 			}
-			MotorStepBatch.DeferAllowed = mayDeferMotor;
-			RunControllers(0, controllers.Length, ref input, state, channel);
-			MotorStepBatch.DeferAllowed = false;
+			// A player on the server, with the motors batched: its motor and every part after it may be held for the batch.
+			bool collecting = playerSchedule != null && MotorStepBatch.Mode != MotorStepMode.Inline;
+			MotorStepBatch.Collecting = collecting;
+			MotorStepBatch.DeferAllowed = collecting;
+			try
+			{
+				RunControllers(0, controllers.Length, ref input, state);
+			}
+			finally
+			{
+				MotorStepBatch.Collecting = false;
+				MotorStepBatch.DeferAllowed = false;
+			}
 		}
 
 		/// <summary>Tick of the last replicate failure logged, so a failure repeating every tick logs once a second.</summary>
@@ -1528,8 +1778,9 @@ namespace FishMMO.Shared
 
 		private void ReportReplicateFailure(IPredictableController failed, Exception ex)
 		{
-			uint now = base.TimeManager != null ? base.TimeManager.LocalTick : 0u;
-			uint perSecond = base.TimeManager != null ? (uint)base.TimeManager.TickRate : 1u;
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			uint now = networkLoopManager is not null ? networkLoopManager.Tick : 0u;
+			uint perSecond = networkLoopManager is not null ? networkLoopManager.TickRate : 1u;
 			if (replicateFailureLogged && now - lastReplicateFailureLogTick < perSecond)
 			{
 				++suppressedReplicateFailures;
@@ -1549,36 +1800,31 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <b>An empty input queue does not skip the tick — it runs the body with a default struct.</b>
-		/// FishNet's <c>Replicate_NonAuthoritative</c> calls <c>ReplicateDefaultData()</c> whenever the
-		/// server has nothing queued for this connection, which builds a default-initialised
-		/// <see cref="CharacterReplicateData"/> and invokes the replicate body with it. Assigning the
-		/// view offset unconditionally therefore wrote a ZERO on every such tick, and
-		/// <see cref="LagCompensationTick.TryResolve"/> declines on a zero offset — so that tick's hits
-		/// silently resolved against live positions.
+		/// <b>A tick whose input did not arrive is not skipped — it runs with a default struct.</b>
+		/// When the server has no client state for a remote client's tick and none to carry forward
+		/// (<see cref="ReadInput"/>), the tick runs with a default-initialised
+		/// <see cref="CharacterReplicateData"/>. Assigning the view offset unconditionally would write
+		/// a ZERO on every such tick, and <see cref="LagCompensationTick.TryResolve"/> declines on a
+		/// zero offset — so that tick's hits would silently resolve against live positions.
 		/// </para>
 		/// <para>
-		/// The queue holds <c>StateInterpolation</c> entries in steady state (2 on every shipped
-		/// scene), so it empties on any loss or jitter spike costing more than two ticks, and again
-		/// during the refill after one. That matters most for a projectile: its sweep reads this value
-		/// on every tick of its flight, not the value from the tick it was cast on, so a mid-flight
-		/// hiccup un-compensated part of a single shot.
+		/// That matters most for a projectile: its sweep reads this value on every tick of its flight,
+		/// not the value from the tick it was cast on, so a mid-flight hiccup would un-compensate part of
+		/// a single shot.
 		/// </para>
 		/// <para>
-		/// <b><c>Created</c> is the engine's own discriminator</b>, not one invented here. Real queued
-		/// input runs as <c>Ticked | Created</c> on the server and on the owner alike, and a replay
-		/// re-supplies the tick's actual input with <c>Created</c> still set; only
-		/// <c>ReplicateDefaultData</c> omits it. Latching on it means a gap holds the last measured
-		/// offset — which is the right answer, because the client's latency did not change just
-		/// because a packet was late.
+		/// <b><c>Created</c> is the discriminator.</b> Real input runs as <c>Ticked | Created</c> on the
+		/// server and on the controlling client alike (input carried forward over a lost tick included),
+		/// and a replay re-supplies the tick's actual input with <c>Created</c> still set; only the blank
+		/// tick omits it. Latching on it means a gap holds the last measured offset — which is the right
+		/// answer, because the client's latency did not change just because a packet was late.
 		/// </para>
 		/// <para>
-		/// Kept as its own method so the rule can be tested without going through the codegen-rewritten
-		/// <c>[Replicate]</c> body.
+		/// Kept as its own method so the rule can be tested without going through a step.
 		/// </para>
 		/// </remarks>
 		/// <param name="input">The replicate input for this invocation.</param>
-		/// <param name="state">The replicate state FishNet invoked the body with.</param>
+		/// <param name="state">The replicate state the tick runs with.</param>
 		internal void CaptureViewOffset(CharacterReplicateData input, ReplicateState state)
 		{
 			if (!state.ContainsCreated())
@@ -1595,219 +1841,11 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Creates reconcile data by running all <see cref="IPredictableController.OnCreateReconcile"/>
-		/// calls and dispatches via <see cref="Reconcile"/>.
-		/// Gated on <see cref="NetworkBehaviour.IsServerStarted"/> and <see cref="NetworkBehaviour.IsSpawned"/>
-		/// to prevent NRE during network startup.
+		/// The character's one-shot report source (<see cref="IReconcileReportSource"/>), advanced on every recorded server
+		/// tick; null for a character with no abilities, which reports nothing.
 		/// </summary>
-		public override void CreateReconcile()
-		{
-			// Also gate on IsSpawned. CreateReconcile can be invoked by FishNet
-			// after OnStartNetwork begins but before the NetworkObject is fully spawned;
-			// dispatching reconcile in that window NREs through subsystem controllers
-			// whose internal state isn't fully wired yet.
-			if (base.IsServerStarted && base.IsSpawned)
-			{
-				uint tick = base.TimeManager.LocalTick;
-				byte sendInterval = base.NetworkManager.TransportManager.GetSendInterval(base.Owner);
-				/* A tick the server does not flush sends no reconcile unless a one-shot report rides it, so it is not built:
-				 * only the report's bookkeeping runs (it counts ticks). With a send interval of 2 that was half of every
-				 * character's snapshots built and dropped, 3 in 4 for an idle player on 4. */
-				if (!ShouldSendReconcile(ReconcileReportFlags(), tick, sendInterval))
-				{
-					// Every tick, sent or not: the controllers' once-a-tick server work (observer pushes).
-					RunServerTickHooks();
-					ReconcileBuildsSkipped++;
-					return;
-				}
-				CharacterReconcileData data = default;
-				BuildReconcileParts(ref data);
-				RunServerTickHooks();
-				if (!ShouldSendReconcile(data.UnpackFlags, tick, sendInterval))
-				{
-					return;
-				}
-				if (ShouldWriteReconcile(ref data, tick))
-				{
-					// FishNet decides full vs delta and names the delta's baseline when the reconcile is
-					// actually written, so a tick whose send is skipped does not disturb the delta baseline.
-					// Called from here and not from a method of ours: FishNet's code generator looks for the call in this one.
-					Reconcile(data);
-				}
-			}
-		}
-
-		/// <summary>Judges a built reconcile: false when it would tell its owner nothing and is not written (main thread).</summary>
-		private bool ShouldWriteReconcile(ref CharacterReconcileData data, uint tick)
-		{
-			/* Only a reconcile with an owner goes anywhere (state forwarding is off), so only those are judged and counted:
-			 * an NPC's is written for FishNet's bookkeeping and dropped unsent, and judging it would compare it every
-			 * tick for nothing. */
-			if (base.Owner.IsValid)
-			{
-				if (IsQuietReconcile(ref data, tick))
-				{
-					QuietReconcilesSkipped++;
-					return false;
-				}
-				ReconcilesSent++;
-			}
-			return true;
-		}
-
-		#region Held reconciles
-		/// <summary>
-		/// True to keep each held tick's reconcile when it is built and write them all once every player's tick is over, in the
-		/// order they would have been written; false (the default) writes each as it is built.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// The build then calls nothing of FishNet's: what it asks of it (the tick, the owner's send interval, whether the
-		/// object is spawned) is taken on the main thread before the player-state stage, and the writing waits for the main
-		/// thread. That is what lets a copy's players finish their ticks on a worker. On the main thread it saves nothing.
-		/// </para>
-		/// <para>
-		/// The build itself stays where it is, right after the player's own controllers. Built once everyone has acted, a
-		/// reconcile would already carry what later players did to its owner this tick: other bytes than today.
-		/// </para>
-		/// <para>
-		/// What can change between the build and the writing, and why the bytes do not: the value is kept whole, and its arrays
-		/// are never changed once made (<see cref="ReconcileArrayReuse"/>; <see cref="CheckHeldReconciles"/> checks both); the
-		/// count of reconciles still to send is renewed only by the player's own step; a player that stops or changes owner
-		/// meanwhile has its reconcile written first. States go out at the end of the tick either way, and each owner reads
-		/// only its own.
-		/// </para>
-		/// </remarks>
-		public static bool HoldReconciles;
-
-		/// <summary>True to compare every held reconcile, field by field, with a copy made as it was built. Allocates: for checking only.</summary>
-		public static bool CheckHeldReconciles;
-
-		/// <summary>Reconciles held, those compared by <see cref="CheckHeldReconciles"/>, and those found changed.</summary>
-		public static long HeldReconciles;
-		/// <inheritdoc cref="HeldReconciles"/>
-		public static long HeldReconcilesChecked;
-		/// <inheritdoc cref="HeldReconciles"/>
-		public static long HeldReconcilesChanged;
-
-		/// <summary>What the build asks of FishNet, taken before it (<see cref="TakeReconcileGate"/>).</summary>
-		private struct ReconcileGate
-		{
-			public bool Taken;
-			/// <summary>Whether the object is spawned on a running server: nothing is built otherwise.</summary>
-			public bool Open;
-			public byte SendInterval;
-			public uint Tick;
-		}
-
-		private ReconcileGate reconcileGate;
-		/// <summary>The reconcile built and not yet written.</summary>
-		private CharacterReconcileData heldReconcile;
-		private bool hasHeldReconcile;
-		private uint heldReconcileTick;
-		/// <summary><see cref="CheckHeldReconciles"/>: the held reconcile as it was built, with arrays of its own.</summary>
-		private CharacterReconcileData heldReconcileCopy;
-		private bool hasHeldReconcileCopy;
-
-		/// <summary>Takes what the held tick's build needs of FishNet and the engine (main thread).</summary>
-		private void TakeReconcileGate()
-		{
-			reconcileGate.Taken = true;
-			reconcileGate.Open = base.IsServerStarted && base.IsSpawned;
-			if (!reconcileGate.Open)
-			{
-				return;
-			}
-			reconcileGate.Tick = base.TimeManager.LocalTick;
-			reconcileGate.SendInterval = base.NetworkManager.TransportManager.GetSendInterval(base.Owner);
-			ResolveReportSource();
-		}
-
-		/// <summary>
-		/// <see cref="CreateReconcile"/> up to the writing, on the values of <see cref="reconcileGate"/>: the decision, the
-		/// controllers' state and their once-a-tick work, in the same order.
-		/// </summary>
-		private void BuildHeldReconcile()
-		{
-			ReconcileGate gate = reconcileGate;
-			reconcileGate = default;
-			if (!gate.Open)
-			{
-				return;
-			}
-			if (!ShouldSendReconcile(ReconcileReportFlags(), gate.Tick, gate.SendInterval))
-			{
-				RunServerTickHooks();
-				System.Threading.Interlocked.Increment(ref ReconcileBuildsSkipped);
-				return;
-			}
-			heldReconcile = default;
-			BuildReconcileParts(ref heldReconcile);
-			heldReconcileTick = gate.Tick;
-			hasHeldReconcile = ShouldSendReconcile(heldReconcile.UnpackFlags, gate.Tick, gate.SendInterval);
-			hasHeldReconcileCopy = hasHeldReconcile && CheckHeldReconciles;
-			if (hasHeldReconcileCopy)
-			{
-				heldReconcileCopy = ReconcileDataCompare.DeepCopy(in heldReconcile);
-			}
-			RunServerTickHooks();
-		}
-
-		/// <summary>Writes the held reconcile, when there is one (main thread).</summary>
-		private void SendHeldReconcile()
-		{
-			if (!hasHeldReconcile)
-			{
-				return;
-			}
-			hasHeldReconcile = false;
-			HeldReconciles++;
-			if (hasHeldReconcileCopy)
-			{
-				CheckHeldReconcile();
-			}
-			if (ShouldWriteReconcile(ref heldReconcile, heldReconcileTick))
-			{
-				Reconcile(heldReconcile);
-			}
-			// Its arrays belong to the controllers and the writer now.
-			heldReconcile = default;
-		}
-
-		private void CheckHeldReconcile()
-		{
-			hasHeldReconcileCopy = false;
-			HeldReconcilesChecked++;
-			string changed = ReconcileDataCompare.FirstDifference(in heldReconcile, in heldReconcileCopy);
-			heldReconcileCopy = default;
-			if (changed == null)
-			{
-				return;
-			}
-			long n = ++HeldReconcilesChanged;
-			if ((n & (n - 1)) == 0)
-			{
-				FishMMO.Logging.Log.Error("CharacterPredictionController",
-					$"{gameObject.name}: a held reconcile's {changed} changed between its build and its writing ({n} so far).");
-			}
-		}
-		#endregion
-
-		/// <summary>Reconciles not built because the tick was not flushed and no one-shot report rode it (simulate report).</summary>
-		public static long ReconcileBuildsSkipped;
-
 		private IReconcileReportSource reportSource;
 		private bool reportSourceResolved;
-
-		/// <summary>
-		/// Server: this tick's one-shot report flags, advancing their bookkeeping (<see cref="IReconcileReportSource"/>).
-		/// A character with no report source (no abilities) reports nothing.
-		/// </summary>
-		private int AskReconcileReports()
-		{
-			ResolveReportSource();
-			return reportSource != null ? reportSource.AdvanceReconcileReports() : 0;
-		}
 
 		/// <summary>Finds the report source once (main thread the first time).</summary>
 		private void ResolveReportSource()
@@ -1817,114 +1855,6 @@ namespace FishMMO.Shared
 				reportSourceResolved = true;
 				reportSource = GetComponent<IReconcileReportSource>();
 			}
-		}
-
-		#region Quiet reconciles
-		/// <summary>True to skip reconciles that repeat a settled state to an idle owner (see <see cref="ShouldSkipQuietReconcile"/>).</summary>
-		public static bool QuietReconciles = true;
-		/// <summary>Reconciles skipped as quiet since the process started (for the simulate report).</summary>
-		public static long QuietReconcilesSkipped;
-		/// <summary>Reconciles written since the process started (for the simulate report).</summary>
-		public static long ReconcilesSent;
-
-		/// <summary>Ticks of real, inert input the server must have run before a reconcile may be skipped.</summary>
-		internal const int QuietInertTicks = 6;
-		/// <summary>Identical reconciles sent in a row before the next identical one may be skipped: one lost reconcile never leaves the owner without the settled state.</summary>
-		internal const int QuietConfirmations = 3;
-		/// <summary>Even a quiet owner gets a reconcile at least this often, in ticks (1 s at 30 Hz).</summary>
-		internal const uint QuietKeepaliveTicks = 30;
-
-		/// <summary>The state groups <see cref="QuietMissCounts"/> counts. Declared first: static fields initialise in order.</summary>
-		public static readonly string[] QuietMissNames =
-			{ "position", "rotation", "velocity", "motor other", "resources", "ability", "cooldowns", "buffs", "equipment", "attributes", "exposure", "rng" };
-		/// <summary>What changed in an idle owner's reconcile that therefore could not be skipped (index = <see cref="QuietMissNames"/>).</summary>
-		public static readonly long[] QuietMissCounts = new long[QuietMissNames.Length];
-
-		/// <summary>
-		/// The last reconcile written while the owner was idle: what the next is compared with, and what says what changed in it.
-		/// Its arrays are never changed once made (<see cref="ReconcileArrayReuse"/>), so it still is what was written.
-		/// </summary>
-		private CharacterReconcileData lastQuietData;
-		private bool hasLastQuietData;
-
-		private static void NoteQuietMiss(in CharacterReconcileData now, in CharacterReconcileData before)
-		{
-			KinematicCharacterController.KinematicCharacterMotorState a = now.MotorState, b = before.MotorState;
-			bool position = !a.Position.Equals(b.Position);
-			bool rotation = !a.Rotation.Equals(b.Rotation);
-			bool velocity = !a.BaseVelocity.Equals(b.BaseVelocity) || !a.AttachedRigidbodyVelocity.Equals(b.AttachedRigidbodyVelocity);
-			bool motorOther = a.MustUnground != b.MustUnground || a.MustUngroundTime != b.MustUngroundTime ||
-				a.TimeSinceLastAbleToJump != b.TimeSinceLastAbleToJump || a.TimeSinceJumpRequested != b.TimeSinceJumpRequested ||
-				a.IsCrouching != b.IsCrouching || a.JumpRequested != b.JumpRequested || a.IsSwimming != b.IsSwimming ||
-				a.IsFlying != b.IsFlying || a.MotionTicks != b.MotionTicks || a.MotionSpeed != b.MotionSpeed || a.MotionYaw != b.MotionYaw || a.ClimbPhase != b.ClimbPhase || a.ClimbTicks != b.ClimbTicks || a.ClimbOutTicks != b.ClimbOutTicks ||
-				a.Climbable != b.Climbable || a.CurrentPlatformID != b.CurrentPlatformID ||
-				a.LastMovementIterationFoundAnyGround != b.LastMovementIterationFoundAnyGround ||
-				a.GroundingStatus.FoundAnyGround != b.GroundingStatus.FoundAnyGround ||
-				a.GroundingStatus.IsStableOnGround != b.GroundingStatus.IsStableOnGround ||
-				!a.GroundingStatus.GroundNormal.Equals(b.GroundingStatus.GroundNormal);
-			Count(0, position);
-			Count(1, rotation);
-			Count(2, velocity);
-			Count(3, motorOther);
-			Count(4, !now.ResourceState.Equals(before.ResourceState));
-			Count(5, now.AbilityID != before.AbilityID || now.RemainingTicks != before.RemainingTicks || now.ChargedHoldTicks != before.ChargedHoldTicks ||
-				now.Seed != before.Seed || now.PackedFlagsAndSlot != before.PackedFlagsAndSlot);
-			Count(6, !SameEntries(now.Cooldowns, before.Cooldowns));
-			Count(7, !SameEntries(now.Buffs, before.Buffs));
-			Count(8, !SameEntries(now.Equipment, before.Equipment));
-			Count(9, !SameEntries(now.Attributes, before.Attributes));
-			Count(10, !SameEntries(now.Exposure, before.Exposure));
-			Count(11, now.RngS0 != before.RngS0 || now.RngS1 != before.RngS1 || now.RngS2 != before.RngS2 || now.RngS3 != before.RngS3);
-
-			static void Count(int group, bool changed)
-			{
-				if (changed)
-				{
-					QuietMissCounts[group]++;
-				}
-			}
-		}
-
-		private static bool SameEntries<T>(T[] a, T[] b)
-		{
-			if (ReferenceEquals(a, b))
-			{
-				return true;
-			}
-			int lengthA = a?.Length ?? 0, lengthB = b?.Length ?? 0;
-			if (lengthA != lengthB)
-			{
-				return false;
-			}
-			EqualityComparer<T> comparer = EqualityComparer<T>.Default;
-			for (int i = 0; i < lengthA; ++i)
-			{
-				if (!comparer.Equals(a[i], b[i]))
-				{
-					return false;
-				}
-			}
-			return true;
-		}
-
-		/// <summary>Consecutive server ticks that ran real input with no movement, action or request in it.</summary>
-		private int inertInputStreak;
-		/// <summary>Identical reconciles sent in a row (by their full serialization).</summary>
-		private int identicalReconcileSends;
-		/// <summary>Server tick of the last reconcile written.</summary>
-		private uint lastReconcileSentTick = TimeManager.UNSET_TICK;
-
-		/// <summary>
-		/// Opts the character input into FishNet's held idle input (FISHMMO EDIT, ReplicateIdle): an owner standing still
-		/// stops sending the same input every tick, and the server repeats it meanwhile. Registered on both sides before any
-		/// replicate runs; the rule is the same on both, which is what makes a held tick identical to the owner's own.
-		/// </summary>
-		[UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
-		internal static void RegisterHeldInput()
-		{
-			ReplicateIdle<CharacterReplicateData>.CanHold = data => IsInertInput(data);
-			ReplicateIdle<CharacterReplicateData>.SameInput = (a, b) => SameHeldInput(a, b);
-			ReplicateIdle<CharacterReplicateData>.CanHoldNow = behaviour => !(behaviour is CharacterPredictionController controller && controller.CastInProgress);
 		}
 
 		/// <summary>The view claim of the last input this owner built, for <see cref="KeepIdleViewClaim"/>.</summary>
@@ -1940,10 +1870,10 @@ namespace FishMMO.Shared
 		/// <remarks>
 		/// The claim (the tick this client was drawing) carries the frame's lateness past the tick boundary, which changes
 		/// from frame to frame at any frame rate that does not divide the tick rate (75, 144, 165, uncapped), and the timing's
-		/// small clock adjustments move it too. An idle player's input then changed every few ticks, so it was sent every
-		/// tick and the server never saw the two repeats it holds on. The claim is only read to rewind other characters for
-		/// this character's hits: with no cast in progress and nothing of its in flight there is nothing to rewind for, and
-		/// the input that starts a cast carries a fresh claim.
+		/// small clock adjustments move it too. An idle player's input then changed every few ticks, so its view members were
+		/// sent again every few ticks though nothing read them. The claim is only read to rewind other characters for this
+		/// character's hits: with no cast in progress and nothing of its in flight there is nothing to rewind for, and the
+		/// input that starts a cast carries a fresh claim.
 		/// </remarks>
 		private void KeepIdleViewClaim(ref CharacterReplicateData input)
 		{
@@ -1974,17 +1904,13 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// True while this character's ability controller has a cast in progress: its input is then never held, on either
-		/// side (<see cref="ReplicateIdle{T}.CanHoldNow"/>).
+		/// True while this character's ability controller has a cast in progress: its view claim is then never kept from an
+		/// earlier input (<see cref="KeepIdleViewClaim"/>), and an NPC is never quiet (<see cref="IsQuietForServerStep"/>).
 		/// </summary>
 		/// <remarks>
-		/// An input sent during a cast reads as inert (no keys, nothing queued), but repeating it is not harmless: every
-		/// tick that runs counts the cast. Read from the STATE each peer already has, not sent: the owner asks its own
-		/// predicted controller and keeps sending every tick of a cast; the server asks its own and, when a tick's input
-		/// has not arrived, runs a blank tick, which the cast waits out (AbilityController.FreezesOnBlankTick). Where the
-		/// two disagree for a moment it is safe in both directions: an owner that believes it is still casting only sends
-		/// more, and a server still on a cast the owner has finished gets that cast's last inputs before the owner goes
-		/// quiet.
+		/// An input sent during a cast reads as inert (no keys, nothing queued), but it is not idle: every tick that runs
+		/// counts the cast. Read from the STATE each peer already has, not sent: the owner asks its own predicted controller,
+		/// the server its own.
 		/// </remarks>
 		internal bool CastInProgress
 		{
@@ -2019,8 +1945,8 @@ namespace FishMMO.Shared
 		/// True when two inputs are identical apart from their tick: every axis, flag, request, view claim and the exact aim.
 		/// </summary>
 		/// <remarks>
-		/// Exact, not approximate: the server runs the held input in place of the owner's, so a repeat has to be the very
-		/// input the owner ran. A camera turned by the smallest step changes the aim, and that input is sent.
+		/// Exact, not approximate: a repeat has to be the very input the owner ran. A camera turned by the smallest step
+		/// changes the aim, and that input is a different one.
 		/// </remarks>
 		internal static bool SameHeldInput(in CharacterReplicateData a, in CharacterReplicateData b)
 		{
@@ -2050,149 +1976,6 @@ namespace FishMMO.Shared
 				input.QueuedAbilityID == 0 && input.EquipmentRequest == 0 &&
 				// One-shot requests: an input carrying one asks for something, and must never be run again as a repeat.
 				input.ConvergenceDistance == 0 && input.HitClaimVictim == 0;
-		}
-
-		/// <summary>
-		/// Whether a reconcile may be skipped because it would tell an idle owner nothing new.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// A standing player costs a reconcile on every flush tick, each one repeating the last. All of these must hold
-		/// to skip one:
-		/// </para>
-		/// <list type="bullet">
-		/// <item>No one-shot report (Denied, NoSpawn) rides it.</item>
-		/// <item>The server has run <see cref="QuietInertTicks"/> ticks of the owner's real input, all of it inert, so the owner
-		/// predicted the same nothing; a key pressed against a wall is input, and keeps every reconcile flowing.</item>
-		/// <item>Its full serialization is byte for byte the last one sent, and that one was sent
-		/// <see cref="QuietConfirmations"/> times in a row, so even a lost packet left the owner with the settled state.</item>
-		/// <item>The last one sent is less than <see cref="QuietKeepaliveTicks"/> old.</item>
-		/// </list>
-		/// <para>
-		/// Anything that changes the state (regeneration, a buff ticking down, damage, a turn of the camera) makes the bytes
-		/// differ and goes out at once, exactly as before.
-		/// </para>
-		/// </remarks>
-		internal static bool ShouldSkipQuietReconcile(bool oneShotReport, int inertStreak, int identicalSends, bool sameAsLastSent, uint ticksSinceLastSent)
-		{
-			return !oneShotReport &&
-				inertStreak >= QuietInertTicks &&
-				identicalSends >= QuietConfirmations &&
-				sameAsLastSent &&
-				ticksSinceLastSent < QuietKeepaliveTicks;
-		}
-
-		/// <summary>
-		/// Decides <see cref="ShouldSkipQuietReconcile"/> for this tick's reconcile, and records it as sent when it is not skipped.
-		/// </summary>
-		private bool IsQuietReconcile(ref CharacterReconcileData data, uint tick)
-		{
-			int flags = data.UnpackFlags;
-			bool oneShot = flags.IsFlagged(AbilityActivationFlags.Denied) || flags.IsFlagged(AbilityActivationFlags.NoSpawn);
-			if (!QuietReconciles || oneShot || inertInputStreak == 0)
-			{
-				identicalReconcileSends = 0;
-				lastReconcileSentTick = tick;
-				hasLastQuietData = false;
-				return false;
-			}
-
-			bool same = hasLastQuietData && SameOnTheWire(in data, in lastQuietData);
-			uint sinceSent = lastReconcileSentTick == TimeManager.UNSET_TICK ? uint.MaxValue : tick - lastReconcileSentTick;
-			if (ShouldSkipQuietReconcile(false, inertInputStreak, identicalReconcileSends, same, sinceSent))
-			{
-				return true;
-			}
-			// An idle owner's reconcile that has to go because the state moved: note what moved (simulate report).
-			if (!same && inertInputStreak >= QuietInertTicks && hasLastQuietData)
-			{
-				NoteQuietMiss(in data, in lastQuietData);
-			}
-			lastQuietData = data;
-			hasLastQuietData = true;
-
-			identicalReconcileSends = same ? identicalReconcileSends + 1 : 1;
-			lastReconcileSentTick = tick;
-			return false;
-		}
-
-		/// <summary>
-		/// Whether two reconciles' full serializations are the same bytes: from their values where those settle it, which is
-		/// nearly always, else by writing both (main thread).
-		/// </summary>
-		internal static bool SameOnTheWire(in CharacterReconcileData a, in CharacterReconcileData b)
-		{
-			switch (ReconcileDataCompare.CompareWire(in a, in b))
-			{
-				case ReconcileDataCompare.Wire.Same:
-					return true;
-				case ReconcileDataCompare.Wire.Different:
-					return false;
-			}
-			return SameBytes(in a, in b);
-		}
-
-		/// <summary>Writes both reconciles in full and compares the bytes.</summary>
-		internal static bool SameBytes(in CharacterReconcileData a, in CharacterReconcileData b)
-		{
-			PooledWriter first = WriterPool.Retrieve();
-			PooledWriter second = WriterPool.Retrieve();
-			// Serialized only to compare: not a wire write for the simulate report's counters.
-			ReconcileWireStats.NotOnTheWire++;
-			try
-			{
-				first.WriteCharacterReconcileData(a);
-				second.WriteCharacterReconcileData(b);
-				return first.GetArraySegment().AsSpan().SequenceEqual(second.GetArraySegment().AsSpan());
-			}
-			finally
-			{
-				ReconcileWireStats.NotOnTheWire--;
-				WriterPool.Store(first);
-				WriterPool.Store(second);
-			}
-		}
-		#endregion
-
-		/// <summary>
-		/// Whether the server sends this tick's reconcile: on every tick it flushes outgoing data, and on any tick whose
-		/// reconcile carries a one-shot report.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// With a send interval of 2 two reconciles left in each packet and the owner used only the newer: the older was
-		/// 36 bytes of nothing, a third of the owner's own traffic. The one sent is for the tick the packet leaves on, so the
-		/// owner corrects from the same state as before, no later. With an interval of 1 every tick is sent, as before.
-		/// </para>
-		/// <para>
-		/// <b>One-shot reports are never skipped.</b> A reconcile can carry an event that belongs to its own tick and is
-		/// consumed when it is built: an activation the server denied (Denied) and a predicted spawn the server did not make
-		/// (NoSpawn, which only means anything on the tick it describes). Dropping that tick's reconcile would drop the
-		/// report, and the owner would keep a ghost projectile or a cast the server refused.
-		/// </para>
-		/// </remarks>
-		internal static bool ShouldSendReconcile(int abilityFlags, uint tick, byte sendInterval)
-		{
-			if (sendInterval <= 1 || tick % sendInterval == 0)
-			{
-				return true;
-			}
-			return abilityFlags.IsFlagged(AbilityActivationFlags.Denied) || abilityFlags.IsFlagged(AbilityActivationFlags.NoSpawn);
-		}
-
-		/// <summary>
-		/// Reconcile method: runs all <see cref="IPredictableController.OnReconcile"/> calls in order
-		/// to restore state from the server's authoritative reconcile data.
-		/// </summary>
-		/// <param name="rd">The reconcile data from the server.</param>
-		/// <param name="channel">The network channel.</param>
-		[Reconcile]
-		private void Reconcile(CharacterReconcileData rd, Channel channel = Channel.Unreliable)
-		{
-			for (int i = 0; i < controllers.Length; i++)
-			{
-				controllers[i].OnReconcile(rd, channel);
-			}
 		}
 	}
 }

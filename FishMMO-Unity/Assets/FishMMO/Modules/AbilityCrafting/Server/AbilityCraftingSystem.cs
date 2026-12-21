@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
@@ -70,7 +70,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return ServerComponentInitializationStatus.FailedToGetDataContainer;
 			}
 
-			Server.NetworkWrapper.RegisterBroadcast<AbilityCraftBroadcast>(OnServerAbilityCraftBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<AbilityCraftBroadcast>(OnServerAbilityCraftBroadcastReceived);
 
 			interactionDebounceMilliseconds = Mathf.Max(0, interactionDebounceMilliseconds);
 			debounceSweepIntervalSeconds = Mathf.Max(0.25f, debounceSweepIntervalSeconds);
@@ -105,7 +105,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>Acquires the request guard for the shared operation (0) at the system's debounce.</summary>
-		private bool TryBeginIngressGuard(int connectionId, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<IAbilityCraftingSystemRuntimeData>(out var runtimeData))
 			{

@@ -6,9 +6,6 @@
         "FishMMO.Shared",
         "FishMMO.Collision",
         "FishMMO.Client.Input.Generated",
-        "FishNet.Runtime",
-        "GameKit.Dependencies",
-        "WebTransport",
         "KinematicCharacterController",
         "Unity.InputSystem",
         "Unity.Splines",
@@ -18,7 +15,9 @@
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.Burst",
-        "Unity.Collections"
+        "Unity.Collections",
+        "Nucleus.Integrations.Unity",
+        "Nucleus.Integrations.Unity.Quic"
     ],
     "includePlatforms": [],
     "excludePlatforms": [

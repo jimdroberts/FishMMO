@@ -564,7 +564,12 @@ namespace FishMMO.Auth.Implementation
 						// Defer disconnect to the main thread so the reliable broadcast is
 						// sent before the connection is torn down. The transport's reliable
 						// channel guarantees delivery ordering, so no blocking sleep is needed.
-						EnqueueMainThread(conn, () => DisconnectConnection(conn, graceful: true));
+						// Not if a pooled connection object has gone to another client by then, under a new client ID.
+						int connectionId = GetConnectionClientId(conn);
+						EnqueueMainThread(conn, () =>
+						{
+							if (GetConnectionClientId(conn) == connectionId) DisconnectConnection(conn, graceful: true);
+						});
 						return false;
 					}
 				}

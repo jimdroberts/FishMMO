@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using FishNet.Connection;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
@@ -76,16 +77,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return ServerComponentInitializationStatus.FailedToGetDataContainer;
 			}
 
-			Server.NetworkWrapper.RegisterBroadcast<MerchantPurchaseBroadcast>(OnServerMerchantPurchaseBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<MerchantSellBroadcast>(OnServerMerchantSellBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<MailFetchBroadcast>(OnServerMailFetchBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<MailSendBroadcast>(OnServerMailSendBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<MailDeleteBroadcast>(OnServerMailDeleteBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<MailClaimAttachmentBroadcast>(OnServerMailClaimAttachmentBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<CorpseLootTakeItemBroadcast>(OnServerCorpseLootTakeItemBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<CorpseLootTakeCurrencyBroadcast>(OnServerCorpseLootTakeCurrencyBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<CorpseLootTakeAllBroadcast>(OnServerCorpseLootTakeAllBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<CorpseLootCloseBroadcast>(OnServerCorpseLootCloseBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<MerchantPurchaseBroadcast>(OnServerMerchantPurchaseBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<MerchantSellBroadcast>(OnServerMerchantSellBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<MailFetchBroadcast>(OnServerMailFetchBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<MailSendBroadcast>(OnServerMailSendBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<MailDeleteBroadcast>(OnServerMailDeleteBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<MailClaimAttachmentBroadcast>(OnServerMailClaimAttachmentBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<CorpseLootTakeItemBroadcast>(OnServerCorpseLootTakeItemBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<CorpseLootTakeCurrencyBroadcast>(OnServerCorpseLootTakeCurrencyBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<CorpseLootTakeAllBroadcast>(OnServerCorpseLootTakeAllBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<CorpseLootCloseBroadcast>(OnServerCorpseLootCloseBroadcastReceived);
 
 			if (Server.BehaviourRegistry.TryGet(out interactableSystem) && interactableSystem != null)
 			{
@@ -101,6 +102,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			debounceSweepIntervalSeconds = Mathf.Max(0.25f, debounceSweepIntervalSeconds);
 			debounceEntryTtlSeconds = Mathf.Max(1.0f, debounceEntryTtlSeconds);
 			debounceSweepMaxRemovals = Mathf.Max(1, debounceSweepMaxRemovals);
+
+			// A connection that leaves with a loot window open is taken off that corpse's viewers (OnRemoteConnectionStopped).
+			SubscribeToConnectionEvents();
 
 			Log.Debug("CommerceSystem", "Initialized");
 			return ServerComponentInitializationStatus.Initialized;
@@ -136,6 +140,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				interactableSystem = null;
 			}
 
+			UnsubscribeFromConnectionEvents();
 			ClearCorpseSubscriptions();
 		}
 
@@ -173,13 +178,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>Acquires the request guard for the shared operation (0) at the system's debounce.</summary>
-		private bool TryBeginIngressGuard(int connectionId, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, out long guardKey)
 		{
 			return TryBeginIngressGuard(connectionId, 0, interactionDebounceMilliseconds, out guardKey);
 		}
 
 		/// <summary>Acquires the request guard for one named operation at its own debounce.</summary>
-		private bool TryBeginIngressGuard(int connectionId, byte operation, int debounceMilliseconds, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, byte operation, int debounceMilliseconds, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<ICommerceSystemRuntimeData>(out var runtimeData))
 			{
@@ -199,11 +204,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>
-		/// Grants an item through the inventory system's grant funnel (placed, broadcast to the owner, persisted, given its
+		/// Grants an item through the inventory system's grant funnel (placed in a slot the owner receives, persisted, given its
 		/// identity). Refused without an inventory system: an item that never learns its id can never be moved, and the
 		/// caller's fallback (back on the corpse, refund the purchase) is the better outcome.
 		/// </summary>
-		private bool SendNewItemBroadcast(NetworkConnection conn, ICharacter character, IInventoryController inventoryController, Item newItem)
+		private bool SendNewItemBroadcast(Connection conn, ICharacter character, IInventoryController inventoryController, Item newItem)
 		{
 			if (character is not IPlayerCharacter playerCharacter)
 			{
@@ -227,6 +232,26 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 			inventorySystem.PersistInventoryChanges(character, changed, removed);
+		}
+
+		/// <summary>
+		/// The commerce state of the character <paramref name="conn"/> plays, where the server writes the inbox and the corpse
+		/// loot window for that client.
+		/// </summary>
+		private static bool TryGetCommerceController(Connection conn, out CommerceController commerceController)
+		{
+			commerceController = null;
+			if (conn == null || !conn.IsUsable)
+			{
+				return false;
+			}
+			NetworkSystemObject networkObject = conn.FirstObject();
+			if (networkObject == null)
+			{
+				return false;
+			}
+			IPlayerCharacter character = networkObject.GetComponent<IPlayerCharacter>();
+			return character != null && character.TryGet(out commerceController);
 		}
 
 		/// <summary>The interactable a scene object names (the corpse-versus-living rule is <see cref="InteractableResolver"/>'s).</summary>

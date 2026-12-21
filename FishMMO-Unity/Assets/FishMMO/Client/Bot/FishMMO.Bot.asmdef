@@ -8,8 +8,8 @@
         "FishMMO.Collision",
         "FishMMO.Hotkeys",
         "FishMMO.Abilities",
-        "FishNet.Runtime",
-        "KinematicCharacterController"
+        "KinematicCharacterController",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [

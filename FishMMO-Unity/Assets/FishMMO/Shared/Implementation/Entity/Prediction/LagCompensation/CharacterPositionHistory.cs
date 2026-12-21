@@ -1,5 +1,8 @@
 ﻿using FishMMO.Shared.Core;
-using FishNet.Object;
+using Nucleus.Connections;
+using Nucleus.Managers.Interest;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Systems;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -19,7 +22,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// <b>Server only, by construction.</b> Recording starts in <see cref="OnStartServer"/> and the
-	/// tick subscription is never taken on a client. Rewinding is a server-side query against
+	/// recorder's loop callback is never registered on a client. Rewinding is a server-side query against
 	/// authoritative history; it is deliberately not part of the deterministic simulation, so it
 	/// cannot influence what clients predict and cannot desynchronise them.
 	/// </para>
@@ -35,7 +38,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// </remarks>
 	// Sealed: the registry stores it into arrays every tick, and a sealed element type spares each store the runtime type check.
-	public sealed class CharacterPositionHistory : NetworkBehaviour
+	public sealed class CharacterPositionHistory : CharacterBehaviour
 	{
 		/// <summary>One recorded tick.</summary>
 		public readonly struct Snapshot
@@ -210,8 +213,8 @@ namespace FishMMO.Shared
 		/// <summary>The shared recorder this history is in, or null.</summary>
 		private LagCompensationRegistry.Recorder recorder;
 
-		/// <summary>True while subscribed to the NetworkObject's observers-active event.</summary>
-		private bool observersHooked;
+		/// <summary>The main system whose interest moves this history follows (for the recorded list), or null.</summary>
+		private NetworkSystem observersHooked;
 
 		/// <summary>
 		/// The character's transform, kept from the start: <c>Component.transform</c> is an engine call, and the recording pass
@@ -242,10 +245,11 @@ namespace FishMMO.Shared
 		{
 			base.OnStartServer();
 
-			double tickDelta = base.TimeManager != null ? base.TimeManager.TickDelta : 1.0 / 30.0;
+			NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
+			double tickDelta = networkLoopManager != null ? networkLoopManager.TickDelta() : 1.0 / 30.0;
 			recordedTickDelta = tickDelta;
-			AllocateBuffer(WindowTicks(maximumRoundTripMilliseconds, tickDelta, LagCompensationTick.SpectatorInterpolationTicks,
-				LagCompensationTick.ResolveReplicateQueueTicks(base.NetworkObject)));
+			// No queue term (LagCompensationTick).
+			AllocateBuffer(WindowTicks(maximumRoundTripMilliseconds, tickDelta, LagCompensationTick.SpectatorInterpolationTicks, 0u));
 
 			IsPlayer = GetComponent<IPlayerCharacter>() != null;
 			cachedTransform = transform;
@@ -262,33 +266,31 @@ namespace FishMMO.Shared
 				controller.PositionHistory = this;
 			}
 
-			/* One shared pass per TimeManager instead of a tick subscription per character. A thousand-strong multicast cost a
+			/* One shared pass per network loop instead of a loop callback per character. A thousand-strong multicast cost a
 			 * call and a cache miss for every character every tick even when nearly all of them were out of sight and returned at
 			 * once; the pass walks only the characters a client can aim at (observed, and every player, who always observes
 			 * itself), and the whole roster only while a synthetic claim (the combat harness's ClaimOverride) aims at anything. */
-			if (base.TimeManager != null)
+			if (networkLoopManager != null)
 			{
-				recorder = LagCompensationRegistry.Recorder.For(base.TimeManager);
+				recorder = LagCompensationRegistry.Recorder.For(networkLoopManager);
 				recorder.Add(this);
-				NetworkObject networkObject = base.NetworkObject;
-				if (networkObject != null)
+				// After the character's own handler (it subscribed before forwarding the start), so its observer set is current.
+				NetworkSystem system = base.NetworkSystem;
+				if (system != null)
 				{
-					networkObject.OnObserversActive += NetworkObject_OnObserversActive;
-					observersHooked = true;
+					system.InterestChanged += NetworkSystem_InterestChanged;
+					observersHooked = system;
 				}
-				recorder.SetRecorded(this, IsPlayer || (networkObject != null && networkObject.Observers.Count > 0));
+				recorder.SetRecorded(this, IsPlayer || IsObserved);
 			}
 		}
 
 		public override void OnStopServer()
 		{
-			if (observersHooked)
+			if (observersHooked != null)
 			{
-				observersHooked = false;
-				if (base.NetworkObject != null)
-				{
-					base.NetworkObject.OnObserversActive -= NetworkObject_OnObserversActive;
-				}
+				observersHooked.InterestChanged -= NetworkSystem_InterestChanged;
+				observersHooked = null;
 			}
 			recorder?.Remove(this);
 			recorder = null;
@@ -316,7 +318,7 @@ namespace FishMMO.Shared
 		/// Gives the hit-pose row back when the character is destroyed without its server stopping first, and leaves the
 		/// casters remembered.
 		/// </summary>
-		private void OnDestroy()
+		public override void OnDestroying()
 		{
 			if (RememberedAsCaster)
 			{
@@ -325,14 +327,24 @@ namespace FishMMO.Shared
 			hitboxes?.Release();
 		}
 
+		/// <summary>Whether any connection is streamed the character (<see cref="BaseCharacter.Observers"/>).</summary>
+		private bool IsObserved
+		{
+			get
+			{
+				BaseCharacter host = base.Host;
+				return host is not null && host.Observers.Count > 0;
+			}
+		}
+
 		/// <summary>Joins the recorded list when the first observer arrives; leaves it (a player never does) when the last goes.</summary>
-		private void NetworkObject_OnObserversActive(NetworkObject networkObject)
+		private void NetworkSystem_InterestChanged(Connection connection, InterestMembership previousInterestMembership, InterestMembership currentInterestMembership)
 		{
 			if (recorder == null)
 			{
 				return;
 			}
-			bool observed = networkObject != null && networkObject.Observers.Count > 0;
+			bool observed = IsObserved;
 			if (!observed)
 			{
 				// The next recorded tick starts a fresh ring, as RecordTick's own gap check does.
@@ -345,33 +357,33 @@ namespace FishMMO.Shared
 		/// Records the character's post-simulation transform for this tick.
 		/// </summary>
 		/// <remarks>
-		/// Subscribed to <c>OnPostTick</c> rather than <c>OnTick</c> on purpose: the replicate pass
-		/// runs during <c>OnTick</c> and is what moves the character, so recording there would store
-		/// the position the character held <i>before</i> this tick's movement and shift the whole
-		/// history one tick into the past.
+		/// Recorded after the tick's state flush (the recorder's LateSerialize callback) rather than as the character
+		/// simulates: every move of the tick (its input, platforms, the late fixed step, a teleport) has landed by then, and
+		/// the tick is still the one the flush carried, so the sample is the pose a client drawing that tick saw.
 		/// </remarks>
 		internal void RecordTick()
 		{
 			// Never record while displaced — that would persist a rewound position as if it were
 			// real, and every later rewind would compound the error. Checked first because it is
-			// the cheapest guard and the only one evaluable without a TimeManager.
+			// the cheapest guard and the only one evaluable without a loop.
 			if (isRewound)
 			{
 				return;
 			}
-			if (buffer == null || base.TimeManager == null)
+			NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
+			if (buffer == null || networkLoopManager == null)
 			{
 				return;
 			}
-			/* Keyed through the shared helper, not base.TimeManager.LocalTick directly. The rewind
+			/* Keyed through the shared helper, not NetworkLoopManager.Tick directly. The rewind
 			 * side measures its target back from the same call, so the two cannot be edited into
 			 * different tick domains — the failure that made every rewind decline silently. */
-			RecordPassTick(LagCompensationTick.ServerTickDomain(base.TimeManager), (float)base.TimeManager.TickDelta);
+			RecordPassTick(LagCompensationTick.ServerTickDomain(networkLoopManager), (float)networkLoopManager.TickDelta());
 		}
 
 		/// <summary>
 		/// The recording pass's form of <see cref="RecordTick"/>: the tick (from the same shared helper) and its length are
-		/// read once for the whole pass, since every history in a recorder shares its TimeManager.
+		/// read once for the whole pass, since every history in a recorder shares its network loop.
 		/// </summary>
 		internal void RecordPassTick(uint tick, float tickDelta)
 		{
@@ -386,8 +398,7 @@ namespace FishMMO.Shared
 			 * Coming back into view clears the ring, because a sample from before the gap would be
 			 * interpolated straight across it. A synthetic claim (the combat harness's ClaimOverride,
 			 * null in production) aims at clientless NPCs, so it keeps every ring recording. */
-			NetworkObject networkObject = base.NetworkObject;
-			if (!IsPlayer && networkObject != null && networkObject.Observers.Count == 0 && LagCompensationTick.ClaimOverride == null)
+			if (!IsPlayer && !IsObserved && LagCompensationTick.ClaimOverride == null)
 			{
 				unobservedGap = true;
 				return;
@@ -450,9 +461,9 @@ namespace FishMMO.Shared
 		/// </remarks>
 		internal void EnsureSceneRegistration()
 		{
-			NetworkObject networkObject = base.NetworkObject;
-			// Read once a tick on the object (two engine calls otherwise), shared with the other systems that ask.
-			SceneHandle handle = !ReferenceEquals(networkObject, null) ? networkObject.SceneThisTick.handle : gameObject.scene.handle;
+			// FishNet's per-tick SceneThisTick cache (a FishMMO edit) is gone: the scene is read from the object.
+			Scene scene = gameObject.scene;
+			SceneHandle handle = scene.handle;
 			if (handle == registeredSceneHandle)
 			{
 				return;
@@ -463,7 +474,6 @@ namespace FishMMO.Shared
 			LagCompensationRegistry.Unregister(this);
 			registeredSceneHandle = handle;
 			// The ground probes follow the character into the new scene's physics (read once, here, not every tick).
-			Scene scene = !ReferenceEquals(networkObject, null) ? networkObject.SceneThisTick : gameObject.scene;
 			registeredPhysicsScene = scene.GetPhysicsScene();
 			LagCompensationRegistry.Register(this);
 		}

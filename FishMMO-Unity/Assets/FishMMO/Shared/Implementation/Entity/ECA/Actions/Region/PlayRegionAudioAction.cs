@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using FishMMO.Shared.Core;
+using Nucleus.Systems;
 
 namespace FishMMO.Shared
 {
@@ -38,14 +39,14 @@ namespace FishMMO.Shared
 		{
 #if !UNITY_SERVER
 			if (initiator == null ||
-				initiator.NetworkObject == null ||
+				initiator.NetworkSystem == null ||
 				ClipReference == null ||
 				!ClipReference.RuntimeKeyIsValid())
 			{
 				return;
 			}
 
-			if (!initiator.NetworkObject.IsOwner)
+			if (!initiator.NetworkSystem.IsController(ControllerType.Client))
 			{
 				return;
 			}

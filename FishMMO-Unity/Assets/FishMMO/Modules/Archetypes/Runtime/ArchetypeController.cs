@@ -1,7 +1,5 @@
-﻿using FishNet.Broadcast;
-using FishNet.Connection;
-using FishNet.Serializing;
-using FishNet.Transporting;
+﻿using Nucleus.Components;
+using Nucleus.Connections;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -11,11 +9,11 @@ using FishMMO.Shared.Core;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Controls the archetype state for a character. Handles archetype assignment, network payload
-	/// serialization, and event invocation when the archetype changes. The archetype determines
+	/// Controls the archetype state for a character. Handles archetype assignment, network state
+	/// (<see cref="ArchetypeControllerComponent"/>), and event invocation when the archetype changes. The archetype determines
 	/// which abilities, items, buffs, titles, and attributes a character has access to.
 	/// </summary>
-	public class ArchetypeController : CharacterPart, IArchetypeController
+	public class ArchetypeController : CharacterPart<ArchetypeControllerComponent>, IArchetypeController
 	{
 		/// <summary>
 		/// Event triggered when the character's archetype changes. Provides the old and new archetype templates.
@@ -67,16 +65,106 @@ namespace FishMMO.Shared
 			}
 			Version = version;
 			PersistenceDirty = false;
+			WriteTemplate();
 		}
 
-		/// <summary>This part's id in the character's spawn payload (the archetype's template ID).</summary>
-		public override uint PayloadId => PayloadKey;
-
-		/// <summary>The payload id; never changes.</summary>
-		public static readonly uint PayloadKey = CharacterParts.IdOf("archetypes.archetype");
-
-		/// <summary>What the spawn payload carries for a character that has no archetype.</summary>
+		/// <summary>What the component carries for a character that has no archetype.</summary>
 		private const int NoArchetypeID = -1;
+
+		/// <summary>
+		/// Server: the opening value of the archetype's state, which the spawn payload carried. The character forwards its
+		/// server start, after this part's own system has started.
+		/// </summary>
+		public override void OnStartServer()
+		{
+			WriteTemplate();
+		}
+
+		/// <summary>
+		/// Server: writes the template ID for the currently assigned archetype, or <see cref="NoArchetypeID"/> if no archetype is
+		/// assigned, to the component every peer that observes the character receives.
+		/// </summary>
+		/// <remarks>
+		/// Written whole, not packed: template ids are a deterministic 32-bit hash (CachedScriptableObject.AddToCache), so
+		/// they span the whole range.
+		/// </remarks>
+		private void WriteTemplate()
+		{
+			ArchetypeControllerComponent component = base.Component;
+			if (component == null || !base.IsStarted(NetworkRole.Server))
+			{
+				return;
+			}
+			component.TemplateID.Value = Template != null ? Template.ID : NoArchetypeID;
+		}
+
+		/// <summary>
+		/// Subscribes to the component's changes. A receiving client also installs the value the spawn carried at once: its
+		/// values arrive before the link.
+		/// </summary>
+		protected override void OnSystemLinked()
+		{
+			base.Component.MembersChanged += OnComponentMembersChanged;
+			if (!base.IsStarted(NetworkRole.Server))
+			{
+				ReadTemplate(isChange: false);
+			}
+		}
+
+		/// <summary>Unsubscribes from the component's changes.</summary>
+		protected override void OnSystemUnlinked()
+		{
+			base.Component.MembersChanged -= OnComponentMembersChanged;
+		}
+
+		/// <summary>
+		/// A client reacts to the archetype's state arriving: the whole component on a spawn (<see cref="ulong.MaxValue"/>), or a
+		/// change the server made. Only what arrived from the wire (<see cref="MemberChangeDirection.Read"/>) is taken; the
+		/// server's own writes are raised as <see cref="MemberChangeDirection.Write"/>.
+		/// </summary>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read)
+			{
+				return;
+			}
+			ReadTemplate(isChange: memberFlags != ulong.MaxValue);
+		}
+
+		/// <summary>
+		/// Installs the template ID the component carries. A change on the owner's client is announced
+		/// (<see cref="SetArchetype(int)"/>), as the owner's update message was; everything else — a spawn, and a change on an
+		/// observer's client — is restored (<see cref="RestoreArchetype"/>), as the spawn payload and the observer message were.
+		/// </summary>
+		/// <param name="isChange">True for a change the server made after the spawn.</param>
+		private void ReadTemplate(bool isChange)
+		{
+			ArchetypeControllerComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			int templateID = component.TemplateID.Value;
+			// Compared with the marker, never with zero: template IDs are hashes, and about half of them are negative.
+			if (templateID == NoArchetypeID)
+			{
+				return;
+			}
+			if (isChange && base.IsOwner)
+			{
+				SetArchetype(templateID);
+				return;
+			}
+			/* The restore path: install the value, raise nothing.
+			 *
+			 * This runs on every peer for every character that comes into observer range, and
+			 * the default non-skipping path ends in Trigger.InvokeAll(onArchetypeChangeTriggers).
+			 * Trigger.InvokeAll has no authority gate and only a minority of action types
+			 * gate themselves with EcaAuthority, so a stranger walking past used to run that
+			 * stranger's archetype-change triggers on the onlooker's machine. This is exactly
+			 * the defect FactionController.ReadPayload documents having fixed for factions. */
+			RestoreArchetype(templateID);
+		}
 
 		/// <summary>
 		/// Resets the archetype controller's state, clearing the current archetype template.
@@ -92,44 +180,6 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Reads the archetype payload from the network. Reads the template ID and assigns
-		/// the corresponding archetype template from the cache.
-		/// </summary>
-		/// <param name="connection">The network connection.</param>
-		/// <param name="reader">The network reader containing serialized data.</param>
-		public override void ReadPayload(NetworkConnection connection, Reader reader)
-		{
-			int templateID = reader.ReadInt32Unpacked();
-			// Compared with the marker, never with zero: template IDs are hashes, and about half of them are negative.
-			if (templateID != NoArchetypeID)
-			{
-				/* The restore path: install the value, raise nothing.
-				 *
-				 * This runs on every peer for every character that comes into observer range, and
-				 * the default non-skipping path ends in Trigger.InvokeAll(onArchetypeChangeTriggers).
-				 * Trigger.InvokeAll has no authority gate and only a minority of action types
-				 * gate themselves with EcaAuthority, so a stranger walking past used to run that
-				 * stranger's archetype-change triggers on the onlooker's machine. This is exactly
-				 * the defect FactionController.ReadPayload documents having fixed for factions. */
-				RestoreArchetype(templateID);
-			}
-		}
-
-		/// <summary>
-		/// Writes the archetype payload to the network. Writes the template ID for the
-		/// currently assigned archetype, or <see cref="NoArchetypeID"/> if no archetype is assigned.
-		/// </summary>
-		/// <param name="connection">The network connection.</param>
-		/// <param name="writer">The network writer to serialize data into.</param>
-		public override void WritePayload(NetworkConnection connection, Writer writer)
-		{
-			/* Unpacked. Template ids are a deterministic 32-bit hash
-			 * (CachedScriptableObject.AddToCache), so they span the whole range and the
-			 * signed-packed form spends FIVE bytes on one. See ObservedBuffEntry. */
-			writer.WriteInt32Unpacked(Template != null ? Template.ID : NoArchetypeID);
-		}
-
-		/// <summary>
 		/// Sets the character's archetype by template ID. Looks up the template from the
 		/// <see cref="CachedScriptableObject{T}"/> cache and assigns it.
 		/// </summary>
@@ -140,8 +190,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Installs an archetype this peer was TOLD about — the spawn payload and the observer
-		/// broadcast — raising nothing.
+		/// Installs an archetype this peer was TOLD about — the spawn state and an observer's
+		/// change — raising nothing.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -212,14 +262,13 @@ namespace FishMMO.Shared
 
 			/* Server-authoritative requirements validation, decided at runtime rather than by a
 			 * build define. UNITY_SERVER is a build-target define that is absent in the editor
-			 * the scene server is developed in, so a define-gated check (and the broadcast below)
-			 * silently did nothing there. Not because a client payload reaches this: ReadPayload
-			 * only runs server-side for a PREDICTED spawn, and no prefab enables predicted
-			 * spawning. It is here because every other caller — archetype selection, admin
+			 * the scene server is developed in, so a define-gated check (and the write below)
+			 * silently did nothing there. Not because a client's state reaches this: the server
+			 * never reads the component (it rejects client writes). It is here because every other caller — archetype selection, admin
 			 * tooling, content scripts — reaches SetArchetype with an id the server has not
 			 * checked, and the rewards (abilities, items, buffs, titles, attributes) are granted
 			 * below. */
-			bool isServer = base.NetworkObject != null && base.NetworkObject.IsServerInitialized;
+			bool isServer = base.IsServerStarted;
 			if (isServer)
 			{
 				if (!template.MeetsRequirements(PlayerCharacter))
@@ -236,7 +285,7 @@ namespace FishMMO.Shared
 			{
 				PersistenceDirty = true;
 				++Version;
-				SendArchetypeUpdate(template.ID);
+				WriteTemplate();
 			}
 
 			if (skipEvent)
@@ -256,145 +305,46 @@ namespace FishMMO.Shared
 				Trigger.InvokeAll(onArchetypeChangeTriggers, new ArchetypeEventData(Character, Template, oldTemplate));
 			}
 		}
+	}
 
-		/// <summary>
-		/// Sends archetype updates to owner and observers.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// <b>Why the observer half is kept.</b> No client code reads
-		/// <see cref="IArchetypeController"/> today, so both this channel and the non-owner half of
-		/// <see cref="WritePayload"/> look write-only on the receiving side. They are not: a shared
-		/// ECA condition reads it. <c>IsArchetypeCondition</c> evaluates
-		/// <c>eventData.TargetCharacter ?? initiator</c>, so a predicted ability whose condition
-		/// names the TARGET's archetype is evaluated on the caster's client against a peer's
-		/// controller. Strip the archetype from that peer's copy and the condition answers
-		/// differently on the client than on the server — a mispredict, not a blank label. One
-		/// packed id per change is cheap, the value is not private progression data the way a
-		/// reputation integer is (an archetype is legible from a character's gear and abilities),
-		/// and a sentinel in the non-owner payload would buy a few bytes at the cost of that
-		/// agreement.
-		/// </para>
-		/// </remarks>
-		/// <param name="templateID">The archetype template ID to send.</param>
-		private void SendArchetypeUpdate(int templateID)
-		{
-			if (Character == null)
-			{
-				return;
-			}
+	/// <summary>
+	/// A character's archetype state (<see cref="ArchetypeController"/>): what its spawn payload, the owner's update message and
+	/// the observers' update message carried, the template ID, or -1 for none. The server writes it; every peer that observes
+	/// the character receives it, the owner included.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <b>One layer for the owner and the observers.</b> The owner's and the observers' messages carried the same value, so
+	/// the owner layer has nothing of its own: the owner differs only in how it reacts to a change (it announces it, an
+	/// observer restores it; see <see cref="ArchetypeController"/>). A part with owner-only state adds an
+	/// <c>[Audience(ComponentAudience.ControllerOnly)]</c> base layer, as <see cref="CharacterOwnerComponent"/> does.
+	/// </para>
+	/// <para>
+	/// <b>Why observers get it.</b> No client code reads
+	/// <see cref="IArchetypeController"/> today, so the observers' copy looks write-only on the receiving side.
+	/// It is not: a shared
+	/// ECA condition reads it. <c>IsArchetypeCondition</c> evaluates
+	/// <c>eventData.TargetCharacter ?? initiator</c>, so a predicted ability whose condition
+	/// names the TARGET's archetype is evaluated on the caster's client against a peer's
+	/// controller. Strip the archetype from that peer's copy and the condition answers
+	/// differently on the client than on the server — a mispredict, not a blank label. One
+	/// id per change is cheap, and the value is not private progression data the way a
+	/// reputation integer is (an archetype is legible from a character's gear and abilities).
+	/// </para>
+	/// <para>The controlling client could otherwise write a member of a system it controls, so every client write is rejected.</para>
+	/// </remarks>
+	public partial class ArchetypeControllerComponent : NetworkComponent, IMemberWriteValidator<int>
+	{
+		/// <summary>The archetype's template ID, or -1 for none.</summary>
+		public readonly NetworkMember<int> TemplateID = new(options: MemberOptionPresets.ExtrapolationDisabled);
 
-			BroadcastToOwnerOnly(Character, new ArchetypeUpdateBroadcast()
-			{
-				TemplateID = templateID,
-			}, Channel.Reliable);
+		/// <summary>Raised from <see cref="OnMembersChanged"/>, for the controller.</summary>
+		public event Action<ulong, MemberChangeDirection> MembersChanged;
 
-			/* One serialisation for the whole observer set. The private loop this replaced called
-			 * NetworkConnection.Broadcast per recipient, which writes the struct again for each one;
-			 * ServerManager.Broadcast(HashSet, ...) writes it once and reuses the ArraySegment. The
-			 * scope helper also owns the defensive copy that makes FishNet's set-mutating
-			 * BroadcastExcept safe to use against NetworkObject.Observers. */
-			ObserverBroadcastScope.BroadcastToObserversExceptOwner(base.NetworkObject, new CharacterObserverArchetypeUpdateBroadcast()
-			{
-				CharacterID = Character.ID,
-				TemplateID = templateID,
-			}, Channel.Reliable);
-		}
+		/// <inheritdoc />
+		public override void OnMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection) => MembersChanged?.Invoke(memberFlags, memberChangeDirection);
 
-		/// <summary>
-		/// Broadcasts the payload to only the owner of the character.
-		/// </summary>
-		private static void BroadcastToOwnerOnly<T>(ICharacter character, T broadcast, Channel channel)
-			where T : struct, IBroadcast
-		{
-			if (character?.Owner != null)
-			{
-				character.Owner.Broadcast(broadcast, true, channel);
-			}
-		}
-
-#if !UNITY_SERVER
-		/// <summary>
-		/// Called when the character starts on the client. Registers archetype broadcast listeners.
-		/// Non-owner character instances are disabled and updated through owner-routed observer broadcasts.
-		/// </summary>
-		public override void OnStartCharacter()
-		{
-			base.OnStartCharacter();
-
-			if (!base.IsOwner)
-			{
-				enabled = false;
-				return;
-			}
-
-			ClientManager.RegisterBroadcast<ArchetypeUpdateBroadcast>(OnClientArchetypeUpdateBroadcastReceived);
-			ClientManager.RegisterBroadcast<CharacterObserverArchetypeUpdateBroadcast>(OnClientCharacterObserverArchetypeUpdateBroadcastReceived);
-		}
-
-		/// <summary>
-		/// Called when the character stops on the client. Unregisters archetype broadcast listeners.
-		/// </summary>
-		public override void OnStopCharacter()
-		{
-			base.OnStopCharacter();
-
-			if (base.IsOwner)
-			{
-				ClientManager.UnregisterBroadcast<ArchetypeUpdateBroadcast>(OnClientArchetypeUpdateBroadcastReceived);
-				ClientManager.UnregisterBroadcast<CharacterObserverArchetypeUpdateBroadcast>(OnClientCharacterObserverArchetypeUpdateBroadcastReceived);
-			}
-		}
-
-		/// <summary>
-		/// Resolves a target archetype controller from the client character cache.
-		/// </summary>
-		private static bool TryGetCachedArchetypeController(long characterID, out IArchetypeController archetypeController)
-		{
-			archetypeController = null;
-			if (characterID <= 0)
-			{
-				return false;
-			}
-
-			if (!BaseCharacter.ClientCharacters.TryGetValue(characterID, out ICharacter character) ||
-				character == null)
-			{
-				return false;
-			}
-
-			return character.TryGet(out archetypeController);
-		}
-
-		/// <summary>
-		/// Handles owner-targeted archetype updates from the server.
-		/// </summary>
-		private void OnClientArchetypeUpdateBroadcastReceived(ArchetypeUpdateBroadcast msg, Channel channel)
-		{
-			SetArchetype(msg.TemplateID);
-		}
-
-		/// <summary>
-		/// Handles observer-targeted archetype updates from the server.
-		/// </summary>
-		private void OnClientCharacterObserverArchetypeUpdateBroadcastReceived(CharacterObserverArchetypeUpdateBroadcast msg, Channel channel)
-		{
-			if (!TryGetCachedArchetypeController(msg.CharacterID, out IArchetypeController archetypeController))
-			{
-				return;
-			}
-
-			/* The restore path for the same reason ReadPayload takes it: this is somebody else's
-			 * archetype being installed on this machine, and the announcing path would run that
-			 * character's ECA triggers here.
-			 *
-			 * Cast because ICharacter.TryGet throws on anything but an interface and
-			 * IArchetypeController does not declare the restore entry point. */
-			if (archetypeController is ArchetypeController concrete)
-			{
-				concrete.RestoreArchetype(msg.TemplateID);
-			}
-		}
-#endif
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<int> networkMember, int proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
 	}
 }

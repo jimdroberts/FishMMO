@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Transporting;
+using Nucleus.Transports;
 
 namespace FishMMO.Client
 {
@@ -1009,8 +1009,8 @@ namespace FishMMO.Client
 			{
 				return;
 			}
-			int pinned = 0;
-			int hovered = 0;
+			uint pinned = 0u;
+			uint hovered = 0u;
 			if (Character != null && Character.TryGet(out ITargetController targetController))
 			{
 				pinned = ResolveCharacterObjectId(targetController.PinnedTarget);
@@ -1024,20 +1024,21 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// The NetworkObject id of a targeted character, or 0 when the transform is nothing, not
+		/// The network system id (<c>FirstSystem.Id</c>) of a targeted character, or 0 when the transform is nothing, not
 		/// spawned, or not a character. A signpost is worth hovering but never worth sending a
 		/// pet at.
 		/// </summary>
-		private static int ResolveCharacterObjectId(Transform target)
+		private static uint ResolveCharacterObjectId(Transform target)
 		{
 			if (target == null ||
-				!target.TryGetComponent(out NetworkObject targetObject) ||
-				!targetObject.IsSpawned ||
+				!target.TryGetComponent(out NetworkSystemObject targetObject) ||
+				targetObject.FirstSystem == null ||
+				!targetObject.FirstSystem.IsStarted ||
 				target.GetComponent<ICharacter>() == null)
 			{
-				return 0;
+				return 0u;
 			}
-			return targetObject.ObjectId;
+			return targetObject.FirstSystem.Id;
 		}
 
 		/// <summary>Shows or hides the attack priority rows.</summary>
@@ -1128,28 +1129,28 @@ namespace FishMMO.Client
 		/// <summary>The order remembered in the client settings, or the default.</summary>
 		private static int LoadStoredPriority()
 		{
-			if (Configuration.GlobalSettings == null)
+			if (FishMMO.Shared.Configuration.GlobalSettings == null)
 			{
 				return PetAttackPriority.Default;
 			}
-			Configuration.GlobalSettings.TryGetInt(PRIORITY_SETTING_KEY, out int stored, PetAttackPriority.Default);
+			FishMMO.Shared.Configuration.GlobalSettings.TryGetInt(PRIORITY_SETTING_KEY, out int stored, PetAttackPriority.Default);
 			return PetAttackPriority.Normalize(stored);
 		}
 
 		/// <summary>Remembers <paramref name="priority"/> in the client settings.</summary>
 		private static void StorePriority(int priority)
 		{
-			if (Configuration.GlobalSettings == null)
+			if (FishMMO.Shared.Configuration.GlobalSettings == null)
 			{
 				return;
 			}
-			Configuration.GlobalSettings.TryGetInt(PRIORITY_SETTING_KEY, out int stored, -1);
+			FishMMO.Shared.Configuration.GlobalSettings.TryGetInt(PRIORITY_SETTING_KEY, out int stored, -1);
 			if (stored == priority)
 			{
 				return;
 			}
-			Configuration.GlobalSettings.Set(PRIORITY_SETTING_KEY, priority.ToString());
-			Configuration.GlobalSettings.Save();
+			FishMMO.Shared.Configuration.GlobalSettings.Set(PRIORITY_SETTING_KEY, priority.ToString());
+			FishMMO.Shared.Configuration.GlobalSettings.Save();
 		}
 
 		/// <summary>Requests the passive stance.</summary>

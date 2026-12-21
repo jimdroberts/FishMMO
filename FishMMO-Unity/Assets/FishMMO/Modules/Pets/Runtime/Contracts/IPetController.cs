@@ -51,6 +51,15 @@ namespace FishMMO.Shared.Core
 		void ClearPets();
 
 		/// <summary>
+		/// Server: tells the owner a pet is out (what the pet add broadcast did): its ID and slot go on the owner's roster
+		/// (<c>PetControllerComponent.Pets</c>), the orders in force with them.
+		/// </summary>
+		void WritePetAdd(Pet pet);
+
+		/// <summary>Server: tells the owner a pet is gone (what the pet remove broadcast did): its ID leaves the owner's roster.</summary>
+		void WritePetRemove(long petID);
+
+		/// <summary>
 		/// The pets' combat stance as this peer currently understands it.
 		/// Server-authoritative; clients only ever request a change.
 		/// </summary>

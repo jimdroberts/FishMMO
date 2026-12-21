@@ -1,5 +1,6 @@
-using FishNet.Broadcast;
 using FishMMO.Shared.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -13,7 +14,8 @@ namespace FishMMO.Shared
 	/// whatever scene the character happens to be in now. Cross-scene travel is deliberately not
 	/// a thing this message can ask for; that is the world-map system's job later.
 	/// </remarks>
-	public struct WaypointTravelRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct WaypointTravelRequestBroadcast : IMessage
 	{
 		/// <summary>The scene the waypoint stands in — must be the character's current scene.</summary>
 		public string SceneName;
@@ -34,7 +36,8 @@ namespace FishMMO.Shared
 	/// actually in, which is what the substitution gives. Nothing reads the name on this path
 	/// anyway: the map hands its button back and prints the reason.
 	/// </remarks>
-	public struct WaypointTravelRefusedBroadcast : IBroadcast
+	[NetworkType]
+	public struct WaypointTravelRefusedBroadcast : IMessage
 	{
 		public int WaypointIndex;
 		public WaypointTravelRefusalReason Reason;
@@ -51,26 +54,9 @@ namespace FishMMO.Shared
 	/// always in the scene the owner is standing in; the controller substitutes
 	/// <c>CurrentSceneName()</c>.
 	/// </remarks>
-	public struct WaypointTravelledBroadcast : IBroadcast
+	[NetworkType]
+	public struct WaypointTravelledBroadcast : IMessage
 	{
-		public int WaypointIndex;
-	}
-
-	/// <summary>
-	/// Server → owner: a waypoint was discovered. The owner's controller adds it and the map
-	/// starts drawing it.
-	/// </summary>
-	/// <remarks>
-	/// <b>This one really does need the scene name</b>, unlike the three travel messages around
-	/// it. A discovery is not always made by standing on the waypoint: <c>GrantWaypointAction</c>
-	/// names a scene explicitly so a quest, a purchase or a dialogue can reveal a waypoint in
-	/// ANOTHER zone — one that may not even be loaded on this server. Substituting the owner's
-	/// current scene would file that grant under the wrong page and leave the client's record
-	/// disagreeing with the persisted one.
-	/// </remarks>
-	public struct WaypointUnlockedBroadcast : IBroadcast
-	{
-		public string SceneName;
 		public int WaypointIndex;
 	}
 
@@ -84,7 +70,8 @@ namespace FishMMO.Shared
 	/// which the character has to be standing next to; the controller substitutes
 	/// <c>CurrentSceneName()</c>, which is what the map compares against anyway.
 	/// </remarks>
-	public struct WaypointOpenMapBroadcast : IBroadcast
+	[NetworkType]
+	public struct WaypointOpenMapBroadcast : IMessage
 	{
 		public int WaypointIndex;
 	}

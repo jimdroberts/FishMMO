@@ -1,4 +1,4 @@
-﻿using FishNet.Transporting;
+﻿using Nucleus.Managers.Messages;
 using System.Runtime.CompilerServices;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
@@ -7,7 +7,8 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Controls the character's inventory slots, handling item activation, slot manipulation, and network synchronization.
-	/// Manages client-server broadcasts for inventory changes and slot management.
+	/// The slots reach the owner as the container's state (<see cref="ItemContainerComponent"/>); the server's corrections of
+	/// a slot the owner's prediction changed arrive as messages.
 	/// </summary>
 	public class InventoryController : ItemContainer, IInventoryController
 	{
@@ -32,7 +33,7 @@ namespace FishMMO.Shared
 
 #if !UNITY_SERVER
 		/// <summary>
-		/// Called when the character starts. Registers client broadcast handlers for inventory operations if the local player owns this inventory.
+		/// Called when the character starts. Registers the owner's handlers for the server's slot corrections.
 		/// Disables the controller for non-owners.
 		/// </summary>
 		public override void OnStartCharacter()
@@ -45,101 +46,48 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			// Register client broadcast handlers for inventory item operations.
-			ClientManager.RegisterBroadcast<InventorySetItemBroadcast>(OnClientInventorySetItemBroadcastReceived);
-			ClientManager.RegisterBroadcast<InventorySetMultipleItemsBroadcast>(OnClientInventorySetMultipleItemsBroadcastReceived);
-			ClientManager.RegisterBroadcast<InventoryRemoveItemBroadcast>(OnClientInventoryRemoveItemBroadcastReceived);
-			ClientManager.RegisterBroadcast<InventorySwapItemSlotsBroadcast>(OnClientInventorySwapItemSlotsBroadcastReceived);
+			NetworkManager.MessageManager.RegisterMessageHandler<InventorySetItemBroadcast>(OnClientInventorySetItemBroadcastReceived);
+			NetworkManager.MessageManager.RegisterMessageHandler<InventoryRemoveItemBroadcast>(OnClientInventoryRemoveItemBroadcastReceived);
 		}
 
 		/// <summary>
-		/// Called when the character stops. Unregisters client broadcast handlers for inventory operations if the local player owns this inventory.
+		/// Called when the character stops. Unregisters the owner's correction handlers.
 		/// </summary>
 		public override void OnStopCharacter()
 		{
 			base.OnStopCharacter();
 
-			if (base.IsOwner)
+			if (base.IsOwner && NetworkManager != null)
 			{
-				ClientManager.UnregisterBroadcast<InventorySetItemBroadcast>(OnClientInventorySetItemBroadcastReceived);
-				ClientManager.UnregisterBroadcast<InventorySetMultipleItemsBroadcast>(OnClientInventorySetMultipleItemsBroadcastReceived);
-				ClientManager.UnregisterBroadcast<InventoryRemoveItemBroadcast>(OnClientInventoryRemoveItemBroadcastReceived);
-				ClientManager.UnregisterBroadcast<InventorySwapItemSlotsBroadcast>(OnClientInventorySwapItemSlotsBroadcastReceived);
+				NetworkManager.MessageManager.UnregisterMessageHandler<InventorySetItemBroadcast>(OnClientInventorySetItemBroadcastReceived);
+				NetworkManager.MessageManager.UnregisterMessageHandler<InventoryRemoveItemBroadcast>(OnClientInventoryRemoveItemBroadcastReceived);
 			}
 		}
 
 		/// <summary>
-		/// Handles a broadcast from the server to set a single inventory item.
-		/// Updates the specified slot with the received item details.
+		/// The server's correction of a slot the owner's prediction changed (a consumable use it refused or cancelled): the
+		/// slot is put back to what the server holds (<see cref="ItemContainer{TComponent}.ReadSlot(int)"/>).
 		/// </summary>
-		/// <param name="msg">The broadcast message containing item data.</param>
-		/// <param name="channel">The network channel used for the broadcast.</param>
-		private void OnClientInventorySetItemBroadcastReceived(InventorySetItemBroadcast msg, Channel channel)
+		/// <remarks>
+		/// Read from the container's state rather than from the message: the state is never older than the message, so a
+		/// correction that arrives late cannot put back a value the slot has since moved on from.
+		/// </remarks>
+		/// <param name="context">The message's context.</param>
+		/// <param name="msg">The slot to correct.</param>
+		private void OnClientInventorySetItemBroadcastReceived(in MessageContext context, InventorySetItemBroadcast msg)
 		{
-			Item newItem = new Item(msg.InstanceID, msg.Seed, msg.TemplateID, msg.StackSize);
-			SetItemSlot(newItem, msg.Slot);
+			ReadSlot(msg.Slot);
 		}
 
 		/// <summary>
-		/// Handles a broadcast from the server to set multiple inventory items.
-		/// Updates each specified slot with the received item details.
+		/// The server's correction of a slot it holds empty that the owner's prediction left filled: the slot is put back to
+		/// what the server holds (<see cref="ItemContainer{TComponent}.ReadSlot(int)"/>).
 		/// </summary>
-		/// <param name="msg">The broadcast message containing multiple items.</param>
-		/// <param name="channel">The network channel used for the broadcast.</param>
-		private void OnClientInventorySetMultipleItemsBroadcastReceived(InventorySetMultipleItemsBroadcast msg, Channel channel)
+		/// <param name="context">The message's context.</param>
+		/// <param name="msg">The slot to correct.</param>
+		private void OnClientInventoryRemoveItemBroadcastReceived(in MessageContext context, InventoryRemoveItemBroadcast msg)
 		{
-			foreach (InventorySetItemBroadcast subMsg in msg.Items)
-			{
-				Item newItem = new Item(subMsg.InstanceID, subMsg.Seed, subMsg.TemplateID, subMsg.StackSize);
-				SetItemSlot(newItem, subMsg.Slot);
-			}
-		}
-
-		/// <summary>
-		/// Handles a broadcast from the server to remove an item from an inventory slot.
-		/// Removes the item from the specified slot with server authority.
-		/// </summary>
-		/// <param name="msg">The broadcast message containing the slot to remove.</param>
-		/// <param name="channel">The network channel used for the broadcast.</param>
-		private void OnClientInventoryRemoveItemBroadcastReceived(InventoryRemoveItemBroadcast msg, Channel channel)
-		{
-			RemoveItem(msg.Slot);
-		}
-
-		/// <summary>
-		/// Handles a broadcast from the server to swap item slots in the inventory or between inventories.
-		/// Performs the swap operation based on the source inventory type.
-		/// </summary>
-		/// <param name="msg">The broadcast message containing swap details.</param>
-		/// <param name="channel">The network channel used for the broadcast.</param>
-		private void OnClientInventorySwapItemSlotsBroadcastReceived(InventorySwapItemSlotsBroadcast msg, Channel channel)
-		{
-			switch (msg.FromInventory)
-			{
-				case InventoryType.Inventory:
-					SwapItemSlots(msg.From, msg.To);
-					break;
-				case InventoryType.Equipment:
-					// Equipment swaps are not handled here.
-					break;
-				case InventoryType.Bank:
-					if (Character.TryGet(out IBankController bankController) &&
-						bankController.TryGetItem(msg.From, out Item bankItem))
-					{
-						if (TryGetItem(msg.To, out Item inventoryItem))
-						{
-							bankController.SetItemSlot(inventoryItem, msg.From);
-						}
-						else
-						{
-							bankController.SetItemSlot(null, msg.From);
-						}
-
-						SetItemSlot(bankItem, msg.To);
-					}
-					break;
-				default: return;
-			}
+			ReadSlot(msg.Slot);
 		}
 #endif
 

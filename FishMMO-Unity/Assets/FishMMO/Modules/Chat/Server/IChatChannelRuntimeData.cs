@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using FishMMO.Server.Core;
@@ -28,7 +28,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// players is serialised once instead of once per recipient. Filled, sent and cleared
 		/// within one call; never kept. Only used from the main thread.
 		/// </summary>
-		HashSet<NetworkConnection> ConnectionBroadcastSet { get; }
+		HashSet<Connection> ConnectionBroadcastSet { get; }
 
 		/// <summary>
 		/// Atomically transitions the message pump from idle to in-flight.

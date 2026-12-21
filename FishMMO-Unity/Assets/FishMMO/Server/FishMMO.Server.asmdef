@@ -5,12 +5,11 @@
         "FishMMO.Core",
         "FishMMO.Shared",
         "FishMMO.Collision",
-        "FishNet.Runtime",
-        "GameKit.Dependencies",
         "KinematicCharacterController",
+        "Nucleus.Integrations.Unity",
+        "Nucleus.Integrations.Unity.Quic",
         "Unity.Addressables",
-        "Unity.ResourceManager",
-        "WebTransport"
+        "Unity.ResourceManager"
     ],
     "includePlatforms": [
         "Editor",

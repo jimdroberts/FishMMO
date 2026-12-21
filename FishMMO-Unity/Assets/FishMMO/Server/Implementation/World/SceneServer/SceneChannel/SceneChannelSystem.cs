@@ -1,4 +1,4 @@
-﻿using FishNet.Connection;
+﻿using Nucleus.Connections;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -167,13 +167,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out _))
+			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out _))
 			{
 				Log.Error("SceneChannelSystem", "InitializeOnce: ICharacterMappingData not found");
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
 			}
 
-			if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> _))
+			if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> _))
 			{
 				Log.Error("SceneChannelSystem", "InitializeOnce: ISceneServerSystem not found");
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
@@ -186,13 +186,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Register broadcast handlers (requireAuthentication = true)
-			Server.NetworkWrapper.RegisterBroadcast<RequestSceneChannelListBroadcast>(OnRequestChannelList, true);
-			Server.NetworkWrapper.RegisterBroadcast<SceneChannelSelectBroadcast>(OnChannelSelect, true);
+			Server.NetworkWrapper.RegisterBroadcast<RequestSceneChannelListBroadcast>(OnRequestChannelList);
+			Server.NetworkWrapper.RegisterBroadcast<SceneChannelSelectBroadcast>(OnChannelSelect);
 
 			// Subscribe to character load events to send an initial channel list. Opt-in — see
 			// sendChannelListOnCharacterLoad.
 			if (sendChannelListOnCharacterLoad &&
-				Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+				Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.OnAfterLoadCharacter += OnCharacterLoaded;
 			}
@@ -239,7 +239,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			if (Server?.BehaviourRegistry != null &&
-				Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+				Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.OnAfterLoadCharacter -= OnCharacterLoaded;
 			}
@@ -280,7 +280,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="operation">The ingress operation type.</param>
 		/// <param name="guardKey">Output guard key for releasing after async work completes.</param>
 		/// <returns><c>true</c> if the guard was acquired.</returns>
-		private bool TryBeginIngressGuard(int connectionId, IngressOperation operation, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, IngressOperation operation, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<ISceneChannelSystemRuntimeData>(out var runtimeData))
 			{
@@ -353,11 +353,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Cleans up cooldown and ingress tracking when a remote connection disconnects.
 		/// </summary>
 		/// <param name="conn">The disconnected network connection.</param>
-		protected override void OnRemoteConnectionStopped(NetworkConnection conn)
+		protected override void OnRemoteConnectionStopped(Connection conn)
 		{
 			if (Server?.DataContainerRegistry.TryGet<ISceneChannelSystemRuntimeData>(out var runtimeData) == true)
 			{
-				runtimeData.ChannelSwitchCooldownByClientId?.Remove(conn.ClientId);
+				runtimeData.ChannelSwitchCooldownByClientId?.Remove(conn.Id);
 			}
 		}
 
@@ -374,7 +374,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			double expiredBefore = MonotonicClock.NowSeconds - channelSwitchCooldownSeconds;
-			List<int> expiredKeys = null;
+			List<uint> expiredKeys = null;
 			int removed = 0;
 
 			foreach (var kvp in cooldowns)
@@ -388,7 +388,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					if (expiredKeys == null)
 					{
-						expiredKeys = new List<int>(cooldownCleanupMaxRemovals);
+						expiredKeys = new List<uint>(cooldownCleanupMaxRemovals);
 					}
 					expiredKeys.Add(kvp.Key);
 					removed++;
@@ -414,17 +414,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <param name="conn">The character's network connection.</param>
 		/// <param name="character">The loaded player character.</param>
-		private void OnCharacterLoaded(NetworkConnection conn, IPlayerCharacter character)
+		private void OnCharacterLoaded(Connection conn, IPlayerCharacter character)
 		{
 			// A lingering combat-logout body is reattached through the ordinary load path, and
 			// every event on that path is also raised for bodies that have no connection at all.
 			// There is nobody to send a channel list to in that case.
-			if (conn == null || !conn.IsActive || character == null || character.IsInInstance())
+			if (conn == null || !conn.IsUsable || character == null || character.IsInInstance())
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.RequestList, out long guardKey))
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
+
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.RequestList, out long guardKey))
 			{
 				return;
 			}
@@ -443,7 +446,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			int maxClients = GetMaxClients(sceneName);
 
 			if (!TryEnqueueIngressWork(
-				() => FetchAndSendChannelListAsync(conn, sceneName, worldServerID, maxClients, currentSceneHandle),
+				() => FetchAndSendChannelListAsync(conn, connId, sceneName, worldServerID, maxClients, currentSceneHandle),
 				guardKey, characterID))
 			{
 				EndIngressGuard(guardKey);
@@ -458,20 +461,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The requesting client's network connection.</param>
 		/// <param name="msg">The request broadcast (empty payload).</param>
 		/// <param name="channel">The network transport channel.</param>
-		private void OnRequestChannelList(NetworkConnection conn, RequestSceneChannelListBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnRequestChannelList(Connection conn, RequestSceneChannelListBroadcast msg, Nucleus.Transports.Channel channel)
 		{
-			if (conn == null || !conn.IsActive || conn.FirstObject == null)
+			if (conn == null || !conn.IsUsable || conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMapping) ||
+			uint connId = conn.Id;
+
+			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMapping) ||
 				!charMapping.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter character))
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.RequestList, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.RequestList, out long guardKey))
 			{
 				// Debounced, or a list request is already in flight — that one will answer.
 				return;
@@ -485,7 +490,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (character.IsInInstance())
 			{
 				EndIngressGuard(guardKey);
-				SendChannelList(conn, Array.Empty<ChannelAddress>(), character.InstanceSceneHandle);
+				SendChannelList(conn, connId, new List<ChannelAddress>(), character.InstanceSceneHandle);
 				return;
 			}
 
@@ -503,7 +508,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			int maxClients = GetMaxClients(sceneName);
 
 			if (!TryEnqueueIngressWork(
-				() => FetchAndSendChannelListAsync(conn, sceneName, worldServerID, maxClients, currentSceneHandle),
+				() => FetchAndSendChannelListAsync(conn, connId, sceneName, worldServerID, maxClients, currentSceneHandle),
 				guardKey, characterID))
 			{
 				EndIngressGuard(guardKey);
@@ -521,20 +526,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// the refusal broadcast exists to eliminate on the switch itself.
 		/// </remarks>
 		/// <param name="conn">Connection to answer.</param>
+		/// <param name="connId">The connection's Id when the request arrived.</param>
 		/// <param name="addresses">Channels available, possibly none.</param>
 		/// <param name="currentSceneHandle">Scene row the character is on now.</param>
-		private void SendChannelList(NetworkConnection conn, ChannelAddress[] addresses, long currentSceneHandle)
+		private void SendChannelList(Connection conn, uint connId, List<ChannelAddress> addresses, long currentSceneHandle)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable || conn.Id != connId)
 			{
 				return;
 			}
 
 			Server?.NetworkWrapper?.Broadcast(conn, new SceneChannelListBroadcast
 			{
-				Addresses = addresses ?? Array.Empty<ChannelAddress>(),
+				Addresses = addresses ?? new List<ChannelAddress>(),
 				CurrentSceneHandle = currentSceneHandle,
-			}, true, FishNet.Transporting.Channel.Reliable);
+			}, Nucleus.Transports.Channel.Reliable);
 		}
 
 		/// <summary>
@@ -543,6 +549,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// address, and sends the channel list to the client on the main thread.
 		/// </summary>
 		/// <param name="conn">The client's network connection.</param>
+		/// <param name="connId">The connection's Id when the request arrived.</param>
 		/// <param name="sceneName">The scene name to fetch channels for.</param>
 		/// <param name="worldServerID">The world server ID.</param>
 		/// <param name="maxClients">Maximum clients per instance (for the FetchAvailableAsync query).</param>
@@ -550,7 +557,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Scene row the character is on now, echoed back so the client's picker can mark it.
 		/// See <see cref="SceneChannelListBroadcast.CurrentSceneHandle"/>.
 		/// </param>
-		private async Task FetchAndSendChannelListAsync(NetworkConnection conn, string sceneName, long worldServerID, int maxClients, long currentSceneHandle)
+		private async Task FetchAndSendChannelListAsync(Connection conn, uint connId, string sceneName, long worldServerID, int maxClients, long currentSceneHandle)
 		{
 			/* Answer exactly once, whatever happens.
 			 *
@@ -640,8 +647,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				// Marshal the broadcast back to the main thread. Runs on every exit above,
 				// including the failures — see the note at the top of this method.
-				ChannelAddress[] payload = addresses.ToArray();
-				TryEnqueueMainThread(() => SendChannelList(conn, payload, currentSceneHandle));
+				List<ChannelAddress> payload = new List<ChannelAddress>(addresses);
+				TryEnqueueMainThread(() => SendChannelList(conn, connId, payload, currentSceneHandle));
 			}
 		}
 
@@ -658,14 +665,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The client's network connection.</param>
 		/// <param name="msg">The channel selection broadcast containing the target channel.</param>
 		/// <param name="channel">The network transport channel.</param>
-		private void OnChannelSelect(NetworkConnection conn, SceneChannelSelectBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnChannelSelect(Connection conn, SceneChannelSelectBroadcast msg, Nucleus.Transports.Channel channel)
 		{
-			if (conn == null || !conn.IsActive || conn.FirstObject == null)
+			if (conn == null || !conn.IsUsable || conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMapping) ||
+			uint connId = conn.Id;
+
+			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMapping) ||
 				!charMapping.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter character))
 			{
 				return;
@@ -701,7 +710,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (!CharacterStateValidation.CanActOrMove(character))
 			{
 				Log.Debug("SceneChannelSystem", $"Channel switch refused for {character.CharacterName}: not in an actionable state.");
-				SendTransferRefused(conn, SceneTransferRefusalReason.CharacterStateChanged);
+				SendTransferRefused(conn, connId, SceneTransferRefusalReason.CharacterStateChanged);
 				return;
 			}
 
@@ -718,7 +727,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * same scene while the picker is open. */
 			if (currentHandle == targetHandle)
 			{
-				SendTransferRefused(conn, SceneTransferRefusalReason.AlreadyAtDestination);
+				SendTransferRefused(conn, connId, SceneTransferRefusalReason.AlreadyAtDestination);
 				return;
 			}
 
@@ -740,34 +749,34 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			double now = MonotonicClock.NowSeconds;
 			if (cooldowns != null)
 			{
-				if (cooldowns.TryGetValue(conn.ClientId, out double lastSwitch) &&
+				if (cooldowns.TryGetValue(conn.Id, out double lastSwitch) &&
 					now - lastSwitch < channelSwitchCooldownSeconds)
 				{
-					SendTransferRefused(conn, SceneTransferRefusalReason.OnCooldown);
+					SendTransferRefused(conn, connId, SceneTransferRefusalReason.OnCooldown);
 					return;
 				}
 
 				// Reject if cooldown dictionary is saturated (DoS defense)
-				if (!cooldowns.ContainsKey(conn.ClientId) &&
+				if (!cooldowns.ContainsKey(conn.Id) &&
 					cooldowns.Count >= maxCooldownEntries)
 				{
-					SendTransferRefused(conn, SceneTransferRefusalReason.ServerError);
+					SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError);
 					return;
 				}
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.SelectChannel, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.SelectChannel, out long guardKey))
 			{
 				// Debounced or already in flight. The client's own UI is now closed, so say so
 				// rather than leaving the player looking at a switch that never happens.
-				SendTransferRefused(conn, SceneTransferRefusalReason.OnCooldown);
+				SendTransferRefused(conn, connId, SceneTransferRefusalReason.OnCooldown);
 				return;
 			}
 
 			// Record cooldown immediately to prevent rapid re-entry during async work
 			if (cooldowns != null)
 			{
-				cooldowns[conn.ClientId] = now;
+				cooldowns[conn.Id] = now;
 			}
 
 			string sceneName = character.SceneName;
@@ -779,7 +788,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// This ensures the channel switch goes through the proper character
 			// save/load pipeline and world server load balancing.
 			if (!TryEnqueueIngressWork(
-				() => ValidateAndSwitchChannelAsync(conn, characterID, sceneName, worldServerID, targetHandle, maxClients),
+				() => ValidateAndSwitchChannelAsync(conn, connId, characterID, sceneName, worldServerID, targetHandle, maxClients),
 				guardKey, characterID))
 			{
 				EndIngressGuard(guardKey);
@@ -802,13 +811,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </para>
 		/// </summary>
 		/// <param name="conn">The client's network connection.</param>
+		/// <param name="connId">The connection's Id when the request arrived.</param>
 		/// <param name="characterID">Character performing the switch, for the persisted cooldown claim.</param>
 		/// <param name="sceneName">The scene name to validate the target channel against.</param>
 		/// <param name="worldServerID">The world server ID.</param>
 		/// <param name="targetHandle">The target channel, identified by its scene row ID.</param>
 		/// <param name="maxClients">Maximum clients per instance for the availability query.</param>
 		private async Task ValidateAndSwitchChannelAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			long characterID,
 			string sceneName,
 			long worldServerID,
@@ -824,13 +835,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				if (!Server.Database.ServiceRegistry.TryGet<ISceneService>(out var sceneService))
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 					return;
 				}
 
 				if (!Server.DataContainerRegistry.TryGet<SceneChannelSystemRuntimeData>(out var runtimeData))
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 					return;
 				}
 
@@ -842,7 +853,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					 * and falls through to the full-or-gone check below. Told as a server error
 					 * rather than as "unavailable", which would send the player to refresh a list
 					 * the server could not read either. */
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 					return;
 				}
 
@@ -882,7 +893,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					SceneTransferRefusalReason reason = await ResolveUnavailableReasonAsync(
 						sceneService, targetHandle, worldServerID, sceneName, maxClients);
 
-					TryEnqueueMainThread(() => SendTransferRefused(conn, reason));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, reason));
 					return;
 				}
 
@@ -892,13 +903,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * the cooldown claim below, so a switch to a dead channel costs the player nothing. */
 				if (!Server.Database.ServiceRegistry.TryGet<ISceneServerService>(out var sceneServerService))
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 					return;
 				}
 
 				if (!(await FetchSceneServerAddressAsync(sceneServerService, runtimeData, targetSceneServerID)).HasValue)
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.DestinationUnavailable));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.DestinationUnavailable));
 					return;
 				}
 
@@ -918,7 +929,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * transfer itself. */
 				if (!Server.Database.ServiceRegistry.TryGet<ICharacterService>(out var characterService))
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 					return;
 				}
 
@@ -930,13 +941,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					await Log.Warning("SceneChannelSystem",
 						$"Could not claim the channel-switch cooldown for character {characterID}: " +
 						$"{cooldownClaim.ErrorCode} - {cooldownClaim.ErrorMessage}. Refusing the switch.");
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 					return;
 				}
 
 				if (!cooldownClaim.Data.HasValue)
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.OnCooldown));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.OnCooldown));
 					return;
 				}
 
@@ -950,14 +961,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				// Marshal back to the main thread to update character state and disconnect
 				if (!TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsActive)
+					if (conn == null || !conn.IsUsable || conn.Id != connId)
 					{
 						ReleaseChannelSwitchClaim(characterID, cooldownPreviousUtc);
 						return;
 					}
 
 					// Re-validate the character is still mapped to this connection
-					if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMapping) ||
+					if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMapping) ||
 						!charMapping.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter character))
 					{
 						ReleaseChannelSwitchClaim(characterID, cooldownPreviousUtc);
@@ -972,7 +983,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					{
 						Log.Debug("SceneChannelSystem", $"Channel switch aborted for {character.CharacterName}: state changed during validation.");
 						ReleaseChannelSwitchClaim(characterID, cooldownPreviousUtc);
-						SendTransferRefused(conn, SceneTransferRefusalReason.CharacterStateChanged);
+						SendTransferRefused(conn, connId, SceneTransferRefusalReason.CharacterStateChanged);
 						return;
 					}
 
@@ -993,16 +1004,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					 * the character promptly rather than through the combat-logout path, closing
 					 * the window in which a character pulled into combat between the check above
 					 * and the disconnect would leave its body — and its session claim — behind. */
-					if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, UnityEngine.SceneManagement.Scene> characterSystem) ||
+					if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, UnityEngine.SceneManagement.Scene> characterSystem) ||
 						!characterSystem.BeginChannelTransfer(conn, targetHandle))
 					{
-						Log.Warning("SceneChannelSystem", $"Channel switch could not be started for client {conn.ClientId} → handle {targetHandle}.");
+						Log.Warning("SceneChannelSystem", $"Channel switch could not be started for client {conn.Id} → handle {targetHandle}.");
 						ReleaseChannelSwitchClaim(characterID, cooldownPreviousUtc);
-						SendTransferRefused(conn, SceneTransferRefusalReason.ServerError);
+						SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError);
 						return;
 					}
 
-					Log.Debug("SceneChannelSystem", $"Channel switch: Client {conn.ClientId} → target handle {targetHandle} in {sceneName} (disconnecting for world server re-route)");
+					Log.Debug("SceneChannelSystem", $"Channel switch: Client {conn.Id} → target handle {targetHandle} in {sceneName} (disconnecting for world server re-route)");
 				}))
 				{
 					// The switch cannot be applied off the main thread, and the client's picker
@@ -1011,13 +1022,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					await Log.Warning("SceneChannelSystem",
 						$"Main-thread queue rejected the channel switch to handle {targetHandle}; refusing the request.");
 					ReleaseChannelSwitchClaim(characterID, cooldownPreviousUtc);
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 				}
 			}
 			catch (Exception ex)
 			{
 				await Log.Error("SceneChannelSystem", $"Error validating channel switch (Scene={sceneName}, Handle={targetHandle}): {ex}");
-				TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+				TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 			}
 		}
 
@@ -1143,18 +1154,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// leaves the player exactly where the silent-return behaviour did.
 		/// </remarks>
 		/// <param name="conn">Connection to notify. Main thread only.</param>
+		/// <param name="connId">The connection's Id when the request arrived.</param>
 		/// <param name="reason">Why the transfer was refused.</param>
-		private void SendTransferRefused(NetworkConnection conn, SceneTransferRefusalReason reason)
+		private void SendTransferRefused(Connection conn, uint connId, SceneTransferRefusalReason reason)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable || conn.Id != connId)
 			{
 				return;
 			}
 
 			Server?.NetworkWrapper?.Broadcast(conn,
 				new SceneTransferRefusedBroadcast { Reason = reason },
-				true,
-				FishNet.Transporting.Channel.Reliable);
+				Nucleus.Transports.Channel.Reliable);
 		}
 
 		/// <summary>
@@ -1170,7 +1181,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * into a scene this system then refuses to admit them to. */
 			const int DEFAULT_MAX_CLIENTS = WorldSceneSettings.MaximumClientsPerScene;
 
-			if (Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem) &&
+			if (Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem) &&
 				sceneServerSystem.WorldSceneDetailsCache?.Scenes?.TryGetValue(sceneName, out var details) == true)
 			{
 				return Mathf.Clamp(details.MaxClients, 1, DEFAULT_MAX_CLIENTS);

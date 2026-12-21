@@ -1,4 +1,4 @@
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -51,19 +51,19 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<GatheringNodeBroadcast>(OnClientGatheringNodeBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<GatheringNodeBroadcast>(OnClientGatheringNodeBroadcastReceived);
 		}
 
 		/// <inheritdoc />
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<GatheringNodeBroadcast>(OnClientGatheringNodeBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<GatheringNodeBroadcast>(OnClientGatheringNodeBroadcastReceived);
 		}
 
 		/// <summary>
 		/// Starts the bar for one harvest.
 		/// </summary>
-		private void OnClientGatheringNodeBroadcastReceived(GatheringNodeBroadcast msg, Channel channel)
+		private void OnClientGatheringNodeBroadcastReceived(in MessageContext context, GatheringNodeBroadcast msg)
 		{
 			GatheringNodeTemplate template = GatheringNodeTemplate.Get<GatheringNodeTemplate>(msg.TemplateID);
 			nodeName = template != null ? template.Name : "Gathering";

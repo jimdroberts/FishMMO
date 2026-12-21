@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -139,10 +140,12 @@ namespace FishMMO.Shared
 	/// Tells one party the server refused their last change, and why.
 	/// </summary>
 	/// <remarks>
-	/// Sent to the party that asked, alongside a fresh <see cref="TradeStateBroadcast"/>.
-	/// The other party is not told: their table did not change.
+	/// Sent to the party that asked, after the server rewrites that party's table
+	/// (<see cref="TradeStateBroadcast"/>, held in <see cref="CommerceControllerComponent"/>). A table that did not change
+	/// sends nothing, so the client repaints from the table it holds. The other party is not told: their table did not change.
 	/// </remarks>
-	public struct TradeRefusedBroadcast : IBroadcast
+	[NetworkType]
+	public struct TradeRefusedBroadcast : IMessage
 	{
 		/// <summary>Why the change was refused.</summary>
 		public TradeRefusalReason Reason;
@@ -157,6 +160,7 @@ namespace FishMMO.Shared
 	/// owning client can lock and unlock its own bag without a second lookup. The
 	/// <see cref="ItemID"/> is informational; nothing on the client may send it back as a claim.
 	/// </remarks>
+	[NetworkType]
 	public struct TradeOfferEntry
 	{
 		/// <summary>The offering character's inventory slot the item sits in.</summary>
@@ -180,7 +184,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Asks the server to invite another player to trade.
 	/// </summary>
-	public struct TradeRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct TradeRequestBroadcast : IMessage
 	{
 		/// <summary>The character to invite.</summary>
 		public long TargetCharacterID;
@@ -196,7 +201,8 @@ namespace FishMMO.Shared
 	/// pending record and refuses a mismatch; it is a claim to be verified, never a value to be
 	/// trusted.
 	/// </remarks>
-	public struct TradeRequestResponseBroadcast : IBroadcast
+	[NetworkType]
+	public struct TradeRequestResponseBroadcast : IMessage
 	{
 		/// <summary>The character whose invitation is being answered.</summary>
 		public long RequesterCharacterID;
@@ -212,7 +218,8 @@ namespace FishMMO.Shared
 	/// Names a slot and a quantity, never an item. The server resolves what is in the slot and
 	/// what it is worth; the client cannot name a template, a seed or an identity.
 	/// </remarks>
-	public struct TradeOfferItemBroadcast : IBroadcast
+	[NetworkType]
+	public struct TradeOfferItemBroadcast : IMessage
 	{
 		/// <summary>Inventory slot of the item to offer.</summary>
 		public int Slot;
@@ -224,7 +231,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Takes an offered item back off the table.
 	/// </summary>
-	public struct TradeWithdrawItemBroadcast : IBroadcast
+	[NetworkType]
+	public struct TradeWithdrawItemBroadcast : IMessage
 	{
 		/// <summary>Inventory slot of the offered item.</summary>
 		public int Slot;
@@ -233,7 +241,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Sets the currency this side is offering. Replaces, not adds.
 	/// </summary>
-	public struct TradeSetCurrencyBroadcast : IBroadcast
+	[NetworkType]
+	public struct TradeSetCurrencyBroadcast : IMessage
 	{
 		/// <summary>Amount offered. Zero withdraws a currency offer.</summary>
 		public long Amount;
@@ -249,7 +258,8 @@ namespace FishMMO.Shared
 	/// clears both acceptances, so a player can always change their mind, in full view of the
 	/// other player, but never invisibly at the last instant.
 	/// </remarks>
-	public struct TradeConfirmBroadcast : IBroadcast
+	[NetworkType]
+	public struct TradeConfirmBroadcast : IMessage
 	{
 		/// <summary>True to confirm, false to revoke a confirmation.</summary>
 		public bool Confirm;
@@ -268,7 +278,8 @@ namespace FishMMO.Shared
 	/// never saw. The server also clears both confirmations and both acceptances on every
 	/// change to either offer, so this is a second lock on the same door rather than the only one.
 	/// </remarks>
-	public struct TradeAcceptBroadcast : IBroadcast
+	[NetworkType]
+	public struct TradeAcceptBroadcast : IMessage
 	{
 		/// <summary>True to accept, false to withdraw an acceptance.</summary>
 		public bool Accept;
@@ -280,7 +291,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Cancels the trade, or withdraws a pending invitation this client sent.
 	/// </summary>
-	public struct TradeCancelBroadcast : IBroadcast
+	[NetworkType]
+	public struct TradeCancelBroadcast : IMessage
 	{
 	}
 
@@ -289,7 +301,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Tells a player someone wants to trade with them.
 	/// </summary>
-	public struct TradeInviteBroadcast : IBroadcast
+	[NetworkType]
+	public struct TradeInviteBroadcast : IMessage
 	{
 		/// <summary>Who is asking.</summary>
 		public long RequesterCharacterID;
@@ -305,10 +318,11 @@ namespace FishMMO.Shared
 	/// Tells the requester their invitation did not turn into a trade.
 	/// </summary>
 	/// <remarks>
-	/// A trade that does open is announced by <see cref="TradeOpenedBroadcast"/> instead; this
+	/// A trade that does open is announced by <see cref="CommerceControllerComponent.TradeSessionID"/> instead; this
 	/// is only ever a refusal, so <see cref="Failure"/> is never <see cref="TradeRequestFailure.None"/>.
 	/// </remarks>
-	public struct TradeRequestResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct TradeRequestResultBroadcast : IMessage
 	{
 		/// <summary>The character that was invited.</summary>
 		public long TargetCharacterID;
@@ -318,40 +332,24 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Opens the trade window on both clients.
-	/// </summary>
-	public struct TradeOpenedBroadcast : IBroadcast
-	{
-		/// <summary>The other party.</summary>
-		public long PartnerCharacterID;
-
-		/// <summary>The other party's display name.</summary>
-		public string PartnerName;
-
-		/// <summary>
-		/// The range, in metres, beyond which the server closes the trade. Sent so the client can
-		/// close its own window the moment the players separate rather than waiting for the
-		/// server's next range check; the server's check is the one that counts.
-		/// </summary>
-		public float MaxDistance;
-	}
-
-	/// <summary>
 	/// The whole table, as seen from the receiving side.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// The full state every time rather than deltas. A table holds at most a handful of items,
-	/// so the saving would be small, and a client that has missed nothing still repaints from
-	/// scratch — which is also what makes it trivially correct after a tree rebuild.
+	/// Not sent: it is the shape of the trade members of <see cref="CommerceControllerComponent"/>, which the server
+	/// writes from it (<see cref="CommerceController.SetTradeState"/>) and the client reads back into it
+	/// (<see cref="CommerceController.GetTradeState"/>). The window opening is
+	/// <see cref="CommerceControllerComponent.TradeSessionID"/> changing, with the other party and the range beside it.
+	/// The client repaints from the whole table every time, which is also what makes it trivially correct after a tree
+	/// rebuild.
 	/// </para>
 	/// <para>
-	/// Receiver-shaped: the same change produces two different messages, one per party, each
+	/// Receiver-shaped: the same change produces two different tables, one per party, each
 	/// saying "own" and "partner" from that party's point of view. Neither client has to know
 	/// which side of the session it is.
 	/// </para>
 	/// </remarks>
-	public struct TradeStateBroadcast : IBroadcast
+	public struct TradeStateBroadcast
 	{
 		/// <summary>
 		/// Increments on every change to either offer. Quoted back by
@@ -387,7 +385,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Closes the trade window on a client and says why.
 	/// </summary>
-	public struct TradeClosedBroadcast : IBroadcast
+	[NetworkType]
+	public struct TradeClosedBroadcast : IMessage
 	{
 		/// <summary>Why the session ended, from this client's point of view.</summary>
 		public TradeCloseReason Reason;

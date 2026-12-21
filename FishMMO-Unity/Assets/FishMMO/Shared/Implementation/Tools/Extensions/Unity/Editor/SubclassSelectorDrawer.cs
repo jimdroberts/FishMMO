@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEngine;
 
@@ -165,7 +165,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Draws a child property, with prefab GameObject selection support for NetworkObject fields.
+		/// Draws a child property, with prefab GameObject selection support for NetworkSystemObject fields.
 		/// </summary>
 		/// <param name="position">Rectangle on the screen to use for the property GUI.</param>
 		/// <param name="property">The child serialized property to draw.</param>
@@ -181,13 +181,13 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Draws a NetworkObject reference as a prefab GameObject picker and stores the selected NetworkObject component.
+		/// Draws a NetworkSystemObject reference as a prefab GameObject picker and stores the selected NetworkSystemObject component.
 		/// </summary>
 		/// <param name="position">Rectangle on the screen to use for the property GUI.</param>
-		/// <param name="property">The NetworkObject reference property.</param>
+		/// <param name="property">The NetworkSystemObject reference property.</param>
 		private static void DrawNetworkObjectPrefabField(Rect position, SerializedProperty property)
 		{
-			NetworkObject currentNetworkObject = property.objectReferenceValue as NetworkObject;
+			NetworkSystemObject currentNetworkObject = property.objectReferenceValue as NetworkSystemObject;
 			GameObject currentGameObject = currentNetworkObject == null ? null : currentNetworkObject.gameObject;
 			EditorGUI.BeginChangeCheck();
 			GameObject selectedGameObject = EditorGUI.ObjectField(position, property.displayName, currentGameObject, typeof(GameObject), false) as GameObject;
@@ -196,18 +196,18 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			property.objectReferenceValue = selectedGameObject == null ? null : selectedGameObject.GetComponent<NetworkObject>();
+			property.objectReferenceValue = selectedGameObject == null ? null : selectedGameObject.GetComponent<NetworkSystemObject>();
 		}
 
 		/// <summary>
-		/// Returns whether the property is a FishNet NetworkObject reference.
+		/// Returns whether the property is a NetworkSystemObject reference.
 		/// </summary>
 		/// <param name="property">The serialized property to inspect.</param>
-		/// <returns>True if the property stores a NetworkObject reference.</returns>
+		/// <returns>True if the property stores a NetworkSystemObject reference.</returns>
 		private static bool IsNetworkObjectReferenceProperty(SerializedProperty property)
 		{
 			return property.propertyType == SerializedPropertyType.ObjectReference &&
-				(property.type.Contains("NetworkObject") || property.objectReferenceValue is NetworkObject);
+				(property.type.Contains(nameof(NetworkSystemObject)) || property.objectReferenceValue is NetworkSystemObject);
 		}
 
 		/// <summary>

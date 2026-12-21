@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using System;
 using System.Collections.Generic;
 using FishMMO.Database.Data.Enums;
@@ -6,7 +6,7 @@ using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using Channel = FishNet.Transporting.Channel;
+using Channel = Nucleus.Transports.Channel;
 
 namespace FishMMO.Server.Implementation.World.SceneServer
 {
@@ -60,7 +60,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Registers the report panel's request.</summary>
 		private void RegisterReportPlayerBroadcast()
 		{
-			Server.NetworkWrapper.RegisterBroadcast<ReportPlayerBroadcast>(OnServerReportPlayerBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<ReportPlayerBroadcast>(OnServerReportPlayerBroadcastReceived);
 		}
 
 		/// <summary>Unregisters the report panel's request and forgets the throttle.</summary>
@@ -94,7 +94,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// player's cooldown for one would leave them unable to file the corrected report.
 		/// </para>
 		/// </remarks>
-		private void OnServerReportPlayerBroadcastReceived(NetworkConnection conn, ReportPlayerBroadcast msg, Channel channel)
+		private void OnServerReportPlayerBroadcastReceived(Connection conn, ReportPlayerBroadcast msg, Channel channel)
 		{
 			/* SkipCanAct: a dead or stunned player must be able to report whoever did it. See the
 			 * class remarks; nothing downstream changes game state, so nothing needs to gate it. */
@@ -252,9 +252,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Sends the panel its answer. Main thread only.</summary>
-		private void AnswerReport(NetworkConnection conn, bool filed, long ticketID, string message)
+		private void AnswerReport(Connection conn, bool filed, long ticketID, string message)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
@@ -264,7 +264,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Filed = filed,
 				TicketID = filed ? ticketID : 0,
 				Message = Truncate(message ?? string.Empty, ReportPlayerResultBroadcast.MaxMessageLength),
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>

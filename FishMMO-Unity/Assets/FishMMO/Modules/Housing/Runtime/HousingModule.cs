@@ -1,6 +1,10 @@
 using FishMMO.Core;
+using FishMMO.Shared;
+using FishMMO.Shared.Core;
 
 [assembly: GameModule(typeof(FishMMO.Shared.HousingModule))]
+// The player's guest list and house vault, as their windows show them. A part, not a prefab component: removing the module leaves the player prefabs whole.
+[assembly: CharacterPart(typeof(HousingController), typeof(IPlayerCharacter))]
 
 namespace FishMMO.Shared
 {

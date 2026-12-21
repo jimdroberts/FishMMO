@@ -1,4 +1,4 @@
-using FishNet.Transporting;
+using Nucleus.Transports;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
@@ -9,15 +9,15 @@ namespace FishMMO.Shared
 		/// <summary>Toasts <paramref name="text"/> to <paramref name="player"/>'s owner; nothing for empty text or no live connection.</summary>
 		public static void Toast(IPlayerCharacter player, string text, ToastSeverity severity = ToastSeverity.Warning)
 		{
-			if (string.IsNullOrEmpty(text) || player?.Owner == null || !player.Owner.IsActive)
+			if (string.IsNullOrEmpty(text) || player?.Owner == null || !player.Owner.IsUsable)
 			{
 				return;
 			}
-			player.Owner.Broadcast(new ToastBroadcast()
+			player.Owner.SendMessage(Channel.Reliable, new ToastBroadcast()
 			{
 				Text = text,
 				Severity = severity,
-			}, true, Channel.Reliable);
+			});
 		}
 
 		/// <summary>Whether <paramref name="player"/> stands in an arena match.</summary>

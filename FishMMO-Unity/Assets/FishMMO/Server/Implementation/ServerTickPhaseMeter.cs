@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Text;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
-using FishNet.Connection;
-using FishNet.Managing.Timing;
+using FishMMO.Shared;
+using Nucleus.Connections;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.Server.Implementation
 {
 	/// <summary>
-	/// Logs, once a minute, where the main thread's time went in the network tick: each phase of the tick in milliseconds
+	/// Logs, once a minute, where the main thread's time went in the network loop: each step of the tick in milliseconds
 	/// per tick, the named spots inside them, the share of one core they add up to, and the longest single tick.
 	/// </summary>
 	/// <remarks>
@@ -18,8 +19,9 @@ namespace FishMMO.Server.Implementation
 	/// shows up as a smaller phase here, under the same players, without a profiler attached.
 	/// </para>
 	/// <para>
-	/// Turns <see cref="TickPhaseClock"/> on for the process (it is off by default, so clients pay nothing). The clock costs
-	/// two timestamp reads per phase per tick; the line is built once a minute.
+	/// Turns <see cref="TickPhaseClock"/> on for the process and registers it on the server's network loop (it is off by
+	/// default, so clients pay nothing). The clock costs two timestamp reads per step per tick; the line is built once a
+	/// minute.
 	/// </para>
 	/// </remarks>
 	public sealed class ServerTickPhaseMeter
@@ -30,6 +32,9 @@ namespace FishMMO.Server.Implementation
 		public const float ReportIntervalSeconds = 60f;
 
 		private readonly IPeriodicUpdateSystem periodic;
+		private readonly IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server;
+		/// <summary>The loop the clock stamps, once the server has one.</summary>
+		private NetworkLoopManager networkLoopManager;
 		private readonly Action<float> onReport;
 		private double windowStart;
 		private TickPhaseClock.Snapshot last;
@@ -44,22 +49,24 @@ namespace FishMMO.Server.Implementation
 		private readonly Action<TickPhaseClock.SlowFrame> onSlowFrame;
 		private int slowFrames;
 
-		private ServerTickPhaseMeter(IPeriodicUpdateSystem periodic)
+		private ServerTickPhaseMeter(IPeriodicUpdateSystem periodic, IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server)
 		{
 			this.periodic = periodic;
+			this.server = server;
 			onReport = OnReport;
 			onSlowFrame = OnSlowFrame;
 		}
 
 		/// <summary>Starts the clock and the minute report on <paramref name="server"/>'s periodic system, or returns null when it has none.</summary>
-		public static ServerTickPhaseMeter TryStart(IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> server)
+		public static ServerTickPhaseMeter TryStart(IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server)
 		{
 			if (!(server is IPeriodicUpdateSystem periodic))
 			{
 				return null;
 			}
-			var meter = new ServerTickPhaseMeter(periodic);
+			ServerTickPhaseMeter meter = new ServerTickPhaseMeter(periodic, server);
 			TickPhaseClock.Enabled = true;
+			meter.RegisterClock();
 			TickPhaseClock.SlowFrameMilliseconds = SlowFrameMilliseconds;
 			TickPhaseClock.OnSlowFrame += meter.onSlowFrame;
 			meter.last = TickPhaseClock.Capture();
@@ -68,6 +75,18 @@ namespace FishMMO.Server.Implementation
 			periodic.RegisterPeriodicCallback(ReportIntervalSeconds, meter.onReport);
 			_ = Log.Info(LogCategory, $"Logging main-thread time per tick phase every {ReportIntervalSeconds:0} s.");
 			return meter;
+		}
+
+		/// <summary>Registers the clock on the server's network loop once it has one (at start, else at the next report).</summary>
+		private void RegisterClock()
+		{
+			if (networkLoopManager != null)
+			{
+				return;
+			}
+			INetworkManagerWrapper wrapper = server?.NetworkWrapper;
+			networkLoopManager = wrapper != null && wrapper.NetworkManager != null ? wrapper.NetworkManager.NetworkLoopManager : null;
+			TickPhaseClock.Register(networkLoopManager);
 		}
 
 		/// <summary>Stops the report and the clock. Safe to call twice.</summary>
@@ -79,6 +98,8 @@ namespace FishMMO.Server.Implementation
 			}
 			stopped = true;
 			periodic?.UnregisterPeriodicCallback(onReport);
+			TickPhaseClock.Unregister(networkLoopManager);
+			networkLoopManager = null;
 			TickPhaseClock.OnSlowFrame -= onSlowFrame;
 			TickPhaseClock.SlowFrameMilliseconds = 0;
 			TickPhaseClock.Enabled = false;
@@ -144,6 +165,7 @@ namespace FishMMO.Server.Implementation
 
 		private void OnReport(float elapsed)
 		{
+			RegisterClock();
 			double now = MonotonicClock.NowSeconds;
 			double seconds = now - windowStart;
 			windowStart = now;
@@ -156,8 +178,8 @@ namespace FishMMO.Server.Implementation
 		}
 
 		/// <summary>
-		/// The minute line: per-tick milliseconds for the tick's phases (per frame for the update phases), the spots inside
-		/// them in brackets, the main-thread share of one core over <paramref name="seconds"/>, and the longest tick when
+		/// The minute line: per-tick milliseconds for the tick's steps (per frame for the variable update steps), the spots
+		/// inside them, the main-thread share of one core over <paramref name="seconds"/>, and the longest tick when
 		/// <paramref name="worstTickMilliseconds"/> is not negative.
 		/// </summary>
 		public static string Describe(TickPhaseClock.Window window, double seconds, double worstTickMilliseconds = -1)
@@ -187,15 +209,17 @@ namespace FishMMO.Server.Implementation
 			var line = new StringBuilder(400);
 			line.Append($"Tick phases: {window.NetworkTicks} ticks, {window.Frames} frames in {seconds:0} s");
 			line.Append(cpu ? " | ms per tick, wall/cpu: " : " | ms per tick: ");
-			line.Append($"read {perTick(TickPhaseClock.Phase.Read)}");
-			line.Append($", tick {perTick(TickPhaseClock.Phase.Tick)} (characters {spotPerTick(TickPhaseClock.Spot.CharacterPrediction)}, motor {spotWallPerTick(TickPhaseClock.Spot.Motor)}, after the motor {spotPerTick(TickPhaseClock.Spot.CharacterFinish)})");
-			line.Append($", physics {perTick(TickPhaseClock.Phase.PrePhysics)} + {perTick(TickPhaseClock.Phase.Physics)} + {perTick(TickPhaseClock.Phase.PostPhysics)}");
-			line.Append($", post-tick {perTick(TickPhaseClock.Phase.PostTick)} (lag-comp {spotPerTick(TickPhaseClock.Spot.LagCompensation)}, visibility pass {spotPerTick(TickPhaseClock.Spot.ObserverPass)}, transforms {spotPerTick(TickPhaseClock.Spot.TransformSend)}, distance LOD {spotPerTick(TickPhaseClock.Spot.TransformLod)})");
-			line.Append($", states {perTick(TickPhaseClock.Phase.SendStates)}");
-			line.Append($", send {perTick(TickPhaseClock.Phase.Send)} (frames {spotPerTick(TickPhaseClock.Spot.Frames)})");
-			line.Append($", pre-tick {perTick(TickPhaseClock.Phase.PreTick)}, reconcile {perTick(TickPhaseClock.Phase.Reconcile)}");
-			line.Append($" | ms per frame: update {perFrame(TickPhaseClock.Phase.Update)} (observers {spotPerFrame(TickPhaseClock.Spot.Observers)})");
-			line.Append($", late {perFrame(TickPhaseClock.Phase.LateUpdate)}");
+			line.Append($"tick start {perTick(TickPhaseClock.Phase.EarlyStateUpdate)}");
+			line.Append($", states applied {perTick(TickPhaseClock.Phase.LateStateUpdate)}");
+			line.Append($", reconcile {perTick(TickPhaseClock.Phase.Reconcile)}");
+			line.Append($", fixed {perTick(TickPhaseClock.Phase.EarlyFixedUpdate)} + {perTick(TickPhaseClock.Phase.LateFixedUpdate)}");
+			line.Append($", state writes and flush {perTick(TickPhaseClock.Phase.EarlySerialize)}");
+			line.Append($", after the flush {perTick(TickPhaseClock.Phase.LateSerialize)} (lag-comp {spotPerTick(TickPhaseClock.Spot.LagCompensation)}, visibility pass {spotPerTick(TickPhaseClock.Spot.ObserverPass)})");
+			line.Append($", advance {perTick(TickPhaseClock.Phase.TickAdvance)}");
+			line.Append($" | characters {spotPerTick(TickPhaseClock.Spot.CharacterPrediction)} (motor {spotWallPerTick(TickPhaseClock.Spot.Motor)}, after the motor {spotPerTick(TickPhaseClock.Spot.CharacterFinish)})");
+			line.Append($", transforms {spotPerTick(TickPhaseClock.Spot.TransformSend)}, distance LOD {spotPerTick(TickPhaseClock.Spot.TransformLod)}");
+			line.Append($" | ms per frame: read {perFrame(TickPhaseClock.Phase.EarlyVariableUpdate)}");
+			line.Append($", update {perFrame(TickPhaseClock.Phase.VariableUpdate)} (observers {spotPerFrame(TickPhaseClock.Spot.Observers)})");
 			line.Append($" | main thread {share * 100.0:0.0}% of a core");
 			if (cpu && seconds > 0)
 			{

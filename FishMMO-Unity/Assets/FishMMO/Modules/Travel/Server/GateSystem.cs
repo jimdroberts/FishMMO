@@ -3,8 +3,9 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Database.Npgsql.Services.Interfaces;
@@ -116,13 +117,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private readonly Dictionary<StoneKey, LitStone> litStones = new Dictionary<StoneKey, LitStone>();
 		private readonly Dictionary<long, List<TravelTicket>> returns = new Dictionary<long, List<TravelTicket>>();
 		private readonly Dictionary<long, float> arrivalGrace = new Dictionary<long, float>();
-		private readonly Dictionary<NetworkConnection, (float Start, int Count)> presentWindows = new Dictionary<NetworkConnection, (float, int)>();
+		private readonly Dictionary<Connection, (float Start, int Count)> presentWindows = new Dictionary<Connection, (float, int)>();
 		private readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
 		private readonly List<long> scratchIDs = new List<long>();
 		private readonly List<StoneKey> scratchStones = new List<StoneKey>();
 		private readonly List<IPlayerCharacter> scratchPlayers = new List<IPlayerCharacter>();
 
-		private ICharacterSystem<NetworkConnection, Scene> characterSystem;
+		private ICharacterSystem<Connection, Scene> characterSystem;
 		private byte[] ticketKey;
 		private float walkInTimer;
 
@@ -144,10 +145,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			characterSystem.OnSpawnCharacter += CharacterSystem_OnSpawnCharacter;
 			characterSystem.OnDisconnect += CharacterSystem_OnDisconnect;
 			ICharacterDamageController.OnDamaged += CharacterDamageController_OnDamaged;
-			Server.NetworkWrapper.RegisterBroadcast<GateChoiceBroadcast>(OnGateChoiceReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GateChoiceCancelBroadcast>(OnGateChoiceCancelReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<TravelTicketPresentBroadcast>(OnTicketPresented, true);
-			Server.NetworkWrapper.RegisterBroadcast<CallToArmsAnswerBroadcast>(OnCallToArmsAnswered, true);
+			Server.NetworkWrapper.RegisterBroadcast<GateChoiceBroadcast>(OnGateChoiceReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GateChoiceCancelBroadcast>(OnGateChoiceCancelReceived);
+			Server.NetworkWrapper.RegisterBroadcast<TravelTicketPresentBroadcast>(OnTicketPresented);
+			Server.NetworkWrapper.RegisterBroadcast<CallToArmsAnswerBroadcast>(OnCallToArmsAnswered);
 			PartySignals.Register(CallToArmsSignal, OnCallToArmsSignal);
 			GateHost.Current = this;
 			CharacterHomes.GateReturnSeconds = GateReturnSeconds;
@@ -267,7 +268,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Home home = lookup == HomeLookup.Found ? ResolveHome(where) : null;
 
 			// Nothing to choose: say so now rather than open a map with no destination on it.
-			WorldSceneDetailsCache cache = Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServer)
+			WorldSceneDetailsCache cache = Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServer)
 				? sceneServer.WorldSceneDetailsCache
 				: null;
 			if (home == null && (!caster.TryGet(out IWaypointController waypoints) || !GateStoneDirectory.AnyDiscovered(cache, waypoints)))
@@ -304,7 +305,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			if (caster.Owner != null && caster.Owner.IsActive)
+			if (caster.Owner != null && caster.Owner.IsUsable)
 			{
 				Send(caster.Owner, new GateChooseBroadcast() { Seconds = 0.0f });
 				Toast(caster, text, severity);
@@ -339,7 +340,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		private void OnGateChoiceCancelReceived(NetworkConnection conn, GateChoiceCancelBroadcast msg, Channel channel)
+		private void OnGateChoiceCancelReceived(Connection conn, GateChoiceCancelBroadcast msg, Channel channel)
 		{
 			if (TryGetPlayer(conn, out IPlayerCharacter player))
 			{
@@ -347,7 +348,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		private void OnGateChoiceReceived(NetworkConnection conn, GateChoiceBroadcast msg, Channel channel)
+		private void OnGateChoiceReceived(Connection conn, GateChoiceBroadcast msg, Channel channel)
 		{
 			if (!TryGetPlayer(conn, out IPlayerCharacter caster))
 			{
@@ -406,7 +407,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private bool TryGetStoneDetails(string sceneName, int waypointIndex, out SceneWaypointDetails details)
 		{
 			details = null;
-			return Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServer) &&
+			return Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServer) &&
 				sceneServer.WorldSceneDetailsCache?.Scenes != null &&
 				sceneServer.WorldSceneDetailsCache.Scenes.TryGetValue(sceneName, out WorldSceneDetails scene) &&
 				scene?.Waypoints != null &&
@@ -509,7 +510,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private void CheckWalkIns(float now)
 		{
-			if (gates.Count == 0 || !Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mapping))
+			if (gates.Count == 0 || !Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mapping))
 			{
 				return;
 			}
@@ -773,7 +774,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			held.Add(ticket);
 		}
 
-		private void OnTicketPresented(NetworkConnection conn, TravelTicketPresentBroadcast msg, Channel channel)
+		private void OnTicketPresented(Connection conn, TravelTicketPresentBroadcast msg, Channel channel)
 		{
 			if (!TryGetPlayer(conn, out IPlayerCharacter player) || ticketKey == null)
 			{
@@ -855,7 +856,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (!Server.DataContainerRegistry.TryGet(out IPartyCharacterMappingData partyData) ||
 				partyData.PartyCharacterTracker == null ||
 				!partyData.PartyCharacterTracker.TryGetValue(summons.PartyID, out HashSet<long> members) ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mapping))
+				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mapping))
 			{
 				return 0;
 			}
@@ -902,7 +903,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		private void OnCallToArmsAnswered(NetworkConnection conn, CallToArmsAnswerBroadcast msg, Channel channel)
+		private void OnCallToArmsAnswered(Connection conn, CallToArmsAnswerBroadcast msg, Channel channel)
 		{
 			if (!TryGetPlayer(conn, out IPlayerCharacter member) || ticketKey == null ||
 				!TravelTicket.TryDecode(msg.Ticket, ticketKey, out TravelTicket summons) ||
@@ -942,7 +943,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		// ── Characters ──────────────────────────────────────────────────────────────────
 
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, Scene scene)
+		private void CharacterSystem_OnSpawnCharacter(Connection conn, IPlayerCharacter character, Scene scene)
 		{
 			if (character == null || conn == null)
 			{
@@ -981,7 +982,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		private void CharacterSystem_OnDisconnect(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnDisconnect(Connection conn, IPlayerCharacter character)
 		{
 			if (conn != null)
 			{
@@ -998,18 +999,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		// ── Helpers ─────────────────────────────────────────────────────────────────────
 
-		private bool TryGetPlayer(NetworkConnection conn, out IPlayerCharacter player)
+		private bool TryGetPlayer(Connection conn, out IPlayerCharacter player)
 		{
 			player = null;
 			return conn != null &&
-				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mapping) &&
+				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mapping) &&
 				mapping.ConnectionCharacters.TryGetValue(conn, out player) &&
 				player != null && player.IsSpawned;
 		}
 
 		private void ForEachPlayerIn(SceneHandle scene, Action<IPlayerCharacter> action)
 		{
-			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mapping))
+			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mapping))
 			{
 				return;
 			}
@@ -1028,11 +1029,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			scratchPlayers.Clear();
 		}
 
-		private void Send<T>(NetworkConnection conn, T msg) where T : struct, FishNet.Broadcast.IBroadcast
+		private void Send<T>(Connection conn, T msg) where T : struct, IMessage
 		{
-			if (conn != null && conn.IsActive)
+			if (conn != null && conn.IsUsable)
 			{
-				Server.NetworkWrapper.Broadcast(conn, msg, true, Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(conn, msg, Channel.Reliable);
 			}
 		}
 

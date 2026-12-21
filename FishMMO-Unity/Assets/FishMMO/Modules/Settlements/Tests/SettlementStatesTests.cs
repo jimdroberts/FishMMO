@@ -3,7 +3,6 @@ using FishMMO.Client;
 using FishMMO.Shared;
 using FishMMO.Shared.NameGeneration;
 using FishMMO.Shared.NameGeneration.Editor;
-using FishNet.Transporting;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -266,26 +265,26 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void TheClientAppliesTheBroadcast()
 		{
-			SettlementsClient.OnSettlementStates(new SettlementStatesBroadcast
+			SettlementsClient.OnSettlementStates(default, new SettlementStatesBroadcast
 			{
 				SceneName = Scene,
 				Replace = true,
 				States = new List<SettlementState> { State(1, SettlementCondition.Sacked, 3), State(2, SettlementCondition.Sacked, 1) },
-			}, Channel.Reliable);
+			});
 			Assert.IsTrue(SettlementStates.TryGetOverride(Scene, 1, out _));
 			Assert.IsTrue(SettlementStates.TryGetOverride(Scene, 2, out _));
 
-			SettlementsClient.OnSettlementStates(new SettlementStatesBroadcast
+			SettlementsClient.OnSettlementStates(default, new SettlementStatesBroadcast
 			{
 				SceneName = Scene,
 				States = new List<SettlementState> { State(1, SettlementCondition.Held, 4), State(2, SettlementCondition.Occupied, 1, 99, "Stale") },
-			}, Channel.Reliable);
+			});
 			Assert.IsTrue(SettlementStates.TryGetOverride(Scene, 1, out SettlementState restored));
 			Assert.IsTrue(restored.IsRestore, "a change list applies by revision");
 			Assert.IsTrue(SettlementStates.TryGetOverride(Scene, 2, out SettlementState kept));
 			Assert.AreEqual(SettlementCondition.Sacked, kept.Condition, "a stale revision is ignored");
 
-			SettlementsClient.OnSettlementStates(new SettlementStatesBroadcast { SceneName = Scene, Replace = true }, Channel.Reliable);
+			SettlementsClient.OnSettlementStates(default, new SettlementStatesBroadcast { SceneName = Scene, Replace = true });
 			Assert.IsFalse(SettlementStates.HasOverrides(Scene), "an empty full set: every site held");
 		}
 	}

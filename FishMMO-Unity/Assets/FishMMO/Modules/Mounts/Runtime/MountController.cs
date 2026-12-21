@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using FishMMO.Shared.Core;
+using Nucleus.Managers.NetworkLoop;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -49,6 +50,10 @@ namespace FishMMO.Shared
 		private IEquipmentController equipment;
 		private Vector3 npcShelterCheckedAt;
 		private bool serverTickHooked;
+		/// <summary>The loop <see cref="serverTickStep"/> is registered with while <see cref="serverTickHooked"/>.</summary>
+		private NetworkLoopManager serverTickLoop;
+		/// <summary>An NPC rider's tick registration, made once.</summary>
+		private ServerTickStep serverTickStep;
 		private int serverCheckCountdown;
 		/// <summary>A player's place in the server's shared check list; null for an NPC and on a client.</summary>
 		private PlayerMountChecks.Entry playerCheck;
@@ -229,9 +234,9 @@ namespace FishMMO.Shared
 			}
 			// A second's grace after spawning before the first look: a rider logging back in mounted is not got off by a
 			// check that ran before its saddle was in its socket.
-			if (TimeManager != null && playerCheck == null)
+			if (NetworkLoopManager != null && playerCheck == null)
 			{
-				playerCheck = PlayerMountChecks.Join(TimeManager, ServerCheckPlayer);
+				playerCheck = PlayerMountChecks.Join(NetworkLoopManager, ServerCheckPlayer);
 			}
 		}
 
@@ -267,11 +272,23 @@ namespace FishMMO.Shared
 
 		private void HookServerTick()
 		{
-			if (TimeManager != null && !serverTickHooked)
+			if (NetworkLoopManager != null && !serverTickHooked)
 			{
-				TimeManager.OnTick += Server_OnTick;
+				serverTickStep ??= new ServerTickStep { Controller = this };
+				serverTickLoop = NetworkLoopManager;
+				serverTickLoop.RegisterNetworkLoopStepCallbacks(serverTickStep);
 				serverTickHooked = true;
 			}
+		}
+
+		/// <summary>Calls <see cref="Server_OnTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>, FishNet's <c>OnTick</c>).</summary>
+		private sealed class ServerTickStep : INetworkLoopStepCallback
+		{
+			public MountController Controller;
+
+			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyFixedUpdate;
+
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => Controller.Server_OnTick();
 		}
 
 		/// <inheritdoc />
@@ -301,10 +318,11 @@ namespace FishMMO.Shared
 
 		private void UnhookServerTick()
 		{
-			if (serverTickHooked && TimeManager != null)
+			if (serverTickHooked && serverTickLoop != null)
 			{
-				TimeManager.OnTick -= Server_OnTick;
+				serverTickLoop.UnregisterNetworkLoopStepCallbacks(serverTickStep);
 			}
+			serverTickLoop = null;
 			serverTickHooked = false;
 			PlayerMountChecks.Leave(playerCheck);
 			playerCheck = null;

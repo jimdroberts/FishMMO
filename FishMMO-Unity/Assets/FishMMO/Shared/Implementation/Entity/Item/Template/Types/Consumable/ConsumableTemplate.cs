@@ -83,7 +83,7 @@ namespace FishMMO.Shared
 			{
 				if (Cooldown > 0.0f)
 				{
-					cooldownController.AddCooldown(ID, new CooldownInstance(currentTick, Cooldown, (float)character.NetworkObject.TimeManager.TickDelta));
+					cooldownController.AddCooldown(ID, new CooldownInstance(currentTick, Cooldown, (float)character.NetworkSystem.CoreManager.NetworkLoopManager.TickDelta()));
 				}
 				if (item.IsStackable)
 				{

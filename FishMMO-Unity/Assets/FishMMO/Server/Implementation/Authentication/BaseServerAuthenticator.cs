@@ -5,10 +5,12 @@
 // which would bury real warnings under hundreds more for code never written against it.
 #nullable enable annotations
 
-using FishNet.Authenticating;
-using FishNet.Connection;
-using FishNet.Managing;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Managers.Server;
+using Nucleus.Managers.Transports;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
@@ -29,12 +31,12 @@ using UnityEngine;
 namespace FishMMO.Server.Implementation
 {
 	/// <summary>
-	/// Abstract base MonoBehaviour authenticator that routes FishNet transport callbacks
+	/// Abstract base MonoBehaviour authenticator that routes Nucleus transport callbacks
 	/// to an engine-independent <see cref="BaseAuthenticatorCore{TConnection}"/> instance.
 	/// All handshake, TTL, rate-limit, and worker logic lives in the core; this class
-	/// bridges FishNet lifecycle events (broadcasts, connection state) to the core.
+	/// bridges Nucleus lifecycle events (broadcasts, connection state) to the core.
 	/// </summary>
-	public abstract class BaseServerAuthenticator : Authenticator, IServerAuthenticator
+	public abstract class BaseServerAuthenticator : MonoBehaviour, IServerAuthenticator, IClientAuthenticator
 	{
 		/// <summary>
 		/// Maximum number of queued main-thread actions processed per Update tick.
@@ -89,7 +91,7 @@ namespace FishMMO.Server.Implementation
 		/// either broken or hostile, and either way the extra requests are dropped rather than
 		/// served. Keyed by client id, cleared on disconnect with the handshake limiter.
 		/// </remarks>
-		private readonly ExpiringKeyTracker<int> tokenMintRateLimiter = new ExpiringKeyTracker<int>();
+		private readonly ExpiringKeyTracker<uint> tokenMintRateLimiter = new ExpiringKeyTracker<uint>();
 
 		private static readonly TimeSpan TokenMintRateLimitDuration = TimeSpan.FromSeconds(1);
 
@@ -117,16 +119,16 @@ namespace FishMMO.Server.Implementation
 		/// Thread-safe map of ClientId → monotonic time (seconds) when the connection's handshake
 		/// window opened. Used by the timeout sweep in <see cref="SweepAuthTimeouts"/> to disconnect
 		/// clients that connect but never complete a <see cref="ClientHandshake"/>.
-		/// Entries are added on <see cref="RemoteConnectionState.Started"/> and removed when the
+		/// Entries are added in <see cref="OnClientConnecting"/> and removed when the
 		/// handshake completes (<see cref="EndHandshakeWindow"/>), on
-		/// <see cref="RemoteConnectionState.Stopped"/>, or on successful authentication
+		/// <see cref="ServerManager.ClientDisconnecting"/>, or on successful authentication
 		/// (<see cref="OnAuthentication"/>).
 		/// </summary>
 		/// <remarks>
 		/// Times are <see cref="MonotonicClock"/> seconds: the timeout is a local duration, and on
 		/// the wall clock a step forward timed out every connection mid-handshake at once.
 		/// </remarks>
-		private protected readonly ConcurrentDictionary<int, double> connectionStartTimes = new ConcurrentDictionary<int, double>();
+		private protected readonly ConcurrentDictionary<uint, double> connectionStartTimes = new ConcurrentDictionary<uint, double>();
 
 		/// <summary>
 		/// Handshake deadlines in the order they fall due: one (ClientId, start) pair per start or
@@ -144,7 +146,7 @@ namespace FishMMO.Server.Implementation
 		/// snapshot pass every 30 seconds as a backstop for the entries the cursor could miss.
 		/// </para>
 		/// </remarks>
-		private readonly Queue<(int ClientId, double StartedSeconds)> handshakeDeadlines = new Queue<(int ClientId, double StartedSeconds)>();
+		private readonly Queue<(uint ClientId, double StartedSeconds)> handshakeDeadlines = new Queue<(uint ClientId, double StartedSeconds)>();
 
 		/// <summary>Most handshake deadlines acted on in one frame; the rest wait at the head.</summary>
 		private const int MaxHandshakeDeadlinesPerFrame = 64;
@@ -152,11 +154,11 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Per-connection random nonce, assigned when a remote connection starts and removed
 		/// when it stops. Used by <see cref="OnServerClientHandshakeReceivedAsync"/> to
-		/// detect connection recycling: if FishNet reuses a ClientId between two await
+		/// detect connection recycling: if Nucleus reuses a connection Id between two await
 		/// points, the nonce will not match, and the handshake is safely aborted rather
 		/// than routed to the wrong connection. See BUG 6 in the security audit.
 		/// </summary>
-		private protected readonly ConcurrentDictionary<int, string> connectionNonces = new ConcurrentDictionary<int, string>();
+		private protected readonly ConcurrentDictionary<uint, string> connectionNonces = new ConcurrentDictionary<uint, string>();
 
 
 		/// <summary>
@@ -174,7 +176,7 @@ namespace FishMMO.Server.Implementation
 		/// as it is active — including a client parked in the login queue.
 		/// </para>
 		/// </remarks>
-		private readonly LastSeenCacheTracker<int, string> connectionRealIps = new LastSeenCacheTracker<int, string>();
+		private readonly LastSeenCacheTracker<uint, string> connectionRealIps = new LastSeenCacheTracker<uint, string>();
 
 		/// <summary>How long an unused real-IP entry survives before the auth sweep evicts it.</summary>
 		private static readonly TimeSpan ConnectionRealIpTtl = TimeSpan.FromMinutes(30);
@@ -202,7 +204,7 @@ namespace FishMMO.Server.Implementation
 		/// connection presenting the same token is refused.
 		/// </para>
 		/// </remarks>
-		private readonly LastSeenCacheTracker<string, int> redeemedConnectionTokens = new LastSeenCacheTracker<string, int>(StringComparer.Ordinal);
+		private readonly LastSeenCacheTracker<string, uint> redeemedConnectionTokens = new LastSeenCacheTracker<string, uint>(StringComparer.Ordinal);
 
 		/// <summary>
 		/// How long a redeemed token is remembered. Comfortably exceeds the 60-second token
@@ -239,26 +241,26 @@ namespace FishMMO.Server.Implementation
 		protected CancellationToken ShutdownToken => shutdownToken;
 
 		/// <summary>Cached handler delegate for ClientHandshake broadcast registration/unregistration.</summary>
-		private Action<NetworkConnection, ClientHandshake, Channel> clientHandshakeHandler;
+		private MessageManager.MessageReceivedHandler<ClientHandshake> clientHandshakeHandler;
+
+		/// <summary>NetworkManager for this authenticator, stored by <see cref="InitializeOnce"/>.</summary>
+		protected CoreManager NetworkManager { get; private set; }
 
 		/// <summary>The engine-independent authenticator core. Created by <see cref="InitializeCoreInstance"/>.</summary>
-		protected abstract BaseAuthenticatorCore<NetworkConnection> Core { get; }
+		protected abstract BaseAuthenticatorCore<Connection> Core { get; }
 
 		/// <summary>The server instance providing access to AccountManager and other infrastructure.</summary>
-		public IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> Server { get; set; }
-
-		/// <summary>Event triggered when server authentication completes for a connection.</summary>
-		public override event Action<NetworkConnection, bool> OnAuthenticationResult;
+		public IServer<INetworkManagerWrapper, Connection, IServerBehaviour> Server { get; set; }
 
 		/// <summary>Event triggered for custom post-authentication logic in server behaviours.</summary>
-		public event Action<NetworkConnection, bool> OnClientAuthenticationResult;
+		public event Action<Connection, bool> OnClientAuthenticationResult;
 
 		/// <summary>
 		/// Raised when a remote connection stops, BEFORE this authenticator forgets the connection's account.
 		/// </summary>
 		/// <remarks>
 		/// Server behaviours receive their disconnects here (<see cref="ServerBehaviour.SubscribeToConnectionEvents"/>),
-		/// not from <c>ServerManager.OnRemoteConnectionState</c>. FishNet initialises the authenticator with the
+		/// not from <c>ServerManager.ClientDisconnecting</c>. The network wrapper initialises the authenticator with the
 		/// NetworkManager, long before any behaviour, so its handler was always first on that event: the account
 		/// mapping was already gone when the behaviours ran, and every <c>GetAccountNameByConnection</c> in a disconnect
 		/// handler came back empty. KickRequestSystem never deleted a kick request, so the pending-kick gate refused
@@ -266,12 +268,12 @@ namespace FishMMO.Server.Implementation
 		/// Each subscriber runs in its own try/catch: one that throws must not cost the others their cleanup, nor this
 		/// authenticator its own.
 		/// </remarks>
-		public event Action<NetworkConnection> ConnectionStopping;
+		public event Action<Connection> ConnectionStopping;
 
 		/// <summary>Raises <see cref="ConnectionStopping"/>, isolating each subscriber.</summary>
-		private void RaiseConnectionStopping(NetworkConnection conn)
+		private void RaiseConnectionStopping(Connection conn)
 		{
-			Action<NetworkConnection> handlers = ConnectionStopping;
+			Action<Connection> handlers = ConnectionStopping;
 			if (handlers == null)
 			{
 				return;
@@ -280,11 +282,11 @@ namespace FishMMO.Server.Implementation
 			{
 				try
 				{
-					((Action<NetworkConnection>)handler)(conn);
+					((Action<Connection>)handler)(conn);
 				}
 				catch (Exception ex)
 				{
-					_ = Log.Error(LogPrefix, $"A disconnect handler ({handler.Method.DeclaringType?.Name}.{handler.Method.Name}) threw for connection {conn.ClientId}: {ex}");
+					_ = Log.Error(LogPrefix, $"A disconnect handler ({handler.Method.DeclaringType?.Name}.{handler.Method.Name}) threw for connection {conn.Id}: {ex}");
 				}
 			}
 		}
@@ -295,48 +297,65 @@ namespace FishMMO.Server.Implementation
 		#region Lifecycle
 
 		/// <inheritdoc/>
-		public override void InitializeOnce(NetworkManager networkManager)
+		public void InitializeOnce(CoreManager networkManager)
 		{
-			base.InitializeOnce(networkManager);
-			networkManager.ServerManager.OnRemoteConnectionState += ServerManager_OnRemoteConnectionState;
-			this.clientHandshakeHandler = async (conn, msg, channel) =>
+			NetworkManager = networkManager;
+			/* Nucleus disconnects a client still unapproved this long after it connected, timed from the
+			 * connect and never restarted. Every step before approval is already bounded by FishMMO itself:
+			 * the handshake window (authHandshakeTimeoutSeconds, restarted while the client waits in the
+			 * login queue), the queue (LoginQueueTimeoutSeconds, at most 3600), the core's progress limit
+			 * (15 s, capped at 60 s per phase) and up to five two-factor prompts (AuthTwoFactorWindowSeconds,
+			 * at most 600 each). The longest sign-in those allow at their largest settings is under two
+			 * hours, so this is only the backstop behind them; the engine's default of 30 seconds would drop
+			 * a player at the two-factor prompt or in the login queue. */
+			networkManager.ServerManager.AuthenticationTimeoutSeconds = 7200;
+			networkManager.ServerManager.ClientDisconnecting += ServerManager_OnRemoteConnectionState;
+			this.clientHandshakeHandler = (in MessageContext context, ClientHandshake msg) =>
 			{
-				/* Fire-and-forget the async handshake via async void so the
+				/* Fire-and-forget the async handshake via an async void local function so the
 				 * continuation runs on Unity's main thread (SynchronizationContext).
-				 * ContinueWith would run on the ThreadPool, making conn.Disconnect()
+				 * ContinueWith would run on the ThreadPool, making conn.Kick()
 				 * and Log calls unsafe.  The try/catch prevents unobserved Task
 				 * exceptions from terminating the process (.NET Framework) or
-				 * silently hanging the connection (.NET Core).
+				 * silently hanging the connection (.NET Core). A message handler
+				 * takes its context by reference, which an async method cannot, so
+				 * the context is read here and the await happens in the local function.
 				 *
-				 * IMPORTANT: Capture ClientId BEFORE any await.  The
-				 * NetworkConnection object may be disconnected and recycled
-				 * by FishNet while the async operation is in flight.  After
-				 * each await, re-resolve the connection from the server's
-				 * client dictionary via TryResolveConnection.  Never carry
-				 * a NetworkConnection reference across an await boundary. */
-				int clientId = conn.ClientId;
-				try
+				 * IMPORTANT: Capture the connection Id BEFORE any await.  The
+				 * Connection object may be disconnected and handed to another client
+				 * by Nucleus's pool while the async operation is in flight.  After
+				 * each await, re-resolve the connection from the transport manager's
+				 * active connections via TryResolveConnection.  Never carry
+				 * a Connection reference across an await boundary. */
+				uint clientId = context.SenderConnection.Id;
+				Channel channel = context.Channel;
+				ReceiveHandshakeAsync();
+
+				async void ReceiveHandshakeAsync()
 				{
-					await OnServerClientHandshakeReceivedAsync(clientId, msg, channel);
-				}
-				catch (Exception ex)
-				{
-					_ = Log.Error(LogPrefix,
-						$"Unhandled exception in handshake for connection " +
-						$"{clientId}: {ex.Message}");
 					try
 					{
-						if (TryResolveConnection(clientId, out var staleConn))
-							staleConn.Disconnect(true);
+						await OnServerClientHandshakeReceivedAsync(clientId, msg, channel);
 					}
-					catch { /* best effort */ }
+					catch (Exception ex)
+					{
+						_ = Log.Error(LogPrefix,
+							$"Unhandled exception in handshake for connection " +
+							$"{clientId}: {ex.Message}");
+						try
+						{
+							if (TryResolveConnection(clientId, out Connection staleConn))
+								staleConn.Kick(0);
+						}
+						catch { /* best effort */ }
+					}
 				}
 			};
-			networkManager.ServerManager.RegisterBroadcast<ClientHandshake>(this.clientHandshakeHandler, false);
-			// Hop-token requests: authenticated clients only (requireAuthentication: true),
-			// so the real IP embedded in the token is one this server verified for a client
-			// that has already proven who it is.
-			networkManager.ServerManager.RegisterBroadcast<RequestConnectionTokenBroadcast>(OnServerRequestConnectionTokenReceived, true);
+			networkManager.MessageManager.RegisterMessageHandler<ClientHandshake>(this.clientHandshakeHandler);
+			// Hop-token requests: authenticated clients only (RequestConnectionTokenBroadcast requires
+			// authentication), so the real IP embedded in the token is one this server verified for a
+			// client that has already proven who it is.
+			networkManager.MessageManager.RegisterMessageHandler<RequestConnectionTokenBroadcast>(OnServerRequestConnectionTokenReceived);
 			/* Logout revocation is registered here rather than per-protocol, because it has to
 			 * be accepted by whichever server the client happens to be talking to when it logs
 			 * out. Only the LoginServer used to handle it, so a player who quit to login from
@@ -345,10 +364,10 @@ namespace FishMMO.Server.Implementation
 			 * remainder of its lifetime, on every logout that did not happen on the login
 			 * screen.
 			 *
-			 * requiresAuthentication is false on purpose — the client may send this after its
-			 * auth channel has already been torn down. OnServerRevokeTokenBroadcastReceived
+			 * RevokeTokenBroadcast does not require authentication, on purpose — the client may send
+			 * this after its auth channel has already been torn down. OnServerRevokeTokenBroadcastReceived
 			 * still refuses connections that never began the handshake. */
-			networkManager.ServerManager.RegisterBroadcast<RevokeTokenBroadcast>(OnServerRevokeTokenBroadcastReceived, false);
+			networkManager.MessageManager.RegisterMessageHandler<RevokeTokenBroadcast>(OnServerRevokeTokenBroadcastReceived);
 			RegisterProtocolHandlers(networkManager);
 		}
 
@@ -356,7 +375,7 @@ namespace FishMMO.Server.Implementation
 		/// Registers protocol-specific broadcast handlers (e.g., SRP or token auth).
 		/// Called once during <see cref="InitializeOnce"/>.
 		/// </summary>
-		protected abstract void RegisterProtocolHandlers(NetworkManager networkManager);
+		protected abstract void RegisterProtocolHandlers(CoreManager networkManager);
 
 		/// <summary>
 		/// Creates the protocol-specific core instance. Called at the start of
@@ -439,7 +458,7 @@ namespace FishMMO.Server.Implementation
 		}
 
 		/// <inheritdoc/>
-		public abstract IAccountManager<NetworkConnection> CreateAccountManager();
+		public abstract IAccountManager<Connection> CreateAccountManager();
 
 		/// <inheritdoc/>
 		public virtual bool AreWorkersDrained()
@@ -505,13 +524,13 @@ namespace FishMMO.Server.Implementation
 			if (realIpTouchAccumulator < RealIpTouchIntervalSeconds) return;
 			realIpTouchAccumulator = 0f;
 
-			var clients = NetworkManager?.ServerManager?.Clients;
+			IReadOnlyCollection<Connection> clients = NetworkManager?.TransportManager?.ActiveConnections;
 			if (clients == null || clients.Count == 0) return;
 
 			double nowSeconds = MonotonicClock.NowSeconds;
-			foreach (var clientId in clients.Keys)
+			foreach (Connection client in clients)
 			{
-				connectionRealIps.TryGetAndTouch(clientId, nowSeconds, out _);
+				connectionRealIps.TryGetAndTouch(client.Id, nowSeconds, out _);
 			}
 		}
 
@@ -520,7 +539,7 @@ namespace FishMMO.Server.Implementation
 		/// exempt from the handshake timeout. Only the Login Server has a queue; the default
 		/// is false everywhere else.
 		/// </summary>
-		protected virtual bool IsConnectionAwaitingQueueAdmission(NetworkConnection conn) => false;
+		protected virtual bool IsConnectionAwaitingQueueAdmission(Connection conn) => false;
 
 		/// <summary>Seconds between real-IP refresh passes over the active connections.</summary>
 		private const float RealIpTouchIntervalSeconds = 30f;
@@ -545,11 +564,11 @@ namespace FishMMO.Server.Implementation
 
 			double now = MonotonicClock.NowSeconds;
 			double timeout = authHandshakeTimeoutSeconds;
-			var clients = NetworkManager?.ServerManager?.Clients;
+			TransportManager transportManager = NetworkManager?.TransportManager;
 
 			for (int processed = 0; processed < MaxHandshakeDeadlinesPerFrame && handshakeDeadlines.Count > 0; processed++)
 			{
-				(int clientId, double started) = handshakeDeadlines.Peek();
+				(uint clientId, double started) = handshakeDeadlines.Peek();
 				if (now - started <= timeout)
 					break;
 
@@ -561,9 +580,9 @@ namespace FishMMO.Server.Implementation
 				if (!connectionStartTimes.TryGetValue(clientId, out double current) || current != started)
 					continue;
 
-				NetworkConnection conn = null;
-				if (clients != null)
-					clients.TryGetValue(clientId, out conn);
+				Connection conn = null;
+				if (transportManager != null)
+					transportManager.TryGetConnection(clientId, out conn);
 
 				// Connection gone without a Stopped event, or authenticated without passing
 				// through OnAuthentication: nothing to time out.
@@ -593,7 +612,7 @@ namespace FishMMO.Server.Implementation
 					$"Connection {clientId} timed out waiting for ClientHandshake " +
 					$"({now - started:F1}s > {authHandshakeTimeoutSeconds}s). Disconnecting.");
 				connectionStartTimes.TryRemove(clientId, out _);
-				try { conn.Disconnect(true); } catch { /* best effort */ }
+				try { conn.Kick(0); } catch { /* best effort */ }
 			}
 		}
 
@@ -605,7 +624,7 @@ namespace FishMMO.Server.Implementation
 		/// Called before the core purges its own auth state for the connection.
 		/// </summary>
 		/// <param name="conn">The connection that stopped.</param>
-		protected virtual void OnConnectionStopped(NetworkConnection conn) { }
+		protected virtual void OnConnectionStopped(Connection conn) { }
 
 		/// <summary>
 		/// Override for subclass-specific periodic auth state cleanup.
@@ -617,11 +636,13 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Handles an incoming <see cref="RevokeTokenBroadcast"/> from a client that is explicitly
 		/// logging out. Hashes the raw token bytes and asks the DB to mark the row revoked. The
-		/// broadcast is best-effort and rate-limit-bounded by FishNet's connection lifecycle;
+		/// broadcast is best-effort and rate-limit-bounded by the connection lifecycle;
 		/// invalid or unknown tokens are silently ignored to avoid leaking validity oracles.
 		/// </summary>
-		internal void OnServerRevokeTokenBroadcastReceived(NetworkConnection conn, RevokeTokenBroadcast msg, Channel channel)
+		internal void OnServerRevokeTokenBroadcastReceived(in MessageContext context, RevokeTokenBroadcast msg)
 		{
+			Connection conn = context.SenderConnection;
+
 			// Validate payload bounds up front on the network thread; defer DB work to a Task.
 			if (msg.Token == null || msg.Token.Length == 0 || msg.Token.Length > 4096)
 			{
@@ -631,7 +652,7 @@ namespace FishMMO.Server.Implementation
 			/* Who may revoke: an authenticated connection (the client revokes its token on
 			 * logout, over the connection it is signed in on), or one still signing in — inside
 			 * its handshake window, or past the handshake and pending authentication in the
-			 * core. This broadcast is registered with requiresAuthentication:false so the
+			 * core. RevokeTokenBroadcast does not require authentication, so the
 			 * second kind can reach it; anything else must not trigger DB queries.
 			 *
 			 * The gate used to be connectionStartTimes alone. That map tracks the handshake
@@ -640,7 +661,7 @@ namespace FishMMO.Server.Implementation
 			 * until it expired — the one case the broadcast exists for. It also loses the
 			 * connection when its handshake completes (EndHandshakeWindow), and from then the
 			 * core's pending tracking is what says the connection is still signing in. */
-			if (!conn.IsAuthenticated && !connectionStartTimes.ContainsKey(conn.ClientId) && !(Core?.IsAuthPending(conn) ?? false))
+			if (!conn.IsAuthenticated && !connectionStartTimes.ContainsKey(conn.Id) && !(Core?.IsAuthPending(conn) ?? false))
 			{
 				return;
 			}
@@ -650,7 +671,7 @@ namespace FishMMO.Server.Implementation
 			// Fallback: when IP is unavailable (connection-IP cache missed), use the
 			// connection's ClientId as the rate-limit key to prevent bypass attacks.
 			string ip = ResolveRateLimitKey(conn);
-			string rateLimitKey = !string.IsNullOrEmpty(ip) ? ip : $"conn:{conn.ClientId}";
+			string rateLimitKey = !string.IsNullOrEmpty(ip) ? ip : $"conn:{conn.Id}";
 			if (!revokeRateLimiter.TryBegin(rateLimitKey, MonotonicClock.NowSeconds, RevokeRateLimitDuration))
 			{
 				_ = Log.Warning(LogPrefix, $"Revoke token rate limited for key {rateLimitKey}.");
@@ -820,7 +841,7 @@ namespace FishMMO.Server.Implementation
 		/// Called during <see cref="OnDestroy"/> to prevent handler accumulation if the
 		/// authenticator is destroyed and re-initialized.
 		/// </summary>
-		protected virtual void UnregisterProtocolHandlers(NetworkManager networkManager) { }
+		protected virtual void UnregisterProtocolHandlers(CoreManager networkManager) { }
 
 		/// <summary>
 		/// Cleans up all network event handlers and broadcast registrations created
@@ -831,9 +852,9 @@ namespace FishMMO.Server.Implementation
 			if (NetworkManager == null)
 				return;
 
-			NetworkManager.ServerManager.OnRemoteConnectionState -= ServerManager_OnRemoteConnectionState;
-			NetworkManager.ServerManager.UnregisterBroadcast<ClientHandshake>(this.clientHandshakeHandler);
-			NetworkManager.ServerManager.UnregisterBroadcast<RevokeTokenBroadcast>(OnServerRevokeTokenBroadcastReceived);
+			NetworkManager.ServerManager.ClientDisconnecting -= ServerManager_OnRemoteConnectionState;
+			NetworkManager.MessageManager.UnregisterMessageHandler<ClientHandshake>(this.clientHandshakeHandler);
+			NetworkManager.MessageManager.UnregisterMessageHandler<RevokeTokenBroadcast>(OnServerRevokeTokenBroadcastReceived);
 			UnregisterProtocolHandlers(NetworkManager);
 		}
 
@@ -849,13 +870,13 @@ namespace FishMMO.Server.Implementation
 		/// </summary>
 		/// <remarks>
 		/// Every game server (Login, World and Scene alike) sits behind the same L4 UDP
-		/// proxy and binds to loopback, so conn.GetAddress() is 127.0.0.1 for every
+		/// proxy and binds to loopback, so conn.RemoteAddress is 127.0.0.1 for every
 		/// client on every server type. Falling back to it would put all pre-authentication
 		/// clients in one rate-limit bucket; falling back to ClientId would hand each
 		/// reconnect a fresh bucket and disable per-IP limiting altogether. The real IP
 		/// comes only from the IPFetch-issued connection token.
 		/// </remarks>
-		protected string? ResolveRateLimitKey(NetworkConnection conn)
+		protected string? ResolveRateLimitKey(Connection conn)
 		{
 			if (conn == null) return null;
 
@@ -874,9 +895,7 @@ namespace FishMMO.Server.Implementation
 		/// <remarks>
 		/// Split out of <see cref="ResolveRateLimitKey"/> because this half consults only
 		/// process-local caches, never the transport. That makes it the only part safe to
-		/// call once a connection has stopped: Multipass drops its id mapping first, so
-		/// <c>conn.GetAddress()</c> would make FishNet log
-		/// "TransportIdData could not be found" for every disconnect.
+		/// call once a connection has stopped.
 		/// <para>
 		/// The authenticator-owned cache is checked first because it is the only one that
 		/// exists on World and Scene servers; the account-creation container is consulted
@@ -885,18 +904,18 @@ namespace FishMMO.Server.Implementation
 		/// stays connected.
 		/// </para>
 		/// </remarks>
-		private string? ResolveRecoveredIpKey(NetworkConnection conn)
+		private string? ResolveRecoveredIpKey(Connection conn)
 		{
 			if (conn == null) return null;
 
-			if (connectionRealIps.TryGetAndTouch(conn.ClientId, MonotonicClock.NowSeconds, out string? ownIp))
+			if (connectionRealIps.TryGetAndTouch(conn.Id, MonotonicClock.NowSeconds, out string? ownIp))
 			{
 				return HandshakeService.NormalizeIp(ownIp);
 			}
 			if (Server?.DataContainerRegistry != null &&
 				Server.DataContainerRegistry.TryGet<IAccountCreationSystemRuntimeData>(out var rt) &&
 				rt.ConnectionIpCache != null &&
-				rt.ConnectionIpCache.TryGetAndTouch(conn.ClientId, MonotonicClock.NowSeconds, out string? realIp))
+				rt.ConnectionIpCache.TryGetAndTouch(conn.Id, MonotonicClock.NowSeconds, out string? realIp))
 			{
 				return HandshakeService.NormalizeIp(realIp);
 			}
@@ -933,7 +952,7 @@ namespace FishMMO.Server.Implementation
 		/// </para>
 		/// </remarks>
 		/// <returns>True when a token was minted; false when the real IP or key is unavailable.</returns>
-		protected bool TryMintConnectionToken(NetworkConnection conn, out string token)
+		protected bool TryMintConnectionToken(Connection conn, out string token)
 		{
 			token = null;
 			if (conn == null) return false;
@@ -943,7 +962,7 @@ namespace FishMMO.Server.Implementation
 			string? realIp = ResolveRateLimitKey(conn);
 			if (string.IsNullOrEmpty(realIp))
 			{
-				_ = Log.Warning(LogPrefix, $"Cannot mint connection token for {conn.ClientId}: real IP unknown.");
+				_ = Log.Warning(LogPrefix, $"Cannot mint connection token for {conn.Id}: real IP unknown.");
 				return false;
 			}
 
@@ -973,7 +992,7 @@ namespace FishMMO.Server.Implementation
 			}
 			if (key == null)
 			{
-				_ = Log.Warning(LogPrefix, $"Cannot mint connection token for {conn.ClientId}: no usable signing key loaded from the database.");
+				_ = Log.Warning(LogPrefix, $"Cannot mint connection token for {conn.Id}: no usable signing key loaded from the database.");
 				return false;
 			}
 
@@ -994,16 +1013,17 @@ namespace FishMMO.Server.Implementation
 		/// requesting client's next hop and returns it.
 		/// </summary>
 		/// <remarks>
-		/// Registered with requireAuthentication, so an unauthenticated peer cannot use this
+		/// RequestConnectionTokenBroadcast requires authentication, so an unauthenticated peer cannot use this
 		/// as an IP oracle or a token faucet. The token binds only the real IP this server
 		/// verified for the connection, so a client cannot influence what it contains, and a
 		/// stolen token grants nothing beyond what the holder of that IP already has.
 		/// </remarks>
-		private void OnServerRequestConnectionTokenReceived(NetworkConnection conn, RequestConnectionTokenBroadcast msg, Channel channel)
+		private void OnServerRequestConnectionTokenReceived(in MessageContext context, RequestConnectionTokenBroadcast msg)
 		{
-			if (conn == null || !conn.IsActive) return;
+			Connection conn = context.SenderConnection;
+			if (conn == null || !conn.IsUsable) return;
 
-			if (!tokenMintRateLimiter.TryBegin(conn.ClientId, MonotonicClock.NowSeconds, TokenMintRateLimitDuration))
+			if (!tokenMintRateLimiter.TryBegin(conn.Id, MonotonicClock.NowSeconds, TokenMintRateLimitDuration))
 			{
 				// Dropped, not answered: an answer is the cost being limited.
 				return;
@@ -1016,7 +1036,7 @@ namespace FishMMO.Server.Implementation
 				// blocking until its own timeout.
 				token = string.Empty;
 				_ = Log.Warning(LogPrefix,
-					$"Hop token mint FAILED for conn={conn.ClientId} — sending empty token.");
+					$"Hop token mint FAILED for conn={conn.Id} — sending empty token.");
 			}
 			else
 			{
@@ -1031,14 +1051,14 @@ namespace FishMMO.Server.Implementation
 				 * is not something an operator needs to correlate by address, and the failure
 				 * branch above still says which connection could not be served. */
 				_ = Log.Debug(LogPrefix,
-					$"Hop token minted for conn={conn.ClientId} len={token.Length} " +
+					$"Hop token minted for conn={conn.Id} len={token.Length} " +
 					$"keys={s_dbConnectionTokenKeyMap?.Count ?? 0}.");
 			}
 
 			Server?.NetworkWrapper?.Broadcast(conn, new ConnectionTokenBroadcast()
 			{
 				ConnectionToken = token,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>Base64url without padding, matching the IPFetch token encoding.</summary>
@@ -1084,9 +1104,9 @@ namespace FishMMO.Server.Implementation
 		/// client's own. Falls back to a per-connection key when the address is loopback
 		/// (local development), which is unique per QUIC connection.
 		/// </summary>
-		private string ResolveTransportRateLimitKey(NetworkConnection conn)
+		private string ResolveTransportRateLimitKey(Connection conn)
 		{
-			return TransportRateLimitKey(conn.GetAddress(), conn.ClientId);
+			return TransportRateLimitKey(conn.RemoteAddress, conn.Id);
 		}
 
 		/// <summary>
@@ -1099,7 +1119,7 @@ namespace FishMMO.Server.Implementation
 		/// shared the one key '' and any two clients starting within <see cref="HandshakeRateLimitInterval"/> of each other
 		/// had the second disconnected. An empty key is never returned.
 		/// </remarks>
-		internal static string TransportRateLimitKey(string address, int clientId)
+		internal static string TransportRateLimitKey(string address, uint clientId)
 		{
 			string host = NetHelper.StripPort(address);
 			if (!string.IsNullOrEmpty(host) && !NetHelper.IsLoopbackAddress(host))
@@ -1117,7 +1137,7 @@ namespace FishMMO.Server.Implementation
 		/// <see cref="OnServerClientHandshakeReceivedAsync"/> so the gate and any
 		/// targeted clearing (<see cref="ClearHandshakeRateLimit"/>) agree on the key.
 		/// </summary>
-		private string ResolveHandshakeRateLimitKey(NetworkConnection conn)
+		private string ResolveHandshakeRateLimitKey(Connection conn)
 		{
 			string? rateLimitKey = ResolveRateLimitKey(conn);
 			if (!string.IsNullOrEmpty(rateLimitKey))
@@ -1130,11 +1150,10 @@ namespace FishMMO.Server.Implementation
 		/// Clears the handshake rate-limit window for a connection. Called when the
 		/// server itself invites a re-handshake on the same connection (login-queue
 		/// admission) so the invited retry cannot trip the limiter, and when the
-		/// connection stops so a recycled ClientId does not inherit a stale window.
-		/// FishNet reuses ClientIds after disconnect — on sub-10ms links a fast
-		/// reconnect can otherwise trip the limiter with a perfectly clean connection.
+		/// connection stops so a recycled ClientId does not inherit a stale window,
+		/// which could otherwise trip the limiter on a perfectly clean connection.
 		/// </summary>
-		internal void ClearHandshakeRateLimit(NetworkConnection conn, bool connectionStopped = false)
+		internal void ClearHandshakeRateLimit(Connection conn, bool connectionStopped = false)
 		{
 			if (conn == null) return;
 
@@ -1147,34 +1166,30 @@ namespace FishMMO.Server.Implementation
 			}
 			/* On the stopped path only the ClientId key below is cleared.
 			 *
-			 * Two reasons, and they point the same way. The transport has already dropped its
-			 * id mapping by the time this event fires, so anything reaching conn.GetAddress()
-			 * makes FishNet log "TransportIdData could not be found" for every disconnect —
-			 * which is what ResolveHandshakeRateLimitKey would do here. And an IP-keyed window
-			 * MUST outlive the connection it was opened by: clearing it on disconnect would
-			 * let a client reset its own per-IP handshake budget at will by disconnecting, so
-			 * a reconnect flood from one address would walk straight past the limiter. Only
-			 * the ClientId key is the connection's own, and only it is recycled. */
+			 * An IP-keyed window MUST outlive the connection it was opened by: clearing it on
+			 * disconnect would let a client reset its own per-IP handshake budget at will by
+			 * disconnecting, so a reconnect flood from one address would walk straight past the
+			 * limiter. Only the ClientId key is the connection's own, and only it is recycled. */
 
 			// The resolved key may differ from the key used at gate time: the real IP
 			// is only known after connection-token processing, so the initial handshake
-			// on a proxied connection (conn.GetAddress() == loopback) used the ClientId
+			// on a proxied connection (conn.RemoteAddress == loopback) used the ClientId
 			// fallback. Remove that explicitly. This is the key that actually matters on
-			// a disconnect, because FishNet recycles ClientIds.
-			handshakeRateLimiter.Remove($"conn:{conn.ClientId}");
-			tokenMintRateLimiter.Remove(conn.ClientId);
+			// a disconnect, because Nucleus recycles connection Ids.
+			handshakeRateLimiter.Remove($"conn:{conn.Id}");
+			tokenMintRateLimiter.Remove(conn.Id);
 		}
 
 		#endregion
 
-		#region FishNet Broadcast / Event Routing
+		#region Nucleus Broadcast / Event Routing
 
 		/// <summary>Routes incoming ClientHandshake broadcast to the core handshake handler
 		/// and processes the connection token for real-IP recovery.
-		/// Accepts <paramref name="clientId"/> rather than a <see cref="NetworkConnection"/>
-		/// reference because the connection may be disconnected and recycled by FishNet
-		/// while this async method is suspended at an await point.</summary>
-		internal async Task OnServerClientHandshakeReceivedAsync(int clientId, ClientHandshake msg, Channel channel)
+		/// Accepts <paramref name="clientId"/> rather than a <see cref="Connection"/>
+		/// reference because the connection may be disconnected and handed to another client
+		/// by Nucleus's pool while this async method is suspended at an await point.</summary>
+		internal async Task OnServerClientHandshakeReceivedAsync(uint clientId, ClientHandshake msg, Channel channel)
 		{
 			// Resolve the connection at entry.  If it's already gone, bail.
 			if (!TryResolveConnection(clientId, out var conn))
@@ -1182,7 +1197,7 @@ namespace FishMMO.Server.Implementation
 
 			if (conn.IsAuthenticated)
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 
@@ -1199,7 +1214,7 @@ namespace FishMMO.Server.Implementation
 				(msg.ConnectionToken != null && msg.ConnectionToken.Length > AuthSizeLimits.MaxConnectionTokenLength) ||
 				(msg.GameVersion != null && msg.GameVersion.Length > AuthSizeLimits.MaxGameVersionLength))
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 
@@ -1212,7 +1227,7 @@ namespace FishMMO.Server.Implementation
 			// Version 0 is reserved (indicates uninitialized client).
 			if (msg.MinVersion == 0 || msg.MaxVersion == 0 || msg.MinVersion > msg.MaxVersion)
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 
@@ -1235,7 +1250,7 @@ namespace FishMMO.Server.Implementation
 			// Uses the resolved real IP when available; falls back to transport
 			// address or ClientId for initial connections where IP isn't yet known.
 			//
-			// IMPORTANT: Never use conn.GetAddress() as the fallback key when it
+			// IMPORTANT: Never use conn.RemoteAddress as the fallback key when it
 			// returns a loopback address (127.0.0.1, ::1). Behind an L4 UDP proxy
 			// all connections appear to come from 127.0.0.1, which would make every
 			// pre-authentication client share one rate-limit bucket — a single
@@ -1249,13 +1264,14 @@ namespace FishMMO.Server.Implementation
 					// Log the trip — previous builds disconnected here with zero
 					// output, which hid every low-latency handshake failure.
 					await Log.Warning(LogPrefix, $"Connection {clientId} handshake rate-limited (key '{rateLimitKey}') — disconnecting.");
-					conn.Disconnect(true);
+					if (TryResolveConnection(clientId, out conn))
+						conn.Kick(0);
 					return;
 				}
 			}
 
 			// Process connection token for real-IP recovery synchronously.
-			// When behind an L4 UDP proxy, conn.GetAddress() returns 127.0.0.1.
+			// When behind an L4 UDP proxy, conn.RemoteAddress is 127.0.0.1.
 			// The token bridges the real IP from the HTTP layer into the QUIC layer.
 			// We await resolution because rate limiting requires a verified real IP —
 			// falling back to proxy IP or ClientId is not acceptable for DoS protection.
@@ -1276,7 +1292,7 @@ namespace FishMMO.Server.Implementation
 						_ = Log.Warning(LogPrefix,
 							$"Connection {clientId} connection-token verify FAILED (len={msg.ConnectionToken.Length}) — disconnecting before world/login auth.");
 						if (TryResolveConnection(clientId, out conn))
-							conn.Disconnect(true);
+							conn.Kick(0);
 						return;
 					}
 				}
@@ -1284,7 +1300,7 @@ namespace FishMMO.Server.Implementation
 				{
 					await Log.Error(LogPrefix, $"ProcessConnectionTokenAsync threw for connection {clientId}: {ex.Message}");
 					if (TryResolveConnection(clientId, out conn))
-						conn.Disconnect(true);
+						conn.Kick(0);
 					return;
 				}
 			}
@@ -1305,7 +1321,7 @@ namespace FishMMO.Server.Implementation
 				// Rejecting those broke every connection at phase 2, on every server type.
 				await Log.Warning(LogPrefix, $"Connection {clientId} rejected: no connection token and no known real IP.");
 				if (TryResolveConnection(clientId, out conn))
-					conn.Disconnect(true);
+					conn.Kick(0);
 				return;
 			}
 
@@ -1313,8 +1329,8 @@ namespace FishMMO.Server.Implementation
 			// ProcessConnectionTokenAsync yielded at an await.  The
 			// connection may have been disconnected (e.g. by the auth
 			// timeout sweep) or recycled while we were suspended.
-			// Re-resolve from the server's client dictionary before
-			// touching any connection state.
+			// Re-resolve from the transport manager's active connections
+			// before touching any connection state.
 			if (!TryResolveConnection(clientId, out conn))
 				return;
 
@@ -1333,7 +1349,7 @@ namespace FishMMO.Server.Implementation
 			// and consume worker-channel capacity.
 			if (conn.IsAuthenticated)
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 
@@ -1361,7 +1377,7 @@ namespace FishMMO.Server.Implementation
 		/// there, which keeps the queue main-thread only and head-ordered.
 		/// </remarks>
 		/// <param name="clientId">The connection's client ID.</param>
-		private void EndHandshakeWindow(int clientId)
+		private void EndHandshakeWindow(uint clientId)
 		{
 			connectionStartTimes.TryRemove(clientId, out _);
 		}
@@ -1369,12 +1385,12 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Validates a connection token against the database and stores the real IP
 		/// for rate-limiting and logging. Fire-and-forget — does not block the handshake.
-		/// Accepts <paramref name="clientId"/> rather than a <see cref="NetworkConnection"/>
+		/// Accepts <paramref name="clientId"/> rather than a <see cref="Connection"/>
 		/// because the caller may have yielded at an await and the original connection
 		/// reference may be stale.
 		/// </summary>
 		/// <returns>true if the real IP was successfully recovered; false if the client should be disconnected.</returns>
-		private async Task<bool> ProcessConnectionTokenAsync(int clientId, string rawToken)
+		private async Task<bool> ProcessConnectionTokenAsync(uint clientId, string rawToken)
 		{
 			CancellationToken ct = shutdownToken;
 			if (ct.IsCancellationRequested) return false;
@@ -1396,7 +1412,7 @@ namespace FishMMO.Server.Implementation
 				int dotIdx = rawToken.LastIndexOf('.');
 				string signature = dotIdx >= 0 ? rawToken.Substring(dotIdx + 1) : rawToken;
 				DateTime nowUtc = DateTime.UtcNow;
-				if (redeemedConnectionTokens.TryGetAndTouch(signature, nowUtc, out int redeemedBy) &&
+				if (redeemedConnectionTokens.TryGetAndTouch(signature, nowUtc, out uint redeemedBy) &&
 					redeemedBy != clientId)
 				{
 					await Log.Warning(LogPrefix,
@@ -1435,15 +1451,15 @@ namespace FishMMO.Server.Implementation
 		}
 
 		/// <summary>
-		/// Resolves a <see cref="NetworkConnection"/> from its ClientId using the
-		/// server's active client dictionary.  Returns <c>false</c> if the connection
+		/// Resolves a <see cref="Connection"/> from its Id using the transport
+		/// manager's active connections.  Returns <c>false</c> if the connection
 		/// has been disconnected or the server is not running.
 		/// </summary>
-		private bool TryResolveConnection(int clientId, out NetworkConnection conn)
+		private bool TryResolveConnection(uint clientId, out Connection conn)
 		{
 			conn = null;
-			var clients = NetworkManager?.ServerManager?.Clients;
-			return clients != null && clients.TryGetValue(clientId, out conn) && conn != null;
+			TransportManager transportManager = NetworkManager?.TransportManager;
+			return transportManager != null && transportManager.TryGetConnection(clientId, out conn) && conn != null;
 		}
 
 		/// <summary>
@@ -1455,7 +1471,7 @@ namespace FishMMO.Server.Implementation
 		/// connection.
 		/// </summary>
 		/// <returns>True if the nonce matches or no nonce was captured (pre-nonce server); false if the connection was recycled.</returns>
-		private bool IsConnectionNonceValid(int clientId, string? capturedNonce)
+		private bool IsConnectionNonceValid(uint clientId, string? capturedNonce)
 		{
 			if (capturedNonce == null) return true; // Pre-nonce server — no validation possible
 			return connectionNonces.TryGetValue(clientId, out string? currentNonce) &&
@@ -1790,7 +1806,7 @@ namespace FishMMO.Server.Implementation
 		/// Stores the real client IP for a connection so that rate-limiting and
 		/// logging use the actual address instead of the proxy's loopback IP.
 		/// </summary>
-		internal void StoreRealIpForConnection(int clientId, string realIp)
+		internal void StoreRealIpForConnection(uint clientId, string realIp)
 		{
 			if (string.IsNullOrEmpty(realIp)) return;
 
@@ -1807,70 +1823,71 @@ namespace FishMMO.Server.Implementation
 			}
 		}
 
-		/// <summary>Notifies the core when a remote connection stops so transient auth state can be purged.</summary>
-		private void ServerManager_OnRemoteConnectionState(NetworkConnection conn, RemoteConnectionStateArgs args)
+		/// <summary>
+		/// Opens a connecting client's handshake window. Nucleus calls this when the client connects,
+		/// before it is approved; the outcome is reported later through <see cref="OnAuthentication"/>.
+		/// </summary>
+		/// <param name="conn">The connecting client.</param>
+		public void OnClientConnecting(Connection conn)
 		{
-			if (args.ConnectionState == RemoteConnectionState.Started)
+			// Record the connection start time for the authentication timeout sweep.
+			// TryAdd is a no-op if the key already exists (defense against duplicate Started events).
+			double startedSeconds = MonotonicClock.NowSeconds;
+			if (connectionStartTimes.TryAdd(conn.Id, startedSeconds) && authHandshakeTimeoutSeconds > 0f)
 			{
-				// Record the connection start time for the authentication timeout sweep.
-				// TryAdd is a no-op if the key already exists (defense against duplicate Started events).
-				double startedSeconds = MonotonicClock.NowSeconds;
-				if (connectionStartTimes.TryAdd(conn.ClientId, startedSeconds) && authHandshakeTimeoutSeconds > 0f)
-				{
-					handshakeDeadlines.Enqueue((conn.ClientId, startedSeconds));
-				}
-				// Generate a random nonce to bind this handshake to this specific
-				// connection instance.  If the ClientId is recycled during an await
-				// in OnServerClientHandshakeReceivedAsync, the nonce check detects
-				// the mismatch and aborts safely.  TryAdd is a no-op on duplicate
-				// Started events (same defense as connectionStartTimes).
-				connectionNonces.TryAdd(conn.ClientId, Guid.NewGuid().ToString("N"));
+				handshakeDeadlines.Enqueue((conn.Id, startedSeconds));
 			}
-			else if (args.ConnectionState == RemoteConnectionState.Stopped)
+			// Generate a random nonce to bind this handshake to this specific
+			// connection instance.  If the ClientId is recycled during an await
+			// in OnServerClientHandshakeReceivedAsync, the nonce check detects
+			// the mismatch and aborts safely.  TryAdd is a no-op on duplicate
+			// Started events (same defense as connectionStartTimes).
+			connectionNonces.TryAdd(conn.Id, Guid.NewGuid().ToString("N"));
+		}
+
+		/// <summary>Notifies the core when a remote connection stops so transient auth state can be purged.</summary>
+		private void ServerManager_OnRemoteConnectionState(Connection conn)
+		{
+			// The server's behaviours first, while the connection still resolves to its account.
+			RaiseConnectionStopping(conn);
+
+			// Clean up the auth timeout tracker and nonce — the connection is
+			// gone regardless of whether it authenticated successfully.
+			connectionStartTimes.TryRemove(conn.Id, out _);
+			connectionNonces.TryRemove(conn.Id, out _);
+			// Clear the handshake rate-limit window so a recycled ClientId
+			// (Nucleus reuses Ids after disconnect) does not inherit a stale
+			// 100ms block on its first handshake.
+			//
+			// connectionStopped confines the clear to the ClientId key, which is the
+			// only one this connection owns — see ClearHandshakeRateLimit for why an
+			// IP-keyed window has to survive.
+			ClearHandshakeRateLimit(conn, connectionStopped: true);
+			// Drop the recovered IP so a recycled ClientId cannot inherit the previous
+			// occupant's identity (Nucleus reuses Ids after disconnect).
+			connectionRealIps.Remove(conn.Id);
+			connectionsPerRealIp.Release(conn.Id);
+
+			// Let subclasses drop their own per-connection state before the core
+			// tears down the account/encryption entries they may depend on.
+			try
 			{
-				// The server's behaviours first, while the connection still resolves to its account.
-				RaiseConnectionStopping(conn);
+				OnConnectionStopped(conn);
+			}
+			catch (Exception ex)
+			{
+				_ = Log.Error(LogPrefix, $"OnConnectionStopped threw for connection {conn.Id}: {ex.Message}");
+			}
 
-				// Clean up the auth timeout tracker and nonce — the connection is
-				// gone regardless of whether it authenticated successfully.
-				connectionStartTimes.TryRemove(conn.ClientId, out _);
-				connectionNonces.TryRemove(conn.ClientId, out _);
-				// Clear the handshake rate-limit window so a recycled ClientId
-				// (FishNet reuses IDs after disconnect) does not inherit a stale
-				// 100ms block on its first handshake.
-				//
-				// connectionStopped keeps this off the transport: Multipass has already
-				// dropped its id mapping, so resolving an address-derived key here would make
-				// FishNet log an error for every disconnect. It also confines the clear to
-				// the ClientId key, which is the only one this connection owns — see
-				// ClearHandshakeRateLimit for why an IP-keyed window has to survive.
-				ClearHandshakeRateLimit(conn, connectionStopped: true);
-				// Drop the recovered IP so a recycled ClientId cannot inherit the previous
-				// occupant's identity (FishNet reuses ClientIds after disconnect).
-				connectionRealIps.Remove(conn.ClientId);
-				connectionsPerRealIp.Release(conn.ClientId);
-
-				// Let subclasses drop their own per-connection state before the core
-				// tears down the account/encryption entries they may depend on.
-				try
-				{
-					OnConnectionStopped(conn);
-				}
-				catch (Exception ex)
-				{
-					_ = Log.Error(LogPrefix, $"OnConnectionStopped threw for connection {conn.ClientId}: {ex.Message}");
-				}
-
-				Core?.HandleConnectionStopped(conn);
-				// Immediately notify the login queue so dead connections
-				// don't consume admission ticks for up to 10 seconds.
-				if (Server?.BehaviourRegistry != null &&
-					Server.BehaviourRegistry.TryGet<LoginServer.LoginQueueSystem>(out var queueSystem))
-				{
-					// Connection-typed overload: removes the queue entry itself, not just the
-					// recently-admitted marker, so positions stay accurate immediately.
-					queueSystem.OnClientDisconnected(conn);
-				}
+			Core?.HandleConnectionStopped(conn);
+			// Immediately notify the login queue so dead connections
+			// don't consume admission ticks for up to 10 seconds.
+			if (Server?.BehaviourRegistry != null &&
+				Server.BehaviourRegistry.TryGet<LoginServer.LoginQueueSystem>(out var queueSystem))
+			{
+				// Connection-typed overload: removes the queue entry itself, not just the
+				// recently-admitted marker, so positions stay accurate immediately.
+				queueSystem.OnClientDisconnected(conn);
 			}
 		}
 
@@ -1889,19 +1906,31 @@ namespace FishMMO.Server.Implementation
 		/// the slot until its TTL ran out and then logged the connection as recycled) and the
 		/// handshake-timeout map. A connection normally left the map when its handshake completed
 		/// (<see cref="EndHandshakeWindow"/>); the removal here is the backstop.
+		/// <para>
+		/// The result is then reported to Nucleus: an approved client is named by its account,
+		/// when this server keeps one for it, and a denied client is disconnected.
+		/// </para>
 		/// </remarks>
-		public virtual void OnAuthentication(NetworkConnection conn, bool authenticated)
+		public virtual void OnAuthentication(Connection conn, bool authenticated)
 		{
 			if (authenticated && conn != null)
 			{
-				connectionStartTimes.TryRemove(conn.ClientId, out _);
+				connectionStartTimes.TryRemove(conn.Id, out _);
 				Core?.EndAuthTracking(conn);
 			}
-			OnAuthenticationResult?.Invoke(conn, authenticated);
+			if (authenticated)
+			{
+				string identity = Server?.AccountManager != null && Server.AccountManager.GetAccountNameByConnection(conn, out string accountName) ? accountName : null;
+				NetworkManager.ServerManager.ApproveClient(conn, identity);
+			}
+			else
+			{
+				NetworkManager.ServerManager.DenyClient(conn);
+			}
 		}
 
 		/// <summary>Invokes the client authentication result event for post-authentication logic.</summary>
-		protected void InvokeClientAuthenticationResult(NetworkConnection conn, bool authenticated)
+		protected void InvokeClientAuthenticationResult(Connection conn, bool authenticated)
 		{
 			OnClientAuthenticationResult?.Invoke(conn, authenticated);
 		}

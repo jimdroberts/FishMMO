@@ -1,5 +1,6 @@
 using System;
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -7,7 +8,8 @@ namespace FishMMO.Shared
 	/// Broadcast for crafting an ability using an interactable object.
 	/// Contains the interactable object's ID, template ID, and a list of event IDs.
 	/// </summary>
-	public struct AbilityCraftBroadcast : IBroadcast
+	[NetworkType]
+	public struct AbilityCraftBroadcast : IMessage
 	{
 		/// <summary>ID of the interactable object used for crafting.</summary>
 		public long InteractableID;
@@ -28,7 +30,8 @@ namespace FishMMO.Shared
 	/// and it reads to the player as a button that does nothing. Every exit from the craft handler
 	/// now sends one of these.
 	/// </remarks>
-	public struct AbilityCraftResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct AbilityCraftResultBroadcast : IMessage
 	{
 		/// <summary>Template ID the request named.</summary>
 		public int TemplateID;

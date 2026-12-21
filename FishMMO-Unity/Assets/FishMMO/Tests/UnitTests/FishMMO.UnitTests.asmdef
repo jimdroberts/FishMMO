@@ -46,6 +46,7 @@
         "srp.dll",
         "BouncyCastle.Cryptography.dll",
         "Otp.NET.dll",
+        "Nucleus.dll",
         ""
     ],
     "autoReferenced": false,

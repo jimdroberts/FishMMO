@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -527,7 +527,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private void BroadcastSystemMessage(long? worldServerID, string text)
 		{
 			if (Server?.NetworkWrapper == null ||
-				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMapping))
+				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMapping))
 			{
 				return;
 			}
@@ -541,8 +541,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					continue;
 				}
 
-				NetworkConnection conn = kvp.Key;
-				if (conn == null || !conn.IsActive)
+				Connection conn = kvp.Key;
+				if (conn == null || !conn.IsUsable)
 				{
 					continue;
 				}
@@ -551,7 +551,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					Channel = ChatChannel.System,
 					Text = text,
-				}, true, FishNet.Transporting.Channel.Reliable);
+				}, Nucleus.Transports.Channel.Reliable);
 			}
 		}
 
@@ -560,8 +560,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <remarks>
 		/// Snapshotted before disconnecting: the disconnect path removes entries from the very
-		/// map being enumerated, and relying on FishNet deferring that is relying on its
-		/// scheduling rather than on anything this loop controls.
+		/// map being enumerated, and whether that removal waits is not something this loop
+		/// controls.
 		/// <para>
 		/// Terminal, so the client stops its reconnect loop and shows the reason rather than
 		/// spending ten attempts dialling a server that is going away.
@@ -570,12 +570,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="worldServerID">Restrict to one world, or <c>null</c> for everyone here.</param>
 		private void DisconnectCharacters(long? worldServerID)
 		{
-			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMapping))
+			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMapping))
 			{
 				return;
 			}
 
-			List<NetworkConnection> leaving = null;
+			List<Connection> leaving = null;
 			foreach (var kvp in charMapping.ConnectionCharacters)
 			{
 				IPlayerCharacter character = kvp.Value;
@@ -584,7 +584,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					continue;
 				}
-				(leaving ??= new List<NetworkConnection>()).Add(kvp.Key);
+				(leaving ??= new List<Connection>()).Add(kvp.Key);
 			}
 
 			if (leaving == null)
@@ -596,12 +596,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * as a combat-logout body on a server that is about to stop, keeping its session
 			 * claim until the linger expired — on a process that will not be there to release
 			 * it. See ICharacterSystem.SuppressCombatLingerOnDisconnect. */
-			Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem);
+			Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem);
 
 			for (int i = 0; i < leaving.Count; ++i)
 			{
-				NetworkConnection conn = leaving[i];
-				if (conn == null || !conn.IsActive)
+				Connection conn = leaving[i];
+				if (conn == null || !conn.IsUsable)
 				{
 					continue;
 				}

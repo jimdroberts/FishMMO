@@ -54,7 +54,7 @@ namespace FishMMO.Shared
 			{
 				InteractableID = data.Interactable.ID,
 				TemplateID = container.Template.ID,
-				Items = slotData.ToArray(),
+				Items = slotData,
 			});
 
 			if (container.AchievementTemplate != null)

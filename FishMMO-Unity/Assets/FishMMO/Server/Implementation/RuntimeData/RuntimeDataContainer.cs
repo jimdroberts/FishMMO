@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Managing.Server;
+using Nucleus.Connections;
+using Nucleus.Managers.Server;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
 
@@ -10,7 +10,7 @@ namespace FishMMO.Server.Implementation
 	/// Provides registration, initialization, and lifecycle management for server data storage.
 	/// Data containers store mutable state separate from ServerBehaviour logic.
 	/// </summary>
-	public abstract class RuntimeDataContainer : IRuntimeDataContainer<INetworkManagerWrapper, ServerManager, NetworkConnection, IRuntimeDataContainer>
+	public abstract class RuntimeDataContainer : IRuntimeDataContainer<INetworkManagerWrapper, ServerManager, Connection, IRuntimeDataContainer>
 	{
 		/// <summary>
 		/// Indicates whether this data container has been initialized.
@@ -20,7 +20,7 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Reference to the server instance associated with this container.
 		/// </summary>
-		public IServer<INetworkManagerWrapper, NetworkConnection, IRuntimeDataContainer> Server { get; private set; }
+		public IServer<INetworkManagerWrapper, Connection, IRuntimeDataContainer> Server { get; private set; }
 
 		/// <summary>
 		/// Reference to the server manager instance associated with this container.
@@ -34,7 +34,7 @@ namespace FishMMO.Server.Implementation
 		/// <param name="server">The server instance.</param>
 		/// <param name="serverManager">The server manager instance.</param>
 		/// <returns>The initialization status.</returns>
-		public ServerComponentInitializationStatus Initialize(IServer<INetworkManagerWrapper, NetworkConnection, IRuntimeDataContainer> server, ServerManager serverManager)
+		public ServerComponentInitializationStatus Initialize(IServer<INetworkManagerWrapper, Connection, IRuntimeDataContainer> server, ServerManager serverManager)
 		{
 			if (Initialized)
 			{

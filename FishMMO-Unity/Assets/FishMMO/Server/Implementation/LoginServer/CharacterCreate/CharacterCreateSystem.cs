@@ -1,5 +1,6 @@
-﻿using FishNet.Connection;
-using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -136,7 +137,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			}
 
 			// Network broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<CharacterCreateBroadcast>(OnServerCharacterCreateBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<CharacterCreateBroadcast>(OnServerCharacterCreateBroadcastReceived);
 			SubscribeToConnectionEvents();
 
 			maxCharacters = Mathf.Max(1, maxCharacters);
@@ -172,7 +173,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 
 		/// <summary>
 		/// Handles broadcast to create a new character. Performs Unity API validation
-		/// (RaceTemplate.Get, GetComponent, SpawnablePrefabs) on the main thread, then dispatches
+		/// (RaceTemplate.Get, GetComponent, PersistentPool.TryGetPrefab) on the main thread, then dispatches
 		/// DTO construction and database operations to an async worker. All immutable template data
 		/// (WorldSceneDetailsCache, StartingAbilities, StartingInventoryItems, StartingEquipment)
 		/// is safely read from the worker thread. Responses are marshalled back via the main-thread queue.
@@ -180,12 +181,15 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// <param name="conn">Network connection of the client.</param>
 		/// <param name="msg">CharacterCreateBroadcast message.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		private void OnServerCharacterCreateBroadcastReceived(NetworkConnection conn, CharacterCreateBroadcast msg, Channel channel)
+		private void OnServerCharacterCreateBroadcastReceived(Connection conn, CharacterCreateBroadcast msg, Channel channel)
 		{
-			if (!conn.IsActive)
+			if (!conn.IsUsable)
 			{
 				return;
 			}
+
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
 
 			// --- Main-thread-only validation ---
 
@@ -198,7 +202,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 				Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 				{
 					Result = CharacterCreateResult.InvalidCharacterName,
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 				return;
 			}
 
@@ -206,14 +210,14 @@ namespace FishMMO.Server.Implementation.LoginServer
 			if (string.IsNullOrWhiteSpace(msg.SceneName) || msg.SceneName.Length > maxSceneFieldLength ||
 				string.IsNullOrWhiteSpace(msg.SpawnerName) || msg.SpawnerName.Length > maxSceneFieldLength)
 			{
-				conn.Kick(FishNet.Managing.Server.KickReason.ExploitExcessiveData);
+				conn.Kick();
 				return;
 			}
 
 			// Validate account
 			if (!Server.AccountManager.GetAccountNameByConnection(conn, out string accountName))
 			{
-				conn.Kick(FishNet.Managing.Server.KickReason.UnusualActivity);
+				conn.Kick();
 				return;
 			}
 
@@ -229,7 +233,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 				Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 				{
 					Result = CharacterCreateResult.Error,
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 				return;
 			}
 
@@ -241,17 +245,19 @@ namespace FishMMO.Server.Implementation.LoginServer
 				raceTemplate.Prefab == null ||
 				raceTemplate.GetModelReference(msg.ModelIndex) == null)
 			{
-				conn.Kick(FishNet.Managing.Server.KickReason.UnusualActivity);
+				conn.Kick();
 				return;
 			}
 
-			// Validate spawnable prefab via Unity API
+			// Validate spawnable prefab via Unity API. The marker is read from the prefab itself: a character fills in its
+			// NetworkObject in Awake, which a prefab asset never runs.
 			IPlayerCharacter characterPrefab = raceTemplate.Prefab.GetComponent<IPlayerCharacter>();
+			NetworkSystemObject characterPrefabObject = raceTemplate.Prefab.GetComponent<NetworkSystemObject>();
 			if (characterPrefab == null ||
-				characterPrefab.NetworkObject == null ||
-				Server.NetworkWrapper.NetworkManager.SpawnablePrefabs.GetObject(true, characterPrefab.NetworkObject.PrefabId) == null)
+				characterPrefabObject == null ||
+				!PersistentPool.TryGetPrefab(characterPrefabObject.PrefabBundleId, characterPrefabObject.PrefabId, out _))
 			{
-				conn.Kick(FishNet.Managing.Server.KickReason.UnusualActivity);
+				conn.Kick();
 				return;
 			}
 
@@ -294,7 +300,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 				Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 				{
 					Result = CharacterCreateResult.InvalidSpawn,
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 				return;
 			}
 
@@ -303,7 +309,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 				Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 				{
 					Result = CharacterCreateResult.InvalidSpawn,
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 				return;
 			}
 
@@ -312,7 +318,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 				Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 				{
 					Result = CharacterCreateResult.InvalidSpawn,
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 				return;
 			}
 
@@ -328,7 +334,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			}
 			if (!raceAllowed)
 			{
-				conn.Kick(FishNet.Managing.Server.KickReason.UnusualActivity);
+				conn.Kick();
 				return;
 			}
 
@@ -345,25 +351,25 @@ namespace FishMMO.Server.Implementation.LoginServer
 				Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 				{
 					Result = CharacterCreateResult.Error,
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 				return;
 			}
 
 			if (!TryEnqueueAsyncWork(() => ProcessCharacterCreateAsync(
-				conn, msg, accountName,
+				conn, connId, msg, accountName,
 				raceTemplateName,
 				preparedSpawn,
 				preparedAttributes, contributions, preparedAbilities,
 				preparedInventory, preparedEquipment,
 				characterService, registry, abilityService,
 				itemService, attributeService,
-				unitOfWorkService), conn.ClientId))
+				unitOfWorkService), conn.Id))
 			{
-				EndCreateRequest(conn);
+				EndCreateRequest(connId);
 				Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 				{
 					Result = CharacterCreateResult.Error,
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 			}
 		}
 
@@ -377,6 +383,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// extracted on the main thread — Unity objects are never accessed from this worker.
 		/// </summary>
 		/// <param name="conn">Network connection of the client.</param>
+		/// <param name="connId">The Id <paramref name="conn"/> had when the request was queued.</param>
 		/// <param name="msg">Original CharacterCreateBroadcast to echo back on success.</param>
 		/// <param name="accountName">Validated account name.</param>
 		/// <param name="raceTemplate">Validated race template (immutable, main-thread lookup already done).</param>
@@ -387,7 +394,8 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// <param name="attributeService">Resolved attribute service.</param>
 		/// <param name="unitOfWorkService">Resolved unit of work service for transactional consistency.</param>
 		private async Task ProcessCharacterCreateAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			CharacterCreateBroadcast msg,
 			string accountName,
 			string raceTemplateName,
@@ -421,12 +429,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 					await Log.Error("CharacterCreateSystem", $"Failed to count characters for account '{accountName}': [{countResult.ErrorCode}] {countResult.ErrorMessage}");
 					TryEnqueueMainThread(() =>
 					{
-						if (conn != null && conn.IsActive)
+						if (conn != null && conn.IsUsable && conn.Id == connId)
 						{
 							Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 							{
 								Result = CharacterCreateResult.Error,
-							}, true, Channel.Reliable);
+							}, Channel.Reliable);
 						}
 					});
 					return;
@@ -435,12 +443,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 				{
 					TryEnqueueMainThread(() =>
 					{
-						if (conn != null && conn.IsActive)
+						if (conn != null && conn.IsUsable && conn.Id == connId)
 						{
 							Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 							{
 								Result = CharacterCreateResult.TooMany,
-							}, true, Channel.Reliable);
+							}, Channel.Reliable);
 						}
 					});
 					return;
@@ -457,12 +465,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 					await Log.Error("CharacterCreateSystem", $"IAccountService unavailable; cannot read the access level of account '{accountName}'.");
 					TryEnqueueMainThread(() =>
 					{
-						if (conn != null && conn.IsActive)
+						if (conn != null && conn.IsUsable && conn.Id == connId)
 						{
 							Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 							{
 								Result = CharacterCreateResult.Error,
-							}, true, Channel.Reliable);
+							}, Channel.Reliable);
 						}
 					});
 					return;
@@ -473,12 +481,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 					await Log.Error("CharacterCreateSystem", $"Failed to read account '{accountName}' for its access level: [{accountResult.ErrorCode}] {accountResult.ErrorMessage}");
 					TryEnqueueMainThread(() =>
 					{
-						if (conn != null && conn.IsActive)
+						if (conn != null && conn.IsUsable && conn.Id == connId)
 						{
 							Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 							{
 								Result = CharacterCreateResult.Error,
-							}, true, Channel.Reliable);
+							}, Channel.Reliable);
 						}
 					});
 					return;
@@ -540,12 +548,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 					await Log.Error("CharacterCreateSystem", $"Failed to begin unit of work: [{uowResult.ErrorCode}] {uowResult.ErrorMessage}");
 					TryEnqueueMainThread(() =>
 					{
-						if (conn != null && conn.IsActive)
+						if (conn != null && conn.IsUsable && conn.Id == connId)
 						{
 							Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 							{
 								Result = CharacterCreateResult.Error,
-							}, true, Channel.Reliable);
+							}, Channel.Reliable);
 						}
 					});
 					return;
@@ -571,12 +579,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 						}
 						TryEnqueueMainThread(() =>
 						{
-							if (conn != null && conn.IsActive)
+							if (conn != null && conn.IsUsable && conn.Id == connId)
 							{
 								Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 								{
 									Result = clientResult,
-								}, true, Channel.Reliable);
+								}, Channel.Reliable);
 							}
 						});
 						return;
@@ -600,12 +608,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 							await Log.Warning("CharacterCreateSystem", $"Starting {contribution.Key.Name} did not land for character {characterID}; the creation is refused.");
 							TryEnqueueMainThread(() =>
 							{
-								if (conn != null && conn.IsActive)
+								if (conn != null && conn.IsUsable && conn.Id == connId)
 								{
 									Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 									{
 										Result = CharacterCreateResult.Error,
-									}, true, Channel.Reliable);
+									}, Channel.Reliable);
 								}
 							});
 							return;
@@ -622,12 +630,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 						{
 							TryEnqueueMainThread(() =>
 							{
-								if (conn != null && conn.IsActive)
+								if (conn != null && conn.IsUsable && conn.Id == connId)
 								{
 									Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 									{
 										Result = CharacterCreateResult.Error,
-									}, true, Channel.Reliable);
+									}, Channel.Reliable);
 								}
 							});
 							return;
@@ -644,12 +652,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 						{
 							TryEnqueueMainThread(() =>
 							{
-								if (conn != null && conn.IsActive)
+								if (conn != null && conn.IsUsable && conn.Id == connId)
 								{
 									Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 									{
 										Result = CharacterCreateResult.Error,
-									}, true, Channel.Reliable);
+									}, Channel.Reliable);
 								}
 							});
 							return;
@@ -666,12 +674,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 						{
 							TryEnqueueMainThread(() =>
 							{
-								if (conn != null && conn.IsActive)
+								if (conn != null && conn.IsUsable && conn.Id == connId)
 								{
 									Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 									{
 										Result = CharacterCreateResult.Error,
-									}, true, Channel.Reliable);
+									}, Channel.Reliable);
 								}
 							});
 							return;
@@ -688,12 +696,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 						{
 							TryEnqueueMainThread(() =>
 							{
-								if (conn != null && conn.IsActive)
+								if (conn != null && conn.IsUsable && conn.Id == connId)
 								{
 									Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 									{
 										Result = CharacterCreateResult.Error,
-									}, true, Channel.Reliable);
+									}, Channel.Reliable);
 								}
 							});
 							return;
@@ -707,12 +715,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 						await Log.Error("CharacterCreateSystem", $"Failed to commit unit of work: [{commitResult.ErrorCode}] {commitResult.ErrorMessage}");
 						TryEnqueueMainThread(() =>
 						{
-							if (conn != null && conn.IsActive)
+							if (conn != null && conn.IsUsable && conn.Id == connId)
 							{
 								Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 								{
 									Result = CharacterCreateResult.Error,
-								}, true, Channel.Reliable);
+								}, Channel.Reliable);
 							}
 						});
 						return;
@@ -722,14 +730,14 @@ namespace FishMMO.Server.Implementation.LoginServer
 				// Marshal success response back to main thread
 				TryEnqueueMainThread(() =>
 				{
-					if (conn != null && conn.IsActive)
+					if (conn != null && conn.IsUsable && conn.Id == connId)
 					{
 						Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 						{
 							Result = CharacterCreateResult.Success,
-						}, true, Channel.Reliable);
+						}, Channel.Reliable);
 
-						Server.NetworkWrapper.Broadcast(conn, msg, true, Channel.Reliable);
+						Server.NetworkWrapper.Broadcast(conn, msg, Channel.Reliable);
 					}
 				});
 			}
@@ -738,18 +746,18 @@ namespace FishMMO.Server.Implementation.LoginServer
 				await Log.Error("CharacterCreateSystem", $"ProcessCharacterCreateAsync failed: {ex}");
 				TryEnqueueMainThread(() =>
 				{
-					if (conn != null && conn.IsActive)
+					if (conn != null && conn.IsUsable && conn.Id == connId)
 					{
 						Server.NetworkWrapper.Broadcast(conn, new CharacterCreateResultBroadcast()
 						{
 							Result = CharacterCreateResult.Error,
-						}, true, Channel.Reliable);
+						}, Channel.Reliable);
 					}
 				});
 			}
 			finally
 			{
-				EndCreateRequest(conn);
+				EndCreateRequest(connId);
 			}
 		}
 
@@ -1089,7 +1097,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// </summary>
 		/// <param name="conn">Requesting connection.</param>
 		/// <returns><c>true</c> if the in-flight slot was acquired; otherwise <c>false</c>.</returns>
-		private bool TryBeginCreateRequest(NetworkConnection conn)
+		private bool TryBeginCreateRequest(Connection conn)
 		{
 			if (conn == null)
 			{
@@ -1103,37 +1111,36 @@ namespace FishMMO.Server.Implementation.LoginServer
 
 			// Debounce — reject if cooldown hasn't elapsed since the last completed request.
 			double now = MonotonicClock.NowSeconds;
-			if (runtimeData.NextAllowedCreateSecondsByClientId.TryGetValue(conn.ClientId, out double nextAllowed) && now < nextAllowed)
+			if (runtimeData.NextAllowedCreateSecondsByClientId.TryGetValue(conn.Id, out double nextAllowed) && now < nextAllowed)
 			{
 				return false;
 			}
 
-			return runtimeData.InFlightRequests.TryAdd(conn.ClientId, 0);
+			return runtimeData.InFlightRequests.TryAdd(conn.Id, 0);
 		}
 
 		/// <summary>
 		/// Releases the in-flight create request slot for a connection.
 		/// </summary>
-		/// <param name="conn">Connection to release.</param>
-		private void EndCreateRequest(NetworkConnection conn)
+		/// <param name="connId">Id of the connection to release, as it was when the request began.</param>
+		private void EndCreateRequest(uint connId)
 		{
-			if (conn != null &&
-				Server.DataContainerRegistry.TryGet<CharacterCreateSystemRuntimeData>(out var runtimeData))
+			if (Server.DataContainerRegistry.TryGet<CharacterCreateSystemRuntimeData>(out var runtimeData))
 			{
-				runtimeData.InFlightRequests.TryRemove(conn.ClientId, out _);
-				runtimeData.NextAllowedCreateSecondsByClientId[conn.ClientId] = MonotonicClock.NowSeconds + createRequestCooldownMilliseconds / 1000.0;
+				runtimeData.InFlightRequests.TryRemove(connId, out _);
+				runtimeData.NextAllowedCreateSecondsByClientId[connId] = MonotonicClock.NowSeconds + createRequestCooldownMilliseconds / 1000.0;
 			}
 		}
 
 		/// <summary>
 		/// Releases per-connection in-flight create state when a client disconnects.
 		/// </summary>
-		protected override void OnRemoteConnectionStopped(NetworkConnection conn)
+		protected override void OnRemoteConnectionStopped(Connection conn)
 		{
 			if (Server.DataContainerRegistry.TryGet<CharacterCreateSystemRuntimeData>(out var runtimeData))
 			{
-				runtimeData.InFlightRequests.TryRemove(conn.ClientId, out _);
-				runtimeData.NextAllowedCreateSecondsByClientId.TryRemove(conn.ClientId, out _);
+				runtimeData.InFlightRequests.TryRemove(conn.Id, out _);
+				runtimeData.NextAllowedCreateSecondsByClientId.TryRemove(conn.Id, out _);
 			}
 		}
 

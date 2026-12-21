@@ -1,7 +1,12 @@
 using System;
 using System.Collections;
-using FishNet.Managing;
-using FishNet.Transporting;
+using System.Threading.Tasks;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Managers.Core;
+using Nucleus.Integrations.Unity.Managers.Transports;
+using Nucleus.Integrations.Unity.Transports;
+using Nucleus.Managers.Core;
+using Nucleus.Transports;
 using FishMMO.Logging;
 using FishMMO.Shared;
 using UnityEngine;
@@ -14,10 +19,14 @@ namespace FishMMO.Client
 	/// </summary>
 	public class ClientConnectionManager
 	{
-		/// <summary>The FishNet NetworkManager managing this client connection.</summary>
-		public NetworkManager NetworkManager { get; private set; }
-		/// <summary>The current local connection state (Stopped, Starting, Started, Stopping).</summary>
-		public LocalConnectionState ClientState { get; private set; } = LocalConnectionState.Stopped;
+		/// <summary>The Nucleus CoreManager managing this client connection.</summary>
+		public CoreManager NetworkManager { get; private set; }
+		/// <summary>The current local connection state (Disconnected, Connecting, Connected, Disconnecting).</summary>
+		public LocalConnectionState ClientState { get; private set; } = LocalConnectionState.Disconnected;
+		/// <summary>Starts and stops the client's transport.</summary>
+		private readonly UnityTransportManager unityTransportManager;
+		/// <summary>The QUIC (WebTransport) transport the client connects through.</summary>
+		private readonly QuicTransport quicTransport;
 		/// <summary>The type of server currently connecting to (None, Login, World, Scene).</summary>
 		public ServerConnectionType CurrentConnectionType { get; set; } = ServerConnectionType.None;
 
@@ -215,17 +224,19 @@ namespace FishMMO.Client
 				CurrentConnectionType == ServerConnectionType.ConnectingToWorld;
 
 		/// <summary>Creates a ClientConnectionManager and subscribes to NetworkManager connection events.</summary>
-		/// <param name="networkManager">The FishNet NetworkManager to manage.</param>
-		public ClientConnectionManager(NetworkManager networkManager)
+		/// <param name="unityCoreManager">The scene's Nucleus manager, which carries the client's transport.</param>
+		public ClientConnectionManager(UnityCoreManager unityCoreManager)
 		{
-			NetworkManager = networkManager;
-			NetworkManager.ClientManager.OnClientConnectionState += OnClientConnectionState;
+			NetworkManager = unityCoreManager.CoreManager;
+			unityTransportManager = unityCoreManager.GetComponent<UnityTransportManager>();
+			quicTransport = unityCoreManager.GetComponent<QuicTransport>();
+			NetworkManager.TransportManager.ConnectionLocalStateChanged += OnClientConnectionState;
 		}
 
 		/// <summary>Unsubscribes from NetworkManager events. Call during client teardown.</summary>
 		public void Shutdown()
 		{
-			NetworkManager.ClientManager.OnClientConnectionState -= OnClientConnectionState;
+			NetworkManager.TransportManager.ConnectionLocalStateChanged -= OnClientConnectionState;
 
 			/* Drop every subscriber this manager is holding.
 			 *
@@ -248,7 +259,7 @@ namespace FishMMO.Client
 		/// <summary>Drives reconnect timer. Called every frame from the owning client.</summary>
 		public void Update()
 		{
-			if (forceDisconnect || ReconnectsAttempted > MaxReconnectAttempts || ClientState != LocalConnectionState.Stopped)
+			if (forceDisconnect || ReconnectsAttempted > MaxReconnectAttempts || ClientState != LocalConnectionState.Disconnected)
 				return;
 
 			if (nextReconnect > 0)
@@ -313,7 +324,7 @@ namespace FishMMO.Client
 			// incremented ReconnectsAttempted and raised OnReconnectAttempt. A failed attempt
 			// re-arms it from OnClientConnectionState, so the retry loop is unaffected.
 			nextReconnect = -1;
-			NetworkManager.ClientManager.StopConnection();
+			_ = unityTransportManager.StopClientAsync().ContinueWith(task => Log.Error("ClientConnection", $"StopClientAsync threw: {task.Exception}"), TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
 			var routine = OnAwaitingConnectionReady(address, port, isWorldServer);
 			inFlightConnectionCoroutine = routine;
 			CoroutineRunner.Start(routine);
@@ -376,13 +387,13 @@ namespace FishMMO.Client
 		/// </remarks>
 		public void ForceDisconnect()
 		{
-			if (ClientState != LocalConnectionState.Stopped)
+			if (ClientState != LocalConnectionState.Disconnected)
 			{
 				forceDisconnect = true;
 			}
 			// A deliberate disconnect supersedes any reconnect still counting down.
 			nextReconnect = -1;
-			NetworkManager.ClientManager.StopConnection();
+			_ = unityTransportManager.StopClientAsync().ContinueWith(task => Log.Error("ClientConnection", $"StopClientAsync threw: {task.Exception}"), TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
 		}
 
 		/// <summary>Resets all reconnect state: attempt count, connection type, stored address.</summary>
@@ -396,7 +407,7 @@ namespace FishMMO.Client
 			 * login as a failed connection attempt (invalidating the cached login server list
 			 * and logging an error for it). The Stopped handler clears the flag itself, so
 			 * preserving it here cannot strand it. */
-			if (ClientState == LocalConnectionState.Stopped)
+			if (ClientState == LocalConnectionState.Disconnected)
 			{
 				forceDisconnect = false;
 			}
@@ -428,10 +439,9 @@ namespace FishMMO.Client
 		/// <returns>True if the connection is ready for use.</returns>
 		public bool IsConnectionReady(bool requireAuthentication = true)
 		{
-			if (NetworkManager == null || ClientState != LocalConnectionState.Started) return false;
-			if (requireAuthentication && (NetworkManager.ClientManager.Connection == null ||
-				!NetworkManager.ClientManager.Connection.IsValid ||
-				!NetworkManager.ClientManager.Connection.IsAuthenticated)) return false;
+			if (NetworkManager == null || ClientState != LocalConnectionState.Connected) return false;
+			// The local client connection is connected and authenticated (its Id assigned by the server).
+			if (requireAuthentication && !NetworkManager.TransportManager.IsClientStarted) return false;
 			return true;
 		}
 
@@ -475,12 +485,13 @@ namespace FishMMO.Client
 			return backoff * UnityEngine.Random.Range(0.75f, 1.25f);
 		}
 
-		private void OnClientConnectionState(ClientConnectionStateArgs args)
+		private void OnClientConnectionState(ConnectionStateChange change)
 		{
-			ClientState = args.ConnectionState;
+			if (change.NetworkRole != NetworkRole.Client) return;
+			ClientState = change.Connection.LocalState;
 			switch (ClientState)
 			{
-				case LocalConnectionState.Stopped:
+				case LocalConnectionState.Disconnected:
 					/* A failure this transition was never going to report has already been
 					 * reported by the abort that gave up waiting for it. Consume the marker and
 					 * leave: arming a reconnect or raising OnConnectionAttemptFailed here would
@@ -533,7 +544,7 @@ namespace FishMMO.Client
 					}
 					CurrentConnectionType = ServerConnectionType.None;
 					break;
-				case LocalConnectionState.Started:
+				case LocalConnectionState.Connected:
 					OnConnectionSuccessful?.Invoke();
 					ReconnectsAttempted = 0; nextReconnect = -1; forceDisconnect = false;
 					connectFailureReported = false;
@@ -544,11 +555,11 @@ namespace FishMMO.Client
 
 		private IEnumerator OnAwaitingConnectionReady(string address, ushort port, bool isWorldServer)
 		{
-			if (ClientState != LocalConnectionState.Stopped)
+			if (ClientState != LocalConnectionState.Disconnected)
 			{
 				float deadline = Time.realtimeSinceStartup + Mathf.Max(0.1f, ConnectionStopTimeoutSeconds);
 				int maxWaitIters = IterationCapForSeconds(ConnectionStopTimeoutSeconds);
-				while (ClientState != LocalConnectionState.Stopped && Time.realtimeSinceStartup < deadline)
+				while (ClientState != LocalConnectionState.Disconnected && Time.realtimeSinceStartup < deadline)
 				{
 					if (--maxWaitIters <= 0)
 					{
@@ -558,16 +569,16 @@ namespace FishMMO.Client
 					}
 					yield return null;
 				}
-				if (ClientState != LocalConnectionState.Stopped)
+				if (ClientState != LocalConnectionState.Disconnected)
 				{
 					Log.Warning("ClientConnection", $"Timed out waiting for connection stop; forcing teardown.");
-					NetworkManager.ClientManager.StopConnection();
+					_ = unityTransportManager.StopClientAsync().ContinueWith(task => Log.Error("ClientConnection", $"StopClientAsync threw: {task.Exception}"), TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
 					// Wait for the forced stop to complete before starting a new connection.
 					// Without this wait, StartConnection may fail because the transport
 					// is still in Stopping state.
 					float forcedDeadline = Time.realtimeSinceStartup + Mathf.Max(0.1f, ConnectionStopTimeoutSeconds);
 					int maxForcedIters = IterationCapForSeconds(ConnectionStopTimeoutSeconds);
-					while (ClientState != LocalConnectionState.Stopped && Time.realtimeSinceStartup < forcedDeadline)
+					while (ClientState != LocalConnectionState.Disconnected && Time.realtimeSinceStartup < forcedDeadline)
 					{
 						if (--maxForcedIters <= 0)
 						{
@@ -577,7 +588,7 @@ namespace FishMMO.Client
 						}
 						yield return null;
 					}
-					if (ClientState != LocalConnectionState.Stopped)
+					if (ClientState != LocalConnectionState.Disconnected)
 					{
 						Log.Error("ClientConnection", "Forced connection stop timed out; aborting connect.");
 						forceDisconnect = false;
@@ -628,12 +639,10 @@ namespace FishMMO.Client
 			try
 			{
 				Log.Info("ClientConnection", $"StartConnection host={address} port={port} isWorld={isWorldServer} timeout={ConnectionEstablishTimeoutSeconds}s");
-				// Packet compression, when this build has trained tables; installed once, before the first connection.
-				if (!PacketCompression.TryInstall(NetworkManager) && PacketCompression.Available)
-				{
-					Log.Error("ClientConnection", "Packet compression could not be installed; this client cannot talk to servers that compress.");
-				}
-				NetworkManager.ClientManager.StartConnection(address, port);
+				// The QUIC transport keeps the host and port and dials them on the next client start.
+				quicTransport.RemoteHost = address;
+				quicTransport.Port = port;
+				_ = unityTransportManager.StartClientAsync().ContinueWith(task => Log.Error("ClientConnection", $"StartClientAsync threw: {task.Exception}"), TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
 			}
 			catch (System.Exception ex)
 			{
@@ -648,36 +657,36 @@ namespace FishMMO.Client
 			// while this one is still being established.
 			float connectDeadline = Time.realtimeSinceStartup + Mathf.Max(1f, ConnectionEstablishTimeoutSeconds);
 			int connectMaxIters = IterationCapForSeconds(ConnectionEstablishTimeoutSeconds);
-			while (ClientState == LocalConnectionState.Starting && Time.realtimeSinceStartup < connectDeadline)
+			while (ClientState == LocalConnectionState.Connecting && Time.realtimeSinceStartup < connectDeadline)
 			{
 				if (--connectMaxIters <= 0)
 				{
 					Log.Error("ClientConnection", "Connection establish wait iteration limit exceeded.");
-					NetworkManager.ClientManager.StopConnection();
+					_ = unityTransportManager.StopClientAsync().ContinueWith(task => Log.Error("ClientConnection", $"StopClientAsync threw: {task.Exception}"), TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
 					AbortConnectAttempt();
 					yield break;
 				}
 				yield return null;
 			}
 
-			if (ClientState == LocalConnectionState.Stopped)
+			if (ClientState == LocalConnectionState.Disconnected)
 			{
-				// The transport already reported an error (WebGlOnError / HandleNativeDisconnect).
+				// The transport already reported an error.
 				// Log context and release the guard — the UI layer will surface the error.
 				Log.Error("ClientConnection", $"Connection to {address}:{port} failed before reaching Started state. " +
-					"The transport reported an error - check preceding [WebTransport Client] log lines for the specific reason.");
+					"The transport reported an error - check the preceding transport log lines for the specific reason.");
 				AbortConnectAttempt();
 				yield break;
 			}
 
-			if (ClientState != LocalConnectionState.Started)
+			if (ClientState != LocalConnectionState.Connected)
 			{
 				// Still in Starting state — timed out waiting for the transport to connect.
 				string serverType = isWorldServer ? "world" : "login";
 				Log.Error("ClientConnection", $"Could not reach {serverType} server {address}:{port} " +
 					$"within {ConnectionEstablishTimeoutSeconds}s. " +
 					"Check network/UDP (QUIC), DNS resolution, and that the server is running and accepting connections on this port.");
-				NetworkManager.ClientManager.StopConnection();
+				_ = unityTransportManager.StopClientAsync().ContinueWith(task => Log.Error("ClientConnection", $"StopClientAsync threw: {task.Exception}"), TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
 				AbortConnectAttempt();
 				yield break;
 			}

@@ -3,7 +3,7 @@ using FishMMO.Logging;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine;
 
 namespace FishMMO.Server.Implementation.World.SceneServer
@@ -32,16 +32,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <inheritdoc />
-		void ICharacterDeathHost.NotifyPetKilled(NetworkConnection ownerConnection, IPlayerCharacter owner, ICharacter pet)
+		void ICharacterDeathHost.NotifyPetKilled(Connection ownerConnection, IPlayerCharacter owner, ICharacter pet)
 		{
 			OnPetKilled?.Invoke(ownerConnection, owner, pet);
 		}
 
 		/// <inheritdoc />
-		void ICharacterDeathHost.SendSystemMessage(NetworkConnection connection, string text) => SendSystemMessage(connection, text);
+		void ICharacterDeathHost.SendSystemMessage(Connection connection, string text) => SendSystemMessage(connection, text);
 
 		/// <inheritdoc />
-		void ICharacterDeathHost.RespawnAtBindPoint(NetworkConnection conn, IPlayerCharacter player)
+		void ICharacterDeathHost.RespawnAtBindPoint(Connection conn, IPlayerCharacter player)
 		{
 			if (conn == null || player == null || player.Motor == null)
 			{
@@ -63,7 +63,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// and moves the player there: locally when it names the scene the player is in, by a hand-off otherwise.
 		/// </summary>
 		/// <returns>True when the player was redirected; false to use the bind point.</returns>
-		private bool TryRedirectBindPointRespawn(NetworkConnection conn, IPlayerCharacter player)
+		private bool TryRedirectBindPointRespawn(Connection conn, IPlayerCharacter player)
 		{
 			BindPointRespawnRedirector redirector = BindPointRespawn.Redirector;
 			if (redirector == null)
@@ -72,7 +72,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			WorldSceneDetailsCache scenes = Server != null &&
-				Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem)
+				Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem)
 					? sceneServerSystem.WorldSceneDetailsCache
 					: null;
 

@@ -20,6 +20,6 @@ namespace FishMMO.Server.Core.World.SceneServer
 		int MaxMessageLength { get; }
 
 		/// <summary>Sends one system line to a connection (the System channel).</summary>
-		void OnSendSystemMessage(FishNet.Connection.NetworkConnection conn, string message);
+		void OnSendSystemMessage(Nucleus.Connections.Connection conn, string message);
 	}
 }

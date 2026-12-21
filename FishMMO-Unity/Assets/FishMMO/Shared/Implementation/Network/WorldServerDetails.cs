@@ -1,3 +1,4 @@
+using Nucleus.Serializers;
 using System;
 
 namespace FishMMO.Shared
@@ -6,6 +7,7 @@ namespace FishMMO.Shared
 	/// Serializable class containing details about a world server, including name, port, status, and player count.
 	/// </summary>
 	[Serializable]
+	[NetworkType]
 	public class WorldServerDetails
 	{
 		/// <summary>Name of the world server.</summary>

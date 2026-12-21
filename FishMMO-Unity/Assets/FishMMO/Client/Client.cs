@@ -1,10 +1,12 @@
-using FishNet.Transporting;
-using FishNet.Broadcast;
-using FishNet.Managing;
-
-using FishNet.Transporting.Multipass;
-using FishNet.Transporting.WebTransport;
-using FishNet.Managing.Scened;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Managers.Client;
+using Nucleus.Integrations.Unity.Managers.Core;
+using Nucleus.Integrations.Unity.Managers.Transports;
+using Nucleus.Integrations.Unity.Transports;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Auth.Core;
 using FishMMO.Shared.Core;
@@ -109,6 +111,11 @@ namespace FishMMO.Client
 		/// </summary>
 		private Dictionary<SceneHandle, Scene> loadedWorldScenes = new Dictionary<SceneHandle, Scene>();
 		/// <summary>
+		/// The Unity scene handle of each loaded world scene, keyed by its network handle: an unloaded scene is named by its
+		/// network handle alone, after the scene itself is gone.
+		/// </summary>
+		private readonly Dictionary<uint, SceneHandle> loadedWorldSceneHandles = new Dictionary<uint, SceneHandle>();
+		/// <summary>
 		/// World scenes whose unload was requested and may not have finished. A hop into a scene server waits for this
 		/// to empty (see <see cref="RequestHopTokenThenConnectRoutine"/>).
 		/// </summary>
@@ -198,10 +205,10 @@ namespace FishMMO.Client
 		/// <summary>Unscaled time <see cref="worldReadyPending"/> was set, for its timeout.</summary>
 		private float worldReadySince;
 
-		/// <summary>True while a FishNet scene load is running on this client (its world scene arriving).</summary>
+		/// <summary>True while a network scene load is running on this client (its world scene arriving).</summary>
 		private bool worldSceneLoading;
 
-		/// <summary><c>Time.frameCount</c> when the last FishNet scene load ended; -1 before any since the scene-server login.</summary>
+		/// <summary><c>Time.frameCount</c> when the last network scene load ended; -1 before any since the scene-server login.</summary>
 		private int worldSceneLoadEndFrame = -1;
 
 		/// <summary>
@@ -251,9 +258,13 @@ namespace FishMMO.Client
 		// ── References ──────────────────────────────────────────────────
 
 		/// <summary>
-		/// Reference to the FishNet NetworkManager singleton used by all client networking.
+		/// Reference to the Nucleus CoreManager used by all client networking.
 		/// </summary>
-		public static NetworkManager NetworkManager;
+		public static CoreManager NetworkManager;
+		/// <summary>
+		/// The scene's Nucleus manager, which owns <see cref="NetworkManager"/> and carries the client's transport.
+		/// </summary>
+		private UnityCoreManager unityCoreManager;
 		/// <summary>
 		/// Authenticator used for login and world server authentication.
 		/// </summary>
@@ -309,9 +320,6 @@ namespace FishMMO.Client
 
 			Application.logMessageReceived += OnLogMessage;
 
-			// Windows only, in the background: lets a blocked sign-in name the antivirus (ConnectionTrouble).
-			InstalledSecuritySoftware.BeginDetect();
-
 			// Validate configuration: loginServerRequestTimeoutSeconds must be at least 1.
 			if (loginServerRequestTimeoutSeconds < 1)
 			{
@@ -336,14 +344,14 @@ namespace FishMMO.Client
 			// holds a whole scene). MotorCollision=PhysX in the settings file goes back to PhysX (diagnostics only: the
 			// server's answers then differ slightly at mesh edges).
 			string motorCollision = "UnityPhysics";
-			Configuration.GlobalSettings?.TryGetString("MotorCollision", out motorCollision, "UnityPhysics");
+			FishMMO.Shared.Configuration.GlobalSettings?.TryGetString("MotorCollision", out motorCollision, "UnityPhysics");
 			if (!string.Equals(motorCollision, "PhysX", StringComparison.OrdinalIgnoreCase))
 			{
 				FishMMO.Collision.MotorCollisionWorlds.Enable(MotorCollisionStreamRadius);
 			}
 			Debug.Log($"[MotorCollision] Character motors collide through {(FishMMO.Collision.MotorCollisionWorlds.Enabled ? $"Unity Physics, streamed {MotorCollisionStreamRadius:0} m round each character" : "PhysX")}.");
 
-			Connection = new ClientConnectionManager(NetworkManager);
+			Connection = new ClientConnectionManager(this.unityCoreManager);
 			Connection.EnsureConnectionToken = EnsureConnectionTokenRoutine;
 
 			/* Exhausting the reconnect attempts must run the full quit-to-login teardown, not
@@ -540,14 +548,14 @@ namespace FishMMO.Client
 			// ensures we only unsubscribe if the SceneManager is still live.
 			if (NetworkManager?.SceneManager != null)
 			{
-				NetworkManager.SceneManager.OnLoadStart -= OnSceneLoadStart;
-				NetworkManager.SceneManager.OnLoadEnd -= OnSceneLoadEnd;
-				NetworkManager.SceneManager.OnUnloadEnd -= OnSceneUnloadEnd;
+				NetworkManager.SceneManager.SceneRequestReceived -= OnSceneLoadStart;
+				NetworkManager.SceneManager.SceneLoaded -= OnSceneLoadEnd;
+				NetworkManager.SceneManager.SceneUnloaded -= OnSceneUnloadEnd;
 			}
-			if (NetworkManager?.ClientManager != null)
+			if (NetworkManager?.TransportManager != null)
 			{
-				NetworkManager.ClientManager.OnClientConnectionState -= OnScheduleConnectionState;
-				NetworkManager.ClientManager.OnClientConnectionState -= OnWorldSceneConnectionState;
+				NetworkManager.TransportManager.ConnectionLocalStateChanged -= OnScheduleConnectionState;
+				NetworkManager.TransportManager.ConnectionLocalStateChanged -= OnWorldSceneConnectionState;
 			}
 			ClientPortalStateSystem.Destroy();
 			ClientNamingSystem.Destroy();
@@ -575,34 +583,42 @@ namespace FishMMO.Client
 		// ── Init helpers ────────────────────────────────────────────────
 
 		/// <summary>
-		/// Finds and initializes the NetworkManager, registering required client broadcasts.
+		/// Finds and initializes the NetworkManager, registering required client messages.
 		/// </summary>
 		/// <returns>True if initialization succeeded; otherwise, false.</returns>
 		private bool TryInitializeNetworkManager()
 		{
 			// TODO: For production, assign NetworkManager via the Inspector (SerializeField)
 			// to avoid the FindAnyObjectByType scan in Awake.
-			if (NetworkManager == null) NetworkManager = FindAnyObjectByType<NetworkManager>();
-			if (NetworkManager == null) { Log.Error("Client", "NetworkManager not found."); return false; }
-			NetworkManager.ClientManager.RegisterBroadcast<WorldSceneConnectBroadcast>(OnWorldSceneConnect);
-			NetworkManager.ClientManager.RegisterBroadcast<ConnectionTokenBroadcast>(OnConnectionTokenReceived);
-			NetworkManager.ClientManager.RegisterBroadcast<ClientValidatedSceneBroadcast>(OnValidatedScene);
-			NetworkManager.ClientManager.RegisterBroadcast<ServerBusyBroadcast>(OnServerBusy);
-			NetworkManager.ClientManager.RegisterBroadcast<LoginQueuePositionBroadcast>(OnLoginQueuePosition);
-			NetworkManager.ClientManager.RegisterBroadcast<WorldSceneQueuePositionBroadcast>(OnWorldSceneQueuePosition);
-			NetworkManager.ClientManager.RegisterBroadcast<DisconnectNoticeBroadcast>(OnDisconnectNotice);
-			NetworkManager.ClientManager.RegisterBroadcast<SceneTransferRefusedBroadcast>(OnSceneTransferRefused);
-			NetworkManager.ClientManager.RegisterBroadcast<NetworkScheduleBroadcast>(OnNetworkSchedule);
-			NetworkManager.ClientManager.RegisterBroadcast<SiteDiscoveredBroadcast>(OnSiteDiscovered);
+			if (this.unityCoreManager == null) this.unityCoreManager = FindAnyObjectByType<UnityCoreManager>();
+			if (this.unityCoreManager == null) { Log.Error("Client", "NetworkManager not found."); return false; }
+			// The manager object is kept across scene loads, as FishNet's NetworkManager kept itself.
+			DontDestroyOnLoad(this.unityCoreManager.gameObject);
+			NetworkManager = this.unityCoreManager.CoreManager;
+			/* The prefab pool and the scene loader FishNet's NetworkManager carried. The world scene loads into the default
+			 * physics scene, as on FishNet's client (the server's per-connection load asked for no local physics): the
+			 * client's own queries (nameplate and label occlusion, item drops) read the default physics scene. */
+			PersistentPool.Install();
+			AddressableSceneProcessor.Install(this.unityCoreManager, localPhysicsEnabled: false);
+			NetworkManager.MessageManager.RegisterMessageHandler<WorldSceneConnectBroadcast>(OnWorldSceneConnect);
+			NetworkManager.MessageManager.RegisterMessageHandler<ConnectionTokenBroadcast>(OnConnectionTokenReceived);
+			NetworkManager.MessageManager.RegisterMessageHandler<ClientValidatedSceneBroadcast>(OnValidatedScene);
+			NetworkManager.MessageManager.RegisterMessageHandler<ServerBusyBroadcast>(OnServerBusy);
+			NetworkManager.MessageManager.RegisterMessageHandler<LoginQueuePositionBroadcast>(OnLoginQueuePosition);
+			NetworkManager.MessageManager.RegisterMessageHandler<WorldSceneQueuePositionBroadcast>(OnWorldSceneQueuePosition);
+			NetworkManager.MessageManager.RegisterMessageHandler<DisconnectNoticeBroadcast>(OnDisconnectNotice);
+			NetworkManager.MessageManager.RegisterMessageHandler<SceneTransferRefusedBroadcast>(OnSceneTransferRefused);
+			NetworkManager.MessageManager.RegisterMessageHandler<NetworkScheduleBroadcast>(OnNetworkSchedule);
+			NetworkManager.MessageManager.RegisterMessageHandler<SiteDiscoveredBroadcast>(OnSiteDiscovered);
 			// System lines when no chat window is installed (the Chat module's window receives chat itself).
-			NetworkManager.ClientManager.RegisterBroadcast<ChatBroadcast>(ChatWindow.OnChatBroadcastFallback);
-			NetworkManager.ClientManager.OnClientConnectionState -= OnScheduleConnectionState;
-			NetworkManager.ClientManager.OnClientConnectionState += OnScheduleConnectionState;
-			NetworkManager.ClientManager.OnClientConnectionState -= OnWorldSceneConnectionState;
-			NetworkManager.ClientManager.OnClientConnectionState += OnWorldSceneConnectionState;
-			NetworkManager.SceneManager.OnLoadStart += OnSceneLoadStart;
-			NetworkManager.SceneManager.OnLoadEnd += OnSceneLoadEnd;
-			NetworkManager.SceneManager.OnUnloadEnd += OnSceneUnloadEnd;
+			NetworkManager.MessageManager.RegisterMessageHandler<ChatBroadcast>(ChatWindow.OnChatBroadcastFallback);
+			NetworkManager.TransportManager.ConnectionLocalStateChanged -= OnScheduleConnectionState;
+			NetworkManager.TransportManager.ConnectionLocalStateChanged += OnScheduleConnectionState;
+			NetworkManager.TransportManager.ConnectionLocalStateChanged -= OnWorldSceneConnectionState;
+			NetworkManager.TransportManager.ConnectionLocalStateChanged += OnWorldSceneConnectionState;
+			NetworkManager.SceneManager.SceneRequestReceived += OnSceneLoadStart;
+			NetworkManager.SceneManager.SceneLoaded += OnSceneLoadEnd;
+			NetworkManager.SceneManager.SceneUnloaded += OnSceneUnloadEnd;
 			return true;
 		}
 
@@ -616,6 +632,8 @@ namespace FishMMO.Client
 			// the FindAnyObjectByType scan in Awake.
 			if (this.loginAuthenticator == null) this.loginAuthenticator = FindAnyObjectByType<ClientLoginAuthenticator>();
 			if (this.loginAuthenticator == null) { Log.Error("Client", "LoginAuthenticator not found."); return false; }
+			// FishNet initialized the authenticator when its NetworkManager woke; the client initializes it here.
+			this.loginAuthenticator.InitializeOnce(NetworkManager);
 			this.loginAuthenticator.SetClient(this);
 			this.loginAuthenticator.OnClientAuthenticationResult += OnAuthResult;
 			return true;
@@ -632,19 +650,17 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Configures the client transport. All platforms use WebTransport (QUIC/HTTP3)
-		/// via NGINX UDP stream proxy. Native: DllImport → libfishmmo_webtransport;
-		/// WebGL: jslib → browser WebTransport API.
+		/// Checks the client transport. All platforms use WebTransport (QUIC/HTTP3)
+		/// via NGINX UDP stream proxy: Nucleus's QuicTransport on the NetworkManager's object.
 		/// </summary>
 		/// <returns>True if initialization succeeded; otherwise, false.</returns>
 		private bool TryInitializeTransport()
 		{
-			var tm = NetworkManager.TransportManager;
+			UnityTransportManager tm = this.unityCoreManager.GetComponent<UnityTransportManager>();
 			if (tm == null) { Log.Error("Client", "TransportManager not found."); return false; }
-			var mp = tm.GetTransport<Multipass>();
-			if (mp == null) { Log.Error("Client", "Multipass not found."); return false; }
 			// WebTransport (QUIC/HTTP3) for all platforms.
-			mp.SetClientTransport<WebTransport>();
+			QuicTransport quicTransport = this.unityCoreManager.GetComponent<QuicTransport>();
+			if (quicTransport == null) { Log.Error("Client", "QuicTransport not found."); return false; }
 			return true;
 		}
 
@@ -772,7 +788,7 @@ namespace FishMMO.Client
 
 		/// <summary>
 		/// Upper bound, in seconds, on how long the deferred disconnect will wait for those
-		/// ticks. A stalled or already-dead TimeManager must not leave the connection open.
+		/// ticks. A stalled or already-dead network loop must not leave the connection open.
 		/// </summary>
 		private const float RevocationFlushTimeoutSeconds = 0.5f;
 
@@ -794,8 +810,8 @@ namespace FishMMO.Client
 			}
 
 			// Nothing to flush, and nothing to wait for.
-			if (connection.ClientState != LocalConnectionState.Started ||
-				NetworkManager?.TimeManager == null)
+			if (connection.ClientState != LocalConnectionState.Connected ||
+				NetworkManager == null)
 			{
 				connection.ForceDisconnect();
 				return;
@@ -806,22 +822,22 @@ namespace FishMMO.Client
 
 		private static IEnumerator FlushThenDisconnectRoutine(ClientConnectionManager connection)
 		{
-			var timeManager = NetworkManager != null ? NetworkManager.TimeManager : null;
-			if (timeManager != null)
+			NetworkLoopManager networkLoopManager = NetworkManager != null ? NetworkManager.NetworkLoopManager : null;
+			if (networkLoopManager != null)
 			{
-				uint target = timeManager.LocalTick + RevocationFlushTicks;
+				uint target = networkLoopManager.Tick + RevocationFlushTicks;
 				float deadline = Time.realtimeSinceStartup + RevocationFlushTimeoutSeconds;
-				while (timeManager != null &&
-					timeManager.LocalTick < target &&
+				while (networkLoopManager != null &&
+					networkLoopManager.Tick < target &&
 					Time.realtimeSinceStartup < deadline &&
-					connection.ClientState == LocalConnectionState.Started)
+					connection.ClientState == LocalConnectionState.Connected)
 				{
 					yield return null;
 				}
 			}
 
 			// Unconditional: the disconnect is the point of this routine, and every exit above
-			// (timeout, a TimeManager that went away, a connection that dropped on its own)
+			// (timeout, a network loop that went away, a connection that dropped on its own)
 			// still has to reach it. ForceDisconnect is safe on an already-stopped connection.
 			connection.ForceDisconnect();
 		}
@@ -883,8 +899,11 @@ namespace FishMMO.Client
 		/// <param name="broadcast">The broadcast message to send.</param>
 		/// <param name="channel">The network channel to use (default Reliable).</param>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		public static void Broadcast<T>(T broadcast, Channel channel = Channel.Reliable) where T : struct, IBroadcast
-			=> NetworkManager.ClientManager.Broadcast(broadcast, channel);
+		public static void Broadcast<T>(T broadcast, Channel channel = Channel.Reliable) where T : struct, IMessage
+		{
+			if (NetworkManager.TransportManager.TryGetServerConnection(out Connection serverConnection))
+				serverConnection.SendMessage(channel, broadcast);
+		}
 
 		// ── Login server discovery ──────────────────────────────────────
 
@@ -917,7 +936,7 @@ namespace FishMMO.Client
 		/// Receives a hop token from the server this client is currently connected to and
 		/// stages it for the next handshake. See <see cref="RequestHopTokenThenConnect"/>.
 		/// </summary>
-		private void OnConnectionTokenReceived(ConnectionTokenBroadcast msg, Channel channel)
+		private void OnConnectionTokenReceived(in MessageContext context, ConnectionTokenBroadcast msg)
 		{
 			hopTokenReplyReceived = true;
 			if (LoginAuthenticator != null && !string.IsNullOrEmpty(msg.ConnectionToken))
@@ -1117,29 +1136,39 @@ namespace FishMMO.Client
 		// ── Scene management ────────────────────────────────────────────
 
 		/// <summary>
-		/// Called when a scene load begins. Unloads previously loaded world scenes.
+		/// Called when the server asks for a scene load (or a release, which is ignored here). Marks the world scene arriving.
 		/// </summary>
-		/// <param name="args">Scene load start event arguments.</param>
-		private void OnSceneLoadStart(SceneLoadStartEventArgs args)
+		/// <param name="sceneHandle">The scene instance's network handle.</param>
+		/// <param name="sceneId">The scene's manifest id.</param>
+		/// <param name="isLoadRequested">True for a load, false for a release.</param>
+		/// <remarks>
+		/// FishNet's server loaded the next world scene beside the last one and this client unloaded the last one here. On
+		/// Nucleus the server decides which scenes a client holds: it releases the last one (<c>SceneReplaceMode</c>), which
+		/// arrives as <see cref="OnSceneUnloadEnd"/>. A client unloading a networked scene itself would destroy objects whose
+		/// systems are still running.
+		/// </remarks>
+		private void OnSceneLoadStart(uint sceneHandle, ushort sceneId, bool isLoadRequested)
 		{
+			if (!isLoadRequested)
+			{
+				return;
+			}
 			this.worldSceneLoading = true;
-			UnloadWorldScenes();
 		}
 		/// <summary>
-		/// Called when a scene load completes. Tracks newly loaded scenes by handle.
+		/// Called when a scene load completes. Tracks the newly loaded scene by handle.
 		/// </summary>
-		/// <param name="args">Scene load end event arguments.</param>
-		private void OnSceneLoadEnd(SceneLoadEndEventArgs args)
+		/// <param name="sceneHandle">The scene instance's network handle.</param>
+		/// <param name="sceneId">The scene's manifest id.</param>
+		private void OnSceneLoadEnd(uint sceneHandle, ushort sceneId)
 		{
 			this.worldSceneLoading = false;
 			this.worldSceneLoadEndFrame = Time.frameCount;
-			if (args.LoadedScenes != null)
+			if (NetworkScenes.TryGetScene(sceneHandle, out Scene s))
 			{
-				foreach (var s in args.LoadedScenes)
-				{
-					this.loadedWorldScenes[s.handle] = s;
-					DisableStrayMainCameras(s);
-				}
+				this.loadedWorldScenes[s.handle] = s;
+				this.loadedWorldSceneHandles[sceneHandle] = s.handle;
+				DisableStrayMainCameras(s);
 			}
 		}
 
@@ -1172,30 +1201,35 @@ namespace FishMMO.Client
 			}
 		}
 		/// <summary>
-		/// Called when a scene unload completes. Removes unloaded scenes from the tracking dictionary.
+		/// Called when a scene release the server asked for completes. Removes the unloaded scene from the tracking dictionary.
 		/// </summary>
-		/// <param name="args">Scene unload end event arguments.</param>
-		private void OnSceneUnloadEnd(SceneUnloadEndEventArgs args)
+		/// <param name="sceneHandle">The released scene instance's network handle.</param>
+		/// <param name="sceneId">The scene's manifest id.</param>
+		/// <remarks>The server follows the release itself (<c>ConnectionSceneLoadStateChanged</c>), so nothing is sent.</remarks>
+		private void OnSceneUnloadEnd(uint sceneHandle, ushort sceneId)
 		{
-			if (args.UnloadedScenesV2 != null)
+			if (this.loadedWorldSceneHandles.Remove(sceneHandle, out SceneHandle unitySceneHandle))
 			{
-				foreach (var us in args.UnloadedScenesV2) this.loadedWorldScenes.Remove(SceneHandle.FromRawData(us.Handle));
-				Client.Broadcast(new ClientScenesUnloadedBroadcast { UnloadedScenes = args.UnloadedScenesV2.ToArray() });
+				this.loadedWorldScenes.Remove(unitySceneHandle);
 			}
 		}
 		/// <summary>
-		/// Unloads all currently loaded world scenes via the scene processor.
+		/// Marks all currently loaded world scenes as unloading, for a hop into a scene server to wait on.
 		/// </summary>
+		/// <remarks>
+		/// Nucleus unloads them: every scene this client holds is released as its connection drops
+		/// (<c>ClientManager.DisconnectResetMode</c>), and while connected only the server releases one. A client unloading a
+		/// networked scene itself would destroy objects whose systems are still running, so the scene loader is not asked here.
+		/// </remarks>
 		private void UnloadWorldScenes()
 		{
-			var sp = NetworkManager.SceneManager.GetSceneProcessor();
-			if (sp == null || this.loadedWorldScenes.Count < 1) return;
-			foreach (var s in this.loadedWorldScenes.Values)
+			if (this.loadedWorldScenes.Count < 1) return;
+			foreach (Scene s in this.loadedWorldScenes.Values)
 			{
 				this.unloadingWorldScenes.Add(s);
-				sp.BeginUnloadAsync(s);
 			}
 			this.loadedWorldScenes.Clear();
+			this.loadedWorldSceneHandles.Clear();
 		}
 
 		/// <summary>True while a world scene this client asked to unload is still present.</summary>
@@ -1220,9 +1254,10 @@ namespace FishMMO.Client
 		/// and map) and no input. Unloading here, as the connection ends, clears the old copy before the next scene
 		/// server asks for it.
 		/// </remarks>
-		private void OnWorldSceneConnectionState(ClientConnectionStateArgs args)
+		private void OnWorldSceneConnectionState(ConnectionStateChange change)
 		{
-			if (args.ConnectionState == LocalConnectionState.Stopped)
+			if (change.NetworkRole != NetworkRole.Client) return;
+			if (change.Connection.LocalState == LocalConnectionState.Disconnected)
 			{
 				UnloadWorldScenes();
 			}
@@ -1233,14 +1268,14 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles a world scene connection broadcast by connecting to the specified address and port.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The world scene connect message.</param>
-		/// <param name="ch">The network channel.</param>
 		/// <summary>
 		/// World Server → "connect to this Scene Server". Requests a connection token from
 		/// the World Server first: the Scene Server is behind the same proxy and needs the
 		/// real IP, and the World Server is the only party still holding it.
 		/// </summary>
-		private void OnWorldSceneConnect(WorldSceneConnectBroadcast msg, Channel ch)
+		private void OnWorldSceneConnect(in MessageContext context, WorldSceneConnectBroadcast msg)
 		{
 			try
 			{
@@ -1264,9 +1299,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles a validated scene broadcast by beginning the world scene preload queue.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The validated scene message.</param>
-		/// <param name="ch">The network channel.</param>
-		private void OnValidatedScene(ClientValidatedSceneBroadcast msg, Channel ch)
+		private void OnValidatedScene(in MessageContext context, ClientValidatedSceneBroadcast msg)
 		{
 			/* Readiness is keyed off this call's own load batch.
 			 *
@@ -1360,7 +1395,7 @@ namespace FishMMO.Client
 				return;
 			}
 			if (CurrentConnectionType != ServerConnectionType.Scene || NetworkManager == null ||
-				!NetworkManager.ClientManager.Started)
+				!NetworkManager.TransportManager.IsClientStarted)
 			{
 				this.worldReadyPending = false;
 				return;
@@ -1393,7 +1428,7 @@ namespace FishMMO.Client
 			this.sceneHandshakePending = false;
 			Client.Broadcast(new ClientValidatedSceneBroadcast
 			{
-				ClientTickRate = NetworkManager.TimeManager != null ? NetworkManager.TimeManager.TickRate : (ushort)0,
+				ClientTickRate = (ushort)NetworkManager.NetworkLoopManager.TickRate,
 			}, Channel.Reliable);
 		}
 
@@ -1412,7 +1447,7 @@ namespace FishMMO.Client
 				return;
 			}
 			if (CurrentConnectionType != ServerConnectionType.Scene || NetworkManager == null ||
-				!NetworkManager.ClientManager.Started)
+				!NetworkManager.TransportManager.IsClientStarted)
 			{
 				this.sceneHandshakePending = false;
 				return;
@@ -1428,8 +1463,8 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles a server busy broadcast by showing a dialog to the player.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The server busy message.</param>
-		/// <param name="ch">The network channel.</param>
 		/// <remarks>
 		/// Routed through <see cref="LoginNotice"/> rather than calling <c>UITKDialogBox.Open</c>
 		/// directly. The shared dialog now refuses a second <c>Open</c> while a request is on
@@ -1438,7 +1473,7 @@ namespace FishMMO.Client
 		/// whenever anything else happened to be asking a question. A busy server is precisely
 		/// the moment several notices arrive at once, so this one needs the queue.
 		/// </remarks>
-		private void OnServerBusy(ServerBusyBroadcast msg, Channel ch)
+		private void OnServerBusy(in MessageContext context, ServerBusyBroadcast msg)
 		{
 			LoginNotice.Show("Server is busy. Please try again.");
 		}
@@ -1458,11 +1493,11 @@ namespace FishMMO.Client
 		/// The scene server's send schedule: flush at the interval it buffers for, with the matching replicate queue depth
 		/// (NetworkSendSchedule). Applied as told, so client and server can never disagree.
 		/// </summary>
-		private void OnNetworkSchedule(NetworkScheduleBroadcast msg, Channel ch)
+		private void OnNetworkSchedule(in MessageContext context, NetworkScheduleBroadcast msg)
 		{
 			/* FishNet does not synchronize the tick rate: a client stepping at another rate than the server mispredicts every
 			 * tick. Told once per scene server entry; on a mismatch leave at once with a clear message instead of playing on. */
-			ushort clientTickRate = NetworkManager.TimeManager != null ? NetworkManager.TimeManager.TickRate : (ushort)0;
+			ushort clientTickRate = (ushort)NetworkManager.NetworkLoopManager.TickRate;
 			if (NetworkSendSchedule.IsTickRateMismatch(msg.ServerTickRate, clientTickRate))
 			{
 				Log.Error("Client", NetworkSendSchedule.DescribeTickRateMismatch(msg.ServerTickRate, clientTickRate));
@@ -1477,15 +1512,16 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>Leaving a server (a hop, quit, disconnect) returns to every-tick sends until the next scene server says otherwise.</summary>
-		private void OnScheduleConnectionState(ClientConnectionStateArgs args)
+		private void OnScheduleConnectionState(ConnectionStateChange change)
 		{
-			if (args.ConnectionState == LocalConnectionState.Stopping || args.ConnectionState == LocalConnectionState.Stopped)
+			if (change.NetworkRole != NetworkRole.Client) return;
+			if (change.Connection.LocalState == LocalConnectionState.Disconnecting || change.Connection.LocalState == LocalConnectionState.Disconnected)
 			{
 				NetworkSendSchedule.Reset(NetworkManager, asServer: false);
 			}
 		}
 
-		private void OnSceneTransferRefused(SceneTransferRefusedBroadcast msg, Channel ch)
+		private void OnSceneTransferRefused(in MessageContext context, SceneTransferRefusedBroadcast msg)
 		{
 			/* Queued rather than opened directly: the shared dialog refuses rather than replaces
 			 * while another request is on screen, and a refusal that is silently dropped leaves
@@ -1625,7 +1661,7 @@ namespace FishMMO.Client
 		/// overlay, with its own wording (<see cref="WorldQueuePresentation"/>, <see cref="QueueKind.Login"/>)
 		/// and the same Leave queue. The dialog remains the fallback for scenes without the panel.
 		/// </remarks>
-		private void OnLoginQueuePosition(LoginQueuePositionBroadcast msg, Channel ch)
+		private void OnLoginQueuePosition(in MessageContext context, LoginQueuePositionBroadcast msg)
 		{
 			if (!UIManager.TryGetTK(UITKWorldQueueDisplay.PanelName, out UITKWorldQueueDisplay display))
 			{
@@ -1737,7 +1773,7 @@ namespace FishMMO.Client
 		/// login screen.
 		/// </para>
 		/// </remarks>
-		private void OnWorldSceneQueuePosition(WorldSceneQueuePositionBroadcast msg, Channel ch)
+		private void OnWorldSceneQueuePosition(in MessageContext context, WorldSceneQueuePositionBroadcast msg)
 		{
 			if (!UIManager.TryGetTK(UITKWorldQueueDisplay.PanelName, out UITKWorldQueueDisplay display))
 			{
@@ -1859,7 +1895,7 @@ namespace FishMMO.Client
 		/// teardown flag and abort the attempt without a word, so the button that calls it waits
 		/// for this instead.
 		/// </remarks>
-		public bool CanRejoinWorldQueue => Connection != null && Connection.ClientState == LocalConnectionState.Stopped;
+		public bool CanRejoinWorldQueue => Connection != null && Connection.ClientState == LocalConnectionState.Disconnected;
 
 		/// <summary>
 		/// Connects to the world server this client was last routed through again, to queue for
@@ -1912,7 +1948,7 @@ namespace FishMMO.Client
 		/// loop alone, because retrying is the designed recovery for them; the message is kept
 		/// in case the retries run out too.
 		/// </remarks>
-		private void OnDisconnectNotice(DisconnectNoticeBroadcast msg, Channel ch)
+		private void OnDisconnectNotice(in MessageContext context, DisconnectNoticeBroadcast msg)
 		{
 			try
 			{
@@ -2129,7 +2165,7 @@ namespace FishMMO.Client
 			// Nothing to tear down. Returning to login from here would put the login screen up
 			// over whatever the player is already looking at — which, with no connection, is
 			// the login screen.
-			if (Connection == null || Connection.ClientState == LocalConnectionState.Stopped)
+			if (Connection == null || Connection.ClientState == LocalConnectionState.Disconnected)
 			{
 				return;
 			}
@@ -2149,8 +2185,8 @@ namespace FishMMO.Client
 		/// </summary>
 		/// <remarks>
 		/// Only the throwing frame counts, and getting this wrong is expensive. Testing the
-		/// whole stack — which this used to do — matched <c>FishNet.Managing.</c> for every
-		/// exception raised inside <i>any</i> broadcast or RPC handler, because that is the code
+		/// whole stack — which this used to do — matched the engine's managers for every
+		/// exception raised inside <i>any</i> message or RPC handler, because that is the code
 		/// that dispatches them. A null reference in a HUD panel reacting to a chat message was
 		/// therefore indistinguishable from a corrupted transport stream, and the response to
 		/// both is to revoke the session token and return to the login screen. Losing a session
@@ -2166,14 +2202,17 @@ namespace FishMMO.Client
 		/// <returns>True when the throwing frame belongs to the networking layer.</returns>
 		private static bool IsNetworkStack(string st)
 		{
-			// First line = the frame that threw. Callers, including the broadcast dispatcher
+			// First line = the frame that threw. Callers, including the message dispatcher
 			// that would match every handler in the game, are deliberately not considered.
 			int lineEnd = st.IndexOf('\n');
 			string throwSite = lineEnd >= 0 ? st.Substring(0, lineEnd) : st;
 
-			return throwSite.IndexOf("FishNet.Managing.", StringComparison.Ordinal) >= 0 ||
-				throwSite.IndexOf("FishNet.Transporting.", StringComparison.Ordinal) >= 0 ||
-				throwSite.IndexOf("FishNet.Serializing.", StringComparison.Ordinal) >= 0 ||
+			return throwSite.IndexOf("Nucleus.Managers.", StringComparison.Ordinal) >= 0 ||
+				throwSite.IndexOf("Nucleus.Transports.", StringComparison.Ordinal) >= 0 ||
+				throwSite.IndexOf("Nucleus.Integrations.Unity.Transports.", StringComparison.Ordinal) >= 0 ||
+				throwSite.IndexOf("Nucleus.Serializers.", StringComparison.Ordinal) >= 0 ||
+				throwSite.IndexOf("Nucleus.Packets.", StringComparison.Ordinal) >= 0 ||
+				throwSite.IndexOf("Nucleus.Connections.", StringComparison.Ordinal) >= 0 ||
 				throwSite.IndexOf("FishMMO.Shared.Network.", StringComparison.Ordinal) >= 0 ||
 				throwSite.IndexOf("FishMMO.Client.Authentication", StringComparison.Ordinal) >= 0 ||
 				throwSite.IndexOf("LoginAuthenticator", StringComparison.Ordinal) >= 0 ||
@@ -2383,14 +2422,12 @@ namespace FishMMO.Client
 		/// it as closely as it can.
 		/// </para>
 		/// <para>
-		/// Setting <see cref="Application.targetFrameRate"/> alone is not reliably enough. FishNet's
-		/// <c>NetworkManager.UpdateFramerate</c> writes <c>targetFrameRate</c> from
-		/// <c>ClientManager.FrameRate</c> every time the connection state changes, so a value set
-		/// here can be discarded at the next connect or server hop. The client scene now ships with
-		/// <c>ChangeFrameRate</c> disabled so FishNet leaves the render rate alone entirely, but
-		/// the matching <c>ClientManager.SetFrameRate</c> call below is kept: it costs nothing, and
-		/// it keeps the preference intact if the flag is ever re-enabled or the client runs as a
-		/// host, where FishNet takes the higher of the client and server rates.
+		/// Setting <see cref="Application.targetFrameRate"/> alone is not reliably enough. Nucleus
+		/// writes <c>targetFrameRate</c> from <see cref="UnityClientManager.GetMaximumFrameRate"/>
+		/// every time the local client connects or disconnects, so a value set here can be
+		/// discarded at the next connect or server hop. The matching
+		/// <see cref="UnityClientManager.SetMaximumFrameRate"/> call below keeps the two in step,
+		/// also when the client runs as a host.
 		/// </para>
 		/// <para>Applying the screen refresh rate via <c>Screen.SetResolution</c> changes the
 		/// display mode only; with vSync off it does not limit the render loop.</para>
@@ -2404,8 +2441,12 @@ namespace FishMMO.Client
 			// On the web, on the browser's animation frames rather than a setTimeout loop (WebFrameLoop).
 			WebFrameLoop.SetCap(clamped);
 
-			// Keep FishNet's value in step so UpdateFramerate does not overwrite ours.
-			NetworkManager?.ClientManager?.SetFrameRate((ushort)clamped);
+			// Keep Nucleus's client limit in step so it does not overwrite ours at the next connect.
+			UnityClientManager unityClientManager = FindAnyObjectByType<UnityClientManager>();
+			if (unityClientManager != null)
+			{
+				unityClientManager.SetMaximumFrameRate((ushort)clamped);
+			}
 		}
 
 		/// <summary>
@@ -2463,14 +2504,14 @@ namespace FishMMO.Client
 		/// The lowest frame rate this client may be capped to, given the live tick rate.
 		/// </summary>
 		/// <remarks>
-		/// Reads the tick rate from the TimeManager when one exists so the floor tracks the actual
+		/// Reads the tick rate from the network loop when one exists so the floor tracks the actual
 		/// configuration rather than a constant that can drift away from it. Falls back to
 		/// <see cref="MinimumTargetFrameRate"/> before the network is up.
 		/// </remarks>
 		/// <returns>The minimum frames per second.</returns>
 		public static int ResolveMinimumFrameRate()
 		{
-			ushort tickRate = NetworkManager?.TimeManager?.TickRate ?? 0;
+			int tickRate = NetworkManager != null ? (int)NetworkManager.NetworkLoopManager.TickRate : 0;
 			return Mathf.Max(MinimumTargetFrameRate, tickRate);
 		}
 
@@ -2613,7 +2654,7 @@ namespace FishMMO.Client
 		/// over the region-name slot (it supersedes the plain name toast shown on entry) and record
 		/// it in the system chat.
 		/// </summary>
-		private void OnSiteDiscovered(SiteDiscoveredBroadcast msg, Channel ch)
+		private void OnSiteDiscovered(in MessageContext context, SiteDiscoveredBroadcast msg)
 		{
 			string name = string.IsNullOrEmpty(msg.SiteName) ? "a place of interest" : msg.SiteName;
 			OnRegionNameDisplay("Discovered: " + name, FontStyle.Bold, null, 28, SiteDiscoveredColor, 4.0f, true, false,

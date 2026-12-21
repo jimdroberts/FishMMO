@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using FishMMO.Shared;
 using FishMMO.Logging;
 
@@ -207,9 +207,9 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<DungeonFinderBroadcast>(OnClientDungeonFinderBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<DungeonFinderListResultBroadcast>(OnClientDungeonFinderListResultBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<GroupFinderStatusBroadcast>(OnClientGroupFinderStatusBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<DungeonFinderBroadcast>(OnClientDungeonFinderBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<DungeonFinderListResultBroadcast>(OnClientDungeonFinderListResultBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<GroupFinderStatusBroadcast>(OnClientGroupFinderStatusBroadcastReceived);
 		}
 
 		/// <summary>
@@ -217,17 +217,17 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<DungeonFinderBroadcast>(OnClientDungeonFinderBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<DungeonFinderListResultBroadcast>(OnClientDungeonFinderListResultBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<GroupFinderStatusBroadcast>(OnClientGroupFinderStatusBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<DungeonFinderBroadcast>(OnClientDungeonFinderBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<DungeonFinderListResultBroadcast>(OnClientDungeonFinderListResultBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<GroupFinderStatusBroadcast>(OnClientGroupFinderStatusBroadcastReceived);
 		}
 
 		/// <summary>
 		/// Opens the panel for one dungeon entrance.
 		/// </summary>
+		/// <param name="context">The message context.</param>
 		/// <param name="msg">The entrance and the dungeon it leads to.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientDungeonFinderBroadcastReceived(DungeonFinderBroadcast msg, Channel channel)
+		private void OnClientDungeonFinderBroadcastReceived(in MessageContext context, DungeonFinderBroadcast msg)
 		{
 			if (Character == null)
 			{
@@ -749,9 +749,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Receives a list of joinable instances.
 		/// </summary>
+		/// <param name="context">The message context.</param>
 		/// <param name="msg">The instances, and why there are none when there are none.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientDungeonFinderListResultBroadcastReceived(DungeonFinderListResultBroadcast msg, Channel channel)
+		private void OnClientDungeonFinderListResultBroadcastReceived(in MessageContext context, DungeonFinderListResultBroadcast msg)
 		{
 			/* A reply for an entrance or a tab the player has since left is discarded.
 			 *
@@ -917,9 +917,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Applies the server's latest word on where the character stands with the group finder.
 		/// </summary>
+		/// <param name="context">The message context.</param>
 		/// <param name="msg">The status.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientGroupFinderStatusBroadcastReceived(GroupFinderStatusBroadcast msg, Channel channel)
+		private void OnClientGroupFinderStatusBroadcastReceived(in MessageContext context, GroupFinderStatusBroadcast msg)
 		{
 			// The arena board draws the arena queue. A character is in one queue at most.
 			if (msg.Kind != SceneType.Group)
@@ -1040,7 +1040,7 @@ namespace FishMMO.Client
 				bool wasWaiting = queueStatus.State == GroupFinderState.Waiting;
 				queueStatus = default;
 
-				if (wasWaiting && Client != null && Client.NetworkManager != null && Client.NetworkManager.IsClientStarted)
+				if (wasWaiting && Client != null && Client.NetworkManager != null && Client.NetworkManager.TransportManager.IsClientStarted)
 				{
 					Client.Broadcast(new GroupFinderLeaveBroadcast());
 				}

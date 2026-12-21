@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using FishMMO.Shared.Core;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Scripting.APIUpdating;
@@ -224,10 +224,9 @@ namespace FishMMO.Shared.WorldDesign
 			}
 			EditorUtility.SetDirty(spawner);
 
-			// The arena: a region over the lair floor, for encounter scripts and a name on entry.
+			// The arena: a region over the lair floor, for encounter scripts and a name on entry. Not networked, as in RegionFeature.
 			GameObject arena = context.AddChild(PointOfInterestFeatureKit.SiteName(context) + " Arena");
 			arena.transform.SetPositionAndRotation(context.Record.Position, Quaternion.Euler(0.0f, context.Record.Yaw, 0.0f));
-			NetworkObject networkObject = PointOfInterestFeatureKit.AddNetworkObject(arena);
 			float radius = Mathf.Max(8.0f, context.Record.Radius * ArenaShare);
 			BoxCollider box = arena.AddComponent<BoxCollider>();
 			box.isTrigger = true;
@@ -235,18 +234,12 @@ namespace FishMMO.Shared.WorldDesign
 			box.center = new Vector3(0.0f, 7.5f, 0.0f);
 			Region region = arena.AddComponent<Region>();
 			region.Collider = box;
-			FishNet.Component.Prediction.NetworkTrigger trigger = arena.GetComponent<FishNet.Component.Prediction.NetworkTrigger>();
-			if (trigger != null)
-			{
-				trigger.SetLayers(RegionFeature.TriggerLayers);
-				EditorUtility.SetDirty(trigger);
-			}
+			RegionFeature.ConfigureSensor(region);
 			Trigger toast = AssetDatabase.LoadAssetAtPath<Trigger>(PointOfInterestFeatureKit.RegionNameTriggerPath);
 			if (toast != null)
 			{
 				region.OnRegionEnter.Add(toast);
 			}
-			PointOfInterestFeatureKit.AssignSceneId(networkObject, context, 0xB055);
 			EditorUtility.SetDirty(region);
 		}
 
@@ -322,7 +315,7 @@ namespace FishMMO.Shared.WorldDesign
 	/// </summary>
 	/// <remarks>
 	/// <para>Needs <see cref="GatheringContentGenerator.Generate"/> to have run; a resource whose node prefab does not exist
-	/// yet is noted and skipped. A node is a NetworkObject spawned by its spawner rather than placed in the scene, because a
+	/// yet is noted and skipped. A node is a NetworkSystemObject spawned by its spawner rather than placed in the scene, because a
 	/// placed node that depletes despawns for good (<see cref="Interactable.Despawn"/> only respawns through a spawner).</para>
 	/// <para><b>The site's own family.</b> Most nodes are of the kind's first family (a herb grove's herbs); from three nodes
 	/// on, the last is of one of its others (a mushroom cluster among the herbs). The family used to be one coin toss for the
@@ -387,8 +380,8 @@ namespace FishMMO.Shared.WorldDesign
 			GatheringResource other = families.Count > 1 && count >= 3
 				? GatheringResourceCatalogue.Pick(families[1 + context.Random.Next(families.Count - 1)], offered, context.Random)
 				: null;
-			NetworkObject mainNode = NodeObject(context, main, families[0]);
-			NetworkObject otherNode = other != null ? NodeObject(context, other, other.Family) : null;
+			NetworkSystemObject mainNode = NodeObject(context, main, families[0]);
+			NetworkSystemObject otherNode = other != null ? NodeObject(context, other, other.Family) : null;
 			if (mainNode == null && otherNode == null)
 			{
 				return;
@@ -400,7 +393,7 @@ namespace FishMMO.Shared.WorldDesign
 			{
 				bool isOther = otherNode != null && (i == spots.Count - 1 || mainNode == null);
 				GatheringResource resource = isOther ? other : main;
-				NetworkObject networkObject = isOther ? otherNode : mainNode;
+				NetworkSystemObject networkObject = isOther ? otherNode : mainNode;
 				var spawnables = new List<SpawnableSettings>
 				{
 					new SpawnableSettings
@@ -420,11 +413,11 @@ namespace FishMMO.Shared.WorldDesign
 			}
 		}
 
-		/// <summary>A resource's node prefab's NetworkObject, or null with a note when Generate Gathering Content has not made it.</summary>
-		private static NetworkObject NodeObject(PointOfInterestSiteContext context, GatheringResource resource, GatheringFamily family)
+		/// <summary>A resource's node prefab's NetworkSystemObject, or null with a note when Generate Gathering Content has not made it.</summary>
+		private static NetworkSystemObject NodeObject(PointOfInterestSiteContext context, GatheringResource resource, GatheringFamily family)
 		{
 			GameObject prefab = GatheringContentGenerator.LoadPrefab(resource);
-			NetworkObject networkObject = prefab != null ? prefab.GetComponent<NetworkObject>() : null;
+			NetworkSystemObject networkObject = prefab != null ? prefab.GetComponent<NetworkSystemObject>() : null;
 			if (networkObject == null)
 			{
 				PointOfInterestFeatureKit.Note(context, $"no node prefab for '{resource?.Node ?? family.ToString()}': run Generate Gathering Content.");

@@ -1,8 +1,8 @@
-using FishNet.Transporting;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
@@ -12,7 +12,7 @@ using FishMMO.Shared.Core;
 using FishMMO.Shared;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Logging;
 
 namespace FishMMO.Server.Implementation.World.SceneServer
@@ -41,12 +41,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			IAchievementController.OnUpdateAchievement += IAchievementController_OnUpdateAchievement;
 			IAchievementController.OnCompleteAchievement += IAchievementController_HandleAchievementRewards;
 
-			if (Server.BehaviourRegistry.TryGet(out characterSystem))
-			{
-				characterSystem.OnSpawnCharacter -= CharacterSystem_OnSpawnCharacter;
-				characterSystem.OnSpawnCharacter += CharacterSystem_OnSpawnCharacter;
-			}
-
 			Log.Debug("AchievementSystem", "Initialized");
 			return ServerComponentInitializationStatus.Initialized;
 		}
@@ -66,53 +60,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			IAchievementController.OnUpdateAchievement -= IAchievementController_OnUpdateAchievement;
 			IAchievementController.OnCompleteAchievement -= IAchievementController_HandleAchievementRewards;
 
-			if (characterSystem != null)
-			{
-				characterSystem.OnSpawnCharacter -= CharacterSystem_OnSpawnCharacter;
-				characterSystem = null;
-			}
-
 			pendingProgress.Clear();
 			completedThisUpdate.Clear();
 			progressFlushElapsed = 0.0f;
 		}
 
-		/// <summary>The character system whose spawns send a player its achievements.</summary>
-		private ICharacterSystem<NetworkConnection, Scene> characterSystem;
-
 		/// <summary>
-		/// Sends a player who has just spawned the achievements it loaded with (<see cref="AchievementPersistence"/>). Moved
-		/// from <c>CharacterSystem</c>'s login data with the module. Sent as one batch: the client applies it
-		/// without announcing completions.
-		/// </summary>
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, Scene scene)
-		{
-			if (character == null || character.Owner == null || !character.Owner.IsActive ||
-				!character.TryGet(out IAchievementController achievementController))
-			{
-				return;
-			}
-			List<AchievementUpdateBroadcast> achievements = new List<AchievementUpdateBroadcast>();
-			foreach (Achievement achievement in achievementController.Achievements.Values)
-			{
-				achievements.Add(new AchievementUpdateBroadcast()
-				{
-					TemplateID = achievement.Template.ID,
-					Value = achievement.CurrentValue,
-					Tier = achievement.CurrentTier,
-				});
-			}
-			if (achievements.Count > 0)
-			{
-				Server.NetworkWrapper.Broadcast(character.Owner, new AchievementUpdateMultipleBroadcast()
-				{
-					Achievements = achievements.ToArray(),
-				}, true, Channel.Reliable);
-			}
-		}
-
-		/// <summary>
-		/// Handles achievement update events for characters, validates input, and broadcasts achievement changes to the player client.
+		/// Handles achievement update events for characters, validates input, and writes achievement changes to the owner's
+		/// replicated achievements (<see cref="IAchievementController.WriteAchievement"/>).
 		/// </summary>
 		/// <param name="character">The character whose achievement was updated.</param>
 		/// <param name="achievement">The updated achievement data.</param>
@@ -132,7 +87,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			int templateID = achievement.Template.ID;
 
 			/* A completed tier goes out at once and on its own: the owner's client announces a tier
-			 * rise it sees in a single update (AchievementController.ApplyServerUpdate). Anything of
+			 * rise it sees in a change (AchievementController.ApplyServerUpdate). Anything of
 			 * this achievement still waiting in the batch is superseded by it. */
 			if (completedThisUpdate.Remove((playerCharacter.ID, templateID)))
 			{
@@ -140,18 +95,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					waiting.Remove(templateID);
 				}
-				Server.NetworkWrapper.Broadcast(playerCharacter.Owner, new AchievementUpdateBroadcast()
+				if (playerCharacter.TryGet(out IAchievementController achievementController))
 				{
-					TemplateID = templateID,
-					Value = achievement.CurrentValue,
-					Tier = achievement.CurrentTier,
-				});
+					achievementController.WriteAchievement(achievement);
+				}
 				return;
 			}
 
-			/* Progress alone waits for the next flush. Damage and healing count on every hit, so an
-			 * update per increment would be a packet per hit to the attacker and another to the
-			 * target; batched, a fight costs one message a second whatever its rate. */
+			/* Progress alone waits for the next flush. Damage and healing count on every hit, so a
+			 * write per increment would be a change per tick to the attacker and another to the
+			 * target; batched, a fight costs one change a second whatever its rate. */
 			if (!pendingProgress.TryGetValue(playerCharacter, out Dictionary<int, Achievement> pending))
 			{
 				pendingProgress.Add(playerCharacter, pending = new Dictionary<int, Achievement>());
@@ -177,11 +130,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private readonly HashSet<(long, int)> completedThisUpdate = new HashSet<(long, int)>();
 
-		/// <summary>Reused flush buffers.</summary>
-		private readonly List<AchievementUpdateBroadcast> flushBuffer = new List<AchievementUpdateBroadcast>();
-
 		/// <summary>
-		/// Sends each character's batched achievement progress once per <see cref="ProgressFlushInterval"/>.
+		/// Writes each character's batched achievement progress once per <see cref="ProgressFlushInterval"/>.
 		/// </summary>
 		protected override void OnUpdate(float deltaTime)
 		{
@@ -197,28 +147,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				IPlayerCharacter character = entry.Key;
 				// A character despawned since: its client is gone or will be told on its next login.
 				if (character == null || (character is UnityEngine.Object unityObject && unityObject == null) ||
-					character.Owner == null || !character.Owner.IsActive || entry.Value.Count == 0)
+					character.Owner == null || !character.Owner.IsUsable || entry.Value.Count == 0 ||
+					!character.TryGet(out IAchievementController achievementController))
 				{
 					continue;
 				}
 
-				flushBuffer.Clear();
 				foreach (Achievement achievement in entry.Value.Values)
 				{
-					flushBuffer.Add(new AchievementUpdateBroadcast()
-					{
-						TemplateID = achievement.Template.ID,
-						Value = achievement.CurrentValue,
-						Tier = achievement.CurrentTier,
-					});
+					achievementController.WriteAchievement(achievement);
 				}
-				Server.NetworkWrapper.Broadcast(character.Owner, new AchievementUpdateMultipleBroadcast()
-				{
-					Achievements = flushBuffer.ToArray(),
-				});
 			}
 			pendingProgress.Clear();
-			flushBuffer.Clear();
 		}
 
 		/// <summary>
@@ -259,33 +199,26 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Generic handler for ability rewards, processes learning and broadcasting new abilities to the player character.
-		/// Game logic and Broadcasts are synchronous. DB persistence is fire-and-forget async.
+		/// Generic handler for ability rewards, processes learning new abilities for the player character. Game logic is
+		/// synchronous; the owner learns them through the ability controller's replicated members. DB persistence is
+		/// fire-and-forget async.
 		/// </summary>
 		/// <typeparam name="TTemplate">Type of ability template.</typeparam>
-		/// <typeparam name="TBroadcast">Type of single ability broadcast.</typeparam>
-		/// <typeparam name="TMultiBroadcast">Type of multiple ability broadcast.</typeparam>
 		/// <param name="knownAbilityService">Async service for persisting known abilities, or null if unavailable.</param>
 		/// <param name="character">Player character receiving rewards.</param>
 		/// <param name="rewards">List of ability rewards.</param>
 		/// <param name="knowsFunc">Function to check if ability is already known.</param>
 		/// <param name="learnFunc">Function to learn new abilities.</param>
 		/// <param name="idSelector">Function to select ability ID.</param>
-		/// <param name="singleBroadcastFactory">Factory to create single ability broadcast.</param>
-		/// <param name="multiBroadcastFactory">Factory to create multiple ability broadcast.</param>
-		private void HandleAbilityGenericRewards<TTemplate, TBroadcast, TMultiBroadcast>(
+		private void HandleAbilityGenericRewards<TTemplate>(
 			ICharacterKnownAbilityService knownAbilityService,
 			IPlayerCharacter character,
 			List<TTemplate> rewards,
 			Func<IAbilityKnowledgeController, int, bool> knowsFunc,
 			Action<IAbilityKnowledgeController, List<TTemplate>> learnFunc,
-			Func<TTemplate, int> idSelector,
-			Func<TTemplate, TBroadcast> singleBroadcastFactory,
-			Func<List<TBroadcast>, TMultiBroadcast> multiBroadcastFactory
+			Func<TTemplate, int> idSelector
 		)
 			where TTemplate : class
-			where TBroadcast : struct, IBroadcast
-			where TMultiBroadcast : struct, IBroadcast
 		{
 			if (rewards == null || rewards.Count < 1) return;
 			if (!character.TryGet(out IAbilityKnowledgeController abilityController)) return;
@@ -299,8 +232,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				Log.Warning("AchievementSystem", $"This server holds no session claim for CharID={character.ID}; its ability rewards are learned in memory only.");
 			}
-
-			List<TBroadcast> broadcasts = new List<TBroadcast>();
 
 			foreach (var reward in rewards)
 			{
@@ -317,13 +248,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					long characterId = character.ID;
 					EnqueuePersistence(() => PersistKnownAbilityAsync(knownAbilityService, characterId, id, claim), characterId);
 				}
-
-				broadcasts.Add(singleBroadcastFactory(reward));
-			}
-
-			if (broadcasts.Count > 0)
-			{
-				Server.NetworkWrapper.Broadcast(character.Owner, multiBroadcastFactory(broadcasts), true, Channel.Reliable);
 			}
 		}
 
@@ -361,15 +285,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="tier">Achievement tier containing ability rewards.</param>
 		private void HandleAbilityRewards(ICharacterKnownAbilityService knownAbilityService, IPlayerCharacter character, AchievementTier tier)
 		{
-			HandleAbilityGenericRewards<BaseAbilityTemplate, KnownAbilityAddBroadcast, KnownAbilityAddMultipleBroadcast>(
+			HandleAbilityGenericRewards<BaseAbilityTemplate>(
 				knownAbilityService,
 				character,
 				tier.AbilityRewards,
 				(abilityController, id) => abilityController.KnowsAbility(id),
 				(abilityController, list) => abilityController.LearnBaseAbilities(list),
-				t => t.ID,
-				t => new KnownAbilityAddBroadcast { TemplateID = t.ID },
-				list => new KnownAbilityAddMultipleBroadcast { Abilities = list.ToArray() }
+				t => t.ID
 			);
 		}
 
@@ -381,15 +303,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="tier">Achievement tier containing ability event rewards.</param>
 		private void HandleAbilityEventRewards(ICharacterKnownAbilityService knownAbilityService, IPlayerCharacter character, AchievementTier tier)
 		{
-			HandleAbilityGenericRewards<AbilityEvent, KnownAbilityEventAddBroadcast, KnownAbilityEventAddMultipleBroadcast>(
+			HandleAbilityGenericRewards<AbilityEvent>(
 				knownAbilityService,
 				character,
 				tier.AbilityEventRewards,
 				(abilityController, id) => abilityController.KnowsAbilityEvent(id),
 				(abilityController, list) => abilityController.LearnAbilityEvents(list),
-				t => t.ID,
-				t => new KnownAbilityEventAddBroadcast { TemplateID = t.ID },
-				list => new KnownAbilityEventAddMultipleBroadcast { AbilityEvents = list.ToArray() }
+				t => t.ID
 			);
 		}
 
@@ -441,7 +361,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					Channel = ChatChannel.System,
 					Text = "Your inventory and bank are full. Achievement item rewards could not be delivered.",
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 				return;
 			}
 

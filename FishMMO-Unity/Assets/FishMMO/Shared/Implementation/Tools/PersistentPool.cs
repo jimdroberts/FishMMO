@@ -1,101 +1,350 @@
-using FishNet.Managing;
-using FishNet.Object;
-using FishNet.Utility.Performance;
+using System.Collections.Generic;
+using FishMMO.Logging;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Systems;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Returns network objects to FishNet's pool somewhere a scene unload cannot destroy them.
+	/// FishMMO's networked object pool, and the authority's spawn and despawn helpers built on it.
 	/// </summary>
 	/// <remarks>
-	/// <para>FishNet leaves a despawned object wherever it was, and a spawn moves a pooled one into
-	/// its target scene, so an instance that had ever been used sat in the pool inside its world
-	/// scene and died with that scene when it unloaded — while the pool, and the spawner's
-	/// reservation, still counted it. The spawner's own despawns were moved out of the world scenes
-	/// first (hot-path audit finding L15); a corpse with no spawner, ground loot and a container
-	/// placed by script still went back to the pool in place, and every one of them was lost at the
-	/// unload.</para>
-	///
-	/// <para>Every path that returns a once-spawned object to FishNet's pool goes through
-	/// <see cref="Despawn"/>, and every path that puts one back some other way (a spawn rolled back
-	/// before it happened, a prewarm) calls <see cref="Keep"/>, so they share one rule for where a
-	/// pooled object lives: out of every world scene, in <c>DontDestroyOnLoad</c>, inactive until a
-	/// spawn moves it into its scene again. The callers:</para>
-	/// <list type="bullet">
-	/// <item><see cref="Despawn"/>: the spawner (<c>SpawnerRuntime.Despawn</c>); the spawner-less
-	/// fallbacks <c>NPC.ReturnToPool</c> and <c>Interactable.Despawn</c>; pets (<c>Pet.Despawn</c>,
-	/// <c>PetSystem.DespawnPet</c>); a boss's adds (<c>BossScriptState.DismissAdds</c>); and
-	/// characters (<c>CharacterSystem.SaveAndDespawnCharacter</c>,
-	/// <c>CharacterSystem.EvictLostCharacter</c>, and <c>CharacterSystem.DespawnLingeringBody</c>
-	/// for a combat-logout body).</item>
-	/// <item><see cref="Keep"/>: the spawner's prewarm (<c>SpawnerPool.Reserve</c>) and its rolled-back
-	/// spawn (<c>SpawnerRuntime.RollBackUnfinishedSpawn</c>); a boss add rolled back
-	/// (<c>BossScriptState.RollBackAdd</c>); a pooled pet object with no <c>Pet</c>
-	/// (<c>PetSystem.SpawnAndInitializePet</c>); and the two character paths above
-	/// (<c>EvictLostCharacter</c>, <c>DespawnLingeringBody</c>) when the object was no longer
-	/// spawned.</item>
-	/// </list>
+	/// <para>
+	/// Installed as Nucleus's prefab pool (<see cref="NucleusUnity.PrefabPool"/>) on the server and the client by
+	/// <see cref="Install"/>. Nucleus rents from it for every received spawn and returns every despawned dynamic object to it;
+	/// the helpers below rent from it for the authority's own spawns.
+	/// </para>
+	/// <para>
+	/// A returned instance is parked inactive under a root kept in <c>DontDestroyOnLoad</c>, so no scene's unload can destroy
+	/// it while the pool still counts it (on FishNet a despawned object stayed in its world scene and died with it; hot-path
+	/// audit finding L15). A rent moves it out to the active scene, places it, then reactivates it. A recycled instance runs
+	/// no <c>Awake</c>; its <see cref="NetworkSystemObject"/> rents its systems again.
+	/// </para>
+	/// <para>
+	/// <b>Opening values ride the spawn.</b> <see cref="GetPooledInstantiated(NetworkSystemObject, Vector3, Quaternion)"/>
+	/// rents with <see cref="IsStartHeld"/> set, so FishMMO's networked scripts (<c>BaseCharacter</c>,
+	/// <c>CharacterPart&lt;TComponent&gt;</c>, <c>Interactable</c>) return false from <c>CanStartSystem</c>: their systems are
+	/// rented and linked but not started. Their link hooks (<c>OnStartServer</c>, the payload write) already ran, so the
+	/// caller writes the opening values, then calls <see cref="Spawn"/>, which starts every held system with them.
+	/// </para>
+	/// <para>
+	/// The callers: <see cref="Despawn"/> from the spawner (<c>SpawnerRuntime.Despawn</c>), the spawner-less fallbacks
+	/// <c>NPC.ReturnToPool</c> and <c>Interactable.Despawn</c>, pets (<c>Pet.Despawn</c>, <c>PetSystem.DespawnPet</c>), a
+	/// boss's adds (<c>BossScriptState.DismissAdds</c>) and characters (<c>CharacterSystem.SaveAndDespawnCharacter</c>,
+	/// <c>CharacterSystem.EvictLostCharacter</c>, <c>CharacterSystem.DespawnLingeringBody</c>).
+	/// <see cref="StorePooledInstantiated"/> from every path that gives back an instance it never spawned (a rolled-back spawn),
+	/// and <see cref="StorePrefabObjects"/> from the spawner's prewarm (<c>SpawnerPool.Reserve</c>).
+	/// </para>
 	/// </remarks>
-	public static class PersistentPool
+	public sealed class PersistentPool : INetworkPrefabPool
 	{
 		/// <summary>
-		/// Despawns a spawned object into FishNet's pool and keeps it out of the world scenes.
+		/// True while <see cref="GetPooledInstantiated(NetworkSystemObject, Vector3, Quaternion)"/> wakes or reactivates an
+		/// instance. A networked script returns its negation from <c>CanStartSystem</c>, so the systems it rents then wait for
+		/// <see cref="Spawn"/>.
+		/// </summary>
+		public static bool IsStartHeld { get; private set; }
+
+		/// <summary>The one pool <see cref="Install"/> hands Nucleus, so parked instances outlive a restart of the network.</summary>
+		private static readonly PersistentPool pool = new PersistentPool();
+
+		/// <summary>Parked instances by prefab identity, oldest first.</summary>
+		private readonly Dictionary<(ushort PrefabBundleId, ushort PrefabLocalId), Queue<GameObject>> parkedInstances = new Dictionary<(ushort PrefabBundleId, ushort PrefabLocalId), Queue<GameObject>>();
+
+		/// <summary>The inactive <c>DontDestroyOnLoad</c> root parked instances wait under.</summary>
+		private Transform poolRoot;
+
+		private PersistentPool()
+		{
+		}
+
+		/// <summary>
+		/// Makes this pool Nucleus's prefab pool. Called by the server and the client as they start their network.
+		/// </summary>
+		public static void Install()
+		{
+			NucleusUnity.PrefabPool = pool;
+		}
+
+		/// <summary>
+		/// Finds a registered networked prefab by its identity (FishNet's <c>SpawnablePrefabs.GetObject</c>).
+		/// </summary>
+		/// <param name="prefabBundleId">The prefab's bundle (<see cref="NetworkSystemObject.PrefabBundleId"/>).</param>
+		/// <param name="prefabId">The prefab's id in its bundle (<see cref="NetworkSystemObject.PrefabId"/>).</param>
+		/// <param name="prefab">The prefab, or null.</param>
+		/// <returns>True when the prefab is registered.</returns>
+		public static bool TryGetPrefab(ushort prefabBundleId, ushort prefabId, out NetworkSystemObject prefab)
+		{
+			prefab = null;
+			return NetworkPrefabRegistry.TryGetPrefab(prefabBundleId, prefabId, out GameObject prefabGameObject) &&
+				prefabGameObject != null &&
+				prefabGameObject.TryGetComponent(out prefab);
+		}
+
+		/// <summary>
+		/// Takes an instance of a registered networked prefab from the pool, its systems held unstarted until <see cref="Spawn"/>.
 		/// Server only.
 		/// </summary>
-		/// <param name="networkManager">The network manager owning the pool.</param>
-		/// <param name="instance">The spawned object.</param>
-		/// <returns>True when the object was spawned and has been despawned.</returns>
-		public static bool Despawn(NetworkManager networkManager, NetworkObject instance)
+		/// <param name="prefabBundleId">The prefab's bundle.</param>
+		/// <param name="prefabId">The prefab's id in its bundle.</param>
+		/// <param name="position">Where the instance is placed.</param>
+		/// <param name="rotation">How the instance is turned.</param>
+		/// <returns>The instance, or null when the prefab is not registered.</returns>
+		public static NetworkSystemObject GetPooledInstantiated(ushort prefabBundleId, ushort prefabId, Vector3 position, Quaternion rotation)
 		{
-			if (networkManager == null || instance == null || !instance.IsSpawned)
+			if (!TryGetPrefab(prefabBundleId, prefabId, out NetworkSystemObject prefab))
+			{
+				Log.Warning("PersistentPool", $"No networked prefab is registered as bundle {prefabBundleId}, id {prefabId}.");
+				return null;
+			}
+			return GetPooledInstantiated(prefab, position, rotation);
+		}
+
+		/// <summary>
+		/// Takes an instance of a networked prefab from the pool (FishNet's <c>NetworkManager.GetPooledInstantiated</c>), its
+		/// systems held unstarted until <see cref="Spawn"/>. Server only.
+		/// </summary>
+		/// <remarks>
+		/// The instance is awake: its parts are attached and its link hooks have run, so its members take opening values now.
+		/// It stands in the active scene; <see cref="Spawn"/> moves it to the scene it is spawned in.
+		/// </remarks>
+		/// <param name="prefab">The prefab's NetworkSystemObject.</param>
+		/// <param name="position">Where the instance is placed.</param>
+		/// <param name="rotation">How the instance is turned.</param>
+		/// <returns>The instance, or null.</returns>
+		public static NetworkSystemObject GetPooledInstantiated(NetworkSystemObject prefab, Vector3 position, Quaternion rotation)
+		{
+			if (prefab == null)
+			{
+				return null;
+			}
+
+			IsStartHeld = true;
+			try
+			{
+				GameObject instance = NucleusUnity.PrefabPool.Rent(prefab.gameObject, prefab.PrefabBundleId, prefab.PrefabId, position, rotation, prefab.transform.localScale);
+				return instance != null ? instance.GetComponent<NetworkSystemObject>() : null;
+			}
+			finally
+			{
+				IsStartHeld = false;
+			}
+		}
+
+		/// <summary>
+		/// Spawns an instance (FishNet's <c>ServerManager.Spawn(nob, conn, scene)</c>): moves it into <paramref name="scene"/>,
+		/// gives it to <paramref name="controllerConnection"/>, then starts every held system, so observers receive the opening
+		/// values with the spawn. Server only.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The scene an object belongs to is the one its GameObject stands in when its systems start, so a held instance is moved
+		/// with Unity's <see cref="SceneManager.MoveGameObjectToScene"/>. An instance already spawned is moved with
+		/// <c>SystemManager.EnsureMoveSystemToScene</c> instead, which also asks its controlling client into the scene.
+		/// </para>
+		/// <para>
+		/// Give a player its character (<c>NetworkSystem.TrySetController</c>) once <c>ConnectionSceneLoadStateChanged</c>
+		/// reports the client in the object's scene.
+		/// </para>
+		/// </remarks>
+		/// <param name="instance">The instance from <see cref="GetPooledInstantiated(NetworkSystemObject, Vector3, Quaternion)"/>.</param>
+		/// <param name="controllerConnection">The client to give control to, or null to keep it with the server.</param>
+		/// <param name="scene">The scene to spawn in, or default to leave the instance where it stands.</param>
+		/// <returns>True when every held system started.</returns>
+		public static bool Spawn(NetworkSystemObject instance, Connection controllerConnection = null, Scene scene = default)
+		{
+			if (instance == null)
 			{
 				return false;
 			}
 
-			networkManager.ServerManager.Despawn(instance, DespawnType.Pool);
-			Keep(networkManager, instance);
+			if (scene.IsValid() && instance.gameObject.scene != scene)
+			{
+				if (IsSpawned(instance))
+				{
+					MoveToScene(instance, scene);
+				}
+				else if (instance.transform.parent == null)
+				{
+					SceneManager.MoveGameObjectToScene(instance.gameObject, scene);
+				}
+				else
+				{
+					Log.Warning("PersistentPool", $"{instance.name} is not a root object, so it spawns in the scene of its parent.");
+				}
+			}
+
+			return instance.Spawn(controllerConnection);
+		}
+
+		/// <summary>
+		/// Despawns a spawned object (<see cref="NetworkSystemObject.Despawn"/>): its systems stop, and once the stop completes
+		/// Nucleus returns it to this pool. Server only.
+		/// </summary>
+		/// <param name="coreManager">The CoreManager the object's systems belong to.</param>
+		/// <param name="instance">The spawned object.</param>
+		/// <returns>True when the object was spawned and is despawning.</returns>
+		public static bool Despawn(CoreManager coreManager, NetworkSystemObject instance)
+		{
+			if (coreManager == null || instance == null || !IsSpawned(instance))
+			{
+				return false;
+			}
+
+			instance.Despawn();
 			return true;
 		}
 
 		/// <summary>
-		/// Keeps a pooled instance out of the world scenes, so no scene's unload can destroy it.
+		/// Gives back an instance that was taken from the pool and never spawned (FishNet's
+		/// <c>NetworkManager.StorePooledInstantiated</c>). Server only.
 		/// </summary>
 		/// <remarks>
-		/// <para>
-		/// Call for an instance that has just gone back into FishNet's pool. It is inactive there,
-		/// and a spawn moves it into its target scene again, exactly as it does an instance a
-		/// prewarm made.
-		/// </para>
-		/// <para>
-		/// Only for FishNet's own pool, which does not place what it stores; a custom pool keeps its
-		/// objects where it chooses. Only in play mode, and only for a root object, which is all
-		/// <see cref="Object.DontDestroyOnLoad"/> accepts. Never for a scene object: FishNet does
-		/// not pool one at all — it disables it in place, to be re-enabled by its own scene — and
-		/// carried out of that scene it would outlive the unload and meet its own copy when the
-		/// scene loads again.
-		/// </para>
+		/// Its held systems are linked, and its link hooks ran, so it cannot wait in the pool as it is: it is destroyed, which
+		/// releases the unstarted systems, and the pool makes a new instance next time. A spawned instance is despawned instead.
 		/// </remarks>
-		/// <param name="networkManager">The network manager owning the pool.</param>
-		/// <param name="instance">The pooled instance.</param>
-		public static void Keep(NetworkManager networkManager, NetworkObject instance)
+		/// <param name="instance">The instance from <see cref="GetPooledInstantiated(NetworkSystemObject, Vector3, Quaternion)"/>.</param>
+		public static void StorePooledInstantiated(NetworkSystemObject instance)
 		{
-			if (networkManager == null ||
-				instance == null ||
-				instance.IsSpawned ||
-				instance.IsSceneObject ||
-				!Application.isPlaying ||
-				!(networkManager.ObjectPool is DefaultObjectPool))
+			if (instance == null)
 			{
 				return;
 			}
 
-			GameObject gameObject = instance.gameObject;
-			if (gameObject.transform.parent != null)
+			if (IsSpawned(instance))
+			{
+				instance.Despawn();
+				return;
+			}
+
+			Object.Destroy(instance.gameObject);
+		}
+
+		/// <summary>
+		/// Makes instances of a prefab ahead of their spawns and parks them in the pool (FishNet's
+		/// <c>DefaultObjectPool.StorePrefabObjects</c>), so a spawner's first wave instantiates nothing.
+		/// </summary>
+		/// <remarks>
+		/// A prewarmed instance is created under the inactive pool root and never wakes there: its <c>Awake</c> runs at its
+		/// first rent, with the start held as for any other rent. Nothing is made when another pool is installed.
+		/// </remarks>
+		/// <param name="prefab">The prefab's NetworkSystemObject.</param>
+		/// <param name="count">How many instances to make.</param>
+		/// <returns>How many instances were made.</returns>
+		public static int StorePrefabObjects(NetworkSystemObject prefab, int count)
+		{
+			if (prefab == null || count < 1 || !ReferenceEquals(NucleusUnity.PrefabPool, pool) || !Application.isPlaying)
+			{
+				return 0;
+			}
+
+			pool.EnsurePoolRoot();
+			Queue<GameObject> parked = pool.GetParked(prefab.PrefabBundleId, prefab.PrefabId);
+			for (int i = 0; i < count; ++i)
+			{
+				GameObject instance = Object.Instantiate(prefab.gameObject, pool.poolRoot, false);
+				parked.Enqueue(instance);
+			}
+			return count;
+		}
+
+		/// <inheritdoc/>
+		public GameObject Rent(GameObject prefabGameObject, ushort prefabBundleId, ushort prefabLocalId, Vector3 position, Quaternion rotation, Vector3 scale)
+		{
+			if (parkedInstances.TryGetValue((prefabBundleId, prefabLocalId), out Queue<GameObject> parked))
+			{
+				while (parked.Count > 0)
+				{
+					GameObject pooledGameObject = parked.Dequeue();
+					if (pooledGameObject == null)
+					{
+						continue;
+					}
+
+					/* Deactivated first: a prewarmed instance is active under the inactive root, and would wake as it is
+					 * unparented, before it is placed. */
+					pooledGameObject.SetActive(false);
+					pooledGameObject.transform.SetParent(null, false);
+
+					Scene activeScene = SceneManager.GetActiveScene();
+					if (pooledGameObject.scene != activeScene)
+					{
+						SceneManager.MoveGameObjectToScene(pooledGameObject, activeScene);
+					}
+
+					pooledGameObject.transform.SetPositionAndRotation(position, rotation);
+					pooledGameObject.transform.localScale = scale;
+					pooledGameObject.SetActive(true);
+					return pooledGameObject;
+				}
+			}
+
+			GameObject instantiatedGameObject = Object.Instantiate(prefabGameObject, position, rotation);
+			instantiatedGameObject.transform.localScale = scale;
+			return instantiatedGameObject;
+		}
+
+		/// <inheritdoc/>
+		public void Return(GameObject pooledGameObject, ushort prefabBundleId, ushort prefabLocalId)
+		{
+			if (pooledGameObject == null)
 			{
 				return;
 			}
-			Object.DontDestroyOnLoad(gameObject);
+
+			EnsurePoolRoot();
+			pooledGameObject.SetActive(false);
+			pooledGameObject.transform.SetParent(poolRoot, false);
+			GetParked(prefabBundleId, prefabLocalId).Enqueue(pooledGameObject);
+		}
+
+		/// <summary>Whether <paramref name="instance"/>'s first system is started (FishNet's <c>NetworkObject.IsSpawned</c>).</summary>
+		private static bool IsSpawned(NetworkSystemObject instance) => instance.FirstSystem != null && instance.FirstSystem.IsStarted;
+
+		/// <summary>Moves a spawned instance's systems, and with them its GameObject, to <paramref name="scene"/>.</summary>
+		private static void MoveToScene(NetworkSystemObject instance, Scene scene)
+		{
+			CoreManager coreManager = instance.FirstSystem.CoreManager;
+			if (coreManager == null || !NetworkScenes.TryGetSceneHandle(scene, out uint sceneHandle))
+			{
+				Log.Warning("PersistentPool", $"{instance.name} could not be moved to {scene.name}: the scene was not opened through Nucleus.");
+				return;
+			}
+
+			foreach (NetworkSystem networkSystem in instance.Systems)
+			{
+				coreManager.SystemManager.EnsureMoveSystemToScene(networkSystem, sceneHandle);
+			}
+		}
+
+		/// <summary>The parked queue of one prefab identity, made when first needed.</summary>
+		private Queue<GameObject> GetParked(ushort prefabBundleId, ushort prefabLocalId)
+		{
+			if (!parkedInstances.TryGetValue((prefabBundleId, prefabLocalId), out Queue<GameObject> parked))
+			{
+				parked = new Queue<GameObject>();
+				parkedInstances[(prefabBundleId, prefabLocalId)] = parked;
+			}
+			return parked;
+		}
+
+		/// <summary>Makes the inactive <c>DontDestroyOnLoad</c> root parked instances wait under.</summary>
+		private void EnsurePoolRoot()
+		{
+			if (poolRoot != null)
+			{
+				return;
+			}
+
+			GameObject poolRootGameObject = new GameObject(nameof(PersistentPool));
+			poolRootGameObject.SetActive(false);
+			Object.DontDestroyOnLoad(poolRootGameObject);
+			poolRoot = poolRootGameObject.transform;
 		}
 	}
 }

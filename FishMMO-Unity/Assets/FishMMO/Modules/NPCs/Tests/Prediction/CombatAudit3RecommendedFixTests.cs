@@ -242,7 +242,7 @@ namespace FishMMO.UnitTests
 
 			string activation = ReadSource(
 				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/Ability/AbilityController.Activation.cs");
-			LogAssert.IsTrue(activation.Contains("RegisterBroadcast<AbilityObjectRedirectBroadcast>(OnAbilityObjectRedirectBroadcast)"),
+			LogAssert.IsTrue(activation.Contains("RegisterMessageHandler<AbilityObjectRedirectBroadcast>(OnAbilityObjectRedirectBroadcast)"),
 				"The client must be listening for it.");
 		}
 

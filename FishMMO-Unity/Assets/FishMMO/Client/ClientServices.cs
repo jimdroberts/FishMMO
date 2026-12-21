@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Managing;
+using Nucleus.Managers.Core;
 
 namespace FishMMO.Client
 {
@@ -12,7 +12,7 @@ namespace FishMMO.Client
 	public interface IClientService
 	{
 		/// <summary>Called once when the client starts: register broadcasts here.</summary>
-		void Initialize(NetworkManager manager);
+		void Initialize(CoreManager manager);
 
 		/// <summary>Called every frame.</summary>
 		void Tick(float deltaTime);
@@ -60,7 +60,7 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>One new instance of every registered service, initialized.</summary>
-		public static List<IClientService> CreateAll(NetworkManager manager)
+		public static List<IClientService> CreateAll(CoreManager manager)
 		{
 			var services = new List<IClientService>(factories.Count);
 			foreach (KeyValuePair<string, Func<IClientService>> entry in factories)

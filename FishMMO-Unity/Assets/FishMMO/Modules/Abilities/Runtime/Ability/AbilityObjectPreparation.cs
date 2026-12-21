@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using FishNet.Managing;
+using Nucleus.Managers.Core;
 
 namespace FishMMO.Shared
 {
@@ -13,7 +13,7 @@ namespace FishMMO.Shared
 		/// The layer masks, and each loaded ability's collider and server template. Once the templates are loaded and the server
 		/// has started, before the first pass that works scene copies side by side. Main thread only; safe to repeat.
 		/// </summary>
-		public static void Prepare(NetworkManager networkManager)
+		public static void Prepare(CoreManager networkManager)
 		{
 			AbilityObjectSweep.EnsureLayerMasks();
 			var templates = new List<AbilityTemplate>();

@@ -1,4 +1,7 @@
-﻿using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -210,8 +213,8 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.OnClientConnectionState += ClientManager_OnClientConnectionState;
-			Client.NetworkManager.ClientManager.RegisterBroadcast<CharacterCreateResultBroadcast>(OnClientCharacterCreateResultBroadcastReceived);
+			Client.NetworkManager.TransportManager.ConnectionLocalStateChanged += ClientManager_OnClientConnectionState;
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<CharacterCreateResultBroadcast>(OnClientCharacterCreateResultBroadcastReceived);
 
 			PopulateDropdowns();
 		}
@@ -320,7 +323,7 @@ namespace FishMMO.Client
 		/// </summary>
 		/// <remarks>
 		/// Needs the client, because a race is only offerable if its prefab is actually in
-		/// <c>NetworkManager.SpawnablePrefabs</c> — a race whose prefab the server will not spawn
+		/// the registered network prefabs (<c>PersistentPool.TryGetPrefab</c>): a race whose prefab the server will not spawn
 		/// is a character the player can create and then never log in to.
 		/// </remarks>
 		private void BuildTemplateCaches()
@@ -353,7 +356,9 @@ namespace FishMMO.Client
 				{
 					continue;
 				}
-				if (Client.NetworkManager.SpawnablePrefabs.GetObject(false, character.NetworkObject.PrefabId) == null)
+				// The prefab's own marker: a character sets its NetworkObject in Awake, which a prefab never runs.
+				NetworkSystemObject networkObject = pair.Value.Prefab.GetComponent<NetworkSystemObject>();
+				if (networkObject == null || !PersistentPool.TryGetPrefab(networkObject.PrefabBundleId, networkObject.PrefabId, out _))
 				{
 					continue;
 				}
@@ -507,17 +512,18 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.OnClientConnectionState -= ClientManager_OnClientConnectionState;
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<CharacterCreateResultBroadcast>(OnClientCharacterCreateResultBroadcastReceived);
+			Client.NetworkManager.TransportManager.ConnectionLocalStateChanged -= ClientManager_OnClientConnectionState;
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<CharacterCreateResultBroadcast>(OnClientCharacterCreateResultBroadcastReceived);
 		}
 
 		/// <summary>
 		/// Handles client connection state changes. Hides the panel when disconnected.
 		/// </summary>
-		/// <param name="obj">Connection state arguments.</param>
-		private void ClientManager_OnClientConnectionState(ClientConnectionStateArgs obj)
+		/// <param name="change">The connection state change.</param>
+		private void ClientManager_OnClientConnectionState(ConnectionStateChange change)
 		{
-			if (obj.ConnectionState == LocalConnectionState.Stopped)
+			if (change.NetworkRole != NetworkRole.Client) return;
+			if (change.Connection.LocalState == LocalConnectionState.Disconnected)
 			{
 				/* Disarm before hiding. The connection is gone, so the create request this guard
 				 * was waiting on can never be answered — and an armed guard that expires calls
@@ -532,9 +538,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles the character creation result broadcast, updates the UI and shows the select panel on success.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The broadcast message for character creation result.</param>
-		/// <param name="channel">The network channel used.</param>
-		private void OnClientCharacterCreateResultBroadcastReceived(CharacterCreateResultBroadcast msg, Channel channel)
+		private void OnClientCharacterCreateResultBroadcastReceived(in MessageContext context, CharacterCreateResultBroadcast msg)
 		{
 			SetCreateButtonLocked(false);
 			if (msg.Result == CharacterCreateResult.Success)

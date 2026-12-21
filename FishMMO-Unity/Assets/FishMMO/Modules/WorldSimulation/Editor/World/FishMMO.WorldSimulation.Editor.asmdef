@@ -7,7 +7,7 @@
         "FishMMO.Core",
         "FishMMO.Shared",
         "FishMMO.Server",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "Unity.Addressables",
         "Unity.Addressables.Editor",
         "Unity.ResourceManager",

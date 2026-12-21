@@ -5,13 +5,13 @@
         "FishMMO.Core",
         "FishMMO.Abilities.Core",
         "FishMMO.Shared",
-        "FishNet.Runtime",
         "KinematicCharacterController",
         "FishMMO.Combat",
         "FishMMO.WorldSimulation",
         "Unity.Addressables",
         "Unity.ResourceManager",
-        "FishMMO.Buffs"
+        "FishMMO.Buffs",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

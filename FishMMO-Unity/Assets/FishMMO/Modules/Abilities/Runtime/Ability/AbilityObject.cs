@@ -1,9 +1,11 @@
 ﻿using UnityEngine;
 using System.Collections.Generic;
 using System;
-using FishNet.Managing.Timing;
-using FishNet.Object;
-using FishNet.Transporting;
+using Nucleus.Integrations.Unity;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Systems;
+using Nucleus.Transports;
 using Scene = UnityEngine.SceneManagement.Scene;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
@@ -293,7 +295,7 @@ namespace FishMMO.Shared
 
 		private void RecordSweep(Vector3 from, Vector3 to)
 		{
-			uint serverTick = timeManager != null ? timeManager.LocalTick : 0u;
+			uint serverTick = networkLoopManager != null ? networkLoopManager.Tick : 0u;
 			recordedSweeps ??= Copy.RentSweeps(RecordedSweepCount);
 			recordedSweeps[recordedSweepNext] = new RecordedSweep
 			{
@@ -384,9 +386,9 @@ namespace FishMMO.Shared
 		/// <summary>Owner: queues a claim for a character this copy just hit (AbilityController.QueueHitClaim).</summary>
 		private void NoteOwnerHit(ICharacter hitCharacter)
 		{
-			NetworkObject victimNob = hitCharacter.NetworkObject;
-			NetworkObject casterNob = Caster?.NetworkObject;
-			if (victimNob == null || casterNob == null || !victimNob.IsSpawned || ID < 0 || ID > byte.MaxValue)
+			NetworkSystem victimSystem = hitCharacter.NetworkSystem;
+			NetworkSystemObject casterNob = Caster?.NetworkObject;
+			if (victimSystem == null || casterNob == null || !hitCharacter.IsSpawned || ID < 0 || ID > byte.MaxValue)
 			{
 				return;
 			}
@@ -394,7 +396,7 @@ namespace FishMMO.Shared
 			{
 				casterController = casterNob.GetComponent<AbilityController>();
 			}
-			casterController?.QueueHitClaim(SpawnTick, (byte)ID, victimNob.ObjectId, Ability != null ? Ability.ID : 0);
+			casterController?.QueueHitClaim(SpawnTick, (byte)ID, victimSystem.Id, Ability != null ? Ability.ID : 0);
 		}
 
 		/// <summary>
@@ -422,7 +424,7 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			if (!TryValidateClaim(victim, claimInputTick, Caster, timeManager, out Vector3 point, out Vector3 normal, out Vector3 localPoint))
+			if (!TryValidateClaim(victim, claimInputTick, Caster, networkLoopManager, out Vector3 point, out Vector3 normal, out Vector3 localPoint))
 			{
 				return false;
 			}
@@ -433,7 +435,7 @@ namespace FishMMO.Shared
 		/// <summary>The ability, caster and clock of an object that ended within the claim grace; null otherwise.</summary>
 		private Ability endedAbility;
 		private ICharacter endedCaster;
-		private TimeManager endedTimeManager;
+		private NetworkLoopManager endedNetworkLoopManager;
 		/// <summary>True when the hit that ended this object was on a character: it had no hit left for a claim to grant.</summary>
 		private bool endedOnCharacter;
 		/// <summary>The server tick this object ended on, for an object kept answerable to a claim.</summary>
@@ -456,7 +458,7 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			if (!TryValidateClaim(victim, claimInputTick, endedCaster, endedTimeManager, out Vector3 point, out Vector3 normal, out Vector3 localPoint))
+			if (!TryValidateClaim(victim, claimInputTick, endedCaster, endedNetworkLoopManager, out Vector3 point, out Vector3 normal, out Vector3 localPoint))
 			{
 				return false;
 			}
@@ -476,20 +478,20 @@ namespace FishMMO.Shared
 				// Answered: a defence met it, and an ended object answers one claim only.
 				endedAbility = null;
 				endedCaster = null;
-				endedTimeManager = null;
+				endedNetworkLoopManager = null;
 				return false;
 			}
 
 			// The chain reads the ability, the caster and the clock off the object: lent back for the call, then let go for good.
 			Ability ability = endedAbility;
 			ICharacter caster = endedCaster;
-			TimeManager clock = endedTimeManager;
+			NetworkLoopManager clock = endedNetworkLoopManager;
 			endedAbility = null;
 			endedCaster = null;
-			endedTimeManager = null;
+			endedNetworkLoopManager = null;
 			Ability = ability;
 			Caster = caster;
-			timeManager = clock;
+			networkLoopManager = clock;
 			try
 			{
 				RunHitEvents(victim, point, normal, isAuthoritativeEcho: false, singleTarget: true);
@@ -498,7 +500,7 @@ namespace FishMMO.Shared
 			{
 				Ability = null;
 				Caster = null;
-				timeManager = null;
+				networkLoopManager = null;
 				Snapshot = null;
 			}
 			return true;
@@ -508,7 +510,7 @@ namespace FishMMO.Shared
 		/// True when one of this object's recent sweeps passed close enough to where the history puts
 		/// <paramref name="victim"/> for the view <paramref name="caster"/> claimed on that step.
 		/// </summary>
-		private bool TryValidateClaim(ICharacter victim, uint claimInputTick, ICharacter caster, TimeManager clock,
+		private bool TryValidateClaim(ICharacter victim, uint claimInputTick, ICharacter caster, NetworkLoopManager clock,
 			out Vector3 point, out Vector3 normal, out Vector3 localPoint)
 		{
 			point = default;
@@ -705,7 +707,7 @@ namespace FishMMO.Shared
 
 		/// <summary>True for a copy that runs, or is about to be put, on the playback clock (<see cref="BeginObservedPlayback"/>).</summary>
 		private bool RunsOnPlaybackClock =>
-			ObservedPlayback && !isServer && !destroyed && timeManager != null && !ResolvesHitsLocally && PlaybackTick(timeManager) > 0d;
+			ObservedPlayback && !isServer && !destroyed && networkLoopManager != null && !ResolvesHitsLocally && PlaybackTick(networkLoopManager) > 0d;
 
 		/// <summary>
 		/// Client: keeps an effect a spawn chain plays until the object it belongs to is drawn. False outside a spawn
@@ -815,20 +817,16 @@ namespace FishMMO.Shared
 		internal static System.Func<double> PlaybackTickOverride;
 
 		/// <summary>
-		/// The server tick observed characters are drawn at this frame (NetworkTransform.PlaybackDrawTick): the clock an
-		/// observed copy runs on. Zero when there is none (nothing received yet, or timed playback is off).
+		/// The server tick observed characters are drawn at this frame (<see cref="AbilityController.ObservedPlaybackTick"/>): the
+		/// clock an observed copy runs on. Zero when there is none (nothing received yet).
 		/// </summary>
-		private static double PlaybackTick(TimeManager clock)
+		private static double PlaybackTick(NetworkLoopManager clock)
 		{
 			if (PlaybackTickOverride != null)
 			{
 				return PlaybackTickOverride();
 			}
-			if (!FishNet.Component.Transforming.NetworkTransform.TimedPlayback)
-			{
-				return 0d;
-			}
-			return FishNet.Component.Transforming.NetworkTransform.PlaybackDrawTick(clock, LagCompensationTick.SpectatorInterpolationTicks);
+			return clock != null ? AbilityController.ObservedPlaybackTick(clock.CoreManager) : 0d;
 		}
 
 		/// <summary>The position the closed form gives a moving object <paramref name="elapsedTicks"/> (whole or not) into its leg.</summary>
@@ -931,7 +929,7 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			double drawTick = PlaybackTick(timeManager);
+			double drawTick = PlaybackTick(networkLoopManager);
 
 			onPlaybackClock = true;
 			playbackLegStartTick = serverStartTick;
@@ -966,7 +964,7 @@ namespace FishMMO.Shared
 		/// <summary>An observed copy's tick: applies what the clock has reached, then steps up to the clock.</summary>
 		private void StepOnPlaybackClock()
 		{
-			double drawTick = PlaybackTick(timeManager);
+			double drawTick = PlaybackTick(networkLoopManager);
 			if (drawTick <= 0d)
 			{
 				/* The clock is gone (timed playback switched off under it). A copy that kept waiting for it never moved
@@ -1018,7 +1016,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private bool DefersObserved(uint eventTick)
 		{
-			if (!onPlaybackClock || drainingObservedEvents || destroyed || eventTick == 0u || timeManager == null)
+			if (!onPlaybackClock || drainingObservedEvents || destroyed || eventTick == 0u || networkLoopManager == null)
 			{
 				return false;
 			}
@@ -1026,7 +1024,7 @@ namespace FishMMO.Shared
 			{
 				return true;
 			}
-			double drawTick = PlaybackTick(timeManager);
+			double drawTick = PlaybackTick(networkLoopManager);
 			return drawTick > 0d && eventTick > drawTick;
 		}
 
@@ -1091,12 +1089,12 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void RebasePlaybackLeg(uint legStartTick)
 		{
-			if (!onPlaybackClock || destroyed || legStartTick == 0u || timeManager == null)
+			if (!onPlaybackClock || destroyed || legStartTick == 0u || networkLoopManager == null)
 			{
 				return;
 			}
 			playbackLegStartTick = legStartTick;
-			double drawTick = PlaybackTick(timeManager);
+			double drawTick = PlaybackTick(networkLoopManager);
 			presentedElapsed = ObservedElapsed(drawTick, legStartTick, 0d);
 		}
 
@@ -1119,7 +1117,7 @@ namespace FishMMO.Shared
 		/// <summary>Every frame on a client: brings an observed copy up to the playback clock, and places the visuals.</summary>
 		private void LateUpdate()
 		{
-			if (destroyed || !initialized || isServer || timeManager == null)
+			if (destroyed || !initialized || isServer || networkLoopManager == null)
 			{
 				return;
 			}
@@ -1129,7 +1127,7 @@ namespace FishMMO.Shared
 			float age = 0f;
 			if (onPlaybackClock)
 			{
-				double drawTick = PlaybackTick(timeManager);
+				double drawTick = PlaybackTick(networkLoopManager);
 				if (drawTick > 0d)
 				{
 					DrainObservedEvents(drawTick);
@@ -1173,7 +1171,7 @@ namespace FishMMO.Shared
 			else
 			{
 				// This peer's own ticks: the whole ticks simulated, and how far the clock is into the next.
-				double fraction = timeManager.GetTickPercentAsDouble();
+				double fraction = networkLoopManager.SubtickPercentage;
 				elapsed = ElapsedTicks + (fraction < 0d ? 0d : fraction > 1d ? 1d : fraction);
 				age = (float)((PreRedirectElapsedTicks + elapsed) * tickDelta);
 			}
@@ -1324,7 +1322,7 @@ namespace FishMMO.Shared
 		private bool initialized;
 
 		/// <summary>
-		/// Fixed simulation time step, cached from <see cref="TimeManager.TickDelta"/>
+		/// Fixed simulation time step, cached from the <see cref="NetworkLoopManager"/>'s tick delta
 		/// at spawn time. Used instead of <see cref="Time.deltaTime"/> so that lifetime
 		/// countdown and tick-event dispatch are deterministic across client and server
 		/// regardless of frame rate.
@@ -1332,11 +1330,11 @@ namespace FishMMO.Shared
 		private float tickDelta;
 
 		/// <summary>
-		/// Cached reference to the caster's <see cref="TimeManager"/>, obtained from
-		/// <c>caster.NetworkObject.TimeManager</c> at spawn time. Used to subscribe to
-		/// <see cref="TimeManager.OnTick"/> for deterministic tick-aligned simulation.
+		/// Cached reference to the caster's <see cref="NetworkLoopManager"/> (FishNet's <c>TimeManager</c>), obtained from
+		/// the caster's system at spawn time. Joins <see cref="AbilityObjectTickList"/> for deterministic tick-aligned
+		/// simulation.
 		/// </summary>
-		private TimeManager timeManager;
+		private NetworkLoopManager networkLoopManager;
 
 		/// <summary>
 		/// True when this ability object is running on the server.
@@ -1381,8 +1379,8 @@ namespace FishMMO.Shared
 		{
 			get
 			{
-				NetworkObject casterNob = Caster?.NetworkObject;
-				return ResolvesHitsOnThisPeer(isServer, casterNob != null && casterNob.IsOwner);
+				NetworkSystem casterSystem = Caster?.NetworkSystem;
+				return ResolvesHitsOnThisPeer(isServer, casterSystem != null && casterSystem.IsController(ControllerType.Client));
 			}
 		}
 
@@ -1790,7 +1788,7 @@ namespace FishMMO.Shared
 		private void StopTicking()
 		{
 			TickList?.Leave(this);
-			timeManager = null;
+			networkLoopManager = null;
 		}
 
 		/// <summary>
@@ -2107,7 +2105,7 @@ namespace FishMMO.Shared
 			 * connection whose tick bookkeeping is not established, in which case the query runs
 			 * uncompensated — the behaviour this call site had before. On a client there is nothing
 			 * to rewind and nothing that should be: its world is already the one it aimed in. */
-			if (isServer && LagCompensationTick.TryResolve(Caster, timeManager, StepInputTick, out RewindTarget rewindTarget))
+			if (isServer && LagCompensationTick.TryResolve(Caster, networkLoopManager, StepInputTick, out RewindTarget rewindTarget))
 			{
 				/* The caster is excluded — it fires from where it is, not where it was. The query is
 				 * run eagerly inside the scope and the results are dispatched after it closes, so no
@@ -2877,6 +2875,16 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
+		/// The id an observer message names <paramref name="character"/> by: its main system's <see cref="NetworkSystem.Id"/>, or
+		/// <see cref="NetworkSystem.UnsetId"/> for scenery or a character that is not spawned.
+		/// </summary>
+		private static uint ObserverIdOf(ICharacter character)
+		{
+			NetworkSystem networkSystem = character?.NetworkSystem;
+			return networkSystem != null && character.IsSpawned ? networkSystem.Id : NetworkSystem.UnsetId;
+		}
+
+		/// <summary>
 		/// Publishes one impact that an ECA ACTION resolved, rather than this object's own sweep.
 		/// </summary>
 		/// <remarks>
@@ -2916,21 +2924,19 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			NetworkObject casterNob = Caster?.NetworkObject;
-			if (casterNob == null || !casterNob.IsSpawned)
+			ICharacter caster = Caster;
+			if (caster == null || caster.NetworkSystem == null || !caster.IsSpawned)
 			{
 				return;
 			}
 
-			NetworkObject victimNob = hitCharacter?.NetworkObject;
-
-			CombatEffectAudience.SendFollowUp(casterNob, Ability.ID, SpawnTick.Value, new AbilityObjectHitBroadcast
+			CombatEffectAudience.SendFollowUp(caster, Ability.ID, SpawnTick.Value, new AbilityObjectHitBroadcast
 			{
-				CasterObjectID = casterNob.ObjectId,
+				CasterObjectID = caster.NetworkSystem.Id,
 				AbilityID = Ability.ID,
 				ContainerID = ContainerID,
 				ObjectID = ID,
-				VictimObjectID = victimNob != null && victimNob.IsSpawned ? victimNob.ObjectId : 0,
+				VictimObjectID = ObserverIdOf(hitCharacter),
 				Point = point,
 				Normal = normal,
 				DirectImpact = true,
@@ -2996,21 +3002,19 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			NetworkObject casterNob = Caster?.NetworkObject;
-			if (casterNob == null || casterNob.NetworkManager == null || !casterNob.IsSpawned)
+			ICharacter caster = Caster;
+			if (caster == null || caster.NetworkSystem == null || caster.NetworkSystem.CoreManager == null || !caster.IsSpawned)
 			{
 				return;
 			}
 
-			NetworkObject victimNob = hitCharacter?.NetworkObject;
-
-			CombatEffectAudience.SendFollowUp(casterNob, Ability.ID, SpawnTick.Value, new AbilityObjectHitBroadcast
+			CombatEffectAudience.SendFollowUp(caster, Ability.ID, SpawnTick.Value, new AbilityObjectHitBroadcast
 			{
-				CasterObjectID = casterNob.ObjectId,
+				CasterObjectID = caster.NetworkSystem.Id,
 				AbilityID = Ability.ID,
 				ContainerID = ContainerID,
 				ObjectID = ID,
-				VictimObjectID = victimNob != null && victimNob.IsSpawned ? victimNob.ObjectId : 0,
+				VictimObjectID = ObserverIdOf(hitCharacter),
 				Point = point,
 				Normal = normal,
 				Deflected = deflected,
@@ -3037,15 +3041,16 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			NetworkObject casterNob = Caster?.NetworkObject;
-			if (casterNob == null || casterNob.NetworkManager == null || !casterNob.IsSpawned)
+			ICharacter caster = Caster;
+			NetworkSystem casterSystem = caster?.NetworkSystem;
+			if (casterSystem == null || casterSystem.CoreManager == null || !caster.IsSpawned)
 			{
 				return;
 			}
 
-			CombatEffectAudience.SendFollowUp(casterNob, Ability.ID, SpawnTick.Value, new AbilityObjectRedirectBroadcast
+			CombatEffectAudience.SendFollowUp(caster, Ability.ID, SpawnTick.Value, new AbilityObjectRedirectBroadcast
 			{
-				CasterObjectID = casterNob.ObjectId,
+				CasterObjectID = casterSystem.Id,
 				AbilityID = Ability.ID,
 				ContainerID = ContainerID,
 				ObjectID = ID,
@@ -3055,7 +3060,7 @@ namespace FishMMO.Shared
 				 * from the corner at the moment the message ARRIVED — leaving its copy a full
 				 * transit delay behind the server's for the rest of the object's life. Every other
 				 * observer message that starts a clock carries this for the same reason. */
-				ServerTick = casterNob.TimeManager != null ? casterNob.TimeManager.Tick : 0u,
+				ServerTick = casterSystem.CoreManager.NetworkLoopManager.Tick,
 			}, Channel.Reliable, includeOwner: true);
 		}
 
@@ -3438,7 +3443,7 @@ namespace FishMMO.Shared
 			 * was ever drawn, and its spawn effect went with it. It did begin: the effect is played. Before the flag
 			 * below, which is what ReleaseSpawnEffects reads to skip an anchor that is gone. */
 			if (!isServer && heldSpawnEffects != null && heldSpawnEffects.Count > 0 && !observedLateJoin &&
-				(!onPlaybackClock || presentedElapsed >= 0d || (timeManager != null && PlaybackTick(timeManager) >= playbackLegStartTick)))
+				(!onPlaybackClock || presentedElapsed >= 0d || (networkLoopManager != null && PlaybackTick(networkLoopManager) >= playbackLegStartTick)))
 			{
 				ReleaseSpawnEffects();
 			}
@@ -3447,7 +3452,7 @@ namespace FishMMO.Shared
 			// A destroyed phantom leaves the reclamation registry, whatever destroyed it.
 			UnregisterDetached();
 
-			// Capture tick before unsubscribing — timeManager.LocalTick is unavailable
+			// Capture tick before unsubscribing — networkLoopManager.Tick is unavailable
 			// after the subscription is removed and the reference is nulled.
 			uint destroyTick = GetCurrentAuthoritativeTick();
 
@@ -3466,14 +3471,14 @@ namespace FishMMO.Shared
 				agreedController?.NoteEndedOnCharacter(SpawnTick.Value, ID, hitTargets);
 			}
 			bool keepForClaims = isServer && AbilityController.HitClaims && !endedOnCharacter &&
-				recordedSweeps != null && Ability != null && Caster is IPlayerCharacter && timeManager != null;
+				recordedSweeps != null && Ability != null && Caster is IPlayerCharacter && networkLoopManager != null;
 			if (keepForClaims)
 			{
 				endedAbility = Ability;
 				endedCaster = Caster;
-				endedTimeManager = timeManager;
+				endedNetworkLoopManager = networkLoopManager;
 				EndedOnTick = destroyTick;
-				NetworkObject endedCasterNob = Caster.NetworkObject;
+				NetworkSystemObject endedCasterNob = Caster.NetworkObject;
 				AbilityController endedController = endedCasterNob != null ? endedCasterNob.GetComponent<AbilityController>() : null;
 				if (endedController != null)
 				{
@@ -3580,15 +3585,15 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			NetworkObject casterNob = Caster?.NetworkObject;
-			if (casterNob == null || casterNob.NetworkManager == null || !casterNob.IsSpawned)
+			ICharacter caster = Caster;
+			if (caster == null || caster.NetworkSystem == null || caster.NetworkSystem.CoreManager == null || !caster.IsSpawned)
 			{
 				return;
 			}
 
-			CombatEffectAudience.SendFollowUp(casterNob, Ability.ID, SpawnTick.Value, new AbilityObjectDestroyedBroadcast
+			CombatEffectAudience.SendFollowUp(caster, Ability.ID, SpawnTick.Value, new AbilityObjectDestroyedBroadcast
 			{
-				CasterObjectID = casterNob.ObjectId,
+				CasterObjectID = caster.NetworkSystem.Id,
 				AbilityID = Ability.ID,
 				ContainerID = ContainerID,
 				ObjectID = ID,
@@ -3596,7 +3601,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Returns the current authoritative tick — the live <see cref="TimeManager.LocalTick"/>,
+		/// Returns the current authoritative tick — the live <see cref="NetworkLoopManager.Tick"/>,
 		/// or 0 once the object has been unsubscribed.
 		/// </summary>
 		/// <remarks>
@@ -3607,7 +3612,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private uint GetCurrentAuthoritativeTick()
 		{
-			return timeManager != null ? timeManager.LocalTick : 0u;
+			return networkLoopManager != null ? networkLoopManager.Tick : 0u;
 		}
 
 		/// <summary>
@@ -3684,7 +3689,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Sets core fields, caches the <see cref="TimeManager"/>, and joins
+		/// Sets core fields, caches the <see cref="NetworkLoopManager"/>, and joins
 		/// <see cref="AbilityObjectTickList"/> for deterministic simulation.
 		/// </summary>
 		private static void SetupCoreFields(
@@ -3729,19 +3734,33 @@ namespace FishMMO.Shared
 			abilityObject.Snapshot = null;
 			abilityObject.destroyed = false;
 
-			var timeManager = caster.NetworkObject?.TimeManager;
-			if (timeManager == null)
+			NetworkLoopManager networkLoopManager = NetworkLoopManagerOf(caster);
+			if (networkLoopManager == null)
 			{
 				throw new System.InvalidOperationException(
-					"AbilityObject.Initialize: caster has no TimeManager. " +
+					"AbilityObject.Initialize: caster has no NetworkLoopManager. " +
 					"Ability simulation requires deterministic TickDelta — caster must be spawned (per §3.2).");
 			}
-			abilityObject.timeManager = timeManager;
-			abilityObject.tickDelta = (float)timeManager.TickDelta;
-			abilityObject.isServer = timeManager.NetworkManager.IsServerStarted;
+			abilityObject.networkLoopManager = networkLoopManager;
+			abilityObject.tickDelta = (float)networkLoopManager.TickDelta();
+			abilityObject.isServer = networkLoopManager.CoreManager.TransportManager.IsServerStarted;
 			if (abilityObject.isServer) abilityObject.Copy.Spawned++;
-			AbilityObjectTickList.Join(timeManager, abilityObject);
+			AbilityObjectTickList.Join(networkLoopManager, abilityObject);
 			abilityObject.InitializePresentation();
+		}
+
+		/// <summary>
+		/// The network loop (FishNet's <c>TimeManager</c>) of the CoreManager <paramref name="character"/>'s system belongs to,
+		/// or null when it has no system or the system has no CoreManager yet.
+		/// </summary>
+		private static NetworkLoopManager NetworkLoopManagerOf(ICharacter character)
+		{
+			NetworkSystem networkSystem = character?.NetworkSystem;
+			if (networkSystem == null || networkSystem.CoreManager == null)
+			{
+				return null;
+			}
+			return networkSystem.CoreManager.NetworkLoopManager;
 		}
 
 		/// <summary>
@@ -3781,18 +3800,19 @@ namespace FishMMO.Shared
 			 * peer that must never predict. The observer is handed its own authoritative tick
 			 * instead, which routes through the target controller's domain mapper like every other
 			 * cross-peer effect. Same predicate as ResolvesHitsOnThisPeer, and for the same reason. */
-			NetworkObject spawnCasterNob = caster?.NetworkObject;
+			NetworkSystem spawnCasterSystem = caster?.NetworkSystem;
+			NetworkLoopManager spawnCasterLoop = NetworkLoopManagerOf(caster);
 			bool spawnTickIsLocalDomain = ResolvesHitsOnThisPeer(
-				spawnCasterNob != null && spawnCasterNob.IsServerInitialized,
-				spawnCasterNob != null && spawnCasterNob.IsOwner);
+				spawnCasterLoop != null && spawnCasterLoop.CoreManager.TransportManager.IsServerStarted,
+				spawnCasterSystem != null && spawnCasterSystem.IsController(ControllerType.Client));
 			if (spawnTickIsLocalDomain)
 			{
 				spawnEventData.Add(new TickEventData(caster, abilityObject.SpawnTick));
 			}
 			else
 			{
-				uint observedSpawnTick = spawnCasterNob != null && spawnCasterNob.TimeManager != null
-					? spawnCasterNob.TimeManager.LocalTick
+				uint observedSpawnTick = spawnCasterLoop != null
+					? spawnCasterLoop.Tick
 					: 0u;
 				spawnEventData.Add(new TickEventData(caster, observedSpawnTick));
 			}
@@ -3911,22 +3931,22 @@ namespace FishMMO.Shared
 			// Snapshot is lazily initialized — children share the parent's lifecycle
 			// and don't need their own eagerly-created snapshot.
 
-			TimeManager timeManager = source.timeManager ?? source.Caster?.NetworkObject?.TimeManager;
-			if (source.tickDelta <= 0.0f && timeManager == null)
+			NetworkLoopManager networkLoopManager = source.networkLoopManager ?? NetworkLoopManagerOf(source.Caster);
+			if (source.tickDelta <= 0.0f && networkLoopManager == null)
 			{
 				throw new System.InvalidOperationException(
-					"AbilityObject child clone: no source tickDelta and no TimeManager available. " +
+					"AbilityObject child clone: no source tickDelta and no NetworkLoopManager available. " +
 					"Deterministic simulation requires a valid tick delta (per §3.2).");
 			}
-			abilityObject.timeManager = timeManager;
+			abilityObject.networkLoopManager = networkLoopManager;
 			abilityObject.tickDelta = source.tickDelta > 0.0f
 				? source.tickDelta
-				: (float)timeManager.TickDelta;
+				: (float)networkLoopManager.TickDelta();
 			abilityObject.initialized = true;
 
-			if (timeManager != null)
+			if (networkLoopManager != null)
 			{
-				AbilityObjectTickList.Join(timeManager, abilityObject);
+				AbilityObjectTickList.Join(networkLoopManager, abilityObject);
 			}
 			abilityObject.InitializePresentation();
 			// A fork is born on its source's clock, at the tick the source had reached.
@@ -4039,7 +4059,7 @@ namespace FishMMO.Shared
 			AbilitySpawnPose resolvedPose = pose ?? ResolveSpawnPose(caster, ability, abilitySpawner, targetInfo, aimOrigin, aimDirection, launch);
 			/* Made in the cast's scene, where it stands. A server that draws nothing copies the prefab's template without
 			 * its visuals, which is inactive already. */
-			GameObject source = AbilityServerTemplates.SourceFor(template.AbilityObjectPrefab, caster.NetworkObject?.NetworkManager);
+			GameObject source = AbilityServerTemplates.SourceFor(template.AbilityObjectPrefab, NucleusUnity.CoreManager);
 			GameObject go = Instantiate(source, resolvedPose.Position, resolvedPose.Rotation,
 				new InstantiateParameters { scene = caster.GameObject.scene });
 			if (go.activeSelf)
@@ -4116,8 +4136,9 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			bool isServer = caster.NetworkObject?.NetworkManager?.IsServerStarted ?? false;
-			bool casterIsOwner = caster.NetworkObject != null && caster.NetworkObject.IsOwner;
+			NetworkLoopManager casterLoop = NetworkLoopManagerOf(caster);
+			bool isServer = casterLoop != null && casterLoop.CoreManager.TransportManager.IsServerStarted;
+			bool casterIsOwner = caster.NetworkSystem != null && caster.NetworkSystem.IsController(ControllerType.Client);
 			if (!ResolvesHitsOnThisPeer(isServer, casterIsOwner))
 			{
 				return;
@@ -4251,7 +4272,9 @@ namespace FishMMO.Shared
 			position = abilitySpawner.position;
 			rotation = abilitySpawner.rotation;
 
-			Transform graphical = caster != null && caster.NetworkObject != null ? caster.NetworkObject.GetGraphicalObject() : null;
+			/* The drawn model's root (FishNet's NetworkObject.GetGraphicalObject): the character's MeshRoot stands for it. Not an
+			 * ancestor of the spawner, it changes nothing. */
+			Transform graphical = caster != null ? caster.MeshRoot : null;
 			SimulatedSpawnerPose(graphical, abilitySpawner, out position, out rotation);
 		}
 

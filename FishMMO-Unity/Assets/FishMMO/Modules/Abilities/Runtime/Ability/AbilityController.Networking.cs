@@ -1,29 +1,85 @@
-﻿using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Serializing;
-using FishNet.Transporting;
+﻿using System;
 using System.Collections.Generic;
+using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Interest;
+using Nucleus.Serializers;
+using Nucleus.Systems;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
+using AbilityControllerOwnerComponentFlags = FishMMO.Shared.AbilityControllerOwnerComponent.AbilityControllerOwnerComponentFlags;
+using AbilityControllerObserverComponentFlags = FishMMO.Shared.AbilityControllerObserverComponent.AbilityControllerObserverComponentFlags;
+using AbilityControllerComponentFlags = FishMMO.Shared.AbilityControllerComponent.AbilityControllerComponentFlags;
+using CompressionLevel = Nucleus.Serializers.CompressionLevel;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Partial class for AbilityController handling network payload serialization
-	/// and client-side broadcast registration for abilities and knowledge.
+	/// Partial class for AbilityController handling its network state: the members of
+	/// <see cref="AbilityControllerComponent"/> the server writes and a client reads, and the in-flight objects a spawn carries.
 	/// </summary>
 	public partial class AbilityController
 	{
 		/// <summary>
-		/// Reusable buffer for batch known-ability broadcast processing.
+		/// Reusable buffer for the base abilities one member read learns (<see cref="ReadKnownBaseAbilities"/>).
 		/// </summary>
 		private readonly List<BaseAbilityTemplate> knownAbilityBuffer = new List<BaseAbilityTemplate>();
 
 		/// <summary>
-		/// Reusable buffer for batch known-ability-event broadcast processing.
+		/// Reusable buffer for the ability events one member read learns (<see cref="ReadKnownAbilityEvents"/>).
 		/// </summary>
 		private readonly List<AbilityEvent> knownAbilityEventBuffer = new List<AbilityEvent>();
+
+		/// <summary>
+		/// Reusable buffer for the event IDs of one ability being built from the members (<see cref="ReadAbilities"/>).
+		/// </summary>
+		private readonly List<int> readAbilityEvents = new List<int>();
+
+		/// <summary>
+		/// Reusable buffer for the abilities one member read removes, collected before any is removed (<see cref="ReadAbilities"/>).
+		/// </summary>
+		private readonly List<long> removedAbilityIDs = new List<long>();
+
+		/// <summary>
+		/// True once this client has installed the owner's opening RNG state (<see cref="ReadAbilitySeed"/>) in this life;
+		/// cleared by <see cref="ResetNetworkState"/>.
+		/// </summary>
+		private bool hasReadAbilitySeed;
+
+		/* A flag test below is not proof that its member changed: it can fire for a member of another layer. Every read it guards
+		 * is a whole restatement when its member did not change, and the observed activation is told from the values this client
+		 * last acted out (ReadCast), not from the bits. */
+
+		/// <summary>The member holding the base abilities the owner knows.</summary>
+		private const ulong KnownBaseAbilitiesFlags = (ulong)AbilityControllerOwnerComponentFlags.KnownBaseAbilities;
+
+		/// <summary>The member holding the ability events the owner knows.</summary>
+		private const ulong KnownAbilityEventsFlags = (ulong)AbilityControllerOwnerComponentFlags.KnownAbilityEvents;
+
+		/// <summary>The members holding the opening state of the owner's deterministic ability RNG.</summary>
+		private const ulong AbilitySeedFlags = (ulong)(AbilityControllerOwnerComponentFlags.AbilitySeed |
+			AbilityControllerOwnerComponentFlags.CurrentSeed |
+			AbilityControllerOwnerComponentFlags.RngS0 |
+			AbilityControllerOwnerComponentFlags.RngS1 |
+			AbilityControllerOwnerComponentFlags.RngS2 |
+			AbilityControllerOwnerComponentFlags.RngS3);
+
+		/// <summary>The members holding the known abilities and their crafted events.</summary>
+		private const ulong AbilitiesFlags = (ulong)(AbilityControllerComponentFlags.Abilities |
+			AbilityControllerComponentFlags.AbilityEvents);
+
+		/// <summary>The members holding the activation an observer sees running.</summary>
+		private const ulong ObservedCastFlags = (ulong)(AbilityControllerObserverComponentFlags.CastReferenceID |
+			AbilityControllerObserverComponentFlags.CastIsConsumable |
+			AbilityControllerObserverComponentFlags.CastServerTick |
+			AbilityControllerObserverComponentFlags.CastStarted);
+
+		/// <summary>The observed activation this client last acted out: its reference, its server tick, and whether it was running.</summary>
+		private long observedCastReferenceID = NO_ABILITY;
+		private uint observedCastServerTick;
+		private bool observedCastStarted;
 
 #if !UNITY_SERVER
 		/// <summary>
@@ -61,15 +117,14 @@ namespace FishMMO.Shared
 
 			/* Everyone who read a spawn payload gets the objects that were already in the air,
 			 * owner included. A fresh connection has predicted nothing, so it needs the catch-up
-			 * exactly as much as an observer does. */
+			 * exactly as much as an observer does. The part's own link drains them first when the
+			 * character's system was already linked (OnSystemLinked); this is for the other order. */
 			MaterializePendingInFlightObjects();
-			AnnouncePayloadActivation();
 		}
 
 		/// <summary>
-		/// Called when the character starts. On the owning client, registers network broadcast
-		/// handlers for learning abilities and events, then fires <see cref="OnReset"/> and
-		/// <see cref="OnAddAbility"/> for all known abilities.
+		/// Called when the character starts. On the owning client, fires <see cref="OnReset"/> and
+		/// <see cref="OnAddAbility"/> for all known abilities (already read from <see cref="AbilityControllerComponent"/>).
 		/// </summary>
 		/// <remarks>
 		/// <b>Owner only.</b> <c>PlayerCharacter.TryInitializeLocalClient</c> is the sole caller and
@@ -85,13 +140,6 @@ namespace FishMMO.Shared
 			 * refuses a non-owner before it gets here, so the test read as a guard while guarding
 			 * nothing. Reading it as one is what put the in-flight drain above on a callback no
 			 * observer ever reaches; it is gone so the next reader is not told the same thing. */
-			ClientManager.RegisterBroadcast<KnownAbilityAddBroadcast>(OnClientKnownAbilityAddBroadcastReceived);
-			ClientManager.RegisterBroadcast<KnownAbilityAddMultipleBroadcast>(OnClientKnownAbilityAddMultipleBroadcastReceived);
-			ClientManager.RegisterBroadcast<KnownAbilityEventAddBroadcast>(OnClientKnownAbilityEventAddBroadcastReceived);
-			ClientManager.RegisterBroadcast<KnownAbilityEventAddMultipleBroadcast>(OnClientKnownAbilityEventAddMultipleBroadcastReceived);
-			ClientManager.RegisterBroadcast<AbilityAddBroadcast>(OnClientAbilityAddBroadcastReceived);
-			ClientManager.RegisterBroadcast<AbilityAddMultipleBroadcast>(OnClientAbilityAddMultipleBroadcastReceived);
-			ClientManager.RegisterBroadcast<AbilityForgetResultBroadcast>(OnClientAbilityForgetResultBroadcastReceived);
 
 			// invoke client reset event
 			OnReset?.Invoke();
@@ -100,26 +148,6 @@ namespace FishMMO.Shared
 			{
 				// update our client with abilities
 				OnAddAbility?.Invoke(ability);
-			}
-		}
-
-		/// <summary>
-		/// Called when the character stops. On the owning client, unregisters all network
-		/// broadcast handlers for abilities and events.
-		/// </summary>
-		public override void OnStopCharacter()
-		{
-			base.OnStopCharacter();
-
-			if (base.IsOwner)
-			{
-				ClientManager.UnregisterBroadcast<KnownAbilityAddBroadcast>(OnClientKnownAbilityAddBroadcastReceived);
-				ClientManager.UnregisterBroadcast<KnownAbilityAddMultipleBroadcast>(OnClientKnownAbilityAddMultipleBroadcastReceived);
-				ClientManager.UnregisterBroadcast<KnownAbilityEventAddBroadcast>(OnClientKnownAbilityEventAddBroadcastReceived);
-				ClientManager.UnregisterBroadcast<KnownAbilityEventAddMultipleBroadcast>(OnClientKnownAbilityEventAddMultipleBroadcastReceived);
-				ClientManager.UnregisterBroadcast<AbilityAddBroadcast>(OnClientAbilityAddBroadcastReceived);
-				ClientManager.UnregisterBroadcast<AbilityAddMultipleBroadcast>(OnClientAbilityAddMultipleBroadcastReceived);
-				ClientManager.UnregisterBroadcast<AbilityForgetResultBroadcast>(OnClientAbilityForgetResultBroadcastReceived);
 			}
 		}
 
@@ -148,15 +176,15 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			NetworkObject nob = base.NetworkObject;
-			FishNet.Managing.Timing.TimeManager timeManager = nob != null ? nob.TimeManager : null;
-
-			/* AbilityObject.Spawn throws without a TimeManager — deterministic simulation has no
-			 * meaning without a fixed tick delta. Dropping the catch-up costs a few visuals;
-			 * throwing here would abort the rest of the character's start. */
-			if (timeManager == null)
+			/* AbilityObject.Spawn throws without the caster's network loop — deterministic
+			 * simulation has no meaning without a fixed tick delta. The character's own system can
+			 * link after this part's (each is a system of its own), so the objects wait for
+			 * OnStartClient rather than being dropped. */
+			BaseCharacter host = Host;
+			NetworkSystem hostSystem = host != null ? host.NetworkSystem : null;
+			CoreManager coreManager = hostSystem != null ? hostSystem.CoreManager : null;
+			if (coreManager == null || coreManager.NetworkLoopManager == null)
 			{
-				pendingInFlightObjects.Clear();
 				return;
 			}
 
@@ -193,204 +221,566 @@ namespace FishMMO.Shared
 				bool onPlaybackClock = BeginObservedPlayback(ability, spawned, entry.ServerStartTick, lateJoin: true);
 				CatchUpSpawnedContainer(ability, spawned,
 					entry.LifeElapsedBeforeStartTicks,
-					onPlaybackClock ? 0u : ComputeObserverCatchUpTicks(timeManager, entry.ServerStartTick));
+					onPlaybackClock ? 0u : ComputeObserverCatchUpTicks(coreManager, entry.ServerStartTick));
 			}
 
 			pendingInFlightObjects.Clear();
 		}
-
-		/// <summary>
-		/// Server sent an add known ability broadcast.
-		/// </summary>
-		private void OnClientKnownAbilityAddBroadcastReceived(KnownAbilityAddBroadcast msg, Channel channel)
-		{
-			/* LearnBaseAbility raises OnAddKnownAbility itself, and only when the template is new.
-			 * Raising it here as well put two rows in the abilities panel for one learn. */
-			LearnBaseAbility(BaseAbilityTemplate.Get<BaseAbilityTemplate>(msg.TemplateID));
-		}
-
-		/// <summary>
-		/// Server sent an add known ability broadcast.
-		/// </summary>
-		private void OnClientKnownAbilityAddMultipleBroadcastReceived(KnownAbilityAddMultipleBroadcast msg, Channel channel)
-		{
-			knownAbilityBuffer.Clear();
-			foreach (KnownAbilityAddBroadcast knownAbility in msg.Abilities)
-			{
-				BaseAbilityTemplate baseAbilityTemplate = BaseAbilityTemplate.Get<BaseAbilityTemplate>(knownAbility.TemplateID);
-				if (baseAbilityTemplate != null)
-				{
-					knownAbilityBuffer.Add(baseAbilityTemplate);
-				}
-			}
-
-			/* One call, which learns each template and raises its event. The two used to be
-			 * separate so that listeners saw a fully-populated set before the first event; nothing
-			 * reads the set from the event handler, and the split is what let a duplicate broadcast
-			 * add a second row. */
-			LearnBaseAbilities(knownAbilityBuffer);
-		}
-
-		/// <summary>
-		/// Server sent an add known ability event broadcast.
-		/// </summary>
-		private void OnClientKnownAbilityEventAddBroadcastReceived(KnownAbilityEventAddBroadcast msg, Channel channel)
-		{
-			// LearnAbilityEvent raises OnAddKnownAbilityEvent itself — see the base-ability handler.
-			LearnAbilityEvent(AbilityEvent.Get<AbilityEvent>(msg.TemplateID));
-		}
-
-		/// <summary>
-		/// Server sent an add known ability broadcast.
-		/// </summary>
-		private void OnClientKnownAbilityEventAddMultipleBroadcastReceived(KnownAbilityEventAddMultipleBroadcast msg, Channel channel)
-		{
-			knownAbilityEventBuffer.Clear();
-			foreach (KnownAbilityEventAddBroadcast knownAbilityEvent in msg.AbilityEvents)
-			{
-				AbilityEvent abilityEvent = AbilityEvent.Get<AbilityEvent>(knownAbilityEvent.TemplateID);
-				if (abilityEvent != null)
-				{
-					knownAbilityEventBuffer.Add(abilityEvent);
-				}
-			}
-
-			// One call, which learns each event and raises its own — see the base-ability handler.
-			LearnAbilityEvents(knownAbilityEventBuffer);
-		}
-
-		/// <summary>
-		/// Server sent an add ability broadcast.
-		/// </summary>
-		private void OnClientAbilityAddBroadcastReceived(AbilityAddBroadcast msg, Channel channel)
-		{
-			AbilityTemplate abilityTemplate = AbilityTemplate.Get<AbilityTemplate>(msg.TemplateID);
-			if (abilityTemplate != null)
-			{
-				Ability newAbility = new Ability(msg.ID, abilityTemplate, msg.Events != null ? new List<int>(msg.Events) : null);
-				LearnAbility(newAbility);
-
-				OnAddAbility?.Invoke(newAbility);
-			}
-		}
-
-		/// <summary>
-		/// Server sent an add multiple ability broadcast.
-		/// </summary>
-		private void OnClientAbilityAddMultipleBroadcastReceived(AbilityAddMultipleBroadcast msg, Channel channel)
-		{
-			foreach (AbilityAddBroadcast ability in msg.Abilities)
-			{
-				AbilityTemplate abilityTemplate = AbilityTemplate.Get<AbilityTemplate>(ability.TemplateID);
-				if (abilityTemplate != null)
-				{
-					Ability newAbility = new Ability(ability.ID, abilityTemplate, ability.Events != null ? new List<int>(ability.Events) : null);
-					LearnAbility(newAbility);
-
-					OnAddAbility?.Invoke(newAbility);
-				}
-			}
-		}
-
-		/// <summary>
-		/// Server answered a forget request.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// The removal happens HERE rather than when the player pressed the button. The server is what
-		/// decides whether an ability is forgotten — it owns the row, and it may still refuse — so a
-		/// panel that dropped the row on the click would show an ability as gone that the next login
-		/// hands straight back.
-		/// </para>
-		/// <para>
-		/// A refusal is deliberately not surfaced here. The panel is the only thing that can say why,
-		/// and it reads the same message this handler does; raising a second notification from here
-		/// would report every refusal twice.
-		/// </para>
-		/// </remarks>
-		private void OnClientAbilityForgetResultBroadcastReceived(AbilityForgetResultBroadcast msg, Channel channel)
-		{
-			if (msg.Failure != AbilityForgetFailure.None)
-			{
-				return;
-			}
-
-			RemoveAbility(msg.AbilityID);
-		}
 #endif
 
 		/// <summary>
-		/// Raised on a client for an activation a spawn payload said was ALREADY RUNNING.
+		/// Raised on a client as an observed caster's activation starts or ends, from the cast members of its observers' layer
+		/// (<see cref="AbilityControllerObserverComponent"/>).
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The same <c>CharacterCastBroadcast</c> shape the live message uses, so the receiver runs
-		/// one code path for both — including the catch-up arithmetic that starts the row partway
-		/// through a cast rather than restarting it. An event rather than a direct call because the
-		/// consumer (<c>ClientCastNameplateDisplay</c>) lives in the client assembly, which this one
-		/// cannot reference; it subscribes alongside the broadcast handler it already registers.
+		/// Nucleus applies those members in step with the caster's observed pose, behind the same interpolation, so a cast row
+		/// opens as the caster is drawn starting it. Never raised on the owner, which predicted its own cast and draws it from
+		/// that; the owner is not sent that layer.
 		/// </para>
 		/// <para>
-		/// Static, for the same reason the activation broadcast handler is static: one subscriber
-		/// per client rather than one per character in the scene.
+		/// An event rather than a direct call because the consumer (<c>ClientCastNameplateDisplay</c>) lives in the client
+		/// assembly, which this one cannot reference. Static: one subscriber per client rather than one per character in the
+		/// scene.
+		/// </para>
+		/// </remarks>
+		public static event System.Action<CharacterCastBroadcast> OnObservedCast;
+
+		/// <summary>
+		/// Raised on a client for an activation that was ALREADY RUNNING when this client was served the caster whole (a spawn,
+		/// or the caster coming back into view).
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The same <c>CharacterCastBroadcast</c> shape <see cref="OnObservedCast"/> hands on, so the receiver runs one code
+		/// path for both, including the catch-up arithmetic that starts the row partway through a cast rather than restarting
+		/// it. An event for the reason given on <see cref="OnObservedCast"/>.
+		/// </para>
+		/// <para>
+		/// Static, for the same reason: one subscriber per client rather than one per character in the scene.
 		/// </para>
 		/// </remarks>
 		public static event System.Action<CharacterCastBroadcast> OnObservedActivationCatchUp;
 
 		/// <summary>
-		/// Tells this client about the activation that was running when its spawn payload was written.
+		/// Server: writes the opening state of the deterministic ability RNG to the owner's layer
+		/// (<see cref="AbilityControllerOwnerComponent"/>), what the owner's spawn payload carried.
 		/// </summary>
 		/// <remarks>
-		/// Fires once per spawn and then forgets, so a later reconnect or pool reuse cannot replay
-		/// it. Skipped on the owner, which predicted its own cast and draws it from that — the same
-		/// exclusion the live message makes at the sender.
+		/// <para>
+		/// The generator's CURRENT state, not just the seed. The server's generator advances once per cast; an owner that
+		/// re-derived it from the seed would start at the server's initial current seed, and the first reconcile would report a
+		/// mismatch that was never a misprediction.
+		/// </para>
+		/// <para>
+		/// Written once, at the start. The owner installs it on its first whole apply (<see cref="ReadAbilitySeed"/>) and runs
+		/// it forward itself from there.
+		/// </para>
 		/// </remarks>
-		private void AnnouncePayloadActivation()
+		public override void OnStartServer()
 		{
-			long referenceID = pendingActivationReferenceID;
-			bool isConsumable = pendingActivationIsConsumable;
-			uint startTick = pendingActivationStartTick;
+			base.OnStartServer();
 
-			pendingActivationReferenceID = NO_ABILITY;
-			pendingActivationIsConsumable = false;
-			pendingActivationStartTick = 0u;
+			// Ensure the seed generator exists (shared with ResetState and CreateReconcile).
+			EnsureAbilitySeedGenerator();
 
-			if (referenceID == NO_ABILITY ||
-				base.IsOwner ||
-				base.NetworkObject == null ||
-				OnObservedActivationCatchUp == null)
+			AbilityControllerComponent component = base.Component;
+			if (component == null)
 			{
 				return;
 			}
 
-			OnObservedActivationCatchUp.Invoke(new CharacterCastBroadcast
-			{
-				CasterObjectID = base.NetworkObject.ObjectId,
-				ReferenceID = referenceID,
-				IsConsumable = isConsumable,
-				ServerTick = startTick,
-				Started = true,
-			});
+			component.AbilitySeed.Value = abilitySeed;
+			component.CurrentSeed.Value = currentSeed;
+			abilitySeedGenerator.CaptureState(out uint rngS0, out uint rngS1, out uint rngS2, out uint rngS3);
+			component.RngS0.Value = rngS0;
+			component.RngS1.Value = rngS1;
+			component.RngS2.Value = rngS2;
+			component.RngS3.Value = rngS3;
 		}
 
 		/// <summary>
-		/// Width of the byte count that frames this behaviour's spawn payload.
+		/// Subscribes to the component's changes. The server also hands the component its in-flight writer and watches who
+		/// starts being streamed the caster; a receiving client installs the state the spawn carried at once: its values arrive
+		/// before the link.
 		/// </summary>
-		/// <remarks>
-		/// Four bytes, written unpacked so the width is fixed and the slot can be reserved before
-		/// the length is known. A packed integer would vary in size and could not be backfilled.
-		/// </remarks>
-		private const int ABILITY_PAYLOAD_LENGTH_BYTES = 4;
+		protected override void OnSystemLinked()
+		{
+			AbilityControllerComponent component = base.Component;
+			component.MembersChanged += OnComponentMembersChanged;
+			if (base.IsStarted(NetworkRole.Server))
+			{
+				component.InFlightWriter = WriteInFlightAbilityObjects;
+				base.NetworkSystem.InterestChanged += OnInterestChanged;
+			}
+			else
+			{
+				ReadMembers(ulong.MaxValue);
+			}
+		}
 
 		/// <summary>
-		/// Shape byte written as the first thing inside the framed block.
+		/// Unsubscribes from the component's changes and the system's interest moves, takes back the in-flight writer, and drops
+		/// any in-flight objects the component still holds for the next character that rents it.
+		/// </summary>
+		protected override void OnSystemUnlinked()
+		{
+			AbilityControllerComponent component = base.Component;
+			component.MembersChanged -= OnComponentMembersChanged;
+			component.InFlightWriter = null;
+			component.InFlightAbilityObjects.Clear();
+			base.NetworkSystem.InterestChanged -= OnInterestChanged;
+		}
+
+		/// <summary>
+		/// A client reacts to the ability state arriving: the whole component on a spawn (<see cref="ulong.MaxValue"/>), or a
+		/// change the server made. Only what arrived from the wire (<see cref="MemberChangeDirection.Read"/>) is taken; the
+		/// server's own writes are raised as <see cref="MemberChangeDirection.Write"/>.
+		/// </summary>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read)
+			{
+				return;
+			}
+			ReadMembers(memberFlags);
+		}
+
+		/// <summary>
+		/// Client: applies the members <paramref name="memberFlags"/> names, every one of them for <see cref="ulong.MaxValue"/>
+		/// (a spawn, or anything else that serves the whole component).
 		/// </summary>
 		/// <remarks>
-		/// The owner's payload carries the deterministic RNG; nobody else's does. One byte says
-		/// which shape follows, so the reader never has to guess and a future third shape does not
-		/// need a new frame.
+		/// In the order each depends on the last: what the owner knows, its RNG, the abilities (which the cast and the in-flight
+		/// objects resolve through), the running activation, then the in-flight objects a whole serialization carried.
 		/// </remarks>
-		private const byte ABILITY_PAYLOAD_SHAPE_OWNER = 0x01;
+		/// <param name="memberFlags">The members that changed, one bit per member (<see cref="AbilityControllerComponentFlags"/>).</param>
+		private void ReadMembers(ulong memberFlags)
+		{
+			AbilityControllerComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+
+			bool isFull = memberFlags == ulong.MaxValue;
+			/* Asked of this part's own system, which has linked by now, rather than of the character's: the character's system can
+			 * link after this part's, and until it does the character answers false on its owner too. */
+			bool isOwner = base.IsController(ControllerType.Client);
+
+			if ((memberFlags & KnownBaseAbilitiesFlags) != 0)
+			{
+				ReadKnownBaseAbilities(component, isFull);
+			}
+			if ((memberFlags & KnownAbilityEventsFlags) != 0)
+			{
+				ReadKnownAbilityEvents(component, isFull);
+			}
+			if (!hasReadAbilitySeed && isOwner && (memberFlags & AbilitySeedFlags) != 0)
+			{
+				ReadAbilitySeed(component);
+			}
+			if ((memberFlags & AbilitiesFlags) != 0)
+			{
+				ReadAbilities(component, isOwner);
+			}
+			if (!isOwner && (memberFlags & ObservedCastFlags) != 0)
+			{
+				ReadCast(component, isFull);
+			}
+
+			if (isFull)
+			{
+				// What the whole serialization said was in the air; it replaces anything an earlier one left waiting.
+				pendingInFlightObjects.Clear();
+				pendingInFlightObjects.AddRange(component.InFlightAbilityObjects);
+				component.InFlightAbilityObjects.Clear();
+			}
+#if !UNITY_SERVER
+			if (pendingInFlightObjects.Count > 0)
+			{
+				MaterializePendingInFlightObjects();
+			}
+#endif
+		}
+
+		/// <summary>
+		/// Client: learns the base abilities the owner's layer holds: every one on a whole apply or a restatement (a flagged
+		/// member with no changes), otherwise each one added.
+		/// </summary>
+		/// <param name="component">The component.</param>
+		/// <param name="isFull">True when the whole component was applied.</param>
+		private void ReadKnownBaseAbilities(AbilityControllerComponent component, bool isFull)
+		{
+			knownAbilityBuffer.Clear();
+			IReadOnlyList<NetworkHashSetChange<int>> changes = component.KnownBaseAbilities.Changes;
+			if (isFull || changes.Count == 0)
+			{
+				foreach (int templateID in component.KnownBaseAbilities)
+				{
+					BaseAbilityTemplate template = BaseAbilityTemplate.Get<BaseAbilityTemplate>(templateID);
+					if (template != null)
+					{
+						knownAbilityBuffer.Add(template);
+					}
+				}
+			}
+			else
+			{
+				for (int i = 0; i < changes.Count; ++i)
+				{
+					NetworkHashSetChange<int> change = changes[i];
+					if (change.Operation != NetworkHashSetOperation.Add)
+					{
+						continue;
+					}
+					BaseAbilityTemplate template = BaseAbilityTemplate.Get<BaseAbilityTemplate>(change.Item);
+					if (template != null)
+					{
+						knownAbilityBuffer.Add(template);
+					}
+				}
+			}
+			LearnBaseAbilities(knownAbilityBuffer);
+			knownAbilityBuffer.Clear();
+		}
+
+		/// <summary>
+		/// Client: learns the ability events the owner's layer holds, as <see cref="ReadKnownBaseAbilities"/> learns the base
+		/// abilities.
+		/// </summary>
+		/// <param name="component">The component.</param>
+		/// <param name="isFull">True when the whole component was applied.</param>
+		private void ReadKnownAbilityEvents(AbilityControllerComponent component, bool isFull)
+		{
+			knownAbilityEventBuffer.Clear();
+			IReadOnlyList<NetworkHashSetChange<int>> changes = component.KnownAbilityEvents.Changes;
+			if (isFull || changes.Count == 0)
+			{
+				foreach (int eventID in component.KnownAbilityEvents)
+				{
+					AbilityEvent abilityEvent = AbilityEvent.Get<AbilityEvent>(eventID);
+					if (abilityEvent != null)
+					{
+						knownAbilityEventBuffer.Add(abilityEvent);
+					}
+				}
+			}
+			else
+			{
+				for (int i = 0; i < changes.Count; ++i)
+				{
+					NetworkHashSetChange<int> change = changes[i];
+					if (change.Operation != NetworkHashSetOperation.Add)
+					{
+						continue;
+					}
+					AbilityEvent abilityEvent = AbilityEvent.Get<AbilityEvent>(change.Item);
+					if (abilityEvent != null)
+					{
+						knownAbilityEventBuffer.Add(abilityEvent);
+					}
+				}
+			}
+			LearnAbilityEvents(knownAbilityEventBuffer);
+			knownAbilityEventBuffer.Clear();
+		}
+
+		/// <summary>
+		/// Owner: installs the opening state of the deterministic ability RNG the server wrote (<see cref="OnStartServer"/>).
+		/// </summary>
+		/// <remarks>
+		/// Once per life. From then on the owner runs the generator forward as it predicts, so a later whole apply, which restates
+		/// the opening state, would rewind it.
+		/// </remarks>
+		/// <param name="component">The component.</param>
+		private void ReadAbilitySeed(AbilityControllerComponent component)
+		{
+			hasReadAbilitySeed = true;
+			abilitySeed = component.AbilitySeed.Value;
+			uint rngS0 = component.RngS0.Value;
+			uint rngS1 = component.RngS1.Value;
+			uint rngS2 = component.RngS2.Value;
+			uint rngS3 = component.RngS3.Value;
+			if (abilitySeedGenerator == null)
+			{
+				abilitySeedGenerator = new DeterministicRNG(rngS0, rngS1, rngS2, rngS3);
+			}
+			else
+			{
+				abilitySeedGenerator.RestoreState(rngS0, rngS1, rngS2, rngS3);
+			}
+			currentSeed = component.CurrentSeed.Value;
+			// The seed was restated: the next batched step looks again.
+			NoteActivationChanged();
+		}
+
+		/// <summary>
+		/// Client: brings <see cref="KnownAbilities"/> to what <see cref="AbilityControllerComponent.Abilities"/> holds. An ability
+		/// gone from the member is removed (a forget the server confirmed); one new to it is built from its template and its
+		/// events in <see cref="AbilityControllerComponent.AbilityEvents"/>, learned on the owner and filed as observed anywhere
+		/// else.
+		/// </summary>
+		/// <remarks>
+		/// An ability already known keeps the events it was built with.
+		/// </remarks>
+		/// <param name="component">The component.</param>
+		/// <param name="isOwner">True on the client that controls the character.</param>
+		private void ReadAbilities(AbilityControllerComponent component, bool isOwner)
+		{
+			// Collected first: a removal rebuilds the list being walked.
+			List<Ability> knownAbilities = KnownAbilityList;
+			for (int i = 0; i < knownAbilities.Count; ++i)
+			{
+				long abilityID = knownAbilities[i].ID;
+				if (!component.Abilities.ContainsKey(abilityID))
+				{
+					removedAbilityIDs.Add(abilityID);
+				}
+			}
+			for (int i = 0; i < removedAbilityIDs.Count; ++i)
+			{
+				RemoveAbility(removedAbilityIDs[i]);
+			}
+			removedAbilityIDs.Clear();
+
+			foreach (KeyValuePair<long, int> pair in component.Abilities)
+			{
+				long abilityID = pair.Key;
+				if (KnownAbilities.ContainsKey(abilityID))
+				{
+					continue;
+				}
+
+				/* Validated before the Ability is built: Ability.Initialize throws on a null template, and an outdated or
+				 * corrupted ID would otherwise take every ability after it down with it. */
+				AbilityTemplate template = AbilityTemplate.Get<AbilityTemplate>(pair.Value);
+				if (template == null)
+				{
+					Log.Error("AbilityController", $"ReadAbilities: invalid ability template ID {pair.Value} for abilityID {abilityID}. Skipping.");
+					continue;
+				}
+
+				readAbilityEvents.Clear();
+				for (int i = 0; i < component.AbilityEvents.Count; ++i)
+				{
+					AbilityEventEntry entry = component.AbilityEvents[i];
+					if (entry.AbilityID == abilityID)
+					{
+						readAbilityEvents.Add(entry.EventID);
+					}
+				}
+
+				if (isOwner)
+				{
+					Ability ability = new Ability(abilityID, template, readAbilityEvents);
+					LearnAbility(ability);
+					OnAddAbility?.Invoke(ability);
+				}
+				else
+				{
+					RegisterObservedAbility(abilityID, template, readAbilityEvents);
+				}
+			}
+			readAbilityEvents.Clear();
+		}
+
+		/// <summary>
+		/// Observer: acts out the caster's activation as the observers' layer reports it, raising <see cref="OnObservedCast"/>
+		/// for a start or an end, or <see cref="OnObservedActivationCatchUp"/> for one a whole apply found already running.
+		/// </summary>
+		/// <remarks>
+		/// A change of <see cref="AbilityControllerObserverComponent.CastServerTick"/> or
+		/// <see cref="AbilityControllerObserverComponent.CastReferenceID"/> is a new activation. An end is
+		/// <see cref="AbilityControllerObserverComponent.CastStarted"/> reading false, either changed to it or arriving with a new
+		/// activation that began and ended within one tick. Told from the values last acted out rather than from the member
+		/// bits, which the component's layers share (see <see cref="ObservedCastFlags"/>).
+		/// </remarks>
+		/// <param name="component">The component.</param>
+		/// <param name="isFull">True when the whole component was applied.</param>
+		private void ReadCast(AbilityControllerComponent component, bool isFull)
+		{
+			bool isStarted = component.CastStarted.Value;
+			long referenceID = component.CastReferenceID.Value;
+			uint serverTick = component.CastServerTick.Value;
+			bool isNewCast = referenceID != observedCastReferenceID || serverTick != observedCastServerTick;
+			bool wasStarted = observedCastStarted;
+			observedCastReferenceID = referenceID;
+			observedCastServerTick = serverTick;
+			observedCastStarted = isStarted;
+			if (isFull)
+			{
+				// Running before this client was handed the caster: the row opens part-way, and nothing is acted out from the start.
+				if (isStarted && referenceID != NO_ABILITY)
+				{
+					CharacterCastBroadcast catchUp = CreateObservedCast(component, started: true);
+					OnObservedActivationCatchUp?.Invoke(catchUp);
+					AnimateObservedCast(catchUp, live: false);
+				}
+				return;
+			}
+
+			if (isNewCast)
+			{
+				CharacterCastBroadcast start = CreateObservedCast(component, started: true);
+				OnObservedCast?.Invoke(start);
+				AnimateObservedCast(start, live: true);
+			}
+			if (!isStarted && (isNewCast || wasStarted))
+			{
+				CharacterCastBroadcast end = CreateObservedCast(component, started: false);
+				OnObservedCast?.Invoke(end);
+				AnimateObservedCast(end, live: true);
+			}
+		}
+
+		/// <summary>
+		/// The activation the observers' layer holds, in the shape <see cref="OnObservedCast"/> and
+		/// <see cref="OnObservedActivationCatchUp"/> hand on.
+		/// </summary>
+		/// <param name="component">The component.</param>
+		/// <param name="started">True for the activation's start, false for its end.</param>
+		private CharacterCastBroadcast CreateObservedCast(AbilityControllerObserverComponent component, bool started)
+		{
+			ICharacter character = Character;
+			NetworkSystem characterSystem = character != null ? character.NetworkSystem : null;
+			return new CharacterCastBroadcast
+			{
+				CasterObjectID = characterSystem != null ? characterSystem.Id : 0u,
+				ReferenceID = component.CastReferenceID.Value,
+				IsConsumable = component.CastIsConsumable.Value,
+				ServerTick = component.CastServerTick.Value,
+				Started = started,
+			};
+		}
+
+		/// <summary>
+		/// Server: a connection that starts being streamed the caster is served the whole component, the in-flight objects with
+		/// it (<see cref="WriteInFlightAbilityObjects"/>), so it now holds those objects wherever they stand and must hear how
+		/// each one ends.
+		/// </summary>
+		/// <remarks>
+		/// Raised after the tick's state has been sent, so the objects gathered here are the ones that serialization carried.
+		/// Every connection the caster reaches arrives as such a move, its spawn included.
+		/// </remarks>
+		private void OnInterestChanged(Connection connection, InterestMembership previousInterestMembership, InterestMembership currentInterestMembership)
+		{
+			if (connection == null || currentInterestMembership != InterestMembership.Streamed)
+			{
+				return;
+			}
+
+			CollectInFlightAbilityObjects(inFlightWriteBuffer);
+			for (int i = 0; i < inFlightWriteBuffer.Count; ++i)
+			{
+				InFlightAbilityObject entry = inFlightWriteBuffer[i];
+				CombatEffectAudience.Remember(Character, entry.AbilityID, entry.SpawnTick, connection);
+			}
+			inFlightWriteBuffer.Clear();
+		}
+
+		/// <summary>
+		/// Server: writes the ability objects already in flight (<see cref="CollectInFlightAbilityObjects"/>) for
+		/// <see cref="AbilityControllerComponent.InFlightWriter"/>; <see cref="ReadInFlightAbilityObjects"/> reads them back.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Everything else the component holds describes what the caster CAN do; this is what is happening right now. A
+		/// projectile mid-flight reached observers only through the activation message that launched it, sent once to whoever
+		/// was observing at that instant, so anyone who came into range a moment later saw an empty sky while the server had a
+		/// fireball crossing it. Written beside every whole serialization, the owner's included: a fresh connection has
+		/// predicted nothing.
+		/// </para>
+		/// <para>
+		/// The pose travels for every spawn mode, unlike the activation message, which sends the aim for Camera spawns: a live
+		/// object has long since discarded the aim and keeps only the pose it resolved. The seed is written uncompressed, since a
+		/// per-cast seed is full entropy by construction.
+		/// </para>
+		/// </remarks>
+		/// <param name="writer">The writer of the whole serialization.</param>
+		private void WriteInFlightAbilityObjects(Writer writer)
+		{
+			CollectInFlightAbilityObjects(inFlightWriteBuffer);
+			writer.WriteUInt8((byte)inFlightWriteBuffer.Count);
+			for (int i = 0; i < inFlightWriteBuffer.Count; ++i)
+			{
+				InFlightAbilityObject entry = inFlightWriteBuffer[i];
+				writer.WriteInt64(entry.AbilityID);
+				writer.WriteInt32(entry.Seed, CompressionLevel.Uncompressed);
+				writer.WriteUInt32(entry.SpawnTick);
+				writer.WriteUInt32(entry.ServerStartTick);
+				writer.WriteUInt32(entry.LifeElapsedBeforeStartTicks);
+				writer.WriteSingle(entry.Position.x);
+				writer.WriteSingle(entry.Position.y);
+				writer.WriteSingle(entry.Position.z);
+				writer.WriteQuaternion(entry.Rotation.x, entry.Rotation.y, entry.Rotation.z, entry.Rotation.w, CompressionLevel.Loose);
+			}
+			inFlightWriteBuffer.Clear();
+		}
+
+		/// <summary>
+		/// Client: reads what <see cref="WriteInFlightAbilityObjects"/> wrote into <paramref name="into"/>, cleared first.
+		/// </summary>
+		/// <remarks>
+		/// Static, because a spawn is read before the controller's system links: the component reads into its own list
+		/// (<see cref="AbilityControllerComponent.InFlightAbilityObjects"/>) and the controller takes them as it reads the members.
+		/// A count past <see cref="MAX_PAYLOAD_IN_FLIGHT_OBJECTS"/> means the two ends disagree about this payload. Nothing
+		/// frames it, so the read cannot resynchronise: it logs the error and reads no further.
+		/// </remarks>
+		/// <param name="reader">The reader of the whole serialization.</param>
+		/// <param name="into">Cleared, then filled with the objects read.</param>
+		internal static void ReadInFlightAbilityObjects(Reader reader, List<InFlightAbilityObject> into)
+		{
+			into.Clear();
+
+			int count = reader.ReadUInt8();
+			if (count > MAX_PAYLOAD_IN_FLIGHT_OBJECTS)
+			{
+				Log.Error("AbilityController",
+					$"ReadInFlightAbilityObjects: in-flight object count {count} exceeds limit {MAX_PAYLOAD_IN_FLIGHT_OBJECTS}. " +
+					"Nothing frames the payload, so the stream cannot be resynchronised; reading no further.");
+				return;
+			}
+
+			for (int i = 0; i < count; ++i)
+			{
+				// Read into locals: the order below is the wire order, and nothing about it should depend on an object initialiser.
+				long abilityID = reader.ReadInt64();
+				int seed = reader.ReadInt32(CompressionLevel.Uncompressed);
+				uint spawnTick = reader.ReadUInt32();
+				uint serverStartTick = reader.ReadUInt32();
+				uint lifeElapsedBeforeStartTicks = reader.ReadUInt32();
+				float positionX = reader.ReadSingle();
+				float positionY = reader.ReadSingle();
+				float positionZ = reader.ReadSingle();
+				System.Numerics.Quaternion rotation = reader.ReadQuaternion(CompressionLevel.Loose);
+
+				into.Add(new InFlightAbilityObject()
+				{
+					AbilityID = abilityID,
+					Seed = seed,
+					SpawnTick = spawnTick,
+					ServerStartTick = serverStartTick,
+					LifeElapsedBeforeStartTicks = lifeElapsedBeforeStartTicks,
+					Position = new Vector3(positionX, positionY, positionZ),
+					Rotation = new Quaternion(rotation.X, rotation.Y, rotation.Z, rotation.W),
+				});
+			}
+		}
+
+		/// <summary>
+		/// Clears this part's per-life network state, so a pooled character installs its next owner's RNG state afresh. Called
+		/// from <see cref="ResetState"/>.
+		/// </summary>
+		private void ResetNetworkState()
+		{
+			hasReadAbilitySeed = false;
+			observedCastReferenceID = NO_ABILITY;
+			observedCastServerTick = 0u;
+			observedCastStarted = false;
+			// Objects still waiting for a network loop were the last caster's, not the next one's.
+			pendingInFlightObjects.Clear();
+		}
 
 		/// <summary>
 		/// Ability objects already in flight that one spawn payload will carry.
@@ -415,37 +805,13 @@ namespace FishMMO.Shared
 		private const float MIN_STREAMED_REMAINING_LIFE = 0.25f;
 
 		/// <summary>
-		/// Activation-block shape byte: an activation is running and its fields follow.
-		/// </summary>
-		/// <remarks>
-		/// A byte rather than a bare bool so the idle case is one byte and a future field does not
-		/// need a new frame, in the style of <see cref="ABILITY_PAYLOAD_SHAPE_OWNER"/>.
-		/// </remarks>
-		private const byte ABILITY_PAYLOAD_ACTIVATION_PRESENT = 0x01;
-
-		/// <summary>Activation-block shape byte: the running activation is an item, not an ability.</summary>
-		private const byte ABILITY_PAYLOAD_ACTIVATION_CONSUMABLE = 0x02;
-
-		/// <summary>
-		/// The activation the spawn payload said was already running, waiting to be announced.
-		/// </summary>
-		/// <remarks>
-		/// <see cref="AbilityController.NO_ABILITY"/> when the payload described none. Recorded
-		/// rather than acted on for the same reason the in-flight objects are: <c>ReadPayload</c>
-		/// runs while the character is still being assembled.
-		/// </remarks>
-		private long pendingActivationReferenceID = NO_ABILITY;
-
-		/// <summary>True when <see cref="pendingActivationReferenceID"/> names an item.</summary>
-		private bool pendingActivationIsConsumable;
-
-		/// <summary>The server tick the pending activation started on, or 0 when it is unknown.</summary>
-		private uint pendingActivationStartTick;
-
-		/// <summary>
 		/// One ability object that was already flying when this client started observing the caster.
 		/// </summary>
-		private struct InFlightAbilityObject
+		/// <remarks>
+		/// Internal so the component can hold the objects a spawn carried (<see cref="AbilityControllerComponent.InFlightAbilityObjects"/>)
+		/// until the controller links and takes them.
+		/// </remarks>
+		internal struct InFlightAbilityObject
 		{
 			/// <summary>Ability the object belongs to.</summary>
 			public long AbilityID;
@@ -468,457 +834,20 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// In-flight objects read from the spawn payload, waiting to be reproduced.
+		/// In-flight objects a whole serialization carried, waiting to be reproduced.
 		/// </summary>
 		/// <remarks>
-		/// Not reproduced inside <c>ReadPayload</c>: that runs while the object is still being
-		/// spawned, before the character is assembled, and <c>AbilityObject.Spawn</c> needs a live
-		/// caster with a TimeManager. They are materialised from <c>OnStartCharacter</c> instead.
+		/// Taken from the component (<see cref="AbilityControllerComponent.InFlightAbilityObjects"/>) as a whole apply is read, and
+		/// reproduced by <see cref="MaterializePendingInFlightObjects"/>. They wait here while the caster's system has no network
+		/// loop yet: <c>AbilityObject.Spawn</c> needs one.
 		/// </remarks>
 		private readonly List<InFlightAbilityObject> pendingInFlightObjects = new List<InFlightAbilityObject>();
 
 		/// <summary>
-		/// Scratch list used by <see cref="WritePayload"/> to gather in-flight objects.
+		/// Scratch list used by <see cref="WriteInFlightAbilityObjects"/> and <see cref="OnInterestChanged"/> to gather in-flight
+		/// objects.
 		/// </summary>
 		private readonly List<InFlightAbilityObject> inFlightWriteBuffer = new List<InFlightAbilityObject>();
-
-		/// <summary>The id the character frames this part's spawn state under (a part with no id writes none).</summary>
-		public override uint PayloadId => CharacterParts.IdOf("abilities.controller");
-
-		/// <summary>
-		/// Reads the ability controller's state from the network payload, including ability RNG seed, known abilities, and cooldowns.
-		/// </summary>
-		/// <param name="conn">The network connection.</param>
-		/// <param name="reader">The network reader to read from.</param>
-		public override void ReadPayload(NetworkConnection conn, Reader reader)
-		{
-			const int maxPayloadAbilities = 2048;
-			const int maxPayloadAbilityEvents = 512;
-
-			/* Where this behaviour's data ends, whatever happens below. Every early exit seeks
-			 * here before returning so the shared payload reader is left where the next
-			 * NetworkBehaviour expects it — see WritePayload.
-			 *
-			 * The length is checked against what the reader actually holds before it is used.
-			 * This frame exists to survive a payload that cannot be trusted, which makes the
-			 * frame's own length the one value that must be validated rather than believed:
-			 * Reader.Position is a plain field with no bounds check, so a length that overflows
-			 * int (anything >= 0x80000000 casts negative) or simply overruns the buffer would
-			 * turn a recoverable abort into an out-of-range read for whoever reads next. */
-			uint declaredLength = reader.ReadUInt32Unpacked();
-			int remainingBytes = reader.Remaining;
-			if (declaredLength > (uint)remainingBytes)
-			{
-				Log.Error("AbilityController",
-					$"ReadPayload: framed length {declaredLength} exceeds the {remainingBytes} bytes remaining in the " +
-					"spawn payload. The stream cannot be resynchronised; discarding the remainder.");
-				reader.Position += remainingBytes;
-				return;
-			}
-			int abilityBlockLength = (int)declaredLength;
-			int abilityBlockEnd = reader.Position + abilityBlockLength;
-
-			/* Cleared up front, not on the success path. Every abort below seeks to the frame end
-			 * and returns, and anything left here from an earlier read would then be materialised
-			 * as if this payload had asked for it. */
-			pendingInFlightObjects.Clear();
-			pendingActivationReferenceID = NO_ABILITY;
-			pendingActivationIsConsumable = false;
-			pendingActivationStartTick = 0u;
-			// A payload restates the seed (and, through the cooldowns, what may start): the next batched step looks again.
-			NoteActivationChanged();
-
-			/* Which shape follows. Only the owner's payload carries the deterministic RNG — see
-			 * WritePayload for why an observer must not be handed a peer's generator state. */
-			byte shape = reader.ReadUInt8Unpacked();
-			if ((shape & ABILITY_PAYLOAD_SHAPE_OWNER) != 0)
-			{
-				// Read the AbilitySeedGenerator seed
-				abilitySeed = reader.ReadInt32Unpacked();
-
-				/* The generator's CURRENT state, not a fresh one from abilitySeed. The server's
-				 * generator has advanced once per cast since it was created; a client that connects
-				 * (or reconnects) later and re-derives it from the seed starts at the server's
-				 * INITIAL currentSeed, and the first reconcile then reports a mismatch that was
-				 * never a misprediction. */
-				int payloadCurrentSeed = reader.ReadInt32Unpacked();
-				uint rngS0 = reader.ReadUInt32Unpacked();
-				uint rngS1 = reader.ReadUInt32Unpacked();
-				uint rngS2 = reader.ReadUInt32Unpacked();
-				uint rngS3 = reader.ReadUInt32Unpacked();
-				if (abilitySeedGenerator == null)
-				{
-					abilitySeedGenerator = new DeterministicRNG(rngS0, rngS1, rngS2, rngS3);
-				}
-				else
-				{
-					abilitySeedGenerator.RestoreState(rngS0, rngS1, rngS2, rngS3);
-				}
-				currentSeed = payloadCurrentSeed;
-			}
-
-			//Log.Debug($"Received AbilitySeedGenerator Seed {abilitySeed}\r\nCurrent Seed {currentSeed}");
-
-			int abilityCount = reader.ReadInt32();
-			if (abilityCount < 0)
-			{
-				Log.Error("AbilityController", $"ReadPayload: invalid ability count {abilityCount}. Treating as empty.");
-				abilityCount = 0;
-			}
-			else if (abilityCount > maxPayloadAbilities)
-			{
-				Log.Error("AbilityController", $"ReadPayload: ability count {abilityCount} exceeds limit {maxPayloadAbilities}. Aborting payload read.");
-				reader.Position = abilityBlockEnd;
-				return;
-			}
-
-			KnownAbilities.Clear();
-			knownAbilityListDirty = true;
-			unchecked { knownAbilitiesVersion++; }
-			ForgetCastSettings();
-			KnownBaseAbilities.Clear();
-			KnownAbilityEvents.Clear();
-			KnownAbilityOnTickEvents.Clear();
-			KnownAbilityOnHitEvents.Clear();
-			KnownAbilityOnPreSpawnEvents.Clear();
-			KnownAbilityOnSpawnEvents.Clear();
-			KnownAbilityOnDestroyEvents.Clear();
-			templateToAbilityID?.Clear();
-
-			List<int> abilityEvents = readPayloadAbilityEvents;
-			for (int i = 0; i < abilityCount; ++i)
-			{
-				long abilityID = reader.ReadInt64();
-				int abilityTemplateID = reader.ReadInt32Unpacked();
-
-				abilityEvents.Clear();
-				int abilityEventsCount = reader.ReadInt32();
-				if (abilityEventsCount < 0)
-				{
-					Log.Error("AbilityController", $"ReadPayload: invalid ability event count {abilityEventsCount} for abilityID {abilityID}. Skipping ability.");
-					continue;
-				}
-				if (abilityEventsCount > maxPayloadAbilityEvents)
-				{
-					Log.Error("AbilityController", $"ReadPayload: ability event count {abilityEventsCount} exceeds limit {maxPayloadAbilityEvents} for abilityID {abilityID}. Aborting payload read.");
-					/* The event count is outside the valid range. Draining an adversarially large
-					 * count would stall the main thread before the Reader threw, and the sizes to
-					 * skip are derived from the count just rejected — so this behaviour's own
-					 * state is unrecoverable. Seeking to the framed end still hands the next
-					 * behaviour a valid stream. */
-					reader.Position = abilityBlockEnd;
-					return;
-				}
-
-				for (int j = 0; j < abilityEventsCount; ++j)
-				{
-					abilityEvents.Add(reader.ReadInt32Unpacked());
-				}
-
-				// Validate the template exists before constructing the Ability.
-				// A corrupted or outdated payload could contain an invalid template ID;
-				// Ability.Initialize would NullRef on Template.Name if we proceeded.
-				AbilityTemplate abilityTemplate = AbilityTemplate.Get<AbilityTemplate>(abilityTemplateID);
-				if (abilityTemplate == null)
-				{
-					Log.Error("AbilityController", $"ReadPayload: invalid ability template ID {abilityTemplateID} for abilityID {abilityID}. Skipping.");
-					continue;
-				}
-
-				Ability ability = new Ability(abilityID, abilityTemplate, abilityEvents);
-
-				LearnAbility(ability);
-			}
-
-			if (Character.TryGet(out ICooldownController cooldownController))
-			{
-				uint currentTick = cooldownController.ResolveAuthoritativeTick(base.TimeManager.LocalTick);
-				cooldownController.Read(reader, currentTick);
-			}
-
-			/* Objects that were already in the air when this client was added as an observer.
-			 *
-			 * Only recorded here. Reproducing them needs a live caster with a TimeManager, and
-			 * this runs mid-spawn while the character is still being assembled, so
-			 * OnStartCharacter drains the list once everything exists. */
-			int inFlightCount = reader.ReadUInt8Unpacked();
-			if (inFlightCount > MAX_PAYLOAD_IN_FLIGHT_OBJECTS)
-			{
-				Log.Error("AbilityController",
-					$"ReadPayload: in-flight object count {inFlightCount} exceeds limit " +
-					$"{MAX_PAYLOAD_IN_FLIGHT_OBJECTS}. Skipping in-flight state.");
-				reader.Position = abilityBlockEnd;
-				return;
-			}
-			for (int i = 0; i < inFlightCount; ++i)
-			{
-				// Read into locals: the field order below is the wire order, and nothing about it
-				// should depend on how an object initialiser happens to be evaluated.
-				long inFlightAbilityID = reader.ReadInt64();
-				int inFlightSeed = reader.ReadInt32Unpacked();
-				uint inFlightSpawnTick = reader.ReadUInt32();
-				uint inFlightServerStartTick = reader.ReadUInt32();
-				uint inFlightLifeElapsedBeforeStart = reader.ReadUInt32();
-				Vector3 inFlightPosition = reader.ReadVector3();
-				Quaternion inFlightRotation = reader.ReadQuaternion64();
-
-				pendingInFlightObjects.Add(new InFlightAbilityObject()
-				{
-					AbilityID = inFlightAbilityID,
-					Seed = inFlightSeed,
-					SpawnTick = inFlightSpawnTick,
-					ServerStartTick = inFlightServerStartTick,
-					LifeElapsedBeforeStartTicks = inFlightLifeElapsedBeforeStart,
-					Position = inFlightPosition,
-					Rotation = inFlightRotation,
-				});
-			}
-
-			/* The activation that was already running when this payload was written. Recorded
-			 * only; OnStartClient announces it once the character exists — see WritePayload. */
-			byte activationShape = reader.ReadUInt8Unpacked();
-			if ((activationShape & ABILITY_PAYLOAD_ACTIVATION_PRESENT) != 0)
-			{
-				pendingActivationReferenceID = reader.ReadInt64();
-				pendingActivationStartTick = reader.ReadUInt32();
-				pendingActivationIsConsumable =
-					(activationShape & ABILITY_PAYLOAD_ACTIVATION_CONSUMABLE) != 0;
-			}
-
-			/* Belt and braces on the success path too. If the two sides ever disagree about the
-			 * shape of this block — a cooldown controller present on one peer and not the other,
-			 * say — the frame still absorbs it here rather than corrupting the behaviour after
-			 * this one, and says so once instead of failing invisibly. */
-			if (reader.Position != abilityBlockEnd)
-			{
-				Log.Error("AbilityController",
-					$"ReadPayload consumed {reader.Position - (abilityBlockEnd - abilityBlockLength)} of " +
-					$"{abilityBlockLength} framed bytes. Seeking to the end of the block; the ability " +
-					"state read above may be incomplete.");
-				reader.Position = abilityBlockEnd;
-			}
-		}
-
-		/// <summary>
-		/// Writes the ability controller's state to the network payload, including ability RNG seed, known abilities, and cooldowns.
-		/// </summary>
-		/// <param name="conn">The network connection.</param>
-		/// <param name="writer">The network writer to write to.</param>
-		public override void WritePayload(NetworkConnection conn, Writer writer)
-		{
-			// Ensure the seed generator exists (shared with ResetState and CreateReconcile).
-			EnsureAbilitySeedGenerator();
-
-			//Log.Debug($"Writing AbilitySeedGenerator Seed {abilitySeed}\r\nCurrent Seed {currentSeed}");
-
-			/* Everything below is framed by a byte count.
-			 *
-			 * FishNet packs every NetworkBehaviour's payload into one buffer with no per-behaviour
-			 * framing — ManagedObjects.WritePayload walks the whole list into a single writer, and
-			 * the reader walks it back the same way. A reader that stops early therefore does not
-			 * merely lose its own state: every behaviour after it in NetworkBehaviours reads from
-			 * the wrong offset.
-			 *
-			 * Today nothing on any shipped prefab reads a payload after this controller — on the
-			 * NPC prefabs SceneObjectNamer, the Interactable and NPC itself all precede it, and on
-			 * the playable prefabs the behaviours that follow override neither payload method — so
-			 * the frame currently protects against a reordering rather than a live corruption. It
-			 * stays because component order is authored per prefab and nothing enforces it.
-			 *
-			 * ReadPayload has three defensive aborts for counts that cannot be trusted, and no way
-			 * to drain past them — the sizes it would need to skip are themselves derived from the
-			 * count it just rejected. The length recorded here is what lets it resynchronise
-			 * instead: seek to the end of this block and hand a valid stream to whoever reads
-			 * next. See ABILITY_PAYLOAD_LENGTH_BYTES. */
-			writer.Skip(ABILITY_PAYLOAD_LENGTH_BYTES);
-			int abilityBlockStart = writer.Position;
-
-			/* The deterministic RNG is OWNER-ONLY.
-			 *
-			 * It used to go to every observer, where it is both useless and dangerous. Useless
-			 * because an observer never runs the seed forward: it is handed the per-cast Seed in
-			 * each AbilityActivatedBroadcast and reproduces the object from that. Dangerous
-			 * because xoshiro128** is not a cryptographic generator — 128 bits of state is the
-			 * whole generator, so a modified client holding a peer's state can compute every seed
-			 * that peer will ever cast with, and anything the ability system rolls from those
-			 * seeds (crit chance, proc rolls, spread) becomes predictable for someone else's
-			 * character. abilitySeed travels with it for the same reason: the generator is derived
-			 * from it.
-			 *
-			 * A shape byte, not a silent difference in length: the reader must know which shape it
-			 * is reading rather than infer it from its own idea of ownership, which is a thing the
-			 * two peers could disagree about during a possession change. */
-			bool isOwner = PayloadVisibility.IsOwner(NetworkObject, conn);
-			writer.WriteUInt8Unpacked(isOwner ? ABILITY_PAYLOAD_SHAPE_OWNER : (byte)0);
-
-			if (isOwner)
-			{
-				/* Current seed and full generator state — see ReadPayload for why not just the seed.
-				 *
-				 * All six are UNPACKED. A seed and xoshiro128** state words are full entropy by
-				 * construction, so FishNet's packed form zigzags every one of them past 2^28 and
-				 * spends five bytes where unpacked spends four: thirty against twenty-four. */
-				writer.WriteInt32Unpacked(abilitySeed);
-				writer.WriteInt32Unpacked(currentSeed);
-				abilitySeedGenerator.CaptureState(out uint rngS0, out uint rngS1, out uint rngS2, out uint rngS3);
-				writer.WriteUInt32Unpacked(rngS0);
-				writer.WriteUInt32Unpacked(rngS1);
-				writer.WriteUInt32Unpacked(rngS2);
-				writer.WriteUInt32Unpacked(rngS3);
-			}
-
-			/* The ability LIST goes to everyone, unlike the generator above and the cooldowns below.
-			 *
-			 * It is what lets an observer reproduce a cast at all: AbilityActivatedBroadcast carries
-			 * an ability id and nothing else — casts are frequent and learns are rare, so the
-			 * template and its events belong here once rather than on every cast — and
-			 * TryGetAbilityForVisuals has to resolve that id or the cast draws nothing.
-			 * AbilityLearnedObserverBroadcast covers abilities learned AFTER this observer arrived;
-			 * this block is the seed for everything learned before, which a late joiner has no other
-			 * source for.
-			 *
-			 * So an observer learns the caster's whole spellbook at spawn rather than one ability at
-			 * a time as it sees them used. That is a real disclosure and it is accepted rather than
-			 * overlooked: it is the set of things the character can visibly do, and closing it would
-			 * mean lazily seeding on first cast, which trades a permanent property for a one-cast
-			 * delay on the first use of every ability. What must NOT travel is state that predicts
-			 * the future — the generator above — or that reveals what the caster can do NEXT, which
-			 * is why the cooldown entries below are owner-only. */
-			/* The cached list and the ordered event array, not the sorted maps: a SortedDictionary's enumerator builds a node
-			 * stack on every walk, and this runs for every spawn written to every observer. Same order as the maps (ascending
-			 * id), and every write to either map invalidates its copy. */
-			List<Ability> knownAbilities = KnownAbilityList;
-			writer.WriteInt32(knownAbilities.Count);
-			for (int k = 0; k < knownAbilities.Count; k++)
-			{
-				Ability ability = knownAbilities[k];
-				writer.WriteInt64(ability.ID);
-				/* Unpacked, here and for the event ids below. Template ids are a deterministic
-				 * 32-bit hash (CachedScriptableObject.AddToCache) and span the whole range, so the
-				 * signed-packed form spends FIVE bytes on each. This block goes to every observer
-				 * and carries one id per known ability plus one per crafted event, so the byte is
-				 * multiplied by the whole spellbook. The instance ID above stays packed — it is a
-				 * database sequence value and small. See ObservedBuffEntry. */
-				writer.WriteInt32Unpacked(ability.Template.ID);
-
-				// Count includes the TypeOverride if present (serialized as an extra event ID).
-				int eventCount = ability.AbilityEvents.Count;
-				bool hasTypeOverride = ability.TypeOverride != null;
-				if (hasTypeOverride)
-				{
-					eventCount++;
-				}
-
-				writer.WriteInt32(eventCount);
-				AbilityEvent[] orderedEvents = ability.OrderedAbilityEvents;
-				for (int e = 0; e < orderedEvents.Length; e++)
-				{
-					writer.WriteInt32Unpacked(orderedEvents[e].ID);
-				}
-				if (hasTypeOverride)
-				{
-					writer.WriteInt32Unpacked(ability.TypeOverride.ID);
-				}
-			}
-
-			if (Character.TryGet(out ICooldownController cooldownController))
-			{
-				/* Cooldown entries go to the owner only. Observers never read a peer's cooldowns
-				 * (see CooldownController.Write), and the block is still written — framed, zero
-				 * count — so ReadPayload's shape is identical on every receiver. */
-				cooldownController.Write(writer, includeEntries: isOwner);
-			}
-
-			/* Ability objects that are already in the air.
-			 *
-			 * Everything above describes what the caster CAN do; none of it says anything about
-			 * what is happening right now. A projectile mid-flight reached observers only through
-			 * the activation broadcast that launched it, which is sent once, to whoever was
-			 * observing at that instant — so anyone who came into range a moment later saw an
-			 * empty sky while the server had a fireball crossing it, and the first they knew of it
-			 * was the damage. This list closes that window for whoever is being added right now.
-			 *
-			 * Sent to every receiver including the owner: a fresh connection has predicted
-			 * nothing, so it needs the catch-up exactly as much as an observer does.
-			 *
-			 * The pose travels for every spawn mode, unlike the activation broadcast, which omits
-			 * it for Camera spawns and sends the aim instead. That trick works there because the
-			 * message is written at the moment of the cast, while the aim still exists; a live
-			 * AbilityObject has long since discarded the aim and retains only the pose it
-			 * resolved. There is nothing left to derive from. */
-			CollectInFlightAbilityObjects(inFlightWriteBuffer);
-			writer.WriteUInt8Unpacked((byte)inFlightWriteBuffer.Count);
-			for (int i = 0; i < inFlightWriteBuffer.Count; ++i)
-			{
-				InFlightAbilityObject entry = inFlightWriteBuffer[i];
-				// This receiver now holds the object wherever it stands, so it must hear how the object ends.
-				if (base.IsServerStarted)
-				{
-					CombatEffectAudience.Remember(base.NetworkObject, entry.AbilityID, entry.SpawnTick, conn);
-				}
-				writer.WriteInt64(entry.AbilityID);
-				// Unpacked: a per-cast seed is full entropy by construction.
-				writer.WriteInt32Unpacked(entry.Seed);
-				writer.WriteUInt32(entry.SpawnTick);
-				writer.WriteUInt32(entry.ServerStartTick);
-				writer.WriteUInt32(entry.LifeElapsedBeforeStartTicks);
-				writer.WriteVector3(entry.Position);
-				/* 64-bit, matching the activation broadcast's SpawnRotation. This pose is used as
-				 * both the spawn transform and the aim direction the object flies along, so the
-				 * 32-bit form's 1.24-degree worst case put a reproduced projectile up to about a
-				 * metre off the server's line over its flight. At most eight entries, once, in a
-				 * spawn payload. */
-				writer.WriteQuaternion64(entry.Rotation);
-			}
-			inFlightWriteBuffer.Clear();
-
-			/* The activation that is running RIGHT NOW.
-			 *
-			 * CharacterCastBroadcast is sent once, on the tick a cast begins, to whoever was
-			 * observing at that instant — so an observer who walked into range (or was un-culled,
-			 * which the streaming budget treats as routine: see MaterializePendingInFlightObjects,
-			 * which reclaims phantoms from exactly that cycle) three seconds into a five second
-			 * cast saw a nameplate that said nothing, and then received the STOP for a cast it had
-			 * never been told about. That stop's handler finds no row and returns: bytes spent on a
-			 * fact the receiver cannot use. This is the same window the in-flight object list above
-			 * closes, left open for the message whose whole purpose is letting a player look at
-			 * another character and see that it is doing something.
-			 *
-			 * Three values, and no more: the reference id (an ability INSTANCE id, or the item
-			 * template id for a consumable — the same field the live message carries, resolved
-			 * through the ability list written above), the consumable bit, and the server tick the
-			 * activation started on. Duration is not sent here for the same reason it is not sent
-			 * there: it is on the template, which every peer holds. The start tick is what lets the
-			 * receiver open the row PARTWAY through, using the same ComputeObserverCatchUpTicks
-			 * arithmetic the live message uses, rather than restarting a cast that is nearly over.
-			 *
-			 * Written for every receiver, the owner included, so the block has one shape; the owner
-			 * discards it (it predicted its own cast and draws it from that). */
-			byte activationShape = 0;
-			if (currentAbilityID != NO_ABILITY)
-			{
-				activationShape |= ABILITY_PAYLOAD_ACTIVATION_PRESENT;
-				if (replicatedFlags.IsFlagged(AbilityActivationFlags.IsConsumable))
-				{
-					activationShape |= ABILITY_PAYLOAD_ACTIVATION_CONSUMABLE;
-				}
-			}
-			writer.WriteUInt8Unpacked(activationShape);
-			if ((activationShape & ABILITY_PAYLOAD_ACTIVATION_PRESENT) != 0)
-			{
-				writer.WriteInt64(currentAbilityID);
-				/* UNSET means the start was never announced — the activation began while this
-				 * object was in the forwarded mode, or before it had a TimeManager. Zero is the
-				 * value ElapsedSince already reads as "no correction to apply", so the row opens
-				 * from the beginning rather than from a tick that means nothing. */
-				writer.WriteUInt32(castStartServerTick == FishNet.Managing.Timing.TimeManager.UNSET_TICK
-					? 0u
-					: castStartServerTick);
-			}
-
-			writer.InsertUInt32Unpacked((uint)(writer.Position - abilityBlockStart),
-				abilityBlockStart - ABILITY_PAYLOAD_LENGTH_BYTES);
-		}
 
 		/// <summary>
 		/// Gathers the caster's currently alive ability objects for the spawn payload.
@@ -948,9 +877,8 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			/* Resolved lazily and through NetworkObject, which is null-safe on an unspawned
-			 * behaviour where base.TimeManager would throw. Nothing reads it unless there is at
-			 * least one object to describe. */
+			/* Resolved lazily, and 0 while the character has no network loop. Nothing reads it unless
+			 * there is at least one object to describe. */
 			uint serverTick = 0u;
 			bool haveServerTick = false;
 
@@ -985,8 +913,7 @@ namespace FishMMO.Shared
 
 					if (!haveServerTick)
 					{
-						NetworkObject nob = base.NetworkObject;
-						serverTick = nob != null && nob.TimeManager != null ? nob.TimeManager.LocalTick : 0u;
+						serverTick = base.NetworkLoopManager != null ? base.NetworkLoopManager.Tick : 0u;
 						haveServerTick = true;
 					}
 
@@ -1013,6 +940,190 @@ namespace FishMMO.Shared
 					}
 				}
 			}
+		}
+	}
+
+	/// <summary>
+	/// The owner's layer of a character's ability state (<see cref="AbilityController"/>): what the owner's spawn payload and
+	/// update messages carried and no one else is sent, the base abilities and ability events it knows and the opening state of
+	/// its deterministic ability RNG. The server writes it; only the controlling client receives it.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The RNG is the owner's alone. xoshiro128** is not a cryptographic generator: 128 bits of state are the whole generator,
+	/// so a client holding a peer's state could compute every seed that peer will cast with, and anything rolled from those
+	/// seeds (crit chance, proc rolls, spread). Only the opening state is written, at the server start; the owner runs it
+	/// forward from there as it predicts.
+	/// </para>
+	/// <para>The controlling client could otherwise write a member of a system it controls, so every client write is rejected.</para>
+	/// </remarks>
+	[Audience(ComponentAudience.ControllerOnly)]
+	public partial class AbilityControllerOwnerComponent : NetworkComponent,
+		ICollectionWriteValidator<NetworkHashSetMember<int>, HashSet<int>>,
+		IMemberWriteValidator<int>,
+		IMemberWriteValidator<uint>
+	{
+		/// <summary>The base ability template IDs the character knows (<see cref="AbilityController.KnownBaseAbilities"/>).</summary>
+		public readonly NetworkHashSetMember<int> KnownBaseAbilities = new();
+
+		/// <summary>The ability event template IDs the character knows (<see cref="AbilityController.KnownAbilityEvents"/>).</summary>
+		public readonly NetworkHashSetMember<int> KnownAbilityEvents = new();
+
+		/// <summary>The seed the ability RNG was created from.</summary>
+		public readonly NetworkMember<int> AbilitySeed = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The ability RNG's current seed when <see cref="RngS0"/> to <see cref="RngS3"/> were captured.</summary>
+		public readonly NetworkMember<int> CurrentSeed = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The first word of the ability RNG's state (<see cref="DeterministicRNG.CaptureState"/>).</summary>
+		public readonly NetworkMember<uint> RngS0 = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The second word of the ability RNG's state.</summary>
+		public readonly NetworkMember<uint> RngS1 = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The third word of the ability RNG's state.</summary>
+		public readonly NetworkMember<uint> RngS2 = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The fourth word of the ability RNG's state.</summary>
+		public readonly NetworkMember<uint> RngS3 = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkHashSetMember<int> networkMember, HashSet<int> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<int> networkMember, int proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<uint> networkMember, uint proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+	}
+
+	/// <summary>
+	/// The observers' layer of a character's ability state (<see cref="AbilityController"/>): the activation it is running, what
+	/// the cast message and the spawn payload's activation block carried. The server writes it from the activation state
+	/// machine; every observer but the owner receives it, and the controller raises <see cref="AbilityController.OnObservedCast"/>
+	/// as it changes.
+	/// </summary>
+	/// <remarks>
+	/// The owner predicted its own cast and draws it from that. A start writes all four members; an end writes only
+	/// <see cref="CastStarted"/>, and an instant's end is not written at all, so <see cref="CastStarted"/> can stay true after
+	/// an instant: the next start changes <see cref="CastServerTick"/> and <see cref="CastReferenceID"/> beside it.
+	/// </remarks>
+	[Audience(ComponentAudience.ObserversExceptController)]
+	public partial class AbilityControllerObserverComponent : AbilityControllerOwnerComponent,
+		IMemberWriteValidator<long>,
+		IMemberWriteValidator<bool>
+	{
+		/// <summary>The running activation's ability instance ID, or the item template ID when <see cref="CastIsConsumable"/>.</summary>
+		public readonly NetworkMember<long> CastReferenceID = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>True when the activation is an item being used rather than an ability.</summary>
+		public readonly NetworkMember<bool> CastIsConsumable = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The server tick the activation started on.</summary>
+		public readonly NetworkMember<uint> CastServerTick = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>True while the activation runs; false once it ended, however it ended.</summary>
+		public readonly NetworkMember<bool> CastStarted = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<long> networkMember, long proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<bool> networkMember, bool proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+	}
+
+	/// <summary>
+	/// A character's ability state (<see cref="AbilityController"/>): what its spawn payload and the ability messages carried
+	/// for every reader, the owner included. The abilities it knows (<see cref="Abilities"/>) and their crafted events
+	/// (<see cref="AbilityEvents"/>), which an observer needs to reproduce a cast at all. The server writes it.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <b>Three layers.</b> The owner's knowledge and RNG are in the <c>ControllerOnly</c> base layer
+	/// (<see cref="AbilityControllerOwnerComponent"/>), the running activation in the <c>ObserversExceptController</c> layer
+	/// (<see cref="AbilityControllerObserverComponent"/>), and what every reader gets is here.
+	/// </para>
+	/// <para>
+	/// <b>The in-flight objects ride a payload.</b> The ability objects already in the air are a snapshot of this moment rather
+	/// than state, so they are written beside a whole serialization
+	/// (<see cref="WritePayload(Writer, PayloadReason, NetworkRole, ulong)"/>) and nowhere else.
+	/// </para>
+	/// <para>The controlling client could otherwise write a member of a system it controls, so every client write is rejected.</para>
+	/// </remarks>
+	public partial class AbilityControllerComponent : AbilityControllerObserverComponent,
+		ICollectionWriteValidator<NetworkDictionaryMember<long, int>, Dictionary<long, int>>,
+		ICollectionWriteValidator<NetworkListMember<AbilityEventEntry>, List<AbilityEventEntry>>
+	{
+		/// <summary>The abilities the character knows, ability instance ID to template ID.</summary>
+		public readonly NetworkDictionaryMember<long, int> Abilities = new();
+
+		/// <summary>The crafted events of each known ability, its <c>TypeOverride</c> among them.</summary>
+		public readonly NetworkListMember<AbilityEventEntry> AbilityEvents = new();
+
+		/// <summary>Raised from <see cref="OnMembersChanged"/>, for the controller.</summary>
+		public event Action<ulong, MemberChangeDirection> MembersChanged;
+
+		/// <summary>
+		/// Server: writes the ability objects already in flight beside a whole serialization
+		/// (<c>AbilityController.WriteInFlightAbilityObjects</c>). Set by the controller while its system is linked; with
+		/// none set, a count of zero is written.
+		/// </summary>
+		internal Action<Writer> InFlightWriter;
+
+		/// <summary>
+		/// Client: the ability objects the latest whole serialization said were already in flight, read by
+		/// <see cref="ReadPayload(Reader, PayloadReason, NetworkRole, ulong)"/> and taken by the controller as it reads the members.
+		/// </summary>
+		/// <remarks>
+		/// Held here rather than handed to the controller, because a spawn is read before the controller's system links: there
+		/// is no controller to hand them to yet.
+		/// </remarks>
+		internal readonly List<AbilityController.InFlightAbilityObject> InFlightAbilityObjects = new List<AbilityController.InFlightAbilityObject>();
+
+		/// <inheritdoc />
+		public override void OnMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection) => MembersChanged?.Invoke(memberFlags, memberChangeDirection);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkDictionaryMember<long, int> networkMember, Dictionary<long, int> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkListMember<AbilityEventEntry> networkMember, List<AbilityEventEntry> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <summary>
+		/// Server: writes the ability objects already in flight beside a whole serialization (<see cref="PayloadReason.Full"/>: a
+		/// spawn, an interest serve, a resync), so a peer that just started observing the caster reproduces them. Nothing for any
+		/// other reason.
+		/// </summary>
+		/// <remarks>
+		/// Nothing frames a payload, so <see cref="ReadPayload(Reader, PayloadReason, NetworkRole, ulong)"/> reads under exactly
+		/// the same condition.
+		/// </remarks>
+		protected override void WritePayload(Writer writer, PayloadReason payloadReason, NetworkRole payloadAuthor, ulong serializedMemberFlags)
+		{
+			if (payloadReason != PayloadReason.Full)
+			{
+				return;
+			}
+			Action<Writer> inFlightWriter = InFlightWriter;
+			if (inFlightWriter == null)
+			{
+				writer.WriteUInt8(0);
+				return;
+			}
+			inFlightWriter(writer);
+		}
+
+		/// <summary>
+		/// Client: reads what <see cref="WritePayload(Writer, PayloadReason, NetworkRole, ulong)"/> wrote into
+		/// <see cref="InFlightAbilityObjects"/>, under the same condition.
+		/// </summary>
+		protected override void ReadPayload(Reader reader, PayloadReason payloadReason, NetworkRole payloadAuthor, ulong serializedMemberFlags)
+		{
+			if (payloadReason != PayloadReason.Full)
+			{
+				return;
+			}
+			AbilityController.ReadInFlightAbilityObjects(reader, InFlightAbilityObjects);
 		}
 	}
 }

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using FishMMO.Server.Implementation.World.SceneServer.AI;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -209,7 +209,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The network objects a scene server holds for this scene once it loads: every <see cref="NetworkObject"/> placed in
+		/// The network objects a scene server holds for this scene once it loads: every <see cref="NetworkSystemObject"/> placed in
 		/// it, nested ones included, except under an <c>EditorOnly</c> object (stripped from builds).
 		/// </summary>
 		/// <param name="scene">An open world scene.</param>
@@ -217,7 +217,7 @@ namespace FishMMO.Shared
 		public static int CountSceneNetworkObjects(Scene scene)
 		{
 			int count = 0;
-			List<NetworkObject> found = new List<NetworkObject>();
+			List<NetworkSystemObject> found = new List<NetworkSystemObject>();
 			foreach (GameObject root in scene.GetRootGameObjects())
 			{
 				found.Clear();
@@ -397,8 +397,8 @@ namespace FishMMO.Shared
 		/// The spawners of an open scene that would reach a build.
 		/// </summary>
 		/// <remarks>
-		/// A spawner not tagged <c>EditorOnly</c> — or still carrying a <see cref="NetworkObject"/>,
-		/// which FishNet would spawn for nothing — ships its configuration to every client. The build
+		/// A spawner not tagged <c>EditorOnly</c> — or still carrying a <see cref="NetworkSystemObject"/>,
+		/// a scene network object held for nothing — ships its configuration to every client. The build
 		/// refuses to run while any exist.
 		/// </remarks>
 		public static void Validate(Scene scene, ObjectSpawner spawner, List<string> problems, List<string> blocking = null)
@@ -413,9 +413,9 @@ namespace FishMMO.Shared
 			{
 				Report(problems, blocking, $"{where} is not tagged {ObjectSpawner.EditorOnlyTag}; it would ship to clients. Run FishMMO Dashboard → World → Spawn Tables → Migrate Scene Spawners.");
 			}
-			if (spawner.GetComponent<NetworkObject>() != null)
+			if (spawner.GetComponent<NetworkSystemObject>() != null)
 			{
-				Report(problems, blocking, $"{where} still has a NetworkObject; spawners are not networked any more. Run FishMMO Dashboard → World → Spawn Tables → Migrate Scene Spawners.");
+				Report(problems, blocking, $"{where} still has a NetworkSystemObject; spawners are not networked any more. Run FishMMO Dashboard → World → Spawn Tables → Migrate Scene Spawners.");
 			}
 			// A perimeter patrol with no loop has nowhere to ride (the cut never writes one; a hand edit can).
 			if (spawner.Ward != null && spawner.Ward.Enabled && spawner.Ward.Duty == NPCWardDuty.Patrol && (spawner.PatrolRoute == null || spawner.PatrolRoute.Count < 2))

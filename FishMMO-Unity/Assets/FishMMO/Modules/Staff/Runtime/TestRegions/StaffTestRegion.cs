@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Serializing;
+using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
@@ -26,7 +26,7 @@ namespace FishMMO.Shared
 		Fog = 5,
 	}
 
-	/// <summary>Everything a staff test region is built from. Written into the spawn payload, so both peers build the same region.</summary>
+	/// <summary>Everything a staff test region is built from. Carried by its component, so both peers build the same region.</summary>
 	public struct StaffTestRegionSettings
 	{
 		public StaffTestRegionKind Kind;
@@ -43,28 +43,30 @@ namespace FishMMO.Shared
 		/// <summary>The fog kind's density.</summary>
 		public float FogDensity;
 
-		public void Write(Writer writer)
+		/// <summary>Writes the settings to a test region's component. Server only.</summary>
+		public void Write(StaffTestRegionComponent component)
 		{
-			writer.WriteUInt8Unpacked((byte)Kind);
-			writer.WriteVector3(Size);
-			writer.WriteString(Label ?? string.Empty);
-			writer.WriteInt32(TemplateID);
-			writer.WriteInt32(Amount);
-			writer.WriteInt32(PulseTicks);
-			writer.WriteSingle(FogDensity);
+			component.Kind.Value = (byte)Kind;
+			component.Size.Value = Size;
+			component.Label.Value = Label ?? string.Empty;
+			component.TemplateID.Value = TemplateID;
+			component.Amount.Value = Amount;
+			component.PulseTicks.Value = PulseTicks;
+			component.FogDensity.Value = FogDensity;
 		}
 
-		public static StaffTestRegionSettings Read(Reader reader)
+		/// <summary>The settings a test region's component carries.</summary>
+		public static StaffTestRegionSettings Read(StaffTestRegionComponent component)
 		{
 			return new StaffTestRegionSettings
 			{
-				Kind = (StaffTestRegionKind)reader.ReadUInt8Unpacked(),
-				Size = reader.ReadVector3(),
-				Label = reader.ReadStringAllocated(),
-				TemplateID = reader.ReadInt32(),
-				Amount = reader.ReadInt32(),
-				PulseTicks = reader.ReadInt32(),
-				FogDensity = reader.ReadSingle(),
+				Kind = (StaffTestRegionKind)component.Kind.Value,
+				Size = component.Size.Value,
+				Label = component.Label.Value,
+				TemplateID = component.TemplateID.Value,
+				Amount = component.Amount.Value,
+				PulseTicks = component.PulseTicks.Value,
+				FogDensity = component.FogDensity.Value,
 			};
 		}
 	}
@@ -81,19 +83,25 @@ namespace FishMMO.Shared
 	/// for a buff, a <see cref="BuffVolume"/>. What a test region shows is what an authored region in a scene would do.
 	/// </para>
 	/// <para>
-	/// <b>Both peers build it.</b> The settings ride the spawn payload, and each peer builds the same box, name and
-	/// triggers from them. The client needs its copy: the toast and fog run only on the owning client, and a buff volume is
-	/// tested inside the prediction replicate on both sides, so a server-only volume would apply the buff the client never
-	/// predicted. The gameplay actions gate themselves to the server (<see cref="RegionActionGate"/>), so building them on
-	/// the client too is harmless.
+	/// <b>Both peers build it.</b> The settings ride the spawn (<see cref="StaffTestRegionComponent"/>), and each peer builds
+	/// the same box, name and triggers from them. The client needs its copy: the toast and fog run only on the owning
+	/// client, and a buff volume is tested inside the prediction replicate on both sides, so a server-only volume would
+	/// apply the buff the client never predicted. The gameplay actions gate themselves to the server
+	/// (<see cref="RegionActionGate"/>), so building them on the client too is harmless.
 	/// </para>
 	/// <para>
-	/// The prefab is spawned and destroyed, never pooled: the triggers made here belong to this instance alone.
+	/// The prefab is pooled (<see cref="PersistentPool"/>, as every networked object): what a region built is torn down when
+	/// its system unlinks, so the next rent starts unbuilt. The triggers made here belong to this instance alone.
+	/// </para>
+	/// <para>
+	/// It links a system of its own (<see cref="SystemLink.Self"/>), as the interactables' state siblings do.
+	/// TODO: <see cref="Region"/> is still a FishNet <c>NetworkBehaviour</c> (prediction, phase 5); this needs nothing from it
+	/// but its trigger lists.
 	/// </para>
 	/// </remarks>
 	[RequireComponent(typeof(Region))]
 	[DisallowMultipleComponent]
-	public sealed class StaffTestRegion : NetworkBehaviour
+	public sealed class StaffTestRegion : NucleusBehaviour<StaffTestRegionComponent>
 	{
 		/// <summary>Smallest box edge, metres.</summary>
 		public const float MinimumEdge = 1f;
@@ -109,9 +117,19 @@ namespace FishMMO.Shared
 		public bool IsConfigured { get; private set; }
 
 		private readonly List<Trigger> madeTriggers = new List<Trigger>();
+		/// <summary>The buff volume a Buff kind added, removed with the rest of what was built.</summary>
+		private BuffVolume madeVolume;
+		/// <summary>The drawn box's children ("Shell" and "Outline"), removed with the rest of what was built.</summary>
+		private readonly List<GameObject> madeShapes = new List<GameObject>();
 		private Material outlineMaterial;
 		private Material shellMaterial;
 		private Mesh shellMesh;
+
+		/// <summary>
+		/// Held while <see cref="PersistentPool.GetPooledInstantiated(NetworkSystemObject, Vector3, Quaternion)"/> rents the
+		/// prefab, so the settings <see cref="Configure"/> writes before <see cref="PersistentPool.Spawn"/> ride the spawn.
+		/// </summary>
+		protected override bool CanStartSystem => !PersistentPool.IsStartHeld;
 
 		/// <summary>How opaque the filled box is: enough to see the volume, little enough to see through it from inside.</summary>
 		public const float ShellAlpha = 0.12f;
@@ -144,8 +162,16 @@ namespace FishMMO.Shared
 			return settings;
 		}
 
+		/// <summary>Links this behaviour's own system; <c>base.Awake</c> last, so it finds the link set.</summary>
+		protected override void Awake()
+		{
+			TrySetSystemLink(SystemLink.Self);
+			base.Awake();
+		}
+
 		/// <summary>
-		/// Builds the region from <paramref name="settings"/>: the server before it spawns it, the client from the payload.
+		/// Builds the region from <paramref name="settings"/>: the server before it spawns it (and writes them to the
+		/// component, so they ride the spawn), the client from what the spawn carried.
 		/// </summary>
 		public void Configure(StaffTestRegionSettings settings)
 		{
@@ -156,6 +182,10 @@ namespace FishMMO.Shared
 			IsConfigured = true;
 			settings = Sanitize(settings);
 			Settings = settings;
+			if (base.Component != null && base.IsStarted(NetworkRole.Server))
+			{
+				settings.Write(base.Component);
+			}
 
 			gameObject.name = settings.Label;
 
@@ -187,9 +217,9 @@ namespace FishMMO.Shared
 				case StaffTestRegionKind.Buff:
 					if (TryGetTemplate(settings.TemplateID, out BaseBuffTemplate buff))
 					{
-						BuffVolume volume = gameObject.AddComponent<BuffVolume>();
-						volume.Shape = box;
-						volume.Buff = buff;
+						madeVolume = gameObject.AddComponent<BuffVolume>();
+						madeVolume.Shape = box;
+						madeVolume.Buff = buff;
 					}
 					break;
 
@@ -246,44 +276,82 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <inheritdoc />
-		public override void WritePayload(NetworkConnection connection, Writer writer)
+		/// <summary>
+		/// A receiving client builds the region from the settings the spawn carried: they arrive before the link. The server
+		/// built it before the spawn (<see cref="Configure"/>).
+		/// </summary>
+		protected override void OnSystemLinked()
 		{
-			base.WritePayload(connection, writer);
-			Settings.Write(writer);
+			if (!base.IsStarted(NetworkRole.Server) && base.Component != null)
+			{
+				Configure(StaffTestRegionSettings.Read(base.Component));
+#if !UNITY_SERVER
+				if (base.IsStarted(NetworkRole.Client))
+				{
+					DrawShape();
+				}
+#endif
+			}
 		}
 
-		/// <inheritdoc />
-		public override void ReadPayload(NetworkConnection connection, Reader reader)
+		/// <summary>The despawn: tears down what the region built, so the pooled instance is rented again unbuilt.</summary>
+		protected override void OnSystemUnlinked()
 		{
-			base.ReadPayload(connection, reader);
-			// Read whatever happens, so the behaviours after this one in the payload are not misread.
-			StaffTestRegionSettings settings = StaffTestRegionSettings.Read(reader);
-			Configure(settings);
+			Unconfigure();
 		}
 
-		/// <inheritdoc />
-		public override void OnStartClient()
+		/// <summary>Draws the box on a client, the host's included (whose server built the region).</summary>
+		protected override void OnClientStarted()
 		{
-			base.OnStartClient();
 #if !UNITY_SERVER
 			DrawShape();
 #endif
 		}
 
-		private void OnDestroy()
+		/// <inheritdoc />
+		protected override void OnDestroy()
 		{
+			Unconfigure();
+			base.OnDestroy();
+		}
+
+		/// <summary>Removes what <see cref="Configure"/> and the drawing made, and forgets the settings.</summary>
+		private void Unconfigure()
+		{
+			Region region = GetComponent<Region>();
 			for (int i = 0; i < madeTriggers.Count; ++i)
 			{
-				if (madeTriggers[i] != null)
+				Trigger trigger = madeTriggers[i];
+				if (region != null)
 				{
-					Destroy(madeTriggers[i]);
+					region.OnRegionEnter.Remove(trigger);
+					region.OnRegionStay.Remove(trigger);
+					region.OnRegionExit.Remove(trigger);
+				}
+				if (trigger != null)
+				{
+					Destroy(trigger);
 				}
 			}
 			madeTriggers.Clear();
+			if (madeVolume != null)
+			{
+				Destroy(madeVolume);
+				madeVolume = null;
+			}
+			for (int i = 0; i < madeShapes.Count; ++i)
+			{
+				if (madeShapes[i] != null)
+				{
+					Destroy(madeShapes[i]);
+				}
+			}
+			madeShapes.Clear();
 			DestroyOwned(ref outlineMaterial);
 			DestroyOwned(ref shellMaterial);
 			DestroyOwned(ref shellMesh);
+			Settings = default;
+			IsConfigured = false;
 		}
 
 		private static void DestroyOwned<T>(ref T owned) where T : UnityEngine.Object
@@ -334,6 +402,11 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private void DrawShape()
 		{
+			// Once per build: a host reaches here from the link and from the client start.
+			if (!IsConfigured || madeShapes.Count > 0)
+			{
+				return;
+			}
 			Shader shader = Shader.Find("Sprites/Default");
 			if (shader == null)
 			{
@@ -350,6 +423,7 @@ namespace FishMMO.Shared
 			shellMaterial = new Material(shader) { color = tint };
 			GameObject shell = new GameObject("Shell");
 			shell.transform.SetParent(transform, false);
+			madeShapes.Add(shell);
 			shell.AddComponent<MeshFilter>().sharedMesh = shellMesh;
 			MeshRenderer shellRenderer = shell.AddComponent<MeshRenderer>();
 			shellRenderer.sharedMaterial = shellMaterial;
@@ -362,6 +436,7 @@ namespace FishMMO.Shared
 
 			GameObject child = new GameObject("Outline");
 			child.transform.SetParent(transform, false);
+			madeShapes.Add(child);
 			LineRenderer line = child.AddComponent<LineRenderer>();
 			line.useWorldSpace = false;
 			line.loop = false;
@@ -409,5 +484,49 @@ namespace FishMMO.Shared
 			Vector3 t0 = new Vector3(-h.x, h.y, -h.z), t1 = new Vector3(h.x, h.y, -h.z), t2 = new Vector3(h.x, h.y, h.z), t3 = new Vector3(-h.x, h.y, h.z);
 			return new[] { b0, b1, b2, b3, b0, t0, t1, b1, t1, t2, b2, t2, t3, b3, t3, t0 };
 		}
+	}
+
+	/// <summary>
+	/// A <see cref="StaffTestRegion"/>'s settings (<see cref="StaffTestRegionSettings"/>), written by the server before the
+	/// spawn and read once by each client that receives it; only the server writes them.
+	/// </summary>
+	public partial class StaffTestRegionComponent : NetworkComponent, IMemberWriteValidator<byte>, IMemberWriteValidator<Vector3>,
+		IMemberWriteValidator<string>, IMemberWriteValidator<int>, IMemberWriteValidator<float>
+	{
+		/// <summary>What the region does (<see cref="StaffTestRegionKind"/>), as its number.</summary>
+		public readonly NetworkMember<byte> Kind = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The box's full extent, metres.</summary>
+		public readonly NetworkMember<Vector3> Size = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The region's name.</summary>
+		public readonly NetworkMember<string> Label = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The buff, attribute, resource or damage type's template ID; 0 for none.</summary>
+		public readonly NetworkMember<int> TemplateID = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The attribute bonus, or the resource change / damage per pulse.</summary>
+		public readonly NetworkMember<int> Amount = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>Ticks between pulses.</summary>
+		public readonly NetworkMember<int> PulseTicks = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The fog kind's density.</summary>
+		public readonly NetworkMember<float> FogDensity = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<byte> networkMember, byte proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<Vector3> networkMember, Vector3 proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<string> networkMember, string proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<int> networkMember, int proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<float> networkMember, float proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
 	}
 }

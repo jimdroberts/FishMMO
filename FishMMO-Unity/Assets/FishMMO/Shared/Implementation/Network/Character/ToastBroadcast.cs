@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -42,7 +43,8 @@ namespace FishMMO.Shared
 	/// all". The client truncates, so a caller cannot use this as an unbounded channel.
 	/// </para>
 	/// </remarks>
-	public struct ToastBroadcast : IBroadcast
+	[NetworkType]
+	public struct ToastBroadcast : IMessage
 	{
 		/// <summary>What to show. Truncated by the client at <c>UITKToast.MaximumLength</c>.</summary>
 		public string Text;

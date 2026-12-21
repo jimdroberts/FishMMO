@@ -1,6 +1,7 @@
 using System;
-using FishNet.Broadcast;
-using FishNet.Managing.Scened;
+using System.Collections.Generic;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -8,7 +9,8 @@ namespace FishMMO.Shared
 	/// Broadcast indicating that the client has validated the current scene. The server sends it to start the client's
 	/// load and the client sends it back when the load is done.
 	/// </summary>
-	public struct ClientValidatedSceneBroadcast : IBroadcast
+	[NetworkType]
+	public struct ClientValidatedSceneBroadcast : IMessage
 	{
 		/// <summary>
 		/// Client to server only: the client's TimeManager tick rate, in ticks a second (0 = not sent), so the scene server can
@@ -30,68 +32,20 @@ namespace FishMMO.Shared
 	/// the deadline back, up to an absolute cap, so only a client that has stopped loading times out.
 	/// No data: arrival is the whole message.
 	/// </remarks>
-	public struct ClientSceneLoadProgressBroadcast : IBroadcast
+	[NetworkType]
+	public struct ClientSceneLoadProgressBroadcast : IMessage
 	{
-	}
-
-	/// <summary>
-	/// Broadcast indicating that the client has unloaded one or more scenes.
-	/// Contains a list of unloaded scenes.
-	/// </summary>
-	public struct ClientScenesUnloadedBroadcast : IBroadcast
-	{
-		/// <summary>List of scenes that have been unloaded by the client.</summary>
-		public UnloadedScene[] UnloadedScenes;
-	}
-
-	/// <summary>
-	/// Broadcast requesting the initial scene to be loaded for the client.
-	/// No additional data required.
-	/// </summary>
-	public struct RequestInitialSceneBroadcast : IBroadcast
-	{
-	}
-
-	/// <summary>
-	/// Broadcast for loading a specific scene.
-	/// Contains the name of the scene to load.
-	/// </summary>
-	public struct SceneLoadBroadcast : IBroadcast
-	{
-		/// <summary>Name of the scene to load.</summary>
-		public string SceneName;
-	}
-
-	/// <summary>
-	/// Broadcast for unloading a specific scene.
-	/// Contains the name of the scene to unload.
-	/// </summary>
-	public struct SceneUnloadBroadcast : IBroadcast
-	{
-		/// <summary>Name of the scene to unload.</summary>
-		public string SceneName;
-	}
-
-	/// <summary>
-	/// Broadcast for requesting a character scene change via a teleporter.
-	/// Contains the source teleporter and target teleporter names.
-	/// </summary>
-	public struct CharacterSceneChangeRequestBroadcast : IBroadcast
-	{
-		/// <summary>Name of the teleporter the character is coming from.</summary>
-		public string FromTeleporter;
-		/// <summary>Name of the teleporter the character is going to.</summary>
-		public string TeleporterName;
 	}
 
 	/// <summary>
 	/// Broadcast for sending a list of available scene channels to the client.
 	/// Contains a list of channel addresses.
 	/// </summary>
-	public struct SceneChannelListBroadcast : IBroadcast
+	[NetworkType]
+	public struct SceneChannelListBroadcast : IMessage
 	{
 		/// <summary>List of available channel addresses for scene selection.</summary>
-		public ChannelAddress[] Addresses;
+		public List<ChannelAddress> Addresses;
 
 		/// <summary>
 		/// The channel the character is on right now, as a <c>scenes.id</c>, so the picker can
@@ -119,7 +73,8 @@ namespace FishMMO.Shared
 	/// leaner struct containing only <c>int SceneHandle</c>.
 	/// TODO: Optimize by sending only SceneHandle instead of the full ChannelAddress.
 	/// </remarks>
-	public struct SceneChannelSelectBroadcast : IBroadcast
+	[NetworkType]
+	public struct SceneChannelSelectBroadcast : IMessage
 	{
 		/// <summary>Selected channel address for the scene.</summary>
 		public ChannelAddress Channel;
@@ -129,7 +84,8 @@ namespace FishMMO.Shared
 	/// Broadcast requesting the list of available scene channels from the server.
 	/// Sent by the client to request an updated channel list for the current scene.
 	/// </summary>
-	public struct RequestSceneChannelListBroadcast : IBroadcast
+	[NetworkType]
+	public struct RequestSceneChannelListBroadcast : IMessage
 	{
 	}
 
@@ -228,7 +184,8 @@ namespace FishMMO.Shared
 	/// Broadcast sent when the server declines a voluntary scene-instance transfer, so the
 	/// client can restore its UI and tell the player why rather than appearing to hang.
 	/// </summary>
-	public struct SceneTransferRefusedBroadcast : IBroadcast
+	[NetworkType]
+	public struct SceneTransferRefusedBroadcast : IMessage
 	{
 		/// <summary>Why the transfer was refused.</summary>
 		public SceneTransferRefusalReason Reason;
@@ -249,7 +206,8 @@ namespace FishMMO.Shared
 	/// escape, and refusal is reported through <see cref="SceneTransferRefusedBroadcast"/>.
 	/// </para>
 	/// </remarks>
-	public struct RequestLeaveInstanceBroadcast : IBroadcast
+	[NetworkType]
+	public struct RequestLeaveInstanceBroadcast : IMessage
 	{
 	}
 
@@ -262,7 +220,8 @@ namespace FishMMO.Shared
 	/// the lifetime counts down — and there is no push channel for it, so the panel asks rather
 	/// than rendering something it cached.
 	/// </remarks>
-	public struct RequestInstanceDetailsBroadcast : IBroadcast
+	[NetworkType]
+	public struct RequestInstanceDetailsBroadcast : IMessage
 	{
 	}
 
@@ -276,6 +235,7 @@ namespace FishMMO.Shared
 	/// judgement decides whether the kick controls are offered.
 	/// </remarks>
 	[Serializable]
+	[NetworkType]
 	public struct InstanceMemberData
 	{
 		/// <summary>The member's character ID. The only identity a kick request may name.</summary>
@@ -300,7 +260,8 @@ namespace FishMMO.Shared
 	/// same reason the channel list answers with an empty list: a panel the player opened and
 	/// that never fills in is indistinguishable from a hung game.
 	/// </remarks>
-	public struct InstanceDetailsBroadcast : IBroadcast
+	[NetworkType]
+	public struct InstanceDetailsBroadcast : IMessage
 	{
 		/// <summary>False when the character is not in an instance; every other field is then unset.</summary>
 		public bool InInstance;
@@ -343,7 +304,7 @@ namespace FishMMO.Shared
 		public bool ViewerIsLeader;
 
 		/// <summary>Everyone currently standing in the instance.</summary>
-		public InstanceMemberData[] Members;
+		public List<InstanceMemberData> Members;
 
 		/// <summary>Name of the difficulty the instance was opened at, for display.</summary>
 		public string DifficultyName;
@@ -367,7 +328,8 @@ namespace FishMMO.Shared
 	/// against the row itself when it is written — the client's copy of who leads decides only
 	/// whether the control is drawn.
 	/// </remarks>
-	public struct InstancePrivacyBroadcast : IBroadcast
+	[NetworkType]
+	public struct InstancePrivacyBroadcast : IMessage
 	{
 		/// <summary>True to hide the instance from the finder, false to offer it.</summary>
 		public bool IsPrivate;
@@ -381,7 +343,8 @@ namespace FishMMO.Shared
 	/// who wants out uses <see cref="RequestLeaveInstanceBroadcast"/> like anyone else, which
 	/// keeps "I am leaving" and "you are leaving" as separate, separately-authorised requests.
 	/// </remarks>
-	public struct InstanceKickBroadcast : IBroadcast
+	[NetworkType]
+	public struct InstanceKickBroadcast : IMessage
 	{
 		/// <summary>Character to remove from the instance.</summary>
 		public long CharacterID;
@@ -396,7 +359,8 @@ namespace FishMMO.Shared
 	/// Consider adding <c>RetryAfterSeconds</c> (int) and <c>QueuePosition</c> (int) fields
 	/// so the client can show a meaningful countdown and queue status to the user.
 	/// </remarks>
-	public struct ServerBusyBroadcast : IBroadcast
+	[NetworkType]
+	public struct ServerBusyBroadcast : IMessage
 	{
 	}
 
@@ -419,7 +383,8 @@ namespace FishMMO.Shared
 	/// semantics (&gt;0 waiting, 0 admitted, -1 cancelled). The client treats these
 	/// values as authoritative — no local defensive validation is performed.</para>
 	/// </summary>
-	public struct LoginQueuePositionBroadcast : IBroadcast
+	[NetworkType]
+	public struct LoginQueuePositionBroadcast : IMessage
 	{
 		/// <summary>
 		/// Current 1-based queue position.  0 = admitted, -1 = cancelled.
@@ -436,6 +401,9 @@ namespace FishMMO.Shared
 		/// Total number of clients currently in the queue.
 		/// </summary>
 		public int TotalQueued;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 
 	/// <summary>
@@ -485,7 +453,8 @@ namespace FishMMO.Shared
 	/// <para><b>Server-authoritative update rate:</b> The WorldServer controls how often this
 	/// broadcast is sent. Clients are passive receivers only — there is no request path.</para>
 	/// </summary>
-	public struct WorldSceneQueuePositionBroadcast : IBroadcast
+	[NetworkType]
+	public struct WorldSceneQueuePositionBroadcast : IMessage
 	{
 		/// <summary>
 		/// Current 1-based queue position. 0 = routed, -1 = cancelled.
@@ -530,7 +499,8 @@ namespace FishMMO.Shared
 	/// worst case. Authenticated connections only.
 	/// </para>
 	/// </remarks>
-	public struct WorldSceneQueueLeaveBroadcast : IBroadcast
+	[NetworkType]
+	public struct WorldSceneQueueLeaveBroadcast : IMessage
 	{
 	}
 }

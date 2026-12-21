@@ -15,6 +15,7 @@
     "allowUnsafeCode": false,
     "overrideReferences": true,
     "precompiledReferences": [
+        "Nucleus.dll",
         "nunit.framework.dll"
     ],
     "autoReferenced": false,

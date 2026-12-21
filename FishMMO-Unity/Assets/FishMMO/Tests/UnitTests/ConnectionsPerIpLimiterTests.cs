@@ -84,7 +84,7 @@ namespace FishMMO.UnitTests
 		{
 			var limiter = new ConnectionsPerIpLimiter();
 
-			for (int connection = 1; connection <= 50; ++connection)
+			for (uint connection = 1; connection <= 50; ++connection)
 			{
 				LogAssert.IsTrue(limiter.TryAcquire(connection, PlayerA, 0), "zero disables the limit");
 			}
@@ -98,24 +98,13 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void TheTransportDoesNotApplyPerIpLimitsToTheProxyAddressByDefault()
-		{
-			string source = Source("FishNetNetworkWrapper.cs");
-
-			LogAssert.IsTrue(source.Contains("config.GetInt(\"TransportConnectIntervalMs\", 0)"),
-				"the native connect interval must default to off: behind the proxy it is one limit shared by every player");
-			LogAssert.IsTrue(source.Contains("config.GetInt(\"TransportMaxConnectionsPerIP\", 0)"),
-				"the native per-IP cap must default to off for the same reason");
-		}
-
-		[Test]
 		public void TheLimitIsTakenFromTheVerifiedTokenAndGivenBackOnDisconnect()
 		{
 			string source = Source("Authentication/BaseServerAuthenticator.cs");
 
 			LogAssert.IsTrue(source.Contains("connectionsPerRealIp.TryAcquire(clientId, HandshakeService.NormalizeIp(realIp)"),
 				"the slot must be taken against the address the connection token verified");
-			LogAssert.IsTrue(source.Contains("connectionsPerRealIp.Release(conn.ClientId);"),
+			LogAssert.IsTrue(source.Contains("connectionsPerRealIp.Release(conn.Id);"),
 				"a stopped connection must give its slot back, or an address runs out of them");
 		}
 	}

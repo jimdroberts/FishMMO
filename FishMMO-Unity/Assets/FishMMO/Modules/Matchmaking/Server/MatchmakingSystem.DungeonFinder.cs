@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Shared;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Logging;
@@ -104,16 +104,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="interactableID">Scene object ID the request named.</param>
 		/// <param name="context">Receives the captured request state.</param>
 		/// <returns>True when the entrance resolved; false when the request should be refused.</returns>
-		private bool TryResolveDungeonEntrance(NetworkConnection conn, long interactableID, out DungeonRequestContext context)
+		private bool TryResolveDungeonEntrance(Connection conn, long interactableID, out DungeonRequestContext context)
 		{
 			context = default;
 
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return false;
 			}
 
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null)
 			{
 				return false;
@@ -245,15 +245,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </remarks>
 		/// <param name="conn">Requesting client connection.</param>
 		/// <param name="msg">Which entrance and which difficulty.</param>
-		/// <param name="channel">Transport channel used by FishNet.</param>
-		public void OnServerDungeonFinderListBroadcastReceived(NetworkConnection conn, DungeonFinderListBroadcast msg, FishNet.Transporting.Channel channel)
+		/// <param name="channel">Transport channel used by Nucleus.</param>
+		public void OnServerDungeonFinderListBroadcastReceived(Connection conn, DungeonFinderListBroadcast msg, Nucleus.Transports.Channel channel)
 		{
 			if (conn == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, DungeonListOperation, DungeonListDebounceMilliseconds, out long guardKey))
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
+
+			if (!TryBeginIngressGuard(conn.Id, DungeonListOperation, DungeonListDebounceMilliseconds, out long guardKey))
 			{
 				/* Debounced. Answered rather than dropped, and answered with the difficulty the
 				 * client asked for, so the panel can re-enable its controls and say why the list
@@ -285,7 +288,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				long worldServerID = context.WorldServerID;
 
 				if (TryEnqueueAsyncWork(
-					() => FetchInstanceListAsync(conn, interactableID, dungeonName, requestedDifficulty, worldServerID, ownPartyID, capacity, guardKey),
+					() => FetchInstanceListAsync(conn, connId, interactableID, dungeonName, requestedDifficulty, worldServerID, ownPartyID, capacity, guardKey),
 					conn,
 					context.CharacterID))
 				{
@@ -309,6 +312,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// Reads the joinable instances and their leaders' names, then answers the client.
 		/// </summary>
 		/// <param name="conn">Connection to answer.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="interactableID">Entrance the request named, echoed back.</param>
 		/// <param name="dungeonName">Dungeon scene to list.</param>
 		/// <param name="difficulty">Difficulty index to list, echoed back.</param>
@@ -317,7 +321,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="capacity">Capacity at this difficulty; fuller rows are omitted by the query.</param>
 		/// <param name="guardKey">Ingress guard key released when this task completes.</param>
 		private async Task FetchInstanceListAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			long interactableID,
 			string dungeonName,
 			int difficulty,
@@ -331,7 +336,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (Server?.Database?.ServiceRegistry == null ||
 					!Server.Database.ServiceRegistry.TryGet<ISceneService>(out var sceneService))
 				{
-					TryEnqueueMainThread(() => SendInstanceList(conn, interactableID, difficulty, null, DungeonListFailureReason.ServerError));
+					TryEnqueueMainThread(() => SendInstanceList(conn, connId, interactableID, difficulty, null, DungeonListFailureReason.ServerError));
 					return;
 				}
 
@@ -347,7 +352,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				{
 					await Log.Warning("InteractableSystem",
 						$"Could not list instances of '{dungeonName}' at difficulty {difficulty}: {listResult.ErrorCode} - {listResult.ErrorMessage}");
-					TryEnqueueMainThread(() => SendInstanceList(conn, interactableID, difficulty, null, DungeonListFailureReason.ServerError));
+					TryEnqueueMainThread(() => SendInstanceList(conn, connId, interactableID, difficulty, null, DungeonListFailureReason.ServerError));
 					return;
 				}
 
@@ -413,13 +418,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					});
 				}
 
-				DungeonInstanceEntry[] payload = entries.ToArray();
-				TryEnqueueMainThread(() => SendInstanceList(conn, interactableID, difficulty, payload, DungeonListFailureReason.None));
+				TryEnqueueMainThread(() => SendInstanceList(conn, connId, interactableID, difficulty, entries, DungeonListFailureReason.None));
 			}
 			catch (Exception ex)
 			{
 				await Log.Error("InteractableSystem", $"Error listing dungeon instances: {ex}");
-				TryEnqueueMainThread(() => SendInstanceList(conn, interactableID, difficulty, null, DungeonListFailureReason.ServerError));
+				TryEnqueueMainThread(() => SendInstanceList(conn, connId, interactableID, difficulty, null, DungeonListFailureReason.ServerError));
 			}
 			finally
 			{
@@ -430,9 +434,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Sends one instance list to a connection, if it is still there. Main thread only.
 		/// </summary>
-		private void SendInstanceList(NetworkConnection conn, long interactableID, int difficulty, DungeonInstanceEntry[] entries, DungeonListFailureReason reason)
+		private void SendInstanceList(Connection conn, long interactableID, int difficulty, List<DungeonInstanceEntry> entries, DungeonListFailureReason reason)
 		{
-			if (conn == null || !conn.IsActive || Server?.NetworkWrapper == null)
+			if (conn == null || !conn.IsUsable || Server?.NetworkWrapper == null)
 			{
 				return;
 			}
@@ -441,9 +445,24 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				InteractableID = interactableID,
 				Difficulty = difficulty,
-				Instances = entries ?? Array.Empty<DungeonInstanceEntry>(),
+				Instances = entries ?? new List<DungeonInstanceEntry>(),
 				Reason = reason,
-			}, true, FishNet.Transporting.Channel.Reliable);
+			}, Nucleus.Transports.Channel.Reliable);
+		}
+
+		/// <summary>
+		/// Sends one instance list to a connection, if it is still there and still has the Id <paramref name="connId"/>
+		/// it had when the request arrived: connections are pooled, and a changed Id means the object now belongs to
+		/// another client. Main thread only.
+		/// </summary>
+		private void SendInstanceList(Connection conn, uint connId, long interactableID, int difficulty, List<DungeonInstanceEntry> entries, DungeonListFailureReason reason)
+		{
+			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			{
+				return;
+			}
+
+			SendInstanceList(conn, interactableID, difficulty, entries, reason);
 		}
 
 		// ──────────────────────────────────────────────────────────────────
@@ -470,16 +489,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="interactableID">Entrance the request named.</param>
 		/// <param name="context">Receives the captured request state.</param>
 		/// <returns>True when the request may proceed.</returns>
-		private bool TryBeginDungeonEntry(NetworkConnection conn, long interactableID, out DungeonRequestContext context)
+		private bool TryBeginDungeonEntry(Connection conn, long interactableID, out DungeonRequestContext context)
 		{
 			context = default;
 
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return false;
 			}
 
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null)
 			{
 				return false;
@@ -519,15 +538,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </summary>
 		/// <param name="conn">Requesting client connection.</param>
 		/// <param name="msg">Which entrance, which difficulty, and whether to list it.</param>
-		/// <param name="channel">Transport channel used by FishNet.</param>
-		public void OnServerDungeonFinderCreateBroadcastReceived(NetworkConnection conn, DungeonFinderCreateBroadcast msg, FishNet.Transporting.Channel channel)
+		/// <param name="channel">Transport channel used by Nucleus.</param>
+		public void OnServerDungeonFinderCreateBroadcastReceived(Connection conn, DungeonFinderCreateBroadcast msg, Nucleus.Transports.Channel channel)
 		{
 			if (conn == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, DungeonEnterOperation, interactionDebounceMilliseconds, out long guardKey))
+			uint connId = conn.Id;
+
+			if (!TryBeginIngressGuard(conn.Id, DungeonEnterOperation, interactionDebounceMilliseconds, out long guardKey))
 			{
 				// Debounced or already in flight; say so rather than appearing to ignore the click.
 				SendTransferRefused(conn, SceneTransferRefusalReason.OnCooldown);
@@ -578,7 +599,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				bool isPrivate = msg.IsPrivate;
 
 				if (TryEnqueueAsyncWork(
-					() => ProcessDungeonCreateAsync(conn, captured, requestedDifficulty, minimumPartySize, isPrivate, capacity, respawnDetails, healthPCT, guardKey),
+					() => ProcessDungeonCreateAsync(conn, connId, captured, requestedDifficulty, minimumPartySize, isPrivate, capacity, respawnDetails, healthPCT, guardKey),
 					conn,
 					context.CharacterID))
 				{
@@ -602,6 +623,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// Resolves what the party already holds, then joins it or opens a new instance.
 		/// </summary>
 		/// <param name="conn">Owning connection, dropped after assignment so the world server re-routes it.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="context">The request captured on the main thread.</param>
 		/// <param name="difficultyIndex">Difficulty to open at.</param>
 		/// <param name="minimumPartySize">Party size the difficulty demands.</param>
@@ -611,7 +633,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="healthPCT">Health fraction, if a party has to be formed.</param>
 		/// <param name="guardKey">Ingress guard key released when this task completes.</param>
 		private async Task ProcessDungeonCreateAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			DungeonRequestContext context,
 			int difficultyIndex,
 			int minimumPartySize,
@@ -648,7 +671,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (Server?.Database?.ServiceRegistry == null ||
 					!Server.Database.ServiceRegistry.TryGet<ISceneService>(out var sceneService))
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 					return;
 				}
 
@@ -673,7 +696,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					 * the player a retry; guessing costs them the run. */
 					if (members == null)
 					{
-						TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+						TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 						return;
 					}
 
@@ -691,7 +714,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				 * one member of a group of four and then finished alone. */
 				if (minimumPartySize > 1 && partyMemberIDs.Count < minimumPartySize)
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.RequirementsNotMet));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.RequirementsNotMet));
 					return;
 				}
 
@@ -702,7 +725,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				{
 					await Log.Warning("InteractableSystem",
 						$"Could not read held instances for character {characterID}: {heldResult.ErrorCode} - {heldResult.ErrorMessage}");
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 					return;
 				}
 
@@ -757,13 +780,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				{
 					Log.Debug("InteractableSystem",
 						$"Dungeon entry refused for character {characterID}: it or its party already has a different instance open.");
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.PartyInstanceExists));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.PartyInstanceExists));
 					return;
 				}
 
 				if (destinationFull)
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.DestinationFull));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.DestinationFull));
 					return;
 				}
 
@@ -779,8 +802,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					 * party that listing implies. A private run forms nothing — it needs no party,
 					 * and creating one silently would be a side effect nobody asked for. */
 					if (!isPrivate && partyID <= 0 &&
-						Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem))
+						Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 					{
+						if (conn.Id != connId)
+						{
+							return;
+						}
+
 						formedPartyID = await partySystem.TryCreatePartyForInstanceAsync(conn, characterID, worldServerID, healthPCT);
 						if (formedPartyID > 0)
 						{
@@ -829,7 +857,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					if (!enqueueResult.IsSuccess)
 					{
 						await Log.Warning("InteractableSystem", $"Could not enqueue a new instance of '{dungeonName}' on world server {worldServerID} for character {characterID}: [{enqueueResult.ErrorCode}] {enqueueResult.ErrorMessage}");
-						TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+						TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 						return;
 					}
 
@@ -852,7 +880,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						{
 							await Log.Warning("InteractableSystem",
 								$"Could not re-read held instances for character {characterID} after losing the instance race for '{dungeonName}': [{raceResult.ErrorCode}] {raceResult.ErrorMessage}");
-							TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+							TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 							return;
 						}
 
@@ -882,14 +910,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 						if (destinationFull)
 						{
-							TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.DestinationFull));
+							TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.DestinationFull));
 							return;
 						}
 
 						if (instanceID <= 0 && raceHoldsOther)
 						{
 							// A member opened a different dungeon first. One instance per party.
-							TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.PartyInstanceExists));
+							TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.PartyInstanceExists));
 							return;
 						}
 
@@ -904,13 +932,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 							 * prevent. */
 							await Log.Warning("InteractableSystem",
 								$"Dungeon entry for character {characterID} was blocked by an existing but unusable instance of '{dungeonName}'; refusing.");
-							TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.DestinationUnavailable));
+							TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.DestinationUnavailable));
 							return;
 						}
 					}
 				}
 
-				await DispatchInstanceEntryAsync(conn, context.Character, characterID, instanceID, respawnDetails, createdInstanceID);
+				await DispatchInstanceEntryAsync(conn, connId, context.Character, characterID, instanceID, respawnDetails, createdInstanceID);
 				createdInstanceID = 0;
 
 				// The listing happened, so the party it implied is real. Nothing to give back.
@@ -920,7 +948,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				await Log.Error("InteractableSystem", $"Error processing dungeon finder: {ex}");
 				ReleaseCreatedInstance(createdInstanceID, "the request failed");
-				TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+				TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 			}
 			finally
 			{
@@ -958,7 +986,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			if (!Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem))
+			if (!Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 			{
 				await Log.Warning("InteractableSystem",
 					$"Character {characterID} was left in party {formedPartyID}, formed for a dungeon that did not open, because the party system is unavailable.");
@@ -979,20 +1007,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </summary>
 		/// <param name="conn">Requesting client connection.</param>
 		/// <param name="msg">Which entrance and which instance.</param>
-		/// <param name="channel">Transport channel used by FishNet.</param>
-		public void OnServerDungeonFinderJoinBroadcastReceived(NetworkConnection conn, DungeonFinderJoinBroadcast msg, FishNet.Transporting.Channel channel)
+		/// <param name="channel">Transport channel used by Nucleus.</param>
+		public void OnServerDungeonFinderJoinBroadcastReceived(Connection conn, DungeonFinderJoinBroadcast msg, Nucleus.Transports.Channel channel)
 		{
 			if (conn == null)
 			{
 				return;
 			}
 
+			uint connId = conn.Id;
+
 			/* The same guard key as opening one, deliberately.
 			 *
 			 * Joining and creating are two ways to do the same thing, and both end in a
 			 * disconnect-and-reroute. Debouncing them independently would let a client submit one
 			 * of each and race two transfers of the same character against one another. */
-			if (!TryBeginIngressGuard(conn.ClientId, DungeonEnterOperation, interactionDebounceMilliseconds, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, DungeonEnterOperation, interactionDebounceMilliseconds, out long guardKey))
 			{
 				SendTransferRefused(conn, SceneTransferRefusalReason.OnCooldown);
 				return;
@@ -1028,7 +1058,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				long targetInstanceID = msg.InstanceID;
 
 				if (TryEnqueueAsyncWork(
-					() => ProcessDungeonJoinAsync(conn, captured, targetInstanceID, respawnDetails, healthPCT, guardKey),
+					() => ProcessDungeonJoinAsync(conn, connId, captured, targetInstanceID, respawnDetails, healthPCT, guardKey),
 					conn,
 					context.CharacterID))
 				{
@@ -1060,13 +1090,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// to learn whether a particular instance exists.
 		/// </remarks>
 		/// <param name="conn">Owning connection, dropped after assignment.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="context">The request captured on the main thread.</param>
 		/// <param name="instanceID">Instance the client asked to join.</param>
 		/// <param name="respawnDetails">Where to place the character on arrival.</param>
 		/// <param name="healthPCT">Health fraction, for the party roster.</param>
 		/// <param name="guardKey">Ingress guard key released when this task completes.</param>
 		private async Task ProcessDungeonJoinAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			DungeonRequestContext context,
 			long instanceID,
 			CharacterRespawnPositionDetails respawnDetails,
@@ -1082,7 +1114,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (Server?.Database?.ServiceRegistry == null ||
 					!Server.Database.ServiceRegistry.TryGet<ISceneService>(out var sceneService))
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 					return;
 				}
 
@@ -1096,7 +1128,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					{
 						await Log.Warning("InteractableSystem", $"Could not read instance {instanceID} for character {characterID}'s join: [{instanceResult.ErrorCode}] {instanceResult.ErrorMessage}");
 					}
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.InstanceUnavailable));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.InstanceUnavailable));
 					return;
 				}
 
@@ -1108,7 +1140,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					instance.SceneType != (int)SceneType.Group ||
 					!string.Equals(instance.SceneName, context.DungeonName, StringComparison.Ordinal))
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.InstanceUnavailable));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.InstanceUnavailable));
 					return;
 				}
 
@@ -1117,7 +1149,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				 * whether or not the run has been hidden from strangers. */
 				if (instance.IsPrivate && !ownPartyInstance)
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.InstanceUnavailable));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.InstanceUnavailable));
 					return;
 				}
 
@@ -1129,14 +1161,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				{
 					await Log.Warning("InteractableSystem",
 						$"Instance {instanceID} of '{instance.SceneName}' was opened at difficulty {instance.Difficulty}, which the dungeon no longer offers; refusing the join.");
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.InstanceUnavailable));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.InstanceUnavailable));
 					return;
 				}
 
 				int capacity = difficulty.ResolveCapacity(context.SceneDetails.MaxClients);
 				if (!HasInstanceCapacity(instance, capacity))
 				{
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.DestinationFull));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.DestinationFull));
 					return;
 				}
 
@@ -1156,18 +1188,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						 * there is no group to be added to, so a joiner would end up inside an
 						 * instance that could never resolve them as a member and that nobody could
 						 * manage them in. */
-						TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.InstanceUnavailable));
+						TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.InstanceUnavailable));
 						return;
 					}
 
-					if (!await TryLeaveOwnPartyForJoinAsync(conn, characterID, partyID))
+					if (!await TryLeaveOwnPartyForJoinAsync(conn, connId, characterID, partyID))
 					{
 						return;
 					}
 
-					if (!Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem))
+					if (!Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 					{
-						TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+						TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 						return;
 					}
 
@@ -1179,6 +1211,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					 * no leader able to remove them and no way for the finder to resolve the
 					 * instance as theirs on a later visit. Joining first also means a refusal here
 					 * costs nothing: the character has not moved. */
+					if (conn.Id != connId)
+					{
+						return;
+					}
+
 					PartyJoinOutcome joined = await partySystem.TryAddCharacterToPartyAsync(conn, characterID, instance.PartyID, healthPCT);
 					if (joined != PartyJoinOutcome.Joined)
 					{
@@ -1190,19 +1227,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 							PartyJoinOutcome.Failed => SceneTransferRefusalReason.ServerError,
 							_ => SceneTransferRefusalReason.DestinationUnavailable,
 						};
-						TryEnqueueMainThread(() => SendTransferRefused(conn, reason));
+						TryEnqueueMainThread(() => SendTransferRefused(conn, connId, reason));
 						return;
 					}
 				}
 
 				/* No created instance to release on this path — a join never creates one, so a
 				 * failure below leaves nothing behind that could block the party. */
-				await DispatchInstanceEntryAsync(conn, context.Character, characterID, instanceID, respawnDetails, 0);
+				await DispatchInstanceEntryAsync(conn, connId, context.Character, characterID, instanceID, respawnDetails, 0);
 			}
 			catch (Exception ex)
 			{
 				await Log.Error("InteractableSystem", $"Error joining dungeon instance {instanceID}: {ex}");
-				TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+				TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 			}
 			finally
 			{
@@ -1224,14 +1261,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </para>
 		/// </remarks>
 		/// <returns>True when the character is free to join another party.</returns>
-		private async Task<bool> TryLeaveOwnPartyForJoinAsync(NetworkConnection conn, long characterID, long partyID)
+		private async Task<bool> TryLeaveOwnPartyForJoinAsync(Connection conn, uint connId, long characterID, long partyID)
 		{
-			switch (await TryReleaseOwnPartyAsync(conn, characterID, partyID, "joining another group's dungeon instance"))
+			switch (await TryReleaseOwnPartyAsync(conn, connId, characterID, partyID, "joining another group's dungeon instance"))
 			{
 				case OwnPartyReleaseOutcome.Released:
 					return true;
 				case OwnPartyReleaseOutcome.WithOthers:
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.AlreadyInParty));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.AlreadyInParty));
 					return false;
 				case OwnPartyReleaseOutcome.RemovalRefused:
 					/* The membership row still stands — the party was being changed underneath us,
@@ -1239,10 +1276,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					 * follows would persist over it, moving the character out of a party without
 					 * telling anyone still in it. Reported as AlreadyInParty because that is exactly
 					 * what is still true. */
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.AlreadyInParty));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.AlreadyInParty));
 					return false;
 				default:
-					TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 					return false;
 			}
 		}
@@ -1283,10 +1320,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </para>
 		/// </remarks>
 		/// <param name="conn">The character's connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="characterID">The character.</param>
 		/// <param name="partyID">Their party, or 0 for none.</param>
 		/// <param name="reason">Why, for the party system's log line.</param>
-		private async Task<OwnPartyReleaseOutcome> TryReleaseOwnPartyAsync(NetworkConnection conn, long characterID, long partyID, string reason)
+		private async Task<OwnPartyReleaseOutcome> TryReleaseOwnPartyAsync(Connection conn, uint connId, long characterID, long partyID, string reason)
 		{
 			if (partyID <= 0)
 			{
@@ -1304,7 +1342,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return OwnPartyReleaseOutcome.WithOthers;
 			}
 
-			if (!Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem))
+			if (!Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 			{
 				return OwnPartyReleaseOutcome.Failed;
 			}
@@ -1322,7 +1360,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			TryEnqueueMainThread(() =>
 			{
-				if (conn == null || !conn.IsActive || conn.FirstObject == null)
+				if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
 				{
 					return;
 				}
@@ -1343,7 +1381,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// other.
 		/// </remarks>
 		private async Task DispatchInstanceEntryAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			IPlayerCharacter character,
 			long characterID,
 			long instanceID,
@@ -1353,12 +1392,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			long targetInstanceID = instanceID;
 			long createdForRelease = createdInstanceID;
 
-			if (!TryEnqueueMainThread(() => EnterInstance(conn, character, targetInstanceID, respawnDetails, createdForRelease)))
+			if (!TryEnqueueMainThread(() =>
+			{
+				// The object now belongs to another client: as for a connection that went away, the entry is not made.
+				if (conn != null && conn.Id != connId)
+				{
+					ReleaseCreatedInstance(createdForRelease, "the requesting connection went away before entry");
+					return;
+				}
+
+				EnterInstance(conn, character, targetInstanceID, respawnDetails, createdForRelease);
+			}))
 			{
 				await Log.Warning("InteractableSystem",
 					$"Main-thread queue rejected dungeon entry for character {characterID}; refusing the request.");
 				ReleaseCreatedInstance(createdForRelease, "dungeon entry could not be dispatched");
-				TryEnqueueMainThread(() => SendTransferRefused(conn, SceneTransferRefusalReason.ServerError));
+				TryEnqueueMainThread(() => SendTransferRefused(conn, connId, SceneTransferRefusalReason.ServerError));
 			}
 		}
 
@@ -1375,15 +1424,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <see cref="OnServerDungeonFinderBroadcastReceived"/>.
 		/// </remarks>
 		private void EnterInstance(
-			NetworkConnection conn,
+			Connection conn,
 			IPlayerCharacter character,
 			long instanceID,
 			CharacterRespawnPositionDetails respawnDetails,
 			long createdInstanceID)
 		{
 			// Guard against character/connection being destroyed between async DB return and main-thread execution
-			if (Server == null || conn == null || !conn.IsActive ||
-				character == null || character.NetworkObject == null || !character.NetworkObject.IsSpawned)
+			if (Server == null || conn == null || !conn.IsUsable ||
+				character == null || !character.IsSpawned)
 			{
 				ReleaseCreatedInstance(createdInstanceID, "the requesting connection went away before entry");
 				return;
@@ -1412,12 +1461,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			 * body — and its session claim — held on this scene server while the row says it
 			 * belongs to the instance. The arriving client would then be kicked for claim
 			 * contention on every retry until the linger expired. */
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.SuppressCombatLingerOnDisconnect(conn);
 			}
 
-			conn.Disconnect(false);
+			conn.Kick();
 		}
 
 		/// <summary>
@@ -1452,7 +1501,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return true;
 			}
 
-			NetworkConnection conn = character.Owner;
+			Connection conn = character.Owner;
 
 			long partyID = 0;
 			if (character.TryGet(out IPartyController partyController) && partyController.ID != 0)
@@ -1496,7 +1545,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					return true;
 				}
 
-				if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem))
+				if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem))
 				{
 					SendSystemMessage(conn, "The dungeon could not be closed. Please try again.");
 					return true;
@@ -1505,7 +1554,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				Log.Debug("InteractableSystem", $"{character.CharacterName} closed instance {instanceSceneID} from inside.");
 
 				// Sent before the close, which disconnects this player along with everyone else.
-				// Disconnect(false) flushes the tick, so the line still reaches them.
+				// The kick runs once the frame's messages have been sent, so the line still reaches them.
 				SendSystemMessage(conn, "Closing the dungeon...");
 				sceneServerSystem.CloseInstance(instanceSceneID, "closed by the party leader");
 				return true;
@@ -1531,7 +1580,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="instanceSceneID">Scene row of the instance to inspect.</param>
 		private bool IsAnyoneInCombatInInstance(long instanceSceneID)
 		{
-			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMapping))
+			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMapping))
 			{
 				// Cannot tell. Refusing is the safe direction for a combat gate.
 				return true;
@@ -1569,7 +1618,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// entry path already makes.
 		/// </para>
 		/// </remarks>
-		private async Task CloseHeldInstanceAsync(NetworkConnection conn, long characterID, long worldServerID, long partyID)
+		private async Task CloseHeldInstanceAsync(Connection conn, long characterID, long worldServerID, long partyID)
 		{
 			try
 			{
@@ -1657,9 +1706,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Sends one system-channel line to a connection, if it is still there. Main thread only.
 		/// </summary>
-		private void SendSystemMessage(NetworkConnection conn, string text)
+		private void SendSystemMessage(Connection conn, string text)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
@@ -1668,7 +1717,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				Channel = ChatChannel.System,
 				Text = text,
-			}, true, FishNet.Transporting.Channel.Reliable);
+			}, Nucleus.Transports.Channel.Reliable);
 		}
 
 		/// <summary>
@@ -1847,17 +1896,34 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </remarks>
 		/// <param name="conn">Connection to notify. Main thread only.</param>
 		/// <param name="reason">Why the request was refused.</param>
-		private void SendTransferRefused(NetworkConnection conn, SceneTransferRefusalReason reason)
+		private void SendTransferRefused(Connection conn, SceneTransferRefusalReason reason)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
 
 			Server?.NetworkWrapper?.Broadcast(conn,
 				new SceneTransferRefusedBroadcast { Reason = reason },
-				true,
-				FishNet.Transporting.Channel.Reliable);
+				Nucleus.Transports.Channel.Reliable);
+		}
+
+		/// <summary>
+		/// Tells a client its dungeon entry was declined, and why, unless <paramref name="conn"/> no longer has the Id
+		/// <paramref name="connId"/> it had when the request arrived: connections are pooled, and a changed Id means
+		/// the object now belongs to another client.
+		/// </summary>
+		/// <param name="conn">Connection to notify. Main thread only.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
+		/// <param name="reason">Why the request was refused.</param>
+		private void SendTransferRefused(Connection conn, uint connId, SceneTransferRefusalReason reason)
+		{
+			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			{
+				return;
+			}
+
+			SendTransferRefused(conn, reason);
 		}
 	}
 }

@@ -1,5 +1,5 @@
 using System;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Server.Core.Collections;
@@ -24,16 +24,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		public const int MaxWaitersPerLookup = 256;
 
 		/// <inheritdoc/>
-		public InFlightLookupTable<long, NamingWaiter<NetworkConnection>> CharacterNameByIdInFlight { get; private set; }
+		public InFlightLookupTable<long, NamingWaiter<Connection>> CharacterNameByIdInFlight { get; private set; }
 
 		/// <inheritdoc/>
-		public InFlightLookupTable<long, NamingWaiter<NetworkConnection>> GuildNameByIdInFlight { get; private set; }
+		public InFlightLookupTable<long, NamingWaiter<Connection>> GuildNameByIdInFlight { get; private set; }
 
 		/// <inheritdoc/>
-		public InFlightLookupTable<string, NetworkConnection> CharacterByNameInFlight { get; private set; }
+		public InFlightLookupTable<string, NamingWaiter<Connection>> CharacterByNameInFlight { get; private set; }
 
 		/// <inheritdoc/>
-		public LastSeenCacheTracker<int, NamingRequestBucket> ConnectionRequestBuckets { get; private set; }
+		public LastSeenCacheTracker<uint, NamingRequestBucket> ConnectionRequestBuckets { get; private set; }
 
 		/// <inheritdoc/>
 		public double NextCacheSweepAt { get; set; }
@@ -43,10 +43,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		public override ServerComponentInitializationStatus InitializeOnce()
 		{
-			CharacterNameByIdInFlight = new InFlightLookupTable<long, NamingWaiter<NetworkConnection>>(MaxInFlightLookups, MaxWaitersPerLookup);
-			GuildNameByIdInFlight = new InFlightLookupTable<long, NamingWaiter<NetworkConnection>>(MaxInFlightLookups, MaxWaitersPerLookup);
-			CharacterByNameInFlight = new InFlightLookupTable<string, NetworkConnection>(MaxInFlightLookups, MaxWaitersPerLookup, StringComparer.Ordinal);
-			ConnectionRequestBuckets = new LastSeenCacheTracker<int, NamingRequestBucket>();
+			CharacterNameByIdInFlight = new InFlightLookupTable<long, NamingWaiter<Connection>>(MaxInFlightLookups, MaxWaitersPerLookup);
+			GuildNameByIdInFlight = new InFlightLookupTable<long, NamingWaiter<Connection>>(MaxInFlightLookups, MaxWaitersPerLookup);
+			CharacterByNameInFlight = new InFlightLookupTable<string, NamingWaiter<Connection>>(MaxInFlightLookups, MaxWaitersPerLookup, StringComparer.Ordinal);
+			ConnectionRequestBuckets = new LastSeenCacheTracker<uint, NamingRequestBucket>();
 			NextCacheSweepAt = MonotonicClock.NowSeconds;
 			return ServerComponentInitializationStatus.Initialized;
 		}

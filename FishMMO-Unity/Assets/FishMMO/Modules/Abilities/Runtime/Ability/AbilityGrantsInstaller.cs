@@ -1,15 +1,14 @@
 using System.Collections.Generic;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
 using UnityEngine;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Installs the core's <see cref="AbilityGrants"/>: content that names abilities without referencing this
-	/// module (a lore object's reward) teaches them here. Skips what the character already knows, learns the rest through
-	/// its <see cref="IAbilityKnowledgeController"/>, and tells its client (<see cref="KnownAbilityAddBroadcast"/>,
-	/// <see cref="KnownAbilityEventAddBroadcast"/>), as the lore action did itself.
+	/// module (a lore object's reward) teaches them here. Skips what the character already knows and learns the rest through
+	/// its <see cref="IAbilityKnowledgeController"/>; the server's learn writes the owner's known sets (the
+	/// <see cref="AbilityController"/>'s members), which is how its client is told.
 	/// </summary>
 	public static class AbilityGrantsInstaller
 	{
@@ -30,9 +29,6 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			NetworkConnection owner = character.Owner;
-			bool tell = owner != null && owner.IsActive;
-
 			if (abilities != null && abilities.Count > 0)
 			{
 				var toLearn = new List<BaseAbilityTemplate>();
@@ -46,10 +42,6 @@ namespace FishMMO.Shared
 				if (toLearn.Count > 0)
 				{
 					knowledge.LearnBaseAbilities(toLearn);
-					for (int i = 0; tell && i < toLearn.Count; i++)
-					{
-						owner.Broadcast(new KnownAbilityAddBroadcast() { TemplateID = toLearn[i].ID });
-					}
 				}
 			}
 
@@ -66,10 +58,6 @@ namespace FishMMO.Shared
 				if (toLearn.Count > 0)
 				{
 					knowledge.LearnAbilityEvents(toLearn);
-					for (int i = 0; tell && i < toLearn.Count; i++)
-					{
-						owner.Broadcast(new KnownAbilityEventAddBroadcast() { TemplateID = toLearn[i].ID });
-					}
 				}
 			}
 		}

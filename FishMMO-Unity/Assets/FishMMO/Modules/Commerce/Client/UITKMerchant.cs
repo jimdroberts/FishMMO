@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using UnityEngine.UIElements;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
@@ -397,9 +398,9 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<MerchantBroadcast>(OnClientMerchantBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<MerchantSellResultBroadcast>(OnClientMerchantSellResultReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<MerchantPurchaseResultBroadcast>(OnClientMerchantPurchaseResultReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<MerchantBroadcast>(OnClientMerchantBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<MerchantSellResultBroadcast>(OnClientMerchantSellResultReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<MerchantPurchaseResultBroadcast>(OnClientMerchantPurchaseResultReceived);
 		}
 
 		/// <summary>
@@ -407,9 +408,9 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<MerchantBroadcast>(OnClientMerchantBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<MerchantSellResultBroadcast>(OnClientMerchantSellResultReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<MerchantPurchaseResultBroadcast>(OnClientMerchantPurchaseResultReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<MerchantBroadcast>(OnClientMerchantBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<MerchantSellResultBroadcast>(OnClientMerchantSellResultReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<MerchantPurchaseResultBroadcast>(OnClientMerchantPurchaseResultReceived);
 		}
 
 		/// <summary>
@@ -549,7 +550,7 @@ namespace FishMMO.Client
 		/// </summary>
 		/// <param name="msg">The merchant broadcast.</param>
 		/// <param name="channel">The network channel.</param>
-		private void OnClientMerchantBroadcastReceived(MerchantBroadcast msg, Channel channel)
+		private void OnClientMerchantBroadcastReceived(in MessageContext context, MerchantBroadcast msg)
 		{
 			lastMerchantID = msg.InteractableID;
 			currentTemplateID = msg.TemplateID;
@@ -618,7 +619,7 @@ namespace FishMMO.Client
 		/// ones that worked included — eventually reported "No reply from the server". Clearing the
 		/// guard here is what makes the message mean what it says.
 		/// </remarks>
-		private void OnClientMerchantPurchaseResultReceived(MerchantPurchaseResultBroadcast msg, Channel channel)
+		private void OnClientMerchantPurchaseResultReceived(in MessageContext context, MerchantPurchaseResultBroadcast msg)
 		{
 			buyGuard.Clear();
 
@@ -682,7 +683,7 @@ namespace FishMMO.Client
 			}
 		}
 
-		private void OnClientMerchantSellResultReceived(MerchantSellResultBroadcast msg, Channel channel)
+		private void OnClientMerchantSellResultReceived(in MessageContext context, MerchantSellResultBroadcast msg)
 		{
 			sellGuard.Clear();
 

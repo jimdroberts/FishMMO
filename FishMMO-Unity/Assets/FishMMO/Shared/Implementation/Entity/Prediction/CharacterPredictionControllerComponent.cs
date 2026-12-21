@@ -1,0 +1,542 @@
+using System;
+using Nucleus.Components;
+using Nucleus.Connections;
+using UnityEngine;
+
+namespace FishMMO.Shared
+{
+	/// <summary>
+	/// The tick's input (<see cref="CharacterReplicateData"/>), one Predict member per field: written by the controlling client on
+	/// its live tick, sent to the server with the client's tick, and read back by every peer that simulates the tick
+	/// (<see cref="CharacterPredictionController"/>).
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// On a server tick whose input never arrived the controller carries the last input forward
+	/// (<see cref="NetworkComponent.TryCarryForwardLastState(bool)"/>), except the one-tick presses, declared
+	/// <c>isCarriedForward: false</c>: an ability or equipment request, or a hit claim, happens on its own tick only.
+	/// </para>
+	/// <para>
+	/// The only component a client writes. Every member is the controller's own input, so its writes are accepted; a facing the
+	/// game does not define is refused.
+	/// </para>
+	/// </remarks>
+	[Audience(ComponentAudience.ControllerOnly)]
+	public partial class CharacterReplicateDataComponent : NetworkComponent,
+		IMemberWriteValidator<float>, IMemberWriteValidator<int>, IMemberWriteValidator<byte>, IMemberWriteValidator<ushort>,
+		IMemberWriteValidator<Vector3>, IMemberWriteValidator<short>, IMemberWriteValidator<sbyte>, IMemberWriteValidator<long>
+	{
+		/// <summary><see cref="CharacterReplicateData.MoveAxisForward"/>.</summary>
+		public readonly NetworkMember<float> MoveAxisForward = new(role: PredictionRole.Predict);
+
+		/// <summary><see cref="CharacterReplicateData.MoveAxisRight"/>.</summary>
+		public readonly NetworkMember<float> MoveAxisRight = new(role: PredictionRole.Predict);
+
+		/// <summary><see cref="CharacterReplicateData.MoveFlags"/> (a carried tick clears its one-shot flags, <see cref="KCCMoveFlagsHelper"/>).</summary>
+		public readonly NetworkMember<int> MoveFlags = new(role: PredictionRole.Predict);
+
+		/// <summary><see cref="CharacterReplicateData.ViewOffsetTicks"/>.</summary>
+		public readonly NetworkMember<byte> ViewOffsetTicks = new(role: PredictionRole.Predict);
+
+		/// <summary><see cref="CharacterReplicateData.ViewOffsetFraction"/>.</summary>
+		public readonly NetworkMember<byte> ViewOffsetFraction = new(role: PredictionRole.Predict);
+
+		/// <summary><see cref="CharacterReplicateData.ViewTickOffset"/>.</summary>
+		public readonly NetworkMember<ushort> ViewTickOffset = new(role: PredictionRole.Predict);
+
+		/// <summary><see cref="CharacterReplicateData.ViewTickFraction"/>.</summary>
+		public readonly NetworkMember<byte> ViewTickFraction = new(role: PredictionRole.Predict);
+
+		/// <summary><see cref="CharacterReplicateData.AimDirection"/> (already quantised by <see cref="AimDirectionCompression"/>).</summary>
+		public readonly NetworkMember<Vector3> AimDirection = new(role: PredictionRole.Predict);
+
+		/// <summary><see cref="CharacterReplicateData.HeadingOffset"/>.</summary>
+		public readonly NetworkMember<short> HeadingOffset = new(role: PredictionRole.Predict);
+
+		/// <summary><see cref="CharacterReplicateData.ConvergenceDistance"/>.</summary>
+		public readonly NetworkMember<byte> ConvergenceDistance = new(role: PredictionRole.Predict);
+
+		/// <summary><see cref="CharacterReplicateData.AimOriginRight"/>.</summary>
+		public readonly NetworkMember<sbyte> AimOriginRight = new(role: PredictionRole.Predict);
+
+		/// <summary><see cref="CharacterReplicateData.AimOriginUp"/>.</summary>
+		public readonly NetworkMember<sbyte> AimOriginUp = new(role: PredictionRole.Predict);
+
+		/// <summary><see cref="CharacterReplicateData.HitClaimVictim"/>; a claim is made on one tick only.</summary>
+		public readonly NetworkMember<int> HitClaimVictim = new(role: PredictionRole.Predict, isCarriedForward: false);
+
+		/// <summary><see cref="CharacterReplicateData.HitClaimSpawnAge"/>.</summary>
+		public readonly NetworkMember<ushort> HitClaimSpawnAge = new(role: PredictionRole.Predict, isCarriedForward: false);
+
+		/// <summary><see cref="CharacterReplicateData.HitClaimObject"/>.</summary>
+		public readonly NetworkMember<byte> HitClaimObject = new(role: PredictionRole.Predict, isCarriedForward: false);
+
+		/// <summary><see cref="CharacterReplicateData.ActivationFlags"/>; a press, so never carried.</summary>
+		public readonly NetworkMember<int> ActivationFlags = new(role: PredictionRole.Predict, isCarriedForward: false);
+
+		/// <summary><see cref="CharacterReplicateData.QueuedAbilityID"/>; a press, so never carried.</summary>
+		public readonly NetworkMember<long> QueuedAbilityID = new(role: PredictionRole.Predict, isCarriedForward: false);
+
+		/// <summary><see cref="CharacterReplicateData.EquipmentRequest"/>; one request per tick, never carried.</summary>
+		public readonly NetworkMember<byte> EquipmentRequest = new(role: PredictionRole.Predict, isCarriedForward: false);
+
+		/// <summary><see cref="CharacterReplicateData.EquipmentIndex"/>.</summary>
+		public readonly NetworkMember<short> EquipmentIndex = new(role: PredictionRole.Predict, isCarriedForward: false);
+
+		/// <summary><see cref="CharacterReplicateData.Facing"/>: <see cref="FacingMode"/> plus one, 0 for none chosen.</summary>
+		public readonly NetworkMember<byte> Facing = new(role: PredictionRole.Predict);
+
+		/// <summary>The largest <see cref="Facing"/> the game defines: the last <see cref="FacingMode"/> plus one.</summary>
+		public const byte MaximumFacing = (byte)FacingMode.Movement + 1;
+
+		/// <summary>Writes every member from <paramref name="input"/> (the controlling client's live tick).</summary>
+		public void Write(in CharacterReplicateData input)
+		{
+			MoveAxisForward.Value = input.MoveAxisForward;
+			MoveAxisRight.Value = input.MoveAxisRight;
+			MoveFlags.Value = input.MoveFlags;
+			ViewOffsetTicks.Value = input.ViewOffsetTicks;
+			ViewOffsetFraction.Value = input.ViewOffsetFraction;
+			ViewTickOffset.Value = input.ViewTickOffset;
+			ViewTickFraction.Value = input.ViewTickFraction;
+			AimDirection.Value = input.AimDirection;
+			HeadingOffset.Value = input.HeadingOffset;
+			ConvergenceDistance.Value = input.ConvergenceDistance;
+			AimOriginRight.Value = input.AimOriginRight;
+			AimOriginUp.Value = input.AimOriginUp;
+			HitClaimVictim.Value = input.HitClaimVictim;
+			HitClaimSpawnAge.Value = input.HitClaimSpawnAge;
+			HitClaimObject.Value = input.HitClaimObject;
+			ActivationFlags.Value = input.ActivationFlags;
+			QueuedAbilityID.Value = input.QueuedAbilityID;
+			EquipmentRequest.Value = input.EquipmentRequest;
+			EquipmentIndex.Value = input.EquipmentIndex;
+			Facing.Value = input.Facing;
+		}
+
+		/// <summary>Reads every member into <paramref name="input"/> (every simulated tick; the tick itself is the caller's).</summary>
+		public void Read(ref CharacterReplicateData input)
+		{
+			input.MoveAxisForward = MoveAxisForward.Value;
+			input.MoveAxisRight = MoveAxisRight.Value;
+			input.MoveFlags = MoveFlags.Value;
+			input.ViewOffsetTicks = ViewOffsetTicks.Value;
+			input.ViewOffsetFraction = ViewOffsetFraction.Value;
+			input.ViewTickOffset = ViewTickOffset.Value;
+			input.ViewTickFraction = ViewTickFraction.Value;
+			input.AimDirection = AimDirection.Value;
+			input.HeadingOffset = HeadingOffset.Value;
+			input.ConvergenceDistance = ConvergenceDistance.Value;
+			input.AimOriginRight = AimOriginRight.Value;
+			input.AimOriginUp = AimOriginUp.Value;
+			input.HitClaimVictim = HitClaimVictim.Value;
+			input.HitClaimSpawnAge = HitClaimSpawnAge.Value;
+			input.HitClaimObject = HitClaimObject.Value;
+			input.ActivationFlags = ActivationFlags.Value;
+			input.QueuedAbilityID = QueuedAbilityID.Value;
+			input.EquipmentRequest = EquipmentRequest.Value;
+			input.EquipmentIndex = EquipmentIndex.Value;
+			input.Facing = Facing.Value;
+		}
+
+		/// <summary>Accepts the controller's own input; anything that is not a Predict member is the server's.</summary>
+		private static MemberWriteAction AcceptInput(PredictionRole? role) =>
+			role == PredictionRole.Predict ? MemberWriteAction.Accept : MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<float> networkMember, float proposedValue, Connection writingClientConnection) =>
+			float.IsNaN(proposedValue) || float.IsInfinity(proposedValue) ? MemberWriteAction.Reject : AcceptInput(networkMember.Role);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<int> networkMember, int proposedValue, Connection writingClientConnection) =>
+			AcceptInput(networkMember.Role);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<byte> networkMember, byte proposedValue, Connection writingClientConnection)
+		{
+			// A facing the game does not define would reach the motor as an unhandled mode (FishNet's SetFacing refused it too).
+			if (ReferenceEquals(networkMember, Facing) && proposedValue > MaximumFacing)
+			{
+				return MemberWriteAction.Reject;
+			}
+			return AcceptInput(networkMember.Role);
+		}
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<ushort> networkMember, ushort proposedValue, Connection writingClientConnection) =>
+			AcceptInput(networkMember.Role);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<Vector3> networkMember, Vector3 proposedValue, Connection writingClientConnection) =>
+			float.IsNaN(proposedValue.x) || float.IsNaN(proposedValue.y) || float.IsNaN(proposedValue.z) ? MemberWriteAction.Reject : AcceptInput(networkMember.Role);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<short> networkMember, short proposedValue, Connection writingClientConnection) =>
+			AcceptInput(networkMember.Role);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<sbyte> networkMember, sbyte proposedValue, Connection writingClientConnection) =>
+			AcceptInput(networkMember.Role);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<long> networkMember, long proposedValue, Connection writingClientConnection) =>
+			AcceptInput(networkMember.Role);
+	}
+
+	/// <summary>
+	/// The tick's ability and resource result (the scalar fields of <see cref="CharacterReconcileData"/>), one Validate member per
+	/// field: recorded after every simulated tick by every peer that simulated it, compared by Nucleus for the same client tick, and
+	/// handed back to the parts when a reconcile restores them.
+	/// </summary>
+	/// <remarks>Server-written: every client write is rejected.</remarks>
+	[Audience(ComponentAudience.ControllerOnly)]
+	public partial class CharacterReconcileDataComponent : NetworkComponent,
+		IMemberWriteValidator<long>, IMemberWriteValidator<uint>, IMemberWriteValidator<int>, IMemberWriteValidator<float>
+	{
+		/// <summary><see cref="CharacterReconcileData.AbilityID"/>.</summary>
+		public readonly NetworkMember<long> AbilityID = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterReconcileData.RemainingTicks"/>.</summary>
+		public readonly NetworkMember<uint> RemainingTicks = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterReconcileData.ChargedHoldTicks"/>.</summary>
+		public readonly NetworkMember<uint> ChargedHoldTicks = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterReconcileData.Seed"/>.</summary>
+		public readonly NetworkMember<int> Seed = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterReconcileData.PackedFlagsAndSlot"/>.</summary>
+		public readonly NetworkMember<int> PackedFlagsAndSlot = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterReconcileData.RngS0"/>.</summary>
+		public readonly NetworkMember<uint> RngS0 = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterReconcileData.RngS1"/>.</summary>
+		public readonly NetworkMember<uint> RngS1 = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterReconcileData.RngS2"/>.</summary>
+		public readonly NetworkMember<uint> RngS2 = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterReconcileData.RngS3"/>.</summary>
+		public readonly NetworkMember<uint> RngS3 = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterAttributeResourceState.NextRegenTick"/>.</summary>
+		public readonly NetworkMember<uint> NextRegenTick = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterAttributeResourceState.Health"/>.</summary>
+		public readonly NetworkMember<float> Health = new(role: PredictionRole.Validate, resultTolerance: ResourceResultTolerance);
+
+		/// <summary><see cref="CharacterAttributeResourceState.MaxHealth"/>.</summary>
+		public readonly NetworkMember<int> MaxHealth = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterAttributeResourceState.Mana"/>.</summary>
+		public readonly NetworkMember<float> Mana = new(role: PredictionRole.Validate, resultTolerance: ResourceResultTolerance);
+
+		/// <summary><see cref="CharacterAttributeResourceState.MaxMana"/>.</summary>
+		public readonly NetworkMember<int> MaxMana = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterAttributeResourceState.Stamina"/>.</summary>
+		public readonly NetworkMember<float> Stamina = new(role: PredictionRole.Validate, resultTolerance: ResourceResultTolerance);
+
+		/// <summary><see cref="CharacterAttributeResourceState.MaxStamina"/>.</summary>
+		public readonly NetworkMember<int> MaxStamina = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterAttributeResourceState.Breath"/>.</summary>
+		public readonly NetworkMember<float> Breath = new(role: PredictionRole.Validate, resultTolerance: ResourceResultTolerance);
+
+		/// <summary><see cref="CharacterAttributeResourceState.HealthConsumedTick"/>.</summary>
+		public readonly NetworkMember<uint> HealthConsumedTick = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterAttributeResourceState.ManaConsumedTick"/>.</summary>
+		public readonly NetworkMember<uint> ManaConsumedTick = new(role: PredictionRole.Validate);
+
+		/// <summary><see cref="CharacterAttributeResourceState.StaminaConsumedTick"/>.</summary>
+		public readonly NetworkMember<uint> StaminaConsumedTick = new(role: PredictionRole.Validate);
+
+		/// <summary>How far a predicted resource may be from the server's before it counts as a misprediction.</summary>
+		public const float ResourceResultTolerance = 0.001f;
+
+		/// <summary>Records the scalar fields of <paramref name="data"/> (every simulating peer, after the tick).</summary>
+		public void Write(in CharacterReconcileData data)
+		{
+			AbilityID.Value = data.AbilityID;
+			RemainingTicks.Value = data.RemainingTicks;
+			ChargedHoldTicks.Value = data.ChargedHoldTicks;
+			Seed.Value = data.Seed;
+			PackedFlagsAndSlot.Value = data.PackedFlagsAndSlot;
+			RngS0.Value = data.RngS0;
+			RngS1.Value = data.RngS1;
+			RngS2.Value = data.RngS2;
+			RngS3.Value = data.RngS3;
+			CharacterAttributeResourceState resources = data.ResourceState;
+			NextRegenTick.Value = resources.NextRegenTick;
+			Health.Value = resources.Health;
+			MaxHealth.Value = resources.MaxHealth;
+			Mana.Value = resources.Mana;
+			MaxMana.Value = resources.MaxMana;
+			Stamina.Value = resources.Stamina;
+			MaxStamina.Value = resources.MaxStamina;
+			Breath.Value = resources.Breath;
+			HealthConsumedTick.Value = resources.HealthConsumedTick;
+			ManaConsumedTick.Value = resources.ManaConsumedTick;
+			StaminaConsumedTick.Value = resources.StaminaConsumedTick;
+		}
+
+		/// <summary>Reads the scalar fields into <paramref name="data"/> (a restore: the server's values of the restored tick).</summary>
+		public void Read(ref CharacterReconcileData data)
+		{
+			data.AbilityID = AbilityID.Value;
+			data.RemainingTicks = RemainingTicks.Value;
+			data.ChargedHoldTicks = ChargedHoldTicks.Value;
+			data.Seed = Seed.Value;
+			data.PackedFlagsAndSlot = PackedFlagsAndSlot.Value;
+			data.RngS0 = RngS0.Value;
+			data.RngS1 = RngS1.Value;
+			data.RngS2 = RngS2.Value;
+			data.RngS3 = RngS3.Value;
+			CharacterAttributeResourceState resources = default;
+			resources.NextRegenTick = NextRegenTick.Value;
+			resources.Health = Health.Value;
+			resources.MaxHealth = MaxHealth.Value;
+			resources.Mana = Mana.Value;
+			resources.MaxMana = MaxMana.Value;
+			resources.Stamina = Stamina.Value;
+			resources.MaxStamina = MaxStamina.Value;
+			resources.Breath = Breath.Value;
+			resources.HealthConsumedTick = HealthConsumedTick.Value;
+			resources.ManaConsumedTick = ManaConsumedTick.Value;
+			resources.StaminaConsumedTick = StaminaConsumedTick.Value;
+			data.ResourceState = resources;
+		}
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<long> networkMember, long proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<uint> networkMember, uint proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<int> networkMember, int proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<float> networkMember, float proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+	}
+
+	/// <summary>
+	/// The motor's result (<see cref="CharacterReconcileData.MotorState"/>) apart from its pose, one Validate member per field,
+	/// FishMMO's patched fields included (platform, swimming, climbing, flying, rush motion), the grounding report flattened.
+	/// Lossless, as FishMMO's reconcile was: a restored motor carries on from exactly the server's numbers.
+	/// </summary>
+	/// <remarks>Server-written: every client write is rejected.</remarks>
+	[Audience(ComponentAudience.ControllerOnly)]
+	public partial class KinematicCharacterMotorStateComponent : NetworkComponent,
+		IMemberWriteValidator<Vector3>, IMemberWriteValidator<long>, IMemberWriteValidator<bool>, IMemberWriteValidator<float>,
+		IMemberWriteValidator<byte>, IMemberWriteValidator<ushort>
+	{
+		/// <summary>KinematicCharacterMotorState.BaseVelocity.</summary>
+		public readonly NetworkMember<Vector3> BaseVelocity = new(role: PredictionRole.Validate, resultTolerance: VelocityResultTolerance);
+
+		/// <summary>KinematicCharacterMotorState.CurrentPlatformID (FishMMO: the platform's scene-object ID, 0 for none).</summary>
+		public readonly NetworkMember<long> CurrentPlatformID = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.MustUnground.</summary>
+		public readonly NetworkMember<bool> MustUnground = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.MustUngroundTime.</summary>
+		public readonly NetworkMember<float> MustUngroundTime = new(role: PredictionRole.Validate, resultTolerance: TimeResultTolerance);
+
+		/// <summary>KinematicCharacterMotorState.LastMovementIterationFoundAnyGround.</summary>
+		public readonly NetworkMember<bool> LastMovementIterationFoundAnyGround = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.GroundingStatus.FoundAnyGround.</summary>
+		public readonly NetworkMember<bool> FoundAnyGround = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.GroundingStatus.IsStableOnGround.</summary>
+		public readonly NetworkMember<bool> IsStableOnGround = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.GroundingStatus.SnappingPrevented.</summary>
+		public readonly NetworkMember<bool> SnappingPrevented = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.GroundingStatus.GroundNormal.</summary>
+		public readonly NetworkMember<Vector3> GroundNormal = new(role: PredictionRole.Validate, resultTolerance: NormalResultTolerance);
+
+		/// <summary>KinematicCharacterMotorState.GroundingStatus.InnerGroundNormal.</summary>
+		public readonly NetworkMember<Vector3> InnerGroundNormal = new(role: PredictionRole.Validate, resultTolerance: NormalResultTolerance);
+
+		/// <summary>KinematicCharacterMotorState.GroundingStatus.OuterGroundNormal.</summary>
+		public readonly NetworkMember<Vector3> OuterGroundNormal = new(role: PredictionRole.Validate, resultTolerance: NormalResultTolerance);
+
+		/// <summary>KinematicCharacterMotorState.AttachedRigidbodyVelocity.</summary>
+		public readonly NetworkMember<Vector3> AttachedRigidbodyVelocity = new(role: PredictionRole.Validate, resultTolerance: VelocityResultTolerance);
+
+		/// <summary>KinematicCharacterMotorState.IsCrouching.</summary>
+		public readonly NetworkMember<bool> IsCrouching = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.JumpRequested.</summary>
+		public readonly NetworkMember<bool> JumpRequested = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.TimeSinceLastAbleToJump.</summary>
+		public readonly NetworkMember<float> TimeSinceLastAbleToJump = new(role: PredictionRole.Validate, resultTolerance: TimeResultTolerance);
+
+		/// <summary>KinematicCharacterMotorState.TimeSinceJumpRequested.</summary>
+		public readonly NetworkMember<float> TimeSinceJumpRequested = new(role: PredictionRole.Validate, resultTolerance: TimeResultTolerance);
+
+		/// <summary>KinematicCharacterMotorState.IsSwimming.</summary>
+		public readonly NetworkMember<bool> IsSwimming = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.ClimbOutTicks.</summary>
+		public readonly NetworkMember<byte> ClimbOutTicks = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.Climbable.</summary>
+		public readonly NetworkMember<ushort> Climbable = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.ClimbPhase.</summary>
+		public readonly NetworkMember<byte> ClimbPhase = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.ClimbTicks.</summary>
+		public readonly NetworkMember<byte> ClimbTicks = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.IsFlying.</summary>
+		public readonly NetworkMember<bool> IsFlying = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.MotionTicks.</summary>
+		public readonly NetworkMember<byte> MotionTicks = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.MotionSpeed.</summary>
+		public readonly NetworkMember<ushort> MotionSpeed = new(role: PredictionRole.Validate);
+
+		/// <summary>KinematicCharacterMotorState.MotionYaw.</summary>
+		public readonly NetworkMember<ushort> MotionYaw = new(role: PredictionRole.Validate);
+
+		/// <summary>How far a predicted velocity may be from the server's (m/s) before it counts as a misprediction.</summary>
+		public const float VelocityResultTolerance = 0.01f;
+
+		/// <summary>How far a predicted ground normal may be from the server's before it counts as a misprediction.</summary>
+		public const float NormalResultTolerance = 0.001f;
+
+		/// <summary>How far a predicted motor timer may be from the server's (s) before it counts as a misprediction.</summary>
+		public const float TimeResultTolerance = 0.001f;
+
+		/// <summary>Records <paramref name="state"/> apart from its pose (every simulating peer, after the tick).</summary>
+		public void Write(in KinematicCharacterController.KinematicCharacterMotorState state)
+		{
+			BaseVelocity.Value = state.BaseVelocity;
+			CurrentPlatformID.Value = state.CurrentPlatformID;
+			MustUnground.Value = state.MustUnground;
+			MustUngroundTime.Value = state.MustUngroundTime;
+			LastMovementIterationFoundAnyGround.Value = state.LastMovementIterationFoundAnyGround;
+			FoundAnyGround.Value = state.GroundingStatus.FoundAnyGround;
+			IsStableOnGround.Value = state.GroundingStatus.IsStableOnGround;
+			SnappingPrevented.Value = state.GroundingStatus.SnappingPrevented;
+			GroundNormal.Value = state.GroundingStatus.GroundNormal;
+			InnerGroundNormal.Value = state.GroundingStatus.InnerGroundNormal;
+			OuterGroundNormal.Value = state.GroundingStatus.OuterGroundNormal;
+			AttachedRigidbodyVelocity.Value = state.AttachedRigidbodyVelocity;
+			IsCrouching.Value = state.IsCrouching;
+			JumpRequested.Value = state.JumpRequested;
+			TimeSinceLastAbleToJump.Value = state.TimeSinceLastAbleToJump;
+			TimeSinceJumpRequested.Value = state.TimeSinceJumpRequested;
+			IsSwimming.Value = state.IsSwimming;
+			ClimbOutTicks.Value = state.ClimbOutTicks;
+			Climbable.Value = state.Climbable;
+			ClimbPhase.Value = state.ClimbPhase;
+			ClimbTicks.Value = state.ClimbTicks;
+			IsFlying.Value = state.IsFlying;
+			MotionTicks.Value = state.MotionTicks;
+			MotionSpeed.Value = state.MotionSpeed;
+			MotionYaw.Value = state.MotionYaw;
+		}
+
+		/// <summary>Reads every field apart from the pose into <paramref name="state"/> (a restore).</summary>
+		public void Read(ref KinematicCharacterController.KinematicCharacterMotorState state)
+		{
+			state.BaseVelocity = BaseVelocity.Value;
+			state.CurrentPlatformID = CurrentPlatformID.Value;
+			state.MustUnground = MustUnground.Value;
+			state.MustUngroundTime = MustUngroundTime.Value;
+			state.LastMovementIterationFoundAnyGround = LastMovementIterationFoundAnyGround.Value;
+			state.GroundingStatus.FoundAnyGround = FoundAnyGround.Value;
+			state.GroundingStatus.IsStableOnGround = IsStableOnGround.Value;
+			state.GroundingStatus.SnappingPrevented = SnappingPrevented.Value;
+			state.GroundingStatus.GroundNormal = GroundNormal.Value;
+			state.GroundingStatus.InnerGroundNormal = InnerGroundNormal.Value;
+			state.GroundingStatus.OuterGroundNormal = OuterGroundNormal.Value;
+			state.AttachedRigidbodyVelocity = AttachedRigidbodyVelocity.Value;
+			state.IsCrouching = IsCrouching.Value;
+			state.JumpRequested = JumpRequested.Value;
+			state.TimeSinceLastAbleToJump = TimeSinceLastAbleToJump.Value;
+			state.TimeSinceJumpRequested = TimeSinceJumpRequested.Value;
+			state.IsSwimming = IsSwimming.Value;
+			state.ClimbOutTicks = ClimbOutTicks.Value;
+			state.Climbable = Climbable.Value;
+			state.ClimbPhase = ClimbPhase.Value;
+			state.ClimbTicks = ClimbTicks.Value;
+			state.IsFlying = IsFlying.Value;
+			state.MotionTicks = MotionTicks.Value;
+			state.MotionSpeed = MotionSpeed.Value;
+			state.MotionYaw = MotionYaw.Value;
+		}
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<Vector3> networkMember, Vector3 proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<long> networkMember, long proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<bool> networkMember, bool proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<float> networkMember, float proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<byte> networkMember, byte proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<ushort> networkMember, ushort proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+	}
+
+	/// <summary>
+	/// What observers see of the character every tick: the motor's pose (Validate members, so the controlling client's
+	/// prediction of it is checked too) and its movement mode (<see cref="MovementModeBits"/>, written by the server, once
+	/// FishNet's <c>CharacterMovementModeBroadcast</c>). NPCs write the pose alone, after each server step.
+	/// </summary>
+	/// <remarks>
+	/// The one prediction component observers receive, which is why the pose is apart from the rest of the motor: an observer
+	/// places the character at it on every tick it applies state, and a <c>GraphicalSmoother</c> child draws the glide between
+	/// ticks. Server-written: every client write is rejected.
+	/// </remarks>
+	public partial class CharacterMotorPoseComponent : NetworkComponent,
+		IMemberWriteValidator<Vector3>, IMemberWriteValidator<Quaternion>, IMemberWriteValidator<byte>
+	{
+		/// <summary>KinematicCharacterMotorState.Position.</summary>
+		public readonly NetworkMember<Vector3> Position = new(role: PredictionRole.Validate, resultTolerance: PositionResultTolerance);
+
+		/// <summary>KinematicCharacterMotorState.Rotation.</summary>
+		public readonly NetworkMember<Quaternion> Rotation = new(role: PredictionRole.Validate, resultTolerance: RotationResultTolerance);
+
+		/// <summary>The movement mode observers draw (<see cref="MovementModeBits"/>); the server writes it, nobody predicts it.</summary>
+		public readonly NetworkMember<byte> MovementMode = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>How far a predicted position may be from the server's (m) before it counts as a misprediction.</summary>
+		public const float PositionResultTolerance = 0.01f;
+
+		/// <summary>How far a predicted rotation may be from the server's before it counts as a misprediction.</summary>
+		public const float RotationResultTolerance = 0.01f;
+
+		/// <summary>Raised from <see cref="OnMembersChanged"/>, for <see cref="KCCPlayer"/> (an observer's movement mode).</summary>
+		public event Action<ulong, MemberChangeDirection> MembersChanged;
+
+		/// <inheritdoc />
+		public override void OnMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection) => MembersChanged?.Invoke(memberFlags, memberChangeDirection);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<Vector3> networkMember, Vector3 proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<Quaternion> networkMember, Quaternion proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<byte> networkMember, byte proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+	}
+}

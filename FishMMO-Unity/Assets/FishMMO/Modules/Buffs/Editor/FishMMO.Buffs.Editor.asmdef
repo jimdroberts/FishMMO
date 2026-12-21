@@ -7,7 +7,7 @@
         "FishMMO.Buffs",
         "FishMMO.Server",
         "FishMMO.Core",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "Unity.AI.Navigation",
         "Unity.Addressables",
         "Unity.Addressables.Editor",

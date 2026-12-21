@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Logging;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -22,20 +22,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	{
 		// ── Invitation ──────────────────────────────────────────────────────────────────────
 
-		private void OnServerTradeRequestReceived(NetworkConnection conn, TradeRequestBroadcast msg, Channel channel)
+		private void OnServerTradeRequestReceived(Connection conn, TradeRequestBroadcast msg, Channel channel)
 		{
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			IPlayerCharacter requester = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter requester = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (requester == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Request, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Request, out long guardKey))
 			{
 				Send(conn, new TradeRequestResultBroadcast { TargetCharacterID = msg.TargetCharacterID, Failure = TradeRequestFailure.Throttled });
 				return;
@@ -123,20 +123,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			return TradeRequestFailure.None;
 		}
 
-		private void OnServerTradeRequestResponseReceived(NetworkConnection conn, TradeRequestResponseBroadcast msg, Channel channel)
+		private void OnServerTradeRequestResponseReceived(Connection conn, TradeRequestResponseBroadcast msg, Channel channel)
 		{
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			IPlayerCharacter target = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter target = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (target == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Respond, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Respond, out long guardKey))
 			{
 				return;
 			}
@@ -227,17 +227,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// request cannot be considered. A sender with no open session at all gets nothing back:
 		/// there is no window on their screen to tell.
 		/// </returns>
-		private TradeRefusalReason TryResolveOpenSession(NetworkConnection conn, out IPlayerCharacter character, out TradeSession session)
+		private TradeRefusalReason TryResolveOpenSession(Connection conn, out IPlayerCharacter character, out TradeSession session)
 		{
 			character = null;
 			session = null;
 
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return TradeRefusalReason.NotOpen;
 			}
 
-			character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null)
 			{
 				return TradeRefusalReason.NotOpen;
@@ -268,7 +268,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Send(character, new TradeRefusedBroadcast { Reason = reason });
 			if (session != null)
 			{
-				Send(character, session.BuildStateFor(character.ID));
+				SendState(character, session);
 			}
 		}
 
@@ -289,7 +289,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		private void OnServerTradeOfferItemReceived(NetworkConnection conn, TradeOfferItemBroadcast msg, Channel channel)
+		private void OnServerTradeOfferItemReceived(Connection conn, TradeOfferItemBroadcast msg, Channel channel)
 		{
 			TradeRefusalReason gate = TryResolveOpenSession(conn, out IPlayerCharacter character, out TradeSession session);
 			if (gate != TradeRefusalReason.None)
@@ -298,7 +298,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Offer, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Offer, out long guardKey))
 			{
 				return;
 			}
@@ -365,7 +365,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		private void OnServerTradeWithdrawItemReceived(NetworkConnection conn, TradeWithdrawItemBroadcast msg, Channel channel)
+		private void OnServerTradeWithdrawItemReceived(Connection conn, TradeWithdrawItemBroadcast msg, Channel channel)
 		{
 			TradeRefusalReason gate = TryResolveOpenSession(conn, out IPlayerCharacter character, out TradeSession session);
 			if (gate != TradeRefusalReason.None)
@@ -374,7 +374,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Withdraw, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Withdraw, out long guardKey))
 			{
 				return;
 			}
@@ -400,7 +400,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		private void OnServerTradeSetCurrencyReceived(NetworkConnection conn, TradeSetCurrencyBroadcast msg, Channel channel)
+		private void OnServerTradeSetCurrencyReceived(Connection conn, TradeSetCurrencyBroadcast msg, Channel channel)
 		{
 			TradeRefusalReason gate = TryResolveOpenSession(conn, out IPlayerCharacter character, out TradeSession session);
 			if (gate != TradeRefusalReason.None)
@@ -409,7 +409,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Currency, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Currency, out long guardKey))
 			{
 				return;
 			}
@@ -454,7 +454,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		private void OnServerTradeConfirmReceived(NetworkConnection conn, TradeConfirmBroadcast msg, Channel channel)
+		private void OnServerTradeConfirmReceived(Connection conn, TradeConfirmBroadcast msg, Channel channel)
 		{
 			TradeRefusalReason gate = TryResolveOpenSession(conn, out IPlayerCharacter character, out TradeSession session);
 			if (gate != TradeRefusalReason.None)
@@ -463,7 +463,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Confirm, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Confirm, out long guardKey))
 			{
 				return;
 			}
@@ -499,7 +499,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		private void OnServerTradeAcceptReceived(NetworkConnection conn, TradeAcceptBroadcast msg, Channel channel)
+		private void OnServerTradeAcceptReceived(Connection conn, TradeAcceptBroadcast msg, Channel channel)
 		{
 			TradeRefusalReason gate = TryResolveOpenSession(conn, out IPlayerCharacter character, out TradeSession session);
 			if (gate != TradeRefusalReason.None)
@@ -508,7 +508,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Accept, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Accept, out long guardKey))
 			{
 				return;
 			}
@@ -585,20 +585,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			return TradeRefusalReason.None;
 		}
 
-		private void OnServerTradeCancelReceived(NetworkConnection conn, TradeCancelBroadcast msg, Channel channel)
+		private void OnServerTradeCancelReceived(Connection conn, TradeCancelBroadcast msg, Channel channel)
 		{
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Cancel, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Cancel, out long guardKey))
 			{
 				return;
 			}

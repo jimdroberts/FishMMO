@@ -1,5 +1,4 @@
-﻿using FishNet.Connection;
-using FishNet.Object;
+﻿using Nucleus.Connections;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -64,8 +63,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return true;
 			}
 
-			NetworkConnection conn = character.Owner;
-			if (conn == null || !conn.IsActive)
+			Connection conn = character.Owner;
+			if (conn == null || !conn.IsUsable)
 			{
 				return true;
 			}
@@ -136,7 +135,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			Vector3 from = character.Transform.position;
-			bool hasRespawn = Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem) &&
+			bool hasRespawn = Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem) &&
 				sceneServerSystem.WorldSceneDetailsCache != null &&
 				sceneServerSystem.WorldSceneDetailsCache.Scenes.TryGetValue(scene, out WorldSceneDetails details) &&
 				RescuePoints.TryFind(details, RescuePointKind.Respawn, null, from, out RescuePoint nearest)

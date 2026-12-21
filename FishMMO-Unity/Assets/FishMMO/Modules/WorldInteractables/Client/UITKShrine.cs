@@ -1,4 +1,4 @@
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -48,19 +48,19 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ShrineBroadcast>(OnClientShrineBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ShrineBroadcast>(OnClientShrineBroadcastReceived);
 		}
 
 		/// <inheritdoc />
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ShrineBroadcast>(OnClientShrineBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ShrineBroadcast>(OnClientShrineBroadcastReceived);
 		}
 
 		/// <summary>
 		/// Shows what the shrine did, or why it did nothing.
 		/// </summary>
-		private void OnClientShrineBroadcastReceived(ShrineBroadcast msg, Channel channel)
+		private void OnClientShrineBroadcastReceived(in MessageContext context, ShrineBroadcast msg)
 		{
 			ShrineTemplate template = ShrineTemplate.Get<ShrineTemplate>(msg.TemplateID);
 			shrineName = template != null ? template.Name : "Shrine";

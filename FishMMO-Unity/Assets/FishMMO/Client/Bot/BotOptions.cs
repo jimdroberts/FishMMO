@@ -8,10 +8,13 @@ namespace FishMMO.Bot
 	public enum BotWorldMode : byte
 	{
 		/// <summary>
-		/// The default. Each world scene the server sends is created empty, with a flat ground that follows the
-		/// character (BotSceneProcessor, BotGround). The server sees exactly what a player sends; the bot spends tens of
-		/// megabytes instead of a world's worth, and its own prediction mispredicts on slopes (the server corrects it).
+		/// The default. Each world scene the server sends was created empty, with a flat ground that followed the character,
+		/// so a bot spent tens of megabytes instead of a world's worth.
 		/// </summary>
+		/// <remarks>
+		/// Unavailable: the empty-scene loader and its ground are gone, so the bot loads the real world scenes (BotDriver
+		/// says so at start).
+		/// </remarks>
 		Empty = 0,
 		/// <summary>The real world scenes (stripped like the server's): faithful prediction, hundreds of megabytes a bot.</summary>
 		Full = 1,

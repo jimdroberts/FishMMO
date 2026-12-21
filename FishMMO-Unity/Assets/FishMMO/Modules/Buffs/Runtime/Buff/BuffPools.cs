@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.Shared
 {
@@ -25,7 +25,7 @@ namespace FishMMO.Shared
 		/// <summary>When it was last applied (a refresh or a new stack counts): larger is newer.</summary>
 		public readonly ulong ApplicationOrder;
 
-		/// <summary>Its absolute expiry tick, or <see cref="TimeManager.UNSET_TICK"/> for one with no end.</summary>
+		/// <summary>Its absolute expiry tick, or <see cref="NetworkLoopManager.UnsetTick"/> for one with no end.</summary>
 		public readonly uint ExpiryTick;
 
 		public BuffPoolEntry(int templateID, ulong applicationOrder, uint expiryTick)
@@ -119,7 +119,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static ulong RemainingTicks(uint expiryTick, uint currentTick)
 		{
-			if (expiryTick == TimeManager.UNSET_TICK)
+			if (expiryTick == NetworkLoopManager.UnsetTick)
 			{
 				return ulong.MaxValue;
 			}

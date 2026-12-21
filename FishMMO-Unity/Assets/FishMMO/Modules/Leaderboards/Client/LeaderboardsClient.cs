@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using FishMMO.Logging;
 using FishMMO.Shared;
 
@@ -63,7 +63,7 @@ namespace FishMMO.Client
 			}
 			if (attached++ == 0)
 			{
-				Client.NetworkManager.ClientManager.RegisterBroadcast<LeaderboardPageBroadcast>(OnPage);
+				Client.NetworkManager.MessageManager.RegisterMessageHandler<LeaderboardPageBroadcast>(OnPage);
 			}
 		}
 
@@ -75,7 +75,7 @@ namespace FishMMO.Client
 			}
 			if (--attached == 0)
 			{
-				Client.NetworkManager.ClientManager.UnregisterBroadcast<LeaderboardPageBroadcast>(OnPage);
+				Client.NetworkManager.MessageManager.UnregisterMessageHandler<LeaderboardPageBroadcast>(OnPage);
 			}
 		}
 
@@ -105,7 +105,7 @@ namespace FishMMO.Client
 			bool wasWaiting = requests.Waiting;
 			requests.Tick(now, (templateID, pageNumber) =>
 			{
-				if (Client.NetworkManager == null || !Client.NetworkManager.IsClientStarted)
+				if (Client.NetworkManager == null || !Client.NetworkManager.TransportManager.IsClientStarted)
 				{
 					return;
 				}
@@ -117,7 +117,7 @@ namespace FishMMO.Client
 			}
 		}
 
-		private void OnPage(LeaderboardPageBroadcast msg, Channel channel)
+		private void OnPage(in MessageContext context, LeaderboardPageBroadcast msg)
 		{
 			// Replies for the Leaderboards window's other pages and boards arrive here too.
 			if (!requests.Accept(msg))
@@ -147,7 +147,7 @@ namespace FishMMO.Client
 			}
 			string season = string.IsNullOrEmpty(reply.SeasonName) ? "This season" : reply.SeasonName;
 			string games = $"{board.MinimumGames} ranked {(board.MinimumGames == 1 ? "game" : "games")}";
-			if (reply.Entries == null || reply.Entries.Length == 0)
+			if (reply.Entries == null || reply.Entries.Count == 0)
 			{
 				return new ArenaStandingsView
 				{

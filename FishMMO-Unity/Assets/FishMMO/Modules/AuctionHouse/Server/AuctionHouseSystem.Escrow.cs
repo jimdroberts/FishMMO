@@ -1,6 +1,5 @@
 using System;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
 using FishMMO.Database;
 using FishMMO.Database.Npgsql.Services.Interfaces;
 using FishMMO.Logging;
@@ -56,10 +55,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>
 		/// Takes <paramref name="quantity"/> out of an inventory slot (the whole slot or part of its stack), saved through
-		/// the inventory system's journalled batch and shown to the owner. Main thread.
+		/// the inventory system's journalled batch. Main thread.
 		/// </summary>
+		/// <remarks>The owner is shown the change by the inventory's own state: every container change replicates by itself.</remarks>
 		/// <returns>False, with nothing taken, when the slot no longer holds it.</returns>
-		private bool TryTakeItem(NetworkConnection conn, IPlayerCharacter character, int slot, Item item, long quantity, ref Escrow escrow)
+		private bool TryTakeItem(IPlayerCharacter character, int slot, Item item, long quantity, ref Escrow escrow)
 		{
 			if (!character.TryGet(out IInventoryController inventory) || item?.Template == null || quantity < 1)
 			{
@@ -83,20 +83,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 				removed.Version++;
 				PersistInventoryChanges(character, null, new[] { new RemovedItemRecord(removed.ID, removed.Version, slot) });
-				Server.NetworkWrapper.Broadcast(conn, new InventoryRemoveItemBroadcast() { Slot = slot }, true, Channel.Reliable);
 			}
 			else
 			{
 				item.Stackable.Remove((uint)quantity);
+				// The stack changed in place, which the container cannot see: setting the slot again replicates it.
+				inventory.SetItemSlot(item, item.Slot);
 				PersistInventoryChanges(character, new[] { item }, null);
-				Server.NetworkWrapper.Broadcast(conn, new InventorySetItemBroadcast()
-				{
-					InstanceID = item.ID,
-					TemplateID = item.Template.ID,
-					Slot = item.Slot,
-					Seed = seed,
-					StackSize = item.Stackable.Amount,
-				}, true, Channel.Reliable);
 			}
 
 			escrow.ItemTemplateID = templateID;
@@ -113,7 +106,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// mail. A player who logged off, or filled their bags, while their request was being answered still gets back
 		/// what it took — nothing on this path is ever just lost.
 		/// </remarks>
-		private void Refund(NetworkConnection conn, long characterID, Escrow escrow, string why)
+		private void Refund(Connection conn, long characterID, Escrow escrow, string why)
 		{
 			if (!escrow.HasAnything)
 			{

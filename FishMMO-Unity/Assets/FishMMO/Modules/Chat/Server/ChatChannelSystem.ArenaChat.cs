@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using System.Collections.Generic;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -43,11 +43,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					Channel = ChatChannel.System,
 					Text = "You are not on an arena team.",
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 				return false;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var mappingData) ||
+			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var mappingData) ||
 				!Server.DataContainerRegistry.TryGet<IChatChannelRuntimeData>(out var chatData) ||
 				chatData.ConnectionBroadcastSet == null)
 			{
@@ -61,26 +61,26 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Text = msg.Text,
 			};
 
-			/* Only the arena's own connections are considered, from FishNet's per-scene set.
+			/* Only the arena's own connections are considered, from the network wrapper's per-scene set.
 			 *
 			 * This walked every character on the server and asked each for its scene — a native
 			 * call per player per team line, a thousand of them on a full server to find the
 			 * handful in one match (hot-path audit L3). Everybody who can be on a team here is
 			 * connected to the arena scene; the set is read, never kept or changed, and the
 			 * recipients are copied out of it before anything is sent. */
-			if (!Server.NetworkWrapper.TryGetSceneConnections(sender.GameObject.scene, out HashSet<NetworkConnection> sceneConnections))
+			if (!Server.NetworkWrapper.TryGetSceneConnections(sender.GameObject.scene, out HashSet<Connection> sceneConnections))
 			{
 				return false;
 			}
 
-			HashSet<NetworkConnection> recipients = chatData.ConnectionBroadcastSet;
+			HashSet<Connection> recipients = chatData.ConnectionBroadcastSet;
 			recipients.Clear();
 			try
 			{
-				foreach (NetworkConnection conn in sceneConnections)
+				foreach (Connection conn in sceneConnections)
 				{
 					if (conn == null ||
-						!conn.IsActive ||
+						!conn.IsUsable ||
 						!mappingData.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter member) ||
 						member == null ||
 						ArenaTeamRegistry.GetTeam(sceneHandle, member.ID) != team)
@@ -92,7 +92,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				if (recipients.Count > 0)
 				{
-					Server.NetworkWrapper.Broadcast(recipients, relay, true, Channel.Reliable);
+					Server.NetworkWrapper.Broadcast(recipients, relay, Channel.Reliable);
 				}
 			}
 			finally

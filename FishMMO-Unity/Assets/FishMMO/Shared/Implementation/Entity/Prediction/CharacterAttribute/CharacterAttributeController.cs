@@ -1,14 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Object.Prediction;
-using FishNet.Serializing;
-using FishNet.Transporting;
+using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Client;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Managers.Server;
+using Nucleus.Systems;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
+using CharacterAttributeControllerComponentFlags = FishMMO.Shared.CharacterAttributeControllerComponent.CharacterAttributeControllerComponentFlags;
 using CharacterVitals = FishMMO.Core.CharacterVitals;
 using VitalChanges = FishMMO.Core.VitalChanges;
 using VitalPool = FishMMO.Core.VitalPool;
@@ -21,13 +25,34 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Controls all character attributes and resource attributes for an entity.
-	/// Handles initialization from template databases, network payload serialization,
+	/// Handles initialization from template databases, network member synchronization,
 	/// parent/child/dependency relationship wiring, tick-based resource regeneration,
 	/// and reconcile-driven synchronization of both base and resource attributes
-	/// via the unified <see cref="CharacterReconcileData"/>. There is no longer a
-	/// separate broadcast path for non-resource attributes.
+	/// via the unified <see cref="CharacterReconcileData"/>. There is no separate
+	/// broadcast path for attributes or resources: observers read members.
 	/// </summary>
-	public partial class CharacterAttributeController : CharacterBehaviour, ICharacterAttributeController, IPredictableController, IServerStepTimed
+	/// <remarks>
+	/// <para>
+	/// <b>A behaviour on the character's main system, not a <see cref="CharacterPart{TComponent}"/>.</b> It is placed on every
+	/// character prefab and links <see cref="SystemLink.First"/> (the project default), so its component joins the system
+	/// <see cref="BaseCharacter"/> declares: the members arrive with the character's spawn, and the reconcile snapshot and its
+	/// checksum are restored and replayed with the prediction frame (one restore, one replay). A part of its own would link a
+	/// system of its own and arrive apart from the frame it is checked against.
+	/// </para>
+	/// <para>
+	/// It implements <see cref="ICharacterBehaviour"/> and <see cref="ICharacterPart"/> itself, with <see cref="CharacterBehaviour"/>'s
+	/// surface (the proxies onto the character and the lifecycle the character forwards), since its base is
+	/// <see cref="NucleusBehaviour{TComponent0}"/>.
+	/// </para>
+	/// <para>
+	/// <b>State.</b> The owner's layer (<see cref="CharacterAttributeControllerOwnerComponent"/>) holds the reconcile snapshot
+	/// and its Validate checksum; every other observer's layer (<see cref="CharacterAttributeControllerComponent"/>) holds the
+	/// attribute sheet and the resource values the attribute and resource broadcasts carried, which replaces the spawn payload
+	/// as well. The server writes both; a client reads its own layer as it arrives (<see cref="MemberChangeDirection.Read"/>).
+	/// </para>
+	/// </remarks>
+	public partial class CharacterAttributeController : NucleusBehaviour<CharacterAttributeControllerComponent>, ICharacterBehaviour, ICharacterPart,
+		ICharacterAttributeController, IPredictableController, IServerStepTimed
 	{
 		/// <summary>
 		/// Execution order in the unified prediction pipeline.
@@ -50,7 +75,102 @@ namespace FishMMO.Shared
 		/// next reconcile happens to be measured after it.
 		/// Pinned by <c>PredictionAuditRegressionTests.AttributeReconcile_RunsAfterBuffAndEquipment</c>.
 		/// </remarks>
-		public int Order => 95;
+		public int Order => PredictionOrder.Attributes;
+
+		/// <summary>
+		/// Reference to the character this behaviour is attached to.
+		/// </summary>
+		public ICharacter Character { get; protected set; }
+		/// <summary>
+		/// Reference to the player character, if applicable.
+		/// </summary>
+		public IPlayerCharacter PlayerCharacter { get; protected set; }
+		/// <summary>
+		/// True if this behaviour has been initialized for its character.
+		/// </summary>
+		public bool Initialized { get; private set; }
+
+		/// <summary>The character, whose network state the behaviour reads (as a part does).</summary>
+		protected BaseCharacter Host { get; private set; }
+
+		protected NetworkSystemObject NetworkObject => Host is not null ? Host.NetworkObject : null;
+		protected bool IsOwner => Host is not null && Host.IsOwner;
+		protected bool IsServerInitialized => Host is not null && Host.IsServerInitialized;
+		protected bool IsServerStarted => Host is not null && Host.IsServerStarted;
+		protected bool IsClientInitialized => Host is not null && Host.IsClientInitialized;
+		protected bool IsClientStarted => Host is not null && Host.IsClientStarted;
+		protected CoreManager NetworkManager => Host is not null ? Host.NetworkManager : null;
+		protected bool IsSpawned => Host is not null && Host.IsSpawned;
+		protected ClientManager ClientManager => Host is not null ? Host.ClientManager : null;
+		protected ServerManager ServerManager => Host is not null ? Host.ServerManager : null;
+		protected NetworkLoopManager NetworkLoopManager => Host is not null ? Host.NetworkLoopManager : null;
+
+		/// <summary>The connection that controls the character (<see cref="ICharacter.Owner"/>).</summary>
+		protected Connection Owner => Host is not null ? Host.Owner : null;
+
+		/// <summary>
+		/// False while <see cref="PersistentPool"/> takes the character from the pool, so the character's main system waits
+		/// unstarted for the spawn whichever of its first contributors rents it.
+		/// </summary>
+		protected override bool CanStartSystem => !PersistentPool.IsStartHeld;
+
+		/// <summary>
+		/// Initializes this behaviour for the specified character, registers it, and calls custom initialization.
+		/// Only runs once per behaviour instance.
+		/// </summary>
+		/// <param name="character">The character to initialize for.</param>
+		public void InitializeOnce(ICharacter character)
+		{
+			if (Initialized || character == null)
+				return;
+
+			Initialized = true;
+			Character = character;
+			PlayerCharacter = character as IPlayerCharacter;
+			Host = character as BaseCharacter;
+			Character.RegisterCharacterBehaviour(this);
+
+			InitializeOnce();
+		}
+
+		/// <summary>
+		/// Unity OnDestroy callback. Unregisters this behaviour from its character.
+		/// </summary>
+		protected override void OnDestroy()
+		{
+			base.OnDestroy();
+			if (Character != null)
+			{
+				Character.UnregisterCharacterBehaviour(this);
+			}
+			Character = null;
+			PlayerCharacter = null;
+			Host = null;
+		}
+
+		/// <summary>
+		/// Called after Character.OnStartClient. Use this for local client initialization.
+		/// </summary>
+		public void OnStartCharacter() { }
+
+		/// <summary>
+		/// Called right before Character.OnStopClient. Use this for local client cleanup.
+		/// </summary>
+		public void OnStopCharacter() { }
+
+		void ICharacterPart.NoteNetworkRole(bool serverStarted) { }
+
+		/// <summary>Both peers: the character's network object is stopping (forwarded by the character).</summary>
+		public void OnStopNetwork() { }
+
+		/// <summary>Client: the character started on this client (forwarded by the character, after its own start).</summary>
+		public void OnStartClient() { }
+
+		/// <summary>Client: the character is stopping on this client (forwarded before the character's own stop).</summary>
+		public void OnStopClient() { }
+
+		/// <summary>Client: the character's controller changed on a client that controls it now or did before.</summary>
+		public void OnOwnershipClient(Connection prevOwner) { }
 
 		/// <summary>
 		/// Cached non-resource attribute snapshot, rebuilt lazily by
@@ -59,6 +179,27 @@ namespace FishMMO.Shared
 		/// serializer's <c>ReferenceEquals</c> fast-path produces zero network bytes.
 		/// </summary>
 		private AttributeReconcileEntry[] cachedAttributeSnapshot;
+
+		/// <summary>
+		/// The snapshot <see cref="attributesChecksum"/> was computed from, compared by reference: an unchanged sheet hands
+		/// back the same array (<see cref="CreateAttributeSnapshot"/>), so the checksum is computed once per change.
+		/// </summary>
+		private AttributeReconcileEntry[] checksumSnapshot;
+
+		/// <summary>True once <see cref="checksumSnapshot"/> holds a computed snapshot, a null one included.</summary>
+		private bool hasChecksumSnapshot;
+
+		/// <summary><see cref="AttributeReconcileEntry.Checksum"/> of <see cref="checksumSnapshot"/>.</summary>
+		private uint attributesChecksum = ReconcileArrayReuse.EmptyChecksum;
+
+		/// <summary>
+		/// Server: the snapshot last written to <see cref="CharacterAttributeControllerOwnerComponent.Attributes"/>, compared by
+		/// reference, so the list is written once per change rather than every tick.
+		/// </summary>
+		private AttributeReconcileEntry[] writtenAttributes;
+
+		/// <summary>True once <see cref="writtenAttributes"/> holds a written snapshot, a null one included.</summary>
+		private bool hasWrittenAttributes;
 
 		/// <summary>
 		/// When true, <see cref="cachedAttributeSnapshot"/> is stale and must be rebuilt
@@ -446,7 +587,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			if (base.IsServerStarted)
+			if (IsServerStarted)
 			{
 				unannouncedChanges.Clear();
 				return;
@@ -553,13 +694,11 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// CharacterBehaviour function which is typically called once during initialization and typically before Awake or OnAwake.
+		/// Called once, when the character initialises its behaviours (<see cref="InitializeOnce(ICharacter)"/>).
 		/// Initializes all attributes and resource attributes from the CharacterAttributeDatabase, and sets up dependencies.
 		/// </summary>
-		public override void InitializeOnce()
+		public void InitializeOnce()
 		{
-			base.InitializeOnce();
-
 			if (CharacterAttributeDatabase != null)
 			{
 				foreach (CharacterAttributeTemplate attribute in CharacterAttributeDatabase.Attributes)
@@ -595,465 +734,150 @@ namespace FishMMO.Shared
 
 			// Force the next reconcile snapshot to include every initial attribute value.
 			attributeSnapshotDirty = true;
+
+			// The system may have linked before the character initialised its behaviours: what the spawn carried goes in now.
+			ReadSpawnedMembers();
+		}
+
+		/// <summary>The observers' layer's attribute sheet (<see cref="CharacterAttributeControllerComponent.ObservedAttributes"/>).</summary>
+		private const ulong ObservedAttributesFlags = (ulong)CharacterAttributeControllerComponentFlags.ObservedAttributes;
+
+		/// <summary>The observers' layer's resource members, the fields <c>CharacterResourcesBroadcast</c> carried.</summary>
+		private const ulong ObservedResourceFlags = (ulong)(CharacterAttributeControllerComponentFlags.Health |
+			CharacterAttributeControllerComponentFlags.MaxHealth | CharacterAttributeControllerComponentFlags.Mana |
+			CharacterAttributeControllerComponentFlags.MaxMana | CharacterAttributeControllerComponentFlags.Stamina |
+			CharacterAttributeControllerComponentFlags.MaxStamina | CharacterAttributeControllerComponentFlags.ResourceSequence);
+
+		/// <summary>
+		/// Subscribes to the component's changes. A receiving client also puts in what the spawn carried at once: its values
+		/// arrive before the link.
+		/// </summary>
+		protected override void OnSystemLinked()
+		{
+			base.OnSystemLinked();
+			base.Component.MembersChanged += OnComponentMembersChanged;
+			ReadSpawnedMembers();
+		}
+
+		/// <summary>Unsubscribes from the component's changes.</summary>
+		protected override void OnSystemUnlinked()
+		{
+			base.Component.MembersChanged -= OnComponentMembersChanged;
+			base.OnSystemUnlinked();
 		}
 
 		/// <summary>
-		/// Width of the byte count that frames this behaviour's spawn payload.
+		/// A client reacts to its layer arriving or changing: the whole component on a spawn (<see cref="ulong.MaxValue"/>), or a
+		/// change the server made. Only what arrived from the wire (<see cref="MemberChangeDirection.Read"/>) is taken.
 		/// </summary>
-		/// <remarks>
-		/// Four bytes, written unpacked so the width is fixed and the slot can be reserved before
-		/// the length is known. A packed integer would vary in size and could not be backfilled.
-		/// </remarks>
-		private const int ATTRIBUTE_PAYLOAD_LENGTH_BYTES = 4;
-
-		/// <summary>
-		/// Marks the owner-shaped spawn payload, which carries no external modifiers.
-		/// </summary>
-		/// <remarks>
-		/// A shape byte rather than a silent difference in length, for the reason
-		/// <c>AbilityController</c> gives for its own: the reader must know which shape it is
-		/// reading rather than infer it from its own idea of ownership, which is a thing the two
-		/// peers could briefly disagree about during a possession change.
-		/// </remarks>
-		private const byte ATTRIBUTE_PAYLOAD_SHAPE_OWNER = 1;
-
-		/// <summary>
-		/// Resource current values from the owner-shaped spawn payload, keyed by template ID, held
-		/// until every behaviour on this object has finished reading.
-		/// </summary>
-		/// <remarks>
-		/// See <see cref="ApplyDeferredResourceValues"/>. Empty on an observer, which receives a
-		/// complete maximum in its own payload and applies its current values inline.
-		/// </remarks>
-		private readonly Dictionary<int, float> payloadResourceCurrentValues = new Dictionary<int, float>(FishMMO.Core.KeyComparers.Int);
-
-		/// <summary>
-		/// Applies the owner's resource current values, now that its maximum is complete.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// <b>A depletable value is clamped against its maximum, so it cannot be restored before the
-		/// maximum is.</b> The owner's payload carries base values only — its external modifier is
-		/// built by the buff and equipment restores, which are read AFTER this behaviour on every
-		/// prefab — so at the moment this controller reads its own block the maximum is missing every
-		/// buff and every equipped item. Applying a current value there would clamp a character at
-		/// 950/1000 down to its unbuffed 700 and lose the difference permanently: nothing recomputes
-		/// it, because <c>UpdateValues</c> derives the MAXIMUM and never revisits the current value.
-		/// </para>
-		/// <para>
-		/// So the value waits here for one pass instead. <see cref="OnStartNetwork"/> is after every
-		/// <c>ReadPayload</c> on this object whatever order the components sit in — <c>ObjectCaching</c>
-		/// reads every cached object's payload in one loop and activates them in a second, and
-		/// <c>ManagedObjects.ReadPayload</c> walks every <c>NetworkBehaviour</c> on an object in a
-		/// single pass — so the maximum is settled by the time this runs.
-		/// </para>
-		/// <para>
-		/// <b>Not the same mechanism as the repair pass it replaces.</b> <c>ReassertPayloadModifiers</c>
-		/// re-installed the server's TOTAL to undo a double-apply the payload itself created, by
-		/// sending the owner an already-summed modifier and the components that produced it. The
-		/// owner is no longer sent the total, so there is nothing to double and nothing to repair;
-		/// what remains is an ordering rule, stated in one place, about when a clamp may run.
-		/// </para>
-		/// <para>
-		/// The region, dungeon-scaling and NPC-bonus contributions no client can reconstruct are
-		/// still absent at this point — they arrive as the <see cref="ModifierSourceKind.Authoritative"/>
-		/// residual on the owner's first reconcile, which also carries the authoritative current
-		/// value. So a character that logs in inside a +maximum-health region is clamped against a
-		/// maximum one tick stale and is corrected on the next one, rather than being wrong until
-		/// something happens to touch the resource.
-		/// </para>
-		/// </remarks>
-		private void ApplyDeferredResourceValues()
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
 		{
-			if (payloadResourceCurrentValues.Count == 0)
+			if (memberChangeDirection != MemberChangeDirection.Read)
 			{
 				return;
 			}
-
-			foreach (KeyValuePair<int, float> entry in payloadResourceCurrentValues)
-			{
-				if (resourceAttributes.TryGetValue(entry.Key, out CharacterResourceAttribute attribute))
-				{
-					attribute.SetCurrentValue(entry.Value);
-				}
-			}
-
-			payloadResourceCurrentValues.Clear();
+			ReadMembers(memberFlags);
 		}
 
 		/// <summary>
-		/// Reads attribute and resource attribute base values from the network payload and applies them.
+		/// What the spawn carried, once the component is linked and the sheet is built: called from both, since the system can
+		/// link before the character initialises its behaviours or after. Every value read is absolute, so reading twice is safe.
 		/// </summary>
-		/// <param name="conn">The network connection.</param>
-		/// <param name="reader">The network reader containing serialized attribute data.</param>
-		public override void ReadPayload(NetworkConnection conn, Reader reader)
+		private void ReadSpawnedMembers()
 		{
-			const int maxPayloadAttributes = 4096;
+			if (Initialized && base.Component != null)
+			{
+				ReadMembers(ulong.MaxValue);
+			}
+		}
 
-			payloadResourceCurrentValues.Clear();
+		/// <summary>
+		/// Client: applies the layer this client receives. Never on the server, a host included, which holds the values the
+		/// members are written from (and raises a Read of its own writes).
+		/// </summary>
+		/// <remarks>
+		/// A pure client receives one layer only, so the flags are read as the owner's layer on the client that controls the
+		/// character and as the observers' layer everywhere else.
+		/// </remarks>
+		/// <param name="memberFlags">The members that changed; <see cref="ulong.MaxValue"/> for all of them (a spawn).</param>
+		private void ReadMembers(ulong memberFlags)
+		{
+			CharacterAttributeControllerComponent component = base.Component;
+			if (component == null || base.IsStarted(NetworkRole.Server) || !base.IsStarted(NetworkRole.Client))
+			{
+				return;
+			}
+			// The sheet changes outside a step.
 			WakeStage();
-
-			/* Where this behaviour's data ends, whatever happens below. See WritePayload for why
-			 * the block is framed at all; in short, FishNet packs every NetworkBehaviour's spawn
-			 * payload into one buffer with no per-behaviour framing, so a reader that stops early
-			 * leaves every behaviour after it reading from the wrong offset. On an NPC prefab this
-			 * controller is read before NPC.ReadPayload, which takes the scene-object ID a client
-			 * later names when it asks to loot the corpse — so an abort here used to register that
-			 * corpse under a garbage ID and quietly make it unlootable. */
-			uint declaredLength = reader.ReadUInt32Unpacked();
-			int remainingBytes = reader.Remaining;
-			if (declaredLength > (uint)remainingBytes)
+			if (base.IsController(ControllerType.Client))
 			{
-				Log.Error("CharacterAttributeController",
-					$"ReadPayload: framed length {declaredLength} exceeds the {remainingBytes} bytes remaining in the " +
-					"spawn payload. The stream cannot be resynchronised; discarding the remainder.");
-				reader.Position += remainingBytes;
-				payloadResourceCurrentValues.Clear();
-				return;
+				ReadOwnerMembers(component, memberFlags);
 			}
-			int attributeBlockLength = (int)declaredLength;
-			int attributeBlockEnd = reader.Position + attributeBlockLength;
-
-			/* Which shape follows. Only an OBSERVER's payload carries external modifiers — see
-			 * WritePayload for why sending them to the owner was a double-apply by construction. */
-			if (attributeBlockLength < 1)
+			else
 			{
-				Log.Error("CharacterAttributeController",
-					$"ReadPayload: framed block of {attributeBlockLength} bytes cannot contain the shape " +
-					"flag. Skipping this behaviour's payload.");
-				reader.Position = attributeBlockEnd;
-				payloadResourceCurrentValues.Clear();
-				return;
-			}
-			byte shape = reader.ReadUInt8Unpacked();
-			bool ownerShape = (shape & ATTRIBUTE_PAYLOAD_SHAPE_OWNER) != 0;
-
-			int attributeCount = reader.ReadInt32();
-			if (attributeCount < 0)
-			{
-				Log.Error("CharacterAttributeController", $"ReadPayload: invalid attribute count {attributeCount}. Treating as empty.");
-				attributeCount = 0;
-			}
-			else if (attributeCount > maxPayloadAttributes)
-			{
-				Log.Error("CharacterAttributeController", $"ReadPayload: attribute count {attributeCount} exceeds limit {maxPayloadAttributes}. Aborting payload read.");
-				reader.Position = attributeBlockEnd;
-				payloadResourceCurrentValues.Clear();
-				return;
-			}
-
-			if (attributeCount > 0)
-			{
-				for (int i = 0; i < attributeCount; ++i)
-				{
-					int templateID = reader.ReadInt32Unpacked();
-					int value = reader.ReadInt32();
-					if (ownerShape)
-					{
-						/* Base only. The owner's external modifier is built by the buff and
-						 * equipment restores that follow, and completed by the first reconcile's
-						 * authoritative residual — which is the only thing that carries the region,
-						 * dungeon-scaling and NPC-bonus contributions no client can reconstruct. */
-						SetAttribute(templateID, value);
-					}
-					else
-					{
-						SetAttribute(templateID, value, reader.ReadInt32());
-					}
-				}
-			}
-
-			int resourceAttributeCount = reader.ReadInt32();
-			if (resourceAttributeCount < 0)
-			{
-				Log.Error("CharacterAttributeController", $"ReadPayload: invalid resource attribute count {resourceAttributeCount}. Treating as empty.");
-				resourceAttributeCount = 0;
-			}
-			else if (resourceAttributeCount > maxPayloadAttributes)
-			{
-				Log.Error("CharacterAttributeController", $"ReadPayload: resource attribute count {resourceAttributeCount} exceeds limit {maxPayloadAttributes}. Aborting payload read.");
-				reader.Position = attributeBlockEnd;
-				payloadResourceCurrentValues.Clear();
-				return;
-			}
-
-			if (resourceAttributeCount > 0)
-			{
-				for (int i = 0; i < resourceAttributeCount; ++i)
-				{
-					int templateID = reader.ReadInt32Unpacked();
-					int value = reader.ReadInt32();
-					float currentValue = reader.ReadSingle();
-					if (ownerShape)
-					{
-						/* The base now, the current value later. A depletable value is clamped
-						 * against a maximum the owner's payload does not yet contain — see
-						 * ApplyDeferredResourceValues. */
-						SetResourceBaseValue(templateID, value);
-						payloadResourceCurrentValues[templateID] = currentValue;
-					}
-					else
-					{
-						SetResourceAttribute(templateID, value, currentValue, reader.ReadInt32());
-					}
-				}
-			}
-
-			/* Belt and braces on the success path too. If the two sides ever disagree about the
-			 * shape of this block the frame absorbs it here rather than corrupting the behaviour
-			 * after this one, and says so once instead of failing invisibly. */
-			if (reader.Position != attributeBlockEnd)
-			{
-				Log.Error("CharacterAttributeController",
-					$"ReadPayload consumed {reader.Position - (attributeBlockEnd - attributeBlockLength)} of " +
-					$"{attributeBlockLength} framed bytes. Seeking to the end of the block; the attribute " +
-					"state read above may be incomplete.");
-				reader.Position = attributeBlockEnd;
+				ReadObservedMembers(component, memberFlags);
 			}
 		}
 
 		/// <summary>
-		/// Writes all attribute and resource attribute base values to the network payload for client synchronization.
-		/// Attributes are written in ascending Template.ID order for deterministic serialization
-		/// across platforms regardless of Dictionary enumeration order.
-		/// </summary>
-		/// <param name="conn">The network connection.</param>
-		/// <param name="writer">The network writer to serialize attribute data into.</param>
-		public override void WritePayload(NetworkConnection conn, Writer writer)
-		{
-			bool ownerShape = PayloadVisibility.IsOwner(this, conn);
-			WritePayload(writer, ownerShape);
-			if (!ownerShape)
-			{
-				SeedObservedAttributeBaseline();
-				SeedObservedResourceBaseline();
-			}
-		}
-
-		/// <summary>
-		/// Makes the sheet an observer's payload just carried the baseline of the observed-attribute push, when there is none
-		/// yet. The payload is the full sheet (values and modifiers) as it stands now, so every observer present at spawn
-		/// already holds what the first push would have repeated in full; later observers get a payload of their own, and the
-		/// entries the push sends are absolute values, so a diff from this baseline is right for all of them.
-		/// </summary>
-		private void SeedObservedAttributeBaseline()
-		{
-			if (!base.IsServerStarted || lastPushedAttributes != null)
-			{
-				return;
-			}
-			AttributeReconcileEntry[] current = CreateAttributeSnapshot();
-			lastPushedAttributes = current == null || current.Length == 0 ? System.Array.Empty<AttributeReconcileEntry>() : current;
-		}
-
-		/// <summary>
-		/// <see cref="attributes"/>' keys in ascending order as <see cref="WritePayload(Writer, bool)"/> last found them, kept
-		/// across writes and sorted again only when the key set is no longer the one kept (<see cref="KeptSortedValues{T}"/>).
-		/// </summary>
-		private readonly List<int> payloadAttributeOrder = new List<int>();
-
-		/// <summary><see cref="payloadAttributeOrder"/> for <see cref="resourceAttributes"/>.</summary>
-		private readonly List<int> payloadResourceOrder = new List<int>();
-
-		/// <summary>Scratch for <see cref="WritePayload(Writer, bool)"/>, which only a spawn runs: main thread. Emptied after each write.</summary>
-		private static readonly List<CharacterAttribute> payloadAttributeScratch = new List<CharacterAttribute>(64);
-
-		/// <summary>Scratch for <see cref="WritePayload(Writer, bool)"/>, as <see cref="payloadAttributeScratch"/>.</summary>
-		private static readonly List<CharacterResourceAttribute> payloadResourceScratch = new List<CharacterResourceAttribute>(16);
-
-		/// <summary>
-		/// <paramref name="map"/>'s values in ascending key order, in <paramref name="values"/> (cleared first), with the keys in
-		/// that order kept in <paramref name="order"/> between calls. The kept order is trusted only after it is proved to be
-		/// the map's key set now: as many keys as the map holds, and every one of them still in it (the lookups that fetch the
-		/// values are the proof, so it costs nothing extra). Otherwise the keys are sorted again (<see cref="SortedKeys{T}"/>).
-		/// </summary>
-		/// <remarks>
-		/// Exact whoever changes the map: the dictionaries are handed out, and a change made through them raises no count
-		/// here. Every spawn written to every observer sorted the sheet afresh; the set seldom changes.
-		/// </remarks>
-		internal static void KeptSortedValues<T>(Dictionary<int, T> map, List<int> order, List<T> values)
-		{
-			values.Clear();
-			if (order.Count == map.Count)
-			{
-				bool same = true;
-				for (int i = 0; i < order.Count; i++)
-				{
-					if (!map.TryGetValue(order[i], out T value))
-					{
-						same = false;
-						break;
-					}
-					values.Add(value);
-				}
-				if (same)
-				{
-					// As many keys as the map's and each in it: the same set, so the same ascending order.
-					return;
-				}
-				values.Clear();
-			}
-			SortedKeys(map, order);
-			for (int i = 0; i < order.Count; i++)
-			{
-				values.Add(map[order[i]]);
-			}
-		}
-
-		/// <summary>
-		/// <paramref name="map"/>'s keys in ascending order, in <paramref name="into"/> (cleared first). Insertion sort in place:
-		/// a sheet is dozens of entries, and the runtime's <see cref="List{T}.Sort()"/> allocates on every call.
-		/// </summary>
-		internal static List<int> SortedKeys<T>(Dictionary<int, T> map, List<int> into)
-		{
-			into.Clear();
-			foreach (int key in map.Keys)
-			{
-				int i = into.Count;
-				into.Add(key);
-				while (i > 0 && into[i - 1] > key)
-				{
-					into[i] = into[i - 1];
-					i--;
-				}
-				into[i] = key;
-			}
-			return into;
-		}
-
-		/// <summary>
-		/// Writes the attribute payload in one of two shapes.
+		/// The owner's layer. Only the spawn is read here, and only the base values, as the owner-shaped spawn payload carried
+		/// them; every later change of the snapshot is the restore's to apply (<see cref="OnReconcile"/>), on its own tick.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <b>The external modifier goes to observers only, and that asymmetry is the whole point.</b>
-		/// It is the server's TOTAL — it already contains every buff and every equipped item, because
-		/// the server computed it by applying them.
+		/// <b>The external modifier is not applied, and that asymmetry is the whole point.</b> It is the server's TOTAL — it
+		/// already contains every buff and every equipped item, because the server computed it by applying them. The owner runs
+		/// the buff and equipment restores for real, so applying the total as well was a double-apply by construction: the total
+		/// and each component are different contributors as far as the ledger is concerned, and both were live.
 		/// </para>
 		/// <para>
-		/// An OBSERVER applies none of those components and cannot: <c>BuffController.ReadPayload</c>
-		/// tracks a buff without applying it (<c>SimulatesBuffEffects</c>), and an observer's items
-		/// carry no id, so <c>ItemGenerator.TryResolveLedgerSource</c> declines. The total is
-		/// therefore the only thing that can be right for it, and it is right immediately, with
-		/// nothing to double.
-		/// </para>
-		/// <para>
-		/// The OWNER runs both of those restores for real, so sending it the total as well was a
-		/// double-apply by construction — the payload total and each component are different
-		/// contributors as far as the ledger is concerned, and both were live. Every buffed or
-		/// equipped attribute read DOUBLED from this behaviour's <see cref="ReadPayload"/> until a
-		/// repair pass re-installed the total on top of the components in <see cref="OnStartNetwork"/>.
-		/// That repair worked, but it left a standing constraint that nothing enforced: any hook
-		/// added to the buff or equipment restores had to WRITE and never READ a derived attribute,
-		/// or it captured the doubled number. Not sending the total removes the double rather than
-		/// undoing it, and the constraint goes with it.
-		/// </para>
-		/// <para>
-		/// What the owner loses is the region, dungeon-scaling and NPC-bonus contributions, which are
-		/// server-only (<c>RegionActionGate.ShouldExecuteGameplay</c>) and which no client
-		/// reconstructs. Those arrive on its first reconcile as the
-		/// <see cref="ModifierSourceKind.Authoritative"/> residual, which the owner receives every
-		/// tick and an observer never receives at all — which is the same split, from the other end.
-		/// </para>
-		/// <para>
-		/// Split out from the override so both shapes can be produced without a live connection.
+		/// What the owner lacks until its first restore is the region, dungeon-scaling and NPC-bonus contributions, which are
+		/// server-only (<c>RegionActionGate.ShouldExecuteGameplay</c>) and which no client reconstructs, and its resources'
+		/// maxima and current values: both arrive with that restore (<see cref="ApplyAttributeSnapshot"/>, the
+		/// <see cref="ModifierSourceKind.Authoritative"/> residual, and <see cref="ApplyResourceState"/>), which the frame's
+		/// Validate members open on the owner's first tick when they differ from what it predicted.
 		/// </para>
 		/// </remarks>
-		/// <param name="writer">Writer to append to.</param>
-		/// <param name="ownerShape">True to write the owner-shaped block.</param>
-		internal void WritePayload(Writer writer, bool ownerShape)
+		private void ReadOwnerMembers(CharacterAttributeControllerOwnerComponent component, ulong memberFlags)
 		{
-			/* Everything below is framed by a byte count.
-			 *
-			 * FishNet packs every NetworkBehaviour's payload into one buffer with no per-behaviour
-			 * framing — ManagedObjects.WritePayload walks the whole list into a single writer, and
-			 * the reader walks it back the same way. A reader that stops early therefore does not
-			 * merely lose its own state: every behaviour after it in NetworkBehaviours reads from
-			 * the wrong offset.
-			 *
-			 * ReadPayload has two defensive aborts for counts that cannot be trusted, and no way
-			 * to drain past them — the sizes it would need to skip are themselves derived from the
-			 * count it just rejected. The length recorded here is what lets it resynchronise
-			 * instead: seek to the end of this block and hand a valid stream to whoever reads
-			 * next. See ATTRIBUTE_PAYLOAD_LENGTH_BYTES. */
-			writer.Skip(ATTRIBUTE_PAYLOAD_LENGTH_BYTES);
-			int attributeBlockStart = writer.Position;
-
-			writer.WriteUInt8Unpacked(ownerShape ? ATTRIBUTE_PAYLOAD_SHAPE_OWNER : (byte)0);
-
-			/* The whole attribute sheet, to every receiver.
-			 *
-			 * Every attribute travels to every receiver; only the MODIFIER is shaped. Trimming the
-			 * set itself is not an option — a resource's maximum is a formula over these attributes,
-			 * so a peer missing one cannot recompute anything.
-			 *
-			 * An observer needs the modifier because it reconstructs nothing: sending base values
-			 * alone was the old bug, and a character standing still in +max-health gear showed its
-			 * UNBUFFED maximum to every new observer. With state forwarding off there is no
-			 * CharacterReconcileData.Attributes to correct that, so the payload seeds the set and
-			 * CharacterAttributesBroadcast keeps it current.
-			 *
-			 * The owner needs the opposite: it applies those components itself, so a modifier here
-			 * would be counted twice. See the remarks above.
-			 */
-			/* Ascending template id for a deterministic wire order. This runs for every spawn written to every observer
-			 * (ServerObjects.RebuildObservers), not once: the order is kept between writes and sorted again only when the
-			 * key set changed (KeptSortedValues), and nothing is allocated. Main thread only. */
-			List<CharacterAttribute> sortedAttributes = payloadAttributeScratch;
-			KeptSortedValues(attributes, payloadAttributeOrder, sortedAttributes);
-
-			writer.WriteInt32(sortedAttributes.Count);
-			for (int i = 0; i < sortedAttributes.Count; i++)
+			if (memberFlags != ulong.MaxValue)
 			{
-				CharacterAttribute attribute = sortedAttributes[i];
-				/* Unpacked. Template ids are a deterministic 32-bit hash
-				 * (CachedScriptableObject.AddToCache), so they span the whole range and the
-				 * signed-packed form spends FIVE bytes on one — a byte per attribute, and an
-				 * authored sheet runs to dozens. AttributeReconcileEntry.WriteTo already writes
-				 * this id unpacked; only the spawn path had been missed. The VALUES stay packed:
-				 * those are small. See ObservedBuffEntry. */
-				writer.WriteInt32Unpacked(attribute.Template.ID);
-				writer.WriteInt32(attribute.Value);
-				if (!ownerShape)
-				{
-					writer.WriteInt32(attribute.ExternalModifier);
-				}
+				return;
 			}
-
-			// Emptied now: the scratch holds no character's sheet past the write.
-			sortedAttributes.Clear();
-
-			List<CharacterResourceAttribute> sortedResources = payloadResourceScratch;
-			KeptSortedValues(resourceAttributes, payloadResourceOrder, sortedResources);
-
-			writer.WriteInt32(sortedResources.Count);
-			for (int i = 0; i < sortedResources.Count; i++)
+			IReadOnlyList<AttributeReconcileEntry> entries = component.Attributes.Values;
+			for (int i = 0; i < entries.Count; ++i)
 			{
-				CharacterResourceAttribute resourceAttribute = sortedResources[i];
-				// Unpacked for the same reason as the attribute block above.
-				writer.WriteInt32Unpacked(resourceAttribute.Template.ID);
-				writer.WriteInt32(resourceAttribute.Value);
-				writer.WriteSingle(resourceAttribute.CurrentValue);
-				if (!ownerShape)
-				{
-					writer.WriteInt32(resourceAttribute.ExternalModifier);
-				}
+				AttributeReconcileEntry entry = entries[i];
+				/* Base only. The owner's external modifier is built by the buff and equipment restores, and completed by the
+				 * first reconcile's authoritative residual. */
+				SetAttribute(entry.TemplateID, entry.Value);
 			}
-			sortedResources.Clear();
+		}
 
-			writer.InsertUInt32Unpacked((uint)(writer.Position - attributeBlockStart),
-				attributeBlockStart - ATTRIBUTE_PAYLOAD_LENGTH_BYTES);
+		/// <summary>
+		/// The observers' layer: the attribute sheet with the server's total modifiers, which an observer cannot build (it
+		/// applies no buff and no item), and the resources in whole units, as the observer-shaped spawn payload and the
+		/// attribute and resource broadcasts carried them.
+		/// </summary>
+		private void ReadObservedMembers(CharacterAttributeControllerComponent component, ulong memberFlags)
+		{
+			bool isSpawn = memberFlags == ulong.MaxValue;
+			if ((memberFlags & ObservedAttributesFlags) != 0)
+			{
+				ApplyObservedAttributes(component.ObservedAttributes.Values, isSpawn);
+			}
+			if ((memberFlags & ObservedResourceFlags) != 0)
+			{
+				ReadObservedResources(component, memberFlags, isSpawn);
+			}
 		}
 
 		/// <summary>
 		/// Resets the state of all resource attributes by restoring their current values to their final values.
 		/// </summary>
 		/// <param name="asServer">True if called on the server.</param>
-		public override void ResetState(bool asServer)
+		public void ResetState(bool asServer)
 		{
-			base.ResetState(asServer);
-
-			payloadResourceCurrentValues.Clear();
 			presentedResourceValues.Clear();
 			ResetBreath();
 
@@ -1078,19 +902,13 @@ namespace FishMMO.Shared
 			 * was wired would otherwise leave this shell permanently classified as out of combat. */
 			observedResourceDamageController = null;
 			observedResourceDamageControllerResolved = false;
-			/* The field mask's baseline and the maxima repeat counter. The mask says "this field is
-			 * unchanged since the last message", so a baseline belonging to the previous occupant
-			 * would omit a field that genuinely differs. Reset above makes the next push a first
-			 * push, which sends every field — these keep that true rather than assumed. */
-			lastSentObservedResources = default;
-			hasSentObservedResources = false;
-			observedResourceMaximaResends = 0;
-			// The observers it was in sync with knew the previous occupant.
-			resourceSyncedObservers.Clear();
-			resourceStaleObservers.Clear();
-			nextResourceInterestScanTick = 0u;
-			StopRecordingResourceInterest();
-			resourceScansSinceWalk = 0;
+			/* The member caches: the snapshot the checksum and the owner's list were last made from belongs to the previous
+			 * occupant, and a stranger's array must not stand in for this one's. */
+			checksumSnapshot = null;
+			hasChecksumSnapshot = false;
+			attributesChecksum = ReconcileArrayReuse.EmptyChecksum;
+			writtenAttributes = null;
+			hasWrittenAttributes = false;
 			/* The sequence window belongs to the character, not to the pooled object. Left behind,
 			 * the next occupant's first pushes would be compared against a stranger's counter and
 			 * silently discarded until it caught up. */
@@ -1186,11 +1004,10 @@ namespace FishMMO.Shared
 		/// occupant's buffs, gear and NPC scaling had left behind.
 		/// </para>
 		/// <para>
-		/// <b>Safe only because of when this runs.</b> <c>ResetState</c> is reached from
-		/// <c>DefaultObjectPool.StoreObject</c>, i.e. as the object goes INTO the pool — the sole
-		/// caller of <c>NetworkObject.ResetState</c> in FishNet. The next occupant's real values
-		/// arrive afterwards and absolutely: a client reads base and modifier for every attribute in
-		/// <see cref="ReadPayload"/>, and the server re-runs its own scaling at spawn. Calling this
+		/// <b>Safe only because of when this runs.</b> <c>ResetState</c> is reached as the character's
+		/// system unlinks, i.e. as the object goes INTO the pool (the character forwards it). The next
+		/// occupant's real values arrive afterwards and absolutely: a client reads them from the members
+		/// the spawn carries (<see cref="ReadMembers"/>), and the server re-runs its own scaling at spawn. Calling this
 		/// at any point during a live character's life would wipe its sheet.
 		/// </para>
 		/// </remarks>
@@ -1346,25 +1163,6 @@ namespace FishMMO.Shared
 					attribute.SetModifier(modifier.Value);
 				}
 				attribute.SetCurrentValue(currentValue);
-			}
-		}
-
-		/// <summary>
-		/// Sets a resource attribute's base value alone, leaving its current value untouched.
-		/// </summary>
-		/// <remarks>
-		/// For the owner-shaped spawn payload, whose maximum is not complete until the buff and
-		/// equipment restores have run — see <see cref="ApplyDeferredResourceValues"/>, which
-		/// applies the current value once it is.
-		/// </remarks>
-		/// <param name="id">The template ID of the resource attribute.</param>
-		/// <param name="value">The new base value.</param>
-		[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		private void SetResourceBaseValue(int id, int value)
-		{
-			if (resourceAttributes.TryGetValue(id, out CharacterResourceAttribute attribute))
-			{
-				attribute.SetValue(value);
 			}
 		}
 
@@ -1667,17 +1465,12 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Initializes the tick-based regen interval. Attribute state replication is handled
-		/// entirely through the unified reconcile pipeline — there is no per-tick flush subscription.
+		/// Both peers: the character's network object started (forwarded by the character). Initializes the tick-based regen
+		/// interval. Attribute state replication is handled entirely through the members and the unified reconcile pipeline —
+		/// there is no per-tick flush subscription and no message handler to register.
 		/// </summary>
-		public override void OnStartNetwork()
+		public void OnStartNetwork()
 		{
-			base.OnStartNetwork();
-
-			/* The owner's resource current values, now that the buff and equipment restores have
-			 * completed the maximum they are clamped against. See ApplyDeferredResourceValues. */
-			ApplyDeferredResourceValues();
-
 			// A graph ended by a rewiring since the last build is built again (allocates; only after a rewiring).
 			if (attributeGraphStale)
 			{
@@ -1688,21 +1481,10 @@ namespace FishMMO.Shared
 			// exactly which ticks produce a regen pulse. Recomputed on demand by
 			// EnsureRegenIntervalCurrent() if TickDelta changes at runtime.
 			EnsureRegenIntervalCurrent();
-
-			/* Register the shared resource handler the first time any character starts on this
-			 * client. It is never unregistered: ClientManager does not clear broadcast handlers when
-			 * a client stops, so a matching unregister would have to be reference counted across
-			 * every character in the scene to avoid the first one to despawn silently switching off
-			 * health bars for all the rest. The handler resolves its target through the spawned
-			 * map, so it is inert while nothing is spawned. */
-			if (base.IsClientStarted)
-			{
-				RegisterResourcesBroadcast(base.NetworkManager);
-			}
 		}
 
 		/// <summary>
-		/// Recomputes <see cref="regenTickInterval"/> if the active TimeManager's
+		/// Recomputes <see cref="regenTickInterval"/> if the active NetworkLoopManager's
 		/// TickDelta has changed since the last computation. Called at start and at
 		/// the top of every replicate so a runtime tick-rate change cannot strand
 		/// the regen interval at a stale value (#3 — TickDelta-change resilience).
@@ -1710,15 +1492,16 @@ namespace FishMMO.Shared
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private void EnsureRegenIntervalCurrent()
 		{
-			if (base.TimeManager == null)
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			if (networkLoopManager is null)
 			{
 				return;
 			}
-			EnsureRegenIntervalCurrent(base.TimeManager.TickDelta);
+			EnsureRegenIntervalCurrent(networkLoopManager.TickDelta());
 		}
 
 		/// <summary>
-		/// <see cref="EnsureRegenIntervalCurrent()"/> with the tick length already read: the replicate reads its TimeManager
+		/// <see cref="EnsureRegenIntervalCurrent()"/> with the tick length already read: the replicate reads its NetworkLoopManager
 		/// once and hands it on.
 		/// </summary>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1759,7 +1542,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Number of prediction ticks between resource regeneration pulses.
 		/// Computed lazily from <see cref="regenTickRate"/> / TickDelta and recomputed
-		/// whenever <see cref="FishNet.Managing.Timing.TimeManager.TickDelta"/> changes
+		/// whenever the NetworkLoopManager's TickDelta changes
 		/// at runtime (e.g. host migration, reconnect, or rate change). Using integer
 		/// ticks eliminates float-drift desync over long sessions.
 		/// </summary>
@@ -1813,12 +1596,10 @@ namespace FishMMO.Shared
 		/// <remarks>
 		/// <para>
 		/// Until then, ticks from replicates the engine ran with default data are not allowed to touch
-		/// the regeneration schedule. FishNet runs the replicate body every tick whether or not input
-		/// is queued, and before the owner's first input arrives it stamps those ticks with an
-		/// <em>estimate</em> of where the owner's clock is. An estimate is the wrong thing to anchor a
-		/// high-water mark on: it sits ahead of the real ticks that follow, and if it is ever taken
-		/// from the wrong clock — as FishNet 4.6 did from the server-wide <c>LastPacketTick</c>, before
-		/// 4.7 seeded it from the owner's own connection (<c>ReplicateDefaultData</c>) — it
+		/// the regeneration schedule. The server runs the step every tick whether or not the owner's
+		/// input arrived, and before the owner's first input those ticks carry no tick of the owner's
+		/// clock at all. Nothing of that kind is the right thing to anchor a high-water mark on: taken
+		/// from the wrong clock, it sits ahead of the real ticks that follow and
 		/// leaves <see cref="lastProcessedRegenTick"/> and <see cref="nextRegenTick"/> so far ahead
 		/// that no real input ever reaches them again, and the owner is stuck with whatever it had.
 		/// </para>
@@ -2369,7 +2150,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Applies a resource state snapshot to restore health, mana, stamina, and the regen schedule.
-		/// Used by FishNet's Replicate/Reconcile prediction system.
+		/// Used by the prediction controller's restore (<see cref="OnReconcile"/>).
 		/// <para>
 		/// Each resource is processed independently via <see cref="ApplyIndividualResourceState"/>
 		/// so entities that legitimately lack one of the standard resources (NPCs without mana,
@@ -2382,8 +2163,8 @@ namespace FishMMO.Shared
 		/// Applies observer-visible resource values without touching the regeneration schedule.
 		/// </summary>
 		/// <remarks>
-		/// The observer broadcast is whole-unit values only; it deliberately carries no regen tick.
-		/// See the call site for why applying a zeroed schedule would be wrong.
+		/// The observers' resource members are whole-unit values only; they deliberately carry no regen tick.
+		/// See <see cref="ReadObservedResources"/> for why applying a zeroed schedule would be wrong.
 		/// </remarks>
 		public void ApplyObservedResourceState(float health, int maxHealth, float mana, int maxMana, float stamina, int maxStamina)
 		{
@@ -2427,35 +2208,70 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Applies the fields of an observer resource push that the message actually carried.
+		/// Applies the observers' resource members that changed (<paramref name="memberFlags"/>), as the resource push's masked
+		/// fields were applied.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <see cref="CharacterResourcesBroadcast.Mask"/> names which of the six values are present;
-		/// a field whose bit is clear is absent from the wire and arrives as zero, so applying it
-		/// unconditionally would empty a bar or — worse, for a maximum — stamp the resource's final
-		/// value to zero and collapse every bar drawn against it. Everything omitted is left exactly
-		/// as this client holds it, which is what the sender's omission means.
+		/// Only the members the flags name: everything else is left exactly as this client holds it. The members are whole
+		/// units and carry no regeneration tick, and the schedule is deliberately left alone: observers do not simulate another
+		/// character's regeneration, and feeding a zero into the schedule would clear this controller's pulse timing. Values
+		/// only.
 		/// </para>
 		/// <para>
-		/// The maxima travel only when they changed, and a new observer never depends on this stream
-		/// for them: the spawn payload (<c>WritePayload</c>) sends every resource attribute's value
-		/// and current value to every non-owner from live state at the moment the observer is added,
-		/// so it is by construction at least as fresh as the last push.
+		/// The sequence (<see cref="CharacterAttributeControllerComponent.ResourceSequence"/>) is recorded for
+		/// <see cref="ObservedPushIncludes"/>; the members arrive in order, so nothing is discarded as stale.
+		/// </para>
+		/// <para>
+		/// On a spawn a maximum of zero is the member's default, not the server's value (a resource the server never wrote),
+		/// and is skipped with its current value: stamped, it would collapse every bar drawn against it.
 		/// </para>
 		/// </remarks>
-		/// <param name="msg">The message as received, masked.</param>
-		public void ApplyObservedResourceFields(in CharacterResourcesBroadcast msg)
+		/// <param name="component">The component the members are read from.</param>
+		/// <param name="memberFlags">The observers' layer's members that changed.</param>
+		/// <param name="isSpawn">True for the spawn's full apply.</param>
+		private void ReadObservedResources(CharacterAttributeControllerComponent component, ulong memberFlags, bool isSpawn)
 		{
+			if ((memberFlags & (ulong)CharacterAttributeControllerComponentFlags.ResourceSequence) != 0)
+			{
+				AcceptObservedResourceSequence(component.ResourceSequence.Value);
+			}
+
 			BeginPropagation();
-			ApplyObservedResourceField(HealthResourceTemplateID, msg.Mask,
-				CharacterResourcesMask.Health, msg.Health, CharacterResourcesMask.MaxHealth, msg.MaxHealth);
-			ApplyObservedResourceField(ManaResourceTemplateID, msg.Mask,
-				CharacterResourcesMask.Mana, msg.Mana, CharacterResourcesMask.MaxMana, msg.MaxMana);
-			ApplyObservedResourceField(StaminaResourceTemplateID, msg.Mask,
-				CharacterResourcesMask.Stamina, msg.Stamina, CharacterResourcesMask.MaxStamina, msg.MaxStamina);
+			ReadObservedResource(HealthResourceTemplateID, memberFlags, isSpawn,
+				CharacterAttributeControllerComponentFlags.Health, component.Health.Value,
+				CharacterAttributeControllerComponentFlags.MaxHealth, component.MaxHealth.Value);
+			ReadObservedResource(ManaResourceTemplateID, memberFlags, isSpawn,
+				CharacterAttributeControllerComponentFlags.Mana, component.Mana.Value,
+				CharacterAttributeControllerComponentFlags.MaxMana, component.MaxMana.Value);
+			ReadObservedResource(StaminaResourceTemplateID, memberFlags, isSpawn,
+				CharacterAttributeControllerComponentFlags.Stamina, component.Stamina.Value,
+				CharacterAttributeControllerComponentFlags.MaxStamina, component.MaxStamina.Value);
 			EndPropagation();
 		}
+
+		/// <summary>One resource of <see cref="ReadObservedResources"/>: its current value and maximum, each when its flag is set.</summary>
+		private void ReadObservedResource(int templateID, ulong memberFlags, bool isSpawn,
+			CharacterAttributeControllerComponentFlags currentFlag, int currentValue,
+			CharacterAttributeControllerComponentFlags maxFlag, int maxValue)
+		{
+			if (isSpawn && maxValue == 0)
+			{
+				return;
+			}
+			ApplyObservedResourceField(templateID, (memberFlags & (ulong)currentFlag) != 0, currentValue,
+				(memberFlags & (ulong)maxFlag) != 0, maxValue);
+		}
+
+		/// <summary>
+		/// How many times the server has sent this character's health to this client (a resource push). A predicted hit
+		/// that is later given up is only undone if this has not moved since: once it has, the bar is the server's.
+		/// </summary>
+		/// <remarks>
+		/// Counted on each read of <see cref="CharacterAttributeControllerComponent.Health"/> from the server. A write equal to
+		/// the value the member holds sends nothing, so a hit the server did not land moves nothing here.
+		/// </remarks>
+		public int ObservedHealthPushCount { get; private set; }
 
 		/// <summary>
 		/// Moves an observed character's health by the amount a combat report just named.
@@ -2464,8 +2280,8 @@ namespace FishMMO.Shared
 		/// <para>
 		/// <b>The same fact used to arrive twice and one copy was thrown away.</b> A hit produces a
 		/// <c>CombatEventBroadcast</c> to every observer carrying the exact post-mitigation health
-		/// delta, and then, independently, a <see cref="CharacterResourcesBroadcast"/> carrying the
-		/// resulting absolute. The first drove a floating number and nothing else; the bar waited for
+		/// delta, and then, independently, a resource push (<see cref="CharacterAttributeControllerComponent.Health"/>)
+		/// carrying the resulting absolute. The first drove a floating number and nothing else; the bar waited for
 		/// the second, which is up to a whole push interval behind. The reported amount IS the health
 		/// delta — <c>CharacterDamageController.Damage</c> reports the number it passed to
 		/// <c>ResourceInstance.Consume</c> — so an observer holding health and its maximum can move
@@ -2474,9 +2290,9 @@ namespace FishMMO.Shared
 		/// <para>
 		/// <b>The resource push stays authoritative and this cannot fight it.</b> The push carries an
 		/// ABSOLUTE value, so applying it after any number of deltas overwrites rather than compounds:
-		/// the two can disagree for at most one push interval and the push always wins. That is what
-		/// makes this safe against a duplicated or double-counted report, which would otherwise be
-		/// unrecoverable on an unreliable channel.
+		/// the two can disagree for at most one push interval and the push always wins. The health this
+		/// moves is a local value that the next server read of the member overwrites, which is what
+		/// makes this safe against a duplicated or double-counted report.
 		/// </para>
 		/// <para>
 		/// Clamped to the maximum this client holds, because a heal clamps server-side to the same
@@ -2486,12 +2302,6 @@ namespace FishMMO.Shared
 		/// </remarks>
 		/// <param name="amount">The amount reported, never negative.</param>
 		/// <param name="restoresHealth">True for a heal; false for damage.</param>
-		/// <summary>
-		/// How many times the server has sent this character's health to this client (a resource push). A predicted hit
-		/// that is later given up is only undone if this has not moved since: once it has, the bar is the server's.
-		/// </summary>
-		public int ObservedHealthPushCount { get; private set; }
-
 		public void ApplyObservedHealthDelta(int amount, bool restoresHealth)
 		{
 			if (amount <= 0 || HealthResourceTemplateID == 0)
@@ -2518,7 +2328,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Writes whichever of one resource's current value and maximum the mask names.
+		/// Writes whichever of one resource's current value and maximum changed.
 		/// </summary>
 		/// <remarks>
 		/// The maximum is installed with <see cref="CharacterAttribute.SetFinalDerivingModifier"/>
@@ -2527,12 +2337,10 @@ namespace FishMMO.Shared
 		/// made optional. Silently skips a resource this entity does not have.
 		/// Callers must bracket calls with <see cref="BeginPropagation"/>/<see cref="EndPropagation"/>.
 		/// </remarks>
-		private void ApplyObservedResourceField(int templateID, byte mask, byte currentBit, int currentValue, byte maxBit, int maxValue)
+		private void ApplyObservedResourceField(int templateID, bool hasCurrent, int currentValue, bool hasMax, int maxValue)
 		{
 			if (templateID == 0) return;
 
-			bool hasCurrent = (mask & currentBit) != 0;
-			bool hasMax = (mask & maxBit) != 0;
 			if (!hasCurrent && !hasMax) return;
 
 			if (!resourceAttributes.TryGetValue(templateID, out CharacterResourceAttribute resource)) return;
@@ -2681,10 +2489,10 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Captures the current resource state as a snapshot for FishNet's Replicate/Reconcile
-		/// prediction system. Each resource is sampled independently; a template ID of 0 means
+		/// Captures the current resource state as a snapshot for the prediction controller's
+		/// reconcile. Each resource is sampled independently; a template ID of 0 means
 		/// the resource is not present on this entity and its fields remain at the default (0),
-		/// which is harmless for the delta serializer.
+		/// which is harmless for the Validate members that carry it.
 		/// </summary>
 		/// <returns>A snapshot of present resource values plus the regen schedule.</returns>
 		public CharacterAttributeResourceState GetResourceState()
@@ -2734,13 +2542,12 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <param name="input">Unified replicate input for this tick.</param>
 		/// <param name="state">Current replicate execution state.</param>
-		/// <param name="channel">Transport channel.</param>
-		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
+		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state)
 		{
-			// A reference check: the TimeManager whose tick runs this cannot be destroyed under it, and the engine's
+			// A reference check: the NetworkLoopManager whose tick runs this cannot be destroyed under it, and the engine's
 			// destroyed-object check (made twice here before) cost a call per character per tick.
-			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
-			if (timeManager is null)
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			if (networkLoopManager is null)
 			{
 				hasBatchedCall = false;
 				return;
@@ -2748,13 +2555,13 @@ namespace FishMMO.Shared
 
 			// Pick up any runtime TickDelta change before processing this tick so
 			// client and server cannot diverge after a tick-rate swap.
-			EnsureRegenIntervalCurrent(timeManager.TickDelta);
+			EnsureRegenIntervalCurrent(networkLoopManager.TickDelta());
 
-			StepReplicate(input.GetTick(), state, timeManager.Tick);
+			StepReplicate(input.GetTick(), state, networkLoopManager.Tick);
 		}
 
 		/// <summary>
-		/// The body of <see cref="OnReplicate"/> after the TimeManager is read: regeneration, breath, and on a dedicated server's
+		/// The body of <see cref="OnReplicate"/> after the NetworkLoopManager is read: regeneration, breath, and on a dedicated server's
 		/// batched step (<see cref="HandOffToStage"/> just asked) the decision to sleep until the next tick that needs this
 		/// controller (<see cref="SleepIfQuiet"/>).
 		/// </summary>
@@ -2979,7 +2786,7 @@ namespace FishMMO.Shared
 		/// Decides whether a replicate's tick may drive regeneration, and remembers the first one
 		/// that carried real input. See <see cref="hasSeenCreatedReplicate"/>.
 		/// </summary>
-		/// <param name="state">The replicate state FishNet invoked the body with.</param>
+		/// <param name="state">The replicate state the prediction controller invoked the body with.</param>
 		/// <returns>True when <see cref="Regenerate"/> should run for this tick.</returns>
 		internal bool AcceptReplicateTick(ReplicateState state)
 		{
@@ -2993,11 +2800,11 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The body of <see cref="OnReplicate"/> after the TimeManager checks, so the tick
+		/// The body of <see cref="OnReplicate"/> after the NetworkLoopManager checks, so the tick
 		/// acceptance rule and the replay suppression can be driven without a live network.
 		/// </summary>
 		/// <param name="tick">The replicate's tick.</param>
-		/// <param name="state">The replicate state FishNet invoked the body with.</param>
+		/// <param name="state">The replicate state the prediction controller invoked the body with.</param>
 		internal void ProcessReplicateTick(uint tick, ReplicateState state)
 		{
 			if (!AcceptReplicateTick(state))
@@ -3054,7 +2861,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private void PresentResourcesIfStale()
 		{
-			if (base.IsServerStarted || !base.IsOwner)
+			if (IsServerStarted || !IsOwner)
 			{
 				return;
 			}
@@ -3081,11 +2888,6 @@ namespace FishMMO.Shared
 			EndPropagation();
 		}
 
-		/// <summary>
-		/// Writes the full reconcile snapshot for this tick: resource state plus
-		/// the sorted-by-template-ID non-resource attribute snapshot.
-		/// </summary>
-		/// <param name="reconcileData">Mutable unified reconcile payload.</param>
 		#region Observed resources.
 
 		/// <summary>
@@ -3252,53 +3054,15 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Change gate, rate limit and loss-repair schedule for the observer push.
+		/// Change gate and rate limit for the observer push.
 		/// </summary>
 		/// <remarks>
-		/// Holds the last state actually sent, the earliest tick the next push may occur on, and
-		/// the pending confirmation that repeats the final value of a burst so a dropped unreliable
-		/// packet cannot leave observers permanently stale. Kept as one struct so the whole decision
-		/// is unit-testable without a live character — see ObservedResourcePushScheduler.
+		/// Holds the last state actually written, and the earliest tick the next push may occur on. Kept as one struct so the
+		/// whole decision is unit-testable without a live character — see ObservedResourcePushScheduler. Its confirmation (a
+		/// repeat of the last push, against an unreliable loss) decides nothing now: the members are state, so a push is
+		/// cleared of its confirmation as it is made.
 		/// </remarks>
 		private ObservedResourcePushScheduler resourcePushScheduler;
-
-		/// <summary>
-		/// The last resource message sent for this character, as the field mask's baseline.
-		/// </summary>
-		/// <remarks>
-		/// The MESSAGE, not the float state, so the mask is computed against exactly the whole-unit
-		/// numbers the observers are holding. Comparing against the float state instead would set a
-		/// bit for a sub-unit difference that rounds to the same wire value, which is both a wasted
-		/// field and a lie about what changed.
-		/// </remarks>
-		private CharacterResourcesBroadcast lastSentObservedResources;
-
-		/// <summary>False until the first resource push, when every field is sent.</summary>
-		private bool hasSentObservedResources;
-
-		/// <summary>
-		/// Pushes still owing a repeat of the three maxima after one of them changed.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// A maximum is the field a packet loss strands for longest: it changes on an equip, a buff
-		/// or a level and then not again for minutes, so an omitted-because-unchanged maximum whose
-		/// baseline packet was lost leaves the bar drawn against the wrong denominator until the
-		/// next confirmation. The push that CHANGES a maximum therefore goes reliable, and the next
-		/// few pushes repeat it unreliably — which also closes the one reorder the sequence window
-		/// cannot: a reliable packet being retransmitted while an unreliable one with a higher
-		/// sequence overtakes it, so the retransmission arrives and is correctly discarded as stale.
-		/// </para>
-		/// <para>
-		/// Costs nothing in the steady state, because in the steady state it is zero.
-		/// </para>
-		/// </remarks>
-		private int observedResourceMaximaResends;
-
-		/// <summary>
-		/// How many pushes after a maximum changes repeat it. Three at 5&#160;Hz is about 0.6&#160;s.
-		/// </summary>
-		private const int ObservedResourceMaximaResendPushes = 3;
 
 		/// <summary>Sequence number stamped on the next resource push this character sends.</summary>
 		private ushort observedResourceSequence;
@@ -3320,7 +3084,7 @@ namespace FishMMO.Shared
 		/// taken again.
 		/// </summary>
 		/// <remarks>
-		/// False before any push has arrived: the health then came from the spawn payload, and the report is all this
+		/// False before any push has arrived: the health then came from the spawn, and the report is all this
 		/// client has to go on.
 		/// </remarks>
 		/// <param name="resourceSequence">The report's stamp.</param>
@@ -3349,11 +3113,11 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The resource stream is unreliable, and unreliable means unordered: two pushes sent a few
-		/// ticks apart can arrive the other way round, and without this the receiver applied
-		/// whichever landed last. Reorders are likeliest exactly when pushes are most frequent —
-		/// mid-fight — so the symptom was a health bar that jumped back up after a hit, and at the
-		/// end of a fight a corpse still showing health.
+		/// The resource stream was unreliable, and unreliable means unordered: two pushes sent a few
+		/// ticks apart could arrive the other way round. The members it is now
+		/// (<see cref="CharacterAttributeControllerComponent.ResourceSequence"/>) arrive in order, so
+		/// nothing is refused here any more; the newest sequence is still recorded for
+		/// <see cref="ObservedPushIncludes"/>.
 		/// </para>
 		/// <para>
 		/// Compared as a WRAPPING difference, so the counter rolls over without a special case: a
@@ -3396,157 +3160,93 @@ namespace FishMMO.Shared
 		/// The attribute sheet as this character's observers last had it, for the change diff.
 		/// </summary>
 		/// <remarks>
-		/// A copy rather than a reference to the cached snapshot: <see cref="CreateAttributeSnapshot"/>
-		/// hands out the same array while nothing has changed, so holding that reference would make
-		/// the diff compare the array against itself and never report anything.
+		/// The snapshot array itself, aliased: <see cref="CreateAttributeSnapshot"/> allocates a fresh array on every rebuild
+		/// and hands back the cached one until the sheet dirties, so a reference test against this is a true "nothing changed".
 		/// </remarks>
 		private AttributeReconcileEntry[] lastPushedAttributes;
 
-		/// <summary>Scratch list of changed entries, one per thread.</summary>
-		private sealed class AttributePushScratch
-		{
-			public readonly List<AttributeReconcileEntry> Changed = new List<AttributeReconcileEntry>();
-		}
-
 		/// <summary>
-		/// Sends this character's resources to observers, rate limited and change gated.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// <b>Why this exists.</b> Observers learn a peer's health only from the reconcile stream,
-		/// and that stream is relayed to them only while state forwarding is on. With forwarding
-		/// disabled — which is what makes 100-200 players affordable — a peer's
-		/// <see cref="CharacterAttributeController"/> would never be updated on anyone else's
-		/// client, and <c>UITKTarget</c> reads exactly that to draw a target's health bar. Enemy
-		/// health would freeze at whatever it held when the character spawned.
-		/// </para>
-		/// <para>
-		/// Deliberately the same shape as <c>BuffController.PushObservedBuffs</c>: pushed from
-		/// <see cref="OnCreateReconcile"/>, which runs once per tick, server only, and outside the
-		/// <c>[Replicate]</c> method — so the RPC can never be dispatched from inside a replay of a
-		/// past tick.
-		/// </para>
-		/// </remarks>
-		/// <summary>
-		/// Sends attributes that changed since the last push to this character's observers.
+		/// Writes this character's attribute sheet for its observers
+		/// (<see cref="CharacterAttributeControllerComponent.ObservedAttributes"/>) when it changed since the last write.
 		/// </summary>
 		/// <remarks>
 		/// <para>
 		/// This is the replacement for what <c>CharacterReconcileData.Attributes</c> used to deliver
-		/// while state forwarding was enabled. It runs once per tick from
-		/// <see cref="OnCreateReconcile"/> — server only, and outside the <c>[Replicate]</c> method,
-		/// so it can never be dispatched from inside a replay of a past tick — but it only puts
-		/// anything on the wire when an attribute actually moved.
+		/// while state forwarding was enabled. It runs once per tick from <see cref="OnServerTick"/>,
+		/// server only and outside the step, so it can never be written from inside a replay of a past tick.
 		/// </para>
 		/// <para>
 		/// The common case costs nothing at all: <see cref="CreateAttributeSnapshot"/> returns the
 		/// same array reference while the sheet is unchanged, so the reference test below exits
-		/// before any comparison work is done.
-		/// </para>
-		/// <para>
-		/// The first observer payload seeds the baseline (<see cref="SeedObservedAttributeBaseline"/>): it carried the
-		/// full sheet, so a full first push only repeated it (181 bytes per character per observer, measured). A full set is
-		/// still sent when there is no baseline (nobody observed the spawn) or the sheet's shape changed.
+		/// before any comparison work is done. A changed sheet is written whole, entry by entry
+		/// (<see cref="ReconcileArrayReuse.Write{T}"/>): the member discards an entry equal to the one it holds, so only
+		/// the attributes that moved are sent, and a connection that starts seeing the character has the whole sheet from
+		/// the spawn.
 		/// </para>
 		/// </remarks>
 		private void MaybePushObservedAttributes()
 		{
-			if (!base.IsServerStarted)
+			if (!IsServerStarted)
 			{
 				return;
 			}
 
 			/* Forwarded objects already deliver this. Their observers receive the whole reconcile,
-			 * Attributes array included, so broadcasting the same values again is pure duplication.
+			 * Attributes array included, so writing the same values again is pure duplication.
 			 * See ObserverSyncMode. */
-			if (!ObserverSyncMode.ShouldBroadcastToObservers(base.NetworkObject))
+			if (!ObserverSyncMode.ShouldBroadcastToObservers(Host))
 			{
 				return;
 			}
 
 			AttributeReconcileEntry[] current = CreateAttributeSnapshot();
 
-			// Nothing has changed since the last push, and usually since many pushes ago.
-			if (ReferenceEquals(current, lastPushedAttributes))
+			// Nothing has changed since the last push, and usually since many pushes ago (an empty sheet stays empty).
+			bool empty = current == null || current.Length == 0;
+			if (ReferenceEquals(current, lastPushedAttributes) || (empty && lastPushedAttributes != null && lastPushedAttributes.Length == 0))
 			{
 				return;
 			}
+			lastPushedAttributes = empty ? System.Array.Empty<AttributeReconcileEntry>() : current;
 
-			int currentCount = current?.Length ?? 0;
-			int lastCount = lastPushedAttributes?.Length ?? 0;
-
-			/* A full send when there is no comparable baseline: the first push, or a sheet whose
-			 * shape changed. The entries are ordered by template id and the set is fixed at spawn,
-			 * so a differing length means the character was rebuilt, not that one attribute moved. */
-			bool fullSet = lastPushedAttributes == null || lastCount != currentCount;
-
-			List<AttributeReconcileEntry> changed = CopyScratch<AttributePushScratch>.Value.Changed;
-			changed.Clear();
-			if (fullSet)
-			{
-				for (int i = 0; i < currentCount; ++i)
-				{
-					changed.Add(current[i]);
-				}
-			}
-			else
-			{
-				for (int i = 0; i < currentCount; ++i)
-				{
-					if (!current[i].Equals(lastPushedAttributes[i]))
-					{
-						changed.Add(current[i]);
-					}
-				}
-			}
-
-			/* The snapshot was rebuilt but every value landed where it already was — a modifier
-			 * added and removed inside one tick, most often. Adopt the new array as the baseline so
-			 * the reference test above starts exiting early again, and send nothing. */
-			if (changed.Count > 0)
-			{
-				ObserverBroadcastScope.BroadcastToObserversExceptOwner(base.NetworkObject, new CharacterAttributesBroadcast()
-				{
-					CharacterObjectID = base.NetworkObject != null ? base.NetworkObject.ObjectId : 0,
-					IsFullSet = fullSet,
-					Attributes = changed.ToArray(),
-				}, Channel.Reliable);
-			}
-
-			/* Aliased, not copied. CreateAttributeSnapshot allocates a FRESH array on every rebuild
-			 * and hands back the cached one until the sheet dirties, so the reference test at the
-			 * top of this method is a true "nothing changed" — but only if this baseline IS that
-			 * cached instance. It used to be a copy, taken on the belief that the snapshot was
-			 * rebuilt in place, and a copy can never be reference-equal to anything: the fast path
-			 * was dead, and every character paid a full element-wise diff and an Array.Copy per
-			 * tick to discover it had nothing to send. */
-			lastPushedAttributes = currentCount == 0 ? System.Array.Empty<AttributeReconcileEntry>() : current;
-
-			changed.Clear();
+			// Posted: written here and now on the main thread, after the copies' work when a pass is working this one.
+			CopyOutbox.Post(WriteObservedAttributes, new ObservedAttributesChange { Of = this, Attributes = lastPushedAttributes });
 		}
+
+		/// <summary>One character's changed attribute sheet, on its way to its observers.</summary>
+		private struct ObservedAttributesChange
+		{
+			public CharacterAttributeController Of;
+			public AttributeReconcileEntry[] Attributes;
+		}
+
+		/// <summary>Writes a character's attribute sheet for its observers (main thread). Kept as one delegate, so posting allocates nothing.</summary>
+		private static readonly Action<ObservedAttributesChange> WriteObservedAttributes = change =>
+		{
+			CharacterAttributeControllerComponent component = change.Of.Component;
+			if (component is not null)
+			{
+				ReconcileArrayReuse.Write(component.ObservedAttributes, change.Attributes);
+			}
+		};
 
 		private void MaybePushObservedResources()
 		{
 			// By reference: a character never outlives its server's clock, and every moving character asks.
-			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
-			if (!base.IsServerStarted || timeManager is null)
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			if (!IsServerStarted || networkLoopManager is null)
 			{
 				return;
 			}
 
 			// Forwarded objects carry ResourceState in every reconcile; see ObserverSyncMode.
-			if (!ObserverSyncMode.ShouldBroadcastToObservers(base.NetworkObject))
+			if (!ObserverSyncMode.ShouldBroadcastToObservers(Host))
 			{
-				if (resourceInterestRecording)
-				{
-					CopyOutbox.Post(stopRecordingResourceInterest, this);
-				}
 				return;
 			}
 
-			uint tick = timeManager.LocalTick;
-			EnsureObservedResourceTicksCurrent(timeManager.TickDelta);
-			ScanResourceInterest(tick);
+			uint tick = networkLoopManager.Tick;
+			EnsureObservedResourceTicksCurrent(networkLoopManager.TickDelta());
 			if (!ObservedResourcesMayPush(tick))
 			{
 				// The state is the one last evaluated, which owed nothing: evaluating it again would answer the same.
@@ -3562,18 +3262,8 @@ namespace FishMMO.Shared
 
 			CharacterAttributeResourceState state = GetObservedResourceState();
 
-			/* Change gate plus one delayed confirmation.
-			 *
-			 * These go out unreliably, and the gate compares against what the SERVER last sent
-			 * rather than against what any particular observer received. A dropped packet was
-			 * therefore unrecoverable: the state never differs again, so nothing is ever re-sent and
-			 * that observer keeps the stale value indefinitely. The killing blow is the worst case,
-			 * because a character at zero health does not regenerate and so never dirties the gate
-			 * again — observers would keep drawing a corpse as alive.
-			 *
-			 * The scheduler answers Confirm once, shortly after a burst of changes stops, repeating
-			 * the final value. That is two packets instead of one for a burst that ends, and still
-			 * nothing at all for a character whose resources are not moving. */
+			/* Change gate and rate limit. The gate compares against what the server last wrote; the
+			 * members are state, so no confirmation is owed. */
 			/* Combat picks the interval, and the transition INTO it clears the outstanding rate
 			 * limit. The limit is stored as an absolute "earliest next push" tick, so a character
 			 * that was idling on the out-of-combat interval carries a deadline set under the old rate;
@@ -3590,7 +3280,7 @@ namespace FishMMO.Shared
 			/* The regeneration forecast, translated out of the replicate tick domain.
 			 *
 			 * nextRegenTick is stamped from a replicate's tick, which on the server is the OWNING
-			 * CLIENT's unsynchronised counter — comparing it against TimeManager.LocalTick is
+			 * CLIENT's unsynchronised counter — comparing it against NetworkLoopManager.Tick is
 			 * meaningless. The DISTANCE between two ticks of that domain is a number of ticks and
 			 * transfers to any other, so the forecast travels as a duration measured from the last
 			 * replicate this controller processed. See ObservedResourcePushScheduler.TicksUntil. */
@@ -3611,506 +3301,116 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			/* The settling repeat goes RELIABLE; the stream of changes stays unreliable.
-			 *
-			 * The unreliable stream is self-correcting while a value keeps moving — the next push
-			 * is a handful of ticks behind and supersedes whatever was lost. The confirmation is
-			 * the one send with nothing behind it: it exists precisely because the value has
-			 * STOPPED changing, so losing it strands every observer on the last packet that did
-			 * arrive until the character is next touched. At the end of a fight that value is
-			 * whatever the victim had before the killing blow, and a corpse standing at half
-			 * health is what a double loss looked like — permanently, because the scheduler had
-			 * already cleared the pending confirmation. One reliable packet per burst is a price
-			 * worth paying for the packet that ends it.
-			 *
-			 * "A burst that stops" is what regeneration made untrue. It pulses once a second against
-			 * a fifteen-tick confirmation delay, so every character below full on any resource sat in
-			 * a permanent two-message steady state: an unreliable push on the pulse and a reliable
-			 * confirmation halfway to the next one, repairing a value that was already scheduled to
-			 * be replaced. The confirmation is now DEFERRED behind a pending pulse rather than
-			 * cancelled by it — see ObservedResourcePushScheduler.ResolveConfirmTick for why
-			 * cancelling on a forecast is not safe. */
-			BroadcastObservedResources(resourcePushScheduler.LastPushed,
-				decision == ObservedResourcePushScheduler.Decision.Confirm);
-		}
-
-		/// <summary>
-		/// Sends the current resources to this character's observers.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// Scoped to <c>NetworkObject.Observers</c>, so it reaches exactly the clients that can see
-		/// this character and no one else — the interest management already in place therefore
-		/// bounds this traffic for free.
-		/// </para>
-		/// <para>
-		/// Every send takes the next sequence number, the confirmation included. A confirmation
-		/// that repeated the last push's number would be discarded by the receiver's own staleness
-		/// test as a duplicate, which is the opposite of what it is for.
-		/// </para>
-		/// </remarks>
-		/// <param name="state">The resource values to send.</param>
-		/// <param name="isConfirm">True for the settling confirmation, which has no repeat behind it.</param>
-		private void BroadcastObservedResources(CharacterAttributeResourceState state, bool isConfirm)
-		{
-			if (base.NetworkManager == null || base.NetworkObject == null)
+			/* No confirmation is owed (see above): the push is cleared of it as it is made, so a character whose resources
+			 * have stopped moving is quiet from here on (ObservedQuietUntil) rather than waking to repeat a value. */
+			resourcePushScheduler.ConfirmPending = false;
+			if (decision != ObservedResourcePushScheduler.Decision.Push)
 			{
 				return;
 			}
+			WriteObservedResources(resourcePushScheduler.LastPushed);
+		}
 
+		/// <summary>
+		/// Writes the current resources for this character's observers
+		/// (<see cref="CharacterAttributeControllerComponent.Health"/> and its siblings), in whole units.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The observers' layer reaches exactly the clients that can see this character, its controller excepted — the
+		/// interest management already in place therefore bounds this traffic for free. A member written with the value it
+		/// holds sends nothing, so only the fields that moved go out, and a connection that starts seeing the character has
+		/// every field from the spawn.
+		/// </para>
+		/// <para>
+		/// Every push takes the next sequence number (<see cref="CharacterAttributeControllerComponent.ResourceSequence"/>),
+		/// which a combat report is stamped with (<see cref="ObservedPushIncludes"/>).
+		/// </para>
+		/// </remarks>
+		/// <param name="state">The resource values to write.</param>
+		private void WriteObservedResources(in CharacterAttributeResourceState state)
+		{
 			unchecked
 			{
 				++observedResourceSequence;
 			}
+			// Posted: written here and now on the main thread, after the copies' work when a pass is working this one.
+			CopyOutbox.Post(WriteObservedResourceChange, ObservedResourceChangeFor(state, observedResourceSequence));
+		}
 
-			CharacterResourcesBroadcast message = ObservedResourcesMessage(state, observedResourceSequence, base.NetworkObject.ObjectId);
+		/// <summary>One character's resources in whole units, on their way to its observers.</summary>
+		private struct ObservedResourceChange
+		{
+			public CharacterAttributeController Of;
+			public ushort ResourceSequence;
+			public int Health;
+			public int MaxHealth;
+			public int Mana;
+			public int MaxMana;
+			public int Stamina;
+			public int MaxStamina;
+		}
 
-			/* Which fields actually differ from what the observers were last GIVEN. The comparison is
-			 * against the previous MESSAGE, so it is against exactly the whole-unit numbers a
-			 * receiver is holding and an omitted field can never drift. */
-			byte changed = hasSentObservedResources
-				? CharacterResourcesMask.ChangedFields(lastSentObservedResources, message)
-				: CharacterResourcesMask.All;
-
-			bool maximumChanged = !hasSentObservedResources || CharacterResourcesMask.IncludesMaximum(changed);
-			if (maximumChanged)
-			{
-				/* All three maxima together, and again on the next few pushes.
-				 *
-				 * A maximum is the field a loss strands for longest — it moves on an equip, a buff or
-				 * a level and then not again for minutes — so unlike a current value it has no
-				 * successor a few ticks behind to repair it. The push that changes one therefore goes
-				 * RELIABLE (below), and the following pushes repeat it unreliably. The repeats are
-				 * not belt and braces: they close the one reorder the sequence window cannot, which
-				 * is a reliable packet being retransmitted after loss while an unreliable push with a
-				 * higher sequence overtakes it — the retransmission then arrives and is correctly
-				 * discarded as stale, and without a repeat the maximum would be missed until the next
-				 * confirmation. */
-				changed |= CharacterResourcesMask.Maxima;
-				observedResourceMaximaResends = ObservedResourceMaximaResendPushes;
-			}
-			else if (observedResourceMaximaResends > 0)
-			{
-				changed |= CharacterResourcesMask.Maxima;
-				--observedResourceMaximaResends;
-			}
-
-			/* A confirmation is self-sufficient by definition: it exists to repair an unknown loss,
-			 * so it can assume nothing about what the receiver holds and sends every field. It is
-			 * also reliable and has nothing behind it, so nothing can overtake it — which makes it
-			 * the point at which the maxima repeat has certainly landed. */
-			if (isConfirm)
-			{
-				changed = CharacterResourcesMask.All;
-				observedResourceMaximaResends = 0;
-			}
-
-			message.Mask = changed;
-
-			/* Nothing moved and this is not a confirmation. The scheduler's change gate is coarser
-			 * than the field mask — a mana bucket crossing that rounds to the same whole unit is a
-			 * real example — so an empty mask is reachable, and a message that names no fields is a
-			 * header for nothing. */
-			if (message.Mask == 0)
+		/// <summary>Writes a character's resources for its observers (main thread). Kept as one delegate, so posting allocates nothing.</summary>
+		private static readonly Action<ObservedResourceChange> WriteObservedResourceChange = change =>
+		{
+			CharacterAttributeControllerComponent component = change.Of.Component;
+			if (component is null)
 			{
 				return;
 			}
-
-			bool reliable = isConfirm || maximumChanged;
-
-			/* Observers only. The owner holds these values authoritatively through the reconcile,
-			 * at full precision and every tick, and its client discarded this message on arrival. */
-			PostResourceWork(new ResourceWork { Of = this, Message = message, Reliable = reliable });
-
-			/* The baseline is the message as SENT, including fields the mask left out — those were
-			 * left out precisely because they equal what the receiver already holds, so recording
-			 * them keeps the next comparison honest without a second copy of the omission rule. */
-			lastSentObservedResources = message;
-			hasSentObservedResources = true;
-		}
-
-		/// <summary>
-		/// Observers kept current on this character's resources: each has had every push since a full one. An observer
-		/// that loses interest (ObserverStreamingRegistry.WantsLiveResources) leaves the set and is sent nothing; one that
-		/// gains it gets a full, reliable message first, so an omitted field never means "unchanged" to a receiver that
-		/// missed the change.
-		/// </summary>
-		private readonly HashSet<NetworkConnection> resourceSyncedObservers = new HashSet<NetworkConnection>();
-
-		/// <summary>
-		/// Observers that missed a push because they were not interested at the time, and so may hold old values: the ones
-		/// the interest scan exists for. While there are none, a sleeping NPC need not wake for the scan (TicksUntilServerStepDue).
-		/// </summary>
-		private readonly HashSet<NetworkConnection> resourceStaleObservers = new HashSet<NetworkConnection>();
-
-		/* Scratch of SendObservedResources and the interest scan, which only the main thread runs (PostResourceWork). */
-		private static readonly HashSet<NetworkConnection> resourceDeltaRecipients = new HashSet<NetworkConnection>();
-		private static readonly HashSet<NetworkConnection> resourceFullRecipients = new HashSet<NetworkConnection>();
-		private static readonly List<NetworkConnection> resourceSyncedScratch = new List<NetworkConnection>();
+			component.Health.Value = change.Health;
+			component.MaxHealth.Value = change.MaxHealth;
+			component.Mana.Value = change.Mana;
+			component.MaxMana.Value = change.MaxMana;
+			component.Stamina.Value = change.Stamina;
+			component.MaxStamina.Value = change.MaxStamina;
+			component.ResourceSequence.Value = change.ResourceSequence;
+		};
 
 		/// <summary>Seconds between scans for observers that became interested in a character whose resources are not moving.</summary>
+		/// <remarks>
+		/// The scan is gone (the members reach every observer), and this is kept as the longest a quiet character's observer
+		/// pushes are put off (<see cref="ObservedResourceTicks.InterestScan"/>, <see cref="NoteObservedPushesRun"/>).
+		/// </remarks>
 		internal const float ResourceInterestScanSeconds = 0.1f;
 
 		/// <summary><see cref="ResourceInterestScanSeconds"/> as whole ticks of <paramref name="tickDelta"/>, at least one.</summary>
 		internal static uint ResourceInterestScanTicks(float tickDelta) => TickTime.SecondsToTicksUnsigned(ResourceInterestScanSeconds, tickDelta);
 
 		/// <summary>
-		/// The object's <see cref="NetworkObject.ObserverRemovals"/> when the synced and stale sets were last checked against
-		/// its observers: unchanged, nobody has stopped observing since, so neither set holds a connection to drop.
+		/// Server: the character's network object started here (forwarded by the character). Writes the observers' members
+		/// and the owner's attribute list from the sheet as it stands, so a connection that sees the spawn has every value in
+		/// it, and makes them the observer pushes' baseline: the first real change still goes out on the tick it happens.
 		/// </summary>
-		private uint resourceObserversPrunedAt;
-		private bool resourceObserversPruned;
-		private uint nextResourceInterestScanTick;
-
-		/// <summary>
-		/// A resource send, or an interest scan, with what it needs of this character as it stood when it was asked for. Both ask
-		/// the streaming registry who is interested and both send, so during a <see cref="CopyPass"/> they wait in the copy's
-		/// outbox; outside one they run at once.
-		/// </summary>
-		private struct ResourceWork
+		public void OnStartServer()
 		{
-			public CharacterAttributeController Of;
-
-			/// <summary>The message to send; for a scan, the last one sent.</summary>
-			public CharacterResourcesBroadcast Message;
-			public bool Reliable;
-			public bool Scan;
-
-			/// <summary>For a scan: whether anything had been sent yet.</summary>
-			public bool HasSent;
-		}
-
-		private static readonly System.Action<ResourceWork> runResourceWork = RunResourceWork;
-		private static readonly System.Action<CharacterAttributeController> stopRecordingResourceInterest = of => of.StopRecordingResourceInterest();
-
-		/// <summary>
-		/// Resource work posted and not yet run. Until it has, <see cref="resourceStaleObservers"/> may be about to gain an
-		/// observer, so an NPC choosing how long to sleep counts on one (<c>ObserverPushTicksUntilDue</c>).
-		/// </summary>
-		private int resourceWorkWaiting;
-
-		private static void PostResourceWork(ResourceWork work)
-		{
-			work.Of.resourceWorkWaiting++;
-			CopyOutbox.Post(runResourceWork, work);
-		}
-
-		private static void RunResourceWork(ResourceWork work)
-		{
-			work.Of.resourceWorkWaiting--;
-			if (work.Scan)
-			{
-				work.Of.RunResourceInterestScan(work.HasSent, work.Message);
-			}
-			else
-			{
-				work.Of.SendObservedResources(work.Message, work.Reliable);
-			}
-		}
-
-		/// <summary>Sends a resource message to the interested observers: the message to those in sync, a full one to the rest.</summary>
-		private void SendObservedResources(CharacterResourcesBroadcast message, bool reliable)
-		{
-			NetworkObject nob = base.NetworkObject;
-			if (!ObserverStreamingPolicy.ResourceInterest)
-			{
-				ObserverBroadcastScope.BroadcastToObserversExceptOwner(nob, message, reliable ? Channel.Reliable : Channel.Unreliable);
-				return;
-			}
-			if (nob == null || !nob.IsSpawned || base.NetworkManager == null)
+			CharacterAttributeControllerComponent component = base.Component;
+			if (component is null)
 			{
 				return;
 			}
-			resourceDeltaRecipients.Clear();
-			resourceFullRecipients.Clear();
-			foreach (NetworkConnection connection in nob.Observers)
-			{
-				if (connection == null || ReferenceEquals(connection, nob.Owner))
-				{
-					continue;
-				}
-				if (!ObserverStreamingRegistry.WantsLiveResources(connection, nob.ObjectId))
-				{
-					resourceSyncedObservers.Remove(connection);
-					// It misses this change: the interest scan owes it a full message if it becomes interested.
-					resourceStaleObservers.Add(connection);
-					continue;
-				}
-				if (resourceSyncedObservers.Contains(connection))
-				{
-					resourceDeltaRecipients.Add(connection);
-				}
-				else
-				{
-					resourceFullRecipients.Add(connection);
-					resourceSyncedObservers.Add(connection);
-					resourceStaleObservers.Remove(connection);
-				}
-			}
-			if (resourceDeltaRecipients.Count > 0)
-			{
-				base.NetworkManager.ServerManager.Broadcast(resourceDeltaRecipients, message, true, reliable ? Channel.Reliable : Channel.Unreliable);
-				resourceDeltaRecipients.Clear();
-			}
-			if (resourceFullRecipients.Count > 0)
-			{
-				CharacterResourcesBroadcast full = message;
-				full.Mask = CharacterResourcesMask.All;
-				base.NetworkManager.ServerManager.Broadcast(resourceFullRecipients, full, true, Channel.Reliable);
-				resourceFullRecipients.Clear();
-			}
-		}
+			AttributeReconcileEntry[] snapshot = CreateAttributeSnapshot();
+			ReconcileArrayReuse.Write(component.Attributes, snapshot);
+			writtenAttributes = snapshot;
+			hasWrittenAttributes = true;
 
-		/// <summary>Scans between full walks of the observers (<see cref="ScanResourceInterest"/>): the backstop, about once a second.</summary>
-		private const int ResourceInterestScansPerWalk = 10;
-
-		/// <summary>Scans since the last full walk of the observers.</summary>
-		private int resourceScansSinceWalk;
-
-		/// <summary>True until a full walk has run since this character started sending, or since its records may be incomplete.</summary>
-		private bool resourceWalkNeeded = true;
-
-		/// <summary>The object id this character records resource wants under (ObserverStreamingRegistry.ListenForResourceWants), while <see cref="resourceInterestRecording"/>.</summary>
-		private int resourceWantListenID;
-
-		/// <summary>True while new observers and resource wants are being recorded for this character.</summary>
-		private bool resourceInterestRecording;
-
-		/// <summary>The registry's <see cref="ObserverStreamingRegistry.ResourceWantGeneration"/> and unranked sequence at the last scan.</summary>
-		private uint resourceWantGenerationSeen;
-		private uint resourceUnrankedSequenceSeen;
-
-		/// <summary>Observers that may have become interested since the last scan.</summary>
-		private static readonly List<NetworkConnection> resourceCandidates = new List<NetworkConnection>();
-
-		/// <summary>
-		/// Brings observers that became interested since the last push up to date with the last message sent (every field,
-		/// reliable), and forgets those that stopped observing. Runs every <see cref="ResourceInterestScanSeconds"/>, so a
-		/// character whose bar is not moving still reaches a viewer that has just targeted it.
-		/// </summary>
-		/// <remarks>
-		/// Looks only at the observers that may have become interested since the last scan, not at every observer: the ones
-		/// added to the object (<c>NetworkObject.ObserverAdditions</c>), and the viewers the streaming registry recorded as
-		/// newly wanting this character (a ranking that pinned or engaged it, a new target, a blow, a viewer back to
-		/// unranked; see ObserverStreamingRegistry.ResourceWants). Every <see cref="ResourceInterestScansPerWalk"/> scans,
-		/// and whenever the records may be incomplete, it walks every observer as it used to, so a cause the records miss
-		/// costs at most a second.
-		/// </remarks>
-		private void ScanResourceInterest(uint tick)
-		{
-			if (!ObserverStreamingPolicy.ResourceInterest)
-			{
-				if (resourceInterestRecording)
-				{
-					CopyOutbox.Post(stopRecordingResourceInterest, this);
-				}
-				return;
-			}
-			if ((int)(tick - nextResourceInterestScanTick) < 0)
+			// Forwarded objects deliver both through the reconcile; see ObserverSyncMode.
+			if (!ObserverSyncMode.ShouldBroadcastToObservers(Host))
 			{
 				return;
 			}
-			nextResourceInterestScanTick = tick + observedResourceTicks.InterestScan;
-			// Run at once outside a pass, as posting would (the waiting count it keeps would be back where it was).
-			if (ResourceScanQuickOut != ResourceScanQuickOutMode.Off && SceneCopy.Current == null)
-			{
-				RunResourceInterestScan(hasSentObservedResources, lastSentObservedResources);
-				return;
-			}
-			// The baseline as it stands now: the push that follows on this tick may replace it.
-			PostResourceWork(new ResourceWork { Of = this, Message = lastSentObservedResources, HasSent = hasSentObservedResources, Scan = true });
+			lastPushedAttributes = snapshot == null || snapshot.Length == 0 ? System.Array.Empty<AttributeReconcileEntry>() : snapshot;
+			ReconcileArrayReuse.Write(component.ObservedAttributes, lastPushedAttributes);
+
+			CharacterAttributeResourceState state = GetObservedResourceState();
+			resourcePushScheduler.Adopt(state);
+			NoteObservedResourcesMoved();
+			WriteObservedResourceChange(ObservedResourceChangeFor(state, observedResourceSequence));
 		}
 
-		/// <summary>The scan itself, on the main thread, against the baseline as it stood when the scan came due.</summary>
-		/// <param name="hasSent">Whether anything had been sent to observers.</param>
-		/// <param name="lastSent">The last message sent to them.</param>
-		private void RunResourceInterestScan(bool hasSent, CharacterResourcesBroadcast lastSent)
-		{
-			NetworkObject nob = base.NetworkObject;
-			if (nob == null || !nob.IsSpawned || base.NetworkManager == null)
-			{
-				return;
-			}
-			if (ResourceScanQuickOut != ResourceScanQuickOutMode.Off && ResourceScanFindsNothing(nob, hasSent))
-			{
-				if (ResourceScanQuickOut == ResourceScanQuickOutMode.On)
-				{
-					// All the scan would have done: count itself towards the next walk.
-					resourceScansSinceWalk++;
-					return;
-				}
-				CheckResourceScanQuickOut(nob, hasSent, lastSent);
-				return;
-			}
-			ScanResourceObservers(nob, hasSent, lastSent);
-		}
-
-		/// <summary>The scan's work on a spawned object (<see cref="RunResourceInterestScan"/>).</summary>
-		private void ScanResourceObservers(NetworkObject nob, bool hasSent, CharacterResourcesBroadcast lastSent)
-		{
-			bool observersLeft = !resourceObserversPruned || nob.ObserverRemovals != resourceObserversPrunedAt;
-			resourceObserversPruned = true;
-			resourceObserversPrunedAt = nob.ObserverRemovals;
-			if (observersLeft && resourceSyncedObservers.Count > 0)
-			{
-				resourceSyncedScratch.Clear();
-				foreach (NetworkConnection connection in resourceSyncedObservers)
-				{
-					if (connection == null || !nob.Observers.Contains(connection))
-					{
-						resourceSyncedScratch.Add(connection);
-					}
-				}
-				for (int i = 0; i < resourceSyncedScratch.Count; ++i)
-				{
-					resourceSyncedObservers.Remove(resourceSyncedScratch[i]);
-				}
-				resourceSyncedScratch.Clear();
-			}
-			if (observersLeft && resourceStaleObservers.Count > 0)
-			{
-				resourceSyncedScratch.Clear();
-				foreach (NetworkConnection connection in resourceStaleObservers)
-				{
-					if (connection == null || !nob.Observers.Contains(connection))
-					{
-						resourceSyncedScratch.Add(connection);
-					}
-				}
-				for (int i = 0; i < resourceSyncedScratch.Count; ++i)
-				{
-					resourceStaleObservers.Remove(resourceSyncedScratch[i]);
-				}
-				resourceSyncedScratch.Clear();
-			}
-			// Record from now on what the next scans look at; anything before is the walk's.
-			if (!resourceInterestRecording || !nob.LogObserverAdditions || resourceWantListenID != nob.ObjectId)
-			{
-				StopRecordingResourceInterest();
-				nob.LogObserverAdditions = true;
-				resourceWantListenID = nob.ObjectId;
-				resourceInterestRecording = true;
-				ObserverStreamingRegistry.ListenForResourceWants(resourceWantListenID);
-			}
-			if (!hasSent)
-			{
-				// Nothing sent yet: every observer holds the spawn payload's values, and the first push sends every field.
-				TakeResourceCandidates(nob);
-				resourceCandidates.Clear();
-				resourceWalkNeeded = true;
-				return;
-			}
-			if (resourceWantGenerationSeen != ObserverStreamingRegistry.ResourceWantGeneration ||
-				(int)(ObserverStreamingRegistry.OldestUnrankedSequence - resourceUnrankedSequenceSeen) > 1)
-			{
-				resourceWalkNeeded = true;   // the registry forgot its records, or dropped unranked viewers this has not seen
-			}
-			bool walk = resourceWalkNeeded || ++resourceScansSinceWalk >= ResourceInterestScansPerWalk;
-			TakeResourceCandidates(nob);
-			resourceFullRecipients.Clear();
-			if (walk)
-			{
-				resourceWalkNeeded = false;
-				resourceScansSinceWalk = 0;
-				resourceCandidates.Clear();
-				foreach (NetworkConnection connection in nob.Observers)
-				{
-					AdmitResourceObserver(nob, connection);
-				}
-			}
-			else
-			{
-				for (int i = 0; i < resourceCandidates.Count; ++i)
-				{
-					NetworkConnection connection = resourceCandidates[i];
-					if (connection != null && nob.Observers.Contains(connection))
-					{
-						AdmitResourceObserver(nob, connection);
-					}
-				}
-				resourceCandidates.Clear();
-			}
-			if (resourceFullRecipients.Count > 0)
-			{
-				CharacterResourcesBroadcast full = lastSent;
-				full.Mask = CharacterResourcesMask.All;
-				base.NetworkManager.ServerManager.Broadcast(resourceFullRecipients, full, true, Channel.Reliable);
-				resourceFullRecipients.Clear();
-			}
-		}
-
-		/// <summary>Adds an observer that wants this character's resources and has not had them to this scan's full send.</summary>
-		private void AdmitResourceObserver(NetworkObject nob, NetworkConnection connection)
-		{
-			if (connection == null || ReferenceEquals(connection, nob.Owner) || resourceSyncedObservers.Contains(connection) ||
-				!ObserverStreamingRegistry.WantsLiveResources(connection, nob.ObjectId))
-			{
-				return;
-			}
-			resourceFullRecipients.Add(connection);
-			resourceSyncedObservers.Add(connection);
-			resourceStaleObservers.Remove(connection);
-		}
-
-		/// <summary>Moves what was recorded since the last scan into <see cref="resourceCandidates"/>, emptying the records.</summary>
-		private void TakeResourceCandidates(NetworkObject nob)
-		{
-			List<NetworkConnection> added = nob.ObserverAdditions;
-			// Usually nothing was recorded, and adding an empty list still costs a type check.
-			if (added.Count > 0)
-			{
-				resourceCandidates.AddRange(added);
-				added.Clear();
-			}
-			List<NetworkConnection> wanted = ObserverStreamingRegistry.ResourceWantAdditions(resourceWantListenID);
-			if (wanted != null && wanted.Count > 0)
-			{
-				resourceCandidates.AddRange(wanted);
-				wanted.Clear();
-			}
-			ObserverStreamingRegistry.UnrankedViewersSince(resourceUnrankedSequenceSeen, resourceCandidates);
-			resourceUnrankedSequenceSeen = ObserverStreamingRegistry.UnrankedSequence;
-			resourceWantGenerationSeen = ObserverStreamingRegistry.ResourceWantGeneration;
-			// Both records are empty now: what they hold next is told by their counts (ResourceScanFindsNothing).
-			resourceAdditionsSeen = nob.ObserverAdditionsLogged;
-			resourceWantsSeen = ObserverStreamingRegistry.ResourceWantsRecorded(resourceWantListenID);
-			resourceRecordsSeen = true;
-		}
-
-		/// <summary>
-		/// Server: the spawn ends (a despawn into the pool, a parked scene object, a destroy). The recording stops here, while
-		/// the object still holds the id it listens under, so start and stop always pair on the same id.
-		/// </summary>
-		/// <remarks>
-		/// The registry keeps one listening per object id, and FishNet hands a freed id to the next object spawned. A parked
-		/// scene object is despawned without the pool's <see cref="ResetState"/>, so its recording used to outlive its spawn:
-		/// it went on listening under the old id, the object given that id next shared the listening, and when the parked
-		/// one woke under a new id its first scan stopped the old id, dropping the other object's listening and its records
-		/// until that one's walk found its viewers (up to a second).
-		/// </remarks>
-		public override void OnStopServer()
-		{
-			base.OnStopServer();
-			StopRecordingResourceInterest();
-		}
-
-		/// <summary>Stops recording new observers and resource wants for this character; the next scan that records walks first.</summary>
-		private void StopRecordingResourceInterest()
-		{
-			NetworkObject nob = base.NetworkObject;
-			if (nob != null)
-			{
-				nob.LogObserverAdditions = false;
-				nob.ObserverAdditions.Clear();
-			}
-			if (resourceInterestRecording)
-			{
-				ObserverStreamingRegistry.StopListeningForResourceWants(resourceWantListenID);
-				resourceInterestRecording = false;
-			}
-			resourceWalkNeeded = true;
-			resourceRecordsSeen = false;
-		}
+		/// <summary>Server: the character's network object stopped here (forwarded by the character). Nothing to undo.</summary>
+		public void OnStopServer() { }
 
 		/// <summary>The resource state observers are sent: the server's, without the regeneration tick.</summary>
 		private CharacterAttributeResourceState GetObservedResourceState()
@@ -4123,13 +3423,13 @@ namespace FishMMO.Shared
 			return state;
 		}
 
-		/// <summary>The resource message for a state, in whole units: the same precision the change gate compares at.</summary>
-		private static CharacterResourcesBroadcast ObservedResourcesMessage(in CharacterAttributeResourceState state, ushort sequence, int objectId)
+		/// <summary>The observers' resource members for a state, in whole units: the same precision the change gate compares at.</summary>
+		private ObservedResourceChange ObservedResourceChangeFor(in CharacterAttributeResourceState state, ushort sequence)
 		{
-			return new CharacterResourcesBroadcast
+			return new ObservedResourceChange
 			{
-				Sequence = sequence,
-				CharacterObjectID = objectId,
+				Of = this,
+				ResourceSequence = sequence,
 				Health = Mathf.RoundToInt(state.Health),
 				MaxHealth = state.MaxHealth,
 				Mana = Mathf.RoundToInt(state.Mana),
@@ -4140,135 +3440,50 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Makes the resources an observer's payload just carried the observed push's baseline, when nothing has been
-		/// pushed yet. Without it the first tick pushed every field and a reliable confirmation repeated them half a second
-		/// later: two messages per spawned character per observer, both already in the payload. Later observers get their
-		/// own payload, and every push carries absolute values, so the first real change is right for all of them.
-		/// </summary>
-		private void SeedObservedResourceBaseline()
-		{
-			if (!base.IsServerStarted || resourcePushScheduler.HasPushed || base.NetworkObject == null ||
-				!ObserverSyncMode.ShouldBroadcastToObservers(base.NetworkObject))
-			{
-				return;
-			}
-			CharacterAttributeResourceState state = GetObservedResourceState();
-			resourcePushScheduler.Adopt(state);
-			NoteObservedResourcesMoved();
-			lastSentObservedResources = ObservedResourcesMessage(state, observedResourceSequence, base.NetworkObject.ObjectId);
-			hasSentObservedResources = true;
-			observedResourceMaximaResends = 0;
-		}
-
-		/// <summary>True once this client has registered the shared broadcast handler.</summary>
-		/// <remarks>
-		/// Registered once per client rather than once per character. The obvious alternative —
-		/// every character registering its own handler and discarding messages whose id does not
-		/// match — makes each broadcast cost one delegate invocation per character in the scene,
-		/// so a 200-player scene would run 200 handlers to deliver one health update. Registering
-		/// once and resolving the id through the spawned-object map is O(1) instead.
-		/// </remarks>
-		private static bool resourcesBroadcastRegistered;
-
-		/// <summary>Registers the shared resource handler for this client.</summary>
-		internal static void RegisterResourcesBroadcast(FishNet.Managing.NetworkManager networkManager)
-		{
-			if (resourcesBroadcastRegistered || networkManager == null)
-			{
-				return;
-			}
-			networkManager.ClientManager.RegisterBroadcast<CharacterResourcesBroadcast>(OnResourcesBroadcast);
-			networkManager.ClientManager.RegisterBroadcast<CharacterAttributesBroadcast>(OnAttributesBroadcast);
-			resourcesBroadcastRegistered = true;
-		}
-
-		/// <summary>
-		/// Applies changed attributes to whichever character the message names.
+		/// Applies a set of authoritative attribute entries by template id.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The owner is skipped: its own reconcile carries the same pair of values every tick and is
-		/// authoritative, so applying a second copy could only fight it.
+		/// Both the base value and the external modifier are applied, which is what lets the
+		/// receiver arrive at the same <c>FinalValue</c> the server holds. Attributes the entries
+		/// do not name are left alone: the sheet is fixed when the character spawns, so an
+		/// omission means "unchanged", never "removed".
 		/// </para>
 		/// <para>
 		/// Entries are applied by <c>TemplateID</c>, so an attribute this character does not have is
 		/// ignored rather than mis-applied, and the order entries arrive in does not matter. The
 		/// whole batch is bracketed by one propagation scope so a listener sees the sheet settled
 		/// once rather than partway through — a maximum-health formula reading strength halfway
-		/// through an equip would otherwise publish a value that never really existed.
-		/// </para>
-		/// </remarks>
-		private static void OnAttributesBroadcast(CharacterAttributesBroadcast msg, Channel channel)
-		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted)
-			{
-				/* Never on the server, which holds the authoritative value this message is a
-				 * rounded copy of. Every other observer handler in the project states that refusal
-				 * and these two did not, so it is written here for the same reason: a broadcast
-				 * handler is registered once per process and must never act on a peer that is
-				 * authoritative for the state it carries. */
-				return;
-			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CharacterObjectID, out FishNet.Object.NetworkObject nob) ||
-				nob == null)
-			{
-				return;
-			}
-			if (nob.IsOwner)
-			{
-				return;
-			}
-
-			CharacterAttributeController controller = nob.GetComponent<CharacterAttributeController>();
-			if (controller == null)
-			{
-				return;
-			}
-
-			controller.ApplyObservedAttributes(msg.Attributes, msg.IsFullSet);
-		}
-
-		/// <summary>
-		/// Applies a set of authoritative attribute entries by template id.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// Both the base value and the external modifier are applied, which is what lets the
-		/// receiver arrive at the same <c>FinalValue</c> the server holds. Attributes the message
-		/// does not name are left alone: the sheet is fixed when the character spawns, so an
-		/// omission means "unchanged", never "removed".
+		/// through an equip would otherwise publish a value that never really existed. An entry
+		/// equal to what this client holds already changes nothing (<see cref="SetAttribute"/>).
 		/// </para>
 		/// <para>
-		/// That is exactly why <paramref name="isFullSet"/> is a diagnostic here rather than a mode.
-		/// It travelled on the wire and no consumer read it, which made the sender's one real use of
-		/// it silent: <see cref="MaybePushObservedAttributes"/> sets it when the sheet's LENGTH
-		/// changed, meaning the character was rebuilt — and a receiver that merges by id cannot
-		/// honour that. It cannot drop the attributes the message leaves out, because absence has
-		/// always meant "unchanged". Since nothing removes an attribute at runtime the case does not
-		/// arise today, so the flag is checked and reported rather than acted on: if the assumption
+		/// That is exactly why <paramref name="isFullSet"/> is a diagnostic here rather than a mode: the spawn reads the
+		/// observers' whole sheet (<see cref="CharacterAttributeControllerComponent.ObservedAttributes"/>), and a receiver that
+		/// merges by id cannot drop the attributes it does not name. Since nothing removes an attribute at runtime the case
+		/// does not arise today, so a length that differs is checked and reported rather than acted on: if the assumption
 		/// ever stops holding, this says so instead of the sheets quietly diverging.
 		/// </para>
 		/// </remarks>
 		/// <param name="entries">Entries to apply. Null or empty is a no-op.</param>
 		/// <param name="isFullSet">True when <paramref name="entries"/> states the character's entire sheet.</param>
-		public void ApplyObservedAttributes(AttributeReconcileEntry[] entries, bool isFullSet = false)
+		public void ApplyObservedAttributes(IReadOnlyList<AttributeReconcileEntry> entries, bool isFullSet = false)
 		{
-			if (entries == null || entries.Length < 1)
+			if (entries == null || entries.Count < 1)
 			{
 				return;
 			}
 
-			if (isFullSet && entries.Length != Attributes.Count)
+			if (isFullSet && entries.Count != Attributes.Count)
 			{
 				Log.Error("CharacterAttributeController",
-					$"ApplyObservedAttributes: a full set named {entries.Length} attributes but this character holds " +
+					$"ApplyObservedAttributes: a full set named {entries.Count} attributes but this character holds " +
 					$"{Attributes.Count}. Entries are merged by template id and absence means \"unchanged\", so any " +
 					"attribute the server has dropped stays behind here. Investigate the server/client keyset mismatch.");
 			}
 
 			BeginPropagation();
-			for (int i = 0; i < entries.Length; ++i)
+			for (int i = 0; i < entries.Count; ++i)
 			{
 				AttributeReconcileEntry entry = entries[i];
 				SetAttribute(entry.TemplateID, entry.Value, entry.ExternalModifier);
@@ -4276,66 +3491,43 @@ namespace FishMMO.Shared
 			EndPropagation();
 		}
 
-		/// <summary>
-		/// Applies a broadcast to whichever character it names.
-		/// </summary>
-		/// <remarks>
-		/// The owner is skipped: it already has these values from its own reconcile, which is
-		/// authoritative and arrives every tick. Applying a coarser copy on top could stutter the
-		/// player's own bar backwards between reconciles.
-		/// </remarks>
-		private static void OnResourcesBroadcast(CharacterResourcesBroadcast msg, Channel channel)
-		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted)
-			{
-				/* Never on the server, which holds the authoritative value this message is a
-				 * rounded copy of. Every other observer handler in the project states that refusal
-				 * and these two did not, so it is written here for the same reason: a broadcast
-				 * handler is registered once per process and must never act on a peer that is
-				 * authoritative for the state it carries. */
-				return;
-			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CharacterObjectID, out FishNet.Object.NetworkObject nob) ||
-				nob == null)
-			{
-				return;
-			}
-			if (nob.IsOwner)
-			{
-				return;
-			}
-
-			CharacterAttributeController controller = nob.GetComponent<CharacterAttributeController>();
-			if (controller == null)
-			{
-				return;
-			}
-
-			/* The regeneration schedule is deliberately left alone.
-			 *
-			 * This message carries no meaningful NextRegenTick — observers do not simulate another
-			 * character's regeneration, so the sender zeroes it rather than paying for it. Feeding
-			 * that zero into the schedule would clear this controller's pulse timing, and on any
-			 * peer that DOES simulate (the owner never takes this path, but a forwarded object
-			 * would) the next pulse would then be rescheduled from the wrong origin. Values only. */
-			if (!controller.AcceptObservedResourceSequence(msg.Sequence))
-			{
-				return;
-			}
-
-			/* Only the fields the mask names. Everything else is absent from the wire and arrives as
-			 * zero; applying those would empty a bar, or — for a maximum — stamp the resource's final
-			 * value to zero and collapse every bar drawn against it. */
-			controller.ApplyObservedResourceFields(msg);
-		}
-
 		#endregion
 
+		/// <summary>
+		/// Writes the full reconcile snapshot for this tick: resource state plus the checksum of the sorted-by-template-ID
+		/// non-resource attribute snapshot (<see cref="CharacterAttributeControllerOwnerComponent.AttributesChecksum"/>), and on
+		/// the server the snapshot itself (<see cref="CharacterAttributeControllerOwnerComponent.Attributes"/>), which a
+		/// restore reads.
+		/// </summary>
+		/// <remarks>
+		/// Runs on every peer that simulated the tick, replays included, and only reads the sheet. The checksum is computed
+		/// once per snapshot (an unchanged sheet hands back the same array), and the server writes the list once per snapshot.
+		/// </remarks>
+		/// <param name="reconcileData">Mutable unified reconcile payload.</param>
 		public void OnCreateReconcile(ref CharacterReconcileData reconcileData)
 		{
 			reconcileData.ResourceState = GetResourceState();
-			reconcileData.Attributes = CreateAttributeSnapshot();
+
+			CharacterAttributeControllerComponent component = base.Component;
+			if (component is null)
+			{
+				return;
+			}
+			AttributeReconcileEntry[] snapshot = CreateAttributeSnapshot();
+			if (!hasChecksumSnapshot || !ReferenceEquals(snapshot, checksumSnapshot))
+			{
+				checksumSnapshot = snapshot;
+				hasChecksumSnapshot = true;
+				attributesChecksum = AttributeReconcileEntry.Checksum(snapshot);
+			}
+			component.AttributesChecksum.Value = attributesChecksum;
+
+			if (IsServerStarted && (!hasWrittenAttributes || !ReferenceEquals(snapshot, writtenAttributes)))
+			{
+				ReconcileArrayReuse.Write(component.Attributes, snapshot);
+				writtenAttributes = snapshot;
+				hasWrittenAttributes = true;
+			}
 		}
 
 		/// <inheritdoc/>
@@ -4346,7 +3538,7 @@ namespace FishMMO.Shared
 			{
 				StageSleepHousekeeping();
 			}
-			/* Observers receive resources through their own rate-limited RPC rather than through
+			/* Observers receive resources through their own rate-limited members rather than through
 			 * a reconcile, because the reconcile never reaches them with state forwarding off (and an
 			 * NPC builds none). Once per tick, server only, outside the step. */
 			if (ObservedPushesQuiet())
@@ -4372,26 +3564,32 @@ namespace FishMMO.Shared
 		/// </para>
 		/// <para>
 		/// A non-owner only reconciles a forwarded object. With forwarding off an observer's copy of
-		/// this character is fed by <see cref="CharacterResourcesBroadcast"/> and
-		/// <see cref="CharacterAttributesBroadcast"/> instead, and it would not receive this
-		/// reconcile anyway — so the guard states the contract rather than defending against a
-		/// message that cannot arrive. Stating it matters because the two paths carry the same
-		/// fields at different precisions: the broadcast rounds resources to whole units and zeroes
-		/// <c>NextRegenTick</c>, so letting both write would let a coarser value land on top of a
+		/// this character is fed by the observers' members (<see cref="CharacterAttributeControllerComponent"/>)
+		/// instead, and it would not receive this reconcile anyway — so the guard states the contract
+		/// rather than defending against a restore that cannot happen. Stating it matters because the two
+		/// paths carry the same fields at different precisions: the members round resources to whole units
+		/// and carry no <c>NextRegenTick</c>, so letting both write would let a coarser value land on top of a
 		/// finer one depending on arrival order. See <see cref="ObserverSyncMode"/>.
+		/// </para>
+		/// <para>
+		/// The snapshot is the owner's list (<see cref="CharacterAttributeControllerOwnerComponent.Attributes"/>), which at a
+		/// restore holds the server's values of the restored tick.
 		/// </para>
 		/// </remarks>
 		/// <param name="rd">Unified reconcile payload.</param>
-		/// <param name="channel">Transport channel.</param>
-		public void OnReconcile(CharacterReconcileData rd, Channel channel)
+		public void OnReconcile(CharacterReconcileData rd)
 		{
-			if (!base.IsOwner && !ObserverSyncMode.ObserversConsumeReconcile(base.NetworkObject))
+			if (!IsOwner && !ObserverSyncMode.ObserversConsumeReconcile(Host))
 			{
 				return;
 			}
 
 			ApplyResourceState(rd.ResourceState);
-			ApplyAttributeSnapshot(rd.Attributes);
+			CharacterAttributeControllerComponent component = base.Component;
+			if (component is not null)
+			{
+				ApplyAttributeSnapshot(ReconcileArrayReuse.ToArray(component.Attributes.Values));
+			}
 		}
 
 		/// <summary>
@@ -4401,8 +3599,8 @@ namespace FishMMO.Shared
 		/// The cache is invalidated by <see cref="CharacterAttribute_OnAttributeUpdated"/>
 		/// whenever any tracked non-resource attribute mutates. When unchanged, the
 		/// same array reference is returned across consecutive ticks, allowing
-		/// <see cref="AttributeReconcileEntry.WriteArrayDelta"/> to skip the array
-		/// entirely via <c>ReferenceEquals</c>.
+		/// <see cref="OnCreateReconcile"/> and <see cref="MaybePushObservedAttributes"/> to skip the
+		/// array entirely via <c>ReferenceEquals</c>.
 		/// </para>
 		/// </summary>
 		private AttributeReconcileEntry[] CreateAttributeSnapshot()
@@ -4495,7 +3693,7 @@ namespace FishMMO.Shared
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 			// Validate snapshot integrity: IDs must be in strictly ascending order (no duplicates).
-			// A violation indicates a bug in CreateAttributeSnapshot or WritePayload.
+			// A violation indicates a bug in CreateAttributeSnapshot or OnCreateReconcile.
 			for (int i = 1; i < snapshot.Length; i++)
 			{
 				if (snapshot[i].TemplateID <= snapshot[i - 1].TemplateID)

@@ -39,7 +39,7 @@ namespace FishMMO.Server.Core.World.SceneServer
 		/// <param name="connectionId">The client connection ID.</param>
 		/// <param name="guardKey">When successful, the key to release.</param>
 		/// <returns>False while the debounce is active.</returns>
-		bool TryBeginInteraction(int connectionId, out long guardKey);
+		bool TryBeginInteraction(uint connectionId, out long guardKey);
 		/// <summary>Releases a guard taken by <see cref="TryBeginInteraction"/>.</summary>
 		/// <param name="guardKey">The key it returned.</param>
 		void EndInteraction(long guardKey);

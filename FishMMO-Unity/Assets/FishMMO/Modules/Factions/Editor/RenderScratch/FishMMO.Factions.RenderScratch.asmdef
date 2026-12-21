@@ -7,7 +7,7 @@
         "FishMMO.Factions.Client",
         "FishMMO.Client",
         "FishMMO.Shared",
-        "FishNet.Runtime"
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [
         "Editor"

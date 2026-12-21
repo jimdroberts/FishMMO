@@ -7,7 +7,7 @@
         "FishMMO.Achievements.Client",
         "FishMMO.Client",
         "FishMMO.Shared",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "FishMMO.Shared.Tools.Editor"
     ],
     "includePlatforms": [

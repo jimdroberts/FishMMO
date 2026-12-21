@@ -1,6 +1,7 @@
 using System;
-using FishNet.Managing;
-using FishNet.Transporting;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared;
@@ -24,7 +25,7 @@ namespace FishMMO.Client
 			ClientServices.Register(ServiceId, () => new DeathDialogClient());
 		}
 
-		private NetworkManager networkManager;
+		private CoreManager networkManager;
 
 		/// <summary>The local player's character while it is in the world.</summary>
 		private IPlayerCharacter localCharacter;
@@ -45,10 +46,10 @@ namespace FishMMO.Client
 		}
 
 		/// <inheritdoc />
-		public void Initialize(NetworkManager manager)
+		public void Initialize(CoreManager manager)
 		{
 			networkManager = manager;
-			networkManager?.ClientManager.RegisterBroadcast<DeathBroadcast>(OnDeathBroadcast);
+			networkManager?.MessageManager.RegisterMessageHandler<DeathBroadcast>(OnDeathBroadcast);
 			IPlayerCharacter.OnStartLocalClient += OnLocalCharacterStarted;
 			IPlayerCharacter.OnStopLocalClient += OnLocalCharacterStopped;
 		}
@@ -70,7 +71,7 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public void Shutdown()
 		{
-			networkManager?.ClientManager.UnregisterBroadcast<DeathBroadcast>(OnDeathBroadcast);
+			networkManager?.MessageManager.UnregisterMessageHandler<DeathBroadcast>(OnDeathBroadcast);
 			IPlayerCharacter.OnStartLocalClient -= OnLocalCharacterStarted;
 			IPlayerCharacter.OnStopLocalClient -= OnLocalCharacterStopped;
 			CancelDeathDialogFallback();
@@ -100,9 +101,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles a death broadcast by showing the death dialog UI.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The death broadcast message.</param>
-		/// <param name="ch">The network channel.</param>
-		private void OnDeathBroadcast(DeathBroadcast msg, Channel ch)
+		private void OnDeathBroadcast(in MessageContext context, DeathBroadcast msg)
 		{
 			try
 			{

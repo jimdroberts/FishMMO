@@ -241,7 +241,7 @@ namespace FishMMO.UnitTests
 			 * timeout still fires over the top of the real message. */
 			string source = ReadSource(ClientPath);
 
-			LogAssert.IsTrue(source.Contains("RegisterBroadcast<MerchantPurchaseResultBroadcast>"),
+			LogAssert.IsTrue(source.Contains("RegisterMessageHandler<MerchantPurchaseResultBroadcast>"),
 				"the client must listen for the purchase result");
 
 			string body = MethodBody(source,

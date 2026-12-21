@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -37,8 +38,10 @@ namespace FishMMO.Client
 		private string message = string.Empty;
 		private long armedForfeit;
 		private float armedFor;
+		/// <summary>The local character's housing part, whose vault the window shows.</summary>
+		private HousingController housingController;
 
-		/// <summary>Raised when the vault's contents arrive, with whether it holds anything.</summary>
+		/// <summary>Raised when the vault's contents arrive or change, with whether it holds anything.</summary>
 		public static event Action<bool> OnVaultKnown;
 
 		/// <inheritdoc />
@@ -68,15 +71,49 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<HousingVaultBroadcast>(OnVault);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<HousingResultBroadcast>(OnHousingResult);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<HousingResultBroadcast>(OnHousingResult);
 		}
 
 		/// <inheritdoc />
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<HousingVaultBroadcast>(OnVault);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<HousingResultBroadcast>(OnHousingResult);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<HousingResultBroadcast>(OnHousingResult);
+		}
+
+		/// <inheritdoc />
+		public override void OnPreSetCharacter()
+		{
+			UnsubscribeHousing();
+		}
+
+		/// <summary>
+		/// Follows the new character's vault (<see cref="HousingController"/>), and reads what it holds now.
+		/// </summary>
+		public override void OnPostSetCharacter()
+		{
+			base.OnPostSetCharacter();
+			UnsubscribeHousing();
+			if (Character != null && Character.TryGet(out housingController))
+			{
+				housingController.OnHousingChanged += HousingController_OnHousingChanged;
+				ReadVault();
+			}
+		}
+
+		/// <inheritdoc />
+		public override void OnPreUnsetCharacter()
+		{
+			UnsubscribeHousing();
+			entries = null;
+		}
+
+		private void UnsubscribeHousing()
+		{
+			if (housingController != null)
+			{
+				housingController.OnHousingChanged -= HousingController_OnHousingChanged;
+			}
+			housingController = null;
 		}
 
 		/// <summary>Asks the server for the vault's contents (the bank does this whenever it opens).</summary>
@@ -96,9 +133,23 @@ namespace FishMMO.Client
 			Request();
 		}
 
-		private void OnVault(HousingVaultBroadcast msg, Channel channel)
+		/// <summary>The vault arrived or changed (<see cref="HousingController.VaultEntries"/>).</summary>
+		private void HousingController_OnHousingChanged()
 		{
-			entries = msg.Entries ?? Array.Empty<HousingVaultEntry>();
+			ReadVault();
+		}
+
+		/// <summary>
+		/// Copies the vault the part holds, which is the last the server wrote, and draws it.
+		/// </summary>
+		private void ReadVault()
+		{
+			IReadOnlyList<HousingVaultEntry> vault = housingController != null ? housingController.VaultEntries : Array.Empty<HousingVaultEntry>();
+			entries = new HousingVaultEntry[vault.Count];
+			for (int i = 0; i < entries.Length; i++)
+			{
+				entries[i] = vault[i];
+			}
 			OnVaultKnown?.Invoke(entries.Length > 0);
 			if (Visible)
 			{
@@ -106,7 +157,7 @@ namespace FishMMO.Client
 			}
 		}
 
-		private void OnHousingResult(HousingResultBroadcast msg, Channel channel)
+		private void OnHousingResult(in MessageContext context, HousingResultBroadcast msg)
 		{
 			// Vault answers carry plot 0; plot answers belong to the plot panel.
 			if (msg.PlotID != 0)

@@ -1,6 +1,3 @@
-using FishNet.Object.Prediction;
-using FishNet.Transporting;
-
 namespace FishMMO.Shared
 {
 	/// <summary>
@@ -8,10 +5,24 @@ namespace FishMMO.Shared
 	/// Implemented by subsystems (e.g., movement, abilities) that contribute to replicate/reconcile
 	/// through <see cref="CharacterPredictionController"/>.
 	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A part never steps itself for prediction: the character's
+	/// <see cref="CharacterPredictionController"/> calls every part, in <see cref="Order"/>, from its own fixed updates on
+	/// the character's main system, on every tick that system is simulated (a live tick, a replayed one, the server's step of
+	/// a client's tick).
+	/// </para>
+	/// <para>
+	/// A part's input is its fields of <see cref="CharacterReplicateData"/>, and its validated state its fields of
+	/// <see cref="CharacterReconcileData"/>: the controller keeps both in Nucleus members (Predict and Validate), so Nucleus
+	/// sends the input, compares the result with the server's and restores it. State that is not a field of the reconcile
+	/// (an array) lives in members of a component the part declares itself.
+	/// </para>
+	/// </remarks>
 	public interface IPredictableController
 	{
 		/// <summary>
-		/// Execution order for this controller during the prediction tick.
+		/// Execution order for this controller during the prediction tick (<see cref="PredictionOrder"/>).
 		/// Lower values run first. Movement should run before abilities so that
 		/// camera/position state is fresh for ability aiming.
 		/// </summary>
@@ -19,22 +30,26 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Populates this controller's portion of the unified input data (owner only).
-		/// Called once per tick before <see cref="OnReplicate"/>.
+		/// Called once per live tick before <see cref="OnReplicate"/>; never on a replayed tick, which reads the input it wrote.
 		/// </summary>
 		void PopulateInput(ref CharacterReplicateData input);
 
 		/// <summary>
-		/// Executes this controller's simulation for the current tick.
-		/// May modify <paramref name="input"/> for observer prediction.
+		/// Executes this controller's simulation for the current tick: live, replayed, or the server's step of the client's tick.
 		/// </summary>
-		void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel);
+		/// <param name="input">The tick's input; default on a server tick whose input never arrived.</param>
+		/// <param name="state"><see cref="ReplicateState.Ticked"/> | <see cref="ReplicateState.Created"/> on a live tick with input,
+		/// <see cref="ReplicateState.Ticked"/> alone on a server tick whose input never arrived, <see cref="ReplicateState.Replayed"/> |
+		/// <see cref="ReplicateState.Created"/> on a replayed tick.</param>
+		void OnReplicate(ref CharacterReplicateData input, ReplicateState state);
 
 		/// <summary>
-		/// Writes this controller's authoritative state into the reconcile data (server only).
-		/// Called once per tick after <see cref="OnReplicate"/>, for a predicted (player) character only.
+		/// Writes this controller's state into the tick's reconcile data, once the tick has simulated, on every peer that
+		/// simulated it: the server's values are what the client's are compared with.
 		/// </summary>
-		/// <remarks>Fill the data and nothing else: once-a-tick server work belongs in <see cref="OnServerTick"/>, which
-		/// also runs for characters that build no reconcile (NPCs).</remarks>
+		/// <remarks>Fill the data and nothing else (it runs on the predicting client too, and again on every replayed tick):
+		/// once-a-tick server work belongs in <see cref="OnServerTick"/>, which also runs for characters that build no reconcile
+		/// (NPCs).</remarks>
 		void OnCreateReconcile(ref CharacterReconcileData reconcileData);
 
 		/// <summary>
@@ -51,8 +66,10 @@ namespace FishMMO.Shared
 		bool RunsServerTick => true;
 
 		/// <summary>
-		/// Restores this controller's state from the server's authoritative reconcile data.
+		/// Restores this controller's state from the server's authoritative reconcile data: called on the predicting client
+		/// when Nucleus has restored the character to the server's values of <see cref="CharacterReconcileData.GetTick"/>,
+		/// before the ticks after it are replayed.
 		/// </summary>
-		void OnReconcile(CharacterReconcileData rd, Channel channel);
+		void OnReconcile(CharacterReconcileData rd);
 	}
 }

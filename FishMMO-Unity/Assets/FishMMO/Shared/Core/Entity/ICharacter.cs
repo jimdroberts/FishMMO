@@ -1,8 +1,8 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
-using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Managing.Predicting;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 
 namespace FishMMO.Shared.Core
 {
@@ -33,21 +33,22 @@ namespace FishMMO.Shared.Core
 		/// </summary>
 		Collider Collider { get; set; }
 		/// <summary>
-		/// The network connection that owns this character.
+		/// The connection that controls this character: its main system's <see cref="NetworkSystem.ControllerConnection"/>.
+		/// Null when the server controls it (every NPC), and on a client for a character it does not control.
 		/// </summary>
-		NetworkConnection Owner { get; }
+		Connection Owner { get; }
 		/// <summary>
-		/// The network object representing this character in FishNet networking.
+		/// The marker of the networked object this character is.
 		/// </summary>
-		NetworkObject NetworkObject { get; }
+		NetworkSystemObject NetworkObject { get; }
 		/// <summary>
-		/// The prediction manager for client-side prediction and reconciliation.
+		/// The character's main system, the one carrying its own component; null while none is linked.
 		/// </summary>
-		PredictionManager PredictionManager { get; }
+		NetworkSystem NetworkSystem { get; }
 		/// <summary>
-		/// The set of network connections observing this character.
+		/// The connections this character is streamed to. Kept on the server only; empty elsewhere.
 		/// </summary>
-		HashSet<NetworkConnection> Observers { get; }
+		HashSet<Connection> Observers { get; }
 		/// <summary>
 		/// Whether the character is currently teleporting.
 		/// </summary>

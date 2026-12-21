@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using FishNet.Managing;
-using FishNet.Transporting;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using UnityEngine;
@@ -41,16 +41,16 @@ namespace FishMMO.Client
 			ClientServices.Register(ServiceId, () => new ObserverDebugSpheres());
 		}
 
-		private NetworkManager networkManager;
+		private CoreManager networkManager;
 		private IPlayerCharacter localCharacter;
 		private GameObject root;
 		private readonly List<Object> owned = new List<Object>();
 
 		/// <inheritdoc />
-		public void Initialize(NetworkManager manager)
+		public void Initialize(CoreManager manager)
 		{
 			networkManager = manager;
-			networkManager?.ClientManager.RegisterBroadcast<ObserverDebugBroadcast>(OnObserverDebug);
+			networkManager?.MessageManager.RegisterMessageHandler<ObserverDebugBroadcast>(OnObserverDebug);
 			IPlayerCharacter.OnStartLocalClient += OnLocalCharacterStarted;
 			IPlayerCharacter.OnStopLocalClient += OnLocalCharacterStopped;
 		}
@@ -80,7 +80,7 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public void Shutdown()
 		{
-			networkManager?.ClientManager.UnregisterBroadcast<ObserverDebugBroadcast>(OnObserverDebug);
+			networkManager?.MessageManager.UnregisterMessageHandler<ObserverDebugBroadcast>(OnObserverDebug);
 			IPlayerCharacter.OnStartLocalClient -= OnLocalCharacterStarted;
 			IPlayerCharacter.OnStopLocalClient -= OnLocalCharacterStopped;
 			Remove();
@@ -99,7 +99,7 @@ namespace FishMMO.Client
 			}
 		}
 
-		private void OnObserverDebug(ObserverDebugBroadcast msg, Channel channel)
+		private void OnObserverDebug(in MessageContext context, ObserverDebugBroadcast msg)
 		{
 			Remove();
 			if (!msg.Show || msg.Radii == null || localCharacter == null || localCharacter.Transform == null)

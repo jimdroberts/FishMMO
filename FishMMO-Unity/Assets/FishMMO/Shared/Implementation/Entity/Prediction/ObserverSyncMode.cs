@@ -1,4 +1,4 @@
-﻿using FishNet.Object;
+﻿using Nucleus.Systems;
 
 namespace FishMMO.Shared
 {
@@ -12,16 +12,17 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <list type="number">
 	/// <item>
-	/// <b>Forwarded.</b> <c>NetworkObject.EnableStateForwarding</c> is on, so FishNet relays the
-	/// owner's replicate input and the server's whole <c>CharacterReconcileData</c> to every
-	/// observer, and observers simulate their peers. Exact, and expensive: measured at ~2,610 B/s
+	/// <b>Forwarded.</b> Nucleus's observer prediction (<c>NetworkSystem.ObserverPredictionEnabled</c>, once FishNet's
+	/// <c>EnableStateForwarding</c>) is on, so observers simulate their peers from the forwarded input and the server's
+	/// validated state. Exact, and expensive: measured under FishNet at ~2,610 B/s
 	/// per observed peer against ~409 B/s for the alternative, scaling with observers times
-	/// entities. Intended for small, precision-critical scenes — an arena or a tournament match.
+	/// entities. Intended for small, precision-critical scenes — an arena or a tournament match. The prediction components
+	/// are ControllerOnly today, so this mode needs them made observer-visible first.
 	/// </item>
 	/// <item>
-	/// <b>Interpolated.</b> Forwarding is off. The reconcile goes to the owner alone, position
-	/// arrives through <c>NetworkTransform</c>, and each controller publishes what observers
-	/// actually need through its own change-gated broadcast. This is the open-world mode.
+	/// <b>Interpolated.</b> Observer prediction is off. The validated state goes to the controller alone, the pose
+	/// arrives through <see cref="CharacterMotorPoseComponent"/>, and each controller publishes what observers
+	/// actually need through its own members. This is the open-world mode.
 	/// </item>
 	/// </list>
 	/// <para>
@@ -33,27 +34,27 @@ namespace FishMMO.Shared
 	/// a real switch rather than a trap for whoever flips it.
 	/// </para>
 	/// <para>
-	/// <b>The flag is read live, never cached.</b> <c>SetStateForwarding</c> can flip at runtime, and
-	/// every FishNet send path reads the property per send, so these helpers do too. A controller
-	/// that cached the answer in <c>OnStartNetwork</c> would keep broadcasting into a scene that had
-	/// since switched modes.
+	/// <b>The flag is read live, never cached.</b> <c>ObserverPredictionEnabled</c> can flip at runtime, so these helpers
+	/// read it on every call. A controller that cached the answer in <c>OnStartNetwork</c> would keep broadcasting into a
+	/// scene that had since switched modes.
 	/// </para>
 	/// </remarks>
 	public static class ObserverSyncMode
 	{
 		/// <summary>
-		/// True when this object's observers are fed by discrete broadcasts rather than by the
-		/// forwarded reconcile stream.
+		/// True when this character's observers are fed by its own members rather than by the
+		/// forwarded, predicted state.
 		/// </summary>
 		/// <remarks>
-		/// A null or unspawned object answers true. Such an object has no observers to send to, so
+		/// A null or unspawned character answers true. Such a character has no observers to send to, so
 		/// the answer is only reached by callers that then find nothing to do — and answering false
-		/// would silently disable the broadcast path for a character whose NetworkObject had not
-		/// been assigned yet, which is the harder failure to notice.
+		/// would silently disable the observer path for a character whose system had not
+		/// been linked yet, which is the harder failure to notice.
 		/// </remarks>
-		public static bool ShouldBroadcastToObservers(NetworkObject networkObject)
+		public static bool ShouldBroadcastToObservers(BaseCharacter character)
 		{
-			return networkObject == null || !networkObject.EnableStateForwarding;
+			NetworkSystem networkSystem = character is not null ? character.NetworkSystem : null;
+			return networkSystem is null || !networkSystem.ObserverPredictionEnabled;
 		}
 
 		/// <summary>
@@ -65,9 +66,10 @@ namespace FishMMO.Shared
 		/// interpolated mode the same fields arrive through a broadcast instead, and letting both
 		/// write is what produces duplicate effects and phantom items.
 		/// </remarks>
-		public static bool ObserversConsumeReconcile(NetworkObject networkObject)
+		public static bool ObserversConsumeReconcile(BaseCharacter character)
 		{
-			return networkObject != null && networkObject.EnableStateForwarding;
+			NetworkSystem networkSystem = character is not null ? character.NetworkSystem : null;
+			return networkSystem is not null && networkSystem.ObserverPredictionEnabled;
 		}
 	}
 }

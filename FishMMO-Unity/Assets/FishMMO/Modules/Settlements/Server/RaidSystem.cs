@@ -9,8 +9,8 @@ using FishMMO.Server.Implementation.World.SceneServer.AI;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -209,7 +209,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private readonly List<IPlayerCharacter> playerScratch = new List<IPlayerCharacter>();
 
 		private SettlementSystem settlements;
-		private ICharacterSystem<NetworkConnection, Scene> characterSystem;
+		private ICharacterSystem<Connection, Scene> characterSystem;
 		private SpawnerSystem spawnerSystem;
 		private float checkCountdown;
 		private float holdCountdown;
@@ -446,13 +446,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			into.Clear();
 			if (Server?.NetworkWrapper == null || Server.DataContainerRegistry == null ||
-				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out ICharacterMappingData<NetworkConnection> mapping) ||
+				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out ICharacterMappingData<Connection> mapping) ||
 				mapping.ConnectionCharacters == null ||
-				!Server.NetworkWrapper.TryGetSceneConnections(scene, out HashSet<NetworkConnection> connections))
+				!Server.NetworkWrapper.TryGetSceneConnections(scene, out HashSet<Connection> connections))
 			{
 				return false;
 			}
-			foreach (NetworkConnection conn in connections)
+			foreach (Connection conn in connections)
 			{
 				if (conn == null || !mapping.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter player) || player == null)
 				{
@@ -494,8 +494,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>A system line in a player's chat.</summary>
 		internal void Tell(IPlayerCharacter player, string text)
 		{
-			NetworkConnection conn = player?.Owner;
-			if (conn == null || !conn.IsActive || Server?.NetworkWrapper == null || string.IsNullOrEmpty(text))
+			Connection conn = player?.Owner;
+			if (conn == null || !conn.IsUsable || Server?.NetworkWrapper == null || string.IsNullOrEmpty(text))
 			{
 				return;
 			}
@@ -503,7 +503,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				Channel = ChatChannel.System,
 				Text = text.Length <= ChatBroadcast.MaxTextLength ? text : text.Substring(0, ChatBroadcast.MaxTextLength),
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		// ── Notices ─────────────────────────────────────────────────────────────────────
@@ -543,15 +543,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				SettlementCopy copy = copyScratch[i];
 				if (copy.WorldServerID != raid.Copy.WorldServerID || !string.Equals(copy.Name, raid.Copy.Name, StringComparison.Ordinal) ||
-					!Server.NetworkWrapper.TryGetSceneConnections(copy.Scene, out HashSet<NetworkConnection> connections))
+					!Server.NetworkWrapper.TryGetSceneConnections(copy.Scene, out HashSet<Connection> connections))
 				{
 					continue;
 				}
-				foreach (NetworkConnection conn in connections)
+				foreach (Connection conn in connections)
 				{
-					if (conn != null && conn.IsActive)
+					if (conn != null && conn.IsUsable)
 					{
-						Server.NetworkWrapper.Broadcast(conn, notice, true, Channel.Reliable);
+						Server.NetworkWrapper.Broadcast(conn, notice, Channel.Reliable);
 					}
 				}
 			}
@@ -559,9 +559,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>A client's character entered a copy: it is told of the raids running in that scene.</summary>
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, Scene scene)
+		private void CharacterSystem_OnSpawnCharacter(Connection conn, IPlayerCharacter character, Scene scene)
 		{
-			if (conn == null || !conn.IsActive || Server?.NetworkWrapper == null || raids.Count == 0)
+			if (conn == null || !conn.IsUsable || Server?.NetworkWrapper == null || raids.Count == 0)
 			{
 				return;
 			}
@@ -572,7 +572,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (raid.ID > 0 && !raid.Ending && raid.Phase != RaidPhase.Mustering && raid.Copy != null &&
 					string.Equals(raid.Copy.Name, scene.name, StringComparison.Ordinal))
 				{
-					Server.NetworkWrapper.Broadcast(conn, NoticeFor(raid, now), true, Channel.Reliable);
+					Server.NetworkWrapper.Broadcast(conn, NoticeFor(raid, now), Channel.Reliable);
 				}
 			}
 		}

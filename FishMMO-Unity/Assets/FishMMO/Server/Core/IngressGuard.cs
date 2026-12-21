@@ -148,7 +148,7 @@ namespace FishMMO.Server.Core
 		/// <param name="guardKey">Output guard key to pass to End() in a finally block.</param>
 		/// <param name="globalRateMilliseconds">Optional global per-connection rate (0 = disabled). Uses operation 0 key.</param>
 		/// <returns>True if the guard was acquired; false if the request should be rejected.</returns>
-		public bool TryBegin(int connectionId, byte operation, int debounceMilliseconds, out long guardKey, int globalRateMilliseconds = 0)
+		public bool TryBegin(uint connectionId, byte operation, int debounceMilliseconds, out long guardKey, int globalRateMilliseconds = 0)
 		{
 			guardKey = ((long)connectionId << 16) | operation;
 			long globalKey = (long)connectionId << 16;

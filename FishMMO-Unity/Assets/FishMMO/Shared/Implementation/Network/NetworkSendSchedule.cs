@@ -1,6 +1,6 @@
-using FishNet.Broadcast;
-using FishNet.Managing;
-using FishNet.Managing.Predicting;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -97,9 +97,6 @@ namespace FishMMO.Shared
 				"Client and server must be built with the same tick rate; the client leaves the scene server.";
 		}
 
-		private static byte baseStateInterpolation;
-		private static bool baseCaptured;
-
 		/// <summary>An interval within 1..<see cref="MaximumInterval"/>.</summary>
 		public static byte Clamp(int interval)
 		{
@@ -115,56 +112,28 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Applies a schedule to this process: the server's or the client's own flush interval, and the matching replicate
-		/// queue depth. Idempotent; the authored depth is captured once, so applying again never compounds.
+		/// queue depth.
 		/// </summary>
-		public static void Apply(NetworkManager networkManager, byte serverSendInterval, byte clientSendInterval, bool asServer)
+		/// <remarks>
+		/// Does nothing now: FishMMO's <c>TransportManager.SetSendInterval</c> (a FishNet edit) and
+		/// <c>PredictionManager.SetStateInterpolation</c> are gone, so both calls are dropped and every side runs the
+		/// interval-1 schedule at the authored depth. The schedule is still agreed (<see cref="NetworkScheduleBroadcast"/>), so
+		/// the tick-rate check keeps working.
+		/// </remarks>
+		public static void Apply(CoreManager coreManager, byte serverSendInterval, byte clientSendInterval, bool asServer)
 		{
-			PredictionManager prediction = PredictionOf(networkManager);
-			if (prediction == null || networkManager.TransportManager == null)
-			{
-				return;
-			}
-			if (!baseCaptured)
-			{
-				baseStateInterpolation = prediction.StateInterpolation;
-				baseCaptured = true;
-			}
-			networkManager.TransportManager.SetSendInterval(asServer, Clamp(asServer ? serverSendInterval : clientSendInterval));
-			if (asServer)
-			{
-				/* The server never flushes as a client, but it reads its clients' interval from here: a client flushing every N
-				 * ticks writes RedundancyCount + N - 1 inputs per replicate (FishNet, FISHMMO EDIT: batched replicates), and the
-				 * server's "too many past replicates" check and its held-input wait both allow for that. */
-				networkManager.TransportManager.SetSendInterval(asServer: false, Clamp(clientSendInterval));
-			}
-			prediction.SetStateInterpolation(StateInterpolationFor(baseStateInterpolation, clientSendInterval));
 		}
 
-		/// <summary>Back to FishNet's own behaviour (every tick, the authored depth), e.g. when the client leaves a scene server.</summary>
-		public static void Reset(NetworkManager networkManager, bool asServer)
+		/// <summary>Back to the interval-1 schedule (the authored depth), e.g. when the client leaves a scene server.</summary>
+		/// <remarks>Nothing to undo: <see cref="Apply"/> changes nothing.</remarks>
+		public static void Reset(CoreManager coreManager, bool asServer)
 		{
-			if (networkManager != null && networkManager.TransportManager != null)
-			{
-				networkManager.TransportManager.SetSendInterval(asServer, 1);
-			}
-			PredictionManager prediction = PredictionOf(networkManager);
-			if (baseCaptured && prediction != null)
-			{
-				prediction.SetStateInterpolation(baseStateInterpolation);
-			}
 		}
 
-		/// <summary>The replicate queue depth in force (for logs).</summary>
-		public static int CurrentStateInterpolation(NetworkManager networkManager)
+		/// <summary>The replicate queue depth in force (for logs); -1, unknown.</summary>
+		public static int CurrentStateInterpolation(CoreManager coreManager)
 		{
-			PredictionManager prediction = PredictionOf(networkManager);
-			return prediction != null ? prediction.StateInterpolation : -1;
-		}
-
-		/// <summary>The prediction manager on the network manager's object (FishNet keeps its own reference internal).</summary>
-		private static PredictionManager PredictionOf(NetworkManager networkManager)
-		{
-			return networkManager != null ? networkManager.GetComponent<PredictionManager>() : null;
+			return -1;
 		}
 	}
 
@@ -172,7 +141,8 @@ namespace FishMMO.Shared
 	/// Server to client, on entering a scene server: the send intervals it runs, so the client flushes at the interval the
 	/// server buffers for and keeps the same replicate queue depth (<see cref="NetworkSendSchedule"/>).
 	/// </summary>
-	public struct NetworkScheduleBroadcast : IBroadcast
+	[NetworkType]
+	public struct NetworkScheduleBroadcast : IMessage
 	{
 		/// <summary>The server's flush interval, in ticks.</summary>
 		public byte ServerSendInterval;

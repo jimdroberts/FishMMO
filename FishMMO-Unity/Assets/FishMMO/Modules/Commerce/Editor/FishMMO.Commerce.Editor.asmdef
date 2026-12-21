@@ -8,7 +8,7 @@
         "FishMMO.Commerce",
         "FishMMO.Abilities",
         "FishMMO.Server",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "KinematicCharacterController",
         "FishMMO.NPCs",
         "FishMMO.NPCs.Server",

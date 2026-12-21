@@ -52,8 +52,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			{
 				return;
 			}
-			FishNet.Object.NetworkObject networkObject = NetworkObject;
-			if (networkObject == null || !networkObject.IsServerInitialized)
+			if (!(Character is BaseCharacter character) || !character.IsServerStarted)
 			{
 				return;
 			}

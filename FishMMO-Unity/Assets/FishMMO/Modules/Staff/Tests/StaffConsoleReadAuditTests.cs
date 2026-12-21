@@ -215,7 +215,7 @@ namespace FishMMO.UnitTests
 			{
 				return "RegisterStaffConsoleBroadcasts is gone";
 			}
-			var registrations = Regex.Matches(register, @"RegisterBroadcast<\w+>\(\s*([A-Za-z_]\w*)\s*,").Cast<Match>().Select(m => m.Groups[1].Value).ToList();
+			var registrations = Regex.Matches(register, @"RegisterBroadcast<\w+>\(\s*([A-Za-z_]\w*)\s*\)").Cast<Match>().Select(m => m.Groups[1].Value).ToList();
 			int allRegistrations = Regex.Matches(register, @"RegisterBroadcast<").Count;
 			if (registrations.Count != allRegistrations)
 			{
@@ -230,7 +230,7 @@ namespace FishMMO.UnitTests
 			var requests = new HashSet<string>(StringComparer.Ordinal);
 			foreach (string handler in declared)
 			{
-				string body = SourceScanPins.Body(code, handler + "(NetworkConnection conn,");
+				string body = SourceScanPins.Body(code, handler + "(Connection conn,");
 				if (body == null)
 				{
 					return $"{handler} must take the connection its request arrived on";
@@ -280,7 +280,7 @@ namespace FishMMO.UnitTests
 				"the roster handler skips the gate");
 			SourceScanPins.HoldsAndFires("staff console handlers", code, HandlersFailure,
 				SourceScanPins.InsertBefore("Server.NetworkWrapper.RegisterBroadcast<StaffRosterRequestBroadcast>",
-					"Server.NetworkWrapper.RegisterBroadcast<StaffExtraRequestBroadcast>((c, m, ch) => { }, true);\n"),
+					"Server.NetworkWrapper.RegisterBroadcast<StaffExtraRequestBroadcast>((c, m, ch) => { });\n"),
 				"a request is registered to a lambda");
 			SourceScanPins.HoldsAndFires("staff console handlers", code, HandlersFailure,
 				SourceScanPins.Replace("\"tickets\", 1,", "\"tickets\", 0,"),

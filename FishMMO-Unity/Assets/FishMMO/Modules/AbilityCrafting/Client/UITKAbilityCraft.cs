@@ -1,5 +1,6 @@
 using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -126,8 +127,8 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<AbilityCrafterBroadcast>(OnClientAbilityCrafterBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<AbilityCraftResultBroadcast>(OnClientAbilityCraftResultReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<AbilityCrafterBroadcast>(OnClientAbilityCrafterBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<AbilityCraftResultBroadcast>(OnClientAbilityCraftResultReceived);
 		}
 
 		/// <summary>
@@ -135,8 +136,8 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<AbilityCrafterBroadcast>(OnClientAbilityCrafterBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<AbilityCraftResultBroadcast>(OnClientAbilityCraftResultReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<AbilityCrafterBroadcast>(OnClientAbilityCrafterBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<AbilityCraftResultBroadcast>(OnClientAbilityCraftResultReceived);
 		}
 
 		/// <summary>
@@ -192,9 +193,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Opens the panel for a crafter the player interacted with.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The broadcast message carrying the crafter's ID.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientAbilityCrafterBroadcastReceived(AbilityCrafterBroadcast msg, Channel channel)
+		private void OnClientAbilityCrafterBroadcastReceived(in MessageContext context, AbilityCrafterBroadcast msg)
 		{
 			lastInteractableID = msg.InteractableID;
 			Show();
@@ -817,9 +818,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Applies the server's answer to a craft request.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The broadcast message.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientAbilityCraftResultReceived(AbilityCraftResultBroadcast msg, Channel channel)
+		private void OnClientAbilityCraftResultReceived(in MessageContext context, AbilityCraftResultBroadcast msg)
 		{
 			SetCraftPending(false);
 

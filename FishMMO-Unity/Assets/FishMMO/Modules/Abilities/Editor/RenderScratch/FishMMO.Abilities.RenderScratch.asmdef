@@ -5,7 +5,7 @@
         "FishMMO.Render.Scratch",
         "FishMMO.Client",
         "FishMMO.Shared",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "FishMMO.Shared.Tools.Editor",
         "FishMMO.Abilities",
         "FishMMO.Abilities.Client"

@@ -3,7 +3,7 @@ using UnityEngine;
 using KinematicCharacterController;
 using FishMMO.Shared.Core;
 using FishMMO.Logging;
-using FishNet.Transporting;
+using Nucleus.Transports;
 
 namespace FishMMO.Shared
 {
@@ -129,15 +129,15 @@ namespace FishMMO.Shared
 		/// </summary>
 		private static void SendFeedback(IPlayerCharacter player, string text)
 		{
-			if (player?.Owner == null || !player.Owner.IsActive)
+			if (player?.Owner == null || !player.Owner.IsUsable)
 			{
 				return;
 			}
-			player.Owner.Broadcast(new ChatBroadcast()
+			player.Owner.SendMessage(Channel.Reliable, new ChatBroadcast()
 			{
 				Channel = ChatChannel.System,
 				Text = text,
-			}, true, Channel.Reliable);
+			});
 		}
 
 	}

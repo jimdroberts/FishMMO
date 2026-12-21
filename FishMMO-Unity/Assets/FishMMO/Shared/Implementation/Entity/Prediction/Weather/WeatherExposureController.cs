@@ -1,8 +1,13 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Managing.Timing;
-using FishNet.Object.Prediction;
-using FishNet.Transporting;
+using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Client;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Managers.Server;
+using Nucleus.Systems;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
@@ -20,10 +25,16 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <b>Who simulates.</b> The server and the owning client, driven from
-	/// <see cref="CharacterPredictionController"/>'s single <c>[Replicate]</c> like every other
-	/// controller. An observer never runs it: state forwarding is off on every prefab, and the buffs
+	/// <b>Who simulates.</b> The server and the owning client, called by
+	/// <see cref="CharacterPredictionController"/> in <see cref="PredictionOrder"/> like every other
+	/// controller. An observer never runs it: observer prediction is off on every prefab, and the buffs
 	/// it applies reach observers the way all buffs do.
+	/// </para>
+	/// <para>
+	/// <b>Where it lives.</b> On the character's prefab, adding its component
+	/// (<see cref="WeatherExposureControllerComponent"/>) to the character's first system, so it is predicted and replayed
+	/// with the character. Its network lifecycle comes from the character as a <see cref="CharacterBehaviour"/>'s does
+	/// (<see cref="CharacterParts.Forward"/>), with the same proxies onto the character.
 	/// </para>
 	/// <para>
 	/// <b>Why it can be predicted at all.</b> Everything it reads is a pure function of the tick and
@@ -44,18 +55,136 @@ namespace FishMMO.Shared
 	/// <b>No new field in the input.</b> Nothing is sent up from the client; the whole step is
 	/// derived from the tick, the character's own position and the timeline both sides already have
 	///. What does ride the reconcile is the levels, because they are timers — see
-	/// <see cref="CharacterReconcileData.Exposure"/>.
+	/// <see cref="WeatherExposureControllerComponent.Exposure"/>.
 	/// </para>
 	/// </remarks>
 	[DisallowMultipleComponent]
-	public class WeatherExposureController : CharacterBehaviour, IPredictableController, IPlayerStateStaged, IKeptReconcilePart
+	public class WeatherExposureController : NucleusBehaviour<WeatherExposureControllerComponent>, ICharacterBehaviour, ICharacterPart, IPredictableController, IPlayerStateStaged
 	{
 		/// <summary>
-		/// After movement (KCCPlayer, 80) so the position is this tick's, and before buffs
-		/// (BuffController, 85) so a buff applied here is ticked in the same step rather than the
+		/// After movement (KCCPlayer, <see cref="PredictionOrder.Motor"/>) so the position is this tick's, and before buffs
+		/// (BuffController, <see cref="PredictionOrder.Buffs"/>) so a buff applied here is ticked in the same step rather than the
 		/// next one.
 		/// </summary>
-		public int Order => 83;
+		public int Order => PredictionOrder.WeatherExposure;
+
+		// ── The character (CharacterBehaviour's surface) ───────────────
+
+		/// <summary>Reference to the character this behaviour is attached to.</summary>
+		public ICharacter Character { get; protected set; }
+
+		/// <summary>Reference to the player character, if applicable.</summary>
+		public IPlayerCharacter PlayerCharacter { get; protected set; }
+
+		/// <summary>True if this behaviour has been initialized for its character.</summary>
+		public bool Initialized { get; private set; }
+
+		/// <summary>
+		/// Initializes this behaviour for the specified character, registers it, and calls custom initialization.
+		/// Only runs once per behaviour instance.
+		/// </summary>
+		/// <param name="character">The character to initialize for.</param>
+		public void InitializeOnce(ICharacter character)
+		{
+			if (Initialized || character == null)
+			{
+				return;
+			}
+
+			Initialized = true;
+			Character = character;
+			PlayerCharacter = character as IPlayerCharacter;
+			Host = character as BaseCharacter;
+			Character.RegisterCharacterBehaviour(this);
+
+			InitializeOnce();
+		}
+
+		/// <summary>Called after registration for custom initialization logic. Override in derived classes.</summary>
+		public virtual void InitializeOnce() { }
+
+		/// <summary>The character, whose network state the behaviour reads (as a part does).</summary>
+		protected BaseCharacter Host { get; private set; }
+
+		protected NetworkSystemObject NetworkObject => Host is not null ? Host.NetworkObject : null;
+		protected bool IsOwner => Host is not null && Host.IsOwner;
+		protected bool IsServerInitialized => Host is not null && Host.IsServerInitialized;
+		protected bool IsServerStarted => Host is not null && Host.IsServerStarted;
+		protected bool IsClientInitialized => Host is not null && Host.IsClientInitialized;
+		protected bool IsClientStarted => Host is not null && Host.IsClientStarted;
+		protected CoreManager NetworkManager => Host is not null ? Host.NetworkManager : null;
+		protected bool IsSpawned => Host is not null && Host.IsSpawned;
+		protected ClientManager ClientManager => Host is not null ? Host.ClientManager : null;
+		protected ServerManager ServerManager => Host is not null ? Host.ServerManager : null;
+		protected NetworkLoopManager NetworkLoopManager => Host is not null ? Host.NetworkLoopManager : null;
+
+		/// <summary>The connection that controls the character (<see cref="ICharacter.Owner"/>).</summary>
+		protected Connection Owner => Host is not null ? Host.Owner : null;
+
+		/// <summary>
+		/// False while <see cref="PersistentPool.GetPooledInstantiated(NetworkSystemObject, Vector3, Quaternion)"/> takes the
+		/// character from the pool: whichever of the character's first-system contributors wakes first rents the system, so
+		/// this one holds it unstarted for <see cref="PersistentPool.Spawn"/> as the character does.
+		/// </summary>
+		protected override bool CanStartSystem => !PersistentPool.IsStartHeld;
+
+		/// <summary>
+		/// Unity Awake callback. Called before InitializeOnce; character reference will not be set yet.
+		/// Use for early setup logic.
+		/// </summary>
+		protected override void Awake()
+		{
+			base.Awake();
+			OnAwake();
+		}
+
+		/// <summary>Called before InitializeOnce, character will not be set yet. Override for early setup.</summary>
+		public virtual void OnAwake() { }
+
+		/// <summary>Unity OnDestroy callback. Unregisters this behaviour from its character and calls custom cleanup.</summary>
+		protected override void OnDestroy()
+		{
+			base.OnDestroy();
+			OnDestroying();
+			if (Character != null)
+			{
+				Character.UnregisterCharacterBehaviour(this);
+			}
+			Character = null;
+			PlayerCharacter = null;
+			Host = null;
+		}
+
+		/// <summary>Called during OnDestroy for custom cleanup logic. Override in derived classes.</summary>
+		public virtual void OnDestroying() { }
+
+		/// <summary>Called after Character.OnStartClient. Use this for local client initialization.</summary>
+		public virtual void OnStartCharacter() { }
+
+		/// <summary>Called right before Character.OnStopClient. Use this for local client cleanup.</summary>
+		public virtual void OnStopCharacter() { }
+
+		void ICharacterPart.NoteNetworkRole(bool serverStarted) { }
+
+		/// <summary>Both peers: the character's network object started (forwarded by the character).</summary>
+		public virtual void OnStartNetwork() { }
+
+		/// <summary>Client: the character started on this client (forwarded by the character, after its own start).</summary>
+		public virtual void OnStartClient() { }
+
+		/// <summary>Client: the character is stopping on this client (forwarded before the character's own stop).</summary>
+		public virtual void OnStopClient() { }
+
+		/// <summary>Client: the character's controller changed on a client that controls it now or did before.</summary>
+		public virtual void OnOwnershipClient(Connection prevOwner) { }
+
+		/// <summary>Server: the character started on the server (forwarded by the character).</summary>
+		public virtual void OnStartServer() { }
+
+		/// <summary>Server: the character is stopping on the server (forwarded by the character).</summary>
+		public virtual void OnStopServer() { }
+
+		// ── Exposure ────────────────────────────────────────────────────
 
 		[Header("Exposure")]
 		[Tooltip("The states this character can be put into by the weather. Empty: the controller does nothing.")]
@@ -270,8 +399,8 @@ namespace FishMMO.Shared
 					ordered.Add(States[i]);
 				}
 			}
-			// By ID, matching every other reconcile array: the index-delta serializer compares
-			// position by position, so an unstable order would resend every entry every tick.
+			// By ID, matching every other reconcile array: the list member is written entry by
+			// entry over what it holds, so an unstable order would resend every entry every change.
 			ordered.Sort((a, b) => a.ID.CompareTo(b.ID));
 			return ordered;
 		}
@@ -310,7 +439,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc />
-		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
+		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state)
 		{
 			List<WeatherExposureTemplate> states = EnsureOrdered();
 			if (states.Count == 0 || Character == null)
@@ -320,17 +449,23 @@ namespace FishMMO.Shared
 				return;
 			}
 
+			// The first step after a restore, before anything reads the holds: settled from the restored buffs.
+			if (serverHoldsPending)
+			{
+				ApplyServerHolds();
+			}
+
 			// The clock and the role are read once and handed to the tick mapping, which would otherwise read both again.
-			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
-			bool isServer = base.IsServerStarted;
-			uint weatherTick = WeatherExposureTick.Resolve(this, timeManager, isServer, input.GetTick());
-			double tickDelta = timeManager is not null ? timeManager.TickDelta : FishMMO.Core.WeatherExposureRules.DefaultTickDelta;
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			bool isServer = IsServerStarted;
+			uint weatherTick = WeatherExposureTick.Resolve(Host, networkLoopManager, isServer, input.GetTick());
+			double tickDelta = networkLoopManager is not null ? networkLoopManager.TickDelta() : FishMMO.Core.WeatherExposureRules.DefaultTickDelta;
 
 			// Sampled on a tick boundary derived from the WEATHER tick, so the server and the owner
 			// sample on exactly the same ticks and a replay repeats the same ones. A wall clock, or
 			// a counter of this controller's own, would drift between the two and put the buff on at
 			// a different moment on each. Shifted by this character's phase, which both peers derive
-			// from its object id, so a scene's characters do not all sample on one tick.
+			// from its system id, so a scene's characters do not all sample on one tick.
 			uint interval = FishMMO.Core.WeatherExposureRules.SampleInterval(SampleSeconds, tickDelta);
 			uint phase = FishMMO.Core.WeatherExposureRules.SamplePhase(SamplePhaseKey, interval);
 			if (!FishMMO.Core.WeatherExposureRules.IsSampleTick(weatherTick, interval, phase))
@@ -396,12 +531,12 @@ namespace FishMMO.Shared
 				stageWake?.SleepUntil(PlayerStateWake.NoDueTick);
 				return true;
 			}
-			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
-			double tickDelta = timeManager is not null ? timeManager.TickDelta : FishMMO.Core.WeatherExposureRules.DefaultTickDelta;
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			double tickDelta = networkLoopManager is not null ? networkLoopManager.TickDelta() : FishMMO.Core.WeatherExposureRules.DefaultTickDelta;
 			// Asleep from the next tick; this one still runs below when it samples.
 			uint interval = FishMMO.Core.WeatherExposureRules.SampleInterval(SampleSeconds, tickDelta);
-			SleepUntilNextSample(timeManager, interval, FishMMO.Core.WeatherExposureRules.SamplePhase(SamplePhaseKey, interval));
-			return SkipsServerTick(timeManager is not null ? timeManager.Tick : WeatherExposureTick.Unset, tickDelta);
+			SleepUntilNextSample(networkLoopManager, interval, FishMMO.Core.WeatherExposureRules.SamplePhase(SamplePhaseKey, interval));
+			return SkipsServerTick(networkLoopManager is not null ? networkLoopManager.Tick : WeatherExposureTick.Unset, tickDelta);
 		}
 
 		/// <summary>The schedule that wakes this controller on its sample ticks while it sleeps, and the interval it is listed under.</summary>
@@ -415,8 +550,10 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// What this character's sample phase is taken from (<see cref="FishMMO.Core.WeatherExposureRules.SamplePhase"/>): its
-		/// network object id, the same on the server and every client; zero while it is not spawned.
+		/// system's id (<see cref="NetworkSystem.Id"/>, the character's first system, which this behaviour is on), the same on
+		/// the server and every client; zero while it has none (<see cref="NetworkSystem.UnsetId"/>).
 		/// </summary>
+		/// <remarks>The id's low 31 bits, so every id reads as a positive key the rule takes a phase from.</remarks>
 		internal int SamplePhaseKey
 		{
 			get
@@ -425,10 +562,9 @@ namespace FishMMO.Shared
 				{
 					return samplePhaseKeyOverride;
 				}
-				FishNet.Object.NetworkObject networkObject = base.NetworkObject;
-				return networkObject is not null && networkObject.ObjectId != FishNet.Object.NetworkObject.UNSET_OBJECTID_VALUE
-					? networkObject.ObjectId
-					: 0;
+				NetworkSystem networkSystem = NetworkSystem;
+				uint id = networkSystem is not null ? networkSystem.Id : NetworkSystem.UnsetId;
+				return id != NetworkSystem.UnsetId ? (int)(id & 0x7FFFFFFFu) : 0;
 			}
 			set => samplePhaseKeyOverride = value;
 		}
@@ -440,16 +576,16 @@ namespace FishMMO.Shared
 		/// Sleeps until the schedule wakes it on the next sample tick of <paramref name="interval"/>; stays awake when there is
 		/// no clock to schedule by (it is then called every tick, as before).
 		/// </summary>
-		private void SleepUntilNextSample(FishNet.Managing.Timing.TimeManager timeManager, uint interval, uint phase)
+		private void SleepUntilNextSample(NetworkLoopManager networkLoopManager, uint interval, uint phase)
 		{
 			if (stageWake is null)
 			{
 				return;
 			}
-			// Listed once; again only when the interval or the phase changes (the setting, the tick rate or the object id did).
+			// Listed once; again only when the interval or the phase changes (the setting, the tick rate or the system id did).
 			if (wakeSchedule is null || interval != WakeInterval || phase != WakePhase || WakeIndex < 0)
 			{
-				WeatherExposureWakeSchedule schedule = WeatherExposureWakeSchedule.For(timeManager);
+				WeatherExposureWakeSchedule schedule = WeatherExposureWakeSchedule.For(networkLoopManager);
 				if (schedule is null)
 				{
 					return;
@@ -480,11 +616,10 @@ namespace FishMMO.Shared
 			stageWake?.Wake();
 		}
 
-		/// <inheritdoc />
-		public override void OnStopNetwork()
+		/// <summary>Both peers: the character's network object is stopping (forwarded by the character).</summary>
+		public virtual void OnStopNetwork()
 		{
 			LeaveWakeSchedule();
-			base.OnStopNetwork();
 		}
 
 		/// <summary>
@@ -528,7 +663,7 @@ namespace FishMMO.Shared
 		{
 			scene = default;
 			position = default;
-			if (!base.IsServerStarted || Character == null || EnsureOrdered().Count == 0)
+			if (!IsServerStarted || Character == null || EnsureOrdered().Count == 0)
 			{
 				return false;
 			}
@@ -810,30 +945,46 @@ namespace FishMMO.Shared
 			}
 		}
 
+		/// <summary>The snapshot <see cref="snapshotChecksum"/> is of: worked out again only when the snapshot is a new array.</summary>
+		private ExposureReconcileEntry[] checksumSnapshot;
+		private uint snapshotChecksum = ReconcileArrayReuse.EmptyChecksum;
+
+		/// <summary>Server: the snapshot last written to <see cref="WeatherExposureControllerComponent.Exposure"/>.</summary>
+		private ExposureReconcileEntry[] writtenSnapshot;
+
 		/// <inheritdoc />
+		/// <remarks>
+		/// The checksum goes to <see cref="WeatherExposureControllerComponent.ExposureChecksum"/> on both peers, so a wrong
+		/// prediction of the levels alone opens a replay; the levels themselves go to
+		/// <see cref="WeatherExposureControllerComponent.Exposure"/> on the server only, when the snapshot is a new array.
+		/// <see cref="CreateReconcileSnapshot"/> answers the cached snapshot until it is marked dirty, so both are worked out
+		/// once per change, not once per tick.
+		/// </remarks>
 		public void OnCreateReconcile(ref CharacterReconcileData reconcileData)
 		{
-			reconcileData.Exposure = CreateReconcileSnapshot();
-		}
-
-		/// <summary>Noted whenever the snapshot goes stale (<see cref="MarkSnapshotDirty"/>): the reconcile's exposure part is kept until then.</summary>
-		private ReconcilePartMark reconcilePart;
-
-		/// <inheritdoc/>
-		/// <remarks>
-		/// <see cref="CreateReconcileSnapshot"/> answers the cached snapshot until it is marked dirty (or dropped, which marks it
-		/// too), and the list of states it is laid out over is fixed for the character's life.
-		/// </remarks>
-		public void BindReconcilePart(IReconcilePartSink sink, int part)
-		{
-			reconcilePart.Bind(sink, part);
+			ExposureReconcileEntry[] entries = CreateReconcileSnapshot();
+			if (!ReferenceEquals(entries, checksumSnapshot))
+			{
+				snapshotChecksum = ExposureReconcileEntry.Checksum(entries);
+				checksumSnapshot = entries;
+			}
+			WeatherExposureControllerComponent component = Component;
+			if (component is null)
+			{
+				return;
+			}
+			component.ExposureChecksum.Value = snapshotChecksum;
+			if (IsServerStarted && !ReferenceEquals(entries, writtenSnapshot))
+			{
+				ReconcileArrayReuse.Write(component.Exposure, entries);
+				writtenSnapshot = entries;
+			}
 		}
 
 		/// <summary>The snapshot no longer matches the levels: built again on the next reconcile.</summary>
 		private void MarkSnapshotDirty()
 		{
 			snapshotDirty = true;
-			reconcilePart.Note();
 		}
 
 		/// <inheritdoc/>
@@ -848,8 +999,8 @@ namespace FishMMO.Shared
 		/// The levels as they go on the wire, sorted by template ID and quantised.
 		/// </summary>
 		/// <remarks>
-		/// The cached array is returned unchanged when nothing moved, so the delta serializer's
-		/// <c>ReferenceEquals</c> shortcut skips the comparison entirely — the same trick the buff
+		/// The cached array is returned unchanged when nothing moved, so <see cref="OnCreateReconcile"/>'s
+		/// <c>ReferenceEquals</c> shortcut skips the checksum and the list write entirely — the same trick the buff
 		/// and attribute snapshots use.
 		/// </remarks>
 		public ExposureReconcileEntry[] CreateReconcileSnapshot()
@@ -865,11 +1016,11 @@ namespace FishMMO.Shared
 				return snapshot;
 			}
 
-			/* A FRESH array every time, never the last one refilled. The delta serializer keeps the
-			 * array it was given last tick as its baseline and shortcuts on ReferenceEquals, so
-			 * writing new levels into that same instance would change the baseline and the new value
-			 * together — the comparison would find them equal and the change would never be sent.
-			 * The buff and attribute snapshots allocate fresh for the same reason. */
+			/* A FRESH array every time, never the last one refilled. OnCreateReconcile keeps the
+			 * array it was given last as the one its checksum and list write are of, and shortcuts on
+			 * ReferenceEquals, so writing new levels into that same instance would skip both — the
+			 * change would never be checked or sent. The buff and attribute snapshots allocate fresh
+			 * for the same reason. */
 			snapshot = new ExposureReconcileEntry[states.Count];
 
 			float[] levels = LaidOut().Levels;
@@ -885,18 +1036,85 @@ namespace FishMMO.Shared
 			return snapshot;
 		}
 
+		/// <summary>
+		/// True from a restore until the next step has settled the holds the levels alone could not (<see cref="ApplyServerHolds"/>).
+		/// </summary>
+		private bool serverHoldsPending;
+
 		/// <inheritdoc />
-		public void OnReconcile(CharacterReconcileData rd, Channel channel)
+		/// <remarks>
+		/// The levels are the server's of the restored tick (<see cref="WeatherExposureControllerComponent.Exposure"/>). Which
+		/// side of a hysteresis band a state or a recipe was on is read from the server's buffs for the same tick, which this
+		/// restore cannot see yet: the buffs restore after it (<see cref="PredictionOrder.Buffs"/>), and their list lives in the
+		/// buff module. So the levels land now and the holds are settled on the next step (<see cref="ApplyServerHolds"/>),
+		/// before anything reads them.
+		/// </remarks>
+		public void OnReconcile(CharacterReconcileData rd)
 		{
 			// The owner reconciles its own simulation. A non-owner only does so on a forwarded
 			// object, which is the mode where the reconcile is how state reaches observers at all.
-			if (!base.IsOwner && !ObserverSyncMode.ObserversConsumeReconcile(base.NetworkObject))
+			if (!IsOwner && !ObserverSyncMode.ObserversConsumeReconcile(Host))
 			{
 				return;
 			}
 
-			// An empty buff list travels as null (BuffController.CreateReconcileSnapshot): it is still the server's list, empty.
-			RestoreFromReconcile(rd.Exposure, rd.Buffs ?? System.Array.Empty<BuffReconcileEntry>());
+			WeatherExposureControllerComponent component = Component;
+			if (component is null)
+			{
+				return;
+			}
+			// Null when the server's list is empty: nothing to restore, as before.
+			ExposureReconcileEntry[] entries = ReconcileArrayReuse.ToArray(component.Exposure.Values);
+			RestoreFromReconcile(entries, null);
+			serverHoldsPending = entries != null;
+		}
+
+		/// <summary>
+		/// Settles what a restore could not from the levels alone: which side of its hysteresis band each state in the band
+		/// and each recipe was on, read from the buffs, which by the first step after a restore are the server's of the
+		/// restored tick. The same answer <see cref="RestoreFromReconcile(ExposureReconcileEntry[], BuffReconcileEntry[])"/>
+		/// gives with the server's buff list.
+		/// </summary>
+		private void ApplyServerHolds()
+		{
+			serverHoldsPending = false;
+			ICharacterBuffs buffs = null;
+			if (Character != null && Character.TryGet(out ICharacterBuffs found))
+			{
+				buffs = found;
+			}
+
+			List<WeatherExposureTemplate> states = EnsureOrdered();
+			ref WeatherExposureState exposure = ref LaidOut();
+			float[] levels = exposure.Levels;
+			bool[] held = exposure.Held;
+			bool[] recipesHeld = exposure.RecipesHeld;
+			for (int i = 0; i < states.Count; i++)
+			{
+				WeatherExposureTemplate template = states[i];
+				float level = levels[i];
+				// In the band: held exactly when the server has the buff on. Outside it the restore has settled it from the level.
+				if (template.Buff != null && level < template.ApplyAt && level > template.ReleaseAt)
+				{
+					held[i] = buffs != null && buffs.HasBuff(template.Buff.CachedID);
+				}
+			}
+
+			// The recipes as the restore judges them with the server's list: held where its buff is on, then judged from the levels.
+			Array.Clear(recipesHeld, 0, recipesHeld.Length);
+			if (buffs != null)
+			{
+				List<WeatherExposureRecipe> recipes = EnsureRecipes();
+				for (int i = 0; i < recipes.Count; ++i)
+				{
+					WeatherExposureRecipe recipe = recipes[i];
+					if (recipe != null && recipe.Buff != null && buffs.HasBuff(recipe.Buff.CachedID))
+					{
+						recipesHeld[i] = true;
+					}
+				}
+			}
+			EvaluateRecipes();
 		}
 
 		/// <summary>Takes the server's levels as the truth, and re-derives which buffs are held.</summary>
@@ -1015,10 +1233,9 @@ namespace FishMMO.Shared
 			MarkSnapshotDirty();
 		}
 
-		/// <inheritdoc />
-		public override void ResetState(bool asServer)
+		/// <summary>The character's system unlinked: the behaviour is being reset for reuse from the pool.</summary>
+		public virtual void ResetState(bool asServer)
 		{
-			base.ResetState(asServer);
 			// Pooled objects are reused for a different character: nothing of the last one's weather
 			// may survive into the next. Both copies: the entity's (the character drops its entity right after its parts
 			// reset) and anything held here.
@@ -1030,8 +1247,38 @@ namespace FishMMO.Shared
 			stageWake?.Wake();
 			snapshot = null;
 			MarkSnapshotDirty();
+			checksumSnapshot = null;
+			snapshotChecksum = ReconcileArrayReuse.EmptyChecksum;
+			writtenSnapshot = null;
+			serverHoldsPending = false;
 			ordered = null;
 			orderedRecipes = null;
 		}
+	}
+
+	/// <summary>
+	/// The exposure levels the server reconciled on, for the controlling client only (<see cref="WeatherExposureController"/>):
+	/// <see cref="Exposure"/> is the server's snapshot, written on the server alone, and <see cref="ExposureChecksum"/> its
+	/// checksum, written on both peers so a wrong prediction of the levels alone opens a replay. On the character's first
+	/// system, so it is predicted and replayed with the character. Clients cannot write it.
+	/// </summary>
+	[Audience(ComponentAudience.ControllerOnly)]
+	public partial class WeatherExposureControllerComponent : NetworkComponent, IMemberWriteValidator<uint>,
+		ICollectionWriteValidator<NetworkListMember<ExposureReconcileEntry>, List<ExposureReconcileEntry>>
+	{
+		/// <summary>
+		/// The server's levels (<see cref="WeatherExposureController.CreateReconcileSnapshot"/>), sorted by template ID: at a
+		/// restore, those of the restored tick.
+		/// </summary>
+		public readonly NetworkListMember<ExposureReconcileEntry> Exposure = new();
+
+		/// <summary><see cref="ExposureReconcileEntry.Checksum"/> of the tick's levels.</summary>
+		public readonly NetworkMember<uint> ExposureChecksum = new(role: PredictionRole.Validate);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<uint> networkMember, uint proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkListMember<ExposureReconcileEntry> networkMember, List<ExposureReconcileEntry> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
 	}
 }

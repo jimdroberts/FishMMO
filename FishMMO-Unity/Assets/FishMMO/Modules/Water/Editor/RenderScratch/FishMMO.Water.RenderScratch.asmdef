@@ -5,7 +5,7 @@
         "FishMMO.Client",
         "FishMMO.Shared",
         "FishMMO.Shared.Tools.Editor",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "Unity.InputSystem",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime",

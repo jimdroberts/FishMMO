@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using FishMMO.Shared.Biomes;
 using FishMMO.Shared.Core;
 using FishMMO.Shared.NameGeneration;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -27,7 +27,7 @@ namespace FishMMO.Shared.WorldDesign
 	/// floor whatever the new ground looks like. A repaint plans nothing new and levels nothing; it lays
 	/// the manifest's lots again so the scatter keeps off them.</para>
 	///
-	/// <para>A plot is a scene object, not a prefab instance: a NetworkObject (with a SceneId made from
+	/// <para>A plot is a scene object, not a prefab instance: a NetworkSystemObject (with a SceneObjectId made from
 	/// its key, so a re-cut writes the same id), a small collider on the deed post, the foundation and
 	/// its look — the same way the cut lays dungeon entrances.</para>
 	/// </remarks>
@@ -432,7 +432,7 @@ namespace FishMMO.Shared.WorldDesign
 				var plot = new GameObject("Housing Plot");
 				plot.transform.SetParent(group, false);
 				plot.transform.SetPositionAndRotation(post, Quaternion.LookRotation(front, Vector3.up));
-				NetworkObject networkObject = PointOfInterestFeatureKit.AddNetworkObject(plot);
+				NetworkSystemObject networkObject = PointOfInterestFeatureKit.AddNetworkObject(plot);
 				BoxCollider box = plot.AddComponent<BoxCollider>();
 				box.center = new Vector3(0.2f, 1.2f, 0f);
 				box.size = new Vector3(0.9f, 2.4f, 0.4f);

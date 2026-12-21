@@ -1,7 +1,8 @@
-using FishNet.Connection;
-using FishNet.Broadcast;
-using FishNet.Managing;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Managers.Transports;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using FishMMO.Server.Core;
@@ -11,14 +12,19 @@ namespace FishMMO.Server.Implementation
 {
 	/// <summary>
 	/// Interface for network-related operations, decoupling the Server class
-	/// from the concrete FishNet implementation.
+	/// from the concrete Nucleus implementation.
 	/// </summary>
 	public interface INetworkManagerWrapper
 	{
 		/// <summary>
-		/// Gets the underlying FishNet NetworkManager instance.
+		/// Gets the underlying Nucleus CoreManager instance.
 		/// </summary>
-		NetworkManager NetworkManager { get; }
+		CoreManager NetworkManager { get; }
+
+		/// <summary>
+		/// Gets the authenticator this server approves its clients with, or null when the scene has none.
+		/// </summary>
+		IServerAuthenticator Authenticator { get; }
 
 		/// <summary>
 		/// Starts the server.
@@ -33,9 +39,8 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Sets the transport bind address manually.
 		/// </summary>
-		/// <param name="address">The address to bind the transport to.</param>
-		/// <param name="addressType">The type of IP address (IPv4 or IPv6).</param>
-		void SetTransportAddress(string address, IPAddressType addressType);
+		/// <param name="address">The address to bind the transport to. Empty binds every interface.</param>
+		void SetTransportAddress(string address);
 
 		/// <summary>
 		/// Sets the transport port manually.
@@ -57,35 +62,41 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Registers a broadcast handler for the given type.
 		/// </summary>
+		/// <remarks>
+		/// Whether the sender must be authenticated is decided by the type's <see cref="IMessage.IsAuthenticationRequired"/>.
+		/// </remarks>
 		/// <typeparam name="T">The broadcast type.</typeparam>
 		/// <param name="handler">The handler to register.</param>
-		/// <param name="requireAuthentication">Whether authentication is required for the broadcast.</param>
-		void RegisterBroadcast<T>(Action<NetworkConnection, T, Channel> handler, bool requireAuthentication = true) where T : struct, IBroadcast;
+		void RegisterBroadcast<T>(Action<Connection, T, Channel> handler) where T : struct, IMessage;
 
 		/// <summary>
 		/// Unregisters a broadcast handler for the given type.
 		/// </summary>
 		/// <typeparam name="T">The broadcast type.</typeparam>
 		/// <param name="handler">The handler to unregister.</param>
-		void UnregisterBroadcast<T>(Action<NetworkConnection, T, Channel> handler) where T : struct, IBroadcast;
+		void UnregisterBroadcast<T>(Action<Connection, T, Channel> handler) where T : struct, IMessage;
 
 		/// <summary>
-		/// Subscribes to server connection state changes.
+		/// Subscribes to the local server's connection state changes.
 		/// </summary>
+		/// <remarks>
+		/// Nucleus raises every local state change through this event, the client role's too; a handler reads
+		/// <see cref="ConnectionStateChange.NetworkRole"/> and the connection's <see cref="Connection.LocalState"/>.
+		/// </remarks>
 		/// <param name="handler">The handler to invoke on connection state changes.</param>
-		void RegisterServerConnectionStateEventHandler(Action<ServerConnectionStateArgs> handler);
+		void RegisterServerConnectionStateEventHandler(TransportManager.ConnectionStateChangedHandler handler);
 
 		/// <summary>
-		/// Unsubscribes from server connection state changes.
+		/// Unsubscribes from the local server's connection state changes.
 		/// </summary>
 		/// <param name="handler">The handler to remove from connection state changes.</param>
-		void UnregisterServerConnectionStateEventHandler(Action<ServerConnectionStateArgs> handler);
+		void UnregisterServerConnectionStateEventHandler(TransportManager.ConnectionStateChangedHandler handler);
 
 		/// <summary>
 		/// Attaches a login authenticator using the provided Server.
 		/// </summary>
 		/// <param name="server">The server instance.</param>
-		void AttachLoginAuthenticator(IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> server);
+		void AttachLoginAuthenticator(IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server);
 
 		/// <summary>
 		/// Broadcasts a message to a single network connection.
@@ -94,7 +105,7 @@ namespace FishMMO.Server.Implementation
 		/// <param name="conn">The network connection to send the message to.</param>
 		/// <param name="broadcast">The message to broadcast.</param>
 		/// <param name="channel">The channel to use for broadcasting (default is Reliable).</param>
-		void Broadcast<T>(NetworkConnection conn, T broadcast, bool requireAuthentication = true, Channel channel = Channel.Reliable) where T : struct, IBroadcast;
+		void Broadcast<T>(Connection conn, T broadcast, Channel channel = Channel.Reliable) where T : struct, IMessage;
 
 		/// <summary>
 		/// Broadcasts one message to every connection in a set, serialising it once.
@@ -108,32 +119,30 @@ namespace FishMMO.Server.Implementation
 		/// <typeparam name="T">The broadcast type.</typeparam>
 		/// <param name="connections">The recipients.</param>
 		/// <param name="broadcast">The message to broadcast.</param>
-		/// <param name="requireAuthentication">Whether each recipient must be authenticated.</param>
 		/// <param name="channel">The channel to use for broadcasting (default is Reliable).</param>
-		void Broadcast<T>(HashSet<NetworkConnection> connections, T broadcast, bool requireAuthentication = true, Channel channel = Channel.Reliable) where T : struct, IBroadcast;
+		void Broadcast<T>(HashSet<Connection> connections, T broadcast, Channel channel = Channel.Reliable) where T : struct, IMessage;
 
 		/// <summary>
-		/// Broadcasts one message to every connection FishNet has in a scene, serialising it once.
+		/// Broadcasts one message to every connection that has a scene loaded, serialising it once.
 		/// </summary>
 		/// <remarks>
-		/// Reads <c>SceneManager.SceneConnections</c>, which FishNet keeps per loaded scene, so no
+		/// Sends through <c>ServerManager.SendMessageToScene</c>, which Nucleus addresses by the scene's network handle, so no
 		/// caller needs to walk the server's characters asking each for its scene.
 		/// </remarks>
 		/// <typeparam name="T">The broadcast type.</typeparam>
 		/// <param name="scene">The scene whose connections receive the message.</param>
 		/// <param name="broadcast">The message to broadcast.</param>
-		/// <param name="requireAuthentication">Whether each recipient must be authenticated.</param>
 		/// <param name="channel">The channel to use for broadcasting (default is Reliable).</param>
-		/// <returns>True if the scene had at least one connection.</returns>
-		bool BroadcastToScene<T>(Scene scene, T broadcast, bool requireAuthentication = true, Channel channel = Channel.Reliable) where T : struct, IBroadcast;
+		/// <returns>True if the scene is a network scene the message was sent to.</returns>
+		bool BroadcastToScene<T>(Scene scene, T broadcast, Channel channel = Channel.Reliable) where T : struct, IMessage;
 
 		/// <summary>
-		/// Gets FishNet's live connection set for a scene. The set belongs to FishNet: read it on
-		/// the main thread and never modify or keep it.
+		/// Gets the connections that have a scene loaded. The set belongs to the wrapper and is refilled
+		/// by the next call: read it on the main thread and never modify or keep it.
 		/// </summary>
 		/// <param name="scene">The scene.</param>
 		/// <param name="connections">The scene's connections, or null.</param>
 		/// <returns>True if the scene has at least one connection.</returns>
-		bool TryGetSceneConnections(Scene scene, out HashSet<NetworkConnection> connections);
+		bool TryGetSceneConnections(Scene scene, out HashSet<Connection> connections);
 	}
 }

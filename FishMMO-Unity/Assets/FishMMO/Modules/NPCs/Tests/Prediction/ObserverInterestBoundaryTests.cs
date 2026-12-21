@@ -579,7 +579,7 @@ namespace FishMMO.UnitTests
 				"Addressing one instance must not walk every character on the whole scene server, per instance, per pulse.");
 			LogAssert.IsTrue(warn.Contains("SceneConnections.TryGetValue", StringComparison.Ordinal),
 				"SceneConnections already holds the exact connection set for a loaded scene.");
-			LogAssert.IsTrue(warn.Contains("ServerManager.Broadcast(connections,", StringComparison.Ordinal),
+			LogAssert.IsTrue(warn.Contains("ServerManager.SendMessage(", StringComparison.Ordinal) && warn.Contains("}, connections);", StringComparison.Ordinal),
 				"...and the set overload writes the message once.");
 		}
 

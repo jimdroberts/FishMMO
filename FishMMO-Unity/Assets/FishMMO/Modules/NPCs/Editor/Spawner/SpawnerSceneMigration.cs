@@ -1,7 +1,10 @@
 using System.Collections.Generic;
 using System.Text;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Components;
+using Nucleus.Integrations.Unity.Interest;
+using Nucleus.Integrations.Unity.Prediction;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -17,9 +20,9 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// The one-shot migration for the move of the spawner to the server assembly. A spawner used to
-	/// be a <c>NetworkBehaviour</c> on its own scene <see cref="NetworkObject"/>; now it is baked into
-	/// a server-only table, so the network object is dead weight that FishNet would still spawn for
-	/// every client, and the untagged GameObject would ship its configuration to them.
+	/// be a FishNet <c>NetworkBehaviour</c> on its own scene network object (a <see cref="NetworkSystemObject"/>
+	/// once converted); now it is baked into a server-only table, so the network object is dead weight that
+	/// would still be spawned for every client, and the untagged GameObject would ship its configuration to them.
 	/// </remarks>
 	public static class SpawnerSceneMigration
 	{
@@ -97,7 +100,7 @@ namespace FishMMO.Shared
 					changes.Add($"{go.name}: tagged {ObjectSpawner.EditorOnlyTag}");
 				}
 
-				NetworkObject networkObject = go.GetComponent<NetworkObject>();
+				NetworkSystemObject networkObject = go.GetComponent<NetworkSystemObject>();
 				if (networkObject == null)
 				{
 					continue;
@@ -105,16 +108,24 @@ namespace FishMMO.Shared
 
 				/* Only a network object that exists for the spawner alone. Anything else networked on
 				 * the same GameObject, or beneath it, is somebody else's and is reported instead. */
-				bool otherNetworked = go.GetComponents<NetworkBehaviour>().Length > 0 ||
-					go.GetComponentsInChildren<NetworkObject>(true).Length > 1;
+				bool otherNetworked = go.GetComponents<NucleusBehaviourBase>().Length > 0 ||
+					go.GetComponents<ValidatedBehaviourBase>().Length > 0 ||
+					go.GetComponents<NetworkTransform>().Length > 0 ||
+					go.GetComponentsInChildren<NetworkSystemObject>(true).Length > 1;
 				if (otherNetworked)
 				{
-					changes.Add($"{go.name}: KEPT its NetworkObject — other networked components share it; move the spawner to its own GameObject");
+					changes.Add($"{go.name}: KEPT its NetworkSystemObject — other networked components share it; move the spawner to its own GameObject");
 					continue;
 				}
 
+				// Its interest rules filter nothing once the network object is gone, and they require it.
+				NetworkInterestObject interestObject = go.GetComponent<NetworkInterestObject>();
+				if (interestObject != null)
+				{
+					Object.DestroyImmediate(interestObject, true);
+				}
 				Object.DestroyImmediate(networkObject, true);
-				changes.Add($"{go.name}: removed its NetworkObject");
+				changes.Add($"{go.name}: removed its NetworkSystemObject");
 			}
 			return changes;
 		}

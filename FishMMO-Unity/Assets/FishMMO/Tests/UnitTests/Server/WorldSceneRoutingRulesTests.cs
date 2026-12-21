@@ -20,7 +20,7 @@ namespace FishMMO.UnitTests
 		private const double T0 = 1000.0;
 		private const double Grace = 180.0;
 
-		private static WorldSceneRoutingRules.QueueCandidate<string> C(string name, int secondsAfterT0, int clientId, bool held = false)
+		private static WorldSceneRoutingRules.QueueCandidate<string> C(string name, int secondsAfterT0, uint clientId, bool held = false)
 		{
 			return new WorldSceneRoutingRules.QueueCandidate<string>(name, T0 + secondsAfterT0, clientId, held);
 		}

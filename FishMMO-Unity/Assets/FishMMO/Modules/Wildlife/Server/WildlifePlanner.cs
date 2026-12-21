@@ -4,7 +4,7 @@ using FishMMO.Server.Implementation.World.SceneServer.AI;
 using FishMMO.Shared;
 using FishMMO.Shared.Biomes;
 using FishMMO.Shared.NameGeneration;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEngine;
 
 namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
@@ -23,10 +23,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// <summary>One species to place: its prefab and the template the prefab carries.</summary>
 		public readonly struct Species
 		{
-			public readonly NetworkObject Prefab;
+			public readonly NetworkSystemObject Prefab;
 			public readonly WildlifeTemplate Template;
 
-			public Species(NetworkObject prefab, WildlifeTemplate template)
+			public Species(NetworkSystemObject prefab, WildlifeTemplate template)
 			{
 				Prefab = prefab;
 				Template = template;

@@ -1,4 +1,6 @@
+using Nucleus.Serializers;
 using System;
+using System.Collections.Generic;
 
 namespace FishMMO.Shared
 {
@@ -6,6 +8,7 @@ namespace FishMMO.Shared
 	/// Serializable class containing details about a character for selection and display.
 	/// </summary>
 	[Serializable]
+	[NetworkType]
 	public class CharacterDetails
 	{
 		/// <summary>Name of the character.</summary>
@@ -43,30 +46,31 @@ namespace FishMMO.Shared
 		/// even chosen one.
 		/// </para>
 		/// <para>
-		/// Null means the list was not sent, which is not the same as an empty array meaning the
+		/// Null means the list was not sent, which is not the same as an empty list meaning the
 		/// character is wearing nothing. A consumer that cannot tell those apart will strip a
 		/// preview model bare on a server that simply did not populate this.
 		/// </para>
 		/// </remarks>
-		public EquippedItemEntry[] EquippedItems;
+		public List<EquippedItemEntry> EquippedItems;
 	}
 
 	/// <summary>
 	/// One occupied equipment slot, as presented to the character select screen.
 	/// </summary>
 	/// <remarks>
-	/// An array of these rather than a <c>Dictionary&lt;int, int&gt;</c>, which is what this
+	/// A list of these rather than a <c>Dictionary&lt;int, int&gt;</c>, which is what this
 	/// replaced. FishNet has no built-in serializer for a dictionary, so that field could never
 	/// have reached the client as written — it would have needed one registered through
-	/// <c>NetworkManager.Serializer.RegisterSerializerType</c> first. An array of a serializable
+	/// <c>NetworkManager.Serializer.RegisterSerializerType</c> first. A list of a serializable
 	/// struct is handled by codegen with nothing registered, and the slot doubles as the key, so
-	/// the dictionary bought nothing the array does not already give.
+	/// the dictionary bought nothing the list does not already give.
 	/// <para>
 	/// Only occupied slots appear. An absent slot is an empty one; there is no entry meaning
 	/// "nothing here".
 	/// </para>
 	/// </remarks>
 	[Serializable]
+	[NetworkType]
 	public struct EquippedItemEntry
 	{
 		/// <summary>Which slot this describes.</summary>

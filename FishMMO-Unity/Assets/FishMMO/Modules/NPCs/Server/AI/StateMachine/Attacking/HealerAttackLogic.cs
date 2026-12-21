@@ -318,13 +318,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		}
 
 		/// <summary>
-		/// A candidate's cross-run stable sort key: its <c>NetworkObject.ObjectId</c>, or <see cref="int.MaxValue"/> for
+		/// A candidate's cross-run stable sort key: its network system's id, or <see cref="int.MaxValue"/> for
 		/// anything unspawned or absent so it never wins a tie.
 		/// </summary>
 		public static int IdentityKey(ICharacter candidate)
 		{
-			FishNet.Object.NetworkObject networkObject = candidate?.NetworkObject;
-			return networkObject != null ? networkObject.ObjectId : int.MaxValue;
+			if (candidate == null || !candidate.IsSpawned || candidate.NetworkObject == null || candidate.NetworkObject.FirstSystem == null)
+			{
+				return int.MaxValue;
+			}
+			// Nucleus ids are unsigned; one past the signed range still sorts below the absent.
+			uint id = candidate.NetworkObject.FirstSystem.Id;
+			return id < int.MaxValue ? (int)id : int.MaxValue - 1;
 		}
 
 		/// <summary>

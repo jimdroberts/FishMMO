@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Managing.Server;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -280,7 +280,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			runtimeData.LoginAuthenticator.OnClientAuthenticationResult += Authenticator_OnClientAuthenticationResult;
 
 			// A player leaving the queue on purpose, as opposed to a dropped connection.
-			Server.NetworkWrapper?.RegisterBroadcast<WorldSceneQueueLeaveBroadcast>(OnWorldSceneQueueLeave, true);
+			Server.NetworkWrapper?.RegisterBroadcast<WorldSceneQueueLeaveBroadcast>(OnWorldSceneQueueLeave);
 
 			maxMainThreadActionsPerFrame = Mathf.Max(1, maxMainThreadActionsPerFrame);
 			instanceLookupDebounceSeconds = Mathf.Max(0.1f, instanceLookupDebounceSeconds);
@@ -483,12 +483,12 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// Handles remote connection disconnects. Removes connections from queues when they disconnect.
 		/// </summary>
 		/// <param name="conn">The network connection.</param>
-		protected override void OnRemoteConnectionStopped(NetworkConnection conn)
+		protected override void OnRemoteConnectionStopped(Connection conn)
 		{
-			worldResidencyDeadlineByClientId.TryRemove(conn.ClientId, out _);
-			leftQueueClientIds.Remove(conn.ClientId);
+			worldResidencyDeadlineByClientId.TryRemove(conn.Id, out _);
+			leftQueueClientIds.Remove(conn.Id);
 
-			if (Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData))
+			if (Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
 			{
 				RemoveFromQueue(conn, mappingData.OpenWorldConnectionScenes, mappingData.WaitingOpenWorldConnections);
 				RemoveFromQueue(conn, mappingData.InstanceConnectionScenes, mappingData.WaitingInstanceConnections);
@@ -497,7 +497,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			// Terminal: the wait is over however it ended. RemoveFromQueue deliberately leaves
 			// the wait clock alone so re-queue cycles do not reset the TTL, so it is cleared here.
 			// A drop is not the player's choice, so an open-world place is held for a reconnect.
-			EndWaitKeepingPlace(conn.ClientId);
+			EndWaitKeepingPlace(conn.Id);
 		}
 
 		/// <summary>
@@ -512,8 +512,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			}
 
 			double now = MonotonicClock.NowSeconds;
-			var serverManager = Server?.NetworkWrapper?.NetworkManager?.ServerManager;
-			Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData);
+			Nucleus.Managers.Transports.TransportManager transportManager = Server?.NetworkWrapper?.NetworkManager?.TransportManager;
+			Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData);
 
 			foreach (var kvp in worldResidencyDeadlineByClientId)
 			{
@@ -522,9 +522,9 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 					continue;
 				}
 
-				NetworkConnection conn = null;
-				serverManager?.Clients.TryGetValue(kvp.Key, out conn);
-				if (conn == null || !conn.IsActive)
+				Connection conn = null;
+				transportManager?.TryGetConnection(kvp.Key, out conn);
+				if (conn == null || !conn.IsUsable)
 				{
 					worldResidencyDeadlineByClientId.TryRemove(kvp.Key, out _);
 					continue;
@@ -609,7 +609,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				runtimeData.NextWaitQueueUpdate = runtimeData.WaitQueueRateSeconds;
 
 				if (Server.Database?.ServiceRegistry != null &&
-					Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData))
+					Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
 				{
 					StartQueueProcessing(mappingData, runtimeData);
 				}
@@ -620,15 +620,19 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// Snapshots the waiting scene names and connections and hands them to the worker. Its own method so the lambda's
 		/// closure is built only here: inside <see cref="OnUpdate"/> the compiler would build it at the top of every frame.
 		/// </summary>
-		private void StartQueueProcessing(IWorldSceneMappingData<NetworkConnection> mappingData, WorldSceneSystemRuntimeData runtimeData)
+		private void StartQueueProcessing(IWorldSceneMappingData<Connection> mappingData, WorldSceneSystemRuntimeData runtimeData)
 		{
 			// Snapshot the scene names and connections to process before going async.
 			// Capacity hints avoid resizes for typical queue sizes.
 			List<string> openWorldSceneNames = new List<string>(mappingData.WaitingOpenWorldConnections.Count);
 			openWorldSceneNames.AddRange(mappingData.WaitingOpenWorldConnections.Keys);
 
-			List<NetworkConnection> instanceConns = new List<NetworkConnection>(mappingData.InstanceConnectionScenes.Count);
-			instanceConns.AddRange(mappingData.InstanceConnectionScenes.Keys);
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			List<(Connection Conn, uint ConnId)> instanceConns = new List<(Connection, uint)>(mappingData.InstanceConnectionScenes.Count);
+			foreach (Connection conn in mappingData.InstanceConnectionScenes.Keys)
+			{
+				instanceConns.Add((conn, conn.Id));
+			}
 
 			if (runtimeData.TryBeginProcessing())
 			{
@@ -644,7 +648,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// Asynchronously processes open world and instance queues, then updates connection count.
 		/// All main-thread state changes and Broadcasts are marshalled via TryEnqueueMainThread.
 		/// </summary>
-		private async Task ProcessQueuesAsync(List<string> openWorldSceneNames, List<NetworkConnection> instanceConns)
+		private async Task ProcessQueuesAsync(List<string> openWorldSceneNames, List<(Connection Conn, uint ConnId)> instanceConns)
 		{
 			try
 			{
@@ -911,36 +915,40 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				}
 			}
 
-			List<(NetworkConnection conn, string accountName)> waitingConnections = new List<(NetworkConnection, string)>();
+			List<(Connection conn, string accountName)> waitingConnections = new List<(Connection, string)>();
+
+			// Everything this pass decides is applied on the main thread in one action at the end.
+			var outcome = new RoutingOutcome();
 
 			if (!await RunOnMainThreadAsync(() =>
 			{
-				if (!Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData))
+				if (!Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
 				{
 					return;
 				}
-				if (!mappingData.WaitingOpenWorldConnections.TryGetValue(sceneName, out HashSet<NetworkConnection> connections) ||
+				if (!mappingData.WaitingOpenWorldConnections.TryGetValue(sceneName, out HashSet<Connection> connections) ||
 					connections == null)
 				{
 					return;
 				}
 
 				TakeOpenWorldConnectionsToRoute(connections, freeCapacity, mappingData, waitingConnections);
+				for (int i = 0; i < waitingConnections.Count; ++i)
+				{
+					outcome.Take(waitingConnections[i].conn, waitingConnections[i].conn.Id);
+				}
 			}))
 			{
 				return;
 			}
 
-			// Everything this pass decides is applied on the main thread in one action at the end.
-			var outcome = new RoutingOutcome();
-
 			// --- Fetch phase: batch-load character data before routing ---
-			var charDataByConn = new Dictionary<NetworkConnection, CharacterData>(waitingConnections.Count);
+			var charDataByConn = new Dictionary<Connection, CharacterData>(waitingConnections.Count);
 			if (waitingConnections.Count > 0)
 			{
 				// Build account list and reverse lookup for mapping batch results back to connections
 				var accountNames = new List<string>(waitingConnections.Count);
-				var connByAccount = new Dictionary<string, NetworkConnection>(waitingConnections.Count, StringComparer.OrdinalIgnoreCase);
+				var connByAccount = new Dictionary<string, Connection>(waitingConnections.Count, StringComparer.OrdinalIgnoreCase);
 				foreach (var (conn, accountName) in waitingConnections)
 				{
 					accountNames.Add(accountName);
@@ -989,8 +997,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			// before disconnect so the world server routes back to the chosen channel.
 			// Nothing is written or sent yet: every placement is collected, the character rows are
 			// bound in one statement below, and only then are the clients told where to go.
-			var unassigned = new List<(NetworkConnection conn, string accountName, CharacterData charData)>();
-			var assignments = new List<(NetworkConnection Conn, CharacterData Character, long Handle, ushort Port, long ServerID, bool HasSeat)>();
+			var unassigned = new List<(Connection conn, string accountName, CharacterData charData)>();
+			var assignments = new List<(Connection Conn, CharacterData Character, long Handle, ushort Port, long ServerID, bool HasSeat)>();
 
 			bool IsOffered(long handle) => handle != 0 &&
 				capacityByHandle.TryGetValue(handle, out int free) && free > 0 &&
@@ -1025,7 +1033,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 					 * ninety, and a genuinely missing selection fails fast the same way the
 					 * instance route already does. */
 					await Log.Warning("WorldSceneSystem",
-						$"No selected character data for account '{accountName}' (conn {conn?.ClientId}); cannot route to a scene server.");
+						$"No selected character data for account '{accountName}' (conn {conn?.Id}); cannot route to a scene server.");
 					outcome.Kick(conn, "Failed to get selected character", DisconnectNoticeReason.CharacterUnavailable);
 					continue;
 				}
@@ -1266,29 +1274,29 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <param name="taken">Receives each connection taken, with its account name.</param>
 		/// <remarks>See <see cref="WorldSceneRoutingRules.SelectForRouting{T}"/> for which are taken.</remarks>
 		private void TakeOpenWorldConnectionsToRoute(
-			HashSet<NetworkConnection> connections,
+			HashSet<Connection> connections,
 			int freeCapacity,
-			IWorldSceneMappingData<NetworkConnection> mappingData,
-			List<(NetworkConnection conn, string accountName)> taken)
+			IWorldSceneMappingData<Connection> mappingData,
+			List<(Connection conn, string accountName)> taken)
 		{
 			double now = MonotonicClock.NowSeconds;
-			var candidates = new List<WorldSceneRoutingRules.QueueCandidate<NetworkConnection>>(connections.Count);
-			List<NetworkConnection> gone = null;
-			foreach (NetworkConnection connection in connections)
+			var candidates = new List<WorldSceneRoutingRules.QueueCandidate<Connection>>(connections.Count);
+			List<Connection> gone = null;
+			foreach (Connection connection in connections)
 			{
-				if (connection == null || !connection.IsActive)
+				if (connection == null || !connection.IsUsable)
 				{
-					(gone ??= new List<NetworkConnection>()).Add(connection);
+					(gone ??= new List<Connection>()).Add(connection);
 					continue;
 				}
 
 				// The reporting clock, so the order matches the positions clients are told.
-				double waitingSince = waitingSinceByClientId.TryGetValue(connection.ClientId, out double since)
+				double waitingSince = waitingSinceByClientId.TryGetValue(connection.Id, out double since)
 					? since
 					: now;
-				bool held = queueReasonByClientId.TryGetValue(connection.ClientId, out WorldSceneQueueReason reason) &&
+				bool held = queueReasonByClientId.TryGetValue(connection.Id, out WorldSceneQueueReason reason) &&
 					reason == WorldSceneQueueReason.CombatLogoutBody;
-				candidates.Add(new WorldSceneRoutingRules.QueueCandidate<NetworkConnection>(connection, waitingSince, connection.ClientId, held));
+				candidates.Add(new WorldSceneRoutingRules.QueueCandidate<Connection>(connection, waitingSince, connection.Id, held));
 			}
 
 			// A connection that has gone is dropped, as the whole-queue snapshot always did.
@@ -1296,23 +1304,23 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			{
 				for (int i = 0; i < gone.Count; ++i)
 				{
-					NetworkConnection connection = gone[i];
+					Connection connection = gone[i];
 					connections.Remove(connection);
 					if (connection != null)
 					{
 						mappingData.OpenWorldConnectionScenes.Remove(connection);
 						// Gone without leaving: the connection dropped, so its place is held.
-						EndWaitKeepingPlace(connection.ClientId);
+						EndWaitKeepingPlace(connection.Id);
 					}
 				}
 			}
 
-			var selected = new List<NetworkConnection>(Math.Min(candidates.Count, freeCapacity + 1));
+			var selected = new List<Connection>(Math.Min(candidates.Count, freeCapacity + 1));
 			WorldSceneRoutingRules.SelectForRouting(candidates, freeCapacity, selected);
 
 			for (int i = 0; i < selected.Count; ++i)
 			{
-				NetworkConnection connection = selected[i];
+				Connection connection = selected[i];
 				connections.Remove(connection);
 				mappingData.OpenWorldConnectionScenes.Remove(connection);
 
@@ -1322,7 +1330,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				 * a connection that is genuinely leaving clears it. */
 				if (!IsValidConnection(connection, out string accountName))
 				{
-					EndWaitKeepingPlace(connection.ClientId);
+					EndWaitKeepingPlace(connection.Id);
 					continue;
 				}
 
@@ -1346,11 +1354,11 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			int waitingCount = 0;
 			if (!await RunOnMainThreadAsync(() =>
 			{
-				if (!Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData))
+				if (!Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
 				{
 					return;
 				}
-				if (!mappingData.WaitingOpenWorldConnections.TryGetValue(sceneName, out HashSet<NetworkConnection> connections) ||
+				if (!mappingData.WaitingOpenWorldConnections.TryGetValue(sceneName, out HashSet<Connection> connections) ||
 					connections == null ||
 					connections.Count == 0)
 				{
@@ -1359,10 +1367,10 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				else
 				{
 					int heldForBody = 0;
-					foreach (NetworkConnection connection in connections)
+					foreach (Connection connection in connections)
 					{
 						if (connection != null &&
-							queueReasonByClientId.TryGetValue(connection.ClientId, out WorldSceneQueueReason reason) &&
+							queueReasonByClientId.TryGetValue(connection.Id, out WorldSceneQueueReason reason) &&
 							reason == WorldSceneQueueReason.CombatLogoutBody)
 						{
 							++heldForBody;
@@ -1638,9 +1646,9 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// erroneous TTL kicks, and stale routing during the async window.
 		/// </para>
 		/// </remarks>
-		/// <param name="conns">Connections to route.</param>
+		/// <param name="conns">Connections to route, each with the Id it had when the caller took it, read on the main thread.</param>
 		/// <param name="skipDebounce">When true, skips the per-account debounce because the caller already reserved the lookup window.</param>
-		private async Task ProcessInstanceBatchAsync(List<NetworkConnection> conns, bool skipDebounce)
+		private async Task ProcessInstanceBatchAsync(List<(Connection Conn, uint ConnId)> conns, bool skipDebounce)
 		{
 			if (conns == null || conns.Count == 0 ||
 				!TryGetDbService(out ICharacterService charService) ||
@@ -1651,14 +1659,14 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			}
 
 			// Validate the connections and take them off the instance queue, in one main-thread hop.
-			var waiting = new List<(NetworkConnection Conn, string AccountName)>(conns.Count);
+			var waiting = new List<(Connection Conn, string AccountName)>(conns.Count);
 			if (!await RunOnMainThreadAsync(() =>
 			{
-				Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData);
+				Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData);
 				for (int i = 0; i < conns.Count; ++i)
 				{
-					NetworkConnection conn = conns[i];
-					if (conn == null)
+					Connection conn = conns[i].Conn;
+					if (conn == null || conn.Id != conns[i].ConnId)
 					{
 						continue;
 					}
@@ -1689,9 +1697,13 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			}
 
 			var outcome = new RoutingOutcome();
+			for (int i = 0; i < conns.Count; ++i)
+			{
+				outcome.Take(conns[i].Conn, conns[i].ConnId);
+			}
 			try
 			{
-				var lookups = new List<(NetworkConnection Conn, string AccountName)>(waiting.Count);
+				var lookups = new List<(Connection Conn, string AccountName)>(waiting.Count);
 				for (int i = 0; i < waiting.Count; ++i)
 				{
 					if (skipDebounce || TryBeginInstanceLookup(waiting[i].AccountName))
@@ -1734,7 +1746,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <see cref="ProcessInstanceBatchAsync"/>.
 		/// </summary>
 		private async Task RouteInstanceLookupsAsync(
-			List<(NetworkConnection Conn, string AccountName)> lookups,
+			List<(Connection Conn, string AccountName)> lookups,
 			RoutingOutcome outcome,
 			ICharacterService charService,
 			ISceneService sceneService,
@@ -1773,9 +1785,9 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 
 			long worldServerID = Server.DataContainerRegistry.TryGet<IWorldServerSystemRuntimeData>(out var worldData) ? worldData.ID : 0;
 
-			var instanceBound = new List<(NetworkConnection Conn, CharacterData Character)>(lookups.Count);
+			var instanceBound = new List<(Connection Conn, CharacterData Character)>(lookups.Count);
 			var instanceIDs = new HashSet<long>();
-			var releases = new List<(NetworkConnection Conn, CharacterData Character)>();
+			var releases = new List<(Connection Conn, CharacterData Character)>();
 			for (int i = 0; i < lookups.Count; ++i)
 			{
 				var (conn, accountName) = lookups[i];
@@ -1876,7 +1888,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				}
 			}
 
-			var connects = new List<(NetworkConnection Conn, CharacterData Character, ushort Port, long SceneServerID)>(instanceBound.Count);
+			var connects = new List<(Connection Conn, CharacterData Character, ushort Port, long SceneServerID)>(instanceBound.Count);
 			HashSet<long> deadScenes = null;
 			for (int i = 0; i < instanceBound.Count; ++i)
 			{
@@ -2089,7 +2101,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 
 			TryEnqueueMainThread(() =>
 			{
-				if (!Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData))
+				if (!Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
 				{
 					return;
 				}
@@ -2120,7 +2132,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// </summary>
 		/// <param name="conn">Network connection.</param>
 		/// <param name="authenticated">True if client authenticated successfully.</param>
-		private void Authenticator_OnClientAuthenticationResult(NetworkConnection conn, bool authenticated)
+		private void Authenticator_OnClientAuthenticationResult(Connection conn, bool authenticated)
 		{
 			if (!authenticated)
 			{
@@ -2140,7 +2152,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				return;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData))
+			if (!Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
 			{
 				Kick(conn, "Failed to get world scene mapping data", DisconnectNoticeReason.ServerError);
 				return;
@@ -2150,7 +2162,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			routedSeats.ReleaseAccount(accountName);
 
 			// Arm the residency watchdog: from here the client must be routed and gone.
-			worldResidencyDeadlineByClientId[conn.ClientId] =
+			worldResidencyDeadlineByClientId[conn.Id] =
 				MonotonicClock.NowSeconds + WorldResidencyGraceSeconds;
 
 			/* Rate-limited means "not yet", not "go away".
@@ -2172,12 +2184,13 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			if (!TryBeginInstanceLookup(accountName))
 			{
 				Log.Debug("WorldSceneSystem",
-					$"World Scene System: {conn.ClientId} instance lookup debounced; queued for the next routing cycle.");
+					$"World Scene System: {conn.Id} instance lookup debounced; queued for the next routing cycle.");
 				AddToQueue(conn, 0L, mappingData.WaitingInstanceConnections, mappingData.InstanceConnectionScenes);
 				return;
 			}
 
-			if (!TryEnqueueAsyncWork(() => ProcessInstanceBatchAsync(new List<NetworkConnection>(1) { conn }, skipDebounce: true), conn.ClientId))
+			uint connId = conn.Id;
+			if (!TryEnqueueAsyncWork(() => ProcessInstanceBatchAsync(new List<(Connection, uint)>(1) { (conn, connId) }, skipDebounce: true), connId))
 			{
 				Kick(conn, "Failed to enqueue instance connection processing", DisconnectNoticeReason.ServerError);
 			}
@@ -2191,9 +2204,9 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <param name="key">Scene name or instance ID.</param>
 		/// <param name="queue">Queue mapping key to connections.</param>
 		/// <param name="reverseMap">Reverse map from connection to key.</param>
-		private void AddToQueue<T>(NetworkConnection conn, T key,
-			Dictionary<T, HashSet<NetworkConnection>> queue,
-			Dictionary<NetworkConnection, T> reverseMap)
+		private void AddToQueue<T>(Connection conn, T key,
+			Dictionary<T, HashSet<Connection>> queue,
+			Dictionary<Connection, T> reverseMap)
 		{
 			// Defense-in-depth: cap total queue size to prevent unbounded memory growth.
 			if (reverseMap.Count >= MAX_WAITING_QUEUE_SIZE)
@@ -2205,12 +2218,12 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			reverseMap[conn] = key;
 			if (!queue.TryGetValue(key, out var set))
 			{
-				queue[key] = set = new HashSet<NetworkConnection>();
+				queue[key] = set = new HashSet<Connection>();
 			}
 			set.Add(conn);
 			if (conn != null)
 			{
-				RecordQueueEntryTime(conn.ClientId);
+				RecordQueueEntryTime(conn.Id);
 			}
 		}
 
@@ -2221,9 +2234,9 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <param name="conn">Network connection.</param>
 		/// <param name="reverseMap">Reverse map from connection to key.</param>
 		/// <param name="queue">Queue mapping key to connections.</param>
-		private void RemoveFromQueue<T>(NetworkConnection conn,
-			Dictionary<NetworkConnection, T> reverseMap,
-			Dictionary<T, HashSet<NetworkConnection>> queue)
+		private void RemoveFromQueue<T>(Connection conn,
+			Dictionary<Connection, T> reverseMap,
+			Dictionary<T, HashSet<Connection>> queue)
 		{
 			if (!reverseMap.TryGetValue(conn, out var key)) return;
 			if (queue.TryGetValue(key, out var set))
@@ -2324,13 +2337,13 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				return;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData))
+			if (!Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
 			{
 				return;
 			}
 
 			double now = MonotonicClock.NowSeconds;
-			var staleConnections = new List<NetworkConnection>(waitingQueuePurgeMaxPerSweep);
+			var staleConnections = new List<Connection>(waitingQueuePurgeMaxPerSweep);
 
 			CollectStaleQueuedConnections(runtimeData, mappingData.OpenWorldConnectionScenes.Keys, staleConnections, now, waitingQueuePurgeMaxPerSweep, mappingData);
 			if (staleConnections.Count < waitingQueuePurgeMaxPerSweep)
@@ -2343,10 +2356,10 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				return;
 			}
 
-			var seen = new HashSet<NetworkConnection>(staleConnections.Count);
+			var seen = new HashSet<Connection>(staleConnections.Count);
 			for (int i = 0; i < staleConnections.Count; ++i)
 			{
-				NetworkConnection conn = staleConnections[i];
+				Connection conn = staleConnections[i];
 				if (conn == null || !seen.Add(conn))
 				{
 					continue;
@@ -2356,8 +2369,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				// EffectiveQueueTtlSeconds needs to tell a scene-load wait from a capacity one.
 				bool shouldKick = false;
 				WorldSceneQueueReason purgedReason = WorldSceneQueueReason.Capacity;
-				if (conn.IsActive &&
-					runtimeData.WaitingQueueEnteredAtByClientId.TryGetValue(conn.ClientId, out double queuedAt))
+				if (conn.IsUsable &&
+					runtimeData.WaitingQueueEnteredAtByClientId.TryGetValue(conn.Id, out double queuedAt))
 				{
 					shouldKick = IsQueueWaitExpired(conn, queuedAt, now, mappingData);
 					purgedReason = CurrentQueueReason(conn, mappingData);
@@ -2366,29 +2379,28 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				RemoveFromQueue(conn, mappingData.OpenWorldConnectionScenes, mappingData.WaitingOpenWorldConnections);
 				RemoveFromQueue(conn, mappingData.InstanceConnectionScenes, mappingData.WaitingInstanceConnections);
 
-				if (conn.IsActive && shouldKick)
+				if (conn.IsUsable && shouldKick)
 				{
 					/* Tell the client the wait was abandoned, then close the connection in a way
-					 * that lets that message out. Kick() calls Disconnect(true), which drops the
-					 * transport immediately and discards anything still queued for send —
-					 * including this notice, which is the only thing that dismisses the
-					 * "waiting for a world slot" dialog. The client would otherwise be left
-					 * looking at a stale position until its own reconnect logic noticed.
+					 * that lets that message out. Kick() keeps what is already queued and sends it
+					 * before the link closes, so this notice arrives — it is the only thing that
+					 * dismisses the "waiting for a world slot" dialog. The client would otherwise
+					 * be left looking at a stale position until its own reconnect logic noticed.
 					 * LoginQueueSystem's purge closes the same way for the same reason.
 					 *
 					 * The reason is what the connection was waiting for when its time ran out,
 					 * so the client can say which wait failed: a full world and a zone that never
 					 * finished loading are different advice to the player. */
 					SendQueuePosition(conn, -1, 0, 0, purgedReason);
-					Log.Debug("WorldSceneSystem", $"World Scene System: {conn.ClientId} waiting queue TTL exceeded.");
-					conn.Disconnect(false);
+					Log.Debug("WorldSceneSystem", $"World Scene System: {conn.Id} waiting queue TTL exceeded.");
+					conn.Kick();
 				}
 
 				/* Terminal either way: purged, or already gone. Neither was the player's choice,
 				 * so an open-world place is held for the grace window: the purge sends a player
 				 * back because the line stalled, and "Try again" should not cost them their place
 				 * in a line that was not moving for anyone. */
-				EndWaitKeepingPlace(conn.ClientId);
+				EndWaitKeepingPlace(conn.Id);
 			}
 		}
 
@@ -2418,7 +2430,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// </remarks>
 		/// <param name="conn">The waiting connection.</param>
 		/// <param name="mappingData">Queue maps, used to find which scene the connection waits on.</param>
-		private float EffectiveQueueTtlSeconds(NetworkConnection conn, IWorldSceneMappingData<NetworkConnection> mappingData)
+		private float EffectiveQueueTtlSeconds(Connection conn, IWorldSceneMappingData<Connection> mappingData)
 		{
 			// An instance queue only ever waits on the instance scene becoming ready.
 			bool waitingOnSceneLoad = mappingData == null ||
@@ -2449,7 +2461,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <param name="queuedAt">When it joined the queue (<see cref="MonotonicClock"/> seconds).</param>
 		/// <param name="now">The current <see cref="MonotonicClock"/> reading.</param>
 		/// <param name="mappingData">Queue maps, used to find which scene the connection waits on.</param>
-		private bool IsQueueWaitExpired(NetworkConnection conn, double queuedAt, double now, IWorldSceneMappingData<NetworkConnection> mappingData)
+		private bool IsQueueWaitExpired(Connection conn, double queuedAt, double now, IWorldSceneMappingData<Connection> mappingData)
 		{
 			double? lastPlacementAt = null;
 			if (mappingData != null &&
@@ -2471,9 +2483,9 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// </remarks>
 		/// <param name="conn">The waiting connection.</param>
 		/// <param name="mappingData">Queue maps, used to find which scene the connection waits on.</param>
-		private WorldSceneQueueReason CurrentQueueReason(NetworkConnection conn, IWorldSceneMappingData<NetworkConnection> mappingData)
+		private WorldSceneQueueReason CurrentQueueReason(Connection conn, IWorldSceneMappingData<Connection> mappingData)
 		{
-			if (queueReasonByClientId.TryGetValue(conn.ClientId, out WorldSceneQueueReason perConn))
+			if (queueReasonByClientId.TryGetValue(conn.Id, out WorldSceneQueueReason perConn))
 			{
 				return perConn;
 			}
@@ -2499,18 +2511,18 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <param name="maxToCollect">Maximum stale connections to collect in this pass.</param>
 		private void CollectStaleQueuedConnections(
 			WorldSceneSystemRuntimeData runtimeData,
-			IEnumerable<NetworkConnection> source,
-			List<NetworkConnection> staleConnections,
+			IEnumerable<Connection> source,
+			List<Connection> staleConnections,
 			double now,
 			int maxToCollect,
-			IWorldSceneMappingData<NetworkConnection> mappingData)
+			IWorldSceneMappingData<Connection> mappingData)
 		{
 			if (source == null || staleConnections == null || maxToCollect <= 0)
 			{
 				return;
 			}
 
-			foreach (NetworkConnection conn in source)
+			foreach (Connection conn in source)
 			{
 				if (staleConnections.Count >= maxToCollect)
 				{
@@ -2522,15 +2534,15 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 					continue;
 				}
 
-				if (!conn.IsActive)
+				if (!conn.IsUsable)
 				{
 					staleConnections.Add(conn);
 					continue;
 				}
 
-				if (!runtimeData.WaitingQueueEnteredAtByClientId.TryGetValue(conn.ClientId, out double queuedAt))
+				if (!runtimeData.WaitingQueueEnteredAtByClientId.TryGetValue(conn.Id, out double queuedAt))
 				{
-					runtimeData.WaitingQueueEnteredAtByClientId[conn.ClientId] = now;
+					runtimeData.WaitingQueueEnteredAtByClientId[conn.Id] = now;
 					continue;
 				}
 
@@ -2551,15 +2563,15 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// Whether its character is marked as having left its body in combat. The next pass then looks at it whatever the room,
 		/// since the body may be waiting in a full scene.
 		/// </param>
-		private void MoveToOpenWorldQueueNow(NetworkConnection conn, string sceneName, bool leftBody)
+		private void MoveToOpenWorldQueueNow(Connection conn, string sceneName, bool leftBody)
 		{
-			if (conn == null || !conn.IsActive || HasLeftQueue(conn))
+			if (conn == null || !conn.IsUsable || HasLeftQueue(conn))
 			{
 				return;
 			}
 
 			bool queued = false;
-			if (Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData))
+			if (Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
 			{
 				RemoveFromQueue(conn, mappingData.InstanceConnectionScenes, mappingData.WaitingInstanceConnections);
 				AddToQueue(conn, sceneName, mappingData.WaitingOpenWorldConnections, mappingData.OpenWorldConnectionScenes);
@@ -2581,14 +2593,14 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			 *
 			 * The stale per-connection reason goes too: whatever this client was previously
 			 * told it was waiting for, it is now waiting for open-world capacity. */
-			ResetQueueEntryTime(conn.ClientId);
+			ResetQueueEntryTime(conn.Id);
 			if (leftBody)
 			{
-				queueReasonByClientId[conn.ClientId] = WorldSceneQueueReason.CombatLogoutBody;
+				queueReasonByClientId[conn.Id] = WorldSceneQueueReason.CombatLogoutBody;
 			}
 			else
 			{
-				queueReasonByClientId.TryRemove(conn.ClientId, out _);
+				queueReasonByClientId.TryRemove(conn.Id, out _);
 			}
 
 			/* This is where a connection joins an open-world line, so it is where a place held for
@@ -2598,7 +2610,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			 * from the old start would purge it on the next sweep. */
 			if (queued && Server.AccountManager.GetAccountNameByConnection(conn, out string accountName))
 			{
-				ResumeOrBeginPlace(conn.ClientId, accountName, sceneName);
+				ResumeOrBeginPlace(conn.Id, accountName, sceneName);
 			}
 		}
 
@@ -2614,7 +2626,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// the time a connection is noticed gone the account manager may already have dropped it,
 		/// and a routing pass may have it off the queue maps. See <see cref="WorldQueuePlaceMemory"/>.
 		/// </remarks>
-		private void ResumeOrBeginPlace(int clientId, string accountName, string sceneName)
+		private void ResumeOrBeginPlace(uint clientId, string accountName, string sceneName)
 		{
 			openWorldPlaceByClientId[clientId] = (accountName, sceneName);
 
@@ -2644,8 +2656,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// open-world place and keeps nothing either: an instance wait is for one instance to load,
 		/// and everyone waiting on it goes in together.
 		/// </remarks>
-		/// <param name="clientId">FishNet client ID.</param>
-		private void EndWaitKeepingPlace(int clientId)
+		/// <param name="clientId">Nucleus connection ID.</param>
+		private void EndWaitKeepingPlace(uint clientId)
 		{
 			if (openWorldPlaceByClientId.TryGetValue(clientId, out var place) &&
 				waitingSinceByClientId.TryGetValue(clientId, out double waitingSince))
@@ -2671,22 +2683,22 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// second the client spends closing.
 		/// </para>
 		/// </remarks>
-		private void OnWorldSceneQueueLeave(NetworkConnection conn, WorldSceneQueueLeaveBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnWorldSceneQueueLeave(Connection conn, WorldSceneQueueLeaveBroadcast msg, Channel channel)
 		{
 			if (conn == null)
 			{
 				return;
 			}
 
-			leftQueueClientIds.Add(conn.ClientId);
+			leftQueueClientIds.Add(conn.Id);
 
-			if (Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData))
+			if (Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
 			{
 				RemoveFromQueue(conn, mappingData.OpenWorldConnectionScenes, mappingData.WaitingOpenWorldConnections);
 				RemoveFromQueue(conn, mappingData.InstanceConnectionScenes, mappingData.WaitingInstanceConnections);
 			}
 
-			string accountName = openWorldPlaceByClientId.TryGetValue(conn.ClientId, out var place)
+			string accountName = openWorldPlaceByClientId.TryGetValue(conn.Id, out var place)
 				? place.Account
 				: null;
 			if (accountName == null)
@@ -2695,15 +2707,15 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			}
 			queuePlaces.Forget(accountName);
 
-			ClearQueueTracking(conn.ClientId);
-			Log.Debug("WorldSceneSystem", $"World Scene System: {conn.ClientId} left the queue.");
+			ClearQueueTracking(conn.Id);
+			Log.Debug("WorldSceneSystem", $"World Scene System: {conn.Id} left the queue.");
 		}
 
 		/// <summary>
 		/// Whether a connection has told this server it is leaving the queue. See
 		/// <see cref="OnWorldSceneQueueLeave"/>.
 		/// </summary>
-		private bool HasLeftQueue(NetworkConnection conn) => conn != null && leftQueueClientIds.Contains(conn.ClientId);
+		private bool HasLeftQueue(Connection conn) => conn != null && leftQueueClientIds.Contains(conn.Id);
 
 		/// <summary>
 		/// Checks if a connection is valid and retrieves the account name.
@@ -2711,10 +2723,10 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <param name="conn">Network connection.</param>
 		/// <param name="accountName">Output account name.</param>
 		/// <returns>True if connection is valid and account name is found.</returns>
-		private bool IsValidConnection(NetworkConnection conn, out string accountName)
+		private bool IsValidConnection(Connection conn, out string accountName)
 		{
 			accountName = null;
-			return conn != null && conn.IsActive && Server.AccountManager.GetAccountNameByConnection(conn, out accountName);
+			return conn != null && conn.IsUsable && Server.AccountManager.GetAccountNameByConnection(conn, out accountName);
 		}
 
 		/// <summary>
@@ -2733,16 +2745,16 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <param name="reason">Internal reason, for the server log.</param>
 		/// <param name="notice">What to tell the client.</param>
 		/// <param name="terminal">True when reconnecting cannot help.</param>
-		private void Kick(NetworkConnection conn, string reason,
+		private void Kick(Connection conn, string reason,
 			DisconnectNoticeReason notice = DisconnectNoticeReason.ServerError, bool terminal = false)
 		{
-			Log.Debug("WorldSceneSystem", $"World Scene System: {conn.ClientId} {reason}.");
+			Log.Debug("WorldSceneSystem", $"World Scene System: {conn.Id} {reason}.");
 			DisconnectWithNotice(conn, notice, terminal);
 		}
 
 		/// <summary>
 		/// Deadline by which each authenticated connection must have left this world server,
-		/// keyed by ClientId.
+		/// keyed by connection Id.
 		/// </summary>
 		/// <remarks>
 		/// The world server is a router: a client authenticates, gets a
@@ -2766,8 +2778,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// next sweep disconnected the lot.
 		/// </para>
 		/// </remarks>
-		private readonly System.Collections.Concurrent.ConcurrentDictionary<int, double> worldResidencyDeadlineByClientId =
-			new System.Collections.Concurrent.ConcurrentDictionary<int, double>();
+		private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, double> worldResidencyDeadlineByClientId =
+			new System.Collections.Concurrent.ConcurrentDictionary<uint, double>();
 
 		/// <summary>
 		/// How long an authenticated connection may remain on the world server before it is
@@ -2822,8 +2834,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// Per-connection wait reason, when it is specific to that connection rather than to the
 		/// scene it is waiting for. Only the combat-logout deferral sets one.
 		/// </summary>
-		private readonly System.Collections.Concurrent.ConcurrentDictionary<int, WorldSceneQueueReason> queueReasonByClientId =
-			new System.Collections.Concurrent.ConcurrentDictionary<int, WorldSceneQueueReason>();
+		private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, WorldSceneQueueReason> queueReasonByClientId =
+			new System.Collections.Concurrent.ConcurrentDictionary<uint, WorldSceneQueueReason>();
 
 		/// <summary>
 		/// When a routing pass last placed anyone waiting on a given open-world scene, as a
@@ -2862,8 +2874,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			new System.Collections.Concurrent.ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
 		/// <summary>Scratch list reused by the position sweep to avoid per-sweep allocation.</summary>
-		private readonly List<(NetworkConnection Conn, double EnteredAt)> queuePositionScratch =
-			new List<(NetworkConnection, double)>();
+		private readonly List<(Connection Conn, double EnteredAt)> queuePositionScratch =
+			new List<(Connection, double)>();
 
 		/// <summary>
 		/// How long a connection must have been waiting before it is told it is waiting.
@@ -2904,7 +2916,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// </remarks>
 		private void BroadcastQueuePositions()
 		{
-			if (!Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData))
+			if (!Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
 			{
 				return;
 			}
@@ -2943,7 +2955,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// </summary>
 		private void BroadcastGroupPositions(
 			WorldSceneSystemRuntimeData runtimeData,
-			HashSet<NetworkConnection> group,
+			HashSet<Connection> group,
 			WorldSceneQueueReason groupReason,
 			int routedLastCycle)
 		{
@@ -2958,14 +2970,14 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				Math.Max(0.5f, runtimeData.WaitQueueRateSeconds) * QueueFeedbackDelayCycles);
 
 			queuePositionScratch.Clear();
-			foreach (NetworkConnection conn in group)
+			foreach (Connection conn in group)
 			{
-				if (conn == null || !conn.IsActive)
+				if (conn == null || !conn.IsUsable)
 				{
 					continue;
 				}
 				// The reporting clock, not the expiry clock — see waitingSinceByClientId.
-				double enteredAt = waitingSinceByClientId.TryGetValue(conn.ClientId, out double waitingSince)
+				double enteredAt = waitingSinceByClientId.TryGetValue(conn.Id, out double waitingSince)
 					? waitingSince
 					: now;
 				queuePositionScratch.Add((conn, enteredAt));
@@ -2976,17 +2988,17 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				return;
 			}
 
-			// Ties broken by ClientId so the ordering is total and does not flip between sweeps.
+			// Ties broken by connection Id so the ordering is total and does not flip between sweeps.
 			queuePositionScratch.Sort((a, b) =>
 			{
 				int byTime = a.EnteredAt.CompareTo(b.EnteredAt);
-				return byTime != 0 ? byTime : a.Conn.ClientId.CompareTo(b.Conn.ClientId);
+				return byTime != 0 ? byTime : a.Conn.Id.CompareTo(b.Conn.Id);
 			});
 
 			int total = queuePositionScratch.Count;
 			for (int i = 0; i < total; ++i)
 			{
-				NetworkConnection conn = queuePositionScratch[i].Conn;
+				Connection conn = queuePositionScratch[i].Conn;
 				int position = i + 1;
 
 				// Ranked, but not yet told. See QueueFeedbackDelayCycles.
@@ -2997,7 +3009,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 
 				// A connection-specific reason outranks the group's: the combat-logout hold is
 				// about this character's body, not about the scene everyone else is waiting for.
-				WorldSceneQueueReason reason = queueReasonByClientId.TryGetValue(conn.ClientId, out WorldSceneQueueReason perConn)
+				WorldSceneQueueReason reason = queueReasonByClientId.TryGetValue(conn.Id, out WorldSceneQueueReason perConn)
 					? perConn
 					: groupReason;
 
@@ -3036,9 +3048,9 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// are one-shot transitions with nothing behind them — losing one strands the wait UI on
 		/// screen — so they go reliably.
 		/// </remarks>
-		private void SendQueuePosition(NetworkConnection conn, int position, int estimatedWaitSeconds, int totalQueued, WorldSceneQueueReason reason)
+		private void SendQueuePosition(Connection conn, int position, int estimatedWaitSeconds, int totalQueued, WorldSceneQueueReason reason)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
@@ -3051,8 +3063,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 					TotalQueued = totalQueued,
 					Reason = reason,
 				},
-				true,
-				position > 0 ? FishNet.Transporting.Channel.Unreliable : FishNet.Transporting.Channel.Reliable);
+				position > 0 ? Channel.Unreliable : Channel.Reliable);
 		}
 
 		#endregion
@@ -3070,24 +3081,43 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// </remarks>
 		private sealed class RoutingOutcome
 		{
-			public readonly List<(NetworkConnection Conn, ushort Port, long CharacterID)> Connects = new List<(NetworkConnection, ushort, long)>();
-			public readonly List<(NetworkConnection Conn, long InstanceKey)> InstanceRequeues = new List<(NetworkConnection, long)>();
-			public readonly List<(NetworkConnection Conn, string SceneName, WorldSceneQueueReason? Reason, bool RestartWaitClock)> OpenWorldRequeues =
-				new List<(NetworkConnection, string, WorldSceneQueueReason?, bool)>();
-			public readonly List<(NetworkConnection Conn, string SceneName, bool LeftBody)> OpenWorldMoves = new List<(NetworkConnection, string, bool)>();
-			public readonly List<(NetworkConnection Conn, string Reason, DisconnectNoticeReason Notice)> Kicks =
-				new List<(NetworkConnection, string, DisconnectNoticeReason)>();
+			public readonly List<(Connection Conn, ushort Port, long CharacterID)> Connects = new List<(Connection, ushort, long)>();
+			public readonly List<(Connection Conn, long InstanceKey)> InstanceRequeues = new List<(Connection, long)>();
+			public readonly List<(Connection Conn, string SceneName, WorldSceneQueueReason? Reason, bool RestartWaitClock)> OpenWorldRequeues =
+				new List<(Connection, string, WorldSceneQueueReason?, bool)>();
+			public readonly List<(Connection Conn, string SceneName, bool LeftBody)> OpenWorldMoves = new List<(Connection, string, bool)>();
+			public readonly List<(Connection Conn, string Reason, DisconnectNoticeReason Notice)> Kicks =
+				new List<(Connection, string, DisconnectNoticeReason)>();
 
-			private readonly HashSet<NetworkConnection> decided = new HashSet<NetworkConnection>();
+			private readonly HashSet<Connection> decided = new HashSet<Connection>();
+
+			/// <summary>
+			/// The Id each connection had when the pass took it off a queue, read on the main thread before the pass
+			/// went async. Connections are pooled, so a different Id when the outcome is applied means the object now
+			/// belongs to another client.
+			/// </summary>
+			private readonly Dictionary<Connection, uint> takenIds = new Dictionary<Connection, uint>();
 
 			/// <summary>Connections with an outcome recorded.</summary>
 			public int Count => decided.Count;
 
+			/// <summary>Records the Id a connection had when the pass took it.</summary>
+			public void Take(Connection conn, uint connId)
+			{
+				if (conn != null)
+				{
+					takenIds[conn] = connId;
+				}
+			}
+
+			/// <summary>Whether a connection the pass took now belongs to another client.</summary>
+			public bool IsReplaced(Connection conn) => conn != null && takenIds.TryGetValue(conn, out uint connId) && conn.Id != connId;
+
 			/// <summary>Whether a connection already has an outcome.</summary>
-			public bool IsDecided(NetworkConnection conn) => conn != null && decided.Contains(conn);
+			public bool IsDecided(Connection conn) => conn != null && decided.Contains(conn);
 
 			/// <summary>Send the client to a scene server. See <see cref="ApplySceneConnect"/>.</summary>
-			public void Connect(NetworkConnection conn, ushort port, long characterID)
+			public void Connect(Connection conn, ushort port, long characterID)
 			{
 				if (conn != null && decided.Add(conn))
 				{
@@ -3096,7 +3126,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			}
 
 			/// <summary>Put it back on the instance queue. See <see cref="RequeueInstanceNow"/>.</summary>
-			public void RequeueInstance(NetworkConnection conn, long instanceKey)
+			public void RequeueInstance(Connection conn, long instanceKey)
 			{
 				if (conn != null && decided.Add(conn))
 				{
@@ -3105,7 +3135,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			}
 
 			/// <summary>Put it back on the open-world queue. See <see cref="RequeueOpenWorldNow"/>.</summary>
-			public void RequeueOpenWorld(NetworkConnection conn, string sceneName,
+			public void RequeueOpenWorld(Connection conn, string sceneName,
 				WorldSceneQueueReason? reason = null, bool restartWaitClock = false)
 			{
 				if (conn != null && decided.Add(conn))
@@ -3118,7 +3148,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			/// Move it to the open-world queue for its character's scene, or kick it when the
 			/// character names none. See <see cref="MoveToOpenWorldQueueNow"/>.
 			/// </summary>
-			public void MoveToOpenWorld(NetworkConnection conn, CharacterData character)
+			public void MoveToOpenWorld(Connection conn, CharacterData character)
 			{
 				if (character.ID <= 0 || string.IsNullOrEmpty(character.SceneName))
 				{
@@ -3132,7 +3162,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			}
 
 			/// <summary>Disconnect it with a notice.</summary>
-			public void Kick(NetworkConnection conn, string reason, DisconnectNoticeReason notice)
+			public void Kick(Connection conn, string reason, DisconnectNoticeReason notice)
 			{
 				if (conn != null && decided.Add(conn))
 				{
@@ -3168,35 +3198,56 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <summary>Applies a routing pass's decisions. Main thread only.</summary>
 		private void ApplyRoutingOutcomeNow(RoutingOutcome outcome)
 		{
+			/* A connection that now belongs to another client is dropped from every list below. Its own client's
+			 * stop already ended its wait and released its queue tracking under its old Id. */
 			for (int i = 0; i < outcome.Kicks.Count; ++i)
 			{
 				var (conn, reason, notice) = outcome.Kicks[i];
-				if (conn.IsActive)
+				if (outcome.IsReplaced(conn))
+				{
+					continue;
+				}
+				if (conn.IsUsable)
 				{
 					Kick(conn, reason, notice);
 				}
-				// Terminal: stop tracking the wait so a recycled ClientId cannot inherit it.
-				ClearQueueTracking(conn.ClientId);
+				// Terminal: stop tracking the wait so a recycled connection Id cannot inherit it.
+				ClearQueueTracking(conn.Id);
 			}
 
 			for (int i = 0; i < outcome.InstanceRequeues.Count; ++i)
 			{
-				RequeueInstanceNow(outcome.InstanceRequeues[i].Conn, outcome.InstanceRequeues[i].InstanceKey);
+				if (!outcome.IsReplaced(outcome.InstanceRequeues[i].Conn))
+				{
+					RequeueInstanceNow(outcome.InstanceRequeues[i].Conn, outcome.InstanceRequeues[i].InstanceKey);
+				}
 			}
 
 			for (int i = 0; i < outcome.OpenWorldRequeues.Count; ++i)
 			{
 				var (conn, sceneName, reason, restartWaitClock) = outcome.OpenWorldRequeues[i];
-				RequeueOpenWorldNow(conn, sceneName, reason, restartWaitClock);
+				if (!outcome.IsReplaced(conn))
+				{
+					RequeueOpenWorldNow(conn, sceneName, reason, restartWaitClock);
+				}
 			}
 
 			for (int i = 0; i < outcome.OpenWorldMoves.Count; ++i)
 			{
-				MoveToOpenWorldQueueNow(outcome.OpenWorldMoves[i].Conn, outcome.OpenWorldMoves[i].SceneName, outcome.OpenWorldMoves[i].LeftBody);
+				if (!outcome.IsReplaced(outcome.OpenWorldMoves[i].Conn))
+				{
+					MoveToOpenWorldQueueNow(outcome.OpenWorldMoves[i].Conn, outcome.OpenWorldMoves[i].SceneName, outcome.OpenWorldMoves[i].LeftBody);
+				}
 			}
 
 			for (int i = 0; i < outcome.Connects.Count; ++i)
 			{
+				if (outcome.IsReplaced(outcome.Connects[i].Conn))
+				{
+					// As for a connection that has gone: not sent anywhere, and its character's seat is freed.
+					routedSeats.ReleaseCharacter(outcome.Connects[i].CharacterID);
+					continue;
+				}
 				ApplySceneConnect(outcome.Connects[i].Conn, outcome.Connects[i].Port, outcome.Connects[i].CharacterID);
 			}
 		}
@@ -3220,32 +3271,32 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// True only for a wait that is bounded by something other than the queue TTL — see
 		/// <see cref="ResetQueueEntryTime"/>.
 		/// </param>
-		private void RequeueOpenWorldNow(NetworkConnection conn, string sceneName,
+		private void RequeueOpenWorldNow(Connection conn, string sceneName,
 			WorldSceneQueueReason? reason, bool restartWaitClock)
 		{
-			if (conn == null || !conn.IsActive || HasLeftQueue(conn))
+			if (conn == null || !conn.IsUsable || HasLeftQueue(conn))
 			{
 				return;
 			}
-			if (Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData))
+			if (Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
 			{
 				AddToQueue(conn, sceneName, mappingData.WaitingOpenWorldConnections, mappingData.OpenWorldConnectionScenes);
 			}
 
 			if (reason.HasValue)
 			{
-				queueReasonByClientId[conn.ClientId] = reason.Value;
+				queueReasonByClientId[conn.Id] = reason.Value;
 			}
 			else
 			{
-				queueReasonByClientId.TryRemove(conn.ClientId, out _);
+				queueReasonByClientId.TryRemove(conn.Id, out _);
 			}
 
 			// Ordered after AddToQueue, which records an arrival time only when there is not
 			// one already; the reset has to win over that.
 			if (restartWaitClock)
 			{
-				ResetQueueEntryTime(conn.ClientId);
+				ResetQueueEntryTime(conn.Id);
 			}
 		}
 
@@ -3262,10 +3313,10 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// </remarks>
 		/// <param name="conn">Connection to put back on the queue.</param>
 		/// <param name="instanceKey">Instance scene row it waits on, or 0 when not yet known.</param>
-		private void RequeueInstanceNow(NetworkConnection conn, long instanceKey)
+		private void RequeueInstanceNow(Connection conn, long instanceKey)
 		{
-			if (conn != null && conn.IsActive && !HasLeftQueue(conn) &&
-				Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var mappingData))
+			if (conn != null && conn.IsUsable && !HasLeftQueue(conn) &&
+				Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
 			{
 				AddToQueue(conn, instanceKey, mappingData.WaitingInstanceConnections, mappingData.InstanceConnectionScenes);
 			}
@@ -3278,10 +3329,10 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <param name="conn">Target network connection.</param>
 		/// <param name="port">Scene server port to broadcast (address is always GameHost).</param>
 		/// <param name="characterID">Its character, which a seat is held for.</param>
-		private void ApplySceneConnect(NetworkConnection conn, ushort port, long characterID)
+		private void ApplySceneConnect(Connection conn, ushort port, long characterID)
 		{
 			// A connection that has left the queue is closing; it is not sent anywhere.
-			if (conn == null || !conn.IsActive || HasLeftQueue(conn))
+			if (conn == null || !conn.IsUsable || HasLeftQueue(conn))
 			{
 				routedSeats.ReleaseCharacter(characterID);
 				return;
@@ -3291,14 +3342,14 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			 * routing. Both queues are checked — a connection can be put back on either,
 			 * and routing one that is waiting on the other sends it somewhere the later
 			 * decision did not choose. */
-			if (Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var guardMd) &&
+			if (Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var guardMd) &&
 				(guardMd.OpenWorldConnectionScenes.ContainsKey(conn) ||
 				 guardMd.InstanceConnectionScenes.ContainsKey(conn)))
 			{
 				return;
 			}
 
-			Log.Info("WorldSceneSystem", $"BroadcastSceneConnect conn={conn.ClientId} -> port={port}");
+			Log.Info("WorldSceneSystem", $"BroadcastSceneConnect conn={conn.Id} -> port={port}");
 
 			/* Position 0 first: the wait is over, and the client is about to tear this
 			 * connection down to hop. Sent before the connect broadcast so the wait dialog
@@ -3311,13 +3362,13 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				Port = port,
 			});
 
-			// Terminal: routed. Stop tracking the wait so a recycled ClientId cannot inherit it,
+			// Terminal: routed. Stop tracking the wait so a recycled connection Id cannot inherit it,
 			// and give up any place still held for the account: it has been placed.
-			if (openWorldPlaceByClientId.TryGetValue(conn.ClientId, out var place))
+			if (openWorldPlaceByClientId.TryGetValue(conn.Id, out var place))
 			{
 				queuePlaces.Forget(place.Account);
 			}
-			ClearQueueTracking(conn.ClientId);
+			ClearQueueTracking(conn.Id);
 		}
 
 		/// <summary>
@@ -3335,8 +3386,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <see cref="CombatLogoutRoutingGraceSeconds"/> — asks for a reset explicitly via
 		/// <see cref="ResetQueueEntryTime"/>.
 		/// </remarks>
-		/// <param name="clientId">FishNet client ID.</param>
-		private void RecordQueueEntryTime(int clientId)
+		/// <param name="clientId">Nucleus connection ID.</param>
+		private void RecordQueueEntryTime(uint clientId)
 		{
 			double now = MonotonicClock.NowSeconds;
 			if (Server.DataContainerRegistry.TryGet<WorldSceneSystemRuntimeData>(out var runtimeData) &&
@@ -3371,8 +3422,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// waits, and a stepped host clock must not age every waiting connection at once.
 		/// </para>
 		/// </remarks>
-		private readonly System.Collections.Concurrent.ConcurrentDictionary<int, double> waitingSinceByClientId =
-			new System.Collections.Concurrent.ConcurrentDictionary<int, double>();
+		private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, double> waitingSinceByClientId =
+			new System.Collections.Concurrent.ConcurrentDictionary<uint, double>();
 
 		/// <summary>
 		/// Places in the open-world queue held for accounts whose wait ended without their say.
@@ -3390,14 +3441,14 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// dropped connection before this system hears of the drop. Either way the place is still
 		/// the account's. See <see cref="EndWaitKeepingPlace"/>.
 		/// </remarks>
-		private readonly Dictionary<int, (string Account, string SceneName)> openWorldPlaceByClientId =
-			new Dictionary<int, (string Account, string SceneName)>();
+		private readonly Dictionary<uint, (string Account, string SceneName)> openWorldPlaceByClientId =
+			new Dictionary<uint, (string Account, string SceneName)>();
 
 		/// <summary>
 		/// Connections that have said they are leaving the queue and have not gone yet. Main
 		/// thread only. See <see cref="OnWorldSceneQueueLeave"/>.
 		/// </summary>
-		private readonly HashSet<int> leftQueueClientIds = new HashSet<int>();
+		private readonly HashSet<uint> leftQueueClientIds = new HashSet<uint>();
 
 		/// <summary>
 		/// Restarts a client's queue-entry clock.
@@ -3410,8 +3461,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// by the TTL, and the ordinary TTL should start counting again from the moment that
 		/// wait ends.
 		/// </remarks>
-		/// <param name="clientId">FishNet client ID.</param>
-		private void ResetQueueEntryTime(int clientId)
+		/// <param name="clientId">Nucleus connection ID.</param>
+		private void ResetQueueEntryTime(uint clientId)
 		{
 			if (Server.DataContainerRegistry.TryGet<WorldSceneSystemRuntimeData>(out var runtimeData) &&
 				runtimeData.WaitingQueueEnteredAtByClientId != null)
@@ -3429,8 +3480,8 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// continuing the same wait — clearing there is what reset the TTL. Only the three
 		/// terminal outcomes call this: routed, purged, or disconnected.
 		/// </remarks>
-		/// <param name="clientId">FishNet client ID.</param>
-		private void ClearQueueTracking(int clientId)
+		/// <param name="clientId">Nucleus connection ID.</param>
+		private void ClearQueueTracking(uint clientId)
 		{
 			if (Server.DataContainerRegistry.TryGet<WorldSceneSystemRuntimeData>(out var runtimeData))
 			{

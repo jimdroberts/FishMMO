@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine.UIElements;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using FishMMO.Shared;
 
 namespace FishMMO.Client
@@ -208,13 +209,13 @@ namespace FishMMO.Client
 		/// <summary>Subscribes to the instance readout.</summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<InstanceDetailsBroadcast>(OnClientInstanceDetailsBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<InstanceDetailsBroadcast>(OnClientInstanceDetailsBroadcastReceived);
 		}
 
 		/// <summary>Unsubscribes from the instance readout.</summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<InstanceDetailsBroadcast>(OnClientInstanceDetailsBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<InstanceDetailsBroadcast>(OnClientInstanceDetailsBroadcastReceived);
 		}
 
 		/// <summary>Re-renders after the visual tree has been rebuilt.</summary>
@@ -322,7 +323,7 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>Adopts a readout from the server.</summary>
-		private void OnClientInstanceDetailsBroadcastReceived(InstanceDetailsBroadcast msg, Channel channel)
+		private void OnClientInstanceDetailsBroadcastReceived(in MessageContext context, InstanceDetailsBroadcast msg)
 		{
 			ClearModel();
 

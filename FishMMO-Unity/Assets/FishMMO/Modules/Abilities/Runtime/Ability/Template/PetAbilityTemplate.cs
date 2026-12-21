@@ -1,5 +1,5 @@
 ﻿using System.Collections.Generic;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -13,7 +13,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The prefab for the pet to be spawned.
 		/// </summary>
-		public NetworkObject PetPrefab;
+		public NetworkSystemObject PetPrefab;
 
 		/// <summary>
 		/// Abilities the summoned pet starts knowing.

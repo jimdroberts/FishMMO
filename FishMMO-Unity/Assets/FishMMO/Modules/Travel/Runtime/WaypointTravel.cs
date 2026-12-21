@@ -135,7 +135,7 @@ namespace FishMMO.Shared
 			 * developed in. A client that somehow reached here must not move its own character —
 			 * the server would reconcile it straight back, and in the meantime the arrival
 			 * triggers would have fired on a peer that has no business firing them. */
-			if (player.NetworkObject == null || !player.NetworkObject.IsServerInitialized)
+			if (player.NetworkSystem == null || !player.NetworkSystem.IsServerStarted)
 			{
 				reason = WaypointTravelRefusalReason.NotAuthoritative;
 				return false;

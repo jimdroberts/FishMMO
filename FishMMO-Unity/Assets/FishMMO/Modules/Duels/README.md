@@ -108,10 +108,13 @@ Both show the win/loss record beside the score and are current the moment a duel
 | `DuelInviteResponseBroadcast` | target → server | Fight or decline (names the challenge it answers) |
 | `DuelRequestResultBroadcast` | server → client | Sent, or why not (every refusal is answered) |
 | `DuelStartBroadcast` | server → both | The ground, the opponent, your facing, the countdown and time limit |
-| `DuelLiveBroadcast` | server → both | Fight |
 | `DuelEndBroadcast` | server → both | The outcome for you, and why |
-| `DuelRecordBroadcast` | server → both | Your rating, its change and your record, once written; also on arrival with `DuelID` 0 (no toast) |
 | `DuelYieldBroadcast` | client → server | Yield (or withdraw during the countdown) |
+
+The rest is state, the members of each player's `DuelControllerComponent` (`ControllerOnly`, written by the server):
+`LiveDuelID` (the duel past its countdown: fight; 0 when it ends) and the record, `Rating`, `Wins`, `Losses` and
+`Draws`, written on arrival and once each result is written. The client tells a result (a toast with the rating's
+change) from the record it arrived with by whether it already held one.
 
 ## Client
 

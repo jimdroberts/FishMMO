@@ -1,4 +1,3 @@
-using FishNet.Object.Prediction;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
@@ -16,7 +15,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// True when <see cref="Tick"/> was sourced from a replicate input tick and may be used
 		/// directly with prediction-domain state such as buff expiry or cooldown start ticks.
-		/// False when the tick is a raw authoritative wall-clock tick such as TimeManager.LocalTick.
+		/// False when the tick is a raw authoritative wall-clock tick such as the local network tick.
 		/// </summary>
 		public bool IsReplicateTick { get; private set; }
 

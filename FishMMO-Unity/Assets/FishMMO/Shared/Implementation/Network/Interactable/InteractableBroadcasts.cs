@@ -1,5 +1,6 @@
 using System;
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -7,7 +8,8 @@ namespace FishMMO.Shared
 	/// Broadcast for requesting to use an interactable object.
 	/// Contains the ID of the interactable object.
 	/// </summary>
-	public struct InteractableBroadcast : IBroadcast
+	[NetworkType]
+	public struct InteractableBroadcast : IMessage
 	{
 		/// <summary>ID of the interactable object to use.</summary>
 		public long InteractableID;
@@ -17,7 +19,8 @@ namespace FishMMO.Shared
 	/// Broadcast for interacting with an ability crafter object.
 	/// Contains the interactable object's ID.
 	/// </summary>
-	public struct AbilityCrafterBroadcast : IBroadcast
+	[NetworkType]
+	public struct AbilityCrafterBroadcast : IMessage
 	{
 		/// <summary>ID of the ability crafter object.</summary>
 		public long InteractableID;
@@ -27,7 +30,8 @@ namespace FishMMO.Shared
 	/// Broadcast for interacting with a banker object.
 	/// No additional data required.
 	/// </summary>
-	public struct BankerBroadcast : IBroadcast
+	[NetworkType]
+	public struct BankerBroadcast : IMessage
 	{
 	}
 
@@ -45,7 +49,8 @@ namespace FishMMO.Shared
 	/// offers is a separate request that is authorised on its own.
 	/// </para>
 	/// </remarks>
-	public struct DungeonFinderBroadcast : IBroadcast
+	[NetworkType]
+	public struct DungeonFinderBroadcast : IMessage
 	{
 		/// <summary>ID of the dungeon entrance scene object.</summary>
 		public long InteractableID;
@@ -136,7 +141,8 @@ namespace FishMMO.Shared
 	/// Broadcast for interacting with a merchant object.
 	/// Contains the interactable object's ID and the merchant's template ID.
 	/// </summary>
-	public struct MerchantBroadcast : IBroadcast
+	[NetworkType]
+	public struct MerchantBroadcast : IMessage
 	{
 		/// <summary>ID of the merchant object.</summary>
 		public long InteractableID;
@@ -151,7 +157,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Server → Client broadcast to open the mailbox UI.
 	/// </summary>
-	public struct MailboxBroadcast : IBroadcast
+	[NetworkType]
+	public struct MailboxBroadcast : IMessage
 	{
 		/// <summary>ID of the mailbox interactable.</summary>
 		public long InteractableID;

@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -219,8 +219,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private void Reply(IPlayerCharacter character, string text)
 		{
-			NetworkConnection conn = character?.Owner;
-			if (string.IsNullOrEmpty(text) || conn == null || !conn.IsActive || Server?.NetworkWrapper == null)
+			Connection conn = character?.Owner;
+			if (string.IsNullOrEmpty(text) || conn == null || !conn.IsUsable || Server?.NetworkWrapper == null)
 			{
 				return;
 			}
@@ -229,7 +229,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				Channel = ChatChannel.System,
 				Text = OperatorCommandParsing.Truncate(text, ChatBroadcast.MaxTextLength),
-			}, true, FishNet.Transporting.Channel.Reliable);
+			}, Nucleus.Transports.Channel.Reliable);
 		}
 
 		/// <summary>Sends several system-channel lines to a character. Main thread only.</summary>
@@ -252,7 +252,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private void ReplyByCharacterID(long characterID, string text)
 		{
-			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMapping) ||
+			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMapping) ||
 				!charMapping.CharactersByID.TryGetValue(characterID, out IPlayerCharacter character))
 			{
 				return;
@@ -336,7 +336,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		#region Targets
 
 		/// <summary>Resolves this scene server's online-character mapping.</summary>
-		private bool TryGetOnlineCharacters(out ICharacterMappingData<NetworkConnection> mapping)
+		private bool TryGetOnlineCharacters(out ICharacterMappingData<Connection> mapping)
 		{
 			return Server.DataContainerRegistry.TryGet(out mapping) && mapping != null;
 		}

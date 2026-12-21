@@ -1,23 +1,24 @@
-using FishNet.Authenticating;
-using FishNet.Connection;
-using FishNet.Managing;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using System;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using FishMMO.Auth.Core;
 using FishMMO.Shared;
 using FishMMO.Auth.Implementation;
+using UnityEngine;
 
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// FishNet client-side authenticator MonoBehaviour for the FishMMO login flow.
+	/// Nucleus client-side authenticator MonoBehaviour for the FishMMO login flow.
 	/// Thin adapter over the engine-independent <see cref="ClientAuthenticatorCore"/> state machine:
-	/// translates abstract send/disconnect/result callbacks into FishNet broadcasts and connection control,
-	/// and routes incoming FishNet broadcasts back into the core.
+	/// translates abstract send/disconnect/result callbacks into Nucleus messages and connection control,
+	/// and routes incoming Nucleus messages back into the core.
 	/// </summary>
-	public class ClientLoginAuthenticator : Authenticator
+	public class ClientLoginAuthenticator : MonoBehaviour
 	{
 		#region Inner Core
 
@@ -196,10 +197,9 @@ namespace FishMMO.Client
 		private LoginAuthenticatorCore core;
 
 		/// <summary>
-		/// Stored reference to the NetworkManager for safe unregistration in <see cref="OnDestroy"/>,
-		/// since <c>base.NetworkManager</c> may not be accessible after the object begins destruction.
+		/// Stored reference to the NetworkManager for registration and for safe unregistration in <see cref="OnDestroy"/>.
 		/// </summary>
-		private NetworkManager networkManager;
+		private CoreManager networkManager;
 
 		/// <summary>
 		/// Tracks whether <see cref="InitializeOnce"/> completed successfully, so that
@@ -217,13 +217,6 @@ namespace FishMMO.Client
 		/// Parameters: otpauth URI (for authenticator app), recovery codes array.
 		/// </summary>
 		public event Action<string, string[]> OnTwoFactorSetupReceived;
-
-		/// <summary>
-		/// Overridden authentication result event (not used on client).
-		/// </summary>
-#pragma warning disable CS0067
-		public override event Action<NetworkConnection, bool> OnAuthenticationResult;
-#pragma warning restore CS0067
 
 		/// <summary>
 		/// Reference to the client instance for broadcasting messages.
@@ -289,7 +282,7 @@ namespace FishMMO.Client
 		// stopped connection, the core state machine will be in an inconsistent
 		// state. Only proceed if the connection is still valid.
 		if (Client == null || Client.Connection == null ||
-			Client.Connection.ClientState == LocalConnectionState.Stopped)
+			Client.Connection.ClientState == LocalConnectionState.Disconnected)
 			return;
 		/* OnRehandshakeRequired, not OnDisconnected.
 		 *
@@ -305,24 +298,23 @@ namespace FishMMO.Client
 
 		/// <summary>
 		/// Initializes the authenticator once with the provided network manager.
-		/// Registers connection state and broadcast handlers.
+		/// Registers connection state and message handlers.
 		/// </summary>
 		/// <param name="networkManager">The network manager instance.</param>
-		public override void InitializeOnce(NetworkManager networkManager)
+		public void InitializeOnce(CoreManager networkManager)
 		{
 			if (initialized) return;
-			base.InitializeOnce(networkManager);
 			core = new LoginAuthenticatorCore(this);
 			core.SetGameVersion(MainBootstrapSystem.GameVersion ?? "");
 			this.networkManager = networkManager;
 
-			base.NetworkManager.ClientManager.OnClientConnectionState += ClientManager_OnClientConnectionState;
-			base.NetworkManager.ClientManager.RegisterBroadcast<ServerHandshake>(OnClientServerHandshakeBroadcastReceived);
-			base.NetworkManager.ClientManager.RegisterBroadcast<SrpVerifyResponseBroadcast>(OnClientSrpVerifyBroadcastReceived);
-			base.NetworkManager.ClientManager.RegisterBroadcast<SrpSuccessBroadcast>(OnClientSrpSuccessBroadcastReceived);
-			base.NetworkManager.ClientManager.RegisterBroadcast<ClientAuthResultBroadcast>(OnClientAuthResultBroadcastReceived);
-			base.NetworkManager.ClientManager.RegisterBroadcast<TwoFactorSetupBroadcast>(OnClientTwoFactorSetupBroadcastReceived);
-			base.NetworkManager.ClientManager.RegisterBroadcast<RenewTokenResponseBroadcast>(OnClientRenewTokenResponseBroadcastReceived);
+			networkManager.TransportManager.ConnectionLocalStateChanged += ClientManager_OnClientConnectionState;
+			networkManager.MessageManager.RegisterMessageHandler<ServerHandshake>(OnClientServerHandshakeBroadcastReceived);
+			networkManager.MessageManager.RegisterMessageHandler<SrpVerifyResponseBroadcast>(OnClientSrpVerifyBroadcastReceived);
+			networkManager.MessageManager.RegisterMessageHandler<SrpSuccessBroadcast>(OnClientSrpSuccessBroadcastReceived);
+			networkManager.MessageManager.RegisterMessageHandler<ClientAuthResultBroadcast>(OnClientAuthResultBroadcastReceived);
+			networkManager.MessageManager.RegisterMessageHandler<TwoFactorSetupBroadcast>(OnClientTwoFactorSetupBroadcastReceived);
+			networkManager.MessageManager.RegisterMessageHandler<RenewTokenResponseBroadcast>(OnClientRenewTokenResponseBroadcastReceived);
 			initialized = true;
 		}
 
@@ -331,15 +323,15 @@ namespace FishMMO.Client
 		/// </summary>
 		private void OnDestroy()
 		{
-			if (initialized && networkManager != null && networkManager.ClientManager != null)
+			if (initialized && networkManager != null)
 			{
-				networkManager.ClientManager.OnClientConnectionState -= ClientManager_OnClientConnectionState;
-				networkManager.ClientManager.UnregisterBroadcast<ServerHandshake>(OnClientServerHandshakeBroadcastReceived);
-				networkManager.ClientManager.UnregisterBroadcast<SrpVerifyResponseBroadcast>(OnClientSrpVerifyBroadcastReceived);
-				networkManager.ClientManager.UnregisterBroadcast<SrpSuccessBroadcast>(OnClientSrpSuccessBroadcastReceived);
-				networkManager.ClientManager.UnregisterBroadcast<ClientAuthResultBroadcast>(OnClientAuthResultBroadcastReceived);
-				networkManager.ClientManager.UnregisterBroadcast<TwoFactorSetupBroadcast>(OnClientTwoFactorSetupBroadcastReceived);
-				networkManager.ClientManager.UnregisterBroadcast<RenewTokenResponseBroadcast>(OnClientRenewTokenResponseBroadcastReceived);
+				networkManager.TransportManager.ConnectionLocalStateChanged -= ClientManager_OnClientConnectionState;
+				networkManager.MessageManager.UnregisterMessageHandler<ServerHandshake>(OnClientServerHandshakeBroadcastReceived);
+				networkManager.MessageManager.UnregisterMessageHandler<SrpVerifyResponseBroadcast>(OnClientSrpVerifyBroadcastReceived);
+				networkManager.MessageManager.UnregisterMessageHandler<SrpSuccessBroadcast>(OnClientSrpSuccessBroadcastReceived);
+				networkManager.MessageManager.UnregisterMessageHandler<ClientAuthResultBroadcast>(OnClientAuthResultBroadcastReceived);
+				networkManager.MessageManager.UnregisterMessageHandler<TwoFactorSetupBroadcast>(OnClientTwoFactorSetupBroadcastReceived);
+				networkManager.MessageManager.UnregisterMessageHandler<RenewTokenResponseBroadcast>(OnClientRenewTokenResponseBroadcastReceived);
 			}
 			core?.Dispose();
 			core = null;
@@ -498,18 +490,19 @@ namespace FishMMO.Client
 		// ── Connection lifecycle ──────────────────────────────────────────────
 
 		/// <summary>
-		/// FishNet callback invoked when the local client connection state changes.
-		/// Forwards <c>Started</c> to <see cref="ClientAuthenticatorCore.OnConnected"/> and
-		/// <c>Stopping</c>/<c>Stopped</c> to <see cref="ClientAuthenticatorCore.OnDisconnected"/>.
+		/// Nucleus callback invoked when a local connection state changes; acts on the client's own.
+		/// Forwards <c>Connected</c> to <see cref="ClientAuthenticatorCore.OnConnected"/> and
+		/// <c>Disconnecting</c>/<c>Disconnected</c> to <see cref="ClientAuthenticatorCore.OnDisconnected"/>.
 		/// </summary>
-		private void ClientManager_OnClientConnectionState(ClientConnectionStateArgs args)
+		private void ClientManager_OnClientConnectionState(ConnectionStateChange change)
 		{
-			if (args.ConnectionState == LocalConnectionState.Stopping ||
-				args.ConnectionState == LocalConnectionState.Stopped)
+			if (change.NetworkRole != NetworkRole.Client) return;
+			if (change.Connection.LocalState == LocalConnectionState.Disconnecting ||
+				change.Connection.LocalState == LocalConnectionState.Disconnected)
 			{
 				core.OnDisconnected();
 			}
-			else if (args.ConnectionState == LocalConnectionState.Started)
+			else if (change.Connection.LocalState == LocalConnectionState.Connected)
 			{
 				core.OnConnected(ConnectionToken); ConnectionToken = null;
 			}
@@ -521,7 +514,7 @@ namespace FishMMO.Client
 		/// Handles the server's handshake response (server public key, cookie echo, negotiated protocol
 		/// version) and forwards it to the core to derive the shared encryption key.
 		/// </summary>
-		private void OnClientServerHandshakeBroadcastReceived(ServerHandshake msg, Channel channel)
+		private void OnClientServerHandshakeBroadcastReceived(in MessageContext context, ServerHandshake msg)
 		{
 			core.OnServerHandshakeReceived(msg.PublicKey, msg.Cookie, msg.AgreedVersion);
 		}
@@ -530,7 +523,7 @@ namespace FishMMO.Client
 		/// Handles the server's SRP-6a identification response (salt s and server ephemeral B) and
 		/// forwards it to the core, which computes M1 and triggers <see cref="LoginAuthenticatorCore.SendSrpProof"/>.
 		/// </summary>
-		private void OnClientSrpVerifyBroadcastReceived(SrpVerifyResponseBroadcast msg, Channel channel)
+		private void OnClientSrpVerifyBroadcastReceived(in MessageContext context, SrpVerifyResponseBroadcast msg)
 		{
 			core.OnSrpVerifyResponseReceived(msg.Salt, msg.PublicEphemeral);
 		}
@@ -539,7 +532,7 @@ namespace FishMMO.Client
 		/// Handles the server's SRP success message (server proof M2, auth result, optional reconnect token)
 		/// and forwards it to the core for verification and token storage.
 		/// </summary>
-		private void OnClientSrpSuccessBroadcastReceived(SrpSuccessBroadcast msg, Channel channel)
+		private void OnClientSrpSuccessBroadcastReceived(in MessageContext context, SrpSuccessBroadcast msg)
 		{
 			core.OnSrpSuccessReceived(msg.Proof, msg.Result, msg.Token);
 		}
@@ -548,7 +541,7 @@ namespace FishMMO.Client
 		/// Handles a generic authentication result broadcast (e.g., banned, version mismatch, server full)
 		/// and forwards it to the core.
 		/// </summary>
-		private void OnClientAuthResultBroadcastReceived(ClientAuthResultBroadcast msg, Channel channel)
+		private void OnClientAuthResultBroadcastReceived(in MessageContext context, ClientAuthResultBroadcast msg)
 		{
 			core.OnAuthResultReceived(msg.Result, msg.RetryAfterSeconds);
 		}
@@ -557,7 +550,7 @@ namespace FishMMO.Client
 		/// Handles the post-registration 2FA setup broadcast (otpauth URI and recovery codes) and forwards
 		/// it to the core, which raises <see cref="OnTwoFactorSetupReceived"/>.
 		/// </summary>
-		private void OnClientTwoFactorSetupBroadcastReceived(TwoFactorSetupBroadcast msg, Channel channel)
+		private void OnClientTwoFactorSetupBroadcastReceived(in MessageContext context, TwoFactorSetupBroadcast msg)
 		{
 			core.OnTwoFactorSetupReceived(msg.OtpauthUri, msg.RecoveryCodes);
 		}
@@ -568,7 +561,7 @@ namespace FishMMO.Client
 		/// Decrypts the token over the existing AES-GCM session channel via the core and
 		/// replaces the stored token used for future reconnect attempts.
 		/// </summary>
-		private void OnClientRenewTokenResponseBroadcastReceived(RenewTokenResponseBroadcast msg, Channel channel)
+		private void OnClientRenewTokenResponseBroadcastReceived(in MessageContext context, RenewTokenResponseBroadcast msg)
 		{
 			if (core == null) return;
 

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using FishMMO.Shared;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -28,7 +28,7 @@ namespace FishMMO.Client
 		private static readonly Dictionary<(string scene, int site), GameObject> markers = new Dictionary<(string, int), GameObject>();
 
 		/// <summary>Handles a notice: stores it and tells the player what is new.</summary>
-		internal static void OnRaidNotice(RaidNoticeBroadcast msg, Channel channel)
+		internal static void OnRaidNotice(in MessageContext context, RaidNoticeBroadcast msg)
 		{
 			RaidAnnouncement announcement = RaidStateCache.Apply(msg);
 			string line = LineFor(announcement, msg, out ToastSeverity severity);

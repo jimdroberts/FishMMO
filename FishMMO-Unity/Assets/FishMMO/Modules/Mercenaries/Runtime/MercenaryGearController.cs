@@ -1,4 +1,3 @@
-using FishNet.Transporting;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
@@ -13,8 +12,8 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// The player's mercenary gear container. Server-authoritative: the owner's copy is filled from
-	/// <see cref="MercenaryGearBroadcast"/>, which always carries the whole set.
+	/// The player's mercenary gear container. Server-authoritative: a part of the player's own character, so its slots reach
+	/// the owner through the container's owner-only component (<see cref="ItemContainerComponent"/>).
 	/// </summary>
 	/// <remarks>
 	/// Nothing in it is equipped onto the player: the core's item load places it (<see cref="ModuleItemContainers"/>)
@@ -43,53 +42,8 @@ namespace FishMMO.Shared
 			if (!base.IsOwner)
 			{
 				enabled = false;
-				return;
 			}
-			ClientManager.RegisterBroadcast<MercenaryGearBroadcast>(OnClientGearBroadcastReceived);
-		}
-
-		/// <inheritdoc />
-		public override void OnStopCharacter()
-		{
-			base.OnStopCharacter();
-			if (base.IsOwner)
-			{
-				ClientManager.UnregisterBroadcast<MercenaryGearBroadcast>(OnClientGearBroadcastReceived);
-			}
-		}
-
-		/// <summary>Replaces the owner's copy with the server's whole set.</summary>
-		private void OnClientGearBroadcastReceived(MercenaryGearBroadcast msg, Channel channel)
-		{
-			ApplyGear(msg.Entries);
 		}
 #endif
-
-		/// <summary>Fills the container from a whole-set listing: listed slots hold their item, the rest are emptied.</summary>
-		internal void ApplyGear(MercenaryGearEntry[] entries)
-		{
-			int count = MercenaryRules.GearSlotCount;
-			bool[] filled = new bool[count];
-			if (entries != null)
-			{
-				for (int i = 0; i < entries.Length; ++i)
-				{
-					MercenaryGearEntry entry = entries[i];
-					if (entry.Slot >= count)
-					{
-						continue;
-					}
-					SetItemSlot(new Item(entry.ItemID, entry.Seed, entry.TemplateID, entry.Amount), entry.Slot);
-					filled[entry.Slot] = true;
-				}
-			}
-			for (int slot = 0; slot < count; ++slot)
-			{
-				if (!filled[slot] && !IsSlotEmpty(slot))
-				{
-					SetItemSlot(null, slot);
-				}
-			}
-		}
 	}
 }

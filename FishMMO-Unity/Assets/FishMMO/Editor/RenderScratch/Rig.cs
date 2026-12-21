@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 using FishMMO.Client;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -67,16 +68,20 @@ namespace FishMMO.RenderScratch
 
 			/* And the same again for the network identity, which is what a panel reads to tell that
 			 * the character it is showing still exists. RequireComponent on BaseCharacter puts a
-			 * NetworkObject on this GameObject, but NetworkBehaviour caches its reference in Awake
-			 * and reports IsSpawned from it, so without this every rigged character reads as
-			 * despawned and the inspect window closes itself on its first tick. */
-			NetworkObject networkObject = host.GetComponent<NetworkObject>();
+			 * NetworkSystemObject on this GameObject, but BaseCharacter takes its reference in Awake,
+			 * and IsSpawned reads the behaviour's NetworkSystem, which only a started session links.
+			 * Without a started stand-in every rigged character reads as despawned and the inspect
+			 * window closes itself on its first tick. The stand-in has no managers: nothing that asks
+			 * it about controllers or the transport can run against it. */
+			NetworkSystemObject networkObject = host.GetComponent<NetworkSystemObject>();
 			if (networkObject != null)
 			{
-				Set(networkObject, "ObjectId", (int)id);
-				Set(networkObject, "IsDeinitializing", false);
-				Set(character, "_networkObjectCache", networkObject);
+				Set(character, "NetworkObject", networkObject);
 			}
+			NetworkSystem networkSystem = new NetworkSystem();
+			Set(networkSystem, "Id", unchecked((uint)id));
+			Set(networkSystem, "State", NetworkSystemState.Started);
+			Set(character, "NetworkSystem", networkSystem);
 
 			FieldInfo field = typeof(BaseCharacter).GetField("Behaviours",
 				BindingFlags.NonPublic | BindingFlags.Instance);

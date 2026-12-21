@@ -12,19 +12,19 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// <summary>
 		/// Per-connection in-flight gate for character create requests.
 		/// </summary>
-		public ConcurrentDictionary<int, byte> InFlightRequests { get; private set; }
+		public ConcurrentDictionary<uint,byte> InFlightRequests { get; private set; }
 
 		/// <summary>
 		/// Per-connection time-based cooldown to prevent sequential create spam after in-flight
 		/// release, as <see cref="MonotonicClock"/> seconds: a local duration.
 		/// </summary>
-		public ConcurrentDictionary<int, double> NextAllowedCreateSecondsByClientId { get; private set; }
+		public ConcurrentDictionary<uint,double> NextAllowedCreateSecondsByClientId { get; private set; }
 
 		/// <inheritdoc/>
 		public override ServerComponentInitializationStatus InitializeOnce()
 		{
-			InFlightRequests = new ConcurrentDictionary<int, byte>();
-			NextAllowedCreateSecondsByClientId = new ConcurrentDictionary<int, double>();
+			InFlightRequests = new ConcurrentDictionary<uint,byte>();
+			NextAllowedCreateSecondsByClientId = new ConcurrentDictionary<uint,double>();
 			return ServerComponentInitializationStatus.Initialized;
 		}
 

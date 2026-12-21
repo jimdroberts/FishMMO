@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using FishMMO.Auth.Core;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Managing.Scened;
-using FishNet.Transporting;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using GameClient = FishMMO.Client.Client;
 
@@ -90,6 +91,7 @@ namespace FishMMO.Bot
 			AddressableLoadProcessor.OnAddressableLoaded += OnAddressableLoaded;
 			IPlayerCharacter.OnStartLocalClient += OnLocalCharacterStart;
 			IPlayerCharacter.OnStopLocalClient += OnLocalCharacterStop;
+			IHotkeyController.OnSetHotkey += OnHotkeyStateSet;
 			Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
 			Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);
 		}
@@ -99,6 +101,7 @@ namespace FishMMO.Bot
 			AddressableLoadProcessor.OnAddressableLoaded -= OnAddressableLoaded;
 			IPlayerCharacter.OnStartLocalClient -= OnLocalCharacterStart;
 			IPlayerCharacter.OnStopLocalClient -= OnLocalCharacterStop;
+			IHotkeyController.OnSetHotkey -= OnHotkeyStateSet;
 			UnregisterHandlers();
 		}
 
@@ -190,10 +193,8 @@ namespace FishMMO.Bot
 
 			if (options.World == BotWorldMode.Empty)
 			{
-				SceneManager sceneManager = GameClient.NetworkManager.SceneManager;
-				BotSceneProcessor processor = sceneManager.gameObject.AddComponent<BotSceneProcessor>();
-				processor.Initialize(sceneManager);
-				sceneManager.SetSceneProcessor(processor);
+				// Not available: BotSceneProcessor is gone, so the bot loads the real world scenes through the client's loader.
+				Say("empty world scenes are unavailable; loading the real world scenes.");
 			}
 
 			RegisterHandlers();
@@ -210,15 +211,15 @@ namespace FishMMO.Bot
 			handlersRegistered = true;
 			client.LoginAuthenticator.OnClientAuthenticationResult += OnAuthResult;
 			client.OnQuitToLogin += OnQuitToLogin;
-			var clientManager = GameClient.NetworkManager.ClientManager;
-			clientManager.RegisterBroadcast<CharacterListBroadcast>(OnCharacterList);
-			clientManager.RegisterBroadcast<CharacterListResultBroadcast>(OnCharacterListResult);
-			clientManager.RegisterBroadcast<CharacterCreateBroadcast>(OnCharacterCreated);
-			clientManager.RegisterBroadcast<CharacterCreateResultBroadcast>(OnCharacterCreateResult);
-			clientManager.RegisterBroadcast<CharacterSelectResultBroadcast>(OnCharacterSelectResult);
-			clientManager.RegisterBroadcast<ServerListBroadcast>(OnServerList);
-			clientManager.RegisterBroadcast<HotkeySetBroadcast>(OnHotkeySet);
-			clientManager.RegisterBroadcast<HotkeySetMultipleBroadcast>(OnHotkeySetMultiple);
+			MessageManager messageManager = GameClient.NetworkManager.MessageManager;
+			messageManager.RegisterMessageHandler<CharacterListBroadcast>(OnCharacterList);
+			messageManager.RegisterMessageHandler<CharacterListResultBroadcast>(OnCharacterListResult);
+			messageManager.RegisterMessageHandler<CharacterCreateBroadcast>(OnCharacterCreated);
+			messageManager.RegisterMessageHandler<CharacterCreateResultBroadcast>(OnCharacterCreateResult);
+			messageManager.RegisterMessageHandler<CharacterSelectResultBroadcast>(OnCharacterSelectResult);
+			messageManager.RegisterMessageHandler<ServerListBroadcast>(OnServerList);
+			messageManager.RegisterMessageHandler<HotkeySetBroadcast>(OnHotkeySet);
+			messageManager.RegisterMessageHandler<HotkeySetMultipleBroadcast>(OnHotkeySetMultiple);
 		}
 
 		private void UnregisterHandlers()
@@ -240,15 +241,15 @@ namespace FishMMO.Bot
 			{
 				return;
 			}
-			var clientManager = GameClient.NetworkManager.ClientManager;
-			clientManager.UnregisterBroadcast<CharacterListBroadcast>(OnCharacterList);
-			clientManager.UnregisterBroadcast<CharacterListResultBroadcast>(OnCharacterListResult);
-			clientManager.UnregisterBroadcast<CharacterCreateBroadcast>(OnCharacterCreated);
-			clientManager.UnregisterBroadcast<CharacterCreateResultBroadcast>(OnCharacterCreateResult);
-			clientManager.UnregisterBroadcast<CharacterSelectResultBroadcast>(OnCharacterSelectResult);
-			clientManager.UnregisterBroadcast<ServerListBroadcast>(OnServerList);
-			clientManager.UnregisterBroadcast<HotkeySetBroadcast>(OnHotkeySet);
-			clientManager.UnregisterBroadcast<HotkeySetMultipleBroadcast>(OnHotkeySetMultiple);
+			MessageManager messageManager = GameClient.NetworkManager.MessageManager;
+			messageManager.UnregisterMessageHandler<CharacterListBroadcast>(OnCharacterList);
+			messageManager.UnregisterMessageHandler<CharacterListResultBroadcast>(OnCharacterListResult);
+			messageManager.UnregisterMessageHandler<CharacterCreateBroadcast>(OnCharacterCreated);
+			messageManager.UnregisterMessageHandler<CharacterCreateResultBroadcast>(OnCharacterCreateResult);
+			messageManager.UnregisterMessageHandler<CharacterSelectResultBroadcast>(OnCharacterSelectResult);
+			messageManager.UnregisterMessageHandler<ServerListBroadcast>(OnServerList);
+			messageManager.UnregisterMessageHandler<HotkeySetBroadcast>(OnHotkeySet);
+			messageManager.UnregisterMessageHandler<HotkeySetMultipleBroadcast>(OnHotkeySetMultiple);
 		}
 
 		// ── Sign-in ─────────────────────────────────────────────────────
@@ -269,7 +270,7 @@ namespace FishMMO.Bot
 
 		private void BeginSignIn()
 		{
-			if (!client.IsConnectionReady(LocalConnectionState.Stopped))
+			if (!client.IsConnectionReady(LocalConnectionState.Disconnected))
 			{
 				// Still tearing down the last connection.
 				nextActionAt = Time.realtimeSinceStartup + 1f;
@@ -380,7 +381,7 @@ namespace FishMMO.Bot
 			GameClient.Broadcast(new CharacterRequestListBroadcast(), Channel.Reliable);
 		}
 
-		private void OnCharacterList(CharacterListBroadcast msg, Channel channel)
+		private void OnCharacterList(in MessageContext context, CharacterListBroadcast msg)
 		{
 			if (stage != Stage.ListingCharacters)
 			{
@@ -388,7 +389,7 @@ namespace FishMMO.Bot
 			}
 			if (msg.Characters != null)
 			{
-				for (int i = 0; i < msg.Characters.Length; ++i)
+				for (int i = 0; i < msg.Characters.Count; ++i)
 				{
 					CharacterDetails details = msg.Characters[i];
 					if (details != null && string.Equals(details.CharacterName, options.CharacterName, System.StringComparison.OrdinalIgnoreCase))
@@ -402,7 +403,7 @@ namespace FishMMO.Bot
 			CreateCharacter();
 		}
 
-		private void OnCharacterListResult(CharacterListResultBroadcast msg, Channel channel)
+		private void OnCharacterListResult(in MessageContext context, CharacterListResultBroadcast msg)
 		{
 			if (stage == Stage.ListingCharacters)
 			{
@@ -465,8 +466,10 @@ namespace FishMMO.Bot
 					continue;
 				}
 				IPlayerCharacter character = template.Prefab.GetComponent<IPlayerCharacter>();
-				if (character == null || character.NetworkObject == null ||
-					GameClient.NetworkManager.SpawnablePrefabs.GetObject(false, character.NetworkObject.PrefabId) == null)
+				// The prefab's own marker: a character sets its NetworkObject in Awake, which a prefab never runs.
+				NetworkSystemObject networkObject = template.Prefab.GetComponent<NetworkSystemObject>();
+				if (character == null || networkObject == null ||
+					!PersistentPool.TryGetPrefab(networkObject.PrefabBundleId, networkObject.PrefabId, out _))
 				{
 					continue;
 				}
@@ -498,7 +501,7 @@ namespace FishMMO.Bot
 			return races.Count > 0;
 		}
 
-		private void OnCharacterCreated(CharacterCreateBroadcast msg, Channel channel)
+		private void OnCharacterCreated(in MessageContext context, CharacterCreateBroadcast msg)
 		{
 			// The server echoes the request when the character exists.
 			if (stage == Stage.CreatingCharacter &&
@@ -509,7 +512,7 @@ namespace FishMMO.Bot
 			}
 		}
 
-		private void OnCharacterCreateResult(CharacterCreateResultBroadcast msg, Channel channel)
+		private void OnCharacterCreateResult(in MessageContext context, CharacterCreateResultBroadcast msg)
 		{
 			if (stage != Stage.CreatingCharacter || msg.Result == CharacterCreateResult.Success)
 			{
@@ -536,7 +539,7 @@ namespace FishMMO.Bot
 			GameClient.Broadcast(new CharacterSelectBroadcast() { CharacterName = options.CharacterName }, Channel.Reliable);
 		}
 
-		private void OnCharacterSelectResult(CharacterSelectResultBroadcast msg, Channel channel)
+		private void OnCharacterSelectResult(in MessageContext context, CharacterSelectResultBroadcast msg)
 		{
 			if (stage != Stage.SelectingCharacter)
 			{
@@ -552,19 +555,19 @@ namespace FishMMO.Bot
 			nextActionAt = Time.realtimeSinceStartup + 10f + random.Range(0f, 5f);
 		}
 
-		private void OnServerList(ServerListBroadcast msg, Channel channel)
+		private void OnServerList(in MessageContext context, ServerListBroadcast msg)
 		{
 			if (stage != Stage.ChoosingWorld && stage != Stage.SelectingCharacter)
 			{
 				return;
 			}
-			if (msg.Servers == null || msg.Servers.Length == 0)
+			if (msg.Servers == null || msg.Servers.Count == 0)
 			{
 				Retry("no world servers are listed");
 				return;
 			}
 			int open = 0;
-			for (int i = 0; i < msg.Servers.Length; ++i)
+			for (int i = 0; i < msg.Servers.Count; ++i)
 			{
 				if (msg.Servers[i] != null && !msg.Servers[i].Locked)
 				{
@@ -577,7 +580,7 @@ namespace FishMMO.Bot
 				return;
 			}
 			int pick = random.Next(open);
-			for (int i = 0; i < msg.Servers.Length; ++i)
+			for (int i = 0; i < msg.Servers.Count; ++i)
 			{
 				WorldServerDetails server = msg.Servers[i];
 				if (server == null || server.Locked)

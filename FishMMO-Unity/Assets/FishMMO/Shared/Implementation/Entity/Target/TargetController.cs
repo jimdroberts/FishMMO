@@ -2,6 +2,9 @@
 using UnityEngine.InputSystem;
 using System;
 using System.Collections.Generic;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity;
+using Nucleus.Transports;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
@@ -158,6 +161,10 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc />
+		/// <remarks>
+		/// The target character's main system's <c>NetworkSystem.Id</c>, its bits as an int (<c>unchecked((int)id)</c>), as
+		/// <see cref="TargetSelectionBroadcast.TargetObjectID"/> carries it; read it back with <c>unchecked((uint)id)</c>.
+		/// </remarks>
 		public int ClientSelectedTargetObjectId { get; private set; }
 
 		/// <inheritdoc />
@@ -245,8 +252,8 @@ namespace FishMMO.Shared
 			 * pinning never gets between the player and a door. */
 			ICharacter character = target.GetComponent<ICharacter>();
 			if (character == null ||
-				character.NetworkObject == null ||
-				!character.NetworkObject.IsSpawned)
+				character.NetworkSystem == null ||
+				!character.NetworkSystem.IsStarted)
 			{
 				return false;
 			}
@@ -348,7 +355,10 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private const float TARGET_SELECTION_SEND_INTERVAL = 0.2f;
 
-		/// <summary>The last target object id reported to the server, valid once <see cref="hasSentTargetSelection"/>.</summary>
+		/// <summary>
+		/// The last target id reported to the server (a <c>NetworkSystem.Id</c>'s bits, see <see cref="ClientSelectedTargetObjectId"/>),
+		/// valid once <see cref="hasSentTargetSelection"/>.
+		/// </summary>
 		private int lastSentTargetObjectId;
 
 		/// <summary>True once any report has been sent this spawn.</summary>
@@ -547,8 +557,8 @@ namespace FishMMO.Shared
 			bool isDestroyed = pinnedTarget == null;
 			bool isSpawned = !isDestroyed &&
 				pinnedCharacter != null &&
-				pinnedCharacter.NetworkObject != null &&
-				pinnedCharacter.NetworkObject.IsSpawned;
+				pinnedCharacter.NetworkSystem != null &&
+				pinnedCharacter.NetworkSystem.IsStarted;
 			bool isAlive = pinnedDamageController == null || pinnedDamageController.IsAlive;
 			float sqrDistance = isDestroyed
 				? float.PositiveInfinity
@@ -573,13 +583,14 @@ namespace FishMMO.Shared
 				return;
 			}
 
+			// The target character's main system's NetworkSystem.Id, its bits in TargetSelectionBroadcast's int.
 			int targetObjectId = 0;
 			if (resolvedTarget != null &&
-				resolvedTarget.TryGetComponent(out FishNet.Object.NetworkObject targetNob) &&
-				targetNob.IsSpawned &&
-				resolvedTarget.GetComponent<ICharacter>() != null)
+				resolvedTarget.TryGetComponent(out ICharacter targetCharacter) &&
+				targetCharacter.NetworkSystem != null &&
+				targetCharacter.NetworkSystem.IsStarted)
 			{
-				targetObjectId = targetNob.ObjectId;
+				targetObjectId = unchecked((int)targetCharacter.NetworkSystem.Id);
 			}
 
 			if (hasSentTargetSelection && targetObjectId == lastSentTargetObjectId)
@@ -595,10 +606,13 @@ namespace FishMMO.Shared
 			lastSentTargetObjectId = targetObjectId;
 			nextTargetSendAllowed = Time.unscaledTime + TARGET_SELECTION_SEND_INTERVAL;
 
-			base.ClientManager.Broadcast(new TargetSelectionBroadcast()
+			if (NucleusUnity.CoreManager != null && NucleusUnity.CoreManager.TransportManager.TryGetServerConnection(out Connection serverConnection))
 			{
-				TargetObjectID = targetObjectId,
-			}, FishNet.Transporting.Channel.Reliable);
+				serverConnection.SendMessage(Channel.Reliable, new TargetSelectionBroadcast()
+				{
+					TargetObjectID = targetObjectId,
+				});
+			}
 		}
 #endif
 
@@ -654,7 +668,7 @@ namespace FishMMO.Shared
 			 * live positions, so rewinding its targets would move them away from where it aimed) and
 			 * for connections whose tick bookkeeping is not established yet. */
 			if (HasLength(direction, distance) && base.IsServerInitialized &&
-				LagCompensationTick.TryResolve(Character, base.TimeManager, out RewindTarget rewindTarget))
+				LagCompensationTick.TryResolve(Character, base.NetworkLoopManager, out RewindTarget rewindTarget))
 			{
 				/* The caster is excluded: it aims from where it is now, not where it was. A nested
 				 * scope is refused rather than stacked by the registry, so an acquisition made from

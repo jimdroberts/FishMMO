@@ -2,8 +2,10 @@
 using System.Collections.Generic;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
+using Nucleus.Managers.NetworkLoop;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace FishMMO.Shared
 {
@@ -625,13 +627,28 @@ namespace FishMMO.Shared
 			=> gridByScene.TryGetValue(scene.handle, out RecordedGrid grid) && grid.Count > 0 ? grid : null;
 
 		/// <summary>
-		/// The shared recording pass of one TimeManager: every character a client can aim at (observed, and every player) has its
-		/// tick recorded and its place noted in its scene's grid, in one walk on <c>OnPostTick</c>.
+		/// The shared recording pass of one network loop: every character a client can aim at (observed, and every player) has
+		/// its tick recorded and its place noted in its scene's grid, in one walk on a LateSerialize loop callback.
 		/// </summary>
-		internal sealed class Recorder
+		/// <remarks>
+		/// <para>
+		/// <b>Why LateSerialize, and not the character's own late fixed step.</b> By then the tick's state has been written, and
+		/// <see cref="NetworkLoopManager.Tick"/> still names it, so the sample recorded for tick N is the pose tick N's state
+		/// carried: exactly what a client drawing tick N saw.
+		/// Every move of the tick has landed by then (inputs, platforms, the late fixed step, teleports), a
+		/// napping NPC that takes no step of its own is still recorded, and one walk keeps the hit-pose batch and the scene
+		/// grids that a per-character step could not.
+		/// </para>
+		/// <para>
+		/// The hit poses the pass starts on the workers are finished at the next tick's EarlyStateUpdate (FishNet's pre-tick).
+		/// </para>
+		/// </remarks>
+		internal sealed class Recorder : INetworkLoopStepCallback
 		{
-			private static readonly Dictionary<FishNet.Managing.Timing.TimeManager, Recorder> byTimeManager
-				= new Dictionary<FishNet.Managing.Timing.TimeManager, Recorder>(FishMMO.Core.KeyComparers.For<FishNet.Managing.Timing.TimeManager>());
+			private static readonly Dictionary<NetworkLoopManager, Recorder> byNetworkLoopManager = new Dictionary<NetworkLoopManager, Recorder>();
+
+			/// <summary>A recorder whose pass has not run for this long (its loop stopped) no longer answers for this process.</summary>
+			private const double RunningSeconds = 1.0;
 
 			/* One that leaves only empties its place, and the gaps are closed in order before the next pass: the last one is
 			 * never moved into the gap. These lists hold every scene copy's characters, and the order a copy's are recorded in is
@@ -646,14 +663,19 @@ namespace FishMMO.Shared
 			/// <summary>The histories a client can aim at: observed characters, and every player.</summary>
 			private readonly List<CharacterPositionHistory> recorded = new List<CharacterPositionHistory>();
 
-			/// <summary>True while a recorder runs for a live TimeManager on this process.</summary>
+			/// <summary>
+			/// True while a recorder runs for a live loop on this process: one whose pass ran within <see cref="RunningSeconds"/>.
+			/// A loop is a plain object with no destroyed state, so a recorder left by a stopped server (a finished play-mode
+			/// run) is told apart by its pass no longer running.
+			/// </summary>
 			public static bool AnyRunning
 			{
 				get
 				{
-					foreach (FishNet.Managing.Timing.TimeManager key in byTimeManager.Keys)
+					long now = Stopwatch.GetTimestamp();
+					foreach (Recorder recorder in byNetworkLoopManager.Values)
 					{
-						if (key != null)
+						if (recorder.IsRunning(now))
 						{
 							return true;
 						}
@@ -662,38 +684,61 @@ namespace FishMMO.Shared
 				}
 			}
 
-			public static Recorder For(FishNet.Managing.Timing.TimeManager timeManager)
+			public static Recorder For(NetworkLoopManager networkLoopManager)
 			{
-				if (!byTimeManager.TryGetValue(timeManager, out Recorder recorder))
+				if (!byNetworkLoopManager.TryGetValue(networkLoopManager, out Recorder recorder))
 				{
-					// A destroyed TimeManager (a finished play-mode run) leaves its entry behind; drop those first.
-					List<FishNet.Managing.Timing.TimeManager> dead = null;
-					foreach (FishNet.Managing.Timing.TimeManager key in byTimeManager.Keys)
+					// A stopped loop (a finished play-mode run) leaves its recorder behind; drop the empty ones that no longer run first.
+					long now = Stopwatch.GetTimestamp();
+					List<NetworkLoopManager> dead = null;
+					foreach (KeyValuePair<NetworkLoopManager, Recorder> pair in byNetworkLoopManager)
 					{
-						if (key == null)
+						if (!pair.Value.IsRunning(now) && pair.Value.all.Count == pair.Value.allGaps)
 						{
-							(dead ??= new List<FishNet.Managing.Timing.TimeManager>()).Add(key);
+							(dead ??= new List<NetworkLoopManager>()).Add(pair.Key);
 						}
 					}
 					if (dead != null)
 					{
-						foreach (FishNet.Managing.Timing.TimeManager key in dead)
+						foreach (NetworkLoopManager key in dead)
 						{
-							byTimeManager.Remove(key);
+							key.UnregisterNetworkLoopStepCallbacks(byNetworkLoopManager[key]);
+							byNetworkLoopManager.Remove(key);
 						}
 					}
-					recorder = new Recorder { timeManager = timeManager };
-					byTimeManager[timeManager] = recorder;
-					timeManager.OnPostTick += recorder.PostTick;
-					ObserverStreamingRegistry.SetCompanion(timeManager, recorder.RecordOnce, HitPoseBatch.FinishProbes);
-					// The pass's hit poses step on the workers into the next tick's start, and are finished before it runs.
-					timeManager.OnPreTick += HitPoseBatch.Complete;
+					recorder = new Recorder { networkLoopManager = networkLoopManager };
+					byNetworkLoopManager[networkLoopManager] = recorder;
+					networkLoopManager.RegisterNetworkLoopStepCallbacks(recorder);
+					ObserverStreamingRegistry.SetCompanion(networkLoopManager, recorder.RecordOnce, HitPoseBatch.FinishProbes);
 				}
 				return recorder;
 			}
 
-			/// <summary>The TimeManager whose ticks this recorder records; every history in it shares it.</summary>
-			private FishNet.Managing.Timing.TimeManager timeManager;
+			/// <summary>The loop whose ticks this recorder records; every history in it shares it.</summary>
+			private NetworkLoopManager networkLoopManager;
+
+			/// <summary>The <see cref="Stopwatch"/> time of the last pass, or 0 before the first.</summary>
+			private long lastPassAt;
+
+			/// <summary>Whether this recorder's pass ran within <see cref="RunningSeconds"/> of <paramref name="now"/>.</summary>
+			private bool IsRunning(long now) => lastPassAt != 0 && now - lastPassAt <= (long)(RunningSeconds * Stopwatch.Frequency);
+
+			/// <inheritdoc/>
+			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyStateUpdate | NetworkLoopSteps.LateSerialize;
+
+			/// <summary>
+			/// EarlyStateUpdate: the last pass's hit poses, stepped on the workers into this tick's start, are finished before
+			/// anything simulates. LateSerialize: the recorder's turn after the state flush.
+			/// </summary>
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta)
+			{
+				if (networkLoopStep == NetworkLoopSteps.EarlyStateUpdate)
+				{
+					HitPoseBatch.Complete();
+					return;
+				}
+				PostTick();
+			}
 
 			public void Add(CharacterPositionHistory history)
 			{
@@ -783,13 +828,14 @@ namespace FishMMO.Shared
 			internal IReadOnlyList<CharacterPositionHistory> All => all;
 
 			/// <summary>
-			/// The recorder's turn in the post tick. When the visibility ranking still has its own turn to come, the pass is left
-			/// to run beside it, while the workers rank (<see cref="ObserverStreamingRegistry.SetCompanion"/>); the ranking's turn
-			/// always runs it. Nothing between the two turns reads what the pass records.
+			/// The recorder's turn in LateSerialize. When the visibility ranking still has its own turn to come (callbacks of one
+			/// step run in registration order), the pass is left to run beside it, while the workers rank
+			/// (<see cref="ObserverStreamingRegistry.SetCompanion"/>); the ranking's turn always runs it. Nothing between the two
+			/// turns reads what the pass records.
 			/// </summary>
 			private void PostTick()
 			{
-				if (!ObserverStreamingRegistry.RunsCompanionLater(timeManager))
+				if (!ObserverStreamingRegistry.RunsCompanionLater(networkLoopManager))
 				{
 					try
 					{
@@ -797,7 +843,7 @@ namespace FishMMO.Shared
 					}
 					finally
 					{
-						// Whatever comes next in the post tick may move colliders.
+						// Whatever comes next in the step may move colliders.
 						HitPoseBatch.FinishProbes();
 					}
 				}
@@ -809,26 +855,27 @@ namespace FishMMO.Shared
 			/// <summary>Records this tick, unless it has been recorded already.</summary>
 			private void RecordOnce()
 			{
-				if (timeManager is null)
+				if (networkLoopManager is null)
 				{
 					return;
 				}
-				uint tick = timeManager.LocalTick;
+				uint tick = LagCompensationTick.ServerTickDomain(networkLoopManager);
 				if (hasRecorded && recordedOn == tick)
 				{
 					return;
 				}
 				hasRecorded = true;
 				recordedOn = tick;
+				lastPassAt = Stopwatch.GetTimestamp();
 				// Timed as the lag-compensation spot of the tick (TickPhaseClock; inert while it is off).
-				FishNet.Managing.Timing.TickPhaseClock.Stamp recordStart = FishNet.Managing.Timing.TickPhaseClock.Now();
+				TickPhaseClock.Stamp recordStart = TickPhaseClock.Now();
 				try
 				{
 					RecordPass();
 				}
 				finally
 				{
-					FishNet.Managing.Timing.TickPhaseClock.AddSpot(FishNet.Managing.Timing.TickPhaseClock.Spot.LagCompensation, recordStart);
+					TickPhaseClock.AddSpot(TickPhaseClock.Spot.LagCompensation, recordStart);
 				}
 			}
 
@@ -840,7 +887,7 @@ namespace FishMMO.Shared
 
 			private void RecordPass()
 			{
-				// The last pass's poses are finished before this one records over them (the pre-tick normally has).
+				// The last pass's poses are finished before this one records over them (EarlyStateUpdate normally has).
 				HitPoseBatch.Complete();
 				CloseGaps();
 				BeginRecordingPass();
@@ -858,14 +905,14 @@ namespace FishMMO.Shared
 
 			private void RecordEach()
 			{
-				FishNet.Managing.Timing.TimeManager clock = timeManager;
+				NetworkLoopManager clock = networkLoopManager;
 				if (clock == null)
 				{
 					return;
 				}
-				// Read once for the pass: every history here shares this TimeManager, and the getters cost a call each per character.
+				// Read once for the pass: every history here shares this loop, and the getters cost a call each per character.
 				uint tick = LagCompensationTick.ServerTickDomain(clock);
-				float tickDelta = (float)clock.TickDelta;
+				float tickDelta = (float)clock.TickDelta();
 				// The hit poses' tick, length, easing factors and probe settings, once for every character the pass prepares.
 				HitPoseBatch.Begin(tick, tickDelta);
 				List<CharacterPositionHistory> list = LagCompensationTick.ClaimOverride != null ? all : recorded;
@@ -947,7 +994,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>The rule behind <see cref="TryAnyPlayerWithin(Scene, Vector3, float, out bool)"/>, with whether anything is
-		/// recording passed in, so it can be tested without a running TimeManager.</summary>
+		/// recording passed in, so it can be tested without a running loop.</summary>
 		internal static bool TryAnyPlayerWithin(Scene scene, Vector3 point, float reach, bool recording, out bool any)
 		{
 			any = false;

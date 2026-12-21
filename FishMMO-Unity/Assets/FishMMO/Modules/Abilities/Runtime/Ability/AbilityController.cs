@@ -1,6 +1,7 @@
-﻿using FishNet.Managing.Timing;
-using FishNet.Object.Prediction;
-using FishNet.Transporting;
+﻿using Nucleus.Integrations.Unity;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Systems;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -13,7 +14,7 @@ namespace FishMMO.Shared
 	/// Controls the activation, management, and synchronization of abilities for a character, including known abilities, events, and network state.
 	/// Handles ability casting, queuing, cooldowns, and client/server synchronization.
 	/// </summary>
-	public partial class AbilityController : CharacterPart, IAbilityController, IAbilityKnowledgeController, IPredictableController, IReconcileReportSource
+	public partial class AbilityController : CharacterPart<AbilityControllerComponent>, IAbilityController, IAbilityKnowledgeController, IPredictableController, IReconcileReportSource
 	{
 		/// <summary>
 		/// Static RNG for generating player ability seeds (server-side).
@@ -85,7 +86,7 @@ namespace FishMMO.Shared
 		private const int StickyReportBlankTicks = 30;
 
 		/// <summary>Server: the tick whose report bookkeeping has run, and the flags it gave (<see cref="AdvanceReconcileReports"/>).</summary>
-		private uint reportsAdvancedTick = TimeManager.UNSET_TICK;
+		private uint reportsAdvancedTick = NetworkLoopManager.UnsetTick;
 		private int reportsAdvancedFlags;
 
 		/// <summary>Cached longest range among <c>KnownAbilities</c>; see <see cref="LongestKnownAbilityRange"/>.</summary>
@@ -166,7 +167,7 @@ namespace FishMMO.Shared
 		/// <c>SuppressesRedundantCastStop</c>, which uses it to recognise an activation that began
 		/// and ended on one tick. Server-side; a client's copy is whatever its own payload said.
 		/// </remarks>
-		private uint castStartServerTick = TimeManager.UNSET_TICK;
+		private uint castStartServerTick = NetworkLoopManager.UnsetTick;
 
 		/// <summary>
 		/// The ID of the next ability to activate after the current one, or NO_ABILITY if none.
@@ -213,11 +214,6 @@ namespace FishMMO.Shared
 		/// </summary>
 		private ref int currentSeed => ref activation.Seed;
 
-		/// <summary>
-		/// Reusable list for reading ability event IDs from network payloads.
-		/// Hoisted from ReadPayload to avoid per-call allocation.
-		/// </summary>
-		private readonly List<int> readPayloadAbilityEvents = new List<int>();
 
 		/// <summary>
 		/// What this client predicted, per replicate tick, so <see cref="OnReconcile"/> can compare
@@ -394,7 +390,7 @@ namespace FishMMO.Shared
 		/// The remaining activation time for the current ability, or 0 if no ability is active.
 		/// Converts internal tick count back to seconds for UI and NPC AI consumers.
 		/// </summary>
-		public float RemainingActivationTime => remainingTicks * (float)(base.TimeManager?.TickDelta ?? 0.0);
+		public float RemainingActivationTime => remainingTicks * (float)(base.NetworkLoopManager != null ? base.NetworkLoopManager.TickDelta() : 0.0);
 
 		/// <summary>
 		/// The character is set: fills the speed attributes from the module's settings (each prefab authored them on its own
@@ -479,16 +475,16 @@ namespace FishMMO.Shared
 			Character.TryGet(out cachedAnimationController);
 
 			/* Register the shared activation handler the first time any character starts on this
-			 * client. Never unregistered, for the same reason as the resource handler: ClientManager
+			 * client. Never unregistered, for the same reason as the resource handler: MessageManager
 			 * does not clear handlers on stop, so a per-character unregister would have to be
 			 * reference counted or the first despawn would switch off ability visuals for every
 			 * remaining character. */
 			if (base.IsClientStarted)
 			{
-				RegisterActivationBroadcast(base.NetworkManager);
+				RegisterActivationBroadcast(NucleusUnity.CoreManager);
 			}
 
-			// Eagerly initialize the deterministic RNG so the first WritePayload,
+			// Eagerly initialize the deterministic RNG so the opening-state members written in OnStartServer,
 			// OnCreateReconcile, and ResetState paths all observe the same seed.
 			// Without this, lazy initialization races could produce a one-tick seed mismatch.
 			EnsureAbilitySeedGenerator();
@@ -550,21 +546,19 @@ namespace FishMMO.Shared
 			stickyBlankTicks = 0;
 			serverTickWasBlank = false;
 			wasDenied = false;
-			serverSpawnedNothingTick = TimeManager.UNSET_TICK;
+			serverSpawnedNothingTick = NetworkLoopManager.UnsetTick;
 			Cancel();
 			/* After Cancel, which is what would otherwise leave the tick of the activation this
 			 * reset just ended behind for the next occupant of a pooled object. */
-			castStartServerTick = TimeManager.UNSET_TICK;
+			castStartServerTick = NetworkLoopManager.UnsetTick;
+			ResetNetworkState();
 
 			// Ensure no stale slot locks remain after state reset.
 			consumableSlot = -1;
 			predictedConsumableStarts.Clear();
 
 			// Reset observer prediction sentinel.
-			// Dispose is a no-op on CharacterReconcileData (struct, no unmanaged resources),
-			// but called for IReconcileData contract compliance. If Dispose ever gains
-			// a real implementation, this call ensures cleanup.
-			lastCreatedData.Dispose();
+			lastCreatedData = default;
 			hasLastCreatedData = false;
 			predictedStateHistory.Clear();
 
@@ -622,7 +616,7 @@ namespace FishMMO.Shared
 		public List<Trigger> OnAbilityCompleteTriggers => onAbilityCompleteTriggers;
 
 		/// <inheritdoc/>
-		public int Order => 100;
+		public int Order => PredictionOrder.Abilities;
 
 		/// <summary>
 		/// Cached <see cref="CharacterPredictionController"/> used to resolve which peer writes
@@ -733,7 +727,8 @@ namespace FishMMO.Shared
 		{
 			public uint SpawnTick;
 			public byte ObjectID;
-			public int VictimObjectID;
+			/// <summary>The victim's <c>NetworkSystem.Id</c>.</summary>
+			public uint VictimObjectID;
 			/// <summary>The ability whose object the claim names; 0 when it was not known.</summary>
 			public long AbilityID;
 		}
@@ -745,7 +740,7 @@ namespace FishMMO.Shared
 		private const int MaximumPendingHitClaims = 8;
 
 		/// <summary>Owner: a copy of one of this character's ability objects hit <paramref name="victimObjectID"/>.</summary>
-		internal void QueueHitClaim(PredictionTick spawnTick, byte objectID, int victimObjectID, long abilityID = 0)
+		internal void QueueHitClaim(PredictionTick spawnTick, byte objectID, uint victimObjectID, long abilityID = 0)
 		{
 			if (!HitClaims || !base.IsOwner || base.IsServerStarted)
 			{
@@ -794,13 +789,14 @@ namespace FishMMO.Shared
 			while (pendingHitClaims.Count > 0)
 			{
 				PendingHitClaim claim = pendingHitClaims.Dequeue();
-				// The input is stamped with this tick (NetworkBehaviour.Replicate_Authoritative), which the age counts from.
-				uint age = unchecked(base.TimeManager.LocalTick - claim.SpawnTick);
-				if (age == 0u || age > ushort.MaxValue || claim.VictimObjectID < 0 || claim.VictimObjectID == int.MaxValue)
+				// The input is stamped with this client's tick, which the age counts from.
+				uint age = unchecked(base.NetworkLoopManager.Tick - claim.SpawnTick);
+				if (age == 0u || age > ushort.MaxValue || claim.VictimObjectID == NetworkSystem.UnsetId)
 				{
 					continue;
 				}
-				input.HitClaimVictim = claim.VictimObjectID + 1;
+				// The victim's system Id; 0 (UnsetId) is no claim.
+				input.HitClaimVictim = unchecked((int)claim.VictimObjectID);
 				input.HitClaimSpawnAge = (ushort)age;
 				input.HitClaimObject = claim.ObjectID;
 				return;
@@ -813,11 +809,12 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void ApplyHitClaim(ref CharacterReplicateData input)
 		{
-			if (!HitClaims || !IsServerStartedOnTick || input.HitClaimVictim <= 0 || PlayerCharacter == null ||
+			if (!HitClaims || !IsServerStartedOnTick || input.HitClaimVictim == 0 || PlayerCharacter == null ||
 				base.NetworkManager == null)
 			{
 				return;
 			}
+			uint victimObjectID = unchecked((uint)input.HitClaimVictim);
 
 			uint spawnTick = unchecked(input.GetTick() - input.HitClaimSpawnAge);
 			AbilityObject claimed = FindAbilityObject(spawnTick, input.HitClaimObject);
@@ -826,7 +823,7 @@ namespace FishMMO.Shared
 			if (claimed == null && ended == null)
 			{
 				// It ended on this very victim: the server made the hit itself. Otherwise gone, or it ended on somebody else.
-				if (EndedOnThisVictim(spawnTick, input.HitClaimObject, input.HitClaimVictim - 1))
+				if (EndedOnThisVictim(spawnTick, input.HitClaimObject, victimObjectID))
 				{
 					System.Threading.Interlocked.Increment(ref HitClaimsAgreed);
 				}
@@ -838,7 +835,7 @@ namespace FishMMO.Shared
 			}
 
 			ICharacter victim = null;
-			if (base.NetworkManager.ServerManager.Objects.Spawned.TryGetValue(input.HitClaimVictim - 1, out FishNet.Object.NetworkObject victimNob) &&
+			if (NetworkObjects.TryGetSpawned(base.NetworkManager, victimObjectID, out NetworkSystemObject victimNob) &&
 				victimNob != null)
 			{
 				victimNob.TryGetComponent(out victim);
@@ -943,9 +940,10 @@ namespace FishMMO.Shared
 			public uint SpawnTick;
 			public int ObjectID;
 			public uint EndedTick;
-			public int VictimA;
-			public int VictimB;
-			public int VictimC;
+			/// <summary>The victims' <c>NetworkSystem.Id</c>s, <see cref="NetworkSystem.UnsetId"/> for none.</summary>
+			public uint VictimA;
+			public uint VictimB;
+			public uint VictimC;
 		}
 
 		/// <summary>Server: recent objects of this character that ended on a character, and on whom (up to three).</summary>
@@ -959,22 +957,23 @@ namespace FishMMO.Shared
 			{
 				SpawnTick = spawnTick,
 				ObjectID = objectID,
-				EndedTick = base.TimeManager != null ? base.TimeManager.LocalTick : 0u,
-				VictimA = -1,
-				VictimB = -1,
-				VictimC = -1,
+				EndedTick = base.NetworkLoopManager != null ? base.NetworkLoopManager.Tick : 0u,
+				VictimA = NetworkSystem.UnsetId,
+				VictimB = NetworkSystem.UnsetId,
+				VictimC = NetworkSystem.UnsetId,
 			};
 			int filled = 0;
 			foreach (GameObject victim in victims)
 			{
-				FishNet.Object.NetworkObject victimNob = victim != null ? victim.GetComponent<FishNet.Object.NetworkObject>() : null;
-				if (victimNob == null)
+				ICharacter victimCharacter = null;
+				if (victim == null || !victim.TryGetComponent(out victimCharacter) || victimCharacter.NetworkSystem == null)
 				{
 					continue;
 				}
-				if (filled == 0) entry.VictimA = victimNob.ObjectId;
-				else if (filled == 1) entry.VictimB = victimNob.ObjectId;
-				else entry.VictimC = victimNob.ObjectId;
+				uint victimObjectID = victimCharacter.NetworkSystem.Id;
+				if (filled == 0) entry.VictimA = victimObjectID;
+				else if (filled == 1) entry.VictimB = victimObjectID;
+				else entry.VictimC = victimObjectID;
 				if (++filled >= 3)
 				{
 					break;
@@ -985,9 +984,9 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>True when the object named ended on <paramref name="victimObjectID"/> within the claim window.</summary>
-		private bool EndedOnThisVictim(uint spawnTick, int objectID, int victimObjectID)
+		private bool EndedOnThisVictim(uint spawnTick, int objectID, uint victimObjectID)
 		{
-			uint now = base.TimeManager != null ? base.TimeManager.LocalTick : 0u;
+			uint now = base.NetworkLoopManager != null ? base.NetworkLoopManager.Tick : 0u;
 			for (int i = 0; i < endedOnCharacters.Length; ++i)
 			{
 				EndedOnCharacter entry = endedOnCharacters[i];
@@ -1010,7 +1009,7 @@ namespace FishMMO.Shared
 		/// <summary>Drops ended objects that Unity has destroyed, that have answered, or whose grace has run out.</summary>
 		private void PruneEndedObjects()
 		{
-			uint now = base.TimeManager != null ? base.TimeManager.LocalTick : 0u;
+			uint now = base.NetworkLoopManager != null ? base.NetworkLoopManager.Tick : 0u;
 			for (int i = recentlyEndedObjects.Count - 1; i >= 0; --i)
 			{
 				AbilityObject ended = recentlyEndedObjects[i];
@@ -1175,7 +1174,7 @@ namespace FishMMO.Shared
 		private bool hasLastCreatedData;
 
 		/// <inheritdoc/>
-		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
+		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state)
 		{
 			using CombatPartClock.Scope timing = CombatPartClock.Time(CombatPartClock.Part.CasterReplicate);
 			// A server's tick that only counts is stepped as arithmetic (AbilityController.StepSplit); off unless switched on.
@@ -1232,16 +1231,18 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Ticks without input a cast waits out before it is cancelled: <see cref="MaximumBlankTicksInCast"/> at this
-		/// character's clock, plus the queue's own start delay, which runs default data after an underrun with the input
-		/// already waiting and so is not the owner's.
+		/// character's clock.
 		/// </summary>
+		/// <remarks>
+		/// FishNet added its replicate queue's start delay here. Nothing is added now: a server step that has no input for a
+		/// tick says so.
+		/// </remarks>
 		internal int BlankTicksAllowedInCast
 		{
 			get
 			{
-				TimeManager timeManager = base.TimeManager;
-				return MaximumBlankTicksInCast(timeManager is not null ? (float)timeManager.TickDelta : 0f) +
-					(base.PredictionManager != null ? base.PredictionManager.StateInterpolation : 0);
+				NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
+				return MaximumBlankTicksInCast(networkLoopManager is not null ? (float)networkLoopManager.TickDelta() : 0f);
 			}
 		}
 
@@ -1321,13 +1322,8 @@ namespace FishMMO.Shared
 					{
 						blankTicksInCast = 0;
 						System.Threading.Interlocked.Increment(ref BlankCastCancels);
+						// The owner is told by the members the cancel changed: Nucleus sends a changed member unasked.
 						Cancel(state);
-						// Nothing renews the reconcile on a tick without input: the owner has to be told now, not when
-						// its input comes back, by which time it has launched what the server cancelled.
-						if (predictionController != null)
-						{
-							predictionController.RequestReconcileSends();
-						}
 					}
 				}
 				return;
@@ -1401,7 +1397,6 @@ namespace FishMMO.Shared
 				if (IsServerStartedOnTick && tried && !started)
 				{
 					wasDenied = true;
-					NoteReconcileReport();
 
 					/* A denied CONSUMABLE also corrects the owner's inventory. The owner predicted
 					 * the whole use — including the stack decrement or slot clear in
@@ -1423,7 +1418,7 @@ namespace FishMMO.Shared
 			if (IsActivating)
 			{
 				// Read only when something is active: nothing else in the tick uses it.
-				float deltaTime = (float)base.TimeManager.TickDelta;
+				float deltaTime = (float)base.NetworkLoopManager.TickDelta();
 				if (replicatedFlags.IsFlagged(AbilityActivationFlags.IsConsumable))
 				{
 					ProcessActiveConsumable(activationData, state, deltaTime);
@@ -1454,7 +1449,7 @@ namespace FishMMO.Shared
 		private void SendConsumableDenialCorrection(long queuedAbilityID)
 		{
 			if (!base.IsServerStarted ||
-				base.Owner == null || !base.Owner.IsValid ||
+				base.Owner == null || base.Owner.IsIdUnset ||
 				base.NetworkManager == null ||
 				queuedAbilityID < int.MinValue || queuedAbilityID > int.MaxValue)
 			{
@@ -1544,7 +1539,6 @@ namespace FishMMO.Shared
 				{
 					// Only cache lastCreatedData if this tick's input is actual data (not default/empty),
 					// matching KCCPlayer observer prediction pattern.
-					lastCreatedData.Dispose();
 					lastCreatedData = activationData;
 					hasLastCreatedData = true;
 				}
@@ -1559,8 +1553,8 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public int AdvanceReconcileReports()
 		{
-			uint now = base.TimeManager != null ? base.TimeManager.LocalTick : TimeManager.UNSET_TICK;
-			if (now != TimeManager.UNSET_TICK && now == reportsAdvancedTick)
+			uint now = base.NetworkLoopManager != null ? base.NetworkLoopManager.Tick : NetworkLoopManager.UnsetTick;
+			if (now != NetworkLoopManager.UnsetTick && now == reportsAdvancedTick)
 			{
 				return reportsAdvancedFlags;
 			}
@@ -1580,18 +1574,18 @@ namespace FishMMO.Shared
 			 * state after the LAST replicate the server ran this tick, so that tick — and no other —
 			 * is what the owner will compare it against. Consumed either way: a stale report has
 			 * missed its reconcile and must not be carried into the next one. */
-			if (serverSpawnedNothingTick != TimeManager.UNSET_TICK)
+			if (serverSpawnedNothingTick != NetworkLoopManager.UnsetTick)
 			{
 				uint reconcileTick = predictionController != null
 					? predictionController.CurrentReplicateTickSnapshot
-					: TimeManager.UNSET_TICK;
+					: NetworkLoopManager.UnsetTick;
 
 				if (ShouldFlagNoSpawn(serverSpawnedNothingTick, reconcileTick))
 				{
 					stickyNoSpawn = true;
 					freshReport = true;
 				}
-				serverSpawnedNothingTick = TimeManager.UNSET_TICK;
+				serverSpawnedNothingTick = NetworkLoopManager.UnsetTick;
 			}
 			if (freshReport)
 			{
@@ -1619,30 +1613,19 @@ namespace FishMMO.Shared
 
 			reportsAdvancedTick = now;
 			reportsAdvancedFlags = flags;
-			// Whether a report still waits or rides: until one is made again (NoteReconcileReport), the character need not ask.
-			if (predictionController is not null)
-			{
-				predictionController.SettleReconcileReports(FishMMO.Abilities.AbilityActivationRules.HasPendingReport(in activation));
-			}
+			// Every tick's reports ride the Validate members, which Nucleus sends when they change: nothing to ask for.
 			return flags;
 		}
 
-		/// <summary>
-		/// A one-shot report was just made (a denial, a spawn that made nothing): the character asks for its reports from the
-		/// next reconcile on (CharacterPredictionController.ReconcileReports).
-		/// </summary>
-		private void NoteReconcileReport()
-		{
-			if (predictionController is not null)
-			{
-				predictionController.NoteReconcileReport();
-			}
-		}
-
 		/// <inheritdoc/>
+		/// <remarks>
+		/// Runs on the predicting client and on replayed ticks too, so it only reads: the server's reports were advanced for
+		/// this tick already (CharacterPredictionController calls <see cref="AdvanceReconcileReports"/> first, and a second
+		/// call in the same tick answers the same flags), and a client, which makes no report, records its flags as they are.
+		/// </remarks>
 		public void OnCreateReconcile(ref CharacterReconcileData reconcileData)
 		{
-			int flags = AdvanceReconcileReports();
+			int flags = IsServerStartedOnTick ? AdvanceReconcileReports() : replicatedFlags;
 
 			if ((flags & ~0xFFFF) != 0)
 				Log.Warning("AbilityController", $"replicatedFlags 0x{flags:X} exceeds 16-bit Pack range");
@@ -1679,7 +1662,7 @@ namespace FishMMO.Shared
 		public bool RunsServerTick => false;
 
 		/// <inheritdoc/>
-		public void OnReconcile(CharacterReconcileData rd, Channel channel)
+		public void OnReconcile(CharacterReconcileData rd)
 		{
 			//Log.Debug($"Reconciled: {rd.GetTick()}");
 			uint reconcileTick = rd.GetTick();
@@ -1840,7 +1823,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private uint PredictedCastEndAfter(uint afterTick, long abilityID)
 		{
-			uint now = base.TimeManager != null ? base.TimeManager.LocalTick : afterTick;
+			uint now = base.NetworkLoopManager != null ? base.NetworkLoopManager.Tick : afterTick;
 			for (uint t = afterTick + 1u; (int)(now - t) >= 0; ++t)
 			{
 				if (!predictedStateHistory.TryGet(t, out _, out long predicted))
@@ -1883,8 +1866,8 @@ namespace FishMMO.Shared
 		/// <param name="reconcileTick">Replicate tick this reconcile describes.</param>
 		internal static bool ShouldFlagNoSpawn(uint spawnedNothingTick, uint reconcileTick)
 		{
-			if (spawnedNothingTick == TimeManager.UNSET_TICK ||
-				reconcileTick == TimeManager.UNSET_TICK)
+			if (spawnedNothingTick == NetworkLoopManager.UnsetTick ||
+				reconcileTick == NetworkLoopManager.UnsetTick)
 			{
 				return false;
 			}
@@ -2041,7 +2024,7 @@ namespace FishMMO.Shared
 			 * cannot be aimed: with forwarding off it would blind the owner's own replay, and with
 			 * forwarding on it would blind the very peers that simulate from it. Shaping the
 			 * reconcile per connection is not possible without changing FishNet. */
-			if (InstallsReconciledRngState(base.IsOwner, ObserverSyncMode.ObserversConsumeReconcile(base.NetworkObject)))
+			if (InstallsReconciledRngState(base.IsOwner, ObserverSyncMode.ObserversConsumeReconcile(Host)))
 			{
 				currentSeed = rd.Seed;
 

@@ -1,9 +1,11 @@
 using System.Collections.Generic;
-using FishNet.Broadcast;
-using FishNet.Connection;
-using FishNet.Managing;
-using FishNet.Object;
-using FishNet.Transporting;
+using FishMMO.Shared.Core;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -39,11 +41,11 @@ namespace FishMMO.Shared
 	{
 		private readonly struct ActivationKey : System.IEquatable<ActivationKey>
 		{
-			public readonly int Caster;
+			public readonly uint Caster;
 			public readonly long Ability;
 			public readonly uint SpawnTick;
 
-			public ActivationKey(int caster, long ability, uint spawnTick)
+			public ActivationKey(uint caster, long ability, uint spawnTick)
 			{
 				Caster = caster;
 				Ability = ability;
@@ -52,12 +54,12 @@ namespace FishMMO.Shared
 
 			public bool Equals(ActivationKey other) => Caster == other.Caster && Ability == other.Ability && SpawnTick == other.SpawnTick;
 			public override bool Equals(object obj) => obj is ActivationKey other && Equals(other);
-			public override int GetHashCode() => (Caster * 397 ^ Ability.GetHashCode()) * 397 ^ (int)SpawnTick;
+			public override int GetHashCode() => ((int)Caster * 397 ^ Ability.GetHashCode()) * 397 ^ (int)SpawnTick;
 		}
 
 		private sealed class Audience
 		{
-			public readonly HashSet<NetworkConnection> Connections = new HashSet<NetworkConnection>();
+			public readonly HashSet<Connection> Connections = new HashSet<Connection>();
 			public uint RememberedAt;
 		}
 
@@ -74,7 +76,7 @@ namespace FishMMO.Shared
 			public long FilteredOut;
 
 			/// <summary>Recipient sets not waiting for a send. More than one is made only while sends wait for a pass to end.</summary>
-			private readonly Stack<HashSet<NetworkConnection>> sets = new Stack<HashSet<NetworkConnection>>();
+			private readonly Stack<HashSet<Connection>> sets = new Stack<HashSet<Connection>>();
 
 			public CopyAudiences()
 			{
@@ -84,9 +86,9 @@ namespace FishMMO.Shared
 				}
 			}
 
-			public HashSet<NetworkConnection> RentSet() => sets.Count > 0 ? sets.Pop() : new HashSet<NetworkConnection>();
+			public HashSet<Connection> RentSet() => sets.Count > 0 ? sets.Pop() : new HashSet<Connection>();
 
-			public void ReturnSet(HashSet<NetworkConnection> set)
+			public void ReturnSet(HashSet<Connection> set)
 			{
 				set.Clear();
 				sets.Push(set);
@@ -116,20 +118,20 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Takes each message at the moment it would be sent, in place of the network. Null outside tests.</summary>
-		internal static System.Action<HashSet<NetworkConnection>, IBroadcast> SentInstead;
+		internal static System.Action<HashSet<Connection>, IMessage> SentInstead;
 
 		/// <summary>One message and whom it goes to, as decided when it was asked for.</summary>
-		private struct Outgoing<T> where T : struct, IBroadcast
+		private struct Outgoing<T> where T : struct, IMessage
 		{
 			public CopyAudiences Copy;
-			public NetworkManager NetworkManager;
-			public HashSet<NetworkConnection> Recipients;
+			public CoreManager NetworkManager;
+			public HashSet<Connection> Recipients;
 			public T Message;
 			public Channel Channel;
 		}
 
 		/// <summary>Sends one kind of message: one delegate per kind, so posting allocates nothing.</summary>
-		private static class Sender<T> where T : struct, IBroadcast
+		private static class Sender<T> where T : struct, IMessage
 		{
 			public static readonly System.Action<Outgoing<T>> Send = Run;
 
@@ -142,7 +144,7 @@ namespace FishMMO.Shared
 						SentInstead(outgoing.Recipients, outgoing.Message);
 						return;
 					}
-					outgoing.NetworkManager.ServerManager.Broadcast(outgoing.Recipients, outgoing.Message, true, outgoing.Channel);
+					outgoing.NetworkManager.ServerManager.SendMessage(outgoing.Channel, outgoing.Message, outgoing.Recipients);
 				}
 				finally
 				{
@@ -174,12 +176,12 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>The audiences of the copy a caster is in: the one this thread works during a pass.</summary>
-		private static CopyAudiences Of(NetworkObject caster)
+		private static CopyAudiences Of(ICharacter caster)
 		{
 			SceneCopy copy = SceneCopy.Current;
 			if (copy == null)
 			{
-				UnityEngine.SceneManagement.Scene scene = caster.SceneThisTick;
+				UnityEngine.SceneManagement.Scene scene = caster.GameObject != null ? caster.GameObject.scene : default;
 				if (!SceneCopy.TryGet(scene.handle, out copy))
 				{
 					if (!scene.IsValid())
@@ -193,27 +195,27 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>True when <paramref name="connection"/>'s character is within the range of <paramref name="origin"/>, or unknown.</summary>
-		public static bool IsWithinRange(NetworkConnection connection, Vector3 origin)
+		public static bool IsWithinRange(Connection connection, Vector3 origin)
 		{
 			float range = ObserverStreamingPolicy.CombatEffectRange;
 			if (range <= 0f || connection == null)
 			{
 				return true;
 			}
-			NetworkObject viewer = connection.FirstObject;
+			NetworkSystemObject viewer = connection.FirstObject();
 			if (viewer == null)
 			{
 				return true;
 			}
-			return (viewer.CachedTransform.position - origin).sqrMagnitude <= range * range;
+			return (viewer.transform.position - origin).sqrMagnitude <= range * range;
 		}
 
 		/// <summary>
 		/// Sends an ability activation to the caster's observers within range, except its owner, and remembers who it reached.
 		/// </summary>
-		public static void SendActivation<T>(NetworkObject caster, long abilityId, uint spawnTick, T message, Channel channel) where T : struct, IBroadcast
+		public static void SendActivation<T>(ICharacter caster, long abilityId, uint spawnTick, T message, Channel channel) where T : struct, IMessage
 		{
-			if (!TryGetServer(caster, out NetworkManager networkManager))
+			if (!TryGetServer(caster, out CoreManager networkManager))
 			{
 				return;
 			}
@@ -224,10 +226,10 @@ namespace FishMMO.Shared
 				SendToObservers(copy, caster, networkManager, message, channel, false, null);
 				return;
 			}
-			uint now = networkManager.TimeManager != null ? networkManager.TimeManager.LocalTick : 0u;
+			uint now = networkManager.NetworkLoopManager != null ? networkManager.NetworkLoopManager.Tick : 0u;
 			Sweep(copy, now);
 
-			ActivationKey key = new ActivationKey(caster.ObjectId, abilityId, spawnTick);
+			ActivationKey key = new ActivationKey(caster.NetworkSystem.Id, abilityId, spawnTick);
 			if (!copy.Remembered.TryGetValue(key, out Audience audience))
 			{
 				audience = copy.Pool.Count > 0 ? copy.Pool.Pop() : new Audience();
@@ -236,10 +238,11 @@ namespace FishMMO.Shared
 			audience.Connections.Clear();
 			audience.RememberedAt = now;
 
-			Vector3 origin = caster.transform.position;
-			foreach (NetworkConnection connection in caster.Observers)
+			Vector3 origin = caster.Transform.position;
+			Connection casterOwner = caster.Owner;
+			foreach (Connection connection in caster.Observers)
 			{
-				if (connection == null || ReferenceEquals(connection, caster.Owner))
+				if (connection == null || ReferenceEquals(connection, casterOwner))
 				{
 					continue;
 				}
@@ -254,9 +257,9 @@ namespace FishMMO.Shared
 			}
 			if (audience.Connections.Count > 0)
 			{
-				HashSet<NetworkConnection> recipients = copy.RentSet();
+				HashSet<Connection> recipients = copy.RentSet();
 				// One by one: UnionWith reads the other set through its interface, which boxes an enumerator.
-				foreach (NetworkConnection connection in audience.Connections)
+				foreach (Connection connection in audience.Connections)
 				{
 					recipients.Add(connection);
 				}
@@ -268,15 +271,15 @@ namespace FishMMO.Shared
 		/// Sends a hit, redirect or destruction of an activation to everyone its start reached and every observer now within
 		/// range; to every observer when the start is not remembered. The owner gets it only when <paramref name="includeOwner"/>.
 		/// </summary>
-		public static void SendFollowUp<T>(NetworkObject caster, long abilityId, uint spawnTick, T message, Channel channel, bool includeOwner) where T : struct, IBroadcast
+		public static void SendFollowUp<T>(ICharacter caster, long abilityId, uint spawnTick, T message, Channel channel, bool includeOwner) where T : struct, IMessage
 		{
-			if (!TryGetServer(caster, out NetworkManager networkManager))
+			if (!TryGetServer(caster, out CoreManager networkManager))
 			{
 				return;
 			}
 			CopyAudiences copy = Of(caster);
 			if (ObserverStreamingPolicy.CombatEffectRange <= 0f ||
-				!copy.Remembered.TryGetValue(new ActivationKey(caster.ObjectId, abilityId, spawnTick), out Audience audience))
+				!copy.Remembered.TryGetValue(new ActivationKey(caster.NetworkSystem.Id, abilityId, spawnTick), out Audience audience))
 			{
 				SendToObservers(copy, caster, networkManager, message, channel, includeOwner, null);
 				return;
@@ -289,9 +292,9 @@ namespace FishMMO.Shared
 		/// with <see cref="ObserverBroadcastScope.BroadcastToObserversExceptOwner"/>): a player that starts observing the caster
 		/// mid-cast learns the cast from the spawn payload, wherever it stands, and must hear it end.
 		/// </summary>
-		public static void SendCastStart<T>(NetworkObject caster, T message, Channel channel) where T : struct, IBroadcast
+		public static void SendCastStart<T>(ICharacter caster, T message, Channel channel) where T : struct, IMessage
 		{
-			if (TryGetServer(caster, out NetworkManager networkManager))
+			if (TryGetServer(caster, out CoreManager networkManager))
 			{
 				// With the filter off, everybody is within range.
 				SendToObservers(Of(caster), caster, networkManager, message, channel, false, NobodyRemembered);
@@ -303,10 +306,10 @@ namespace FishMMO.Shared
 		/// a spawn payload, wherever it stands, so it must hear how the object ends. Nothing is remembered for an activation
 		/// whose start is not: its follow-ups already go to every observer.
 		/// </summary>
-		public static void Remember(NetworkObject caster, long abilityId, uint spawnTick, NetworkConnection connection)
+		public static void Remember(ICharacter caster, long abilityId, uint spawnTick, Connection connection)
 		{
-			if (caster == null || connection == null ||
-				!Of(caster).Remembered.TryGetValue(new ActivationKey(caster.ObjectId, abilityId, spawnTick), out Audience audience))
+			if (caster == null || caster.NetworkSystem == null || connection == null ||
+				!Of(caster).Remembered.TryGetValue(new ActivationKey(caster.NetworkSystem.Id, abilityId, spawnTick), out Audience audience))
 			{
 				return;
 			}
@@ -326,10 +329,10 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>For a message with no start to follow: only those within range.</summary>
-		private static readonly HashSet<NetworkConnection> NobodyRemembered = new HashSet<NetworkConnection>();
+		private static readonly HashSet<Connection> NobodyRemembered = new HashSet<Connection>();
 
 		/// <summary>Hands a message to the copy's outbox. <paramref name="recipients"/> is the copy's again once it has gone.</summary>
-		private static void Post<T>(CopyAudiences copy, NetworkManager networkManager, HashSet<NetworkConnection> recipients, T message, Channel channel) where T : struct, IBroadcast
+		private static void Post<T>(CopyAudiences copy, CoreManager networkManager, HashSet<Connection> recipients, T message, Channel channel) where T : struct, IMessage
 		{
 			CopyOutbox.Post(Sender<T>.Send, new Outgoing<T>
 			{
@@ -345,17 +348,18 @@ namespace FishMMO.Shared
 		/// To the observers within range, those of <paramref name="remembered"/> still observing, and the owner if asked; to every
 		/// observer when <paramref name="remembered"/> is null.
 		/// </summary>
-		private static void SendToObservers<T>(CopyAudiences copy, NetworkObject caster, NetworkManager networkManager, T message, Channel channel, bool includeOwner, HashSet<NetworkConnection> remembered) where T : struct, IBroadcast
+		private static void SendToObservers<T>(CopyAudiences copy, ICharacter caster, CoreManager networkManager, T message, Channel channel, bool includeOwner, HashSet<Connection> remembered) where T : struct, IMessage
 		{
-			HashSet<NetworkConnection> recipients = copy.RentSet();
-			Vector3 origin = caster.transform.position;
-			foreach (NetworkConnection connection in caster.Observers)
+			HashSet<Connection> recipients = copy.RentSet();
+			Vector3 origin = caster.Transform.position;
+			Connection casterOwner = caster.Owner;
+			foreach (Connection connection in caster.Observers)
 			{
 				if (connection == null)
 				{
 					continue;
 				}
-				bool owner = ReferenceEquals(connection, caster.Owner);
+				bool owner = ReferenceEquals(connection, casterOwner);
 				if (owner)
 				{
 					if (includeOwner)
@@ -383,10 +387,10 @@ namespace FishMMO.Shared
 			}
 		}
 
-		private static bool TryGetServer(NetworkObject caster, out NetworkManager networkManager)
+		private static bool TryGetServer(ICharacter caster, out CoreManager networkManager)
 		{
-			networkManager = caster != null && caster.IsSpawned ? caster.NetworkManager : null;
-			return networkManager != null && networkManager.IsServerStarted;
+			networkManager = caster != null && caster.IsSpawned && caster.NetworkSystem != null ? NucleusUnity.CoreManager : null;
+			return networkManager != null && networkManager.TransportManager.IsServerStarted;
 		}
 
 		/// <summary>Forgets audiences older than <see cref="RememberTicks"/>, at most once a second.</summary>

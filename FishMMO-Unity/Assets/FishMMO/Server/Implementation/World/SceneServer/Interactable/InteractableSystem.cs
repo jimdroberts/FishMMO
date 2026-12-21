@@ -1,5 +1,6 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
@@ -102,7 +103,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 
 			// Network broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<InteractableBroadcast>(OnServerInteractableBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<InteractableBroadcast>(OnServerInteractableBroadcastReceived);
 			// Dialogue choices and container takes are the World Interactables module's (WorldInteractableSystem).
 			// Waypoints' fast travel and discovery hooks moved to the Travel module (WaypointTravelSystem).
 
@@ -195,7 +196,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="connectionId">The client connection ID.</param>
 		/// <param name="guardKey">When successful, the guard key to pass to <see cref="EndIngressGuard"/>.</param>
 		/// <returns>True if the guard was acquired; false if the cooldown is active.</returns>
-		private bool TryBeginIngressGuard(int connectionId, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<IInteractableSystemRuntimeData>(out var runtimeData))
 			{
@@ -220,7 +221,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="debounceMilliseconds">Minimum milliseconds between requests for this key.</param>
 		/// <param name="guardKey">When successful, the guard key to pass to <see cref="EndIngressGuard"/>.</param>
 		/// <returns>True if the guard was acquired; false if it is debounced or already in flight.</returns>
-		private bool TryBeginIngressGuard(int connectionId, byte operation, int debounceMilliseconds, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, byte operation, int debounceMilliseconds, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<IInteractableSystemRuntimeData>(out var runtimeData))
 			{
@@ -289,7 +290,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Interactable broadcast received from a character.
 		/// </summary>
-		private void OnServerInteractableBroadcastReceived(NetworkConnection conn, InteractableBroadcast msg, Channel channel)
+		private void OnServerInteractableBroadcastReceived(Connection conn, InteractableBroadcast msg, Channel channel)
 		{
 			if (conn == null)
 			{
@@ -298,12 +299,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 
 			// validate connection character
-			if (conn.FirstObject == null)
+			NetworkSystemObject firstObject = conn.FirstObject();
+			if (firstObject == null)
 			{
 				Log.Debug("InteractableSystem", "No first object");
 				return;
 			}
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = firstObject.GetComponent<IPlayerCharacter>();
 			if (character == null)
 			{
 				Log.Debug("InteractableSystem", "No character");
@@ -312,7 +314,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			if (!CharacterStateValidation.CanAct(character))
 				return;
 
-			if (!TryBeginIngressGuard(conn.ClientId, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
 			{
 				return;
 			}
@@ -367,7 +369,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						{
 							Channel = ChatChannel.System,
 							Text = refusal,
-						}, true, FishNet.Transporting.Channel.Reliable);
+						}, Channel.Reliable);
 					}
 					return;
 				}
@@ -421,7 +423,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		public WorldSceneDetailsCache WorldSceneDetails => worldSceneDetailsCache;
 
 		/// <inheritdoc/>
-		public bool TryBeginInteraction(int connectionId, out long guardKey) => TryBeginIngressGuard(connectionId, out guardKey);
+		public bool TryBeginInteraction(uint connectionId, out long guardKey) => TryBeginIngressGuard(connectionId, out guardKey);
 
 		/// <inheritdoc/>
 		public void EndInteraction(long guardKey) => EndIngressGuard(guardKey);

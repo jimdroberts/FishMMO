@@ -501,8 +501,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>A character's stable sort key: its object id, or the maximum when it has none.</summary>
 		private static int IdentityKey(ICharacter character)
 		{
-			FishNet.Object.NetworkObject networkObject = character?.NetworkObject;
-			return networkObject != null ? networkObject.ObjectId : int.MaxValue;
+			return HealerAttackLogic.IdentityKey(character);
 		}
 
 		/// <summary>Points the pet's aim and facing at a friend.</summary>

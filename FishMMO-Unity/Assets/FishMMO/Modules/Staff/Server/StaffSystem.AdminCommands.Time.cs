@@ -20,7 +20,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// <para>
 	/// One clock for the whole world: every change is a write to the <c>world_clock_control</c> row,
 	/// which every scene server reads every couple of seconds and adopts at once (WorldClockHost), so
-	/// the acknowledgement says what was WRITTEN, as server control's do. FishNet's tick keeps its
+	/// the acknowledgement says what was WRITTEN, as server control's do. The network tick keeps its
 	/// pace throughout; only the anchor that says what time it is moves.
 	/// </para>
 	/// <para>
@@ -117,8 +117,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>The world time on this server now, in world seconds (for a change typed as +/−).</summary>
 		private double WorldSecondsNow()
 		{
-			var tm = Server.NetworkWrapper.NetworkManager.TimeManager;
-			return WorldClock.Shared.WorldSecondsAt(tm.Tick + tm.GetTickPercentAsDouble());
+			Nucleus.Managers.NetworkLoop.NetworkLoopManager networkLoopManager = Server.NetworkWrapper.NetworkManager.NetworkLoopManager;
+			return WorldClock.Shared.WorldSecondsAt(networkLoopManager.Tick + (double)networkLoopManager.SubtickPercentage);
 		}
 
 		private void SetWorldTime(IPlayerCharacter character, string value)

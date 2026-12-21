@@ -1,6 +1,5 @@
-using FishNet.Broadcast;
-using FishNet.CodeGenerating;
-using FishNet.Serializing;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -174,19 +173,26 @@ namespace FishMMO.Shared
 	/// existing byte, so the layout is unchanged; a client built before them reads the new values
 	/// as ordinary damage of zero.
 	/// </para>
+	/// <para>
+	/// <b>Wire format</b> is the generated serializer, shaped by the field attributes: the template id
+	/// and the resource sequence fill their range and travel uncompressed, and every other field is
+	/// packed. <see cref="Occurrences"/> is sent as given; both places that read it
+	/// (<c>CharacterDamageController</c>, on receipt) clamp it to at least one themselves, so a producer
+	/// that leaves it default still confirms the single prediction its hit produced.
+	/// </para>
 	/// </remarks>
-	[UseGlobalCustomSerializer]
-	public struct CombatEventBroadcast : IBroadcast
+	[NetworkType]
+	public struct CombatEventBroadcast : IMessage
 	{
-		/// <summary>NetworkObject id of the character that took the damage or the heal.</summary>
-		public int TargetObjectID;
+		/// <summary>The <c>NetworkSystem.Id</c> of the main system of the character that took the damage or the heal.</summary>
+		public uint TargetObjectID;
 
-		/// <summary>NetworkObject id of the character responsible, or 0 when there was none.</summary>
+		/// <summary>The <c>NetworkSystem.Id</c> of the main system of the character responsible, or 0 when there was none.</summary>
 		/// <remarks>
-		/// Zero is FishNet's "unset" object id, so it can never collide with a real one. A damage
+		/// Zero is <c>NetworkSystem.UnsetId</c>, which no system holds, so it can never collide with a real one. A damage
 		/// tick from a lingering poison whose caster has left, or an environmental hazard, sends 0.
 		/// </remarks>
-		public int SourceObjectID;
+		public uint SourceObjectID;
 
 		/// <summary>
 		/// The amount, after every modifier the server applies. Never negative, and zero for a
@@ -207,12 +213,13 @@ namespace FishMMO.Shared
 		/// <para>
 		/// It travels UNPACKED. Template ids are a deterministic 32-bit hash
 		/// (<c>CachedScriptableObject.AddToCache</c>), so they occupy the whole signed range and
-		/// are never small: FishNet's signed-packed form zigzags them past 2^28 and spends FIVE
-		/// bytes, where unpacked is exactly four. An earlier version of this remark claimed the
+		/// are never small: a signed varint zigzags them past 2^28 and spends FIVE bytes, where
+		/// unpacked is exactly four. An earlier version of this remark claimed the
 		/// opposite and the packed write it defended was the most frequently paid one in the
 		/// game — this message is sent per damage event, per observer of the target.
 		/// </para>
 		/// </remarks>
+		[Compression(CompressionLevel.Uncompressed)]
 		public int DamageTemplateID;
 
 		/// <summary>
@@ -236,7 +243,7 @@ namespace FishMMO.Shared
 		public int Occurrences;
 
 		/// <summary>
-		/// The target's resource push sequence (<see cref="CharacterResourcesBroadcast.Sequence"/>) as it stood when the
+		/// The target's resource push sequence (<see cref="CharacterAttributeControllerComponent.ResourceSequence"/>) as it stood when the
 		/// first hit in this report landed: the newest push that does NOT include it.
 		/// </summary>
 		/// <remarks>
@@ -253,47 +260,7 @@ namespace FishMMO.Shared
 		/// shows the hit. Two bytes, unpacked, because the counter runs through its whole range.
 		/// </para>
 		/// </remarks>
+		[Compression(CompressionLevel.Uncompressed)]
 		public ushort ResourceSequence;
-	}
-
-	/// <summary>
-	/// Custom serializer for <see cref="CombatEventBroadcast"/>.
-	/// </summary>
-	/// <remarks>
-	/// Written by hand rather than generated for two reasons: every field is packed, which the
-	/// generated writer does for ints anyway but this makes explicit and testable; and the
-	/// EditMode tests can round-trip the message without FishNet's IL post-processor having run.
-	/// </remarks>
-	public static class CombatEventBroadcastSerializer
-	{
-		/// <summary>Writes a <see cref="CombatEventBroadcast"/>. Discovered by FishNet's codegen by name.</summary>
-		public static void WriteCombatEventBroadcast(this Writer writer, CombatEventBroadcast value)
-		{
-			writer.WriteInt32(value.TargetObjectID);
-			writer.WriteInt32(value.SourceObjectID);
-			writer.WriteInt32(value.Amount);
-			writer.WriteUInt8Unpacked(value.Kind);
-			writer.WriteInt32Unpacked(value.DamageTemplateID);
-			/* Written last so the field's arrival does not move any existing one. Clamped to at least
-			 * one: a producer that leaves it default must still confirm the single prediction its hit
-			 * produced, or every un-updated call site silently stops confirming anything. */
-			writer.WriteInt32(value.Occurrences < 1 ? 1 : value.Occurrences);
-			writer.WriteUInt16Unpacked(value.ResourceSequence);
-		}
-
-		/// <summary>Reads a <see cref="CombatEventBroadcast"/> in the order <see cref="WriteCombatEventBroadcast"/> wrote it.</summary>
-		public static CombatEventBroadcast ReadCombatEventBroadcast(this Reader reader)
-		{
-			return new CombatEventBroadcast()
-			{
-				TargetObjectID = reader.ReadInt32(),
-				SourceObjectID = reader.ReadInt32(),
-				Amount = reader.ReadInt32(),
-				Kind = reader.ReadUInt8Unpacked(),
-				DamageTemplateID = reader.ReadInt32Unpacked(),
-				Occurrences = reader.ReadInt32(),
-				ResourceSequence = reader.ReadUInt16Unpacked(),
-			};
-		}
 	}
 }

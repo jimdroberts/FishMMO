@@ -6,7 +6,7 @@
         "FishMMO.Shared",
         "FishMMO.Shared.Tools.Editor",
         "FishMMO.Server",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "KinematicCharacterController",
         "FishMMO.Mounts",
         "FishMMO.Buffs",

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
@@ -93,7 +94,7 @@ namespace FishMMO.Client
 		public override void OnClientSet()
 		{
 			base.OnClientSet();
-			Client.NetworkManager.ClientManager.RegisterBroadcast<BankerBroadcast>(OnClientBankerBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<BankerBroadcast>(OnClientBankerBroadcastReceived);
 		}
 
 		/// <summary>
@@ -101,14 +102,14 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<BankerBroadcast>(OnClientBankerBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<BankerBroadcast>(OnClientBankerBroadcastReceived);
 			base.OnClientUnset();
 		}
 
 		/// <summary>
 		/// Shows the bank panel when a banker interaction succeeds, otherwise hides it.
 		/// </summary>
-		private void OnClientBankerBroadcastReceived(BankerBroadcast msg, Channel channel)
+		private void OnClientBankerBroadcastReceived(in MessageContext context, BankerBroadcast msg)
 		{
 			if (OwnContainer == null)
 			{

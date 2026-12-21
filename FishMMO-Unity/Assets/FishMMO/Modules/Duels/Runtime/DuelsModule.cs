@@ -1,6 +1,7 @@
 using FishMMO.Core;
 
 [assembly: GameModule(typeof(FishMMO.Shared.DuelsModule))]
+[assembly: FishMMO.Shared.CharacterPart(typeof(FishMMO.Shared.DuelController), typeof(FishMMO.Shared.Core.IPlayerCharacter))]
 
 namespace FishMMO.Shared
 {

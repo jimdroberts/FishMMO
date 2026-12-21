@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
-using FishNet.Component.Transforming;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Interest;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEngine;
 
@@ -53,7 +53,7 @@ namespace FishMMO.Shared
 				{
 					// Only characters are rewound. A prefab without a prediction controller has no
 					// authoritative per-tick position worth recording.
-					if (root.GetComponent<NetworkObject>() == null ||
+					if (root.GetComponent<NetworkSystemObject>() == null ||
 						root.GetComponent<CharacterPredictionController>() == null)
 					{
 						continue;
@@ -82,27 +82,26 @@ namespace FishMMO.Shared
 				$"alreadyPresent={skipped.Count} ({string.Join(", ", skipped)})");
 		}
 		/// <summary>
-		/// Attaches a <see cref="FishNet.Observing.NetworkObserver"/> with the matching distance
-		/// condition to every playable-character and world-item prefab that lacks one.
+		/// Attaches a <see cref="NetworkInterestObject"/> with the matching distance condition to every playable-character and
+		/// world-item prefab that lacks one.
 		/// </summary>
 		/// <remarks>
 		/// <para>
 		/// This is the interest-management half of the migration. Every scene-budget projection in
-		/// the plan assumes a culled visible set; without a <c>NetworkObserver</c> on the player
+		/// the plan assumes a culled visible set; without an interest object on the player
 		/// prefabs the "visible peers" figure is the whole population and every client pays the
-		/// all-visible row. NPC prefabs already carry observers (100 m interactable, 100 m monster);
+		/// all-visible row. NPC prefabs already carry their conditions (100 m interactable, 100 m monster);
 		/// this brings players (100 m) and world items (40 m) in line, using the condition assets
 		/// under <c>Assets/Settings/ObserverConditions</c>.
 		/// </para>
 		/// <para>
-		/// Mirrors the NPC wiring exactly — <c>_overrideType</c> and <c>_updateHostVisibility</c> are
-		/// copied from what the interactable prefabs already use, and the condition is appended to
-		/// <c>_observerConditions</c> through <see cref="SerializedObject"/> so Unity's own dirtying
-		/// applies. Idempotent: a prefab that already has an observer keeps it, and a condition
-		/// already in the list is not added twice.
+		/// The condition is an <see cref="AuthoredClassifiedDistanceCondition"/> appended to the interest object's condition
+		/// list through <see cref="SerializedObject"/>, so Unity's own dirtying applies. FishNet's observer also took an
+		/// override type and a host visibility flag; neither is set here. Idempotent: a prefab that already has an interest
+		/// object keeps it, and a condition already in the list is not added twice.
 		/// </para>
 		/// </remarks>
-		[DashboardTool(DashboardToolAttribute.Maintenance, "Attach Observers To Players And World Items", Section = "Prediction Wiring", Order = 1, Tooltip = "Adds the observer component and condition to player and world item prefabs. Idempotent.", Confirm = "Add observers to player and world item prefabs?")]
+		[DashboardTool(DashboardToolAttribute.Maintenance, "Attach Observers To Players And World Items", Section = "Prediction Wiring", Order = 1, Tooltip = "Adds the interest object and distance condition to player and world item prefabs. Idempotent.", Confirm = "Add observers to player and world item prefabs?")]
 		public static void AttachObserversToPlayersAndWorldItems()
 		{
 			(string root, string conditionPath)[] targets =
@@ -117,8 +116,7 @@ namespace FishMMO.Shared
 
 			foreach ((string root, string conditionPath) in targets)
 			{
-				FishNet.Observing.ObserverCondition condition =
-					AssetDatabase.LoadAssetAtPath<FishNet.Observing.ObserverCondition>(conditionPath);
+				ClassifiedDistanceCondition condition = AssetDatabase.LoadAssetAtPath<ClassifiedDistanceCondition>(conditionPath);
 				if (condition == null)
 				{
 					Debug.LogError($"[LagCompensationWiringTool] condition asset missing: {conditionPath}");
@@ -136,30 +134,21 @@ namespace FishMMO.Shared
 
 					try
 					{
-						if (prefab.GetComponent<NetworkObject>() == null)
+						if (prefab.GetComponent<NetworkSystemObject>() == null)
 						{
 							continue;
 						}
 
-						FishNet.Observing.NetworkObserver observer = prefab.GetComponent<FishNet.Observing.NetworkObserver>();
+						NetworkInterestObject observer = prefab.GetComponent<NetworkInterestObject>();
 						bool added = false;
 						if (observer == null)
 						{
-							observer = prefab.AddComponent<FishNet.Observing.NetworkObserver>();
+							observer = prefab.AddComponent<NetworkInterestObject>();
 							added = true;
 						}
 
 						SerializedObject so = new SerializedObject(observer);
-						SerializedProperty overrideType = so.FindProperty("_overrideType");
-						SerializedProperty updateHost = so.FindProperty("_updateHostVisibility");
-						SerializedProperty conditions = so.FindProperty("_observerConditions");
-
-						// Same values the NPC prefabs carry (see HumanBanker.prefab).
-						if (added)
-						{
-							if (overrideType != null) overrideType.intValue = (int)FishNet.Observing.NetworkObserver.ConditionOverrideType.AddMissing;
-							if (updateHost != null) updateHost.boolValue = true;
-						}
+						SerializedProperty conditions = so.FindProperty("_conditions");
 
 						bool conditionAdded = false;
 						if (conditions != null)
@@ -167,7 +156,8 @@ namespace FishMMO.Shared
 							bool present = false;
 							for (int i = 0; i < conditions.arraySize; i++)
 							{
-								if (conditions.GetArrayElementAtIndex(i).objectReferenceValue == condition)
+								if (conditions.GetArrayElementAtIndex(i).managedReferenceValue is AuthoredClassifiedDistanceCondition authored &&
+									authored.Condition == condition)
 								{
 									present = true;
 									break;
@@ -175,8 +165,18 @@ namespace FishMMO.Shared
 							}
 							if (!present)
 							{
-								conditions.InsertArrayElementAtIndex(conditions.arraySize);
-								conditions.GetArrayElementAtIndex(conditions.arraySize - 1).objectReferenceValue = condition;
+								int index = conditions.arraySize;
+								conditions.InsertArrayElementAtIndex(index);
+								SerializedProperty element = conditions.GetArrayElementAtIndex(index);
+								// A new instance: the inserted element would otherwise share the reference of the one before it.
+								element.managedReferenceValue = new AuthoredClassifiedDistanceCondition();
+								so.ApplyModifiedPropertiesWithoutUndo();
+								so.Update();
+								SerializedProperty asset = conditions.GetArrayElementAtIndex(index).FindPropertyRelative("condition");
+								if (asset != null)
+								{
+									asset.objectReferenceValue = condition;
+								}
 								conditionAdded = true;
 							}
 						}
@@ -193,115 +193,6 @@ namespace FishMMO.Shared
 					{
 						PrefabUtility.UnloadPrefabContents(prefab);
 					}
-				}
-			}
-
-			AssetDatabase.SaveAssets();
-			AssetDatabase.Refresh();
-			Debug.Log("[LagCompensationWiringTool] " + string.Join(" | ", report));
-		}
-
-		/// <summary>
-		/// Prepares the playable character prefabs for interpolated spectating.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// Three things, in the order they must happen. A <see cref="NetworkTransform"/> is added,
-		/// because with state forwarding off it becomes the <i>only</i> thing replicating a
-		/// character's position to anyone but its owner — the playable prefabs have none today, so
-		/// flipping the flag first would freeze every player in place for every observer while
-		/// server-resolved damage kept landing. It is then assigned to
-		/// <c>NetworkObject._networkTransform</c>, which is what lets
-		/// <c>InitializePredictionEarly</c> call <c>ConfigureForPrediction</c> on it. Finally
-		/// <c>_enableStateForwarding</c> is cleared.
-		/// </para>
-		/// <para>
-		/// Both NetworkObject fields are private and serialized, so they are written through
-		/// <see cref="SerializedObject"/> rather than reflection — that keeps Unity's own dirtying
-		/// and undo bookkeeping correct instead of writing a field behind the editor's back.
-		/// </para>
-		/// </remarks>
-		[DashboardTool(DashboardToolAttribute.Maintenance, "Switch Playable Characters To Interpolated", Section = "Prediction Wiring", Order = 2, Tooltip = "Switches playable character NetworkObjects to interpolated prediction and clears state forwarding.", Confirm = "Switch every playable character prefab to interpolated prediction?")]
-		public static void SwitchPlayableCharactersToInterpolated()
-		{
-			const string root = "Assets/Prefabs/Shared/Entity/PlayableCharacters";
-			List<string> report = new List<string>();
-
-			foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { root }))
-			{
-				string path = AssetDatabase.GUIDToAssetPath(guid);
-				GameObject prefab = PrefabUtility.LoadPrefabContents(path);
-				if (prefab == null)
-				{
-					continue;
-				}
-
-				try
-				{
-					NetworkObject nob = prefab.GetComponent<NetworkObject>();
-					if (nob == null)
-					{
-						continue;
-					}
-
-					NetworkTransform nt = prefab.GetComponent<NetworkTransform>();
-					bool addedTransform = false;
-					if (nt == null)
-					{
-						nt = prefab.AddComponent<NetworkTransform>();
-						addedTransform = true;
-
-						/* FishNet's position-packing beta defaults a new component to 16-bit axes
-						 * (+/-327 m packed, floats beyond). Every FishMMO NetworkTransform packs 24-bit
-						 * at scale 100 (NetworkTransformPrecisionTests pins it), so author that here. */
-						SerializedObject ntSo = new SerializedObject(nt);
-						SerializedProperty packingBits = ntSo.FindProperty("_positionPackingBits");
-						SerializedProperty packingScale = ntSo.FindProperty("_positionCompressionScale");
-						if (packingBits != null)
-						{
-							packingBits.enumValueIndex = 1; // PositionPackingBits.TwentyFour
-						}
-						if (packingScale != null)
-						{
-							packingScale.floatValue = 100f;
-						}
-						ntSo.ApplyModifiedPropertiesWithoutUndo();
-					}
-
-					bool addedLod = false;
-					if (prefab.GetComponent<NetworkTransformDistanceLod>() == null)
-					{
-						prefab.AddComponent<NetworkTransformDistanceLod>();
-						addedLod = true;
-					}
-
-					SerializedObject so = new SerializedObject(nob);
-					SerializedProperty forwarding = so.FindProperty("_enableStateForwarding");
-					SerializedProperty transformRef = so.FindProperty("_networkTransform");
-
-					bool changedForwarding = false;
-					if (forwarding != null && forwarding.boolValue)
-					{
-						forwarding.boolValue = false;
-						changedForwarding = true;
-					}
-
-					bool assignedTransform = false;
-					if (transformRef != null && transformRef.objectReferenceValue == null)
-					{
-						transformRef.objectReferenceValue = nt;
-						assignedTransform = true;
-					}
-
-					so.ApplyModifiedPropertiesWithoutUndo();
-					PrefabUtility.SaveAsPrefabAsset(prefab, path);
-
-					report.Add($"{prefab.name}: nt={addedTransform} lod={addedLod} " +
-						$"assigned={assignedTransform} forwardingOff={changedForwarding}");
-				}
-				finally
-				{
-					PrefabUtility.UnloadPrefabContents(prefab);
 				}
 			}
 

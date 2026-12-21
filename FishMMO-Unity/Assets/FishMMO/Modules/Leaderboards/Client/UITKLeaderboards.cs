@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UIElements;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using FishMMO.Shared;
 
 namespace FishMMO.Client
@@ -152,12 +152,12 @@ namespace FishMMO.Client
 
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<LeaderboardPageBroadcast>(OnClientLeaderboardPageReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<LeaderboardPageBroadcast>(OnClientLeaderboardPageReceived);
 		}
 
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<LeaderboardPageBroadcast>(OnClientLeaderboardPageReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<LeaderboardPageBroadcast>(OnClientLeaderboardPageReceived);
 		}
 
 		protected override void OnAfterStarting()
@@ -294,14 +294,14 @@ namespace FishMMO.Client
 
 		private void SendRequest(int templateID, int requestedPage)
 		{
-			if (Client == null || Client.NetworkManager == null || !Client.NetworkManager.IsClientStarted)
+			if (Client == null || Client.NetworkManager == null || !Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				return;
 			}
 			Client.Broadcast(new LeaderboardPageRequestBroadcast { TemplateID = templateID, Page = requestedPage });
 		}
 
-		private void OnClientLeaderboardPageReceived(LeaderboardPageBroadcast msg, Channel channel)
+		private void OnClientLeaderboardPageReceived(in MessageContext context, LeaderboardPageBroadcast msg)
 		{
 			// Replies to the arena board's own requests arrive here too; only the page on screen counts.
 			if (!requests.Accept(msg))
@@ -392,7 +392,7 @@ namespace FishMMO.Client
 				AddEmpty("This leaderboard is unavailable right now. Select the board again to retry.");
 				return;
 			}
-			if (reply.Entries == null || reply.Entries.Length == 0)
+			if (reply.Entries == null || reply.Entries.Count == 0)
 			{
 				if (reply.Page > 1)
 				{

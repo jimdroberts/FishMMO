@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -29,7 +29,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	[RequiresDataContainer(typeof(NamingSystemMappingData))]
 	[RequiresDataContainer(typeof(NamingSystemMainThreadQueueData))]
 	[RequiresDataContainer(typeof(AsyncWorkerData))]
-	public class NamingSystem : ServerBehaviour, INamingSystem<NetworkConnection>
+	public class NamingSystem : ServerBehaviour, INamingSystem<Connection>
 	{
 		/// <summary>
 		/// Maximum number of queued main-thread actions processed per frame.
@@ -76,12 +76,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Reusable waiter list for completing a reverse lookup. Main thread only.
 		/// </summary>
-		private readonly List<NetworkConnection> completedWaiters = new List<NetworkConnection>();
+		private readonly List<NamingWaiter<Connection>> completedWaiters = new List<NamingWaiter<Connection>>();
 
 		/// <summary>
 		/// Reusable waiter list for completing a name-by-ID lookup. Main thread only.
 		/// </summary>
-		private readonly List<NamingWaiter<NetworkConnection>> completedNameWaiters = new List<NamingWaiter<NetworkConnection>>();
+		private readonly List<NamingWaiter<Connection>> completedNameWaiters = new List<NamingWaiter<Connection>>();
 
 		/// <summary>
 		/// Reusable scratch for reading one request's IDs. Main thread only.
@@ -102,7 +102,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Batched answers waiting to be sent, grouped by connection. Filled and drained within one
 		/// request or one completed lookup. Main thread only.
 		/// </summary>
-		private readonly NamingReplyBatches<NetworkConnection> replyBatches = new NamingReplyBatches<NetworkConnection>();
+		private readonly NamingReplyBatches<Connection> replyBatches = new NamingReplyBatches<Connection>();
 
 		/// <summary>
 		/// <see cref="inFlightStaleSeconds"/> as a span.
@@ -163,9 +163,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Network broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<NamingBroadcast>(OnServerNamingBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<NamingRequestBatchBroadcast>(OnServerNamingRequestBatchBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<ReverseNamingBroadcast>(OnServerReverseNamingBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<NamingBroadcast>(OnServerNamingBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<NamingRequestBatchBroadcast>(OnServerNamingRequestBatchBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<ReverseNamingBroadcast>(OnServerReverseNamingBroadcastReceived);
 
 			maxMainThreadActionsPerFrame = Mathf.Max(1, maxMainThreadActionsPerFrame);
 			requestsPerSecond = Mathf.Max(0.1f, requestsPerSecond);
@@ -234,7 +234,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <param name="conn">The requesting connection.</param>
 		/// <returns>True if the request may be served; false if it is dropped.</returns>
-		private bool TryTakeRequestToken(NetworkConnection conn)
+		private bool TryTakeRequestToken(Connection conn)
 		{
 			return TryTakeRequestTokens(conn, 1) == 1;
 		}
@@ -246,7 +246,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="requested">IDs asked for.</param>
 		/// <returns>How many of them may be served, from the first.</returns>
-		private int TryTakeRequestTokens(NetworkConnection conn, int requested)
+		private int TryTakeRequestTokens(Connection conn, int requested)
 		{
 			if (requested <= 0)
 			{
@@ -266,13 +266,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * wall clock a host stepped forward refilled every connection's budget at once. */
 			double now = MonotonicClock.NowSeconds;
 			long nowTicks = (long)(now * TimeSpan.TicksPerSecond);
-			if (!runtimeData.ConnectionRequestBuckets.TryGetAndTouch(conn.ClientId, now, out NamingRequestBucket bucket))
+			if (!runtimeData.ConnectionRequestBuckets.TryGetAndTouch(conn.Id, now, out NamingRequestBucket bucket))
 			{
 				bucket = NamingRequestBucket.Full(requestBurst, nowTicks);
 			}
 
 			int admitted = bucket.TryTakeUpTo(nowTicks, requestBurst, requestsPerSecond, requested);
-			runtimeData.ConnectionRequestBuckets.Upsert(conn.ClientId, bucket, now);
+			runtimeData.ConnectionRequestBuckets.Upsert(conn.Id, bucket, now);
 			return admitted;
 		}
 
@@ -290,14 +290,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="entityKey">Async worker partition key.</param>
 		/// <param name="fetch">Starts the fetch; it must finish through <see cref="CompleteLookup{TKey}"/>.</param>
-		private void BeginLookup<TKey>(InFlightLookupTable<TKey, NetworkConnection> table, TKey key, NetworkConnection conn, long entityKey, Func<Task> fetch)
+		private void BeginLookup<TKey>(InFlightLookupTable<TKey, NamingWaiter<Connection>> table, TKey key, Connection conn, long entityKey, Func<Task> fetch)
 		{
 			if (table == null)
 			{
 				return;
 			}
 
-			if (table.Join(key, conn, MonotonicClock.NowSeconds, InFlightStaleAfter) != InFlightLookupTable<TKey, NetworkConnection>.JoinResult.Started)
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			NamingWaiter<Connection> waiter = new NamingWaiter<Connection>(conn, batched: false, connectionId: conn.Id);
+			if (table.Join(key, waiter, MonotonicClock.NowSeconds, InFlightStaleAfter) != InFlightLookupTable<TKey, NamingWaiter<Connection>>.JoinResult.Started)
 			{
 				// Joined: the lookup already out answers this connection too. Refused: the table is
 				// full and the request goes unanswered, as one over its connection's budget does.
@@ -317,7 +319,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="select">Picks the lookup's in-flight table off the runtime data.</param>
 		/// <param name="key">The key whose fetch finished.</param>
 		/// <param name="answer">Sends the answer to one waiter, or null to release the waiters unanswered.</param>
-		private void CompleteLookup<TKey>(Func<INamingSystemRuntimeData, InFlightLookupTable<TKey, NetworkConnection>> select, TKey key, Action<NetworkConnection> answer)
+		private void CompleteLookup<TKey>(Func<INamingSystemRuntimeData, InFlightLookupTable<TKey, NamingWaiter<Connection>>> select, TKey key, Action<Connection> answer)
 		{
 			if (Server == null ||
 				!Server.DataContainerRegistry.TryGet<INamingSystemRuntimeData>(out var runtimeData))
@@ -325,7 +327,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			InFlightLookupTable<TKey, NetworkConnection> table = select(runtimeData);
+			InFlightLookupTable<TKey, NamingWaiter<Connection>> table = select(runtimeData);
 			completedWaiters.Clear();
 			if (table == null || !table.TryComplete(key, completedWaiters))
 			{
@@ -340,10 +342,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 				for (int i = 0; i < completedWaiters.Count; i++)
 				{
-					NetworkConnection waiter = completedWaiters[i];
-					if (waiter != null && waiter.IsActive)
+					NamingWaiter<Connection> waiter = completedWaiters[i];
+					if (waiter.Connection != null && waiter.Connection.IsUsable && waiter.Connection.Id == waiter.ConnectionId)
 					{
-						answer(waiter);
+						answer(waiter.Connection);
 					}
 				}
 			}
@@ -393,9 +395,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="type">What kind of name it asks for.</param>
 		/// <returns>True if the request may go on to the budget.</returns>
-		private static bool MayRequestNames(NetworkConnection conn, NamingSystemType type)
+		private static bool MayRequestNames(Connection conn, NamingSystemType type)
 		{
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return false;
 			}
@@ -405,7 +407,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				case NamingSystemType.CharacterName:
 					// Require the requester to be loaded in a scene to prevent
 					// cross-server character name harvesting.
-					IPlayerCharacter requester = conn.FirstObject.GetComponent<IPlayerCharacter>();
+					IPlayerCharacter requester = conn.FirstObject().GetComponent<IPlayerCharacter>();
 					return requester != null && !string.IsNullOrEmpty(requester.SceneName);
 				case NamingSystemType.GuildName:
 					return true;
@@ -421,7 +423,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requesting client.</param>
 		/// <param name="msg">NamingBroadcast message containing the type and ID to resolve.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		private void OnServerNamingBroadcastReceived(NetworkConnection conn, NamingBroadcast msg, Channel channel)
+		private void OnServerNamingBroadcastReceived(Connection conn, NamingBroadcast msg, Channel channel)
 		{
 			if (!MayRequestNames(conn, msg.Type) || !TryTakeRequestToken(conn))
 			{
@@ -449,7 +451,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requesting client.</param>
 		/// <param name="msg">The request.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		private void OnServerNamingRequestBatchBroadcastReceived(NetworkConnection conn, NamingRequestBatchBroadcast msg, Channel channel)
+		private void OnServerNamingRequestBatchBroadcastReceived(Connection conn, NamingRequestBatchBroadcast msg, Channel channel)
 		{
 			if (msg.IDs == null || msg.IDs.Length == 0 || !MayRequestNames(conn, msg.Type))
 			{
@@ -470,7 +472,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// The in-flight table for a kind of name-by-ID lookup, or null for a kind with none.
 		/// </summary>
-		private static InFlightLookupTable<long, NamingWaiter<NetworkConnection>> NameTableFor(INamingSystemRuntimeData runtimeData, NamingSystemType type)
+		private static InFlightLookupTable<long, NamingWaiter<Connection>> NameTableFor(INamingSystemRuntimeData runtimeData, NamingSystemType type)
 		{
 			switch (type)
 			{
@@ -496,7 +498,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="type">What kind of name.</param>
 		/// <param name="ids">Distinct positive IDs, already admitted by the budget.</param>
 		/// <param name="batched">True if the request was batched and is answered with batched replies.</param>
-		private void ResolveNames(NetworkConnection conn, NamingSystemType type, List<long> ids, bool batched)
+		private void ResolveNames(Connection conn, NamingSystemType type, List<long> ids, bool batched)
 		{
 			if (ids.Count == 0 ||
 				!Server.DataContainerRegistry.TryGet<INamingSystemRuntimeData>(out var runtimeData) ||
@@ -505,15 +507,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			InFlightLookupTable<long, NamingWaiter<NetworkConnection>> table = NameTableFor(runtimeData, type);
+			InFlightLookupTable<long, NamingWaiter<Connection>> table = NameTableFor(runtimeData, type);
 			if (table == null)
 			{
 				return;
 			}
 
-			Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMapping);
+			Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMapping);
 			bool canFetch = Server.Database?.ServiceRegistry != null;
-			var waiter = new NamingWaiter<NetworkConnection>(conn, batched);
+			NamingWaiter<Connection> waiter = new NamingWaiter<Connection>(conn, batched, connectionId: conn.Id);
 			double now = MonotonicClock.NowSeconds;
 
 			idsToFetch.Clear();
@@ -530,7 +532,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 					/* Joined: the lookup already out answers this connection too. Refused: the table
 					 * is full and the ID goes unanswered, as one over the connection's budget does. */
-					if (canFetch && table.Join(id, waiter, now, InFlightStaleAfter) == InFlightLookupTable<long, NamingWaiter<NetworkConnection>>.JoinResult.Started)
+					if (canFetch && table.Join(id, waiter, now, InFlightStaleAfter) == InFlightLookupTable<long, NamingWaiter<Connection>>.JoinResult.Started)
 					{
 						idsToFetch.Add(id);
 					}
@@ -560,7 +562,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// A name the server holds without asking the database: a character on this scene server,
 		/// or a cached answer.
 		/// </summary>
-		private static bool TryGetKnownName(NamingSystemType type, long id, double now, ICharacterMappingData<NetworkConnection> characterMapping, INamingSystemMappingData namingMappingData, out string name)
+		private static bool TryGetKnownName(NamingSystemType type, long id, double now, ICharacterMappingData<Connection> characterMapping, INamingSystemMappingData namingMappingData, out string name)
 		{
 			switch (type)
 			{
@@ -592,7 +594,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="type">What kind of name.</param>
 		/// <param name="id">The ID answered.</param>
 		/// <param name="name">Its name, or null when the lookup found no such entity.</param>
-		private void Answer(NamingWaiter<NetworkConnection> waiter, NamingSystemType type, long id, string name)
+		private void Answer(NamingWaiter<Connection> waiter, NamingSystemType type, long id, string name)
 		{
 			// Not-found is an answer in the batched form only; see NamingAnswerRule.
 			if (!NamingAnswerRule.TryGetReply(waiter.Batched, name, out string reply))
@@ -743,7 +745,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			InFlightLookupTable<long, NamingWaiter<NetworkConnection>> table = NameTableFor(runtimeData, type);
+			InFlightLookupTable<long, NamingWaiter<Connection>> table = NameTableFor(runtimeData, type);
 			if (table == null)
 			{
 				return;
@@ -763,8 +765,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					found.TryGetValue(id, out string name);
 					for (int w = 0; w < completedNameWaiters.Count; w++)
 					{
-						NamingWaiter<NetworkConnection> waiter = completedNameWaiters[w];
-						if (waiter.Connection != null && waiter.Connection.IsActive)
+						NamingWaiter<Connection> waiter = completedNameWaiters[w];
+						if (waiter.Connection != null && waiter.Connection.IsUsable && waiter.Connection.Id == waiter.ConnectionId)
 						{
 							Answer(waiter, type, id, name);
 						}
@@ -785,7 +787,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="type">Type of naming system (character, guild, etc.).</param>
 		/// <param name="id">ID of the object to resolve.</param>
 		/// <param name="name">Resolved name to send.</param>
-		public void SendNamingBroadcast(NetworkConnection conn, NamingSystemType type, long id, string name)
+		public void SendNamingBroadcast(Connection conn, NamingSystemType type, long id, string name)
 		{
 			if (conn == null)
 				return;
@@ -797,7 +799,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Name = name,
 			};
 
-			Server.NetworkWrapper.Broadcast(conn, msg, true, Channel.Reliable);
+			Server.NetworkWrapper.Broadcast(conn, msg, Channel.Reliable);
 		}
 
 		/// <summary>
@@ -808,7 +810,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="type">Type of naming system (character, guild, etc.).</param>
 		/// <param name="ids">IDs answered.</param>
 		/// <param name="names">The name of the ID at the same index, or empty when no such entity exists.</param>
-		public void SendNamingBatchBroadcast(NetworkConnection conn, NamingSystemType type, long[] ids, string[] names)
+		public void SendNamingBatchBroadcast(Connection conn, NamingSystemType type, long[] ids, string[] names)
 		{
 			if (conn == null || ids == null || names == null || ids.Length == 0 || ids.Length != names.Length)
 				return;
@@ -817,13 +819,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				int count = Math.Min(NamingBatchBroadcast.MaxEntries, ids.Length - offset);
 				long[] chunkIds = ids;
-				string[] chunkNames = names;
 				if (count != ids.Length)
 				{
 					chunkIds = new long[count];
-					chunkNames = new string[count];
 					Array.Copy(ids, offset, chunkIds, 0, count);
-					Array.Copy(names, offset, chunkNames, 0, count);
+				}
+				List<string> chunkNames = new List<string>(count);
+				for (int i = 0; i < count; i++)
+				{
+					chunkNames.Add(names[offset + i]);
 				}
 
 				NamingBatchBroadcast msg = new NamingBatchBroadcast()
@@ -832,7 +836,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					IDs = chunkIds,
 					Names = chunkNames,
 				};
-				Server.NetworkWrapper.Broadcast(conn, msg, true, Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(conn, msg, Channel.Reliable);
 			}
 		}
 
@@ -843,9 +847,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requesting client.</param>
 		/// <param name="msg">ReverseNamingBroadcast message containing the type and name to resolve.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		private void OnServerReverseNamingBroadcastReceived(NetworkConnection conn, ReverseNamingBroadcast msg, Channel channel)
+		private void OnServerReverseNamingBroadcastReceived(Connection conn, ReverseNamingBroadcast msg, Channel channel)
 		{
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return;
 			}
@@ -853,7 +857,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/* A loaded character, like the forward lookup's character-name path requires. Without
 			 * it this was a name-enumeration oracle any authenticated connection could drive at
 			 * the request budget's rate before it had even finished spawning. */
-			IPlayerCharacter requester = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter requester = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (requester == null || !requester.IsFlagged(CharacterFlags.IsLoaded))
 			{
 				return;
@@ -888,7 +892,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				case NamingSystemType.CharacterName:
 					// check our local scene server first
-					if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var mappingData) &&
+					if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var mappingData) &&
 						mappingData.CharactersByLowerCaseName.TryGetValue(nameLowerCase, out IPlayerCharacter character))
 					{
 						namingMappingData.CharacterIdByNameCache.Upsert(nameLowerCase, character.ID, now);
@@ -1007,7 +1011,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="nameLowerCase">Lowercase name to resolve.</param>
 		/// <param name="id">Resolved ID to send.</param>
 		/// <param name="name">Resolved name to send.</param>
-		public void SendReverseNamingBroadcast(NetworkConnection conn, NamingSystemType type, string nameLowerCase, long id, string name)
+		public void SendReverseNamingBroadcast(Connection conn, NamingSystemType type, string nameLowerCase, long id, string name)
 		{
 			if (conn == null)
 				return;
@@ -1020,7 +1024,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Name = name
 			};
 
-			Server.NetworkWrapper.Broadcast(conn, msg, true, Channel.Reliable);
+			Server.NetworkWrapper.Broadcast(conn, msg, Channel.Reliable);
 		}
 	}
 }

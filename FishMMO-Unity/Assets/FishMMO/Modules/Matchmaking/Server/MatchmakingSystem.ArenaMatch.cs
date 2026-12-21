@@ -1,4 +1,4 @@
-﻿using FishNet.Connection;
+﻿using Nucleus.Connections;
 using FishMMO.Shared;
 using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
@@ -110,7 +110,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			/// The player's connection while <see cref="Present"/>, or null. Written only by
 			/// <see cref="SyncSeatConnection"/>, which keeps the team's connection set in step.
 			/// </summary>
-			public NetworkConnection Connection;
+			public Connection Connection;
+			/// <summary>
+			/// <see cref="Connection"/>'s Id when it was recorded. Connections are pooled: a changed Id means the object now
+			/// belongs to another client. Written only by <see cref="SyncSeatConnection"/>.
+			/// </summary>
+			public uint ConnectionId;
 			/// <summary>Never arrived before the gathering timeout; no longer part of the match.</summary>
 			public bool Dropped;
 			/// <summary>When a dead player is put back, or null while alive.</summary>
@@ -237,7 +242,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			/// Per team, the connections of its seats that are on the team channel
 			/// (<see cref="ArenaRules.IsOnTeamChannel"/>). Kept by <see cref="SyncSeatConnection"/>.
 			/// </summary>
-			public HashSet<NetworkConnection>[] TeamConnections;
+			public HashSet<Connection>[] TeamConnections;
 			/// <summary>Objectives in the scene, by scene object id. Empty for deathmatch.</summary>
 			public readonly Dictionary<long, ArenaObjectiveState> Objectives = new Dictionary<long, ArenaObjectiveState>();
 
@@ -288,7 +293,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			pvpAttributeWarnings.Clear();
 			ArenaTeamRegistry.Clear();
 
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem) && characterSystem != null)
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem) && characterSystem != null)
 			{
 				characterSystem.OnSpawnCharacter += CharacterSystem_OnArenaCharacterSpawned;
 				characterSystem.OnDespawnCharacter += CharacterSystem_OnArenaCharacterDespawned;
@@ -309,7 +314,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			IArenaObjective.OnServerInteracted -= ArenaObjective_OnServerInteracted;
 			IArenaObjective.OnServerInteracted += ArenaObjective_OnServerInteracted;
 
-			Server.NetworkWrapper.RegisterBroadcast<ArenaReadyResponseBroadcast>(OnServerArenaReadyResponseReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<ArenaReadyResponseBroadcast>(OnServerArenaReadyResponseReceived);
 
 			if (Server is IPeriodicUpdateSystem periodicSystem)
 			{
@@ -320,7 +325,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>Unsubscribes and forgets every match. The instances outlive this only until their own sweep.</summary>
 		private void DeinitializeArenaMatches()
 		{
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem) && characterSystem != null)
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem) && characterSystem != null)
 			{
 				characterSystem.OnSpawnCharacter -= CharacterSystem_OnArenaCharacterSpawned;
 				characterSystem.OnDespawnCharacter -= CharacterSystem_OnArenaCharacterDespawned;
@@ -352,7 +357,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// A character spawned into a scene. If it is an arena instance, this server now hosts its
 		/// match: read it if this is the first arrival, and seat the player.
 		/// </summary>
-		private void CharacterSystem_OnArenaCharacterSpawned(NetworkConnection conn, IPlayerCharacter character, Scene scene)
+		private void CharacterSystem_OnArenaCharacterSpawned(Connection conn, IPlayerCharacter character, Scene scene)
 		{
 			if (character == null || !scene.IsValid() ||
 				!Server.DataContainerRegistry.TryGet<ISceneInstanceMappingData>(out var mappingData) ||
@@ -560,10 +565,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			};
 			state.TeamScores = new int[state.TeamCount];
 			state.NearLimitFired = new bool[state.TeamCount];
-			state.TeamConnections = new HashSet<NetworkConnection>[state.TeamCount];
+			state.TeamConnections = new HashSet<Connection>[state.TeamCount];
 			for (int t = 0; t < state.TeamCount; ++t)
 			{
-				state.TeamConnections[t] = new HashSet<NetworkConnection>();
+				state.TeamConnections[t] = new HashSet<Connection>();
 			}
 
 			foreach (ArenaMatchMemberData member in members)
@@ -594,13 +599,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			/* Whoever arrived while the rows were being read: the scene's own connections, rather
 			 * than every character on the server asked for its scene one native call at a time.
-			 * Copied first, because seating a resident sends, and FishNet's set is not ours to
+			 * Copied first, because seating a resident sends, and the wrapper's set is not ours to
 			 * enumerate across anything that might change it. */
-			if (Server.NetworkWrapper.TryGetSceneConnections(scene, out HashSet<NetworkConnection> sceneConnections) &&
-				Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMapping))
+			if (Server.NetworkWrapper.TryGetSceneConnections(scene, out HashSet<Connection> sceneConnections) &&
+				Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMapping))
 			{
 				var residents = new List<IPlayerCharacter>(sceneConnections.Count);
-				foreach (NetworkConnection resident in sceneConnections)
+				foreach (Connection resident in sceneConnections)
 				{
 					if (resident != null && charMapping.ConnectionCharacters.TryGetValue(resident, out IPlayerCharacter character) && character != null)
 					{
@@ -907,7 +912,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						LoadArenaRatings(state, added);
 					}
 
-					if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMapping))
+					if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMapping))
 					{
 						foreach (long id in added)
 						{
@@ -997,7 +1002,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>A character left a scene. If it was an arena, they are no longer present in it.</summary>
-		private void CharacterSystem_OnArenaCharacterDespawned(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnArenaCharacterDespawned(Connection conn, IPlayerCharacter character)
 		{
 			if (character?.GameObject == null)
 			{
@@ -1038,7 +1043,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// match was played. A seat that forfeits is skipped by the end-of-match stats, so a leaver
 		/// is never charged twice.
 		/// </remarks>
-		private void CharacterSystem_OnArenaCharacterLeft(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnArenaCharacterLeft(Connection conn, IPlayerCharacter character)
 		{
 			if (character?.GameObject == null ||
 				!TryGetArenaMatchForScene(character.GameObject.scene.handle, out ArenaMatchState state) ||
@@ -1197,9 +1202,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// is exactly the rule <see cref="ArenaRules.IsOnTeamChannel"/> applied to the seats, and a
 		/// team send is one multicast instead of a walk of the server's characters.
 		/// </remarks>
-		private static void SyncSeatConnection(ArenaMatchState state, ArenaSeatState seat, NetworkConnection connection)
+		private static void SyncSeatConnection(ArenaMatchState state, ArenaSeatState seat, Connection connection)
 		{
-			HashSet<NetworkConnection> team = state.TeamConnections != null && seat.Team >= 0 && seat.Team < state.TeamConnections.Length
+			HashSet<Connection> team = state.TeamConnections != null && seat.Team >= 0 && seat.Team < state.TeamConnections.Length
 				? state.TeamConnections[seat.Team]
 				: null;
 
@@ -1208,6 +1213,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				team?.Remove(seat.Connection);
 			}
 			seat.Connection = connection;
+			seat.ConnectionId = connection != null ? connection.Id : 0;
 
 			if (connection == null || team == null)
 			{
@@ -1231,7 +1237,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <remarks>
 		/// <para>
 		/// For team-only sends — team chat — as one multicast
-		/// (<c>INetworkManagerWrapper.Broadcast(HashSet&lt;NetworkConnection&gt;, ...)</c>) rather than a walk
+		/// (<c>INetworkManagerWrapper.Broadcast(HashSet&lt;Connection&gt;, ...)</c>) rather than a walk
 		/// of every character on the server. Membership is <see cref="ArenaRules.IsOnTeamChannel"/>:
 		/// the team as <see cref="ArenaTeamRegistry"/> publishes it (no dropped seats), narrowed to
 		/// the players present to receive it. Kept current on arrival, reseat, despawn, departure
@@ -1249,7 +1255,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// False when that scene hosts no match on this server, or the character holds no seat in
 		/// it that is on its team's channel (no seat, a dropped seat, or not present).
 		/// </returns>
-		public bool TryGetArenaTeamConnections(SceneHandle sceneHandle, long characterID, out HashSet<NetworkConnection> teamConnections)
+		public bool TryGetArenaTeamConnections(SceneHandle sceneHandle, long characterID, out HashSet<Connection> teamConnections)
 		{
 			teamConnections = null;
 			if (!TryGetArenaMatchForScene(sceneHandle, out ArenaMatchState state) ||
@@ -1259,6 +1265,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				return false;
 			}
+
+			// Connections are pooled: a teammate whose connection now belongs to another client (a changed Id) leaves the set.
+			foreach (ArenaSeatState teammate in state.Seats.Values)
+			{
+				if (teammate.Team == seat.Team && teammate.Connection != null && teammate.Connection.Id != teammate.ConnectionId)
+				{
+					SyncSeatConnection(state, teammate, null);
+				}
+			}
+
 			teamConnections = state.TeamConnections[seat.Team];
 			return true;
 		}
@@ -1331,7 +1347,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			int respawnSeconds = state.Template != null ? state.Template.RespawnSeconds : 0;
 			victimSeat.RespawnAt = respawnSeconds > 0 ? MonotonicClock.NowSeconds + respawnSeconds : (double?)null;
 
-			if (victim.Owner != null && victim.Owner.IsActive)
+			if (victim.Owner != null && victim.Owner.IsUsable)
 			{
 				Server.NetworkWrapper.Broadcast(victim.Owner, new ArenaRespawnBroadcast
 				{
@@ -1339,7 +1355,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					KillerID = killerSeat?.CharacterID ?? 0,
 					KillerName = killerSeat?.Name ?? string.Empty,
 					KillerTeam = killerSeat?.Team ?? -1,
-				}, true, FishNet.Transporting.Channel.Reliable);
+				}, Nucleus.Transports.Channel.Reliable);
 			}
 
 			if (!CheckArenaOutcome(state, timeUp: false))
@@ -1560,7 +1576,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		{
 			bool changed = false;
 
-			Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMapping);
+			Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMapping);
 
 			foreach (ArenaSeatState seat in state.Seats.Values)
 			{
@@ -1663,22 +1679,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>A player answered the ready check.</summary>
-		private void OnServerArenaReadyResponseReceived(NetworkConnection conn, ArenaReadyResponseBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnServerArenaReadyResponseReceived(Connection conn, ArenaReadyResponseBroadcast msg, Nucleus.Transports.Channel channel)
 		{
-			if (conn?.FirstObject == null)
+			if (conn?.FirstObject() == null)
 			{
 				return;
 			}
 
 			/* One answer per seat is enforced below by seat.Answered; this bounds what an
 			 * unanswered seat can cost per packet before that check. Synchronous handler. */
-			if (!TryBeginIngressGuard(conn.ClientId, ArenaReadyOperation, ArenaReadyDebounceMilliseconds, out long readyGuardKey))
+			if (!TryBeginIngressGuard(conn.Id, ArenaReadyOperation, ArenaReadyDebounceMilliseconds, out long readyGuardKey))
 			{
 				return;
 			}
 			EndIngressGuard(readyGuardKey);
 
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null || !CharacterStateValidation.CanAct(character))
 			{
 				return;
@@ -1731,7 +1747,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		{
 			foreach (ArenaSeatState seat in state.Seats.Values)
 			{
-				if (seat.Dropped || !seat.Present || seat.Connection == null || !seat.Connection.IsActive)
+				if (seat.Dropped || !seat.Present || seat.Connection == null || !seat.Connection.IsUsable || seat.Connection.Id != seat.ConnectionId)
 				{
 					continue;
 				}
@@ -1739,9 +1755,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 		}
 
-		private void SendReadyCheck(ArenaMatchState state, ArenaSeatState seat, NetworkConnection conn, int seconds = -1)
+		private void SendReadyCheck(ArenaMatchState state, ArenaSeatState seat, Connection conn, int seconds = -1)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
@@ -1769,7 +1785,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				Accepted = accepted,
 				Total = total,
 				YouAnswered = seat.Answered,
-			}, true, FishNet.Transporting.Channel.Reliable);
+			}, Nucleus.Transports.Channel.Reliable);
 		}
 
 		// ──────────────────────────────────────────────────────────────────
@@ -1787,7 +1803,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			ResetArenaObjectives(state);
 
 			// Everyone to their corners, alive and at full health.
-			if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMapping))
+			if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMapping))
 			{
 				foreach (ArenaSeatState seat in state.Seats.Values)
 				{
@@ -1940,12 +1956,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 			List<ArenaPlacement> placements = ArenaRules.ResolvePlacements(lines);
 			var placementByCharacter = new Dictionary<long, int>(placements.Count);
-			var placementEntries = new ArenaMemberEntry[placements.Count];
+			List<ArenaMemberEntry> placementEntries = new List<ArenaMemberEntry>(placements.Count);
 			for (int i = 0; i < placements.Count; ++i)
 			{
 				ArenaPlacement p = placements[i];
 				placementByCharacter[p.CharacterID] = i + 1;
-				placementEntries[i] = new ArenaMemberEntry { CharacterID = p.CharacterID, Team = p.Team, Kills = p.Kills, Deaths = p.Deaths, Score = p.Score, Present = state.Seats[p.CharacterID].Present };
+				placementEntries.Add(new ArenaMemberEntry { CharacterID = p.CharacterID, Team = p.Team, Kills = p.Kills, Deaths = p.Deaths, Score = p.Score, Present = state.Seats[p.CharacterID].Present });
 			}
 
 			// Ratings, for a ranked match. Forfeits are scored as losses whatever their team did.
@@ -2013,7 +2029,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			// Stats and results, for everyone still here.
 			int placementGamesTotal = state.Template != null ? state.Template.PlacementGames : 10;
 			var resultMembers = new List<ArenaMatchResultMember>(state.Seats.Count);
-			Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMapping);
+			Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMapping);
 
 			foreach (ArenaSeatState seat in state.Seats.Values)
 			{
@@ -2025,7 +2041,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				IPlayerCharacter character = null;
 				bool here = !seat.Forfeited && seat.Present && charMapping != null &&
 					charMapping.CharactersByID.TryGetValue(seat.CharacterID, out character) &&
-					character?.Owner != null && character.Owner.IsActive;
+					character?.Owner != null && character.Owner.IsUsable;
 
 				int rankDelta = 0;
 				if (here)
@@ -2069,7 +2085,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						RatingDelta = rated ? seat.RatingDelta : 0,
 						NewRating = rated ? seat.NewRating : 0,
 						PlacementGamesRemaining = rated ? ArenaRating.PlacementGamesRemaining(seat.GamesBefore + 1, placementGamesTotal) : 0,
-					}, true, FishNet.Transporting.Channel.Reliable);
+					}, Nucleus.Transports.Channel.Reliable);
 				}
 			}
 
@@ -2226,7 +2242,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			foreach (ArenaSeatState seat in state.Seats.Values)
 			{
-				if (seat.Present && seat.Connection != null)
+				if (seat.Present && seat.Connection != null && seat.Connection.Id == seat.ConnectionId)
 				{
 					SendSystemMessage(seat.Connection, $"The match was cancelled: {reason}. You will be returned to the world.");
 				}
@@ -2240,7 +2256,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		{
 			ForgetArenaMatch(state);
 
-			if (Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem))
+			if (Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem))
 			{
 				sceneServerSystem.CloseInstance(state.InstanceID, reason);
 			}
@@ -2262,7 +2278,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			if (state.TeamConnections != null)
 			{
-				foreach (HashSet<NetworkConnection> team in state.TeamConnections)
+				foreach (HashSet<Connection> team in state.TeamConnections)
 				{
 					team.Clear();
 				}
@@ -2487,7 +2503,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>Dropped flags: returned on the timer, or by whoever walks up to them. Returns true when any changed.</summary>
-		private bool TickDroppedFlags(ArenaMatchState state, double now, ICharacterMappingData<NetworkConnection> charMapping)
+		private bool TickDroppedFlags(ArenaMatchState state, double now, ICharacterMappingData<Connection> charMapping)
 		{
 			if (state.Mode != ArenaMode.CaptureTheFlag)
 			{
@@ -2597,7 +2613,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				Value = value,
 			};
 
-			Server.NetworkWrapper.BroadcastToScene(state.Scene, msg, true, FishNet.Transporting.Channel.Reliable);
+			Server.NetworkWrapper.BroadcastToScene(state.Scene, msg, Nucleus.Transports.Channel.Reliable);
 		}
 
 		// ──────────────────────────────────────────────────────────────────
@@ -2683,7 +2699,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return true;
 			}
 
-			NetworkConnection conn = character.Owner;
+			Connection conn = character.Owner;
 			if (!TryGetArenaMatchForScene(character.GameObject.scene.handle, out ArenaMatchState state))
 			{
 				SendSystemMessage(conn, "You are not in an arena match.");
@@ -3011,7 +3027,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		private void BroadcastArenaState(ArenaMatchState state, int secondsRemaining = 0)
 		{
 			// Nobody in the scene — the last player just left — is nobody to build the scoreboard for.
-			if (!Server.NetworkWrapper.TryGetSceneConnections(state.Scene, out HashSet<NetworkConnection> occupants))
+			if (!Server.NetworkWrapper.TryGetSceneConnections(state.Scene, out HashSet<Connection> occupants))
 			{
 				return;
 			}
@@ -3036,13 +3052,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				});
 			}
 
-			var objectives = new ArenaObjectiveEntry[state.Objectives.Count];
-			int o = 0;
+			List<ArenaObjectiveEntry> objectives = new List<ArenaObjectiveEntry>(state.Objectives.Count);
 			foreach (ArenaObjectiveState objective in state.Objectives.Values)
 			{
-				objectives[o++] = objective.Kind == ArenaObjectiveKind.FlagStand
+				objectives.Add(objective.Kind == ArenaObjectiveKind.FlagStand
 					? new ArenaObjectiveEntry { ObjectiveID = objective.ObjectiveID, Kind = objective.Kind, Team = objective.Team, Progress = (int)objective.Flag, Holder = objective.CarrierCharacterID, Position = objective.Flag == ArenaFlagState.Dropped ? objective.DropPosition : Vector3.zero }
-					: new ArenaObjectiveEntry { ObjectiveID = objective.ObjectiveID, Kind = objective.Kind, Team = objective.Team, Progress = objective.Progress, Holder = objective.ProgressTeam };
+					: new ArenaObjectiveEntry { ObjectiveID = objective.ObjectiveID, Kind = objective.Kind, Team = objective.Team, Progress = objective.Progress, Holder = objective.ProgressTeam });
 			}
 
 			var msg = new ArenaMatchStateBroadcast
@@ -3052,14 +3067,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				Phase = state.Phase,
 				SecondsRemaining = secondsRemaining,
 				TeamScores = (int[])state.TeamScores.Clone(),
-				Members = entries.ToArray(),
+				Members = entries,
 				Objectives = objectives,
 			};
 
 			/* Everyone standing in the arena, not only the seats: a spectating game master sees the
 			 * same scoreboard, and a seat that arrived a moment ago is covered either way. Read and
-			 * sent in this one call, on the main thread, as FishNet's set requires. */
-			Server.NetworkWrapper.Broadcast(occupants, msg, true, FishNet.Transporting.Channel.Reliable);
+			 * sent in this one call, on the main thread, as the wrapper's set requires. */
+			Server.NetworkWrapper.Broadcast(occupants, msg, Nucleus.Transports.Channel.Reliable);
 		}
 	}
 }

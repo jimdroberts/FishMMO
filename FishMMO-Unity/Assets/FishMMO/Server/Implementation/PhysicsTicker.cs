@@ -1,56 +1,14 @@
-﻿using FishNet.Managing.Timing;
-using UnityEngine;
+﻿using FishMMO.Logging;
 
 namespace FishMMO.Server.Implementation
 {
 	/// <summary>
-	/// Handles ticking the physics simulation for a specific PhysicsScene using FishNet's TimeManager events.
+	/// How the server advances its hosted scenes' physics. Every instance is loaded into its own physics scene
+	/// (<c>UnitySceneLoader.LocalPhysicsEnabled</c>), and nothing here steps a scene any more. What is left is the mode the
+	/// configuration asks for (<see cref="Configure"/>, <see cref="Mode"/>).
 	/// </summary>
-	public class PhysicsTicker : MonoBehaviour
+	public static class PhysicsTicker
 	{
-		/// <summary>
-		/// The physics scene to simulate.
-		/// </summary>
-		private PhysicsScene physicsScene;
-		/// <summary>
-		/// Reference to the TimeManager that provides simulation events.
-		/// </summary>
-		private TimeManager timeManager;
-		/// <summary>This ticker's offset in the occasional step SyncOnly still takes, so hosted scenes take theirs on different ticks.</summary>
-		private uint stagger;
-		/// <summary>Tickers made so far, for <see cref="stagger"/>.</summary>
-		private static uint tickersMade;
-
-		/// <summary>
-		/// Initializes the PhysicsTicker with the given physics scene and time manager.
-		/// Subscribes to the OnPrePhysicsSimulation event.
-		/// </summary>
-		/// <param name="physicsScene">The physics scene to simulate.</param>
-		/// <param name="timeManager">The time manager providing simulation events.</param>
-		internal void InitializeOnce(PhysicsScene physicsScene, TimeManager timeManager)
-		{
-			if (timeManager != null)
-			{
-				this.timeManager = timeManager;
-				// Subscribe to pre-physics simulation event to manually tick the physics scene.
-				this.timeManager.OnPrePhysicsSimulation += TimeManager_OnPrePhysicsSimulation;
-				this.physicsScene = physicsScene;
-				stagger = tickersMade++;
-			}
-		}
-
-		/// <summary>
-		/// Unity OnDestroy callback. Unsubscribes from the OnPrePhysicsSimulation event and clears references.
-		/// </summary>
-		void OnDestroy()
-		{
-			if (this.timeManager != null)
-			{
-				this.timeManager.OnPrePhysicsSimulation -= TimeManager_OnPrePhysicsSimulation;
-				this.timeManager = null;
-			}
-		}
-
 		/// <summary>How the server advances physics each tick.</summary>
 		public enum StepMode
 		{
@@ -72,6 +30,9 @@ namespace FishMMO.Server.Implementation
 			/// occasional step changes no game state. Each costs about 1.6 ms for a populated scene copy: once a second it
 			/// added 0.32 ms a tick across 6 scenes. Only in this mode may characters be kept out of contact pairs
 			/// (<see cref="FishMMO.Shared.CharacterContacts"/>), which nothing then reads.
+			/// <para>
+			/// Not available: <see cref="Configure"/> keeps <see cref="Simulate"/> when this is asked for.
+			/// </para>
 			/// </summary>
 			SyncOnly,
 		}
@@ -82,45 +43,20 @@ namespace FishMMO.Server.Implementation
 		/// <summary>The mode for every hosted scene. Set once at server start (<see cref="Configure"/>).</summary>
 		public static StepMode Mode { get; private set; } = StepMode.Simulate;
 
-		/// <summary>The tick the last sync ran on: one sync serves every hosted scene.</summary>
-		private static uint lastSyncTick = uint.MaxValue;
-
 		/// <summary>
-		/// Sets the mode from the SceneServer.cfg value PhysicsStep: "SyncOnly" skips the step; anything else, or nothing,
-		/// is Simulate.
+		/// Sets the mode from the SceneServer.cfg value PhysicsStep. The mode is always <see cref="StepMode.Simulate"/>:
+		/// "SyncOnly" is logged and not taken, and teleporters keep their trigger callbacks
+		/// (<see cref="FishMMO.Shared.SceneTeleporter.PollWithoutPhysics"/> stays false).
 		/// </summary>
 		public static StepMode Configure(string value)
 		{
-			Mode = string.Equals(value?.Trim(), nameof(StepMode.SyncOnly), System.StringComparison.OrdinalIgnoreCase) ? StepMode.SyncOnly : StepMode.Simulate;
-			FishMMO.Shared.SceneTeleporter.PollWithoutPhysics = Mode == StepMode.SyncOnly;
+			if (string.Equals(value?.Trim(), nameof(StepMode.SyncOnly), System.StringComparison.OrdinalIgnoreCase))
+			{
+				_ = Log.Warning("PhysicsTicker", "PhysicsStep=SyncOnly is not available. Running Simulate.");
+			}
+			Mode = StepMode.Simulate;
+			FishMMO.Shared.SceneTeleporter.PollWithoutPhysics = false;
 			return Mode;
-		}
-
-		/// <summary>
-		/// Advances this scene's physics before the tick's physics phase, as <see cref="Mode"/> says.
-		/// </summary>
-		/// <param name="deltaTime">The time step for the simulation.</param>
-		void TimeManager_OnPrePhysicsSimulation(float deltaTime)
-		{
-			if (Mode == StepMode.Simulate)
-			{
-				physicsScene.Simulate(deltaTime);
-				return;
-			}
-			uint tick = timeManager.LocalTick;
-			if (tick != lastSyncTick)
-			{
-				lastSyncTick = tick;
-				Physics.SyncTransforms();
-				FishMMO.Shared.SceneTeleporter.PollAll();
-				// CharacterContacts=Check: a few characters, kept out of contact pairs, asked for where the sync just put them.
-				FishMMO.Shared.CharacterContacts.CheckSome();
-			}
-			uint interval = (timeManager.TickRate > 0 ? timeManager.TickRate : 1u) * SyncOnlyStepSeconds;
-			if ((tick + stagger) % interval == 0u)
-			{
-				physicsScene.Simulate(deltaTime);
-			}
 		}
 	}
 }

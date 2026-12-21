@@ -1,9 +1,6 @@
-﻿using FishNet.Connection;
-#if UNITY_SERVER
-using FishNet.Broadcast;
-#endif
-using FishNet.Serializing;
-using FishNet.Transporting;
+﻿using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Managers.NetworkLoop;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -11,54 +8,32 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
+using FactionControllerOwnerComponentFlags = FishMMO.Shared.FactionControllerOwnerComponent.FactionControllerOwnerComponentFlags;
+using FactionControllerObserverComponentFlags = FishMMO.Shared.FactionControllerObserverComponent.FactionControllerObserverComponentFlags;
+using FactionControllerComponentFlags = FishMMO.Shared.FactionControllerComponent.FactionControllerComponentFlags;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Controls faction reputation, alliance grouping, and relationship queries for a character.
-	/// Handles network synchronization of faction standings via FishNet broadcasts and payload serialization.
+	/// Its standings reach the owner and observers as the members of its component (<see cref="FactionControllerComponent"/>).
 	/// </summary>
-	public class FactionController : CharacterPart, IFactionStandings
+	public class FactionController : CharacterPart<FactionControllerComponent>, IFactionStandings
 	{
-		/// <summary>This part's block in the character's spawn payload (<see cref="CharacterParts"/>).</summary>
-		public override uint PayloadId => PayloadKey;
-
-		/// <summary>The stable payload id: never change the name.</summary>
-		public static readonly uint PayloadKey = CharacterParts.IdOf("factions.standings");
-
 #if UNITY_SERVER
 		/// <summary>
-		/// Dirty faction template IDs pending a network flush.
-		/// </summary>
-		private readonly HashSet<int> dirtyFactionTemplateIDs = new HashSet<int>();
-
-		/// <summary>
-		/// Last exact faction values the OWNER has been given, by template ID.
+		/// Whether this controller currently holds the tick registration (<see cref="FlushTickStep"/>) that watches for the
+		/// end of a fight.
 		/// </summary>
 		/// <remarks>
-		/// Seeded by <see cref="WritePayload"/> with what the owner's spawn payload carried, so the
-		/// first tick after a spawn does not re-send a roster the owner is already holding. See
-		/// <see cref="FlushDirtyFactionUpdates"/>.
-		/// </remarks>
-		private readonly Dictionary<int, int> lastSentFactionValues = new Dictionary<int, int>();
-
-		/// <summary>
-		/// Last standing SIGN observers have been given, by template ID. See
-		/// <see cref="SendObserverFactionUpdates"/> for why observers get a sign and not a value.
-		/// </summary>
-		private readonly Dictionary<int, int> lastSentObserverSigns = new Dictionary<int, int>();
-
-		/// <summary>
-		/// Whether this controller currently holds a <c>TimeManager.OnTick</c> subscription.
-		/// </summary>
-		/// <remarks>
-		/// The subscription belongs to the dirty set, not to the lifetime: it is taken when
-		/// something is marked dirty and dropped as soon as the set drains. A settled character —
-		/// which is nearly every character, nearly all of the time — then costs no per-tick
-		/// delegate at all, where before every server-side character invoked an
-		/// immediately-returning flush thirty times a second.
+		/// The registration belongs to the held kills, not to the lifetime: it is taken when kills wait for a fight to end
+		/// and dropped as soon as they are settled. A settled character — which is nearly every character, nearly all of the
+		/// time — then costs no per-tick callback at all.
 		/// </remarks>
 		private bool flushTickSubscribed;
+
+		/// <summary>The tick registration (<see cref="TimeManager_OnTick"/>), made on first use.</summary>
+		private FlushTickStep flushTickStep;
 #endif
 
 		/// <summary>
@@ -130,8 +105,8 @@ namespace FishMMO.Shared
 		/// nameplate.
 		/// </summary>
 		/// <remarks>
-		/// Was a SyncVar; a part has none. It rides the spawn payload (every observer, so a later arrival has it) and
-		/// <see cref="FactionAggressionStateBroadcast"/> carries each change to the owner and every observer.
+		/// Was a SyncVar; a part has none. It is <see cref="FactionControllerComponent.AggressionEnabled"/>, which every
+		/// observer receives (so a later arrival has it) with each change.
 		/// </remarks>
 		private bool aggressionEnabled;
 
@@ -142,7 +117,7 @@ namespace FishMMO.Shared
 		/// The server's lock end as a tick, for the owner's countdown: a hit TAKEN refreshes the lock too, and only the server
 		/// sees those. Owner-only, and sent only when it moved by <see cref="AggressionLockSyncSlackSeconds"/> or more.
 		/// </summary>
-		/// <remarks>Was an owner-only SyncVar: now in the owner's spawn payload and <see cref="FactionAggressionLockBroadcast"/>.</remarks>
+		/// <remarks>Was an owner-only SyncVar: now <see cref="FactionControllerOwnerComponent.AggressionLockedUntilTick"/>.</remarks>
 		private uint aggressionLockedUntilTick;
 
 		/// <summary>Server: refused attack casts counting toward turning aggression on (see <see cref="NoteRefusedAttack"/>).</summary>
@@ -164,13 +139,15 @@ namespace FishMMO.Shared
 			get
 			{
 				float local = Mathf.Max(0f, lastAggressiveHarm + AggressionLockSeconds - Time.time);
-				if (IsServerStarted || TimeManager == null)
+				NetworkLoopManager networkLoopManager = NetworkLoopManager;
+				// The lock end is a server tick, so the owner measures it against its estimate of the server's tick.
+				if (IsServerStarted || networkLoopManager == null || !NetworkManager.TryGetServerTick(out uint now))
 				{
 					return local;
 				}
 				uint until = aggressionLockedUntilTick;
-				int left = until == 0u ? 0 : (int)(until - TimeManager.Tick);
-				return left > 0 ? Mathf.Max(local, (float)TimeManager.TicksToTime((uint)left)) : local;
+				int left = until == 0u ? 0 : (int)(until - now);
+				return left > 0 ? Mathf.Max(local, (float)networkLoopManager.TicksToTime((uint)left)) : local;
 			}
 		}
 
@@ -181,13 +158,14 @@ namespace FishMMO.Shared
 		public void RefreshAggressionLock()
 		{
 			lastAggressiveHarm = Time.time;
-			if (!IsServerStarted || TimeManager == null)
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			if (!IsServerStarted || networkLoopManager == null)
 			{
 				return;
 			}
-			uint until = TimeManager.Tick + TimeManager.TimeToTicks(AggressionLockSeconds, FishNet.Managing.Timing.TickRounding.RoundUp);
+			uint until = networkLoopManager.Tick + networkLoopManager.TimeToTicks(AggressionLockSeconds);
 			uint synced = aggressionLockedUntilTick;
-			uint slack = TimeManager.TimeToTicks(AggressionLockSyncSlackSeconds, FishNet.Managing.Timing.TickRounding.RoundUp);
+			uint slack = networkLoopManager.TimeToTicks(AggressionLockSyncSlackSeconds);
 			if (synced == 0u || (int)(until - synced) >= (int)slack)
 			{
 				aggressionLockedUntilTick = until;
@@ -234,7 +212,10 @@ namespace FishMMO.Shared
 			return true;
 		}
 
-		/// <summary>Applies a new toggle state, raises <see cref="OnAggressionChanged"/>, and on the server tells the owner and every observer.</summary>
+		/// <summary>
+		/// Applies a new toggle state, raises <see cref="OnAggressionChanged"/>, and on the server writes it to the component,
+		/// which carries it to the owner and every observer.
+		/// </summary>
 		private void SetAggressionState(bool enabled)
 		{
 			if (aggressionEnabled == enabled)
@@ -243,44 +224,22 @@ namespace FishMMO.Shared
 			}
 			aggressionEnabled = enabled;
 			OnAggressionChanged?.Invoke(Character, enabled);
-			if (IsServerStarted && Character != null && NetworkObject != null)
+			FactionControllerComponent component = base.Component;
+			if (component != null && base.IsStarted(NetworkRole.Server))
 			{
-				var state = new FactionAggressionStateBroadcast { CharacterID = Character.ID, Enabled = enabled };
-				NetworkConnection owner = Character.Owner;
-				if (owner != null && owner.IsActive)
-				{
-					owner.Broadcast(state, true, Channel.Reliable);
-				}
-				ObserverBroadcastScope.BroadcastToObserversExceptOwner(NetworkObject, state, Channel.Reliable);
+				component.AggressionEnabled.Value = enabled;
 			}
 		}
 
-		/// <summary>Server: sends the owner the lock end (only the server sees a hit taken).</summary>
+		/// <summary>Server: writes the owner's lock end (only the server sees a hit taken).</summary>
 		private void SendLockToOwner()
 		{
-			NetworkConnection owner = Character?.Owner;
-			if (IsServerStarted && owner != null && owner.IsActive)
+			FactionControllerComponent component = base.Component;
+			if (component != null && base.IsStarted(NetworkRole.Server))
 			{
-				owner.Broadcast(new FactionAggressionLockBroadcast { LockedUntilTick = aggressionLockedUntilTick }, true, Channel.Reliable);
+				component.AggressionLockedUntilTick.Value = aggressionLockedUntilTick;
 			}
 		}
-
-#if !UNITY_SERVER
-		/// <summary>Client: another character's (or this one's) toggle changed.</summary>
-		private static void OnClientAggressionStateReceived(FactionAggressionStateBroadcast msg, Channel channel)
-		{
-			if (TryGetCachedFactionController(msg.CharacterID, out IFactionController controller) && controller is FactionController faction)
-			{
-				faction.SetAggressionState(msg.Enabled);
-			}
-		}
-
-		/// <summary>Client (owner): the server's lock end moved.</summary>
-		private void OnClientAggressionLockReceived(FactionAggressionLockBroadcast msg, Channel channel)
-		{
-			aggressionLockedUntilTick = msg.LockedUntilTick;
-		}
-#endif
 
 		/// <summary>
 		/// The standings this character has earned (see <see cref="factions"/>), keyed by template ID.
@@ -398,7 +357,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Swears an NPC to a non-race faction (brigands, corsairs...) before it spawns: it fights for that faction instead of
 		/// its race's, and a kill of it moves standing with that faction. The spawner sets it from the spawn entry; the
-		/// payload carries it to clients. Null (or anything that is not a faction) clears it.
+		/// component carries it to clients. Null (or anything that is not a faction) clears it.
 		/// </summary>
 		public void SetAllegiance(CachedScriptableObject faction)
 		{
@@ -408,6 +367,7 @@ namespace FishMMO.Shared
 			{
 				baselineFaction = null;
 			}
+			WriteStandings();
 		}
 
 		/// <summary>A spawner overrode the NPC's race before its spawn: its derived standings follow the new race.</summary>
@@ -439,7 +399,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Makes every standing derived from this character's own faction (an NPC's): no earned rows. Runs on every peer,
-		/// from <see cref="InitializeOnce"/> on the server and from <see cref="ReadPayload"/> on a client.
+		/// from <see cref="InitializeOnce"/> on the server and from <see cref="ReadStandings"/> on a client.
 		/// </summary>
 		public void InitializeTemplateFactions()
 		{
@@ -448,6 +408,7 @@ namespace FishMMO.Shared
 			side = null;
 			baselineFaction = null;
 			FactionsAreTemplateDerived = true;
+			WriteStandings();
 		}
 
 		/// <summary>Forgets every group number and any kills still held.</summary>
@@ -478,23 +439,18 @@ namespace FishMMO.Shared
 
 #if UNITY_SERVER
 		/// <summary>
-		/// Marks the roster dirty so any genuine pre-spawn mutation is still flushed.
+		/// Server: the opening values of the faction state, which the spawn payload carried. The character forwards its
+		/// server start, after this part's own system has started.
 		/// </summary>
-		/// <remarks>
-		/// No tick subscription is taken here. <see cref="MarkAllFactionsDirty"/> takes one if it
-		/// actually marks anything, and in the ordinary case it marks nothing that survives the
-		/// first flush: the values were written into the spawn payload moments later and
-		/// <see cref="WritePayload"/> records them as sent. See <see cref="flushTickSubscribed"/>.
-		/// </remarks>
 		public override void OnStartServer()
 		{
 			base.OnStartServer();
-			MarkAllFactionsDirty();
+			WriteStandings();
 			AwaitDungeon();
 		}
 
 		/// <summary>
-		/// Unsubscribes from network tick updates.
+		/// Drops the tick registration.
 		/// </summary>
 		public override void OnStopServer()
 		{
@@ -505,7 +461,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Takes the flush tick subscription if it is not already held.
+		/// Takes the tick registration if it is not already held.
 		/// </summary>
 		private void SubscribeToFlushTick()
 		{
@@ -514,20 +470,20 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			/* Through the null-safe NetworkObject accessor: TimeManager dereferences
-			 * _networkObjectCache, which is null on a controller that has never been spawned — a
-			 * pooled instance before its first spawn, or a test. */
-			if (NetworkObject == null || TimeManager == null)
+			// Null on a controller that has never been spawned: a pooled instance before its first spawn, or a test.
+			NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
+			if (networkLoopManager == null)
 			{
 				return;
 			}
 
-			TimeManager.OnTick += TimeManager_OnTick;
+			flushTickStep ??= new FlushTickStep { Controller = this };
+			networkLoopManager.RegisterNetworkLoopStepCallbacks(flushTickStep);
 			flushTickSubscribed = true;
 		}
 
 		/// <summary>
-		/// Drops the flush tick subscription if it is held. Idempotent.
+		/// Drops the tick registration if it is held. Idempotent.
 		/// </summary>
 		private void UnsubscribeFromFlushTick()
 		{
@@ -538,15 +494,15 @@ namespace FishMMO.Shared
 
 			flushTickSubscribed = false;
 
-			if (NetworkObject != null && TimeManager != null)
+			NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
+			if (networkLoopManager != null)
 			{
-				TimeManager.OnTick -= TimeManager_OnTick;
+				networkLoopManager.UnregisterNetworkLoopStepCallbacks(flushTickStep);
 			}
 		}
 
 		/// <summary>
-		/// Called on network tick to flush dirty faction updates, then hands the subscription back
-		/// once there is nothing left to flush.
+		/// Called on each tick while kills are held: settles them once the fight is over, then hands the registration back.
 		/// </summary>
 		private void TimeManager_OnTick()
 		{
@@ -554,320 +510,432 @@ namespace FishMMO.Shared
 			{
 				SettleKills();
 			}
-			FlushDirtyFactionUpdates();
 
-			/* Only when the set is genuinely empty. FlushDirtyFactionUpdates leaves it populated
-			 * when it bails out on not being spawned yet, and dropping the subscription there would
-			 * strand those entries until the next mutation. */
-			if (dirtyFactionTemplateIDs.Count == 0 && !killsHeld)
+			if (!killsHeld)
 			{
 				UnsubscribeFromFlushTick();
 			}
 		}
 
-		/// <summary>
-		/// Marks all known faction entries as dirty for next flush.
-		/// </summary>
-		private void MarkAllFactionsDirty()
+		/// <summary>Calls <see cref="TimeManager_OnTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>, FishNet's <c>OnTick</c>).</summary>
+		private sealed class FlushTickStep : INetworkLoopStepCallback
 		{
-			/* A derived roster is never sent: every peer builds it from the same template. Marking
-			 * it dirty here would push the whole table to the owner and to every observer, reliably,
-			 * on the first tick after each NPC spawns. */
-			if (FactionsAreTemplateDerived)
-			{
-				return;
-			}
+			public FactionController Controller;
 
-			foreach (Faction faction in Factions.Values)
-			{
-				if (faction?.Template != null)
-				{
-					dirtyFactionTemplateIDs.Add(faction.Template.ID);
-				}
-			}
+			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyFixedUpdate;
 
-			if (dirtyFactionTemplateIDs.Count > 0)
-			{
-				SubscribeToFlushTick();
-			}
-		}
-
-		/// <summary>
-		/// Marks a faction template ID as dirty for the next server flush.
-		/// </summary>
-		private void MarkFactionDirty(int templateID)
-		{
-			if (FactionsAreTemplateDerived)
-			{
-				return;
-			}
-
-			// Not "greater than zero": an ID is a hash over the whole signed range, and half the factions' are negative.
-			if (templateID != 0)
-			{
-				dirtyFactionTemplateIDs.Add(templateID);
-				SubscribeToFlushTick();
-			}
-		}
-
-		/// <summary>
-		/// Flushes dirty faction state to the owner and to observers, on the two different terms the
-		/// two audiences actually consume.
-		/// </summary>
-		/// <remarks>
-		/// The owner is sent the EXACT value whenever the exact value moved; observers are sent the
-		/// SIGN, and only when the sign crossed. The two therefore have their own baselines — a kill
-		/// that nudges a standing from 4000 to 4100 is an owner message and no observer message at
-		/// all. See <see cref="SendObserverFactionUpdates"/>.
-		/// </remarks>
-		private void FlushDirtyFactionUpdates()
-		{
-			if (!IsServerStarted || !IsSpawned || dirtyFactionTemplateIDs.Count == 0)
-			{
-				return;
-			}
-
-			List<FactionUpdateBroadcast> ownerUpdates = null;
-			List<FactionUpdateBroadcast> observerUpdates = null;
-
-			foreach (int templateID in dirtyFactionTemplateIDs)
-			{
-				if (!factions.TryGetValue(templateID, out Faction faction) || faction?.Template == null)
-				{
-					continue;
-				}
-
-				int current = faction.Value;
-
-				// The owner's channel: full precision, on any movement.
-				if (!lastSentFactionValues.TryGetValue(templateID, out int lastValue) || lastValue != current)
-				{
-					ownerUpdates ??= new List<FactionUpdateBroadcast>(dirtyFactionTemplateIDs.Count);
-					ownerUpdates.Add(new FactionUpdateBroadcast()
-					{
-						TemplateID = templateID,
-						NewValue = current,
-					});
-
-					lastSentFactionValues[templateID] = current;
-				}
-
-				/* The observers' channel: the sign, on a crossing. An observer that was never sent this row holds the
-				 * baseline's sign (it works that out itself), so a row is news only when its sign differs from that. */
-				int sign = StandingSign(current);
-				int previousSign = lastSentObserverSigns.TryGetValue(templateID, out int lastSign)
-					? lastSign
-					: StandingSign(FactionRelations.BaselineStanding(BaselineFaction, faction.Template));
-				if (previousSign != sign)
-				{
-					observerUpdates ??= new List<FactionUpdateBroadcast>(dirtyFactionTemplateIDs.Count);
-					observerUpdates.Add(new FactionUpdateBroadcast()
-					{
-						TemplateID = templateID,
-						// A SIGN, not a standing. See SendObserverFactionUpdates.
-						NewValue = sign,
-					});
-
-					lastSentObserverSigns[templateID] = sign;
-				}
-			}
-
-			dirtyFactionTemplateIDs.Clear();
-
-			SendOwnerFactionUpdates(ownerUpdates);
-			SendObserverFactionUpdates(observerUpdates);
-		}
-
-		/// <summary>
-		/// Sends faction updates to owner connection.
-		/// </summary>
-		private void SendOwnerFactionUpdates(List<FactionUpdateBroadcast> updates)
-		{
-			if (updates == null || updates.Count == 0)
-			{
-				return;
-			}
-
-			if (updates.Count == 1)
-			{
-				BroadcastToOwnerOnly(Character, updates[0], Channel.Reliable);
-			}
-			else
-			{
-				BroadcastToOwnerOnly(Character, new FactionUpdateMultipleBroadcast()
-				{
-					Factions = updates.ToArray(),
-				}, Channel.Reliable);
-			}
-		}
-
-		/// <summary>
-		/// Sends observers the sign transitions of this character's standings.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// <b>A sign, not a value.</b> <c>NewValue</c> on this channel carries -1, 0 or +1 — the
-		/// three-state standing and nothing more. That is the whole of what an observer consumes: the
-		/// only observer-side reader of a peer's factions is <see cref="GetAllianceLevel"/>, which
-		/// walks the VIEWER's own hostile set and asks whether the peer's standing with that faction
-		/// is greater than zero. <c>UITKFactions</c> renders only the local character's rows, and
-		/// refuses any other character's by identity.
-		/// </para>
-		/// <para>
-		/// <b>Why that matters.</b> Every mob kill credits standing (<c>CharacterDamageController</c>
-		/// → <c>AdjustFaction</c>), so the exact integer used to go out reliably to every observer on
-		/// every reputation tick to be reduced to a boolean on arrival — and it handed a
-		/// packet-inspecting client a peer's precise progression. Sending the sign means a message
-		/// goes out only when a standing actually crosses zero, which is when the relationship it
-		/// describes changes. Full precision stays on the owner-only
-		/// <c>FactionUpdate</c>/<c>FactionUpdateMultipleBroadcast</c>.
-		/// </para>
-		/// <para>
-		/// One serialisation for the whole set: the private per-connection loop this replaced wrote
-		/// the struct again for every recipient, where <c>ServerManager.Broadcast(HashSet, ...)</c>
-		/// writes it once and reuses the <c>ArraySegment</c>. <see cref="ObserverBroadcastScope"/>
-		/// also owns the defensive copy that makes FishNet's set-mutating <c>BroadcastExcept</c> safe
-		/// against <c>NetworkObject.Observers</c>.
-		/// </para>
-		/// </remarks>
-		private void SendObserverFactionUpdates(List<FactionUpdateBroadcast> updates)
-		{
-			if (Character == null || updates == null || updates.Count == 0)
-			{
-				return;
-			}
-
-			CharacterObserverFactionUpdateBroadcast observerBroadcast = new CharacterObserverFactionUpdateBroadcast()
-			{
-				CharacterID = Character.ID,
-				Factions = updates.ToArray(),
-			};
-			ObserverBroadcastScope.BroadcastToObserversExceptOwner(NetworkObject, observerBroadcast, Channel.Reliable);
-		}
-
-		/// <summary>
-		/// Broadcasts payload to owner only.
-		/// </summary>
-		private static void BroadcastToOwnerOnly<T>(ICharacter character, T broadcast, Channel channel)
-			where T : struct, IBroadcast
-		{
-			if (character == null)
-			{
-				return;
-			}
-
-			NetworkConnection owner = character.Owner;
-			if (owner != null && owner.IsActive)
-			{
-				owner.Broadcast(broadcast, true, channel);
-			}
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => Controller.TimeManager_OnTick();
 		}
 #endif
 
-#if !UNITY_SERVER
 		/// <summary>
-		/// Called when the character is started on the client. Registers broadcast listeners for faction updates.
+		/// Server: writes the whole of the faction state to the component, replacing what it held: the opening values, and
+		/// after anything that replaces the standings wholesale (<see cref="CopyFrom"/>, <see cref="SetAllegiance"/>,
+		/// <see cref="InitializeTemplateFactions"/>).
 		/// </summary>
-		public override void OnStartCharacter()
+		/// <remarks>
+		/// A derived roster (every ordinary NPC) writes no rows: every peer builds it from the same template. Owned standings
+		/// (a player's earned rows, a pet's copy of its owner's) are written twice over, on the two terms the two audiences
+		/// consume: the exact rows and group numbers for the owner, the sign of each row and the coarse number of each group
+		/// for everyone else (see <see cref="WriteRow"/>).
+		/// </remarks>
+		private void WriteStandings()
 		{
-			base.OnStartCharacter();
-
-			if (!IsOwner)
+			FactionControllerComponent component = base.Component;
+			if (component == null || !base.IsStarted(NetworkRole.Server))
 			{
-				enabled = false;
 				return;
 			}
 
-			ClientManager.RegisterBroadcast<FactionUpdateBroadcast>(OnClientFactionUpdateBroadcastReceived);
-			ClientManager.RegisterBroadcast<FactionUpdateMultipleBroadcast>(OnClientFactionUpdateMultipleBroadcastReceived);
-			ClientManager.RegisterBroadcast<FactionGroupStandingsBroadcast>(OnClientFactionGroupStandingsReceived);
-			ClientManager.RegisterBroadcast<CharacterObserverFactionGroupBroadcast>(OnClientObserverFactionGroupsReceived);
-			ClientManager.RegisterBroadcast<CharacterObserverFactionUpdateBroadcast>(OnClientCharacterObserverFactionUpdateBroadcastReceived);
-			ClientManager.RegisterBroadcast<FactionAggressionStateBroadcast>(OnClientAggressionStateReceived);
-			ClientManager.RegisterBroadcast<FactionAggressionLockBroadcast>(OnClientAggressionLockReceived);
-		}
+			component.AllegianceID.Value = allegiance != null ? allegiance.ID : 0;
+			component.AggressionEnabled.Value = aggressionEnabled;
+			component.AggressionLockedUntilTick.Value = aggressionLockedUntilTick;
+			component.FactionsAreTemplateDerived.Value = FactionsAreTemplateDerived;
+			FactionTemplate baseline = FactionsAreTemplateDerived ? null : BaselineFaction;
+			component.BaselineFactionID.Value = baseline != null ? baseline.ID : 0;
 
-		/// <summary>
-		/// Called when the character is stopped on the client. Unregisters faction update listeners.
-		/// </summary>
-		public override void OnStopCharacter()
-		{
-			base.OnStopCharacter();
-
-			if (IsOwner)
+			component.Factions.Clear();
+			component.FactionSigns.Clear();
+			component.GroupStandings.Clear();
+			component.GroupSteps.Clear();
+			if (FactionsAreTemplateDerived)
 			{
-				ClientManager.UnregisterBroadcast<FactionUpdateBroadcast>(OnClientFactionUpdateBroadcastReceived);
-				ClientManager.UnregisterBroadcast<FactionUpdateMultipleBroadcast>(OnClientFactionUpdateMultipleBroadcastReceived);
-				ClientManager.UnregisterBroadcast<FactionGroupStandingsBroadcast>(OnClientFactionGroupStandingsReceived);
-				ClientManager.UnregisterBroadcast<CharacterObserverFactionGroupBroadcast>(OnClientObserverFactionGroupsReceived);
-				ClientManager.UnregisterBroadcast<CharacterObserverFactionUpdateBroadcast>(OnClientCharacterObserverFactionUpdateBroadcastReceived);
-				ClientManager.UnregisterBroadcast<FactionAggressionStateBroadcast>(OnClientAggressionStateReceived);
-				ClientManager.UnregisterBroadcast<FactionAggressionLockBroadcast>(OnClientAggressionLockReceived);
+				return;
+			}
+
+			foreach (KeyValuePair<int, Faction> faction in factions)
+			{
+				WriteRow(faction.Key);
+			}
+			FactionRelations.Snapshot table = FactionRelations.Current();
+			foreach (FactionGroupStanding standing in groupStandings.Values)
+			{
+				WriteGroup(standing, table);
 			}
 		}
 
 		/// <summary>
-		/// Resolves a target faction controller from the client character cache.
+		/// Server: writes one earned row to the component: the exact standing for the owner, its sign for everyone else.
 		/// </summary>
-		private static bool TryGetCachedFactionController(long characterID, out IFactionController factionController)
+		/// <remarks>
+		/// <para>
+		/// <b>A sign, not a value, for observers.</b> The sign is the whole of what an observer consumes: the only
+		/// observer-side reader of a peer's factions is <see cref="GetAllianceLevel"/>, which asks which band the peer's
+		/// standing is in. <c>UITKFactions</c> renders only the local character's rows, and refuses any other character's by
+		/// identity.
+		/// </para>
+		/// <para>
+		/// <b>Why that matters.</b> Every mob kill credits standing, so the exact integer used to go out reliably to every
+		/// observer on every reputation tick to be reduced to a band on arrival, and it handed a packet-inspecting client a
+		/// peer's precise progression. A member discards a write of the value it already holds, so the sign reaches
+		/// observers only when a standing actually crosses a band, which is when the relationship it describes changes.
+		/// </para>
+		/// </remarks>
+		/// <param name="templateID">The faction's template ID.</param>
+		private void WriteRow(int templateID)
 		{
-			factionController = null;
-			if (characterID <= 0)
+			FactionControllerComponent component = base.Component;
+			if (component == null || !base.IsStarted(NetworkRole.Server) || FactionsAreTemplateDerived)
 			{
-				return false;
+				return;
 			}
 
-			if (!BaseCharacter.ClientCharacters.TryGetValue(characterID, out ICharacter character) ||
-				character == null)
+			if (factions.TryGetValue(templateID, out Faction faction) && faction?.Template != null)
 			{
-				return false;
-			}
-
-			return character.TryGet(out factionController);
-		}
-
-		/// <summary>
-		/// Server sent an faction update broadcast.
-		/// </summary>
-		private void OnClientFactionUpdateBroadcastReceived(FactionUpdateBroadcast msg, Channel channel)
-		{
-			ReportChanges(new[] { msg }, null);
-		}
-
-		/// <summary>Installs one faction's number from a message.</summary>
-		private void ApplyOwnerUpdate(FactionUpdateBroadcast msg)
-		{
-			FactionTemplate template = FactionTemplate.Get<FactionTemplate>(msg.TemplateID);
-			if (template != null)
-			{
-				// The row as the server keeps it, without the group's number, which travels on its own.
-				SetRow(template.ID, msg.NewValue);
+				component.Factions[templateID] = faction.Value;
+				component.FactionSigns[templateID] = EncodeStandingSign(faction.Value);
 			}
 			else
 			{
-				Log.Debug("FactionController", $"Faction Template not found while Updating: {msg.TemplateID}");
+				component.Factions.Remove(templateID);
+				component.FactionSigns.Remove(templateID);
 			}
 		}
 
 		/// <summary>
-		/// Server sent a multiple faction update broadcast.
+		/// Server: writes one group's number to the component: exact for the owner, whole steps for everyone else. A number
+		/// at zero is what a receiver assumes, so it is removed rather than written (<see cref="Travels"/>).
 		/// </summary>
-		private void OnClientFactionUpdateMultipleBroadcastReceived(FactionUpdateMultipleBroadcast msg, Channel channel)
+		/// <param name="standing">The group's number.</param>
+		/// <param name="table">The groups' places.</param>
+		private void WriteGroup(FactionGroupStanding standing, FactionRelations.Snapshot table)
 		{
-			ReportChanges(msg.Factions, null);
-		}
+			FactionControllerComponent component = base.Component;
+			if (component == null || !base.IsStarted(NetworkRole.Server) || FactionsAreTemplateDerived || standing == null)
+			{
+				return;
+			}
+			int place = table.GroupPlace(standing.Group);
+			if (place < 0)
+			{
+				return;
+			}
 
-		/// <summary>Client (owner): this character's name with whole groups moved.</summary>
-		private void OnClientFactionGroupStandingsReceived(FactionGroupStandingsBroadcast msg, Channel channel)
-		{
-			ReportChanges(null, msg.Groups);
+			byte key = (byte)place;
+			if (Travels(standing, exact: true, table))
+			{
+				component.GroupStandings[key] = (short)standing.Value;
+			}
+			else
+			{
+				component.GroupStandings.Remove(key);
+			}
+			if (Travels(standing, exact: false, table))
+			{
+				component.GroupSteps[key] = (sbyte)standing.Step;
+			}
+			else
+			{
+				component.GroupSteps.Remove(key);
+			}
 		}
 
 		/// <summary>
-		/// Client (owner): installs the numbers of one message and raises <see cref="IFactionStandings.OnStandingsReported"/>
+		/// Subscribes to the component's changes. A receiving client also installs the state the spawn carried at once: its
+		/// values arrive before the link.
+		/// </summary>
+		protected override void OnSystemLinked()
+		{
+			base.Component.MembersChanged += OnComponentMembersChanged;
+			if (!base.IsStarted(NetworkRole.Server))
+			{
+				ReadStandings();
+			}
+		}
+
+		/// <summary>Unsubscribes from the component's changes.</summary>
+		protected override void OnSystemUnlinked()
+		{
+			base.Component.MembersChanged -= OnComponentMembersChanged;
+		}
+
+		/// <summary>The wholesale members as <see cref="ReadStandings"/> last installed them.</summary>
+		private int readAllegianceID;
+		private bool readFactionsAreTemplateDerived;
+		private int readBaselineFactionID;
+
+		/// <summary>True when a wholesale member differs from what <see cref="ReadStandings"/> last installed.</summary>
+		private bool IsWholesaleChanged(FactionControllerComponent component)
+		{
+			return component.AllegianceID.Value != readAllegianceID ||
+				component.FactionsAreTemplateDerived.Value != readFactionsAreTemplateDerived ||
+				component.BaselineFactionID.Value != readBaselineFactionID;
+		}
+
+		/// <summary>
+		/// A client reacts to the faction state arriving: the whole component on a spawn (<see cref="ulong.MaxValue"/>), or a
+		/// change the server made. Only what arrived from the wire (<see cref="MemberChangeDirection.Read"/>) is taken; the
+		/// server's own writes are raised as <see cref="MemberChangeDirection.Write"/>.
+		/// </summary>
+		/// <remarks>
+		/// Who the character fights for and whose relations its unearned standings are (the allegiance, the baseline, the
+		/// derived flag) change only when the standings are replaced wholesale, so a change to any of them, like a spawn, is
+		/// a restore of everything. The owner's exact rows and group numbers are reported as the owner's update messages
+		/// were; an observer's signs and coarse group numbers are restored, raising nothing.
+		/// </remarks>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read)
+			{
+				return;
+			}
+			FactionControllerComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+
+			/* A bit below does not prove its member changed. A flagged collection with no changes is restored whole, and the
+			 * wholesale members are told by their values, so a bit set for anything else costs at most a silent restore. */
+			const ulong wholesaleFlags = (ulong)(FactionControllerComponentFlags.AllegianceID | FactionControllerComponentFlags.FactionsAreTemplateDerived | FactionControllerComponentFlags.BaselineFactionID);
+			if (memberFlags == ulong.MaxValue || ((memberFlags & wholesaleFlags) != 0 && IsWholesaleChanged(component)))
+			{
+				ReadStandings();
+				return;
+			}
+
+			if ((memberFlags & (ulong)FactionControllerComponentFlags.AggressionEnabled) != 0)
+			{
+				SetAggressionState(component.AggressionEnabled.Value);
+			}
+			if ((memberFlags & (ulong)FactionControllerOwnerComponentFlags.AggressionLockedUntilTick) != 0)
+			{
+				aggressionLockedUntilTick = component.AggressionLockedUntilTick.Value;
+			}
+
+			/* The owner's exact numbers, and everyone else's signs and coarse numbers. Chosen by who this peer is rather than
+			 * by what arrived. */
+			bool isOwner = base.IsOwner;
+			const ulong ownerFlags = (ulong)(FactionControllerOwnerComponentFlags.Factions | FactionControllerOwnerComponentFlags.GroupStandings);
+			if (isOwner && (memberFlags & ownerFlags) != 0)
+			{
+				List<KeyValuePair<int, int>> rows = null;
+				List<FactionGroupUpdate> groups = null;
+				/* A row is never taken away one at a time, so a removal or a clear is the standings replaced wholesale. A
+				 * flagged member with no changes was restated whole, which says what it is and not what moved.
+				 * Either is restored rather than reported. */
+				bool wholesale = false;
+				if ((memberFlags & (ulong)FactionControllerOwnerComponentFlags.Factions) != 0)
+				{
+					IReadOnlyList<NetworkDictionaryChange<int, int>> changes = component.Factions.Changes;
+					wholesale = changes.Count == 0;
+					for (int i = 0; i < changes.Count; i++)
+					{
+						NetworkDictionaryChange<int, int> change = changes[i];
+						if (change.Operation == NetworkDictionaryOperation.Set)
+						{
+							rows ??= new List<KeyValuePair<int, int>>(changes.Count);
+							rows.Add(new KeyValuePair<int, int>(change.Key, change.Value));
+						}
+						else
+						{
+							wholesale = true;
+						}
+					}
+				}
+				if ((memberFlags & (ulong)FactionControllerOwnerComponentFlags.GroupStandings) != 0)
+				{
+					IReadOnlyList<NetworkDictionaryChange<byte, short>> changes = component.GroupStandings.Changes;
+					wholesale |= changes.Count == 0;
+					for (int i = 0; i < changes.Count; i++)
+					{
+						NetworkDictionaryChange<byte, short> change = changes[i];
+						if (change.Operation == NetworkDictionaryOperation.Clear)
+						{
+							wholesale = true;
+							continue;
+						}
+						// A removed number went back to zero.
+						groups ??= new List<FactionGroupUpdate>(changes.Count);
+						groups.Add(new FactionGroupUpdate { Place = change.Key, Value = change.Operation == NetworkDictionaryOperation.Set ? change.Value : (short)0 });
+					}
+				}
+				if (wholesale)
+				{
+					ReadStandings();
+					return;
+				}
+				ReportChanges(rows, groups);
+			}
+
+			if (isOwner)
+			{
+				return;
+			}
+			if ((memberFlags & (ulong)FactionControllerObserverComponentFlags.FactionSigns) != 0)
+			{
+				IReadOnlyList<NetworkDictionaryChange<int, byte>> changes = component.FactionSigns.Changes;
+				if (changes.Count == 0)
+				{
+					ReadStandings();
+					return;
+				}
+				for (int i = 0; i < changes.Count; i++)
+				{
+					NetworkDictionaryChange<int, byte> change = changes[i];
+					if (change.Operation != NetworkDictionaryOperation.Set)
+					{
+						ReadStandings();
+						return;
+					}
+					/* A SIGN, not a standing (see WriteRow), installed as a stand-in just past the neutral band so this peer
+					 * can never end up holding a number that reads as somebody's real reputation. The restore path. */
+					SetFaction(change.Key, ObserverStandIn(DecodeStandingSign(change.Value)), true);
+				}
+			}
+			if ((memberFlags & (ulong)FactionControllerObserverComponentFlags.GroupSteps) != 0)
+			{
+				IReadOnlyList<NetworkDictionaryChange<byte, sbyte>> changes = component.GroupSteps.Changes;
+				if (changes.Count == 0)
+				{
+					ReadStandings();
+					return;
+				}
+				List<FactionGroupUpdate> steps = new List<FactionGroupUpdate>(changes.Count);
+				for (int i = 0; i < changes.Count; i++)
+				{
+					NetworkDictionaryChange<byte, sbyte> change = changes[i];
+					if (change.Operation == NetworkDictionaryOperation.Clear)
+					{
+						ReadStandings();
+						return;
+					}
+					// A removed number went back to zero.
+					steps.Add(new FactionGroupUpdate { Place = change.Key, Value = change.Operation == NetworkDictionaryOperation.Set ? change.Value : (short)0 });
+				}
+				ApplyGroupUpdates(steps, exact: false);
+			}
+		}
+
+		/// <summary>
+		/// Installs the whole of the faction state the component carries: what the spawn payload carried. The restore path:
+		/// no per-row event (this runs for every character that comes into range); one event says the whole set changed.
+		/// </summary>
+		/// <remarks>
+		/// The owner receives its exact rows and group numbers, everyone else the sign of each row and the coarse number of
+		/// each group (<see cref="FactionControllerComponent"/>), so the owner installs the first and everyone else the second.
+		/// </remarks>
+		private void ReadStandings()
+		{
+			FactionControllerComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+
+			readAllegianceID = component.AllegianceID.Value;
+			readFactionsAreTemplateDerived = component.FactionsAreTemplateDerived.Value;
+			readBaselineFactionID = component.BaselineFactionID.Value;
+
+			factions.Clear();
+			ClearGroups();
+			side = null;
+
+			int allegianceID = component.AllegianceID.Value;
+			allegiance = allegianceID != 0 ? FactionTemplate.Get<FactionTemplate>(allegianceID) : null;
+
+			// The aggression toggle and (owner only, else 0) the lock end. No event: nothing has drawn this character yet.
+			aggressionEnabled = component.AggressionEnabled.Value;
+			aggressionLockedUntilTick = component.AggressionLockedUntilTick.Value;
+
+			if (component.FactionsAreTemplateDerived.Value)
+			{
+				/* Nothing else is carried: every standing is the NPC's own faction's relation, worked out from data this peer
+				 * already holds. See FactionsAreTemplateDerived. */
+				InitializeTemplateFactions();
+				IFactionStandings.OnStandingsReloaded?.Invoke(Character);
+				return;
+			}
+
+			FactionsAreTemplateDerived = false;
+
+			/* Whose relations the unearned standings are: the player's race faction, or (a pet) its owner's. */
+			int baselineID = component.BaselineFactionID.Value;
+			baselineFaction = baselineID != 0 ? FactionTemplate.Get<FactionTemplate>(baselineID) : null;
+
+			bool exactValues = base.IsOwner;
+			if (exactValues)
+			{
+				foreach (KeyValuePair<int, int> row in component.Factions)
+				{
+					/* The restore path, not SetFaction: no NPC guard (a pet's copied rows must land) and no events. */
+					ApplyFactionValue(row.Key, row.Value);
+				}
+			}
+			else
+			{
+				foreach (KeyValuePair<int, byte> row in component.FactionSigns)
+				{
+					ApplyFactionValue(row.Key, ObserverStandIn(DecodeStandingSign(row.Value)));
+				}
+			}
+
+			/* Then the number with each group: exact for the owner, whole steps for anyone else. */
+			FactionRelations.Snapshot table = FactionRelations.Current();
+			if (exactValues)
+			{
+				foreach (KeyValuePair<byte, short> group in component.GroupStandings)
+				{
+					if (group.Key < table.Groups.Length)
+					{
+						GroupStandingFor(table.Groups[group.Key]).Value = GroupValueFromWire(group.Value, exact: true);
+					}
+				}
+			}
+			else
+			{
+				foreach (KeyValuePair<byte, sbyte> group in component.GroupSteps)
+				{
+					if (group.Key < table.Groups.Length)
+					{
+						GroupStandingFor(table.Groups[group.Key]).Value = GroupValueFromWire(group.Value, exact: false);
+					}
+				}
+			}
+
+			IFactionStandings.OnStandingsReloaded?.Invoke(Character);
+		}
+
+		/// <summary>Installs one faction's number from the owner's rows.</summary>
+		private void ApplyOwnerUpdate(KeyValuePair<int, int> row)
+		{
+			FactionTemplate template = FactionTemplate.Get<FactionTemplate>(row.Key);
+			if (template != null)
+			{
+				// The row as the server keeps it, without the group's number, which travels on its own.
+				SetRow(template.ID, row.Value);
+			}
+			else
+			{
+				Log.Debug("FactionController", $"Faction Template not found while Updating: {row.Key}");
+			}
+		}
+
+		/// <summary>
+		/// Client (owner): installs the numbers of one change and raises <see cref="IFactionStandings.OnStandingsReported"/>
 		/// with the difference they made.
 		/// </summary>
-		private void ReportChanges(FactionUpdateBroadcast[] rows, FactionGroupUpdate[] groups)
+		private void ReportChanges(IReadOnlyList<KeyValuePair<int, int>> rows, IReadOnlyList<FactionGroupUpdate> groups)
 		{
 			StandingsReport report = ApplyAndReport(rows, groups, out bool shifted);
 			if (shifted)
@@ -881,10 +949,10 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Installs numbers sent to the owner and works out what they changed: the standings before against after.</summary>
-		/// <param name="rows">Single factions' numbers; may be null.</param>
+		/// <param name="rows">Single factions' numbers, template ID to row; may be null.</param>
 		/// <param name="groups">Whole groups' numbers; may be null.</param>
 		/// <param name="shifted">Whether a group's number was installed.</param>
-		public StandingsReport ApplyAndReport(FactionUpdateBroadcast[] rows, FactionGroupUpdate[] groups, out bool shifted)
+		public StandingsReport ApplyAndReport(IReadOnlyList<KeyValuePair<int, int>> rows, IReadOnlyList<FactionGroupUpdate> groups, out bool shifted)
 		{
 			FactionRelations.Snapshot table = FactionRelations.Current();
 			IReadOnlyList<FactionTemplate> all = table.All;
@@ -899,7 +967,7 @@ namespace FishMMO.Shared
 				groupBefore[i] = groupStandings.TryGetValue(table.Groups[i].ID, out FactionGroupStanding held) ? held.Value : 0;
 			}
 
-			for (int i = 0; rows != null && i < rows.Length; i++)
+			for (int i = 0; rows != null && i < rows.Count; i++)
 			{
 				ApplyOwnerUpdate(rows[i]);
 			}
@@ -921,8 +989,8 @@ namespace FishMMO.Shared
 				{
 					continue;
 				}
-				// A faction is named on its own only when the message did: its group says the rest.
-				if (rows != null && System.Array.Exists(rows, row => row.TemplateID == all[i].ID))
+				// A faction is named on its own only when the change did: its group says the rest.
+				if (rows != null && NamesFaction(rows, all[i].ID))
 				{
 					report.Shifts.Add(new StandingShift(all[i].Name, now - before[i]));
 				}
@@ -936,36 +1004,18 @@ namespace FishMMO.Shared
 			return report;
 		}
 
-		/// <summary>Client: another character's coarse group numbers changed.</summary>
-		private static void OnClientObserverFactionGroupsReceived(CharacterObserverFactionGroupBroadcast msg, Channel channel)
+		/// <summary>Whether <paramref name="rows"/> holds a row for the faction <paramref name="templateID"/> names.</summary>
+		private static bool NamesFaction(IReadOnlyList<KeyValuePair<int, int>> rows, int templateID)
 		{
-			if (TryGetCachedFactionController(msg.CharacterID, out IFactionController controller) && controller is FactionController faction)
+			for (int i = 0; i < rows.Count; i++)
 			{
-				faction.ApplyGroupUpdates(msg.Groups, exact: false);
+				if (rows[i].Key == templateID)
+				{
+					return true;
+				}
 			}
+			return false;
 		}
-
-		/// <summary>
-		/// Server sent observer-targeted faction updates for a specific character.
-		/// </summary>
-		private void OnClientCharacterObserverFactionUpdateBroadcastReceived(CharacterObserverFactionUpdateBroadcast msg, Channel channel)
-		{
-			if (!TryGetCachedFactionController(msg.CharacterID, out IFactionController factionController) ||
-				msg.Factions == null)
-			{
-				return;
-			}
-
-			foreach (FactionUpdateBroadcast subMsg in msg.Factions)
-			{
-				/* NewValue on the OBSERVER channel is a SIGN, not a standing — see
-				 * SendObserverFactionUpdates. Passed through StandingSign rather than trusted: it is
-				 * idempotent on a well-formed message and normalises a malformed one, so this peer
-				 * can never end up holding a number that reads as somebody's real reputation. */
-				factionController.SetFaction(subMsg.TemplateID, ObserverStandIn(System.Math.Sign(subMsg.NewValue)), true);
-			}
-		}
-#endif
 
 		/// <summary>
 		/// Resets the faction state for this character, clearing all standing data.
@@ -988,46 +1038,10 @@ namespace FishMMO.Shared
 			aggressionEnabled = false;
 
 #if UNITY_SERVER
-			/* The subscription first: it is keyed off the dirty set, and clearing the set without
-			 * dropping it would leave a pooled instance ticking a flush that can never do anything. */
+			// A pooled instance must not keep ticking for kills it no longer holds.
 			UnsubscribeFromFlushTick();
-
-			dirtyFactionTemplateIDs.Clear();
-			lastSentFactionValues.Clear();
-			lastSentObserverSigns.Clear();
 #endif
 		}
-
-		/// <summary>
-		/// Reads the faction state from the network payload and applies each faction standing.
-		/// </summary>
-		/// <param name="conn">The network connection.</param>
-		/// <param name="reader">The network reader to read from.</param>
-		/// <summary>
-		/// Width of the byte count that frames this behaviour's spawn payload.
-		/// </summary>
-		private const int FACTION_PAYLOAD_LENGTH_BYTES = 4;
-
-		/// <summary>
-		/// Upper bound on factions accepted from a spawn payload. Far above any realistic
-		/// faction roster; exists so a corrupt count cannot drive an unbounded read loop.
-		/// </summary>
-		private const int MAX_PAYLOAD_FACTIONS = 4096;
-
-		/// <summary>First byte: a framed block follows (a player, a pet: standings of its own).</summary>
-		private const byte FACTION_PAYLOAD_FRAMED = 0;
-
-		/// <summary>First byte: an NPC that fights for its race. Nothing follows.</summary>
-		private const byte FACTION_PAYLOAD_RACE_ONLY = 1;
-
-		/// <summary>First byte: an NPC sworn to a non-race faction. The faction's ID follows.</summary>
-		private const byte FACTION_PAYLOAD_SWORN = 2;
-
-		/// <summary>Non-derived roster shape: exact standings. Written for the owner only.</summary>
-		private const byte FACTION_PAYLOAD_SHAPE_VALUES = 0;
-
-		/// <summary>Non-derived roster shape: one sign byte per entry. Written for everyone else.</summary>
-		private const byte FACTION_PAYLOAD_SHAPE_SIGNS = 1;
 
 		/// <summary>
 		/// The three-state standing an observer acts on: +1 allied, 0 neutral, -1 hostile. Neutral is the band
@@ -1146,8 +1160,8 @@ namespace FishMMO.Shared
 		/// </list>
 		/// </para>
 		/// <para>
-		/// Pure so the rule can be tested without a NetworkManager. See
-		/// <see cref="SendObserverFactionUpdates"/> for why the sign is the whole message.
+		/// Pure so the rule can be tested without a NetworkManager. The component applies the same rule itself: a write
+		/// of the sign observers already hold is discarded. See <see cref="WriteRow"/> for why the sign is the whole message.
 		/// </para>
 		/// </remarks>
 		/// <param name="previouslySent">True when observers have already been given a sign for this faction.</param>
@@ -1158,271 +1172,6 @@ namespace FishMMO.Shared
 			return !previouslySent || previousSign != StandingSign(currentValue);
 		}
 
-		public override void ReadPayload(NetworkConnection conn, Reader reader)
-		{
-			Factions.Clear();
-			ClearGroups();
-			side = null;
-
-			/* An ordinary NPC is one byte: it fights for its race, its standings never change, and this peer works all of
-			 * it out from the race. See WritePayload. */
-			byte kind = reader.ReadUInt8Unpacked();
-			if (kind == FACTION_PAYLOAD_RACE_ONLY || kind == FACTION_PAYLOAD_SWORN)
-			{
-				int swornTo = kind == FACTION_PAYLOAD_SWORN ? reader.ReadInt32Unpacked() : 0;
-				allegiance = swornTo != 0 ? FactionTemplate.Get<FactionTemplate>(swornTo) : null;
-				aggressionEnabled = false;
-				aggressionLockedUntilTick = 0u;
-				InitializeTemplateFactions();
-				IFactionStandings.OnStandingsReloaded?.Invoke(Character);
-				return;
-			}
-
-			/* Where this behaviour's data ends. FishNet packs every NetworkBehaviour's spawn
-			 * payload into one buffer with no per-behaviour framing, so an abort here would leave
-			 * every behaviour after this one reading from the wrong offset — on an NPC prefab this
-			 * controller is read immediately before NPC.ReadPayload, which carries the scene-object
-			 * ID a client later names to loot the corpse. The length is validated against what the
-			 * reader holds first; Reader.Position is a plain field with no bounds check. */
-			uint declaredLength = reader.ReadUInt32Unpacked();
-			int remainingBytes = reader.Remaining;
-			if (declaredLength > (uint)remainingBytes)
-			{
-				Log.Error("FactionController",
-					$"ReadPayload: framed length {declaredLength} exceeds the {remainingBytes} bytes remaining in " +
-					"the spawn payload. The stream cannot be resynchronised; discarding the remainder.");
-				reader.Position += remainingBytes;
-				return;
-			}
-			int factionBlockLength = (int)declaredLength;
-			int factionBlockEnd = reader.Position + factionBlockLength;
-
-			/* The allegiance (4), the aggression toggle (1) and lock end (4), and the derived flag (1) are read
-			 * unconditionally; a frame shorter than that would read them from the next behaviour's bytes. Exactly ten: a
-			 * DERIVED roster — every ordinary NPC in the world — writes nothing after the flag. */
-			if (factionBlockLength < 10)
-			{
-				Log.Error("FactionController",
-					$"ReadPayload: framed block of {factionBlockLength} bytes is too short to hold a faction payload. Skipping the block.");
-				reader.Position = factionBlockEnd;
-				return;
-			}
-
-			/* The allegiance: a spawner may swear an NPC to a non-race faction (NPCSpawnableSettings.Allegiance), which
-			 * lives on the server only, so it is the one fact about an NPC's side that has to travel. The race travels in
-			 * the NPC's own block. An unknown ID reads as none. */
-			int allegianceID = reader.ReadInt32Unpacked();
-			allegiance = allegianceID != 0 ? FactionTemplate.Get<FactionTemplate>(allegianceID) : null;
-
-			// The aggression toggle and (owner only, else 0) the lock end. No event: nothing has drawn this character yet.
-			aggressionEnabled = reader.ReadBoolean();
-			aggressionLockedUntilTick = reader.ReadUInt32Unpacked();
-
-			bool derivedRoster = reader.ReadBoolean();
-			if (derivedRoster)
-			{
-				/* Nothing else is on the wire: every standing is the NPC's own faction's relation, worked out from data
-				 * this peer already holds. See FactionsAreTemplateDerived. */
-				InitializeTemplateFactions();
-			}
-			else
-			{
-				FactionsAreTemplateDerived = false;
-
-				/* Baseline faction (4), shape byte (1) and two counts (one byte each at least) come next. A character that has
-				 * earned nothing writes exactly those seven bytes. Bounded against the end of the frame rather than assumed,
-				 * for the same reason the prefix above is. */
-				if (reader.Position + 7 > factionBlockEnd)
-				{
-					Log.Error("FactionController",
-						$"ReadPayload: framed block of {factionBlockLength} bytes has no room for an owned roster's " +
-						"baseline, shape and count. Skipping the block.");
-					reader.Position = factionBlockEnd;
-					return;
-				}
-
-				/* Whose relations the unearned standings are: the player's race faction, or (a pet) its owner's. */
-				int baselineID = reader.ReadInt32Unpacked();
-				baselineFaction = baselineID != 0 ? FactionTemplate.Get<FactionTemplate>(baselineID) : null;
-
-				/* The shape is on the wire so the reader never has to guess which one it is holding,
-				 * the way BuffController's payload does it. See WritePayload for the two shapes. */
-				byte rosterShape = reader.ReadUInt8Unpacked();
-				if (rosterShape != FACTION_PAYLOAD_SHAPE_VALUES &&
-					rosterShape != FACTION_PAYLOAD_SHAPE_SIGNS)
-				{
-					Log.Error("FactionController",
-						$"ReadPayload: unrecognised roster shape {rosterShape}. Skipping the block.");
-					reader.Position = factionBlockEnd;
-					return;
-				}
-				bool exactValues = rosterShape == FACTION_PAYLOAD_SHAPE_VALUES;
-
-				int factionCount = reader.ReadInt32();
-				if (factionCount > MAX_PAYLOAD_FACTIONS || factionCount < 0)
-				{
-					Log.Error("FactionController",
-						$"ReadPayload: faction count {factionCount} exceeds limit {MAX_PAYLOAD_FACTIONS}. Aborting payload read.");
-					reader.Position = factionBlockEnd;
-					return;
-				}
-
-				for (int i = 0; i < factionCount; ++i)
-				{
-					int factionID = reader.ReadInt32Unpacked();
-
-					/* The owner is handed its own earned standings; everyone else the sign, installed as a stand-in just
-					 * past the neutral band. See WritePayload, DecodeStandingSign and ObserverStandIn. */
-					int value = exactValues
-						? reader.ReadInt32()
-						: ObserverStandIn(DecodeStandingSign(reader.ReadUInt8Unpacked()));
-
-					/* The restore path, not SetFaction: no NPC guard (a pet's copied rows must land) and no events (this runs
-					 * for every character that comes into range). */
-					ApplyFactionValue(factionID, value);
-				}
-
-				/* Then the number with each group: exact for the owner, whole steps for anyone else. */
-				int groupCount = reader.ReadUInt8Unpacked();
-				FactionRelations.Snapshot table = FactionRelations.Current();
-				int groupBytes = exactValues ? 3 : 2;
-				for (int i = 0; i < groupCount && reader.Position + groupBytes <= factionBlockEnd; ++i)
-				{
-					int place = reader.ReadUInt8Unpacked();
-					int number = exactValues ? reader.ReadInt16Unpacked() : reader.ReadInt8Unpacked();
-					if (place < table.Groups.Length)
-					{
-						GroupStandingFor(table.Groups[place]).Value = GroupValueFromWire(number, exactValues);
-					}
-				}
-			}
-
-			/* Belt and braces on the success path: the frame absorbs any shape disagreement here
-			 * rather than corrupting the behaviour after this one. */
-			if (reader.Position != factionBlockEnd)
-			{
-				Log.Error("FactionController",
-					$"ReadPayload consumed {reader.Position - (factionBlockEnd - factionBlockLength)} of " +
-					$"{factionBlockLength} framed bytes. Seeking to the end of the block; the faction " +
-					"state read above may be incomplete.");
-				reader.Position = factionBlockEnd;
-			}
-
-			/* The rows above went in without a per-row event (this runs for everyone who comes into range); one event says
-			 * the whole set changed, so a window already showing this character re-reads it. */
-			IFactionStandings.OnStandingsReloaded?.Invoke(Character);
-		}
-
-		/// <summary>
-		/// Writes the current faction state to the network payload for synchronization.
-		/// </summary>
-		/// <param name="conn">The network connection.</param>
-		/// <param name="writer">The network writer to write to.</param>
-		public override void WritePayload(NetworkConnection conn, Writer writer)
-		{
-			/* An NPC's standings are fixed: its race's faction, or the one a spawner swore it to. The race is in the NPC's own
-			 * block, so an ordinary NPC writes one byte and a sworn one adds the faction's ID. */
-			if (FactionsAreTemplateDerived && !aggressionEnabled)
-			{
-				writer.WriteUInt8Unpacked(allegiance != null ? FACTION_PAYLOAD_SWORN : FACTION_PAYLOAD_RACE_ONLY);
-				if (allegiance != null)
-				{
-					writer.WriteInt32Unpacked(allegiance.ID);
-				}
-				return;
-			}
-			writer.WriteUInt8Unpacked(FACTION_PAYLOAD_FRAMED);
-
-			/* Everything below is framed by a byte count so ReadPayload can resynchronise after
-			 * rejecting an untrustworthy count. See FACTION_PAYLOAD_LENGTH_BYTES. */
-			writer.Skip(FACTION_PAYLOAD_LENGTH_BYTES);
-			int factionBlockStart = writer.Position;
-
-			/* The allegiance a spawner may have sworn this NPC to (0 for none). Unpacked: template ids are a deterministic
-			 * 32-bit hash spanning the whole range, so the packed form spends five bytes on one. */
-			writer.WriteInt32Unpacked(allegiance != null ? allegiance.ID : 0);
-
-			// The aggression toggle (every reader) and the owner's lock end (the owner only): they were SyncVars.
-			writer.WriteBoolean(aggressionEnabled);
-			writer.WriteUInt32Unpacked(PayloadVisibility.IsOwner(Host, conn) ? aggressionLockedUntilTick : 0u);
-
-			/* Two shapes, chosen by where the standings came from rather than by what the reader is. A derived roster
-			 * (every ordinary NPC) is worked out on the far side and costs nothing here; owned standings (a player's
-			 * earned rows, a pet's copy of its owner's) are written out — only the earned rows: every other standing is
-			 * the baseline faction's relation, which the far side works out itself. */
-			bool derivedRoster = FactionsAreTemplateDerived;
-			writer.WriteBoolean(derivedRoster);
-
-			if (!derivedRoster)
-			{
-				FactionTemplate baseline = BaselineFaction;
-				writer.WriteInt32Unpacked(baseline != null ? baseline.ID : 0);
-
-				/* Shaped per RECEIVER, and the shape is written so the reader never has to guess. The OWNER gets its exact
-				 * standings; EVERYONE ELSE gets one sign byte per entry, because the sign is the whole of what a non-owner
-				 * consumes and a peer's precise reputation is not a bystander's business. Safe to vary by connection:
-				 * FishNet builds the spawn message per receiving connection. */
-				bool ownerShape = PayloadVisibility.IsOwner(Host, conn);
-				writer.WriteUInt8Unpacked(ownerShape ? FACTION_PAYLOAD_SHAPE_VALUES : FACTION_PAYLOAD_SHAPE_SIGNS);
-
-				writer.WriteInt32(Factions.Count);
-				foreach (KeyValuePair<int, Faction> faction in Factions)
-				{
-					writer.WriteInt32Unpacked(faction.Key);
-
-					int standing = faction.Value.Value;
-					if (ownerShape)
-					{
-						writer.WriteInt32(standing);
-					}
-					else
-					{
-						writer.WriteUInt8Unpacked(EncodeStandingSign(standing));
-					}
-
-#if UNITY_SERVER
-					/* Record what this receiver now holds, per channel, so the first flush after spawn does not resend the
-					 * whole set (see MarkAllFactionsDirty). */
-					if (ownerShape)
-					{
-						lastSentFactionValues[faction.Key] = standing;
-					}
-					else
-					{
-						lastSentObserverSigns[faction.Key] = StandingSign(standing);
-					}
-#endif
-				}
-
-				// The numbers in effect: a fight still under way is told when it ends (SettleKills).
-				FactionRelations.Snapshot table = FactionRelations.Current();
-				int groupCount = 0;
-				foreach (FactionGroupStanding standing in groupStandings.Values)
-				{
-					groupCount += Travels(standing, ownerShape, table) ? 1 : 0;
-				}
-				writer.WriteUInt8Unpacked((byte)groupCount);
-				foreach (FactionGroupStanding standing in groupStandings.Values)
-				{
-					if (!Travels(standing, ownerShape, table))
-					{
-						continue;
-					}
-					writer.WriteUInt8Unpacked((byte)table.GroupPlace(standing.Group));
-					if (ownerShape)
-					{
-						writer.WriteInt16Unpacked((short)standing.Value);
-					}
-					else
-					{
-						writer.WriteInt8Unpacked((sbyte)standing.Step);
-					}
-				}
-			}
-
-			writer.InsertUInt32Unpacked((uint)(writer.Position - factionBlockStart),
-				factionBlockStart - FACTION_PAYLOAD_LENGTH_BYTES);
-		}
 
 		/// <summary>Whether a group's number is anything to the receiver: one at zero is what they assume.</summary>
 		private static bool Travels(FactionGroupStanding standing, bool exact, FactionRelations.Snapshot table)
@@ -1446,7 +1195,7 @@ namespace FishMMO.Shared
 			side = null;
 
 			/* These standings are the owner's, not this character's race's, so nothing can rederive
-			 * them — they have to travel in the spawn payload like a player's. */
+			 * them — they have to travel in the component like a player's. */
 			FactionsAreTemplateDerived = false;
 			baselineFaction = source.BaselineFaction;
 
@@ -1462,6 +1211,7 @@ namespace FishMMO.Shared
 					groupStandings.Add(group.Key, group.Value);
 				}
 			}
+			WriteStandings();
 		}
 
 		/// <summary>
@@ -1512,8 +1262,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Installs a standing without the NPC guard, without events, and without marking anything
-		/// dirty. The restore path: the spawn payload, <see cref="CopyFrom"/> and the database load.
+		/// Installs a standing without the NPC guard and without events; the server writes it to the component. The restore
+		/// path: the component's state arriving, <see cref="CopyFrom"/> and the database load.
 		/// </summary>
 		/// <param name="templateID">The faction template ID.</param>
 		/// <param name="value">The standing to install.</param>
@@ -1540,9 +1290,7 @@ namespace FishMMO.Shared
 				factions.Add(templateID, faction);
 			}
 
-#if UNITY_SERVER
-			MarkFactionDirty(templateID);
-#endif
+			WriteRow(templateID);
 			return faction;
 		}
 
@@ -1592,9 +1340,7 @@ namespace FishMMO.Shared
 				side = null;
 			}
 
-#if UNITY_SERVER
-			MarkFactionDirty(template.ID);
-#endif
+			WriteRow(template.ID);
 
 			IFactionStandings.OnUpdateFaction?.Invoke(Character, faction);
 			Trigger.InvokeAll(onFactionChangeTriggers, new FactionEventData(Character, template, GetStanding(template)));
@@ -1844,25 +1590,25 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Tells the owner the new numbers and observers the new coarse ones, one message each, and raises the local event.</summary>
+		/// <summary>
+		/// Tells the owner the new numbers and observers the new coarse ones (the component carries both; a coarse number
+		/// that did not move is no write), and raises the local event.
+		/// </summary>
 		private void AnnounceGroups()
 		{
 			if (movedGroups.Count == 0)
 			{
 				return;
 			}
-#if UNITY_SERVER
-			// Before the spawn there is nobody to tell: the spawn payload carries the numbers as they are then.
-			if (IsServerStarted && IsSpawned && Character != null)
+			// Before the spawn there is nobody to tell: the opening values carry the numbers as they are then.
+			FactionRelations.Snapshot table = FactionRelations.Current();
+			foreach (FactionKinTemplate group in movedGroups)
 			{
-				BroadcastToOwnerOnly(Character, new FactionGroupStandingsBroadcast { Groups = GroupUpdates(movedGroups, exact: true) }, Channel.Reliable);
-				if (steppedGroups.Count > 0)
+				if (groupStandings.TryGetValue(group.ID, out FactionGroupStanding standing))
 				{
-					ObserverBroadcastScope.BroadcastToObserversExceptOwner(NetworkObject,
-						new CharacterObserverFactionGroupBroadcast { CharacterID = Character.ID, Groups = GroupUpdates(steppedGroups, exact: false) }, Channel.Reliable);
+					WriteGroup(standing, table);
 				}
 			}
-#endif
 			movedGroups.Clear();
 			steppedGroups.Clear();
 			IFactionStandings.OnStandingsShifted?.Invoke(Character);
@@ -1874,23 +1620,8 @@ namespace FishMMO.Shared
 			}
 		}
 
-		private FactionGroupUpdate[] GroupUpdates(List<FactionKinTemplate> groups, bool exact)
-		{
-			FactionRelations.Snapshot table = FactionRelations.Current();
-			var updates = new List<FactionGroupUpdate>(groups.Count);
-			foreach (FactionKinTemplate group in groups)
-			{
-				int place = table.GroupPlace(group);
-				if (place >= 0 && groupStandings.TryGetValue(group.ID, out FactionGroupStanding standing))
-				{
-					updates.Add(new FactionGroupUpdate { Place = (byte)place, Value = (short)(exact ? standing.Value : standing.Step) });
-				}
-			}
-			return updates.ToArray();
-		}
-
-		/// <summary>Client: installs the numbers a message carries. False when none of them is a group this peer knows.</summary>
-		public bool ApplyGroupUpdates(FactionGroupUpdate[] updates, bool exact)
+		/// <summary>Client: installs the numbers a change carries. False when none of them is a group this peer knows.</summary>
+		public bool ApplyGroupUpdates(IReadOnlyList<FactionGroupUpdate> updates, bool exact)
 		{
 			if (updates == null)
 			{
@@ -1898,8 +1629,9 @@ namespace FishMMO.Shared
 			}
 			bool any = false;
 			FactionRelations.Snapshot table = FactionRelations.Current();
-			foreach (FactionGroupUpdate update in updates)
+			for (int i = 0; i < updates.Count; i++)
 			{
+				FactionGroupUpdate update = updates[i];
 				if (update.Place < table.Groups.Length)
 				{
 					GroupStandingFor(table.Groups[update.Place]).Value = GroupValueFromWire(update.Value, exact);
@@ -1949,6 +1681,7 @@ namespace FishMMO.Shared
 			standing.Value = value.Clamp(-FactionGroupStanding.Limit, FactionGroupStanding.Limit);
 			standing.Pending = 0;
 			side = null;
+			WriteGroup(standing, FactionRelations.Current());
 			return standing;
 		}
 
@@ -2267,5 +2000,113 @@ namespace FishMMO.Shared
 				default: return Color.white;
 			}
 		}
+	}
+
+	/// <summary>
+	/// The owner's layer of a character's faction state (<see cref="FactionController"/>): what the owner's spawn payload and
+	/// update messages carried and no one else is sent, its exact earned rows, its exact number with each group, and the
+	/// server's aggression lock end. The server writes it; only the controlling client receives it.
+	/// </summary>
+	/// <remarks>
+	/// A peer's precise reputation is not a bystander's business, so the exact numbers stay in this layer and everyone else
+	/// gets the signs and coarse numbers of <see cref="FactionControllerObserverComponent"/>. The controlling client could
+	/// otherwise write a member of a system it controls, so every client write is rejected.
+	/// </remarks>
+	[Audience(ComponentAudience.ControllerOnly)]
+	public partial class FactionControllerOwnerComponent : NetworkComponent,
+		ICollectionWriteValidator<NetworkDictionaryMember<int, int>, Dictionary<int, int>>,
+		ICollectionWriteValidator<NetworkDictionaryMember<byte, short>, Dictionary<byte, short>>,
+		IMemberWriteValidator<uint>
+	{
+		/// <summary>The earned rows (the standing before the group's number), template ID to row.</summary>
+		public readonly NetworkDictionaryMember<int, int> Factions = new();
+
+		/// <summary>The number with each group whose number is not zero, the group's place (<see cref="FactionRelations.Snapshot.GroupPlace"/>) to the number.</summary>
+		public readonly NetworkDictionaryMember<byte, short> GroupStandings = new();
+
+		/// <summary>The server's aggression lock end as a server tick, or 0 for none (<see cref="FactionController.AggressionLockRemaining"/>).</summary>
+		public readonly NetworkMember<uint> AggressionLockedUntilTick = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkDictionaryMember<int, int> networkMember, Dictionary<int, int> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkDictionaryMember<byte, short> networkMember, Dictionary<byte, short> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<uint> networkMember, uint proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+	}
+
+	/// <summary>
+	/// The observers' layer of a character's faction state (<see cref="FactionController"/>): what the observers' spawn payload
+	/// and update messages carried, the sign of each earned row and the coarse number (<see cref="FactionGroupStanding.Step"/>)
+	/// of each group. The server writes it; every observer but the owner receives it.
+	/// </summary>
+	/// <remarks>
+	/// The sign is the whole of what a non-owner consumes (see <see cref="FactionController.StandingSign"/>). A write of the
+	/// value a member already holds is discarded, so a reputation tick inside one band sends observers nothing.
+	/// </remarks>
+	[Audience(ComponentAudience.ObserversExceptController)]
+	public partial class FactionControllerObserverComponent : FactionControllerOwnerComponent,
+		ICollectionWriteValidator<NetworkDictionaryMember<int, byte>, Dictionary<int, byte>>,
+		ICollectionWriteValidator<NetworkDictionaryMember<byte, sbyte>, Dictionary<byte, sbyte>>
+	{
+		/// <summary>The sign of each earned row, template ID to <see cref="FactionController.EncodeStandingSign"/>.</summary>
+		public readonly NetworkDictionaryMember<int, byte> FactionSigns = new();
+
+		/// <summary>The coarse number with each group whose coarse number is not zero, the group's place to the number.</summary>
+		public readonly NetworkDictionaryMember<byte, sbyte> GroupSteps = new();
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkDictionaryMember<int, byte> networkMember, Dictionary<int, byte> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkDictionaryMember<byte, sbyte> networkMember, Dictionary<byte, sbyte> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
+	}
+
+	/// <summary>
+	/// A character's faction state (<see cref="FactionController"/>): what its spawn payload and the aggression message carried
+	/// for every reader, the owner included. Who it fights for (<see cref="AllegianceID"/>), whether its standings are all
+	/// derived (<see cref="FactionsAreTemplateDerived"/>), whose relations its unearned standings are
+	/// (<see cref="BaselineFactionID"/>) and its aggression toggle. The server writes it.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <b>Three layers.</b> The owner's exact numbers are in the <c>ControllerOnly</c> base layer
+	/// (<see cref="FactionControllerOwnerComponent"/>), everyone else's signs and coarse numbers in the
+	/// <c>ObserversExceptController</c> layer (<see cref="FactionControllerObserverComponent"/>), and what every reader gets
+	/// is here.
+	/// </para>
+	/// <para>
+	/// <b>An ordinary NPC</b> carries the derived flag and, when a spawner swore it to a non-race faction, the allegiance:
+	/// every peer works the rest out from the race, which travels with the NPC.
+	/// </para>
+	/// <para>The controlling client could otherwise write a member of a system it controls, so every client write is rejected.</para>
+	/// </remarks>
+	public partial class FactionControllerComponent : FactionControllerObserverComponent, IMemberWriteValidator<int>, IMemberWriteValidator<bool>
+	{
+		/// <summary>The non-race faction an NPC is sworn to, or 0 for none.</summary>
+		public readonly NetworkMember<int> AllegianceID = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The aggression toggle (<see cref="FactionController.AggressionEnabled"/>).</summary>
+		public readonly NetworkMember<bool> AggressionEnabled = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>True when every standing is derived (<see cref="FactionController.FactionsAreTemplateDerived"/>): nothing else is carried.</summary>
+		public readonly NetworkMember<bool> FactionsAreTemplateDerived = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The faction whose relations are the unearned standings (<see cref="FactionController.BaselineFaction"/>), or 0 for none.</summary>
+		public readonly NetworkMember<int> BaselineFactionID = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>Raised from <see cref="OnMembersChanged"/>, for the controller.</summary>
+		public event Action<ulong, MemberChangeDirection> MembersChanged;
+
+		/// <inheritdoc />
+		public override void OnMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection) => MembersChanged?.Invoke(memberFlags, memberChangeDirection);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<int> networkMember, int proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<bool> networkMember, bool proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
 	}
 }

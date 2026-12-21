@@ -80,7 +80,7 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void AFullTracker_OfClosedWindows_StillAdmitsNewKeys()
 		{
-			for (int connection = 0; connection < 10000; connection++)
+			for (uint connection = 0; connection < 10000; connection++)
 			{
 				LogAssert.IsTrue(guard.TryBegin(connection, Op, 100, out long key), "filling the tracker");
 				guard.End(key);
@@ -100,7 +100,7 @@ namespace FishMMO.UnitTests
 		{
 			LogAssert.IsTrue(guard.TryBegin(0, Op, 0, out long quick), "a key whose window closes at once");
 			guard.End(quick);
-			for (int connection = 1; connection < 10000; connection++)
+			for (uint connection = 1; connection < 10000; connection++)
 			{
 				guard.TryBegin(connection, Op, 10000, out long key);
 				guard.End(key);
@@ -115,13 +115,13 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void Sweep_ReachesEveryStaleEntry_AndStopsAtTheFirstFreshOne()
 		{
-			for (int connection = 0; connection < 300; connection++)
+			for (uint connection = 0; connection < 300; connection++)
 			{
 				guard.TryBegin(connection, Op, 100, out long key);
 				guard.End(key);
 			}
 			now += 20;
-			for (int connection = 300; connection < 350; connection++)
+			for (uint connection = 300; connection < 350; connection++)
 			{
 				guard.TryBegin(connection, Op, 100, out long key);
 				guard.End(key);

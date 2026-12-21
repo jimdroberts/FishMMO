@@ -1,6 +1,10 @@
 using FishMMO.Core;
+using FishMMO.Shared;
+using FishMMO.Shared.Core;
 
 [assembly: GameModule(typeof(FishMMO.Shared.CommerceModule))]
+// The player's commerce windows (the inbox, the open trade, the open corpse loot window) as state on the character.
+[assembly: CharacterPart(typeof(CommerceController), typeof(IPlayerCharacter))]
 
 namespace FishMMO.Shared
 {

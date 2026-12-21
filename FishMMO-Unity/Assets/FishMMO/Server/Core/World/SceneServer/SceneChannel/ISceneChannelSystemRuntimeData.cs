@@ -23,7 +23,7 @@ namespace FishMMO.Server.Core.World.SceneServer
 		/// A duration's start, so not a wall-clock instant: a host clock stepped back would hold
 		/// every entry inside its cooldown until the clock caught up.
 		/// </remarks>
-		Dictionary<int, double> ChannelSwitchCooldownByClientId { get; }
+		Dictionary<uint, double> ChannelSwitchCooldownByClientId { get; }
 
 		/// <summary>
 		/// Time remaining (in seconds) until the next cooldown dictionary cleanup sweep.

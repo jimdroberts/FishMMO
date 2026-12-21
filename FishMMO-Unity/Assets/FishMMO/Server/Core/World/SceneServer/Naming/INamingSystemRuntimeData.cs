@@ -1,5 +1,5 @@
 using System;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Server.Core.Collections;
 
 namespace FishMMO.Server.Core.World.SceneServer
@@ -15,25 +15,25 @@ namespace FishMMO.Server.Core.World.SceneServer
 		/// In-flight character-name-by-id lookups keyed by character identifier, each with every
 		/// connection waiting on it and the form it asked in. Main thread only.
 		/// </summary>
-		InFlightLookupTable<long, NamingWaiter<NetworkConnection>> CharacterNameByIdInFlight { get; }
+		InFlightLookupTable<long, NamingWaiter<Connection>> CharacterNameByIdInFlight { get; }
 
 		/// <summary>
 		/// In-flight guild-name-by-id lookups keyed by guild identifier, each with every connection
 		/// waiting on it and the form it asked in. Main thread only.
 		/// </summary>
-		InFlightLookupTable<long, NamingWaiter<NetworkConnection>> GuildNameByIdInFlight { get; }
+		InFlightLookupTable<long, NamingWaiter<Connection>> GuildNameByIdInFlight { get; }
 
 		/// <summary>
 		/// In-flight character reverse lookups keyed by lowercase character name, each with every
 		/// connection waiting on it. Main thread only.
 		/// </summary>
-		InFlightLookupTable<string, NetworkConnection> CharacterByNameInFlight { get; }
+		InFlightLookupTable<string, NamingWaiter<Connection>> CharacterByNameInFlight { get; }
 
 		/// <summary>
 		/// Per-connection request budgets, keyed by client ID. An entry idle past the cache TTL is
 		/// swept; by then its bucket would have refilled anyway.
 		/// </summary>
-		LastSeenCacheTracker<int, NamingRequestBucket> ConnectionRequestBuckets { get; }
+		LastSeenCacheTracker<uint, NamingRequestBucket> ConnectionRequestBuckets { get; }
 
 		/// <summary>
 		/// When the next cache sweep is allowed, in <see cref="MonotonicClock"/> seconds.

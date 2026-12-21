@@ -1,7 +1,10 @@
 using System.Collections.Generic;
 using System.Text;
-using FishNet.Managing;
-using FishNet.Managing.Timing;
+using Nucleus.Integrations.Unity.Managers.Client;
+using Nucleus.Integrations.Unity.Managers.Core;
+using Nucleus.Integrations.Unity.Managers.NetworkLoop;
+using Nucleus.Integrations.Unity.Managers.Server;
+using Nucleus.Managers.NetworkLoop;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -10,16 +13,16 @@ using UnityEditor.SceneManagement;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Checks that every scene's <see cref="NetworkManager"/> agrees on network timing.
+	/// Checks that every scene's <see cref="UnityCoreManager"/> agrees on network timing.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <b>Tick rate is not synchronised by FishNet.</b> <see cref="TimeManager.SetTickRate"/> says
-	/// so explicitly: it is a per-scene serialized value that must be set identically on the client
-	/// and on every server independently. Nothing at runtime checks that they match.
+	/// <b>Every scene must use the same tick rate.</b> <see cref="UnityNetworkLoopManager.TickRate"/> is a
+	/// per-scene serialized value that must be set identically on the client and on every server
+	/// independently. This tool is what checks that they match.
 	/// </para>
 	/// <para>
-	/// A mismatch does not throw, log, or refuse the connection. The client simply simulates on a
+	/// A mismatch shows only in its symptoms. The client simulates on a
 	/// different timeline to the server, so every predicted input reconciles against a tick that
 	/// means something else — movement rubber-bands, abilities fire at the wrong moment, and the
 	/// symptoms look like network latency rather than a one-character config error. Editing the
@@ -46,15 +49,15 @@ namespace FishMMO.Shared
 			public string ScenePath;
 
 			/// <summary>The scene's configured tick rate.</summary>
-			public ushort TickRate;
+			public uint TickRate;
 
-			/// <summary>Whether the client manager overwrites the render frame rate.</summary>
+			/// <summary>Whether the scene places a client manager, which caps the render frame rate (one the core adds keeps its default cap).</summary>
 			public bool ClientChangesFrameRate;
 
 			/// <summary>The client manager's frame rate cap.</summary>
 			public ushort ClientFrameRate;
 
-			/// <summary>Whether the server manager overwrites the frame rate.</summary>
+			/// <summary>Whether the scene places a server manager, which caps the frame rate (one the core adds keeps its default cap).</summary>
 			public bool ServerChangesFrameRate;
 
 			/// <summary>The server manager's frame rate cap.</summary>
@@ -71,7 +74,7 @@ namespace FishMMO.Shared
 
 			if (configs.Count == 0)
 			{
-				Debug.Log($"[{LOG}] No scenes with a NetworkManager were found.");
+				Debug.Log($"[{LOG}] No scenes with a UnityCoreManager were found.");
 				return;
 			}
 
@@ -79,7 +82,7 @@ namespace FishMMO.Shared
 			int problems = 0;
 
 			// --- Every scene must agree on the tick rate. ---
-			ushort reference = configs[0].TickRate;
+			uint reference = configs[0].TickRate;
 			for (int i = 1; i < configs.Count; ++i)
 			{
 				if (configs[i].TickRate != reference)
@@ -87,9 +90,8 @@ namespace FishMMO.Shared
 					problems++;
 					report.AppendLine(
 						$"  Tick rate mismatch: '{configs[0].ScenePath}' is {reference} Hz but " +
-						$"'{configs[i].ScenePath}' is {configs[i].TickRate} Hz. FishNet does not " +
-						"synchronise this — the client and server will simulate on different " +
-						"timelines and prediction will silently misbehave.");
+						$"'{configs[i].ScenePath}' is {configs[i].TickRate} Hz. The client and server " +
+						"will simulate on different timelines and prediction will silently misbehave.");
 				}
 			}
 
@@ -120,8 +122,8 @@ namespace FishMMO.Shared
 			{
 				summary.AppendLine(
 					$"  {config.ScenePath}: tick {config.TickRate} Hz | " +
-					$"client fps {(config.ClientChangesFrameRate ? config.ClientFrameRate.ToString() : "unmanaged")} | " +
-					$"server fps {(config.ServerChangesFrameRate ? config.ServerFrameRate.ToString() : "unmanaged")}");
+					$"client fps {(config.ClientChangesFrameRate ? config.ClientFrameRate.ToString() : "default")} | " +
+					$"server fps {(config.ServerChangesFrameRate ? config.ServerFrameRate.ToString() : "default")}");
 			}
 
 			if (problems == 0)
@@ -136,7 +138,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Loads every scene in the build-relevant set and reads its network timing.
 		/// </summary>
-		/// <returns>One entry per scene that has a NetworkManager.</returns>
+		/// <returns>One entry per scene that has a UnityCoreManager.</returns>
 		private static List<TimingConfig> CollectConfigs()
 		{
 			List<TimingConfig> configs = new List<TimingConfig>();
@@ -174,7 +176,12 @@ namespace FishMMO.Shared
 		/// <param name="scene">The open scene.</param>
 		/// <param name="path">The scene's asset path.</param>
 		/// <param name="config">The configuration read.</param>
-		/// <returns>True if the scene contains a NetworkManager.</returns>
+		/// <returns>True if the scene contains a UnityCoreManager.</returns>
+		/// <remarks>
+		/// A manager the scene does not place is added by the core manager as it wakes, with its defaults: a missing
+		/// <see cref="UnityNetworkLoopManager"/> runs at <see cref="NetworkLoopManager.DefaultTickRate"/>, and a missing client
+		/// or server manager keeps its default frame rate cap, which clears every tick rate the engine accepts.
+		/// </remarks>
 		private static bool TryReadConfig(Scene scene, string path, out TimingConfig config)
 		{
 			config = default;
@@ -186,70 +193,29 @@ namespace FishMMO.Shared
 
 			foreach (GameObject root in scene.GetRootGameObjects())
 			{
-				NetworkManager manager = root.GetComponentInChildren<NetworkManager>(includeInactive: true);
+				UnityCoreManager manager = root.GetComponentInChildren<UnityCoreManager>(includeInactive: true);
 				if (manager == null)
 				{
 					continue;
 				}
 
-				TimeManager timeManager = manager.GetComponentInChildren<TimeManager>(includeInactive: true);
-				if (timeManager == null)
-				{
-					continue;
-				}
+				UnityNetworkLoopManager networkLoopManager = manager.GetComponentInChildren<UnityNetworkLoopManager>(includeInactive: true);
 
 				config.ScenePath = path;
-				config.TickRate = timeManager.TickRate;
+				config.TickRate = networkLoopManager != null ? networkLoopManager.TickRate : NetworkLoopManager.DefaultTickRate;
 
-				ReadFrameRate(manager, "ClientManager", out config.ClientChangesFrameRate, out config.ClientFrameRate);
-				ReadFrameRate(manager, "ServerManager", out config.ServerChangesFrameRate, out config.ServerFrameRate);
+				UnityClientManager clientManager = manager.GetComponentInChildren<UnityClientManager>(includeInactive: true);
+				config.ClientChangesFrameRate = clientManager != null;
+				config.ClientFrameRate = clientManager != null ? clientManager.GetMaximumFrameRate() : (ushort)0;
+
+				UnityServerManager serverManager = manager.GetComponentInChildren<UnityServerManager>(includeInactive: true);
+				config.ServerChangesFrameRate = serverManager != null;
+				config.ServerFrameRate = serverManager != null ? serverManager.GetMaximumFrameRate() : (ushort)0;
 
 				return true;
 			}
 
 			return false;
-		}
-
-		/// <summary>
-		/// Reads a manager's frame-rate settings through serialized properties.
-		/// </summary>
-		/// <remarks>
-		/// The fields are private and the public accessors are <c>internal</c> to FishNet, so
-		/// SerializedObject is the only way to read them from outside the assembly without editing
-		/// vendored code — which would be lost on the next FishNet upgrade.
-		/// </remarks>
-		/// <param name="manager">The network manager to read from.</param>
-		/// <param name="componentName">"ClientManager" or "ServerManager".</param>
-		/// <param name="changesFrameRate">Whether the manager overwrites the frame rate.</param>
-		/// <param name="frameRate">The configured cap.</param>
-		private static void ReadFrameRate(NetworkManager manager, string componentName,
-			out bool changesFrameRate, out ushort frameRate)
-		{
-			changesFrameRate = false;
-			frameRate = 0;
-
-			Component component = null;
-			foreach (Component candidate in manager.GetComponentsInChildren<Component>(includeInactive: true))
-			{
-				if (candidate != null && candidate.GetType().Name == componentName)
-				{
-					component = candidate;
-					break;
-				}
-			}
-
-			if (component == null)
-			{
-				return;
-			}
-
-			SerializedObject serialized = new SerializedObject(component);
-
-			SerializedProperty changeProperty = serialized.FindProperty("_changeFrameRate");
-			SerializedProperty rateProperty = serialized.FindProperty("_frameRate");
-
-			if (changeProperty != null) changesFrameRate = changeProperty.boolValue;
-			if (rateProperty != null) frameRate = (ushort)rateProperty.intValue;
 		}
 	}
 }

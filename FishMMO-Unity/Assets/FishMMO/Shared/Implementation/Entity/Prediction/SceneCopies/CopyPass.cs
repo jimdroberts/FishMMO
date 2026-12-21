@@ -22,7 +22,7 @@ namespace FishMMO.Shared
 	/// <para>
 	/// The work may read and write its own copy's state and read what nothing writes during the pass. It may not call the
 	/// engine (transforms, components, physics, object comparison with null through <c>UnityEngine.Object</c>'s operators),
-	/// touch FishNet, or write a static. What needs those is posted to the outbox.
+	/// touch Nucleus, or write a static. What needs those is posted to the outbox.
 	/// </para>
 	/// <para>A copy whose work throws is logged; the other copies and what it had already posted still run.</para>
 	/// </remarks>

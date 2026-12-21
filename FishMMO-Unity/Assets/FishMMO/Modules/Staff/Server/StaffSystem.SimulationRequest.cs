@@ -5,9 +5,10 @@ using FishMMO.Logging;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing;
-using FishNet.Managing.Scened;
+using System.Threading.Tasks;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Systems;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -137,19 +138,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			return true;
 		}
 
-		/// <summary>Marks the copy a request opened to run in (second load parameter beside the harness copy's own mark).</summary>
-		internal static readonly object AnchorSceneCopy = new object();
-
 		/// <summary>The arguments waiting for the copy <see cref="OpenAnchorCopy"/> asked for.</summary>
 		private string anchorArguments;
 
+		/// <summary>The scene copies opened for anchored runs (<see cref="OpenAnchorCopy"/>); closed when the run ends.</summary>
+		private readonly List<Scene> harnessCopies = new List<Scene>();
+		/// <summary>Copies to close on the next frame (<see cref="UnloadClosingCopies"/>).</summary>
+		private readonly List<Scene> closingCopies = new List<Scene>();
+
 		/// <summary>
-		/// Opens a copy of <paramref name="sceneName"/> as the harness opens its copies, and starts the run in it once it is in
-		/// (<see cref="Harness_OnLoadEnd"/>). The copy is the harness's, closed with its others when the run ends.
+		/// Opens a copy of <paramref name="sceneName"/> through <see cref="NetworkScenes"/>, and starts the run in it once it is in
+		/// (<see cref="OpenAnchoredRun"/>). The copy is closed when the run ends (<see cref="CloseHarnessCopies"/>).
 		/// </summary>
 		private void OpenAnchorCopy(string sceneName, string arguments)
 		{
-			NetworkManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
 			if (networkManager == null || string.IsNullOrWhiteSpace(sceneName))
 			{
 				Log.Warning("SceneServerSystem", $"Simulation request '{arguments}' dropped: no network manager or no scene name.");
@@ -161,26 +164,27 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			anchorArguments = arguments;
-			if (!harnessCopyHandler)
-			{
-				networkManager.SceneManager.OnLoadEnd += Harness_OnLoadEnd;
-				harnessCopyHandler = true;
-			}
 			_ = Log.Info("SceneServerSystem", $"Simulation requested by file: '{arguments}' in a copy of '{sceneName}' opened for it.");
-			networkManager.SceneManager.LoadConnectionScenes(new SceneLoadData(new SceneLookupData(sceneName))
-			{
-				ReplaceScenes = ReplaceOption.None,
-				Options = new LoadOptions
-				{
-					AllowStacking = true,
-					AutomaticallyUnload = false,
-					LocalPhysics = LocalPhysicsMode.Physics3D,
-				},
-				Params = new LoadParams { ServerParams = new object[] { SceneServerSystem.HarnessSceneCopy, AnchorSceneCopy } },
-			});
+			_ = OpenAnchorCopyAsync(networkManager, sceneName);
 		}
 
-		/// <summary>The copy <see cref="OpenAnchorCopy"/> asked for is in: wired as a harness copy, then the run starts in it.</summary>
+		/// <summary>Opens the copy through <see cref="NetworkScenes"/> and starts the run in it once it is in.</summary>
+		private async Task OpenAnchorCopyAsync(CoreManager networkManager, string sceneName)
+		{
+			uint handle = await NetworkScenes.OpenSceneAsync(networkManager, sceneName);
+			if (handle == NetworkSystem.UnsetSceneHandle || !NetworkScenes.TryGetScene(handle, out Scene copy))
+			{
+				Log.Warning("SceneServerSystem", $"Simulation request '{anchorArguments}' dropped: the copy of '{sceneName}' did not open.");
+				anchorArguments = null;
+				return;
+			}
+			OpenAnchoredRun(copy);
+		}
+
+		/// <summary>
+		/// The copy <see cref="OpenAnchorCopy"/> asked for is in: wired as the scene server wires an instance
+		/// (<see cref="SceneServerSystem.AdoptHarnessCopy"/>), then the run starts in it.
+		/// </summary>
 		private void OpenAnchoredRun(Scene copy)
 		{
 			string arguments = anchorArguments;
@@ -198,6 +202,39 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
+		/// Closes every scene copy opened for an anchored run (their NPCs go with them), from <see cref="UnloadClosingCopies"/>.
+		/// </summary>
+		private void CloseHarnessCopies()
+		{
+			closingCopies.AddRange(harnessCopies);
+			harnessCopies.Clear();
+		}
+
+		/// <summary>Each frame: closes the copies waiting to close, the frame after their run's players were despawned.</summary>
+		private void UnloadClosingCopies()
+		{
+			if (closingCopies.Count == 0)
+			{
+				return;
+			}
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			int closing = 0;
+			for (int i = 0; i < closingCopies.Count; ++i)
+			{
+				if (networkManager != null && closingCopies[i].IsValid() && NetworkScenes.TryGetSceneHandle(closingCopies[i], out uint handle))
+				{
+					_ = NetworkScenes.CloseSceneAsync(networkManager, handle);
+					++closing;
+				}
+			}
+			closingCopies.Clear();
+			if (closing > 0)
+			{
+				_ = Log.Info("SceneServerSystem", $"Closing {closing} scene cop{(closing == 1 ? "y" : "ies")} the simulation opened.");
+			}
+		}
+
+		/// <summary>
 		/// The loaded scene holding the most player characters, and where one of them stands (the spawn origin for a run
 		/// that spawns simulated players). False when no scene has a player.
 		/// </summary>
@@ -206,7 +243,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			scene = default;
 			origin = default;
 			players = 0;
-			if (!TryGetOnlineCharacterMapping(out ICharacterMappingData<NetworkConnection> mapping))
+			if (!TryGetOnlineCharacterMapping(out ICharacterMappingData<Connection> mapping))
 			{
 				return false;
 			}

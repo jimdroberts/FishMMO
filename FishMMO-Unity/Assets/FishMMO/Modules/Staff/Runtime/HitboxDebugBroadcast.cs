@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -10,7 +11,8 @@ namespace FishMMO.Shared
 	/// <see cref="PerBoneHits"/> carries the server's own switch, so the view can say whether what it draws is what hits
 	/// are decided by on this server, or only what they would be.
 	/// </remarks>
-	public struct HitboxDebugBroadcast : IBroadcast
+	[NetworkType]
+	public struct HitboxDebugBroadcast : IMessage
 	{
 		/// <summary>True to draw the hitboxes, false to stop.</summary>
 		public bool Show;

@@ -303,8 +303,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		{
 			return character != null
 				&& character.IsSpawned
-				&& character.NetworkObject != null
-				&& character.NetworkObject.IsServerStarted;
+				&& character is BaseCharacter baseCharacter
+				&& baseCharacter.IsServerStarted;
 		}
 	}
 }

@@ -3,234 +3,174 @@ using System.Collections.Generic;
 using System.Text;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
-using FishMMO.Shared;
-using FishMMO.Shared.Core;
-using FishNet.Broadcast;
-using FishNet.Connection;
-using FishNet.Managing;
-using FishNet.Managing.Transporting;
-using FishNet.Object;
-using FishNet.Transporting;
-using GameKit.Dependencies.Utilities;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Managers.Transports;
 
 namespace FishMMO.Server.Implementation
 {
 	/// <summary>
-	/// Each connection's outbound game traffic broken down by message type, logged once per interval: which broadcast, which
-	/// behaviour's RPCs or sync types, the prediction state updates (reconcile), spawns, and so on, with bytes and messages per
-	/// second. A measuring tool for the bandwidth budget, off unless <c>TrafficBreakdownSeconds</c> is set in the server's
-	/// configuration.
+	/// This server's outbound game traffic broken down by type, logged once per interval: which component's replicated state,
+	/// which message, which remote call, with bytes and sends per second. A measuring tool for the bandwidth budget, off unless
+	/// <c>TrafficBreakdownSeconds</c> is set in the server's configuration.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <b>What it counts.</b> Every message FishNet queues for a client (<see cref="TransportManager.OnServerMessageQueued"/>),
-	/// per recipient, at the size FishNet wrote it, before bundling. So the totals are the game data: the transport's own cost
-	/// on top (FishNet's bundle header, QUIC, UDP, IP) is what the wire counters measure, and the difference between the two
-	/// is the overhead.
+	/// <b>What it counts.</b> The transport manager's record of what this peer sent (<see cref="TrafficStatistics"/>), kept per
+	/// tick while recording: every component type's replicated members, client state, message type and remote call type, counted
+	/// once per recipient, so a value sent to ten observers counts ten times. A tick's total also holds what no type names: packet
+	/// headers, acknowledgements and resends, reported as the engine's overhead. The transport's own cost below that (QUIC, UDP,
+	/// IP) is not counted.
 	/// </para>
 	/// <para>
-	/// <b>How a message is named.</b> From its header alone, never its body: the PacketId (two bytes, first); for a broadcast,
-	/// its type, from the two-byte key FishNet derives from the type's name; for a message about one behaviour (RPCs, sync
-	/// types), the behaviour's class, from the object id and component index that follow the PacketId. An RPC sent through
-	/// an RPC link has no PacketId: its first two bytes are the link index FishNet gave that one behaviour's RPC (allocated
-	/// down from 65535), so it is resolved through the spawned behaviours' link tables and counted as the RPC type and
-	/// behaviour it stands for. A header that does not read cleanly is counted under its PacketId alone.
+	/// <b>All connections together.</b> The report is by type, not by recipient, so it has no rows per connection or player (the
+	/// FishNet version had); a per-player figure is the total over the average number of connected clients. It has no split by
+	/// channel either, so the reliable share is gone too.
 	/// </para>
 	/// <para>
-	/// <b>Cost when on.</b> Two array reads per message per recipient on the main thread once a connection's kinds of message
-	/// have been seen, no allocation in steady state.
-	/// Off, the hook is null and FishNet pays one branch per message.
+	/// <b>Cost when on.</b> The recording, and once a second the ticks that ended since are added up here, on the network loop
+	/// thread. <see cref="TrafficStatistics.HistorySeconds"/> of ticks are kept, so a harvest a second never misses one. Off,
+	/// nothing is registered.
 	/// </para>
 	/// </remarks>
-	public sealed class ServerTrafficBreakdown
+	public sealed class ServerTrafficBreakdown : INetworkLoopStepCallback
 	{
 		private const string LogCategory = "TrafficBreakdown";
 		private const string ConfigKey = "TrafficBreakdownSeconds";
-		private const int TopRowsPerConnection = 14;
-		/// <summary>
-		/// Connections a report lists one by one; the rest are only in its totals. A thousand of them made a report of 15,000
-		/// lines, and writing it froze the server for over 100 ms.
-		/// </summary>
-		internal const int MaximumListedConnections = 16;
+		private const int TopRows = 14;
 
+		/// <summary>One row of the report: what was counted, and its type.</summary>
 		private readonly struct Category : IEquatable<Category>
 		{
-			public readonly ushort PacketId;
-			public readonly ushort BroadcastKey;
-			public readonly Type Behaviour;
+			public readonly TrafficKind Kind;
+			public readonly Type Type;
 
-			public Category(ushort packetId, ushort broadcastKey, Type behaviour)
+			public Category(TrafficKind kind, Type type)
 			{
-				PacketId = packetId;
-				BroadcastKey = broadcastKey;
-				Behaviour = behaviour;
+				Kind = kind;
+				Type = type;
 			}
 
-			/// <summary>Tells behaviours apart for <see cref="ConnectionTallies.Of"/>.</summary>
-			public int BehaviourSlot
-			{
-				get
-				{
-					int hash = Behaviour != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Behaviour) : 0;
-					return hash ^ (hash >> 5) ^ (hash >> 10);
-				}
-			}
-
-			public bool Equals(Category other) => PacketId == other.PacketId && BroadcastKey == other.BroadcastKey && Behaviour == other.Behaviour;
+			public bool Equals(Category other) => Kind == other.Kind && Type == other.Type;
 			public override bool Equals(object obj) => obj is Category other && Equals(other);
-			public override int GetHashCode() => (PacketId * 397) ^ (BroadcastKey * 31) ^ (Behaviour != null ? Behaviour.GetHashCode() : 0);
-		}
-
-		/// <summary>
-		/// One connection's counts. <see cref="Of"/> finds most of them without the dictionary: a tick queues one message of
-		/// the same few kinds for every connection in turn, so "the last one counted" is hardly ever the next one.
-		/// </summary>
-		private sealed class ConnectionTallies
-		{
-			private const int Slots = 32;
-
-			public NetworkConnection Connection;
-			public readonly Dictionary<Category, Tally> ByCategory = new Dictionary<Category, Tally>(FishMMO.Core.KeyComparers.For<Category>());
-			private readonly Category[] recentCategories = new Category[Slots];
-			private readonly Tally[] recent = new Tally[Slots];
-
-			/// <summary>The tally of <paramref name="category"/>, made when this is its first message.</summary>
-			public Tally Of(in Category category)
-			{
-				int slot = (category.PacketId ^ category.BroadcastKey ^ (category.BroadcastKey >> 5) ^ category.BehaviourSlot) & (Slots - 1);
-				Tally tally = recent[slot];
-				if (tally != null && recentCategories[slot].Equals(category))
-				{
-					return tally;
-				}
-				if (!ByCategory.TryGetValue(category, out tally))
-				{
-					ByCategory[category] = tally = new Tally();
-				}
-				recentCategories[slot] = category;
-				recent[slot] = tally;
-				return tally;
-			}
+			public override int GetHashCode() => ((int)Kind * 397) ^ (Type != null ? Type.GetHashCode() : 0);
 		}
 
 		private sealed class Tally
 		{
-			public long Bytes;
-			public long Messages;
-			public long ReliableBytes;
+			public long Bits;
+			public long Count;
 		}
 
-		private readonly NetworkManager networkManager;
-		private readonly IPeriodicUpdateSystem periodic;
+		private readonly CoreManager networkManager;
+		private readonly TrafficStatistics trafficStatistics;
 		private readonly float intervalSeconds;
-		private readonly Dictionary<NetworkConnection, ConnectionTallies> byConnection = new Dictionary<NetworkConnection, ConnectionTallies>(FishMMO.Core.KeyComparers.For<NetworkConnection>());
-		/// <summary><see cref="byConnection"/> by client id, for the ids a server gives out first (<see cref="OnMessageQueued"/>).</summary>
-		private ConnectionTallies[] byClientId = new ConnectionTallies[256];
-		private const int MaximumIndexedClientId = 1 << 16;
-		private readonly Dictionary<ushort, string> broadcastNames = new Dictionary<ushort, string>(FishMMO.Core.KeyComparers.For<ushort>());
-		/// <summary>FishNet allocates RPC link indices above its highest PacketId (NetworkManager.StartingRpcLinkIndex).</summary>
-		private static readonly ushort HighestPacketId = HighestPacketIdValue();
-
-		private static ushort HighestPacketIdValue()
-		{
-			ushort highest = 0;
-			foreach (PacketId id in (PacketId[])Enum.GetValues(typeof(PacketId)))
-			{
-				highest = Math.Max(highest, (ushort)id);
-			}
-			return highest;
-		}
-
-		/// <summary>Marks traffic through an RPC link whose owner could not be found (it despawned, or the table was unreadable).</summary>
-		private sealed class UnresolvedRpcLink { }
+		/// <summary>True when this breakdown started the recording, so it is the one to stop it.</summary>
+		private readonly bool startedRecording;
+		private readonly Dictionary<Category, Tally> byCategory = new Dictionary<Category, Tally>(FishMMO.Core.KeyComparers.For<Category>());
+		private readonly List<TrafficTick> ticks = new List<TrafficTick>();
+		private readonly List<TrafficEntry> entries = new List<TrafficEntry>();
 		private readonly StringBuilder text = new StringBuilder(2048);
+		/// <summary>The newest tick already added up: no tick up to it is counted again.</summary>
+		private uint harvestedThroughTick;
+		/// <summary>The tick the next harvest is due on.</summary>
+		private uint nextHarvestTick;
+		/// <summary>Bytes the transports were handed over the counted ticks, every header and resend included.</summary>
+		private long totalBytes;
+		/// <summary>The bits of <see cref="totalBytes"/> that a type names.</summary>
+		private long namedBits;
+		/// <summary>Connected clients summed over the harvests, and the harvests, for the average.</summary>
+		private long connectionSamples, harvests;
 		private double windowStart;
 		private bool stopped;
 
-		private ServerTrafficBreakdown(NetworkManager networkManager, IPeriodicUpdateSystem periodic, float intervalSeconds)
+		private ServerTrafficBreakdown(CoreManager networkManager, float intervalSeconds, bool startedRecording)
 		{
 			this.networkManager = networkManager;
-			this.periodic = periodic;
+			trafficStatistics = networkManager.TransportManager.TrafficStatistics;
 			this.intervalSeconds = intervalSeconds;
-			IndexBroadcasts();
+			this.startedRecording = startedRecording;
+			// The tick in progress began before the window: only the ticks after it are counted.
+			harvestedThroughTick = networkManager.NetworkLoopManager.Tick;
+			nextHarvestTick = harvestedThroughTick + networkManager.NetworkLoopManager.TickRate;
+			windowStart = MonotonicClock.NowSeconds;
 		}
 
 		/// <summary>
 		/// Starts the breakdown when the configuration asks for it (<c>TrafficBreakdownSeconds</c> above 0), else returns null.
 		/// </summary>
-		public static ServerTrafficBreakdown TryStart(IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> server)
+		public static ServerTrafficBreakdown TryStart(IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server)
 		{
 			if (server?.Configuration == null || !server.Configuration.TryGetInt(ConfigKey, out int seconds) || seconds <= 0)
 			{
 				return null;
 			}
-			NetworkManager nm = server.NetworkWrapper?.NetworkManager;
-			if (nm == null || !(server is IPeriodicUpdateSystem periodic))
+			CoreManager networkManager = server.NetworkWrapper?.NetworkManager;
+			if (networkManager == null)
 			{
-				_ = Log.Warning(LogCategory, "Traffic breakdown asked for, but the server has no network manager or periodic system.");
+				_ = Log.Warning(LogCategory, "Traffic breakdown asked for, but the server has no network manager.");
 				return null;
 			}
-			var breakdown = new ServerTrafficBreakdown(nm, periodic, Math.Max(10, seconds));
-			breakdown.windowStart = MonotonicClock.NowSeconds;
-			TransportManager.OnServerMessageQueued += breakdown.OnMessageQueued;
-			periodic.RegisterPeriodicCallback(breakdown.intervalSeconds, breakdown.OnInterval);
-			_ = Log.Info(LogCategory, $"Logging each connection's outbound traffic by message type every {breakdown.intervalSeconds:0} s ({ConfigKey}).");
+			ServerTrafficBreakdown breakdown = Begin(networkManager, Math.Max(10, seconds));
+			if (breakdown != null)
+			{
+				_ = Log.Info(LogCategory, $"Logging this server's outbound traffic by type every {breakdown.intervalSeconds:0} s ({ConfigKey}).");
+			}
 			return breakdown;
 		}
 
 		/// <summary>
 		/// Starts a one-off measurement window, whatever the configuration says (the timed <c>/admin simulate</c> uses it).
-		/// Counts until <see cref="FinishWindow"/>.
+		/// Counts until <see cref="FinishWindow"/>. Null without a network manager, or when the recording does not start.
 		/// </summary>
-		public static ServerTrafficBreakdown BeginWindow(NetworkManager networkManager)
+		public static ServerTrafficBreakdown BeginWindow(CoreManager networkManager)
 		{
-			if (networkManager == null)
+			return networkManager != null ? Begin(networkManager, 0f) : null;
+		}
+
+		/// <summary>
+		/// Starts the recording, unless it is already on, and a breakdown over it; null, having logged why, when the recording
+		/// does not start.
+		/// </summary>
+		/// <param name="networkManager">The server's network manager.</param>
+		/// <param name="intervalSeconds">Seconds between logged reports, or 0 for none (a window).</param>
+		private static ServerTrafficBreakdown Begin(CoreManager networkManager, float intervalSeconds)
+		{
+			TrafficStatistics statistics = networkManager.TransportManager.TrafficStatistics;
+			bool startedRecording = !statistics.IsRecording;
+			if (startedRecording)
 			{
-				return null;
+				statistics.StartRecording();
+				if (!statistics.IsRecording)
+				{
+					_ = Log.Warning(LogCategory, "Traffic breakdown asked for, but the traffic recording did not start; it is off.");
+					return null;
+				}
 			}
-			var breakdown = new ServerTrafficBreakdown(networkManager, null, 0f);
-			breakdown.windowStart = MonotonicClock.NowSeconds;
-			TransportManager.OnServerMessageQueued += breakdown.OnMessageQueued;
+			ServerTrafficBreakdown breakdown = new ServerTrafficBreakdown(networkManager, intervalSeconds, startedRecording);
+			networkManager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(breakdown);
 			return breakdown;
 		}
 
 		/// <summary>
-		/// Ends a window from <see cref="BeginWindow"/>: the full report (every connection's top message types) and a short
-		/// summary, one line per real player plus the top kinds across all of them, each line short enough for chat.
+		/// Ends a window from <see cref="BeginWindow"/>: the full report and a short summary, one line for all the connections
+		/// plus the top kinds across them, each line short enough for chat.
 		/// </summary>
 		public string FinishWindow(int topKinds, List<string> summary)
 		{
+			Harvest();
 			double seconds = Math.Max(1.0, MonotonicClock.NowSeconds - windowStart);
 			string full = BuildReport(seconds);
 			if (summary != null)
 			{
-				var all = new Dictionary<Category, Tally>();
-				foreach (KeyValuePair<NetworkConnection, ConnectionTallies> pair in byConnection)
-				{
-					long total = 0, messages = 0;
-					foreach (KeyValuePair<Category, Tally> t in pair.Value.ByCategory)
-					{
-						total += t.Value.Bytes;
-						messages += t.Value.Messages;
-						if (!all.TryGetValue(t.Key, out Tally sum))
-						{
-							all[t.Key] = sum = new Tally();
-						}
-						sum.Bytes += t.Value.Bytes;
-						sum.Messages += t.Value.Messages;
-					}
-					if (summary.Count < MaximumListedConnections)
-					{
-						summary.Add($"  {Who(pair.Key)}: {total / seconds:0} B/s game data, {messages / seconds:0.0} msg/s");
-					}
-				}
-				var rows = new List<KeyValuePair<Category, Tally>>(all);
-				rows.Sort((a, b) => b.Value.Bytes.CompareTo(a.Value.Bytes));
-				int connections = Math.Max(1, byConnection.Count);
+				double players = AverageConnections();
+				summary.Add($"  All {players:0.#} connection(s): {totalBytes / seconds:0} B/s game data, {totalBytes / seconds / players:0} B/s per player, {OverheadPercent():0}% of it engine overhead.");
+				List<KeyValuePair<Category, Tally>> rows = SortedRows();
 				for (int i = 0; i < rows.Count && i < topKinds; ++i)
 				{
 					Tally t = rows[i].Value;
-					summary.Add($"  {t.Bytes / seconds / connections,6:0} B/s/player  avg {t.Bytes / Math.Max(1, t.Messages),4} B  {Truncate(Name(rows[i].Key), 70)}");
+					summary.Add($"  {t.Bits / 8.0 / seconds / players,6:0} B/s/player  avg {t.Bits / 8.0 / Math.Max(1, t.Count),4:0} B  {Truncate(Name(rows[i].Key), 70)}");
 				}
 			}
 			Stop();
@@ -239,7 +179,7 @@ namespace FishMMO.Server.Implementation
 
 		private static string Truncate(string text, int length) => text.Length <= length ? text : text.Substring(0, length - 1) + "…";
 
-		/// <summary>Stops counting.</summary>
+		/// <summary>Stops counting, and the recording when this breakdown started it.</summary>
 		public void Stop()
 		{
 			if (stopped)
@@ -247,299 +187,152 @@ namespace FishMMO.Server.Implementation
 				return;
 			}
 			stopped = true;
-			TransportManager.OnServerMessageQueued -= OnMessageQueued;
-			periodic?.UnregisterPeriodicCallback(OnInterval);
+			networkManager.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
+			if (startedRecording)
+			{
+				trafficStatistics.StopRecording();
+				trafficStatistics.Clear();
+			}
 			ClearCounts();
 		}
 
-		private void OnMessageQueued(byte channel, ArraySegment<byte> segment, NetworkConnection connection)
+		/// <inheritdoc/>
+		public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.TickAdvance;
+
+		/// <summary>
+		/// Once a second, adds up the ticks that ended since the last harvest; with an interval set, logs the
+		/// report each time one has passed.
+		/// </summary>
+		public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta)
 		{
-			if (connection == null || segment.Array == null || segment.Count < 2)
+			if (stopped || stepDelta.Tick < nextHarvestTick)
 			{
 				return;
 			}
-			Category category = Classify(segment);
-			Tally tally = TalliesOf(connection).Of(category);
-			tally.Bytes += segment.Count;
-			tally.Messages++;
-			if (channel == (byte)Channel.Reliable)
+			nextHarvestTick = stepDelta.Tick + networkManager.NetworkLoopManager.TickRate;
+			Harvest();
+			if (intervalSeconds <= 0f)
 			{
-				tally.ReliableBytes += segment.Count;
+				return;
 			}
+			double now = MonotonicClock.NowSeconds;
+			if (now - windowStart < intervalSeconds)
+			{
+				return;
+			}
+			if (totalBytes > 0)
+			{
+				_ = Log.Info(LogCategory, BuildReport(Math.Max(1.0, now - windowStart)));
+			}
+			ClearCounts();
+			windowStart = now;
 		}
 
-		/// <summary>The counts of <paramref name="connection"/>, begun when this is its first message of the window.</summary>
-		private ConnectionTallies TalliesOf(NetworkConnection connection)
+		/// <summary>Adds up every tick that ended since the last harvest, and samples the connections.</summary>
+		/// <remarks>Only ended ticks are read, so a tick is never counted while traffic can still join it.</remarks>
+		private void Harvest()
 		{
-			int id = connection.ClientId;
-			bool indexed = (uint)id < MaximumIndexedClientId;
-			if (indexed && id < byClientId.Length)
+			trafficStatistics.GetTicks(TrafficDirection.Sent, ticks);
+			uint newest = harvestedThroughTick;
+			for (int i = 0; i < ticks.Count; ++i)
 			{
-				ConnectionTallies known = byClientId[id];
-				// A client id is given out again after its connection leaves.
-				if (known != null && ReferenceEquals(known.Connection, connection))
+				TrafficTick tick = ticks[i];
+				if (tick.Tick <= harvestedThroughTick)
 				{
-					return known;
+					continue;
+				}
+				totalBytes += tick.TotalBytes;
+				namedBits += tick.NamedBits;
+				newest = Math.Max(newest, tick.Tick);
+				if (!trafficStatistics.TryGetEntries(TrafficDirection.Sent, tick.Tick, entries))
+				{
+					continue;
+				}
+				for (int e = 0; e < entries.Count; ++e)
+				{
+					TrafficEntry entry = entries[e];
+					// The kinds whose bits add up to the tick's named bits; members and objects are parts of a component's.
+					if (entry.Kind != TrafficKind.Component && entry.Kind != TrafficKind.ClientState && entry.Kind != TrafficKind.Message && entry.Kind != TrafficKind.Rpc)
+					{
+						continue;
+					}
+					Category category = new Category(entry.Kind, entry.Type);
+					if (!byCategory.TryGetValue(category, out Tally tally))
+					{
+						byCategory[category] = tally = new Tally();
+					}
+					tally.Bits += entry.Bits;
+					tally.Count += entry.Count;
 				}
 			}
-			if (!byConnection.TryGetValue(connection, out ConnectionTallies tallies))
-			{
-				byConnection[connection] = tallies = new ConnectionTallies { Connection = connection };
-			}
-			if (indexed)
-			{
-				if (id >= byClientId.Length)
-				{
-					Array.Resize(ref byClientId, Math.Max(id + 1, byClientId.Length * 2));
-				}
-				byClientId[id] = tallies;
-			}
-			return tallies;
+			harvestedThroughTick = newest;
+			connectionSamples += networkManager.TransportManager.ActiveConnections.Count;
+			harvests++;
 		}
 
 		/// <summary>Begins the counts again from nothing.</summary>
 		private void ClearCounts()
 		{
-			byConnection.Clear();
-			Array.Clear(byClientId, 0, byClientId.Length);
+			byCategory.Clear();
+			totalBytes = 0;
+			namedBits = 0;
+			connectionSamples = 0;
+			harvests = 0;
 		}
 
-		/// <summary>The message's category from its header: PacketId, then the broadcast type or the behaviour it is about.</summary>
-		private Category Classify(ArraySegment<byte> segment)
+		/// <summary>Connected clients on average over the harvests, at least one.</summary>
+		private double AverageConnections()
 		{
-			byte[] data = segment.Array;
-			int at = segment.Offset;
-			int end = segment.Offset + segment.Count;
-			ushort packetId = (ushort)(data[at] | (data[at + 1] << 8));
-			at += 2;
-			switch ((PacketId)packetId)
-			{
-				case PacketId.Broadcast:
-					if (at + 2 <= end)
-					{
-						return new Category(packetId, (ushort)(data[at] | (data[at + 1] << 8)), null);
-					}
-					break;
-				case PacketId.ObserversRpc:
-				case PacketId.TargetRpc:
-				case PacketId.SyncType:
-					if (TryReadBehaviour(data, at, end, out Type behaviour))
-					{
-						return new Category(packetId, 0, behaviour);
-					}
-					break;
-				default:
-					if (packetId > HighestPacketId)
-					{
-						return ClassifyRpcLink(packetId);
-					}
-					break;
-			}
-			return new Category(packetId, 0, null);
+			return harvests > 0 ? Math.Max(1.0, (double)connectionSamples / harvests) : Math.Max(1, networkManager.TransportManager.ActiveConnections.Count);
 		}
 
-		/// <summary>
-		/// A linked RPC: the RPC type and behaviour its link index was given to, from the server's own record of the links it
-		/// gave out (ServerManager.TryGetRpcLinkOwner, a tagged FishNet edit). One lookup a message. It replaces an index of
-		/// every spawned behaviour's links read by reflection, whose rebuilds were the scene server's worst frames (16-48 ms).
-		/// A link no longer given out (its object despawned while the RPC was still queued) is counted as unresolved.
-		/// </summary>
-		private Category ClassifyRpcLink(ushort linkIndex)
+		/// <summary>The share of the bytes sent that no type names: packet headers, acknowledgements and resends.</summary>
+		private double OverheadPercent()
 		{
-			FishNet.Managing.Server.ServerManager serverManager = networkManager != null ? networkManager.ServerManager : null;
-			if (serverManager != null && serverManager.TryGetRpcLinkOwner(linkIndex, out NetworkBehaviour owner, out PacketId rpcPacketId) && owner != null)
-			{
-				return new Category((ushort)rpcPacketId, 0, owner.GetType());
-			}
-			return new Category(0, 0, typeof(UnresolvedRpcLink));
+			long bits = totalBytes * 8;
+			return bits > 0 ? Math.Max(0.0, 100.0 * (bits - namedBits) / bits) : 0.0;
 		}
 
-		/// <summary>The behaviour a message is about: object id (signed packed whole, zigzag), then its component index.</summary>
-		private bool TryReadBehaviour(byte[] data, int at, int end, out Type behaviour)
+		/// <summary>Every row counted, most bits first.</summary>
+		private List<KeyValuePair<Category, Tally>> SortedRows()
 		{
-			behaviour = null;
-			ulong value = 0;
-			int shift = 0;
-			while (true)
-			{
-				if (at >= end || shift > 63)
-				{
-					return false;
-				}
-				byte b = data[at++];
-				value |= (ulong)(b & 0x7F) << shift;
-				if ((b & 0x80) == 0)
-				{
-					break;
-				}
-				shift += 7;
-			}
-			long objectId = (long)(value >> 1) ^ -(long)(value & 1);
-			if (at >= end)
-			{
-				return false;
-			}
-			byte componentIndex = data[at];
-			if (!networkManager.ServerManager.Objects.Spawned.TryGetValue((int)objectId, out NetworkObject nob) || nob == null)
-			{
-				return false;
-			}
-			if (componentIndex >= nob.NetworkBehaviours.Count || nob.NetworkBehaviours[componentIndex] == null)
-			{
-				return false;
-			}
-			behaviour = nob.NetworkBehaviours[componentIndex].GetType();
-			return true;
+			List<KeyValuePair<Category, Tally>> rows = new List<KeyValuePair<Category, Tally>>(byCategory);
+			rows.Sort((a, b) => b.Value.Bits.CompareTo(a.Value.Bits));
+			return rows;
 		}
 
-		private void OnInterval(float elapsed)
-		{
-			double now = MonotonicClock.NowSeconds;
-			double seconds = Math.Max(1.0, now - windowStart);
-			windowStart = now;
-			if (byConnection.Count == 0)
-			{
-				return;
-			}
-			_ = Log.Info(LogCategory, BuildReport(seconds));
-			ClearCounts();
-		}
-
-		/// <summary>The full report for the counts so far: each connection's top message types, then all together.</summary>
+		/// <summary>The full report for the counts so far: the totals over every connection, then the top types.</summary>
 		private string BuildReport(double seconds)
 		{
-			var all = new Dictionary<Category, Tally>();
-			int listed = 0;
+			double players = AverageConnections();
 			text.Clear();
-			text.Append($"Outbound game data by message type over {seconds:0} s (before bundling and transport headers):");
-			foreach (KeyValuePair<NetworkConnection, ConnectionTallies> pair in byConnection)
+			text.Append($"Outbound game data by type over {seconds:0} s, every connection together (the network manager's count, before the transport's QUIC, UDP and IP headers):");
+			text.Append($"\n  {totalBytes / seconds:0} B/s to {players:0.#} connection(s) on average, {totalBytes / seconds / players:0} B/s per player; {OverheadPercent():0}% of it is engine overhead (packet headers, acknowledgements, resends).");
+			List<KeyValuePair<Category, Tally>> rows = SortedRows();
+			long bits = totalBytes * 8;
+			long rest = 0;
+			for (int i = 0; i < rows.Count; ++i)
 			{
-				if (listed < MaximumListedConnections)
+				Tally t = rows[i].Value;
+				if (i >= TopRows)
 				{
-					listed++;
-					AppendConnection(pair.Key, pair.Value.ByCategory, seconds);
+					rest += t.Bits;
+					continue;
 				}
-				foreach (KeyValuePair<Category, Tally> t in pair.Value.ByCategory)
-				{
-					if (!all.TryGetValue(t.Key, out Tally sum))
-					{
-						all[t.Key] = sum = new Tally();
-					}
-					sum.Bytes += t.Value.Bytes;
-					sum.Messages += t.Value.Messages;
-					sum.ReliableBytes += t.Value.ReliableBytes;
-				}
+				double share = bits > 0 ? 100.0 * t.Bits / bits : 0.0;
+				text.Append($"\n    {t.Bits / 8.0 / seconds,7:0} B/s {share,3:0}%  {t.Count / seconds,6:0.0}/s  avg {t.Bits / 8.0 / Math.Max(1, t.Count),4:0} B  {Name(rows[i].Key)}");
 			}
-			if (byConnection.Count > listed)
+			if (rest > 0)
 			{
-				text.Append($"\n  ({byConnection.Count - listed} more connections, counted in the totals)");
-			}
-			if (byConnection.Count > 1)
-			{
-				text.Append($"\n  ALL {byConnection.Count} connections:");
-				AppendRows(all, seconds);
+				text.Append($"\n    {rest / 8.0 / seconds,7:0} B/s       (other kinds)");
 			}
 			return text.ToString();
 		}
 
-		private static string Who(NetworkConnection connection)
+		/// <summary>A row's name: what was counted (component, client state, message or call) and the type.</summary>
+		private static string Name(Category category)
 		{
-			if (connection.FirstObject != null && connection.FirstObject.TryGetComponent(out IPlayerCharacter character) && !string.IsNullOrEmpty(character.CharacterName))
-			{
-				return character.CharacterName;
-			}
-			return $"connection {connection.ClientId}";
-		}
-
-		private void AppendConnection(NetworkConnection connection, Dictionary<Category, Tally> tallies, double seconds)
-		{
-			string who = $"connection {connection.ClientId}";
-			if (connection.FirstObject != null && connection.FirstObject.TryGetComponent(out IPlayerCharacter character) && !string.IsNullOrEmpty(character.CharacterName))
-			{
-				who = $"{character.CharacterName} (connection {connection.ClientId})";
-			}
-			long total = 0, messages = 0;
-			foreach (Tally t in tallies.Values)
-			{
-				total += t.Bytes;
-				messages += t.Messages;
-			}
-			text.Append($"\n  {who}: {total / seconds:0} B/s in {messages / seconds:0.0} messages/s");
-			AppendRows(tallies, seconds);
-		}
-
-		private void AppendRows(Dictionary<Category, Tally> tallies, double seconds)
-		{
-			var rows = new List<KeyValuePair<Category, Tally>>(tallies);
-			rows.Sort((a, b) => b.Value.Bytes.CompareTo(a.Value.Bytes));
-			long total = 0;
-			foreach (KeyValuePair<Category, Tally> r in rows)
-			{
-				total += r.Value.Bytes;
-			}
-			int shown = 0;
-			long rest = 0;
-			foreach (KeyValuePair<Category, Tally> r in rows)
-			{
-				if (shown >= TopRowsPerConnection)
-				{
-					rest += r.Value.Bytes;
-					continue;
-				}
-				shown++;
-				Tally t = r.Value;
-				double share = total > 0 ? 100.0 * t.Bytes / total : 0.0;
-				string reliable = t.ReliableBytes > 0 ? $", {100.0 * t.ReliableBytes / Math.Max(1, t.Bytes):0}% reliable" : string.Empty;
-				text.Append($"\n    {t.Bytes / seconds,7:0} B/s {share,3:0}%  {t.Messages / seconds,6:0.0}/s  avg {t.Bytes / Math.Max(1, t.Messages),4} B  {Name(r.Key)}{reliable}");
-			}
-			if (rest > 0)
-			{
-				text.Append($"\n    {rest / seconds,7:0} B/s       (other kinds)");
-			}
-		}
-
-		private string Name(Category category)
-		{
-			string packet = Enum.IsDefined(typeof(PacketId), category.PacketId) ? ((PacketId)category.PacketId).ToString() : $"PacketId {category.PacketId}";
-			if ((PacketId)category.PacketId == PacketId.Broadcast)
-			{
-				return broadcastNames.TryGetValue(category.BroadcastKey, out string name) ? $"Broadcast {name}" : $"Broadcast key {category.BroadcastKey}";
-			}
-			if ((PacketId)category.PacketId == PacketId.StateUpdate)
-			{
-				return "StateUpdate (prediction: reconcile)";
-			}
-			if (category.Behaviour == typeof(UnresolvedRpcLink))
-			{
-				return "RPC via link (owner not found)";
-			}
-			return category.Behaviour != null ? $"{packet} {category.Behaviour.Name}" : packet;
-		}
-
-		/// <summary>Every broadcast type's key, as FishNet derives it (its full name's stable 16-bit hash).</summary>
-		private void IndexBroadcasts()
-		{
-			foreach (System.Reflection.Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
-			{
-				Type[] types;
-				try
-				{
-					types = assembly.GetTypes();
-				}
-				catch (System.Reflection.ReflectionTypeLoadException ex)
-				{
-					types = ex.Types;
-				}
-				foreach (Type type in types)
-				{
-					if (type == null || !type.IsValueType || !typeof(IBroadcast).IsAssignableFrom(type) || type.FullName == null)
-					{
-						continue;
-					}
-					ushort key = type.FullName.GetStableHashU16();
-					broadcastNames[key] = broadcastNames.TryGetValue(key, out string existing) ? $"{existing}|{type.Name}" : type.Name;
-				}
-			}
+			return $"{category.Kind} {(category.Type != null ? category.Type.Name : "(unknown type)")}";
 		}
 	}
 }

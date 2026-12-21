@@ -5,7 +5,7 @@ using System.Linq;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 using FishMMO.Shared.Biomes;
 using FishMMO.Shared.Core;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -283,7 +283,7 @@ namespace FishMMO.Shared
 			{
 				return species;
 			}
-			foreach (NetworkObject prefab in catalogue.Species)
+			foreach (NetworkSystemObject prefab in catalogue.Species)
 			{
 				if (prefab == null)
 				{

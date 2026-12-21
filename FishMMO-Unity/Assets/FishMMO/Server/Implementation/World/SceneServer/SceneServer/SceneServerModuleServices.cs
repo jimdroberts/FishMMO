@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine.SceneManagement;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared;
@@ -14,7 +14,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	public interface ISceneServerModuleService
 	{
 		/// <summary>Starts the service.</summary>
-		void Initialize(SceneServerSystem system, ICharacterSystem<NetworkConnection, Scene> characterSystem, ICharacterMappingData<NetworkConnection> characterMapping);
+		void Initialize(SceneServerSystem system, ICharacterSystem<Connection, Scene> characterSystem, ICharacterMappingData<Connection> characterMapping);
 
 		/// <summary>Called every frame.</summary>
 		void Tick(float deltaTime);
@@ -83,7 +83,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			return null;
 		}
 
-		private void InitializeModuleServices(ICharacterSystem<NetworkConnection, Scene> characterSystem, ICharacterMappingData<NetworkConnection> characterMapping)
+		private void InitializeModuleServices(ICharacterSystem<Connection, Scene> characterSystem, ICharacterMappingData<Connection> characterMapping)
 		{
 			moduleServices = SceneServerModuleServices.CreateAll();
 			foreach (ISceneServerModuleService service in moduleServices)

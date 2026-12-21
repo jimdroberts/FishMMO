@@ -1,7 +1,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 
 namespace FishMMO.Shared
 {
@@ -10,7 +10,7 @@ namespace FishMMO.Shared
 	/// half as much health again. Summon Fire Elemental used to call the lesser prefab itself.
 	/// </summary>
 	/// <remarks>
-	/// Made through <see cref="NPCPrefabFactory"/>, so the copy gets its own GUID, FishNet prefab entry, Addressables entry and
+	/// Made through <see cref="NPCPrefabFactory"/>, so the copy gets its own GUID, network prefab entry, Addressables entry and
 	/// AI brain like any designer-made NPC. Idempotent: an existing prefab or bonus asset is reused and only re-pointed.
 	/// Headless: <c>-executeMethod FishMMO.Shared.PetVariantBuilder.BuildBatch</c>.
 	/// </remarks>
@@ -171,7 +171,7 @@ namespace FishMMO.Shared
 				Debug.LogError($"[{LOG}] '{SummonPath}' or '{prefabPath}' not found; the summon was not re-pointed.");
 				return;
 			}
-			summon.PetPrefab = prefab.GetComponent<NetworkObject>();
+			summon.PetPrefab = prefab.GetComponent<NetworkSystemObject>();
 			EditorUtility.SetDirty(summon);
 		}
 	}

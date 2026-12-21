@@ -7,7 +7,7 @@
         "FishMMO.AbilityCrafting.Client",
         "FishMMO.Client",
         "FishMMO.Shared",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "FishMMO.Shared.Tools.Editor",
         "FishMMO.Abilities",
         "FishMMO.Abilities.RenderScratch"

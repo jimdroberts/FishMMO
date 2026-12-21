@@ -384,7 +384,7 @@ namespace FishMMO.UnitTests
 			}
 			for (int v = 0; v < viewers.Count; ++v)
 			{
-				text.Append(ObserverStreamingRegistry.IsViewerNearCombat(viewers[v].ClientId) ? 'C' : '-');
+				text.Append(ObserverStreamingRegistry.IsViewerNearCombat((uint)viewers[v].ClientId) ? 'C' : '-');
 			}
 			return text.ToString();
 		}

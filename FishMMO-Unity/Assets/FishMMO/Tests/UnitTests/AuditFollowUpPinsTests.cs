@@ -96,7 +96,7 @@ namespace FishMMO.UnitTests
 				"the target must be resolved before the inviter's cooldown is spent on them");
 			AssertOrdered(body, "CharactersByID.TryGetValue(targetCharacterID", "TryAddPendingInvitation(",
 				"the target must be resolved before a pending slot is claimed on their behalf");
-			LogAssert.IsTrue(body.Contains("SendGuildChatCode(conn, targetCharacterID, ChatHelper.TARGET_OFFLINE)"),
+			LogAssert.IsTrue(body.Contains("SendGuildChatCode(conn, connId, targetCharacterID, ChatHelper.TARGET_OFFLINE)"),
 				"a target this server cannot reach is answered, not dropped");
 		}
 

@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -96,7 +97,8 @@ namespace FishMMO.Shared
 	/// its insert transaction. The answer always arrives as a <see cref="ReportPlayerResultBroadcast"/>.
 	/// </para>
 	/// </remarks>
-	public struct ReportPlayerBroadcast : IBroadcast
+	[NetworkType]
+	public struct ReportPlayerBroadcast : IMessage
 	{
 		/// <summary>Longest description the server keeps. The panel's counter counts against this.</summary>
 		public const int MaxDescriptionLength = 512;
@@ -130,7 +132,8 @@ namespace FishMMO.Shared
 	/// <see cref="Message"/> is the same player-facing text the chat command would have replied
 	/// with, including the service's own wording for a refusal.
 	/// </remarks>
-	public struct ReportPlayerResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct ReportPlayerResultBroadcast : IMessage
 	{
 		/// <summary>Longest message the server sends.</summary>
 		public const int MaxMessageLength = 256;

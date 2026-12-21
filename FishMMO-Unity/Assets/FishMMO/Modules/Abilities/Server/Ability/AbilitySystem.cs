@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
@@ -12,7 +12,6 @@ using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace FishMMO.Server.Implementation.World.SceneServer
 {
@@ -123,8 +122,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/// <see cref="ServerBehaviour.TryCaptureSessionClaim"/>.
 			/// </summary>
 			public CharacterSessionLeaseData Claim;
-			/// <summary>Crafted event template ids for the wire, or null when none were chosen.</summary>
-			public int[] CraftedEvents;
 			/// <summary>
 			/// Settles the caller's side of the grant — the charge — on the main thread, once the row
 			/// exists and the character is resident. Null when there is nothing to settle.
@@ -159,13 +156,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
 			}
 
-			Server.NetworkWrapper.RegisterBroadcast<AbilityForgetBroadcast>(OnServerAbilityForgetBroadcastReceived, true);
-
-			if (Server.BehaviourRegistry.TryGet(out characterSystem))
-			{
-				characterSystem.OnSpawnCharacter -= CharacterSystem_OnSpawnCharacter;
-				characterSystem.OnSpawnCharacter += CharacterSystem_OnSpawnCharacter;
-			}
+			Server.NetworkWrapper.RegisterBroadcast<AbilityForgetBroadcast>(OnServerAbilityForgetBroadcastReceived);
 
 			// Casts authored to break on damage (travel spells) are broken here, on the server, for every hit.
 			ICharacterDamageController.OnDamaged -= CharacterDamageController_OnDamaged;
@@ -209,12 +200,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.UnregisterBroadcast<AbilityForgetBroadcast>(OnServerAbilityForgetBroadcastReceived);
 			ICharacterDamageController.OnDamaged -= CharacterDamageController_OnDamaged;
 
-			if (characterSystem != null)
-			{
-				characterSystem.OnSpawnCharacter -= CharacterSystem_OnSpawnCharacter;
-				characterSystem = null;
-			}
-
 			if (Server.DataContainerRegistry.TryGet<IAbilitySystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard?.Clear();
@@ -240,53 +225,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		/// <summary>The character system whose spawns send a player its known abilities.</summary>
-		private ICharacterSystem<NetworkConnection, Scene> characterSystem;
-
-		/// <summary>
-		/// Sends a player who has just spawned the ability templates and ability events it knows. Moved from
-		/// <c>CharacterSystem</c>'s login data with the module; one batch of each.
-		/// </summary>
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, Scene scene)
-		{
-			if (character == null || character.Owner == null || !character.Owner.IsActive ||
-				!character.TryGet(out IAbilityKnowledgeController abilityController))
-			{
-				return;
-			}
-
-			List<KnownAbilityAddBroadcast> knownAbilityBroadcasts = new List<KnownAbilityAddBroadcast>();
-			if (abilityController.KnownBaseAbilities != null)
-			{
-				foreach (int templateID in abilityController.KnownBaseAbilities)
-				{
-					knownAbilityBroadcasts.Add(new KnownAbilityAddBroadcast() { TemplateID = templateID, });
-				}
-			}
-			List<KnownAbilityEventAddBroadcast> knownAbilityEventBroadcasts = new List<KnownAbilityEventAddBroadcast>();
-			if (abilityController.KnownAbilityEvents != null)
-			{
-				foreach (int templateID in abilityController.KnownAbilityEvents)
-				{
-					knownAbilityEventBroadcasts.Add(new KnownAbilityEventAddBroadcast() { TemplateID = templateID, });
-				}
-			}
-
-			if (knownAbilityBroadcasts.Count > 0)
-			{
-				Server.NetworkWrapper.Broadcast(character.Owner, new KnownAbilityAddMultipleBroadcast()
-				{
-					Abilities = knownAbilityBroadcasts.ToArray(),
-				}, true, Channel.Reliable);
-			}
-			if (knownAbilityEventBroadcasts.Count > 0)
-			{
-				Server.NetworkWrapper.Broadcast(character.Owner, new KnownAbilityEventAddMultipleBroadcast()
-				{
-					AbilityEvents = knownAbilityEventBroadcasts.ToArray(),
-				}, true, Channel.Reliable);
-			}
-		}
+		/* A player's known ability templates and events are not sent at login any more: the server's learn writes them
+		 * into the owner's known sets on the AbilityController, which reach the owner with its spawn. */
 
 		/// <summary>
 		/// Drains stale ingress entries with bounded cleanup each frame, and applies database-minted
@@ -339,10 +279,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return false;
 			}
 
-			/* Null and empty mean the same thing on the wire — the serializer writes a length prefix
-			 * either way and the reader returns an empty array for a length of zero — so a request
-			 * that named no events is normalised here rather than carried as a null that the row
-			 * builder would have to special-case. */
+			/* Null and empty mean the same thing, so a request that named no events is normalised here
+			 * rather than carried as a null that the row builder would have to special-case. */
 			List<int> craftedEvents = new List<int>(events != null ? events.Count : 0);
 			if (events != null)
 			{
@@ -380,7 +318,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					abilityEvents: craftedEvents,
 					cooldown: 0f),
 				Claim = claim,
-				CraftedEvents = craftedEvents.Count > 0 ? craftedEvents.ToArray() : null,
 				Settle = settle,
 				ReleaseGuard = releaseGuard,
 				OnGranted = onGranted,
@@ -550,38 +487,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				request.Ability.Version = request.Version;
 				request.Ability.MarkPersisted(request.Version);
 
+				/* The learn tells the owner and every observer: on the server it writes the ability into the
+				 * AbilityController's state, which every reader of the character holds (the owner's
+				 * AbilityAddBroadcast and the observers' AbilityLearnedObserverBroadcast are gone). */
 				if (character.TryGet(out IAbilityKnowledgeController abilityController))
 				{
 					abilityController.LearnAbility(request.Ability);
-				}
-
-				NetworkConnection owner = character.Owner;
-				if (owner != null)
-				{
-					Server.NetworkWrapper.Broadcast(owner, new AbilityAddBroadcast()
-					{
-						ID = request.Ability.ID,
-						TemplateID = request.Ability.Template.ID,
-						Events = request.CraftedEvents,
-					}, true, Channel.Reliable);
-				}
-
-				/* Tell the character's observers too.
-				 *
-				 * An observer's copy of a peer's known abilities is written once, by the spawn
-				 * payload, when it starts observing. Everyone already watching this character learns
-				 * nothing from the message above — it is addressed to the owner — so every cast of
-				 * this ability would resolve to nothing on their clients and draw nothing, for as long
-				 * as they kept observing. The bytes go on the rare learn, not on every cast. */
-				if (character.NetworkObject != null)
-				{
-					ObserverBroadcastScope.BroadcastToObserversExceptOwner(character.NetworkObject, new AbilityLearnedObserverBroadcast()
-					{
-						CasterObjectID = character.NetworkObject.ObjectId,
-						AbilityID = request.Ability.ID,
-						TemplateID = request.Ability.Template.ID,
-						Events = request.CraftedEvents,
-					}, Channel.Reliable);
 				}
 
 				request.OnGranted?.Invoke(character, request.Ability);
@@ -714,7 +625,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requesting client.</param>
 		/// <param name="msg">Forget request naming the ability.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerAbilityForgetBroadcastReceived(NetworkConnection conn, AbilityForgetBroadcast msg, Channel channel)
+		public void OnServerAbilityForgetBroadcastReceived(Connection conn, AbilityForgetBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -722,7 +633,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Forget, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Forget, out long guardKey))
 			{
 				/* A refusal is still an answer. The panel clears its pending row on the result, and
 				 * silence would leave it waiting for its own watchdog to expire. */
@@ -879,24 +790,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
+			/* The removal tells the owner and every observer: on the server it takes the ability out of the
+			 * AbilityController's state (the observers' AbilityForgottenObserverBroadcast is gone). Inspect,
+			 * CanActivate and faction evaluation read the observed character's real state, so it must not
+			 * keep listing this. */
 			if (character.TryGet(out IAbilityKnowledgeController abilityController))
 			{
 				abilityController.RemoveAbility(abilityID);
-			}
-
-			/* Observers too, symmetric with the learn path and for the reason spelled out on
-			 * AbilityForgottenObserverBroadcast: their copy is written once when they start
-			 * observing and corrected by these two messages and nothing else. Nothing renders a
-			 * stale entry — the server will not activate the ability, so the activation that would
-			 * resolve it is never sent — but Inspect, CanActivate and faction evaluation all read
-			 * the observed character's real state, and all of them would still list this. */
-			if (character.NetworkObject != null)
-			{
-				ObserverBroadcastScope.BroadcastToObserversExceptOwner(character.NetworkObject, new AbilityForgottenObserverBroadcast()
-				{
-					CasterObjectID = character.NetworkObject.ObjectId,
-					AbilityID = abilityID,
-				}, Channel.Reliable);
 			}
 
 			/* A hotkey bound to a forgotten ability names an id nothing resolves any more (the Hotkeys module
@@ -916,7 +816,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The requesting connection, or null when it has gone.</param>
 		/// <param name="abilityID">The row identity the request named.</param>
 		/// <param name="failure">Why it was refused, or <see cref="AbilityForgetFailure.None"/>.</param>
-		private void SendForgetResult(NetworkConnection conn, long abilityID, AbilityForgetFailure failure)
+		private void SendForgetResult(Connection conn, long abilityID, AbilityForgetFailure failure)
 		{
 			if (conn == null)
 			{
@@ -928,7 +828,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				AbilityID = abilityID,
 				Success = failure == AbilityForgetFailure.None,
 				Failure = failure,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		#endregion
@@ -938,7 +838,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Attempts to acquire ingress debounce and in-flight guard for a connection operation.
 		/// </summary>
-		private bool TryBeginIngressGuard(int connectionId, IngressOperation operation, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, IngressOperation operation, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<IAbilitySystemRuntimeData>(out var runtimeData))
 			{
@@ -970,7 +870,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private IPlayerCharacter ResolveResidentCharacter(long characterID)
 		{
 			if (Server?.DataContainerRegistry != null &&
-				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) &&
+				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) &&
 				data.CharactersByID.TryGetValue(characterID, out IPlayerCharacter character))
 			{
 				return character;

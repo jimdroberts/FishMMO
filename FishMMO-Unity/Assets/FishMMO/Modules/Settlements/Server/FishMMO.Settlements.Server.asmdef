@@ -9,11 +9,10 @@
         "FishMMO.Factions",
         "FishMMO.NPCs",
         "FishMMO.NPCs.Server",
-        "FishNet.Runtime",
-        "GameKit.Dependencies",
         "Unity.Addressables",
         "Unity.ResourceManager",
-        "KinematicCharacterController"
+        "KinematicCharacterController",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [
         "Editor",

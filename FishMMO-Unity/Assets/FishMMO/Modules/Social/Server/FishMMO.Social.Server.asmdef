@@ -6,12 +6,11 @@
         "FishMMO.Shared",
         "FishMMO.Server",
         "FishMMO.Social",
-        "FishNet.Runtime",
-        "GameKit.Dependencies",
         "Unity.Addressables",
         "Unity.ResourceManager",
         "KinematicCharacterController",
-        "FishMMO.Buffs"
+        "FishMMO.Buffs",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [
         "Editor",

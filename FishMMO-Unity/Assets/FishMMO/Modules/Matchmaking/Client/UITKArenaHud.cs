@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using UnityEngine.SceneManagement;
@@ -122,19 +122,19 @@ namespace FishMMO.Client
 
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ArenaMatchStateBroadcast>(OnClientArenaMatchStateBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ArenaReadyCheckBroadcast>(OnClientArenaReadyCheckReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ArenaEventBroadcast>(OnClientArenaEventReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ArenaMatchStateBroadcast>(OnClientArenaMatchStateBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ArenaReadyCheckBroadcast>(OnClientArenaReadyCheckReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ArenaEventBroadcast>(OnClientArenaEventReceived);
 		}
 
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ArenaMatchStateBroadcast>(OnClientArenaMatchStateBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ArenaReadyCheckBroadcast>(OnClientArenaReadyCheckReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ArenaEventBroadcast>(OnClientArenaEventReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ArenaMatchStateBroadcast>(OnClientArenaMatchStateBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ArenaReadyCheckBroadcast>(OnClientArenaReadyCheckReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ArenaEventBroadcast>(OnClientArenaEventReceived);
 		}
 
-		private void OnClientArenaMatchStateBroadcastReceived(ArenaMatchStateBroadcast msg, Channel channel)
+		private void OnClientArenaMatchStateBroadcastReceived(in MessageContext context, ArenaMatchStateBroadcast msg)
 		{
 			if (Character == null)
 			{
@@ -196,7 +196,7 @@ namespace FishMMO.Client
 				return;
 			}
 
-			var roster = new Dictionary<long, int>(state.Members?.Length ?? 0);
+			Dictionary<long, int> roster = new Dictionary<long, int>(state.Members?.Count ?? 0);
 			if (state.Members != null)
 			{
 				foreach (ArenaMemberEntry member in state.Members)
@@ -295,7 +295,7 @@ namespace FishMMO.Client
 		//  Ready check
 		// ──────────────────────────────────────────────────────────────────
 
-		private void OnClientArenaReadyCheckReceived(ArenaReadyCheckBroadcast msg, Channel channel)
+		private void OnClientArenaReadyCheckReceived(in MessageContext context, ArenaReadyCheckBroadcast msg)
 		{
 			readyCheck = msg;
 			hasReadyCheck = true;
@@ -314,7 +314,7 @@ namespace FishMMO.Client
 
 		private void AnswerReadyCheck(bool accept)
 		{
-			if (!hasReadyCheck || readyAnswered || Client == null || Client.NetworkManager == null || !Client.NetworkManager.IsClientStarted)
+			if (!hasReadyCheck || readyAnswered || Client == null || Client.NetworkManager == null || !Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				return;
 			}
@@ -353,7 +353,7 @@ namespace FishMMO.Client
 		//  Kill feed and announcer
 		// ──────────────────────────────────────────────────────────────────
 
-		private void OnClientArenaEventReceived(ArenaEventBroadcast msg, Channel channel)
+		private void OnClientArenaEventReceived(in MessageContext context, ArenaEventBroadcast msg)
 		{
 			if (Character == null)
 			{
@@ -648,7 +648,7 @@ namespace FishMMO.Client
 			}
 
 			objectivesBox.Clear();
-			if (state.Objectives == null || state.Objectives.Length == 0)
+			if (state.Objectives == null || state.Objectives.Count == 0)
 			{
 				objectivesBox.style.display = DisplayStyle.None;
 				return;

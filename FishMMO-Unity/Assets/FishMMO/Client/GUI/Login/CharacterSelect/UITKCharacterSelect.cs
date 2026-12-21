@@ -1,4 +1,6 @@
-﻿using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -218,12 +220,12 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.OnClientConnectionState += ClientManager_OnClientConnectionState;
-			Client.NetworkManager.ClientManager.RegisterBroadcast<CharacterListBroadcast>(OnClientCharacterListBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<CharacterListResultBroadcast>(OnClientCharacterListResultBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<CharacterCreateBroadcast>(OnClientCharacterCreateBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<CharacterDeleteBroadcast>(OnClientCharacterDeleteBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<CharacterSelectResultBroadcast>(OnClientCharacterSelectResultBroadcastReceived);
+			Client.NetworkManager.TransportManager.ConnectionLocalStateChanged += ClientManager_OnClientConnectionState;
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<CharacterListBroadcast>(OnClientCharacterListBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<CharacterListResultBroadcast>(OnClientCharacterListResultBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<CharacterCreateBroadcast>(OnClientCharacterCreateBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<CharacterDeleteBroadcast>(OnClientCharacterDeleteBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<CharacterSelectResultBroadcast>(OnClientCharacterSelectResultBroadcastReceived);
 
 			Client.LoginAuthenticator.OnClientAuthenticationResult += Authenticator_OnClientAuthenticationResult;
 		}
@@ -233,12 +235,12 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.OnClientConnectionState -= ClientManager_OnClientConnectionState;
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<CharacterListBroadcast>(OnClientCharacterListBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<CharacterListResultBroadcast>(OnClientCharacterListResultBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<CharacterCreateBroadcast>(OnClientCharacterCreateBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<CharacterDeleteBroadcast>(OnClientCharacterDeleteBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<CharacterSelectResultBroadcast>(OnClientCharacterSelectResultBroadcastReceived);
+			Client.NetworkManager.TransportManager.ConnectionLocalStateChanged -= ClientManager_OnClientConnectionState;
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<CharacterListBroadcast>(OnClientCharacterListBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<CharacterListResultBroadcast>(OnClientCharacterListResultBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<CharacterCreateBroadcast>(OnClientCharacterCreateBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<CharacterDeleteBroadcast>(OnClientCharacterDeleteBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<CharacterSelectResultBroadcast>(OnClientCharacterSelectResultBroadcastReceived);
 
 			if (Client.LoginAuthenticator != null)
 			{
@@ -257,10 +259,11 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles client connection state changes. Hides the panel when disconnected.
 		/// </summary>
-		/// <param name="obj">Connection state arguments.</param>
-		private void ClientManager_OnClientConnectionState(ClientConnectionStateArgs obj)
+		/// <param name="change">The connection state change.</param>
+		private void ClientManager_OnClientConnectionState(ConnectionStateChange change)
 		{
-			if (obj.ConnectionState == LocalConnectionState.Stopped)
+			if (change.NetworkRole != NetworkRole.Client) return;
+			if (change.Connection.LocalState == LocalConnectionState.Disconnected)
 			{
 				Hide();
 			}
@@ -406,8 +409,8 @@ namespace FishMMO.Client
 		/// Handles an incoming character list broadcast and populates the character rows.
 		/// </summary>
 		/// <param name="msg">The broadcast message containing character details.</param>
-		/// <param name="channel">The network channel used.</param>
-		private void OnClientCharacterListBroadcastReceived(CharacterListBroadcast msg, Channel channel)
+		/// <param name="context">Where the message came from and which channel carried it.</param>
+		private void OnClientCharacterListBroadcastReceived(in MessageContext context, CharacterListBroadcast msg)
 		{
 			// The wait is over; see RequestCharacterList.
 			characterListGuard.Clear();
@@ -422,7 +425,7 @@ namespace FishMMO.Client
 
 			if (msg.Characters != null)
 			{
-				for (int i = 0; i < msg.Characters.Length; ++i)
+				for (int i = 0; i < msg.Characters.Count; ++i)
 				{
 					characters.Add(msg.Characters[i]);
 				}
@@ -519,8 +522,8 @@ namespace FishMMO.Client
 		/// Handles a character creation broadcast and adds a new character row.
 		/// </summary>
 		/// <param name="msg">The broadcast message for character creation.</param>
-		/// <param name="channel">The network channel used.</param>
-		private void OnClientCharacterCreateBroadcastReceived(CharacterCreateBroadcast msg, Channel channel)
+		/// <param name="context">Where the message came from and which channel carried it.</param>
+		private void OnClientCharacterCreateBroadcastReceived(in MessageContext context, CharacterCreateBroadcast msg)
 		{
 			// New characters can be constructed with basic data; they have no equipped items.
 			CharacterDetails details = new CharacterDetails()
@@ -543,8 +546,8 @@ namespace FishMMO.Client
 		/// left on a screen that appears to have ignored the click.
 		/// </summary>
 		/// <param name="msg">The refusal message.</param>
-		/// <param name="channel">The network channel used.</param>
-		private void OnClientCharacterSelectResultBroadcastReceived(CharacterSelectResultBroadcast msg, Channel channel)
+		/// <param name="context">Where the message came from and which channel carried it.</param>
+		private void OnClientCharacterSelectResultBroadcastReceived(in MessageContext context, CharacterSelectResultBroadcast msg)
 		{
 			if (msg.Result == CharacterSelectResult.Success)
 			{
@@ -597,8 +600,8 @@ namespace FishMMO.Client
 		/// Handles a character deletion broadcast and removes the matching character row.
 		/// </summary>
 		/// <param name="msg">The broadcast message for character deletion.</param>
-		/// <param name="channel">The network channel used.</param>
-		private void OnClientCharacterDeleteBroadcastReceived(CharacterDeleteBroadcast msg, Channel channel)
+		/// <param name="context">Where the message came from and which channel carried it.</param>
+		private void OnClientCharacterDeleteBroadcastReceived(in MessageContext context, CharacterDeleteBroadcast msg)
 		{
 			SetDeleteButtonLocked(false);
 
@@ -884,8 +887,8 @@ namespace FishMMO.Client
 		/// Handles a character-list request the server declined to answer with a list.
 		/// </summary>
 		/// <param name="msg">The refusal.</param>
-		/// <param name="channel">The network channel used.</param>
-		private void OnClientCharacterListResultBroadcastReceived(CharacterListResultBroadcast msg, Channel channel)
+		/// <param name="context">Where the message came from and which channel carried it.</param>
+		private void OnClientCharacterListResultBroadcastReceived(in MessageContext context, CharacterListResultBroadcast msg)
 		{
 			characterListGuard.Clear();
 			SetRefreshLocked(false);

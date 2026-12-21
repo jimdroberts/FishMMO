@@ -1,12 +1,10 @@
-﻿using FishNet.Object.Prediction;
-
-namespace FishMMO.Shared
+﻿namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Replicate data for ability activation, used internally by <see cref="AbilityController"/>.
-	/// The unified <see cref="CharacterReplicateData"/> is what FishNet serializes for prediction.
+	/// The unified <see cref="CharacterReplicateData"/> is what travels for prediction.
 	/// </summary>
-	public struct AbilityActivationReplicateData : IReplicateData
+	public struct AbilityActivationReplicateData
 	{
 		/// <summary>
 		/// Flags representing the activation state.

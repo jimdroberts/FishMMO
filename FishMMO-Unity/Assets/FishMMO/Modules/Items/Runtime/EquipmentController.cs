@@ -1,8 +1,9 @@
-﻿using FishNet.Connection;
-using FishNet.Managing.Timing;
-using FishNet.Object.Prediction;
-using FishNet.Serializing;
-using FishNet.Transporting;
+﻿using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Managers.Messages;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Serializers;
+using Nucleus.Systems;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -23,17 +24,20 @@ namespace FishMMO.Shared
 	///
 	/// Three network paths feed this container and they must agree with one another:
 	/// <list type="bullet">
-	/// <item>The spawn payload (<see cref="WritePayload"/>/<see cref="ReadPayload"/>) — owner
-	/// shaped for the owner, template+seed only for everyone else.</item>
+	/// <item>The container's state (<see cref="EquipmentControllerComponent"/>), which the server writes from every slot
+	/// write: the owner's layer (<see cref="ItemContainerComponent.Slots"/>, ids and stacks) is read by the owner on its
+	/// spawn only (<see cref="ReadOwnedSlots"/>), the observers' layer
+	/// (<see cref="EquipmentControllerComponent.ObservedSlots"/>, template and seed) by everyone else on the spawn and on
+	/// every change (<see cref="ReadObservedSlots"/>, <see cref="ApplyObservedSlot"/>).</item>
 	/// <item>The owner's replicate input and reconcile snapshot: the input moves items, the
-	/// snapshot says which instance sits in each socket, and <see cref="RestoreFromReconcile"/>
-	/// settles any disagreement by MOVING the real instance, never by cloning it. A reconcile that
-	/// predates a request restores the earlier state and the replay re-applies the request.</item>
-	/// <item><see cref="EquipmentObservedSlotBroadcast"/>, sent by the server to the character's
-	/// observers after every successful equip/unequip, applied by <see cref="ApplyObservedSlot"/>.</item>
+	/// snapshot says which instance sits in each socket (checked through
+	/// <see cref="EquipmentControllerOwnerComponent.EquipmentChecksum"/>, restored from the owner's layer), and
+	/// <see cref="RestoreFromReconcile"/> settles any disagreement by MOVING the real instance, never by cloning it. A
+	/// reconcile that predates a request restores the earlier state and the replay re-applies the request.</item>
+	/// <item><see cref="EquipmentUnequipItemBroadcast"/>, which tells the owner where an unequipped item landed.</item>
 	/// </list>
 	/// </summary>
-	public class EquipmentController : ItemContainer, IEquipmentController, IPredictableController, IPlayerStateStaged, IKeptReconcilePart
+	public class EquipmentController : ItemContainer<EquipmentControllerComponent>, IEquipmentController, IPredictableController, IPlayerStateStaged
 	{
 		/// <inheritdoc />
 		public event Action<Item, ItemSlot> OnItemEquipped;
@@ -85,13 +89,17 @@ namespace FishMMO.Shared
 		/// settled, so an item equipped on the reconciled tick counts twice. See the remarks on
 		/// <see cref="CharacterAttributeController.Order"/>.
 		/// </remarks>
-		public int Order => 93;
+		public int Order => PredictionOrder.Equipment;
 
 		/// <summary>
 		/// Cached equipment reconcile snapshot, reused across ticks when equipment hasn't changed.
 		/// </summary>
 		private EquipmentReconcileEntry[] cachedEquipmentSnapshot;
 		private bool equipmentSnapshotDirty = true;
+
+		/// <summary>The snapshot <see cref="equipmentChecksum"/> is of: worked out again only when the snapshot is a new array.</summary>
+		private EquipmentReconcileEntry[] checksumSnapshot;
+		private uint equipmentChecksum = ReconcileArrayReuse.EmptyChecksum;
 
 		/// <summary>
 		/// Reusable slot-index set for <see cref="RestoreFromReconcile"/>.
@@ -172,7 +180,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc />
-		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
+		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state)
 		{
 			/* Created is the engine's discriminator for "this tick carried real input". A tick the
 			 * server ran with default data has no request in it by construction, but the guard
@@ -347,6 +355,13 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc />
+		/// <remarks>
+		/// Writes the snapshot's checksum to <see cref="EquipmentControllerOwnerComponent.EquipmentChecksum"/> on both peers,
+		/// so a wrong prediction of the sockets alone opens a replay. The sockets themselves need no write here: the server's
+		/// slot write primitive already puts every one in the owner's layer (<see cref="ItemContainerComponent.Slots"/>),
+		/// which is what <see cref="OnReconcile"/> restores from. The snapshot is rebuilt only when marked dirty
+		/// (<see cref="MarkEquipmentSnapshotDirty"/>) and the checksum only when the snapshot is a new array.
+		/// </remarks>
 		public void OnCreateReconcile(ref CharacterReconcileData data)
 		{
 			// The flag alone, true from the start: with nothing worn the snapshot is null, and was worked out again on every reconcile.
@@ -354,24 +369,22 @@ namespace FishMMO.Shared
 			{
 				BuildEquipmentSnapshot();
 			}
-			data.Equipment = cachedEquipmentSnapshot;
-		}
-
-		/// <summary>Noted whenever the equipment snapshot goes stale: the reconcile's equipment part is kept until then.</summary>
-		private ReconcilePartMark reconcilePart;
-
-		/// <inheritdoc/>
-		/// <remarks><see cref="OnCreateReconcile"/> writes the cached snapshot, rebuilt only when marked dirty (<see cref="MarkEquipmentSnapshotDirty"/>).</remarks>
-		public void BindReconcilePart(IReconcilePartSink sink, int part)
-		{
-			reconcilePart.Bind(sink, part);
+			if (!ReferenceEquals(cachedEquipmentSnapshot, checksumSnapshot))
+			{
+				equipmentChecksum = EquipmentReconcileEntry.Checksum(cachedEquipmentSnapshot);
+				checksumSnapshot = cachedEquipmentSnapshot;
+			}
+			EquipmentControllerComponent component = base.Component;
+			if (component != null)
+			{
+				component.EquipmentChecksum.Value = equipmentChecksum;
+			}
 		}
 
 		/// <summary>The equipment snapshot no longer matches the slots: built again on the next reconcile.</summary>
 		private void MarkEquipmentSnapshotDirty()
 		{
 			equipmentSnapshotDirty = true;
-			reconcilePart.Note();
 		}
 
 		/// <inheritdoc/>
@@ -383,23 +396,69 @@ namespace FishMMO.Shared
 		public bool RunsServerTick => false;
 
 		/// <inheritdoc />
-		public void OnReconcile(CharacterReconcileData data, Channel channel)
+		public void OnReconcile(CharacterReconcileData data)
 		{
-			/* The owner always reconciles: this is the authority for its own equipment, and the
+			/* The owner alone reconciles: this is the authority for its own equipment, and the
 			 * confirmation of a predicted equip.
 			 *
-			 * A non-owner only reconciles when the object is forwarded, because that is the mode in
-			 * which the reconcile is what carries equipment to observers at all. With forwarding off
-			 * an observer's equipment comes from the spawn payload and EquipmentObservedSlotBroadcast,
-			 * and it would not receive this reconcile anyway — the guard states the contract rather
-			 * than defending against a message that cannot arrive, so that flipping forwarding on
-			 * does not quietly give one container two writers. See ObserverSyncMode. */
-			if (!base.IsOwner && !ObserverSyncMode.ObserversConsumeReconcile(base.NetworkObject))
+			 * A non-owner never does, forwarded or not: the sockets it would restore from are the owner's layer
+			 * (ItemContainerComponent.Slots, ControllerOnly), which an observer never receives, so a restore there would read
+			 * every socket as empty and strip the character. See ObserverSyncMode. */
+			if (!base.IsOwner)
 			{
 				return;
 			}
 
-			RestoreFromReconcile(data.Equipment, data.GetTick());
+			EquipmentControllerComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			RestoreFromReconcile(ReadServerSockets(component), data.GetTick());
+		}
+
+		/// <summary>
+		/// The server's sockets as a reconcile snapshot, from the owner's layer (<see cref="ItemContainerComponent.Slots"/>): at
+		/// a restore, those of the restored tick. In socket order, as <see cref="BuildEquipmentSnapshot"/> builds them; null
+		/// when every socket is empty.
+		/// </summary>
+		/// <remarks>Allocates the array; a restore is rare.</remarks>
+		private EquipmentReconcileEntry[] ReadServerSockets(EquipmentControllerComponent component)
+		{
+			NetworkDictionaryMember<int, ItemContainerSlotData> slots = component.Slots;
+			int count = slots.Count;
+			int slotCount = Items != null ? Items.Count : 0;
+			if (count == 0 || slotCount == 0)
+			{
+				return null;
+			}
+
+			EquipmentReconcileEntry[] entries = new EquipmentReconcileEntry[count];
+			int written = 0;
+			for (int slot = 0; slot < slotCount && slot <= byte.MaxValue && written < count; slot++)
+			{
+				if (slots.TryGetValue(slot, out ItemContainerSlotData data))
+				{
+					entries[written++] = new EquipmentReconcileEntry
+					{
+						TemplateID = data.TemplateID,
+						Slot = (byte)slot,
+						Seed = data.Seed,
+						ItemID = data.InstanceID,
+					};
+				}
+			}
+
+			if (written == 0)
+			{
+				return null;
+			}
+			if (written < count)
+			{
+				// A slot this container does not have (the server writes valid ones only): left out, as the restore would.
+				Array.Resize(ref entries, written);
+			}
+			return entries;
 		}
 
 		/// <summary>
@@ -479,7 +538,7 @@ namespace FishMMO.Shared
 		/// </para>
 		/// </remarks>
 		/// <param name="entries">The server's socket contents.</param>
-		/// <param name="reconcileTick">The replicate tick the snapshot describes, or <see cref="TimeManager.UNSET_TICK"/>.</param>
+		/// <param name="reconcileTick">The replicate tick the snapshot describes, or <see cref="NetworkLoopManager.UnsetTick"/>.</param>
 		internal void RestoreFromReconcile(EquipmentReconcileEntry[] entries, uint reconcileTick)
 		{
 			WakeFromStage();
@@ -596,7 +655,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private void DropSettledPredictions(uint reconcileTick)
 		{
-			if (reconcileTick == TimeManager.UNSET_TICK)
+			if (reconcileTick == NetworkLoopManager.UnsetTick)
 			{
 				return;
 			}
@@ -838,6 +897,10 @@ namespace FishMMO.Shared
 				atDestination != null &&
 				atDestination.ID == itemID)
 			{
+				/* The container's state can put it there before this message arrives (ItemContainer.ReadSlots). A copy this
+				 * client's prediction left in the other container is then the stale one: the server holds one instance. */
+				IItemContainer other = ResolveContainer(container == InventoryType.Bank ? InventoryType.Inventory : InventoryType.Bank);
+				TryTakeByID(other, itemID, out _);
 				return;
 			}
 
@@ -1096,6 +1159,7 @@ namespace FishMMO.Shared
 		public override void ResetState(bool asServer)
 		{
 			base.ResetState(asServer);
+			ownedSlotsRead = false;
 			/* The base drops every subscriber, this controller's own among them, and a pooled character never wakes again: without
 			 * this the next character's load filled the slots unseen. */
 			OnSlotUpdated += MarkSnapshotDirty;
@@ -1131,368 +1195,211 @@ namespace FishMMO.Shared
 			OnServerEquipmentChanged = null;
 			MarkEquipmentSnapshotDirty();
 			cachedEquipmentSnapshot = null;
+			checksumSnapshot = null;
+			equipmentChecksum = ReconcileArrayReuse.EmptyChecksum;
 		}
 
+		// ── Network state ───────────────────────────────────────────────
+
 		/// <summary>
-		/// Registers the shared observer handler the first time any character's equipment arrives on this client (a part has
-		/// no OnStartNetwork, and a player's OnStartCharacter runs for the local player only, so an observer spawned first
-		/// would miss the slot changes until then; every character's spawn payload is read here, observers' included).
+		/// Server: writes the slot to both layers: the owner's (<see cref="ItemContainerComponent.Slots"/>, ids and stacks)
+		/// and the observers' (<see cref="EquipmentControllerComponent.ObservedSlots"/>, template and seed: all an observer
+		/// uses to choose a mesh, it never holds the item's identity).
 		/// </summary>
 		/// <remarks>
-		/// Never unregistered, for the reason the resource and buff handlers are not: ClientManager keeps handlers across
-		/// stops, so a per-character unregister would have to be reference counted or the first despawn would switch off
-		/// equipment updates for every remaining character.
+		/// Called from the slot write primitive, which on the server runs once per real equipment change (inside the
+		/// replicate, which the server never replays) and on the load, so every observer is told every change exactly once.
 		/// </remarks>
-		private void RegisterObservedSlotHandlerOnce()
+		/// <param name="slot">The slot written.</param>
+		protected override void WriteSlot(int slot)
 		{
-			if (IsClientStarted)
+			base.WriteSlot(slot);
+
+			EquipmentControllerComponent component = base.Component;
+			if (component == null || !base.IsStarted(NetworkRole.Server) || !IsValidSlot(slot))
 			{
-				RegisterObservedSlotBroadcast(NetworkManager);
+				return;
 			}
+
+			Item item = Items[slot];
+			if (item == null || item.Template == null)
+			{
+				component.ObservedSlots.Remove((byte)slot);
+				return;
+			}
+
+			component.ObservedSlots[(byte)slot] = new EquipmentObservedSlotData()
+			{
+				TemplateID = item.Template.ID,
+				Seed = item.IsGenerated ? item.Generator.Seed : 0,
+			};
 		}
 
-		/// <summary>This part's block in the character's spawn payload.</summary>
-		public override uint PayloadId => EquipmentPayloadId;
-
-		/// <summary>The equipment's payload id (stable: from a name that never changes).</summary>
-		internal static readonly uint EquipmentPayloadId = CharacterParts.IdOf("items.equipment");
-
-		// ── Spawn payload ───────────────────────────────────────────────
-
 		/// <summary>
-		/// Width of the byte count that frames this behaviour's spawn payload.
+		/// Client: the owner reads its own layer on its spawn alone; the sockets are the reconcile's after that. Everybody else
+		/// reads the observers' layer, on the spawn and on every change.
 		/// </summary>
-		private const int EQUIPMENT_PAYLOAD_LENGTH_BYTES = 4;
-
-		/// <summary>
-		/// Upper bound on equipped items accepted from a spawn payload. Well above the number of
-		/// equipment slots; exists so a corrupt count cannot drive an unbounded read loop.
-		/// </summary>
-		private const int MAX_PAYLOAD_EQUIPMENT = 256;
-
-		/// <summary>Payload shape flag: the receiver owns this character and gets ids and stacks.</summary>
-		private const byte PAYLOAD_SHAPE_OWNER = 1;
-		/// <summary>Payload shape flag: the receiver is an observer and gets template, slot and seed only.</summary>
-		private const byte PAYLOAD_SHAPE_OBSERVER = 0;
-
-		public override void ReadPayload(NetworkConnection conn, Reader reader)
+		/// <param name="component">The part's component.</param>
+		/// <param name="isSpawn">True for the spawn (or the link), which carries every slot.</param>
+		protected override void ReadSlots(EquipmentControllerComponent component, bool isSpawn)
 		{
-			RegisterObservedSlotHandlerOnce();
+			if (base.IsController(ControllerType.Client))
+			{
+				/* A whole-state read of the owner's layer with no item of the owner's in the sockets is this client starting to
+				 * receive that layer (control arrived after the spawn), and is read as the spawn. Any other change is the
+				 * reconcile's: putting the server's present in would undo a prediction the server has not run yet.
+				 *
+				 * Once per control: a read of the checksum alone looks the same (the flags do not tell it from Slots, and Slots
+				 * reports no changes either way), and taken as the layer's start it would put back an item the owner predicted out
+				 * of the sockets. */
+				if (isSpawn || (!ownedSlotsRead && component.Slots.Changes.Count == 0 && !HoldsOwnedItems()))
+				{
+					ReadOwnedSlots(component);
+				}
+				return;
+			}
+
+			/* Every observer reads this layer, forwarded or not: the reconcile's sockets are the owner's layer
+			 * (ItemContainerComponent.Slots, ControllerOnly), which an observer never receives, so OnReconcile is the owner's
+			 * alone and this is the observer's one writer. See ObserverSyncMode. */
+			ownedSlotsRead = false;
+			ReadObservedSlots(component, isSpawn);
+		}
+
+		/// <summary>
+		/// Client: true once this client, as the controller, has put its own layer in (<see cref="ReadOwnedSlots"/>); false
+		/// while it observes, so the first whole-state read after control arrives is taken as the layer's start.
+		/// </summary>
+		private bool ownedSlotsRead;
+
+		/// <summary>True when a socket holds one of the owner's items (an identity), not one an observer read built.</summary>
+		private bool HoldsOwnedItems()
+		{
+			for (int i = 0; i < Items.Count; ++i)
+			{
+				Item item = Items[i];
+				if (item != null && item.ID != 0)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>
+		/// Owner: puts its equipment in from its own layer, equipping each item for real (the server and the owner apply the
+		/// bonuses; see <see cref="SimulatesEquipmentEffects"/>).
+		/// </summary>
+		/// <remarks>
+		/// Items an observer read built before this client was given control (no identity, no bonuses) are taken out
+		/// silently first. A socket that already holds one of the owner's items keeps it: a repeat of the spawn read is a
+		/// no-op, and what moves an owned item is the reconcile.
+		/// </remarks>
+		private void ReadOwnedSlots(EquipmentControllerComponent component)
+		{
+			ownedSlotsRead = true;
 			WakeFromStage();
 
-			/* Where this behaviour's data ends. FishNet packs every NetworkBehaviour's spawn
-			 * payload into one buffer with no per-behaviour framing, so an abort here would leave
-			 * every behaviour after this one reading from the wrong offset. The length is validated
-			 * against what the reader holds first; Reader.Position has no bounds check. */
-			uint declaredLength = reader.ReadUInt32Unpacked();
-			int remainingBytes = reader.Remaining;
-			if (declaredLength > (uint)remainingBytes)
+			for (int i = 0; i < Items.Count; ++i)
 			{
-				Log.Error("EquipmentController",
-					$"ReadPayload: framed length {declaredLength} exceeds the {remainingBytes} bytes remaining in " +
-					"the spawn payload. The stream cannot be resynchronised; discarding the remainder.");
-				reader.Position += remainingBytes;
-				return;
-			}
-			int equipmentBlockLength = (int)declaredLength;
-			int equipmentBlockEnd = reader.Position + equipmentBlockLength;
-
-			/* The shape is carried in the stream rather than derived from IsOwner at read time.
-			 * Ownership IS assigned before the payload is read (ObjectCaching.Iterate calls
-			 * InitializeEarly with the owner first), but one byte makes the block self-describing:
-			 * the reader cannot disagree with the writer about which set of fields follows, and an
-			 * unspawned controller — every test — can decode both shapes. */
-			byte shape = reader.ReadUInt8Unpacked();
-			bool ownerShape = shape == PAYLOAD_SHAPE_OWNER;
-
-			int itemCount = reader.ReadInt32();
-			if (itemCount < 0 || itemCount > MAX_PAYLOAD_EQUIPMENT)
-			{
-				Log.Error("EquipmentController",
-					$"ReadPayload: item count {itemCount} is outside [0, {MAX_PAYLOAD_EQUIPMENT}]. Aborting payload read.");
-				reader.Position = equipmentBlockEnd;
-				return;
+				Item observed = Items[i];
+				if (observed != null && observed.ID == 0)
+				{
+					DetachFromSlot(observed, (byte)i, applyAttributeModifiers: false);
+				}
 			}
 
-			for (int i = 0; i < itemCount; ++i)
+			foreach (KeyValuePair<int, ItemContainerSlotData> pair in component.Slots.Values)
 			{
-				long id = 0;
-				uint stackSize = 1;
-				if (ownerShape)
+				int slot = pair.Key;
+				ItemContainerSlotData data = pair.Value;
+				if (!IsValidSlot(slot) || Items[slot] != null)
 				{
-					id = reader.ReadInt64();
-				}
-				int templateID = reader.ReadInt32Unpacked();
-				int slot = reader.ReadUInt8Unpacked();
-				int seed = reader.ReadInt32Unpacked();
-				if (ownerShape)
-				{
-					stackSize = reader.ReadUInt32();
+					continue;
 				}
 
-				/* Resolve the template BEFORE constructing the item.
-				 *
-				 * Item's constructor stores whatever BaseItemTemplate.Get returns and then reads
-				 * Template.MaxStackSize and Template.Generate unconditionally, so an id with no
-				 * template throws inside the constructor — and this is a spawn payload, so the throw
-				 * escapes ReadPayload, past the frame that exists to keep the stream aligned, and
-				 * kills the read of every remaining behaviour on this object and of every object
-				 * still in the spawn packet.
-				 *
-				 * Item templates are immutable assets registered before anything spawns, so a miss
-				 * is not a version skew to tolerate quietly — it is corruption of this payload or a
-				 * template that failed to load. Say so, and skip the entry: the bytes were already
-				 * consumed above, so the stream stays aligned and the character simply appears
-				 * without that piece. */
-				BaseItemTemplate template = BaseItemTemplate.Get<BaseItemTemplate>(templateID);
+				/* Resolve the template BEFORE constructing the item: Item's constructor reads its
+				 * template unconditionally, so an id with no template throws. Item templates are
+				 * immutable assets registered before anything spawns, so a miss is a template that
+				 * failed to load. Say so, and skip the entry: the character appears without that piece. */
+				BaseItemTemplate template = BaseItemTemplate.Get<BaseItemTemplate>(data.TemplateID);
 				if (template == null)
 				{
 					Log.Error("EquipmentController",
-						$"ReadPayload: no BaseItemTemplate is registered for id {templateID} (slot {slot}). " +
+						$"ReadOwnedSlots: no BaseItemTemplate is registered for id {data.TemplateID} (slot {slot}). " +
 						"Skipping the item; this character will render without it.");
 					continue;
 				}
 
-				Item item = new Item(id, seed, template, stackSize);
+				Item item = new Item(data.InstanceID, data.Seed, template, data.StackSize);
 
-				/* A refused slot must not be equipped. ItemContainer.SetItemSlot documents that its
-				 * return value is a genuine refusal, and the slot arrived off the wire with no range
-				 * check — so an out-of-range slot applied the item's generated attribute modifiers to
-				 * the character while the item itself lived in no container, leaving nothing that
-				 * could ever unequip it. The frame recovers the stream; it cannot recover that. */
+				/* A refused slot must not be equipped: that would apply the item's generated
+				 * attribute modifiers to the character while the item itself lived in no container,
+				 * leaving nothing that could ever unequip it. */
 				if (!SetItemSlot(item, slot))
 				{
 					Log.Error("EquipmentController",
-						$"ReadPayload: slot {slot} was refused for template {templateID}. " +
+						$"ReadOwnedSlots: slot {slot} was refused for template {data.TemplateID}. " +
 						"Skipping the item rather than equipping one no container holds.");
 					continue;
 				}
 
 				if (item.IsEquippable)
 				{
-					/* The OWNER equips for real; everybody else is pointed at this character without
-					 * applying the item's bonuses.
-					 *
-					 * Equip raises OnEquip, which runs ItemGenerator.ApplyAttributes and writes the
-					 * item's ledger entries. On an observer that is a double-apply by construction:
-					 * the attribute payload this same spawn carries is the OBSERVER shape, whose
-					 * ExternalModifier is the server's TOTAL and already contains every equipped
-					 * item — see CharacterAttributeController.WritePayload. This is the identical
-					 * mistake ApplyObservedSlot was rewritten to remove for the broadcast path, and
-					 * the rule SimulatesEquipmentEffects states; the payload path was simply never
-					 * brought into line with it. */
-					if (ownerShape)
-					{
-						item.Equippable.Equip(Character);
-					}
-					else
-					{
-						SetEquippedCharacterSilently(item);
-					}
+					item.Equippable.Equip(Character);
 				}
-			}
-
-			/* Belt and braces on the success path: the frame absorbs any shape disagreement here
-			 * rather than corrupting the behaviour after this one. */
-			if (reader.Position != equipmentBlockEnd)
-			{
-				Log.Error("EquipmentController",
-					$"ReadPayload consumed {reader.Position - (equipmentBlockEnd - equipmentBlockLength)} of " +
-					$"{equipmentBlockLength} framed bytes. Seeking to the end of the block; the equipment " +
-					"state read above may be incomplete.");
-				reader.Position = equipmentBlockEnd;
+				OnItemEquipped?.Invoke(item, (ItemSlot)slot);
 			}
 
 			MarkEquipmentSnapshotDirty();
 		}
 
-		/// <inheritdoc />
-		public override void WritePayload(NetworkConnection conn, Writer writer)
-		{
-			WritePayload(writer, PayloadVisibility.IsOwner(Host, conn));
-		}
-
 		/// <summary>
-		/// Writes the spawn payload in one of two shapes.
+		/// Observer: puts the sockets in from the observers' layer: every socket on a spawn and on a whole-state read, only
+		/// the sockets that changed otherwise. Each goes through <see cref="ApplyObservedSlot"/>, which raises the equip and
+		/// unequip events the visual controller redraws from.
 		/// </summary>
-		/// <remarks>
-		/// The owner needs the instance id (its inventory operations name items by it) and the
-		/// stack size. An observer can use neither — it never holds the item's inventory identity
-		/// and equipment does not stack — and only ever reads template, slot and seed to choose a
-		/// mesh. Dropping 12 bytes per item off every observer's spawn of every character is what
-		/// this split buys; <see cref="PayloadVisibility"/> decides which side the receiver is on.
-		/// Split out from the override so both shapes can be produced without a live connection.
-		/// </remarks>
-		/// <param name="writer">Writer to append to.</param>
-		/// <param name="ownerShape">True to write the owner-shaped block.</param>
-		internal void WritePayload(Writer writer, bool ownerShape)
+		private void ReadObservedSlots(EquipmentControllerComponent component, bool isSpawn)
 		{
-			/* Everything below is framed by a byte count so ReadPayload can resynchronise after
-			 * rejecting an untrustworthy count. See EQUIPMENT_PAYLOAD_LENGTH_BYTES. */
-			writer.Skip(EQUIPMENT_PAYLOAD_LENGTH_BYTES);
-			int equipmentBlockStart = writer.Position;
+			WakeFromStage();
 
-			writer.WriteUInt8Unpacked(ownerShape ? PAYLOAD_SHAPE_OWNER : PAYLOAD_SHAPE_OBSERVER);
-
-			if (Items == null ||
-				Items.Count < 1)
+			NetworkDictionaryMember<byte, EquipmentObservedSlotData> observedSlots = component.ObservedSlots;
+			IReadOnlyList<NetworkDictionaryChange<byte, EquipmentObservedSlotData>> changes = observedSlots.Changes;
+			bool isWhole = isSpawn || changes.Count == 0;
+			for (int i = 0; !isWhole && i < changes.Count; ++i)
 			{
-				writer.WriteInt32(0);
-				writer.InsertUInt32Unpacked((uint)(writer.Position - equipmentBlockStart),
-					equipmentBlockStart - EQUIPMENT_PAYLOAD_LENGTH_BYTES);
-				return;
+				isWhole = changes[i].Operation == NetworkDictionaryOperation.Clear;
 			}
 
-			/* Counted with the SAME predicate the loop below writes with, not FilledSlots().
-			 *
-			 * FilledSlots() answers "is the slot occupied" (Items[i] != null), which was one
-			 * condition short of what actually gets written: an Item whose template id did not
-			 * resolve carries a null Template — Item's (long, int, int, uint) constructor leaves
-			 * it null when the cache misses — and dereferencing Template.ID below threw inside
-			 * WritePayload. A throw here is not contained: FishNet packs every NetworkBehaviour's
-			 * payload into one buffer, so it takes out the spawn message for every behaviour that
-			 * had already written and every one still to write. FactionController guards the same
-			 * hazard by keying off the dictionary key instead of faction.Template.ID. */
-			int writableSlots = 0;
-			for (int i = 0; i < Items.Count; ++i)
+			if (isWhole)
 			{
-				Item item = Items[i];
-				if (item != null && item.Template != null)
+				for (int i = 0; i < Items.Count; ++i)
 				{
-					++writableSlots;
+					ReadObservedSlot(observedSlots, i);
+				}
+			}
+			else
+			{
+				for (int i = 0; i < changes.Count; ++i)
+				{
+					ReadObservedSlot(observedSlots, changes[i].Key);
 				}
 			}
 
-			writer.WriteInt32(writableSlots);
-			/* The list position, not item.Slot — the same distrust the persistence snapshot
-			 * applies (CharacterInventorySystem.BuildContainerSnapshot). The two are meant to
-			 * agree; when they do not, the position is where the item actually is. */
-			for (int i = 0; i < Items.Count; ++i)
-			{
-				Item item = Items[i];
-				if (item == null || item.Template == null)
-				{
-					continue;
-				}
-				if (ownerShape)
-				{
-					writer.WriteInt64(item.ID);
-				}
-				/* Unpacked. Template ids are a deterministic 32-bit hash
-				 * (CachedScriptableObject.AddToCache), so they occupy the whole range and
-				 * FishNet's signed-packed form spends FIVE bytes on one. See ObservedBuffEntry. */
-				writer.WriteInt32Unpacked(item.Template.ID);
-				writer.WriteUInt8Unpacked((byte)i);
-				// Unpacked for the same reason: an item seed is full-entropy by construction.
-				writer.WriteInt32Unpacked(item.IsGenerated ? item.Generator.Seed : 0);
-				if (ownerShape)
-				{
-					writer.WriteUInt32(item.IsStackable ? item.Stackable.Amount : 0);
-				}
-			}
-
-			writer.InsertUInt32Unpacked((uint)(writer.Position - equipmentBlockStart),
-				equipmentBlockStart - EQUIPMENT_PAYLOAD_LENGTH_BYTES);
+			MarkEquipmentSnapshotDirty();
 		}
 
-		// ── Observer broadcast ──────────────────────────────────────────
-
-		/// <summary>
-		/// Tells this character's observers (never its owner) what a slot now holds.
-		/// </summary>
-		/// <remarks>
-		/// Server only, and only once the object is spawned — before that there are no observers
-		/// and the spawn payload carries the state. Reliable: see
-		/// <see cref="EquipmentObservedSlotBroadcast"/>. <c>ServerManager.Broadcast</c> is not
-		/// subject to the observer streaming send filter (that hook lives in the unreliable
-		/// ObserversRpc path), so an observer that is being rate limited still receives this.
-		/// </remarks>
-		/* CALLED FROM INSIDE THE REPLICATE, and that is safe here rather than by luck.
-		 *
-		 * Every other observer push in the project is deferred to OnCreateReconcile, because a
-		 * reconcile replays every tick since the correction and a push raised from inside one would
-		 * be sent once per replayed tick. This one cannot be: the guard below refuses any peer that
-		 * is not the server, and the server never replays — it runs each tick exactly once. The
-		 * owner reaches this method on both its first run and its replays and sends nothing on any
-		 * of them. So the message is emitted once per real equipment change, which is the same
-		 * guarantee the deferred pushes buy, and equipment has no per-tick stream to batch it into
-		 * the way resources and attributes do. */
-		private void PushObservedSlot(byte slot)
+		/// <summary>Observer: puts one socket in from the observers' layer; absent is empty.</summary>
+		private void ReadObservedSlot(NetworkDictionaryMember<byte, EquipmentObservedSlotData> observedSlots, int slot)
 		{
-			FishNet.Object.NetworkObject nob = base.NetworkObject;
-			if (nob == null || !nob.IsSpawned || nob.NetworkManager == null || !nob.NetworkManager.IsServerStarted)
+			if (observedSlots.TryGetValue((byte)slot, out EquipmentObservedSlotData data))
 			{
-				return;
+				ApplyObservedSlot(slot, data.TemplateID, data.Seed);
 			}
-
-			/* Forwarded objects carry the equipment array in every reconcile, and their observers
-			 * run RestoreFromReconcile against it. Sending this too would have two writers on one
-			 * container — the reconcile builds items carrying instance ids, this builds visual-only
-			 * ones — which is the phantom-item failure, on observers. See ObserverSyncMode. */
-			if (!ObserverSyncMode.ShouldBroadcastToObservers(nob))
+			else
 			{
-				return;
+				ApplyObservedSlot(slot, 0, 0);
 			}
-
-			EquipmentObservedSlotBroadcast msg = new EquipmentObservedSlotBroadcast
-			{
-				CharacterObjectID = nob.ObjectId,
-				Slot = slot,
-				TemplateID = 0,
-				Seed = 0,
-			};
-			if (TryGetItem(slot, out Item item) && item != null && item.Template != null)
-			{
-				msg.TemplateID = item.Template.ID;
-				msg.Seed = item.IsGenerated ? item.Generator.Seed : 0;
-			}
-
-			ObserverBroadcastScope.BroadcastToObserversExceptOwner(nob, msg, Channel.Reliable);
-		}
-
-		/// <summary>True once this client has registered the shared observer handler.</summary>
-		private static bool observedSlotBroadcastRegistered;
-
-		/// <summary>Registers the shared observer handler for this client.</summary>
-		internal static void RegisterObservedSlotBroadcast(FishNet.Managing.NetworkManager networkManager)
-		{
-			if (observedSlotBroadcastRegistered || networkManager == null)
-			{
-				return;
-			}
-			networkManager.ClientManager.RegisterBroadcast<EquipmentObservedSlotBroadcast>(OnObservedSlotBroadcast);
-			observedSlotBroadcastRegistered = true;
-		}
-
-		/// <summary>
-		/// Applies an observer broadcast to whichever character it names.
-		/// </summary>
-		/// <remarks>
-		/// A message for a character that is not spawned here is dropped: either it has not
-		/// arrived yet, in which case its spawn payload will carry this state, or it has already
-		/// gone. The owner is skipped as well — the server excludes it, but the replicate and
-		/// reconcile own that client's slots and a stray copy must never overwrite a real item
-		/// with an id-less one.
-		/// </remarks>
-		private static void OnObservedSlotBroadcast(EquipmentObservedSlotBroadcast msg, Channel channel)
-		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted)
-			{
-				return;
-			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CharacterObjectID, out FishNet.Object.NetworkObject nob) ||
-				nob == null)
-			{
-				return;
-			}
-			if (nob.IsOwner)
-			{
-				return;
-			}
-
-			EquipmentController controller = nob.GetComponent<EquipmentController>();
-			controller?.ApplyObservedSlot(msg.Slot, msg.TemplateID, msg.Seed);
 		}
 
 		/// <summary>
@@ -1501,9 +1408,9 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// Idempotent by content: the same template and seed already in the slot is a no-op, which
-		/// is what makes the spawn payload and a broadcast that raced it safe to apply in either
-		/// order. The item created here has no instance id — an observer has no use for one — which
-		/// matches what <see cref="ReadPayload"/> builds for observers.
+		/// is what makes a repeated read (the link, then the spawn) safe. The item created here has
+		/// no instance id — an observer has no use for one, and <see cref="ReadOwnedSlots"/> tells
+		/// such an item from the owner's by it.
 		/// </remarks>
 		/// <param name="slot">Equipment slot index.</param>
 		/// <param name="templateID">Template now in the slot, or 0 for empty.</param>
@@ -1589,7 +1496,7 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			ClientManager.RegisterBroadcast<EquipmentUnequipItemBroadcast>(OnClientEquipmentUnequipItemBroadcastReceived);
+			NetworkManager.MessageManager.RegisterMessageHandler<EquipmentUnequipItemBroadcast>(OnClientEquipmentUnequipItemBroadcastReceived);
 		}
 
 		/// <inheritdoc />
@@ -1597,13 +1504,13 @@ namespace FishMMO.Shared
 		{
 			base.OnStopCharacter();
 
-			if (base.IsOwner)
+			if (base.IsOwner && NetworkManager != null)
 			{
-				ClientManager.UnregisterBroadcast<EquipmentUnequipItemBroadcast>(OnClientEquipmentUnequipItemBroadcastReceived);
+				NetworkManager.MessageManager.UnregisterMessageHandler<EquipmentUnequipItemBroadcast>(OnClientEquipmentUnequipItemBroadcastReceived);
 			}
 		}
 
-		private void OnClientEquipmentUnequipItemBroadcastReceived(EquipmentUnequipItemBroadcast msg, Channel channel)
+		private void OnClientEquipmentUnequipItemBroadcastReceived(in MessageContext context, EquipmentUnequipItemBroadcast msg)
 		{
 			ApplyUnequipDestination(msg.ItemID, msg.ToInventory, msg.ToSlot);
 		}
@@ -1742,7 +1649,6 @@ namespace FishMMO.Shared
 			{
 				OnServerEquipmentChanged?.Invoke(this, EquipmentChange.ForEquip(item, toSlot, container, containerType, inventoryIndex, displaced));
 			}
-			PushObservedSlot(slotIndex);
 			return true;
 		}
 
@@ -1791,7 +1697,6 @@ namespace FishMMO.Shared
 			{
 				OnServerEquipmentChanged?.Invoke(this, EquipmentChange.ForUnequip(item, (ItemSlot)slot, container, containerType, item.Slot, modifiedItems));
 			}
-			PushObservedSlot(slot);
 			return true;
 		}
 
@@ -1858,5 +1763,51 @@ namespace FishMMO.Shared
 				}
 			}
 		}
+	}
+
+	/// <summary>
+	/// What one equipment slot holds, as an observer receives it (<see cref="EquipmentControllerComponent.ObservedSlots"/>):
+	/// the template and seed that choose a mesh.
+	/// </summary>
+	[NetworkType]
+	public struct EquipmentObservedSlotData
+	{
+		/// <summary>Template in the slot.</summary>
+		public int TemplateID;
+		/// <summary>Generation seed of the item in the slot (0 when not generated).</summary>
+		public int Seed;
+	}
+
+	/// <summary>
+	/// The owner's prediction check of the equipment: <see cref="EquipmentChecksum"/>, the checksum of the sockets
+	/// (<see cref="EquipmentReconcileEntry.Checksum"/>), written on both peers every recorded tick so a wrong prediction of the
+	/// sockets alone opens a replay. The sockets themselves are restored from the layer below
+	/// (<see cref="ItemContainerComponent.Slots"/>). Clients cannot write it.
+	/// </summary>
+	[Audience(ComponentAudience.ControllerOnly)]
+	public partial class EquipmentControllerOwnerComponent : ItemContainerComponent, IMemberWriteValidator<uint>
+	{
+		/// <summary><see cref="EquipmentReconcileEntry.Checksum"/> of the tick's sockets.</summary>
+		public readonly NetworkMember<uint> EquipmentChecksum = new(role: PredictionRole.Validate);
+
+		/// <summary>Every peer works the checksum out for itself: a client's write is rejected.</summary>
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<uint> networkMember, uint proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+	}
+
+	/// <summary>
+	/// The equipment's state: the owner's layers (<see cref="ItemContainerComponent.Slots"/>,
+	/// <see cref="EquipmentControllerOwnerComponent.EquipmentChecksum"/>) and, in this layer, what every other observer sees of
+	/// each slot (<see cref="ObservedSlots"/>). Written by the server alone; replaces the spawn payload and the observed-slot
+	/// message.
+	/// </summary>
+	[Audience(ComponentAudience.ObserversExceptController)]
+	public partial class EquipmentControllerComponent : EquipmentControllerOwnerComponent,
+		ICollectionWriteValidator<NetworkDictionaryMember<byte, EquipmentObservedSlotData>, Dictionary<byte, EquipmentObservedSlotData>>
+	{
+		/// <summary>The slots that hold an item, by slot index (a byte cast of <see cref="ItemSlot"/>).</summary>
+		public readonly NetworkDictionaryMember<byte, EquipmentObservedSlotData> ObservedSlots = new();
+
+		/// <summary>The server alone writes the slots: a client's write is rejected.</summary>
+		public MemberWriteAction ValidateCollectionWrite(NetworkDictionaryMember<byte, EquipmentObservedSlotData> networkMember, Dictionary<byte, EquipmentObservedSlotData> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
 	}
 }

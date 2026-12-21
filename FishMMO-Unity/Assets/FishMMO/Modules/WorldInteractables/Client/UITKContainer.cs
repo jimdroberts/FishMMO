@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
 
@@ -178,15 +179,15 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ContainerOpenBroadcast>(OnClientContainerOpenBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ContainerTakeResultBroadcast>(OnClientContainerTakeResultBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ContainerOpenBroadcast>(OnClientContainerOpenBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ContainerTakeResultBroadcast>(OnClientContainerTakeResultBroadcastReceived);
 		}
 
 		/// <inheritdoc />
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ContainerOpenBroadcast>(OnClientContainerOpenBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ContainerTakeResultBroadcast>(OnClientContainerTakeResultBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ContainerOpenBroadcast>(OnClientContainerOpenBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ContainerTakeResultBroadcast>(OnClientContainerTakeResultBroadcastReceived);
 		}
 
 		/// <inheritdoc />
@@ -226,7 +227,7 @@ namespace FishMMO.Client
 		/// Serves double duty as the open message and the refresh message — the server re-sends
 		/// the whole contents after every successful take.
 		/// </remarks>
-		private void OnClientContainerOpenBroadcastReceived(ContainerOpenBroadcast msg, Channel channel)
+		private void OnClientContainerOpenBroadcastReceived(in MessageContext context, ContainerOpenBroadcast msg)
 		{
 			/* A refresh for a container the panel is not showing is discarded rather than allowed
 			 * to hijack the window. Opening a second chest while the first is up replaces it —
@@ -252,7 +253,7 @@ namespace FishMMO.Client
 			}
 
 			containerID = msg.InteractableID;
-			slotData = msg.Items ?? new ContainerSlotData[0];
+			slotData = msg.Items != null ? msg.Items.ToArray() : new ContainerSlotData[0];
 
 			ContainerTemplate template = ContainerTemplate.Get<ContainerTemplate>(msg.TemplateID);
 			containerName = template != null && !string.IsNullOrWhiteSpace(template.Description)
@@ -272,7 +273,7 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Releases the pending lock on a slot and reports a refusal.
 		/// </summary>
-		private void OnClientContainerTakeResultBroadcastReceived(ContainerTakeResultBroadcast msg, Channel channel)
+		private void OnClientContainerTakeResultBroadcastReceived(in MessageContext context, ContainerTakeResultBroadcast msg)
 		{
 			if (msg.InteractableID != containerID)
 			{

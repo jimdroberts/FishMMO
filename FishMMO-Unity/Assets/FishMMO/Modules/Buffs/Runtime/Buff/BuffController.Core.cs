@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FishMMO.Shared.Core;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.Shared
 {
@@ -136,10 +136,12 @@ namespace FishMMO.Shared
 			}
 			// A buff that lasts until removed (a mount) comes back without an end: its saved remaining time is meaningless.
 			uint expiryTick = template != null && template.LastsUntilRemoved
-				? TimeManager.UNSET_TICK
+				? NetworkLoopManager.UnsetTick
 				: localTick + (uint)Math.Max(1.0, Math.Ceiling(remainingSeconds / tickDelta));
 			uint nextTickTick = localTick + (uint)Math.Max(1.0, Math.Ceiling(tickSeconds / tickDelta));
 			Apply(new Buff(templateID, expiryTick, nextTickTick, tickDelta, stacks, tickCount));
+			// A character restored after it started: what its owner and observers hold is written now.
+			WriteBuffs();
 			return true;
 		}
 	}

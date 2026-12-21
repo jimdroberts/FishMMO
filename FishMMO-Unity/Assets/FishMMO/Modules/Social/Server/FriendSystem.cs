@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 using UnityEngine.SceneManagement;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -90,7 +90,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		public int MaxFriends { get { return maxFriends; } }
 
 		/// <summary>The character system whose spawns send the friend list.</summary>
-		private ICharacterSystem<NetworkConnection, Scene> characterSystem;
+		private ICharacterSystem<Connection, Scene> characterSystem;
 
 		/// <summary>
 		/// Initializes the friend system, registering broadcast handlers for friend add and remove requests.
@@ -124,8 +124,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Network broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<FriendAddNewBroadcast>(OnServerFriendAddNewBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<FriendRemoveBroadcast>(OnServerFriendRemoveBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<FriendAddNewBroadcast>(OnServerFriendAddNewBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<FriendRemoveBroadcast>(OnServerFriendRemoveBroadcastReceived);
 
 			maxMainThreadActionsPerFrame = Mathf.Max(1, maxMainThreadActionsPerFrame);
 			ingressDebounceMilliseconds = Mathf.Max(0, ingressDebounceMilliseconds);
@@ -199,7 +199,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Attempts to acquire ingress debounce and in-flight guard for a connection operation.
 		/// </summary>
-		private bool TryBeginIngressGuard(int connectionId, IngressOperation operation, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, IngressOperation operation, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<IFriendSystemRuntimeData>(out var runtimeData))
 			{
@@ -229,14 +229,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requesting client.</param>
 		/// <param name="msg">FriendAddNewBroadcast message containing friend data.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerFriendAddNewBroadcastReceived(NetworkConnection conn, FriendAddNewBroadcast msg, Channel channel)
+		public void OnServerFriendAddNewBroadcastReceived(Connection conn, FriendAddNewBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.AddFriend, out long guardKey))
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
+
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.AddFriend, out long guardKey))
 			{
 				return;
 			}
@@ -244,7 +247,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			bool deferGuardRelease = false;
 			try
 			{
-				IFriendController friendController = conn.FirstObject.GetComponent<IFriendController>();
+				IFriendController friendController = conn.FirstObject().GetComponent<IFriendController>();
 
 				// Validate character
 				if (friendController == null ||
@@ -269,7 +272,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				// Capture immutable data for the async path
 				long friendCharacterID = msg.CharacterID;
 
-				deferGuardRelease = TryEnqueueIngressWork(() => AddFriendAsync(conn, characterID, friendCharacterID), guardKey, characterID);
+				deferGuardRelease = TryEnqueueIngressWork(() => AddFriendAsync(conn, connId, characterID, friendCharacterID), guardKey, characterID);
 			}
 			finally
 			{
@@ -285,10 +288,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// and marshals the in-memory update + Broadcast back to the main thread.
 		/// </summary>
 		/// <param name="conn">Requesting client connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="characterID">Requesting character identifier.</param>
 		/// <param name="friendCharacterID">Target friend character identifier.</param>
 		/// <returns>Asynchronous add-friend processing task.</returns>
-		private async Task AddFriendAsync(NetworkConnection conn, long characterID, long friendCharacterID)
+		private async Task AddFriendAsync(Connection conn, uint connId, long characterID, long friendCharacterID)
 		{
 			try
 			{
@@ -341,13 +345,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				bool queued = TryEnqueueMainThread(() =>
 				{
 					// Re-validate the connection is still valid
-					if (conn == null || !conn.IsActive || conn.FirstObject == null)
+					if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
 					{
 						return;
 					}
 
 					// The same character, as RemoveFriendAsync checks.
-					IFriendController friendController = conn.FirstObject.GetComponent<IFriendController>();
+					IFriendController friendController = conn.FirstObject().GetComponent<IFriendController>();
 					if (friendController == null || friendController.Character.ID != characterID)
 					{
 						return;
@@ -365,20 +369,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					 * the committed row again to stay consistent; it existed only because the write
 					 * itself did not check (issue #267). */
 
-					// Add the friend to the characters friend controller
-					friendController.AddFriend(friendCharacterID);
-
-					// Tell the character they added a new friend!
-					Server.NetworkWrapper.Broadcast(conn, new FriendAddBroadcast()
-					{
-						CharacterID = friendCharacterID,
-						Online = friendOnline,
-					}, true, Channel.Reliable);
+					// Add the friend to the characters friend controller, and to the list the character's client receives.
+					friendController.WriteFriend(friendCharacterID, friendOnline);
 
 					// Increment achievement for adding a friend
 					if (FriendAddAchievementTemplate != null)
 					{
-						IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+						IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 
 						if (character != null && CharacterStateValidation.CanAct(character))
 						{
@@ -407,14 +404,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requesting client.</param>
 		/// <param name="msg">FriendRemoveBroadcast message containing friend removal data.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerFriendRemoveBroadcastReceived(NetworkConnection conn, FriendRemoveBroadcast msg, Channel channel)
+		public void OnServerFriendRemoveBroadcastReceived(Connection conn, FriendRemoveBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.RemoveFriend, out long guardKey))
+			uint connId = conn.Id;
+
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.RemoveFriend, out long guardKey))
 			{
 				return;
 			}
@@ -422,7 +421,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			bool deferGuardRelease = false;
 			try
 			{
-				IFriendController friendController = conn.FirstObject.GetComponent<IFriendController>();
+				IFriendController friendController = conn.FirstObject().GetComponent<IFriendController>();
 
 				// Validate character
 				if (friendController == null)
@@ -436,7 +435,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					long characterID = friendController.Character.ID;
 					long friendCharacterID = msg.CharacterID;
 
-					deferGuardRelease = TryEnqueueIngressWork(() => RemoveFriendAsync(conn, characterID, friendCharacterID), guardKey, characterID);
+					deferGuardRelease = TryEnqueueIngressWork(() => RemoveFriendAsync(conn, connId, characterID, friendCharacterID), guardKey, characterID);
 				}
 			}
 			finally
@@ -454,10 +453,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// On success, marshals in-memory removal and client acknowledgement to the main thread.
 		/// </summary>
 		/// <param name="conn">Owning connection for in-memory state updates and broadcast.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="characterID">Requesting character identifier.</param>
 		/// <param name="friendCharacterID">Target friend character identifier.</param>
 		/// <returns>Asynchronous remove-friend processing task.</returns>
-		private async Task RemoveFriendAsync(NetworkConnection conn, long characterID, long friendCharacterID)
+		private async Task RemoveFriendAsync(Connection conn, uint connId, long characterID, long friendCharacterID)
 		{
 			try
 			{
@@ -480,12 +480,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsActive || conn.FirstObject == null)
+					if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
 					{
 						return;
 					}
 
-					IFriendController friendController = conn.FirstObject.GetComponent<IFriendController>();
+					IFriendController friendController = conn.FirstObject().GetComponent<IFriendController>();
 					if (friendController == null || friendController.Character.ID != characterID)
 					{
 						return;
@@ -496,11 +496,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						return;
 					}
 
-					friendController.Friends.Remove(friendCharacterID);
-					Server.NetworkWrapper.Broadcast(conn, new FriendRemoveBroadcast()
-					{
-						CharacterID = friendCharacterID,
-					}, true, Channel.Reliable);
+					// Out of the server's set and out of the list the character's client receives.
+					friendController.RemoveFriend(friendCharacterID);
 				});
 			}
 			catch (Exception ex)
@@ -517,7 +514,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// whether each friend is online is read here, off the main thread. This was part of <c>CharacterSystem</c>'s
 		/// social payload before friends moved into the Social module.
 		/// </remarks>
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, Scene scene)
+		private void CharacterSystem_OnSpawnCharacter(Connection conn, IPlayerCharacter character, Scene scene)
 		{
 			if (character == null || !character.TryGet(out IFriendController friendController) ||
 				friendController.Friends == null || friendController.Friends.Count == 0)
@@ -526,19 +523,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Captured on the main thread; the async read must not reach back into the character.
-			NetworkConnection owner = character.Owner;
+			Connection owner = character.Owner;
+			uint ownerId = owner != null ? owner.Id : 0;
 			long characterID = character.ID;
 			List<long> friendIDs = new List<long>(friendController.Friends);
-			if (!TryEnqueueAsyncWork(() => SendFriendListAsync(owner, characterID, friendIDs), characterID))
+			if (!TryEnqueueAsyncWork(() => SendFriendListAsync(owner, ownerId, characterID, friendIDs), characterID))
 			{
 				Log.Warning("FriendSystem", $"Could not queue the friend list for character {characterID}.");
 			}
 		}
 
-		/// <summary>Reads whether each friend is online and sends the list. Async worker.</summary>
-		private async Task SendFriendListAsync(NetworkConnection owner, long characterID, List<long> friendIDs)
+		/// <summary>
+		/// Reads whether each friend is online and writes the list into the character's friend component, which the owner's
+		/// client receives. Async worker.
+		/// </summary>
+		private async Task SendFriendListAsync(Connection owner, uint ownerId, long characterID, List<long> friendIDs)
 		{
-			if (owner == null || !owner.IsActive ||
+			if (owner == null || !owner.IsUsable || owner.Id != ownerId ||
 				Server?.Database?.ServiceRegistry == null ||
 				!Server.Database.ServiceRegistry.TryGet<ICharacterService>(out var characterService))
 			{
@@ -547,7 +548,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			try
 			{
-				List<FriendAddBroadcast> friends = new List<FriendAddBroadcast>(friendIDs.Count);
+				List<KeyValuePair<long, bool>> friends = new List<KeyValuePair<long, bool>>(friendIDs.Count);
 				foreach (long friendID in friendIDs)
 				{
 					DatabaseResult<CharacterData?> friendResult = await characterService.FetchAsync(friendID);
@@ -559,23 +560,32 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						await Log.Warning("FriendSystem", $"Could not read friend {friendID} of character {characterID}: [{friendResult.ErrorCode}] {friendResult.ErrorMessage}; listing them as offline.");
 					}
 					bool online = friendResult.IsSuccess && friendResult.Data.HasValue && friendResult.Data.Value.Online;
-					friends.Add(new FriendAddBroadcast()
-					{
-						CharacterID = friendID,
-						Online = online,
-					});
+					friends.Add(new KeyValuePair<long, bool>(friendID, online));
 				}
 
 				if (friends.Count > 0)
 				{
 					TryEnqueueMainThread(() =>
 					{
-						if (owner != null && owner.IsActive)
+						if (owner == null || !owner.IsUsable || owner.Id != ownerId || owner.FirstObject() == null)
 						{
-							Server.NetworkWrapper.Broadcast(owner, new FriendAddMultipleBroadcast()
+							return;
+						}
+
+						// The same character the list was read for, as AddFriendAsync checks.
+						IFriendController friendController = owner.FirstObject().GetComponent<IFriendController>();
+						if (friendController == null || friendController.Character == null || friendController.Character.ID != characterID)
+						{
+							return;
+						}
+
+						for (int i = 0; i < friends.Count; ++i)
+						{
+							// Only a friend still listed: a removal may have landed while the reads were out.
+							if (friendController.Friends.Contains(friends[i].Key))
 							{
-								Friends = friends.ToArray(),
-							}, true, Channel.Reliable);
+								friendController.WriteFriend(friends[i].Key, friends[i].Value);
+							}
 						}
 					});
 				}

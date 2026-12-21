@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -24,7 +25,8 @@ namespace FishMMO.Shared
 	/// put it anywhere else.
 	/// </para>
 	/// </remarks>
-	public struct EquipmentUnequipItemBroadcast : IBroadcast
+	[NetworkType]
+	public struct EquipmentUnequipItemBroadcast : IMessage
 	{
 		/// <summary>Identity of the item that was unequipped. The owner finds it by this, not by where it thinks it is.</summary>
 		public long ItemID;

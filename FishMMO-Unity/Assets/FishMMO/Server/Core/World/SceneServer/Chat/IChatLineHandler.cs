@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
@@ -19,6 +19,6 @@ namespace FishMMO.Server.Core.World.SceneServer
 		/// <param name="command">The leading slash word (for example "/w"), or empty for plain text.</param>
 		/// <param name="receivedTicks">The server's receipt time, UTC ticks (the audit record).</param>
 		/// <param name="maxMessageLength">The core intake's message length cap.</param>
-		void HandleChatLine(NetworkConnection conn, IPlayerCharacter sender, ChatBroadcast msg, string command, long receivedTicks, int maxMessageLength);
+		void HandleChatLine(Connection conn, IPlayerCharacter sender, ChatBroadcast msg, string command, long receivedTicks, int maxMessageLength);
 	}
 }

@@ -297,18 +297,12 @@ refusing to let their combat timer lapse.
 **Step 4 — Scene validation + spawn** (`SceneManager_OnClientLoadedStartScenes` → `OnClientValidatedSceneBroadcastReceived`):
 
 1. `SceneManager_OnClientLoadedStartScenes`: verifies character exists in `WaitingSceneLoadCharacters`, validates scene is loaded and valid, sends `ClientValidatedSceneBroadcast` to client.
-2. `OnClientValidatedSceneBroadcastReceived`: promotes character from `WaitingSceneLoadCharacters` into all active maps (`ConnectionCharacters`, `CharactersByID`, `CharactersByLowerCaseName`, `CharactersByWorld`), sets physics scene, toggles mortal, activates GameObject, enables `IsLoaded` flag, spawns via `ServerManager.Spawn`, fires `OnSpawnCharacter` and `OnConnect`, sends non-DB payloads, enqueues async social data fetch.
+2. `OnClientValidatedSceneBroadcastReceived`: promotes character from `WaitingSceneLoadCharacters` into all active maps (`ConnectionCharacters`, `CharactersByID`, `CharactersByLowerCaseName`, `CharactersByWorld`), sets physics scene, toggles mortal, activates GameObject, enables `IsLoaded` flag, spawns via `PersistentPool.Spawn`, fires `OnSpawnCharacter` and `OnConnect`, enqueues async social data fetch.
 
 ### Initial Payloads After Spawn
 
-**Immediate non-DB payloads** (`SendNonDbCharacterData`):
-
-| Payload | Broadcast Type |
-|---|---|
-| Known base abilities | `KnownAbilityAddMultipleBroadcast` |
-| Known ability events | `KnownAbilityEventAddMultipleBroadcast` |
-| Inventory items | `InventorySetMultipleItemsBroadcast` |
-| Bank items | `BankSetMultipleItemsBroadcast` |
+**Replicated with the spawn.** Inventory and bank slots are their containers' members (`ItemContainerComponent`, the
+owner's layer), so they reach the owner with the character's spawn and every change after it; nothing is sent at login.
 
 **Module payloads.** Friends, party and guild rosters are sent by the Social module's systems, each to a spawned
 player, not by `CharacterSystem` (see `Assets/FishMMO/Modules/Social`); achievements by the Achievements module's
@@ -599,14 +593,11 @@ OnClientValidatedSceneBroadcastReceived(conn, msg, channel)
 │    CharactersByLowerCaseName, CharactersByWorld
 ├─ Set physics scene (stacked scene support)
 ├─ Set mortal, activate GameObject, enable IsLoaded
-├─ ServerManager.Spawn(nob, conn, scene)
+├─ PersistentPool.Spawn(nob, conn, scene)
 ├─ OnSpawnCharacter(conn, character, scene)
-├─ OnConnect(conn, character)
-└─ SendNonDbCharacterData (immediate, main thread):
-     knownAbilities, knownAbilityEvents, achievements,
-     inventory, bank, hotkeys
-   (module systems answer OnSpawnCharacter with their own payloads:
-    friends, party and guild rosters, quests, …)
+└─ OnConnect(conn, character)
+   (inventory, bank, quests, achievements, hotkeys replicate with the spawn;
+    module systems answer OnSpawnCharacter with what is still sent)
 ```
 
 ### Disconnect + Save

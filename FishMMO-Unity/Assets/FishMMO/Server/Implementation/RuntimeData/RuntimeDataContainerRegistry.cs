@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
-using FishNet.Connection;
-using FishNet.Managing.Server;
+using Nucleus.Connections;
+using Nucleus.Managers.Server;
 
 namespace FishMMO.Server.Implementation
 {
@@ -12,8 +12,8 @@ namespace FishMMO.Server.Implementation
 	/// Extends the generic ServerComponentRegistry to provide container-specific initialization.
 	/// </summary>
 	public class RuntimeDataContainerRegistry :
-		ServerComponentRegistry<INetworkManagerWrapper, NetworkConnection, IRuntimeDataContainer>,
-		IServerComponentRegistry<INetworkManagerWrapper, NetworkConnection, IRuntimeDataContainer>
+		ServerComponentRegistry<INetworkManagerWrapper, Connection, IRuntimeDataContainer>,
+		IServerComponentRegistry<INetworkManagerWrapper, Connection, IRuntimeDataContainer>
 	{
 		/// <summary>
 		/// Registry name for logging purposes.
@@ -32,16 +32,16 @@ namespace FishMMO.Server.Implementation
 			Log.Debug(RegistryName, "Initializing all data containers");
 
 			// Cast to the specific server type needed for container initialization
-			var typedServer = server as IServer<INetworkManagerWrapper, NetworkConnection, IRuntimeDataContainer>;
+			var typedServer = server as IServer<INetworkManagerWrapper, Connection, IRuntimeDataContainer>;
 			if (typedServer == null)
 			{
-				Log.Error(RegistryName, "Server does not implement IServer<INetworkManagerWrapper, NetworkConnection, IRuntimeDataContainer>");
+				Log.Error(RegistryName, "Server does not implement IServer<INetworkManagerWrapper, Connection, IRuntimeDataContainer>");
 				return;
 			}
 
 			foreach (var component in components.Values)
 			{
-				if (component is IRuntimeDataContainer<INetworkManagerWrapper, ServerManager, NetworkConnection, IRuntimeDataContainer> container)
+				if (component is IRuntimeDataContainer<INetworkManagerWrapper, ServerManager, Connection, IRuntimeDataContainer> container)
 				{
 					ServerComponentInitializationStatus initializationStatus =
 						container.Initialize(typedServer, typedServer.NetworkWrapper.NetworkManager.ServerManager);
@@ -73,7 +73,7 @@ namespace FishMMO.Server.Implementation
 
 			foreach (var component in components.Values)
 			{
-				if (component is IRuntimeDataContainer<INetworkManagerWrapper, ServerManager, NetworkConnection, IRuntimeDataContainer> container &&
+				if (component is IRuntimeDataContainer<INetworkManagerWrapper, ServerManager, Connection, IRuntimeDataContainer> container &&
 					deinitialized.Add(component))
 				{
 					container.Clear();

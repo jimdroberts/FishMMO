@@ -293,8 +293,9 @@ namespace FishMMO.RenderScratch
 		/// <summary>Invokes one of the panel's private broadcast handlers.</summary>
 		/// <remarks>
 		/// These panels are driven entirely by server broadcasts, and the handlers are private —
-		/// the same shape as Chat. The FishNet Channel argument is built from the method's own
-		/// signature so this assembly needs no FishNet reference for it.
+		/// the same shape as Chat. A Nucleus message handler takes <c>(in MessageContext, T)</c> and a
+		/// FishNet broadcast handler <c>(T, Channel)</c>; the MessageContext or Channel argument is built
+		/// from the method's own signature so this assembly needs no Nucleus or FishNet reference for it.
 		/// </remarks>
 		public static void Broadcast(object panel, string handler, object message)
 		{
@@ -302,7 +303,14 @@ namespace FishMMO.RenderScratch
 				BindingFlags.NonPublic | BindingFlags.Instance);
 			if (m == null) { throw new InvalidOperationException(handler + " not found"); }
 
-			Type channelType = m.GetParameters()[1].ParameterType;
+			ParameterInfo[] parameters = m.GetParameters();
+			if (parameters[0].ParameterType.IsByRef)
+			{
+				object context = Activator.CreateInstance(parameters[0].ParameterType.GetElementType());
+				m.Invoke(panel, new object[] { context, message });
+				return;
+			}
+			Type channelType = parameters[1].ParameterType;
 			object channel = channelType.IsValueType ? Activator.CreateInstance(channelType) : null;
 			m.Invoke(panel, new object[] { message, channel });
 		}
@@ -412,7 +420,7 @@ namespace FishMMO.RenderScratch
 				LeaderCharacterID = 1001,
 				ViewerIsLeader = true,
 				IsPrivate = false,
-				Members = new[]
+				Members = new List<InstanceMemberData>
 				{
 					Member(1001, "Thalorin", true, true),
 					Member(1002, "Brynn", false, false),

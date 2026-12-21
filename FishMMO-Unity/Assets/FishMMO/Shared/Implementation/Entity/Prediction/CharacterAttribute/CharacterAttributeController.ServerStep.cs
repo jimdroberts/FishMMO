@@ -1,4 +1,5 @@
 using System;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.Shared
 {
@@ -50,11 +51,12 @@ namespace FishMMO.Shared
 		public uint TicksUntilServerStepDue(uint tick)
 		{
 			uint due = RegenerationTicksUntilDue(tick);
-			if (due == ServerStepDue.Now || base.NetworkObject == null || !base.IsServerStarted || base.TimeManager == null)
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			if (due == ServerStepDue.Now || NetworkObject is null || !IsServerStarted || networkLoopManager is null)
 			{
 				return due;
 			}
-			return ServerStepDue.Min(due, ObserverPushTicksUntilDue(base.TimeManager.LocalTick));
+			return ServerStepDue.Min(due, ObserverPushTicksUntilDue(networkLoopManager.Tick));
 		}
 
 		/// <inheritdoc/>
@@ -165,12 +167,12 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Ticks until the observer pushes (<see cref="OnServerTick"/>) next have something to do: an attribute sheet not yet
-		/// sent, a resource change held by the rate limit, the settling confirmation, or the interest scan while an observer
-		/// may hold old values.
+		/// written, or a resource change held by the rate limit. (The settling confirmation is cleared as each push is made,
+		/// and there is no interest scan: the members reach every observer.)
 		/// </summary>
 		private uint ObserverPushTicksUntilDue(uint tick)
 		{
-			if (!ObserverSyncMode.ShouldBroadcastToObservers(base.NetworkObject))
+			if (!ObserverSyncMode.ShouldBroadcastToObservers(Host))
 			{
 				return ServerStepDue.Never;
 			}
@@ -198,10 +200,6 @@ namespace FishMMO.Shared
 			if (resourcePushScheduler.ConfirmPending)
 			{
 				due = ServerStepDue.Min(due, ServerStepDue.Until(tick, resourcePushScheduler.ConfirmTick));
-			}
-			if ((resourceStaleObservers.Count > 0 || resourceWorkWaiting > 0) && ObserverStreamingPolicy.ResourceInterest && hasSentObservedResources)
-			{
-				due = ServerStepDue.Min(due, ServerStepDue.Until(tick, nextResourceInterestScanTick));
 			}
 			return due;
 		}

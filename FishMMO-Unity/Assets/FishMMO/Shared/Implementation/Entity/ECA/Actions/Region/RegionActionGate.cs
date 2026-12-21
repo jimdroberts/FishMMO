@@ -25,8 +25,8 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static bool ShouldExecuteGameplay(ICharacter initiator, EventData eventData)
 		{
-			bool hasInitiator = initiator != null && initiator.NetworkObject != null;
-			bool isServer = hasInitiator && initiator.NetworkObject.IsServerStarted;
+			bool hasInitiator = initiator != null && initiator.NetworkSystem != null;
+			bool isServer = hasInitiator && initiator.NetworkSystem.IsServerStarted;
 			bool reconciling = eventData != null &&
 				eventData.TryGet(out RegionEventData regionData) &&
 				regionData.IsReconciling;

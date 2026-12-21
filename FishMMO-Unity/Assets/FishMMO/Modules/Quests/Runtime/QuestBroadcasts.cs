@@ -1,44 +1,13 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Server to Client broadcast for updating a single quest's state and objective progress.
-	/// </summary>
-	public struct QuestUpdateBroadcast : IBroadcast
-	{
-		/// <summary>CachedScriptableObject ID of the QuestTemplate.</summary>
-		public int TemplateID;
-
-		/// <summary>Current lifecycle status of the quest.</summary>
-		public QuestStatus Status;
-
-		/// <summary>Per-objective progress values in template order.</summary>
-		public long[] ObjectiveValues;
-	}
-
-	/// <summary>
-	/// Server to Client broadcast for updating multiple quests at once (login sync).
-	/// </summary>
-	public struct QuestUpdateMultipleBroadcast : IBroadcast
-	{
-		/// <summary>List of individual quest updates.</summary>
-		public QuestUpdateBroadcast[] Quests;
-	}
-
-	/// <summary>
-	/// Server to Client broadcast for removing a quest from the client's quest log.
-	/// </summary>
-	public struct QuestRemoveBroadcast : IBroadcast
-	{
-		/// <summary>CachedScriptableObject ID of the QuestTemplate to remove.</summary>
-		public int TemplateID;
-	}
-
-	/// <summary>
 	/// Server to Client broadcast presenting available quests from a QuestInteractable.
 	/// </summary>
-	public struct QuestOfferBroadcast : IBroadcast
+	[NetworkType]
+	public struct QuestOfferBroadcast : IMessage
 	{
 		/// <summary>Scene object ID of the quest interactable.</summary>
 		public long InteractableID;
@@ -50,7 +19,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Client to Server broadcast requesting to accept a quest from a quest interactable.
 	/// </summary>
-	public struct QuestAcceptBroadcast : IBroadcast
+	[NetworkType]
+	public struct QuestAcceptBroadcast : IMessage
 	{
 		/// <summary>Scene object ID of the quest interactable.</summary>
 		public long InteractableID;
@@ -62,7 +32,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Client to Server broadcast requesting to turn in a completed quest.
 	/// </summary>
-	public struct QuestTurnInBroadcast : IBroadcast
+	[NetworkType]
+	public struct QuestTurnInBroadcast : IMessage
 	{
 		/// <summary>Scene object ID of the quest interactable.</summary>
 		public long InteractableID;
@@ -74,7 +45,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Client to Server broadcast requesting to abandon a quest.
 	/// </summary>
-	public struct QuestAbandonBroadcast : IBroadcast
+	[NetworkType]
+	public struct QuestAbandonBroadcast : IMessage
 	{
 		/// <summary>CachedScriptableObject ID of the QuestTemplate to abandon.</summary>
 		public int TemplateID;

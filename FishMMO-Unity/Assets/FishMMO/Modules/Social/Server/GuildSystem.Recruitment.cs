@@ -1,5 +1,6 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -32,19 +33,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="msg">The proposed blurb, tags and recruiting flag.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildSetRecruitmentBroadcastReceived(NetworkConnection conn, GuildSetRecruitmentBroadcast msg, Channel channel)
+		public void OnServerGuildSetRecruitmentBroadcastReceived(Connection conn, GuildSetRecruitmentBroadcast msg, Channel channel)
 		{
 			if (!TryBeginGuildRequest(conn, IngressOperation.SetRecruitment, out long guardKey, out IGuildMembership guildController))
 			{
 				return;
 			}
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
 
 			bool deferGuardRelease = false;
 			try
 			{
 				if (!guildController.HasGuildPermission(GuildPermissions.EditRecruitment))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -61,7 +64,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long editorCharacterID = guildController.Character.ID;
 
 				deferGuardRelease = TryEnqueueIngressWork(
-					() => SetGuildRecruitmentAsync(conn, guildID, editorCharacterID, blurb, tags, isRecruiting),
+					() => SetGuildRecruitmentAsync(conn, connId, guildID, editorCharacterID, blurb, tags, isRecruiting),
 					guardKey,
 					guildID);
 
@@ -80,13 +83,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Persists the recruitment advertisement and republishes it to the guild.
 		/// </summary>
 		/// <param name="conn">The requesting connection, for feedback.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="guildID">The guild.</param>
 		/// <param name="editorCharacterID">The editing character.</param>
 		/// <param name="blurb">The sanitised advertisement.</param>
 		/// <param name="tags">The normalised tag list.</param>
 		/// <param name="isRecruiting">Whether the guild should be listed.</param>
 		/// <returns>Asynchronous write task.</returns>
-		private async Task SetGuildRecruitmentAsync(NetworkConnection conn, long guildID, long editorCharacterID, string blurb, string tags, bool isRecruiting)
+		private async Task SetGuildRecruitmentAsync(Connection conn, uint connId, long guildID, long editorCharacterID, string blurb, string tags, bool isRecruiting)
 		{
 			try
 			{
@@ -98,7 +102,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				GuildAuthority editor = await ResolveGuildAuthorityAsync(guildID, editorCharacterID);
 				if (!editor.Has(GuildPermissions.EditRecruitment))
 				{
-					SendGuildResult(conn, AuthorityRefusal(editor));
+					SendGuildResult(conn, connId, AuthorityRefusal(editor));
 					return;
 				}
 
@@ -120,7 +124,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Sends a guild's own advertisement to its members on this server.
+		/// Writes a guild's own advertisement to its members on this server.
 		/// </summary>
 		/// <param name="guildID">The guild.</param>
 		/// <param name="onlyCharacterID">Optional single recipient.</param>
@@ -145,16 +149,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			GuildData guild = guildResult.Data.Value;
+			string blurb = guild.Blurb ?? string.Empty;
+			string tags = guild.Tags ?? string.Empty;
+			bool isRecruiting = guild.IsRecruiting;
 
-			GuildRecruitmentInfoBroadcast broadcast = new GuildRecruitmentInfoBroadcast()
-			{
-				GuildID = guild.ID,
-				Blurb = guild.Blurb ?? string.Empty,
-				Tags = guild.Tags ?? string.Empty,
-				IsRecruiting = guild.IsRecruiting,
-			};
-
-			BroadcastToGuildMembers(guildID, broadcast, onlyCharacterID);
+			WriteToGuildMembers(guildID, (IGuildMembership member) => member.WriteRecruitmentInfo(guildID, blurb, tags, isRecruiting), onlyCharacterID);
 		}
 
 		/// <summary>
@@ -169,12 +168,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// connection checks itself. Browsing is deliberately open to members too: a player
 		/// shopping for a new guild has not left their old one yet.
 		/// </remarks>
-		public void OnServerGuildDirectoryRequestBroadcastReceived(NetworkConnection conn, GuildDirectoryRequestBroadcast msg, Channel channel)
+		public void OnServerGuildDirectoryRequestBroadcastReceived(Connection conn, GuildDirectoryRequestBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 			IPlayerCharacter player = request.Character;
 
 			if (Server?.Database?.ServiceRegistry == null)
@@ -182,7 +182,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Directory, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Directory, out long guardKey))
 			{
 				return;
 			}
@@ -193,7 +193,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				string searchTerm = ChatSanitizer.SanitizeIncoming(msg.SearchTerm, GuildTextLimits.MaxDirectorySearchLength);
 
 				deferGuardRelease = TryEnqueueIngressWork(
-					() => SendGuildDirectoryAsync(conn, searchTerm),
+					() => SendGuildDirectoryAsync(conn, connId, searchTerm),
 					guardKey,
 					player.ID);
 
@@ -212,9 +212,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Reads the directory and sends one page to a connection.
 		/// </summary>
 		/// <param name="conn">The requesting connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="searchTerm">The sanitised search term.</param>
 		/// <returns>Asynchronous send task.</returns>
-		private async Task SendGuildDirectoryAsync(NetworkConnection conn, string searchTerm)
+		private async Task SendGuildDirectoryAsync(Connection conn, uint connId, string searchTerm)
 		{
 			try
 			{
@@ -229,23 +230,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!searchResult.IsSuccess || searchResult.Data == null)
 				{
 					await Log.Warning("GuildSystem", $"SendGuildDirectoryAsync search failed: {searchResult.ErrorCode} - {searchResult.ErrorMessage}");
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 
 				IReadOnlyList<GuildDirectoryEntryData> rows = searchResult.Data;
-				GuildDirectoryEntry[] entries = new GuildDirectoryEntry[rows.Count];
+				List<GuildDirectoryEntry> entries = new List<GuildDirectoryEntry>(rows.Count);
 				for (int i = 0; i < rows.Count; ++i)
 				{
 					GuildDirectoryEntryData row = rows[i];
-					entries[i] = new GuildDirectoryEntry()
+					entries.Add(new GuildDirectoryEntry()
 					{
 						GuildID = row.ID,
 						Name = row.Name ?? string.Empty,
 						Blurb = row.Blurb ?? string.Empty,
 						Tags = row.Tags ?? string.Empty,
 						MemberCount = row.MemberCount,
-					};
+					});
 				}
 
 				GuildDirectoryBroadcast broadcast = new GuildDirectoryBroadcast()
@@ -255,9 +256,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				TryEnqueueMainThread(() =>
 				{
-					if (conn != null && conn.IsActive && Server != null)
+					if (conn != null && conn.IsUsable && conn.Id == connId && Server != null)
 					{
-						Server.NetworkWrapper.Broadcast(conn, broadcast, true, Channel.Reliable);
+						Server.NetworkWrapper.Broadcast(conn, broadcast, Channel.Reliable);
 					}
 				});
 			}
@@ -278,12 +279,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// again in the SQL, because the controller's guild ID is main-thread state and the
 		/// membership row is the truth.
 		/// </remarks>
-		public void OnServerGuildApplyBroadcastReceived(NetworkConnection conn, GuildApplyBroadcast msg, Channel channel)
+		public void OnServerGuildApplyBroadcastReceived(Connection conn, GuildApplyBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 			IPlayerCharacter player = request.Character;
 
 			if (Server?.Database?.ServiceRegistry == null || msg.GuildID < 1)
@@ -291,7 +293,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Apply, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Apply, out long guardKey))
 			{
 				return;
 			}
@@ -299,11 +301,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			bool deferGuardRelease = false;
 			try
 			{
-				IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+				IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 				if (guildController == null || guildController.ID > 0)
 				{
 					// Already in a guild. Leave first.
-					SendGuildResult(conn, GuildResultType.AlreadyInGuild);
+					SendGuildResult(conn, connId, GuildResultType.AlreadyInGuild);
 					return;
 				}
 
@@ -314,7 +316,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * that stops the sweep. */
 				if (!TryBeginApplicationCooldown(player.ID))
 				{
-					SendGuildResult(conn, GuildResultType.ApplyOnCooldown);
+					SendGuildResult(conn, connId, GuildResultType.ApplyOnCooldown);
 					return;
 				}
 
@@ -324,7 +326,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long guildID = msg.GuildID;
 
 				deferGuardRelease = TryEnqueueIngressWork(
-					() => ApplyToGuildAsync(conn, characterID, guildID, message),
+					() => ApplyToGuildAsync(conn, connId, characterID, guildID, message),
 					guardKey,
 					characterID);
 
@@ -343,6 +345,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Submits one application.
 		/// </summary>
 		/// <param name="conn">The applying connection, for feedback.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="characterID">The applying character.</param>
 		/// <param name="guildID">The guild applied to.</param>
 		/// <param name="message">The sanitised applicant message.</param>
@@ -361,7 +364,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// there is no such thing as blocking a guild.
 		/// </para>
 		/// </remarks>
-		private async Task ApplyToGuildAsync(NetworkConnection conn, long characterID, long guildID, string message)
+		private async Task ApplyToGuildAsync(Connection conn, uint connId, long characterID, long guildID, string message)
 		{
 			try
 			{
@@ -377,7 +380,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				DatabaseResult<CharacterGuildData?> existingResult = await charGuildService.FetchAsync(characterID);
 				if (existingResult.IsSuccess && existingResult.Data.HasValue)
 				{
-					SendGuildResult(conn, GuildResultType.AlreadyInGuild);
+					SendGuildResult(conn, connId, GuildResultType.AlreadyInGuild);
 					return;
 				}
 
@@ -385,7 +388,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!blocked.HasValue)
 				{
 					// The check could not be made; see IsBlockedByGuildLeadershipAsync. Already logged.
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 
@@ -393,7 +396,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					/* Reported as an ordinary refusal, deliberately. Telling the applicant they
 					 * were blocked would turn the block list into an oracle. */
-					SendGuildResult(conn, GuildResultType.NotRecruiting);
+					SendGuildResult(conn, connId, GuildResultType.NotRecruiting);
 					return;
 				}
 
@@ -435,11 +438,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							break;
 					}
 
-					SendGuildResult(conn, refusal);
+					SendGuildResult(conn, connId, refusal);
 					return;
 				}
 
-				SendGuildResult(conn, GuildResultType.ApplicationSent);
+				SendGuildResult(conn, connId, GuildResultType.ApplicationSent);
 			}
 			catch (Exception ex)
 			{
@@ -453,19 +456,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="msg">The request. Carries nothing.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildApplicationListRequestBroadcastReceived(NetworkConnection conn, GuildApplicationListRequestBroadcast msg, Channel channel)
+		public void OnServerGuildApplicationListRequestBroadcastReceived(Connection conn, GuildApplicationListRequestBroadcast msg, Channel channel)
 		{
 			if (!TryBeginGuildRequest(conn, IngressOperation.ApplicationList, out long guardKey, out IGuildMembership guildController))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
 			bool deferGuardRelease = false;
 			try
 			{
 				if (!guildController.HasGuildPermission(GuildPermissions.ManageApplications))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -473,7 +477,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long characterID = guildController.Character.ID;
 
 				deferGuardRelease = TryEnqueueIngressWork(
-					() => SendGuildApplicationsAsync(conn, guildID, characterID),
+					() => SendGuildApplicationsAsync(conn, connId, guildID, characterID),
 					guardKey,
 					guildID);
 
@@ -492,6 +496,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Reads the pending queue and sends it to one connection.
 		/// </summary>
 		/// <param name="conn">The requesting connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="guildID">The guild.</param>
 		/// <param name="characterID">The requesting character.</param>
 		/// <returns>Asynchronous send task.</returns>
@@ -500,7 +505,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// The queue is a list of who wants to join, which is guild business rather than public
 		/// information, and a demoted officer should stop being able to see it immediately.
 		/// </remarks>
-		private async Task SendGuildApplicationsAsync(NetworkConnection conn, long guildID, long characterID)
+		private async Task SendGuildApplicationsAsync(Connection conn, uint connId, long guildID, long characterID)
 		{
 			try
 			{
@@ -521,22 +526,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!fetchResult.IsSuccess || fetchResult.Data == null)
 				{
 					await Log.Warning("GuildSystem", $"SendGuildApplicationsAsync fetch failed (GuildID={guildID}): {fetchResult.ErrorCode} - {fetchResult.ErrorMessage}");
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 
 				IReadOnlyList<GuildApplicationData> rows = fetchResult.Data;
-				GuildApplicationEntry[] entries = new GuildApplicationEntry[rows.Count];
+				List<GuildApplicationEntry> entries = new List<GuildApplicationEntry>(rows.Count);
 				for (int i = 0; i < rows.Count; ++i)
 				{
 					GuildApplicationData row = rows[i];
-					entries[i] = new GuildApplicationEntry()
+					entries.Add(new GuildApplicationEntry()
 					{
 						ApplicationID = row.ID,
 						CharacterID = row.CharacterID,
 						Message = row.Message ?? string.Empty,
 						TimeUnixSeconds = ToUnixSeconds(row.TimeCreated),
-					};
+					});
 				}
 
 				GuildApplicationListBroadcast broadcast = new GuildApplicationListBroadcast()
@@ -546,19 +551,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsActive || Server == null || conn.FirstObject == null)
+					if (conn == null || !conn.IsUsable || conn.Id != connId || Server == null || conn.FirstObject() == null)
 					{
 						return;
 					}
 
 					// Re-checked on delivery: the requester may have left while the read was out.
-					IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+					IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 					if (guildController == null || guildController.ID != guildID)
 					{
 						return;
 					}
 
-					Server.NetworkWrapper.Broadcast(conn, broadcast, true, Channel.Reliable);
+					Server.NetworkWrapper.Broadcast(conn, broadcast, Channel.Reliable);
 				});
 			}
 			catch (Exception ex)
@@ -573,19 +578,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="msg">The application and the decision.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildResolveApplicationBroadcastReceived(NetworkConnection conn, GuildResolveApplicationBroadcast msg, Channel channel)
+		public void OnServerGuildResolveApplicationBroadcastReceived(Connection conn, GuildResolveApplicationBroadcast msg, Channel channel)
 		{
 			if (!TryBeginGuildRequest(conn, IngressOperation.ResolveApplication, out long guardKey, out IGuildMembership guildController))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
 			bool deferGuardRelease = false;
 			try
 			{
 				if (!guildController.HasGuildPermission(GuildPermissions.ManageApplications))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -600,7 +606,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				bool accept = msg.Accept;
 
 				deferGuardRelease = TryEnqueueIngressWork(
-					() => ResolveGuildApplicationAsync(conn, guildID, characterID, applicationID, accept),
+					() => ResolveGuildApplicationAsync(conn, connId, guildID, characterID, applicationID, accept),
 					guardKey,
 					guildID);
 
@@ -619,6 +625,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Accepts or declines one application.
 		/// </summary>
 		/// <param name="conn">The requesting connection, for feedback.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="guildID">The guild.</param>
 		/// <param name="resolverCharacterID">The officer resolving it.</param>
 		/// <param name="applicationID">The application.</param>
@@ -647,7 +654,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// an acceptance only once the applicant is actually in.
 		/// </para>
 		/// </remarks>
-		private async Task ResolveGuildApplicationAsync(NetworkConnection conn, long guildID, long resolverCharacterID, long applicationID, bool accept)
+		private async Task ResolveGuildApplicationAsync(Connection conn, uint connId, long guildID, long resolverCharacterID, long applicationID, bool accept)
 		{
 			try
 			{
@@ -660,7 +667,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				GuildAuthority resolver = await ResolveGuildAuthorityAsync(guildID, resolverCharacterID);
 				if (!resolver.Has(GuildPermissions.ManageApplications))
 				{
-					SendGuildResult(conn, AuthorityRefusal(resolver));
+					SendGuildResult(conn, connId, AuthorityRefusal(resolver));
 					return;
 				}
 
@@ -668,13 +675,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!fetchResult.IsSuccess)
 				{
 					await Log.Warning("GuildSystem", $"ResolveGuildApplicationAsync fetch failed (GuildID={guildID}, ApplicationID={applicationID}): {fetchResult.ErrorCode} - {fetchResult.ErrorMessage}");
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 
 				if (!fetchResult.Data.HasValue)
 				{
-					SendGuildResult(conn, GuildResultType.ApplicationNotFound);
+					SendGuildResult(conn, connId, GuildResultType.ApplicationNotFound);
 					return;
 				}
 
@@ -682,7 +689,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (application.GuildID != guildID)
 				{
 					// Another guild's application. The delete below would miss anyway; refuse here.
-					SendGuildResult(conn, GuildResultType.ApplicationNotFound);
+					SendGuildResult(conn, connId, GuildResultType.ApplicationNotFound);
 					return;
 				}
 
@@ -694,13 +701,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					// Not claimed, so nothing is consumed: the application is still in the queue.
 					await Log.Warning("GuildSystem", $"ResolveGuildApplicationAsync claim failed (GuildID={guildID}, ApplicationID={applicationID}): {claimResult.ErrorCode} - {claimResult.ErrorMessage}");
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 
 				if (!claimResult.Data)
 				{
-					SendGuildResult(conn, GuildResultType.ApplicationNotFound);
+					SendGuildResult(conn, connId, GuildResultType.ApplicationNotFound);
 					return;
 				}
 
@@ -717,7 +724,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				DatabaseResult<CharacterGuildData?> applicantResult = await charGuildService.FetchAsync(applicantID);
 				if (applicantResult.IsSuccess && applicantResult.Data.HasValue)
 				{
-					SendGuildResult(conn, GuildResultType.AlreadyInGuild);
+					SendGuildResult(conn, connId, GuildResultType.AlreadyInGuild);
 					return;
 				}
 
@@ -731,7 +738,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					AppendGuildLog(guildID, GuildLogEventType.ApplicationAccepted, resolverCharacterID, applicantID);
 				}
 
-				SendGuildResult(conn, admission);
+				SendGuildResult(conn, connId, admission);
 			}
 			catch (Exception ex)
 			{
@@ -758,7 +765,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private async Task<GuildResultType> AdmitApplicantAsync(long guildID, long applicantID)
 		{
-			NetworkConnection applicantConn = null;
+			Connection applicantConn = null;
+			uint applicantConnId = 0;
 			string sceneName = string.Empty;
 
 			TaskCompletionSource<bool> located = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -768,11 +776,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				try
 				{
 					if (Server != null &&
-						Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData) &&
+						Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData) &&
 						characterMappingData.CharactersByID.TryGetValue(applicantID, out IPlayerCharacter applicant) &&
 						applicant != null)
 					{
 						applicantConn = applicant.Owner;
+						applicantConnId = applicantConn != null ? applicantConn.Id : 0;
 						sceneName = applicant.SceneName ?? string.Empty;
 					}
 				}
@@ -795,7 +804,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				sceneName = GuildRosterDelta.OfflineLocation;
 			}
 
-			return await JoinGuildAsync(applicantConn, applicantID, guildID, sceneName, fromInvitation: false);
+			return await JoinGuildAsync(applicantConn, applicantConnId, applicantID, guildID, sceneName, fromInvitation: false);
 		}
 
 		/// <summary>
@@ -927,24 +936,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Sends a broadcast to a guild's members on this scene server.
+		/// Writes to the guild state of a guild's members on this scene server, on the main thread.
 		/// </summary>
-		/// <typeparam name="T">Broadcast type.</typeparam>
 		/// <param name="guildID">The guild.</param>
-		/// <param name="broadcast">The message.</param>
+		/// <param name="write">The write, given each member's guild controller.</param>
 		/// <param name="onlyCharacterID">Optional single recipient.</param>
 		/// <remarks>
-		/// The whole-guild case is one multicast, serialised once. It used to be serialised again
-		/// for every local member, which for a hundred-member guild is a hundred encodings of one
-		/// notice edit.
+		/// Each write checks that the member is still in <paramref name="guildID"/>: the text was read
+		/// asynchronously, and a member who left or moved meanwhile must not be written another guild's.
 		/// </remarks>
-		private void BroadcastToGuildMembers<T>(long guildID, T broadcast, long onlyCharacterID = 0)
-			where T : struct, FishNet.Broadcast.IBroadcast
+		private void WriteToGuildMembers(long guildID, Action<IGuildMembership> write, long onlyCharacterID = 0)
 		{
 			TryEnqueueMainThread(() =>
 			{
 				if (Server == null ||
-					!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData))
+					!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData))
 				{
 					return;
 				}
@@ -952,9 +958,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (onlyCharacterID > 0)
 				{
 					if (characterMappingData.CharactersByID.TryGetValue(onlyCharacterID, out IPlayerCharacter single) &&
-						single?.Owner != null)
+						single != null &&
+						single.TryGet(out IGuildMembership singleController))
 					{
-						Server.NetworkWrapper.Broadcast(single.Owner, broadcast, true, Channel.Reliable);
+						write(singleController);
 					}
 					return;
 				}
@@ -965,35 +972,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 
-				guildBroadcastRecipients.Clear();
-				try
+				foreach (long memberID in memberIDs)
 				{
-					foreach (long memberID in memberIDs)
+					if (characterMappingData.CharactersByID.TryGetValue(memberID, out IPlayerCharacter member) &&
+						member != null &&
+						member.TryGet(out IGuildMembership memberController))
 					{
-						if (characterMappingData.CharactersByID.TryGetValue(memberID, out IPlayerCharacter member) &&
-							member?.Owner != null &&
-							member.Owner.IsActive)
-						{
-							guildBroadcastRecipients.Add(member.Owner);
-						}
+						write(memberController);
 					}
-
-					if (guildBroadcastRecipients.Count > 0)
-					{
-						Server.NetworkWrapper.Broadcast(guildBroadcastRecipients, broadcast, true, Channel.Reliable);
-					}
-				}
-				finally
-				{
-					guildBroadcastRecipients.Clear();
 				}
 			});
 		}
-
-		/// <summary>
-		/// Scratch recipient set for <see cref="BroadcastToGuildMembers{T}"/>. Main-thread only; the
-		/// multicast reads it and never keeps it.
-		/// </summary>
-		private readonly HashSet<NetworkConnection> guildBroadcastRecipients = new HashSet<NetworkConnection>();
 	}
 }

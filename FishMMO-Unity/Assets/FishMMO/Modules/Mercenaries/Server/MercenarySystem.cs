@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Transporting;
-using FishNet.Utility.Performance;
+using Nucleus.Connections;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
@@ -135,15 +135,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// The process's player-owned cap, which every hire, return and restore asks before a mercenary comes out.
 			ServerObjectCaps.Configure(Server.Configuration != null ? new ServerObjectCaps.IntSetting(Server.Configuration.TryGetInt) : null);
 
-			Server.NetworkWrapper.RegisterBroadcast<MercenaryHireBroadcast>(OnHire, true);
-			Server.NetworkWrapper.RegisterBroadcast<MercenaryDismissBroadcast>(OnDismiss, true);
-			Server.NetworkWrapper.RegisterBroadcast<MercenaryReturnBroadcast>(OnReturn, true);
-			Server.NetworkWrapper.RegisterBroadcast<MercenaryReleaseBroadcast>(OnRelease, true);
-			Server.NetworkWrapper.RegisterBroadcast<MercenaryStanceBroadcast>(OnStance, true);
-			Server.NetworkWrapper.RegisterBroadcast<MercenaryEquipBroadcast>(OnEquip, true);
-			Server.NetworkWrapper.RegisterBroadcast<MercenaryUnequipBroadcast>(OnUnequip, true);
+			Server.NetworkWrapper.RegisterBroadcast<MercenaryHireBroadcast>(OnHire);
+			Server.NetworkWrapper.RegisterBroadcast<MercenaryDismissBroadcast>(OnDismiss);
+			Server.NetworkWrapper.RegisterBroadcast<MercenaryReturnBroadcast>(OnReturn);
+			Server.NetworkWrapper.RegisterBroadcast<MercenaryReleaseBroadcast>(OnRelease);
+			Server.NetworkWrapper.RegisterBroadcast<MercenaryStanceBroadcast>(OnStance);
+			Server.NetworkWrapper.RegisterBroadcast<MercenaryEquipBroadcast>(OnEquip);
+			Server.NetworkWrapper.RegisterBroadcast<MercenaryUnequipBroadcast>(OnUnequip);
 
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.OnSpawnCharacter -= OnCharacterSpawned;
 				characterSystem.OnSpawnCharacter += OnCharacterSpawned;
@@ -179,7 +179,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.UnregisterBroadcast<MercenaryEquipBroadcast>(OnEquip);
 			Server.NetworkWrapper.UnregisterBroadcast<MercenaryUnequipBroadcast>(OnUnequip);
 
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.OnSpawnCharacter -= OnCharacterSpawned;
 				characterSystem.OnDespawnCharacter -= OnCharacterDespawned;
@@ -219,15 +219,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// A player arrived (login or scene change): tell them their mercenary and its gear, and bring a mercenary that was
 		/// out back to their side. Its seat is confirmed in the database as it comes out; a seat that was lost rests it.
 		/// </summary>
-		private void OnCharacterSpawned(NetworkConnection conn, IPlayerCharacter character, Scene scene)
+		private void OnCharacterSpawned(Connection conn, IPlayerCharacter character, Scene scene)
 		{
 			if (character == null || character.ID <= 0 || !TryGetController(character, out MercenaryController controller))
 			{
 				return;
 			}
 
-			SendGear(character);
-			SendState(character, controller);
+			// The gear reaches the owner through its container's own component, the state through MercenaryControllerComponent (written again here).
+			controller.SetState(controller.KitID, controller.MercenaryName, controller.Resting, controller.Stance);
 
 			if (!controller.HasMercenary || controller.Resting)
 			{
@@ -266,7 +266,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// A player left the world: the mercenary leaves with them. Nothing is written here: the character's departure save,
 		/// which ran first, captured the live mercenary, and its seat is kept while the owner is away.
 		/// </summary>
-		private void OnCharacterDespawned(NetworkConnection conn, IPlayerCharacter character)
+		private void OnCharacterDespawned(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null)
 			{
@@ -310,7 +310,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long seatedParty = controller.SeatedPartyID;
 				controller.Clear();
 				controller.MarkDirty();
-				SendState(owner, controller);
 				SendResult(owner, MercenaryResult.Died, name);
 				PersistRelease(ownerID, seatedParty);
 			}
@@ -322,7 +321,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// Should the death path not have pooled it (it always does), do it next frame rather than leave a body.
 			TryEnqueueMainThread<IMercenarySystemMainThreadQueueData>(() =>
 			{
-				if (mercenary != null && mercenary.NetworkObject != null && mercenary.NetworkObject.IsSpawned)
+				if (mercenary != null && mercenary.IsSpawned)
 				{
 					mercenary.Despawn();
 				}
@@ -382,7 +381,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			long characterID = character.ID;
 			int kitID = controller.KitID;
 			string name = controller.MercenaryName;
-			if (!Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem))
+			if (!Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 			{
 				return;
 			}
@@ -430,17 +429,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			Vector3 position = at ?? SpawnPointBeside(owner);
 			Quaternion rotation = at.HasValue ? facing : owner.Transform.rotation;
-			NetworkObject prefab = kit.Prefab;
-			NetworkObject nob = Server.NetworkWrapper.NetworkManager.GetPooledInstantiated(prefab.PrefabId, prefab.SpawnableCollectionId,
-				ObjectPoolRetrieveOption.Unset, null, position, rotation, null, true);
+			NetworkSystemObject prefab = kit.Prefab;
+			// Its start is held: the owner, kit, name, gear and saved state written below ride the spawn.
+			NetworkSystemObject nob = prefab != null ? PersistentPool.GetPooledInstantiated(prefab, position, rotation) : null;
 			Mercenary mercenary = nob != null ? nob.GetComponent<Mercenary>() : null;
 			if (mercenary == null)
 			{
-				if (nob != null)
-				{
-					Server.NetworkWrapper.NetworkManager.StorePooledInstantiated(nob, true);
-					PersistentPool.Keep(Server.NetworkWrapper.NetworkManager, nob);
-				}
+				PersistentPool.StorePooledInstantiated(nob);
 				Log.Error(LOG, $"The prefab of kit '{kit.name}' is not a Mercenary; nothing was spawned for character {owner.ID}.");
 				return null;
 			}
@@ -468,11 +463,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			mercenary.PersistedResources = controller.SavedResources;
 			mercenary.PersistedBuffs = controller.SavedBuffs;
 
+			// Moved now so the brain below is prepared in its scene; the spawn finds it moved. The rent already activated it.
 			SceneManager.MoveGameObjectToScene(mercenary.GameObject, owner.GameObject.scene);
-			mercenary.GameObject.SetActive(true);
 
 			// The brain once the object is active and in its scene, as for a pet: its first state touches the agent.
-			if (AIBrainHost.TryGet(ServerManager.NetworkManager, out AIBrainHost brainHost))
+			if (AIBrainHost.TryGet(ServerManager.CoreManager, out AIBrainHost brainHost))
 			{
 				AIController aiController = brainHost.Prepare(mercenary, position);
 				if (aiController != null)
@@ -491,7 +486,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				mercenaryFactions.CopyFrom(ownerFactions);
 			}
 
-			ServerManager.Spawn(mercenary.GameObject, null, owner.GameObject.scene);
+			if (!PersistentPool.Spawn(nob, null, owner.GameObject.scene))
+			{
+				AIBrainHost.RetireBrainOf(ServerManager.CoreManager, nob);
+				PersistentPool.StorePooledInstantiated(nob);
+				Log.Error(LOG, $"The mercenary of kit '{kit.name}' did not spawn for character {owner.ID}.");
+				return null;
+			}
 
 			// Now live: what was saved has been put on it, and the next save reads it off it.
 			controller.SavedResources = null;
@@ -541,7 +542,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (mercenary != null)
 			{
 				mercenary.TakeOffAll();
-				if (mercenary.NetworkObject != null && mercenary.NetworkObject.IsSpawned)
+				if (mercenary.IsSpawned)
 				{
 					mercenary.Despawn();
 				}
@@ -567,7 +568,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			if (mercenary != null)
 			{
-				MercenaryRecords.CaptureLive(mercenary, Server.NetworkWrapper.NetworkManager.TimeManager,
+				MercenaryRecords.CaptureLive(mercenary, Server.NetworkWrapper.NetworkManager.NetworkLoopManager,
 					out List<MercenaryPersistedResource> resources, out List<MercenaryPersistedBuff> buffs);
 				controller.SavedResources = resources;
 				controller.SavedBuffs = buffs;
@@ -576,7 +577,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			controller.SetState(controller.KitID, controller.MercenaryName, true, controller.Stance);
 			controller.MarkDirty();
 			PersistRecord(owner, controller);
-			SendState(owner, controller);
 			if (notifyLeftParty)
 			{
 				SendResult(owner, MercenaryResult.RestedLeftParty, controller.MercenaryName);
@@ -710,16 +710,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			character = null;
 			return Server != null &&
-				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData) &&
+				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData) &&
 				mappingData.CharactersByID.TryGetValue(characterID, out character) &&
 				character != null;
 		}
 
-		private void Send<T>(IPlayerCharacter character, T message) where T : struct, FishNet.Broadcast.IBroadcast
+		private void Send<T>(IPlayerCharacter character, T message) where T : struct, IMessage
 		{
-			if (character?.Owner != null && character.Owner.IsActive)
+			if (character?.Owner != null && character.Owner.IsUsable)
 			{
-				Server.NetworkWrapper.Broadcast(character.Owner, message, true, Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(character.Owner, message, Channel.Reliable);
 			}
 		}
 
@@ -728,49 +728,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Send(character, new MercenaryResultBroadcast() { Result = result, Name = name });
 		}
 
-		private void SendState(IPlayerCharacter character, MercenaryController controller)
-		{
-			Send(character, new MercenaryStateBroadcast()
-			{
-				KitID = controller.KitID,
-				Name = controller.MercenaryName,
-				Resting = controller.Resting,
-				Stance = controller.Stance,
-			});
-		}
-
-		/// <summary>The whole mercenary gear, to its owner.</summary>
-		private void SendGear(IPlayerCharacter character)
-		{
-			if (!character.TryGet(out IMercenaryGear gear))
-			{
-				return;
-			}
-			var entries = new List<MercenaryGearEntry>(gear.Items.Count);
-			for (int i = 0; i < gear.Items.Count; ++i)
-			{
-				Item item = gear.Items[i];
-				if (item == null || item.Template == null)
-				{
-					continue;
-				}
-				entries.Add(new MercenaryGearEntry()
-				{
-					Slot = (byte)i,
-					ItemID = item.ID,
-					TemplateID = item.Template.ID,
-					Seed = item.IsGenerated ? item.Generator.Seed : 0,
-					Amount = item.IsStackable ? item.Stackable.Amount : 1u,
-				});
-			}
-			Send(character, new MercenaryGearBroadcast() { Entries = entries.ToArray() });
-		}
-
-		private bool TryBeginIngressGuard(NetworkConnection conn, IngressOperation operation, out long guardKey)
+		private bool TryBeginIngressGuard(Connection conn, IngressOperation operation, out long guardKey)
 		{
 			guardKey = 0;
 			return Server.DataContainerRegistry.TryGet<IMercenarySystemRuntimeData>(out var runtimeData) &&
-				runtimeData.IngressGuard.TryBegin(conn.ClientId, (byte)operation, ingressDebounceMilliseconds, out guardKey);
+				runtimeData.IngressGuard.TryBegin(conn.Id, (byte)operation, ingressDebounceMilliseconds, out guardKey);
 		}
 
 		private void EndIngressGuard(long guardKey)

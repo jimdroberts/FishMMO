@@ -174,7 +174,7 @@ namespace FishMMO.Shared
 		public static bool IsTransient(Interactable interactable)
 		{
 			return interactable != null && interactable.Spawner == null &&
-				interactable.NetworkObject != null && interactable.NetworkObject.IsServerStarted &&
+				interactable.NetworkObject != null && interactable.IsServerStarted &&
 				!interactable.NetworkObject.IsSceneObject;
 		}
 
@@ -223,7 +223,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private static bool EvictLoot(Interactable loot)
 		{
-			if (loot == null || loot.NetworkObject == null || !loot.NetworkObject.IsSpawned || !loot.IsServerStarted)
+			if (loot == null || loot.NetworkSystem == null || !loot.NetworkSystem.IsStarted || !loot.IsServerStarted)
 			{
 				return false;
 			}

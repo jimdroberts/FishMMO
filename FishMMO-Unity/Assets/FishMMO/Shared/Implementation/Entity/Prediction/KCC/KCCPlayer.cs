@@ -1,13 +1,14 @@
-﻿using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Object.Prediction;
-using FishNet.Transporting;
-using UnityEngine;
+﻿using UnityEngine;
 using System;
 using KinematicCharacterController;
 using System.Runtime.CompilerServices;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
+using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Systems;
 
 namespace FishMMO.Shared
 {
@@ -16,7 +17,7 @@ namespace FishMMO.Shared
 	/// so that <see cref="CharacterPredictionController"/> drives replication and reconciliation
 	/// through a single unified pipeline.
 	/// </summary>
-	public class KCCPlayer : NetworkBehaviour, IPredictableController, IDeferredMotorStep, IMotorPoseSource, IResourceDepletionWatcher, IKernelMotorStep
+	public class KCCPlayer : CharacterBehaviour, IPredictableController, IDeferredMotorStep, IMotorPoseSource, IResourceDepletionWatcher, IKernelMotorStep
 	{
 		/// <summary>
 		/// The character controller for movement and state logic.
@@ -79,11 +80,10 @@ namespace FishMMO.Shared
 		/// <remarks>
 		/// <para>
 		/// <b>Currently inert.</b> The block that reads this only runs for a non-owner, non-server
-		/// peer, and a client is never handed another character's replicate input while state
-		/// forwarding is off — <c>Replicate_NonAuthoritative</c> returns before invoking the
-		/// replicate body, and forwarding is 0 on all 39 networked objects in this project.
-		/// Observers see other players through <c>NetworkTransform</c> instead. So changing this
-		/// value has no effect today; it becomes live only if forwarding is enabled.
+		/// peer on a tick past the newest input (<see cref="ReplicateStateExtensions.IsFuture"/>), and
+		/// no such tick is produced. Observers see other
+		/// players through <see cref="CharacterMotorPoseComponent"/> instead. So changing this value
+		/// has no effect today.
 		/// </para>
 		/// <para>
 		/// The value would then want to be near the client's buffered-input depth — about 6 ticks at
@@ -95,7 +95,16 @@ namespace FishMMO.Shared
 		public uint ObserverPredictionWindowTicks = 1;
 
 		/// <inheritdoc/>
-		public int Order => 80;
+		public int Order => PredictionOrder.Motor;
+
+		/// <summary>The character's prediction controller, which steps this part and holds its components; fetched once in <see cref="OnAwake"/>.</summary>
+		private CharacterPredictionController predictionController;
+
+		/// <summary>
+		/// The facing the owner chose (<see cref="SetFacing"/>), as <see cref="CharacterReplicateData.Facing"/> carries it:
+		/// <see cref="FacingMode"/> plus one, 0 while none was chosen.
+		/// </summary>
+		private byte facing;
 
 		/// <summary>
 		/// True while <see cref="currentPlatform"/> is a platform that still exists. Almost nobody rides one, and the plain
@@ -114,10 +123,12 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Initializes motor, controller, and rigidbody settings.
+		/// Initializes motor, controller, and rigidbody settings, and finds the prediction controller.
 		/// </summary>
-		private void Awake()
+		public override void OnAwake()
 		{
+			base.OnAwake();
+			predictionController = GetComponent<CharacterPredictionController>();
 			Motor = GetComponent<KinematicCharacterMotor>();
 
 			CharacterController = GetComponent<KCCController>();
@@ -140,15 +151,16 @@ namespace FishMMO.Shared
 		}
 
 
-		/// <summary>The movement mode last told to observers.</summary>
+		/// <summary>The movement mode last written for observers (<see cref="CharacterMotorPoseComponent.MovementMode"/>).</summary>
 		private byte publishedMovementMode;
 
 		/// <inheritdoc/>
 		public override void OnStartServer()
 		{
 			base.OnStartServer();
-			// A pooled character starts in the default mode; its previous occupant's is not what anyone was told.
-			publishedMovementMode = 0;
+			// A pooled character starts from what its component holds now, not its previous occupant's last write.
+			CharacterMotorPoseComponent motorPose = MotorPoseComponent();
+			publishedMovementMode = motorPose is not null ? motorPose.MovementMode.Value : (byte)0;
 			// The batch writes this character's pose with everyone else's when the server asks it to (MotorStepBatch.BatchPoseWrites).
 			if (MotorStepBatch.BatchPoseWrites && poseSlot < 0)
 			{
@@ -168,31 +180,6 @@ namespace FishMMO.Shared
 			base.OnStopServer();
 		}
 
-		/// <summary>
-		/// Server: a connection that starts seeing this character is told its movement mode as it is now, so a swimmer,
-		/// climber or flyer is drawn right from the first frame (it used to be repeated every two seconds to everyone for
-		/// this). The default mode needs no message. Anyone already observing learns a change from
-		/// <see cref="PublishMovementMode"/>, which may repeat it to this one once.
-		/// </summary>
-		public override void OnSpawnServer(NetworkConnection connection)
-		{
-			base.OnSpawnServer(connection);
-			if (connection == null || base.NetworkObject == null || base.NetworkManager == null || CharacterController == null)
-			{
-				return;
-			}
-			byte mode = CurrentMovementMode();
-			if (mode == 0)
-			{
-				return;
-			}
-			base.NetworkManager.ServerManager.Broadcast(connection, new CharacterMovementModeBroadcast
-			{
-				CharacterObjectID = base.NetworkObject.ObjectId,
-				Mode = mode,
-			}, true, Channel.Reliable);
-		}
-
 		/// <summary>The movement mode bits as they are now.</summary>
 		private byte CurrentMovementMode()
 		{
@@ -202,11 +189,30 @@ namespace FishMMO.Shared
 				(GameMasterInvisibility.IsHidden(base.NetworkObject) ? MovementModeBits.Hidden : 0));
 		}
 
-		/// <summary>Server: tells this character's observers its movement mode when it changes (CharacterMovementModeBroadcast).</summary>
+		/// <summary>
+		/// The motor pose component of the character's prediction controller, whose components join the character's main
+		/// system, or null before that system links.
+		/// </summary>
+		private CharacterMotorPoseComponent MotorPoseComponent()
+		{
+			CharacterPredictionController controller = predictionController;
+			if (controller is not null && controller.Component3 is not null)
+			{
+				return controller.Component3;
+			}
+			NetworkSystem networkSystem = base.Host is not null ? base.Host.NetworkSystem : null;
+			return networkSystem is not null && networkSystem.TryGetComponent(out CharacterMotorPoseComponent motorPose) ? motorPose : null;
+		}
+
+		/// <summary>
+		/// Server: writes this character's movement mode for its observers when it changes
+		/// (<see cref="CharacterMotorPoseComponent.MovementMode"/>; a connection that starts seeing the character has it from the
+		/// spawn, so a swimmer, climber or flyer is drawn right from the first frame).
+		/// </summary>
 		private void PublishMovementMode()
 		{
 			// Reference checks: this runs inside the object's own tick, on parts that live as long as it does.
-			if (!base.IsServerStarted || base.NetworkObject is null || CharacterController is null)
+			if (!base.IsServerStarted || CharacterController is null || MotorPoseComponent() is null)
 			{
 				return;
 			}
@@ -216,7 +222,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			publishedMovementMode = mode;
-			// Posted: sent here and now on the main thread, after the copies' work when a pass is working this one.
+			// Posted: written here and now on the main thread, after the copies' work when a pass is working this one.
 			CopyOutbox.Post(SendMovementMode, new MovementModeChange { Player = this, Mode = mode });
 		}
 
@@ -227,95 +233,115 @@ namespace FishMMO.Shared
 			public byte Mode;
 		}
 
-		/// <summary>Tells a character's observers its movement mode (main thread). Kept as one delegate, so posting allocates nothing.</summary>
+		/// <summary>Writes a character's movement mode for its observers (main thread). Kept as one delegate, so posting allocates nothing.</summary>
 		private static readonly Action<MovementModeChange> SendMovementMode = change =>
 		{
-			NetworkObject nob = change.Player.NetworkObject;
-			change.Player.NetworkManager.ServerManager.Broadcast(nob, new CharacterMovementModeBroadcast
+			CharacterMotorPoseComponent motorPose = change.Player.MotorPoseComponent();
+			if (motorPose is not null)
 			{
-				CharacterObjectID = nob.ObjectId,
-				Mode = change.Mode,
-			}, true, Channel.Reliable);
+				motorPose.MovementMode.Value = change.Mode;
+			}
 		};
 
-#if !UNITY_SERVER
 		/// <summary>
-		/// Called when the client starts. Sets up camera following and ignored colliders for the owner.
+		/// Client: before the tick runs, the physics world takes the transforms as drawn this frame. Called by
+		/// <see cref="CharacterPredictionController"/>.
 		/// </summary>
-		/// <summary>The client manager the movement-mode handler is registered with (once per manager).</summary>
-		private static FishNet.Managing.NetworkManager movementModeRegisteredFor;
-
-		private static void RegisterMovementModeBroadcast(FishNet.Managing.NetworkManager networkManager)
+		/// <remarks>
+		/// Automatic transform sync is off, and observed characters are moved in the frame's update, BEFORE the ticks run.
+		/// Their colliders only followed at a reconcile or the previous tick's physics step, so on the other ticks a
+		/// predicted projectile swept a character where it had been drawn a frame or more earlier, while the view tick the
+		/// input claims is this frame's: the server rewound to where the client drew it and missed by that much.
+		/// </remarks>
+		internal void SyncCollidersBeforeTick()
 		{
-			if (networkManager == null || ReferenceEquals(movementModeRegisteredFor, networkManager))
+			Physics.SyncTransforms();
+		}
+
+		/// <summary>
+		/// Client: places an observed character at the pose the server sent (<see cref="CharacterMotorPoseComponent"/>), through
+		/// the motor, so the motor's own pose follows the transform. Called by <see cref="CharacterPredictionController"/>.
+		/// </summary>
+		/// <param name="position">The position to place the character at.</param>
+		/// <param name="rotation">The rotation to place the character at.</param>
+		internal void ApplyObservedPose(Vector3 position, Quaternion rotation)
+		{
+			Motor.SetPositionAndRotation(position, rotation, true);
+		}
+
+#if !UNITY_SERVER
+		/// <summary>The motor pose component the movement-mode handler is registered with, kept to unregister it.</summary>
+		private CharacterMotorPoseComponent movementModeRegisteredFor;
+
+		/// <summary>
+		/// Client: follows this character's movement mode (<see cref="CharacterMotorPoseComponent.MovementMode"/>), and applies it
+		/// as it stands now, which the spawn may already have brought.
+		/// </summary>
+		private void RegisterMovementMode()
+		{
+			CharacterMotorPoseComponent motorPose = MotorPoseComponent();
+			if (motorPose is null || ReferenceEquals(movementModeRegisteredFor, motorPose))
 			{
 				return;
 			}
-			movementModeRegisteredFor = networkManager;
-			networkManager.ClientManager.RegisterBroadcast<CharacterMovementModeBroadcast>(OnMovementModeBroadcast);
+			UnregisterMovementMode();
+			movementModeRegisteredFor = motorPose;
+			motorPose.MembersChanged += OnMotorPoseMembersChanged;
+			ApplyMovementMode();
+		}
+
+		/// <summary>Client: stops following this character's movement mode.</summary>
+		private void UnregisterMovementMode()
+		{
+			if (movementModeRegisteredFor is null)
+			{
+				return;
+			}
+			movementModeRegisteredFor.MembersChanged -= OnMotorPoseMembersChanged;
+			movementModeRegisteredFor = null;
+		}
+
+		/// <summary>The server's movement mode arrived (the spawn's values included, every flag set).</summary>
+		private void OnMotorPoseMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read ||
+				(memberFlags & (ulong)CharacterMotorPoseComponent.CharacterMotorPoseComponentFlags.MovementMode) == 0)
+			{
+				return;
+			}
+			ApplyMovementMode();
 		}
 
 		/// <summary>
 		/// A character's movement mode, for its animation (the owner animates from its own motor), and whether it is hidden
 		/// (<see cref="MovementModeBits.Hidden"/>: drawn faded, the owner's own character included).
 		/// </summary>
-		private static void OnMovementModeBroadcast(CharacterMovementModeBroadcast msg, Channel channel)
+		private void ApplyMovementMode()
 		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted ||
-				!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CharacterObjectID, out NetworkObject nob) ||
-				nob == null)
+			if (base.IsServerStarted || movementModeRegisteredFor is null)
 			{
 				return;
 			}
-			if (nob.TryGetComponent(out CharacterAnimationController animation))
+			byte mode = movementModeRegisteredFor.MovementMode.Value;
+			if (TryGetComponent(out CharacterAnimationController animation))
 			{
-				animation.SetFaded((msg.Mode & MovementModeBits.Hidden) != 0);
-				if (!nob.IsOwner)
+				animation.SetFaded((mode & MovementModeBits.Hidden) != 0);
+				if (!base.IsOwner)
 				{
-					animation.SetObservedMovementMode(msg.Mode);
+					animation.SetObservedMovementMode(mode);
 				}
 			}
 		}
 
-		/// <summary>The client time manager whose ticks sync collider transforms first (once per manager).</summary>
-		private static FishNet.Managing.Timing.TimeManager colliderSyncFor;
-
 		/// <summary>
-		/// Before every client tick, the physics world takes the transforms as drawn this frame.
+		/// Called when the client starts. Follows the movement mode (a client that is not also the server), re-asserts the
+		/// motor's physics scene and binds the owner's camera.
 		/// </summary>
-		/// <remarks>
-		/// Automatic transform sync is off, and NetworkTransform moves observed characters in the frame's update, BEFORE the
-		/// ticks run (TimeManager update order BeforeTick). Their colliders only followed at a reconcile (which arrives every
-		/// other tick when the server sends every second tick) or the previous tick's physics step, so on the other ticks a
-		/// predicted projectile swept a character where it had been drawn a frame or more earlier, while the view tick the
-		/// input claims is this frame's: the server rewound to where the client drew it and missed by that much.
-		/// </remarks>
-		private static void SyncCollidersBeforeTick()
-		{
-			Physics.SyncTransforms();
-		}
-
-		private static void RegisterColliderSync(FishNet.Managing.Timing.TimeManager timeManager)
-		{
-			if (timeManager == null || ReferenceEquals(colliderSyncFor, timeManager))
-			{
-				return;
-			}
-			if (!ReferenceEquals(colliderSyncFor, null))
-			{
-				colliderSyncFor.OnPreTick -= SyncCollidersBeforeTick;
-			}
-			colliderSyncFor = timeManager;
-			timeManager.OnPreTick += SyncCollidersBeforeTick;
-		}
-
 		public override void OnStartClient()
 		{
-			RegisterMovementModeBroadcast(base.NetworkManager);
 			if (!base.IsServerStarted)
 			{
-				RegisterColliderSync(base.TimeManager);
+				RegisterMovementMode();
 			}
 			base.OnStartClient();
 
@@ -345,10 +371,17 @@ namespace FishMMO.Shared
 		/// Called when the local client gains ownership. Binds the main camera
 		/// for the case where ownership arrives after OnStartClient.
 		/// </summary>
-		public override void OnOwnershipClient(NetworkConnection prevOwner)
+		public override void OnOwnershipClient(Connection prevOwner)
 		{
 			base.OnOwnershipClient(prevOwner);
 			TryBindOwnerCamera();
+		}
+
+		/// <summary>Called when the client stops. Stops following the movement mode.</summary>
+		public override void OnStopClient()
+		{
+			UnregisterMovementMode();
+			base.OnStopClient();
 		}
 
 		/// <summary>
@@ -419,8 +452,8 @@ namespace FishMMO.Shared
 		/// Half the round trip covers only the first, so a shot resolved against it landed half a
 		/// round trip ahead of where the shooter aimed — at 200&#160;ms and 6&#160;m/s, most of a
 		/// character's width, and the error grew with ping. There is a third term, the server's own
-		/// replicate queue, which this client cannot see; <see cref="LagCompensationTick.TryResolve"/>
-		/// adds it from <c>PredictionManager.StateInterpolation</c> on arrival.
+		/// input queue, which this client cannot see; <see cref="LagCompensationTick.TryResolve"/>
+		/// deals with it on arrival.
 		/// </para>
 		/// <para>
 		/// Computed here because this is the only peer that knows the latency terms. See
@@ -433,8 +466,11 @@ namespace FishMMO.Shared
 			wholeTicks = (byte)LagCompensationTick.SpectatorInterpolationTicks;
 			fraction = 0;
 
-			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
-			if (timeManager == null)
+			CoreManager coreManager = base.NetworkManager;
+			NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
+			if (coreManager is null || networkLoopManager is null ||
+				!coreManager.TransportManager.TryGetServerConnection(out Connection serverConnection) ||
+				serverConnection.IsRoundTripTimeUnset)
 			{
 				return;
 			}
@@ -444,7 +480,7 @@ namespace FishMMO.Shared
 			 * the owning client can take and adds nothing of its own, which is what lets a test
 			 * compose both halves of the loop and assert they cancel exactly. */
 			LagCompensationTick.ResolveViewOffset(
-				timeManager.RoundTripTime, timeManager.TickDelta, out wholeTicks, out fraction);
+				serverConnection.RoundTripTimeMilliseconds, networkLoopManager.TickDelta(), out wholeTicks, out fraction);
 		}
 
 
@@ -452,34 +488,36 @@ namespace FishMMO.Shared
 		private double lastViewTickOffset = double.NaN;
 
 		/// <summary>
-		/// The exact server tick this client draws its peers at (NetworkTransform's shared playback clock, adaptive delay
-		/// included), as an offset from this input's tick: whole ticks (low 16 bits) and an encoded fraction. False before
-		/// the clock exists.
+		/// The exact server tick this client draws its peers at: the server tick of the state it applied for this step
+		/// (<see cref="CharacterPredictionController.CurrentRemoteTick"/>) plus the frame's place inside the tick
+		/// (<see cref="NetworkLoopManager.SubtickPercentage"/>), as an absolute server tick: whole ticks (low 16 bits) and an
+		/// encoded fraction. False before the client has applied a state.
 		/// </summary>
+		/// <remarks>
+		/// The fraction is held while the drawn tick keeps its distance from this client's own tick to within
+		/// <see cref="ViewTickResendTicks"/>, so the claim moves on with the ticks rather than jittering with the frame.
+		/// </remarks>
 		private bool ResolveViewTick(out ushort wholeLow, out byte fraction)
 		{
 			wholeLow = 0;
 			fraction = 0;
-			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
-			if (timeManager == null)
-			{
-				return false;
-			}
-			double drawn = FishNet.Component.Transforming.NetworkTransform.PlaybackDrawTick(timeManager, LagCompensationTick.SpectatorInterpolationTicks);
-			if (drawn <= 0d)
+			NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
+			CharacterPredictionController controller = predictionController;
+			if (networkLoopManager is null || controller is null || controller.CurrentRemoteTick == NetworkLoopManager.UnsetTick)
 			{
 				lastViewTickOffset = double.NaN;
 				return false;
 			}
-			// FishNet stamps this tick's input with LocalTick (NetworkBehaviour.Replicate_Authoritative), and the server
-			// reads that tick back exactly, so input tick + offset is the drawn tick on both sides.
-			double offset = drawn - timeManager.LocalTick;
+			double drawn = controller.CurrentRemoteTick + (double)networkLoopManager.SubtickPercentage;
+			// Measured from this client's own tick, which advances with the server's, so a steady view holds one offset.
+			uint tick = networkLoopManager.Tick;
+			double offset = drawn - tick;
 			if (!double.IsNaN(lastViewTickOffset) && System.Math.Abs(offset - lastViewTickOffset) < ViewTickResendTicks)
 			{
 				offset = lastViewTickOffset;
 			}
 			lastViewTickOffset = offset;
-			LagCompensationTick.EncodeViewTick(offset, out wholeLow, out fraction);
+			LagCompensationTick.EncodeViewTick(tick + offset, out wholeLow, out fraction);
 			return true;
 		}
 
@@ -496,6 +534,8 @@ namespace FishMMO.Shared
 			 * else is going right anyway. Writing the quantised fallback explicitly means every
 			 * peer starts from the identical vector. */
 			input.AimDirection = QuantizedFallbackAim;
+			// Every tick, so the server, and a replay, face the way the owner chose on this tick (SetFacing).
+			input.Facing = facing;
 
 			if (OnHandleCharacterInput == null)
 			{
@@ -626,13 +666,13 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private void CarryOnBlankTick(uint tick)
 		{
-			if (!base.IsServerStarted || Motor == null || base.TimeManager == null || !Motor.GroundingStatus.IsStableOnGround)
+			if (!base.IsServerStarted || Motor == null || base.NetworkLoopManager is null || !Motor.GroundingStatus.IsStableOnGround)
 			{
 				return;
 			}
-			// Read once: the server and its clock, already checked above (each read is a chain of network property calls).
-			FishNet.Managing.Timing.TimeManager carryTime = base.TimeManager;
-			float deltaTime = (float)carryTime.TickDelta;
+			// Read once: the server's clock, already checked above (each read is a chain of network property calls).
+			double tickDelta = base.NetworkLoopManager.TickDelta();
+			float deltaTime = (float)tickDelta;
 			Vector3 velocity;
 			float turn = 0f;
 			if (RidesPlatform)
@@ -641,8 +681,8 @@ namespace FishMMO.Shared
 			}
 			else
 			{
-				uint waterTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, carryTime, true, tick);
-				if (!FloatingBoats.TryGetCarry(base.NetworkObject.SceneThisTick, waterTick, carryTime.TickDelta, transform.position, deltaTime,
+				uint waterTick = ResolveWaterTick(true, tick);
+				if (!FloatingBoats.TryGetCarry(gameObject.scene, waterTick, tickDelta, transform.position, deltaTime,
 						out velocity, out turn, out _))
 				{
 					return;
@@ -653,7 +693,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			// Once per server tick, shared with the step's own carry (see the ship branch of OnReplicate).
-			uint carryTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, carryTime, true, tick);
+			uint carryTick = ResolveWaterTick(true, tick);
 			if (hasLastServerCarryTick && lastServerCarryTick == carryTick)
 			{
 				return;
@@ -669,6 +709,27 @@ namespace FishMMO.Shared
 			Motor.SetPositionAndRotation(Motor.TransientPosition + ClearCarry(velocity * deltaTime), rotation);
 			// Moved without a step: the published pose follows, marked as a carry (the velocity is the last step's).
 			PublishMotorState(tick, FishMMO.Core.MotorStateFlags.Carried);
+		}
+
+		/// <summary>
+		/// The synced tick the water (and the weather) is read at for an input tick: the one conversion
+		/// <see cref="FishMMO.Shared.Weather.WeatherExposureTick"/> makes, from the server's own tick on the server and from the
+		/// controller's reconcile pairing (<see cref="CharacterPredictionController.ClientStateTick"/>,
+		/// <see cref="CharacterPredictionController.ServerStateTick"/>) on a client, correct live and on a replay.
+		/// </summary>
+		/// <param name="isServer">True on the server, which owns the clock.</param>
+		/// <param name="inputTick">The input's own tick, in the owning client's domain.</param>
+		private uint ResolveWaterTick(bool isServer, uint inputTick)
+		{
+			NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
+			CharacterPredictionController controller = predictionController;
+			return FishMMO.Shared.Weather.WeatherExposureTick.Resolve(
+				isServer,
+				networkLoopManager is not null ? networkLoopManager.Tick : NetworkLoopManager.UnsetTick,
+				controller is not null ? controller.CurrentRemoteTick : NetworkLoopManager.UnsetTick,
+				controller is not null ? controller.ClientStateTick : NetworkLoopManager.UnsetTick,
+				controller is not null ? controller.ServerStateTick : NetworkLoopManager.UnsetTick,
+				inputTick);
 		}
 
 		/// <summary>Server: the water tick the rider was last carried on (once a tick, whichever path carried it).</summary>
@@ -791,10 +852,16 @@ namespace FishMMO.Shared
 		public static long TicksHeldTeleporting, TicksHeldNotLoaded, TicksWithoutInput;
 
 		/// <inheritdoc/>
-		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
+		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state)
 		{
 			// Read once: the property is a chain of network-object property reads, and the answer cannot change inside one replicate.
 			bool isServer = base.IsServerStarted;
+			/* The facing the owner chose (SetFacing), applied on every peer and in every replay from the tick's own input. Only the
+			 * two defined modes are taken: 0 is no choice, and anything above 2 from a modified client is ignored. */
+			if (input.Facing >= 1 && input.Facing <= 2 && CharacterController is not null)
+			{
+				CharacterController.Facing = (FacingMode)(input.Facing - 1);
+			}
 			KinematicCharacterMotor motor = Motor;
 			Vector3 tickStartEye = motor is not null ? CharacterAimOrigin.ResolveLive(motor) : CharacterAimOrigin.Resolve(null, OwnTransform);
 			TickAimOrigin = tickStartEye;
@@ -935,10 +1002,10 @@ namespace FishMMO.Shared
 
 			// The water (the sea's tide) is read at the synced tick, never the replicate's own, which is the owner's
 			// unsynchronised counter: the one conversion the weather uses too, correct live and on a replay.
-			FishNet.Managing.Timing.TimeManager stepTime = base.TimeManager;
-			CharacterController.WaterTick = FishMMO.Shared.Weather.WeatherExposureTick.Resolve(this, stepTime, isServer, kccInput.GetTick());
+			CharacterController.WaterTick = ResolveWaterTick(isServer, kccInput.GetTick());
 
-			float deltaTime = (float)stepTime.TickDelta;
+			double tickDelta = base.NetworkLoopManager.TickDelta();
+			float deltaTime = (float)tickDelta;
 			LastSteppedInputTick = kccInput.GetTick();
 
 			/* Unity-object reads before the step and writes after it, so the step itself runs on plain data. Taken before the
@@ -946,7 +1013,7 @@ namespace FishMMO.Shared
 			 * transform once for both (it used to be read twice, and the scene twice). Nothing between here and the step
 			 * writes the transform, and the input applied inside the step (KCCMotorKernel) reads none of what the capture or
 			 * the carry set: the same values reach the step as when the input was applied first. */
-			UnityEngine.SceneManagement.Scene stepScene = base.NetworkObject.SceneThisTick;
+			UnityEngine.SceneManagement.Scene stepScene = gameObject.scene;
 			CharacterController.PrepareStep(stepScene);
 			bool held = false;
 			long motorStart = 0;
@@ -960,11 +1027,11 @@ namespace FishMMO.Shared
 				if (RidesPlatform)
 				{
 					/* Use the platform's per-tick velocity ring rather than differencing its transform:
-					 * FishNet promises no tick order across NetworkObjects, so this rider cannot know
-					 * whether the platform has already stepped the tick being simulated.
+					 * this rider cannot know whether the platform has already stepped the tick being
+					 * simulated.
 					 *
-					 * Client only. The ring is keyed in the CLIENT tick domain (LocalTick live,
-					 * ClientReplayTick during a replay), which is the domain this input's tick is in on
+					 * Client only. The ring is keyed in the CLIENT tick domain (the step's tick, live and
+					 * during a replay), which is the domain this input's tick is in on
 					 * the owner. On the server the input tick is the owning client's unsynchronised
 					 * counter and the ring is keyed by server ticks, so the same lookup there is an
 					 * arbitrary hit or a miss — and the server never replays, so its live value is the
@@ -994,7 +1061,7 @@ namespace FishMMO.Shared
 					{
 						feet = OwnTransform.position;
 					}
-					FloatingBoats.TryGetCarry(stepScene, CharacterController.WaterTick, stepTime.TickDelta,
+					FloatingBoats.TryGetCarry(stepScene, CharacterController.WaterTick, tickDelta,
 						feet, deltaTime, out platformVelocity, out platformTurn, out ship);
 					/* Once per tick on the server, whose water tick is its own clock: a second input run in the same tick (a
 					 * queue being drained) reads the same pose change, and the rider was carried twice by one tick of the deck. */
@@ -1076,7 +1143,7 @@ namespace FishMMO.Shared
 				}
 
 				// The motor's share of the characters' tick (TickPhaseClock, wall time; inert while it is off).
-				motorStart = FishNet.Managing.Timing.TickPhaseClock.NowWall();
+				motorStart = TickPhaseClock.NowWall();
 				KCCMotorKernel.Step(Motor, CharacterController, step);
 			}
 			finally
@@ -1084,7 +1151,7 @@ namespace FishMMO.Shared
 				if (!held)
 				{
 					CharacterController.FinishStep();
-					FishNet.Managing.Timing.TickPhaseClock.AddSpotWall(FishNet.Managing.Timing.TickPhaseClock.Spot.Motor, motorStart);
+					TickPhaseClock.AddSpotWall(TickPhaseClock.Spot.Motor, motorStart);
 					if (suppressAttributeNotifications && attributeController != null)
 					{
 						attributeController.EndNotificationSuppression();
@@ -1396,17 +1463,15 @@ namespace FishMMO.Shared
 		/// movement.
 		/// </para>
 		/// <para>
-		/// A non-owner only reconciles a forwarded object, because that is the only mode in which
-		/// the reconcile is what positions this character on an observing client. With forwarding
-		/// off, position arrives through <c>NetworkTransform</c> and applying a motor state on top
-		/// would give the transform two writers — the same failure
-		/// <see cref="CharacterPredictionController.ApplyObserverTransportMode"/> exists to prevent
-		/// in the other direction. See <see cref="ObserverSyncMode"/>.
+		/// A non-owner only reconciles an observer-predicted character, because that is the only mode in which
+		/// the reconcile is what positions this character on an observing client. Otherwise its
+		/// position arrives through <see cref="CharacterMotorPoseComponent"/> (<see cref="ApplyObservedPose"/>), and applying a
+		/// motor state on top would give the transform two writers. See <see cref="ObserverSyncMode"/>.
 		/// </para>
 		/// </remarks>
-		public void OnReconcile(CharacterReconcileData rd, Channel channel)
+		public void OnReconcile(CharacterReconcileData rd)
 		{
-			if (!base.IsOwner && !ObserverSyncMode.ObserversConsumeReconcile(base.NetworkObject))
+			if (!base.IsOwner && !ObserverSyncMode.ObserversConsumeReconcile(base.Host))
 			{
 				return;
 			}
@@ -1464,6 +1529,7 @@ namespace FishMMO.Shared
 			currentPlatform = null;
 			pendingPlatformID = 0;
 			ShipAboard = default;
+			facing = 0;
 		}
 
 		/// <summary>
@@ -1526,20 +1592,20 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Sets the orientation method for the character controller.
+		/// Sets the orientation method for the character controller (owner). Applied here at once, and carried to the server in
+		/// every tick's input (<see cref="CharacterReplicateData.Facing"/>), which applies it as the tick simulates.
 		/// </summary>
 		/// <param name="method">Orientation method to set.</param>
-		[ServerRpc(RunLocally = true, RequireOwnership = true)]
 		public void SetFacing(FacingMode method)
 		{
-			// Server-side enum validation, never trust client-supplied enum
-			// values. A malicious or buggy client could send out-of-range integers that
-			// silently cast to undefined enum members and corrupt the KCC controller.
+			// Enum validation: an out-of-range integer would silently cast to an undefined enum member and corrupt the KCC
+			// controller. The server checks the input's value again on arrival (OnReplicate).
 			if (!System.Enum.IsDefined(typeof(FacingMode), method))
 			{
 				return;
 			}
 			CharacterController.Facing = method;
+			facing = (byte)(method + 1);
 		}
 	}
 }

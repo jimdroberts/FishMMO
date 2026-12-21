@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
@@ -73,15 +73,15 @@ namespace FishMMO.Client
 
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ArenaResultsBroadcast>(OnClientArenaResultsBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ArenaResultsBroadcast>(OnClientArenaResultsBroadcastReceived);
 		}
 
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ArenaResultsBroadcast>(OnClientArenaResultsBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ArenaResultsBroadcast>(OnClientArenaResultsBroadcastReceived);
 		}
 
-		private void OnClientArenaResultsBroadcastReceived(ArenaResultsBroadcast msg, Channel channel)
+		private void OnClientArenaResultsBroadcastReceived(in MessageContext context, ArenaResultsBroadcast msg)
 		{
 			if (Character == null)
 			{
@@ -212,11 +212,11 @@ namespace FishMMO.Client
 			pedestal.Clear();
 
 			ArenaTemplate template = results.ArenaTemplateID != 0 ? ArenaTemplate.Get<ArenaTemplate>(results.ArenaTemplateID) : null;
-			ArenaMemberEntry[] placements = results.Placements ?? new ArenaMemberEntry[0];
+			List<ArenaMemberEntry> placements = results.Placements ?? new List<ArenaMemberEntry>();
 			int[] order = { 1, 0, 2 };
 			foreach (int index in order)
 			{
-				if (index >= placements.Length)
+				if (index >= placements.Count)
 				{
 					continue;
 				}
@@ -261,8 +261,8 @@ namespace FishMMO.Client
 			list.Clear();
 
 			ArenaTemplate template = results.ArenaTemplateID != 0 ? ArenaTemplate.Get<ArenaTemplate>(results.ArenaTemplateID) : null;
-			ArenaMemberEntry[] placements = results.Placements ?? new ArenaMemberEntry[0];
-			for (int i = 0; i < placements.Length; ++i)
+			List<ArenaMemberEntry> placements = results.Placements ?? new List<ArenaMemberEntry>();
+			for (int i = 0; i < placements.Count; ++i)
 			{
 				ArenaMemberEntry entry = placements[i];
 				VisualElement row = new VisualElement();

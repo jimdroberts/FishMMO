@@ -1,6 +1,6 @@
+using System;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Serializing;
+using Nucleus.Managers.NetworkLoop;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -11,9 +11,20 @@ namespace FishMMO.Shared
 	/// Fires <see cref="OnCaptured"/> when a player successfully captures the point.
 	/// Configured via a <see cref="CapturePointTemplate"/> ScriptableObject asset.
 	/// </summary>
+	/// <remarks>
+	/// Ownership, objective state and progress reach clients through the sibling <see cref="CapturePointState"/>: the values
+	/// its spawn carried for a late arrival, and each change for an observer.
+	/// </remarks>
 	[RequireComponent(typeof(SceneObjectNamer))]
+	[RequireComponent(typeof(CapturePointState))]
 	public class CapturePoint : Interactable, ICapturePoint
 	{
+		/// <summary>
+		/// Client: raised when the server's change to a capture point's ownership, state or progress arrives (not for the
+		/// state a spawn carried), for whatever draws the objective.
+		/// </summary>
+		public static event Action<CapturePoint> OnCapturePointUpdate;
+
 		/// <summary>
 		/// Template defining capture parameters.
 		/// </summary>
@@ -106,9 +117,15 @@ namespace FishMMO.Shared
 		private float progressDecayTimer;
 
 		/// <summary>
-		/// True while this instance is subscribed to the server tick.
+		/// The loop this instance's decay clock is registered with, or null while it is not subscribed to the server tick.
 		/// </summary>
-		private bool subscribedToTick;
+		private NetworkLoopManager tickNetworkLoopManager;
+
+		/// <summary>Calls <see cref="CaptureDecayTick"/> on each tick; built once, as the point parks and wakes with its scene.</summary>
+		private DecayTickStep decayTickStep;
+
+		/// <summary>The sibling that carries this point's state to its observers.</summary>
+		private CapturePointState capturePointState;
 
 		/// <summary>
 		/// Registers the scene object and starts the decay clock.
@@ -117,10 +134,12 @@ namespace FishMMO.Shared
 		{
 			base.OnStartServer();
 
-			if (base.TimeManager != null && !subscribedToTick)
+			NetworkLoopManager networkLoopManager = base.NetworkManager != null ? base.NetworkManager.NetworkLoopManager : null;
+			if (networkLoopManager != null && tickNetworkLoopManager == null)
 			{
-				base.TimeManager.OnTick += CaptureDecayTick;
-				subscribedToTick = true;
+				decayTickStep ??= new DecayTickStep { CapturePoint = this };
+				networkLoopManager.RegisterNetworkLoopStepCallbacks(decayTickStep);
+				tickNetworkLoopManager = networkLoopManager;
 			}
 		}
 
@@ -145,15 +164,12 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void ReleaseDecayTick()
 		{
-			if (!subscribedToTick)
+			if (tickNetworkLoopManager == null)
 			{
 				return;
 			}
-			if (base.TimeManager != null)
-			{
-				base.TimeManager.OnTick -= CaptureDecayTick;
-			}
-			subscribedToTick = false;
+			tickNetworkLoopManager.UnregisterNetworkLoopStepCallbacks(decayTickStep);
+			tickNetworkLoopManager = null;
 		}
 
 		/// <summary>
@@ -255,12 +271,12 @@ namespace FishMMO.Shared
 			 * the point resting on Contested, and that rest needs the same clock to move it back —
 			 * gating this on progress meant a contested point stayed contested until somebody
 			 * happened to interact with it again. */
-			if (progressDecayTimer <= 0.0f)
+			if (progressDecayTimer <= 0.0f || tickNetworkLoopManager == null)
 			{
 				return;
 			}
 
-			progressDecayTimer -= (float)base.TimeManager.TickDelta;
+			progressDecayTimer -= (float)tickNetworkLoopManager.TickDelta();
 			if (progressDecayTimer > 0.0f)
 			{
 				return;
@@ -276,34 +292,50 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Pushes this point's state to everyone who can see it.
+		/// Pushes this point's state to everyone who can see it: written to its <see cref="CapturePointState"/>.
 		/// </summary>
 		/// <remarks>
-		/// Sent to the observers of the capture point itself, not to the interacting player. A
+		/// It reaches the observers of the capture point itself, not the interacting player. A
 		/// capture point is world state — the same reasoning <c>SwitchAction</c> documents for a
 		/// door: everyone watching the objective needs to see it move, and the set of clients who
 		/// can see the objective is not the set who can see whoever touched it. It is also why
-		/// decay has to broadcast: nobody interacted, so there is no player to reply to.
+		/// decay has to write it: nobody interacted, so there is no player to reply to.
 		/// </remarks>
 		private void BroadcastCaptureState()
 		{
 			if (!base.IsServerStarted ||
-				Template == null ||
-				base.NetworkObject == null ||
-				!base.NetworkObject.IsSpawned)
+				Template == null)
 			{
 				return;
 			}
 
-			base.NetworkObject.Broadcast(new CapturePointUpdateBroadcast()
+			if (capturePointState == null)
 			{
-				InteractableID = ID,
-				TemplateID = Template.ID,
-				OwnerCharacterID = OwnerCharacterID,
-				State = State,
-				CaptureProgress = CaptureProgress,
-				InteractionsToCapture = Template.InteractionsToCapture,
-			});
+				capturePointState = GetComponent<CapturePointState>();
+			}
+			if (capturePointState != null)
+			{
+				capturePointState.Write();
+			}
+		}
+
+		/// <summary>
+		/// Client: takes the ownership, state and progress the server wrote (<see cref="CapturePointState"/>), so anything
+		/// drawing the point — the target frame, an objective readout — reads one place.
+		/// </summary>
+		/// <param name="ownerCharacterID">The owner's character ID; 0 for neutral.</param>
+		/// <param name="state">The objective state.</param>
+		/// <param name="captureProgress">The capture interactions counted so far.</param>
+		/// <param name="isChange">True for a change the server made, false for the state a spawn carried.</param>
+		public void ReadState(long ownerCharacterID, ObjectiveState state, int captureProgress, bool isChange)
+		{
+			OwnerCharacterID = ownerCharacterID;
+			State = state;
+			CaptureProgress = captureProgress;
+			if (isChange)
+			{
+				OnCapturePointUpdate?.Invoke(this);
+			}
 		}
 
 		/// <summary>
@@ -342,30 +374,14 @@ namespace FishMMO.Shared
 			State = ObjectiveState.Neutral;
 		}
 
-		/// <summary>
-		/// Writes capture point state to the network payload.
-		/// </summary>
-		public override void WritePayload(NetworkConnection connection, Writer writer)
+		/// <summary>Calls <see cref="CaptureDecayTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>, FishNet's <c>OnTick</c>).</summary>
+		private sealed class DecayTickStep : INetworkLoopStepCallback
 		{
-			base.WritePayload(connection, writer);
-			writer.WriteInt64(OwnerCharacterID);
-			writer.WriteUInt8Unpacked((byte)State);
-			/* Progress travels too. CapturePointUpdateBroadcast carries it to clients who were
-			 * already watching, but a client that starts observing a point mid-capture only gets
-			 * the payload — without this it would draw a point sitting at zero while the state
-			 * said Capturing, and would keep drawing it that way until the next interaction. */
-			writer.WriteInt32(CaptureProgress);
-		}
+			public CapturePoint CapturePoint;
 
-		/// <summary>
-		/// Reads capture point state from the network payload.
-		/// </summary>
-		public override void ReadPayload(NetworkConnection connection, Reader reader)
-		{
-			base.ReadPayload(connection, reader);
-			OwnerCharacterID = reader.ReadInt64();
-			State = (ObjectiveState)reader.ReadUInt8Unpacked();
-			CaptureProgress = reader.ReadInt32();
+			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyFixedUpdate;
+
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => CapturePoint.CaptureDecayTick();
 		}
 	}
 }

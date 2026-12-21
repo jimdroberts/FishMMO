@@ -1,9 +1,13 @@
-﻿using FishNet.Object;
-using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Integrations.Unity;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using FishNet.Object.Prediction;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
@@ -378,7 +382,7 @@ namespace FishMMO.Shared
 				// One for this tick, and any ticks of the hold whose inputs never arrived (counted by number, as the countdown is).
 				chargedHoldTicks += 1u + missedHoldTicks;
 				missedHoldTicks = 0u;
-				uint maxHoldTicks = ComputeMaxHoldTicks(validatedAbility.ActivationTime, (float)base.TimeManager.TickDelta);
+				uint maxHoldTicks = ComputeMaxHoldTicks(validatedAbility.ActivationTime, (float)base.NetworkLoopManager.TickDelta());
 				if (chargedHoldTicks >= maxHoldTicks)
 				{
 					chargedHoldTicks = 0;
@@ -417,7 +421,7 @@ namespace FishMMO.Shared
 			float activationTimeSec = ability.ActivationTime
 				* CalculateSpeedReduction(GetActivationAttributeTemplate(ability))
 				* WeatherScaling(ability, inputTick, AbilityScalingTarget.ActivationTime);
-			return (uint)(int)Math.Ceiling(activationTimeSec / (double)base.TimeManager.TickDelta);
+			return (uint)(int)Math.Ceiling(activationTimeSec / base.NetworkLoopManager.TickDelta());
 		}
 
 		/// <summary>
@@ -510,8 +514,8 @@ namespace FishMMO.Shared
 			get
 			{
 				// By reference: a field read, safe on the thread that plans the count.
-				FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
-				return MaximumMissedCastTicks(timeManager is not null ? (float)timeManager.TickDelta : 0f);
+				NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
+				return MaximumMissedCastTicks(networkLoopManager is not null ? (float)networkLoopManager.TickDelta() : 0f);
 			}
 		}
 
@@ -551,7 +555,7 @@ namespace FishMMO.Shared
 			// Only for a listener: a server has none, and the total is read from the attributes and the weather.
 			if (OnUpdate != null && state.IsTickedCreated())
 			{
-				float tickDelta = (float)base.TimeManager.TickDelta;
+				float tickDelta = (float)base.NetworkLoopManager.TickDelta();
 				/* Scaled too, or the bar would be drawn against the ability's unmodified time and
 				 * would visibly disagree with the cast it is showing in any weather at all.
 				 *
@@ -677,7 +681,6 @@ namespace FishMMO.Shared
 						 * ticks match — see ShouldFlagNoSpawn for why a mismatch must be dropped
 						 * rather than reported against whatever tick the reconcile ends up on. */
 						serverSpawnedNothingTick = activationData.GetPredictionTick().Value;
-						NoteReconcileReport();
 					}
 
 					/* Tell observers what happened, as one message per cast.
@@ -752,7 +755,7 @@ namespace FishMMO.Shared
 		/// </param>
 		private void BroadcastAbilityActivated(Ability ability, TargetInfo targetInfo, PredictionTick spawnTick, bool isChannelTick = false)
 		{
-			if (!base.IsServerStarted || base.NetworkManager == null || base.NetworkObject == null)
+			if (!base.IsServerStarted || base.NetworkManager == null || Character == null || Character.NetworkSystem == null)
 			{
 				return;
 			}
@@ -772,18 +775,27 @@ namespace FishMMO.Shared
 			 * the receiving handler also fast-forwards what it is given, and fast-forwarding an
 			 * object that is already simulating jumps it ahead of the server's copy.
 			 * See ObserverSyncMode. */
-			if (!ObserverSyncMode.ShouldBroadcastToObservers(base.NetworkObject))
+			if (!ObserverSyncMode.ShouldBroadcastToObservers(Host))
 			{
 				return;
 			}
 
-			int targetObjectID = -1;
+			// The target's system Id (a character's main system), or NetworkSystem.UnsetId (0) for none.
+			uint targetObjectID = Nucleus.Systems.NetworkSystem.UnsetId;
 			if (targetInfo.Target != null)
 			{
-				NetworkObject targetNob = targetInfo.Target.GetComponentInParent<NetworkObject>();
-				if (targetNob != null)
+				ICharacter targetCharacter = targetInfo.Target.GetComponentInParent<ICharacter>();
+				if (targetCharacter != null && targetCharacter.NetworkSystem != null)
 				{
-					targetObjectID = targetNob.ObjectId;
+					targetObjectID = targetCharacter.NetworkSystem.Id;
+				}
+				else
+				{
+					NetworkSystemObject targetNob = targetInfo.Target.GetComponentInParent<NetworkSystemObject>();
+					if (targetNob != null && targetNob.FirstSystem != null)
+					{
+						targetObjectID = targetNob.FirstSystem.Id;
+					}
 				}
 			}
 
@@ -824,9 +836,9 @@ namespace FishMMO.Shared
 			 * channel is the only thing that provides it; a channel's per-tick message is ~40 bytes
 			 * and bounded by how long the key is held. */
 			// Within the combat effect range only; its hits and its end follow whoever it reached (CombatEffectAudience).
-			CombatEffectAudience.SendActivation(base.NetworkObject, ability.ID, spawnTick.Value, new AbilityActivatedBroadcast
+			CombatEffectAudience.SendActivation(Character, ability.ID, spawnTick.Value, new AbilityActivatedBroadcast
 			{
-				CasterObjectID = base.NetworkObject.ObjectId,
+				CasterObjectID = Character.NetworkSystem.Id,
 				AbilityID = ability.ID,
 				Seed = currentSeed,
 				SpawnTick = spawnTick.Value,
@@ -836,7 +848,7 @@ namespace FishMMO.Shared
 				TargetObjectID = targetObjectID,
 				SpawnPosition = pose.Position,
 				SpawnRotation = pose.Rotation,
-				ServerTick = base.TimeManager.LocalTick,
+				ServerTick = base.NetworkLoopManager.Tick,
 			}, Channel.Reliable);
 		}
 
@@ -850,7 +862,7 @@ namespace FishMMO.Shared
 		/// that ran level with the server would visibly lead the interpolated caster that fired
 		/// it. Negative differences (an estimate that lags the spawn) clamp to zero.
 		/// </remarks>
-		/// <param name="estimatedServerTick">The observer's estimate of the current server tick (<c>TimeManager.Tick</c>).</param>
+		/// <param name="estimatedServerTick">The observer's estimate of the current server tick (<see cref="NetworkLoopManagerExtensions.TryGetServerTick"/>).</param>
 		/// <param name="serverSpawnTick">Server tick the object spawned on.</param>
 		/// <param name="interpolationTicks">Ticks the observer renders its peers behind the server.</param>
 		/// <remarks>
@@ -886,8 +898,12 @@ namespace FishMMO.Shared
 		/// Negative differences clamp to zero rather than holding the spawn, because a held object
 		/// cannot receive the hit or destroy message that may already be in flight for it.
 		/// </para>
+		/// <para>
+		/// The estimate read now (<see cref="NetworkLoopManagerExtensions.TryGetServerTick"/>) already leaves the transit out,
+		/// so <see cref="ComputeObserverCatchUpTicks"/> passes no latency.
+		/// </para>
 		/// </remarks>
-		/// <param name="estimatedServerTick">The observer's estimate of the current server tick (<c>TimeManager.Tick</c>).</param>
+		/// <param name="estimatedServerTick">The observer's estimate of the current server tick (<see cref="NetworkLoopManagerExtensions.TryGetServerTick"/>).</param>
 		/// <param name="serverSpawnTick">Server tick the object spawned on.</param>
 		/// <param name="interpolationTicks">Ticks the observer renders its peers behind the server.</param>
 		/// <param name="latencyTicks">One-way latency in ticks, plus the estimator's one-tick read bias.</param>
@@ -903,30 +919,65 @@ namespace FishMMO.Shared
 		/// The catch-up an observer owes a reproduced object, read from the live clock.
 		/// </summary>
 		/// <remarks>
+		/// <para>
 		/// One place for the three readers — the live activation, the in-flight replay a new observer
 		/// receives, and the cast nameplate — so the projectile and the "Casting" row agree about when
-		/// a cast began. Half the measured round trip is the one-way estimate; the added tick is the
-		/// <c>socketReadDelay</c> FishNet bakes into its own tick estimate.
+		/// a cast began.
+		/// </para>
+		/// <para>
+		/// <b>No latency term.</b> FishNet's client <c>TimeManager.Tick</c> estimated the server's
+		/// present, one-way latency plus a read bias past the last packet, so that much was taken back off. The estimate read
+		/// here (<c>Connection.TryGetRemoteTickEstimate</c>, through <see cref="NetworkLoopManagerExtensions.TryGetServerTick"/>)
+		/// already leaves the transit out: a fresh message reads zero, as it did after FishNet's latency was removed.
+		/// </para>
 		/// </remarks>
-		/// <param name="timeManager">The client's time manager.</param>
+		/// <param name="coreManager">The client's CoreManager.</param>
 		/// <param name="serverTick">The server tick stamped on the message.</param>
-		public static uint ComputeObserverCatchUpTicks(FishNet.Managing.Timing.TimeManager timeManager, uint serverTick)
+		public static uint ComputeObserverCatchUpTicks(CoreManager coreManager, uint serverTick)
 		{
-			if (timeManager == null || serverTick == 0u)
+			if (coreManager == null || serverTick == 0u ||
+				!coreManager.TryGetServerTick(out uint estimatedServerTick))
 			{
 				return 0u;
 			}
 
-			double tickDelta = timeManager.TickDelta;
-			uint latencyTicks = 1u;
-			if (tickDelta > 0d)
-			{
-				double oneWaySeconds = timeManager.RoundTripTime / 2000d;
-				latencyTicks += (uint)System.Math.Round(oneWaySeconds / tickDelta);
-			}
+			return ComputeObserverFastForwardTicks(estimatedServerTick, serverTick,
+				ObservedInterpolationTicks(coreManager), latencyTicks: 0u);
+		}
 
-			return ComputeObserverFastForwardTicks(timeManager.Tick, serverTick,
-				LagCompensationTick.SpectatorInterpolationTicks, latencyTicks);
+		/// <summary>
+		/// The ticks this client draws other systems' state behind the server: the state interpolation, at most
+		/// <see cref="Nucleus.Managers.Systems.SystemManager.MaximumStateInterpolationTicks"/>.
+		/// </summary>
+		private static uint ObservedInterpolationTicks(CoreManager coreManager)
+		{
+			return coreManager == null || coreManager.SystemManager == null
+				? 0u
+				: Math.Min(coreManager.SystemManager.StateInterpolationTicks, Nucleus.Managers.Systems.SystemManager.MaximumStateInterpolationTicks);
+		}
+
+		/// <summary>
+		/// The fractional server tick observed state is drawn at on this client: the estimate of the server's tick less the
+		/// state interpolation, plus how far the local loop is through its tick. 0 when unknown, on the server, or before the
+		/// estimate has passed the interpolation.
+		/// </summary>
+		/// <remarks>
+		/// What FishNet's <c>NetworkTransform.PlaybackDrawTick</c> answered for the observed-playback clock: an observed
+		/// ability object stepped on it stays level with the caster Nucleus draws behind its interpolation buffer.
+		/// </remarks>
+		internal static double ObservedPlaybackTick(CoreManager coreManager)
+		{
+			if (coreManager == null || coreManager.TransportManager.IsServerStarted ||
+				!coreManager.TryGetServerTick(out uint serverTick))
+			{
+				return 0d;
+			}
+			uint interpolation = ObservedInterpolationTicks(coreManager);
+			if (serverTick <= interpolation)
+			{
+				return 0d;
+			}
+			return (serverTick - interpolation) + (double)coreManager.NetworkLoopManager.SubtickPercentage;
 		}
 
 		/// <summary>True once this client has registered the shared activation handler.</summary>
@@ -938,146 +989,21 @@ namespace FishMMO.Shared
 		private static bool activationBroadcastRegistered;
 
 		/// <summary>Registers the shared activation handler for this client.</summary>
-		internal static void RegisterActivationBroadcast(FishNet.Managing.NetworkManager networkManager)
+		internal static void RegisterActivationBroadcast(CoreManager networkManager)
 		{
 			if (activationBroadcastRegistered || networkManager == null)
 			{
 				return;
 			}
-			networkManager.ClientManager.RegisterBroadcast<AbilityActivatedBroadcast>(OnAbilityActivatedBroadcast);
-			networkManager.ClientManager.RegisterBroadcast<AbilityObjectHitBroadcast>(OnAbilityObjectHitBroadcast);
-			networkManager.ClientManager.RegisterBroadcast<AbilityObjectRedirectBroadcast>(OnAbilityObjectRedirectBroadcast);
-			networkManager.ClientManager.RegisterBroadcast<AbilityObjectDestroyedBroadcast>(OnAbilityObjectDestroyedBroadcast);
-			networkManager.ClientManager.RegisterBroadcast<AbilityLearnedObserverBroadcast>(OnAbilityLearnedObserverBroadcast);
-			networkManager.ClientManager.RegisterBroadcast<AbilityForgottenObserverBroadcast>(OnAbilityForgottenObserverBroadcast);
-			// A second handler beside the nameplate's (FishNet keeps a list per broadcast): the caster's body acts it out.
-			networkManager.ClientManager.RegisterBroadcast<CharacterCastBroadcast>(OnCastAnimationBroadcast);
-			OnObservedActivationCatchUp += OnCastAnimationCatchUp;
-			// Observed casts are acted out when the playback clock reaches them (DrainObservedCasts), every frame.
-			observedCastClock = networkManager.TimeManager;
-			if (observedCastClock != null)
-			{
-				observedCastClock.OnUpdate += DrainObservedCasts;
-			}
-			/* The queue is static and the client keeps one NetworkManager across servers: a cast still waiting when the
-			 * client left a scene server stayed at the head, and on the next server (whose tick counter is unrelated) held
-			 * every later cast behind it until that counter passed the stale tick. */
-			networkManager.ClientManager.OnClientConnectionState += OnObservedCastConnectionState;
+			networkManager.MessageManager.RegisterMessageHandler<AbilityActivatedBroadcast>(OnAbilityActivatedBroadcast);
+			networkManager.MessageManager.RegisterMessageHandler<AbilityObjectHitBroadcast>(OnAbilityObjectHitBroadcast);
+			networkManager.MessageManager.RegisterMessageHandler<AbilityObjectRedirectBroadcast>(OnAbilityObjectRedirectBroadcast);
+			networkManager.MessageManager.RegisterMessageHandler<AbilityObjectDestroyedBroadcast>(OnAbilityObjectDestroyedBroadcast);
+			/* The cast and the abilities an observer sees are members now (AbilityControllerComponent), not messages: the
+			 * controller acts a cast out as its members change (AnimateObservedCast), and Nucleus applies them behind its
+			 * interpolation buffer, in step with the caster's drawn pose, which is what the deferred observed-cast queue
+			 * waited for on FishNet's playback clock. */
 			activationBroadcastRegistered = true;
-		}
-
-		/// <summary>A cast another character began or ended: its body swings, casts, guards or rolls (<see cref="AnimateObservedCast"/>).</summary>
-		private static void OnCastAnimationBroadcast(CharacterCastBroadcast msg, Channel channel)
-		{
-			if (DefersObservedCast(msg))
-			{
-				pendingObservedCasts.Enqueue(msg);
-				return;
-			}
-			AnimateObservedCast(msg, live: true);
-		}
-
-		/// <summary>Casts the server has reported that the playback clock has not reached yet, oldest first.</summary>
-		private static readonly Queue<CharacterCastBroadcast> pendingObservedCasts = new Queue<CharacterCastBroadcast>();
-
-		/// <summary>The client's time manager, for the playback clock; null before the handlers are registered.</summary>
-		private static FishNet.Managing.Timing.TimeManager observedCastClock;
-
-		/// <summary>
-		/// True when an observed cast has to wait for the playback clock: the caster is DRAWN a few ticks in the past, on
-		/// the clock every observed character shares (NetworkTransform.PlaybackDrawTick), and acting the cast out as its
-		/// message arrived raised the hand before the body got there, ahead of the projectile that now appears on that
-		/// clock too. Order is kept: nothing overtakes a cast that is still waiting.
-		/// </summary>
-		private static bool DefersObservedCast(CharacterCastBroadcast msg)
-		{
-			if (!AbilityObject.ObservedPlayback || observedCastClock == null || msg.ServerTick == 0u ||
-				!FishNet.Component.Transforming.NetworkTransform.TimedPlayback)
-			{
-				return false;
-			}
-			double drawTick = FishNet.Component.Transforming.NetworkTransform.PlaybackDrawTick(observedCastClock, LagCompensationTick.SpectatorInterpolationTicks);
-			if (drawTick <= 0d)
-			{
-				// No clock to wait on: nothing may be left waiting for one either.
-				FlushObservedCasts();
-				return false;
-			}
-			if (!ObservedCastIsNear(msg.ServerTick, drawTick, observedCastClock.TickRate))
-			{
-				return false;
-			}
-			if (pendingObservedCasts.Count > 0)
-			{
-				return true;
-			}
-			return msg.ServerTick > drawTick;
-		}
-
-		/// <summary>
-		/// True when a cast written on <paramref name="serverTick"/> is close enough ahead of the playback clock to be worth
-		/// waiting for: the clock runs a few ticks behind the newest data, never seconds. A tick further ahead than
-		/// <see cref="MaximumObservedCastWaitSeconds"/> is not from this clock at all (it was written by another server,
-		/// whose counter is unrelated), and waiting on it would hold every cast behind it for as long as the two counters
-		/// differ.
-		/// </summary>
-		internal static bool ObservedCastIsNear(uint serverTick, double drawTick, int tickRate)
-		{
-			return serverTick - drawTick <= MaximumObservedCastWaitSeconds * System.Math.Max(1, tickRate);
-		}
-
-		/// <summary>The longest an observed cast waits for the playback clock, seconds.</summary>
-		internal const double MaximumObservedCastWaitSeconds = 2d;
-
-		/// <summary>Drops every observed cast still waiting: the connection they were written on is gone.</summary>
-		private static void ClearObservedCasts()
-		{
-			pendingObservedCasts.Clear();
-		}
-
-		/// <summary>Acts out every observed cast still waiting, in order, without the clock.</summary>
-		private static void FlushObservedCasts()
-		{
-			while (pendingObservedCasts.Count > 0)
-			{
-				AnimateObservedCast(pendingObservedCasts.Dequeue(), live: true);
-			}
-		}
-
-		/// <summary>The client's connection changed state: casts waiting from the old one belong to a clock that no longer runs.</summary>
-		private static void OnObservedCastConnectionState(FishNet.Transporting.ClientConnectionStateArgs args)
-		{
-			ClearObservedCasts();
-		}
-
-		/// <summary>Every frame: acts out the observed casts the playback clock has reached.</summary>
-		private static void DrainObservedCasts()
-		{
-			if (pendingObservedCasts.Count == 0 || observedCastClock == null)
-			{
-				return;
-			}
-			double drawTick = FishNet.Component.Transforming.NetworkTransform.PlaybackDrawTick(observedCastClock, LagCompensationTick.SpectatorInterpolationTicks);
-			if (drawTick <= 0d)
-			{
-				return;
-			}
-			while (pendingObservedCasts.Count > 0)
-			{
-				uint headTick = pendingObservedCasts.Peek().ServerTick;
-				// Reached, or not this clock's to reach (see ObservedCastIsNear): either way it does not wait.
-				if (headTick > drawTick && ObservedCastIsNear(headTick, drawTick, observedCastClock.TickRate))
-				{
-					break;
-				}
-				AnimateObservedCast(pendingObservedCasts.Dequeue(), live: true);
-			}
-		}
-
-		/// <summary>A cast already running when this client began watching its caster: only a held guard is still worth showing.</summary>
-		private static void OnCastAnimationCatchUp(CharacterCastBroadcast msg)
-		{
-			AnimateObservedCast(msg, live: false);
 		}
 
 		/// <summary>
@@ -1086,9 +1012,10 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <b>From the cast broadcast every observer already receives</b> (sent from the activation state machine for every
-		/// start and every ending, self-buffs and instants included), so nothing new goes on the wire. The type is READ from
-		/// the ability this client holds for the caster, as the nameplate reads its name and duration.
+		/// <b>From the cast members every observer already receives</b> (written from the activation state machine for every
+		/// start and every ending, self-buffs and instants included, and raised by the controller as they change), so nothing
+		/// new goes on the wire. The type is READ from the ability this client holds for the caster, as the nameplate reads its
+		/// name and duration.
 		/// </para>
 		/// <para>
 		/// An ability this client cannot resolve (learned before it started watching and not yet announced, or an NPC's set it
@@ -1099,13 +1026,12 @@ namespace FishMMO.Shared
 		/// </remarks>
 		internal static void AnimateObservedCast(CharacterCastBroadcast msg, bool live)
 		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted || msg.IsConsumable)
+			CoreManager nm = NucleusUnity.CoreManager;
+			if (nm == null || nm.ClientManager == null || nm.TransportManager.IsServerStarted || msg.IsConsumable)
 			{
 				return;
 			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CasterObjectID, out NetworkObject casterNob) ||
-				casterNob == null || casterNob.IsOwner)
+			if (!TryGetObservedCaster(nm, msg.CasterObjectID, out NetworkSystemObject casterNob))
 			{
 				return;
 			}
@@ -1228,15 +1154,14 @@ namespace FishMMO.Shared
 		/// is simply not found, exactly as for the destroy broadcast.
 		/// </para>
 		/// </remarks>
-		private static void OnAbilityObjectHitBroadcast(AbilityObjectHitBroadcast msg, Channel channel)
+		private static void OnAbilityObjectHitBroadcast(in MessageContext context, AbilityObjectHitBroadcast msg)
 		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted)
+			CoreManager nm = NucleusUnity.CoreManager;
+			if (nm == null || nm.ClientManager == null || nm.TransportManager.IsServerStarted)
 			{
 				return;
 			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CasterObjectID, out NetworkObject casterNob) ||
-				casterNob == null)
+			if (!TryGetObservedCaster(nm, msg.CasterObjectID, out NetworkSystemObject casterNob, exceptOwn: false))
 			{
 				return;
 			}
@@ -1277,7 +1202,7 @@ namespace FishMMO.Shared
 			bool victimResolved = true;
 			if (msg.VictimObjectID != 0)
 			{
-				if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.VictimObjectID, out NetworkObject victimNob) ||
+				if (!NetworkObjects.TryGetSpawned(nm, msg.VictimObjectID, out NetworkSystemObject victimNob) ||
 					victimNob == null ||
 					!victimNob.TryGetComponent(out hitCharacter))
 				{
@@ -1345,18 +1270,40 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The server tick the message being handled was written on (FishNet reads every message against it, and a tick
-		/// marker keeps it right when two ticks share a packet): when the event it reports happened. Zero when unknown.
+		/// The server tick the message being handled was written on, as near as this client can tell: when the event it
+		/// reports happened. Zero when unknown.
 		/// </summary>
-		private static uint ObservedEventTick(FishNet.Managing.NetworkManager networkManager)
+		/// <remarks>
+		/// The message carries no tick of its own (FishNet read every message against its packet's tick). Messages are
+		/// handled as they are received, so this client's estimate of the server's tick
+		/// (<see cref="NetworkLoopManagerExtensions.TryGetServerTick"/>) names the tick the message was sent beside, or one
+		/// below it.
+		/// </remarks>
+		private static uint ObservedEventTick(CoreManager networkManager)
 		{
-			FishNet.Managing.Timing.TimeManager timeManager = networkManager != null ? networkManager.TimeManager : null;
-			if (timeManager == null)
+			if (networkManager == null || !networkManager.TryGetServerTick(out uint tick))
 			{
 				return 0u;
 			}
-			uint tick = timeManager.LastPacketTick.LastRemoteTick;
-			return tick == FishNet.Managing.Timing.TimeManager.UNSET_TICK ? 0u : tick;
+			return tick == NetworkLoopManager.UnsetTick ? 0u : tick;
+		}
+
+		/// <summary>
+		/// The caster a message names, found by its system Id among this client's spawned objects. False when it is not
+		/// spawned here, or when <paramref name="exceptOwn"/> and this client controls it (the owner predicted its own cast).
+		/// </summary>
+		private static bool TryGetObservedCaster(CoreManager networkManager, uint casterObjectID, out NetworkSystemObject casterNob, bool exceptOwn = true)
+		{
+			if (!NetworkObjects.TryGetSpawned(networkManager, casterObjectID, out casterNob) || casterNob == null)
+			{
+				return false;
+			}
+			if (exceptOwn && casterNob.TryGetComponent(out ICharacter caster) && caster.NetworkSystem != null &&
+				caster.NetworkSystem.IsController(Nucleus.Systems.ControllerType.Client))
+			{
+				return false;
+			}
+			return true;
 		}
 
 		/// <summary>
@@ -1394,15 +1341,14 @@ namespace FishMMO.Shared
 		/// dropped the hit. <c>ApplyObservedRedirect</c> compares before turning, so a peer that
 		/// already ran the fork itself treats this as confirmation rather than a second turn.
 		/// </remarks>
-		private static void OnAbilityObjectRedirectBroadcast(AbilityObjectRedirectBroadcast msg, Channel channel)
+		private static void OnAbilityObjectRedirectBroadcast(in MessageContext context, AbilityObjectRedirectBroadcast msg)
 		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted)
+			CoreManager nm = NucleusUnity.CoreManager;
+			if (nm == null || nm.ClientManager == null || nm.TransportManager.IsServerStarted)
 			{
 				return;
 			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CasterObjectID, out NetworkObject casterNob) ||
-				casterNob == null)
+			if (!TryGetObservedCaster(nm, msg.CasterObjectID, out NetworkSystemObject casterNob, exceptOwn: false))
 			{
 				return;
 			}
@@ -1420,93 +1366,8 @@ namespace FishMMO.Shared
 
 			// The redirect states its own tick; a copy on the playback clock turns when the clock reaches it.
 			abilityObject.ApplyObservedRedirect(AimDirectionCompression.Decode(msg.PackedHeading),
-				ComputeObserverCatchUpTicks(nm.TimeManager, msg.ServerTick),
+				ComputeObserverCatchUpTicks(nm, msg.ServerTick),
 				msg.ServerTick != 0u ? msg.ServerTick : ObservedEventTick(nm));
-		}
-
-		/// <summary>
-		/// Files an ability a peer learned while this client was already observing it.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// Without this, an observer's knowledge of a peer's abilities was frozen at the moment it
-		/// started observing: <c>ReadPayload</c> was the only source, so every cast of an ability
-		/// crafted afterwards resolved to nothing and drew nothing, permanently.
-		/// </para>
-		/// <para>
-		/// The ability lands in <c>KnownAbilities</c>, the same container the owner uses — see
-		/// <c>AbilityController.RegisterObservedAbility</c>, which explains why the parallel
-		/// observer-only store it used to go into was the wrong shape. The security boundary is
-		/// that method's OWNER CHECK, not a container split: this message only ever describes
-		/// somebody else, so it refuses on our own character. The owner is excluded by the sender
-		/// and skipped again here; it has its own <c>AbilityAddBroadcast</c>.
-		/// </para>
-		/// </remarks>
-		private static void OnAbilityLearnedObserverBroadcast(AbilityLearnedObserverBroadcast msg, Channel channel)
-		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted)
-			{
-				return;
-			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CasterObjectID, out NetworkObject casterNob) ||
-				casterNob == null || casterNob.IsOwner)
-			{
-				return;
-			}
-
-			AbilityController controller = casterNob.GetComponent<AbilityController>();
-			if (controller == null)
-			{
-				return;
-			}
-
-			AbilityTemplate template = AbilityTemplate.Get<AbilityTemplate>(msg.TemplateID);
-			if (template == null)
-			{
-				Log.Warning("AbilityController",
-					$"Observed learn for ability {msg.AbilityID} names unknown template {msg.TemplateID}; " +
-					"its casts will not be drawn.");
-				return;
-			}
-
-			List<int> events = msg.Events != null && msg.Events.Length > 0 ? new List<int>(msg.Events) : null;
-			controller.RegisterObservedAbility(msg.AbilityID, template, events);
-		}
-
-		/// <summary>
-		/// Drops an ability an observed character no longer has.
-		/// </summary>
-		/// <remarks>
-		/// The counterpart to <see cref="OnAbilityLearnedObserverBroadcast"/>, with the same owner
-		/// guard on the same reasoning: this only ever describes somebody else, and our own
-		/// character's abilities are removed by the authoritative forget result the server sends us.
-		/// Running it here as well would be a second, weaker writer of the same dictionary.
-		/// <para>
-		/// A caster we are no longer observing is simply not found — an observer that despawned the
-		/// character between the forget and this message has nothing left to correct.
-		/// </para>
-		/// </remarks>
-		private static void OnAbilityForgottenObserverBroadcast(AbilityForgottenObserverBroadcast msg, Channel channel)
-		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted)
-			{
-				return;
-			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CasterObjectID, out NetworkObject casterNob) ||
-				casterNob == null || casterNob.IsOwner)
-			{
-				return;
-			}
-
-			AbilityController controller = casterNob.GetComponent<AbilityController>();
-			if (controller == null)
-			{
-				return;
-			}
-
-			controller.RemoveAbility(msg.AbilityID);
 		}
 
 		/// <summary>
@@ -1517,15 +1378,14 @@ namespace FishMMO.Shared
 		/// hit the server landed just as an observer's can. A copy already gone (the local
 		/// collision or lifetime got there first) is simply not found.
 		/// </remarks>
-		private static void OnAbilityObjectDestroyedBroadcast(AbilityObjectDestroyedBroadcast msg, Channel channel)
+		private static void OnAbilityObjectDestroyedBroadcast(in MessageContext context, AbilityObjectDestroyedBroadcast msg)
 		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted)
+			CoreManager nm = NucleusUnity.CoreManager;
+			if (nm == null || nm.ClientManager == null || nm.TransportManager.IsServerStarted)
 			{
 				return;
 			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CasterObjectID, out NetworkObject casterNob) ||
-				casterNob == null)
+			if (!TryGetObservedCaster(nm, msg.CasterObjectID, out NetworkSystemObject casterNob, exceptOwn: false))
 			{
 				return;
 			}
@@ -1560,15 +1420,14 @@ namespace FishMMO.Shared
 		/// different character than the server chose.
 		/// </para>
 		/// </remarks>
-		private static void OnAbilityActivatedBroadcast(AbilityActivatedBroadcast msg, Channel channel)
+		private static void OnAbilityActivatedBroadcast(in MessageContext context, AbilityActivatedBroadcast msg)
 		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted)
+			CoreManager nm = NucleusUnity.CoreManager;
+			if (nm == null || nm.ClientManager == null || nm.TransportManager.IsServerStarted)
 			{
 				return;
 			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CasterObjectID, out NetworkObject casterNob) ||
-				casterNob == null || casterNob.IsOwner)
+			if (!TryGetObservedCaster(nm, msg.CasterObjectID, out NetworkSystemObject casterNob))
 			{
 				return;
 			}
@@ -1578,19 +1437,17 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			/* Both sources, not just KnownAbilities. An ability the caster learned after this
-			 * client started observing it is never in KnownAbilities — the payload that filled
-			 * that dictionary predates the learn — and dropping the cast here is what made such
-			 * abilities permanently invisible. AbilityLearnedObserverBroadcast files those in the
-			 * observer-only store this consults second. */
+			/* KnownAbilities holds every ability the caster has, kept from the caster's
+			 * AbilityControllerComponent.Abilities as it changes, so one learned after this client
+			 * started observing it resolves too. */
 			if (!controller.TryGetAbilityForVisuals(msg.AbilityID, out Ability ability))
 			{
 				return;
 			}
 
 			Transform target = null;
-			if (msg.TargetObjectID >= 0 &&
-				nm.ClientManager.Objects.Spawned.TryGetValue(msg.TargetObjectID, out NetworkObject targetNob) &&
+			if (msg.TargetObjectID != Nucleus.Systems.NetworkSystem.UnsetId &&
+				NetworkObjects.TryGetSpawned(nm, msg.TargetObjectID, out NetworkSystemObject targetNob) &&
 				targetNob != null)
 			{
 				target = targetNob.transform;
@@ -1630,9 +1487,9 @@ namespace FishMMO.Shared
 			 * lived out its whole lifetime on the server used to play all of that at the origin
 			 * and then die quietly one call later, with no impact to follow. Such a message is
 			 * dropped whole. The duplicate case is exempt: the running object is the truth there. */
-			uint fastForward = ComputeObserverCatchUpTicks(nm.TimeManager, msg.ServerTick);
-			if (!alreadyRunning && nm.TimeManager != null && ability.LifeTime > 0.0f &&
-				fastForward * nm.TimeManager.TickDelta >= ability.LifeTime)
+			uint fastForward = ComputeObserverCatchUpTicks(nm, msg.ServerTick);
+			if (!alreadyRunning && nm.NetworkLoopManager != null && ability.LifeTime > 0.0f &&
+				fastForward * nm.NetworkLoopManager.TickDelta() >= ability.LifeTime)
 			{
 				return;
 			}
@@ -1787,25 +1644,29 @@ namespace FishMMO.Shared
 		{
 			if (!base.IsServerStarted ||
 				state.ContainsReplayed() ||
-				base.NetworkObject == null)
+				base.NetworkLoopManager == null)
 			{
 				return;
 			}
 
-			uint tick = base.TimeManager != null ? base.TimeManager.Tick : 0u;
+			uint tick = base.NetworkLoopManager.Tick;
 
 			/* The tick the running activation began on, recorded whichever observer mode is active:
 			 * the spawn payload carries it so an observer that arrives mid-cast learns the cast it
 			 * missed (see WritePayload), and the suppression rule below reads it. Captured before it
 			 * is overwritten, because a stop is judged against the START's tick. */
 			uint startTick = castStartServerTick;
-			castStartServerTick = started ? tick : FishNet.Managing.Timing.TimeManager.UNSET_TICK;
+			castStartServerTick = started ? tick : NetworkLoopManager.UnsetTick;
 
-			if (!ObserverSyncMode.ShouldBroadcastToObservers(base.NetworkObject))
+			AbilityControllerComponent component = base.Component;
+			if (component == null || !ObserverSyncMode.ShouldBroadcastToObservers(Host))
 			{
 				return;
 			}
 
+			/* Members carry the value a tick ends on, so a stop written on its start's tick would erase the start before any
+			 * observer saw it: an instant cast keeps its start (Started stays true), and the next cast changes the tick and
+			 * the reference beside it. */
 			if (!started &&
 				SuppressesRedundantCastStop(startTick, tick,
 					replicatedFlags.IsFlagged(AbilityActivationFlags.IsHeld)))
@@ -1813,22 +1674,17 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			CharacterCastBroadcast cast = new CharacterCastBroadcast
-			{
-				CasterObjectID = base.NetworkObject.ObjectId,
-				ReferenceID = referenceID,
-				IsConsumable = isConsumable,
-				ServerTick = tick,
-				Started = started,
-			};
-			// A start reaches observers within the combat effect range; an end reaches every observer (CombatEffectAudience).
+			// The cast members reach every observer but the owner (AbilityControllerObserverComponent is ObserversExceptController).
 			if (started)
 			{
-				CombatEffectAudience.SendCastStart(base.NetworkObject, cast, Channel.Reliable);
+				component.CastReferenceID.Value = referenceID;
+				component.CastIsConsumable.Value = isConsumable;
+				component.CastServerTick.Value = tick;
+				component.CastStarted.Value = true;
 			}
 			else
 			{
-				ObserverBroadcastScope.BroadcastToObserversExceptOwner(base.NetworkObject, cast, Channel.Reliable);
+				component.CastStarted.Value = false;
 			}
 			// What the observers act out from it, noted on the same tick for the caster's per-bone hitboxes.
 			NoteCastForHitboxes(started, referenceID, isConsumable);
@@ -1878,7 +1734,7 @@ namespace FishMMO.Shared
 		/// <item><description>start 100, stop 130, held → SEND</description></item>
 		/// </list>
 		/// </remarks>
-		/// <param name="startTick">The server tick the start was announced on, or <c>TimeManager.UNSET_TICK</c>.</param>
+		/// <param name="startTick">The server tick the start was announced on, or <see cref="NetworkLoopManager.UnsetTick"/>.</param>
 		/// <param name="stopTick">The server tick the stop would be announced on.</param>
 		/// <param name="isHeld">Whether the activation carried the held flag.</param>
 		/// <returns>True when the stop may be omitted.</returns>
@@ -1888,7 +1744,7 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			if (startTick == FishNet.Managing.Timing.TimeManager.UNSET_TICK)
+			if (startTick == NetworkLoopManager.UnsetTick)
 			{
 				return false;
 			}
@@ -1913,7 +1769,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private bool PulseHeldAbility(Ability validatedAbility, AbilityActivationReplicateData activationData, ReplicateState state)
 		{
-			uint pulseTicks = ComputePulseTicks(validatedAbility, base.TimeManager.TickDelta);
+			uint pulseTicks = ComputePulseTicks(validatedAbility, base.NetworkLoopManager.TickDelta());
 			uint elapsed = FishMMO.Abilities.AbilityStepRules.PulseElapsed(heldPulseStartTicks, remainingTicks);
 			if (elapsed % pulseTicks != 0u)
 			{
@@ -2114,7 +1970,7 @@ namespace FishMMO.Shared
 			replicatedFlags.EnableBit(AbilityActivationFlags.IsConsumable);
 			// DETERMINISM: (int)Math.Ceiling avoids platform-specific float rounding differences
 			// between x86 and ARM that Mathf.CeilToInt is susceptible to.
-			remainingTicks = (uint)(int)Math.Ceiling(consumable.ActivationTime / (double)base.TimeManager.TickDelta);
+			remainingTicks = (uint)(int)Math.Ceiling(consumable.ActivationTime / base.NetworkLoopManager.TickDelta());
 
 			// Lock the inventory slot to prevent movement during activation.
 			// consumableSlot is assigned AFTER LockSlot so that if LockSlot throws,
@@ -2206,7 +2062,7 @@ namespace FishMMO.Shared
 			{
 				if (state.IsTickedCreated())
 				{
-					float tickDelta = (float)base.TimeManager.TickDelta;
+					float tickDelta = (float)base.NetworkLoopManager.TickDelta();
 					OnUpdate?.Invoke(consumable.Name, remainingTicks * tickDelta, consumable.ActivationTime);
 				}
 				remainingTicks--;
@@ -2340,7 +2196,7 @@ namespace FishMMO.Shared
 				 * inventory mutation and OnConsumableUsed stay replay-guarded because the restore
 				 * did not undo them. */
 				cachedCooldownController.AddCooldown(consumable.ID, new CooldownInstance(
-					activationData.GetTick(), consumable.Cooldown, (float)base.TimeManager.TickDelta));
+					activationData.GetTick(), consumable.Cooldown, (float)base.NetworkLoopManager.TickDelta()));
 			}
 
 			Cancel(state);
@@ -2708,10 +2564,10 @@ namespace FishMMO.Shared
 					* WeatherScaling(ability, currentTick, AbilityScalingTarget.Cooldown);
 
 				// The cooldown controller caches the tick delta once OnStartNetwork has run (and a
-				// test can seed it); fall back to the TimeManager only when it does not hold one.
+				// test can seed it); fall back to the NetworkLoopManager only when it does not hold one.
 				float tickDelta = cachedCooldownController is CooldownController cooldownController
 					? cooldownController.TickDelta
-					: (float)base.TimeManager.TickDelta;
+					: (float)base.NetworkLoopManager.TickDelta();
 				// PredictionTick implicitly converts to uint for CooldownInstance.
 				cachedCooldownController.AddCooldown(ability.ID, new CooldownInstance(currentTick, cooldown, tickDelta));
 			}
@@ -2748,7 +2604,7 @@ namespace FishMMO.Shared
 			// the activation for the next replicate tick. The server re-validates authoritatively
 			// in OnReplicate using the simulated tick — so this is not part of the deterministic
 			// state machine and may use the live wall-clock tick safely.
-			if (!consumable.CanConsume(PlayerCharacter, item, base.TimeManager.LocalTick)) return;
+			if (!consumable.CanConsume(PlayerCharacter, item, base.NetworkLoopManager.Tick)) return;
 
 			// Ensure we are not already activating an ability or an interrupt is waiting to be processed
 			if (!AbilityQueued &&
@@ -2830,7 +2686,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// Separated so the rule can be exercised without a NetworkManager: both facts come from
-		/// <see cref="FishNet.Object.NetworkBehaviour"/> state that only exists on a spawned object,
+		/// network state (<see cref="CharacterPart{TComponent}"/>) that only exists on a spawned object,
 		/// and the case that was broken is precisely the one an edit-mode test cannot otherwise
 		/// reach — the server acting on a character it does not own.
 		/// </remarks>
@@ -2961,7 +2817,7 @@ namespace FishMMO.Shared
 			// Client-side pre-filter: cheap, best-effort, not authoritative.
 			// The server will re-validate in Replicate(). If this passes but the
 			// server denies, reconcile will correct the prediction.
-			if (!CanActivateOptimistic(referenceID, base.TimeManager.LocalTick, out _))
+			if (!CanActivateOptimistic(referenceID, base.NetworkLoopManager.Tick, out _))
 			{
 				return false;
 			}

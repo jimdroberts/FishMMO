@@ -138,7 +138,7 @@ namespace FishMMO.UnitTests
 			string client = Read("Assets/FishMMO/Client/Client.cs");
 			LogAssert.IsFalse(client.Contains("DeathBroadcast"), "the core client no longer handles a death");
 			LogAssert.IsFalse(Regex.IsMatch(client, @"\bCombatTextDisplay\b|\bClientCombatDisplay\b"), "nor draws combat text");
-			LogAssert.IsTrue(Read(ModuleFolder + "/Client/DeathDialogClient.cs").Contains("RegisterBroadcast<DeathBroadcast>(OnDeathBroadcast)"),
+			LogAssert.IsTrue(Read(ModuleFolder + "/Client/DeathDialogClient.cs").Contains("RegisterMessageHandler<DeathBroadcast>(OnDeathBroadcast)"),
 				"the module's death service does");
 		}
 

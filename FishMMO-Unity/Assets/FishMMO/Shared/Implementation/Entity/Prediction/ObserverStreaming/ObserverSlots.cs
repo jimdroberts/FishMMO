@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Object;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Shared.Core;
@@ -21,8 +21,13 @@ namespace FishMMO.Shared
 	/// <para>
 	/// Slots are per scene instance (stacked copies of one scene each have a table), so an object's arrays are as long as
 	/// its own scene's crowd, not the whole process's. A freed slot is taken again by the next connection to arrive; state
-	/// written for its earlier holder is recognised by its <see cref="NetworkConnection.ObserverSlotStamp"/> and reads as
+	/// written for its earlier holder is recognised by its <see cref="Holder.ObserverSlotStamp"/> and reads as
 	/// empty, so nothing has to visit every object to clear a column when a player leaves.
+	/// </para>
+	/// <para>
+	/// What a connection holds is a <see cref="Holder"/> kept here by connection: FishMMO's FishNet fork kept these fields on
+	/// <c>NetworkConnection</c>. Connections are pooled, so the registry releases one as the client disconnects
+	/// (<see cref="Release"/>).
 	/// </para>
 	/// <para>
 	/// A connection's table follows its character's scene, read once per tick. An object asked about a connection that holds
@@ -32,6 +37,53 @@ namespace FishMMO.Shared
 	/// </remarks>
 	public static class ObserverSlots
 	{
+		/// <summary>What one connection holds: its slot, the slot's stamp, and the registry's cached lookup of it.</summary>
+		public sealed class Holder
+		{
+			/// <summary>The table this connection holds a slot in, or null.</summary>
+			public Table ObserverSlotTable;
+			/// <summary>This connection's dense index in <see cref="ObserverSlotTable"/>, or -1.</summary>
+			public int ObserverSlot = -1;
+			/// <summary>Stamp of this holding, never 0 while a slot is held; records written for another holding read as empty.</summary>
+			public uint ObserverSlotStamp;
+			/// <summary>The registry's per-viewer lookup for this connection (<c>ObserverStreamingRegistry.ViewerLookup</c>), or null.</summary>
+			public object ObserverViewerCache;
+		}
+
+		/// <summary>Each connection's holding, made on first use and dropped by <see cref="Release"/>.</summary>
+		private static readonly Dictionary<Connection, Holder> holders = new Dictionary<Connection, Holder>();
+
+		/// <summary>The holding of <paramref name="connection"/>, made empty on first use.</summary>
+		public static Holder HolderOf(Connection connection)
+		{
+			if (!holders.TryGetValue(connection, out Holder holder))
+			{
+				holder = new Holder();
+				holders.Add(connection, holder);
+			}
+			return holder;
+		}
+
+		/// <summary>The holding of <paramref name="connection"/>, when it has one.</summary>
+		public static bool TryGetHolder(Connection connection, out Holder holder)
+		{
+			if (connection is null)
+			{
+				holder = null;
+				return false;
+			}
+			return holders.TryGetValue(connection, out holder);
+		}
+
+		/// <summary>The slot table <paramref name="connection"/> holds a slot in, or null.</summary>
+		public static Table TableOf(Connection connection) => TryGetHolder(connection, out Holder holder) ? holder.ObserverSlotTable : null;
+
+		/// <summary>The slot <paramref name="connection"/> holds, or -1.</summary>
+		public static int SlotOf(Connection connection) => TryGetHolder(connection, out Holder holder) ? holder.ObserverSlot : -1;
+
+		/// <summary>The stamp of <paramref name="connection"/>'s holding, or 0 for none.</summary>
+		public static uint StampOf(Connection connection) => TryGetHolder(connection, out Holder holder) ? holder.ObserverSlotStamp : 0u;
+
 		/// <summary>One scene instance's slots and their per-tick columns.</summary>
 		public sealed class Table
 		{
@@ -39,7 +91,7 @@ namespace FishMMO.Shared
 			public SceneHandle Scene;
 
 			/// <summary>The connection holding each slot; null for a free slot. Its length is the table's capacity.</summary>
-			internal NetworkConnection[] Holders = new NetworkConnection[16];
+			internal Connection[] Holders = new Connection[16];
 
 			/// <summary>Slots ever used, the free ones included: every slot index is below this.</summary>
 			public int Count { get; internal set; }
@@ -62,7 +114,7 @@ namespace FishMMO.Shared
 			public bool[] Present = new bool[16];
 
 			/// <summary>The character the reach was resolved from, and its ability controller, so a component search runs only when the character changes.</summary>
-			internal NetworkObject[] Bodies = new NetworkObject[16];
+			internal NetworkSystemObject[] Bodies = new NetworkSystemObject[16];
 			internal IAbilityController[] Abilities = new IAbilityController[16];
 
 			/// <summary>The tick the columns were last refreshed on.</summary>
@@ -72,8 +124,8 @@ namespace FishMMO.Shared
 			public int Held { get; internal set; }
 
 			/// <summary>The slot <paramref name="connection"/> holds in this table, or -1.</summary>
-			public int SlotOf(NetworkConnection connection) =>
-				connection is not null && ReferenceEquals(connection.ObserverSlotTable, this) ? connection.ObserverSlot : -1;
+			public int SlotOf(Connection connection) =>
+				TryGetHolder(connection, out Holder holder) && ReferenceEquals(holder.ObserverSlotTable, this) ? holder.ObserverSlot : -1;
 
 			internal void Grow(int needed)
 			{
@@ -99,7 +151,6 @@ namespace FishMMO.Shared
 		private static readonly List<Table> tableList = new List<Table>();
 		private static uint lastStamp;
 		private static uint refreshedTick = uint.MaxValue;
-		private static bool releaseHooked;
 
 		/// <summary>Tables, for diagnostics and tests.</summary>
 		public static IReadOnlyList<Table> AllTables => tableList;
@@ -112,20 +163,15 @@ namespace FishMMO.Shared
 		/// A connection already holding a slot there keeps it, and its stamp.
 		/// </summary>
 		/// <returns>The table.</returns>
-		public static Table Assign(NetworkConnection connection, SceneHandle scene)
+		public static Table Assign(Connection connection, SceneHandle scene)
 		{
-			if (!releaseHooked)
-			{
-				NetworkConnection.ObserverSlotReleased = Release;
-				releaseHooked = true;
-			}
-
-			if (connection.ObserverSlotTable is Table current && current.Scene == scene && connection.ObserverSlot >= 0)
+			Holder holder = HolderOf(connection);
+			if (holder.ObserverSlotTable is Table current && current.Scene == scene && holder.ObserverSlot >= 0)
 			{
 				return current;
 			}
 
-			Release(connection);
+			ReleaseSlot(connection, holder);
 
 			if (!tables.TryGetValue(scene, out Table table))
 			{
@@ -157,22 +203,32 @@ namespace FishMMO.Shared
 			{
 				lastStamp = 1u;
 			}
-			connection.ObserverSlotTable = table;
-			connection.ObserverSlot = slot;
-			connection.ObserverSlotStamp = lastStamp;
+			holder.ObserverSlotTable = table;
+			holder.ObserverSlot = slot;
+			holder.ObserverSlotStamp = lastStamp;
 			return table;
 		}
 
-		/// <summary>Frees the slot <paramref name="connection"/> holds, if any.</summary>
-		public static void Release(NetworkConnection connection)
+		/// <summary>
+		/// Frees the slot <paramref name="connection"/> holds, if any, and forgets its holding: what FishNet's connection reset
+		/// did. The registry calls it as the client disconnects, before the pooled connection is used again.
+		/// </summary>
+		public static void Release(Connection connection)
 		{
-			if (connection == null)
+			if (connection is null || !holders.Remove(connection, out Holder holder))
 			{
 				return;
 			}
-			if (connection.ObserverSlotTable is Table table)
+			ReleaseSlot(connection, holder);
+			holder.ObserverViewerCache = null;
+		}
+
+		/// <summary>Frees the slot <paramref name="holder"/> holds for <paramref name="connection"/>, keeping the holding.</summary>
+		private static void ReleaseSlot(Connection connection, Holder holder)
+		{
+			if (holder.ObserverSlotTable is Table table)
 			{
-				int slot = connection.ObserverSlot;
+				int slot = holder.ObserverSlot;
 				if (slot >= 0 && slot < table.Count && ReferenceEquals(table.Holders[slot], connection))
 				{
 					table.Holders[slot] = null;
@@ -189,9 +245,9 @@ namespace FishMMO.Shared
 					}
 				}
 			}
-			connection.ObserverSlotTable = null;
-			connection.ObserverSlot = -1;
-			connection.ObserverSlotStamp = 0u;
+			holder.ObserverSlotTable = null;
+			holder.ObserverSlot = -1;
+			holder.ObserverSlotStamp = 0u;
 		}
 
 		/// <summary>
@@ -199,8 +255,8 @@ namespace FishMMO.Shared
 		/// position and reach. Later calls on the same tick do nothing.
 		/// </summary>
 		/// <param name="clients">The server's connections.</param>
-		/// <param name="tick">The server's local tick.</param>
-		public static void Refresh(Dictionary<int, NetworkConnection> clients, uint tick)
+		/// <param name="tick">The server's tick.</param>
+		public static void Refresh(IEnumerable<Connection> clients, uint tick)
 		{
 			if (clients == null || tick == refreshedTick)
 			{
@@ -208,25 +264,25 @@ namespace FishMMO.Shared
 			}
 			refreshedTick = tick;
 
-			foreach (NetworkConnection connection in clients.Values)
+			foreach (Connection connection in clients)
 			{
 				if (connection is null)
 				{
 					continue;
 				}
-				NetworkObject body = connection.FirstObject;
+				NetworkSystemObject body = connection.FirstObject();
 				if (body == null)
 				{
 					// Still loading in, or between characters: no slot until it has a body somewhere.
-					if (connection.ObserverSlotTable is Table held && connection.ObserverSlot >= 0)
+					if (TryGetHolder(connection, out Holder idle) && idle.ObserverSlotTable is Table held && idle.ObserverSlot >= 0)
 					{
-						held.Present[connection.ObserverSlot] = false;
+						held.Present[idle.ObserverSlot] = false;
 					}
 					continue;
 				}
 
-				Table table = Assign(connection, body.SceneThisTick.handle);
-				int slot = connection.ObserverSlot;
+				Table table = Assign(connection, body.gameObject.scene.handle);
+				int slot = HolderOf(connection).ObserverSlot;
 				if (!ReferenceEquals(table.Bodies[slot], body))
 				{
 					table.Bodies[slot] = body;
@@ -235,7 +291,7 @@ namespace FishMMO.Shared
 				IAbilityController controller = table.Abilities[slot];
 				float range = ObserverStreamingPolicy.ResolveEngagementRange(controller != null ? controller.LongestKnownAbilityRange : 0f);
 				table.EngagementSqr[slot] = range * range;
-				table.Positions[slot] = body.CachedTransform.position;
+				table.Positions[slot] = body.transform.position;
 				table.Present[slot] = true;
 			}
 
@@ -248,13 +304,13 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Sets a slot's columns directly, for tests and probes that have no running server to refresh from.
 		/// </summary>
-		internal static void SetColumns(NetworkConnection connection, Vector3 position, float engagementRange)
+		internal static void SetColumns(Connection connection, Vector3 position, float engagementRange)
 		{
-			if (connection.ObserverSlotTable is Table table && connection.ObserverSlot >= 0)
+			if (TryGetHolder(connection, out Holder holder) && holder.ObserverSlotTable is Table table && holder.ObserverSlot >= 0)
 			{
-				table.Positions[connection.ObserverSlot] = position;
-				table.EngagementSqr[connection.ObserverSlot] = engagementRange * engagementRange;
-				table.Present[connection.ObserverSlot] = true;
+				table.Positions[holder.ObserverSlot] = position;
+				table.EngagementSqr[holder.ObserverSlot] = engagementRange * engagementRange;
+				table.Present[holder.ObserverSlot] = true;
 			}
 		}
 
@@ -262,20 +318,7 @@ namespace FishMMO.Shared
 		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 		internal static void ResetAll()
 		{
-			for (int t = 0; t < tableList.Count; t++)
-			{
-				Table table = tableList[t];
-				for (int i = 0; i < table.Count; i++)
-				{
-					NetworkConnection holder = table.Holders[i];
-					if (holder != null)
-					{
-						holder.ObserverSlotTable = null;
-						holder.ObserverSlot = -1;
-						holder.ObserverSlotStamp = 0u;
-					}
-				}
-			}
+			holders.Clear();
 			tables.Clear();
 			tableList.Clear();
 			refreshedTick = uint.MaxValue;

@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -25,65 +25,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	public partial class GuildSystem
 	{
 		/// <summary>
-		/// Handles a request for the guild's rank ladder.
-		/// </summary>
-		/// <param name="conn">The requesting connection.</param>
-		/// <param name="msg">The request. Carries nothing.</param>
-		/// <param name="channel">Network channel used for the broadcast.</param>
-		/// <remarks>
-		/// Any member may read the ladder — a player cannot be expected to work within rules they
-		/// are not allowed to see, and the permission masks in it are already implied by which
-		/// buttons every other member visibly has.
-		/// </remarks>
-		public void OnServerGuildRankListRequestBroadcastReceived(NetworkConnection conn, GuildRankListRequestBroadcast msg, Channel channel)
-		{
-			if (!TryBeginGuildRequest(conn, IngressOperation.RankList, out long guardKey, out IGuildMembership guildController))
-			{
-				return;
-			}
-
-			bool deferGuardRelease = false;
-			try
-			{
-				long guildID = guildController.ID;
-				long characterID = guildController.Character.ID;
-
-				deferGuardRelease = TryEnqueueIngressWork(async () =>
-				{
-					GuildAuthority authority = await ResolveGuildAuthorityAsync(guildID, characterID);
-					SendGuildRankList(conn, authority);
-				}, guardKey, characterID);
-
-				if (!deferGuardRelease) SendServerBusy(conn);
-			}
-			finally
-			{
-				if (!deferGuardRelease)
-				{
-					EndIngressGuard(guardKey);
-				}
-			}
-		}
-
-		/// <summary>
 		/// Handles a request to rename a rank or change its permissions.
 		/// </summary>
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="msg">The requested name and mask.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildEditRankBroadcastReceived(NetworkConnection conn, GuildEditRankBroadcast msg, Channel channel)
+		public void OnServerGuildEditRankBroadcastReceived(Connection conn, GuildEditRankBroadcast msg, Channel channel)
 		{
 			if (!TryBeginGuildRequest(conn, IngressOperation.EditRank, out long guardKey, out IGuildMembership guildController))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
 			bool deferGuardRelease = false;
 			try
 			{
 				if (!guildController.HasGuildPermission(GuildPermissions.EditRanks))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -94,7 +54,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long requestedPermissions = msg.Permissions;
 
 				deferGuardRelease = TryEnqueueIngressWork(
-					() => EditGuildRankAsync(conn, guildID, characterID, rankOrder, requestedName, requestedPermissions),
+					() => EditGuildRankAsync(conn, connId, guildID, characterID, rankOrder, requestedName, requestedPermissions),
 					guardKey,
 					guildID);
 
@@ -113,6 +73,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Applies an edit to one rank, after re-establishing every rule server-side.
 		/// </summary>
 		/// <param name="conn">The requesting connection, for feedback.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="guildID">The guild.</param>
 		/// <param name="editorCharacterID">The editing character.</param>
 		/// <param name="rankOrder">The rank being edited.</param>
@@ -141,7 +102,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// resulting rank differ from what the editor asked for with no explanation.
 		/// </para>
 		/// </remarks>
-		private async Task EditGuildRankAsync(NetworkConnection conn, long guildID, long editorCharacterID, byte rankOrder, string requestedName, long requestedPermissions)
+		private async Task EditGuildRankAsync(Connection conn, uint connId, long guildID, long editorCharacterID, byte rankOrder, string requestedName, long requestedPermissions)
 		{
 			try
 			{
@@ -153,7 +114,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				GuildAuthority editor = await ResolveGuildAuthorityAsync(guildID, editorCharacterID);
 				if (!editor.Has(GuildPermissions.EditRanks))
 				{
-					SendGuildResult(conn, AuthorityRefusal(editor));
+					SendGuildResult(conn, connId, AuthorityRefusal(editor));
 					return;
 				}
 
@@ -163,7 +124,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				GuildActionResult decision = GuildRules.CanEditRank(editor, rankOrder, proposed);
 				if (decision != GuildActionResult.Allowed)
 				{
-					RefuseRankEdit(conn, ToGuildResultType(decision), editor);
+					RefuseRankEdit(conn, connId, ToGuildResultType(decision), editor);
 					return;
 				}
 
@@ -171,7 +132,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				if (!GuildRankDefaults.TrySanitizeRankName(requestedName, out string sanitizedName))
 				{
-					RefuseRankEdit(conn, GuildResultType.InvalidRankName, editor);
+					RefuseRankEdit(conn, connId, GuildResultType.InvalidRankName, editor);
 					return;
 				}
 
@@ -184,7 +145,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					 * server — got to this row first. The ladder the requester is looking at is
 					 * therefore already wrong, so it is re-resolved and re-sent rather than left
 					 * for the update pump to correct whenever it next runs. */
-					RefuseRankEdit(conn, GuildResultType.Failed, await ResolveGuildAuthorityAsync(guildID, editorCharacterID));
+					RefuseRankEdit(conn, connId, GuildResultType.Failed, await ResolveGuildAuthorityAsync(guildID, editorCharacterID));
 					return;
 				}
 
@@ -204,19 +165,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="msg">The requested position, name and mask.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildCreateRankBroadcastReceived(NetworkConnection conn, GuildCreateRankBroadcast msg, Channel channel)
+		public void OnServerGuildCreateRankBroadcastReceived(Connection conn, GuildCreateRankBroadcast msg, Channel channel)
 		{
 			if (!TryBeginGuildRequest(conn, IngressOperation.CreateRank, out long guardKey, out IGuildMembership guildController))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
 			bool deferGuardRelease = false;
 			try
 			{
 				if (!guildController.HasGuildPermission(GuildPermissions.EditRanks))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -233,7 +195,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long requestedPermissions = msg.Permissions;
 
 				deferGuardRelease = TryEnqueueIngressWork(
-					() => CreateGuildRankAsync(conn, guildID, characterID, rankOrder, requestedName, requestedPermissions),
+					() => CreateGuildRankAsync(conn, connId, guildID, characterID, rankOrder, requestedName, requestedPermissions),
 					guardKey,
 					guildID);
 
@@ -252,6 +214,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Inserts a new rank row, after re-establishing every rule server-side.
 		/// </summary>
 		/// <param name="conn">The requesting connection, for feedback.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="guildID">The guild.</param>
 		/// <param name="creatorCharacterID">The creating character.</param>
 		/// <param name="rankOrder">The requested position.</param>
@@ -267,7 +230,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// changes nobody's permissions and nobody's relative standing. See
 		/// <c>GuildRules.CanCreateRank</c>.
 		/// </remarks>
-		private async Task CreateGuildRankAsync(NetworkConnection conn, long guildID, long creatorCharacterID, byte rankOrder, string requestedName, long requestedPermissions)
+		private async Task CreateGuildRankAsync(Connection conn, uint connId, long guildID, long creatorCharacterID, byte rankOrder, string requestedName, long requestedPermissions)
 		{
 			try
 			{
@@ -279,7 +242,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				GuildAuthority creator = await ResolveGuildAuthorityAsync(guildID, creatorCharacterID);
 				if (!creator.Has(GuildPermissions.EditRanks))
 				{
-					SendGuildResult(conn, AuthorityRefusal(creator));
+					SendGuildResult(conn, connId, AuthorityRefusal(creator));
 					return;
 				}
 
@@ -288,13 +251,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				GuildActionResult decision = GuildRules.CanCreateRank(creator, rankOrder, proposed);
 				if (decision != GuildActionResult.Allowed)
 				{
-					RefuseRankEdit(conn, ToGuildResultType(decision), creator);
+					RefuseRankEdit(conn, connId, ToGuildResultType(decision), creator);
 					return;
 				}
 
 				if (!GuildRankDefaults.TrySanitizeRankName(requestedName, out string sanitizedName))
 				{
-					RefuseRankEdit(conn, GuildResultType.InvalidRankName, creator);
+					RefuseRankEdit(conn, connId, GuildResultType.InvalidRankName, creator);
 					return;
 				}
 
@@ -323,7 +286,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						: createResult.ErrorCode == DatabaseErrorCodes.NotFound ? GuildResultType.RankNotFound
 						: GuildResultType.Failed;
 
-					RefuseRankEdit(conn, refusal, await ResolveGuildAuthorityAsync(guildID, creatorCharacterID));
+					RefuseRankEdit(conn, connId, refusal, await ResolveGuildAuthorityAsync(guildID, creatorCharacterID));
 					return;
 				}
 
@@ -343,19 +306,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="msg">The rank to remove.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildDeleteRankBroadcastReceived(NetworkConnection conn, GuildDeleteRankBroadcast msg, Channel channel)
+		public void OnServerGuildDeleteRankBroadcastReceived(Connection conn, GuildDeleteRankBroadcast msg, Channel channel)
 		{
 			if (!TryBeginGuildRequest(conn, IngressOperation.DeleteRank, out long guardKey, out IGuildMembership guildController))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
 			bool deferGuardRelease = false;
 			try
 			{
 				if (!guildController.HasGuildPermission(GuildPermissions.EditRanks))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -364,7 +328,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				byte rankOrder = msg.RankOrder;
 
 				deferGuardRelease = TryEnqueueIngressWork(
-					() => DeleteGuildRankAsync(conn, guildID, characterID, rankOrder),
+					() => DeleteGuildRankAsync(conn, connId, guildID, characterID, rankOrder),
 					guardKey,
 					guildID);
 
@@ -383,6 +347,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Removes a rank row, after re-establishing every rule server-side.
 		/// </summary>
 		/// <param name="conn">The requesting connection, for feedback.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="guildID">The guild.</param>
 		/// <param name="deleterCharacterID">The deleting character.</param>
 		/// <param name="rankOrder">The rank to remove.</param>
@@ -393,7 +358,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// no longer exists. What lives HERE is the soft-lock guard: removing the last rank that
 		/// can administer ranks is refused for the same reason editing it away is.
 		/// </remarks>
-		private async Task DeleteGuildRankAsync(NetworkConnection conn, long guildID, long deleterCharacterID, byte rankOrder)
+		private async Task DeleteGuildRankAsync(Connection conn, uint connId, long guildID, long deleterCharacterID, byte rankOrder)
 		{
 			try
 			{
@@ -405,14 +370,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				GuildAuthority deleter = await ResolveGuildAuthorityAsync(guildID, deleterCharacterID);
 				if (!deleter.Has(GuildPermissions.EditRanks))
 				{
-					SendGuildResult(conn, AuthorityRefusal(deleter));
+					SendGuildResult(conn, connId, AuthorityRefusal(deleter));
 					return;
 				}
 
 				GuildActionResult decision = GuildRules.CanDeleteRank(deleter, rankOrder);
 				if (decision != GuildActionResult.Allowed)
 				{
-					RefuseRankEdit(conn, ToGuildResultType(decision), deleter);
+					RefuseRankEdit(conn, connId, ToGuildResultType(decision), deleter);
 					return;
 				}
 
@@ -432,7 +397,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						: deleteResult.ErrorCode == DatabaseErrorCodes.InUse ? GuildResultType.RankInUse
 						: GuildResultType.Failed;
 
-					RefuseRankEdit(conn, refusal, await ResolveGuildAuthorityAsync(guildID, deleterCharacterID));
+					RefuseRankEdit(conn, connId, refusal, await ResolveGuildAuthorityAsync(guildID, deleterCharacterID));
 					return;
 				}
 
@@ -457,12 +422,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// permissioned for READING as well — a rank may be allowed to write public notes without
 		/// being allowed to see the officer ones.
 		/// </remarks>
-		public void OnServerGuildSetMemberNoteBroadcastReceived(NetworkConnection conn, GuildSetMemberNoteBroadcast msg, Channel channel)
+		public void OnServerGuildSetMemberNoteBroadcastReceived(Connection conn, GuildSetMemberNoteBroadcast msg, Channel channel)
 		{
 			if (!TryBeginGuildRequest(conn, IngressOperation.SetNote, out long guardKey, out IGuildMembership guildController))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
 			bool deferGuardRelease = false;
 			try
@@ -473,7 +439,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				if (!guildController.HasGuildPermission(required))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -577,18 +543,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Refuses a rank edit, create or delete: sends the reason, then the ladder as it stands.
+		/// Refuses a rank edit, create or delete: sends the reason, then writes the ladder as it stands.
 		/// </summary>
 		/// <param name="conn">The requesting connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="result">Why the request was refused.</param>
 		/// <param name="requester">The requester's standing, resolved for this request.</param>
 		/// <remarks>
 		/// <para>
-		/// The ladder goes back WITH the refusal because the client applies a permission toggle
-		/// to its own copy of the ladder the moment it is flipped, so that two quick toggles
-		/// compose instead of the second resurrecting the first. On acceptance the republished
-		/// ladder overwrites that guess; on refusal nothing would, and the panel would keep
-		/// drawing a mask the server never accepted until the player happened to reopen the tab.
+		/// The client applies a permission toggle to its own copy of the ladder the moment it is
+		/// flipped, so that two quick toggles compose instead of the second resurrecting the first.
+		/// On acceptance the republished ladder overwrites that guess; on refusal the panel puts
+		/// back the ladder its guild state holds, which this write brings up to date with the
+		/// standing the request was decided on (an unchanged ladder is discarded, and the state
+		/// already holds it).
 		/// </para>
 		/// <para>
 		/// Sent from the standing this request was decided on, which costs no extra read for the
@@ -597,10 +565,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// evidence that the standing they hold is already out of date.
 		/// </para>
 		/// </remarks>
-		private void RefuseRankEdit(NetworkConnection conn, GuildResultType result, GuildAuthority requester)
+		private void RefuseRankEdit(Connection conn, uint connId, GuildResultType result, GuildAuthority requester)
 		{
-			SendGuildResult(conn, result);
-			SendGuildRankList(conn, requester);
+			SendGuildResult(conn, connId, result);
+			SendGuildRankList(conn, connId, requester);
 		}
 
 		/// <summary>
@@ -673,17 +641,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// released now or deferred until an async continuation finishes depends on what the
 		/// caller does next.
 		/// </remarks>
-		private bool TryBeginGuildRequest(NetworkConnection conn, IngressOperation operation, out long guardKey, out IGuildMembership guildController)
+		private bool TryBeginGuildRequest(Connection conn, IngressOperation operation, out long guardKey, out IGuildMembership guildController)
 		{
 			guardKey = 0;
 			guildController = null;
 
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return false;
 			}
 
-			IPlayerCharacter player = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter player = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (player == null || !CharacterStateValidation.CanAct(player))
 			{
 				return false;
@@ -694,12 +662,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return false;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, operation, out guardKey))
+			if (!TryBeginIngressGuard(conn.Id, operation, out guardKey))
 			{
 				return false;
 			}
 
-			guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+			guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 			if (guildController == null || guildController.ID < 1 || guildController.Character == null)
 			{
 				EndIngressGuard(guardKey);

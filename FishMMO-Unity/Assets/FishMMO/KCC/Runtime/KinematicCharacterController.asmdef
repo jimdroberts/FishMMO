@@ -1,9 +1,7 @@
 {
     "name": "KinematicCharacterController",
     "rootNamespace": "KinematicCharacterController",
-    "references": [
-        "FishNet.Runtime"
-    ],
+    "references": [],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

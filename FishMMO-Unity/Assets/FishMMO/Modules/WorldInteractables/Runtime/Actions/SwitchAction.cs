@@ -1,5 +1,5 @@
 using System;
-using FishNet.Transporting;
+using Nucleus.Transports;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
@@ -56,11 +56,11 @@ namespace FishMMO.Shared
 				target.Deactivate(player);
 			}
 
-			/* World state, not a personal result — sent to the observers of the SWITCH rather
-			 * than to the player who threw it, so everyone who can see the door sees it move.
-			 * Broadcasting from the player's NetworkObject, which is what this used to do, picked
-			 * the set of clients who can see the player: near enough to be plausible, and not the
-			 * same set at all. */
+			/* World state, not a personal result: written to the SWITCH's state, which reaches its
+			 * observers rather than the player who threw it, so everyone who can see the door sees
+			 * it move. Broadcasting from the player's NetworkObject, which is what this used to do,
+			 * picked the set of clients who can see the player: near enough to be plausible, and not
+			 * the same set at all. */
 			Switch.BroadcastState(data.Interactable, target);
 
 			if (switchInteractable.AchievementTemplate != null)
@@ -72,15 +72,15 @@ namespace FishMMO.Shared
 		/// <summary>Tells the player why nothing moved, on the System chat channel (owner only).</summary>
 		private static void SendFeedback(IPlayerCharacter player, string text)
 		{
-			if (player?.Owner == null || !player.Owner.IsActive)
+			if (player?.Owner == null || !player.Owner.IsUsable)
 			{
 				return;
 			}
-			player.Owner.Broadcast(new ChatBroadcast()
+			player.Owner.SendMessage(Channel.Reliable, new ChatBroadcast()
 			{
 				Channel = ChatChannel.System,
 				Text = text,
-			}, true, Channel.Reliable);
+			});
 		}
 	}
 }

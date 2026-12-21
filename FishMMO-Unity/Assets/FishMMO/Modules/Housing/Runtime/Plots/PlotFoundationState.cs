@@ -1,0 +1,142 @@
+using System;
+using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+
+namespace FishMMO.Shared
+{
+	/// <summary>
+	/// Carries a <see cref="PlotFoundation"/>'s replicated state to everyone who can see it: where the plot is in its
+	/// lifecycle and who is building on it (<see cref="PlotFoundationComponent"/>).
+	/// </summary>
+	/// <remarks>
+	/// A sibling of the foundation, because an <see cref="Interactable"/>'s component is fixed
+	/// (<see cref="InteractableComponent"/>). It links a system of its own (<see cref="SystemLink.Self"/>, set before its base
+	/// <c>Awake</c>, so every peer chooses alike). The foundation keeps the values, so the server's access rules read them
+	/// whatever this is doing; this writes them on the server and hands them back to the foundation on a client.
+	/// </remarks>
+	public class PlotFoundationState : NucleusBehaviour<PlotFoundationComponent>
+	{
+		/// <summary>The foundation whose state this carries.</summary>
+		private PlotFoundation foundation;
+
+		/// <summary>
+		/// Finds the foundation and links this behaviour's own system.
+		/// </summary>
+		/// <remarks>
+		/// <c>base.Awake</c> runs last, so the start hooks find the foundation set.
+		/// </remarks>
+		protected override void Awake()
+		{
+			foundation = GetComponent<PlotFoundation>();
+			TrySetSystemLink(SystemLink.Self);
+			base.Awake();
+		}
+
+		/// <summary>
+		/// Server: the opening values, the foundation's as the system starts.
+		/// </summary>
+		protected override void OnServerStarted()
+		{
+			Write();
+		}
+
+		/// <summary>
+		/// Server: writes the foundation's state and builder to the component. Called whenever either changes.
+		/// </summary>
+		public void Write()
+		{
+			PlotFoundationComponent component = base.Component;
+			if (component == null || foundation == null || !base.IsStarted(NetworkRole.Server))
+			{
+				return;
+			}
+			component.PlotState.Value = (int)foundation.State;
+			component.BuilderCharacterID.Value = foundation.BuilderCharacterID;
+		}
+
+		/// <summary>
+		/// Subscribes to the component's changes. A receiving client also reads the values the spawn carried at once: they
+		/// arrive before the link.
+		/// </summary>
+		protected override void OnSystemLinked()
+		{
+			base.Component.MembersChanged += OnComponentMembersChanged;
+			if (!base.IsStarted(NetworkRole.Server))
+			{
+				Read();
+			}
+		}
+
+		/// <summary>Unsubscribes from the component's changes.</summary>
+		protected override void OnSystemUnlinked()
+		{
+			base.Component.MembersChanged -= OnComponentMembersChanged;
+		}
+
+		/// <summary>
+		/// A client reacts to the state arriving: the whole component on a spawn, or a change the server made. Only what
+		/// arrived from the wire (<see cref="MemberChangeDirection.Read"/>) is taken; the server's own writes are raised as
+		/// <see cref="MemberChangeDirection.Write"/>.
+		/// </summary>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read)
+			{
+				return;
+			}
+			Read();
+		}
+
+		/// <summary>
+		/// Hands the state the component carries to the foundation (<see cref="PlotFoundation.ReadState"/>).
+		/// </summary>
+		private void Read()
+		{
+			PlotFoundationComponent component = base.Component;
+			if (component == null || foundation == null)
+			{
+				return;
+			}
+			foundation.ReadState(PlotStateExtensions.FromStored(component.PlotState.Value), component.BuilderCharacterID.Value);
+		}
+	}
+
+	/// <summary>
+	/// A <see cref="PlotFoundation"/>'s replicated state (<see cref="PlotFoundationState"/>): every observer receives it, and
+	/// only the server writes it.
+	/// </summary>
+	public partial class PlotFoundationComponent : NetworkComponent, IMemberWriteValidator<int>, IMemberWriteValidator<long>
+	{
+		/// <summary>
+		/// Where the plot is in its lifecycle (<see cref="PlotFoundation.State"/>), as its number.
+		/// </summary>
+		/// <remarks>
+		/// Replicated because it decides what the foundation looks like. A client has to draw an empty lot, a building site, a
+		/// finished house and an abandoned one differently, and it cannot ask the database. Ownership stays server-side:
+		/// nothing a client renders depends on <em>who</em> owns a plot, only on whether it is held.
+		/// </remarks>
+		public readonly NetworkMember<int> PlotState = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>
+		/// The character currently editing the plot, or zero (<see cref="PlotFoundation.BuilderCharacterID"/>).
+		/// </summary>
+		/// <remarks>
+		/// Replicated so every client can see that a plot is closed, not just the owner: a plot being edited has to look shut
+		/// from the outside.
+		/// </remarks>
+		public readonly NetworkMember<long> BuilderCharacterID = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>Raised with <see cref="OnMembersChanged"/>'s arguments.</summary>
+		public event Action<ulong, MemberChangeDirection> MembersChanged;
+
+		/// <inheritdoc />
+		public override void OnMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection) => MembersChanged?.Invoke(memberFlags, memberChangeDirection);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<int> networkMember, int proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<long> networkMember, long proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+	}
+}

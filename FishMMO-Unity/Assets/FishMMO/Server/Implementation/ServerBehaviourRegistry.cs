@@ -3,7 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
-using FishNet.Connection;
+using Nucleus.Connections;
 
 namespace FishMMO.Server.Implementation
 {
@@ -13,8 +13,8 @@ namespace FishMMO.Server.Implementation
 	/// Extends the generic ServerComponentRegistry to provide behaviour-specific initialization.
 	/// </summary>
 	public class ServerBehaviourRegistry : 
-		ServerComponentRegistry<INetworkManagerWrapper, NetworkConnection, IServerBehaviour>,
-		IServerBehaviourRegistry<INetworkManagerWrapper, NetworkConnection, IServerBehaviour>
+		ServerComponentRegistry<INetworkManagerWrapper, Connection, IServerBehaviour>,
+		IServerBehaviourRegistry<INetworkManagerWrapper, Connection, IServerBehaviour>
 	{
 		/// <summary>
 		/// Registry name for logging purposes.
@@ -33,10 +33,10 @@ namespace FishMMO.Server.Implementation
 			Log.Debug(RegistryName, "Initializing all behaviours");
 
 			// Cast to the specific server type needed for behaviour initialization
-			var typedServer = server as IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour>;
+			var typedServer = server as IServer<INetworkManagerWrapper, Connection, IServerBehaviour>;
 			if (typedServer == null)
 			{
-				Log.Error(RegistryName, "Server does not implement IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour>");
+				Log.Error(RegistryName, "Server does not implement IServer<INetworkManagerWrapper, Connection, IServerBehaviour>");
 				return;
 			}
 
@@ -83,10 +83,10 @@ namespace FishMMO.Server.Implementation
 
 			_ = Log.Debug(RegistryName, "Initializing all behaviours");
 
-			var typedServer = server as IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour>;
+			var typedServer = server as IServer<INetworkManagerWrapper, Connection, IServerBehaviour>;
 			if (typedServer == null)
 			{
-				_ = Log.Error(RegistryName, "Server does not implement IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour>");
+				_ = Log.Error(RegistryName, "Server does not implement IServer<INetworkManagerWrapper, Connection, IServerBehaviour>");
 				failures.Add((RegistryName, ServerComponentInitializationStatus.FailedToFindServer));
 				return failures;
 			}

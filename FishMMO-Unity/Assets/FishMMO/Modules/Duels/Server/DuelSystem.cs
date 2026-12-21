@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
@@ -178,9 +179,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			ingressSweepMaxRemovals = Mathf.Max(1, ingressSweepMaxRemovals);
 
 			DuelRegistry.Clear();
-			Server.NetworkWrapper.RegisterBroadcast<DuelRequestBroadcast>(OnDuelRequest, true);
-			Server.NetworkWrapper.RegisterBroadcast<DuelInviteResponseBroadcast>(OnDuelInviteResponse, true);
-			Server.NetworkWrapper.RegisterBroadcast<DuelYieldBroadcast>(OnDuelYield, true);
+			Server.NetworkWrapper.RegisterBroadcast<DuelRequestBroadcast>(OnDuelRequest);
+			Server.NetworkWrapper.RegisterBroadcast<DuelInviteResponseBroadcast>(OnDuelInviteResponse);
+			Server.NetworkWrapper.RegisterBroadcast<DuelYieldBroadcast>(OnDuelYield);
 			SubscribeToCharacterLifecycle();
 			DuelRegistry.OnFinishingBlow -= OnFinishingBlow;
 			DuelRegistry.OnFinishingBlow += OnFinishingBlow;
@@ -240,7 +241,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private void SubscribeToCharacterLifecycle()
 		{
-			if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				Log.Warning(LOG, "No character system found; a duellist who leaves is only noticed by the duel check.");
 				return;
@@ -255,7 +256,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private void UnsubscribeFromCharacterLifecycle()
 		{
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.OnDisconnect -= OnCharacterLeft;
 				characterSystem.OnDespawnCharacter -= OnCharacterLeft;
@@ -264,10 +265,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// A character arrived (logged in, or crossed from another scene): tell them their record, for the character sheet.
-		/// Read through the persistence queue under their id, so it lands after any result still being written.
+		/// A character arrived (logged in, or crossed from another scene): give them their record, for the character sheet
+		/// (<see cref="DuelController"/>). Read through the persistence queue under their id, so it lands after any result
+		/// still being written.
 		/// </summary>
-		private void OnCharacterSpawned(NetworkConnection conn, IPlayerCharacter character, Scene scene)
+		private void OnCharacterSpawned(Connection conn, IPlayerCharacter character, Scene scene)
 		{
 			if (character == null || character.ID <= 0)
 			{
@@ -287,13 +289,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 				FishMMO.Database.Data.DuelRecordData record = result.Data;
-				// DuelID 0: no duel to announce, only the numbers.
-				TryEnqueueMainThread<IDuelSystemMainThreadQueueData>(() => SendRecord(0, record));
+				TryEnqueueMainThread<IDuelSystemMainThreadQueueData>(() => SendRecord(record));
 			}, characterID);
 		}
 
 		/// <summary>A disconnect, or a despawn (a hand-off to another scene): the leaver forfeits, and their challenges lapse.</summary>
-		private void OnCharacterLeft(NetworkConnection conn, IPlayerCharacter character)
+		private void OnCharacterLeft(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null)
 			{
@@ -334,32 +335,32 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			character = null;
 			return Server != null &&
-				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData) &&
+				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData) &&
 				mappingData.CharactersByID.TryGetValue(characterID, out character) &&
 				character != null;
 		}
 
-		private void Send<T>(IPlayerCharacter character, T message) where T : struct, FishNet.Broadcast.IBroadcast
+		private void Send<T>(IPlayerCharacter character, T message) where T : struct, IMessage
 		{
-			if (character?.Owner != null && character.Owner.IsActive)
+			if (character?.Owner != null && character.Owner.IsUsable)
 			{
-				Server.NetworkWrapper.Broadcast(character.Owner, message, true, Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(character.Owner, message, Channel.Reliable);
 			}
 		}
 
-		private void Send<T>(NetworkConnection conn, T message) where T : struct, FishNet.Broadcast.IBroadcast
+		private void Send<T>(Connection conn, T message) where T : struct, IMessage
 		{
-			if (conn != null && conn.IsActive)
+			if (conn != null && conn.IsUsable)
 			{
-				Server.NetworkWrapper.Broadcast(conn, message, true, Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(conn, message, Channel.Reliable);
 			}
 		}
 
-		private bool TryBeginIngressGuard(NetworkConnection conn, IngressOperation operation, out long guardKey)
+		private bool TryBeginIngressGuard(Connection conn, IngressOperation operation, out long guardKey)
 		{
 			guardKey = 0;
 			return Server.DataContainerRegistry.TryGet<IDuelSystemRuntimeData>(out var runtimeData) &&
-				runtimeData.IngressGuard.TryBegin(conn.ClientId, (byte)operation, ingressDebounceMilliseconds, out guardKey);
+				runtimeData.IngressGuard.TryBegin(conn.Id, (byte)operation, ingressDebounceMilliseconds, out guardKey);
 		}
 
 		private void EndIngressGuard(long guardKey)
@@ -441,8 +442,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					duel.Phase = DuelPhase.Live;
 					duel.EndsAt = timeLimitSeconds > 0f ? now + timeLimitSeconds : 0;
 					DuelRegistry.SetLive(duel.ID, true);
-					if (TryGetResidentCharacter(duel.FirstID, out IPlayerCharacter a)) Send(a, new DuelLiveBroadcast { DuelID = duel.ID });
-					if (TryGetResidentCharacter(duel.SecondID, out IPlayerCharacter b)) Send(b, new DuelLiveBroadcast { DuelID = duel.ID });
+					SetLiveDuel(duel.FirstID, duel.ID);
+					SetLiveDuel(duel.SecondID, duel.ID);
 				}
 
 				if (now < duel.NextCheckAt)
@@ -525,6 +526,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				duelsByCharacter.Remove(duel.SecondID);
 			}
 			DuelRegistry.Remove(duel.ID);
+			SetLiveDuel(duel.FirstID, 0);
+			SetLiveDuel(duel.SecondID, 0);
 
 			bool cancelled = !draw && loserID == 0;
 			long winnerID = cancelled || draw ? duel.FirstID : (loserID == duel.FirstID ? duel.SecondID : duel.FirstID);
@@ -545,6 +548,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (TryGetResidentCharacter(characterID, out IPlayerCharacter character))
 			{
 				Send(character, new DuelEndBroadcast { DuelID = duel.ID, Outcome = outcome, Reason = reason });
+			}
+		}
+
+		/// <summary>The duel a duellist still here now fights (<see cref="DuelController.LiveDuelID"/>): its ID once the countdown is over, 0 once it ends.</summary>
+		private void SetLiveDuel(long characterID, long duelID)
+		{
+			if (TryGetResidentCharacter(characterID, out IPlayerCharacter character) && character.TryGet(out DuelController controller))
+			{
+				controller.SetLiveDuel(duelID);
 			}
 		}
 
@@ -570,25 +582,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				FishMMO.Database.Data.DuelResultData data = result.Data;
 				TryEnqueueMainThread<IDuelSystemMainThreadQueueData>(() =>
 				{
-					SendRecord(duelID, data.Winner);
-					SendRecord(duelID, data.Loser);
+					SendRecord(data.Winner);
+					SendRecord(data.Loser);
 				});
 			}, winnerID);
 		}
 
-		private void SendRecord(long duelID, FishMMO.Database.Data.DuelRecordData record)
+		/// <summary>
+		/// Gives a character still here their record (<see cref="DuelController.SetRecord"/>). The player's client tells a
+		/// duel's result from the record it arrived with by whether it already held one.
+		/// </summary>
+		private void SendRecord(FishMMO.Database.Data.DuelRecordData record)
 		{
-			if (TryGetResidentCharacter(record.CharacterID, out IPlayerCharacter character))
+			if (TryGetResidentCharacter(record.CharacterID, out IPlayerCharacter character) && character.TryGet(out DuelController controller))
 			{
-				Send(character, new DuelRecordBroadcast
-				{
-					DuelID = duelID,
-					Rating = record.Rating,
-					RatingChange = record.RatingChange,
-					Wins = record.Wins,
-					Losses = record.Losses,
-					Draws = record.Draws,
-				});
+				controller.SetRecord(record.Rating, record.Wins, record.Losses, record.Draws);
 			}
 		}
 	}

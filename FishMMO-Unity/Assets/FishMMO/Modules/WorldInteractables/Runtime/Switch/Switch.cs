@@ -1,8 +1,5 @@
 using FishMMO.Shared.Core;
 using FishMMO.Logging;
-using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Serializing;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -13,11 +10,18 @@ namespace FishMMO.Shared
 	/// The target object must implement <see cref="ISwitchTarget"/>.
 	/// </summary>
 	/// <remarks>
+	/// <para>
+	/// The target's state reaches clients through its sibling <see cref="SwitchState"/>: the values its spawn carried for a
+	/// late arrival, and each change for an observer.
+	/// </para>
+	/// <para>
 	/// A switch placed in a world scene (a door) parks with its object while no player is near
 	/// (<see cref="IParkableSceneBehaviour"/>): it is the carrier of its target's state in the parked row, the same state
-	/// its spawn payload gives a late arrival.
+	/// its spawn gives a late arrival.
+	/// </para>
 	/// </remarks>
 	[RequireComponent(typeof(SceneObjectNamer))]
+	[RequireComponent(typeof(SwitchState))]
 	public class Switch : Interactable, ISwitch, IParkableSceneBehaviour
 	{
 		/// <summary>
@@ -46,10 +50,27 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		CachedScriptableObject ISwitch.AchievementTemplate => AchievementTemplate;
 
+		/// <summary>The resolved <see cref="ISwitchTarget"/>, or null before it is first asked for.</summary>
+		private ISwitchTarget switchTarget;
+
 		/// <summary>
 		/// Cached reference to the resolved <see cref="ISwitchTarget"/> on the target GameObject.
 		/// </summary>
-		public ISwitchTarget SwitchTarget { get; private set; }
+		/// <remarks>
+		/// Resolved on first use as well as in <see cref="OnAwake"/>: the sibling <see cref="SwitchState"/> may link, and drive
+		/// the target, inside its own <c>Awake</c>, before this one has woken.
+		/// </remarks>
+		public ISwitchTarget SwitchTarget
+		{
+			get
+			{
+				if (switchTarget == null && target != null)
+				{
+					switchTarget = target.GetComponent<ISwitchTarget>();
+				}
+				return switchTarget;
+			}
+		}
 
 		[Tooltip("What the switch is called above it (\"Door\" for a door, \"Lever\" for a lever).")]
 		[SerializeField] private string title = "Switch";
@@ -70,7 +91,7 @@ namespace FishMMO.Shared
 
 			if (target != null)
 			{
-				SwitchTarget = target.GetComponent<ISwitchTarget>();
+				switchTarget = target.GetComponent<ISwitchTarget>();
 			}
 		}
 
@@ -114,7 +135,16 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc />
-		bool IParkableSceneBehaviour.RestoreParkedState(in ParkedSceneState state) => SwitchParkedState.Restore(SwitchTarget, state);
+		/// <remarks>A switch woken while its object is already started on the server tells its observers the restored state.</remarks>
+		bool IParkableSceneBehaviour.RestoreParkedState(in ParkedSceneState state)
+		{
+			bool isRestored = SwitchParkedState.Restore(SwitchTarget, state);
+			if (isRestored)
+			{
+				BroadcastState(this, SwitchTarget);
+			}
+			return isRestored;
+		}
 
 		/// <summary>The server found the target's resting place clear and made it solid: every observer turns it solid on the same tick.</summary>
 		private void OnTargetSolidDecided(ITimedSwitchTarget timed)
@@ -123,38 +153,27 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Tells the observers of the switch's NetworkObject the target's state (server only): world state, so sent to
-		/// everyone who can see the switch, not to whoever threw it.
+		/// Tells everyone who can see the switch the target's state (server only): world state, so it reaches every observer
+		/// of the switch, not whoever threw it. Writes the switch's <see cref="SwitchState"/>; nothing before the switch's
+		/// server start (its start writes the opening values).
 		/// </summary>
 		/// <remarks>
-		/// The NetworkObject that owns the switch, not one on the switch's own GameObject. A generated door's switch is
-		/// on Door N/Leaf/Panel and its NetworkObject on Door N: looked up with GetComponent no broadcast was
-		/// ever sent, the server opened the door (its leaf no longer solid) while every client kept it shut and solid,
-		/// walking in was corrected through a closed door, and the next press closed it again unseen.
+		/// The sibling on the switch's own GameObject, which <see cref="Switch"/> requires, so a generated door's switch
+		/// (on Door N/Leaf/Panel) carries its state itself rather than through an object above it.
 		/// </remarks>
 		public static void BroadcastState(IInteractable interactable, ISwitchTarget switchTarget)
 		{
-			if (interactable == null || switchTarget == null)
+			if (interactable == null || switchTarget == null || interactable.GameObject == null)
 			{
 				return;
 			}
-			NetworkObject switchObject = interactable is NetworkBehaviour behaviour && behaviour.NetworkObject != null
-				? behaviour.NetworkObject
-				: interactable.GameObject.GetComponentInParent<NetworkObject>();
-			if (switchObject == null)
+			SwitchState switchState = interactable.GameObject.GetComponent<SwitchState>();
+			if (switchState == null)
 			{
-				Log.Warning("Switch", $"'{interactable.Name}' has no NetworkObject above it; its new state reached no client.");
+				Log.Warning("Switch", $"'{interactable.Name}' has no SwitchState beside it; its new state reached no client.");
 				return;
 			}
-			ITimedSwitchTarget timed = switchTarget as ITimedSwitchTarget;
-			switchObject.Broadcast(new SwitchStateBroadcast()
-			{
-				InteractableID = interactable.ID,
-				Activated = switchTarget.IsActivated,
-				ChangeTick = timed != null ? timed.ChangeTick : 0u,
-				ChangeTravel = timed != null ? timed.ChangeTravel : 0f,
-				SolidTick = timed != null ? timed.SolidTick : 0u,
-			});
+			switchState.Write();
 		}
 
 		public override bool CanInteract(IPlayerCharacter character)
@@ -172,58 +191,6 @@ namespace FishMMO.Shared
 			}
 
 			return true;
-		}
-
-		/// <summary>
-		/// Writes the switch's current state so a client that arrives later sees the right pose.
-		/// </summary>
-		/// <remarks>
-		/// <c>SwitchStateBroadcast</c> only reaches clients that were already observing when the
-		/// switch was thrown. Without the state in the payload, a player walking into a room whose
-		/// door was opened an hour ago finds it shut on their screen alone — and pressing the
-		/// switch then <em>closes</em> it for everyone else, because the server's copy was open all
-		/// along. This is the same gap NPCs had with their dead flag, and the same fix.
-		/// </remarks>
-		public override void WritePayload(NetworkConnection connection, Writer writer)
-		{
-			base.WritePayload(connection, writer);
-			writer.WriteBoolean(SwitchTarget != null && SwitchTarget.IsActivated);
-			// And when it changed, for a target that plays a change out: a player arriving mid-swing
-			// sees it mid-swing, and one arriving later sees it settled (ITimedSwitchTarget).
-			ITimedSwitchTarget timed = SwitchTarget as ITimedSwitchTarget;
-			writer.WriteUInt32(timed != null ? timed.ChangeTick : 0u);
-			writer.WriteSingle(timed != null ? timed.ChangeTravel : 0f);
-			// And whether the server has made its resting pose solid yet (held passable while someone stands in it).
-			writer.WriteUInt32(timed != null ? timed.SolidTick : 0u);
-		}
-
-		/// <summary>
-		/// Reads the switch's state and drives the target to match it.
-		/// </summary>
-		public override void ReadPayload(NetworkConnection connection, Reader reader)
-		{
-			base.ReadPayload(connection, reader);
-
-			bool activated = reader.ReadBoolean();
-			uint changeTick = reader.ReadUInt32();
-			float changeTravel = reader.ReadSingle();
-			uint solidTick = reader.ReadUInt32();
-			if (SwitchTarget == null)
-			{
-				return;
-			}
-			// Worked out from the tick the change began at: settled if that was long ago, partway if not.
-			if (SwitchTarget is ITimedSwitchTarget timed)
-			{
-				timed.SetState(activated, changeTick, changeTravel, solidTick);
-				return;
-			}
-
-			/* Snapped, not activated. This state is history — it describes a switch that was
-			 * thrown before this client could see it — so the transition must not be replayed, or
-			 * walking into a room would set every door in it swinging as though someone had just
-			 * pulled the lever. */
-			SwitchTarget.SnapTo(activated);
 		}
 
 #if UNITY_EDITOR

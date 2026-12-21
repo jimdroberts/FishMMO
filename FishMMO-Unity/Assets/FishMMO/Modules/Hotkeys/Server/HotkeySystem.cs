@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using System;
 using System.Collections.Generic;
@@ -224,8 +224,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Network broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<HotkeySetBroadcast>(OnServerHotkeySetBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<HotkeySetMultipleBroadcast>(OnServerHotkeySetMultipleBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<HotkeySetBroadcast>(OnServerHotkeySetBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<HotkeySetMultipleBroadcast>(OnServerHotkeySetMultipleBroadcastReceived);
 
 			/* Hotkeys were NEVER persisted. ICharacterHotkeyService.PersistAsync — both overloads —
 			 * had no caller anywhere in the repository; the load path reads the rows and the save
@@ -236,7 +236,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * .TakeDepartingBar). It used to be flushed from OnDisconnect as a write of its own,
 			 * which only the lane order kept ahead of the release; every hotkey write is
 			 * ownership-gated now, so one that landed after the release would be refused and lost. */
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem) &&
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem) &&
 				characterSystem != null)
 			{
 				characterSystem.OnConnect += CharacterSystem_OnConnect;
@@ -284,7 +284,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.UnregisterBroadcast<HotkeySetBroadcast>(OnServerHotkeySetBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<HotkeySetMultipleBroadcast>(OnServerHotkeySetMultipleBroadcastReceived);
 
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.OnConnect -= CharacterSystem_OnConnect;
 			}
@@ -327,7 +327,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Attempts to acquire ingress debounce and in-flight guard for a connection operation.
 		/// </summary>
-		private bool TryBeginIngressGuard(int connectionId, IngressOperation operation, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, IngressOperation operation, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<IHotkeySystemRuntimeData>(out var runtimeData))
 			{
@@ -355,7 +355,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requesting client.</param>
 		/// <param name="msg">HotkeySetBroadcast message containing hotkey data.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerHotkeySetBroadcastReceived(NetworkConnection conn, HotkeySetBroadcast msg, Channel channel)
+		public void OnServerHotkeySetBroadcastReceived(Connection conn, HotkeySetBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request, PlayerRequestGate.SkipCanAct))
 			{
@@ -376,7 +376,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.SetSingle, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.SetSingle, out long guardKey))
 			{
 				/* A refusal is still an answer. The client applies a binding locally the instant
 				 * the player drops an icon on a slot, so returning in silence leaves the two sides
@@ -395,6 +395,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (TryApplyHotkey(playerCharacter, msg.HotkeyData))
 				{
 					StageHotkeyPersist(playerCharacter);
+					WriteBar(playerCharacter);
 					AcknowledgeHotkey(conn, playerCharacter, msg.HotkeyData.Slot);
 				}
 				else
@@ -420,7 +421,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requesting client.</param>
 		/// <param name="msg">HotkeySetMultipleBroadcast message containing multiple hotkey data entries.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerHotkeySetMultipleBroadcastReceived(NetworkConnection conn, HotkeySetMultipleBroadcast msg, Channel channel)
+		public void OnServerHotkeySetMultipleBroadcastReceived(Connection conn, HotkeySetMultipleBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request, PlayerRequestGate.SkipCanAct))
 			{
@@ -428,7 +429,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter playerCharacter = request.Character;
 
-			if (msg.Hotkeys == null || msg.Hotkeys.Length < 1)
+			if (msg.Hotkeys == null || msg.Hotkeys.Count < 1)
 			{
 				return;
 			}
@@ -440,7 +441,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.SetMultiple, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.SetMultiple, out long guardKey))
 			{
 				// Same reasoning as the single-slot handler: a refused request must still leave the
 				// client holding the server's version of the bar rather than its own optimistic one.
@@ -450,7 +451,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			try
 			{
-				int applyCount = Mathf.Min(msg.Hotkeys.Length, maxBulkHotkeyUpdates);
+				int applyCount = Mathf.Min(msg.Hotkeys.Count, maxBulkHotkeyUpdates);
 
 				bool anyApplied = false;
 				for (int i = 0; i < applyCount; ++i)
@@ -463,6 +464,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (anyApplied)
 				{
 					StageHotkeyPersist(playerCharacter);
+					WriteBar(playerCharacter);
 				}
 
 				// One authoritative echo of the whole bar, whether or not every entry was accepted.
@@ -482,7 +484,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="playerCharacter">The requesting character.</param>
 		/// <param name="slot">The slot to echo.</param>
-		private void AcknowledgeHotkey(NetworkConnection conn, IPlayerCharacter playerCharacter, int slot)
+		private void AcknowledgeHotkey(Connection conn, IPlayerCharacter playerCharacter, int slot)
 		{
 			if (conn == null ||
 				playerCharacter?.Component<HotkeyBar>().Slots == null ||
@@ -495,7 +497,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.Broadcast(conn, new HotkeySetBroadcast()
 			{
 				HotkeyData = playerCharacter.Component<HotkeyBar>().Slots[slot],
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
@@ -503,23 +505,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="playerCharacter">The requesting character.</param>
-		private void AcknowledgeAllHotkeys(NetworkConnection conn, IPlayerCharacter playerCharacter)
+		private void AcknowledgeAllHotkeys(Connection conn, IPlayerCharacter playerCharacter)
 		{
 			if (conn == null || playerCharacter?.Component<HotkeyBar>().Slots == null || playerCharacter.Component<HotkeyBar>().Slots.Count == 0)
 			{
 				return;
 			}
 
-			HotkeySetBroadcast[] payload = new HotkeySetBroadcast[playerCharacter.Component<HotkeyBar>().Slots.Count];
+			List<HotkeySetBroadcast> payload = new List<HotkeySetBroadcast>(playerCharacter.Component<HotkeyBar>().Slots.Count);
 			for (int i = 0; i < playerCharacter.Component<HotkeyBar>().Slots.Count; ++i)
 			{
-				payload[i] = new HotkeySetBroadcast() { HotkeyData = playerCharacter.Component<HotkeyBar>().Slots[i] };
+				payload.Add(new HotkeySetBroadcast() { HotkeyData = playerCharacter.Component<HotkeyBar>().Slots[i] });
 			}
 
 			Server.NetworkWrapper.Broadcast(conn, new HotkeySetMultipleBroadcast()
 			{
 				Hotkeys = payload,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		#endregion
@@ -566,7 +568,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private void RestageFailedBarWrites()
 		{
 			if (failedBarWrites.IsEmpty ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData))
+				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData))
 			{
 				return;
 			}
@@ -590,7 +592,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// A binding is validated when it is MADE, but nothing revalidates it afterwards: sell the
 		/// item, unequip and bank the sword, forget and re-craft the ability, and the stored bar
 		/// still names a slot index or ability id that resolves to nothing. Doing this here, on the
-		/// server, before <see cref="SendBar"/> sends the bar, is what makes the prune
+		/// server, before <see cref="WriteBar"/> writes the bar, is what makes the prune
 		/// authoritative and persistent — the client can only hide a stale slot, and a client that
 		/// broadcast its own clears during login would race its own inventory payload and wipe the
 		/// bar of anyone whose items arrived a frame late.
@@ -598,10 +600,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <para>
 		/// Runs on OnConnect specifically because inventory, equipment and abilities are all
 		/// populated by then (they are applied during the character instantiation that raises this
-		/// event) and the hotkey broadcast has not gone out yet.
+		/// event) and the bar has not been written to the owner yet.
 		/// </para>
 		/// </remarks>
-		private void CharacterSystem_OnConnect(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnConnect(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null || character.Component<HotkeyBar>().Slots == null)
 			{
@@ -640,39 +642,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				StageHotkeyPersist(character);
 			}
 
-			SendBar(character);
+			WriteBar(character);
 		}
 
 		/// <summary>
-		/// Sends the owner its whole bar, after the prune above. Moved from <c>CharacterSystem</c>'s login data with the
-		/// module; sent here so the pruned bar is the one the client first sees.
+		/// Writes the owner's replicated bar (<see cref="IHotkeyController"/>): at connect after the prune above, so the pruned
+		/// bar is the one the client first sees, and after every change the server makes to the bar.
 		/// </summary>
-		private void SendBar(IPlayerCharacter character)
+		private void WriteBar(IPlayerCharacter character)
 		{
-			if (character.Owner == null || !character.Owner.IsActive)
+			if (character == null ||
+				character.Component<HotkeyBar>().Slots == null ||
+				!character.TryGet(out IHotkeyController hotkeyController))
 			{
 				return;
 			}
-			List<HotkeySetBroadcast> hotkeyBroadcasts = new List<HotkeySetBroadcast>();
-			foreach (HotkeyData hotkey in character.Component<HotkeyBar>().Slots)
-			{
-				hotkeyBroadcasts.Add(new HotkeySetBroadcast()
-				{
-					HotkeyData = new HotkeyData()
-					{
-						Type = hotkey.Type,
-						Slot = hotkey.Slot,
-						ReferenceID = hotkey.ReferenceID,
-					}
-				});
-			}
-			if (hotkeyBroadcasts.Count > 0)
-			{
-				Server.NetworkWrapper.Broadcast(character.Owner, new HotkeySetMultipleBroadcast()
-				{
-					Hotkeys = hotkeyBroadcasts.ToArray(),
-				}, true, Channel.Reliable);
-			}
+			hotkeyController.WriteSlots(character.Component<HotkeyBar>().Slots);
 		}
 
 		/// <inheritdoc />
@@ -744,12 +729,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			StageHotkeyPersist(playerCharacter);
-
-			NetworkConnection conn = playerCharacter.Owner;
-			if (conn != null)
-			{
-				AcknowledgeAllHotkeys(conn, playerCharacter);
-			}
+			WriteBar(playerCharacter);
 
 			return true;
 		}

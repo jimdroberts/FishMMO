@@ -68,11 +68,11 @@ namespace FishMMO.RenderScratch
 				};
 				if (received != null)
 				{
-					/* The second parameter is FishNet's Channel enum. Its default is built from the
-					 * signature so this assembly needs no FishNet reference. */
-					Type channelType = received.GetParameters()[1].ParameterType;
-					object channel = channelType.IsValueType ? Activator.CreateInstance(channelType) : null;
-					received.Invoke(c, new object[] { msg, channel });
+					/* The first parameter is Nucleus's MessageContext, taken by in. Its default is built
+					 * from the signature's element type, because the parameter type itself is a by-ref. */
+					Type contextType = received.GetParameters()[0].ParameterType.GetElementType();
+					object context = Activator.CreateInstance(contextType);
+					received.Invoke(c, new object[] { context, msg });
 				}
 			}
 		}

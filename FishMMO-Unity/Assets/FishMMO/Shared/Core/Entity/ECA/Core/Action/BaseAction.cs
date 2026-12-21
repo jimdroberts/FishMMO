@@ -1,6 +1,5 @@
 ﻿using System;
-using FishNet.Broadcast;
-using FishNet.Connection;
+using Nucleus.Managers.Messages;
 using UnityEngine;
 using FishMMO.Shared;
 
@@ -130,7 +129,7 @@ namespace FishMMO.Shared.Core
 		/// <c>NPC.OnStartServer</c> and from scene object registration.
 		/// </para>
 		/// <para>
-		/// Asks the initiator's own <see cref="FishNet.Object.NetworkObject"/> rather than a global
+		/// Asks the initiator's own <see cref="ICharacter.NetworkSystem"/> rather than a global
 		/// singleton, so a client-hosted process answers for the peer the character belongs to.
 		/// </para>
 		/// </remarks>
@@ -139,8 +138,8 @@ namespace FishMMO.Shared.Core
 		protected static bool IsServer(ICharacter initiator)
 		{
 			return initiator != null &&
-				   initiator.NetworkObject != null &&
-				   initiator.NetworkObject.IsServerInitialized;
+				   initiator.NetworkSystem != null &&
+				   initiator.NetworkSystem.IsServerStarted;
 		}
 
 		/// <summary>
@@ -241,7 +240,7 @@ namespace FishMMO.Shared.Core
 		/// <typeparam name="T">The broadcast type.</typeparam>
 		/// <param name="character">The character whose owning connection should receive it.</param>
 		/// <param name="message">The broadcast to send.</param>
-		protected static void SendToOwner<T>(ICharacter character, T message) where T : struct, IBroadcast
+		protected static void SendToOwner<T>(ICharacter character, T message) where T : struct, IMessage
 		{
 			OwnerSends.Send(character?.Owner, message);
 		}

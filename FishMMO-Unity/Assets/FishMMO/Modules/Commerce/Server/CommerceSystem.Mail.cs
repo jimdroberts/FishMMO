@@ -1,5 +1,5 @@
-﻿using FishNet.Connection;
-using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Logging;
@@ -32,17 +32,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Handles a <see cref="MailFetchBroadcast"/> from the client.
 		/// Validates the player is near a mailbox, then fetches mail from the database asynchronously
-		/// and sends the results via <see cref="MailListBroadcast"/>.
+		/// and writes the results to the character's <see cref="CommerceControllerComponent.MailEntries"/>.
 		/// </summary>
-		private void OnServerMailFetchBroadcastReceived(NetworkConnection conn, MailFetchBroadcast msg, Channel channel)
+		private void OnServerMailFetchBroadcastReceived(Connection conn, MailFetchBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
 				return;
 			}
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
 			{
 				return;
 			}
@@ -64,7 +66,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 				long characterID = character.ID;
 
-				if (TryEnqueueAsyncWork(() => FetchMailAsync(conn, character, characterID, guardKey), conn, characterID))
+				if (TryEnqueueAsyncWork(() => FetchMailAsync(conn, connId, character, characterID, guardKey), conn, characterID))
 				{
 					asyncOwnsGuard = true;
 				}
@@ -81,7 +83,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Fetches all mail for the specified character from the database and broadcasts the result to the client.
 		/// </summary>
-		private async Task FetchMailAsync(NetworkConnection conn, IPlayerCharacter character, long characterID, long guardKey)
+		private async Task FetchMailAsync(Connection conn, uint connId, IPlayerCharacter character, long characterID, long guardKey)
 		{
 			try
 			{
@@ -94,7 +96,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					return;
 				}
 
-				await SendMailListAsync(conn, mailService, characterID);
+				await SendMailListAsync(conn, connId, mailService, characterID);
 			}
 			catch (Exception ex)
 			{
@@ -107,7 +109,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>
-		/// Reads a character's mail and sends it to their client as a <see cref="MailListBroadcast"/>.
+		/// Reads a character's mail and writes it to the character's
+		/// <see cref="CommerceControllerComponent.MailEntries"/>, which only their client receives.
 		/// </summary>
 		/// <remarks>
 		/// A read that fails sends nothing. It used to send an empty list, which the inbox cannot
@@ -116,7 +119,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// had, which is the truer of the two.
 		/// </remarks>
 		/// <returns>False when the read failed and nothing was sent.</returns>
-		private async Task<bool> SendMailListAsync(NetworkConnection conn, ICharacterMailService mailService, long characterID)
+		private async Task<bool> SendMailListAsync(Connection conn, uint connId, ICharacterMailService mailService, long characterID)
 		{
 			var result = await mailService.FetchAsync(characterID);
 			if (!result.IsSuccess || result.Data == null)
@@ -143,14 +146,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			TryEnqueueMainThread(() =>
 			{
-				if (conn == null || !conn.IsActive)
+				if (conn == null || !conn.IsUsable || conn.Id != connId)
 				{
 					return;
 				}
-				Server.NetworkWrapper.Broadcast(conn, new MailListBroadcast()
+				// Only the character whose mail was read: the connection may play another one by now.
+				if (!TryGetCommerceController(conn, out CommerceController commerceController) ||
+					commerceController.Character == null ||
+					commerceController.Character.ID != characterID)
 				{
-					Entries = entries.ToArray(),
-				}, true, Channel.Reliable);
+					return;
+				}
+				commerceController.SetMailEntries(entries);
 			});
 			return true;
 		}
@@ -159,14 +166,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// Handles a <see cref="MailSendBroadcast"/> from the client.
 		/// Validates the player is near a mailbox, then sends mail via the database asynchronously.
 		/// </summary>
-		private void OnServerMailSendBroadcastReceived(NetworkConnection conn, MailSendBroadcast msg, Channel channel)
+		private void OnServerMailSendBroadcastReceived(Connection conn, MailSendBroadcast msg, Channel channel)
 		{
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null)
 			{
 				return;
@@ -178,7 +186,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
 			{
 				SendMailSendResult(conn, false, MailFailureReason.ServerError);
 				return;
@@ -231,7 +239,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				string subject = msg.Subject;
 				string body = msg.Body;
 
-				if (TryEnqueueAsyncWork(() => SendMailAsync(conn, senderID, senderName, recipientName, subject, body, attachment, guardKey), conn, senderID))
+				if (TryEnqueueAsyncWork(() => SendMailAsync(conn, connId, senderID, senderName, recipientName, subject, body, attachment, guardKey), conn, senderID))
 				{
 					asyncOwnsGuard = true;
 					reason = MailFailureReason.None;
@@ -310,7 +318,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="reason">Receives why the escrow failed.</param>
 		/// <returns>True when the escrow succeeded, including the no-attachment case.</returns>
 		private bool TryEscrowMailAttachment(
-			NetworkConnection conn,
+			Connection conn,
 			IPlayerCharacter character,
 			MailSendBroadcast msg,
 			out MailAttachment attachment,
@@ -398,26 +406,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					removed.Version++;
 					int slot = msg.AttachmentSlot;
 					// Through the journalled batch, addressed by the item — see the merchant sale.
+					// The emptied slot replicates to the owner on its own (the inventory's slots are state).
 					PersistInventoryChanges(character, null, new[] { new RemovedItemRecord(removed.ID, removed.Version, slot) });
-
-					Server.NetworkWrapper.Broadcast(conn, new InventoryRemoveItemBroadcast()
-					{
-						Slot = slot,
-					}, true, Channel.Reliable);
 				}
 				else
 				{
 					item.Stackable.Remove((uint)quantity);
 					PersistInventoryChanges(character, new[] { item }, null);
 
-					Server.NetworkWrapper.Broadcast(conn, new InventorySetItemBroadcast()
-					{
-						InstanceID = item.ID,
-						TemplateID = item.Template.ID,
-						Slot = item.Slot,
-						Seed = item.IsGenerated ? item.Generator.Seed : 0,
-						StackSize = item.Stackable.Amount,
-					}, true, Channel.Reliable);
+					// A stack changed in place: set the slot again so the owner receives the new amount.
+					inventoryController.SetItemSlot(item, item.Slot);
 				}
 			}
 
@@ -436,7 +434,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="conn">The sender's connection.</param>
 		/// <param name="character">The sender.</param>
 		/// <param name="attachment">What to give back.</param>
-		private void RefundMailAttachment(NetworkConnection conn, IPlayerCharacter character, MailAttachment attachment)
+		private void RefundMailAttachment(Connection conn, IPlayerCharacter character, MailAttachment attachment)
 		{
 			if (!attachment.HasAnything)
 			{
@@ -479,9 +477,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Sends the one reply every exit from the send handler owes the client.
 		/// </summary>
-		private void SendMailSendResult(NetworkConnection conn, bool success, MailFailureReason reason)
+		private void SendMailSendResult(Connection conn, bool success, MailFailureReason reason)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
@@ -490,14 +488,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				Success = success,
 				Reason = reason,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
 		/// Sends mail via the database asynchronously.
 		/// </summary>
 		private async Task SendMailAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			long senderID,
 			string senderName,
 			string recipientName,
@@ -591,8 +590,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				{
 					if (!succeeded)
 					{
-						IPlayerCharacter sender = conn != null && conn.IsActive && conn.FirstObject != null
-							? conn.FirstObject.GetComponent<IPlayerCharacter>()
+						IPlayerCharacter sender = conn != null && conn.IsUsable && conn.FirstObject() != null
+							? conn.FirstObject().GetComponent<IPlayerCharacter>()
 							: null;
 
 						if (sender != null && sender.ID == senderID)
@@ -610,6 +609,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						}
 					}
 
+					if (!conn.IsUsable || conn.Id != connId)
+					{
+						return;
+					}
 					SendMailSendResult(conn, succeeded, finalReason);
 				});
 			}
@@ -624,14 +627,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// What this adds on top is a room check <em>before</em> the clear: the clear is
 		/// irreversible, and claiming into a full inventory would destroy the item.
 		/// </remarks>
-		private void OnServerMailClaimAttachmentBroadcastReceived(NetworkConnection conn, MailClaimAttachmentBroadcast msg, Channel channel)
+		private void OnServerMailClaimAttachmentBroadcastReceived(Connection conn, MailClaimAttachmentBroadcast msg, Channel channel)
 		{
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null)
 			{
 				return;
@@ -639,13 +643,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			if (!CharacterStateValidation.CanAct(character))
 			{
-				SendMailClaimResult(conn, msg.MailID, false, MailFailureReason.ServerError);
+				SendMailClaimResult(conn, connId, msg.MailID, false, MailFailureReason.ServerError);
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
 			{
-				SendMailClaimResult(conn, msg.MailID, false, MailFailureReason.ServerError);
+				SendMailClaimResult(conn, connId, msg.MailID, false, MailFailureReason.ServerError);
 				return;
 			}
 
@@ -668,7 +672,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				long characterID = character.ID;
 				long mailID = msg.MailID;
 
-				if (TryEnqueueAsyncWork(() => ClaimMailAttachmentAsync(conn, character, characterID, mailID, guardKey), conn, characterID))
+				if (TryEnqueueAsyncWork(() => ClaimMailAttachmentAsync(conn, connId, character, characterID, mailID, guardKey), conn, characterID))
 				{
 					asyncOwnsGuard = true;
 				}
@@ -678,7 +682,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (!asyncOwnsGuard)
 				{
 					EndIngressGuard(guardKey);
-					SendMailClaimResult(conn, msg.MailID, false, reason);
+					SendMailClaimResult(conn, connId, msg.MailID, false, reason);
 				}
 			}
 		}
@@ -687,7 +691,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// Reads one mail's attachment, checks the claimer has room, clears it, and grants it.
 		/// </summary>
 		private async Task ClaimMailAttachmentAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			IPlayerCharacter character,
 			long characterID,
 			long mailID,
@@ -699,7 +704,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (Server?.Database?.ServiceRegistry == null ||
 					!Server.Database.ServiceRegistry.TryGet<ICharacterMailService>(out var mailService))
 				{
-					TryEnqueueMainThread(() => SendMailClaimResult(conn, mailID, false, MailFailureReason.ServerError));
+					TryEnqueueMainThread(() => SendMailClaimResult(conn, connId, mailID, false, MailFailureReason.ServerError));
 					return;
 				}
 
@@ -716,7 +721,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (!listResult.IsSuccess || listResult.Data == null)
 				{
 					await Log.Warning("CommerceSystem", $"ClaimMailAttachmentAsync: could not read the mail of CharID={characterID} (MailID={mailID}): [{listResult.ErrorCode}] {listResult.ErrorMessage}");
-					TryEnqueueMainThread(() => SendMailClaimResult(conn, mailID, false, MailFailureReason.ServerError));
+					TryEnqueueMainThread(() => SendMailClaimResult(conn, connId, mailID, false, MailFailureReason.ServerError));
 					return;
 				}
 
@@ -733,7 +738,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (!found.HasValue ||
 					(found.Value.ItemAttachmentTemplateID == 0 && found.Value.CurrencyAttachment <= 0))
 				{
-					TryEnqueueMainThread(() => SendMailClaimResult(conn, mailID, false, MailFailureReason.NothingToClaim));
+					TryEnqueueMainThread(() => SendMailClaimResult(conn, connId, mailID, false, MailFailureReason.NothingToClaim));
 					return;
 				}
 
@@ -747,11 +752,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				 * this point on; releasing it here would let a second claim start while this one
 				 * is still deciding.
 				 */
-				if (!TryEnqueueMainThread(() => ContinueMailClaim(conn, character, characterID, mail, guardKey)))
+				if (!TryEnqueueMainThread(() => ContinueMailClaim(conn, connId, character, characterID, mail, guardKey)))
 				{
 					await Log.Warning("CommerceSystem", $"ClaimMailAttachmentAsync: main-thread queue rejected the room check for MailID={mailID}.");
 					EndIngressGuard(guardKey);
-					TryEnqueueMainThread(() => SendMailClaimResult(conn, mailID, false, MailFailureReason.ServerError));
+					TryEnqueueMainThread(() => SendMailClaimResult(conn, connId, mailID, false, MailFailureReason.ServerError));
 				}
 
 				// The continuation owns the guard now; do not release it in the finally below.
@@ -760,7 +765,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			catch (Exception ex)
 			{
 				await Log.Error("CommerceSystem", $"Error claiming mail attachment (MailID={mailID}, CharID={characterID}): {ex}");
-				TryEnqueueMainThread(() => SendMailClaimResult(conn, mailID, false, MailFailureReason.ServerError));
+				TryEnqueueMainThread(() => SendMailClaimResult(conn, connId, mailID, false, MailFailureReason.ServerError));
 			}
 			finally
 			{
@@ -782,12 +787,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// undone.
 		/// </remarks>
 		/// <param name="conn">The claimer's connection.</param>
+		/// <param name="connId">The claimer's connection Id when the claim was received.</param>
 		/// <param name="character">The claiming character.</param>
 		/// <param name="characterID">The claiming character's ID.</param>
 		/// <param name="mail">The mail as it was read a moment ago.</param>
 		/// <param name="guardKey">The ingress guard this hop now owns.</param>
 		private void ContinueMailClaim(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			IPlayerCharacter character,
 			long characterID,
 			CharacterMailData mail,
@@ -797,7 +804,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			MailFailureReason reason = MailFailureReason.ServerError;
 			try
 			{
-				if (conn == null || !conn.IsActive || character == null)
+				if (conn == null || !conn.IsUsable || conn.Id != connId || character == null)
 				{
 					return;
 				}
@@ -808,7 +815,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					return;
 				}
 
-				if (TryEnqueueAsyncWork(() => FinishMailClaimAsync(conn, character, characterID, mail, guardKey), conn, characterID))
+				if (TryEnqueueAsyncWork(() => FinishMailClaimAsync(conn, connId, character, characterID, mail, guardKey), conn, characterID))
 				{
 					handedOn = true;
 				}
@@ -818,7 +825,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (!handedOn)
 				{
 					EndIngressGuard(guardKey);
-					SendMailClaimResult(conn, mail.ID, false, reason);
+					SendMailClaimResult(conn, connId, mail.ID, false, reason);
 				}
 			}
 		}
@@ -827,7 +834,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// Takes the attachment off the mail and hands the grant back to the main thread.
 		/// </summary>
 		private async Task FinishMailClaimAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			IPlayerCharacter character,
 			long characterID,
 			CharacterMailData mail,
@@ -838,7 +846,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (Server?.Database?.ServiceRegistry == null ||
 					!Server.Database.ServiceRegistry.TryGet<ICharacterMailService>(out var mailService))
 				{
-					TryEnqueueMainThread(() => SendMailClaimResult(conn, mail.ID, false, MailFailureReason.ServerError));
+					TryEnqueueMainThread(() => SendMailClaimResult(conn, connId, mail.ID, false, MailFailureReason.ServerError));
 					return;
 				}
 
@@ -848,24 +856,24 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (!claim.IsSuccess)
 				{
 					await Log.Warning("CommerceSystem", $"FinishMailClaimAsync DB error (MailID={mail.ID}, CharID={characterID}): {claim.ErrorCode} - {claim.ErrorMessage}");
-					TryEnqueueMainThread(() => SendMailClaimResult(conn, mail.ID, false, MailFailureReason.ServerError));
+					TryEnqueueMainThread(() => SendMailClaimResult(conn, connId, mail.ID, false, MailFailureReason.ServerError));
 					return;
 				}
 
 				if (!claim.Data.HasValue || !claim.Data.Value.HasAnything)
 				{
 					// Already claimed, or nothing was attached after all.
-					TryEnqueueMainThread(() => SendMailClaimResult(conn, mail.ID, false, MailFailureReason.NothingToClaim));
+					TryEnqueueMainThread(() => SendMailClaimResult(conn, connId, mail.ID, false, MailFailureReason.NothingToClaim));
 					return;
 				}
 
 				CharacterMailAttachmentData attachment = claim.Data.Value;
-				TryEnqueueMainThread(() => GrantMailAttachment(conn, character, mail.ID, attachment));
+				TryEnqueueMainThread(() => GrantMailAttachment(conn, connId, character, mail.ID, attachment));
 			}
 			catch (Exception ex)
 			{
 				await Log.Error("CommerceSystem", $"Error finishing mail claim (MailID={mail.ID}, CharID={characterID}): {ex}");
-				TryEnqueueMainThread(() => SendMailClaimResult(conn, mail.ID, false, MailFailureReason.ServerError));
+				TryEnqueueMainThread(() => SendMailClaimResult(conn, connId, mail.ID, false, MailFailureReason.ServerError));
 			}
 			finally
 			{
@@ -907,9 +915,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// attachment rather than duplicating it — the correct direction, and the reason the room
 		/// check happens before the claim rather than here.
 		/// </remarks>
-		private void GrantMailAttachment(NetworkConnection conn, IPlayerCharacter character, long mailID, CharacterMailAttachmentData attachment)
+		private void GrantMailAttachment(Connection conn, uint connId, IPlayerCharacter character, long mailID, CharacterMailAttachmentData attachment)
 		{
-			if (conn == null || !conn.IsActive || character == null)
+			if (conn == null || !conn.IsUsable || conn.Id != connId || character == null)
 			{
 				Log.Error("CommerceSystem", $"Mail attachment claimed for MailID={mailID} but the claimer had gone; the attachment was lost.");
 				return;
@@ -956,15 +964,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				}
 			}
 
-			SendMailClaimResult(conn, mailID, granted, granted ? MailFailureReason.None : MailFailureReason.ServerError);
+			SendMailClaimResult(conn, connId, mailID, granted, granted ? MailFailureReason.None : MailFailureReason.ServerError);
 		}
 
 		/// <summary>
 		/// Sends the one reply every exit from the claim path owes the client.
 		/// </summary>
-		private void SendMailClaimResult(NetworkConnection conn, long mailID, bool success, MailFailureReason reason)
+		private void SendMailClaimResult(Connection conn, uint connId, long mailID, bool success, MailFailureReason reason)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable || conn.Id != connId)
 			{
 				return;
 			}
@@ -974,22 +982,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				MailID = mailID,
 				Success = success,
 				Reason = reason,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
 		/// Handles a <see cref="MailDeleteBroadcast"/> from the client.
 		/// Validates the player is near a mailbox, then soft-deletes the mail via the database asynchronously.
 		/// </summary>
-		private void OnServerMailDeleteBroadcastReceived(NetworkConnection conn, MailDeleteBroadcast msg, Channel channel)
+		private void OnServerMailDeleteBroadcastReceived(Connection conn, MailDeleteBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
 			{
 				return;
 			}
@@ -1012,7 +1021,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				long characterID = character.ID;
 				long mailID = msg.MailID;
 
-				if (TryEnqueueAsyncWork(() => DeleteMailAsync(conn, characterID, mailID, guardKey), conn, characterID))
+				if (TryEnqueueAsyncWork(() => DeleteMailAsync(conn, connId, characterID, mailID, guardKey), conn, characterID))
 				{
 					asyncOwnsGuard = true;
 				}
@@ -1045,7 +1054,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// never came. Sending the list from here is the reply the delete owed.
 		/// </para>
 		/// </remarks>
-		private async Task DeleteMailAsync(NetworkConnection conn, long characterID, long mailID, long guardKey)
+		private async Task DeleteMailAsync(Connection conn, uint connId, long characterID, long mailID, long guardKey)
 		{
 			try
 			{
@@ -1087,7 +1096,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					}
 				}
 
-				await SendMailListAsync(conn, mailService, characterID);
+				await SendMailListAsync(conn, connId, mailService, characterID);
 			}
 			catch (Exception ex)
 			{

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using FishMMO.Database.Data;
-using FishNet.Transporting.WebTransport;
 
 namespace FishMMO.Server.Core
 {
@@ -12,18 +11,36 @@ namespace FishMMO.Server.Core
 		Recorded,
 
 		/// <summary>
-		/// Nothing changed: the snapshot could not be differenced yet (its QUIC layer is not
-		/// measured, or no time has passed). The counters are cumulative, so the next snapshot
-		/// covers this interval too — nothing is lost.
+		/// Nothing changed: no time has passed since the last snapshot. The counters are
+		/// cumulative, so the next snapshot covers this interval too — nothing is lost.
 		/// </summary>
 		Deferred,
 
 		/// <summary>
 		/// The snapshot could not be differenced against the last one at all (the totals went
-		/// backwards, or a layer was measured at one end only). The ledger restarted from it; the
+		/// backwards: a new network manager counts from zero). The ledger restarted from it; the
 		/// traffic since the last recorded snapshot is unknown and is not written. Log it.
 		/// </summary>
 		Rebaselined,
+	}
+
+	/// <summary>
+	/// A server's cumulative transport counters at one moment, as <see cref="ServerBandwidthLedger.Record"/> takes them: the
+	/// running byte totals of the network manager's transports and the clients connected.
+	/// </summary>
+	public struct ServerBandwidthSnapshot
+	{
+		/// <summary>When it was taken, on <see cref="MonotonicClock"/>, seconds.</summary>
+		public double TimestampSeconds;
+
+		/// <summary>Bytes the network manager handed its transports since it started: every packet it sent, headers and resends included.</summary>
+		public long AppSentBytes;
+
+		/// <summary>Bytes the network manager's transports delivered to it since it started.</summary>
+		public long AppRecvBytes;
+
+		/// <summary>Clients connected when it was taken (a gauge).</summary>
+		public long SessionsActive;
 	}
 
 	/// <summary>
@@ -32,6 +49,12 @@ namespace FishMMO.Server.Core
 	/// network manager or a database.
 	/// </summary>
 	/// <remarks>
+	/// <para>
+	/// <b>Only what is counted.</b> The application bytes each way and the connected clients
+	/// (<see cref="ServerBandwidthSnapshot"/>). The UDP payload, datagrams, refused connections,
+	/// handshake failures and sessions opened are not counted, so those columns are written as
+	/// zero: the table has no way to say unknown, and they are not measurements.
+	/// </para>
 	/// <para>
 	/// <b>A minute row holds its minute's running total, and is written as a SET.</b> Each
 	/// snapshot is filed under the database-clock minute it was taken in. The first snapshot in a
@@ -64,10 +87,10 @@ namespace FishMMO.Server.Core
 		private readonly SortedList<DateTime, ServerBandwidthSample> pending = new SortedList<DateTime, ServerBandwidthSample>();
 
 		/// <summary>The latest snapshot already filed into a minute.</summary>
-		private TransportTrafficSnapshot last;
+		private ServerBandwidthSnapshot last;
 
 		/// <summary>The counters when the open minute began: the last snapshot of the minute before it.</summary>
-		private TransportTrafficSnapshot openBase;
+		private ServerBandwidthSnapshot openBase;
 
 		/// <summary>The minute later snapshots add to, until one arrives in a later minute.</summary>
 		private DateTime? openMinute;
@@ -91,43 +114,13 @@ namespace FishMMO.Server.Core
 		public DateTime? OpenMinute => openMinute;
 
 		/// <summary>Starts a ledger from the counters as they are when the process begins recording.</summary>
-		/// <param name="start">A capture taken when recording starts; see <see cref="StartingPoint"/>.</param>
+		/// <param name="start">A capture taken when recording starts.</param>
 		/// <param name="maxPending">Most minutes held for a write.</param>
-		public ServerBandwidthLedger(in TransportTrafficSnapshot start, int maxPending = ServerBandwidthMath.MaxPendingMinutes)
+		public ServerBandwidthLedger(in ServerBandwidthSnapshot start, int maxPending = ServerBandwidthMath.MaxPendingMinutes)
 		{
 			this.maxPending = Math.Max(1, maxPending);
-			last = StartingPoint(in start);
+			last = start;
 			openBase = last;
-		}
-
-		/// <summary>
-		/// The baseline a ledger starts from: <paramref name="start"/>, except that a native QUIC
-		/// layer that is not available yet counts as zero.
-		/// </summary>
-		/// <remarks>
-		/// A server starts recording before its transport opens, when msquic has not been loaded in
-		/// this process, and the transport reports that layer as Unavailable. Unavailable there is
-		/// not "unknown": msquic's process-lifetime totals are counted from the library's first
-		/// initialisation, so before it they are exactly zero. Starting from zero keeps the first
-		/// minute — the one with every client's handshake in it — instead of losing it to a
-		/// layer that was "unavailable" at one end of the interval. (The other way a native read is
-		/// Unavailable, a failed read, is unreachable after the transport's ABI check, and a
-		/// browser backend is never a server.)
-		/// </remarks>
-		public static TransportTrafficSnapshot StartingPoint(in TransportTrafficSnapshot start)
-		{
-			TransportTrafficSnapshot baseline = start;
-			if (baseline.Backend == TransportTrafficBackend.Native && baseline.QuicMeasure == TrafficMeasure.Unavailable)
-			{
-				baseline.QuicMeasure = TrafficMeasure.Measured;
-				baseline.QuicSentBytes = 0;
-				baseline.QuicRecvBytes = 0;
-				baseline.DatagramMeasure = TrafficMeasure.Measured;
-				baseline.UdpSentDatagrams = 0;
-				baseline.UdpRecvDatagrams = 0;
-				baseline.Process = new TransportProcessCounters { IsValid = true };
-			}
-			return baseline;
 		}
 
 		/// <summary>
@@ -135,7 +128,7 @@ namespace FishMMO.Server.Core
 		/// </summary>
 		/// <param name="now">A capture of the transport's counters.</param>
 		/// <param name="databaseUtcAtSnapshot">The database clock at the moment of <paramref name="now"/>.</param>
-		public ServerBandwidthSampleOutcome Record(in TransportTrafficSnapshot now, DateTime databaseUtcAtSnapshot)
+		public ServerBandwidthSampleOutcome Record(in ServerBandwidthSnapshot now, DateTime databaseUtcAtSnapshot)
 		{
 			DateTime minute = ServerBandwidthMath.FloorToMinute(DateTime.SpecifyKind(databaseUtcAtSnapshot, DateTimeKind.Utc));
 			if (closedThrough.HasValue && minute <= closedThrough.Value)
@@ -157,39 +150,18 @@ namespace FishMMO.Server.Core
 			 * Differencing a same-minute snapshot only against the minute's base would let counters
 			 * that went backwards inside the minute (a domain reload) pass as a smaller, positive
 			 * total and SET the minute to it. */
-			if (!TransportTrafficMath.TryComputeRates(in last, in now, out TransportTrafficRates step))
+			if (!(now.TimestampSeconds > last.TimestampSeconds))
 			{
-				if (!(now.TimestampSeconds > last.TimestampSeconds))
-				{
-					return ServerBandwidthSampleOutcome.Deferred;
-				}
-				Rebaseline(in now);
-				return ServerBandwidthSampleOutcome.Rebaselined;
+				return ServerBandwidthSampleOutcome.Deferred;
 			}
-
-			if (!IsComplete(in step))
+			if (now.AppSentBytes < last.AppSentBytes || now.AppRecvBytes < last.AppRecvBytes)
 			{
-				/* The later end has no measured QUIC layer yet (the transport has not loaded msquic):
-				 * wait for it, the counters keep accumulating. Anything else means the two ends
-				 * were measured differently, which no amount of waiting fixes. */
-				if (now.QuicMeasure != TrafficMeasure.Measured || now.DatagramMeasure != TrafficMeasure.Measured || !now.Process.IsValid)
-				{
-					return ServerBandwidthSampleOutcome.Deferred;
-				}
 				Rebaseline(in now);
 				return ServerBandwidthSampleOutcome.Rebaselined;
 			}
 
 			/* The row is the minute's running total: from the minute's base when the minute is
 			 * already open, which is monotone through `last` to `now` and so always differences. */
-			TransportTrafficRates delta = step;
-			if (!opensMinute &&
-				(!TransportTrafficMath.TryComputeRates(in openBase, in now, out delta) || !IsComplete(in delta)))
-			{
-				Rebaseline(in now);
-				return ServerBandwidthSampleOutcome.Rebaselined;
-			}
-
 			if (opensMinute)
 			{
 				openBase = last;
@@ -199,20 +171,14 @@ namespace FishMMO.Server.Core
 			last = now;
 			openSessionsMax = Math.Max(openSessionsMax, Math.Max(0, now.SessionsActive));
 
+			// The UDP, datagram and connection-event columns stay zero: they are not counted (see the remarks).
 			pending[minute] = new ServerBandwidthSample
 			{
 				BucketStartUtc = minute,
-				IntervalMs = Math.Max(1L, (long)Math.Round(delta.Seconds * 1000.0)),
-				AppSentBytes = delta.AppSentBytes,
-				AppRecvBytes = delta.AppRecvBytes,
-				UdpSentBytes = delta.QuicSentBytes,
-				UdpRecvBytes = delta.QuicRecvBytes,
-				UdpSentDatagrams = delta.UdpSentDatagrams,
-				UdpRecvDatagrams = delta.UdpRecvDatagrams,
+				IntervalMs = Math.Max(1L, (long)Math.Round((now.TimestampSeconds - openBase.TimestampSeconds) * 1000.0)),
+				AppSentBytes = now.AppSentBytes - openBase.AppSentBytes,
+				AppRecvBytes = now.AppRecvBytes - openBase.AppRecvBytes,
 				SessionsActive = openSessionsMax,
-				SessionsOpened = delta.SessionsOpened,
-				ConnectionsRefused = delta.ConnectionsRefused,
-				HandshakeFailures = delta.HandshakeFailures,
 			};
 
 			while (pending.Count > maxPending)
@@ -249,23 +215,12 @@ namespace FishMMO.Server.Core
 			}
 		}
 
-		/// <summary>Whether a delta measured every column a minute row stores.</summary>
-		public static bool IsComplete(in TransportTrafficRates delta)
-		{
-			return delta.QuicMeasure == TrafficMeasure.Measured &&
-				delta.DatagramMeasure == TrafficMeasure.Measured &&
-				delta.QuicSentBytes >= 0 && delta.QuicRecvBytes >= 0 &&
-				delta.UdpSentDatagrams >= 0 && delta.UdpRecvDatagrams >= 0 &&
-				delta.AppSentBytes >= 0 && delta.AppRecvBytes >= 0 &&
-				delta.ConnectionsRefused >= 0 && delta.HandshakeFailures >= 0;
-		}
-
 		/// <summary>
 		/// Restarts from <paramref name="now"/>. Minutes already pending are kept: they were
 		/// measured correctly and are still owed a write. The open minute is closed, because its
 		/// row is a running total from the old baseline.
 		/// </summary>
-		private void Rebaseline(in TransportTrafficSnapshot now)
+		private void Rebaseline(in ServerBandwidthSnapshot now)
 		{
 			if (openMinute.HasValue)
 			{

@@ -1,4 +1,5 @@
 using FishMMO.Server.Core;
+using Nucleus.Managers.Core;
 using UnityEngine;
 
 namespace FishMMO.Server.Implementation.World.SceneServer.AI
@@ -33,7 +34,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return ServerComponentInitializationStatus.FailedToFindServer;
 			}
 
-			FishNet.Managing.NetworkManager networkManager = Server.NetworkWrapper?.NetworkManager;
+			CoreManager networkManager = Server.NetworkWrapper?.NetworkManager;
 			if (networkManager == null)
 			{
 				return ServerComponentInitializationStatus.FailedToFindServerManager;

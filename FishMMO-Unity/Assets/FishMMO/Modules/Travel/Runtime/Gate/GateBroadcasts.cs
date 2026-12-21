@@ -1,5 +1,6 @@
-using FishNet.Broadcast;
 using UnityEngine;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -7,7 +8,9 @@ namespace FishMMO.Shared
 	/// Server → owner: the Gate spell has been cast and waits for a Gate Stone (issue #241). The map opens in gate mode for
 	/// <see cref="Seconds"/>; 0 ends gate mode (a stone was chosen, the choice was cancelled or timed out, or damage broke it).
 	/// </summary>
-	public struct GateChooseBroadcast : IBroadcast
+	/// <remarks>A message rather than members: it is a prompt with its own timeout, which the map opens and closes on.</remarks>
+	[NetworkType]
+	public struct GateChooseBroadcast : IMessage
 	{
 		public float Seconds;
 
@@ -22,14 +25,16 @@ namespace FishMMO.Shared
 	/// Owner → server: open the waiting gate to this Gate Stone, or to the caster's own home
 	/// (<see cref="FishMMO.Shared.Core.GateStoneChoice.HomeIndex"/>).
 	/// </summary>
-	public struct GateChoiceBroadcast : IBroadcast
+	[NetworkType]
+	public struct GateChoiceBroadcast : IMessage
 	{
 		public string SceneName;
 		public int WaypointIndex;
 	}
 
 	/// <summary>Owner → server: give up the waiting gate (the map was closed, or Cancel pressed).</summary>
-	public struct GateChoiceCancelBroadcast : IBroadcast
+	[NetworkType]
+	public struct GateChoiceCancelBroadcast : IMessage
 	{
 	}
 
@@ -37,7 +42,12 @@ namespace FishMMO.Shared
 	/// Server → clients in the scene: a gate's portal is open where it stands (<see cref="RemainingSeconds"/> above 0), or
 	/// has closed (0). Sent when it opens and closes, and to each character that arrives in the scene while it stands.
 	/// </summary>
-	public struct GatePortalBroadcast : IBroadcast
+	/// <remarks>
+	/// A message rather than members: the gate system keeps its gates per scene, and no network object stands for a gate or
+	/// a scene to hold them.
+	/// </remarks>
+	[NetworkType]
+	public struct GatePortalBroadcast : IMessage
 	{
 		public long GateID;
 		public Vector3 Position;
@@ -50,7 +60,9 @@ namespace FishMMO.Shared
 	/// Server → clients in the scene: a Gate Stone is lit (a gate to it is open; its travellers may use it to go home) for
 	/// <see cref="RemainingSeconds"/>, or dark again (0).
 	/// </summary>
-	public struct GateStoneLitBroadcast : IBroadcast
+	/// <remarks>A message rather than members, as <see cref="GatePortalBroadcast"/>.</remarks>
+	[NetworkType]
+	public struct GateStoneLitBroadcast : IMessage
 	{
 		/// <summary>The stone's waypoint index, or a deed post's number (<see cref="GateRules.PlotStoneIndex"/>).</summary>
 		public int WaypointIndex;
@@ -68,20 +80,23 @@ namespace FishMMO.Shared
 	/// Server → owner: keep this signed ticket (<see cref="TravelTicket"/>) for <see cref="Seconds"/> and present it on every
 	/// scene server the character loads into until then.
 	/// </summary>
-	public struct TravelTicketBroadcast : IBroadcast
+	[NetworkType]
+	public struct TravelTicketBroadcast : IMessage
 	{
 		public byte[] Ticket;
 		public float Seconds;
 	}
 
 	/// <summary>Owner → server: a ticket this client holds, presented once after the character loads in.</summary>
-	public struct TravelTicketPresentBroadcast : IBroadcast
+	[NetworkType]
+	public struct TravelTicketPresentBroadcast : IMessage
 	{
 		public byte[] Ticket;
 	}
 
 	/// <summary>Server → party member: <see cref="CasterName"/> calls you to arms; accept within <see cref="Seconds"/>.</summary>
-	public struct CallToArmsSummonBroadcast : IBroadcast
+	[NetworkType]
+	public struct CallToArmsSummonBroadcast : IMessage
 	{
 		public byte[] Ticket;
 		public string CasterName;
@@ -90,7 +105,8 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>Party member → server: I accept this summons. A decline sends nothing.</summary>
-	public struct CallToArmsAnswerBroadcast : IBroadcast
+	[NetworkType]
+	public struct CallToArmsAnswerBroadcast : IMessage
 	{
 		public byte[] Ticket;
 	}

@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Threading;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared;
@@ -14,7 +14,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	public class ChatSystemRuntimeData : RuntimeDataContainer, IChatSystemRuntimeData
 	{
 		/// <inheritdoc />
-		public ConcurrentQueue<(NetworkConnection Connection, ChatBroadcast Message)> IncomingChatQueue { get; private set; }
+		public ConcurrentQueue<(Connection Connection, uint ConnectionId, ChatBroadcast Message)> IncomingChatQueue { get; private set; }
 
 		private int incomingQueueSize;
 
@@ -30,7 +30,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <inheritdoc />
 		public override ServerComponentInitializationStatus InitializeOnce()
 		{
-			IncomingChatQueue = new ConcurrentQueue<(NetworkConnection, ChatBroadcast)>();
+			IncomingChatQueue = new ConcurrentQueue<(Connection, uint, ChatBroadcast)>();
 			Interlocked.Exchange(ref incomingQueueSize, 0);
 			return ServerComponentInitializationStatus.Initialized;
 		}

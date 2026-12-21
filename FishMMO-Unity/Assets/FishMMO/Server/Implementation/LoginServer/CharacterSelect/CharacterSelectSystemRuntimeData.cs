@@ -12,14 +12,14 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// <summary>
 		/// Per-connection in-flight gate for character select/delete requests.
 		/// </summary>
-		public ConcurrentDictionary<int, byte> InFlightRequests { get; private set; }
+		public ConcurrentDictionary<uint,byte> InFlightRequests { get; private set; }
 
 		/// <summary>
 		/// Per-connection cooldown tracker: maps clientId to the earliest time the next request is
 		/// allowed, as <see cref="MonotonicClock"/> seconds. A cooldown is a local duration, which a
 		/// wall-clock step back would have stretched to the length of the step.
 		/// </summary>
-		public ConcurrentDictionary<int, double> NextAllowedRequestSeconds { get; private set; }
+		public ConcurrentDictionary<uint,double> NextAllowedRequestSeconds { get; private set; }
 
 		/// <summary>
 		/// Per-connection in-flight gate for character LIST requests, tracked separately from
@@ -39,21 +39,21 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// promptly after the first.
 		/// </para>
 		/// </remarks>
-		public ConcurrentDictionary<int, byte> InFlightListRequests { get; private set; }
+		public ConcurrentDictionary<uint,byte> InFlightListRequests { get; private set; }
 
 		/// <summary>
 		/// Per-connection cooldown tracker for character LIST requests, as <see cref="MonotonicClock"/>
 		/// seconds. See <see cref="InFlightListRequests"/>.
 		/// </summary>
-		public ConcurrentDictionary<int, double> NextAllowedListRequestSeconds { get; private set; }
+		public ConcurrentDictionary<uint,double> NextAllowedListRequestSeconds { get; private set; }
 
 		/// <inheritdoc/>
 		public override ServerComponentInitializationStatus InitializeOnce()
 		{
-			InFlightRequests = new ConcurrentDictionary<int, byte>();
-			NextAllowedRequestSeconds = new ConcurrentDictionary<int, double>();
-			InFlightListRequests = new ConcurrentDictionary<int, byte>();
-			NextAllowedListRequestSeconds = new ConcurrentDictionary<int, double>();
+			InFlightRequests = new ConcurrentDictionary<uint,byte>();
+			NextAllowedRequestSeconds = new ConcurrentDictionary<uint,double>();
+			InFlightListRequests = new ConcurrentDictionary<uint,byte>();
+			NextAllowedListRequestSeconds = new ConcurrentDictionary<uint,double>();
 			return ServerComponentInitializationStatus.Initialized;
 		}
 

@@ -1,4 +1,5 @@
 using FishMMO.Shared.Core;
+using Nucleus.Systems;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -16,7 +17,7 @@ namespace FishMMO.Shared
 		private void OnEnable()
 		{
 			ICharacter character = GetComponentInParent<ICharacter>();
-			if (character != null && character.NetworkObject != null && character.NetworkObject.IsOwner)
+			if (character != null && character.NetworkSystem != null && character.NetworkSystem.IsController(ControllerType.Client))
 			{
 				ConcealmentView.HoldSeeInvisible(true);
 				held = true;

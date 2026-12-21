@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
@@ -175,10 +175,10 @@ namespace FishMMO.Client
 
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ArenaBoardBroadcast>(OnClientArenaBoardBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<GroupFinderStatusBroadcast>(OnClientGroupFinderStatusBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ArenaProfileBroadcast>(OnClientArenaProfileReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ArenaHistoryBroadcast>(OnClientArenaHistoryReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ArenaBoardBroadcast>(OnClientArenaBoardBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<GroupFinderStatusBroadcast>(OnClientGroupFinderStatusBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ArenaProfileBroadcast>(OnClientArenaProfileReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ArenaHistoryBroadcast>(OnClientArenaHistoryReceived);
 			if (Standings != null)
 			{
 				Standings.Attach(Client);
@@ -188,10 +188,10 @@ namespace FishMMO.Client
 
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ArenaBoardBroadcast>(OnClientArenaBoardBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<GroupFinderStatusBroadcast>(OnClientGroupFinderStatusBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ArenaProfileBroadcast>(OnClientArenaProfileReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ArenaHistoryBroadcast>(OnClientArenaHistoryReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ArenaBoardBroadcast>(OnClientArenaBoardBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<GroupFinderStatusBroadcast>(OnClientGroupFinderStatusBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ArenaProfileBroadcast>(OnClientArenaProfileReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ArenaHistoryBroadcast>(OnClientArenaHistoryReceived);
 			if (Standings != null)
 			{
 				Standings.Changed -= OnStandingsChanged;
@@ -200,7 +200,7 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>Opens the panel for one board.</summary>
-		private void OnClientArenaBoardBroadcastReceived(ArenaBoardBroadcast msg, Channel channel)
+		private void OnClientArenaBoardBroadcastReceived(in MessageContext context, ArenaBoardBroadcast msg)
 		{
 			if (Character == null)
 			{
@@ -362,7 +362,7 @@ namespace FishMMO.Client
 
 		private void RequestProfile()
 		{
-			if (currentInteractableID == 0 || Client == null || Client.NetworkManager == null || !Client.NetworkManager.IsClientStarted)
+			if (currentInteractableID == 0 || Client == null || Client.NetworkManager == null || !Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				return;
 			}
@@ -375,14 +375,14 @@ namespace FishMMO.Client
 			Client.Broadcast(new ArenaHistoryRequestBroadcast { InteractableID = currentInteractableID });
 		}
 
-		private void OnClientArenaProfileReceived(ArenaProfileBroadcast msg, Channel channel)
+		private void OnClientArenaProfileReceived(in MessageContext context, ArenaProfileBroadcast msg)
 		{
 			profile = msg;
 			profileReceivedAt = Time.unscaledTime;
 			ApplyProfile();
 		}
 
-		private void OnClientArenaHistoryReceived(ArenaHistoryBroadcast msg, Channel channel)
+		private void OnClientArenaHistoryReceived(in MessageContext context, ArenaHistoryBroadcast msg)
 		{
 			history = msg;
 			if (view == BoardView.History) BuildHistory();
@@ -442,8 +442,8 @@ namespace FishMMO.Client
 				AddListEmpty("Loading your recent matches...");
 				return;
 			}
-			ArenaHistoryEntry[] entries = history.Value.Entries;
-			if (entries == null || entries.Length == 0)
+			List<ArenaHistoryEntry> entries = history.Value.Entries;
+			if (entries == null || entries.Count == 0)
 			{
 				AddListEmpty("No finished matches yet. Queue up!");
 				return;
@@ -801,7 +801,7 @@ namespace FishMMO.Client
 			});
 		}
 
-		private void OnClientGroupFinderStatusBroadcastReceived(GroupFinderStatusBroadcast msg, Channel channel)
+		private void OnClientGroupFinderStatusBroadcastReceived(in MessageContext context, GroupFinderStatusBroadcast msg)
 		{
 			if (msg.Kind != SceneType.PvP)
 			{
@@ -895,7 +895,7 @@ namespace FishMMO.Client
 			{
 				bool wasWaiting = queueStatus.State == GroupFinderState.Waiting;
 				queueStatus = default;
-				if (wasWaiting && Client != null && Client.NetworkManager != null && Client.NetworkManager.IsClientStarted)
+				if (wasWaiting && Client != null && Client.NetworkManager != null && Client.NetworkManager.TransportManager.IsClientStarted)
 				{
 					Client.Broadcast(new GroupFinderLeaveBroadcast());
 				}

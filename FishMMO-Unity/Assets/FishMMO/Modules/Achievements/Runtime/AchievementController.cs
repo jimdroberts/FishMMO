@@ -1,4 +1,5 @@
-using FishNet.Transporting;
+using Nucleus.Components;
+using Nucleus.Connections;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -12,10 +13,11 @@ namespace FishMMO.Shared
 	/// Controls and tracks a character's achievements, including progress, tier, and event handling.
 	/// </summary>
 	/// <remarks>
-	/// A <see cref="CharacterPart"/> of every player, added at wake by the Achievements module; no prefab
-	/// carries it. It has no spawn state: the server sends a spawned player its achievements (<c>AchievementSystem</c>).
+	/// A <see cref="CharacterPart{TComponent}"/> of every player, added at wake by the Achievements module; no prefab
+	/// carries it. The owner receives its achievements as the owner-only state of <see cref="AchievementControllerComponent"/>,
+	/// which the server writes where <c>AchievementSystem</c> used to send them.
 	/// </remarks>
-	public class AchievementController : CharacterPart, IAchievementController
+	public class AchievementController : CharacterPart<AchievementControllerComponent>, IAchievementController
 	{
 		/// <summary>
 		/// Internal dictionary mapping achievement template IDs to achievement progress.
@@ -38,63 +40,94 @@ namespace FishMMO.Shared
 			achievements.Clear();
 		}
 
-#if !UNITY_SERVER
 		/// <summary>
-		/// Called when the character is started on the client. Registers broadcast listeners for achievement updates.
+		/// Server: the opening achievements, which the login sync used to send. The character forwards its server start, after
+		/// this part's own system has started; a database load that lands after it writes through <see cref="SetAchievement"/>.
 		/// </summary>
-		public override void OnStartCharacter()
+		public override void OnStartServer()
 		{
-			base.OnStartCharacter();
-
-			if (!base.IsOwner)
+			foreach (Achievement achievement in achievements.Values)
 			{
-				enabled = false;
-				return;
-			}
-
-			ClientManager.RegisterBroadcast<AchievementUpdateBroadcast>(OnClientAchievementUpdateBroadcastReceived);
-			ClientManager.RegisterBroadcast<AchievementUpdateMultipleBroadcast>(OnClientAchievementUpdateMultipleBroadcastReceived);
-		}
-
-		/// <summary>
-		/// Called when the character is stopped on the client. Unregisters achievement update listeners.
-		/// </summary>
-		public override void OnStopCharacter()
-		{
-			base.OnStopCharacter();
-
-			if (base.IsOwner)
-			{
-				ClientManager.UnregisterBroadcast<AchievementUpdateBroadcast>(OnClientAchievementUpdateBroadcastReceived);
-				ClientManager.UnregisterBroadcast<AchievementUpdateMultipleBroadcast>(OnClientAchievementUpdateMultipleBroadcastReceived);
+				WriteAchievement(achievement);
 			}
 		}
 
-		/// <summary>
-		/// Handles a broadcast from the server to update a single achievement's progress.
-		/// </summary>
-		/// <param name="msg">The achievement update message.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientAchievementUpdateBroadcastReceived(AchievementUpdateBroadcast msg, Channel channel)
+		/// <inheritdoc />
+		public void WriteAchievement(Achievement achievement)
 		{
-			ApplyServerUpdate(msg, announceCompletions: true);
-		}
-
-		/// <summary>
-		/// Handles a broadcast from the server to update multiple achievements at once: the login load
-		/// and coalesced progress. Neither completes a tier, so nothing is announced.
-		/// </summary>
-		/// <param name="msg">The multiple achievement update message.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientAchievementUpdateMultipleBroadcastReceived(AchievementUpdateMultipleBroadcast msg, Channel channel)
-		{
-			if (msg.Achievements == null)
+			AchievementControllerComponent component = base.Component;
+			if (component == null || !base.IsStarted(NetworkRole.Server) || achievement == null || achievement.Template == null)
 			{
 				return;
 			}
-			foreach (AchievementUpdateBroadcast subMsg in msg.Achievements)
+			int templateID = achievement.Template.ID;
+			component.CurrentTiers[templateID] = achievement.CurrentTier;
+			component.CurrentValues[templateID] = achievement.CurrentValue;
+		}
+
+		/// <summary>
+		/// Subscribes to the component's changes. A receiving client also installs the achievements at once: its values arrive
+		/// before the link.
+		/// </summary>
+		protected override void OnSystemLinked()
+		{
+			base.Component.MembersChanged += OnComponentMembersChanged;
+			if (!base.IsStarted(NetworkRole.Server))
 			{
-				ApplyServerUpdate(subMsg, announceCompletions: false);
+				ReadAchievements();
+			}
+		}
+
+		/// <summary>Unsubscribes from the component's changes.</summary>
+		protected override void OnSystemUnlinked()
+		{
+			base.Component.MembersChanged -= OnComponentMembersChanged;
+		}
+
+		/// <summary>
+		/// The owner's client takes its achievements as they arrive: all of them on a spawn (<see cref="ulong.MaxValue"/>), which
+		/// announces nothing, as the login load did not; or the ones the server changed, which announce every tier they newly
+		/// complete, as the single live update did. Only what arrived from the wire is taken; a host keeps the server's own.
+		/// </summary>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read || base.IsStarted(NetworkRole.Server))
+			{
+				return;
+			}
+			if (memberFlags == ulong.MaxValue)
+			{
+				ReadAchievements();
+				return;
+			}
+			AchievementControllerComponent component = base.Component;
+			if ((memberFlags & (ulong)AchievementControllerComponent.AchievementControllerComponentFlags.CurrentTiers) != 0)
+			{
+				foreach (NetworkDictionaryChange<int, byte> change in component.CurrentTiers.Changes)
+				{
+					ApplyServerUpdate(change.Key, announceCompletions: true);
+				}
+			}
+			if ((memberFlags & (ulong)AchievementControllerComponent.AchievementControllerComponentFlags.CurrentValues) != 0)
+			{
+				foreach (NetworkDictionaryChange<int, uint> change in component.CurrentValues.Changes)
+				{
+					ApplyServerUpdate(change.Key, announceCompletions: true);
+				}
+			}
+		}
+
+		/// <summary>Installs every achievement the component carries, announcing nothing.</summary>
+		private void ReadAchievements()
+		{
+			AchievementControllerComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			foreach (KeyValuePair<int, byte> entry in component.CurrentTiers)
+			{
+				ApplyServerUpdate(entry.Key, announceCompletions: false);
 			}
 		}
 
@@ -106,32 +139,37 @@ namespace FishMMO.Shared
 		/// Progress is counted on the server only (<c>AchievementIncrementAction</c> is server-gated), so
 		/// the client's <see cref="Increment(AchievementTemplate, uint)"/> never runs and the completion
 		/// event — which the achievement popup listens to — was never raised on a client. The tier the
-		/// server reports is the authority; a rise from the tier held here is the completion. Only the
-		/// single live update announces: the server sends a tier change that way and at once, while the
-		/// batched broadcast is the login load (every tier already earned) and coalesced progress.
+		/// server reports is the authority; a rise from the tier held here is the completion. The server writes a tier change
+		/// at once, while progress waits for its batch; the spawn's full state (every tier already earned) announces nothing.
 		/// </remarks>
-		private void ApplyServerUpdate(AchievementUpdateBroadcast msg, bool announceCompletions)
+		private void ApplyServerUpdate(int templateID, bool announceCompletions)
 		{
-			AchievementTemplate template = AchievementTemplate.Get<AchievementTemplate>(msg.TemplateID);
-			if (template == null)
+			AchievementControllerComponent component = base.Component;
+			AchievementTemplate template = AchievementTemplate.Get<AchievementTemplate>(templateID);
+			if (component == null || template == null ||
+				!component.CurrentTiers.TryGetValue(templateID, out byte tier) ||
+				!component.CurrentValues.TryGetValue(templateID, out uint value))
 			{
 				return;
 			}
 
 			byte previousTier = achievements.TryGetValue(template.ID, out Achievement existing) ? existing.CurrentTier : (byte)0;
-			SetAchievement(template.ID, msg.Tier, msg.Value);
-
-			if (!announceCompletions || msg.Tier <= previousTier || template.Tiers == null)
+			if (existing != null && existing.CurrentTier == tier && existing.CurrentValue == value)
 			{
 				return;
 			}
-			int end = Math.Min(msg.Tier, template.Tiers.Count);
+			SetAchievement(template.ID, tier, value);
+
+			if (!announceCompletions || tier <= previousTier || template.Tiers == null)
+			{
+				return;
+			}
+			int end = Math.Min(tier, template.Tiers.Count);
 			for (int i = previousTier; i < end; ++i)
 			{
 				IAchievementController.OnCompleteAchievement?.Invoke(Character, template, template.Tiers[i]);
 			}
 		}
-#endif
 
 		/// <summary>
 		/// Sets or updates the progress for a specific achievement, optionally skipping the update event.
@@ -162,6 +200,9 @@ namespace FishMMO.Shared
 				IAchievementController.OnUpdateAchievement?.Invoke(Character, achievement);
 			}
 			//Log.Debug($"Achievement Template Set: {achievement.Template.ID}:{achievement.CurrentValue}");
+
+			// The database load (and any other set on the server): the owner gets what was installed.
+			WriteAchievement(achievement);
 		}
 
 		/// <summary>
@@ -231,5 +272,33 @@ namespace FishMMO.Shared
 			AchievementTemplate template = AchievementTemplate.Get<AchievementTemplate>(templateID);
 			Increment(template, amount);
 		}
+	}
+
+	/// <summary>
+	/// A character's achievements (<see cref="AchievementController"/>): what the achievement update and update-multiple
+	/// messages carried, keyed by the CachedScriptableObject ID of the AchievementTemplate. The server writes it; only the
+	/// owner receives it.
+	/// </summary>
+	/// <remarks>The controlling client could otherwise write a member of a system it controls, so every client write is rejected.</remarks>
+	[Audience(ComponentAudience.ControllerOnly)]
+	public partial class AchievementControllerComponent : NetworkComponent, ICollectionWriteValidator<NetworkDictionaryMember<int, byte>, Dictionary<int, byte>>, ICollectionWriteValidator<NetworkDictionaryMember<int, uint>, Dictionary<int, uint>>
+	{
+		/// <summary>Each achievement's current tier.</summary>
+		public readonly NetworkDictionaryMember<int, byte> CurrentTiers = new();
+
+		/// <summary>Each achievement's current value.</summary>
+		public readonly NetworkDictionaryMember<int, uint> CurrentValues = new();
+
+		/// <summary>Raised from <see cref="OnMembersChanged"/>, for the controller.</summary>
+		public event Action<ulong, MemberChangeDirection> MembersChanged;
+
+		/// <inheritdoc />
+		public override void OnMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection) => MembersChanged?.Invoke(memberFlags, memberChangeDirection);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkDictionaryMember<int, byte> networkMember, Dictionary<int, byte> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkDictionaryMember<int, uint> networkMember, Dictionary<int, uint> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
 	}
 }

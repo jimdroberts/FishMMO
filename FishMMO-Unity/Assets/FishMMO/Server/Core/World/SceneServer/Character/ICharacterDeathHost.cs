@@ -1,5 +1,5 @@
 using FishMMO.Shared.Core;
-using FishNet.Connection;
+using Nucleus.Connections;
 
 namespace FishMMO.Server.Core.World.SceneServer
 {
@@ -27,16 +27,16 @@ namespace FishMMO.Server.Core.World.SceneServer
 		bool TryFinalizeCombatLinger(long characterID, string reason);
 
 		/// <summary>Raises the character system's pet-killed event for the pet's owner (the pet system listens).</summary>
-		void NotifyPetKilled(NetworkConnection ownerConnection, IPlayerCharacter owner, ICharacter pet);
+		void NotifyPetKilled(Connection ownerConnection, IPlayerCharacter owner, ICharacter pet);
 
 		/// <summary>
 		/// Moves a revived player to its bind point: in this scene, where the position holds (a cloud world's open-air bind
 		/// point resolves to the nearest place that does); in another scene, by the ordered transfer every scene change uses
 		/// (announce the departure, rebind, save, release, drop the connection).
 		/// </summary>
-		void RespawnAtBindPoint(NetworkConnection connection, IPlayerCharacter player);
+		void RespawnAtBindPoint(Connection connection, IPlayerCharacter player);
 
 		/// <summary>Sends one system-channel line to a connection, if it is still there.</summary>
-		void SendSystemMessage(NetworkConnection connection, string text);
+		void SendSystemMessage(Connection connection, string text);
 	}
 }

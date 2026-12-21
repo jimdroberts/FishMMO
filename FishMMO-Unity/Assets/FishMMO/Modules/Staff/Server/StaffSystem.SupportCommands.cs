@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -623,7 +623,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		#region Helpers
 
 		/// <summary>Resolves this scene server's online-character mapping.</summary>
-		private bool TryGetOnlineCharacterMapping(out ICharacterMappingData<NetworkConnection> mapping)
+		private bool TryGetOnlineCharacterMapping(out ICharacterMappingData<Connection> mapping)
 		{
 			mapping = null;
 			return Server?.DataContainerRegistry.TryGet(out mapping) == true && mapping != null;
@@ -632,8 +632,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Sends a system-channel line to a character. Main thread only.</summary>
 		private void ReplySupport(IPlayerCharacter character, string text)
 		{
-			NetworkConnection conn = character?.Owner;
-			if (conn == null || !conn.IsActive)
+			Connection conn = character?.Owner;
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}

@@ -204,8 +204,8 @@ namespace FishMMO.Shared.Core
 				return salt;
 			}
 
-			int targetIdentity = target.NetworkObject != null
-				? target.NetworkObject.ObjectId
+			int targetIdentity = target.NetworkSystem != null
+				? unchecked((int)target.NetworkSystem.Id)
 				: (int)target.ID;
 			if (targetIdentity == 0)
 			{
@@ -235,13 +235,13 @@ namespace FishMMO.Shared.Core
 			int identity = 0;
 			if (Initiator != null)
 			{
-				/* ObjectId first: the server assigns it and replicates it, so every peer holds the
+				/* The system's id first: the server assigns it and replicates it, so every peer holds the
 				 * same value for the same character. The persistent character ID is the fallback for
 				 * an initiator that is not (or not yet) a spawned network object — a scene trigger,
 				 * an unspawned character — and 0 for one that is neither, which still yields a
 				 * reproducible stream, just one shared by all such initiators. */
-				identity = Initiator.NetworkObject != null
-					? Initiator.NetworkObject.ObjectId
+				identity = Initiator.NetworkSystem != null
+					? unchecked((int)Initiator.NetworkSystem.Id)
 					: (int)Initiator.ID;
 			}
 

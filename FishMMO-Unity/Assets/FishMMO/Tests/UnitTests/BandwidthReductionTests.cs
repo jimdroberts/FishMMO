@@ -486,7 +486,7 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(activation.Contains("CombatEffectAudience.SendActivation(base.NetworkObject, ability.ID, spawnTick.Value, new AbilityActivatedBroadcast"),
 				"the activation is sent through the audience, keyed by caster, ability and spawn tick");
 			LogAssert.IsTrue(activation.Contains("CombatEffectAudience.SendCastStart(base.NetworkObject, cast, Channel.Reliable);") &&
-				activation.Contains("ObserverBroadcastScope.BroadcastToObserversExceptOwner(base.NetworkObject, cast, Channel.Reliable);"),
+				activation.Contains("ObserverBroadcastScope.BroadcastToObserversExceptOwner(base.NetworkObject, cast, FishNet.Transporting.Channel.Reliable);"),
 				"a cast's start is filtered, its end goes to every observer");
 
 			string objects = ProjectFiles.ReadAllText(root + "Ability/AbilityObject.cs");

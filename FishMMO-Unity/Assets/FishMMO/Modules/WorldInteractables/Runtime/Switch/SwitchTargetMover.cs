@@ -1,8 +1,7 @@
 using System;
 using FishMMO.Shared.Core;
-using FishNet;
-using FishNet.Managing;
-using FishNet.Managing.Timing;
+using Nucleus.Integrations.Unity;
+using Nucleus.Managers.Core;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -23,7 +22,7 @@ namespace FishMMO.Shared
 	/// <see cref="SwitchMoverFrames"/>) rather than replicated per-frame. Only
 	/// the switch's state crosses the wire — once, when it changes — with the server tick the change
 	/// began at and how far along the travel it stood then (<see cref="ITimedSwitchTarget"/>). Every
-	/// peer evaluates the same pose from FishNet's synchronised tick, so the door stands in the same
+	/// peer evaluates the same pose from the server's tick (a client's estimate of it), so the door stands in the same
 	/// place on every screen and on the server, whose collider the character controller tests. It
 	/// used to start on each peer when that peer heard of the change (a round trip apart), run on its
 	/// own frame times, and snap a late arrival to the end pose while the server was still mid-swing.
@@ -216,8 +215,7 @@ namespace FishMMO.Shared
 			// What a replay of the ticks before this change must still find: the state in force until now.
 			if (tick != changeTick && tick != 0u)
 			{
-				TimeManager timeManager = SharedTimeManager();
-				solidBeforeChange = timeManager != null ? SolidAt(tick, timeManager.TickDelta) : solid;
+				solidBeforeChange = TryGetSharedTick(out _, out _, out double tickDelta) ? SolidAt(tick, tickDelta) : solid;
 			}
 			IsActivated = activated;
 			changeTick = tick;
@@ -232,8 +230,7 @@ namespace FishMMO.Shared
 		{
 			get
 			{
-				TimeManager timeManager = SharedTimeManager();
-				float settled = timeManager != null ? TravelAt(timeManager.Tick, timeManager.TickDelta) : travel;
+				float settled = TryGetSharedTick(out _, out uint tick, out double tickDelta) ? TravelAt(tick, tickDelta) : travel;
 				return IsAtRest(IsActivated, settled, solidWhenOpenToo, solidTick);
 			}
 		}
@@ -341,16 +338,14 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			TimeManager timeManager = SharedTimeManager();
-			if (timeManager == null)
+			if (!TryGetSharedTick(out _, out uint now, out double tickDelta))
 			{
 				IsActivated = activated;
 				WakeFrames();
 				return;
 			}
-			uint now = timeManager.Tick;
-			solidBeforeChange = SolidAt(now, timeManager.TickDelta);
-			changeTravel = TravelAt(now, timeManager.TickDelta);
+			solidBeforeChange = SolidAt(now, tickDelta);
+			changeTravel = TravelAt(now, tickDelta);
 			changeTick = now;
 			IsActivated = activated;
 			// Not solid from the tick it starts to move (the server's controller sees it at once), nor at rest until the
@@ -361,13 +356,23 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The tick everything here is timed by, or null without a NetworkManager (an editor scene played on
-		/// its own). Asked of the instances first: InstanceFinder logs "NetworkManager not found" every time
-		/// it finds none, and this is asked every frame by every moving one.
+		/// The tick everything here is timed by: the server's tick on this peer (a client's estimate of it) and the length of
+		/// a tick. False without a running network (an editor scene played on its own, a client with no state yet).
 		/// </summary>
-		private static TimeManager SharedTimeManager()
+		/// <param name="coreManager">The running CoreManager, or null.</param>
+		/// <param name="tick">The server's tick on this peer.</param>
+		/// <param name="tickDelta">Seconds per tick.</param>
+		private static bool TryGetSharedTick(out CoreManager coreManager, out uint tick, out double tickDelta)
 		{
-			return NetworkManager.Instances.Count > 0 ? InstanceFinder.TimeManager : null;
+			coreManager = NucleusUnity.CoreManager;
+			tickDelta = 0.0;
+			if (coreManager == null || !coreManager.TryGetServerTick(out tick))
+			{
+				tick = 0u;
+				return false;
+			}
+			tickDelta = coreManager.NetworkLoopManager.TickDelta();
+			return true;
 		}
 
 		/// <summary>How far along the travel is at a (fractional) server tick.</summary>
@@ -390,20 +395,19 @@ namespace FishMMO.Shared
 		internal bool StepFrame()
 		{
 			float target = IsActivated ? 1.0f : 0.0f;
-			TimeManager timeManager = SharedTimeManager();
 			float next;
 			bool atRest;
-			if (timeManager != null)
+			bool isNetworked = TryGetSharedTick(out CoreManager coreManager, out uint tick, out double tickDelta);
+			if (isNetworked)
 			{
-				next = TravelAt(timeManager.Tick + timeManager.GetTickPercentAsDouble(), timeManager.TickDelta);
+				next = TravelAt(tick + (double)coreManager.NetworkLoopManager.SubtickPercentage, tickDelta);
 				// Solid again only from a whole tick it is at rest in a solid pose (the motion is timed by the shared tick;
 				// the frame's fraction is presentation), and only from the tick the server found that pose clear of
 				// characters: shut on someone in the doorway, a door stays passable until they have stepped out of it,
 				// rather than closing its leaf round them for the controller to pop them out through it.
-				uint tick = timeManager.Tick;
-				float settled = TravelAt(tick, timeManager.TickDelta);
+				float settled = TravelAt(tick, tickDelta);
 				bool restsSolid = (!IsActivated && settled <= 0.0f) || (solidWhenOpenToo && IsActivated && settled >= 1.0f);
-				if (restsSolid && solidTick == 0u && tick != clearanceCheckedTick && timeManager.NetworkManager.IsServerStarted)
+				if (restsSolid && solidTick == 0u && tick != clearanceCheckedTick && coreManager.TransportManager.IsServerStarted)
 				{
 					// The server's decision alone, once a tick, told to the observers (Switch): a client deciding for
 					// itself from interpolated characters would disagree with it about where the controller may go.
@@ -430,7 +434,7 @@ namespace FishMMO.Shared
 				next = Mathf.MoveTowards(travel, target, Time.deltaTime / travelSeconds);
 				atRest = next == target;
 			}
-			if (timeManager == null)
+			if (!isNetworked)
 			{
 				ApplySolid((!IsActivated && next <= 0.0f) || (solidWhenOpenToo && IsActivated && next >= 1.0f));
 			}

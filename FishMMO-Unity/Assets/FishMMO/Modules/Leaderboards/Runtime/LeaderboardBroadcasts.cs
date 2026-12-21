@@ -1,5 +1,7 @@
 using System;
-using FishNet.Broadcast;
+using System.Collections.Generic;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -10,7 +12,8 @@ namespace FishMMO.Shared
 	/// Needs no interactable: boards are readable from anywhere, including by a dead or stunned
 	/// character, because reading one is not an action and leads to none.
 	/// </remarks>
-	public struct LeaderboardPageRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct LeaderboardPageRequestBroadcast : IMessage
 	{
 		/// <summary>The board's <see cref="LeaderboardTemplate"/> ID.</summary>
 		public int TemplateID;
@@ -20,10 +23,11 @@ namespace FishMMO.Shared
 
 	/// <summary>One ranked character.</summary>
 	/// <remarks>
-	/// A plain struct with no custom serializer, so FishNet generates the array serializer for
+	/// A plain struct with no custom serializer, so Nucleus generates the serializer for
 	/// <see cref="LeaderboardPageBroadcast.Entries"/> itself.
 	/// </remarks>
 	[Serializable]
+	[NetworkType]
 	public struct LeaderboardEntry
 	{
 		/// <summary>Competition rank: equal scores share a rank and the next one skips (1, 2, 2, 4).</summary>
@@ -54,7 +58,8 @@ namespace FishMMO.Shared
 	/// currently showing.
 	/// </para>
 	/// </remarks>
-	public struct LeaderboardPageBroadcast : IBroadcast
+	[NetworkType]
+	public struct LeaderboardPageBroadcast : IMessage
 	{
 		public int TemplateID;
 		/// <summary>The page served, after clamping.</summary>
@@ -68,7 +73,7 @@ namespace FishMMO.Shared
 		/// <summary>Seconds since the rows were read from the database, when the server sent them.</summary>
 		public int AgeSeconds;
 		/// <summary>The page's rows, best first. Empty past the end of the board.</summary>
-		public LeaderboardEntry[] Entries;
+		public List<LeaderboardEntry> Entries;
 		/// <summary>The recipient's rank, or 0 when they are not on the board.</summary>
 		public int YourRank;
 		/// <summary>The recipient's score, when ranked.</summary>

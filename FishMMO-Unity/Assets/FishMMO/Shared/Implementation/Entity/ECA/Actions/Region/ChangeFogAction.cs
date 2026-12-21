@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using FishMMO.Shared.Core;
+using Nucleus.Systems;
 
 namespace FishMMO.Shared
 {
@@ -57,7 +58,7 @@ namespace FishMMO.Shared
 			}
 
 			// When initiator is present, restrict to the owning client only.
-			if (initiator != null && !initiator.NetworkObject.IsOwner)
+			if (initiator != null && !initiator.NetworkSystem.IsController(ControllerType.Client))
 			{
 				return;
 			}

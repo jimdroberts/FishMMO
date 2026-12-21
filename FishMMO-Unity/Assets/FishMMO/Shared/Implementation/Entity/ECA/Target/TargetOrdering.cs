@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -20,7 +21,8 @@ namespace FishMMO.Shared
 		public readonly int Index;
 
 		/// <summary>
-		/// The candidate's <see cref="NetworkObject.ObjectId"/>, or <see cref="int.MaxValue"/> when it
+		/// The candidate's network id (its object's <see cref="NetworkSystem.GroupId"/>, or its first system's
+		/// <see cref="NetworkSystem.Id"/> when its systems are not grouped), or <see cref="int.MaxValue"/> when it
 		/// has none.
 		/// </summary>
 		/// <remarks>
@@ -104,7 +106,7 @@ namespace FishMMO.Shared
 	/// </remarks>
 	public static class TargetOrdering
 	{
-		/// <summary>Sort key for a candidate that carries no <see cref="NetworkObject"/>.</summary>
+		/// <summary>Sort key for a candidate that carries no <see cref="NetworkSystemObject"/>.</summary>
 		public const int UnnetworkedObjectId = int.MaxValue;
 
 		/// <summary>Largest a query buffer is allowed to grow to before results are truncated.</summary>
@@ -242,11 +244,13 @@ namespace FishMMO.Shared
 				secondaryKey = StablePositionKey(candidate.transform.position);
 				// GetComponentInParent so a hit on a child collider still resolves to the character's
 				// own NetworkObject — otherwise two colliders on the same character would sort as if
-				// they were unrelated objects.
-				NetworkObject networkObject = candidate.GetComponentInParent<NetworkObject>();
-				if (networkObject != null)
+				// they were unrelated objects. The group's id where there is one: which of an object's
+				// systems is first may differ between peers, its group's id does not.
+				NetworkSystemObject networkObject = candidate.GetComponentInParent<NetworkSystemObject>();
+				NetworkSystem networkSystem = networkObject != null ? networkObject.FirstSystem : null;
+				if (networkSystem != null)
 				{
-					objectId = networkObject.ObjectId;
+					objectId = unchecked((int)(networkSystem.GroupId != NetworkSystem.UnsetGroupId ? networkSystem.GroupId : networkSystem.Id));
 					// Read only if another rank shares this id; see TargetRank.NameKey.
 					return new TargetRank(index, objectId, candidate, secondaryKey, distance);
 				}

@@ -7,7 +7,7 @@
         "FishMMO.Social.Client",
         "FishMMO.Client",
         "FishMMO.Shared",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "FishMMO.Shared.Tools.Editor",
         "FishMMO.Abilities.Client",
         "FishMMO.Buffs.Client"

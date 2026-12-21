@@ -1,5 +1,6 @@
 using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -20,8 +21,8 @@ namespace FishMMO.Client
 	/// (<see cref="MercenaryRules.Wears"/>).
 	/// </para>
 	/// <para>
-	/// The state shown is the server's (<see cref="IMercenaryController"/>, <see cref="IMercenaryGear"/>, both filled from
-	/// broadcasts); the attributes and the preview are read off the mercenary itself while it is out and seen here. Gear is
+	/// The state shown is the server's (<see cref="IMercenaryController"/>, <see cref="IMercenaryGear"/>, both parts of the
+	/// player's own character, filled from their owner-only components); the attributes and the preview are read off the mercenary itself while it is out and seen here. Gear is
 	/// given by dragging it from the bags onto its socket, or by right-clicking it in the bags while this window is open
 	/// (<see cref="MercenaryClient"/>); clicking a socket takes it back. Nothing is written here first: a socket changes
 	/// when the server's gear broadcast says so.
@@ -160,15 +161,15 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<MercenaryOfferBroadcast>(OnOffer);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<MercenaryResultBroadcast>(OnResult);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<MercenaryOfferBroadcast>(OnOffer);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<MercenaryResultBroadcast>(OnResult);
 		}
 
 		/// <inheritdoc />
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<MercenaryOfferBroadcast>(OnOffer);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<MercenaryResultBroadcast>(OnResult);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<MercenaryOfferBroadcast>(OnOffer);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<MercenaryResultBroadcast>(OnResult);
 		}
 
 		/// <inheritdoc />
@@ -266,7 +267,7 @@ namespace FishMMO.Client
 		// ── Hiring ────────────────────────────────────────────────────────────
 
 		/// <summary>A Mercenary was spoken to: ask whether to hire them.</summary>
-		private void OnOffer(MercenaryOfferBroadcast msg, Channel channel)
+		private void OnOffer(in MessageContext context, MercenaryOfferBroadcast msg)
 		{
 			MercenaryKitTemplate kit = MercenaryKitTemplate.Get<MercenaryKitTemplate>(msg.KitID);
 			string kitName = kit != null ? kit.Label : "Mercenary";
@@ -288,7 +289,7 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>The server's answer to a request, or news.</summary>
-		private void OnResult(MercenaryResultBroadcast msg, Channel channel)
+		private void OnResult(in MessageContext context, MercenaryResultBroadcast msg)
 		{
 			string text = MercenaryRules.Describe(msg.Result, msg.Name);
 			if (!string.IsNullOrEmpty(text))

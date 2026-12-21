@@ -1,6 +1,7 @@
 using FishMMO.Logging;
 using FishMMO.Server.Core;
-using FishNet.Managing.Timing;
+using FishMMO.Shared;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.Server.Implementation.World.SceneServer
 {
@@ -50,20 +51,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private void ReadLoad(int characters, int scenes)
 		{
-			TimeManager timeManager = Server?.NetworkWrapper?.NetworkManager != null ? Server.NetworkWrapper.NetworkManager.TimeManager : null;
-			if (timeManager == null)
+			NetworkLoopManager networkLoopManager = Server?.NetworkWrapper?.NetworkManager != null ? Server.NetworkWrapper.NetworkManager.NetworkLoopManager : null;
+			if (networkLoopManager == null)
 			{
 				return;
 			}
 
 			double now = MonotonicClock.NowSeconds;
 			TickPhaseClock.Snapshot phases = TickPhaseClock.Capture();
-			uint tick = timeManager.Tick;
+			uint tick = networkLoopManager.Tick;
 			if (!double.IsNaN(loadReadAt))
 			{
 				double busy = TickPhaseClock.Enabled && loadPhases.IsTaken ? TickPhaseClock.Between(loadPhases, phases).TotalMilliseconds : 0.0;
 				long ran = unchecked(tick - loadTick);
-				loadMeter.AddWindow(now - loadReadAt, busy, ran, timeManager.TickRate, SceneServerPlacementPolicy.LoadSmoothingSeconds);
+				loadMeter.AddWindow(now - loadReadAt, busy, ran, networkLoopManager.TickRate, SceneServerPlacementPolicy.LoadSmoothingSeconds);
 			}
 			double window = double.IsNaN(loadReadAt) ? 0.0 : now - loadReadAt;
 			loadReadAt = now;

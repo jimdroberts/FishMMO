@@ -3,7 +3,8 @@ using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Server.Implementation.World.SceneServer.SceneParking;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -53,7 +54,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// </summary>
 		public SceneObjectParkingHost SceneObjectParking { get; private set; }
 
-		private ICharacterSystem<NetworkConnection, Scene> characterSystem;
+		private ICharacterSystem<Connection, Scene> characterSystem;
 
 		/// <inheritdoc />
 		public override ServerComponentInitializationStatus InitializeOnce()
@@ -63,7 +64,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				return ServerComponentInitializationStatus.FailedToFindServer;
 			}
 
-			FishNet.Managing.NetworkManager networkManager = Server.NetworkWrapper?.NetworkManager;
+			CoreManager networkManager = Server.NetworkWrapper?.NetworkManager;
 			if (networkManager == null)
 			{
 				return ServerComponentInitializationStatus.FailedToFindServerManager;
@@ -147,7 +148,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			SpawnerPool.Clear();
 		}
 
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection connection, IPlayerCharacter character, Scene scene)
+		private void CharacterSystem_OnSpawnCharacter(Connection connection, IPlayerCharacter character, Scene scene)
 		{
 			Host?.Parking?.RequestPassSoon();
 			SceneObjectParking?.RequestPassSoon();

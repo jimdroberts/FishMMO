@@ -1,4 +1,5 @@
-﻿using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -95,12 +96,6 @@ namespace FishMMO.Client
 		/// which shares the same <see cref="ClientLoginAuthenticator.OnClientAuthenticationResult"/> event.
 		/// </summary>
 		private bool isAuthFlowActive;
-
-		/// <summary>
-		/// True once this attempt's failed connection has been explained with a help link
-		/// (<see cref="ConnectionTrouble"/>). Reset when the form locks for a new attempt.
-		/// </summary>
-		private bool connectionTroubleShown;
 
 		private TextField username;
 		private TextField email;
@@ -252,7 +247,7 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.OnClientConnectionState += ClientManager_OnClientConnectionState;
+			Client.NetworkManager.TransportManager.ConnectionLocalStateChanged += ClientManager_OnClientConnectionState;
 			Client.LoginAuthenticator.OnClientAuthenticationResult += Authenticator_OnClientAuthenticationResult;
 			Client.LoginAuthenticator.OnTwoFactorSetupReceived += OnTwoFactorSetupReceived;
 		}
@@ -262,7 +257,7 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.OnClientConnectionState -= ClientManager_OnClientConnectionState;
+			Client.NetworkManager.TransportManager.ConnectionLocalStateChanged -= ClientManager_OnClientConnectionState;
 			Client.LoginAuthenticator.OnClientAuthenticationResult -= Authenticator_OnClientAuthenticationResult;
 			Client.LoginAuthenticator.OnTwoFactorSetupReceived -= OnTwoFactorSetupReceived;
 		}
@@ -311,10 +306,11 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles client connection state changes. Unlocks the form when disconnected.
 		/// </summary>
-		/// <param name="args">Connection state arguments.</param>
-		private void ClientManager_OnClientConnectionState(ClientConnectionStateArgs args)
+		/// <param name="change">The connection state change.</param>
+		private void ClientManager_OnClientConnectionState(ConnectionStateChange change)
 		{
-			if (args.ConnectionState == LocalConnectionState.Stopped)
+			if (change.NetworkRole != NetworkRole.Client) return;
+			if (change.Connection.LocalState == LocalConnectionState.Disconnected)
 			{
 				/* Explain the drop before unlocking the form.
 				 *
@@ -344,16 +340,6 @@ namespace FishMMO.Client
 				if (droppedWithoutExplanation)
 				{
 					Show();
-
-					/* Never opened, or never heard from the server: QUIC blocked or intercepted on the
-					 * player's side. Explained with a link to the help page (see ConnectionTrouble). */
-					if (!accountWasCreated &&
-						(connectionTroubleShown || ConnectionTrouble.TryNotify(Client.NetworkManager, out _)))
-					{
-						connectionTroubleShown = true;
-						SetStatus("Could not reach the login server.");
-						return;
-					}
 
 					ShowValidationError(accountWasCreated
 						? "Your account was created, but the connection to the login server was lost before " +
@@ -1193,7 +1179,7 @@ namespace FishMMO.Client
 		/// <param name="profile">The validated optional details and verification choice.</param>
 		private void Connect(string usernameText, string passwordText, string emailText, int age, RegistrationProfile profile)
 		{
-			if (Client.IsConnectionReady(LocalConnectionState.Stopped) &&
+			if (Client.IsConnectionReady(LocalConnectionState.Disconnected) &&
 				Client.TryGetRandomLoginServerPort(out ushort serverPort))
 			{
 				if (statusMessage != null)
@@ -1429,12 +1415,6 @@ namespace FishMMO.Client
 			}
 
 			SetStatus("The server did not respond. Please try again.");
-
-			// A session that opened but never heard from the server: see ConnectionTrouble.
-			if (!connectionTroubleShown && ConnectionTrouble.TryNotify(Client.NetworkManager, out _))
-			{
-				connectionTroubleShown = true;
-			}
 		}
 
 		/// <summary>
@@ -1448,7 +1428,6 @@ namespace FishMMO.Client
 			// Locking means a request is outstanding; unlocking means it is not.
 			// See PendingReplyGuard for why the wait needs a deadline.
 			if (locked) { replyGuard.Begin(); } else { replyGuard.Clear(); }
-			if (locked && !isAuthFlowActive) { connectionTroubleShown = false; }
 
 			// Track auth-flow ownership: locking = start of flow, unlocking = end.
 			if (locked) isAuthFlowActive = true;

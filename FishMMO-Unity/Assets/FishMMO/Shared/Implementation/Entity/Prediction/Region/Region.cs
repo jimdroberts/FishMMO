@@ -1,7 +1,11 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
-using FishNet.Object;
-using FishNet.Component.Prediction;
+using Nucleus.Integrations.Unity;
+using Nucleus.Integrations.Unity.Physics;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Physics;
 using System;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
@@ -9,10 +13,10 @@ using FishMMO.Shared.Core;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Represents a networked region in the game world. Handles region hierarchy, collider setup, and triggers region actions on player entry, stay, and exit.
+	/// Represents a region in the game world. Handles region hierarchy, collider setup, and triggers region actions on player entry, stay, and exit.
 	/// <para>
 	/// Membership is tracked locally in a <see cref="RegionMembership{T}"/> rather than trusting the
-	/// NetworkCollider callbacks one-for-one: FishNet re-polls colliders during prediction reconcile
+	/// contact sensor's callbacks one-for-one: the sensor checks its colliders again during prediction reconcile
 	/// replay (and we deliberately fire nothing while a character teleports), so callbacks that arrive
 	/// while suppressed are recorded only and the resulting Enter/Exit is raised exactly once on the
 	/// next non-reconciling post-tick via a raw-vs-effective diff. Stay never fires during replay.
@@ -23,9 +27,15 @@ namespace FishMMO.Shared
 	/// child releases the character while it is still physically inside the parent. Parent Stay is
 	/// suppressed while any descendant owns the character.
 	/// </para>
+	/// <para>
+	/// Nothing here is networked: each peer finds its own contacts through the <see cref="PredictedContactSensor"/>, which
+	/// replaced FishNet's <c>NetworkTrigger</c>, and runs its post tick on the network loop. The sensor must be authored
+	/// with <see cref="ContactKind.Trigger"/>, its contact layers set to the Player layer, and stay on enter off (the
+	/// region raises the entry tick's stay itself).
+	/// </para>
 	/// </summary>
-	[RequireComponent(typeof(NetworkTrigger))]
-	public class Region : NetworkBehaviour
+	[RequireComponent(typeof(PredictedContactSensor))]
+	public class Region : MonoBehaviour, INetworkLoopStepCallback
 	{
 		/// <summary>
 		/// The parent region in the hierarchy. Used for nested region logic.
@@ -42,6 +52,13 @@ namespace FishMMO.Shared
 		/// The name of the region, taken from the GameObject's name.
 		/// </summary>
 		public string Name { get { return gameObject.name; } }
+
+		/// <summary>
+		/// The region's instance id (FishNet's <c>NetworkObject.ObjectId</c> before the region stopped being networked): stable
+		/// for the region's life and unique in the process, so the attribute contributions a region adds
+		/// (<c>ApplyRegionAttributeAction</c>) and releases (<see cref="ReleaseAttributeContributions"/>) are keyed by it.
+		/// </summary>
+		public long InstanceID => unchecked((long)GetEntityId().GetRawData());
 
 		/// <summary>
 		/// The collider that defines the region's bounds.
@@ -70,9 +87,12 @@ namespace FishMMO.Shared
 		public List<Trigger> OnRegionExit = new List<Trigger>();
 
 		/// <summary>
-		/// The <see cref="NetworkTrigger"/> component used to detect player entry, stay, and exit events.
+		/// The <see cref="PredictedContactSensor"/> component used to detect player entry, stay, and exit events.
 		/// </summary>
-		private NetworkTrigger networkTrigger;
+		private PredictedContactSensor networkTrigger;
+
+		/// <summary>The CoreManager whose loop runs <see cref="OnNetworkLoopStep"/>, while this region is enabled.</summary>
+		private CoreManager coreManager;
 
 		/// <summary>
 		/// Raw-vs-effective membership bookkeeping for this region. See the class remarks.
@@ -140,72 +160,74 @@ namespace FishMMO.Shared
 				Parent.Children.Add(this);
 			}
 
-			// Set up network trigger event handlers for region entry, stay, and exit.
-			networkTrigger = gameObject.GetComponent<NetworkTrigger>();
+			// Set up contact sensor event handlers for region entry, stay, and exit.
+			/* A region answers to players alone, and every character's body is on the Player layer (BaseCharacter.Awake): the
+			 * sensor's contact layers are authored to Player (FishNet's trigger was narrowed here at runtime). Authored with
+			 * Default as well, the overlap tested every prop in the region, every tick. */
+			networkTrigger = gameObject.GetComponent<PredictedContactSensor>();
 			if (networkTrigger != null)
 			{
-				networkTrigger.OnEnter += NetworkCollider_OnEnter;
-				networkTrigger.OnStay += NetworkCollider_OnStay;
-				networkTrigger.OnExit += NetworkCollider_OnExit;
-
-				/* A region answers to players alone, and every character's body is on the Player layer (BaseCharacter.Awake).
-				 * Authored with Default as well, the overlap tested every prop in the region, every tick, and the props took
-				 * places among the hits that players needed. */
-				int players = Constants.Layers.Index.Player >= 0 ? 1 << Constants.Layers.Index.Player : 0;
-				if ((networkTrigger.GetLayers() & players) != 0)
-				{
-					networkTrigger.SetLayers(players);
-				}
+				networkTrigger.ContactEntered += NetworkCollider_OnEnter;
+				networkTrigger.ContactStayed += NetworkCollider_OnStay;
+				networkTrigger.ContactExited += NetworkCollider_OnExit;
 			}
+		}
+
+		/// <summary>Joins the network loop's post tick (FishNet's <c>OnPostTick</c>) while enabled.</summary>
+		private void OnEnable()
+		{
+			boundsReads = 0;
+			boundsKept = 0;
+			/* Its own registration, in enable order like every other post-tick callback: a region's enters and exits feed
+			 * prediction, so it is not moved to a shared list. */
+			coreManager = NucleusUnity.CoreManager ?? CoreManager.Instance;
+			if (coreManager != null && coreManager.NetworkLoopManager != null)
+			{
+				coreManager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(this);
+			}
+			serverScene = gameObject.scene;
 		}
 
 		/// <inheritdoc />
-		public override void OnStartNetwork()
+		NetworkLoopSteps INetworkLoopStepCallback.GetNetworkLoopSteps() => NetworkLoopSteps.LateSerialize;
+
+		/// <inheritdoc />
+		void INetworkLoopStepCallback.OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta)
 		{
-			base.OnStartNetwork();
-			if (base.TimeManager != null)
-			{
-				/* Its own subscription, in spawn order like every other post-tick subscriber: a region's enters and exits feed
-				 * prediction, so it is not moved to a shared list. The delegate is kept so subscribing and unsubscribing do
-				 * not build one each time. */
-				onPostTick ??= TimeManager_OnPostTick;
-				base.TimeManager.OnPostTick += onPostTick;
-			}
+			SkipEmptyServerCheck();
+			TimeManager_OnPostTick();
 		}
 
-		/// <summary>The post-tick handler as a delegate, built once.</summary>
-		private Action onPostTick;
+		/// <summary>True on the server (FishNet's <c>IsServerStarted</c>).</summary>
+		private bool IsServerStarted => coreManager != null && coreManager.TransportManager != null && coreManager.TransportManager.IsServerStarted;
+
+		/// <summary>The network loop, or null while the region is not on one.</summary>
+		private NetworkLoopManager NetworkLoopManager => coreManager != null ? coreManager.NetworkLoopManager : null;
 
 		/// <summary>The scene this region polls in, cached for <see cref="NoPlayerNear"/>.</summary>
 		private UnityEngine.SceneManagement.Scene serverScene;
 
-		/// <summary>Cached <see cref="NoPlayerNear"/> delegate, so setting the gate allocates once.</summary>
-		private Func<bool> noPlayerNear;
-
-		/// <inheritdoc />
-		public override void OnStartServer()
+		/// <summary>
+		/// The server's skip of an empty check (FishNet's <c>NetworkTrigger.SkipEmptyServerCheck</c>): the sensor is switched off while
+		/// no player could be inside and nothing is, and on again as one comes within reach.
+		/// </summary>
+		/// <remarks>
+		/// The trigger's physics overlap ran every tick for every region in a loaded scene, box against terrain and meshes,
+		/// with no player anywhere near most of them. Regions only answer to players, so while none stood within reach of
+		/// this one at the last recording pass and nothing is inside, the overlap is skipped: an empty sensor raises nothing as
+		/// it is switched off or on, so the region sees exactly what it did. The region switches the component.
+		/// </remarks>
+		private void SkipEmptyServerCheck()
 		{
-			base.OnStartServer();
-			/* The trigger's physics overlap ran every tick for every region in a loaded scene, box against terrain and meshes,
-			 * with no player anywhere near most of them. Regions only answer to players, so while none stood within reach of
-			 * this one at the last recording pass and nothing is inside, the overlap is skipped: an empty overlap raises no
-			 * callback, so the region sees exactly what it did. */
-			if (networkTrigger != null && Collider != null)
+			if (networkTrigger == null || Collider == null || !IsServerStarted)
 			{
-				serverScene = gameObject.scene;
-				noPlayerNear ??= NoPlayerNear;
-				networkTrigger.SkipEmptyServerCheck = noPlayerNear;
+				return;
 			}
-		}
-
-		/// <inheritdoc />
-		public override void OnStopServer()
-		{
-			if (networkTrigger != null)
+			bool idle = membership.RawCount == 0 && membership.EffectiveCount == 0 && NoPlayerNear();
+			if (networkTrigger.enabled == idle)
 			{
-				networkTrigger.SkipEmptyServerCheck = null;
+				networkTrigger.enabled = !idle;
 			}
-			base.OnStopServer();
 		}
 
 		/// <summary>True while no player could be inside the region: none within it, plus a tick's travel, at the last recording pass.</summary>
@@ -237,7 +259,7 @@ namespace FishMMO.Shared
 				if (boundsReads++ == 0)
 				{
 					boundsCanMove = GetComponentInParent<Rigidbody>(true) != null || GetComponentInParent<ITickPosed>(true) != null ||
-						GetComponentInParent<FishNet.Component.Transforming.NetworkTransform>(true) != null ||
+						GetComponentInParent<NetworkSystemObject>(true) != null ||
 						GetComponentInParent<FloatingBoats>(true) != null || GetComponentInParent<Animator>(true) != null;
 				}
 			}
@@ -248,30 +270,19 @@ namespace FishMMO.Shared
 			return polledBounds;
 		}
 
-		/// <summary>The bounds are read afresh: a collider that was off had none.</summary>
-		private void OnEnable()
-		{
-			boundsReads = 0;
-			boundsKept = 0;
-		}
-
-		/// <inheritdoc />
-		public override void OnStopNetwork()
-		{
-			if (base.TimeManager != null && onPostTick != null)
-			{
-				base.TimeManager.OnPostTick -= onPostTick;
-			}
-			base.OnStopNetwork();
-		}
-
 		/// <summary>
 		/// A disabled region can no longer poll its collider, so every effective member receives its
-		/// paired Exit now rather than being stranded "inside" forever.
+		/// paired Exit now rather than being stranded "inside" forever. Leaves the network loop.
 		/// </summary>
 		void OnDisable()
 		{
+			// While the CoreManager is still known: releasing an attribute contribution asks whether this is the server.
 			ClearMembersWithExit();
+			if (coreManager != null && coreManager.NetworkLoopManager != null)
+			{
+				coreManager.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
+			}
+			coreManager = null;
 		}
 
 		/// <summary>
@@ -284,9 +295,9 @@ namespace FishMMO.Shared
 
 			if (networkTrigger != null)
 			{
-				networkTrigger.OnEnter -= NetworkCollider_OnEnter;
-				networkTrigger.OnStay -= NetworkCollider_OnStay;
-				networkTrigger.OnExit -= NetworkCollider_OnExit;
+				networkTrigger.ContactEntered -= NetworkCollider_OnEnter;
+				networkTrigger.ContactStayed -= NetworkCollider_OnStay;
+				networkTrigger.ContactExited -= NetworkCollider_OnExit;
 				networkTrigger = null;
 			}
 
@@ -321,8 +332,13 @@ namespace FishMMO.Shared
 		/// Handles a collider Enter. Recorded while reconciling/teleporting; otherwise raises Enter
 		/// unless a child region owns the character, and pairs an Exit on every ancestor that had entered.
 		/// </summary>
-		private void NetworkCollider_OnEnter(Collider other, uint tick)
+		/// <remarks>
+		/// Every raise is fed in, repeats and corrections included: the membership is what decides what was already raised, as
+		/// it did for FishNet's trigger, which re-polled on every pass alike.
+		/// </remarks>
+		private void NetworkCollider_OnEnter(ContactEventArgs<Collider> contactEventArgs)
 		{
+			Collider other = contactEventArgs.Other;
 			IPlayerCharacter character = Resolve(other);
 			if (character == null)
 			{
@@ -335,25 +351,25 @@ namespace FishMMO.Shared
 				Fire(OnRegionEnter, character);
 			}
 
-			/* FishNet 4.7 no longer raises OnStay on the tick a collider enters (unless the
-			 * trigger's InvokeStayOnEnter is set, which no region authors); 4.6 always did, and
+			/* The sensor raises no stay on the tick a collider enters (unless its stay on enter is
+			 * set, which no region authors), as FishNet 4.7's trigger did not; 4.6 always did, and
 			 * region Stay triggers were written against that. Raise it here so the first Stay
 			 * still lands on the entry tick. ShouldStay applies the same effective-member and
 			 * suppression gate as a polled Stay. */
-			NetworkCollider_OnStay(other, tick);
+			NetworkCollider_OnStay(contactEventArgs);
 		}
 
 		/// <summary>
 		/// Handles a collider Stay. Only forwarded for effective members and never during replay/teleport.
 		/// </summary>
-		private void NetworkCollider_OnStay(Collider other, uint tick)
+		private void NetworkCollider_OnStay(ContactEventArgs<Collider> contactEventArgs)
 		{
 			// Most regions do nothing while someone stays: nothing to look the character up for.
 			if (OnRegionStay == null || OnRegionStay.Count == 0)
 			{
 				return;
 			}
-			IPlayerCharacter character = Resolve(other);
+			IPlayerCharacter character = Resolve(contactEventArgs.Other);
 			if (character == null)
 			{
 				return;
@@ -368,9 +384,9 @@ namespace FishMMO.Shared
 		/// Handles a collider Exit. Recorded while reconciling/teleporting; otherwise raises Exit only
 		/// when an Enter was raised earlier, then offers the character back to the parent.
 		/// </summary>
-		private void NetworkCollider_OnExit(Collider other, uint tick)
+		private void NetworkCollider_OnExit(ContactEventArgs<Collider> contactEventArgs)
 		{
-			IPlayerCharacter character = Resolve(other);
+			IPlayerCharacter character = Resolve(contactEventArgs.Other);
 			if (character == null)
 			{
 				return;
@@ -458,7 +474,7 @@ namespace FishMMO.Shared
 		#region Flush
 
 		/// <summary>
-		/// Runs after every tick, once reconcile replay has finished (OnPostTick is outside the
+		/// Runs after every tick, once reconcile replay has finished (the loop's late serialize step is outside the
 		/// reconcile window, so <c>IsReconciling</c> is false here). Diffs raw presence against
 		/// effective membership and raises whatever Enter/Exit was deferred during replay or teleport.
 		/// </summary>
@@ -516,12 +532,13 @@ namespace FishMMO.Shared
 
 		#region Helpers
 
+		/// <summary>True while the loop simulates a past tick again (FishNet's <c>PredictionManager.IsReconciling</c>).</summary>
 		private bool IsReconciling
 		{
 			get
 			{
-				FishNet.Managing.Predicting.PredictionManager pm = base.PredictionManager;
-				return pm != null && pm.IsReconciling;
+				NetworkLoopManager networkLoopManager = NetworkLoopManager;
+				return networkLoopManager != null && networkLoopManager.SimulationType == SimulationType.Replayed;
 			}
 		}
 
@@ -637,13 +654,14 @@ namespace FishMMO.Shared
 		/// <param name="character">The character leaving this region.</param>
 		private void ReleaseAttributeContributions(IPlayerCharacter character)
 		{
-			if (character == null || !base.IsServerStarted || base.NetworkObject == null)
+			if (character == null || !IsServerStarted)
 			{
 				return;
 			}
 			if (character.TryGet(out ICharacterAttributeController attributeController))
 			{
-				attributeController.ClearModifierSource(ModifierSource.Region(base.NetworkObject.ObjectId));
+				// Keyed by the region's instance id (its NetworkObject.ObjectId under FishNet): only ever applied on the server.
+				attributeController.ClearModifierSource(ModifierSource.Region(InstanceID));
 			}
 			// What modules keyed to this region (a buff its action put on) end with the membership, on the same paths.
 			ServerMembershipEnded?.Invoke(this, character);
@@ -692,9 +710,8 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			/* What a trigger does may move, spawn or remove something another region's overlap would find: the regions still to
-			 * be checked in this walk ask physics again (NetworkColliderPostPhysicsList.BatchServerQueries). */
-			FishNet.Component.Prediction.NetworkColliderPostPhysicsList.NoteWorldChanged();
+			/* What a trigger does may move, spawn or remove something another region's overlap would find. FishNet's batched
+			 * server queries were told to ask physics again; nothing needs telling now. */
 			bool reused = !fireEventInUse;
 			RegionPhase phase = PhaseOf(triggers);
 			RegionEventData eventData;
@@ -710,9 +727,10 @@ namespace FishMMO.Shared
 			// Attach the local tick for callers that need timing context. On the server this is the
 			// authoritative tick; on a client it is the client's own local (predicted) tick. Either way
 			// it is NOT a replicate-domain tick, hence the non-replicate TickEventData constructor.
-			if (base.TimeManager != null)
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			if (networkLoopManager != null)
 			{
-				uint tick = base.TimeManager.LocalTick;
+				uint tick = networkLoopManager.Tick;
 				TickEventData tickData;
 				if (reused)
 				{

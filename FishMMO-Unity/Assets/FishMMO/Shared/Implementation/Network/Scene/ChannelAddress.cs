@@ -1,4 +1,5 @@
 using System;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -7,6 +8,7 @@ namespace FishMMO.Shared
 	/// Used for channel selection and network communication.
 	/// </summary>
 	[Serializable]
+	[NetworkType]
 	public struct ChannelAddress
 	{
 		/// <summary>

@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -35,7 +36,8 @@ namespace FishMMO.Shared
 	/// which for a refused removal never corrects itself.
 	/// </para>
 	/// </remarks>
-	public struct DismissBuffBroadcast : IBroadcast
+	[NetworkType]
+	public struct DismissBuffBroadcast : IMessage
 	{
 		/// <summary>Template ID of the buff to remove. See <see cref="IBuffController.Buffs"/>.</summary>
 		public int TemplateID;

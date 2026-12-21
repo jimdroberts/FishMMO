@@ -536,7 +536,9 @@ namespace FishMMO.Auth.Implementation
 				return;
 			}
 
-			var request = new SrpVerifyRequest<TConnection>(conn, encryptedUsername, encryptedPublicEphemeral, encryptionData.CloneForAsyncWorker(), seq);
+			// Taken here, not by the worker: the wait in the channel is long enough for this client to leave.
+			int connectionId = GetConnectionClientId(conn);
+			var request = new SrpVerifyRequest<TConnection>(conn, connectionId, encryptedUsername, encryptedPublicEphemeral, encryptionData.CloneForAsyncWorker(), seq);
 
 			if (verifyChannel == null || !verifyChannel.Writer.TryWrite(request))
 			{
@@ -581,7 +583,9 @@ namespace FishMMO.Auth.Implementation
 				return;
 			}
 
-			var request = new SrpProofRequest<TConnection>(conn, encryptedProof, encryptionData.CloneForAsyncWorker(), seq);
+			// Taken here, not by the worker: see OnSrpVerifyReceived.
+			int connectionId = GetConnectionClientId(conn);
+			var request = new SrpProofRequest<TConnection>(conn, connectionId, encryptedProof, encryptionData.CloneForAsyncWorker(), seq);
 
 			if (proofChannel == null || !proofChannel.Writer.TryWrite(request))
 			{
@@ -641,7 +645,7 @@ namespace FishMMO.Auth.Implementation
 				 * learn by being the account's owner. It used to close the connection without a
 				 * word, which the client could only report as a dropped connection. */
 				totpPendingStates.TryRemove(clientId, out _);
-				RejectAndPurge(conn, ClientAuthenticationResult.TwoFactorLocked,
+				RejectAndPurge(conn, clientId, ClientAuthenticationResult.TwoFactorLocked,
 					RetryAfterSecondsFrom(totpUsernameFailures.SecondsUntilClose(userKey, lockoutNow)));
 				return;
 			}
@@ -670,7 +674,7 @@ namespace FishMMO.Auth.Implementation
 				 * past the limit, and its answer says so rather than closing the connection mutely. */
 				sem.Release();
 				totpPendingStates.TryRemove(clientId, out _);
-				RejectAndPurge(conn, ClientAuthenticationResult.TwoFactorExpired);
+				RejectAndPurge(conn, clientId, ClientAuthenticationResult.TwoFactorExpired);
 				return;
 			}
 
@@ -682,14 +686,21 @@ namespace FishMMO.Auth.Implementation
 			{
 				try
 				{
-					await ProcessTwoFactorVerifyAsync(conn, encryptedCode, seq, pendingState);
+					await ProcessTwoFactorVerifyAsync(conn, clientId, encryptedCode, seq, pendingState);
 				}
 				catch (Exception ex)
 				{
 					await Log.Error(LogPrefix, $"TOTP verify error: {ex}");
-					totpPendingStates.TryRemove(GetConnectionClientId(conn), out _);
-					EnqueueMainThread(conn, () => DisconnectConnection(conn, graceful: false));
-					PurgeConnectionAuthState(conn, disconnect: false);
+					// Nothing for an object that has gone to another client: see IsConnectionActive(TConnection, int).
+					if (GetConnectionClientId(conn) == clientId)
+					{
+						totpPendingStates.TryRemove(clientId, out _);
+						EnqueueMainThread(conn, () =>
+						{
+							if (IsConnectionActive(conn, clientId)) DisconnectConnection(conn, graceful: false);
+						});
+						PurgeConnectionAuthState(conn, disconnect: false);
+					}
 				}
 				finally
 				{
@@ -777,6 +788,14 @@ namespace FishMMO.Auth.Implementation
 		private async Task ProcessSrpVerifyAsync(SrpVerifyRequest<TConnection> request)
 		{
 			TConnection conn = request.Connection;
+			/* A host may pool its connection objects and hand this one to a client who connected after
+			 * this one left, under a new client ID. From then on the work below is dropped without a word:
+			 * see IsConnectionActive(TConnection, int). */
+			int connectionId = request.ConnectionId;
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
 			// Ghost-connection guard: the client may have disconnected while
 			// this request was queued in the bounded channel. Bail early to
 			// avoid wasted DB queries and crypto on a dead connection.
@@ -799,14 +818,14 @@ namespace FishMMO.Auth.Implementation
 					request.EncryptionData, seq, out username, out publicEphemeral))
 				{
 					await Log.Warning(LogPrefix, "SRP verify field decryption failed.");
-					RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+					RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 					return;
 				}
 			}
 			catch (CryptographicException)
 			{
 				await Log.Warning(LogPrefix, "AES decryption/authentication failed for SRP verify.");
-				RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 				return;
 			}
 
@@ -820,7 +839,7 @@ namespace FishMMO.Auth.Implementation
 			{
 				if (!IsAllowedEmailUsername(username))
 				{
-					RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+					RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 					return;
 				}
 			}
@@ -828,20 +847,24 @@ namespace FishMMO.Auth.Implementation
 			{
 				if (!IsAllowedUsername(username))
 				{
-					RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+					RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 					return;
 				}
 			}
 
 			if (!TryBeginAccountVerifyAttempt(username))
 			{
-				RejectAndPurge(conn, ClientAuthenticationResult.ServerBusy);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.ServerBusy);
 				return;
 			}
 
 			try
 			{
 				SrpAccountLookupResult lookupResult = await FetchAccountForLoginAsync(username, isEmail);
+				if (GetConnectionClientId(conn) != connectionId)
+				{
+					return;
+				}
 				RefreshAuthTtl(conn);
 
 				/* The lookup could not reach the database. Answered as ServerBusy, not by the
@@ -852,7 +875,7 @@ namespace FishMMO.Auth.Implementation
 				 * enumeration oracle — an attacker cannot choose which lookups fail. */
 				if (!lookupResult.IsSuccess && lookupResult.IsServerError)
 				{
-					RejectAndPurge(conn, ClientAuthenticationResult.ServerBusy);
+					RejectAndPurge(conn, connectionId, ClientAuthenticationResult.ServerBusy);
 					return;
 				}
 
@@ -938,11 +961,17 @@ namespace FishMMO.Auth.Implementation
 					}
 				}
 
+				// Checked again after the log writes above.
+				if (GetConnectionClientId(conn) != connectionId)
+				{
+					return;
+				}
+
 				result = ClientAuthenticationResult.SrpVerify;
 
 				if (!srpAccountManager.AddConnectionAccount(conn, username!, publicEphemeral!, salt, verifier, accessLevel, isUnverified))
 				{
-					RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+					RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 					return;
 				}
 
@@ -965,12 +994,15 @@ namespace FishMMO.Auth.Implementation
 					catch (CryptographicException ex)
 					{
 						await Log.Error(LogPrefix, $"AES encryption failed for SRP response: {ex.Message}");
-						RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+						RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 						return;
 					}
 
 					waitingForProof = true;
-					EnqueueMainThread(conn, () => BroadcastSrpVerifyResponse(conn, encryptedSalt, encryptedPublicServerEphemeral));
+					EnqueueMainThread(conn, () =>
+					{
+						if (IsConnectionActive(conn, connectionId)) BroadcastSrpVerifyResponse(conn, encryptedSalt, encryptedPublicServerEphemeral);
+					});
 					return;
 				}
 
@@ -990,9 +1022,13 @@ namespace FishMMO.Auth.Implementation
 			// which are safe after key zeroing. No encrypted payload is constructed in
 			// this error path; any prior encrypted output was already pre-computed and
 			// sent before this point.
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
 			EnqueueMainThread(conn, () =>
 			{
-				if (IsConnectionActive(conn))
+				if (IsConnectionActive(conn, connectionId))
 				{
 					BroadcastAuthResult(conn, result, reliable: true);
 					DisconnectConnection(conn, graceful: false);
@@ -1015,6 +1051,13 @@ namespace FishMMO.Auth.Implementation
 		{
 			TConnection conn = request.Connection;
 
+			// Dropped without a word once the object has gone to another client: see IsConnectionActive(TConnection, int).
+			int connectionId = request.ConnectionId;
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
+
 			// Ghost-connection guard: bail early if the client disconnected
 			// while this request was queued in the bounded channel.
 			if (!IsConnectionActive(conn))
@@ -1025,7 +1068,7 @@ namespace FishMMO.Auth.Implementation
 
 			if (request.EncryptionData == null)
 			{
-				RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 				return;
 			}
 
@@ -1037,7 +1080,7 @@ namespace FishMMO.Auth.Implementation
 			catch (CryptographicException)
 			{
 				await Log.Warning(LogPrefix, "AES decryption/authentication failed for client proof.");
-				RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 				return;
 			}
 
@@ -1057,7 +1100,7 @@ namespace FishMMO.Auth.Implementation
 				accountData.SrpData == null ||
 				accountData.AuthState != AuthState.ProofPending)
 			{
-				RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 				return;
 			}
 			srpDataSnapshot = accountData.SrpData;
@@ -1079,7 +1122,7 @@ namespace FishMMO.Auth.Implementation
 			if (IsLoginUsernameLockedOut(username))
 			{
 				await Log.Warning(LogPrefix, "Refused an SRP proof for a username that is locked out after repeated failures.");
-				RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 				return;
 			}
 
@@ -1091,7 +1134,7 @@ namespace FishMMO.Auth.Implementation
 			if (await IsLoginLockedSafeAsync(accountKey))
 			{
 				await Log.Warning(LogPrefix, "Refused an SRP proof for an account whose sign-in is locked in the database.");
-				RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 				return;
 			}
 
@@ -1109,7 +1152,7 @@ namespace FishMMO.Auth.Implementation
 				// Recorded before the refusal goes out, so the count is settled by the time the
 				// client can try again.
 				await RecordLoginFailureSafeAsync(accountKey);
-				RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 				return;
 			}
 			serverProof = computedProof;
@@ -1117,6 +1160,10 @@ namespace FishMMO.Auth.Implementation
 			// Correct password: the owner is here, so the counter goes back to zero.
 			ClearLoginUsernameFailures(username);
 			await ClearLoginFailuresSafeAsync(accountKey);
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
 
 			// Phase 3: Atomically advance the auth state under the lock.
 			// The callback is now a trivial validation — no CPU-bound work.
@@ -1131,7 +1178,7 @@ namespace FishMMO.Auth.Implementation
 
 			if (!proofValid || serverProof == null || username == null)
 			{
-				RejectAndPurge(conn, ClientAuthenticationResult.InvalidUsernameOrPassword);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.InvalidUsernameOrPassword);
 				return;
 			}
 
@@ -1169,7 +1216,7 @@ namespace FishMMO.Auth.Implementation
 				{
 					_ = TryIssueDiscordVerificationCodeAsync(username!);
 				}
-				RejectAndPurge(conn, ClientAuthenticationResult.AccountUnverified);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.AccountUnverified);
 				return;
 			}
 
@@ -1178,7 +1225,7 @@ namespace FishMMO.Auth.Implementation
 			// (same as non-existent accounts), preventing username enumeration.
 			if (accessLevel == AccessLevel.Banned)
 			{
-				RejectAndPurge(conn, ClientAuthenticationResult.Banned);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.Banned);
 				return;
 			}
 
@@ -1189,15 +1236,24 @@ namespace FishMMO.Auth.Implementation
 			ClientAuthenticationResult? accessRefusal = await CheckSignInAccessSafeAsync(accountKey, accessLevel);
 			if (accessRefusal.HasValue)
 			{
-				RejectAndPurge(conn, accessRefusal.Value);
+				RejectAndPurge(conn, connectionId, accessRefusal.Value);
 				return;
 			}
 
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
 			RefreshAuthTtl(conn);
 
 			try
 			{
 				bool isOnline = await CheckIsOnlineAsync(username);
+				// Before any kick request: a client that has left does not knock the account's session offline.
+				if (GetConnectionClientId(conn) != connectionId)
+				{
+					return;
+				}
 				RefreshAuthTtl(conn);
 
 				bool hasPendingKick = false;
@@ -1218,6 +1274,10 @@ namespace FishMMO.Auth.Implementation
 					? ClientAuthenticationResult.AlreadyOnline
 					: await TryLoginAsync(ClientAuthenticationResult.LoginSuccess, username);
 
+				if (GetConnectionClientId(conn) != connectionId)
+				{
+					return;
+				}
 				RefreshAuthTtl(conn);
 
 				if (result == ClientAuthenticationResult.LoginSuccess)
@@ -1235,7 +1295,7 @@ namespace FishMMO.Auth.Implementation
 						if (totpMasterKeySnapshot == null || totpMasterKeySnapshot.Length != 32)
 						{
 							await Log.Error(LogPrefix, $"Account '{username}' has TotpEnabled=true but TotpMasterKey is not configured (length {(totpMasterKeySnapshot?.Length ?? 0)}). Refusing login to prevent 2FA bypass.");
-							RejectAndPurge(conn, ClientAuthenticationResult.ServerBusy);
+							RejectAndPurge(conn, connectionId, ClientAuthenticationResult.ServerBusy);
 							return;
 						}
 						totpRequired = true;
@@ -1249,7 +1309,12 @@ namespace FishMMO.Auth.Implementation
 						DateTime? twoFactorLockedUntil = await GetTwoFactorLockedUntilSafeAsync(accountKey);
 						if (twoFactorLockedUntil.HasValue)
 						{
-							RejectAndPurge(conn, ClientAuthenticationResult.TwoFactorLocked, RetryAfterSecondsUntil(twoFactorLockedUntil.Value));
+							RejectAndPurge(conn, connectionId, ClientAuthenticationResult.TwoFactorLocked, RetryAfterSecondsUntil(twoFactorLockedUntil.Value));
+							return;
+						}
+
+						if (GetConnectionClientId(conn) != connectionId)
+						{
 							return;
 						}
 
@@ -1277,7 +1342,10 @@ namespace FishMMO.Auth.Implementation
 						 * dropped a player fifteen seconds after the prompt, often before they had the
 						 * authenticator app open. The prompt gets TwoFactorWindowSeconds instead. */
 						BeginAwaitingTwoFactor(conn);
-						EnqueueMainThread(conn, () => BroadcastAuthResult(conn, ClientAuthenticationResult.TwoFactorRequired, reliable: true));
+						EnqueueMainThread(conn, () =>
+						{
+							if (IsConnectionActive(conn, connectionId)) BroadcastAuthResult(conn, ClientAuthenticationResult.TwoFactorRequired, reliable: true);
+						});
 						return;
 					}
 				}
@@ -1301,6 +1369,11 @@ namespace FishMMO.Auth.Implementation
 				{
 					EnqueueMainThread(conn, () =>
 					{
+						if (GetConnectionClientId(conn) != connectionId)
+						{
+							return;
+						}
+
 						if (!IsConnectionActive(conn))
 						{
 							AbandonSignIn(conn);
@@ -1323,18 +1396,22 @@ namespace FishMMO.Auth.Implementation
 					 * so the player reached server select and was bounced back at the world with
 					 * TokenRevoked. ServerBusy says to try again now (issue #267). */
 					await Log.Warning(LogPrefix, $"Login for '{username}' refused: no auth token could be issued (signing key unavailable, or its hash could not be recorded).");
-					RejectAndPurge(conn, ClientAuthenticationResult.ServerBusy);
+					RejectAndPurge(conn, connectionId, ClientAuthenticationResult.ServerBusy);
 					return;
 				}
 
-				EnqueueMainThread(conn, () => CompleteSignIn(conn, encryptedServerProof, encryptedToken));
+				EnqueueMainThread(conn, () => CompleteSignIn(conn, connectionId, encryptedServerProof, encryptedToken));
 			}
 			catch (Exception ex)
 			{
 				await Log.Error(LogPrefix, $"Error during SRP proof login: {ex}");
+				if (GetConnectionClientId(conn) != connectionId)
+				{
+					return;
+				}
 				EnqueueMainThread(conn, () =>
 				{
-					if (IsConnectionActive(conn)) DisconnectConnection(conn, graceful: false);
+					if (IsConnectionActive(conn, connectionId)) DisconnectConnection(conn, graceful: false);
 				});
 				PurgeConnectionAuthState(conn, disconnect: false);
 			}
@@ -1346,11 +1423,18 @@ namespace FishMMO.Auth.Implementation
 		/// Runs on an async Task — no main-thread access without <see cref="EnqueueMainThread"/>.
 		/// </summary>
 		/// <param name="conn">The connection undergoing TOTP verification.</param>
+		/// <param name="connectionId">The client ID <paramref name="conn"/> had when the code arrived.</param>
 		/// <param name="encryptedCode">AES-GCM encrypted TOTP code bytes.</param>
 		/// <param name="seq">Broadcast sequence number for replay protection.</param>
 		/// <param name="pendingState">The saved TOTP pending state for this connection.</param>
-		private async Task ProcessTwoFactorVerifyAsync(TConnection conn, byte[] encryptedCode, uint seq, TotpPendingState pendingState)
+		private async Task ProcessTwoFactorVerifyAsync(TConnection conn, int connectionId, byte[] encryptedCode, uint seq, TotpPendingState pendingState)
 		{
+			// Dropped without a word once the object has gone to another client: see IsConnectionActive(TConnection, int).
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
+
 			// Ghost-connection guard: the client may have disconnected while
 			// the TOTP Task.Run was scheduled.
 			if (!IsConnectionActive(conn))
@@ -1365,10 +1449,14 @@ namespace FishMMO.Auth.Implementation
 			 * which consumes a recovery code when one matches: a locked account must not be able to
 			 * burn its recovery codes, and must not learn whether the one it sent was good. */
 			DateTime? lockedUntil = await GetTwoFactorLockedUntilSafeAsync(twoFactorKey);
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
 			if (lockedUntil.HasValue)
 			{
 				totpPendingStates.TryRemove(GetConnectionClientId(conn), out _);
-				RejectAndPurge(conn, ClientAuthenticationResult.TwoFactorLocked, RetryAfterSecondsUntil(lockedUntil.Value));
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.TwoFactorLocked, RetryAfterSecondsUntil(lockedUntil.Value));
 				return;
 			}
 
@@ -1385,17 +1473,21 @@ namespace FishMMO.Auth.Implementation
 			{
 				await Log.Warning(LogPrefix, "AES decryption failed for TOTP code.");
 				TrackTotpUsernameFailure(pendingState.Username);
-				if (await TryLockAfterTwoFactorFailureAsync(conn, twoFactorKey))
+				if (await TryLockAfterTwoFactorFailureAsync(conn, connectionId, twoFactorKey))
 				{
 					return;
 				}
 
-				RepromptOrDrop(conn, pendingState, ClientAuthenticationResult.TwoFactorInvalid);
+				RepromptOrDrop(conn, connectionId, pendingState, ClientAuthenticationResult.TwoFactorInvalid);
 				return;
 			}
 
 			TwoFactorVerifyOutcome verified = await VerifyTotpCodeAsync(pendingState.Username!, totpCode, totpMasterKey!);
-			RefreshAuthTtl(conn);
+			// Not before the outcome is counted below: a wrong code is the account's, whatever became of the connection.
+			if (GetConnectionClientId(conn) == connectionId)
+			{
+				RefreshAuthTtl(conn);
+			}
 
 			if (verified == TwoFactorVerifyOutcome.ServerError)
 			{
@@ -1405,24 +1497,28 @@ namespace FishMMO.Auth.Implementation
 				 * so retrying through a database blip could lock the account (issue #267). Nothing is
 				 * counted here. The attempt itself was already counted when the message arrived, so
 				 * retries stay bounded by MaxTotpAttempts; the pending state stays for the retry. */
-				RepromptOrDrop(conn, pendingState, ClientAuthenticationResult.ServerBusy);
+				RepromptOrDrop(conn, connectionId, pendingState, ClientAuthenticationResult.ServerBusy);
 				return;
 			}
 
 			if (verified != TwoFactorVerifyOutcome.Valid)
 			{
 				TrackTotpUsernameFailure(pendingState.Username);
-				if (await TryLockAfterTwoFactorFailureAsync(conn, twoFactorKey))
+				if (await TryLockAfterTwoFactorFailureAsync(conn, connectionId, twoFactorKey))
 				{
 					return;
 				}
 
-				RepromptOrDrop(conn, pendingState, ClientAuthenticationResult.TwoFactorInvalid);
+				RepromptOrDrop(conn, connectionId, pendingState, ClientAuthenticationResult.TwoFactorInvalid);
 				return;
 			}
 
 			// TOTP success — complete login
 			await ClearTwoFactorFailuresSafeAsync(twoFactorKey);
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
 			totpPendingStates.TryRemove(GetConnectionClientId(conn), out _);
 			totpEnabledByClientId.TryRemove(GetConnectionClientId(conn), out _);
 			verifyCodeExpiryByClientId.TryRemove(GetConnectionClientId(conn), out _);
@@ -1442,11 +1538,11 @@ namespace FishMMO.Auth.Implementation
 			{
 				// As in the SRP proof path: a login with no usable token is refused, not "succeeded".
 				await Log.Warning(LogPrefix, $"Login for '{pendingState.Username}' refused after 2FA: no auth token could be issued (signing key unavailable, or its hash could not be recorded).");
-				RejectAndPurge(conn, ClientAuthenticationResult.ServerBusy);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.ServerBusy);
 				return;
 			}
 
-			EnqueueMainThread(conn, () => CompleteSignIn(conn, encryptedServerProof, encryptedToken));
+			EnqueueMainThread(conn, () => CompleteSignIn(conn, connectionId, encryptedServerProof, encryptedToken));
 		}
 
 		/// <summary>
@@ -1471,10 +1567,16 @@ namespace FishMMO.Auth.Implementation
 		/// </para>
 		/// </remarks>
 		/// <param name="conn">The connection.</param>
+		/// <param name="connectionId">The client ID <paramref name="conn"/> had when its sign-in began; nothing is done, not even a purge, once it differs.</param>
 		/// <param name="encryptedServerProof">The server proof, encrypted for the connection.</param>
 		/// <param name="encryptedToken">The auth token, encrypted for the connection.</param>
-		private void CompleteSignIn(TConnection conn, byte[] encryptedServerProof, byte[] encryptedToken)
+		private void CompleteSignIn(TConnection conn, int connectionId, byte[] encryptedServerProof, byte[] encryptedToken)
 		{
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
+
 			if (!IsConnectionActive(conn))
 			{
 				AbandonSignIn(conn);
@@ -1686,12 +1788,18 @@ namespace FishMMO.Auth.Implementation
 		/// </para>
 		/// </summary>
 		/// <param name="conn">The connection to reject and purge.</param>
+		/// <param name="connectionId">The client ID <paramref name="conn"/> had when its work began; nothing is done once it differs.</param>
 		/// <param name="result">The authentication result to broadcast before disconnecting.</param>
-		private void RejectAndPurge(TConnection conn, ClientAuthenticationResult result)
+		private void RejectAndPurge(TConnection conn, int connectionId, ClientAuthenticationResult result)
 		{
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
+
 			EnqueueMainThread(conn, () =>
 			{
-				if (IsConnectionActive(conn))
+				if (IsConnectionActive(conn, connectionId))
 				{
 					BroadcastAuthResult(conn, result, reliable: true);
 					DisconnectConnection(conn, graceful: false);
@@ -1701,13 +1809,18 @@ namespace FishMMO.Auth.Implementation
 		}
 
 		/// <summary>
-		/// <see cref="RejectAndPurge(TConnection, ClientAuthenticationResult)"/> with a retry-after hint.
+		/// <see cref="RejectAndPurge(TConnection, int, ClientAuthenticationResult)"/> with a retry-after hint.
 		/// </summary>
-		private void RejectAndPurge(TConnection conn, ClientAuthenticationResult result, int retryAfterSeconds)
+		private void RejectAndPurge(TConnection conn, int connectionId, ClientAuthenticationResult result, int retryAfterSeconds)
 		{
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
+
 			EnqueueMainThread(conn, () =>
 			{
-				if (IsConnectionActive(conn))
+				if (IsConnectionActive(conn, connectionId))
 				{
 					BroadcastAuthResult(conn, result, reliable: true, retryAfterSeconds);
 					DisconnectConnection(conn, graceful: false);
@@ -1715,6 +1828,22 @@ namespace FishMMO.Auth.Implementation
 			});
 			PurgeConnectionAuthState(conn, disconnect: false);
 		}
+
+		/// <summary>
+		/// Whether <paramref name="conn"/> is still active and still has the client ID <paramref name="connectionId"/>
+		/// it had when its work began.
+		/// </summary>
+		/// <remarks>
+		/// A host may pool its connection objects: after a client leaves, the same object can be handed to a
+		/// client who connected later, under a new client ID. Work begun for the earlier client that finds a
+		/// different ID is dropped without a word — that client's state was purged when it disconnected, and a
+		/// purge, kick or answer now would land on the new client.
+		/// </remarks>
+		/// <param name="conn">The connection.</param>
+		/// <param name="connectionId">The client ID it had when its work began.</param>
+		/// <returns><c>true</c> when <paramref name="conn"/> still means the same client and is active.</returns>
+		private bool IsConnectionActive(TConnection conn, int connectionId) =>
+			GetConnectionClientId(conn) == connectionId && IsConnectionActive(conn);
 
 		/// <summary>Whole seconds until <paramref name="untilUtc"/>, at least 1.</summary>
 		private static int RetryAfterSecondsUntil(DateTime untilUtc) =>
@@ -1732,16 +1861,24 @@ namespace FishMMO.Auth.Implementation
 		/// Counts one wrong second-factor code and, when that trips the database lock, ends the attempt
 		/// with <see cref="ClientAuthenticationResult.TwoFactorLocked"/>.
 		/// </summary>
+		/// <param name="conn">The connection.</param>
+		/// <param name="connectionId">The client ID <paramref name="conn"/> had when the code arrived.</param>
+		/// <param name="twoFactorKey">The account name keying the database-backed lock.</param>
 		/// <returns>True when the attempt was ended here.</returns>
-		private async Task<bool> TryLockAfterTwoFactorFailureAsync(TConnection conn, string twoFactorKey)
+		private async Task<bool> TryLockAfterTwoFactorFailureAsync(TConnection conn, int connectionId, string twoFactorKey)
 		{
 			DateTime? lockedUntil = await RecordTwoFactorFailureSafeAsync(twoFactorKey);
 			if (!lockedUntil.HasValue || lockedUntil.Value <= DateTime.UtcNow)
 			{
 				return false;
 			}
+			// The failure stays counted; only the answer is dropped once the object has gone to another client.
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return true;
+			}
 			totpPendingStates.TryRemove(GetConnectionClientId(conn), out _);
-			RejectAndPurge(conn, ClientAuthenticationResult.TwoFactorLocked, RetryAfterSecondsUntil(lockedUntil.Value));
+			RejectAndPurge(conn, connectionId, ClientAuthenticationResult.TwoFactorLocked, RetryAfterSecondsUntil(lockedUntil.Value));
 			return true;
 		}
 
@@ -1757,10 +1894,16 @@ namespace FishMMO.Auth.Implementation
 		/// bounded by <see cref="MaxTotpAttempts"/>.
 		/// </remarks>
 		/// <param name="conn">The connection.</param>
+		/// <param name="connectionId">The client ID <paramref name="conn"/> had when the code arrived; nothing is done once it differs.</param>
 		/// <param name="pendingState">Its two-factor state.</param>
 		/// <param name="reprompt">The answer that asks for another code: TwoFactorInvalid, or ServerBusy when the code could not be checked.</param>
-		private void RepromptOrDrop(TConnection conn, TotpPendingState pendingState, ClientAuthenticationResult reprompt)
+		private void RepromptOrDrop(TConnection conn, int connectionId, TotpPendingState pendingState, ClientAuthenticationResult reprompt)
 		{
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
+
 			/* The attempt that just failed was counted on arrival, so at MaxTotpAttempts it was the
 			 * last one allowed. Asking again then (the check was ">") put a sixth prompt on the
 			 * player's screen whose code would be refused unread on arrival and the connection
@@ -1769,12 +1912,15 @@ namespace FishMMO.Auth.Implementation
 			if (pendingState.Attempts >= MaxTotpAttempts)
 			{
 				totpPendingStates.TryRemove(GetConnectionClientId(conn), out _);
-				RejectAndPurge(conn, FinalTwoFactorAnswer(reprompt));
+				RejectAndPurge(conn, connectionId, FinalTwoFactorAnswer(reprompt));
 				return;
 			}
 
 			BeginAwaitingTwoFactor(conn);
-			EnqueueMainThread(conn, () => BroadcastAuthResult(conn, reprompt, reliable: true));
+			EnqueueMainThread(conn, () =>
+			{
+				if (IsConnectionActive(conn, connectionId)) BroadcastAuthResult(conn, reprompt, reliable: true);
+			});
 		}
 
 		/// <summary>

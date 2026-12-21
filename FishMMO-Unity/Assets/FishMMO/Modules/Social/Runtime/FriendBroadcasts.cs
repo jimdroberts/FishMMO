@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -6,38 +7,20 @@ namespace FishMMO.Shared
 	/// Broadcast for adding a new friend to a character's friend list.
 	/// Contains the character ID of the new friend.
 	/// </summary>
-	public struct FriendAddNewBroadcast : IBroadcast
+	[NetworkType]
+	public struct FriendAddNewBroadcast : IMessage
 	{
 		/// <summary>Character ID of the new friend to add.</summary>
 		public long CharacterID;
 	}
 
 	/// <summary>
-	/// Broadcast for adding a friend to the friend list, including online status.
-	/// </summary>
-	public struct FriendAddBroadcast : IBroadcast
-	{
-		/// <summary>Character ID of the friend to add.</summary>
-		public long CharacterID;
-		/// <summary>Whether the friend is currently online.</summary>
-		public bool Online;
-	}
-
-	/// <summary>
-	/// Broadcast for adding multiple friends to the friend list at once.
-	/// Used for bulk friend addition or synchronization.
-	/// </summary>
-	public struct FriendAddMultipleBroadcast : IBroadcast
-	{
-		/// <summary>List of friends to add.</summary>
-		public FriendAddBroadcast[] Friends;
-	}
-
-	/// <summary>
-	/// Broadcast for removing a friend from the friend list.
+	/// Broadcast for removing a friend from the friend list: the client's request.
 	/// Contains the character ID of the friend to remove.
 	/// </summary>
-	public struct FriendRemoveBroadcast : IBroadcast
+	/// <remarks>The list itself, and its removals, reach the client as state (<see cref="FriendControllerComponent"/>).</remarks>
+	[NetworkType]
+	public struct FriendRemoveBroadcast : IMessage
 	{
 		/// <summary>Character ID of the friend to remove.</summary>
 		public long CharacterID;

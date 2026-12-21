@@ -4,6 +4,7 @@ using UnityEngine.UIElements;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using FishMMO.Logging;
+using Nucleus.Managers.Messages;
 
 namespace FishMMO.Client
 {
@@ -226,9 +227,9 @@ namespace FishMMO.Client
 		public override void OnClientSet()
 		{
 			base.OnClientSet();
-			Client.NetworkManager.ClientManager.RegisterBroadcast<MapRevealBroadcast>(OnMapRevealBroadcast);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<FogOfWarSceneBroadcast>(OnFogSceneBroadcast);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<FogOfWarScenesBroadcast>(OnFogScenesBroadcast);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<MapRevealBroadcast>(OnMapRevealBroadcast);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<FogOfWarSceneBroadcast>(OnFogSceneBroadcast);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<FogOfWarScenesBroadcast>(OnFogScenesBroadcast);
 			ClientMapSystem.RequestFog = RequestFog;
 		}
 
@@ -236,30 +237,30 @@ namespace FishMMO.Client
 		public override void OnClientUnset()
 		{
 			base.OnClientUnset();
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<MapRevealBroadcast>(OnMapRevealBroadcast);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<FogOfWarSceneBroadcast>(OnFogSceneBroadcast);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<FogOfWarScenesBroadcast>(OnFogScenesBroadcast);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<MapRevealBroadcast>(OnMapRevealBroadcast);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<FogOfWarSceneBroadcast>(OnFogSceneBroadcast);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<FogOfWarScenesBroadcast>(OnFogScenesBroadcast);
 			if (ClientMapSystem.RequestFog == RequestFog)
 			{
 				ClientMapSystem.RequestFog = null;
 			}
 		}
 
-		private void OnFogSceneBroadcast(FogOfWarSceneBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnFogSceneBroadcast(in MessageContext context, FogOfWarSceneBroadcast msg)
 		{
 			ClientMapSystem.ApplyServerFog(msg.SceneName, msg.Data);
 		}
 
-		private void OnFogScenesBroadcast(FogOfWarScenesBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnFogScenesBroadcast(in MessageContext context, FogOfWarScenesBroadcast msg)
 		{
 			ClientMapSystem.ApplyServerScenes(msg.SceneNames, msg.ExploredCounts);
 		}
 
 		private void RequestFog(string sceneName)
 		{
-			if (Client.NetworkManager != null && Client.NetworkManager.ClientManager.Started && !string.IsNullOrEmpty(sceneName))
+			if (Client.NetworkManager != null && Client.NetworkManager.TransportManager.IsClientStarted && !string.IsNullOrEmpty(sceneName))
 			{
-				Client.NetworkManager.ClientManager.Broadcast(new FogOfWarRequestBroadcast { SceneName = sceneName }, FishNet.Transporting.Channel.Reliable);
+				Client.Broadcast(new FogOfWarRequestBroadcast { SceneName = sceneName }, Nucleus.Transports.Channel.Reliable);
 			}
 		}
 
@@ -267,7 +268,7 @@ namespace FishMMO.Client
 		/// Explores the whole of the scene the reveal names, when the map is showing it. One that arrives after a scene
 		/// change is dropped rather than exploring the scene the character went on to.
 		/// </summary>
-		private void OnMapRevealBroadcast(MapRevealBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnMapRevealBroadcast(in MessageContext context, MapRevealBroadcast msg)
 		{
 			if (string.IsNullOrEmpty(msg.SceneName) || msg.SceneName != ClientMapSystem.SceneName)
 			{

@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Server.Core;
-using FishNet.Transporting;
+using Nucleus.Transports;
 using FishMMO.Database.Data;
 using FishMMO.Logging;
 using FishMMO.Shared;
@@ -69,13 +69,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private readonly IngressGuard housingIngressGuard = new IngressGuard();
 
-		private bool TryDebounceHousingRequest(NetworkConnection conn, HousingOperation operation)
+		private bool TryDebounceHousingRequest(Connection conn, HousingOperation operation)
 		{
 			if (conn == null)
 			{
 				return false;
 			}
-			if (!housingIngressGuard.TryBegin(conn.ClientId, (byte)operation, housingDebounceMilliseconds, out long guardKey, housingGlobalRateMilliseconds))
+			if (!housingIngressGuard.TryBegin(conn.Id, (byte)operation, housingDebounceMilliseconds, out long guardKey, housingGlobalRateMilliseconds))
 			{
 				return false;
 			}
@@ -93,19 +93,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			Server.NetworkWrapper.RegisterBroadcast<HousingBeginBuildingBroadcast>(OnServerHousingBeginBuilding, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingEndBuildingBroadcast>(OnServerHousingEndBuilding, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingFinishBuildingBroadcast>(OnServerHousingFinishBuilding, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingReopenBuildingBroadcast>(OnServerHousingReopenBuilding, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingPlaceStructureBroadcast>(OnServerHousingPlaceStructure, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingRemoveStructureBroadcast>(OnServerHousingRemoveStructure, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingGrantAccessBroadcast>(OnServerHousingGrantAccess, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingRevokeAccessBroadcast>(OnServerHousingRevokeAccess, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingVaultRequestBroadcast>(OnServerHousingVaultRequest, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingVaultRetrieveBroadcast>(OnServerHousingVaultRetrieve, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingVaultForfeitBroadcast>(OnServerHousingVaultForfeit, true);
+			Server.NetworkWrapper.RegisterBroadcast<HousingBeginBuildingBroadcast>(OnServerHousingBeginBuilding);
+			Server.NetworkWrapper.RegisterBroadcast<HousingEndBuildingBroadcast>(OnServerHousingEndBuilding);
+			Server.NetworkWrapper.RegisterBroadcast<HousingFinishBuildingBroadcast>(OnServerHousingFinishBuilding);
+			Server.NetworkWrapper.RegisterBroadcast<HousingReopenBuildingBroadcast>(OnServerHousingReopenBuilding);
+			Server.NetworkWrapper.RegisterBroadcast<HousingPlaceStructureBroadcast>(OnServerHousingPlaceStructure);
+			Server.NetworkWrapper.RegisterBroadcast<HousingRemoveStructureBroadcast>(OnServerHousingRemoveStructure);
+			Server.NetworkWrapper.RegisterBroadcast<HousingGrantAccessBroadcast>(OnServerHousingGrantAccess);
+			Server.NetworkWrapper.RegisterBroadcast<HousingRevokeAccessBroadcast>(OnServerHousingRevokeAccess);
+			Server.NetworkWrapper.RegisterBroadcast<HousingVaultRequestBroadcast>(OnServerHousingVaultRequest);
+			Server.NetworkWrapper.RegisterBroadcast<HousingVaultRetrieveBroadcast>(OnServerHousingVaultRetrieve);
+			Server.NetworkWrapper.RegisterBroadcast<HousingVaultForfeitBroadcast>(OnServerHousingVaultForfeit);
 			RegisterPanelBroadcasts();
-			Server.NetworkWrapper.RegisterBroadcast<HousingAccessListRequestBroadcast>(OnServerHousingAccessListRequest, true);
+			Server.NetworkWrapper.RegisterBroadcast<HousingAccessListRequestBroadcast>(OnServerHousingAccessListRequest);
 			RegisterPlotMarkerBroadcasts();
 		}
 
@@ -147,16 +147,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// mid-teleport, or one that is being handed to another scene server — the same gate every
 		/// other player-initiated system uses.
 		/// </remarks>
-		private static bool TryGetActingPlayer(NetworkConnection conn, out IPlayerCharacter player)
+		private static bool TryGetActingPlayer(Connection conn, out IPlayerCharacter player)
 		{
 			player = null;
 
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return false;
 			}
 
-			player = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			player = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (player == null || !CharacterStateValidation.CanAct(player))
 			{
 				player = null;
@@ -164,6 +164,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			return true;
+		}
+
+		/// <summary>
+		/// Finds the housing part (<see cref="HousingController"/>) of the character behind a connection, whatever it is
+		/// doing: the answer to a request it made is written there.
+		/// </summary>
+		private static bool TryGetHousingController(Connection conn, out HousingController housingController)
+		{
+			housingController = null;
+
+			if (conn == null || conn.FirstObject() == null)
+			{
+				return false;
+			}
+
+			IPlayerCharacter player = conn.FirstObject().GetComponent<IPlayerCharacter>();
+			return player != null && player.TryGet(out housingController);
 		}
 
 		/// <summary>
@@ -212,9 +229,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Tells one client how a request went.
 		/// </summary>
-		private void SendHousingResult(NetworkConnection conn, long plotID, HousingResult result)
+		private void SendHousingResult(Connection conn, long plotID, HousingResult result)
 		{
-			if (conn == null || !conn.IsActive || Server?.NetworkWrapper == null)
+			if (conn == null || !conn.IsUsable || Server?.NetworkWrapper == null)
 			{
 				return;
 			}
@@ -223,7 +240,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				PlotID = plotID,
 				Result = result,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
@@ -234,7 +251,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// is answered like any other refusal; a client that hears nothing sends it again, and for a
 		/// request that did half its work locally the second copy is the one that goes wrong.
 		/// </remarks>
-		private void SendHousingResultOnMainThread(NetworkConnection conn, long plotID, HousingResult result)
+		private void SendHousingResultOnMainThread(Connection conn, long plotID, HousingResult result)
 		{
 			if (!TryEnqueueHousingMainThread(() => SendHousingResult(conn, plotID, result)))
 			{
@@ -243,9 +260,36 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
+		/// Tells one client how a request went, unless <paramref name="conn"/> no longer has the Id
+		/// <paramref name="connId"/> it had when the request arrived: connections are pooled, and a changed Id means
+		/// the object now belongs to another client.
+		/// </summary>
+		private void SendHousingResult(Connection conn, uint connId, long plotID, HousingResult result)
+		{
+			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			{
+				return;
+			}
+
+			SendHousingResult(conn, plotID, result);
+		}
+
+		/// <summary>
+		/// Tells one client how a request went, from the worker, unless <paramref name="conn"/> has since passed to
+		/// another client; see <see cref="SendHousingResult(Connection, uint, long, HousingResult)"/>.
+		/// </summary>
+		private void SendHousingResultOnMainThread(Connection conn, uint connId, long plotID, HousingResult result)
+		{
+			if (!TryEnqueueHousingMainThread(() => SendHousingResult(conn, connId, plotID, result)))
+			{
+				Log.Warning("HousingSystem", $"Could not send the {result} answer for plot {plotID}.");
+			}
+		}
+
+		/// <summary>
 		/// Opens a build session.
 		/// </summary>
-		private void OnServerHousingBeginBuilding(NetworkConnection conn, HousingBeginBuildingBroadcast msg, Channel channel)
+		private void OnServerHousingBeginBuilding(Connection conn, HousingBeginBuildingBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.BeginBuilding))
 			{
@@ -273,7 +317,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Closes a build session.
 		/// </summary>
-		private void OnServerHousingEndBuilding(NetworkConnection conn, HousingEndBuildingBroadcast msg, Channel channel)
+		private void OnServerHousingEndBuilding(Connection conn, HousingEndBuildingBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.EndBuilding))
 			{
@@ -296,7 +340,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Declares a house finished.
 		/// </summary>
-		private void OnServerHousingFinishBuilding(NetworkConnection conn, HousingFinishBuildingBroadcast msg, Channel channel)
+		private void OnServerHousingFinishBuilding(Connection conn, HousingFinishBuildingBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.FinishBuilding))
 			{
@@ -333,7 +377,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Turns a finished house back into a building site.
 		/// </summary>
-		private void OnServerHousingReopenBuilding(NetworkConnection conn, HousingReopenBuildingBroadcast msg, Channel channel)
+		private void OnServerHousingReopenBuilding(Connection conn, HousingReopenBuildingBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.ReopenBuilding))
 			{
@@ -370,7 +414,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Places a structure.
 		/// </summary>
-		private void OnServerHousingPlaceStructure(NetworkConnection conn, HousingPlaceStructureBroadcast msg, Channel channel)
+		private void OnServerHousingPlaceStructure(Connection conn, HousingPlaceStructureBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.PlaceStructure))
 			{
@@ -397,7 +441,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Removes a structure.
 		/// </summary>
-		private void OnServerHousingRemoveStructure(NetworkConnection conn, HousingRemoveStructureBroadcast msg, Channel channel)
+		private void OnServerHousingRemoveStructure(Connection conn, HousingRemoveStructureBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.RemoveStructure))
 			{
@@ -424,7 +468,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Grants somebody access.
 		/// </summary>
-		private void OnServerHousingGrantAccess(NetworkConnection conn, HousingGrantAccessBroadcast msg, Channel channel)
+		private void OnServerHousingGrantAccess(Connection conn, HousingGrantAccessBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.GrantAccess))
 			{
@@ -466,7 +510,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Takes somebody's access away.
 		/// </summary>
-		private void OnServerHousingRevokeAccess(NetworkConnection conn, HousingRevokeAccessBroadcast msg, Channel channel)
+		private void OnServerHousingRevokeAccess(Connection conn, HousingRevokeAccessBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.RevokeAccess))
 			{
@@ -496,16 +540,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Sends a plot's guest list to somebody entitled to see it.
+		/// Sends a plot's guest list to somebody entitled to see it: writes it to their <see cref="HousingController"/>.
 		/// </summary>
 		/// <remarks>
 		/// Entitlement is re-checked here rather than assumed from the caller. This is the one place
 		/// housing sends a list of names, and the list belongs to the owner: anyone who cannot invite
 		/// has no business reading who else has been invited.
 		/// </remarks>
-		private void SendAccessList(NetworkConnection conn, PlotFoundation foundation)
+		private void SendAccessList(Connection conn, PlotFoundation foundation)
 		{
-			if (conn == null || !conn.IsActive || foundation == null || Server?.NetworkWrapper == null)
+			if (conn == null || !conn.IsUsable || foundation == null)
 			{
 				return;
 			}
@@ -537,17 +581,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			long plotID = foundation.PlotID;
-			if (ids.Count == 0 || !TryEnqueueAsyncWork(() => SendAccessListWithNamesAsync(conn, plotID, entries, ids), player.ID))
+
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
+			if (ids.Count == 0 || !TryEnqueueAsyncWork(() => SendAccessListWithNamesAsync(conn, connId, plotID, entries, ids), player.ID))
 			{
 				// Nobody to name, or the worker is full: the list goes out as it is rather than not at all.
-				Server.NetworkWrapper.Broadcast(conn, new HousingAccessListBroadcast { PlotID = plotID, Entries = entries }, true, Channel.Reliable);
+				if (player.TryGet(out HousingController housingController))
+				{
+					housingController.SetAccessList(plotID, entries);
+				}
 			}
 		}
 
 		/// <summary>
-		/// Names the guests (the window shows names, not IDs), then sends the list on the main thread.
+		/// Names the guests (the window shows names, not IDs), then writes the list on the main thread.
 		/// </summary>
-		private async System.Threading.Tasks.Task SendAccessListWithNamesAsync(NetworkConnection conn, long plotID, HousingAccessEntry[] entries, List<long> ids)
+		private async System.Threading.Tasks.Task SendAccessListWithNamesAsync(Connection conn, uint connId, long plotID, HousingAccessEntry[] entries, List<long> ids)
 		{
 			try
 			{
@@ -578,9 +628,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			if (!TryEnqueueHousingMainThread(() =>
 			{
-				if (conn != null && conn.IsActive && Server?.NetworkWrapper != null)
+				if (conn != null && conn.IsUsable && conn.Id == connId && TryGetHousingController(conn, out HousingController housingController))
 				{
-					Server.NetworkWrapper.Broadcast(conn, new HousingAccessListBroadcast { PlotID = plotID, Entries = entries }, true, Channel.Reliable);
+					housingController.SetAccessList(plotID, entries);
 				}
 			}))
 			{
@@ -591,7 +641,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// The guest list window asks for a plot's list.
 		/// </summary>
-		private void OnServerHousingAccessListRequest(NetworkConnection conn, HousingAccessListRequestBroadcast msg, Channel channel)
+		private void OnServerHousingAccessListRequest(Connection conn, HousingAccessListRequestBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.AccessList))
 			{
@@ -622,7 +672,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Sends the sender their house vault.
 		/// </summary>
-		private void OnServerHousingVaultRequest(NetworkConnection conn, HousingVaultRequestBroadcast msg, Channel channel)
+		private void OnServerHousingVaultRequest(Connection conn, HousingVaultRequestBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.VaultRequest))
 			{
@@ -638,17 +688,24 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
+			uint connId = conn.Id;
 			FetchVault(player,
-				(entries, fees) => SendVault(conn, entries, fees),
-				() => SendHousingResult(conn, 0, HousingResult.Failed));
+				(entries, fees) =>
+				{
+					if (conn.IsUsable && conn.Id == connId)
+					{
+						SendVault(conn, entries, fees);
+					}
+				},
+				() => SendHousingResult(conn, connId, 0, HousingResult.Failed));
 		}
 
 		/// <summary>
-		/// Sends one character's vault contents, with today's fees.
+		/// Sends one character's vault contents, with today's fees: writes them to their <see cref="HousingController"/>.
 		/// </summary>
-		private void SendVault(NetworkConnection conn, List<PlotVaultData> entries, List<long> fees)
+		private void SendVault(Connection conn, List<PlotVaultData> entries, List<long> fees)
 		{
-			if (conn == null || !conn.IsActive || entries == null || fees == null || Server?.NetworkWrapper == null)
+			if (conn == null || !conn.IsUsable || entries == null || fees == null || !TryGetHousingController(conn, out HousingController housingController))
 			{
 				return;
 			}
@@ -667,13 +724,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				};
 			}
 
-			Server.NetworkWrapper.Broadcast(conn, new HousingVaultBroadcast { Entries = wire }, true, Channel.Reliable);
+			housingController.SetVault(wire);
 		}
 
 		/// <summary>
 		/// Buys one stack back out of the vault.
 		/// </summary>
-		private void OnServerHousingVaultRetrieve(NetworkConnection conn, HousingVaultRetrieveBroadcast msg, Channel channel)
+		private void OnServerHousingVaultRetrieve(Connection conn, HousingVaultRetrieveBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.VaultRetrieve))
 			{
@@ -695,7 +752,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Gives one stack up permanently.
 		/// </summary>
-		private void OnServerHousingVaultForfeit(NetworkConnection conn, HousingVaultForfeitBroadcast msg, Channel channel)
+		private void OnServerHousingVaultForfeit(Connection conn, HousingVaultForfeitBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.VaultForfeit))
 			{

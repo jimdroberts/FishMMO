@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 using System.IO;
 using FishMMO.Shared.Core;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEngine;
 
@@ -13,11 +13,13 @@ namespace FishMMO.Shared.WorldDesign
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <b>What a door is.</b> A scene NetworkObject at the hinge (a deterministic SceneId), its <c>Leaf</c> swinging on a
-	/// <see cref="SwitchTargetMover"/> into the building, and on the leaf the <c>Panel</c>: the kit's door leaf (DoorLeaf,
-	/// scaled to the doorway), a box collider and the <see cref="Switch"/> a player uses ("Door Interact": a
-	/// <see cref="SwitchAction"/>). The server decides; the change goes to the door's observers with the tick it began at,
-	/// so every peer swings it on the same ticks, and a player arriving later gets its state in the spawn payload.
+	/// <b>What a door is.</b> A root at the hinge, its <c>Leaf</c> swinging on a <see cref="SwitchTargetMover"/> into the
+	/// building, and on the leaf the <c>Panel</c>: the scene NetworkSystemObject (a deterministic SceneObjectId), the kit's
+	/// door leaf (DoorLeaf, scaled to the doorway), a box collider and the <see cref="Switch"/> a player uses ("Door
+	/// Interact": a <see cref="SwitchAction"/>). The networked object is the panel because a Nucleus behaviour binds to the
+	/// NetworkSystemObject on its own GameObject. The server decides; the change goes to the door's observers with the tick
+	/// it began at (<see cref="SwitchState"/>), so every peer swings it on the same ticks, and a player arriving later gets
+	/// its state with the spawn.
 	/// </para>
 	/// <para>
 	/// <b>Never in the way while it moves.</b> The panel's collider is solid only while the door is shut and still
@@ -61,7 +63,6 @@ namespace FishMMO.Shared.WorldDesign
 			GameObject root = context.AddChild(PointOfInterestFeatureKit.UniqueName(context, $"Door {index + 1}"));
 			Quaternion facing = Quaternion.LookRotation(door.Inward, Vector3.up);
 			root.transform.SetPositionAndRotation(door.Hinge, facing);
-			NetworkObject networkObject = PointOfInterestFeatureKit.AddNetworkObject(root);
 			float side = Vector3.Dot(door.Across, facing * Vector3.right) >= 0f ? 1f : -1f;
 
 			var leaf = new GameObject("Leaf");
@@ -69,6 +70,7 @@ namespace FishMMO.Shared.WorldDesign
 			var panel = new GameObject("Panel");
 			panel.transform.SetParent(leaf.transform, false);
 			panel.transform.localPosition = new Vector3(side * door.Width * 0.5f, door.Height * 0.5f, 0f);
+			NetworkSystemObject networkObject = PointOfInterestFeatureKit.AddNetworkObject(panel);
 
 			bool lift = door.Motion == StructureDoorMotion.Lift, bridge = door.Motion == StructureDoorMotion.Drawbridge;
 			BoxCollider box = panel.AddComponent<BoxCollider>();

@@ -2,6 +2,7 @@ using System;
 using FishMMO.Logging;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
+using Nucleus.Systems;
 using UnityEngine;
 
 namespace FishMMO.Client
@@ -163,7 +164,7 @@ namespace FishMMO.Client
 			}
 
 			bool isPlayer = character is IPlayerCharacter;
-			bool isOwner = character.NetworkObject != null && character.NetworkObject.IsOwner;
+			bool isOwner = character.NetworkSystem != null && character.NetworkSystem.IsController(ControllerType.Client);
 
 			ClientNameplateDisplay display = instance;
 			if (display == null || display.localCharacter == null)
@@ -282,7 +283,7 @@ namespace FishMMO.Client
 				}
 
 				bool isPlayer = character is IPlayerCharacter;
-				bool isOwner = character.NetworkObject != null && character.NetworkObject.IsOwner;
+				bool isOwner = character.NetworkSystem != null && character.NetworkSystem.IsController(ControllerType.Client);
 
 				bool wasVisible = plate.Visible;
 				bool isTargeted = (currentTarget != null && ReferenceEquals(currentTarget, character.Transform)) ||

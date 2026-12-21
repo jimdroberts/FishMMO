@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEngine;
 
@@ -481,7 +481,7 @@ namespace FishMMO.Shared.WorldDesign
 
 			/// <summary>
 			/// The cache's lootable chest: a spawner of the project's lootable container (GatheringContentGenerator.BasePrefabPath,
-			/// the Dungeon Chest: a NetworkObject with a Container, its loot table, despawned when emptied) standing where the coffer
+			/// the Dungeon Chest: a NetworkSystemObject with a Container, its loot table, despawned when emptied) standing where the coffer
 			/// does, so the chest comes back after it is emptied. Only in a scene (a probe's dressing has no site object to hold it).
 			/// </summary>
 			private bool CacheChest(Vector3 local, Quaternion rotation)
@@ -491,7 +491,7 @@ namespace FishMMO.Shared.WorldDesign
 					return false;
 				}
 				GameObject chest = AssetDatabase.LoadAssetAtPath<GameObject>(GatheringContentGenerator.BasePrefabPath);
-				NetworkObject networkObject = chest != null ? chest.GetComponent<NetworkObject>() : null;
+				NetworkSystemObject networkObject = chest != null ? chest.GetComponent<NetworkSystemObject>() : null;
 				if (networkObject == null)
 				{
 					Missing.Add("the cave cache's lootable chest (Dungeon Chest prefab)");

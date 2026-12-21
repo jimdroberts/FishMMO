@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using UnityEngine;
 using System;
 using System.Collections.Generic;
@@ -129,7 +129,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			RegisterHelpCommand();
 
 			// Network broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<ChatBroadcast>(OnServerChatBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<ChatBroadcast>(OnServerChatBroadcastReceived);
 
 			// Periodic callbacks
 			if (Server is IPeriodicUpdateSystem periodicSystem)
@@ -231,7 +231,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				processed++;
 
 				// Connection may have disconnected between enqueue and dequeue — skip stale entries.
-				if (entry.Connection == null || !entry.Connection.IsActive)
+				// Connections are pooled: a changed Id means this object now belongs to another client.
+				if (entry.Connection == null || !entry.Connection.IsUsable || entry.Connection.Id != entry.ConnectionId)
 				{
 					continue;
 				}
@@ -253,7 +254,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * The map is populated at the same moment the object is spawned, so nothing is
 				 * lost by preferring it. */
 				IPlayerCharacter sender = null;
-				if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var chatCharMapping))
+				if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var chatCharMapping))
 				{
 					chatCharMapping.ConnectionCharacters.TryGetValue(entry.Connection, out sender);
 				}
@@ -274,7 +275,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					 * attribute it to — and kicking for it disconnected a player mid-transfer,
 					 * with no notice, for typing. Anything genuinely trying to talk without a
 					 * character is refused just as effectively by discarding what it sends. */
-					Log.Debug("ChatSystem", $"Dropping chat from connection {entry.Connection.ClientId}: no resident character.");
+					Log.Debug("ChatSystem", $"Dropping chat from connection {entry.Connection.Id}: no resident character.");
 				}
 			}
 		}
@@ -285,7 +286,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the sender.</param>
 		/// <param name="msg">Chat broadcast message.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		private void OnServerChatBroadcastReceived(NetworkConnection conn, ChatBroadcast msg, Channel channel)
+		private void OnServerChatBroadcastReceived(Connection conn, ChatBroadcast msg, Channel channel)
 		{
 			if (conn == null)
 			{
@@ -310,7 +311,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * The sender is resolved from the server's own connection map for the same reason the
 			 * drain resolves it there (see DrainIncomingChatQueue). A connection with no resident
 			 * character has nothing to charge, and nothing it sends would be processed anyway. */
-			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var chatCharMapping) ||
+			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var chatCharMapping) ||
 				!chatCharMapping.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter sender) ||
 				sender == null)
 			{
@@ -340,7 +341,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			runtimeData.IncomingChatQueue.Enqueue((conn, msg));
+			runtimeData.IncomingChatQueue.Enqueue((conn, conn.Id, msg));
 		}
 
 		/// <summary>
@@ -416,7 +417,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the sender.</param>
 		/// <param name="sender">Player character sending the message.</param>
 		/// <param name="msg">Chat broadcast message (ReceivedUtcTicks already stamped at the network boundary).</param>
-		private void ProcessNewChatMessage(NetworkConnection conn, IPlayerCharacter sender, ChatBroadcast msg)
+		private void ProcessNewChatMessage(Connection conn, IPlayerCharacter sender, ChatBroadcast msg)
 		{
 			if (sender == null || msg.Text == null)
 			{
@@ -536,7 +537,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <param name="conn">Network connection to send the system message to.</param>
 		/// <param name="message">System message text.</param>
-		public void OnSendSystemMessage(NetworkConnection conn, string message)
+		public void OnSendSystemMessage(Connection conn, string message)
 		{
 			if (conn == null)
 				return;
@@ -547,7 +548,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Text = message,
 			};
 
-			Server.NetworkWrapper.Broadcast(conn, msg, true, Channel.Reliable);
+			Server.NetworkWrapper.Broadcast(conn, msg, Channel.Reliable);
 		}
 	}
 }

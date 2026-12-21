@@ -1,5 +1,5 @@
-﻿using FishNet.Connection;
-using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -95,56 +95,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private readonly Dictionary<string, RepeatingFaultLog> questHandlerFaults = new Dictionary<string, RepeatingFaultLog>(StringComparer.Ordinal);
 
-		/// <summary>The character system whose spawns send a player its quests.</summary>
-		private ICharacterSystem<NetworkConnection, Scene> characterSystem;
-
-		/// <summary>
-		/// Sends a player who has just spawned the quests it loaded with (<see cref="QuestPersistenceParticipant"/>). Moved
-		/// from <c>CharacterSystem</c>'s login data with the quests.
-		/// </summary>
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, Scene scene)
-		{
-			if (character == null || character.Owner == null)
-			{
-				return;
-			}
-		if (character.TryGet(out IQuestController questController))
-		{
-			List<QuestUpdateBroadcast> questBroadcasts = new List<QuestUpdateBroadcast>();
-			foreach (QuestInstance quest in questController.Quests.Values)
-			{
-				if (quest.Template == null)
-				{
-					continue;
-				}
-
-				long[] objectiveValues = null;
-				if (quest.Objectives != null && quest.Objectives.Count > 0)
-				{
-					objectiveValues = new long[quest.Objectives.Count];
-					for (int i = 0; i < quest.Objectives.Count; i++)
-					{
-						objectiveValues[i] = quest.Objectives[i].CurrentValue;
-					}
-				}
-
-				questBroadcasts.Add(new QuestUpdateBroadcast()
-				{
-					TemplateID = quest.Template.ID,
-					Status = quest.Status,
-					ObjectiveValues = objectiveValues,
-				});
-			}
-			if (questBroadcasts.Count > 0)
-			{
-				Server.NetworkWrapper.Broadcast(character.Owner, new QuestUpdateMultipleBroadcast()
-				{
-					Quests = questBroadcasts.ToArray(),
-				}, true, Channel.Reliable);
-			}
-		}
-		}
-
 		/// <summary>
 		/// Initializes the quest system, subscribing to all quest lifecycle events.
 		/// </summary>
@@ -175,12 +125,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
 			}
 
-			if (Server.BehaviourRegistry.TryGet(out characterSystem))
-			{
-				characterSystem.OnSpawnCharacter -= CharacterSystem_OnSpawnCharacter;
-				characterSystem.OnSpawnCharacter += CharacterSystem_OnSpawnCharacter;
-			}
-
 			IQuestController.OnQuestAccepted += OnQuestAccepted;
 			IQuestController.OnObjectiveUpdated += OnObjectiveUpdated;
 			IQuestController.OnQuestComplete += OnQuestComplete;
@@ -189,9 +133,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			IQuestController.OnQuestAbandoned += OnQuestAbandoned;
 			QuestEventDispatch.Reporter = ReportQuestHandler;
 
-			Server.NetworkWrapper.RegisterBroadcast<QuestAcceptBroadcast>(OnServerQuestAcceptBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<QuestTurnInBroadcast>(OnServerQuestTurnInBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<QuestAbandonBroadcast>(OnServerQuestAbandonBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<QuestAcceptBroadcast>(OnServerQuestAcceptBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<QuestTurnInBroadcast>(OnServerQuestTurnInBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<QuestAbandonBroadcast>(OnServerQuestAbandonBroadcastReceived);
 
 			ingressDebounceMilliseconds = Mathf.Max(0, ingressDebounceMilliseconds);
 			ingressSweepIntervalSeconds = Mathf.Max(0.25f, ingressSweepIntervalSeconds);
@@ -211,11 +155,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				Log.Error("QuestSystem", "OnDeinitialize: Server is null");
 				return;
-			}
-
-			if (characterSystem != null)
-			{
-				characterSystem.OnSpawnCharacter -= CharacterSystem_OnSpawnCharacter;
 			}
 
 			IQuestController.OnQuestAccepted -= OnQuestAccepted;
@@ -254,7 +193,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Attempts to acquire ingress debounce and in-flight guard for a connection operation.
 		/// </summary>
-		private bool TryBeginIngressGuard(int connectionId, IngressOperation operation, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, IngressOperation operation, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<IQuestSystemRuntimeData>(out var runtimeData))
 			{
@@ -316,7 +255,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			IPlayerCharacter playerCharacter = character as IPlayerCharacter;
-			if (playerCharacter == null || playerCharacter.Owner == null || !playerCharacter.Owner.IsActive)
+			if (playerCharacter == null || playerCharacter.Owner == null || !playerCharacter.Owner.IsUsable)
 			{
 				return;
 			}
@@ -351,7 +290,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			IPlayerCharacter playerCharacter = character as IPlayerCharacter;
-			if (playerCharacter == null || playerCharacter.Owner == null || !playerCharacter.Owner.IsActive)
+			if (playerCharacter == null || playerCharacter.Owner == null || !playerCharacter.Owner.IsUsable)
 			{
 				return;
 			}
@@ -419,7 +358,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			IPlayerCharacter playerCharacter = character as IPlayerCharacter;
-			if (playerCharacter == null || playerCharacter.Owner == null || !playerCharacter.Owner.IsActive)
+			if (playerCharacter == null || playerCharacter.Owner == null || !playerCharacter.Owner.IsUsable)
 			{
 				return;
 			}
@@ -462,7 +401,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			IPlayerCharacter playerCharacter = character as IPlayerCharacter;
-			if (playerCharacter == null || playerCharacter.Owner == null || !playerCharacter.Owner.IsActive)
+			if (playerCharacter == null || playerCharacter.Owner == null || !playerCharacter.Owner.IsUsable)
 			{
 				return;
 			}
@@ -491,10 +430,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			questController.Quests.Remove(questName);
 
 			// Remove the quest from the client's quest log
-			Server.NetworkWrapper.Broadcast(playerCharacter.Owner, new QuestRemoveBroadcast()
-			{
-				TemplateID = quest.Template.ID,
-			}, true, Channel.Reliable);
+			questController.WriteQuestRemoved(quest.Template);
 
 			// Delete quest from DB
 			DeleteQuest(playerCharacter, quest);
@@ -515,7 +451,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			IPlayerCharacter playerCharacter = character as IPlayerCharacter;
-			if (playerCharacter == null || playerCharacter.Owner == null || !playerCharacter.Owner.IsActive)
+			if (playerCharacter == null || playerCharacter.Owner == null || !playerCharacter.Owner.IsUsable)
 			{
 				return;
 			}
@@ -552,7 +488,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			IPlayerCharacter playerCharacter = character as IPlayerCharacter;
-			if (playerCharacter == null || playerCharacter.Owner == null || !playerCharacter.Owner.IsActive)
+			if (playerCharacter == null || playerCharacter.Owner == null || !playerCharacter.Owner.IsUsable)
 			{
 				return;
 			}
@@ -574,10 +510,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			questController.Quests.Remove(questName);
 
-			Server.NetworkWrapper.Broadcast(playerCharacter.Owner, new QuestRemoveBroadcast()
-			{
-				TemplateID = quest.Template.ID,
-			}, true, Channel.Reliable);
+			questController.WriteQuestRemoved(quest.Template);
 
 			// Delete quest from DB
 			DeleteQuest(playerCharacter, quest);
@@ -590,7 +523,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles a client request to accept a quest from a QuestInteractable.
 		/// </summary>
-		private void OnServerQuestAcceptBroadcastReceived(NetworkConnection conn, QuestAcceptBroadcast msg, Channel channel)
+		private void OnServerQuestAcceptBroadcastReceived(Connection conn, QuestAcceptBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -598,7 +531,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.QuestAccepted, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.QuestAccepted, out long guardKey))
 			{
 				return;
 			}
@@ -681,7 +614,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles a client request to turn in a completed quest at a QuestInteractable.
 		/// </summary>
-		private void OnServerQuestTurnInBroadcastReceived(NetworkConnection conn, QuestTurnInBroadcast msg, Channel channel)
+		private void OnServerQuestTurnInBroadcastReceived(Connection conn, QuestTurnInBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -689,7 +622,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.QuestTurnedIn, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.QuestTurnedIn, out long guardKey))
 			{
 				return;
 			}
@@ -767,7 +700,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles a client request to abandon a quest. No interactable proximity required.
 		/// </summary>
-		private void OnServerQuestAbandonBroadcastReceived(NetworkConnection conn, QuestAbandonBroadcast msg, Channel channel)
+		private void OnServerQuestAbandonBroadcastReceived(Connection conn, QuestAbandonBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -775,7 +708,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.QuestAbandoned, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.QuestAbandoned, out long guardKey))
 			{
 				return;
 			}
@@ -836,7 +769,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		#region Broadcasting
 
 		/// <summary>
-		/// Broadcasts the current state of a quest to the owning client.
+		/// Writes the current state of a quest to the owner's replicated quest log.
 		/// </summary>
 		private void SendQuestUpdate(IPlayerCharacter character, QuestInstance quest)
 		{
@@ -845,14 +778,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			long[] objectiveValues = BuildObjectiveValues(quest);
-
-			Server.NetworkWrapper.Broadcast(character.Owner, new QuestUpdateBroadcast()
+			if (character.TryGet(out IQuestController questController))
 			{
-				TemplateID = quest.Template.ID,
-				Status = quest.Status,
-				ObjectiveValues = objectiveValues,
-			}, true, Channel.Reliable);
+				questController.WriteQuest(quest);
+			}
 		}
 
 		/// <summary>
@@ -1159,7 +1088,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					Channel = ChatChannel.System,
 					Text = "Your inventory and bank are full. Quest item rewards could not be delivered.",
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 				return;
 			}
 

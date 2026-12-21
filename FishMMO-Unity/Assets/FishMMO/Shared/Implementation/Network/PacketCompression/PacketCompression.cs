@@ -1,12 +1,11 @@
 using System;
-using FishNet.Managing;
-using FishNet.Managing.Transporting;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Whole-packet compression between the game client and every server, with static Huffman codes trained on real game
-	/// traffic (<see cref="PacketCompressionTables"/>). Lossless: the receiver gets exactly the bytes FishNet wrote.
+	/// traffic (<see cref="PacketCompressionTables"/>). Lossless: the receiver gets exactly the bytes the sender's network
+	/// engine wrote.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -20,9 +19,9 @@ namespace FishMMO.Shared
 	/// whichever is shorter, so a packet never grows by more than <see cref="MaximumGrowth"/>.
 	/// </para>
 	/// <para>
-	/// <b>Switched on by the tables.</b> Installed only when both trained tables exist, and then on every peer of the same
-	/// build (client, login, world and scene servers), so the two ends always agree. Until a table has been trained from a
-	/// sample (the simulate report's compression lines), nothing is installed and the wire is unchanged.
+	/// <b>Not installed.</b> On FishNet it ran as a transport intermediate layer on every peer of the same build. The codec,
+	/// its tables and <c>PacketCompressionSampler</c>'s estimates remain; the tables were trained on FishNet's traffic and
+	/// need retraining on today's traffic before any use.
 	/// </para>
 	/// </remarks>
 	public static class PacketCompression
@@ -38,7 +37,7 @@ namespace FishMMO.Shared
 		private static HuffmanCode toServer;
 		private static bool resolved;
 
-		/// <summary>True when this build has trained tables, so compression is installed on every connection.</summary>
+		/// <summary>True when this build has both trained tables.</summary>
 		public static bool Available
 		{
 			get
@@ -66,29 +65,6 @@ namespace FishMMO.Shared
 				Resolve();
 				return toServer;
 			}
-		}
-
-		/// <summary>
-		/// Installs the compression layer on a network manager that has not started yet. Does nothing (and returns false)
-		/// when the build has no trained tables; true when installed now or already.
-		/// </summary>
-		public static bool TryInstall(NetworkManager networkManager)
-		{
-			if (networkManager == null || networkManager.TransportManager == null || !Available)
-			{
-				return false;
-			}
-			if (networkManager.TransportManager.HasIntermediateLayer)
-			{
-				return networkManager.GetComponent<PacketCompressionLayer>() != null;
-			}
-			PacketCompressionLayer layer = networkManager.gameObject.AddComponent<PacketCompressionLayer>();
-			if (!networkManager.TransportManager.SetIntermediateLayer(layer, MaximumGrowth))
-			{
-				UnityEngine.Object.Destroy(layer);
-				return false;
-			}
-			return true;
 		}
 
 		/// <summary>

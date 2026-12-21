@@ -1,5 +1,5 @@
 using System;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.Core;
 
 namespace FishMMO.Shared.Celestial
 {
@@ -7,21 +7,21 @@ namespace FishMMO.Shared.Celestial
 	public static class WorldTime
 	{
 		/// <summary>
-		/// The world time now, hours, at the tick the connection's clock is read at (<see cref="WorldMotion.TimeManager"/>):
-		/// for code that has no <see cref="TimeManager"/> of its own, or no reference to FishNet to name one.
+		/// The world time now, hours, at the tick the connection's clock is read at (<see cref="WorldMotion.NetworkManager"/>):
+		/// for code that has no <see cref="CoreManager"/> of its own.
 		/// </summary>
-		public static double Hours => CurrentHours(WorldMotion.TimeManager);
+		public static double Hours => CurrentHours(WorldMotion.NetworkManager);
 
 		/// <summary>
-		/// From the world clock at the current (fractional) tick when it is anchored; offline, at the
+		/// From the world clock at the server's current (fractional) tick when it is anchored; offline, at the
 		/// <see cref="LocalWorldClock"/>'s tick when one is active; otherwise from this machine's clock.
 		/// </summary>
-		public static double CurrentHours(TimeManager timeManager)
+		public static double CurrentHours(CoreManager networkManager)
 		{
 			WorldClock clock = WorldClock.Shared;
-			if (clock.HasAnchor && timeManager != null)
+			if (clock.HasAnchor && networkManager != null && networkManager.TryGetServerTick(out uint tick))
 			{
-				return clock.WorldHoursAt(timeManager.Tick + timeManager.GetTickPercentAsDouble());
+				return clock.WorldHoursAt(tick + (double)networkManager.NetworkLoopManager.SubtickPercentage);
 			}
 			// Offline (the editor's World Sim bed): its own tick, driving the same clock.
 			LocalWorldClock local = LocalWorldClock.Active;

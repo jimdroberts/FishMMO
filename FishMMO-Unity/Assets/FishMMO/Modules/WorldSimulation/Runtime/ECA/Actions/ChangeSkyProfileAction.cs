@@ -1,4 +1,5 @@
 using System;
+using Nucleus.Systems;
 using UnityEngine;
 using FishMMO.Shared.Celestial;
 using FishMMO.Shared.Core;
@@ -27,7 +28,7 @@ namespace FishMMO.Shared
 		public override void Execute(ICharacter initiator, EventData eventData)
 		{
 #if !UNITY_SERVER
-			if (initiator != null && !initiator.NetworkObject.IsOwner)
+			if (initiator != null && !initiator.NetworkSystem.IsController(ControllerType.Client))
 			{
 				return;
 			}

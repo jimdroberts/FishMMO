@@ -55,7 +55,7 @@ namespace FishMMO.UnitTests
 				"internal void OnServerRevokeTokenBroadcastReceived(",
 				"revokeRateLimiter.TryBegin(");
 
-			LogAssert.IsTrue(body.Contains("if (!conn.IsAuthenticated && !connectionStartTimes.ContainsKey(conn.ClientId) && !(Core?.IsAuthPending(conn) ?? false))"),
+			LogAssert.IsTrue(body.Contains("if (!conn.IsAuthenticated && !connectionStartTimes.ContainsKey(conn.Id) && !(Core?.IsAuthPending(conn) ?? false))"),
 				"the revoke gate must admit an authenticated connection, one inside its handshake window, and one past its handshake that is still signing in");
 		}
 
@@ -72,13 +72,13 @@ namespace FishMMO.UnitTests
 
 			string handler = MethodBody(source,
 				"internal async Task OnServerClientHandshakeReceivedAsync(",
-				"private void EndHandshakeWindow(int clientId)");
+				"private void EndHandshakeWindow(uint clientId)");
 			int completed = handler.IndexOf("else if (Core.OnHandshakeReceived(", StringComparison.Ordinal);
 			LogAssert.IsTrue(completed >= 0, "the host must act on the core's report that the handshake completed");
 			LogAssert.IsTrue(handler.IndexOf("EndHandshakeWindow(clientId);", completed, StringComparison.Ordinal) > completed,
 				"and end the handshake window when it does");
 
-			string end = MethodBody(source, "private void EndHandshakeWindow(int clientId)", "private async Task<bool> ProcessConnectionTokenAsync(");
+			string end = MethodBody(source, "private void EndHandshakeWindow(uint clientId)", "private async Task<bool> ProcessConnectionTokenAsync(");
 			LogAssert.IsTrue(end.Contains("connectionStartTimes.TryRemove(clientId, out _);"),
 				"ending the window removes the start time, which retires its queued deadline");
 		}

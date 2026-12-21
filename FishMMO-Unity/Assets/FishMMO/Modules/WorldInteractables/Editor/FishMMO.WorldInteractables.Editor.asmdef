@@ -3,6 +3,7 @@
     "rootNamespace": "FishMMO.Shared",
     "references": [
         "FishMMO.Shared",
+        "Nucleus.Integrations.Unity",
         "FishMMO.WorldInteractables",
         "FishMMO.Shared.Tools.Editor"
     ],

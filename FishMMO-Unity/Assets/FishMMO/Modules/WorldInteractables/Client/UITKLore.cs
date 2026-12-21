@@ -1,5 +1,5 @@
 using System.Text;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
 
@@ -68,19 +68,19 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<LoreObjectBroadcast>(OnClientLoreObjectBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<LoreObjectBroadcast>(OnClientLoreObjectBroadcastReceived);
 		}
 
 		/// <inheritdoc />
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<LoreObjectBroadcast>(OnClientLoreObjectBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<LoreObjectBroadcast>(OnClientLoreObjectBroadcastReceived);
 		}
 
 		/// <summary>
 		/// Shows the lore the server says the player just read.
 		/// </summary>
-		private void OnClientLoreObjectBroadcastReceived(LoreObjectBroadcast msg, Channel channel)
+		private void OnClientLoreObjectBroadcastReceived(in MessageContext context, LoreObjectBroadcast msg)
 		{
 			LoreObjectTemplate template = LoreObjectTemplate.Get<LoreObjectTemplate>(msg.TemplateID);
 			if (template == null)

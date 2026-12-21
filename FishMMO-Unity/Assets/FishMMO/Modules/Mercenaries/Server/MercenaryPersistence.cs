@@ -102,9 +102,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			var timeManager = character.NetworkObject != null && character.NetworkObject.NetworkManager != null
-				? character.NetworkObject.NetworkManager.TimeManager
-				: null;
+			Nucleus.Managers.NetworkLoop.NetworkLoopManager timeManager = character is BaseCharacter baseCharacter ? baseCharacter.NetworkLoopManager : null;
 			CharacterMercenaryData data = MercenaryRecords.Capture(character.ID, concrete, live, timeManager);
 			if (data != null)
 			{

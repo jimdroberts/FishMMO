@@ -14,8 +14,7 @@
         "FishMMO.Abilities.Server",
         "FishMMO.Combat.Server",
         "FishMMO.Buffs",
-        "FishNet.Runtime",
-        "GameKit.Dependencies",
+        "Nucleus.Integrations.Unity",
         "Unity.Addressables",
         "Unity.ResourceManager",
         "KinematicCharacterController"

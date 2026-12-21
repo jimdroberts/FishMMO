@@ -1,5 +1,6 @@
 using System.Collections.Generic;
-using FishNet.Connection;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
@@ -70,8 +71,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				host.ReplyLines(character, Help);
 				return;
 			}
-			NetworkConnection owner = character.Owner;
-			if (owner == null || !owner.IsActive)
+			Connection owner = character.Owner;
+			if (owner == null || !owner.IsUsable)
 			{
 				host.ReplyLines(character, new[] { "Hitboxes: you have no client to draw them on." });
 				return;
@@ -85,7 +86,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				showing.Remove(character.ID);
 			}
-			owner.Broadcast(new HitboxDebugBroadcast { Show = show, PerBoneHits = HitboxQuery.PerBoneHits });
+			owner.SendMessage(Channel.Reliable, new HitboxDebugBroadcast { Show = show, PerBoneHits = HitboxQuery.PerBoneHits });
 			host.ReplyLines(character, new[]
 			{
 				show ? "Hitboxes on: green over the body each humanoid shows; yellow where an arms clip lays over it." : "Hitboxes off.",

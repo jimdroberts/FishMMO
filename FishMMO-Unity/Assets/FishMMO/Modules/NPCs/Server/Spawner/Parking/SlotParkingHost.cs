@@ -6,7 +6,7 @@ using FishMMO.Logging;
 using FishMMO.Server.Implementation.World.SceneServer.AI;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Managing;
+using Nucleus.Managers.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -47,19 +47,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// <summary>The most players a pass looks at.</summary>
 		public const int DefaultViewerCapacity = 8192;
 
-		private static readonly Dictionary<NetworkManager, SlotParkingHost> hosts = new Dictionary<NetworkManager, SlotParkingHost>();
+		private static readonly Dictionary<CoreManager, SlotParkingHost> hosts = new Dictionary<CoreManager, SlotParkingHost>();
 
 		/// <summary>The running parking host for <paramref name="networkManager"/>'s server, if parking started.</summary>
 		/// <param name="networkManager">The server.</param>
 		/// <param name="host">The host, or null.</param>
 		/// <returns>True when parking runs there.</returns>
-		public static bool TryGet(NetworkManager networkManager, out SlotParkingHost host)
+		public static bool TryGet(CoreManager networkManager, out SlotParkingHost host)
 		{
 			host = null;
 			return networkManager != null && hosts.TryGetValue(networkManager, out host) && host.Enabled;
 		}
 
-		private readonly NetworkManager networkManager;
+		private readonly CoreManager networkManager;
 		private int liveCapacity = DefaultLiveCapacity;
 		private SceneCapacityLedger capacity = SceneCapacityLedger.Process;
 
@@ -104,7 +104,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 
 		/// <summary>Makes the host for <paramref name="networkManager"/>'s server; call <see cref="Start"/> before use.</summary>
 		/// <param name="networkManager">The server whose Core world holds the slots.</param>
-		public SlotParkingHost(NetworkManager networkManager)
+		public SlotParkingHost(CoreManager networkManager)
 		{
 			this.networkManager = networkManager;
 		}

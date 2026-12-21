@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
 
@@ -99,12 +99,12 @@ namespace FishMMO.Shared
 				{
 					return;
 				}
-				TimeManager timeManager = controller.TimeManager;
-				if (timeManager is null)
+				NetworkLoopManager networkLoopManager = controller.NetworkLoopManager;
+				if (networkLoopManager is null)
 				{
 					return;
 				}
-				CombatTickList list = CombatTickDriver.ListFor(timeManager, controller);
+				CombatTickList list = CombatTickDriver.ListFor(networkLoopManager, controller);
 				controller.combatTickList = list;
 				controller.combatTickIndex = list.members.Count;
 				list.members.Add(controller);
@@ -189,14 +189,15 @@ namespace FishMMO.Shared
 		/// <summary>Runs every copy's <see cref="CombatTickList"/> from one server tick subscription.</summary>
 		/// <remarks>
 		/// Subscribed once, when the server's first character joins a list, so its place among the tick's subscribers does not
-		/// depend on how many copies are loaded or when each one's first fight starts.
+		/// depend on how many copies are loaded or when each one's first fight starts. The tick is the network loop's
+		/// <see cref="NetworkLoopSteps.EarlyFixedUpdate"/> step, the server's tick work.
 		/// </remarks>
-		private sealed class CombatTickDriver
+		private sealed class CombatTickDriver : INetworkLoopStepCallback
 		{
 			/// <summary>One per server: nearly always one. Guarded by itself, as are the drivers' own lists.</summary>
 			private static readonly List<CombatTickDriver> drivers = new List<CombatTickDriver>();
 
-			private readonly TimeManager timeManager;
+			private readonly NetworkLoopManager networkLoopManager;
 
 			/// <summary>In copy order; touched under the lock.</summary>
 			private readonly List<CombatTickList> lists = new List<CombatTickList>();
@@ -207,19 +208,25 @@ namespace FishMMO.Shared
 			private readonly List<SceneCopy> passCopies = new List<SceneCopy>();
 			private readonly Action<SceneCopy> runCopy;
 
-			private static readonly Action<CombatTickDriver> subscribe = driver => driver.timeManager.OnTick += driver.Tick;
+			private static readonly Action<CombatTickDriver> subscribe = driver => driver.networkLoopManager.RegisterNetworkLoopStepCallbacks(driver);
 
-			private CombatTickDriver(TimeManager timeManager)
+			private CombatTickDriver(NetworkLoopManager networkLoopManager)
 			{
-				this.timeManager = timeManager;
+				this.networkLoopManager = networkLoopManager;
 				runCopy = RunCopy;
 			}
+
+			/// <inheritdoc />
+			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyFixedUpdate;
+
+			/// <inheritdoc />
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => Tick();
 
 			/// <summary>
 			/// The list a character joins: its copy's, made on the copy's first fight. Joining is rare (a fight starting), so one
 			/// lock for all copies costs nothing.
 			/// </summary>
-			public static CombatTickList ListFor(TimeManager timeManager, CharacterDamageController controller)
+			public static CombatTickList ListFor(NetworkLoopManager networkLoopManager, CharacterDamageController controller)
 			{
 				SceneCopy copy = SceneCopy.Current;
 				if (copy == null)
@@ -234,14 +241,14 @@ namespace FishMMO.Shared
 				{
 					for (int i = 0; i < drivers.Count && driver == null; i++)
 					{
-						if (ReferenceEquals(drivers[i].timeManager, timeManager))
+						if (ReferenceEquals(drivers[i].networkLoopManager, networkLoopManager))
 						{
 							driver = drivers[i];
 						}
 					}
 					if (driver == null)
 					{
-						driver = new CombatTickDriver(timeManager);
+						driver = new CombatTickDriver(networkLoopManager);
 						drivers.Add(driver);
 						made = true;
 					}
@@ -279,7 +286,7 @@ namespace FishMMO.Shared
 			/// <summary>One server tick: every list, in copy order.</summary>
 			private void Tick()
 			{
-				uint tick = timeManager.LocalTick;
+				uint tick = networkLoopManager.Tick;
 				running.Clear();
 				lock (drivers)
 				{
@@ -326,7 +333,7 @@ namespace FishMMO.Shared
 				{
 					if (ReferenceEquals(running[i].Copy, copy))
 					{
-						running[i].Tick(timeManager.LocalTick);
+						running[i].Tick(networkLoopManager.Tick);
 						return;
 					}
 				}

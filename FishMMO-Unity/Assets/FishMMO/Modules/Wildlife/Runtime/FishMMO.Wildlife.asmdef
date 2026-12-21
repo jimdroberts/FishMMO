@@ -4,13 +4,13 @@
     "references": [
         "FishMMO.Core",
         "FishMMO.Shared",
-        "FishNet.Runtime",
         "KinematicCharacterController",
         "FishMMO.NPCs",
         "FishMMO.Abilities",
         "FishMMO.Combat",
         "Unity.Addressables",
-        "Unity.ResourceManager"
+        "Unity.ResourceManager",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

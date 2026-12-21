@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using FishMMO.Shared.Core;
+using Nucleus.Managers.Core;
 
 namespace FishMMO.Shared
 {
@@ -78,7 +79,8 @@ namespace FishMMO.Shared
 		/// <summary>The caster's network tick length, seconds (30 Hz when it cannot be read, as in an edit-mode test).</summary>
 		internal static float TickDeltaOf(ICharacter caster)
 		{
-			double delta = caster?.NetworkObject?.TimeManager != null ? caster.NetworkObject.TimeManager.TickDelta : 0d;
+			CoreManager coreManager = caster?.NetworkSystem?.CoreManager;
+			double delta = coreManager != null ? coreManager.NetworkLoopManager.TickDelta() : 0d;
 			return delta > 0d ? (float)delta : 1f / 30f;
 		}
 	}

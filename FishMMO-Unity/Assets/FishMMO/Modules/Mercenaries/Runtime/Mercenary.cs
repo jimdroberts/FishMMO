@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Managing.Timing;
-using FishNet.Serializing;
+using Nucleus.Managers.NetworkLoop;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
 using UnityEngine;
@@ -67,8 +65,23 @@ namespace FishMMO.Shared
 			return ownerID > 0 && byOwner.TryGetValue(ownerID, out Mercenary mercenary) && mercenary != null ? mercenary : null;
 		}
 
-		/// <summary>The kit this mercenary was hired with. Server: set before the spawn; clients: from the payload.</summary>
-		public MercenaryKitTemplate Kit { get; set; }
+		/// <summary>The kit this mercenary was hired with. Server: set before the spawn; clients: from the spawn state.</summary>
+		public MercenaryKitTemplate Kit
+		{
+			get { return kit; }
+			set
+			{
+				kit = value;
+				// Spawn state: the kit travels with the mercenary (CharacterComponent.KitID).
+				if (TryGetServerComponent(out CharacterComponent component))
+				{
+					component.KitID.Value = value != null ? value.ID : 0;
+				}
+			}
+		}
+
+		/// <summary>Backing field for <see cref="Kit"/>.</summary>
+		private MercenaryKitTemplate kit;
 
 		/// <summary>Clients: the owner's character ID from the payload; 0 for none.</summary>
 		private long payloadOwnerID;
@@ -104,6 +117,11 @@ namespace FishMMO.Shared
 					return;
 				}
 				owner = value;
+				// Spawn state: the owner's ID travels with the mercenary (CharacterComponent.OwnerID).
+				if (TryGetServerComponent(out CharacterComponent component))
+				{
+					component.OwnerID.Value = value != null ? value.ID : 0;
+				}
 				// The threat dispatcher pairs a companion with its owner: hit either and both are in the fight.
 				AICompanions.RaiseOwnerChanged(this, value);
 			}
@@ -119,7 +137,7 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		ICharacter IAICompanion.PetOwner => MercenaryOwner;
 
-		/// <summary>When it fights. Server-authoritative; its owner learns it from <c>MercenaryStateBroadcast</c>.</summary>
+		/// <summary>When it fights. Server-authoritative; its owner learns it from <see cref="MercenaryControllerComponent"/>.</summary>
 		public PetStance Stance { get; set; } = PetStance.Defensive;
 
 		/// <inheritdoc />
@@ -165,6 +183,11 @@ namespace FishMMO.Shared
 			}
 
 			base.OnStartServer();
+			// Rented held: the start runs again when the system starts, after the mercenary system set the kit, owner and gear.
+			if (base.IsServerStartHeld)
+			{
+				return;
+			}
 
 			// Counted in its own start and stop, as a pet is (Pet.OnStartServer); the mercenary system asked for room first.
 			if (MercenaryOwner is IPlayerCharacter)
@@ -299,17 +322,17 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			TimeManager timeManager = base.TimeManager;
-			if (timeManager == null)
+			NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
+			if (networkLoopManager == null)
 			{
 				return;
 			}
-			float tickDelta = (float)timeManager.TickDelta;
+			float tickDelta = (float)networkLoopManager.TickDelta();
 			if (tickDelta <= 0f)
 			{
 				return;
 			}
-			uint currentTick = buffController.ResolveAuthoritativeTick(timeManager.LocalTick);
+			uint currentTick = buffController.ResolveAuthoritativeTick(networkLoopManager.Tick);
 			for (int i = 0; i < PersistedBuffs.Count; ++i)
 			{
 				MercenaryPersistedBuff persisted = PersistedBuffs[i];
@@ -336,22 +359,32 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc />
-		/// <remarks>The owner's ID and the kit's, after the NPC's own payload.</remarks>
-		public override void ReadPayload(NetworkConnection connection, Reader reader)
+		/// <remarks>The owner's ID and the kit's, after the NPC's own spawn state.</remarks>
+		public override void ReadPayload()
 		{
-			base.ReadPayload(connection, reader);
-			payloadOwnerID = reader.ReadInt64();
-			payloadKitID = reader.ReadInt32();
+			base.ReadPayload();
+			CharacterComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			payloadOwnerID = component.OwnerID.Value;
+			payloadKitID = component.KitID.Value;
 			Kit = payloadKitID != 0 ? MercenaryKitTemplate.Get<MercenaryKitTemplate>(payloadKitID) : null;
 		}
 
 		/// <inheritdoc />
-		public override void WritePayload(NetworkConnection connection, Writer writer)
+		public override void WritePayload()
 		{
-			base.WritePayload(connection, writer);
-			// The owner may be gone for a frame (despawned between spawn and write): 0 reads as "no owner".
-			writer.WriteInt64(MercenaryOwner != null ? MercenaryOwner.ID : 0);
-			writer.WriteInt32(Kit != null ? Kit.ID : 0);
+			base.WritePayload();
+			CharacterComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			// The owner may be absent (not yet set, or despawned): 0 reads as "no owner". The setters keep both current afterwards.
+			component.OwnerID.Value = MercenaryOwner != null ? MercenaryOwner.ID : 0;
+			component.KitID.Value = Kit != null ? Kit.ID : 0;
 		}
 
 		/// <summary>
@@ -361,7 +394,7 @@ namespace FishMMO.Shared
 		public override void Despawn()
 		{
 			TakeOffAll();
-			if (NetworkObject != null && NetworkObject.IsSpawned && base.IsServerStarted)
+			if (NetworkObject != null && base.IsSpawned && base.IsServerStarted)
 			{
 				PersistentPool.Despawn(NetworkManager, NetworkObject);
 				return;

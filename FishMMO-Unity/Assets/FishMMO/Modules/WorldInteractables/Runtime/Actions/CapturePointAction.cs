@@ -13,8 +13,8 @@ namespace FishMMO.Shared
 	/// this project is defined entirely by the ECA trigger list on each prefab, and capture points
 	/// were the one interactable type with no action to put in that list — so
 	/// <see cref="ICapturePoint.ApplyCapture"/> had no callers,
-	/// <see cref="CapturePointUpdateBroadcast"/> was never sent, and the component, its template,
-	/// its broadcast and <see cref="ObjectiveState"/> were all unreachable code. Interacting with a
+	/// its state update was never sent, and the component, its template,
+	/// its update and <see cref="ObjectiveState"/> were all unreachable code. Interacting with a
 	/// capture point did nothing.
 	/// </para>
 	/// <para>

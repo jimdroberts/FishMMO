@@ -1,5 +1,5 @@
 using FishMMO.Core;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 using BuffDue = FishMMO.Buffs.BuffDue;
 using BuffDueRules = FishMMO.Buffs.BuffDueRules;
 
@@ -88,7 +88,7 @@ namespace FishMMO.Shared
 			// Called: whatever it slept through ends here, and the tick latched below is this one.
 			sleeping = false;
 			slept = false;
-			if (lastReplicateTick == TimeManager.UNSET_TICK || tick == TimeManager.UNSET_TICK ||
+			if (lastReplicateTick == NetworkLoopManager.UnsetTick || tick == NetworkLoopManager.UnsetTick ||
 				isReplayingTick || announcementsPending || !IsQuietTick(tick))
 			{
 				declinedHandOffTick = tick;
@@ -124,8 +124,8 @@ namespace FishMMO.Shared
 			}
 			CatchUpSleptTicks();
 			uint last = lastReplicateTick;
-			if (last == TimeManager.UNSET_TICK || !hasSeenFirstReplicate ||
-				preReplicatePayloadReferenceTick != TimeManager.UNSET_TICK)
+			if (last == NetworkLoopManager.UnsetTick || !hasSeenFirstReplicate ||
+				preReplicatePayloadReferenceTick != NetworkLoopManager.UnsetTick)
 			{
 				return;
 			}
@@ -190,7 +190,7 @@ namespace FishMMO.Shared
 					}
 				}
 			}
-			tick = TimeManager.UNSET_TICK;
+			tick = NetworkLoopManager.UnsetTick;
 			return false;
 		}
 	}

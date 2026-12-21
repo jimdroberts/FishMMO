@@ -1,9 +1,6 @@
-﻿using FishNet.Connection;
-using FishNet.Managing.Timing;
-using FishNet.Object;
-using FishNet.Object.Prediction;
-using FishNet.Serializing;
-using FishNet.Transporting;
+﻿using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Managers.NetworkLoop;
 using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using UnityEngine;
@@ -20,23 +17,28 @@ namespace FishMMO.Shared
 	/// <para>
 	/// <b>Who simulates.</b> The server and the owning client. Both are ticked from
 	/// <see cref="OnReplicate"/>, which <see cref="CharacterPredictionController"/> drives from its
-	/// own <c>[Replicate]</c> method — an NPC's runs on the server only, a player's on the server
-	/// and on the owner. State forwarding is authored OFF on every prefab, so an observer never
-	/// runs Replicate or OnReconcile for somebody else's character.
+	/// own replicate step — an NPC's runs on the server only, a player's on the server
+	/// and on the owner. An observer never runs OnReplicate or OnReconcile for somebody else's
+	/// character.
 	/// </para>
 	/// <para>
 	/// <b>What observers do.</b> They hold the same <see cref="Buffs"/> entries everyone else does,
 	/// so Inspect, the target frame and aggro logic read real state rather than a display
-	/// projection, and they count those durations down locally from
-	/// <c>TimeManager.OnTick</c> — the peer's controller is a spawned NetworkBehaviour with a
-	/// perfectly good TimeManager, it just has no replicate to drive it. What they do NOT do is
-	/// APPLY them: the attribute broadcast already carries every buff's contribution inside
-	/// <c>ExternalModifier</c>, and the resource broadcast already carries the result of every
+	/// projection, materialised from <see cref="BuffControllerComponent.ObservedBuffs"/>, and they
+	/// count those durations down locally on each tick (<see cref="ObserverTickStep"/>) — it has no
+	/// replicate to drive it. What they do NOT do is
+	/// APPLY them: the attribute state already carries every buff's contribution inside
+	/// <c>ExternalModifier</c>, and the resource state already carries the result of every
 	/// damage-over-time tick, so running the effects here would count both twice. See
 	/// <c>SimulatesBuffEffects</c>.
 	/// </para>
+	/// <para>
+	/// <b>State.</b> <see cref="BuffControllerOwnerComponent"/> carries the reconcile's list and checksum to the owner;
+	/// <see cref="BuffControllerComponent"/> the observed strip to everyone else. The server writes both; the spawn's full
+	/// apply is a late joiner's copy.
+	/// </para>
 	/// </remarks>
-	public partial class BuffController : CharacterPart, IBuffController, IBuffPersistence, IPredictableController, IModelReadyHandler, IServerStepTimed
+	public partial class BuffController : CharacterPart<BuffControllerComponent>, IBuffController, IBuffPersistence, IPredictableController, IModelReadyHandler, IServerStepTimed
 	{
 		/// <summary>
 		/// Execution order in the unified prediction pipeline.
@@ -51,7 +53,7 @@ namespace FishMMO.Shared
 		/// tick's buffs are settled, so a buff gained on the reconciled tick counts twice. See the
 		/// remarks on <see cref="CharacterAttributeController.Order"/>.
 		/// </remarks>
-		public int Order => 85;
+		public int Order => PredictionOrder.Buffs;
 
 		[Header("ECA - Buffs")]
 		[Tooltip("Triggers invoked when a buff or debuff is applied to this character.")]
@@ -264,7 +266,13 @@ namespace FishMMO.Shared
 		/// </summary>
 		private bool DefersAnnouncements =>
 			base.IsOwner && !base.IsServerStarted &&
-			(isReplayingTick || (base.PredictionManager != null && base.PredictionManager.IsReconciling));
+			(isReplayingTick || isReconciling);
+
+		/// <summary>
+		/// True while <see cref="OnReconcile"/> restores the server's buffs, before the replay that follows it: the
+		/// correction's first half, which <see cref="isReplayingTick"/> does not cover.
+		/// </summary>
+		private bool isReconciling;
 
 		private void NoteAnnouncedAdd(Buff buff)
 		{
@@ -372,7 +380,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			uint domainTick = GetCurrentDomainTick();
-			if (domainTick == TimeManager.UNSET_TICK || tickDelta <= 0f)
+			if (domainTick == NetworkLoopManager.UnsetTick || tickDelta <= 0f)
 			{
 				return;
 			}
@@ -390,10 +398,10 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The replicate input tick captured at the start of each <see cref="OnReplicate"/> call.
 		/// Used by <see cref="ApplyAuthoritative"/> to stamp <see cref="Buff.ExpiryTick"/> in the
-		/// replicate-tick domain rather than <c>TimeManager.LocalTick</c>.
+		/// replicate-tick domain rather than <c>NetworkLoopManager.Tick</c>.
 		///
 		/// <para>
-		/// <b>Why this matters:</b> FishNet queues client inputs and the server drains them
+		/// <b>Why this matters:</b> the server queues client inputs and drains them
 		/// one per tick. When the queue is depleted (client lag of K ticks),
 		/// <c>input.GetTick()</c> falls K ticks behind <c>LocalTick</c>. A buff stamped with
 		/// <c>ExpiryTick = LocalTick + D</c> would not expire until the replicate tick reaches
@@ -408,12 +416,27 @@ namespace FishMMO.Shared
 		/// therefore prefers the prediction driver's pending/current snapshots when available.
 		/// </para>
 		/// </summary>
-		private uint lastReplicateTick = TimeManager.UNSET_TICK;
+		private uint lastReplicateTick = NetworkLoopManager.UnsetTick;
 
 		/// <summary>
 		/// When true, <see cref="cachedSnapshot"/> is stale and must be rebuilt.
 		/// </summary>
 		private bool snapshotDirty = true;
+
+		/// <summary>The snapshot <see cref="snapshotChecksum"/> was computed from: a new array is a new checksum.</summary>
+		private BuffReconcileEntry[] checksumSnapshot;
+
+		/// <summary><see cref="BuffReconcileEntry.Checksum"/> of <see cref="checksumSnapshot"/>.</summary>
+		private uint snapshotChecksum;
+
+		/// <summary>Server: the snapshot last written to <see cref="BuffControllerOwnerComponent.Buffs"/>.</summary>
+		private BuffReconcileEntry[] writtenSnapshot;
+
+		/// <summary>The snapshot no longer matches the buffs: built again on the next reconcile.</summary>
+		private void MarkSnapshotDirty()
+		{
+			snapshotDirty = true;
+		}
 
 		/// <summary>
 		/// Whether this controller has observed its first non-UNSET replicate tick.
@@ -431,7 +454,7 @@ namespace FishMMO.Shared
 		/// or replicate reference tick. The first valid replicate pass consumes this so
 		/// late-join payload ticks can still be translated from the writer's domain.
 		/// </summary>
-		private uint preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
+		private uint preReplicatePayloadReferenceTick = NetworkLoopManager.UnsetTick;
 
 		/// <summary>
 		/// True while <see cref="OnReplicate"/> is executing a replayed (reconcile replay) tick.
@@ -444,7 +467,7 @@ namespace FishMMO.Shared
 		private bool isReplayingTick;
 
 		/// <summary>
-		/// Fixed seconds-per-tick, cached from <c>TimeManager.TickDelta</c> in
+		/// Fixed seconds-per-tick, cached from <c>NetworkLoopManager.TickDelta()</c> in
 		/// <see cref="OnStartNetwork"/>. Used for converting float durations to tick counts.
 		/// </summary>
 		private float tickDelta;
@@ -567,24 +590,17 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>The whole observed strip, for the baseline and the broadcast (see <see cref="ExactCopies{T}"/>).</summary>
+		/// <summary>The whole observed strip, for the baseline, the members and this peer's own apply (see <see cref="ExactCopies{T}"/>).</summary>
 		private readonly ExactCopies<ObservedBuffEntry> observedEntriesCopies = new ExactCopies<ObservedBuffEntry>();
 
-		/// <summary>The strip handed to this peer's own apply, alongside <see cref="observedEntriesCopies"/>'s copy.</summary>
-		private readonly ExactCopies<ObservedBuffEntry> observedStripCopies = new ExactCopies<ObservedBuffEntry>();
-
-		/// <summary>Removed template ids for a delta push.</summary>
-		private readonly ExactCopies<int> observedRemovedCopies = new ExactCopies<int>();
-
 		/// <summary>
-		/// What this character's existing observers were TOLD, keyed by template id — the baseline the
-		/// delta is measured against.
+		/// What this character's existing observers were TOLD, keyed by template id — the baseline a
+		/// structural change is measured against.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Per CHARACTER, not per observer, which is what keeps one serialized message fannable out
-		/// to every observer. That only works because every entry is absolute and self-describing:
-		/// see the remarks on <see cref="CharacterBuffsBroadcast"/>.
+		/// Per CHARACTER, not per observer: every observer holds the same
+		/// <see cref="BuffControllerComponent.ObservedBuffs"/>.
 		/// </para>
 		/// <para>
 		/// <b>It models the MESSAGES, not this peer's own state.</b> Each push applies its own
@@ -642,7 +658,7 @@ namespace FishMMO.Shared
 
 			/// <summary>
 			/// Domain tick the observers' own countdown empties at, or
-			/// <see cref="TimeManager.UNSET_TICK"/> when they were told the buff is permanent — or when
+			/// <see cref="NetworkLoopManager.UnsetTick"/> when they were told the buff is permanent — or when
 			/// there was no clock to measure against, which reads the same way here: nothing to lapse.
 			/// </summary>
 			public readonly uint ObserverExpiryTick;
@@ -681,9 +697,6 @@ namespace FishMMO.Shared
 
 		/// <summary>Server-side scratch: template ids that left the strip since the last push.</summary>
 		private readonly List<int> observedBuffRemovedBuffer = new List<int>();
-
-		/// <summary>Client-side scratch used to merge a delta into the current strip.</summary>
-		private readonly List<ObservedBuffEntry> observedBuffMergeBuffer = new List<ObservedBuffEntry>();
 
 		/// <summary>
 		/// The character's prediction controller, cached in <see cref="OnStartNetwork"/>.
@@ -742,7 +755,7 @@ namespace FishMMO.Shared
 			 * and is gone. That holds for a buff whose expiry never moves. It does NOT hold for one
 			 * that is REFRESHED — an aura, a Region stay-trigger — because a refresh is a timing
 			 * change and pushes nothing, so the observer counts down the duration it was told once,
-			 * ObserverTimeManager_OnTick deletes it, and MergeObservedBuffs rebuilds the strip from
+			 * ObserverTimeManager_OnTick deletes it, and the next strip is rebuilt from
 			 * the local dictionary that no longer contains it. The buff then never comes back: only
 			 * a full set could restore it, and full sets are sent on a fresh baseline and to newly
 			 * arriving observers. The character kept the aura; every observer lost it, from Buffs as
@@ -789,7 +802,7 @@ namespace FishMMO.Shared
 				return false;
 			}
 			uint currentTick = GetCurrentDomainTick();
-			if (currentTick == TimeManager.UNSET_TICK)
+			if (currentTick == NetworkLoopManager.UnsetTick)
 			{
 				return false;
 			}
@@ -888,11 +901,11 @@ namespace FishMMO.Shared
 		internal static bool ObservedLapseFromTick(uint serverExpiryTick, uint observerExpiryTick, uint marginTicks, out uint fromTick)
 		{
 			fromTick = 0u;
-			if (observerExpiryTick == TimeManager.UNSET_TICK)
+			if (observerExpiryTick == NetworkLoopManager.UnsetTick)
 			{
 				return false;
 			}
-			bool renewedPastObservers = serverExpiryTick == TimeManager.UNSET_TICK ||
+			bool renewedPastObservers = serverExpiryTick == NetworkLoopManager.UnsetTick ||
 				(int)(serverExpiryTick - observerExpiryTick) > (int)marginTicks;
 			if (!renewedPastObservers)
 			{
@@ -946,7 +959,7 @@ namespace FishMMO.Shared
 		internal static bool ObservedRenewalNeedsPush(uint currentTick, uint serverExpiryTick,
 			uint observerExpiryTick, uint marginTicks)
 		{
-			if (currentTick == TimeManager.UNSET_TICK || observerExpiryTick == TimeManager.UNSET_TICK)
+			if (currentTick == NetworkLoopManager.UnsetTick || observerExpiryTick == NetworkLoopManager.UnsetTick)
 			{
 				return false;
 			}
@@ -957,7 +970,7 @@ namespace FishMMO.Shared
 				return false;
 			}
 
-			if (serverExpiryTick == TimeManager.UNSET_TICK)
+			if (serverExpiryTick == NetworkLoopManager.UnsetTick)
 			{
 				/* Permanent here, finite there. Unreachable while IsPermanent is a template-level
 				 * property, and still the honest answer if it ever stops being one. */
@@ -983,8 +996,8 @@ namespace FishMMO.Shared
 		private static float ComputeObservedRemaining(Buff buff, BaseBuffTemplate template, uint currentTick, float delta)
 		{
 			if (template.IsPermanent ||
-				buff.ExpiryTick == TimeManager.UNSET_TICK ||
-				currentTick == TimeManager.UNSET_TICK)
+				buff.ExpiryTick == NetworkLoopManager.UnsetTick ||
+				currentTick == NetworkLoopManager.UnsetTick)
 			{
 				return 0f;
 			}
@@ -1002,7 +1015,7 @@ namespace FishMMO.Shared
 		/// arrival, so the baseline predicts the receiver's own answer rather than approximating it.
 		/// Zero remaining is PERMANENT on this wire (see
 		/// <see cref="ObservedBuffEntry.RemainingSeconds"/>) and maps to
-		/// <see cref="TimeManager.UNSET_TICK"/> — "never", not "now". So does a missing clock: a
+		/// <see cref="NetworkLoopManager.UnsetTick"/> — "never", not "now". So does a missing clock: a
 		/// number that could not be measured cannot be counted down from.
 		/// </remarks>
 		/// <param name="stateTick">Domain tick the remaining seconds were measured at.</param>
@@ -1010,36 +1023,16 @@ namespace FishMMO.Shared
 		/// <param name="delta">Seconds per tick.</param>
 		internal static uint ComputeObserverExpiryTick(uint stateTick, float remainingSeconds, float delta)
 		{
-			if (stateTick == TimeManager.UNSET_TICK || remainingSeconds <= 0f || delta <= 0f)
+			if (stateTick == NetworkLoopManager.UnsetTick || remainingSeconds <= 0f || delta <= 0f)
 			{
-				return TimeManager.UNSET_TICK;
+				return NetworkLoopManager.UnsetTick;
 			}
 
 			return stateTick + (uint)Mathf.Max(1, Mathf.CeilToInt(remainingSeconds / delta));
 		}
 
 		/// <summary>
-		/// Makes the list an observer's payload just carried (still in <see cref="observedBuffBuffer"/>) the observed push's
-		/// baseline, when nothing has been pushed yet. A character that spawned already carrying buffs (loaded with them)
-		/// had them marked changed before anyone observed it, so its first tick broadcast the whole strip to observers who had
-		/// just received it in the payload. Later observers get their own payload; the push's deltas and full strips are
-		/// right for all of them.
-		/// </summary>
-		private void SeedObservedBuffBaseline()
-		{
-			if (!base.IsServerStarted || hasObservedBuffBaseline || base.NetworkObject == null ||
-				!ObserverSyncMode.ShouldBroadcastToObservers(base.NetworkObject))
-			{
-				return;
-			}
-			ObservedBuffEntry[] strip = observedEntriesCopies.Copy(observedBuffBuffer, out bool leased);
-			AdoptObservedBuffBaseline(ObservedBuffStatement.WholeStrip(strip));
-			observedEntriesCopies.Release(leased);
-			observedBuffsDirty = false;
-		}
-
-		/// <summary>
-		/// Builds and pushes the server-filtered observer buff list, if it changed this tick.
+		/// Builds and writes the server-filtered observer buff list, if it changed this tick.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -1049,94 +1042,61 @@ namespace FishMMO.Shared
 		/// (<c>HiddenFromOthers</c>) was authored on no buff in the project and has been removed.
 		/// </para>
 		/// <para>
-		/// Delivery is a broadcast scoped to this NetworkObject's observers — the same set that can
-		/// target it. A player who comes into view later is served by <see cref="WritePayload"/>,
-		/// whose observed branch writes the current list into that one connection's spawn payload;
-		/// the buffered-RPC behaviour the previous <c>ObserversRpc(BufferLast)</c> provided
-		/// implicitly.
+		/// Delivery is <see cref="BuffControllerComponent.ObservedBuffs"/>, which reaches this character's observers except
+		/// its owner. A player who comes into view later receives it in the spawn's full apply.
 		/// </para>
 		/// </remarks>
 		private void PushObservedBuffs()
 		{
-			/* Which condition brought us here decides the SHAPE of the message, so read the flag
-			 * before the reset below clears it. A structural change is describable as a delta. A
-			 * renewal is not: what moved is RemainingSeconds, which StructurallyEquals deliberately
-			 * ignores, so the delta would come out empty and the lapse would repeat every tick until
-			 * the buff really did expire. Arriving here on a renewal alone therefore sends a full
-			 * set — see ObservedBuffWillLapse. */
+			/* Which condition brought us here decides whether anything goes out, so read the flag
+			 * before the reset below clears it. A renewal moves only RemainingSeconds, which
+			 * StructurallyEquals deliberately ignores, so it always restates the strip — see
+			 * ObservedBuffWillLapse. */
 			bool structural = observedBuffsDirty;
 
 			observedBuffsDirty = false;
 
 			BuildObservedBuffEntries();
 
-
-			bool fullSet = !structural || !hasObservedBuffBaseline;
-			if (fullSet)
+			if (structural && hasObservedBuffBaseline)
 			{
-				ObservedBuffEntry[] entries = observedEntriesCopies.Copy(observedBuffBuffer, out bool entriesLeased);
-				try
+				BuildObservedBuffDelta();
+
+				/* Structurally dirty but nothing structural actually differs — a buff added and removed
+				 * inside one tick, or a stack that went up and back down. Nothing goes out, so there is
+				 * nothing to re-state: the baseline already describes what observers hold. It is
+				 * deliberately NOT re-adopted from the current strip here. Doing that overwrote the
+				 * durations observers were told with the server's own, and a buff refreshed since the
+				 * last push — which is invisible to the delta, being structurally identical — lost its
+				 * lapse check for the rest of its life, for free. */
+				if (observedBuffDeltaBuffer.Count == 0 && observedBuffRemovedBuffer.Count == 0)
 				{
-					AdoptObservedBuffBaseline(ObservedBuffStatement.WholeStrip(entries));
-					BroadcastObservedBuffs(entries, System.Array.Empty<int>(), true);
+					return;
 				}
-				finally
-				{
-					ReleaseObservedCopies(entriesLeased, false);
-				}
-				return;
 			}
 
-			BuildObservedBuffDelta();
+			WriteObservedStrip();
+		}
 
-			/* Structurally dirty but nothing structural actually differs — a buff added and removed
-			 * inside one tick, or a stack that went up and back down. Nothing goes out, so there is
-			 * nothing to re-state: the baseline already describes what observers hold. It is
-			 * deliberately NOT re-adopted from the current strip here. Doing that overwrote the
-			 * durations observers were told with the server's own, and a buff refreshed since the
-			 * last push — which is invisible to the delta, being structurally identical — lost its
-			 * lapse check for the rest of its life, for free. */
-			if (observedBuffDeltaBuffer.Count == 0 && observedBuffRemovedBuffer.Count == 0)
-			{
-				return;
-			}
-
-			ObservedBuffEntry[] changed = observedEntriesCopies.Copy(observedBuffDeltaBuffer, out bool changedLeased);
-			int[] removed = observedRemovedCopies.Copy(observedBuffRemovedBuffer, out bool removedLeased);
+		/// <summary>
+		/// Restates the whole strip (still in <see cref="observedBuffBuffer"/>): the baseline adopts it, and
+		/// <see cref="WriteObservedBuffs"/> applies and writes it.
+		/// </summary>
+		/// <remarks>
+		/// Always the whole strip, measured at one tick (<see cref="BuffControllerComponent.ObservedBuffsTick"/>), so a
+		/// receiver can age every entry alike; the list member sends only the entries that differ from what it held.
+		/// </remarks>
+		private void WriteObservedStrip()
+		{
+			ObservedBuffEntry[] entries = observedEntriesCopies.Copy(observedBuffBuffer, out bool leased);
 			try
 			{
-				AdoptObservedBuffBaseline(ObservedBuffStatement.Delta(changed, removed));
-				BroadcastObservedBuffs(changed, removed, false);
+				AdoptObservedBuffBaseline(ObservedBuffStatement.WholeStrip(entries));
+				WriteObservedBuffs(entries);
 			}
 			finally
 			{
-				ReleaseObservedCopies(changedLeased, removedLeased);
-			}
-		}
-
-		/// <summary>Arrays a push leased, to be handed back once its broadcast has been made.</summary>
-		private struct ObservedCopiesLease
-		{
-			public BuffController Of;
-			public bool Entries;
-			public bool Removed;
-		}
-
-		private static readonly System.Action<ObservedCopiesLease> releaseObservedCopies = lease =>
-		{
-			lease.Of.observedEntriesCopies.Release(lease.Entries);
-			lease.Of.observedRemovedCopies.Release(lease.Removed);
-		};
-
-		/// <summary>
-		/// Hands back a push's arrays: now, or behind the broadcast that carries them when a pass put it in the copy's outbox
-		/// (<see cref="ObserverBroadcastScope"/>).
-		/// </summary>
-		private void ReleaseObservedCopies(bool entries, bool removed)
-		{
-			if (entries || removed)
-			{
-				CopyOutbox.Post(releaseObservedCopies, new ObservedCopiesLease { Of = this, Entries = entries, Removed = removed });
+				observedEntriesCopies.Release(leased);
 			}
 		}
 
@@ -1206,7 +1166,7 @@ namespace FishMMO.Shared
 		/// Entries are stamped with an ABSOLUTE observer expiry tick, computed once here from the
 		/// seconds actually going on the wire, because a single baseline tick can only describe a
 		/// strip that was stated all at once. With no clock yet they stamp
-		/// <see cref="TimeManager.UNSET_TICK"/>, which reads as "cannot lapse" — the same
+		/// <see cref="NetworkLoopManager.UnsetTick"/>, which reads as "cannot lapse" — the same
 		/// conservative answer the unset baseline tick used to give.
 		/// </para>
 		/// </remarks>
@@ -1247,8 +1207,8 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The owner is excluded from <see cref="CharacterBuffsBroadcast"/> (see
-		/// <see cref="BroadcastObservedBuffs"/>) because it already holds the authoritative-by-
+		/// The owner does not receive <see cref="BuffControllerComponent.ObservedBuffs"/> (see
+		/// <see cref="WriteObservedBuffs"/>) because it already holds the authoritative-by-
 		/// reconcile buff dictionary this list is derived from. But the target frame reads
 		/// <see cref="buffs"/> uniformly for whatever is targeted, including the local player
 		/// targeting themselves, so the entries still have to be materialised locally — they are just
@@ -1297,90 +1257,49 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/* THE LATE-JOINER REPLAY LIVES IN WritePayload, NOT HERE.
+		/* THE LATE-JOINER REPLAY IS THE SPAWN'S FULL APPLY.
 		 *
-		 * There used to be an OnSpawnServer(NetworkConnection) override on this class that sent the
-		 * whole visible strip to each arriving observer as a full-set CharacterBuffsBroadcast. It
-		 * was restoring the buffered-RPC behaviour the ObserversRpc(BufferLast) conversion removed
-		 * — and by then WritePayload was already writing that same strip, in its observed shape, to
-		 * the same connection. FishNet raises both from one event: NetworkObject.WriteSpawn writes
-		 * the payload for a connection and OnSpawnServer fires for it, every time the object is
-		 * spawned for that connection, initial spawn and re-observation alike. So every observer
-		 * entering range was sent the character's entire buff list twice, and in a scene where
-		 * culling churns constantly that is the whole cost paid over again for nothing.
-		 *
-		 * The payload is the copy worth keeping. It is length-framed, it is ordered with the rest
-		 * of that character's state rather than racing it, and it cannot arrive before the object
-		 * it describes exists. See WritePayload's observed branch and ReadObservedPayloadBlock;
-		 * LateJoinerReplayTests pins that pair. */
+		 * An observer that comes into range receives BuffControllerComponent whole as the character
+		 * spawns for it, ordered with the rest of that character's state, and reads it once
+		 * (ReadSpawnBuffs); every later change arrives as a write to the same members. Nothing here
+		 * sends a strip to an arriving observer. */
 
 		/// <summary>
-		/// Sends the server-filtered observer buff list to everyone who can see this character,
+		/// Applies the server-filtered observer buff list here and writes it for everyone who can see this character,
 		/// except its owner.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Applied locally before sending, which is what the previous <c>ObserversRpc</c> achieved
-		/// with <c>RunLocally</c>. A broadcast is never delivered back to its sender, so without the
-		/// local call the server's own buff container would not reflect the push and anything
-		/// server side that inspects a character's visible buffs — <c>PartySystem</c> does — would
-		/// read nothing.
+		/// Applied locally as well: the server's own buff container must reflect the push, since anything
+		/// server side that inspects a character's visible buffs — <c>PartySystem</c> does — reads it.
 		/// </para>
 		/// <para>
-		/// <b>The owner is excluded.</b> It receives its buff state twice already: as the
-		/// authoritative reconcile array every tick, and as the full simulation block of the spawn
-		/// payload. A third copy, in seconds, of a list it can derive locally for nothing is pure
-		/// cost — and this list is the LOSSY one, so the owner must not read it in preference to
-		/// its own simulation. <see cref="RefreshObservedBuffsLocally"/> fills the owner's
-		/// <see cref="buffs"/> instead. Excluding a connection from an object's observer set
-		/// has one safe spelling — see <see cref="ObserverBroadcastScope"/>, which explains why
-		/// <c>ServerManager.BroadcastExcept</c> cannot be handed <c>NetworkObject.Observers</c>.
-		/// </para>
-		/// <para>
-		/// Sent reliably: a dropped buff list leaves an observer showing a stale set until the next
-		/// change, which — unlike a dropped ability cast — has no self-correcting replacement.
+		/// <b>The owner is excluded</b> (<see cref="BuffControllerComponent"/> is ObserversExceptController). It receives
+		/// its buff state already, as <see cref="BuffControllerOwnerComponent.Buffs"/>. A second copy, in seconds, of a list
+		/// it can derive locally for nothing is pure cost — and this list is the LOSSY one, so the owner must not read it in
+		/// preference to its own simulation. <see cref="RefreshObservedBuffsLocally"/> fills the owner's
+		/// <see cref="buffs"/> instead.
 		/// </para>
 		/// </remarks>
-		/// <param name="entries">The changed buffs, or the whole strip when <paramref name="fullSet"/>.</param>
-		/// <param name="removed">Template ids that left the strip; empty when <paramref name="fullSet"/>.</param>
-		/// <param name="fullSet">True when <paramref name="entries"/> states the entire visible strip.</param>
-		private void BroadcastObservedBuffs(ObservedBuffEntry[] entries, int[] removed, bool fullSet)
+		/// <param name="entries">The whole visible strip.</param>
+		private void WriteObservedBuffs(ObservedBuffEntry[] entries)
 		{
-			/* The local apply happens either way: it is what keeps this peer's own ObservedBuffs
-			 * (and, on a client, the observer FX diff) in step, and it costs nothing on the wire.
-			 *
-			 * It is given the FULL strip, never the delta. PartySystem and the target frame read
-			 * ObservedBuffs as a complete list, and the server is not a receiver of its own
-			 * broadcast, so there is no merge on this side to reconstruct it from. The STATEMENT
-			 * still describes the message rather than the strip: what may be treated as
-			 * server-stated cannot depend on which side of the wire is reading it. */
-			ObservedBuffEntry[] strip = observedStripCopies.Copy(observedBuffBuffer, out bool stripLeased);
-			try
-			{
-				ApplyObservedStrip(strip, fullSet
-					? ObservedBuffStatement.WholeStrip(entries)
-					: ObservedBuffStatement.Delta(entries, removed));
-			}
-			finally
-			{
-				observedStripCopies.Release(stripLeased);
-			}
+			/* The local apply happens either way: it is what keeps this peer's own ObservedBuffs in
+			 * step, and it costs nothing on the wire. */
+			ApplyObservedStrip(entries, ObservedBuffStatement.WholeStrip(entries));
 
 			/* Forwarded objects deliver buffs through the reconcile instead, and their observers
-			 * build FX from the simulation dictionary. Sending this as well would give every
+			 * build FX from the simulation dictionary. Writing this as well would give every
 			 * observed buff two independent effect instances — see ObserverSyncMode. */
-			if (!ObserverSyncMode.ShouldBroadcastToObservers(base.NetworkObject))
+			BuffControllerComponent component = base.Component;
+			if (component == null || !ObserverSyncMode.ShouldBroadcastToObservers(Host))
 			{
 				return;
 			}
 
-			ObserverBroadcastScope.BroadcastToObserversExceptOwner(base.NetworkObject, new CharacterBuffsBroadcast
-			{
-				CharacterObjectID = base.NetworkObject != null ? base.NetworkObject.ObjectId : 0,
-				IsFullSet = fullSet,
-				Buffs = entries ?? System.Array.Empty<ObservedBuffEntry>(),
-				Removed = removed ?? System.Array.Empty<int>(),
-			}, Channel.Reliable);
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			component.ObservedBuffsTick.Value = networkLoopManager != null ? networkLoopManager.Tick : NetworkLoopManager.UnsetTick;
+			ReconcileArrayReuse.Write(component.ObservedBuffs, entries);
 		}
 
 		/// <summary>
@@ -1392,7 +1311,7 @@ namespace FishMMO.Shared
 		/// A full set states the whole strip: every entry in it is the server's word, and any template
 		/// it does NOT name the server has stated the absence of. A delta states only its own changed
 		/// entries and removed ids — every other entry of the merged strip came out of the receiver's
-		/// own container (see <see cref="MergeObservedBuffs"/>), and may be something the server has
+		/// own container, and may be something the server has
 		/// never acknowledged at all.
 		/// </para>
 		/// <para>
@@ -1553,10 +1472,11 @@ namespace FishMMO.Shared
 					predictedUnconfirmedBuffs?.Remove(entry.TemplateID);
 				}
 
-				uint expiryTick = TimeManager.UNSET_TICK;
-				if (entry.RemainingSeconds > 0f && currentTick != TimeManager.UNSET_TICK)
+				uint expiryTick = NetworkLoopManager.UnsetTick;
+				if (entry.RemainingSeconds > 0f && currentTick != NetworkLoopManager.UnsetTick)
 				{
-					int remainingTicks = Mathf.Max(1, Mathf.CeilToInt(entry.RemainingSeconds / delta));
+					// Less the server ticks since the strip was measured (observedAgeTicks), never below one: zero is permanent.
+					int remainingTicks = Mathf.Max(1, Mathf.CeilToInt(entry.RemainingSeconds / delta) - observedAgeTicks);
 					expiryTick = currentTick + (uint)remainingTicks;
 				}
 
@@ -1568,7 +1488,7 @@ namespace FishMMO.Shared
 					continue;
 				}
 
-				Buff materialized = new Buff(entry.TemplateID, expiryTick, TimeManager.UNSET_TICK,
+				Buff materialized = new Buff(entry.TemplateID, expiryTick, NetworkLoopManager.UnsetTick,
 					delta, entry.Stacks, 0);
 				if (materialized.Template != null)
 				{
@@ -1653,134 +1573,62 @@ namespace FishMMO.Shared
 		/// <summary>Scratch list of template ids to drop, so the dictionary is not mutated mid-iteration.</summary>
 		private readonly List<int> materializeRemoveBuffer = new List<int>();
 
-		/// <summary>True once this client has registered the shared buff handler.</summary>
-		/// <remarks>
-		/// Registered once per client rather than per character. A per-character registration would
-		/// invoke one delegate per character in the scene for every buff change anyone makes, so a
-		/// 200-player scene would run 200 handlers to deliver one update.
-		/// </remarks>
-		private static bool buffsBroadcastRegistered;
-
-		/// <summary>Registers the shared buff handler for this client.</summary>
-		internal static void RegisterBuffsBroadcast(FishNet.Managing.NetworkManager networkManager)
-		{
-			if (buffsBroadcastRegistered || networkManager == null)
-			{
-				return;
-			}
-			networkManager.ClientManager.RegisterBroadcast<CharacterBuffsBroadcast>(OnBuffsBroadcast);
-			buffsBroadcastRegistered = true;
-		}
-
-		/// <summary>Applies a buff broadcast to whichever character it names.</summary>
-		/// <remarks>
-		/// Like resources, the owner is skipped — on the SEND side, by
-		/// <see cref="BroadcastObservedBuffs"/>. The owner's buff and debuff strips are driven by
-		/// the <see cref="IBuffController"/> lifecycle events off its own simulation, and its
-		/// self-target frame by <see cref="RefreshObservedBuffsLocally"/>; nothing on the owner
-		/// reads this message, so it was bytes spent to be discarded on arrival.
-		/// </remarks>
-		private static void OnBuffsBroadcast(CharacterBuffsBroadcast msg, Channel channel)
-		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted)
-			{
-				return;
-			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CharacterObjectID, out FishNet.Object.NetworkObject nob) ||
-				nob == null)
-			{
-				return;
-			}
-
-			BuffController controller = nob.GetComponent<BuffController>();
-			if (controller == null)
-			{
-				return;
-			}
-
-			if (msg.IsFullSet)
-			{
-				controller.ApplyObservedBuffs(msg.Buffs ?? System.Array.Empty<ObservedBuffEntry>());
-				return;
-			}
-
-			controller.MergeObservedBuffs(msg.Buffs, msg.Removed);
-		}
+		/// <summary>
+		/// The strip's age in server ticks while <see cref="ReadObservedBuffs"/> applies it, for
+		/// <see cref="MaterializeObservedBuffs"/>; 0 otherwise.
+		/// </summary>
+		private int observedAgeTicks;
 
 		/// <summary>
-		/// Applies a delta to the current strip: entries replace or append by template id, removed
-		/// ids drop out, everything else keeps the remaining duration it already had.
+		/// A client takes the strip the server wrote (<see cref="BuffControllerComponent.ObservedBuffs"/>): on the spawn and
+		/// on every change.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Hands the merged FULL strip to <see cref="ApplyObservedStrip"/> rather than duplicating
-		/// its work, so the FX diff and the change event see exactly what they saw when every
-		/// message was a full set. It goes with the statement that says which of those entries the
-		/// server actually stated, because most of them are this peer's own container read back out —
-		/// see <see cref="ObservedBuffStatement"/>.
+		/// Every write restates the whole strip, so it is applied as a full set: everything in it is the server's word, and so
+		/// is everything absent from it (<see cref="ObservedBuffStatement"/>). Its remaining seconds were measured at
+		/// <see cref="BuffControllerComponent.ObservedBuffsTick"/>, so each is aged by the server ticks since — a late joiner
+		/// reads a strip written long before it arrived.
 		/// </para>
 		/// <para>
-		/// <b>Retained entries need no ageing any more.</b> They are read back out of
-		/// <see cref="Buffs"/>, whose expiry ticks are in THIS peer's own tick domain and are
-		/// advanced every tick — so a bar the delta did not mention is already correct. The
-		/// arithmetic that used to re-base each carried-over entry by the age of the last message
-		/// existed only because the entries were remembered rather than simulated.
+		/// The owner never reads it: its buff and debuff strips are driven by the <see cref="IBuffController"/> lifecycle
+		/// events off its own simulation, and its self-target frame by <see cref="RefreshObservedBuffsLocally"/>.
 		/// </para>
 		/// </remarks>
-		/// <param name="changed">Entries added or restacked. May be null or empty.</param>
-		/// <param name="removed">Template ids that left. May be null or empty.</param>
-		private void MergeObservedBuffs(ObservedBuffEntry[] changed, int[] removed)
+		private void ReadObservedBuffs()
 		{
-			observedBuffMergeBuffer.Clear();
-
-			uint currentTick = GetCurrentDomainTick();
-			float delta = tickDelta > 0f ? tickDelta : 1f / 30f;
-
-			foreach (Buff buff in buffs.Values)
+			BuffControllerComponent component = base.Component;
+			if (component == null)
 			{
-				BaseBuffTemplate template = buff?.Template;
-				if (template == null)
-				{
-					continue;
-				}
-
-				if (removed != null && System.Array.IndexOf(removed, template.ID) >= 0)
-				{
-					continue;
-				}
-
-				// A changed entry supersedes the held one; it is appended below in sender order.
-				if (ContainsTemplate(changed, template.ID))
-				{
-					continue;
-				}
-
-				/* Described the way the SENDER describes it — zero remaining means PERMANENT on this
-				 * wire, and Buff.RemainingSeconds answers a permanent buff with its authored Duration
-				 * instead. Carrying that number through gave a permanent buff a finite expiry on the
-				 * first delta that mentioned anything else, and the observer then deleted a buff the
-				 * character still holds. ComputeObservedRemaining is the one place that mapping lives. */
-				observedBuffMergeBuffer.Add(new ObservedBuffEntry()
-				{
-					TemplateID = template.ID,
-					Stacks = buff.Stacks,
-					RemainingSeconds = ComputeObservedRemaining(buff, template, currentTick, delta),
-					TotalSeconds = template.Duration,
-				});
+				return;
 			}
-
-			if (changed != null)
+			observedAgeTicks = ObservedAgeTicks(component.ObservedBuffsTick.Value);
+			try
 			{
-				for (int i = 0; i < changed.Length; ++i)
-				{
-					observedBuffMergeBuffer.Add(changed[i]);
-				}
+				ApplyObservedBuffs(ReconcileArrayReuse.ToArray(component.ObservedBuffs.Values));
 			}
+			finally
+			{
+				observedAgeTicks = 0;
+			}
+		}
 
-			ApplyObservedStrip(observedBuffMergeBuffer.ToArray(),
-				ObservedBuffStatement.Delta(changed, removed));
-			observedBuffMergeBuffer.Clear();
+		/// <summary>
+		/// Server ticks since <paramref name="measuredTick"/>, by this client's estimate of the server's tick
+		/// (<see cref="Connection.TryGetRemoteTickEstimate"/>, which peers must use since they share no tick counter); 0
+		/// without an estimate.
+		/// </summary>
+		private int ObservedAgeTicks(uint measuredTick)
+		{
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			if (measuredTick == NetworkLoopManager.UnsetTick || networkLoopManager == null || NetworkManager == null ||
+				!NetworkManager.TransportManager.TryGetServerConnection(out Connection serverConnection) ||
+				!serverConnection.TryGetRemoteTickEstimate(networkLoopManager.Tick, out uint serverTick))
+			{
+				return 0;
+			}
+			int age = (int)(serverTick - measuredTick);
+			return age > 0 ? age : 0;
 		}
 
 		/// <summary>True when <paramref name="entries"/> names <paramref name="templateID"/>.</summary>
@@ -1831,7 +1679,7 @@ namespace FishMMO.Shared
 		/// True when this peer is the authoritative simulation for this character.
 		/// </summary>
 		/// <remarks>
-		/// Null-safe: <see cref="NetworkBehaviour.IsServerStarted"/> dereferences the NetworkObject
+		/// Null-safe: <c>IsServerStarted</c> needs the NetworkObject
 		/// cache, which is null on an unspawned component (every EditMode test constructs one).
 		/// There is no host mode in this project, so "server started" and "not a client" are the
 		/// same statement.
@@ -1953,7 +1801,7 @@ namespace FishMMO.Shared
 		/// buff, equipment and region contributions. A buff applied locally on top of that counts
 		/// its own modifier twice — the same double-count the audit fixed on the spawn
 		/// payload. The same argument covers periodic effects: a damage-over-time tick would drain a
-		/// peer's health locally while <c>CharacterResourcesBroadcast</c> is already delivering the
+		/// peer's health locally while <c>CharacterAttributeControllerComponent.Health</c> is already delivering the
 		/// drained value.
 		/// </para>
 		/// </remarks>
@@ -1966,20 +1814,37 @@ namespace FishMMO.Shared
 			WakeStage();
 		}
 
-		/// <summary>True once this controller subscribed the observer-side duration tick.</summary>
+		/// <summary>True once this controller registered the observer-side duration tick (<see cref="observerTickStep"/>).</summary>
 		private bool observerTickSubscribed;
+
+		/// <summary>The observer-side duration tick's registration, made once and reused.</summary>
+		private ObserverTickStep observerTickStep;
+
+		/// <summary>The loop <see cref="observerTickStep"/> is registered with, to unregister from when the character is gone.</summary>
+		private NetworkLoopManager observerTickLoopManager;
+
+		/// <summary>
+		/// Calls <see cref="ObserverTimeManager_OnTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>,
+		/// FishNet's <c>OnTick</c>).
+		/// </summary>
+		private sealed class ObserverTickStep : INetworkLoopStepCallback
+		{
+			public BuffController Controller;
+
+			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyFixedUpdate;
+
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => Controller.ObserverTimeManager_OnTick();
+		}
 
 		/// <summary>
 		/// Starts or stops the observer-side duration tick to match this peer's role.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// An observer's <see cref="BuffController"/> is a spawned NetworkBehaviour with a perfectly
-		/// good <c>TimeManager</c> — what it lacks is a DRIVER, because state forwarding is off so
-		/// FishNet never invokes the replicate body for a character this peer does not own. The
-		/// buffs therefore sat in the dictionary and never advanced. Subscribing to
-		/// <c>TimeManager.OnTick</c> directly is the same fix <c>KCCPlatform</c> uses for the same
-		/// reason: an object with no owner still needs somebody to step it on a client.
+		/// An observer's <see cref="BuffController"/> lacks a DRIVER: nothing runs the replicate step
+		/// for a character this peer does not own, so the buffs would sit in the dictionary and never
+		/// advance. Registering a loop step of its own is how an object with no owner is still stepped
+		/// on a client.
 		/// </para>
 		/// <para>
 		/// Ownership can change at runtime, so this is idempotent and re-evaluated rather than
@@ -1989,7 +1854,8 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private void RefreshObserverTickSubscription()
 		{
-			bool wanted = base.TimeManager != null && base.IsClientStarted && !SimulatesBuffEffects;
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			bool wanted = networkLoopManager != null && base.IsClientStarted && !SimulatesBuffEffects;
 
 			if (wanted == observerTickSubscribed)
 			{
@@ -1998,13 +1864,15 @@ namespace FishMMO.Shared
 
 			if (wanted)
 			{
-				base.TimeManager.OnTick += ObserverTimeManager_OnTick;
+				observerTickStep ??= new ObserverTickStep { Controller = this };
+				networkLoopManager.RegisterNetworkLoopStepCallbacks(observerTickStep);
+				observerTickLoopManager = networkLoopManager;
+				observerTickSubscribed = true;
 			}
 			else
 			{
-				base.TimeManager.OnTick -= ObserverTimeManager_OnTick;
+				StopObserverTick();
 			}
-			observerTickSubscribed = wanted;
 		}
 
 		/// <summary>
@@ -2025,12 +1893,12 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			/* The controller's own domain tick, not TimeManager.LocalTick directly — the same
+			/* The controller's own domain tick, not NetworkLoopManager.Tick directly — the same
 			 * source every other buff path compares against, so expiry here cannot disagree with
 			 * expiry anywhere else. It also has a defined answer before the object is spawned,
-			 * where LocalTick would dereference a null TimeManager. */
+			 * where there is no NetworkLoopManager to read. */
 			uint currentTick = GetCurrentDomainTick();
-			if (currentTick == TimeManager.UNSET_TICK)
+			if (currentTick == NetworkLoopManager.UnsetTick)
 			{
 				return;
 			}
@@ -2332,7 +2200,7 @@ namespace FishMMO.Shared
 		/// Drops the observer-side duration tick if it is running.
 		/// </summary>
 		/// <remarks>
-		/// TimeManager holds the delegate, so a controller that despawned while subscribed keeps
+		/// The loop holds the registration, so a controller that despawned while registered keeps
 		/// being ticked — on a pooled character that is somebody else's buffs advancing on a
 		/// recycled object.
 		/// </remarks>
@@ -2342,10 +2210,11 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			if (base.TimeManager != null)
+			if (observerTickLoopManager != null)
 			{
-				base.TimeManager.OnTick -= ObserverTimeManager_OnTick;
+				observerTickLoopManager.UnregisterNetworkLoopStepCallbacks(observerTickStep);
 			}
+			observerTickLoopManager = null;
 			observerTickSubscribed = false;
 		}
 
@@ -2392,35 +2261,221 @@ namespace FishMMO.Shared
 		/// what the old role applied, or apply what the new role now owns.
 		/// </para>
 		/// </remarks>
-		public override void OnOwnershipClient(FishNet.Connection.NetworkConnection prevOwner)
+		public override void OnOwnershipClient(Connection prevOwner)
 		{
 			RefreshObserverTickSubscription();
+		}
 
-			/* Register the shared buff handler the first time any character starts on this client.
-			 * Never unregistered: ClientManager does not clear handlers on stop, so a per-character
-			 * unregister would have to be reference counted or the first despawn would switch off
-			 * buff display for every remaining character. */
-			if (base.IsClientStarted)
+		/// <summary>True once this spawn's buffs were read (<see cref="ReadSpawnBuffs"/>); cleared when the system unlinks.</summary>
+		private bool spawnBuffsRead;
+
+		/// <summary>
+		/// Subscribes to the component's changes. A receiving client also puts in what the spawn carried at once: its values
+		/// arrive before the link. The server writes what it holds, for the spawn to carry.
+		/// </summary>
+		protected override void OnSystemLinked()
+		{
+			base.OnSystemLinked();
+			base.Component.MembersChanged += OnComponentMembersChanged;
+			if (!spawnBuffsRead && ReadsBuffs)
 			{
-				RegisterBuffsBroadcast(base.NetworkManager);
+				ReadSpawnBuffs();
+			}
+			WriteBuffs();
+		}
+
+		/// <summary>Unsubscribes from the component's changes.</summary>
+		protected override void OnSystemUnlinked()
+		{
+			base.Component.MembersChanged -= OnComponentMembersChanged;
+			spawnBuffsRead = false;
+			base.OnSystemUnlinked();
+		}
+
+		/// <summary>
+		/// The character hands the controller over. The part's system can link before the character does, when the controller
+		/// has no character yet, so what the spawn carried is put in here as well.
+		/// </summary>
+		public override void InitializeOnce()
+		{
+			base.InitializeOnce();
+			if (!spawnBuffsRead && ReadsBuffs)
+			{
+				ReadSpawnBuffs();
 			}
 		}
 
 		/// <summary>
-		/// Reads the current TickDelta from TimeManager. FishNet does not change TickDelta at
-		/// runtime so this is only called from <see cref="OnStartNetwork"/>. TimeManager is
+		/// Server: the spawn carries what the character starts with (buffs restored from the database before it spawned).
+		/// </summary>
+		public override void OnStartServer()
+		{
+			base.OnStartServer();
+			WriteBuffs();
+		}
+
+		/// <summary>
+		/// True on a client whose controller is ready for what the server sends: linked and handed over by its character.
+		/// False on the server, a host included, whose controller is the one the members are written from.
+		/// </summary>
+		private bool ReadsBuffs =>
+			base.Component != null &&
+			Initialized &&
+			!base.IsStarted(NetworkRole.Server) &&
+			base.IsStarted(NetworkRole.Client);
+
+		/// <summary>
+		/// A client reacts to the buffs arriving: the whole component on a spawn (<see cref="ulong.MaxValue"/>), or a change the
+		/// server made. Only what arrived from the wire (<see cref="MemberChangeDirection.Read"/>) is taken.
+		/// </summary>
+		/// <remarks>
+		/// A pure client receives only one layer and the flags do not say which, so the role says which arrived: the owner
+		/// takes its list once, on the spawn (afterwards only a correction restores from it, <see cref="OnReconcile"/>);
+		/// everyone else takes the strip on every change.
+		/// </remarks>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read || !ReadsBuffs)
+			{
+				return;
+			}
+			if (memberFlags == ulong.MaxValue || !spawnBuffsRead)
+			{
+				ReadSpawnBuffs();
+				return;
+			}
+			if (!IsOwningClient)
+			{
+				ReadObservedBuffs();
+			}
+		}
+
+		/// <summary>
+		/// A client puts in what the spawn carried, once: the owner its simulation (<see cref="ReadOwnedBuffs"/>), everyone
+		/// else the observed strip (<see cref="ReadObservedBuffs"/>).
+		/// </summary>
+		private void ReadSpawnBuffs()
+		{
+			spawnBuffsRead = true;
+			if (tickDelta <= 0f && NetworkLoopManager != null)
+			{
+				RefreshTickDelta();
+			}
+			if (IsOwningClient)
+			{
+				ReadOwnedBuffs();
+			}
+			else
+			{
+				ReadObservedBuffs();
+			}
+		}
+
+		/// <summary>
+		/// The owner restores its simulation from <see cref="BuffControllerOwnerComponent.Buffs"/>: absolute ticks, tick
+		/// counters and charges, because it is about to go on predicting them.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The ticks are rebased from <see cref="BuffControllerOwnerComponent.ReferenceTick"/>, the server's domain tick when
+		/// the list was written, to this peer's own: before the server's first replicate of this character they are in the
+		/// server's own tick domain. Anything the rebase leaves off is corrected by the reconcile.
+		/// </para>
+		/// <para>
+		/// A REFRESH, not a teardown: whatever is still applicable is re-applied, so the FX are preserved and what is
+		/// genuinely gone is despawned by the diff.
+		/// </para>
+		/// </remarks>
+		private void ReadOwnedBuffs()
+		{
+			BuffControllerComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+
+			WakeStage();
+			RemoveAll(ignoreInvokeRemove: true, includePermanent: true, preserveFX: true);
+			cachedSnapshot = null;
+			MarkSnapshotDirty();
+			MarkObservedBuffsDirty();
+
+			int tickOffset = GetSignedTickOffset(component.ReferenceTick.Value, GetCurrentDomainTick(), nameof(ReadOwnedBuffs));
+			IReadOnlyList<BuffReconcileEntry> entries = component.Buffs.Values;
+			for (int i = 0; i < entries.Count; ++i)
+			{
+				BuffReconcileEntry entry = entries[i];
+				uint expiryTick = entry.ExpiryTick;
+				uint nextTickTick = entry.NextTickTick;
+				if (expiryTick != NetworkLoopManager.UnsetTick)
+				{
+					expiryTick = AddSignedTickOffset(expiryTick, tickOffset);
+				}
+				if (nextTickTick != NetworkLoopManager.UnsetTick)
+				{
+					nextTickTick = AddSignedTickOffset(nextTickTick, tickOffset);
+				}
+
+				Buff buff = new Buff(entry.TemplateID, expiryTick, nextTickTick, tickDelta, entry.Stacks, entry.TickCount);
+				buff.CumulativeTickMultiplier = entry.CumulativeTickMultiplier;
+				/* After construction, never through it: the restore constructor is deliberately the
+				 * one that does NOT call RefreshCharges, so the server's remaining pool survives
+				 * instead of being replaced by a full one. */
+				buff.RemainingCharges = entry.RemainingCharges;
+				Apply(buff, suppressFX: false);
+			}
+		}
+
+		/// <summary>
+		/// Server: writes the buffs it holds to the component, for the spawn to carry — as the character starts and after a
+		/// database restore. The owner's list (<see cref="WriteReconcileSnapshot"/>) and everyone else's strip
+		/// (<see cref="WriteObservedStrip"/>); afterwards the reconcile and the observed push keep them current.
+		/// </summary>
+		private void WriteBuffs()
+		{
+			if (!IsAuthoritativePeer || base.Component == null)
+			{
+				return;
+			}
+			WriteReconcileSnapshot(CreateReconcileSnapshot());
+			observedBuffsDirty = false;
+			BuildObservedBuffEntries();
+			WriteObservedStrip();
+		}
+
+		/// <summary>
+		/// Server: writes <paramref name="snapshot"/> to <see cref="BuffControllerOwnerComponent.Buffs"/> when it is not the
+		/// one last written, with the domain tick it was written at (<see cref="BuffControllerOwnerComponent.ReferenceTick"/>).
+		/// </summary>
+		private void WriteReconcileSnapshot(BuffReconcileEntry[] snapshot)
+		{
+			BuffControllerComponent component = base.Component;
+			// No buffs is a null snapshot: still written while the list holds some (a pooled character's last occupant).
+			if (component == null || (ReferenceEquals(snapshot, writtenSnapshot) && (snapshot != null || component.Buffs.Count == 0)))
+			{
+				return;
+			}
+			writtenSnapshot = snapshot;
+			component.ReferenceTick.Value = GetCurrentDomainTick();
+			ReconcileArrayReuse.Write(component.Buffs, snapshot);
+		}
+
+		/// <summary>
+		/// Reads the current tick length from the NetworkLoopManager. It does not change at
+		/// runtime so this is only called from <see cref="OnStartNetwork"/> (and a spawn read before it). The tick length is
 		/// required for deterministic buff expiry — falling back to a hardcoded constant would
 		/// silently desync clients running at non-default tick rates (per §3.2).
 		/// </summary>
 		private void RefreshTickDelta()
 		{
-			if (base.TimeManager == null)
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			if (networkLoopManager == null)
 			{
 				throw new System.InvalidOperationException(
-					"BuffController.RefreshTickDelta: TimeManager is null. " +
+					"BuffController.RefreshTickDelta: NetworkLoopManager is null. " +
 					"Cannot compute deterministic tick delta — networked object must be spawned first.");
 			}
-			float now = (float)base.TimeManager.TickDelta;
+			float now = (float)networkLoopManager.TickDelta();
 			if (now != tickDelta)
 			{
 				tickDelta = now;
@@ -2442,12 +2497,11 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <param name="input">Unified replicate input containing the network tick.</param>
 		/// <param name="state">Current replicate execution state.</param>
-		/// <param name="channel">Transport channel.</param>
-		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
+		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state)
 		{
 			// Latch the replicate tick before Tick() so that any ApplyAuthoritative call
 			// within the same pipeline step (e.g. Region physics triggers from KCCPlayer)
-			// stamps ExpiryTick in the replicate domain rather than TimeManager.LocalTick.
+			// stamps ExpiryTick in the replicate domain rather than NetworkLoopManager.Tick.
 			uint inputTick = input.GetTick();
 			// A batched step this controller declined to hand off: after it, the buffs' timers are written for the stage.
 			bool batchedStep = handOffDeclined && declinedHandOffTick == inputTick;
@@ -2455,20 +2509,20 @@ namespace FishMMO.Shared
 			// Called: whatever it slept through ends here, and the tick latched below is this one.
 			sleeping = false;
 			slept = false;
-			if (lastReplicateTick == TimeManager.UNSET_TICK &&
-				inputTick != TimeManager.UNSET_TICK &&
-				base.TimeManager != null)
+			if (lastReplicateTick == NetworkLoopManager.UnsetTick &&
+				inputTick != NetworkLoopManager.UnsetTick &&
+				NetworkLoopManager != null)
 			{
-				uint sourceReferenceTick = preReplicatePayloadReferenceTick != TimeManager.UNSET_TICK
+				uint sourceReferenceTick = preReplicatePayloadReferenceTick != NetworkLoopManager.UnsetTick
 					? preReplicatePayloadReferenceTick
-					: base.TimeManager.LocalTick;
+					: NetworkLoopManager.Tick;
 				TranslatePreReplicateBuffTicks(GetSignedTickOffset(sourceReferenceTick, inputTick,
 					nameof(TranslatePreReplicateBuffTicks)));
-				preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
+				preReplicatePayloadReferenceTick = NetworkLoopManager.UnsetTick;
 			}
 			lastReplicateTick = inputTick;
 
-			if (inputTick != TimeManager.UNSET_TICK)
+			if (inputTick != NetworkLoopManager.UnsetTick)
 			{
 				hasSeenFirstReplicate = true;
 			}
@@ -2479,7 +2533,7 @@ namespace FishMMO.Shared
 			bool wasReplaying = isReplayingTick;
 			isReplayingTick = state.ContainsReplayed();
 			// A live tick: the correction and its replay are over, and what they changed is told now (FlushAnnouncements).
-			if (!isReplayingTick && !(base.PredictionManager != null && base.PredictionManager.IsReconciling))
+			if (!isReplayingTick && !isReconciling)
 			{
 				FlushAnnouncements();
 			}
@@ -2539,11 +2593,11 @@ namespace FishMMO.Shared
 
 			foreach (Buff buff in buffs.Values)
 			{
-				if (buff.ExpiryTick != TimeManager.UNSET_TICK)
+				if (buff.ExpiryTick != NetworkLoopManager.UnsetTick)
 				{
 					buff.ExpiryTick = AddSignedTickOffset(buff.ExpiryTick, tickOffset);
 				}
-				if (buff.NextTickTick != TimeManager.UNSET_TICK)
+				if (buff.NextTickTick != NetworkLoopManager.UnsetTick)
 				{
 					buff.NextTickTick = AddSignedTickOffset(buff.NextTickTick, tickOffset);
 				}
@@ -2552,12 +2606,33 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Writes buff reconcile state for this tick.
+		/// Records the tick's buffs: their checksum (<see cref="BuffControllerOwnerComponent.BuffsChecksum"/>) on both peers,
+		/// which Nucleus compares, and on the server the list itself (<see cref="BuffControllerOwnerComponent.Buffs"/>) when
+		/// it changed.
 		/// </summary>
+		/// <remarks>
+		/// The snapshot is rebuilt only when the buffs changed (<see cref="CreateReconcileSnapshot"/>), and its checksum only
+		/// for a new snapshot, so a quiet tick reads two references.
+		/// </remarks>
 		/// <param name="reconcileData">Mutable unified reconcile payload.</param>
 		public void OnCreateReconcile(ref CharacterReconcileData reconcileData)
 		{
-			reconcileData.Buffs = CreateReconcileSnapshot();
+			BuffControllerComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			BuffReconcileEntry[] snapshot = CreateReconcileSnapshot();
+			if (!ReferenceEquals(snapshot, checksumSnapshot))
+			{
+				checksumSnapshot = snapshot;
+				snapshotChecksum = BuffReconcileEntry.Checksum(snapshot);
+			}
+			component.BuffsChecksum.Value = snapshotChecksum;
+			if (IsAuthoritativePeer)
+			{
+				WriteReconcileSnapshot(snapshot);
+			}
 		}
 
 		/// <inheritdoc/>
@@ -2578,11 +2653,11 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Restores buffs from authoritative reconcile state.
+		/// Restores buffs from authoritative reconcile state: the server's list
+		/// (<see cref="BuffControllerOwnerComponent.Buffs"/>) for the restored tick.
 		/// </summary>
-		/// <param name="rd">Unified reconcile payload.</param>
-		/// <param name="channel">Transport channel.</param>
-		public void OnReconcile(CharacterReconcileData rd, Channel channel)
+		/// <param name="rd">Unified reconcile payload; its tick is the restored one.</param>
+		public void OnReconcile(CharacterReconcileData rd)
 		{
 			/* The owner always reconciles — this is the authority for its own buff simulation.
 			 *
@@ -2591,382 +2666,44 @@ namespace FishMMO.Shared
 			 * display list instead and drives its effects from that diff; letting both run would
 			 * spawn two effect instances for one buff and leak the one nothing tracks.
 			 * See ObserverSyncMode. */
-			if (!base.IsOwner && !ObserverSyncMode.ObserversConsumeReconcile(base.NetworkObject))
+			BuffControllerComponent component = base.Component;
+			if (component == null || (!base.IsOwner && !ObserverSyncMode.ObserversConsumeReconcile(Host)))
 			{
 				return;
 			}
 
-			RestoreFromReconcile(rd.Buffs, rd.GetTick());
-		}
-
-		/// <summary>
-		/// Width of the byte count that frames this behaviour's spawn payload.
-		/// </summary>
-		/// <remarks>
-		/// Four bytes, written unpacked so the width is fixed and the slot can be reserved before
-		/// the length is known. A packed integer would vary in size and could not be backfilled.
-		/// </remarks>
-		private const int BUFF_PAYLOAD_LENGTH_BYTES = 4;
-
-		/// <summary>Payload shape: the character's full simulation state, for its owner.</summary>
-		private const byte BUFF_PAYLOAD_SHAPE_SIMULATION = 0;
-
-		/// <summary>Payload shape: the server-filtered display list, for everyone else.</summary>
-		private const byte BUFF_PAYLOAD_SHAPE_OBSERVED = 1;
-
-		/// <summary>Sanity cap on the entry count read from either payload shape.</summary>
-		private const int MAX_PAYLOAD_BUFFS = 4096;
-
-		/// <summary>The id the character frames this part's spawn state under (a part with no id writes none).</summary>
-		public override uint PayloadId => CharacterParts.IdOf("buffs.controller");
-
-		/// <summary>
-		/// Reads the buff state from the network payload.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// <b>Two shapes, chosen by the server.</b> The owner receives its simulation — absolute
-		/// ticks, hidden buffs, tick counters — because it is about to go on predicting it. Nobody
-		/// else does. An observer used to receive the same block and feed it through
-		/// <c>Apply(buff, suppressFX: false)</c>, which instantiated the FX prefab and pushed the
-		/// buff's attribute modifiers into that observer's local copy of somebody else's character
-		/// — and then, because state forwarding is off and observers never tick, left them there
-		/// forever. A poison that killed its victim was still slowing them, on every onlooker's
-		/// screen, for as long as they stayed in view. It was also inconsistent: a buff gained while
-		/// you were ALREADY watching arrived over <see cref="CharacterBuffsBroadcast"/> as an icon
-		/// with no FX at all, so what an observer saw depended on when they happened to arrive.
-		/// </para>
-		/// <para>
-		/// The observer block therefore carries what an observer can actually use: template, stacks
-		/// and remaining seconds — the same shape the broadcast carries, arriving through the same
-		/// <see cref="ApplyObservedBuffs"/> path, so both routes produce identical icons and
-		/// identical FX.
-		/// </para>
-		/// <para>
-		/// <b>Never bare-return.</b> FishNet packs every behaviour's payload into one buffer with no
-		/// per-behaviour framing, so a reader that stops early leaves every behaviour after this one
-		/// decoding from the wrong offset. Every exit below seeks to the end of this behaviour's
-		/// frame first.
-		/// </para>
-		/// </remarks>
-		/// <param name="conn">The network connection.</param>
-		/// <param name="reader">The network reader to read from.</param>
-		public override void ReadPayload(NetworkConnection conn, Reader reader)
-		{
-			// Payload sync is authoritative. Clear any previous local state first so
-			// stale buffs from an earlier spawn, scene, or character state do not survive.
-			/* preserveFX: this is a REFRESH, not a teardown. Whatever is still applicable is about to
-			 * be re-applied from the payload, and tearing the effects down first makes every buff's
-			 * FX restart on every payload read — visible as a stutter on an observer, which now
-			 * materialises real buffs and so actually has effects to lose. What is genuinely gone is
-			 * despawned by the diff that follows. */
-			WakeStage();
-			RemoveAll(ignoreInvokeRemove: true, includePermanent: true, preserveFX: true);
-			cachedSnapshot = null;
-			MarkSnapshotDirty();
-			MarkObservedBuffsDirty();
-
-			uint payloadReferenceTick = reader.ReadUInt32();
-
-			/* Where this behaviour's data ends, whatever happens below. Every early exit seeks
-			 * here before returning so the shared payload reader is left where the next
-			 * NetworkBehaviour expects it — see WritePayload. The length is validated against
-			 * what the reader actually holds first: this frame exists to survive a payload that
-			 * cannot be trusted, which makes the frame's own length the one value that must be
-			 * checked rather than believed. Reader.Position is a plain field with no bounds
-			 * check, so a length that overflows int or overruns the buffer would turn a
-			 * recoverable abort into an out-of-range read for whoever reads next. */
-			uint declaredLength = reader.ReadUInt32Unpacked();
-			int remainingBytes = reader.Remaining;
-			if (declaredLength > (uint)remainingBytes)
+			/* The correction's first half: announcements wait for the live tick after the replay
+			 * (DefersAnnouncements, FlushAnnouncements). */
+			isReconciling = true;
+			try
 			{
-				Log.Error("BuffController",
-					$"ReadPayload: framed length {declaredLength} exceeds the {remainingBytes} bytes remaining in the " +
-					"spawn payload. The stream cannot be resynchronised; discarding the remainder.");
-				preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
-				reader.Position += remainingBytes;
-				return;
+				RestoreFromReconcile(ReconcileArrayReuse.ToArray(component.Buffs.Values), rd.GetTick());
 			}
-			int buffBlockLength = (int)declaredLength;
-			int buffBlockEnd = reader.Position + buffBlockLength;
-
-			/* The shape flag lives INSIDE the frame, so a reader that cannot understand it can
-			 * still skip exactly the right number of bytes. */
-			if (buffBlockLength < 1)
+			finally
 			{
-				Log.Error("BuffController",
-					$"ReadPayload: framed block of {buffBlockLength} bytes cannot contain the shape flag. " +
-					"Skipping this behaviour's payload.");
-				preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
-				reader.Position = buffBlockEnd;
-				return;
+				isReconciling = false;
 			}
-
-			byte shape = reader.ReadUInt8Unpacked();
-			bool consumedCleanly;
-			switch (shape)
-			{
-				case BUFF_PAYLOAD_SHAPE_SIMULATION:
-					consumedCleanly = ReadSimulationPayloadBlock(reader, payloadReferenceTick);
-					break;
-				case BUFF_PAYLOAD_SHAPE_OBSERVED:
-					consumedCleanly = ReadObservedPayloadBlock(reader);
-					break;
-				default:
-					Log.Error("BuffController",
-						$"ReadPayload: unknown payload shape {shape}. Skipping this behaviour's payload.");
-					preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
-					consumedCleanly = false;
-					break;
-			}
-
-			/* Belt and braces on the success path too. If the two sides ever disagree about the
-			 * shape of this block the frame absorbs it here rather than corrupting the behaviour
-			 * after this one, and says so once instead of failing invisibly. */
-			if (reader.Position != buffBlockEnd)
-			{
-				if (consumedCleanly)
-				{
-					Log.Error("BuffController",
-						$"ReadPayload consumed {reader.Position - (buffBlockEnd - buffBlockLength)} of " +
-						$"{buffBlockLength} framed bytes. Seeking to the end of the block; the buff " +
-						"state read above may be incomplete.");
-				}
-				reader.Position = buffBlockEnd;
-			}
-		}
-
-		/// <summary>
-		/// Reads the observer shape: the server's display list for a character this peer does not
-		/// own.
-		/// </summary>
-		/// <remarks>
-		/// Nothing here touches <see cref="buffs"/> directly. An observer holds no simulation for
-		/// somebody else's character, so there is no tick domain to translate into and no attribute
-		/// modifier to apply. <see cref="ApplyObservedBuffs"/> owns what happens next: the FX diff,
-		/// and <see cref="MaterializeObservedBuffs"/>, which does populate <see cref="buffs"/> with
-		/// tracking-only entries so Inspect, the target frame and aggro read real state.
-		/// </remarks>
-		/// <param name="reader">The payload reader, positioned after the shape flag.</param>
-		/// <returns>True when the block was read to its end.</returns>
-		private bool ReadObservedPayloadBlock(Reader reader)
-		{
-			preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
-
-			int count = reader.ReadInt32();
-			if (count < 0 || count > MAX_PAYLOAD_BUFFS)
-			{
-				Log.Error("BuffController",
-					$"ReadPayload: observed buff count {count} is outside [0, {MAX_PAYLOAD_BUFFS}]. Aborting payload read.");
-				return false;
-			}
-
-			ObservedBuffEntry[] entries = count == 0
-				? System.Array.Empty<ObservedBuffEntry>()
-				: new ObservedBuffEntry[count];
-
-			/* TotalSeconds is not on the wire — ObservedBuffEntry.ReadFrom resolves it from the
-			 * template, which the receiver already has, and a client that cannot resolve the
-			 * template cannot draw the icon either. */
-			for (int i = 0; i < count; ++i)
-			{
-				entries[i] = ObservedBuffEntry.ReadFrom(reader);
-			}
-
-			ApplyObservedBuffs(entries);
-			return true;
-		}
-
-		/// <summary>
-		/// Reads the owner shape: the character's full buff simulation.
-		/// </summary>
-		/// <param name="reader">The payload reader, positioned after the shape flag.</param>
-		/// <param name="payloadReferenceTick">The writer's reference tick for the absolute ticks below.</param>
-		/// <returns>True when the block was read to its end.</returns>
-		private bool ReadSimulationPayloadBlock(Reader reader, uint payloadReferenceTick)
-		{
-			uint currentReferenceTick = GetCurrentDomainTick();
-			bool deferPayloadTranslation = currentReferenceTick == TimeManager.UNSET_TICK &&
-				payloadReferenceTick != TimeManager.UNSET_TICK;
-
-			// INVARIANT: deferring payload translation is only legal when there is NO LocalTick
-			// anchor available (TimeManager not yet present). In production TimeManager is always
-			// present once the object is spawned, so GetCurrentDomainTick() resolves to a valid
-			// LocalTick and deferPayloadTranslation MUST be false. If it were ever true with a live
-			// TimeManager, payload buffs (anchored to payloadReferenceTick) and ApplyAuthoritative
-			// buffs (anchored to LocalTick) would receive DIFFERENT pre-replicate offsets, splitting
-			// the single uniform translation in TranslatePreReplicateBuffTicks and desyncing expiry
-			// between client and server. Assert the invariant so a future regression surfaces loudly.
-			if (deferPayloadTranslation && base.NetworkObject != null && base.TimeManager != null)
-			{
-				Log.Error("BuffController",
-					"ReadPayload deferred payload tick translation while TimeManager was live. " +
-					"This splits the pre-replicate anchor domain (payload vs. LocalTick) and will desync " +
-					"buff expiry. Forcing immediate LocalTick-anchored translation to preserve determinism.");
-				currentReferenceTick = base.TimeManager.LocalTick;
-				deferPayloadTranslation = false;
-			}
-
-			int tickOffset = deferPayloadTranslation ? 0 :
-				GetSignedTickOffset(payloadReferenceTick, currentReferenceTick, nameof(ReadPayload));
-
-			int buffCount = reader.ReadInt32();
-			if (buffCount < 0 || buffCount > MAX_PAYLOAD_BUFFS)
-			{
-				Log.Error("BuffController",
-					$"ReadPayload: buff count {buffCount} is outside [0, {MAX_PAYLOAD_BUFFS}]. Aborting payload read.");
-				preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
-				/* Seek, do not drain. The per-entry sizes a drain would need are derived from the
-				 * count that was just rejected, so a capped drain silently desynchronised the
-				 * stream for any count above the cap; the frame written by WritePayload is the
-				 * only thing that can resynchronise it. The caller performs the seek. */
-				return false;
-			}
-			preReplicatePayloadReferenceTick = deferPayloadTranslation
-				? payloadReferenceTick
-				: TimeManager.UNSET_TICK;
-			for (int i = 0; i < buffCount; ++i)
-			{
-				int templateID = reader.ReadInt32Unpacked();
-				uint expiryTick = reader.ReadUInt32();
-				uint nextTickTick = reader.ReadUInt32();
-				if (expiryTick != TimeManager.UNSET_TICK)
-				{
-					expiryTick = AddSignedTickOffset(expiryTick, tickOffset);
-				}
-				if (nextTickTick != TimeManager.UNSET_TICK)
-				{
-					nextTickTick = AddSignedTickOffset(nextTickTick, tickOffset);
-				}
-				int stacks = reader.ReadInt32();
-				int tickCount = reader.ReadInt32();
-				int cumulativeTickMultiplier = reader.ReadInt32();
-				int remainingCharges = reader.ReadInt32();
-
-				Buff buff = new Buff(templateID, expiryTick, nextTickTick, tickDelta, stacks, tickCount);
-				buff.CumulativeTickMultiplier = cumulativeTickMultiplier;
-				/* After construction, never through it: the restore constructor is deliberately the
-				 * one that does NOT call RefreshCharges, so the server's remaining pool survives
-				 * instead of being replaced by a full one. */
-				buff.RemainingCharges = remainingCharges;
-				Apply(buff, suppressFX: false);
-			}
-
-			return true;
-		}
-
-		/// <summary>
-		/// Writes this character's buff state into the spawn payload, in the shape the receiving
-		/// connection can use.
-		/// </summary>
-		/// <remarks>
-		/// The first field is the current reference tick for the serialized absolute buff ticks; it
-		/// is only meaningful to the owner, and sits outside the frame because it predates it.
-		/// See <see cref="ReadPayload"/> for the two shapes.
-		/// </remarks>
-		/// <param name="conn">The network connection.</param>
-		/// <param name="writer">The network writer to write to.</param>
-		public override void WritePayload(NetworkConnection conn, Writer writer)
-		{
-			writer.WriteUInt32(GetCurrentDomainTick());
-
-			/* Everything below is framed by a byte count.
-			 *
-			 * FishNet packs every NetworkBehaviour's payload into one buffer with no per-behaviour
-			 * framing, so a reader that stops early leaves every behaviour after it reading from
-			 * the wrong offset. ReadPayload used to defend against an untrustworthy buff count by
-			 * draining it, but the drain had to be capped at maxPayloadBuffs to stop an
-			 * adversarial count stalling the main thread — which left every count above that cap
-			 * desynchronising the stream anyway. A length cannot be drained past; it can be
-			 * seeked to. See BUFF_PAYLOAD_LENGTH_BYTES. */
-			writer.Skip(BUFF_PAYLOAD_LENGTH_BYTES);
-			int buffBlockStart = writer.Position;
-
-			/* Shaped per connection, and the shape is on the wire so the reader is never left
-			 * guessing which one it is holding.
-			 *
-			 * The OWNER gets its simulation: absolute ticks, tick counters, and its own
-			 * every buff the owner is carrying, which is prediction state it must restore on spawn and
-			 * reconnect. EVERYONE ELSE gets the display list — template, stacks, remaining seconds,
-			 * hidden buffs already dropped. That is not merely a privacy filter (it is that too: the
-			 * full dictionary used to go to every connection, so a packet-inspecting client could
-			 * read buffs no UI would show it); it is the only shape an observer can correctly
-			 * consume. Observers do not simulate their peers, so absolute ticks in the sender's
-			 * replicate domain mean nothing to them, and a buff written into their simulation
-			 * dictionary would never be ticked, never expire, and hold its attribute modifiers on
-			 * their local copy of that character forever.
-			 *
-			 * Safe to vary by connection: FishNet builds the spawn message per receiving
-			 * connection (ServerObjects.Observers calls WriteSpawn(nob, writer, conn) inside the
-			 * per-connection rebuild), so no two receivers share this buffer. */
-			bool isOwner = PayloadVisibility.IsOwner(NetworkObject, conn);
-			writer.WriteUInt8Unpacked(isOwner ? BUFF_PAYLOAD_SHAPE_SIMULATION : BUFF_PAYLOAD_SHAPE_OBSERVED);
-
-			if (isOwner)
-			{
-				writer.WriteInt32(buffs.Count);
-				foreach (Buff buff in buffs.Values)
-				{
-					/* Unpacked, exactly as ObservedBuffEntry.WriteTo writes the same id in the
-					 * observer shape below. Template ids are a deterministic 32-bit hash
-					 * (CachedScriptableObject.AddToCache) and so span the whole range; the
-					 * signed-packed form spends FIVE bytes on one. The ticks and counters that
-					 * follow stay packed — those are genuinely small. */
-					writer.WriteInt32Unpacked(buff.Template.ID);
-					writer.WriteUInt32(buff.ExpiryTick);
-					writer.WriteUInt32(buff.NextTickTick);
-					writer.WriteInt32(buff.Stacks);
-					writer.WriteInt32(buff.TickCount);
-					writer.WriteInt32(buff.CumulativeTickMultiplier);
-					/* The owner's shape only. An observer's block is built by
-					 * BuildObservedBuffEntries and carries what a peer DRAWS; how much more damage
-					 * somebody's shield can still eat is not that. See Buff.RemainingCharges. */
-					writer.WriteInt32(buff.RemainingCharges);
-				}
-			}
-			else
-			{
-				/* Built by the same method the broadcast uses, so a character looks identical
-				 * whether you were watching when the buff landed or walked up afterwards. */
-				BuildObservedBuffEntries();
-
-				/* Same seven-byte entry the observer broadcast writes. Single-sourced deliberately:
-				 * this block and CharacterBuffsBroadcast describe the same thing to the same
-				 * receiver, and two hand-written copies of one wire format is how they drift. */
-				writer.WriteInt32(observedBuffBuffer.Count);
-				for (int i = 0; i < observedBuffBuffer.Count; ++i)
-				{
-					observedBuffBuffer[i].WriteTo(writer);
-				}
-				SeedObservedBuffBaseline();
-			}
-
-			writer.InsertUInt32Unpacked((uint)(writer.Position - buffBlockStart),
-				buffBlockStart - BUFF_PAYLOAD_LENGTH_BYTES);
 		}
 
 		/// <inheritdoc />
 		public uint GetCurrentDomainTick()
 		{
-			// base.TimeManager dereferences _networkObjectCache, which is null on a controller that
-			// has never been spawned — a pooled instance before its first spawn, or a test. It is
-			// NOT null while a client reads a spawn payload: ObjectCaching.Iterate calls
-			// nob.InitializeEarly, which assigns the cache on every behaviour, before ReadPayload.
-			// Guard through the null-safe NetworkObject accessor so we report "no domain yet"
-			// (lastReplicateTick, UNSET pre-first-replicate) instead of throwing. This is the
-			// signal ReadPayload uses to defer payload translation until the first replicate.
-			if (base.NetworkObject == null || base.TimeManager == null)
+			// No NetworkLoopManager on a controller that has never been handed a character — a pooled
+			// instance before its first spawn, or a test. Report "no domain yet" (lastReplicateTick,
+			// UNSET pre-first-replicate) instead of throwing.
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			if (networkLoopManager == null)
 			{
 				CatchUpSleptTicks();
 				return lastReplicateTick;
 			}
 
-			return ResolveAuthoritativeTick(base.TimeManager.LocalTick);
+			return ResolveAuthoritativeTick(networkLoopManager.Tick);
 		}
 
 		internal static int GetSignedTickOffset(uint sourceReferenceTick, uint targetReferenceTick, string context)
 		{
-			if (sourceReferenceTick == TimeManager.UNSET_TICK || targetReferenceTick == TimeManager.UNSET_TICK)
+			if (sourceReferenceTick == NetworkLoopManager.UnsetTick || targetReferenceTick == NetworkLoopManager.UnsetTick)
 			{
 				return 0;
 			}
@@ -3144,7 +2881,7 @@ namespace FishMMO.Shared
 			 * lets the client owning the INITIATOR through (EcaAuthority.MayPredict) so a caster
 			 * sees its own debuff land without waiting a round trip, and a cross-character cast then
 			 * arrives here against the TARGET's controller — where SimulatesBuffEffects is false.
-			 * Applying the modifier there counted it twice, because the CharacterAttributesBroadcast
+			 * Applying the modifier there counted it twice, because the ObservedAttributes member
 			 * that peer already receives carries ExternalModifier, defined as the sum of every buff,
 			 * equipment and region contribution. Worse, it did not cancel out: Remove(int) IS gated,
 			 * so nothing reversed the local half when the buff ended, and the character stayed
@@ -3230,7 +2967,7 @@ namespace FishMMO.Shared
 			if (predictedByThisPeer && !simulates)
 			{
 				uint domainTick = GetCurrentDomainTick();
-				if (domainTick != TimeManager.UNSET_TICK && tickDelta > 0f)
+				if (domainTick != NetworkLoopManager.UnsetTick && tickDelta > 0f)
 				{
 					predictedUnconfirmedBuffs ??= new Dictionary<int, uint>(1);
 					predictedUnconfirmedBuffs[template.ID] =
@@ -3359,17 +3096,17 @@ namespace FishMMO.Shared
 			uint replicateReferenceTick = lastReplicateTick;
 			if (predictionController != null)
 			{
-				if (predictionController.PendingReplicateTickSnapshot != TimeManager.UNSET_TICK)
+				if (predictionController.PendingReplicateTickSnapshot != NetworkLoopManager.UnsetTick)
 				{
 					replicateReferenceTick = predictionController.PendingReplicateTickSnapshot;
 				}
-				else if (predictionController.CurrentReplicateTickSnapshot != TimeManager.UNSET_TICK)
+				else if (predictionController.CurrentReplicateTickSnapshot != NetworkLoopManager.UnsetTick)
 				{
 					replicateReferenceTick = predictionController.CurrentReplicateTickSnapshot;
 				}
 			}
 
-			if (replicateReferenceTick == TimeManager.UNSET_TICK)
+			if (replicateReferenceTick == NetworkLoopManager.UnsetTick)
 			{
 				// Logged for the local player's own character only: every observed character takes this path once on
 				// spawn (its state arrives before any replicate), which is expected and would flood the log in a crowd.
@@ -3403,8 +3140,9 @@ namespace FishMMO.Shared
 				// on LocalTick-at-first-replicate (W_f), which is the correct uniform source for every
 				// buff regardless of its individual apply time. The null guard keeps this safe before
 				// the NetworkObject is initialized (returns the raw serverTick as a last resort).
-				return (base.NetworkObject != null && base.TimeManager != null)
-					? base.TimeManager.LocalTick
+				NetworkLoopManager networkLoopManager = NetworkLoopManager;
+				return networkLoopManager != null
+					? networkLoopManager.Tick
 					: serverTick;
 			}
 
@@ -3481,7 +3219,7 @@ namespace FishMMO.Shared
 				}
 
 				// FX are suppressed during reconcile restoration to avoid redundant sound/VFX
-				// on every rollback tick. Payload restore (ReadPayload) passes suppressFX=false
+				// on every rollback tick. The owner's spawn read (ReadOwnedBuffs) passes suppressFX=false
 				// so that buffs appearing on initial character load still play their effects.
 				if (!suppressFX)
 				{
@@ -3517,7 +3255,7 @@ namespace FishMMO.Shared
 
 				/* FX has exactly one owner per peer. Where the simulation drives it, removing the
 				 * buff removes the effect. On a tracking-only peer SyncObservedBuffFX owns it
-				 * instead, diffing each arriving message against the last — and ReadPayload opens
+				 * instead, diffing each arriving strip against the last — and a spawn read opens
 				 * with RemoveAll, so despawning here tore down every observed effect a moment
 				 * before that diff decided it was still showing and spawned it again. */
 				// Inside a correction nothing is told, and the effect keeps playing: the replay may put the buff back.
@@ -3597,7 +3335,7 @@ namespace FishMMO.Shared
 		/// <param name="ignoreInvokeRemove">If true, does not invoke OnRemoveBuff/OnRemoveDebuff events.</param>
 		/// <param name="includePermanent">
 		/// True to remove permanent buffs as well. Default false, so gameplay dispels leave them
-		/// alone; the two lifecycle callers (<see cref="ResetState"/> and <see cref="ReadPayload"/>)
+		/// alone; the two lifecycle callers (<see cref="ResetState"/> and <see cref="ReadOwnedBuffs"/>)
 		/// pass true because a pooled object must not inherit the previous occupant's buffs — and a
 		/// permanent buff carries attribute modifiers, so leaving one behind leaked them into the
 		/// next character to use that instance.
@@ -3607,7 +3345,7 @@ namespace FishMMO.Shared
 			WakeStage();
 			MarkSnapshotDirty();
 			MarkObservedBuffsDirty();
-			preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
+			preReplicatePayloadReferenceTick = NetworkLoopManager.UnsetTick;
 			// Use a dedicated buffer so that a RemoveAll() triggered from within a Tick() OnTick
 			// callback does not clear the keysToRemove list that Tick() is currently iterating.
 			removeAllBuffer.Clear();
@@ -3873,7 +3611,7 @@ namespace FishMMO.Shared
 						// Queue the add event for after the patch loop completes so subscribers
 						// cannot observe a half-restored buffs collection if they re-enter.
 						// FX are intentionally NOT replayed here — Apply(Buff, suppressFX:false)
-						// in ReadPayload handles initial character load.
+						// in ReadOwnedBuffs handles initial character load.
 						reconcileAddedEvents.Add(buff);
 					}
 				}
@@ -3932,10 +3670,16 @@ namespace FishMMO.Shared
 			WakeStage();
 			slept = false;
 			handOffDeclined = false;
-			lastReplicateTick = TimeManager.UNSET_TICK;
+			lastReplicateTick = NetworkLoopManager.UnsetTick;
 			hasSeenFirstReplicate = false;
 			resolveAuthoritativeWarningLogged = false;
-			preReplicatePayloadReferenceTick = TimeManager.UNSET_TICK;
+			preReplicatePayloadReferenceTick = NetworkLoopManager.UnsetTick;
+			isReconciling = false;
+			// The next occupant's first record computes its own checksum and writes its own list.
+			checksumSnapshot = null;
+			snapshotChecksum = ReconcileArrayReuse.EmptyChecksum;
+			writtenSnapshot = null;
+			spawnBuffsRead = false;
 
 			/* This object may be pooled and respawned as somebody else. A surviving delta baseline
 			 * would let the next push describe the new occupant's strip as a difference from the

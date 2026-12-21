@@ -151,6 +151,112 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1735362428
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1735362433}
+  - component: {fileID: 1735362432}
+  - component: {fileID: 1735362431}
+  - component: {fileID: 1735362430}
+  - component: {fileID: 1735362429}
+  m_Layer: 0
+  m_Name: NucleusManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1735362429
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1735362428}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 563a39a7af56487ba1fec433c870b5fb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Nucleus.Integrations.Unity.Quic::Nucleus.Integrations.Unity.Transports.QuicTransport
+  _port: 7777
+  _remoteHost: 127.0.0.1
+  _bindAddress: 
+  _certificatePath: 
+  _certificatePassword: 
+  _pinnedCertificateHash: 
+  _pinnedCertificateValidityLimitEnabled: 0
+  _maximumConnections: 0
+  _maximumTransmissionUnit: 1000
+  _maximumReliablePacketBytes: 1048576
+  _allowedOrigins: []
+  _connectingTimeoutSeconds: 10
+  _idleTimeoutSeconds: 15
+--- !u!114 &1735362430
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1735362428}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e8670cd622a0894fafb9a141b84cc9f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Nucleus.Integrations.Unity::Nucleus.Integrations.Unity.Managers.Transports.UnityTransportManager
+  _statePacketChannel: 1
+  _automaticStartMode: 0
+  _networkConditionsEnabled: 0
+  _latencyMilliseconds: 0
+  _jitterMilliseconds: 0
+  _packetLossChance: 0
+  _outOfOrderChance: 0
+  _duplicateChance: 0
+--- !u!114 &1735362431
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1735362428}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5250cc17d23f8fe45b8b4c3877adb148, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Nucleus.Integrations.Unity::Nucleus.Integrations.Unity.Managers.NetworkLoop.UnityNetworkLoopManager
+  _tickRate: 20
+--- !u!114 &1735362432
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1735362428}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6da62d6f65d27bd42abe3cc814d6b441, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Nucleus.Integrations.Unity::Nucleus.Integrations.Unity.Managers.Core.UnityCoreManager
+  _runInBackgroundEnabled: 1
+--- !u!4 &1735362433
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1735362428}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &363288935713114629
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -182,6 +288,8 @@ MonoBehaviour:
   maxMainThreadActionsPerUpdate: 100
   authHandshakeTimeoutSeconds: 15
   renewalTokenExpirationMinutes: 10
+  renewalRefreshFraction: 0.5
+  requireTokenRealIp: 1
   loginAttemptDebounceSeconds: 1
   sweepMaxScan: 128
   sweepMaxRemove: 64
@@ -286,6 +394,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7d331f979d46e8e4a9fc90070c596d44, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  _useLevelOfDetail: 0
+  _maximumLevelOfDetailInterval: 2
+  _levelOfDetailUpdateDuration: 1
+  _levelOfDetailDistances: []
   _updateHostVisibility: 1
   _maximumTimedObserversDuration: 10
   _defaultConditions:
@@ -304,6 +416,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   Transport: {fileID: 6776049994908595652}
   _maximumClientPacketSize: 65536
+  _serverSendInterval: 1
+  _clientSendInterval: 1
   _intermediateLayer: {fileID: 0}
   _latencySimulator:
     _enabled: 0
@@ -330,6 +444,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3cfe401ccb6fbd445a4d7da9c623957d, type: 2}
   - {fileID: 11400000, guid: cfab38130929316f08ac6e1f44fa64bd, type: 2}
   - {fileID: 11400000, guid: dc4f8795668c259a198bd41e7f1285e7, type: 2}
+  startupInitializationAttempts: 5
+  startupInitializationRetryDelaySeconds: 2
+  startupInitializationMaxRetryDelaySeconds: 30
 --- !u!114 &5291881772170593457
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -376,11 +493,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e08bb003fce297d4086cf8cba5aa459a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _dropExcessiveReplicates: 1
-  _maximumServerReplicates: 10
+  _reduceReconcilesWithFramerate: 1
+  _minimumClientReconcileFramerate: 50
   _createLocalStates: 1
   _stateInterpolation: 2
   _stateOrder: 1
+  _dropExcessiveReplicates: 1
+  _maximumServerReplicates: 10
 --- !u!114 &6776049994908595652
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -410,9 +529,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: WebTransport::FishNet.Transporting.WebTransport.WebTransport
   serverTimeout: 120
   clientTimeout: 20
+  maxInboundMessagesPerSecond: 200
+  inboundMessageBurst: 400
+  connectIntervalMs: -1
+  maxConnectionsPerIp: -1
+  maxHalfOpenConnections: -1
+  maxQueuedDatagramsPerConnection: -1
+  maxH3StreamsPerConnection: -1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
   - {fileID: 6353428962552500367}
   - {fileID: 403242370}
+  - {fileID: 1735362433}

@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -29,7 +29,7 @@ namespace FishMMO.Shared
 		public long HireCost = 500;
 
 		[Tooltip("The NPC that is hired: a Mercenary prefab, spawned at its owner's side.")]
-		public NetworkObject Prefab;
+		public NetworkSystemObject Prefab;
 
 		[Tooltip("The abilities it fights with. Fixed: a hired mercenary learns these and nothing else.")]
 		[TemplateOf("AbilityTemplate")]

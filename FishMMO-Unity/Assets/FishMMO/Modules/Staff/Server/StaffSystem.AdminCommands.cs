@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -227,12 +227,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			int sent = 0;
 			foreach (IPlayerCharacter target in mapping.CharactersByID.Values)
 			{
-				NetworkConnection conn = target?.Owner;
-				if (conn == null || !conn.IsActive)
+				Connection conn = target?.Owner;
+				if (conn == null || !conn.IsUsable)
 				{
 					continue;
 				}
-				Server.NetworkWrapper.Broadcast(conn, broadcast, true, FishNet.Transporting.Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(conn, broadcast, Nucleus.Transports.Channel.Reliable);
 				sent++;
 			}
 

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Auth.Core.Collections;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
@@ -43,7 +43,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// Ordered FIFO queue of connections waiting for an auth slot.
 		/// Uses <see cref="ArrivalOrderTracker{TKey}"/> for O(1) add/remove by connection.
 		/// </summary>
-		private ArrivalOrderTracker<NetworkConnection> queue;
+		private ArrivalOrderTracker<Connection> queue;
 
 		/// <summary>
 		/// Interval in seconds between position-update broadcast sweeps.
@@ -132,8 +132,8 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// was empty, so from ten seconds after startup its Count, which takes every one of the
 		/// dictionary's locks, ran every frame.
 		/// </remarks>
-		private readonly FixedWindowCounter<int> recentlyAdmitted =
-			new FixedWindowCounter<int>(TimeSpan.FromSeconds(RecentAdmitTtlSeconds));
+		private readonly FixedWindowCounter<uint> recentlyAdmitted =
+			new FixedWindowCounter<uint>(TimeSpan.FromSeconds(RecentAdmitTtlSeconds));
 
 		/// <summary>
 		/// Monotonic time (seconds) each connection first entered the queue, preserved across
@@ -151,11 +151,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// timed out — and disconnected — everyone in the queue at the next purge.
 		/// </para>
 		/// </remarks>
-		private readonly ConcurrentDictionary<int, double> firstQueuedSeconds = new ConcurrentDictionary<int, double>();
+		private readonly ConcurrentDictionary<uint, double> firstQueuedSeconds = new ConcurrentDictionary<uint, double>();
 		private const float RecentAdmitTtlSeconds = 15f;
 
 		/// <summary>Reused by <see cref="PurgeStaleEntries"/> so a purge pass allocates nothing.</summary>
-		private readonly List<NetworkConnection> purgeBuffer = new List<NetworkConnection>();
+		private readonly List<Connection> purgeBuffer = new List<Connection>();
 
 		/// <summary>
 		/// Returns the current number of clients in the queue.
@@ -170,7 +170,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// intentionally left unauthenticated for as long as the wait lasts, which would
 		/// otherwise look identical to a client that connected and never handshook.
         /// </remarks>
-		public bool IsQueued(NetworkConnection conn) => conn != null && queue != null && queue.Contains(conn);
+		public bool IsQueued(Connection conn) => conn != null && queue != null && queue.Contains(conn);
 
 		/// <summary>
 		/// Returns whether <paramref name="conn"/> is waiting in the queue <em>or</em> has
@@ -183,15 +183,15 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// as exempt from the handshake timeout would let that window be disconnected out
 		/// from under a client the server itself just invited back.
 		/// </remarks>
-		public bool IsAwaitingAdmission(NetworkConnection conn) =>
-			conn != null && (IsQueued(conn) || recentlyAdmitted.GetCount(conn.ClientId, MonotonicClock.NowSeconds) > 0);
+		public bool IsAwaitingAdmission(Connection conn) =>
+			conn != null && (IsQueued(conn) || recentlyAdmitted.GetCount(conn.Id, MonotonicClock.NowSeconds) > 0);
 
 		#region ServerBehaviour Lifecycle
 
 		/// <inheritdoc/>
 		public override ServerComponentInitializationStatus InitializeOnce()
 		{
-			queue = new ArrivalOrderTracker<NetworkConnection>();
+			queue = new ArrivalOrderTracker<Connection>();
 			ReadConfiguration();
 			// One admission ready, as the countdown this replaced started at zero: the first
 			// client queued after idle is admitted at once, the rest at the configured rate.
@@ -224,12 +224,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 				{
 					try
 					{
-						if (conn != null && conn.IsActive)
+						if (conn != null && conn.IsUsable)
 						{
 							SendPositionUpdate(conn, -1, 0, 0);
 							// Not immediately: the cancellation notice above still has to reach
 							// the client. See PurgeStaleEntries.
-							conn.Disconnect(false);
+							conn.Kick();
 						}
 					}
 					catch { }
@@ -295,28 +295,28 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// </summary>
 		/// <param name="conn">The network connection to queue.</param>
 		/// <returns><c>true</c> if queued; <c>false</c> if the queue is at capacity.</returns>
-		public bool TryEnqueue(NetworkConnection conn)
+		public bool TryEnqueue(Connection conn)
 		{
 			if (queue == null) return false;
-			if (conn == null || !conn.IsActive) return false;
+			if (conn == null || !conn.IsUsable) return false;
 
 			// Fast-pass: if this client was recently admitted from the queue
 			// but their re-handshake failed (auth cap still full), admit them
 			// immediately instead of re-queuing at the tail.
-			if (recentlyAdmitted.GetCount(conn.ClientId, MonotonicClock.NowSeconds) > 0)
+			if (recentlyAdmitted.GetCount(conn.Id, MonotonicClock.NowSeconds) > 0)
 			{
-				recentlyAdmitted.Remove(conn.ClientId);
+				recentlyAdmitted.Remove(conn.Id);
 				int pos = 0; // immediate re-admission
 				SendPositionUpdate(conn, pos, 0, queue.Count);
 				Log.Debug("LoginQueueSystem",
-					$"Connection {conn.ClientId} fast-pass re-admitted (recently admitted).");
+					$"Connection {conn.Id} fast-pass re-admitted (recently admitted).");
 				return true;
 			}
 
 			if (queue.Count >= maxQueueSize)
 			{
 				Log.Warning("LoginQueueSystem",
-					$"Login queue full ({maxQueueSize}); rejecting connection {conn.ClientId}.");
+					$"Login queue full ({maxQueueSize}); rejecting connection {conn.Id}.");
 				return false;
 			}
 
@@ -327,7 +327,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			// Preserve the original arrival time across re-queues so queueTimeoutSeconds
 			// bounds the client's total wait rather than restarting each cycle.
 			// The tracker's own timestamp is unused: the timeout is timed from firstQueuedSeconds.
-			firstQueuedSeconds.GetOrAdd(conn.ClientId, MonotonicClock.NowSeconds);
+			firstQueuedSeconds.GetOrAdd(conn.Id, MonotonicClock.NowSeconds);
 			queue.TrackIfMissing(conn, default);
 
 			// Send an immediate position update so the client knows they're queued.
@@ -339,7 +339,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			SendPositionUpdate(conn, position, estimate, position);
 
 			Log.Debug("LoginQueueSystem",
-				$"Connection {conn.ClientId} queued at position {position}/{position}.");
+				$"Connection {conn.Id} queued at position {position}/{position}.");
 
 			return true;
 		}
@@ -367,9 +367,9 @@ namespace FishMMO.Server.Implementation.LoginServer
 			const int maxSkipPerTick = 64;
 			int skipped = 0;
 			double nowSeconds = MonotonicClock.NowSeconds;
-			while (admissionCredit >= 1f && skipped < maxSkipPerTick && queue.PopOldest(out NetworkConnection conn, out _))
+			while (admissionCredit >= 1f && skipped < maxSkipPerTick && queue.PopOldest(out Connection conn, out _))
 			{
-				if (conn == null || !conn.IsActive)
+				if (conn == null || !conn.IsUsable)
 				{
 					skipped++;
 					continue;
@@ -379,13 +379,13 @@ namespace FishMMO.Server.Implementation.LoginServer
 				// fails (auth cap still full), they get a fast-pass through
 				// TryEnqueue instead of being re-queued at the tail. Removed first so a
 				// re-admission moves to the back and the set stays in admission order.
-				recentlyAdmitted.Remove(conn.ClientId);
-				recentlyAdmitted.Increment(conn.ClientId, nowSeconds);
+				recentlyAdmitted.Remove(conn.Id);
+				recentlyAdmitted.Increment(conn.Id, nowSeconds);
 
 				// Position 0 = "you are being processed now — retry your handshake"
 				SendPositionUpdate(conn, 0, 0, 0);
 				Log.Debug("LoginQueueSystem",
-					$"Connection {conn.ClientId} admitted from queue. " +
+					$"Connection {conn.Id} admitted from queue. " +
 					$"{queue.Count} remaining.");
 
 				admissionCredit -= 1f;
@@ -435,7 +435,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			int total = queue.Count;
 			queue.ForEachInOrder((conn, _, pos) =>
 			{
-				if (conn == null || !conn.IsActive) return;
+				if (conn == null || !conn.IsUsable) return;
 				int estimate = EstimateWaitSeconds(pos);
 				SendPositionUpdate(conn, pos, estimate, total);
 			});
@@ -460,12 +460,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// the recently-admitted set. Call from connection-stopped handlers
 		/// to prevent wasted admission ticks on dead connections.
 		/// </summary>
-		/// <param name="clientId">The FishNet client ID that disconnected.</param>
-		public void OnClientDisconnected(int clientId)
+		/// <param name="clientId">The client ID that disconnected.</param>
+		public void OnClientDisconnected(uint clientId)
 		{
 			recentlyAdmitted.Remove(clientId);
 			firstQueuedSeconds.TryRemove(clientId, out _);
-			// We can't look up the NetworkConnection from just the clientId
+			// We can't look up the Connection from just the clientId
 			// without access to the ServerManager, but the next purge sweep
 			// will catch it. The recentlyAdmitted cleanup is the critical path
 			// to prevent fast-pass abuse after disconnect.
@@ -485,11 +485,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// concurrent recently-admitted set.
 		/// </para>
 		/// </remarks>
-		public void OnClientDisconnected(NetworkConnection conn)
+		public void OnClientDisconnected(Connection conn)
 		{
 			if (conn == null) return;
-			recentlyAdmitted.Remove(conn.ClientId);
-			firstQueuedSeconds.TryRemove(conn.ClientId, out _);
+			recentlyAdmitted.Remove(conn.Id);
+			firstQueuedSeconds.TryRemove(conn.Id, out _);
 			queue?.Remove(conn);
 		}
 
@@ -505,13 +505,13 @@ namespace FishMMO.Server.Implementation.LoginServer
 
 			double now = MonotonicClock.NowSeconds;
 
-			List<NetworkConnection> toRemove = purgeBuffer;
+			List<Connection> toRemove = purgeBuffer;
 			toRemove.Clear();
 
 			queue.ForEachInOrder((conn, _, _) =>
 			{
-				if (conn == null || !conn.IsActive ||
-					(firstQueuedSeconds.TryGetValue(conn.ClientId, out double arrived) && now - arrived > queueTimeoutSeconds))
+				if (conn == null || !conn.IsUsable ||
+					(firstQueuedSeconds.TryGetValue(conn.Id, out double arrived) && now - arrived > queueTimeoutSeconds))
 					toRemove.Add(conn);
 			});
 
@@ -521,23 +521,22 @@ namespace FishMMO.Server.Implementation.LoginServer
 				{
 					try
 					{
-						if (conn != null && conn.IsActive)
+						if (conn != null && conn.IsUsable)
 						{
 							// Position -1 = queue cancelled
 							SendPositionUpdate(conn, -1, 0, 0);
-							/* Not immediately. Disconnect(true) stops the transport connection
-							 * outright, discarding anything still queued for send — including the
-							 * cancellation notice on the line above, which is the only thing that
-							 * tells the client its queue wait ended and closes the
-							 * "Queue position: N" dialog. Passing false marks the connection dirty
-							 * so the server flushes pending sends first, which is what every other
-							 * disconnect in the character and scene systems does. */
-							conn.Disconnect(false);
+							/* Not immediately. The kick is deferred until the frame's messages
+							 * have been sent, so the cancellation notice on the line above, which
+							 * is the only thing that tells the client its queue wait ended and
+							 * closes the "Queue position: N" dialog, still reaches it — which is
+							 * what every other disconnect in the character and scene systems
+							 * relies on too. */
+							conn.Kick();
 						}
 					}
 					catch (Exception ex)
 					{
-						Log.Warning("LoginQueueSystem", $"Error disconnecting purged client {conn?.ClientId}: {ex}");
+						Log.Warning("LoginQueueSystem", $"Error disconnecting purged client {conn?.Id}: {ex}");
 					}
 				}
 			}
@@ -557,8 +556,8 @@ namespace FishMMO.Server.Implementation.LoginServer
 
 		/// <summary>
 		/// Sends a queue position update to a single client.
-		/// The client does not need to be authenticated — the broadcast is sent with
-		/// <c>requireAuthentication: false</c>.
+		/// The client does not need to be authenticated — the broadcast type does not require
+		/// it (<c>IsAuthenticationRequired</c> is false).
 		/// </summary>
 		/// <remarks>
 		/// Channel selection is by meaning, not by convenience. A positive position is a
@@ -574,10 +573,10 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// On a lossy link that turns into "logging in randomly does nothing".
 		/// </para>
 		/// </remarks>
-		private void SendPositionUpdate(NetworkConnection conn, int position,
+		private void SendPositionUpdate(Connection conn, int position,
 			int estimatedWaitSeconds, int totalQueued)
 		{
-			if (conn == null || !conn.IsActive) return;
+			if (conn == null || !conn.IsUsable) return;
 
 			Server?.NetworkWrapper?.Broadcast(conn,
 				new LoginQueuePositionBroadcast
@@ -586,7 +585,6 @@ namespace FishMMO.Server.Implementation.LoginServer
 					EstimatedWaitSeconds = estimatedWaitSeconds,
 					TotalQueued = totalQueued,
 				},
-				requireAuthentication: false,
 				position > 0 ? Channel.Unreliable : Channel.Reliable);
 		}
 

@@ -1,4 +1,5 @@
 using System;
+using Nucleus.Serializers;
 using UnityEngine;
 
 namespace FishMMO.Shared.Weather
@@ -25,6 +26,7 @@ namespace FishMMO.Shared.Weather
 	/// </para>
 	/// </remarks>
 	[Serializable]
+	[NetworkType]
 	public struct AirOffsets
 	{
 		[Tooltip("Kelvin added to the air's temperature. Negative for extra cold, positive for extra heat.")]
@@ -124,6 +126,7 @@ namespace FishMMO.Shared.Weather
 
 	/// <summary>A scene-wide addition to the air, moving from one value to another between two ticks.</summary>
 	[Serializable]
+	[NetworkType]
 	public struct AirOffsetEntry
 	{
 		public AirOffsets From;

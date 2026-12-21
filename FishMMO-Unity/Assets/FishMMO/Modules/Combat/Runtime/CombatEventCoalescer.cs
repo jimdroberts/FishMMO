@@ -33,7 +33,9 @@ namespace FishMMO.Shared
 		/// <summary>One merged entry.</summary>
 		public struct Entry
 		{
-			/// <summary>NetworkObject id of the source, or 0 when unknown or folded.</summary>
+			/// <summary>
+			/// The source's <c>NetworkSystem.Id</c> (its bits, unchanged, as <c>unchecked((int)id)</c>), or 0 when unknown or folded.
+			/// </summary>
 			public int SourceObjectID;
 			/// <summary>What happened.</summary>
 			public CombatEventKind Kind;
@@ -74,7 +76,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Records one event, merging it into an existing entry where the key matches.
 		/// </summary>
-		/// <param name="sourceObjectID">NetworkObject id of the source, or 0.</param>
+		/// <param name="sourceObjectID">The source's <c>NetworkSystem.Id</c> bits (<see cref="Entry.SourceObjectID"/>), or 0.</param>
 		/// <param name="kind">What happened.</param>
 		/// <param name="damageTemplateID">Damage template id, or 0 for a heal.</param>
 		/// <param name="amount">

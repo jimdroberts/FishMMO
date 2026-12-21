@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEngine;
 
 namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
@@ -12,7 +12,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 	public class WildlifeCatalogue : ScriptableObject
 	{
 		[Tooltip("The species' NPC prefabs (each with NPC.Wildlife set).")]
-		public List<NetworkObject> Species = new List<NetworkObject>();
+		public List<NetworkSystemObject> Species = new List<NetworkSystemObject>();
 
 		[Tooltip("Side of one wildlife spawner's area, metres. Bigger than the stride, so the areas overlap.")]
 		[Min(64f)]

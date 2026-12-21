@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using FishMMO.Client;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Messages;
+using Nucleus.Systems;
+using Nucleus.Transports;
 using UnityEngine;
 using GameClient = FishMMO.Client.Client;
 
@@ -80,7 +82,7 @@ namespace FishMMO.Bot
 
 		private void UpdateWorld(float now)
 		{
-			if (boundCharacter != null && (boundCharacter.GameObject == null || boundCharacter.NetworkObject == null || !boundCharacter.NetworkObject.IsSpawned))
+			if (boundCharacter != null && (boundCharacter.GameObject == null || !boundCharacter.IsSpawned))
 			{
 				UnbindCharacter();
 			}
@@ -194,14 +196,21 @@ namespace FishMMO.Bot
 
 		private void TryFindLocalCharacter()
 		{
-			NetworkConnection connection = GameClient.NetworkManager != null ? GameClient.NetworkManager.ClientManager.Connection : null;
-			if (connection == null || connection.Objects == null)
+			// The systems this client controls: its own connection's, as the client's controller index keeps them.
+			Connection connection = null;
+			IReadOnlyCollection<NetworkSystem> controlledSystems = null;
+			if (GameClient.NetworkManager != null)
+			{
+				GameClient.NetworkManager.TransportManager.TryGetLocalClientConnection(out connection);
+			}
+			if (connection == null || !GameClient.NetworkManager.InterestManager.TryGetControlledSystems(connection, out controlledSystems))
 			{
 				return;
 			}
-			foreach (NetworkObject owned in connection.Objects)
+			foreach (NetworkSystem controlledSystem in controlledSystems)
 			{
-				if (owned == null || !owned.IsSpawned)
+				if (controlledSystem == null || !controlledSystem.IsStarted ||
+					!NetworkSystemObject.TryGetLinkedObject(controlledSystem, out NetworkSystemObject owned))
 				{
 					continue;
 				}
@@ -231,13 +240,22 @@ namespace FishMMO.Bot
 			character.TryGet(out damage);
 			character.TryGet(out abilities);
 			character.TryGet(out knowledge);
-			if (GameClient.NetworkManager != null && GameClient.NetworkManager.TimeManager != null)
+			// The bar may have arrived before the bind: its slots replicate with the character.
+			if (character.TryGet(out IHotkeyController hotkeyController))
 			{
-				tickDelta = (float)GameClient.NetworkManager.TimeManager.TickDelta;
+				IReadOnlyList<HotkeyData> slots = hotkeyController.Slots;
+				for (int i = 0; i < slots.Count; ++i)
+				{
+					ApplyHotkey(slots[i]);
+				}
+				RebuildCastList();
+			}
+			if (GameClient.NetworkManager != null)
+			{
+				tickDelta = (float)GameClient.NetworkManager.NetworkLoopManager.TickDelta();
 			}
 			brainSettings ??= new BotBrainSettings { CastEnabled = options.Cast, ChatEnabled = options.Chat };
 			brain = new BotBrain(options.Seed, brainSettings);
-			BotGround.Target = character.Transform;
 			hotbarFilled = false;
 
 			float now = Time.realtimeSinceStartup;
@@ -265,7 +283,6 @@ namespace FishMMO.Bot
 			abilities = null;
 			knowledge = null;
 			brain = null;
-			BotGround.Target = null;
 			ClearTarget();
 			pendingCast = false;
 			pendingChat = -1;
@@ -350,7 +367,7 @@ namespace FishMMO.Bot
 			{
 				// Pooled copies stay registered under their IDs: only a spawned, active NPC counts.
 				if (!(pair.Value is NPC npc) || npc == null || !npc.isActiveAndEnabled ||
-					npc.NetworkObject == null || !npc.NetworkObject.IsSpawned)
+					!npc.IsSpawned)
 				{
 					continue;
 				}
@@ -383,22 +400,33 @@ namespace FishMMO.Bot
 
 		// ── Hotbar and casting ──────────────────────────────────────────
 
-		private void OnHotkeySet(HotkeySetBroadcast msg, Channel channel)
+		private void OnHotkeySet(in MessageContext context, HotkeySetBroadcast msg)
 		{
 			ApplyHotkey(msg.HotkeyData);
 			RebuildCastList();
 		}
 
-		private void OnHotkeySetMultiple(HotkeySetMultipleBroadcast msg, Channel channel)
+		private void OnHotkeySetMultiple(in MessageContext context, HotkeySetMultipleBroadcast msg)
 		{
 			if (msg.Hotkeys == null)
 			{
 				return;
 			}
-			for (int i = 0; i < msg.Hotkeys.Length; ++i)
+			for (int i = 0; i < msg.Hotkeys.Count; ++i)
 			{
 				ApplyHotkey(msg.Hotkeys[i].HotkeyData);
 			}
+			RebuildCastList();
+		}
+
+		/// <summary>The bound character's replicated hotkey bar: its slots as they arrive at sign-in and every later change.</summary>
+		private void OnHotkeyStateSet(ICharacter character, HotkeyData hotkeyData)
+		{
+			if (boundCharacter == null || !ReferenceEquals(character, boundCharacter))
+			{
+				return;
+			}
+			ApplyHotkey(hotkeyData);
 			RebuildCastList();
 		}
 

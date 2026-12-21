@@ -1,13 +1,14 @@
-using FishNet.Managing;
-using FishNet.Transporting;
-using FishMMO.Logging;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Shared.Celestial;
 
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// The client's mirror of the world clock: adopts the scene server's anchor and reads it at FishNet's tick.
+	/// The client's mirror of the world clock: reads the scene server's anchor at the server's tick. The anchor itself is
+	/// adopted by the server's clock object (<see cref="WorldClockState"/>), which every client receives as it connects.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -20,37 +21,36 @@ namespace FishMMO.Client
 	/// anchor against the new server's tick, and the sky (and everything on the world's clock) was off by the two servers'
 	/// difference in uptime, often days, until the new anchor came with the character. It is forgotten the moment the
 	/// connection stops (<see cref="Reset"/>); without one the clock is this machine's UTC, a fraction of a second out at
-	/// most, and the next server's anchor arrives on spawn.
+	/// most, and the next server's anchor arrives with its clock object as the client connects.
 	/// </para>
 	/// </remarks>
 	public sealed class ClientWorldClock
 	{
-		private NetworkManager networkManager;
+		private CoreManager networkManager;
 
-		public void Initialize(NetworkManager manager)
+		public void Initialize(CoreManager manager)
 		{
 			networkManager = manager;
 			if (networkManager == null)
 			{
 				return;
 			}
-			networkManager.ClientManager.RegisterBroadcast<WorldClockBroadcast>(OnClock);
-			networkManager.ClientManager.OnClientConnectionState += OnConnectionState;
-			WorldTick.Source = () => networkManager != null ? networkManager.TimeManager.Tick : 0u;
+			networkManager.TransportManager.ConnectionLocalStateChanged += OnConnectionState;
+			// The server's tick, as this client estimates it (FishNet's client Tick): the anchor names a tick of the server.
+			WorldTick.Source = () => networkManager != null && networkManager.TryGetServerTick(out uint tick) ? tick : 0u;
 			// The tick the world's motion (waves, wind, fog banks) reads the shared clock at.
-			WorldMotion.TimeManager = networkManager.TimeManager;
+			WorldMotion.NetworkManager = networkManager;
 		}
 
 		public void Shutdown()
 		{
 			if (networkManager != null)
 			{
-				networkManager.ClientManager.UnregisterBroadcast<WorldClockBroadcast>(OnClock);
-				networkManager.ClientManager.OnClientConnectionState -= OnConnectionState;
+				networkManager.TransportManager.ConnectionLocalStateChanged -= OnConnectionState;
 			}
 			Reset();
 			WorldTick.Source = null;
-			WorldMotion.TimeManager = null;
+			WorldMotion.NetworkManager = null;
 			networkManager = null;
 		}
 
@@ -60,24 +60,12 @@ namespace FishMMO.Client
 			WorldClock.Shared.Reset();
 		}
 
-		private void OnConnectionState(ClientConnectionStateArgs args)
+		private void OnConnectionState(ConnectionStateChange change)
 		{
-			if (args.ConnectionState == LocalConnectionState.Stopped || args.ConnectionState == LocalConnectionState.Stopping)
+			if (change.NetworkRole != NetworkRole.Client) return;
+			if (change.Connection.LocalState == LocalConnectionState.Disconnected || change.Connection.LocalState == LocalConnectionState.Disconnecting)
 			{
 				Reset();
-			}
-		}
-
-		private void OnClock(WorldClockBroadcast msg, Channel channel)
-		{
-			WorldClock clock = WorldClock.Shared;
-			clock.TickDelta = networkManager != null ? networkManager.TimeManager.TickDelta : clock.TickDelta;
-			bool first = !clock.HasAnchor;
-			clock.Adopt(msg.Anchor, msg.Previous, msg.HasPrevious, msg.SlewTicks);
-			if (first)
-			{
-				// Once per connection: what every viewer's sky and weather now run on, and at what pace.
-				Log.Info("ClientWorldClock", $"World clock from the server: {WorldTimeText.Write(msg.Anchor.WorldSeconds, WorldEpoch.UnixSeconds)}, {WorldTimeText.Pace(msg.Anchor.Rate)}{(msg.Anchor.Verified ? string.Empty : " (unverified)")}.");
 			}
 		}
 	}

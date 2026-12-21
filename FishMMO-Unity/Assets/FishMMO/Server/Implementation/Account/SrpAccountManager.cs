@@ -1,13 +1,13 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Auth.Implementation;
 
 namespace FishMMO.Server.Implementation
 {
 	/// <summary>
-	/// Unity/FishNet concrete SRP account manager for <see cref="NetworkConnection"/>.
+	/// Unity/Nucleus concrete SRP account manager for <see cref="Connection"/>.
 	/// All logic lives in <see cref="SrpAccountManager{TConnection}"/> in FishMMO-Auth.
 	/// </summary>
-	public class SrpAccountManager : SrpAccountManager<NetworkConnection>
+	public class SrpAccountManager : SrpAccountManager<Connection>
 	{
 	}
 }

@@ -5,9 +5,8 @@ using FishMMO.Server.Implementation.World.SceneServer.AI;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 using FishMMO.Shared.Biomes;
 using FishMMO.Shared.NameGeneration;
-using FishNet.Component.Observing;
-using FishNet.Object;
-using FishNet.Observing;
+using Nucleus.Integrations.Unity.Interest;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEngine;
 
@@ -287,9 +286,9 @@ namespace FishMMO.Shared
 			SetPersonality(predator, FocusedPersonalityPath, notes);
 			SetPersonality(territorial, FocusedPersonalityPath, notes);
 
-			var condition = AssetDatabase.LoadAssetAtPath<ObserverCondition>(WildlifeConditionPath);
+			ClassifiedDistanceCondition condition = AssetDatabase.LoadAssetAtPath<ClassifiedDistanceCondition>(WildlifeConditionPath);
 			var bite = AssetDatabase.LoadAssetAtPath<AbilityTemplate>(BiteAbilityPath);
-			var prefabs = new List<NetworkObject>();
+			List<NetworkSystemObject> prefabs = new List<NetworkSystemObject>();
 			foreach (Species species in Roster)
 			{
 				WildlifeTemplate template = EnsureTemplate(species, material, notes);
@@ -301,7 +300,7 @@ namespace FishMMO.Shared
 					continue;
 				}
 				Convert(prefab, template, condition, notes);
-				if (prefab.TryGetComponent(out NetworkObject nob))
+				if (prefab.TryGetComponent(out NetworkSystemObject nob))
 				{
 					prefabs.Add(nob);
 				}
@@ -506,7 +505,12 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Turns the cloned humanoid into the animal: body, species, visibility class and collider.</summary>
-		private static void Convert(GameObject prefab, WildlifeTemplate template, ObserverCondition condition, List<string> notes)
+		/// <remarks>
+		/// The visibility class is the asset each <see cref="AuthoredClassifiedDistanceCondition"/> entry on the prefab's
+		/// <see cref="NetworkInterestObject"/> names; its rules are private and serialized by reference, so they are rewritten
+		/// through <see cref="SerializedObject"/>.
+		/// </remarks>
+		private static void Convert(GameObject prefab, WildlifeTemplate template, ClassifiedDistanceCondition condition, List<string> notes)
 		{
 			string path = AssetDatabase.GetAssetPath(prefab);
 			GameObject root = PrefabUtility.LoadPrefabContents(path);
@@ -555,17 +559,21 @@ namespace FishMMO.Shared
 						: new Vector3(0f, height * 0.5f, 0f);
 				}
 
-				NetworkObserver observer = root.GetComponent<NetworkObserver>();
-				if (observer != null && condition != null)
+				NetworkInterestObject interestObject = root.GetComponent<NetworkInterestObject>();
+				if (interestObject != null && condition != null)
 				{
-					var so = new SerializedObject(observer);
-					SerializedProperty conditions = so.FindProperty("_observerConditions");
+					SerializedObject so = new SerializedObject(interestObject);
+					SerializedProperty conditions = so.FindProperty("_conditions");
 					for (int i = 0; conditions != null && i < conditions.arraySize; ++i)
 					{
 						SerializedProperty element = conditions.GetArrayElementAtIndex(i);
-						if (element.objectReferenceValue is DistanceCondition)
+						if (element.managedReferenceValue is AuthoredClassifiedDistanceCondition)
 						{
-							element.objectReferenceValue = condition;
+							SerializedProperty asset = element.FindPropertyRelative("condition");
+							if (asset != null)
+							{
+								asset.objectReferenceValue = condition;
+							}
 						}
 					}
 					so.ApplyModifiedPropertiesWithoutUndo();
@@ -579,7 +587,7 @@ namespace FishMMO.Shared
 			}
 		}
 
-		private static void EnsureCatalogue(List<NetworkObject> prefabs, List<string> notes)
+		private static void EnsureCatalogue(List<NetworkSystemObject> prefabs, List<string> notes)
 		{
 			var catalogue = AssetDatabase.LoadAssetAtPath<WildlifeCatalogue>(CataloguePath);
 			if (catalogue == null)

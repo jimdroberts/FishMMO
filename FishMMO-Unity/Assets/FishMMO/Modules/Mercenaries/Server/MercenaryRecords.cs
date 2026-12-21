@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 using FishMMO.Database.Data;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -17,7 +17,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// The row for the player's mercenary now. A live one's resources and buffs are read off it; a resting (or not yet
 		/// spawned) one's are the values it was saved with. Null when the player has no mercenary. Main thread.
 		/// </summary>
-		public static CharacterMercenaryData Capture(long characterID, MercenaryController controller, Mercenary live, TimeManager timeManager)
+		public static CharacterMercenaryData Capture(long characterID, MercenaryController controller, Mercenary live, NetworkLoopManager timeManager)
 		{
 			if (controller == null || !controller.HasMercenary || characterID <= 0)
 			{
@@ -52,7 +52,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Reads a live mercenary's resource values and its timed buffs (permanent ones are its kit's, never saved).</summary>
-		public static void CaptureLive(Mercenary live, TimeManager timeManager, out List<MercenaryPersistedResource> resources, out List<MercenaryPersistedBuff> buffs)
+		public static void CaptureLive(Mercenary live, NetworkLoopManager timeManager, out List<MercenaryPersistedResource> resources, out List<MercenaryPersistedBuff> buffs)
 		{
 			resources = new List<MercenaryPersistedResource>(3);
 			buffs = new List<MercenaryPersistedBuff>(4);
@@ -73,7 +73,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (timeManager != null && live.TryGet(out IBuffPersistence buffPersistence))
 			{
 				List<MercenaryPersistedBuff> into = buffs;
-				buffPersistence.CaptureBuffs(timeManager.LocalTick, (float)timeManager.TickDelta,
+				buffPersistence.CaptureBuffs(timeManager.Tick, (float)timeManager.TickDelta(),
 					(templateID, remainingTime, tickTime, stacks, tickCount) => into.Add(new MercenaryPersistedBuff()
 					{
 						TemplateID = templateID,

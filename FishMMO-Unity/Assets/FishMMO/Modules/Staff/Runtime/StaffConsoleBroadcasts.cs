@@ -1,4 +1,6 @@
-using FishNet.Broadcast;
+using System.Collections.Generic;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -38,7 +40,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// <see cref="Arguments"/> is a compact spec rather than a nested array, because a flat struct of
-	/// strings is the shape FishNet's generated serializers are known to handle. Entries are
+	/// strings is the simplest shape to serialize. Entries are
 	/// separated by <c>;</c>, and each is <c>label:Kind</c>, optionally followed by
 	/// <c>=a,b,c</c> for a <see cref="StaffArgumentKind.Choice"/> and by a trailing <c>?</c> when
 	/// the argument may be left out. Example: <c>character:Character?;amount:Integer</c>.
@@ -49,6 +51,7 @@ namespace FishMMO.Shared
 	/// <see cref="ChatBroadcast.MaxTextLength"/> like anything typed into chat.
 	/// </para>
 	/// </remarks>
+	[NetworkType]
 	public struct StaffCommandEntry
 	{
 		/// <summary>The registered slash command this belongs to, including its slash.</summary>
@@ -83,7 +86,8 @@ namespace FishMMO.Shared
 	/// Never sent to an account below GameMaster. Sent in answer to <c>/gm console</c>, which is
 	/// itself an elevated command, so opening the console leaves an audit row.
 	/// </remarks>
-	public struct StaffConsoleCatalogBroadcast : IBroadcast
+	[NetworkType]
+	public struct StaffConsoleCatalogBroadcast : IMessage
 	{
 		/// <summary>The receiving account's access level, as the server holds it.</summary>
 		public byte AccessLevel;
@@ -92,14 +96,15 @@ namespace FishMMO.Shared
 		public bool Open;
 
 		/// <summary>The data views this account may use, by id: <c>players</c>, <c>tickets</c>.</summary>
-		public string[] Views;
+		public List<string> Views;
 
 		/// <summary>Every command this account may run.</summary>
-		public StaffCommandEntry[] Commands;
+		public List<StaffCommandEntry> Commands;
 	}
 
 	/// <summary>Staff client to server: send the roster of the scene I am standing in.</summary>
-	public struct StaffRosterRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct StaffRosterRequestBroadcast : IMessage
 	{
 		/// <summary>
 		/// True when the console sent this on its refresh timer rather than because somebody opened
@@ -113,6 +118,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>One character on a staff roster.</summary>
+	[NetworkType]
 	public struct StaffRosterEntry
 	{
 		/// <summary>Character id.</summary>
@@ -148,7 +154,8 @@ namespace FishMMO.Shared
 	/// server, which hosts several scenes and several copies of some. Capped at
 	/// <see cref="MaxEntries"/>; <see cref="TotalInScene"/> is always the real count.
 	/// </remarks>
-	public struct StaffRosterBroadcast : IBroadcast
+	[NetworkType]
+	public struct StaffRosterBroadcast : IMessage
 	{
 		/// <summary>Most rows one roster carries.</summary>
 		public const int MaxEntries = 200;
@@ -163,7 +170,7 @@ namespace FishMMO.Shared
 		public int TotalOnServer;
 
 		/// <summary>The rows, nearest first.</summary>
-		public StaffRosterEntry[] Characters;
+		public List<StaffRosterEntry> Characters;
 	}
 
 	/// <summary>Which support tickets a staff queue request asks for.</summary>
@@ -180,7 +187,8 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>Staff client to server: send a page of the support ticket queue.</summary>
-	public struct StaffTicketQueueRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct StaffTicketQueueRequestBroadcast : IMessage
 	{
 		/// <summary>Which tickets.</summary>
 		public StaffTicketFilter Filter;
@@ -194,6 +202,7 @@ namespace FishMMO.Shared
 	/// Status and category travel as their names. The client has no reference to the database's
 	/// enums and needs them only to display, so a name is both sufficient and unambiguous.
 	/// </remarks>
+	[NetworkType]
 	public struct StaffTicketSummary
 	{
 		/// <summary>Ticket number.</summary>
@@ -228,7 +237,8 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>Server to staff client: a page of the ticket queue.</summary>
-	public struct StaffTicketQueueBroadcast : IBroadcast
+	[NetworkType]
+	public struct StaffTicketQueueBroadcast : IMessage
 	{
 		/// <summary>Most tickets one page carries.</summary>
 		public const int PageSize = 25;
@@ -243,17 +253,19 @@ namespace FishMMO.Shared
 		public int TotalCount;
 
 		/// <summary>This page's tickets, longest-waiting first.</summary>
-		public StaffTicketSummary[] Tickets;
+		public List<StaffTicketSummary> Tickets;
 	}
 
 	/// <summary>Staff client to server: send one ticket in full.</summary>
-	public struct StaffTicketDetailRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct StaffTicketDetailRequestBroadcast : IMessage
 	{
 		/// <summary>Ticket number.</summary>
 		public long TicketID;
 	}
 
 	/// <summary>One message on a ticket.</summary>
+	[NetworkType]
 	public struct StaffTicketMessageEntry
 	{
 		/// <summary>When it was written, as UTC ticks.</summary>
@@ -273,7 +285,8 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>Server to staff client: one ticket in full, internal notes included.</summary>
-	public struct StaffTicketDetailBroadcast : IBroadcast
+	[NetworkType]
+	public struct StaffTicketDetailBroadcast : IMessage
 	{
 		/// <summary>Most messages one detail carries; the newest are kept.</summary>
 		public const int MaxMessages = 30;
@@ -294,6 +307,6 @@ namespace FishMMO.Shared
 		public string Resolution;
 
 		/// <summary>Messages, oldest first, capped at <see cref="MaxMessages"/>.</summary>
-		public StaffTicketMessageEntry[] Messages;
+		public List<StaffTicketMessageEntry> Messages;
 	}
 }

@@ -8,7 +8,7 @@ using FishMMO.Logging;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using FishMMO.Server.Core.World.SceneServer;
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -294,7 +294,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private long[] CollectHeldCharacterIDs()
 		{
 			if (Server?.DataContainerRegistry == null ||
-				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out ICharacterMappingData<NetworkConnection> mappingData) ||
+				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out ICharacterMappingData<Connection> mappingData) ||
 				mappingData.CharactersByID == null ||
 				mappingData.CharactersByID.Count < 1)
 			{
@@ -1016,7 +1016,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private OnlineChargeOutcome ChargeOnlineOwner(long characterID, long amount)
 		{
 			if (Server?.DataContainerRegistry == null ||
-				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out ICharacterMappingData<NetworkConnection> mappingData) ||
+				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out ICharacterMappingData<Connection> mappingData) ||
 				mappingData.CharactersByID == null ||
 				!mappingData.CharactersByID.TryGetValue(characterID, out IPlayerCharacter player) ||
 				player == null)

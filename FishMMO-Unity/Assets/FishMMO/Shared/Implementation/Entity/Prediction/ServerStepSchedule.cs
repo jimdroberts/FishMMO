@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FishMMO.Core;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.Shared
 {
@@ -119,7 +119,7 @@ namespace FishMMO.Shared
 	/// more members sleep at once than ever before.
 	/// </para>
 	/// </remarks>
-	internal sealed class ServerStepSchedule
+	internal sealed class ServerStepSchedule : INetworkLoopStepCallback
 	{
 		/// <summary><see cref="IServerStepped.ScheduleSlot"/> of a member not in any schedule.</summary>
 		internal const int Unscheduled = -2;
@@ -138,7 +138,7 @@ namespace FishMMO.Shared
 
 		private const int InitialCapacity = 256;
 
-		private static readonly Dictionary<TimeManager, ServerStepSchedule> schedules = new Dictionary<TimeManager, ServerStepSchedule>();
+		private static readonly Dictionary<NetworkLoopManager, ServerStepSchedule> schedules = new Dictionary<NetworkLoopManager, ServerStepSchedule>();
 
 		/// <summary>The awake members in the order they woke; null where one left since <see cref="CloseGaps"/>.</summary>
 		private readonly List<IServerStepped> awake = new List<IServerStepped>();
@@ -189,27 +189,46 @@ namespace FishMMO.Shared
 			wheel = new TimerWheel(WheelSlots, InitialCapacity, tickSource());
 		}
 
-		/// <summary>The schedule for <paramref name="timeManager"/>, subscribed to its ticks on first use.</summary>
-		public static ServerStepSchedule For(TimeManager timeManager)
+		/// <summary>
+		/// The schedule for <paramref name="networkLoopManager"/>, registered on its tick steps on first use: the pre-tick on
+		/// <see cref="NetworkLoopSteps.EarlyStateUpdate"/> (FishNet's <c>OnPreTick</c>), the tick on
+		/// <see cref="NetworkLoopSteps.EarlyFixedUpdate"/> (<c>OnTick</c>).
+		/// </summary>
+		public static ServerStepSchedule For(NetworkLoopManager networkLoopManager)
 		{
-			if (timeManager == null)
+			if (networkLoopManager == null)
 			{
 				return null;
 			}
-			if (!schedules.TryGetValue(timeManager, out ServerStepSchedule schedule))
+			if (!schedules.TryGetValue(networkLoopManager, out ServerStepSchedule schedule))
 			{
-				schedule = new ServerStepSchedule(() => timeManager.LocalTick, () =>
+				schedule = new ServerStepSchedule(() => networkLoopManager.Tick, () =>
 				{
-					if (CoreWorldHost.TryGet(timeManager.NetworkManager, out CoreWorldHost host))
+					if (CoreWorldHost.TryGet(networkLoopManager.CoreManager, out CoreWorldHost host))
 					{
 						host.RunStage(CoreStages.NpcState);
 					}
 				});
-				schedules[timeManager] = schedule;
-				timeManager.OnPreTick += schedule.PreTick;
-				timeManager.OnTick += schedule.Tick;
+				schedules[networkLoopManager] = schedule;
+				networkLoopManager.RegisterNetworkLoopStepCallbacks(schedule);
 			}
 			return schedule;
+		}
+
+		/// <inheritdoc />
+		public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyStateUpdate | NetworkLoopSteps.EarlyFixedUpdate;
+
+		/// <inheritdoc />
+		public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta)
+		{
+			if (networkLoopStep == NetworkLoopSteps.EarlyStateUpdate)
+			{
+				PreTick();
+			}
+			else if (networkLoopStep == NetworkLoopSteps.EarlyFixedUpdate)
+			{
+				Tick();
+			}
 		}
 
 		/// <summary>Members stepped every tick.</summary>

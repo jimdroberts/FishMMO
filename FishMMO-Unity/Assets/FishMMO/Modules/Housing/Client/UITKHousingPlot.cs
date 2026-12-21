@@ -1,5 +1,7 @@
 using System;
-using FishNet.Transporting;
+using System.Collections.Generic;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -68,7 +70,8 @@ namespace FishMMO.Client
 		/// <summary>When the gate that brought this player here closes, in unscaled real time; 0 when none did.</summary>
 		private double gateReturnUntil;
 		private bool guestsOpen;
-		private HousingAccessEntry[] guests;
+		/// <summary>The local character's housing part, whose guest list the window shows.</summary>
+		private HousingController housingController;
 		private bool clearGuestNameOnSuccess;
 
 		/// <inheritdoc />
@@ -134,20 +137,52 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<HousingPlotInfoBroadcast>(OnPlotInfo);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<HousingResultBroadcast>(OnHousingResult);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<HousingAccessListBroadcast>(OnAccessList);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<HousingPlotInfoBroadcast>(OnPlotInfo);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<HousingResultBroadcast>(OnHousingResult);
 		}
 
 		/// <inheritdoc />
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<HousingPlotInfoBroadcast>(OnPlotInfo);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<HousingResultBroadcast>(OnHousingResult);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<HousingAccessListBroadcast>(OnAccessList);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<HousingPlotInfoBroadcast>(OnPlotInfo);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<HousingResultBroadcast>(OnHousingResult);
 		}
 
-		private void OnPlotInfo(HousingPlotInfoBroadcast msg, Channel channel)
+		/// <inheritdoc />
+		public override void OnPreSetCharacter()
+		{
+			UnsubscribeHousing();
+		}
+
+		/// <summary>
+		/// Follows the new character's guest list (<see cref="HousingController"/>).
+		/// </summary>
+		public override void OnPostSetCharacter()
+		{
+			base.OnPostSetCharacter();
+			UnsubscribeHousing();
+			if (Character != null && Character.TryGet(out housingController))
+			{
+				housingController.OnHousingChanged += HousingController_OnHousingChanged;
+			}
+		}
+
+		/// <inheritdoc />
+		public override void OnPreUnsetCharacter()
+		{
+			UnsubscribeHousing();
+		}
+
+		private void UnsubscribeHousing()
+		{
+			if (housingController != null)
+			{
+				housingController.OnHousingChanged -= HousingController_OnHousingChanged;
+			}
+			housingController = null;
+		}
+
+		private void OnPlotInfo(in MessageContext context, HousingPlotInfoBroadcast msg)
 		{
 			bool samePlot = hasInfo && info.PlotID == msg.PlotID;
 			info = msg;
@@ -159,7 +194,6 @@ namespace FishMMO.Client
 				releaseArmedFor = 0f;
 				prepayPeriods = 1;
 				guestsOpen = false;
-				guests = null;
 			}
 			prepayPeriods = Mathf.Clamp(prepayPeriods, 1, Mathf.Max(1, msg.PrepayPeriodsAllowed));
 			if (!Visible)
@@ -172,7 +206,7 @@ namespace FishMMO.Client
 			}
 		}
 
-		private void OnHousingResult(HousingResultBroadcast msg, Channel channel)
+		private void OnHousingResult(in MessageContext context, HousingResultBroadcast msg)
 		{
 			// A deed post's refusal carries plot -1; vault answers carry 0 and belong to the vault window.
 			const long PostRefusal = -1;
@@ -220,14 +254,13 @@ namespace FishMMO.Client
 			}
 		}
 
-		private void OnAccessList(HousingAccessListBroadcast msg, Channel channel)
+		/// <summary>The guest list arrived or changed (<see cref="HousingController.AccessListEntries"/>): drawn again when open.</summary>
+		private void HousingController_OnHousingChanged()
 		{
-			if (!hasInfo || msg.PlotID != info.PlotID)
+			if (Visible && guestsOpen)
 			{
-				return;
+				ApplyContent();
 			}
-			guests = msg.Entries ?? Array.Empty<HousingAccessEntry>();
-			ApplyContent();
 		}
 
 		private void OnGuestsToggled()
@@ -465,7 +498,10 @@ namespace FishMMO.Client
 			}
 		}
 
-		/// <summary>Rebuilds the guest rows from the last list the server sent.</summary>
+		/// <summary>
+		/// Rebuilds the guest rows from the last list the server sent (<see cref="HousingController.AccessListEntries"/>),
+		/// while it is this plot's: another plot's list reads as one still loading.
+		/// </summary>
 		private void FillGuests(VisualElement root)
 		{
 			ScrollView list = root.Q<ScrollView>(GUEST_LIST_NAME);
@@ -474,7 +510,10 @@ namespace FishMMO.Client
 				return;
 			}
 			list.Clear();
-			int count = guests != null ? guests.Length : 0;
+			IReadOnlyList<HousingAccessEntry> guests = hasInfo && housingController != null && housingController.AccessListPlotID == info.PlotID
+				? housingController.AccessListEntries
+				: null;
+			int count = guests != null ? guests.Count : 0;
 			SetText(root, GUESTS_EMPTY_NAME, guests == null ? "Loading..." : "Nobody holds a key.");
 			Show(root, GUESTS_EMPTY_NAME, count == 0);
 			for (int i = 0; i < count; i++)

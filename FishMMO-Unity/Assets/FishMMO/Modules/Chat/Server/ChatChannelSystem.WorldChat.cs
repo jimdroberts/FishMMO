@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using System.Collections.Generic;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared.Core;
@@ -127,21 +127,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void BroadcastToWorld(long worldID, ChatBroadcast msg)
 		{
-			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var mappingData) ||
+			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var mappingData) ||
 				!Server.DataContainerRegistry.TryGet<IChatChannelRuntimeData>(out var chatData) ||
 				chatData.ConnectionBroadcastSet == null)
 			{
 				return;
 			}
 
-			HashSet<NetworkConnection> recipients = chatData.ConnectionBroadcastSet;
+			HashSet<Connection> recipients = chatData.ConnectionBroadcastSet;
 			if (!FillWorldRecipients(mappingData, worldID, recipients))
 			{
 				return;
 			}
 			try
 			{
-				Server.NetworkWrapper.Broadcast(recipients, msg, true, Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(recipients, msg, Channel.Reliable);
 			}
 			finally
 			{
@@ -160,7 +160,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// connection.
 		/// </remarks>
 		/// <returns>True if there is anybody to send to.</returns>
-		private static bool FillWorldRecipients(ICharacterMappingData<NetworkConnection> mappingData, long worldID, HashSet<NetworkConnection> recipients)
+		private static bool FillWorldRecipients(ICharacterMappingData<Connection> mappingData, long worldID, HashSet<Connection> recipients)
 		{
 			recipients.Clear();
 			if (mappingData == null ||
@@ -179,10 +179,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Adds a character's connection to a recipient set if it has a live one.
 		/// </summary>
-		private static void AddRecipient(HashSet<NetworkConnection> recipients, IPlayerCharacter character)
+		private static void AddRecipient(HashSet<Connection> recipients, IPlayerCharacter character)
 		{
-			NetworkConnection owner = character?.Owner;
-			if (owner != null && owner.IsActive)
+			Connection owner = character?.Owner;
+			if (owner != null && owner.IsUsable)
 			{
 				recipients.Add(owner);
 			}

@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Object;
+using Nucleus.Connections;
+using Nucleus.Managers.NetworkLoop;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -47,7 +47,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data))
+			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data))
 			{
 				return;
 			}
@@ -140,7 +140,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		/// <returns>False when the capture threw.</returns>
 		private bool TryCapturePeriodicSnapshot(
-			ICharacterMappingData<NetworkConnection> data,
+			ICharacterMappingData<Connection> data,
 			IPlayerCharacter character,
 			List<(CharacterData Data, CharacterSessionInfo? Ownership)> characterDataList,
 			SubEntitySnapshot subEntities,
@@ -637,7 +637,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the character.</param>
 		/// <param name="character">Player character to save and despawn.</param>
 		/// <param name="sessionInfo">Session ownership info to release after save, or null if no session is claimed.</param>
-		private void SaveAndDespawnCharacter(NetworkConnection conn, IPlayerCharacter character, CharacterSessionInfo? sessionInfo = null)
+		private void SaveAndDespawnCharacter(Connection conn, IPlayerCharacter character, CharacterSessionInfo? sessionInfo = null)
 		{
 			/* Nothing can be snapshotted from a destroyed character, and the snapshot below threw on its transform before
 			 * the release was ever queued: the claim stayed held and the player was locked out until a restart. Hand the
@@ -738,7 +738,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Immediately log out for now.. we could add a timeout later on..?
-			if (character.NetworkObject.IsSpawned)
+			if (character.IsSpawned)
 			{
 				DispatchCharacterEvent(OnDespawnCharacter, conn, character, nameof(OnDespawnCharacter));
 
@@ -1164,7 +1164,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Removes a character's session token from the mapping data and enqueues an async release.
 		/// Returns the extracted CharacterSessionInfo if found, or null if no session was stored.
 		/// </summary>
-		private CharacterSessionInfo? TryExtractAndReleaseSession(ICharacterMappingData<NetworkConnection> mappingData, long characterID)
+		private CharacterSessionInfo? TryExtractAndReleaseSession(ICharacterMappingData<Connection> mappingData, long characterID)
 		{
 			if (mappingData.SessionTokens.TryGetValue(characterID, out CharacterSessionInfo sessionInfo))
 			{
@@ -1693,7 +1693,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// The snapshot queued for retry belongs to a session we no longer own.
 			DropPendingFlush(characterID);
 
-			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data))
+			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data))
 			{
 				return;
 			}
@@ -1725,7 +1725,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				$"Evicting {character.CharacterName} ({characterID}) from this scene server: {reason}. " +
 				"Its client will reconnect and reload the state held by the server that owns it now.");
 
-			NetworkConnection owner = character.Owner;
+			Connection owner = character.Owner;
 
 			data.CharactersByID.Remove(characterID);
 			data.CharactersByLowerCaseName.Remove(character.CharacterNameLower);
@@ -1749,12 +1749,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				// Out of the world scene, as every once-spawned character is pooled. See SaveAndDespawnCharacter.
 				if (!PersistentPool.Despawn(Server.NetworkWrapper.NetworkManager, character.NetworkObject))
 				{
-					Server.NetworkWrapper.NetworkManager.StorePooledInstantiated(character.NetworkObject, true);
-					PersistentPool.Keep(Server.NetworkWrapper.NetworkManager, character.NetworkObject);
+					PersistentPool.StorePooledInstantiated(character.NetworkObject);
 				}
 			}
 
-			if (owner != null && owner.IsActive)
+			if (owner != null && owner.IsUsable)
 			{
 				// Non-terminal: the world server will route the reconnect to whichever scene
 				// server holds the claim now, which is exactly the recovery this eviction wants.
@@ -1784,7 +1783,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) ||
+			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) ||
 				data.SessionTokens.Count == 0)
 			{
 				return;
@@ -1956,8 +1955,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return null;
 			}
 
-			var timeManager = Server?.NetworkWrapper?.NetworkManager?.TimeManager;
-			if (timeManager == null)
+			NetworkLoopManager networkLoopManager = Server?.NetworkWrapper?.NetworkManager?.NetworkLoopManager;
+			if (networkLoopManager == null)
 			{
 				return null;
 			}
@@ -1965,7 +1964,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// The Buffs module's controller emits the buffs saved with their owner, with their remaining time.
 			var buffs = new List<CharacterBuffData>();
 			long characterID = character.ID;
-			buffController.CaptureBuffs(timeManager.LocalTick, (float)timeManager.TickDelta,
+			buffController.CaptureBuffs(networkLoopManager.Tick, (float)networkLoopManager.TickDelta(),
 				(templateID, remainingTime, tickTime, stacks, tickCount) => buffs.Add(new CharacterBuffData(
 					id: 0,
 					version: version,
@@ -2296,14 +2295,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			var timeManager = Server?.NetworkWrapper?.NetworkManager?.TimeManager;
-			if (timeManager == null)
+			NetworkLoopManager networkLoopManager = Server?.NetworkWrapper?.NetworkManager?.NetworkLoopManager;
+			if (networkLoopManager == null)
 			{
 				return;
 			}
 
 			// A pet stands in the same weather its owner does: the controller leaves the permanent buffs out.
-			buffController.CaptureBuffs(timeManager.LocalTick, (float)timeManager.TickDelta,
+			buffController.CaptureBuffs(networkLoopManager.Tick, (float)networkLoopManager.TickDelta(),
 				(templateID, remainingTime, tickTime, stacks, tickCount) => buffs.Add(new CharacterPetBuffData(
 					id: 0,
 					version: version,
@@ -2491,7 +2490,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			character = null;
 
 			if (Server?.DataContainerRegistry != null &&
-				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) &&
+				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) &&
 				data.CharactersByID.TryGetValue(characterID, out character) &&
 				character != null)
 			{

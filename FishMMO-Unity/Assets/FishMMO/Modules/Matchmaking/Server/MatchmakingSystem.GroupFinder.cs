@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Shared;
 using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
@@ -140,7 +140,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </summary>
 		private sealed class GroupFinderEntry
 		{
-			public NetworkConnection Connection;
+			public Connection Connection;
+
+			/// <summary>
+			/// <see cref="Connection"/>'s Id when the entry was made. Connections are pooled: a changed Id means the
+			/// object now belongs to another client.
+			/// </summary>
+			public uint ConnectionId;
+
 			public IPlayerCharacter Character;
 			public long CharacterID;
 			public long WorldServerID;
@@ -236,7 +243,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </summary>
 		private struct GroupFinderPumpItem
 		{
-			public NetworkConnection Connection;
+			public Connection Connection;
+			public uint ConnectionId;
 			public long CharacterID;
 			public long WorldServerID;
 			public SceneType Kind;
@@ -304,8 +312,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			groupFinderStaleSweepIntervalSeconds = Mathf.Max(5.0f, groupFinderStaleSweepIntervalSeconds);
 			groupFinderLeashMeters = Mathf.Max(1.0f, groupFinderLeashMeters);
 
-			Server.NetworkWrapper.RegisterBroadcast<GroupFinderQueueBroadcast>(OnServerGroupFinderQueueBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GroupFinderLeaveBroadcast>(OnServerGroupFinderLeaveBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<GroupFinderQueueBroadcast>(OnServerGroupFinderQueueBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GroupFinderLeaveBroadcast>(OnServerGroupFinderLeaveBroadcastReceived);
 
 			if (Server is IPeriodicUpdateSystem periodicSystem)
 			{
@@ -355,14 +363,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// entrance — but not gated on character state, because joining a queue is not a move.
 		/// The move comes later, from the pump, and is gated then.
 		/// </remarks>
-		public void OnServerGroupFinderQueueBroadcastReceived(NetworkConnection conn, GroupFinderQueueBroadcast msg, FishNet.Transporting.Channel channel)
+		public void OnServerGroupFinderQueueBroadcastReceived(Connection conn, GroupFinderQueueBroadcast msg, Nucleus.Transports.Channel channel)
 		{
 			if (conn == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, GroupFinderQueueOperation, GroupFinderQueueDebounceMilliseconds, out long guardKey))
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
+
+			if (!TryBeginIngressGuard(conn.Id, GroupFinderQueueOperation, GroupFinderQueueDebounceMilliseconds, out long guardKey))
 			{
 				SendGroupFinderRefusal(conn, GroupFinderRefusalReason.OnCooldown);
 				return;
@@ -415,7 +426,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				int requestedDifficulty = msg.Difficulty;
 
 				if (TryEnqueueAsyncWork(
-					() => ProcessGroupFinderQueueAsync(conn, captured, requestedDifficulty, capacity, groupSize, guardKey),
+					() => ProcessGroupFinderQueueAsync(conn, connId, captured, requestedDifficulty, capacity, groupSize, guardKey),
 					conn,
 					context.CharacterID))
 				{
@@ -440,7 +451,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// instance, and puts them in the queue.
 		/// </summary>
 		private async Task ProcessGroupFinderQueueAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			DungeonRequestContext context,
 			int difficultyIndex,
 			int capacity,
@@ -457,7 +469,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					!Server.Database.ServiceRegistry.TryGet<IGroupFinderQueueService>(out var queueService) ||
 					!Server.Database.ServiceRegistry.TryGet<ISceneService>(out var sceneService))
 				{
-					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError));
 					return;
 				}
 
@@ -465,16 +477,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				 * The same rule, and the same code, as joining another group's run from the list:
 				 * being matched will put this character in a party the finder builds, and that
 				 * cannot silently take them out of a group they are already in. */
-				switch (await TryReleaseOwnPartyAsync(conn, characterID, context.PartyID, "queuing in the group finder"))
+				switch (await TryReleaseOwnPartyAsync(conn, connId, characterID, context.PartyID, "queuing in the group finder"))
 				{
 					case OwnPartyReleaseOutcome.Released:
 						break;
 					case OwnPartyReleaseOutcome.WithOthers:
 					case OwnPartyReleaseOutcome.RemovalRefused:
-						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.InParty));
+						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.InParty));
 						return;
 					default:
-						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError));
+						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError));
 						return;
 				}
 
@@ -487,14 +499,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (!heldResult.IsSuccess)
 				{
 					await Log.Warning("InteractableSystem", $"Group finder could not read the instances held by character {characterID}: [{heldResult.ErrorCode}] {heldResult.ErrorMessage}");
-					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError));
 					return;
 				}
 				foreach (SceneData held in heldResult.Data)
 				{
 					if (IsUsableInstance(held, worldServerID))
 					{
-						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.HoldsInstance));
+						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.HoldsInstance));
 						return;
 					}
 				}
@@ -505,7 +517,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				{
 					await Log.Warning("InteractableSystem",
 						$"Group finder could not queue character {characterID} for '{dungeonName}': {enqueueResult.ErrorCode} - {enqueueResult.ErrorMessage}");
-					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError));
+					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError));
 					return;
 				}
 
@@ -522,13 +534,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					{
 						if (groupFinderEntries.TryGetValue(characterID, out GroupFinderEntry existing))
 						{
-							SendGroupFinderStatus(conn, existing, existing.State, GroupFinderRefusalReason.None, Math.Max(0, existing.LastSentWaitingCount));
+							if (conn.Id == connId)
+							{
+								SendGroupFinderStatus(conn, existing, existing.State, GroupFinderRefusalReason.None, Math.Max(0, existing.LastSentWaitingCount));
+							}
 							return;
 						}
 
 						Log.Warning("InteractableSystem",
 							$"Group finder: character {characterID} has a live matched queue row this server did not create; refusing to re-queue them until it goes stale.");
-						SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError);
+						SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError);
 					});
 					return;
 				}
@@ -539,7 +554,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				DungeonRequestContext captured = context;
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsActive || conn.FirstObject == null)
+					if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
 					{
 						// Gone between the insert and now. The disconnect hook, or the sweep, removes the row.
 						return;
@@ -548,6 +563,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					GroupFinderEntry entry = new GroupFinderEntry
 					{
 						Connection = conn,
+						ConnectionId = connId,
 						Character = captured.Character,
 						CharacterID = characterID,
 						WorldServerID = worldServerID,
@@ -571,7 +587,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			catch (Exception ex)
 			{
 				await Log.Error("InteractableSystem", $"Error queuing character {characterID} in the group finder: {ex}");
-				TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError));
+				TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError));
 			}
 			finally
 			{
@@ -587,14 +603,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// backing out now would leave a party with a member who never arrives. The client hides
 		/// its Leave control at that point, so reaching this is a race with the pump, not a click.
 		/// </remarks>
-		public void OnServerGroupFinderLeaveBroadcastReceived(NetworkConnection conn, GroupFinderLeaveBroadcast msg, FishNet.Transporting.Channel channel)
+		public void OnServerGroupFinderLeaveBroadcastReceived(Connection conn, GroupFinderLeaveBroadcast msg, Nucleus.Transports.Channel channel)
 		{
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, GroupFinderLeaveOperation, GroupFinderLeaveDebounceMilliseconds, out long guardKey))
+			uint connId = conn.Id;
+
+			if (!TryBeginIngressGuard(conn.Id, GroupFinderLeaveOperation, GroupFinderLeaveDebounceMilliseconds, out long guardKey))
 			{
 				return;
 			}
@@ -602,7 +620,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			bool asyncOwnsGuard = false;
 			try
 			{
-				IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+				IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 				if (character == null)
 				{
 					return;
@@ -621,7 +639,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				 * one — this server restarted, or the character arrived from another server while
 				 * still queued — and the player pressing Leave on a widget that is still showing
 				 * it deserves to have it go away. */
-				if (TryEnqueueAsyncWork(() => ProcessGroupFinderLeaveAsync(conn, characterID, guardKey), conn, characterID))
+				if (TryEnqueueAsyncWork(() => ProcessGroupFinderLeaveAsync(conn, connId, characterID, guardKey), conn, characterID))
 				{
 					asyncOwnsGuard = true;
 				}
@@ -638,7 +656,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Removes the character's waiting row and forgets them.
 		/// </summary>
-		private async Task ProcessGroupFinderLeaveAsync(NetworkConnection conn, long characterID, long guardKey)
+		private async Task ProcessGroupFinderLeaveAsync(Connection conn, uint connId, long characterID, long guardKey)
 		{
 			try
 			{
@@ -670,7 +688,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						}
 						else
 						{
-							SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError);
+							SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError);
 						}
 						return;
 					}
@@ -686,7 +704,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					}
 
 					ForgetGroupFinderEntry(characterID);
-					SendGroupFinderRefusal(conn, GroupFinderRefusalReason.Left);
+					SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.Left);
 				});
 			}
 			catch (Exception ex)
@@ -711,7 +729,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// removed, so a match that landed on another server in the same instant is seen rather
 		/// than raced.
 		/// </remarks>
-		private void CharacterSystem_OnGroupFinderCharacterDisconnected(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnGroupFinderCharacterDisconnected(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null || !groupFinderEntries.Remove(character.ID))
 			{
@@ -754,7 +772,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				}
 
 				long partyID = removed.Data.Value.PartyID;
-				if (Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem))
+				if (Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 				{
 					if (!await partySystem.RemoveCharacterFromPartyAsync(characterID, partyID, "matched by the group finder but logged out before being moved"))
 					{
@@ -831,8 +849,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				GroupFinderEntry entry = kvp.Value;
 
-				bool alive = entry.Connection != null && entry.Connection.IsActive &&
-					entry.Character != null && entry.Character.NetworkObject != null && entry.Character.NetworkObject.IsSpawned;
+				bool alive = entry.Connection != null && entry.Connection.IsUsable && entry.Connection.Id == entry.ConnectionId &&
+					entry.Character != null && entry.Character.IsSpawned;
 				if (!alive)
 				{
 					// The disconnect hook normally gets here first. Belt and braces.
@@ -879,6 +897,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				items.Add(new GroupFinderPumpItem
 				{
 					Connection = entry.Connection,
+					ConnectionId = entry.ConnectionId,
 					CharacterID = entry.CharacterID,
 					WorldServerID = entry.WorldServerID,
 					Kind = entry.Kind,
@@ -959,7 +978,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		private void CancelWaitingEntry(GroupFinderEntry entry, GroupFinderRefusalReason reason)
 		{
 			long characterID = entry.CharacterID;
-			NetworkConnection conn = entry.Connection;
+			Connection conn = entry.Connection;
+			uint connId = entry.ConnectionId;
 
 			EnqueuePersistence(async () =>
 			{
@@ -1002,7 +1022,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					TryEnqueueMainThread(() =>
 					{
 						ForgetGroupFinderEntry(characterID);
-						SendGroupFinderRefusal(conn, reason);
+						SendGroupFinderRefusal(conn, connId, reason);
 					});
 				}
 				catch (Exception ex)
@@ -1113,13 +1133,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						/* No row. A sweep took it, or a server restart lost it. The widget must not
 						 * keep saying "waiting" about a queue the character is not in. */
 						long gone = item.CharacterID;
-						NetworkConnection goneConn = item.Connection;
+						Connection goneConn = item.Connection;
+						uint goneConnId = item.ConnectionId;
 						TryEnqueueMainThread(() =>
 						{
 							if (groupFinderEntries.ContainsKey(gone))
 							{
 								ForgetGroupFinderEntry(gone);
-								SendGroupFinderRefusal(goneConn, GroupFinderRefusalReason.Removed);
+								SendGroupFinderRefusal(goneConn, goneConnId, GroupFinderRefusalReason.Removed);
 							}
 						});
 						continue;
@@ -1426,7 +1447,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					}
 
 					// Only when the number moves. The widget keeps showing the last one.
-					if (entry.LastSentWaitingCount != reportedWaiting)
+					if (entry.LastSentWaitingCount != reportedWaiting && entry.Connection.Id == entry.ConnectionId)
 					{
 						SendGroupFinderStatus(entry.Connection, entry, GroupFinderState.Waiting, GroupFinderRefusalReason.None, reportedWaiting);
 					}
@@ -1465,7 +1486,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <returns>True when the character is in the run's party and their row names the run.</returns>
 		private async Task<bool> TryLateJoinAsync(IGroupFinderQueueService queueService, GroupFinderPumpItem waiter, SceneData run)
 		{
-			if (!Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem))
+			if (!Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 			{
 				return false;
 			}
@@ -1481,7 +1502,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return false;
 			}
 
-			if (await partySystem.TryAddCharacterToPartyAsync(waiter.Connection, waiter.CharacterID, run.PartyID, waiter.HealthPCT) != PartyJoinOutcome.Joined)
+			if (waiter.Connection.Id != waiter.ConnectionId ||
+				await partySystem.TryAddCharacterToPartyAsync(waiter.Connection, waiter.CharacterID, run.PartyID, waiter.HealthPCT) != PartyJoinOutcome.Joined)
 			{
 				/* A release that fails leaves the row matched to a run whose party refused them.
 				 * The next pump reads it back as a match with the membership beside it, and
@@ -1583,9 +1605,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				if (groupFinderEntries.TryGetValue(characterID, out GroupFinderEntry entry))
 				{
-					NetworkConnection conn = entry.Connection;
+					Connection conn = entry.Connection;
 					ForgetGroupFinderEntry(characterID);
-					SendGroupFinderRefusal(conn, GroupFinderRefusalReason.Removed, entry.Kind);
+					SendGroupFinderRefusal(conn, entry.ConnectionId, GroupFinderRefusalReason.Removed, entry.Kind);
 				}
 			});
 		}
@@ -1609,14 +1631,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				entry.MatchedAt = now;
 				entry.MatchedPartyID = partyID;
 				entry.MatchedInstanceID = instanceID;
-				SendGroupFinderStatus(entry.Connection, entry, GroupFinderState.Matched, GroupFinderRefusalReason.None, entry.GroupSize);
+				if (entry.Connection.Id == entry.ConnectionId)
+				{
+					SendGroupFinderStatus(entry.Connection, entry, GroupFinderState.Matched, GroupFinderRefusalReason.None, entry.GroupSize);
+				}
 			}
 
-			NetworkConnection conn = entry.Connection;
+			Connection conn = entry.Connection;
 			IPlayerCharacter character = entry.Character;
 
-			bool alive = conn != null && conn.IsActive &&
-				character != null && character.NetworkObject != null && character.NetworkObject.IsSpawned;
+			bool alive = conn != null && conn.IsUsable && conn.Id == entry.ConnectionId &&
+				character != null && character.IsSpawned;
 			if (!alive)
 			{
 				groupFinderEntries.Remove(characterID);
@@ -1646,7 +1671,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			 * client's own controller is what the panel it opens on arrival consults first. A
 			 * late-join arrives here with this already done by the party system; it is not
 			 * repeated, because a second add would double the roster row on the client. */
-			if (partyID > 0 && Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem))
+			if (partyID > 0 && Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 			{
 				partySystem.ShowMembership(conn, character, partyID, rank);
 			}
@@ -1678,7 +1703,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		{
 			long characterID = entry.CharacterID;
 			long partyID = entry.MatchedPartyID;
-			NetworkConnection conn = entry.Connection;
+			Connection conn = entry.Connection;
+			uint connId = entry.ConnectionId;
 
 			groupFinderEntries.Remove(characterID);
 
@@ -1695,7 +1721,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					 * database and out of it on their screen. Refused, they stay a member: the group
 					 * is real, and the entrance will take them to its run. */
 					bool removed = true;
-					if (partyID > 0 && Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem))
+					if (partyID > 0 && Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 					{
 						removed = await partySystem.RemoveCharacterFromPartyAsync(characterID, partyID, "matched by the group finder but never became free to travel");
 						if (!removed)
@@ -1710,12 +1736,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 					TryEnqueueMainThread(() =>
 					{
-						if (conn == null || !conn.IsActive || conn.FirstObject == null)
+						if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
 						{
 							return;
 						}
 
-						if (removed && partyID > 0 && Server.BehaviourRegistry.TryGet(out IPartySystem<NetworkConnection> partySystem))
+						if (removed && partyID > 0 && Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 						{
 							partySystem.ClearMembership(conn, partyID);
 						}
@@ -1745,9 +1771,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Tells a client it is not in the queue, and why. Main thread only.
 		/// </summary>
-		private void SendGroupFinderRefusal(NetworkConnection conn, GroupFinderRefusalReason reason, SceneType kind = SceneType.Group)
+		private void SendGroupFinderRefusal(Connection conn, GroupFinderRefusalReason reason, SceneType kind = SceneType.Group)
 		{
-			if (conn == null || !conn.IsActive || Server?.NetworkWrapper == null)
+			if (conn == null || !conn.IsUsable || Server?.NetworkWrapper == null)
 			{
 				return;
 			}
@@ -1757,7 +1783,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				State = GroupFinderState.None,
 				Kind = kind,
 				Reason = reason,
-			}, true, FishNet.Transporting.Channel.Reliable);
+			}, Nucleus.Transports.Channel.Reliable);
+		}
+
+		/// <summary>
+		/// Tells a client it is not in the queue, and why, unless <paramref name="conn"/> no longer has the Id
+		/// <paramref name="connId"/> it had when the request was made: connections are pooled, and a changed Id
+		/// means the object now belongs to another client. Main thread only.
+		/// </summary>
+		private void SendGroupFinderRefusal(Connection conn, uint connId, GroupFinderRefusalReason reason, SceneType kind = SceneType.Group)
+		{
+			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			{
+				return;
+			}
+
+			SendGroupFinderRefusal(conn, reason, kind);
 		}
 
 		/// <summary>
@@ -1772,9 +1813,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Tells a client where it stands with the finder. Main thread only.
 		/// </summary>
-		private void SendGroupFinderStatus(NetworkConnection conn, GroupFinderEntry entry, GroupFinderState state, GroupFinderRefusalReason reason, int waitingCount)
+		private void SendGroupFinderStatus(Connection conn, GroupFinderEntry entry, GroupFinderState state, GroupFinderRefusalReason reason, int waitingCount)
 		{
-			if (conn == null || !conn.IsActive || Server?.NetworkWrapper == null || entry == null)
+			if (conn == null || !conn.IsUsable || Server?.NetworkWrapper == null || entry == null)
 			{
 				return;
 			}
@@ -1791,7 +1832,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				WaitingCount = waitingCount,
 				GroupSize = entry.GroupSize,
 				Reason = reason,
-			}, true, FishNet.Transporting.Channel.Reliable);
+			}, Nucleus.Transports.Channel.Reliable);
 		}
 	}
 }

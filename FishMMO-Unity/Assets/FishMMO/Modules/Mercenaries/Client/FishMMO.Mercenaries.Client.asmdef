@@ -8,9 +8,9 @@
         "FishMMO.Mercenaries",
         "FishMMO.NPCs",
         "FishMMO.Items",
-        "FishNet.Runtime",
         "KinematicCharacterController",
-        "FishMMO.Buffs"
+        "FishMMO.Buffs",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [

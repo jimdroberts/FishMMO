@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 using FishMMO.Shared.Core;
 using FishMMO.Shared.NameGeneration;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Interest;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -65,78 +66,77 @@ namespace FishMMO.Shared.WorldDesign
 		}
 
 		/// <summary>
-		/// Gives a scene NetworkObject a SceneId, deterministically: the scene path's hash in the high word, a hash of the
-		/// site and <paramref name="salt"/> in the low, stepped past any id the scene already uses.
+		/// Gives a scene NetworkSystemObject its SceneObjectId, deterministically: a hash of the site and
+		/// <paramref name="salt"/>, stepped past any id the scene already uses.
 		/// </summary>
 		/// <remarks>
-		/// <para>A GameObject made by script in batch mode never gets one — FishNet assigns SceneIds from a throttled
-		/// <c>OnValidate</c> — and a scene object without one throws at load (fishmmo-waypoints: the same fix used for the
-		/// shipped waypoints, which called FishNet's internal <c>CreateSceneId</c> by reflection). FishNet's own pass
-		/// draws from an unseeded <c>System.Random</c>; this uses its public <c>SetSceneId</c> so the same cut writes the
-		/// same ids. An object that already has an id keeps it.</para>
+		/// <para>Nucleus names a scene object by its <see cref="NetworkSystemObject.SceneObjectId"/>, unique within its scene.
+		/// This writes the id before the scene is saved, so the same cut writes the same ids whatever else the scene holds and
+		/// in which order, and the save keeps them. An object that already has an id keeps it.</para>
 		/// </remarks>
-		public static void AssignSceneId(NetworkObject networkObject, PointOfInterestSiteContext context, int salt)
+		public static void AssignSceneId(NetworkSystemObject networkObject, PointOfInterestSiteContext context, int salt)
 		{
 			AssignSceneId(networkObject, PointOfInterestPlanner.Mix(unchecked((uint)context.Record.Id * 0x9E3779B1u ^ (uint)salt)));
 		}
 
 		/// <summary>
-		/// <see cref="AssignSceneId(NetworkObject, PointOfInterestSiteContext, int)"/> for an object that is not part of a
-		/// site (a housing plot): <paramref name="low"/> is the caller's own stable hash.
+		/// <see cref="AssignSceneId(NetworkSystemObject, PointOfInterestSiteContext, int)"/> for an object that is not part
+		/// of a site (a housing plot): <paramref name="id"/> is the caller's own stable hash.
 		/// </summary>
-		public static void AssignSceneId(NetworkObject networkObject, uint low)
+		public static void AssignSceneId(NetworkSystemObject networkObject, uint id)
 		{
 			if (networkObject == null || networkObject.IsSceneObject)
 			{
 				return;
 			}
 			Scene scene = networkObject.gameObject.scene;
-			var used = new HashSet<ulong>();
+			HashSet<uint> used = new HashSet<uint>();
 			foreach (GameObject root in scene.GetRootGameObjects())
 			{
-				foreach (NetworkObject other in root.GetComponentsInChildren<NetworkObject>(true))
+				foreach (NetworkSystemObject other in root.GetComponentsInChildren<NetworkSystemObject>(true))
 				{
 					if (other != networkObject && other.IsSceneObject)
 					{
-						used.Add(SceneIdOf(other));
+						used.Add(other.SceneObjectId);
 					}
 				}
 			}
-			ulong high = (ulong)StableHash.FNV32(scene.path ?? scene.name ?? string.Empty) << 32;
-			ulong id = high | low;
-			while (id == NetworkObject.UNSET_SCENEID_VALUE || used.Contains(id))
+			while (id == 0 || used.Contains(id))
 			{
-				id = high | ++low;
+				++id;
 			}
-			networkObject.SetSceneId(id);
+			SerializedObject serialized = new SerializedObject(networkObject);
+			SerializedProperty sceneObjectId = serialized.FindProperty("_sceneObjectId");
+			if (sceneObjectId == null)
+			{
+				Debug.LogError("[Points of interest] The SceneObjectId could not be written; the scene save stamps the id instead.");
+				return;
+			}
+			sceneObjectId.longValue = id;
+			serialized.ApplyModifiedPropertiesWithoutUndo();
 			EditorUtility.SetDirty(networkObject);
 		}
 
-		/// <summary>FishNet keeps <c>SceneId</c> internal; only its setter is public.</summary>
-		private static readonly System.Reflection.FieldInfo sceneIdField =
-			typeof(NetworkObject).GetField("SceneId", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
-
-		private static ulong SceneIdOf(NetworkObject networkObject)
+		/// <summary>
+		/// Adds a NetworkSystemObject (first, so behaviours added after bind to it) and its interest rules to a new scene
+		/// object.
+		/// </summary>
+		/// <remarks>
+		/// The NetworkInterestObject is added with no rules of its own, as FishNet gave these objects no observer conditions
+		/// of their own: the scene server's world conditions (its interest manager's list, the
+		/// <see cref="AuthoredObserverBudgetCondition"/> among them) still filter it. A feature whose object belongs to an
+		/// <see cref="ObserverClassification"/> lists an <see cref="AuthoredClassifiedDistanceCondition"/> on it itself.
+		/// </remarks>
+		public static NetworkSystemObject AddNetworkObject(GameObject gameObject)
 		{
-			return sceneIdField != null ? (ulong)sceneIdField.GetValue(networkObject) : 0UL;
-		}
-
-		/// <summary>Adds a NetworkObject (first, so behaviours added after bind to it) to a new scene object.</summary>
-		public static NetworkObject AddNetworkObject(GameObject gameObject)
-		{
-			NetworkObject networkObject = gameObject.GetComponent<NetworkObject>();
+			NetworkSystemObject networkObject = gameObject.GetComponent<NetworkSystemObject>();
 			if (networkObject == null)
 			{
-				networkObject = gameObject.AddComponent<NetworkObject>();
-				// State forwarding is for platforms only; a site's spawners, doors and waypoints feed observers by
-				// broadcast (InterestManagementWiringTests). NetworkObject defaults it on.
-				var serialized = new SerializedObject(networkObject);
-				SerializedProperty forwarding = serialized.FindProperty("_enableStateForwarding");
-				if (forwarding != null && forwarding.boolValue)
-				{
-					forwarding.boolValue = false;
-					serialized.ApplyModifiedPropertiesWithoutUndo();
-				}
+				networkObject = gameObject.AddComponent<NetworkSystemObject>();
+			}
+			if (gameObject.GetComponent<NetworkInterestObject>() == null)
+			{
+				gameObject.AddComponent<NetworkInterestObject>();
 			}
 			return networkObject;
 		}
@@ -162,7 +162,7 @@ namespace FishMMO.Shared.WorldDesign
 		}
 
 		/// <summary>
-		/// A spawner under the site: an authoring-only object (tagged <c>EditorOnly</c>, no NetworkObject) that the spawn
+		/// A spawner under the site: an authoring-only object (tagged <c>EditorOnly</c>, no NetworkSystemObject) that the spawn
 		/// table baker copies into the scene's table when the scene is saved.
 		/// </summary>
 		/// <param name="context">The site.</param>
@@ -220,7 +220,7 @@ namespace FishMMO.Shared.WorldDesign
 			}
 			foreach (PointOfInterestNpcChoice choice in choices)
 			{
-				NetworkObject networkObject = choice.Prefab != null ? choice.Prefab.GetComponent<NetworkObject>() : null;
+				NetworkSystemObject networkObject = choice.Prefab != null ? choice.Prefab.GetComponent<NetworkSystemObject>() : null;
 				if (networkObject == null)
 				{
 					continue;

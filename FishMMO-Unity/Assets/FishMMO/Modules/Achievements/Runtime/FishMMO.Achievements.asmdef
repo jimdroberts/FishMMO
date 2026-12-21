@@ -4,7 +4,7 @@
     "references": [
         "FishMMO.Core",
         "FishMMO.Shared",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "KinematicCharacterController",
         "FishMMO.Abilities",
         "Unity.Addressables",

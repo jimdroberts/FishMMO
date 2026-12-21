@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Database;
@@ -47,7 +47,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		public static WeatherServerService Of(SceneServerSystem sceneServer) => sceneServer != null ? sceneServer.Service<WeatherServerService>() : null;
 
 		private WeatherHost weatherHost;
-		private ICharacterSystem<NetworkConnection, Scene> weatherCharacterSystem;
 
 		/// <summary>The scene weather, for server systems (spawners, AI, abilities). Null before start.</summary>
 		public IWeatherService WeatherService => weatherHost;
@@ -55,9 +54,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>The scene weather host, for the staff tools' weather report and controls. Null before start.</summary>
 		public WeatherHost WeatherHost => weatherHost;
 
-		public void Initialize(SceneServerSystem system, ICharacterSystem<NetworkConnection, Scene> characterSystem, ICharacterMappingData<NetworkConnection> characterMapping)
+		public void Initialize(SceneServerSystem system, ICharacterSystem<Connection, Scene> characterSystem, ICharacterMappingData<Connection> characterMapping)
 		{
-			weatherHost = new WeatherHost(system.Server.NetworkWrapper, characterMapping);
+			// Each scene's timeline reaches its clients as the scene's timeline object (WeatherTimelineState), which the host
+			// spawns when the scene opens: an arriving character needs nothing sent.
+			weatherHost = new WeatherHost(system.Server.NetworkWrapper);
 			weatherHost.Start();
 			// Every player of a scene samples the same moment: its orbits are worked out once. The server's bodies never change.
 			WeatherField.KeepSkies = true;
@@ -66,21 +67,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// Shared content — ECA actions on triggers, which both peers load — reaches the
 			// authoritative edits through here, because it cannot reference this assembly.
 			WeatherTimelines.Commands = weatherHost;
-
-			weatherCharacterSystem = characterSystem;
-			if (weatherCharacterSystem != null)
-			{
-				weatherCharacterSystem.OnSpawnCharacter += CharacterSystem_OnWeatherCharacterSpawned;
-			}
 		}
 
 		public void Shutdown()
 		{
-			if (weatherCharacterSystem != null)
-			{
-				weatherCharacterSystem.OnSpawnCharacter -= CharacterSystem_OnWeatherCharacterSpawned;
-				weatherCharacterSystem = null;
-			}
 			if (ReferenceEquals(WeatherTimelines.Commands, weatherHost))
 			{
 				WeatherTimelines.Commands = null;
@@ -95,12 +85,5 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			weatherHost?.Tick(deltaTime);
 		}
-
-		/// <summary>An arriving character learns its scene's weather (the clock went first: SceneServerSystem.WorldClock).</summary>
-		private void CharacterSystem_OnWeatherCharacterSpawned(NetworkConnection connection, IPlayerCharacter character, Scene scene)
-		{
-			weatherHost?.OnCharacterSpawned(connection, scene);
-		}
-
 	}
 }

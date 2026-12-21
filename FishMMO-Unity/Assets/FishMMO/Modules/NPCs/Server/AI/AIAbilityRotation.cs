@@ -198,7 +198,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return null;
 
 			// Verify usability: not on cooldown and meets activation conditions.
-			uint currentTick = cooldownController.ResolveAuthoritativeTick(controller.TimeManager.LocalTick);
+			uint currentTick = cooldownController.ResolveAuthoritativeTick(controller.NetworkLoopManager.Tick);
 			if (cooldownController.IsOnCooldown(ability.ID, currentTick))
 				return null;
 

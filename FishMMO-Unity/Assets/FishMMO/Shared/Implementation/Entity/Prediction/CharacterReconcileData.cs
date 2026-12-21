@@ -1,23 +1,25 @@
-﻿using FishNet.Object.Prediction;
-using FishNet.CodeGenerating;
-using KinematicCharacterController;
+﻿using KinematicCharacterController;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Reconcile data for the full character prediction state: motor state, ability activation,
-	/// resource attributes, cooldowns, and buffs.
+	/// Reconcile data for the full character prediction state: motor state, ability activation and
+	/// resource attributes.
 	/// Includes the current RNG seed so the client can detect prediction mismatches
 	/// and roll back erroneously spawned ability objects.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <b>Array references:</b> <see cref="Cooldowns"/> and <see cref="Buffs"/> may hold
-	/// the same array reference across consecutive ticks when
-	/// <see cref="CooldownController.CreateReconcileSnapshot"/> /
-	/// <see cref="BuffController.CreateReconcileSnapshot"/> return a cached snapshot.
-	/// The delta serializer exploits this: <c>ReferenceEquals(prev, next)</c> skips the
-	/// per-element comparison entirely, producing zero network bytes for unchanged arrays.
+	/// The tick's result as the parts write and read it (<see cref="IPredictableController.OnCreateReconcile"/>,
+	/// <see cref="IPredictableController.OnReconcile"/>). It travels as Validate members, one per field
+	/// (<see cref="CharacterReconcileDataComponent"/>, <see cref="KinematicCharacterMotorStateComponent"/>,
+	/// <see cref="CharacterMotorPoseComponent"/>): <see cref="CharacterPredictionController"/> records them after every
+	/// simulated tick on every peer that simulated it, Nucleus compares the client's with the server's for the same client tick,
+	/// and a restore hands the server's back to the parts.
+	/// </para>
+	/// <para>
+	/// <b>No arrays.</b> The cooldown, buff, equipment, attribute and exposure snapshots it once carried left with FishNet:
+	/// each of those parts keeps its array in a component of its own.
 	/// </para>
 	/// <para>
 	/// Activation phase is implicit and reconstructible from existing fields:
@@ -30,8 +32,7 @@ namespace FishMMO.Shared
 	/// </list>
 	/// No explicit phase enum is needed.
 	/// </remarks>
-	[UseGlobalCustomSerializer]
-	public struct CharacterReconcileData : IReconcileData
+	public struct CharacterReconcileData
 	{
 		// ── Motor state ──
 
@@ -98,57 +99,6 @@ namespace FishMMO.Shared
 		public int PackedFlagsAndSlot;
 
 		/// <summary>
-		/// Snapshot of all active cooldowns at the reconcile tick.
-		/// Null when no cooldowns are active.
-		/// </summary>
-		public CooldownReconcileEntry[] Cooldowns;
-
-		/// <summary>
-		/// Snapshot of all active buffs at the reconcile tick.
-		/// Null when no buffs are active.
-		/// </summary>
-		public BuffReconcileEntry[] Buffs;
-
-		/// <summary>
-		/// Snapshot of equipped items at the reconcile tick.
-		/// Only filled slots are included — empty slots are omitted.
-		/// Null when no items are equipped.
-		/// </summary>
-		public EquipmentReconcileEntry[] Equipment;
-
-		/// <summary>
-		/// Snapshot of all non-resource character attributes (base value + external modifier) at the reconcile tick.
-		/// Null when the controller is uninitialized or has no attributes.
-		/// <para>
-		/// Resource attributes (HP/MP/Stamina) are NOT included here — they ride
-		/// <see cref="ResourceState"/> because they also carry <c>CurrentValue</c> and
-		/// <c>RegenTickAccum</c> which non-resource attributes do not have.
-		/// </para>
-		/// <para>
-		/// Producers MUST emit entries sorted by <c>TemplateID</c> ascending so the
-		/// index-delta serializer in <see cref="CharacterReconcileDataDeltaSerializer"/>
-		/// can keep indices stable across ticks.
-		/// </para>
-		/// </summary>
-		public AttributeReconcileEntry[] Attributes;
-
-		/// <summary>
-		/// Weather exposure levels — how wet, how chilled — one entry per state the character is
-		/// carrying. Null when the controller is absent or every state is at zero.
-		/// <para>
-		/// These are timers, and that is why they reconcile. Exposure builds over tens of seconds
-		/// from the weather where the character stands, so the owner predicts it to have the buff
-		/// land the moment it should; without the level in the reconcile the owner's idea of how wet
-		/// it is would wander from the server's and never be pulled back.
-		/// </para>
-		/// <para>
-		/// Producers MUST emit entries sorted by <c>TemplateID</c> ascending, as
-		/// <see cref="Attributes"/> does, so the index-delta serializer keeps indices stable.
-		/// </para>
-		/// </summary>
-		public ExposureReconcileEntry[] Exposure;
-
-		/// <summary>
 		/// Full xoshiro128** internal state of the ability seed generator.
 		/// Required because the 128-bit RNG state cannot be reconstructed from
 		/// the 32-bit <see cref="Seed"/> output alone. Without this, a single
@@ -171,12 +121,6 @@ namespace FishMMO.Shared
 		/// Fourth xoshiro128** state word. See <see cref="RngS0"/>.
 		/// </summary>
 		public uint RngS3;
-
-		/* No chain sequence. The 4.6.12 fork chained each delta reconcile onto the previous one and
-		 * carried a send-time counter here so the reader could detect a lost datagram. FishNet's
-		 * delta prediction (FISHNET_DELTA_PREDICTION) writes deltas against the last FULL reconcile
-		 * behind its own header, and discards a delta whose full reconcile this peer does not hold;
-		 * see CharacterReconcileDataDeltaSerializer. */
 
 		/// <summary>
 		/// Extracts the activation flags from the lower 16 bits of <see cref="PackedFlagsAndSlot"/>.
@@ -212,12 +156,8 @@ namespace FishMMO.Shared
 			return (flags & 0xFFFF) | (((short)consumableSlot) << 16);
 		}
 
+		/// <summary>The tick the result belongs to, in the controlling client's tick numbers (not sent: each peer sets it).</summary>
 		private uint tick;
-
-		/// <summary>
-		/// Disposes the reconcile data (no-op).
-		/// </summary>
-		public void Dispose() { }
 
 		/// <summary>
 		/// Gets the network tick value.

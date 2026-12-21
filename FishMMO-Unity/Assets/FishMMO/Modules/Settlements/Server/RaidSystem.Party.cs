@@ -6,7 +6,7 @@ using FishMMO.Logging;
 using FishMMO.Server.Implementation.World.SceneServer.AI;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 using FishMMO.Shared;
-using FishNet.Managing;
+using Nucleus.Managers.Core;
 using UnityEngine;
 
 namespace FishMMO.Server.Implementation.World.SceneServer
@@ -388,7 +388,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private bool Muster(ActiveRaid raid, out string why)
 		{
 			why = null;
-			NetworkManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
 			if (networkManager == null)
 			{
 				why = "no network manager";

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using FishNet.Object.Prediction;
 using FishMMO.Abilities;
 using FishMMO.Logging;
 
@@ -125,10 +124,6 @@ namespace FishMMO.Shared
 					}
 					activation = next;
 					castCount = nextCount;
-					if (AbilityActivationRules.HasPendingReport(in next))
-					{
-						NoteReconcileReport();
-					}
 				}
 				return counts;
 			}
@@ -263,7 +258,7 @@ namespace FishMMO.Shared
 		private bool ReadCastSettings()
 		{
 			ForgetCastSettings();
-			if (base.TimeManager == null)
+			if (base.NetworkLoopManager == null)
 			{
 				return false;
 			}
@@ -285,7 +280,7 @@ namespace FishMMO.Shared
 				return false;
 			}
 			int blankTicksAllowed = castSettings.BlankTicksAllowed;
-			castSettings = DescribeCast(ability, ChanneledTemplate, ChargedTemplate, base.TimeManager.TickDelta);
+			castSettings = DescribeCast(ability, ChanneledTemplate, ChargedTemplate, base.NetworkLoopManager.TickDelta());
 			castSettings.AbilityId = currentAbilityID;
 			castSettings.BlankTicksAllowed = blankTicksAllowed;
 			castSettingsAbility = ability;

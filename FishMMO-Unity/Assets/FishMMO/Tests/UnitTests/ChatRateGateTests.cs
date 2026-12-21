@@ -85,7 +85,7 @@ namespace FishMMO.UnitTests
 				return process.Contains("TryChargeChatRate(") || process.Contains(".Tokens") ? "the bucket is charged a second time when the queue drains" : null;
 			};
 			SourceScanPins.HoldsAndFires("L2 enqueue", code, check,
-				SourceScanPins.InsertBefore("RecordIncomingOverflow(rateTicks);", "conn.Kick(FishNet.Managing.Server.KickReason.ExploitExcessiveData);"),
+				SourceScanPins.InsertBefore("RecordIncomingOverflow(rateTicks);", "conn.Kick();"),
 				"kicking at the global cap");
 		}
 	}

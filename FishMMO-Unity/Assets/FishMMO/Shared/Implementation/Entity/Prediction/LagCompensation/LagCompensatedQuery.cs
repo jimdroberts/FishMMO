@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 using FishMMO.Shared.Core;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -585,13 +585,13 @@ namespace FishMMO.Shared
 			caster = eventData?.Initiator;
 			target = RewindTarget.None;
 
-			TimeManager timeManager = caster?.NetworkObject?.TimeManager;
-			if (timeManager == null)
+			NetworkLoopManager networkLoopManager = LagCompensationTick.NetworkLoopManagerOf(caster);
+			if (networkLoopManager == null)
 			{
 				return false;
 			}
 
-			return LagCompensationTick.TryResolve(caster, timeManager, out target);
+			return LagCompensationTick.TryResolve(caster, networkLoopManager, out target);
 		}
 	}
 }

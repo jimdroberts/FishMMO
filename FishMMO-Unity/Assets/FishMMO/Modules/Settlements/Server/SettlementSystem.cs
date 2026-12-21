@@ -9,12 +9,8 @@ using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Managing.Scened;
-using FishNet.Transporting;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using FishNetSceneManager = FishNet.Managing.Scened.SceneManager;
 
 [assembly: FishMMO.Server.Implementation.ModuleServerSystem(typeof(FishMMO.Server.Implementation.World.SceneServer.SettlementSystem),
 	FishMMO.Server.Implementation.ModuleServerSystemAttribute.SceneServer)]
@@ -37,6 +33,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>Whether it has any settlement at all (most dungeons and interiors have none, and are left alone).</summary>
 		public bool HasSites;
+
+		/// <summary>The object that carries the scene's overrides to the clients in this copy; null when it has none.</summary>
+		public SettlementSceneState State;
 	}
 
 	/// <summary>
@@ -52,8 +51,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// <para>
 	/// <b>Later copies.</b> A copy of a scene whose state is already held needs nothing: its spawners ask the installed
 	/// resolver (<see cref="SpawnerSiteOverrides.Resolver"/>) at every spawn, so its people come out as the current holder
-	/// from the first spawn, and every client that joins it is sent the scene's full set. A copy loading while the first
-	/// read is still out is refreshed with the others when the read lands.
+	/// from the first spawn. A copy loading while the first read is still out is refreshed with the others when the read
+	/// lands.
+	/// </para>
+	/// <para>
+	/// <b>Clients.</b> Each copy with settlements has its own <see cref="SettlementSceneState"/>, spawned as it opens with
+	/// the scene's whole set and gone with it: every client in the copy, one who enters later too, reads the set from it.
 	/// </para>
 	/// <para>
 	/// <b>Sync.</b> Every <see cref="PollIntervalSeconds"/> each world's loaded scene names are polled for rows changed
@@ -64,7 +67,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// <para>
 	/// <b>A change.</b> <see cref="SettlementStates.OnChanged"/> refreshes the site's people in every loaded copy of the
 	/// scene (<see cref="SpawnerHost.RefreshSite"/>: no loot, no kill credit, parked slots too; an NPC in a fight simply
-	/// leaves it), clears its town watch's wanted list, and sends the new state to the clients in those copies.
+	/// leaves it), clears its town watch's wanted list, and writes the new state to those copies' objects.
 	/// </para>
 	/// <para>
 	/// <b>Cost.</b> Nothing per network tick: two timers count down per frame, and the queue drains only what workers
@@ -133,8 +136,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
 		private readonly List<string> nameScratch = new List<string>();
 
-		private FishNetSceneManager sceneManager;
-		private ICharacterSystem<NetworkConnection, Scene> characterSystem;
+		private bool sceneEventsSubscribed;
 		private SpawnerSystem spawnerSystem;
 		private Func<Scene, int, SiteSpawnOverride> installedResolver;
 		private float pollCountdown;
@@ -150,22 +152,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Log.Error("SettlementSystem", "InitializeOnce: Server is null");
 				return ServerComponentInitializationStatus.FailedToFindServer;
 			}
-			sceneManager = Server.NetworkWrapper?.NetworkManager?.SceneManager;
-			if (sceneManager == null)
+			if (Server.NetworkWrapper?.NetworkManager?.SceneManager == null)
 			{
 				return ServerComponentInitializationStatus.FailedToFindServerManager;
 			}
-			sceneManager.OnLoadEnd += SceneManager_OnLoadEnd;
-			sceneManager.OnUnloadEnd += SceneManager_OnUnloadEnd;
+			NetworkScenes.SceneOpened += SceneManager_OnLoadEnd;
+			NetworkScenes.SceneClosed += SceneManager_OnUnloadEnd;
+			sceneEventsSubscribed = true;
 
-			if (Server.BehaviourRegistry.TryGet(out characterSystem) && characterSystem != null)
-			{
-				characterSystem.OnSpawnCharacter += CharacterSystem_OnSpawnCharacter;
-			}
-			else
-			{
-				Log.Warning("SettlementSystem", "No character system: clients joining a scene are not sent its settlements.");
-			}
 			if (!TryGetDbService(out ISettlementService _))
 			{
 				Log.Warning("SettlementSystem", "ISettlementService unavailable: every settlement stays held by its original race.");
@@ -192,16 +186,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <inheritdoc />
 		public override void OnDeinitialize()
 		{
-			if (sceneManager != null)
+			if (sceneEventsSubscribed)
 			{
-				sceneManager.OnLoadEnd -= SceneManager_OnLoadEnd;
-				sceneManager.OnUnloadEnd -= SceneManager_OnUnloadEnd;
-				sceneManager = null;
-			}
-			if (characterSystem != null)
-			{
-				characterSystem.OnSpawnCharacter -= CharacterSystem_OnSpawnCharacter;
-				characterSystem = null;
+				NetworkScenes.SceneOpened -= SceneManager_OnLoadEnd;
+				NetworkScenes.SceneClosed -= SceneManager_OnUnloadEnd;
+				sceneEventsSubscribed = false;
 			}
 			SettlementStates.OnChanged -= SettlementStates_OnChanged;
 			if (installedPlaceNames && PlaceNameOverrides.Source == (PlaceNameOverrides.Resolver)SettlementPlaceNames.TryResolve)
@@ -219,6 +208,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				SettlementRegistry.Unregister(copy.Scene);
 				CampRegistry.Unregister(copy.Scene);
+				SceneStateObjects.Despawn(copy.State);
+				copy.State = null;
 			}
 			copies.Clear();
 			unresolved.Clear();
@@ -269,28 +260,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		// ── Copies ──────────────────────────────────────────────────────────────────────
 
-		private void SceneManager_OnLoadEnd(SceneLoadEndEventArgs args)
+		/// <summary>A copy this server opened has loaded (<see cref="NetworkScenes.SceneOpened"/>, FishNet's <c>OnLoadEnd</c> as server).</summary>
+		private void SceneManager_OnLoadEnd(Scene scene, uint sceneHandle)
 		{
-			if (!args.QueueData.AsServer || args.LoadedScenes == null)
-			{
-				return;
-			}
-			for (int i = 0; i < args.LoadedScenes.Length; ++i)
-			{
-				AddCopy(args.LoadedScenes[i]);
-			}
+			AddCopy(scene);
 		}
 
-		private void SceneManager_OnUnloadEnd(SceneUnloadEndEventArgs args)
+		/// <summary>
+		/// A copy this server opened has unloaded (<see cref="NetworkScenes.SceneClosed"/>, FishNet's <c>OnUnloadEnd</c> as server).
+		/// The scene is gone: only its handle is read.
+		/// </summary>
+		private void SceneManager_OnUnloadEnd(Scene scene, uint sceneHandle)
 		{
-			if (!args.QueueData.AsServer || args.UnloadedScenesV2 == null)
-			{
-				return;
-			}
-			for (int i = 0; i < args.UnloadedScenesV2.Count; ++i)
-			{
-				RemoveCopy(SceneHandle.FromRawData(args.UnloadedScenesV2[i].Handle));
-			}
+			RemoveCopy(scene.handle);
 		}
 
 		/// <summary>Scans a loaded copy's settlements and, once its world is known, reads its scene's state if no copy has.</summary>
@@ -314,10 +296,32 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				HasSites = sites != null && sites.Count > 0,
 			};
 			copies[scene.handle] = copy;
+			if (copy.HasSites)
+			{
+				SpawnState(copy);
+			}
 			if (copy.HasSites && !TryResolveCopy(copy))
 			{
 				// The scene server records the instance in its own load handler, maybe after this one: retried each second.
 				unresolved.Add(copy);
+			}
+		}
+
+		/// <summary>
+		/// Spawns a copy's <see cref="SettlementSceneState"/> with the scene's overrides as held now (none, until the scene's
+		/// first read lands: what it brings is written as it is applied).
+		/// </summary>
+		private static void SpawnState(SettlementCopy copy)
+		{
+			if (!SceneStateObjects.TryRent(out SettlementSceneState state))
+			{
+				// No prefab carries it (reported once): the copy's clients see every town as cut.
+				return;
+			}
+			state.Write(copy.Name);
+			if (SceneStateObjects.Spawn(state, copy.Scene))
+			{
+				copy.State = state;
 			}
 		}
 
@@ -330,6 +334,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			unresolved.Remove(copy);
 			SettlementRegistry.Unregister(copy.Scene);
 			CampRegistry.Unregister(copy.Scene);
+			// Its object went with the scene (the unload destroyed it, which despawned it).
+			copy.State = null;
 			CopyRemoved?.Invoke(copy);
 			if (copy.WorldServerID <= 0 || !worlds.TryGetValue(copy.WorldServerID, out WorldScenes world) ||
 				!world.Copies.TryGetValue(copy.Name, out int count))
@@ -621,8 +627,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// A settlement changed: its people are refreshed in every loaded copy of the scene, and the clients in those copies
-		/// are sent the new state.
+		/// A settlement changed: its people are refreshed in every loaded copy of the scene, and its state is written to those
+		/// copies' objects for their clients.
 		/// </summary>
 		private void SettlementStates_OnChanged(string sceneName, int siteId)
 		{
@@ -632,8 +638,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			SpawnerHost host = SpawnerHostOrNull();
-			SettlementStatesBroadcast message = default;
-			bool built = false;
 			foreach (SettlementCopy copy in copies.Values)
 			{
 				if (!copy.HasSites || !string.Equals(copy.Name, sceneName, StringComparison.Ordinal) ||
@@ -642,24 +646,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					continue;
 				}
 				host?.RefreshSite(copy.Scene, siteId);
-
-				if (Server?.NetworkWrapper == null ||
-					!Server.NetworkWrapper.TryGetSceneConnections(copy.Scene, out HashSet<NetworkConnection> connections) ||
-					connections.Count == 0)
+				if (copy.State != null)
 				{
-					continue;
-				}
-				if (!built)
-				{
-					message = DeltaFor(copy, siteId);
-					built = true;
-				}
-				foreach (NetworkConnection conn in connections)
-				{
-					if (conn != null && conn.IsActive)
-					{
-						Server.NetworkWrapper.Broadcast(conn, message, true, Channel.Reliable);
-					}
+					copy.State.WriteSite(sceneName, siteId);
 				}
 			}
 		}
@@ -671,55 +660,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Server.BehaviourRegistry.TryGet(out spawnerSystem);
 			}
 			return spawnerSystem != null ? spawnerSystem.Host : null;
-		}
-
-		/// <summary>
-		/// One settlement's state for the clients: its override, or a Held state (no name, no race) that tells them to drop
-		/// theirs.
-		/// </summary>
-		private SettlementStatesBroadcast DeltaFor(SettlementCopy copy, int siteId)
-		{
-			if (!SettlementStates.TryGetOverride(copy.Name, siteId, out SettlementState state))
-			{
-				state = new SettlementState
-				{
-					SiteId = siteId,
-					Condition = SettlementCondition.Held,
-					HolderRaceID = 0,
-					Name = null,
-					Revision = AppliedRevision(copy.WorldServerID, copy.Name, siteId),
-				};
-			}
-			return new SettlementStatesBroadcast
-			{
-				SceneName = copy.Name,
-				States = new List<SettlementState>(1) { state },
-				Replace = false,
-			};
-		}
-
-		/// <summary>A client's character entered a copy: it is sent the scene's whole set, replacing whatever it held.</summary>
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, Scene scene)
-		{
-			if (conn == null || !conn.IsActive || Server?.NetworkWrapper == null ||
-				!copies.TryGetValue(scene.handle, out SettlementCopy copy) || !copy.HasSites)
-			{
-				return;
-			}
-			Server.NetworkWrapper.Broadcast(conn, FullSetFor(copy), true, Channel.Reliable);
-		}
-
-		/// <summary>Every override of a copy's scene, as a replacing set (empty when every town is held as cut).</summary>
-		private static SettlementStatesBroadcast FullSetFor(SettlementCopy copy)
-		{
-			var states = new List<SettlementState>();
-			SettlementStates.CopyTo(copy.Name, states);
-			return new SettlementStatesBroadcast
-			{
-				SceneName = copy.Name,
-				States = states,
-				Replace = true,
-			};
 		}
 
 		// ── The spawners' resolver ──────────────────────────────────────────────────────

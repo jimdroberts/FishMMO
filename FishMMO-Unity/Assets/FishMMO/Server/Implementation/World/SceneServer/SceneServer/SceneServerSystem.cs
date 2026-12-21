@@ -1,6 +1,5 @@
-﻿using FishNet.Connection;
-using FishNet.Managing.Scened;
-using SceneManager = FishNet.Managing.Scened.SceneManager;
+﻿using Nucleus.Connections;
+using Nucleus.Systems;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using System;
@@ -32,7 +31,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	[RequiresDataContainer(typeof(SceneServerRuntimeData))]
 	[RequiresDataContainer(typeof(SceneServerSystemMainThreadQueueData))]
 	[RequiresDataContainer(typeof(AsyncWorkerData))]
-	public partial class SceneServerSystem : ServerBehaviour, ISceneServerSystem<NetworkConnection>
+	public partial class SceneServerSystem : ServerBehaviour, ISceneServerSystem<Connection>
 	{
 		/// <summary>
 		/// Maximum number of queued main-thread actions processed per frame.
@@ -377,13 +376,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
 			}
 
-			if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				_ = Log.Error("SceneServerSystem", "Failed to initialize: ICharacterSystem not found");
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData))
+			if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData))
 			{
 				_ = Log.Error("SceneServerSystem", "Failed to initialize: ICharacterMappingData not found");
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
@@ -407,9 +406,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return ServerComponentInitializationStatus.FailedToGetDbContext;
 			}
 
-			// Scene manager events
-			Server.NetworkWrapper.NetworkManager.SceneManager.OnLoadEnd += SceneManager_OnLoadEnd;
-			Server.NetworkWrapper.NetworkManager.SceneManager.OnUnloadEnd += SceneManager_OnUnloadEnd;
+			// Scene manager events. A load's completion is the await of its own open (LoadSceneAsync).
+			NetworkScenes.SceneClosed += SceneManager_OnUnloadEnd;
 
 			// Character system events
 			characterSystem.OnDisconnect += CharacterSystem_OnDisconnect;
@@ -489,7 +487,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			// Bandwidth statistics for the Control Panel. See ServerBandwidthRecorder.
 			bandwidthRecorder = ServerBandwidthRecorder.TryStart(Server, ServerType.Scene);
-			// Per-connection traffic by message type, when the configuration asks (TrafficBreakdownSeconds). See ServerTrafficBreakdown.
+			// Outbound traffic by type, when the configuration asks (TrafficBreakdownSeconds). See ServerTrafficBreakdown.
 			trafficBreakdown = ServerTrafficBreakdown.TryStart(Server);
 			// Collections, heap and allocation rate once a minute: the live check that the frame and tick paths stay allocation-free. See ServerAllocationMeter.
 			allocationMeter = ServerAllocationMeter.TryStart(Server);
@@ -561,17 +559,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.Configuration?.TryGetString("MotorStepMode", out motorStepMode);
 			MotorStepBatch.Mode = string.IsNullOrWhiteSpace(motorStepMode) ? MotorStepMode.Parallel : MotorStepBatch.Parse(motorStepMode);
 			_ = Log.Info("SceneServerSystem", $"Player motors step {MotorStepBatch.Mode}.");
-			// The timed observer pass runs on the main thread while the workers step the motors, rather than in Update.
-			MotorStepBatch.WhileStepping = RunTimedObserversWhileMotorsStep;
-			// The workers begin on the motors already prepared while the main thread prepares the rest.
+			// The workers begin on the motors already prepared while the main thread prepares the rest. (FishNet's timed observer
+			// slice ran beside them through MotorStepBatch.WhileStepping.)
 			MotorStepBatch.StartEvery = 64;
-			// The players' reconciles are encoded on the workers while the main thread goes on with the tick. The reconcile's
-			// arrays are made anew when they change (ReconcileArrayReuse), and its serializers share nothing.
-			FishNet.Object.Prediction.ReconcileEncodeBatch.StartEvery = 32;
-			// Packets are compressed on the workers before they are sent.
-			FishNet.Managing.Transporting.TransportManager.PrepareOutgoingMinimum = 32;
-			// The regions' overlaps are asked together; a region says when its triggers may have changed the world (Region.Fire).
-			FishNet.Component.Prediction.NetworkColliderPostPhysicsList.BatchServerQueries = true;
 			// Other ways of doing the same work, each a key of SceneServer.cfg by its name; a load test can compare two values.
 			// Off: it changes one read (a buff tick's attack direction from a later-finishing attacker), see BatchPoseWrites.
 			ServerSwitches.Add("MotorBatchPoseWrites", () => MotorStepBatch.BatchPoseWrites, value => MotorStepBatch.BatchPoseWrites = value, Server.Configuration);
@@ -579,32 +569,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// The players' walks from the schedule's own rows: pre-ticks without calling the players, passes only for those with work.
 			ServerSwitches.Add("PlayerTickRows", () => PlayerWalk.Rows, value => PlayerWalk.Rows = value, Server.Configuration);
 			ServerSwitches.Add("PlayerCopyPassMode", () => PlayerCopyPasses.Mode, value => PlayerCopyPasses.Mode = value, Server.Configuration);
-			ServerSwitches.Add("HoldReconciles", () => CharacterPredictionController.HoldReconciles, value => CharacterPredictionController.HoldReconciles = value, Server.Configuration);
 			ServerSwitches.Add("HeldResourcePushes", () => CharacterAttributeController.HeldResourcePushes, value => CharacterAttributeController.HeldResourcePushes = value, Server.Configuration);
-			ServerSwitches.Add("CheckHeldReconciles", () => CharacterPredictionController.CheckHeldReconciles, value => CharacterPredictionController.CheckHeldReconciles = value, Server.Configuration);
-			ServerSwitches.Add("FramesEncodedOnWorkers", () => FishNet.Component.Transforming.NetworkTransformFrames.EncodeOnWorkers,
-				value => FishNet.Component.Transforming.NetworkTransformFrames.EncodeOnWorkers = value, Server.Configuration);
-			ServerSwitches.Add("TimedObserversReadOnce", () => FishNet.Managing.Server.ServerObjects.CacheTimedPassReads,
-				value => FishNet.Managing.Server.ServerObjects.CacheTimedPassReads = value, Server.Configuration);
 			ServerSwitches.Add("RankingSetsIntervals", () => ObserverStreamingRegistry.ApplyLimitsOnWorkers, value => ObserverStreamingRegistry.ApplyLimitsOnWorkers = value, Server.Configuration);
-			ServerSwitches.AddCheck("HoldReconciles", () => CharacterPredictionController.HeldReconcilesChecked, () => CharacterPredictionController.HeldReconcilesChanged);
 			ServerSwitches.AddCheck("HeldResourcePushes", () => CharacterAttributeController.HeldPushesChecked, () => CharacterAttributeController.HeldPushDisagreements);
 			ServerSwitches.AddCheck("PlayerTickRows", () => PlayerWalk.RowsChecked, () => PlayerWalk.RowsDisagreed);
-			ServerSwitches.Add("ReconcileParts", () => CharacterPredictionController.ReconcileParts, value => CharacterPredictionController.ReconcileParts = value, Server.Configuration);
-			ServerSwitches.AddCheck("ReconcileParts", () => CharacterPredictionController.ReconcilePartsChecked, () => CharacterPredictionController.ReconcilePartsDisagreed);
-			ServerSwitches.Add("ReconcileReports", () => CharacterPredictionController.ReconcileReports, value => CharacterPredictionController.ReconcileReports = value, Server.Configuration);
-			ServerSwitches.AddCheck("ReconcileReports", () => CharacterPredictionController.ReconcileReportsChecked, () => CharacterPredictionController.ReconcileReportsMissed);
 			ServerSwitches.Add("ResourceScanQuickOut", () => CharacterAttributeController.ResourceScanQuickOut, value => CharacterAttributeController.ResourceScanQuickOut = value, Server.Configuration);
 			ServerSwitches.AddCheck("ResourceScanQuickOut", () => CharacterAttributeController.ResourceScanQuickOutsChecked, () => CharacterAttributeController.ResourceScanQuickOutDisagreements);
-			ServerSwitches.Add("SendWrittenStatesOnly", () => FishNet.Managing.Predicting.PredictionManager.SendWrittenStatesOnly, value => FishNet.Managing.Predicting.PredictionManager.SendWrittenStatesOnly = value, Server.Configuration);
 			// Characters' bodies out of PhysX contact pairs (only with PhysicsStep=SyncOnly, where nothing reads them); queries still find them.
 			ServerSwitches.Add("CharacterContacts", () => CharacterContacts.Mode, value => CharacterContacts.Mode = value, Server.Configuration);
 			ServerSwitches.AddCheck("CharacterContacts", () => CharacterContacts.Checked, () => CharacterContacts.Missed);
-			// A region whose overlap found the same colliders in the same order as last tick keeps its set without reading them again.
-			ServerSwitches.Add("RepeatedRegionHits", () => FishNet.Component.Prediction.NetworkCollider.RepeatedHits,
-				value => FishNet.Component.Prediction.NetworkCollider.RepeatedHits = value, Server.Configuration);
-			ServerSwitches.AddCheck("RepeatedRegionHits", () => FishNet.Component.Prediction.NetworkCollider.RepeatedHitsChecked,
-				() => FishNet.Component.Prediction.NetworkCollider.RepeatedHitsWrong);
 			ServerSwitches.Add("MotorKernel", () => MotorKernelBatch.Mode, value => MotorKernelBatch.Mode = value, Server.Configuration);
 			ServerSwitches.AddCheck("MotorKernel", () => MotorKernelBatch.Checked, () => MotorKernelBatch.Disagreed);
 			// The players' weather exposure samples worked out on the workers after the motors; a step takes its own only while it still stands.
@@ -613,16 +586,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			_ = Log.Debug("SceneServerSystem", $"Initialized (ServerID={id}, Address={server.Address}:{server.Port}, CharacterCount={characterCount})");
 			return ServerComponentInitializationStatus.Initialized;
-		}
-
-		/// <summary>FishNet's timed observer slice for this tick, run while the job workers step the motors (MotorStepBatch.WhileStepping).</summary>
-		private void RunTimedObserversWhileMotorsStep()
-		{
-			FishNet.Managing.NetworkManager networkManager = Server != null && Server.NetworkWrapper != null ? Server.NetworkWrapper.NetworkManager : null;
-			if (networkManager != null && networkManager.ServerManager != null && networkManager.ServerManager.Objects != null)
-			{
-				networkManager.ServerManager.Objects.RunTimedObserversInTick();
-			}
 		}
 
 		/// <summary>
@@ -637,14 +600,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		public override void OnDeinitialize()
 		{
-			if (MotorStepBatch.WhileStepping == (System.Action)RunTimedObserversWhileMotorsStep)
-			{
-				MotorStepBatch.WhileStepping = null;
-				MotorStepBatch.StartEvery = 0;
-				FishNet.Object.Prediction.ReconcileEncodeBatch.StartEvery = 0;
-				FishNet.Managing.Transporting.TransportManager.PrepareOutgoingMinimum = 0;
-				FishNet.Component.Prediction.NetworkColliderPostPhysicsList.BatchServerQueries = false;
-			}
+			MotorStepBatch.StartEvery = 0;
 			if (Server == null)
 			{
 				Log.Error("SceneServerSystem", "OnDeinitialize: Server is null");
@@ -707,19 +663,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Character system events
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.OnDisconnect -= CharacterSystem_OnDisconnect;
 				characterSystem.OnAfterLoadCharacter -= CharacterSystem_OnAfterLoadCharacter;
 			}
 
 			// Scene manager events
-			var sceneManager = Server.NetworkWrapper?.NetworkManager?.SceneManager;
-			if (sceneManager != null)
-			{
-				sceneManager.OnLoadEnd -= SceneManager_OnLoadEnd;
-				sceneManager.OnUnloadEnd -= SceneManager_OnUnloadEnd;
-			}
+			NetworkScenes.SceneClosed -= SceneManager_OnUnloadEnd;
 
 			if (Server.DataContainerRegistry.TryGet<ISceneServerRuntimeData>(out var runtimeState))
 			{
@@ -771,7 +722,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <param name="conn">Network connection.</param>
 		/// <param name="character">Player character that disconnected.</param>
-		private void CharacterSystem_OnDisconnect(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnDisconnect(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null)
 			{
@@ -793,7 +744,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <param name="conn">Network connection.</param>
 		/// <param name="character">Player character that loaded.</param>
-		private void CharacterSystem_OnAfterLoadCharacter(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnAfterLoadCharacter(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null)
 			{
@@ -893,7 +844,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			if (!Server.DataContainerRegistry.TryGet<ISceneInstanceMappingData>(out var mappingData) ||
 				!Server.DataContainerRegistry.TryGet<ISceneServerRuntimeData>(out var runtimeData) ||
-				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData))
+				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData))
 			{
 				return;
 			}
@@ -928,7 +879,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// — they have no connection — but they are still resident, still simulated and still
 			// holding a session claim, so reporting without them understates this server's load.
 			int characterCount = characterMappingData.ConnectionCharacters.Count;
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> lingerCharacterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> lingerCharacterSystem))
 			{
 				characterCount += lingerCharacterSystem.LingeringCharacterCount;
 			}
@@ -1390,7 +1341,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			announcedInstanceExpiry.Remove(sceneID);
 
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.ReturnInstanceOccupantsToWorld(sceneID, reason);
 			}
@@ -1403,9 +1354,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <remarks>
 		/// Addressed by the instance's Unity scene, not by filtering every character the scene
-		/// server knows. <c>SceneConnections</c> already holds the exact connection set per loaded
-		/// scene — the primitive region chat uses — so this is one dictionary probe instead of a
-		/// walk over every connection on the whole server, per instance, per pulse. Handing that set
+		/// server knows. The wrapper's <c>TryGetSceneConnections</c> gives the exact connection set
+		/// of a loaded scene (the clients Nucleus records holding it), the primitive region chat uses,
+		/// rather than every character's scene being compared per instance, per pulse. Handing that set
 		/// to the set overload also serialises the message once and reuses the ArraySegment, where
 		/// the per-connection overload rebuilt the same bytes for every recipient.
 		/// <para>
@@ -1417,25 +1368,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private void BroadcastToInstance(ISceneInstanceDetails details, string text)
 		{
-			FishNet.Managing.NetworkManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			Nucleus.Managers.Core.CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
 			if (details == null || networkManager == null || networkManager.SceneManager == null)
 			{
 				return;
 			}
 
-			Scene scene = SceneManager.GetScene(details.Handle.GetRawData());
+			Scene scene = GetScene(details.Handle);
 			if (!scene.IsValid() ||
-				!networkManager.SceneManager.SceneConnections.TryGetValue(scene, out HashSet<NetworkConnection> connections) ||
+				!Server.NetworkWrapper.TryGetSceneConnections(scene, out HashSet<Connection> connections) ||
 				connections.Count < 1)
 			{
 				return;
 			}
 
-			networkManager.ServerManager.Broadcast(connections, new ChatBroadcast()
+			networkManager.ServerManager.SendMessage(Nucleus.Transports.Channel.Reliable, new ChatBroadcast()
 			{
 				Channel = ChatChannel.System,
 				Text = text,
-			}, true, FishNet.Transporting.Channel.Reliable);
+			}, connections);
 		}
 
 		#endregion
@@ -1750,15 +1701,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * Characters arriving after this point are handled by CharacterSystem.Loading,
 				 * which disconnects when TryGetSceneInstanceDetails returns false.
 				 *
-				 * Collected before disconnecting rather than disconnected in place. Today
-				 * Disconnect(false) is deferred, so mutating the map it is being read from does
-				 * not happen synchronously — but that is a property of FishNet's scheduling, not
-				 * of this loop, and if it ever stops holding the enumeration throws part-way and
-				 * every character after the first is left stuck in a scene that will never
-				 * exist. The snapshot costs one small list per failed scene load. */
-				if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var charMappingData))
+				 * Collected before disconnecting rather than disconnected in place. Whether
+				 * Kick() removes the entry from the map it is being read from before it returns
+				 * is not something this loop controls, and if it does the
+				 * enumeration throws part-way and every character after the first is left stuck
+				 * in a scene that will never exist. The snapshot costs one small list per failed
+				 * scene load. */
+				if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var charMappingData))
 				{
-					List<NetworkConnection> stranded = null;
+					List<Connection> stranded = null;
 					foreach (var kvp in charMappingData.ConnectionCharacters)
 					{
 						IPlayerCharacter resident = kvp.Value;
@@ -1785,7 +1736,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						if (string.Equals(residentScene, sceneData.SceneName, StringComparison.Ordinal))
 						{
 							Log.Warning("SceneServerSystem", $"Kicking character '{resident.CharacterName}' — scene '{sceneData.SceneName}' failed to load.");
-							(stranded ??= new List<NetworkConnection>()).Add(kvp.Key);
+							(stranded ??= new List<Connection>()).Add(kvp.Key);
 						}
 					}
 
@@ -1793,7 +1744,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					{
 						for (int i = 0; i < stranded.Count; ++i)
 						{
-							stranded[i]?.Disconnect(false);
+							stranded[i]?.Kick();
 						}
 					}
 				}
@@ -1814,59 +1765,47 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			// Pre-cache the scene on the server
-			SceneLookupData lookupData = new SceneLookupData(sceneData.SceneName);
-			SceneLoadData sld = new SceneLoadData(lookupData)
-			{
-				ReplaceScenes = ReplaceOption.None,
-				Options = new LoadOptions
-				{
-					AllowStacking = true,
-					AutomaticallyUnload = false,
-					LocalPhysics = LocalPhysicsMode.Physics3D,
-				},
-				Params = new LoadParams()
-				{
-					ServerParams = new object[]
-					{
-						sceneData.ID,
-					},
-				},
-			};
-			Server.NetworkWrapper.NetworkManager.SceneManager.LoadConnectionScenes(sld);
+			// Pre-cache the scene on the server: a stacked instance of its own, in its own physics scene (the loader's local physics).
+			_ = LoadSceneAsync(sceneData.ID, sceneData.SceneName);
 		}
 
 		/// <summary>
-		/// Handles scene load completion events, updating mappings and database state.
+		/// Opens an instance of a scene on the server and hands the outcome to <see cref="SceneManager_OnLoadEnd"/>: the load
+		/// is matched to its scene row by this await, as FishNet's ServerParams did.
 		/// </summary>
-		/// <param name="args">Scene load end event arguments.</param>
-		private void SceneManager_OnLoadEnd(SceneLoadEndEventArgs args)
+		/// <param name="sceneDataKey">The scene row the load is for.</param>
+		/// <param name="sceneName">The scene to load.</param>
+		/// <returns>Asynchronous load task.</returns>
+		private async Task LoadSceneAsync(long sceneDataKey, string sceneName)
+		{
+			uint networkSceneHandle = NetworkSystem.UnsetSceneHandle;
+			try
+			{
+				networkSceneHandle = await NetworkScenes.OpenSceneAsync(Server.NetworkWrapper.NetworkManager, sceneName);
+			}
+			catch (Exception ex)
+			{
+				_ = Log.Error("SceneServerSystem", $"Error loading scene {sceneName} (SceneID={sceneDataKey}): {ex}");
+			}
+			// Back on the main thread (the await keeps Unity's context). Nothing awaits this task, so a fault is logged here.
+			try
+			{
+				SceneManager_OnLoadEnd(sceneDataKey, networkSceneHandle);
+			}
+			catch (Exception ex)
+			{
+				_ = Log.Error("SceneServerSystem", $"Error processing loaded scene {sceneName} (SceneID={sceneDataKey}): {ex}");
+			}
+		}
+
+		/// <summary>
+		/// Handles scene load completion, updating mappings and database state.
+		/// </summary>
+		/// <param name="sceneDataKey">The scene row the load was for.</param>
+		/// <param name="networkSceneHandle">The loaded instance's network handle, or unset when the load failed.</param>
+		private void SceneManager_OnLoadEnd(long sceneDataKey, uint networkSceneHandle)
 		{
 			const int UNKNOWN_WORLD_ID = -1;
-
-			// If ServerParams are missing or there are no elements we should ignore processing this scene load.
-			if (args.QueueData.SceneLoadData.Params.ServerParams == null)
-			{
-				Log.Warning("SceneServerSystem", "Failed to process scene. Invalid Server Parameters.");
-				return;
-			}
-
-			if (args.QueueData.SceneLoadData.Params.ServerParams.Length < 1)
-			{
-				return;
-			}
-
-			// A copy the connected harness opened itself: it wires it (AdoptHarnessCopy); no row, no routing.
-			if (ReferenceEquals(args.QueueData.SceneLoadData.Params.ServerParams[0], HarnessSceneCopy))
-			{
-				return;
-			}
-
-			if (!(args.QueueData.SceneLoadData.Params.ServerParams[0] is long sceneDataKey))
-			{
-				Log.Warning("SceneServerSystem", $"ServerParams[0] is not a long (actual type: {args.QueueData.SceneLoadData.Params.ServerParams[0]?.GetType()}).");
-				return;
-			}
 
 			if (!Server.DataContainerRegistry.TryGet<ISceneInstanceMappingData>(out var mappingData) ||
 				!mappingData.PendingScenes.TryGetValue(sceneDataKey, out PendingSceneInfo pendingInfo))
@@ -1886,14 +1825,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * occupants. */
 				Log.Warning("SceneServerSystem",
 					$"Scene load completed for SceneID={sceneDataKey} but its pending request is gone (most likely timed out); unloading the orphaned scene.");
-				UnloadOrphanedScenes(mappingData, args.LoadedScenes);
+				UnloadOrphanedScenes(mappingData, networkSceneHandle);
 				return;
 			}
 			if (!Server.DataContainerRegistry.TryGet<ISceneServerRuntimeData>(out var runtimeData))
 			{
 				Log.Warning("SceneServerSystem", "Runtime data missing while processing scene load end.");
 				mappingData.PendingScenes.Remove(sceneDataKey);
-				UnloadOrphanedScenes(mappingData, args.LoadedScenes);
+				UnloadOrphanedScenes(mappingData, networkSceneHandle);
 				return;
 			}
 
@@ -1907,7 +1846,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * saturated pool must not be unbounded work on the frame thread. */
 				EnqueuePersistence(() => UpdateSceneStatusAsync(sceneData.ID, SceneStatus.Failed), sceneData.ID);
 				// The row is refused, but the scene may well have loaded. See UnloadOrphanedScenes.
-				UnloadOrphanedScenes(mappingData, args.LoadedScenes);
+				UnloadOrphanedScenes(mappingData, networkSceneHandle);
 				return;
 			}
 
@@ -1918,22 +1857,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				/* EnqueuePersistence, not a main-thread fire-and-forget fallback: relief for a
 				 * saturated pool must not be unbounded work on the frame thread. */
 				EnqueuePersistence(() => UpdateSceneStatusAsync(sceneData.ID, SceneStatus.Failed), sceneData.ID);
-				UnloadOrphanedScenes(mappingData, args.LoadedScenes);
+				UnloadOrphanedScenes(mappingData, networkSceneHandle);
 				return;
 			}
 
-			// If the load was unsuccessful, args.LoadedScenes will be empty.
-			if (args.LoadedScenes == null || args.LoadedScenes.Length < 1)
+			// If the load was unsuccessful, there is no loaded scene for the handle.
+			if (!NetworkScenes.TryGetScene(networkSceneHandle, out Scene scene))
 			{
 				Log.Debug("SceneServerSystem", $"Failed to load Database Scene[{sceneData.ID}].");
 				/* EnqueuePersistence, not a main-thread fire-and-forget fallback: relief for a
 				 * saturated pool must not be unbounded work on the frame thread. */
 				EnqueuePersistence(() => UpdateSceneStatusAsync(sceneData.ID, SceneStatus.Failed), sceneData.ID);
+				// An instance that opened without a scene to show for it is closed again. See UnloadOrphanedScenes.
+				UnloadOrphanedScenes(mappingData, networkSceneHandle);
 			}
 			else
 			{
-				Scene scene = args.LoadedScenes[0];
-
 				// Process the scene by adding it to the world dictionary mappings.
 				ProcessScene(scene, sceneType, sceneData.WorldServerID, sceneData.ID, pendingInfo.RowCreatedAt, sceneData.CharacterID, sceneData.PartyID, sceneData.Difficulty, sceneData.IsPrivate);
 
@@ -1950,8 +1889,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long readySceneId = sceneData.ID;
 
 				/* Live-vs-baked waypoint check, deferred one main-thread turn so it runs after
-				 * every scene NetworkObject's OnStartServer regardless of where FishNet raises
-				 * OnLoadEnd relative to scene-object setup. Refusal to enqueue just skips the
+				 * every scene NetworkObject's OnStartServer regardless of where the load's
+				 * completion lands relative to scene-object setup. Refusal to enqueue just skips the
 				 * audit; it is a diagnostic, not a gate. */
 				WorldSceneDetailsCache auditCache = WorldSceneDetailsCache;
 				TryEnqueueMainThread(() => WaypointSceneAudit.Audit(sceneName, sceneHandle, auditCache));
@@ -1992,44 +1931,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </para>
 		/// </remarks>
 		/// <param name="mappingData">Instance registry, or <c>null</c> when it could not be resolved.</param>
-		/// <param name="loadedScenes">Scenes reported by the load that is being abandoned.</param>
-		private void UnloadOrphanedScenes(ISceneInstanceMappingData mappingData, Scene[] loadedScenes)
+		/// <param name="networkSceneHandle">The network handle of the instance the abandoned load opened, or unset when it opened none.</param>
+		private void UnloadOrphanedScenes(ISceneInstanceMappingData mappingData, uint networkSceneHandle)
 		{
-			if (loadedScenes == null || loadedScenes.Length < 1)
+			if (networkSceneHandle == NetworkSystem.UnsetSceneHandle)
 			{
 				return;
 			}
 
-			List<SceneLookupData> lookups = null;
-			for (int i = 0; i < loadedScenes.Length; ++i)
+			if (NetworkScenes.TryGetScene(networkSceneHandle, out Scene scene) &&
+				mappingData?.SceneInstanceByHandle != null &&
+				mappingData.SceneInstanceByHandle.ContainsKey(scene.handle))
 			{
-				Scene scene = loadedScenes[i];
-				if (!scene.IsValid())
-				{
-					continue;
-				}
-
-				if (mappingData?.SceneInstanceByHandle != null &&
-					mappingData.SceneInstanceByHandle.ContainsKey(scene.handle))
-				{
-					// In service. Not ours to remove.
-					continue;
-				}
-
-				(lookups ??= new List<SceneLookupData>(loadedScenes.Length)).Add(new SceneLookupData { Handle = scene.handle.GetRawData() });
-			}
-
-			if (lookups == null)
-			{
+				// In service. Not ours to remove.
 				return;
 			}
 
-			Log.Warning("SceneServerSystem", $"Unloading {lookups.Count} orphaned scene(s) left behind by an abandoned load.");
+			Log.Warning("SceneServerSystem", $"Unloading orphaned scene {networkSceneHandle} left behind by an abandoned load.");
 
-			Server?.NetworkWrapper?.NetworkManager?.SceneManager?.UnloadConnectionScenes(new SceneUnloadData()
-			{
-				SceneLookupDatas = lookups.ToArray(),
-			});
+			_ = NetworkScenes.CloseSceneAsync(Server?.NetworkWrapper?.NetworkManager, networkSceneHandle);
 		}
 
 		/// <summary>
@@ -2153,7 +2073,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			FishNet.Managing.Timing.TickPhaseClock.Stamp started = FishNet.Managing.Timing.TickPhaseClock.Now();
+			TickPhaseClock.Stamp started = TickPhaseClock.Now();
 			bool ready;
 			try
 			{
@@ -2166,7 +2086,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Log.Error("SceneServerSystem", $"Could not prepare the collision of scene {opening.Name}: {ex}");
 				ready = true;
 			}
-			FishNet.Managing.Timing.TickPhaseClock.AddSpot(FishNet.Managing.Timing.TickPhaseClock.Spot.SceneOpening, started);
+			TickPhaseClock.AddSpot(TickPhaseClock.Spot.SceneOpening, started);
 			if (ready)
 			{
 				openingScenes.Dequeue();
@@ -2175,7 +2095,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		/// <summary>Marks a scene load the connected harness asked for itself (its ServerParams[0]); the load handler leaves it alone.</summary>
+		/// <summary>
+		/// Marked a scene load the connected harness asked for itself (its ServerParams[0]). On Nucleus a load is matched to its
+		/// row by its own await (<see cref="LoadSceneAsync"/>), so the load handler never sees the harness's loads; kept for the
+		/// harness's own check.
+		/// </summary>
 		public static readonly object HarnessSceneCopy = new object();
 
 		/// <summary>
@@ -2184,13 +2108,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private bool claimsScenes = true;
 
-		/// <summary>Scene copies the connected harness opened, so their unload is expected rather than warned about.</summary>
+		/// <summary>Scene copies a simulation run opened, so their unload is expected rather than warned about.</summary>
 		private readonly HashSet<SceneHandle> harnessCopies = new HashSet<SceneHandle>(FishMMO.Core.KeyComparers.For<SceneHandle>());
 
 		/// <summary>
-		/// Wires a stacked copy of a scene that the connected harness opened (/admin simulate ... copies:N) the way an instance
-		/// is wired for its simulation: a physics ticker. Nothing else: no row, no routing, no capacity claim, so no real
-		/// player is ever sent to it and the empty-instance sweep never closes it under a run.
+		/// Wires a copy of a scene that a simulation run opened (a simulate request file's <c>scene:Name</c>) the way an instance
+		/// is wired: its opening, and its own physics scene from the loader, as every instance has. Nothing else: no row, no
+		/// routing, no capacity claim, so no real player is ever sent to it and the empty-instance sweep never closes it under
+		/// a run.
 		/// </summary>
 		/// <param name="scene">The loaded copy.</param>
 		/// <param name="open">Called once players may enter it, as an instance's row is made ready (see <see cref="OpenLoadedScenes"/>).</param>
@@ -2201,15 +2126,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			openingScenes.Enqueue(new OpeningScene(scene, scene.name, open));
-			GameObject gob = new GameObject("PhysicsTicker");
-			gob.hideFlags = HideFlags.DontSave;
-			UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(gob, scene);
-			PhysicsTicker physicsTicker = gob.AddComponent<PhysicsTicker>();
-			physicsTicker.InitializeOnce(scene.GetPhysicsScene(), Server.NetworkWrapper.NetworkManager.TimeManager);
 		}
 
 		/// <summary>
-		/// Adds a loaded scene to the world scene mappings and sets up physics ticking.
+		/// Adds a loaded scene to the world scene mappings. Nothing here steps its physics: every instance is loaded into its
+		/// own physics scene.
 		/// </summary>
 		/// <param name="scene">The loaded Unity scene.</param>
 		/// <param name="sceneType">Type of the scene.</param>
@@ -2240,13 +2161,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			if (!instances.TryGetValue(sceneID, out ISceneInstanceDetails existing))
 			{
-				// Ensure the scene has a physics ticker
-				GameObject gob = new GameObject("PhysicsTicker");
-				gob.hideFlags = HideFlags.DontSave;
-				UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(gob, scene);
-				PhysicsTicker physicsTicker = gob.AddComponent<PhysicsTicker>();
-				physicsTicker.InitializeOnce(scene.GetPhysicsScene(), Server.NetworkWrapper.NetworkManager.TimeManager);
-
 				// Cache the newly loaded scene
 				var details = new SceneInstanceDetails()
 				{
@@ -2320,26 +2234,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * and it deletes the database row as well. Only this orphan goes. */
 				Log.Error("SceneServerSystem", $"Duplicate scene load detected: {worldServerID}:{scene.name} SceneID={sceneID} (local handle {scene.handle}). Unloading the duplicate.");
 
-				if (existing.Handle != scene.handle && scene.IsValid())
+				if (existing.Handle != scene.handle && scene.IsValid() && NetworkScenes.TryGetSceneHandle(scene, out uint networkSceneHandle))
 				{
-					Server.NetworkWrapper.NetworkManager.SceneManager.UnloadConnectionScenes(new SceneUnloadData()
-					{
-						SceneLookupDatas = new SceneLookupData[]
-						{
-							new SceneLookupData { Handle = scene.handle.GetRawData() },
-						},
-					});
+					_ = NetworkScenes.CloseSceneAsync(Server.NetworkWrapper.NetworkManager, networkSceneHandle);
 				}
 			}
 		}
 
 		/// <summary>
-		/// Handles scene unload completion events, removing scene mappings and cleaning up.
-		/// Uses the flat SceneInstanceByHandle map for O(1) lookup per unloaded scene,
+		/// Handles scene unload completion (<see cref="NetworkScenes.SceneClosed"/>), removing scene mappings and cleaning up.
+		/// Uses the flat SceneInstanceByHandle map for O(1) lookup of the unloaded scene,
 		/// then removes from both the flat map and the nested WorldScenes hierarchy.
 		/// </summary>
-		/// <param name="args">Scene unload end event arguments.</param>
-		public void SceneManager_OnUnloadEnd(SceneUnloadEndEventArgs args)
+		/// <param name="scene">The unloaded scene, as it was: only its handle is read.</param>
+		/// <param name="networkSceneHandle">The unloaded instance's network handle.</param>
+		public void SceneManager_OnUnloadEnd(Scene scene, uint networkSceneHandle)
 		{
 			if (!Server.DataContainerRegistry.TryGet<ISceneInstanceMappingData>(out var mappingData) ||
 				mappingData.WorldScenes == null)
@@ -2348,66 +2257,57 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (args.UnloadedScenesV2.Count < 1)
+			SceneHandle handle = scene.handle;
+
+			/* Withdraw this scene's difficulty rules unconditionally, before anything else.
+			 *
+			 * Outside the instance-details branch on purpose: a scene that was never tracked
+			 * as an instance can still have been registered, and — much more to the point —
+			 * Unity reuses scene handles once a scene has gone. An entry that outlived its
+			 * scene is not merely stale, it is another dungeon's rules waiting to be applied
+			 * to whatever loads at that handle next. */
+			DungeonDifficultyRegistry.Unregister(handle);
+			DungeonRunRegistry.End(handle);
+
+			// O(1) lookup via flat map — no nested iteration required
+			if (mappingData.SceneInstanceByHandle.TryGetValue(handle, out ISceneInstanceDetails details))
 			{
-				Log.Warning("SceneServerSystem", "UnloadedScenesV2 failed to unload any scenes.");
-				return;
-			}
+				SceneCapacityLedger.Process.Release(details.SceneID);
 
-			for (int i = 0; i < args.UnloadedScenesV2.Count; ++i)
-			{
-				SceneHandle handle = SceneHandle.FromRawData(args.UnloadedScenesV2[i].Handle);
-
-				/* Withdraw this scene's difficulty rules unconditionally, before anything else.
-				 *
-				 * Outside the instance-details branch on purpose: a scene that was never tracked
-				 * as an instance can still have been registered, and — much more to the point —
-				 * Unity reuses scene handles once a scene has gone. An entry that outlived its
-				 * scene is not merely stale, it is another dungeon's rules waiting to be applied
-				 * to whatever loads at that handle next. */
-				DungeonDifficultyRegistry.Unregister(handle);
-				DungeonRunRegistry.End(handle);
-
-				// O(1) lookup via flat map — no nested iteration required
-				if (mappingData.SceneInstanceByHandle.TryGetValue(handle, out ISceneInstanceDetails details))
+				// Remove from nested WorldScenes hierarchy
+				if (mappingData.WorldScenes.TryGetValue(details.WorldServerID, out var sceneGroup) &&
+					sceneGroup.TryGetValue(details.Name, out var instances))
 				{
-					SceneCapacityLedger.Process.Release(details.SceneID);
+					instances.Remove(details.SceneID);
 
-					// Remove from nested WorldScenes hierarchy
-					if (mappingData.WorldScenes.TryGetValue(details.WorldServerID, out var sceneGroup) &&
-						sceneGroup.TryGetValue(details.Name, out var instances))
+					// Clean up empty containers to prevent memory leak from scene churn
+					if (instances.Count == 0)
 					{
-						instances.Remove(details.SceneID);
-
-						// Clean up empty containers to prevent memory leak from scene churn
-						if (instances.Count == 0)
-						{
-							sceneGroup.Remove(details.Name);
-						}
-						if (sceneGroup.Count == 0)
-						{
-							mappingData.WorldScenes.Remove(details.WorldServerID);
-						}
+						sceneGroup.Remove(details.Name);
 					}
-
-					// Remove from flat maps.
-					// Unity scene handles may be reused after unload — removal here
-					// ensures stale handles never resolve to freed instance details.
-					mappingData.SceneInstanceByHandle.Remove(handle);
-					mappingData.SceneNameByHandle.Remove(handle);
-					mappingData.SceneInstanceByID.Remove(details.SceneID);
-
-					// The expiry countdown's bookkeeping goes with the instance. CloseInstance
-					// clears it on the path it owns; this covers every other way a scene can leave,
-					// so the map cannot accumulate an entry per instance the process ever warned.
-					announcedInstanceExpiry.Remove(details.SceneID);
-
-					Log.Debug("SceneServerSystem", $"Unloaded scene SceneID={details.SceneID} (local handle {handle})");
+					if (sceneGroup.Count == 0)
+					{
+						mappingData.WorldScenes.Remove(details.WorldServerID);
+					}
 				}
-				else if (!harnessCopies.Remove(handle))
-				{
-					Log.Warning("SceneServerSystem", $"Unloaded scene handle {handle} not found in SceneInstanceByHandle.");
-				}
+
+				// Remove from flat maps.
+				// Unity scene handles may be reused after unload — removal here
+				// ensures stale handles never resolve to freed instance details.
+				mappingData.SceneInstanceByHandle.Remove(handle);
+				mappingData.SceneNameByHandle.Remove(handle);
+				mappingData.SceneInstanceByID.Remove(details.SceneID);
+
+				// The expiry countdown's bookkeeping goes with the instance. CloseInstance
+				// clears it on the path it owns; this covers every other way a scene can leave,
+				// so the map cannot accumulate an entry per instance the process ever warned.
+				announcedInstanceExpiry.Remove(details.SceneID);
+
+				Log.Debug("SceneServerSystem", $"Unloaded scene SceneID={details.SceneID} (local handle {handle})");
+			}
+			else if (!harnessCopies.Remove(handle))
+			{
+				Log.Warning("SceneServerSystem", $"Unloaded scene handle {handle} not found in SceneInstanceByHandle.");
 			}
 		}
 
@@ -2453,22 +2353,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="connection">Network connection.</param>
 		/// <param name="instance">Scene instance details.</param>
 		/// <returns>True if scene was loaded for the connection, false otherwise.</returns>
-		public bool TryLoadSceneForConnection(NetworkConnection connection, ISceneInstanceDetails instance)
+		public bool TryLoadSceneForConnection(Connection connection, ISceneInstanceDetails instance)
 		{
-			Scene scene = SceneManager.GetScene(instance.Handle.GetRawData());
-			if (scene != null && scene.IsValid() && scene.isLoaded)
+			Scene scene = GetScene(instance.Handle);
+			if (scene.IsValid() && scene.isLoaded && NetworkScenes.TryGetSceneHandle(scene, out uint networkSceneHandle))
 			{
-				SceneLookupData lookupData = new SceneLookupData { Handle = instance.Handle.GetRawData() };
-				SceneLoadData sld = new SceneLoadData(lookupData)
-				{
-					ReplaceScenes = ReplaceOption.None,
-					Options = new LoadOptions
-					{
-						AutomaticallyUnload = false,
-					},
-					PreferredActiveScene = new PreferredScene(lookupData),
-				};
-				Server.NetworkWrapper.NetworkManager.SceneManager.LoadConnectionScenes(connection, sld);
+				/* False when the client already holds the scene or is on its way in, which FishNet's load did not report
+				 * either. The request does not make the scene the client's active one (FishNet's PreferredActiveScene). */
+				Server.NetworkWrapper.NetworkManager.SceneManager.TryRequestSceneLoad(connection, networkSceneHandle);
 				return true;
 			}
 			else
@@ -2479,24 +2371,43 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Unloads a scene for a connection by scene name.
+		/// Unloads a scene for a connection by scene name: every instance of it this server holds. The server keeps them
+		/// loaded; Nucleus asks the client only for an instance it holds or is on its way into.
 		/// </summary>
 		/// <param name="connection">Network connection.</param>
 		/// <param name="sceneName">Name of the scene to unload.</param>
-		public void UnloadSceneForConnection(NetworkConnection connection, string sceneName)
+		public void UnloadSceneForConnection(Connection connection, string sceneName)
 		{
-			SceneUnloadData sud = new SceneUnloadData()
+			int sceneCount = UnityEngine.SceneManagement.SceneManager.sceneCount;
+			for (int i = 0; i < sceneCount; ++i)
 			{
-				SceneLookupDatas = new SceneLookupData[]
+				Scene scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+				if (string.Equals(scene.name, sceneName, StringComparison.Ordinal) &&
+					NetworkScenes.TryGetSceneHandle(scene, out uint networkSceneHandle) &&
+					networkSceneHandle != NetworkSystem.UnsetSceneHandle)
 				{
-					new SceneLookupData(sceneName),
-				},
-				Options = new UnloadOptions()
-				{
-					Mode = UnloadOptions.ServerUnloadMode.KeepUnused
+					Server.NetworkWrapper.NetworkManager.SceneManager.RequestSceneUnload(connection, networkSceneHandle);
 				}
-			};
-			Server.NetworkWrapper.NetworkManager.SceneManager.UnloadConnectionScenes(connection, sud);
+			}
+		}
+
+		/// <summary>
+		/// The loaded Unity scene with this handle, or an invalid scene when none is (FishNet's <c>SceneManager.GetScene</c>).
+		/// </summary>
+		/// <param name="sceneHandle">This process's scene handle.</param>
+		/// <returns>The scene, or default.</returns>
+		private static Scene GetScene(SceneHandle sceneHandle)
+		{
+			int sceneCount = UnityEngine.SceneManagement.SceneManager.sceneCount;
+			for (int i = 0; i < sceneCount; ++i)
+			{
+				Scene scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+				if (scene.handle == sceneHandle)
+				{
+					return scene;
+				}
+			}
+			return default;
 		}
 
 		/// <summary>
@@ -2548,14 +2459,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				EnqueuePersistence(() => DeleteSceneAsync(sceneID), sceneID);
 			}
 
-			SceneUnloadData sud = new SceneUnloadData()
+			if (!NetworkScenes.TryGetSceneHandle(GetScene(details.Handle), out uint networkSceneHandle))
 			{
-				SceneLookupDatas = new SceneLookupData[]
-				{
-					new SceneLookupData { Handle = details.Handle.GetRawData() },
-				},
-			};
-			Server.NetworkWrapper.NetworkManager.SceneManager.UnloadConnectionScenes(sud);
+				Log.Warning("SceneServerSystem", $"Unload requested for SceneID={sceneID}, whose scene (local handle {details.Handle}) is not loaded.");
+				return;
+			}
+			_ = NetworkScenes.CloseSceneAsync(Server.NetworkWrapper.NetworkManager, networkSceneHandle);
 		}
 
 		/// <summary>

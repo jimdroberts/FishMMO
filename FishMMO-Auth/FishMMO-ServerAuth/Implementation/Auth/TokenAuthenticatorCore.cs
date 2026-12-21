@@ -154,12 +154,14 @@ namespace FishMMO.Auth.Implementation
 				return;
 			}
 
-			var request = new TokenAuthRequest(conn, encryptedToken, encryptionData, seq);
+			// Taken here, not by the worker: the wait in the channel is long enough for this client to leave.
+			int connectionId = GetConnectionClientId(conn);
+			var request = new TokenAuthRequest(conn, connectionId, encryptedToken, encryptionData, seq);
 
 			if (tokenChannel == null || !tokenChannel.Writer.TryWrite(request))
 			{
 				// TOKEN NO-RETRY: Token auth is one-shot by design. Client must reconnect.
-				RejectAndPurge(conn, ClientAuthenticationResult.ServerBusy);
+				RejectAndPurge(conn, connectionId, ClientAuthenticationResult.ServerBusy);
 			}
 		}
 
@@ -202,6 +204,15 @@ namespace FishMMO.Auth.Implementation
 		private async Task ProcessTokenAuthAsync(TokenAuthRequest request)
 		{
 			TConnection conn = request.Connection;
+			/* A host may pool its connection objects and hand this one to a client who connected after
+			 * this one left, under a new client ID. From then on the work below is dropped without a word:
+			 * this client's state went with its disconnect, and a purge, a kick, an answer or an account
+			 * now would land on the new client. See IsConnectionActive(TConnection, int). */
+			int connectionId = request.ConnectionId;
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
 			// Ghost-connection guard: bail early if the client disconnected
 			// while this request was queued in the bounded channel.
 			if (!IsConnectionActive(conn))
@@ -219,13 +230,17 @@ namespace FishMMO.Auth.Implementation
 					out rawToken, out long loginServerId, out long signingKeyId))
 				{
 					await Log.Warning(LogPrefix, "Token decryption or parse failed.");
-					RejectAndPurge(conn, ClientAuthenticationResult.TokenInvalid);
+					RejectAndPurge(conn, connectionId, ClientAuthenticationResult.TokenInvalid);
 					return;
 				}
 
 				hmacKey = await FetchSigningKeyAsync(loginServerId, signingKeyId);
 				bool keyFound = hmacKey != null;
-				RefreshAuthTtl(conn);
+				// No return here: the key and the token are zeroed below either way.
+				if (GetConnectionClientId(conn) == connectionId)
+				{
+					RefreshAuthTtl(conn);
+				}
 
 				// Use a process-lifetime static dummy HMAC key for the
 				// "key not found" timing-equalization path rather than allocating a fresh RNG
@@ -256,22 +271,31 @@ namespace FishMMO.Auth.Implementation
 				CryptographicOperationsCompat.ZeroMemory(rawToken);
 				rawToken = null;
 
+				if (GetConnectionClientId(conn) != connectionId)
+				{
+					return;
+				}
+
 				if (!verifyResult.IsValid)
 				{
 					if (verifyResult.SigningKeyFound && verifyResult.ExpiresUtc != default && DateTime.UtcNow >= verifyResult.ExpiresUtc)
-						RejectAndPurge(conn, ClientAuthenticationResult.TokenExpired);
+						RejectAndPurge(conn, connectionId, ClientAuthenticationResult.TokenExpired);
 					else
-						RejectAndPurge(conn, ClientAuthenticationResult.TokenInvalid);
+						RejectAndPurge(conn, connectionId, ClientAuthenticationResult.TokenInvalid);
 					return;
 				}
 
 				// Revocation check
 				bool revoked = await CheckTokenRevocationAsync(verifyResult.TokenHash!);
+				if (GetConnectionClientId(conn) != connectionId)
+				{
+					return;
+				}
 				RefreshAuthTtl(conn);
 
 				if (revoked)
 				{
-					RejectAndPurge(conn, ClientAuthenticationResult.TokenRevoked);
+					RejectAndPurge(conn, connectionId, ClientAuthenticationResult.TokenRevoked);
 					return;
 				}
 
@@ -289,24 +313,31 @@ namespace FishMMO.Auth.Implementation
 					if (RequiresRealIp && string.IsNullOrEmpty(verifyResult.RealIp))
 					{
 						await Log.Warning(LogPrefix, $"Token for '{verifyResult.AccountName}' missing real IP — rejecting.");
-						RejectAndPurge(conn, ClientAuthenticationResult.TokenInvalid);
+						RejectAndPurge(conn, connectionId, ClientAuthenticationResult.TokenInvalid);
 						return;
 					}
 
 					tokenAccountManager.AddConnectionAccount(conn, verifyResult.AccountName!, verifyResult.AccessLevel);
 					if (!string.IsNullOrEmpty(verifyResult.RealIp))
 					{
-						EnqueueMainThread(conn, () => StoreClientRealIp(conn, verifyResult.RealIp!));
+						EnqueueMainThread(conn, () =>
+						{
+							if (IsConnectionActive(conn, connectionId)) StoreClientRealIp(conn, verifyResult.RealIp!);
+						});
 					}
 				}
 				catch (InvalidOperationException addEx)
 				{
 					await Log.Error(LogPrefix, $"AddConnectionAccount failed: {addEx.Message}");
-					RejectAndPurge(conn, ClientAuthenticationResult.TokenInvalid);
+					RejectAndPurge(conn, connectionId, ClientAuthenticationResult.TokenInvalid);
 					return;
 				}
 
 				ClientAuthenticationResult result = await TryLoginAsync(ClientAuthenticationResult.LoginSuccess, verifyResult.AccountName!);
+				if (GetConnectionClientId(conn) != connectionId)
+				{
+					return;
+				}
 
 				bool authenticated = result == ClientAuthenticationResult.LoginSuccess ||
 									 result == ClientAuthenticationResult.WorldLoginSuccess ||
@@ -318,6 +349,12 @@ namespace FishMMO.Auth.Implementation
 				 * admit, with its post-sign-in work run for nobody. */
 				EnqueueMainThread(conn, () =>
 				{
+					// Not even purged once the object has gone to another client.
+					if (GetConnectionClientId(conn) != connectionId)
+					{
+						return;
+					}
+
 					if (!IsConnectionActive(conn))
 					{
 						PurgeConnectionAuthState(conn, disconnect: false);
@@ -343,7 +380,7 @@ namespace FishMMO.Auth.Implementation
 				// refreshed expiration window over the existing AES-GCM session channel.
 				// Failures here are non-fatal — the client retains its current token.
 				// Not for a connection that has already closed: the hook mints a token.
-				if (authenticated && IsConnectionActive(conn))
+				if (authenticated && IsConnectionActive(conn, connectionId))
 				{
 					try
 					{
@@ -360,9 +397,13 @@ namespace FishMMO.Auth.Implementation
 				if (rawToken != null) CryptographicOperationsCompat.ZeroMemory(rawToken);
 				if (hmacKey != null) CryptographicOperationsCompat.ZeroMemory(hmacKey);
 				await Log.Error(LogPrefix, $"Error during token auth: {ex}");
+				if (GetConnectionClientId(conn) != connectionId)
+				{
+					return;
+				}
 				EnqueueMainThread(conn, () =>
 				{
-					if (IsConnectionActive(conn)) DisconnectConnection(conn, graceful: false);
+					if (IsConnectionActive(conn, connectionId)) DisconnectConnection(conn, graceful: false);
 				});
 				PurgeConnectionAuthState(conn, disconnect: false);
 			}
@@ -388,12 +429,18 @@ namespace FishMMO.Auth.Implementation
 		/// </para>
 		/// </summary>
 		/// <param name="conn">The connection to reject and purge.</param>
+		/// <param name="connectionId">The client ID <paramref name="conn"/> had when its work began; nothing is done once it differs.</param>
 		/// <param name="result">The authentication result to broadcast before disconnecting.</param>
-		private void RejectAndPurge(TConnection conn, ClientAuthenticationResult result)
+		private void RejectAndPurge(TConnection conn, int connectionId, ClientAuthenticationResult result)
 		{
+			if (GetConnectionClientId(conn) != connectionId)
+			{
+				return;
+			}
+
 			EnqueueMainThread(conn, () =>
 			{
-				if (IsConnectionActive(conn))
+				if (IsConnectionActive(conn, connectionId))
 				{
 					BroadcastAuthResult(conn, result, reliable: true);
 					DisconnectConnection(conn, graceful: false);
@@ -401,6 +448,22 @@ namespace FishMMO.Auth.Implementation
 			});
 			PurgeConnectionAuthState(conn, disconnect: false);
 		}
+
+		/// <summary>
+		/// Whether <paramref name="conn"/> is still active and still has the client ID <paramref name="connectionId"/>
+		/// it had when its work began.
+		/// </summary>
+		/// <remarks>
+		/// A host may pool its connection objects: after a client leaves, the same object can be handed to a
+		/// client who connected later, under a new client ID. Work begun for the earlier client that finds a
+		/// different ID is dropped without a word — that client's state was purged when it disconnected, and a
+		/// purge, kick or answer now would land on the new client.
+		/// </remarks>
+		/// <param name="conn">The connection.</param>
+		/// <param name="connectionId">The client ID it had when its work began.</param>
+		/// <returns><c>true</c> when <paramref name="conn"/> still means the same client and is active.</returns>
+		private bool IsConnectionActive(TConnection conn, int connectionId) =>
+			GetConnectionClientId(conn) == connectionId && IsConnectionActive(conn);
 
 		/// <summary>
 		/// Attempts to complete login for a newly authenticated token connection.
@@ -477,6 +540,8 @@ namespace FishMMO.Auth.Implementation
 		{
 			/// <summary>The network connection that submitted the token.</summary>
 			public readonly TConnection Connection;
+			/// <summary>The client ID <see cref="Connection"/> had when the token arrived.</summary>
+			public readonly int ConnectionId;
 			/// <summary>AES-GCM encrypted token bytes received from the client.</summary>
 			public readonly byte[] EncryptedToken;
 			/// <summary>Per-connection encryption context holding session keys and nonce state.</summary>
@@ -486,12 +551,14 @@ namespace FishMMO.Auth.Implementation
 
 			/// <summary>Initializes a new <see cref="TokenAuthRequest"/>.</summary>
 			/// <param name="connection">The network connection.</param>
+			/// <param name="connectionId">The client ID of <paramref name="connection"/> when the token arrived.</param>
 			/// <param name="encryptedToken">AES-GCM encrypted token bytes.</param>
 			/// <param name="encryptionData">Per-connection encryption context.</param>
 			/// <param name="seq">Broadcast sequence number.</param>
-			public TokenAuthRequest(TConnection connection, byte[] encryptedToken, ConnectionEncryptionData encryptionData, uint seq)
+			public TokenAuthRequest(TConnection connection, int connectionId, byte[] encryptedToken, ConnectionEncryptionData encryptionData, uint seq)
 			{
 				Connection = connection;
+				ConnectionId = connectionId;
 				EncryptedToken = encryptedToken;
 				EncryptionData = encryptionData;
 				Seq = seq;

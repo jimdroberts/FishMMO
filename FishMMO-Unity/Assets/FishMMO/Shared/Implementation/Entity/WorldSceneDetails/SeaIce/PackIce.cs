@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Nucleus.Integrations.Unity;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Shared.Weather;
@@ -79,11 +80,14 @@ namespace FishMMO.Shared
 			Changed?.Invoke(gameObject.scene);
 		}
 
-		/// <summary>Without a network (an editor scene played on its own) nothing ticks the pack: it floats from the frame.</summary>
+		/// <summary>
+		/// Without a network (an editor scene played on its own, no <c>UnityCoreManager</c> woken) nothing ticks the pack: it
+		/// floats from the frame. The same manager <see cref="TickPoser.Ensure"/> attaches to.
+		/// </summary>
 		private void LateUpdate()
 		{
 			TickPoser.Ensure();
-			if (FishNet.Managing.NetworkManager.Instances.Count == 0)
+			if (NucleusUnity.CoreManager == null)
 			{
 				Float(WeatherQuery.CurrentTick);
 			}

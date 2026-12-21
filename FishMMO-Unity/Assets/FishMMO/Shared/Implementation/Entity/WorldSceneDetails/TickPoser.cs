@@ -1,9 +1,7 @@
 using System.Collections.Generic;
-using FishNet;
-using FishNet.Managing;
-using FishNet.Managing.Predicting;
-using FishNet.Managing.Timing;
-using FishMMO.Shared.Weather;
+using Nucleus.Integrations.Unity;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -32,10 +30,11 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Poses every <see cref="ITickPosed"/> before each tick a character is simulated at: the live tick
-	/// (TimeManager.OnPreTick), each tick a client replays (PredictionManager.OnPreReplicateReplay) and the live tick again
-	/// after a reconcile (OnPostReconcile), each mapped to the server tick it runs at exactly as the ships are
-	/// (<see cref="FloatingBoats"/>, <see cref="WeatherExposureTick"/>), then Physics.SyncTransforms once.
+	/// Poses every <see cref="ITickPosed"/> before each tick a character is simulated at, then Physics.SyncTransforms once:
+	/// on the server at its tick's start (an EarlyStateUpdate loop callback, ahead of the client inputs); on a client
+	/// before each predicted step, live or replayed
+	/// (<see cref="CharacterPredictionController.OnPreReplicate"/>), at the server tick that step runs at, mapped exactly as
+	/// the ships are (<see cref="FloatingBoats"/>, <see cref="Weather.WeatherExposureTick"/>).
 	/// </summary>
 	/// <remarks>
 	/// Anything a predicted character collides with has to be where it was on the tick the character is simulated at, on
@@ -59,10 +58,18 @@ namespace FishMMO.Shared
 
 		/// <summary>How many objects are posed every tick (tests).</summary>
 		internal static int PosedCount => all.Count;
-		private static NetworkManager network;
-		private static TimeManager time;
-		private static PredictionManager prediction;
+		private static CoreManager network;
+		private static NetworkLoopManager time;
+		private static readonly TickStart tickStart = new TickStart();
 		private static bool attached;
+
+		/// <summary>The server's pose at its tick's start.</summary>
+		private sealed class TickStart : INetworkLoopStepCallback
+		{
+			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyStateUpdate;
+
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => OnPreTick();
+		}
 
 		/// <summary>Registers an object (OnEnable), or has one at rest posed again (its state changed).</summary>
 		public static void Add(ITickPosed posed)
@@ -92,67 +99,55 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Subscribes to the network's tick if it has not yet (the network may start after the objects).</summary>
+		/// <summary>Registers on the network's loop if it has not yet (the network may start after the objects).</summary>
 		public static void Ensure()
 		{
-			if (attached && network != null)
+			CoreManager coreManager = NucleusUnity.CoreManager;
+			if (attached && ReferenceEquals(network, coreManager))
 			{
 				return;
 			}
 			Detach();
-			if (all.Count == 0 || NetworkManager.Instances.Count == 0)
+			if (all.Count == 0 || coreManager == null || coreManager.NetworkLoopManager == null)
 			{
 				return;
 			}
-			NetworkManager nm = InstanceFinder.NetworkManager;
-			PredictionManager pm = nm != null ? InstanceFinder.PredictionManager : null;
-			if (nm == null || nm.TimeManager == null || pm == null)
-			{
-				return;
-			}
-			network = nm;
-			time = nm.TimeManager;
-			prediction = pm;
-			time.OnPreTick += OnPreTick;
-			prediction.OnPreReplicateReplay += OnPreReplicateReplay;
-			prediction.OnPostReconcile += OnPostReconcile;
+			network = coreManager;
+			time = coreManager.NetworkLoopManager;
+			time.RegisterNetworkLoopStepCallbacks(tickStart);
+			CharacterPredictionController.OnPreReplicate += OnPreReplicate;
 			attached = true;
 		}
 
 		private static void Detach()
 		{
-			// Plain C# events: safe to unsubscribe from a destroyed manager.
 			if (!ReferenceEquals(time, null))
 			{
-				time.OnPreTick -= OnPreTick;
+				time.UnregisterNetworkLoopStepCallbacks(tickStart);
 			}
-			if (!ReferenceEquals(prediction, null))
-			{
-				prediction.OnPreReplicateReplay -= OnPreReplicateReplay;
-				prediction.OnPostReconcile -= OnPostReconcile;
-			}
+			CharacterPredictionController.OnPreReplicate -= OnPreReplicate;
 			network = null;
 			time = null;
-			prediction = null;
 			attached = false;
 		}
 
-		/// <summary>The synced (server) tick this peer simulates <paramref name="localTick"/> at.</summary>
-		private static uint SyncTickOf(uint localTick)
+		/// <summary>The server's live tick, before anything simulates it. A client poses from its predicted steps instead.</summary>
+		private static void OnPreTick()
 		{
-			if (network.IsServerStarted)
+			if (network != null && network.TransportManager.IsServerStarted)
 			{
-				return time.Tick;
+				PoseAll(time.Tick);
 			}
-			WeatherExposureTick.ReconcilePairing.Get(prediction, network.ClientManager, out uint clientStateTick, out uint serverStateTick);
-			return WeatherExposureTick.Resolve(false, WeatherExposureTick.Unset, time.Tick, clientStateTick, serverStateTick, localTick);
 		}
 
-		private static void OnPreTick() => PoseAll(SyncTickOf(time.LocalTick));
-
-		private static void OnPreReplicateReplay(uint clientTick, uint serverTick) => PoseAll(SyncTickOf(clientTick));
-
-		private static void OnPostReconcile(uint clientTick, uint serverTick) => PoseAll(SyncTickOf(time.LocalTick));
+		/// <summary>A client's predicted step, live or replayed: the objects where they stood on the server tick it runs at.</summary>
+		private static void OnPreReplicate(uint clientTick, uint serverTick)
+		{
+			if (network != null && !network.TransportManager.IsServerStarted)
+			{
+				PoseAll(serverTick);
+			}
+		}
 
 		private static void PoseAll(uint tick)
 		{
@@ -161,7 +156,7 @@ namespace FishMMO.Shared
 				attached = false;
 				return;
 			}
-			bool changed = PoseAll(tick, time.TickDelta, network.IsServerStarted);
+			bool changed = PoseAll(tick, time.TickDelta(), network.TransportManager.IsServerStarted);
 			// Automatic transform sync is off: without this the character controller would test last tick's poses.
 			if (changed)
 			{

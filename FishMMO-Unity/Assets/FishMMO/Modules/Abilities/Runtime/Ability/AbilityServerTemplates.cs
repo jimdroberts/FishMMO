@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using FishNet.Managing;
+using Nucleus.Managers.Core;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -19,9 +19,9 @@ namespace FishMMO.Shared
 		private static GameObject holder;
 
 		/// <summary>What to copy for <paramref name="prefab"/> on this peer: its template on a server without graphics, the prefab itself anywhere that draws.</summary>
-		public static GameObject SourceFor(GameObject prefab, NetworkManager networkManager)
+		public static GameObject SourceFor(GameObject prefab, CoreManager networkManager)
 		{
-			return networkManager != null && networkManager.IsServerStarted && !networkManager.IsClientStarted &&
+			return networkManager != null && networkManager.TransportManager.IsServerStarted && !networkManager.TransportManager.IsClientStarted &&
 				SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null
 				? TemplateOf(prefab)
 				: prefab;
@@ -31,7 +31,7 @@ namespace FishMMO.Shared
 		/// Makes a prefab's template ahead of its first cast where this peer copies templates, so no cast in the middle of a
 		/// fight makes one. Main thread only.
 		/// </summary>
-		public static void Prepare(GameObject prefab, NetworkManager networkManager)
+		public static void Prepare(GameObject prefab, CoreManager networkManager)
 		{
 			if (prefab != null)
 			{

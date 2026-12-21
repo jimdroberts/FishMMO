@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Object;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Systems;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
 using FishMMO.Server.Core.World.SceneServer;
@@ -19,7 +21,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// </summary>
 	public partial class StaffSystem
 	{
-		private ICharacterSystem<NetworkConnection, Scene> presenceCharacterSystem;
+		private ICharacterSystem<Connection, Scene> presenceCharacterSystem;
 
 		/// <summary>The presence rows of the <c>/gm</c> table.</summary>
 		private IEnumerable<OperatorCommand> BuildGameMasterPresenceCommands()
@@ -43,7 +45,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			};
 		}
 
-		private void InitializeGameMasterPresence(ICharacterSystem<NetworkConnection, Scene> characterSystem)
+		private void InitializeGameMasterPresence(ICharacterSystem<Connection, Scene> characterSystem)
 		{
 			presenceCharacterSystem = characterSystem;
 			if (presenceCharacterSystem != null)
@@ -63,16 +65,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>A leaving character takes its hidden state and flight with it: pooled characters are reused by other players.</summary>
-		private void CharacterSystem_OnPresenceCharacterDespawned(NetworkConnection connection, IPlayerCharacter character)
+		private void CharacterSystem_OnPresenceCharacterDespawned(Connection connection, IPlayerCharacter character)
 		{
 			if (character?.NetworkObject != null)
 			{
-				GameMasterInvisibility.SetHidden(character.NetworkObject, false);
+				GameMasterInvisibility.SetHidden(InvisibilityKey(character), false);
 				if (character.NetworkObject.TryGetComponent(out KCCController controller))
 				{
 					controller.SetFlying(false);
 				}
 			}
+		}
+
+		/// <summary>
+		/// What <see cref="GameMasterInvisibility"/> knows a character by: its <see cref="NetworkSystemObject"/>. Null when the
+		/// character has none.
+		/// </summary>
+		private static NetworkSystemObject InvisibilityKey(IPlayerCharacter character)
+		{
+			return character?.NetworkObject;
 		}
 
 		/// <summary>Parses "on", "off" or nothing (toggle) against the current value. False when the word is neither.</summary>
@@ -101,8 +112,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Starts or stops the caller's flight: "on", "off", or nothing to toggle.</summary>
 		private void ToggleFlight(IPlayerCharacter character, string arguments)
 		{
-			NetworkObject nob = character?.NetworkObject;
-			if (nob == null || !nob.IsSpawned || !nob.TryGetComponent(out KCCController controller))
+			NetworkSystemObject nob = character?.NetworkObject;
+			if (nob == null || !character.IsSpawned || !nob.TryGetComponent(out KCCController controller))
 			{
 				Reply(character, "Your character cannot fly: it has no movement controller.");
 				return;
@@ -127,24 +138,34 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Hides or shows the caller: "on", "off", or nothing to toggle.</summary>
 		private void ToggleInvisibility(IPlayerCharacter character, string arguments)
 		{
-			NetworkObject nob = character?.NetworkObject;
-			if (nob == null || !nob.IsSpawned)
+			if (character?.NetworkObject == null || !character.IsSpawned)
 			{
 				return;
 			}
-			if (!TryParseToggle(arguments, GameMasterInvisibility.IsHidden(nob), out bool hide))
+			NetworkSystemObject hiddenKey = InvisibilityKey(character);
+			if (hiddenKey == null)
+			{
+				Reply(character, "Your character cannot be hidden: it has nothing the observer rules know it by.");
+				return;
+			}
+			if (!TryParseToggle(arguments, GameMasterInvisibility.IsHidden(hiddenKey), out bool hide))
 			{
 				ReplyUsage(character, gameMasterCommands, "invis");
 				return;
 			}
 
-			if (!GameMasterInvisibility.SetHidden(nob, hide))
+			if (!GameMasterInvisibility.SetHidden(hiddenKey, hide))
 			{
 				Reply(character, hide ? "You are already hidden from players." : "You are already visible.");
 				return;
 			}
 			// Now rather than on the next timed sweep, so nobody sees the character for a moment longer than asked.
-			nob.NetworkManager?.ServerManager.Objects.RebuildObservers(nob);
+			CoreManager coreManager = Server?.NetworkWrapper?.NetworkManager;
+			NetworkSystem networkSystem = character.NetworkSystem;
+			if (coreManager != null && networkSystem != null)
+			{
+				coreManager.InterestManager.RefreshInterest(networkSystem);
+			}
 			Reply(character, hide
 				? "You are hidden: players and NPCs no longer see you; staff still do, faded as you see yourself. /gm invis again to show yourself."
 				: "You are visible to everyone again.");

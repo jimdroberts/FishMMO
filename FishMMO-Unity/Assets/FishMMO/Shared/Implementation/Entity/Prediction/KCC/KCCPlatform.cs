@@ -1,119 +1,44 @@
 ﻿using System.Collections.Generic;
-using FishNet.Object.Prediction;
-using FishNet.Component.Prediction;
-using FishNet.Connection;
-using FishNet.Serializing;
-using FishNet.Transporting;
-using FishNet.Utility.Template;
 using FishMMO.Logging;
+using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Physics;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Physics;
+using Nucleus.Systems;
 using UnityEngine;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Predicted moving platform on FishNet's own model: every peer runs the same autonomous,
-	/// deterministic replicate, the server reconciles it to every observer, and FishNet rolls it
-	/// back and replays it with everything else. Riders inherit its per-tick velocity through
-	/// <see cref="KCCPlayer"/>.
+	/// Predicted moving platform on Nucleus's observer prediction: the server steps it on every tick, every observing client
+	/// predicts the same autonomous, deterministic step on its own ticks, and a reconcile restores it to the server's state and
+	/// replays it with everything else. Riders inherit its per-tick velocity through <see cref="KCCPlayer"/>.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// A fork of FishNet's <c>Demos/Prediction/CharacterController/MovingPlatform</c>, and since
-	/// issue #228 deliberately back ON that model. This platform's <c>NetworkObject</c> is the one
-	/// kind of scene object in the project with state forwarding ENABLED (pinned by
-	/// <c>InterestManagementWiringTests.OnlyPlatforms_ShipWithStateForwardingOn</c>), because the
-	/// argument that keeps forwarding off everywhere else does not apply to it: forwarding a
-	/// character relays every owner's INPUT to every observer, which is what makes 100-200 players
-	/// unaffordable — an ownerless platform has no input. Its replicate is an empty struct, and the
-	/// only wire cost is one delta-encoded reconcile (Vector3 + byte) per observer per tick.
+	/// Once a fork of FishNet's <c>Demos/Prediction/CharacterController/MovingPlatform</c> with state forwarding on; the same model
+	/// is now Nucleus's: the platform declares a system of its own whose <see cref="KCCPlatformComponent"/> holds its result as
+	/// Validate members, and sets <see cref="NetworkSystem.ObserverPredictionEnabled"/> on it. The argument that keeps observer
+	/// prediction off for characters does not apply here: predicting a character means relaying its owner's INPUT to every
+	/// observer, which is what makes 100-200 players unaffordable, and an ownerless platform has no input. The only wire cost is the
+	/// changed members (a Vector3 and a byte) per observer per tick.
 	/// </para>
 	/// <para>
-	/// What that buys, in the demo's own words: with the body run in EVERY replicate state,
-	/// <c>IsFuture</c> included, a client's platform runs AHEAD of the server by that client's ping —
-	/// where the platform will be by the time the client's input reaches the server — and every
-	/// reconcile rolls the platform back to the server's state and replays it in lockstep with the
-	/// rider, so a replayed ground probe meets the deck where it actually stood on that tick.
+	/// What that buys: a client's platform runs AHEAD of the server by that client's ping, where the platform will be by the time
+	/// the client's input reaches the server, and every reconcile rolls the platform back to the server's state and replays it in
+	/// lockstep with the rider, so a replayed ground probe meets the deck where it actually stood on that tick.
 	/// </para>
 	/// <para>
-	/// The previous model — forwarding off, each client stepping the platform itself from a
-	/// one-shot spawn payload — had neither property. With forwarding off FishNet returns from
-	/// <c>Replicate_NonAuthoritative</c> before invoking the body and sends no reconcile for an
-	/// ownerless object, so the client copy was seeded from the payload and dead-reckoned open-loop
-	/// for the rest of the session: seeded BEHIND the server (aligned to the interpolated observer
-	/// frame ability objects use, the opposite of what a deck the owner stands on needs), and never
-	/// rolled back, so a reconcile replay probed a deck up to a round trip downstream of where the
-	/// rider stood. Riders sank through moving decks, worst at high ping, worst near the edges.
+	/// The model before issue #228 (each client stepping the platform itself from a one-shot spawn payload, never rolled back) had
+	/// neither property: the client copy was seeded BEHIND the server and dead-reckoned open-loop for the rest of the session, so a
+	/// reconcile replay probed a deck up to a round trip downstream of where the rider stood. Riders sank through moving decks,
+	/// worst at high ping, worst near the edges.
 	/// </para>
 	/// </remarks>
-	public class KCCPlatform : TickNetworkBehaviour, ISceneObject
+	public class KCCPlatform : NucleusBehaviour<KCCPlatformComponent>, ISceneObject
 	{
-		#region Types.
-		/// <summary>
-		/// Replicate data for the platform. Autonomous movement requires no client input.
-		/// </summary>
-		public struct ReplicateData : IReplicateData
-		{
-			/// <summary>
-			/// Creates default replicate data. Platform movement is autonomous and requires no input fields.
-			/// </summary>
-			public ReplicateData(uint unused = 0)
-			{
-				tick = 0;
-			}
-
-			private uint tick;
-
-			/// <inheritdoc/>
-			public void Dispose() { }
-
-			/// <inheritdoc/>
-			public uint GetTick() => tick;
-
-			/// <inheritdoc/>
-			public void SetTick(uint value) => tick = value;
-		}
-
-		/// <summary>
-		/// Reconcile data for the platform. Contains all state read during <see cref="PerformReplicate"/>
-		/// to ensure deterministic replay after reconciliation.
-		/// </summary>
-		public struct ReconcileData : IReconcileData
-		{
-			/// <summary>
-			/// Creates reconcile data capturing the platform's full simulation state.
-			/// </summary>
-			/// <param name="position">Current world position of the platform.</param>
-			/// <param name="goalIndex">Index of the current movement goal.</param>
-			public ReconcileData(Vector3 position, byte goalIndex)
-			{
-				Position = position;
-				GoalIndex = goalIndex;
-				tick = 0;
-			}
-
-			/// <summary>
-			/// World position of the platform at this tick.
-			/// </summary>
-			public Vector3 Position;
-
-			/// <summary>
-			/// Index into the goals list indicating which waypoint the platform is moving toward.
-			/// </summary>
-			public byte GoalIndex;
-
-			private uint tick;
-
-			/// <inheritdoc/>
-			public void Dispose() { }
-
-			/// <inheritdoc/>
-			public uint GetTick() => tick;
-
-			/// <inheritdoc/>
-			public void SetTick(uint value) => tick = value;
-		}
-		#endregion
-
 		/// <summary>
 		/// Movement speed of the platform in units per second.
 		/// </summary>
@@ -143,7 +68,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Velocity of the platform during its most recently completed <see cref="Step"/>, in world
-		/// units per second. Refreshed by every run of the replicate body — the live tick on both
+		/// units per second. Refreshed by every simulated tick — the live tick on both
 		/// peers, and each replayed tick on a client — so it is the velocity of whatever tick the
 		/// platform last simulated.
 		/// </summary>
@@ -163,12 +88,12 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// FishNet promises no tick order across NetworkObjects, so a rider simulating tick T cannot
-		/// know whether this platform has already stepped T or is still on T-1 when it asks for
+		/// A rider simulating tick T cannot know whether this platform has already stepped T or
+		/// is still on T-1 when it asks for
 		/// <see cref="LastCompletedTickVelocity"/>. The ring answers by tick instead, and is filled
-		/// wherever the platform runs a tick on a client: from <see cref="TimeManager_OnTick"/> keyed
-		/// by <c>LocalTick</c> for the live tick, and from the replayed replicate keyed by
-		/// <c>PredictionManager.ClientReplayTick</c> — both the same counter a rider's input carries.
+		/// wherever the platform runs a tick on a client: from <see cref="OnEarlyFixedUpdate"/> keyed
+		/// by <see cref="StepDelta.Tick"/>, the client's own tick live and the replayed tick during a
+		/// replay — the same counter a rider's input carries.
 		/// </para>
 		/// <para>
 		/// The server fills it too, keyed by ITS local tick, but must not consult it with a rider's
@@ -200,10 +125,15 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Network collision component used to detect player entry and exit on the platform.
+		/// The contact sensor used to detect player entry and exit on the platform: solid contacts, as FishNet's
+		/// <c>NetworkCollision</c> found them.
 		/// </summary>
+		/// <remarks>
+		/// Its contact layers must be authored to include the Player layer, and its solid contact margin to the reach the
+		/// <c>NetworkCollision</c>'s additional size gave: neither is corrected here.
+		/// </remarks>
 		[SerializeField]
-		private NetworkCollision platformCollider;
+		private PredictedContactSensor platformCollider;
 
 		/// <inheritdoc/>
 		public long ID { get; set; }
@@ -214,8 +144,14 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Initializes world-space goals from local offsets, subscribes to platform collider events, and registers with SceneObject.
 		/// </summary>
-		private void Awake()
+		/// <remarks>
+		/// The platform declares a system of its own (<see cref="SystemLink.Self"/>, chosen before the base <c>Awake</c> so every
+		/// peer chooses alike). <c>base.Awake</c> runs last, so the hooks find the goals built.
+		/// </remarks>
+		protected override void Awake()
 		{
+			TrySetSystemLink(SystemLink.Self);
+
 			GameObject = gameObject;
 
 			Vector3 position = transform.position;
@@ -227,58 +163,56 @@ namespace FishMMO.Shared
 
 			if (platformCollider == null)
 			{
-				platformCollider = GetComponent<NetworkCollision>();
+				platformCollider = GetComponent<PredictedContactSensor>();
 			}
 			if (platformCollider != null)
 			{
-				platformCollider.OnEnter += PlatformCollider_OnEnter;
-				platformCollider.OnExit += PlatformCollider_OnExit;
+				// A collision sensor, as FishNet's NetworkCollision was: the deck's solid colliders against the riders'.
+				platformCollider.ContactKind = ContactKind.Solid;
+				platformCollider.ContactEntered += PlatformCollider_OnEnter;
+				platformCollider.ContactExited += PlatformCollider_OnExit;
 
-				/* The rider-detection volume MUST see characters, whatever the scene authored.
-				 * Characters live on the Player layer (BaseCharacter.Awake moves them there), and
-				 * a NetworkCollision whose Layers omits that bit polls forever and detects nobody
-				 * — SetPlatform never fires, SetPlatformVelocity stays zero, and a rider stands
-				 * still while the deck slides out from under them (reported live: the
-				 * shipped platform's volume was authored Default-only). Forced here rather than
-				 * left to scene data, because the failure is silent and the requirement is
-				 * intrinsic to being a platform. */
-				if (Constants.Layers.Index.Player >= 0)
-				{
-					LayerMask required = 1 << Constants.Layers.Index.Player;
-					LayerMask authored = platformCollider.GetLayers();
-					if ((authored & required) != required)
-					{
-						Log.Debug("KCCPlatform",
-							$"'{name}' rider volume layers 0x{(int)authored:X} " +
-							"did not include the Player layer; correcting.");
-						platformCollider.SetLayers(authored | required);
-					}
-				}
+				/* The rider-detection volume MUST see characters. Characters live on the Player layer
+				 * (BaseCharacter.Awake moves them there), and a sensor whose contact layers omit that bit
+				 * detects nobody: SetPlatform never fires, SetPlatformVelocity stays zero, and a rider
+				 * stands still while the deck slides out from under them (reported live: the shipped
+				 * platform's volume was authored Default-only). FishNet's collider was corrected here at
+				 * runtime; the sensor's contact layers are authored to include Player (or left at Nothing
+				 * on a layer that collides with Player). */
 			}
 
 #if UNITY_SERVER
 			SceneObject.Register(this);
 #endif
+
+			base.Awake();
 		}
 
 		/// <summary>
 		/// Unsubscribes from platform collider events and unregisters from SceneObject.
 		/// </summary>
-		private void OnDestroy()
+		protected override void OnDestroy()
 		{
+			base.OnDestroy();
 			if (platformCollider != null)
 			{
-				platformCollider.OnEnter -= PlatformCollider_OnEnter;
-				platformCollider.OnExit -= PlatformCollider_OnExit;
+				platformCollider.ContactEntered -= PlatformCollider_OnEnter;
+				platformCollider.ContactExited -= PlatformCollider_OnExit;
 			}
 			SceneObject.Unregister(this);
 		}
 
 		/// <summary>
-		/// Called when a collider enters the platform trigger. Sets this platform on the player.
+		/// Called when a collider's contact with the platform begins. Sets this platform on the player.
 		/// </summary>
-		private void PlatformCollider_OnEnter(Collider other, uint tick)
+		/// <remarks>
+		/// Every raise is taken, repeats and corrections included: setting the platform again is harmless, and FishNet's
+		/// collider raised again on every replayed pass alike.
+		/// </remarks>
+		/// <param name="contactEventArgs">The collider, the tick its contact began on, and how the raise relates to earlier ones.</param>
+		private void PlatformCollider_OnEnter(ContactEventArgs<Collider> contactEventArgs)
 		{
+			Collider other = contactEventArgs.Other;
 			if (other.TryGetComponent(out KCCPlayer player))
 			{
 				player.SetPlatform(this);
@@ -296,98 +230,173 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Called when a collider exits the platform trigger. Clears the platform from the player.
+		/// Called when a collider's contact with the platform ends. Clears the platform from the player.
 		/// </summary>
-		private void PlatformCollider_OnExit(Collider other, uint tick)
+		/// <param name="contactEventArgs">The collider (possibly destroyed since), the tick its contact ended on, and how the raise relates to earlier ones.</param>
+		private void PlatformCollider_OnExit(ContactEventArgs<Collider> contactEventArgs)
 		{
-			if (other.TryGetComponent(out KCCPlayer player))
+			Collider other = contactEventArgs.Other;
+			if (other != null && other.TryGetComponent(out KCCPlayer player))
 			{
 				player.SetPlatform(null);
 				Log.Debug("KCCPlatform", $"'{name}' dropped rider '{other.name}'.");
 			}
 		}
 
-		/// <inheritdoc/>
-		public override void OnStartNetwork()
+		/// <summary>
+		/// Every client that observes this platform predicts it (<see cref="NetworkSystem.ObserverPredictionEnabled"/>, cleared
+		/// when the system returns to its pool, so set on every link), and follows its component for the spawn's values.
+		/// </summary>
+		/// <remarks>
+		/// A platform spawned while this client is here links with its values already applied, so they are read at once. A
+		/// platform placed in the scene links on a client before the server's spawn reaches it, unstarted, and is read when the
+		/// spawn applies its values (<see cref="OnComponentMembersChanged"/>).
+		/// </remarks>
+		protected override void OnSystemLinked()
 		{
-			SetTickCallbacks(TickCallback.Tick);
+			base.NetworkSystem.ObserverPredictionEnabled = true;
+			base.Component.MembersChanged += OnComponentMembersChanged;
+			if (!base.IsStarted(NetworkRole.Server) && base.NetworkSystem.IsStarted)
+			{
+				ReadPayload();
+			}
 		}
 
-		/// <inheritdoc/>
+		/// <summary>Stops following the component and resets the platform for its next life.</summary>
+		protected override void OnSystemUnlinked()
+		{
+			base.Component.MembersChanged -= OnComponentMembersChanged;
+			ResetState(base.IsStarted(NetworkRole.Server));
+		}
+
+		/// <summary>
+		/// Server: registers the platform in the scene object registry, which assigns its ID, and writes its spawn state.
+		/// </summary>
+		/// <remarks>
+		/// Registered here as well as in <c>Awake</c>, whose registration only a server build makes: a scene server run from the
+		/// editor would otherwise keep ID 0 and send it to every client (the gate <c>Interactable.OnStartServer</c> describes).
+		/// Registering again keeps the ID.
+		/// </remarks>
+		protected override void OnServerStarted()
+		{
+			SceneObject.Register(this);
+			WritePayload();
+		}
+
+		/// <summary>
+		/// A client takes the spawn's values (<see cref="ulong.MaxValue"/>, read from the wire). Nothing else is taken here: from
+		/// then on the client predicts the platform, and the server's values reach it through the reconcile.
+		/// </summary>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read || memberFlags != ulong.MaxValue || base.IsStarted(NetworkRole.Server))
+			{
+				return;
+			}
+			ReadPayload();
+		}
+
+		/// <summary>
+		/// Client: reads the platform's spawn state from <see cref="KCCPlatformComponent"/>: its ID (registering it as a scene
+		/// object), its position and its goal.
+		/// </summary>
 		/// <remarks>
 		/// A SEED, not a sync. A client arriving mid-cycle would otherwise draw the platform at its
 		/// authored pose for the tick or two before its first reconcile lands; the reconcile is what
 		/// places it, and every reconcile after that keeps it placed. The catch-up that used to
 		/// live here (fast-forwarding the snapshot by its transit) is gone with the reason it
-		/// existed — the payload is no longer the only word the client ever hears about this
+		/// existed — the spawn state is no longer the only word the client ever hears about this
 		/// platform.
 		/// </remarks>
-		public override void ReadPayload(NetworkConnection connection, Reader reader)
+		private void ReadPayload()
 		{
-			ID = reader.ReadInt64();
-			transform.position = reader.ReadVector3();
+			KCCPlatformComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			ID = component.ID.Value;
+			transform.position = component.Position.Value;
 
-			byte readGoalIndex = reader.ReadUInt8Unpacked();
+			byte readGoalIndex = component.GoalIndex.Value;
 			/* A goal index the local goal list cannot address means the scene asset and the server
 			 * disagree about this platform's route. Restarting the cycle is wrong by at most one
-			 * leg; indexing past the end throws inside the replicate on the very next tick. */
+			 * leg; indexing past the end throws inside the step on the very next tick. */
 			goalIndex = readGoalIndex < goals.Count ? readGoalIndex : (byte)0;
 
 			SceneObject.Register(this, true);
 		}
 
-		/// <inheritdoc/>
-		public override void WritePayload(NetworkConnection connection, Writer writer)
+		/// <summary>Server: writes the platform's spawn state to <see cref="KCCPlatformComponent"/>: its ID, position and goal.</summary>
+		private void WritePayload()
 		{
-			writer.WriteInt64(ID);
-			writer.WriteVector3(transform.position);
-			writer.WriteUInt8Unpacked(goalIndex);
-		}
-
-		/// <inheritdoc/>
-		/// <remarks>
-		/// Identical on every peer, exactly as the FishNet demo has it. The server's call is
-		/// authoritative and drives the reconcile; a client's routes through
-		/// <c>Replicate_NonAuthoritative</c>, which — because this object forwards state — runs the
-		/// body with the server's queued data when it has some and with default, <c>IsFuture</c>
-		/// data when it does not. The body moves in either case, which is what puts the client's
-		/// platform ahead of the server by its ping rather than behind it.
-		/// </remarks>
-		protected override void TimeManager_OnTick()
-		{
-			PerformReplicate(default);
-			CreateReconcile();
-
-			// Keyed by the tick that just ran, so a rider replaying it can ask for the same value.
-			if (TimeManager != null)
+			KCCPlatformComponent component = base.Component;
+			if (component == null)
 			{
-				RecordTickVelocity(TimeManager.LocalTick, LastCompletedTickVelocity);
+				return;
 			}
-		}
-
-		/// <inheritdoc/>
-		public override void CreateReconcile()
-		{
-			ReconcileData rd = new(transform.position, goalIndex);
-			PerformReconcile(rd);
+			component.ID.Value = ID;
+			component.Position.Value = transform.position;
+			component.GoalIndex.Value = goalIndex;
 		}
 
 		/// <summary>
-		/// Advances the platform toward its current goal by one tick step.
+		/// Advances the platform toward its current goal by one tick step, on every peer that simulates it: the server once a
+		/// tick, and an observing client on each of its own ticks and again for every tick a reconcile replays.
 		/// </summary>
-		[Replicate]
-		private void PerformReplicate(ReplicateData rd, ReplicateState state = ReplicateState.Invalid, Channel channel = Channel.Unreliable)
+		/// <remarks>
+		/// Identical on every peer. A client steps on its own ticks, which run ahead of the server's by its ping, so its
+		/// platform is ahead of the server's rather than behind it. A peer that does not simulate the platform
+		/// (<see cref="SimulationType.None"/>) leaves it where it stands.
+		/// </remarks>
+		protected override void OnEarlyFixedUpdate(StepDelta stepDelta, SimulationContext simulationContext)
 		{
-			Step((float)TimeManager.TickDelta);
-
-			/* A replayed tick refreshes the ring under the tick being replayed, in the client's
-			 * own counter — the value a rider replaying the same tick will ask for. The live tick
-			 * is recorded by TimeManager_OnTick instead, because the body may run more than once
-			 * (or not at all) inside one PerformReplicate call on a client. NetworkObject first: the
-			 * PredictionManager accessor throws on a component that was never spawned. */
-			if (state.ContainsReplayed() && base.NetworkObject != null && base.PredictionManager != null)
+			if (simulationContext.Type == SimulationType.None)
 			{
-				RecordTickVelocity(base.PredictionManager.ClientReplayTick, LastCompletedTickVelocity);
+				return;
+			}
+			Step((float)base.CoreManager.NetworkLoopManager.TickDelta());
+
+			// Keyed by the tick that just ran (the replayed tick during a replay), so a rider simulating that tick can ask for the same value.
+			RecordTickVelocity(stepDelta.Tick, LastCompletedTickVelocity);
+		}
+
+		/// <summary>Records the tick's result (<see cref="CreateReconcile"/>), on every peer that simulated it.</summary>
+		protected override void OnLateFixedUpdate(StepDelta stepDelta, SimulationContext simulationContext)
+		{
+			if (simulationContext.Type == SimulationType.None)
+			{
+				return;
+			}
+			CreateReconcile();
+		}
+
+		/// <summary>
+		/// Writes the platform's state after the tick to its Validate members: the server's values, and a client's prediction of
+		/// them for the same tick, which Nucleus compares.
+		/// </summary>
+		private void CreateReconcile()
+		{
+			KCCPlatformComponent component = base.Component;
+			component.Position.Value = transform.position;
+			component.GoalIndex.Value = goalIndex;
+		}
+
+		/// <summary>A reconcile restored the server's values: the platform stands where the server had it before the replay.</summary>
+		protected override void OnReplayStarting(ReplayReport replayReport)
+		{
+			if (base.IsPredicting)
+			{
+				PerformReconcile();
+			}
+		}
+
+		/// <summary>A late input made the replay start from this client's own history: the server's values replaced it, so stand at them again.</summary>
+		protected override void OnServerValuesRestored(ReplayReport replayReport)
+		{
+			if (base.IsPredicting)
+			{
+				PerformReconcile();
 			}
 		}
 
@@ -412,8 +421,8 @@ namespace FishMMO.Shared
 			transform.position = next;
 
 			// Capture the velocity this tick produced. Players read this in their own
-			// [Replicate] so they inherit a consistent velocity regardless of cross-
-			// NetworkObject tick ordering. delta is guarded against zero in pathological
+			// step so they inherit a consistent velocity regardless of cross-
+			// system tick ordering. delta is guarded against zero in pathological
 			// configurations (tick rate misconfiguration).
 			LastCompletedTickVelocity = delta > 0f ? (next - from) / delta : Vector3.zero;
 
@@ -430,25 +439,25 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Restores the platform to the authoritative state for reconcile replay.
+		/// Restores the platform to the authoritative state for reconcile replay, from <see cref="KCCPlatformComponent"/>.
 		/// </summary>
 		/// <remarks>
-		/// Runs on every observing client, every tick, because the object forwards state: this is
+		/// Runs on every observing client whenever a reconcile replays, because it predicts the platform: this is
 		/// the rollback that stands the deck where the server had it before the rider's replay
 		/// probes it. <c>LastCompletedTickVelocity</c> is intentionally not reconciled — the first
 		/// replayed Step refreshes it.
 		/// </remarks>
-		[Reconcile]
-		private void PerformReconcile(ReconcileData rd, Channel channel = Channel.Unreliable)
+		private void PerformReconcile()
 		{
-			transform.position = rd.Position;
-			goalIndex = rd.GoalIndex;
+			KCCPlatformComponent component = base.Component;
+			transform.position = component.Position.Value;
+			goalIndex = component.GoalIndex.Value;
 		}
 
-		/// <inheritdoc/>
-		public override void ResetState(bool asServer)
+		/// <summary>Resets the platform for its next life; runs as its system unlinks (a despawn, or the scene closing).</summary>
+		/// <param name="asServer">True when this life ran on the server.</param>
+		public void ResetState(bool asServer)
 		{
-			base.ResetState(asServer);
 			// Clear cached per-tick state so a despawn/respawn cycle does not leak velocity
 			// from the previous spawn into the next one (which could otherwise launch the
 			// first rider that steps on the freshly-respawned platform).

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
@@ -24,7 +24,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	public class CombatSystem : ServerBehaviour
 	{
 		private ICharacterDeathHost deathHost;
-		private ICharacterSystem<NetworkConnection, Scene> characterSystem;
+		private ICharacterSystem<Connection, Scene> characterSystem;
 
 		/// <inheritdoc />
 		public override ServerComponentInitializationStatus InitializeOnce()
@@ -49,8 +49,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				HitboxQuery.PerBoneHits = perBoneHits != 0;
 			}
 
-			Server.NetworkWrapper.RegisterBroadcast<RespawnAtBindPointBroadcast>(OnClientRespawnAtBindPointBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<ResurrectAcceptBroadcast>(OnClientResurrectAcceptBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<RespawnAtBindPointBroadcast>(OnClientRespawnAtBindPointBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<ResurrectAcceptBroadcast>(OnClientResurrectAcceptBroadcastReceived);
 
 			ICharacterDamageController.OnKilled += CharacterDamageController_OnKilled;
 			ICharacterDamageController.OnResurrectOffered += CharacterDamageController_OnResurrectOffered;
@@ -93,11 +93,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// A player who spawns dead (reconnect-while-dead, a scene transfer) is told again, so the death dialog reappears.
 		/// </summary>
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, Scene scene)
+		private void CharacterSystem_OnSpawnCharacter(Connection conn, IPlayerCharacter character, Scene scene)
 		{
-			if (conn != null && conn.IsActive && character != null && character.IsFlagged(CharacterFlags.IsDead))
+			if (conn != null && conn.IsUsable && character != null && character.IsFlagged(CharacterFlags.IsDead))
 			{
-				Server.NetworkWrapper.Broadcast(conn, new DeathBroadcast(), true, Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(conn, new DeathBroadcast(), Channel.Reliable);
 			}
 		}
 
@@ -150,7 +150,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				// nobody was driving it. Skip the broadcast and end the linger now: the death is
 				// the outcome the body was left exposed for, and persisting it immediately means
 				// a crash cannot undo it.
-				if (playerCharacter.Owner == null || !playerCharacter.Owner.IsActive)
+				if (playerCharacter.Owner == null || !playerCharacter.Owner.IsUsable)
 				{
 					if (!deathHost.TryFinalizeCombatLinger(playerCharacter.ID, "killed while logged out"))
 					{
@@ -191,10 +191,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							 * at a destroyed Unity object, and dereferencing it throws out of
 							 * this handler, skipping the despawn below and every remaining
 							 * OnKilled subscriber. */
-							NetworkObject ownerObject = petOwner.NetworkObject;
+							NetworkSystemObject ownerObject = petOwner.NetworkObject;
 							if (ownerObject != null)
 							{
-								deathHost.NotifyPetKilled(ownerObject.Owner, petOwner, pet);
+								deathHost.NotifyPetKilled(petOwner.Owner, petOwner, pet);
 							}
 						}
 
@@ -218,25 +218,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private struct DeathNotice
 		{
 			public CombatSystem System;
-			public NetworkConnection To;
+			public Connection To;
 		}
 
 		/// <summary>The send alone: everything a death does to the world has been done by the time it is posted.</summary>
 		private static readonly Action<DeathNotice> tellDeath = notice =>
-			notice.System.Server.NetworkWrapper.Broadcast(notice.To, new DeathBroadcast(), true, FishNet.Transporting.Channel.Reliable);
+			notice.System.Server.NetworkWrapper.Broadcast(notice.To, new DeathBroadcast(), Channel.Reliable);
 
 		/// <summary>
 		/// Handles a dead player asking to respawn at its bind point: revived at full health and moved there. Rate-limited per
 		/// connection.
 		/// </summary>
-		private void OnClientRespawnAtBindPointBroadcastReceived(NetworkConnection conn, RespawnAtBindPointBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnClientRespawnAtBindPointBroadcastReceived(Connection conn, RespawnAtBindPointBroadcast msg, Channel channel)
 		{
-			if (!TryBeginRespawnResurrectGuard(conn.ClientId, RespawnOperation, out long guardKey))
+			if (!TryBeginRespawnResurrectGuard(conn.Id, RespawnOperation, out long guardKey))
 				return;
 
 			try
 			{
-				if (deathHost == null || !Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data))
+				if (deathHost == null || !Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data))
 					return;
 				if (!data.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter player))
 					return;
@@ -269,14 +269,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The network connection of the dead player.</param>
 		/// <param name="msg">The resurrect-accept broadcast message.</param>
 		/// <param name="channel">The channel on which the broadcast was received.</param>
-		private void OnClientResurrectAcceptBroadcastReceived(NetworkConnection conn, ResurrectAcceptBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnClientResurrectAcceptBroadcastReceived(Connection conn, ResurrectAcceptBroadcast msg, Channel channel)
 		{
-			if (!TryBeginRespawnResurrectGuard(conn.ClientId, ResurrectOperation, out long guardKey))
+			if (!TryBeginRespawnResurrectGuard(conn.Id, ResurrectOperation, out long guardKey))
 				return;
 
 			try
 			{
-				if (deathHost == null || !Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data))
+				if (deathHost == null || !Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data))
 					return;
 				if (!data.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter player))
 					return;
@@ -398,7 +398,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			IPlayerCharacter player = target as IPlayerCharacter;
-			if (player == null || player.Owner == null || !player.Owner.IsActive)
+			if (player == null || player.Owner == null || !player.Owner.IsUsable)
 			{
 				return;
 			}
@@ -437,7 +437,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private struct ResurrectOfferNotice
 		{
 			public CombatSystem System;
-			public NetworkConnection To;
+			public Connection To;
 			public long PlayerID;
 			public PendingResurrectOffer Offer;
 		}
@@ -450,7 +450,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			notice.System.pendingResurrectOffers[notice.PlayerID] = notice.Offer;
 			notice.System.Server.NetworkWrapper.Broadcast(notice.To,
-				new ResurrectOfferBroadcast { ResurrectorID = notice.Offer.ResurrectorID }, true, FishNet.Transporting.Channel.Reliable);
+				new ResurrectOfferBroadcast { ResurrectorID = notice.Offer.ResurrectorID }, Channel.Reliable);
 		};
 
 		/// <summary>Ingress guard for the respawn and resurrect broadcasts, against rate-limit spam.</summary>
@@ -460,7 +460,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private const byte ResurrectOperation = 2;
 		private const int RespawnResurrectDebounceMs = 2000;
 
-		private bool TryBeginRespawnResurrectGuard(int clientId, byte operation, out long guardKey)
+		private bool TryBeginRespawnResurrectGuard(uint clientId, byte operation, out long guardKey)
 		{
 			return respawnResurrectGuard.TryBegin(clientId, operation, RespawnResurrectDebounceMs, out guardKey);
 		}

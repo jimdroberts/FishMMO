@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine.SceneManagement;
 using FishMMO.Database;
 using FishMMO.Database.Data;
@@ -17,18 +17,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// sails) and every module reads one shared time whether or not any of them is installed.
 	/// </summary>
 	/// <remarks>
-	/// Started before the weather and told to an arriving character first, so its scene's weather arrives on a clock the
-	/// client already has.
+	/// Started before the weather. A client learns it from the scene's replicated <see cref="WorldClockState"/>.
 	/// </remarks>
 	public partial class SceneServerSystem
 	{
 		private WorldClockHost worldClockHost;
-		private ICharacterSystem<NetworkConnection, Scene> worldClockCharacterSystem;
+		private ICharacterSystem<Connection, Scene> worldClockCharacterSystem;
 
 		/// <summary>The world clock, for the staff tools' clock report and controls. Null before start.</summary>
 		public WorldClockHost WorldClock => worldClockHost;
 
-		private void InitializeWorldClock(ICharacterSystem<NetworkConnection, Scene> characterSystem)
+		private void InitializeWorldClock(ICharacterSystem<Connection, Scene> characterSystem)
 		{
 			var networkManager = Server.NetworkWrapper.NetworkManager;
 			long epoch = WorldEpoch.UnixSeconds;
@@ -78,11 +77,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			worldClockHost?.Tick(deltaTime);
 		}
 
-		/// <summary>An arriving character learns the clock before anything that runs on it.</summary>
-		private void CharacterSystem_OnWorldClockCharacterSpawned(NetworkConnection connection, IPlayerCharacter character, Scene scene)
+		/// <summary>
+		/// An arriving character: the clock reaches it as the scene's replicated <see cref="WorldClockState"/>; the control row
+		/// is read now, so a change made meanwhile reaches the arrival at once (an idle server polls it slowly).
+		/// </summary>
+		private void CharacterSystem_OnWorldClockCharacterSpawned(Connection connection, IPlayerCharacter character, Scene scene)
 		{
-			worldClockHost?.SendTo(connection);
-			// An idle server polls the control row slowly; read it now, so a change made meanwhile reaches the arrival at once.
 			worldClockHost?.CheckNow();
 		}
 	}

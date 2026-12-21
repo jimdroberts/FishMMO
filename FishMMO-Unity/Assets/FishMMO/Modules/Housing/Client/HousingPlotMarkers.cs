@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Transporting;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 
 namespace FishMMO.Client
@@ -20,7 +22,7 @@ namespace FishMMO.Client
 		private static GameObject root;
 		private static readonly List<GameObject> markers = new List<GameObject>();
 		/// <summary>The network manager the list's handler is registered with; a new one is registered again.</summary>
-		private static FishNet.Managing.NetworkManager registeredWith;
+		private static CoreManager registeredWith;
 		private static string sceneName;
 
 		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -44,7 +46,7 @@ namespace FishMMO.Client
 			}
 			if (!ReferenceEquals(registeredWith, Client.NetworkManager))
 			{
-				Client.NetworkManager.ClientManager.RegisterBroadcast<HousingPlotsForSaleBroadcast>(OnPlotsForSale);
+				Client.NetworkManager.MessageManager.RegisterMessageHandler<HousingPlotsForSaleBroadcast>(OnPlotsForSale);
 				registeredWith = Client.NetworkManager;
 			}
 			sceneName = character.CurrentSceneName();
@@ -58,7 +60,7 @@ namespace FishMMO.Client
 			Clear();
 		}
 
-		private static void OnPlotsForSale(HousingPlotsForSaleBroadcast msg, Channel channel)
+		private static void OnPlotsForSale(in MessageContext context, HousingPlotsForSaleBroadcast msg)
 		{
 			// A list for a scene the character has since left is stale.
 			if (string.IsNullOrEmpty(sceneName) || msg.SceneName != sceneName)
@@ -66,7 +68,7 @@ namespace FishMMO.Client
 				return;
 			}
 			Clear();
-			if (msg.Plots == null || msg.Plots.Length == 0)
+			if (msg.Plots == null || msg.Plots.Count == 0)
 			{
 				return;
 			}

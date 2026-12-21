@@ -54,7 +54,7 @@ namespace FishMMO.RenderScratch
 					InteractableID = 77001,
 					Difficulty = difficulty,
 					Reason = DungeonListFailureReason.None,
-					Instances = new[]
+					Instances = new List<DungeonInstanceEntry>
 					{
 						Instance(88001, "Brynn", 4, 5, 1820, false, true),
 						Instance(88002, "Kaelen Duskwater", 5, 5, 640, false, false),

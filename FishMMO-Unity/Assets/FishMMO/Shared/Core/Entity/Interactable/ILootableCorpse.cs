@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using FishNet.Connection;
+using Nucleus.Connections;
 
 namespace FishMMO.Shared.Core
 {
@@ -91,18 +91,18 @@ namespace FishMMO.Shared.Core
 		/// Records that a connection has the loot window open on this corpse.
 		/// </summary>
 		/// <param name="connection">The viewing connection.</param>
-		void AddLootViewer(NetworkConnection connection);
+		void AddLootViewer(Connection connection);
 
 		/// <summary>
 		/// Records that a connection has closed the loot window on this corpse.
 		/// </summary>
 		/// <param name="connection">The connection that closed it.</param>
-		void RemoveLootViewer(NetworkConnection connection);
+		void RemoveLootViewer(Connection connection);
 
 		/// <summary>
 		/// Connections currently viewing this corpse's loot.
 		/// </summary>
-		IReadOnlyCollection<NetworkConnection> LootViewers { get; }
+		IReadOnlyCollection<Connection> LootViewers { get; }
 
 		/// <summary>
 		/// Raised on the server when the corpse is about to leave the world, so open loot windows

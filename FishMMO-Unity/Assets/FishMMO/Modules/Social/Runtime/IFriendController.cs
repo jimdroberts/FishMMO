@@ -29,5 +29,18 @@ namespace FishMMO.Shared.Core
 		/// </summary>
 		/// <param name="friendID">The ID of the friend to add.</param>
 		void AddFriend(long friendID);
+
+		/// <summary>
+		/// Server: adds a friend and writes it, with its online state, to the list the owner's client receives.
+		/// </summary>
+		/// <param name="friendID">The ID of the friend.</param>
+		/// <param name="online">Whether the friend is online.</param>
+		void WriteFriend(long friendID, bool online);
+
+		/// <summary>
+		/// Server: removes a friend, from <see cref="Friends"/> and from the list the owner's client receives.
+		/// </summary>
+		/// <param name="friendID">The ID of the friend to remove.</param>
+		void RemoveFriend(long friendID);
 	}
 }

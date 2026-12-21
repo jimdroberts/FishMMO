@@ -1,0 +1,553 @@
+﻿using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Managers.Core;
+using Nucleus.Integrations.Unity.Managers.Scenes;
+using Nucleus.Integrations.Unity.Managers.Transports;
+using Nucleus.Integrations.Unity.Transports;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Managers.Server;
+using Nucleus.Managers.Transports;
+using Nucleus.Transports;
+using FishMMO.Logging;
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
+using FishMMO.Server.Core;
+using UnityEngine;
+
+namespace FishMMO.Server.Implementation
+{
+	/// <summary>
+	/// Wraps the Nucleus CoreManager with a clean abstraction for server orchestration.
+	/// </summary>
+	public class NucleusNetworkWrapper : INetworkManagerWrapper, IDisposable
+	{
+		private readonly IServerConfiguration config;
+		private readonly MonoBehaviour coroutineHost;
+		private readonly UnityTransportManager unityTransportManager;
+		private readonly UnitySceneManager unitySceneManager;
+		private Coroutine awaitingConnectionCoroutine;
+
+		/* Transport settings, held until the server starts: the QUIC transport is built when the transport manager starts, so
+		 * there is nothing to configure before then. */
+		private string bindAddress = string.Empty;
+		private ushort port = 7777;
+		private int maximumClients = 100;
+		private string certificatePath = string.Empty;
+		private string certificatePassword = string.Empty;
+		private string[] allowedOrigins = Array.Empty<string>();
+
+		/// <summary>The set <see cref="TryGetSceneConnections"/> fills and hands out.</summary>
+		private readonly HashSet<Connection> sceneConnections = new HashSet<Connection>();
+
+		/// <summary>
+		/// Gets the Nucleus CoreManager.
+		/// </summary>
+		public CoreManager NetworkManager { get; private set; }
+
+		/// <inheritdoc/>
+		public IServerAuthenticator Authenticator { get; private set; }
+
+		/// <summary>
+		/// Initializes a new instance of the <see cref="NucleusNetworkWrapper"/> class.
+		/// </summary>
+		/// <param name="unityCoreManager">The scene's Nucleus manager.</param>
+		/// <param name="config">The server configuration provider.</param>
+		/// <param name="coroutineHost">MonoBehaviour to host coroutines (usually the Server MonoBehaviour).</param>
+		public NucleusNetworkWrapper(UnityCoreManager unityCoreManager, IServerConfiguration config, MonoBehaviour coroutineHost)
+		{
+			if (unityCoreManager == null)
+			{
+				throw new ArgumentNullException(nameof(unityCoreManager));
+			}
+			NetworkManager = unityCoreManager.CoreManager ?? throw new ArgumentException("The UnityCoreManager has no CoreManager.", nameof(unityCoreManager));
+			unityTransportManager = unityCoreManager.GetComponent<UnityTransportManager>();
+			unitySceneManager = unityCoreManager.GetComponent<UnitySceneManager>();
+			this.config = config ?? throw new ArgumentNullException(nameof(config));
+			this.coroutineHost = coroutineHost;
+
+			/* The authenticator stays a scene component, as it was on FishNet's NetworkManager object. FishNet initialized it
+			 * when its ServerManager woke; Nucleus takes it as an IClientAuthenticator, so the wrapper initializes it. */
+			BaseServerAuthenticator authenticator = UnityEngine.Object.FindAnyObjectByType<BaseServerAuthenticator>();
+			if (authenticator != null)
+			{
+				Authenticator = authenticator;
+				authenticator.InitializeOnce(NetworkManager);
+				NetworkManager.ServerManager.SetAuthenticator(authenticator);
+			}
+		}
+
+		/// <summary>
+		/// Starts the server, and starts a coroutine to await readiness.
+		/// </summary>
+		public void StartServer()
+		{
+			_ = StartServerAsync();
+			if (coroutineHost != null)
+			{
+				awaitingConnectionCoroutine = coroutineHost.StartCoroutine(OnAwaitingConnectionReady());
+			}
+		}
+
+		/// <summary>
+		/// Builds the transport, applies the held settings to it, then starts the server.
+		/// </summary>
+		private async Task StartServerAsync()
+		{
+			try
+			{
+				await unityTransportManager.EnsureAddedAsync();
+				ConfigureTransport();
+				await unityTransportManager.StartServerAsync();
+			}
+			catch (Exception exception)
+			{
+				Log.Error("NucleusNetworkWrapper", $"The server failed to start: {exception}");
+			}
+		}
+
+		/// <summary>
+		/// Stops the server.
+		/// </summary>
+		public void StopServer()
+		{
+			if (awaitingConnectionCoroutine != null && coroutineHost != null)
+			{
+				coroutineHost.StopCoroutine(awaitingConnectionCoroutine);
+				awaitingConnectionCoroutine = null;
+			}
+
+			if (unityTransportManager != null)
+			{
+				unityTransportManager.ShutdownAll();
+			}
+		}
+
+		public void Dispose()
+		{
+			if (awaitingConnectionCoroutine != null && coroutineHost != null)
+			{
+				coroutineHost.StopCoroutine(awaitingConnectionCoroutine);
+				awaitingConnectionCoroutine = null;
+			}
+			if (broadcastBudgetHooked && NetworkManager != null)
+			{
+				NetworkManager.ServerManager.ClientDisconnecting -= BroadcastBudget_OnClientDisconnecting;
+				broadcastBudgetHooked = false;
+			}
+		}
+
+		/// <summary>
+		/// Coroutine that waits for the server connection to be ready before proceeding.
+		/// Waits until the transport manager reports the server started, then completes.
+		/// </summary>
+		/// <returns>IEnumerator for coroutine.</returns>
+		private System.Collections.IEnumerator OnAwaitingConnectionReady()
+		{
+			float deadline = Time.realtimeSinceStartup + 30f;
+			while (!NetworkManager.TransportManager.IsServerStarted && Time.realtimeSinceStartup < deadline)
+				yield return null;
+			if (!NetworkManager.TransportManager.IsServerStarted)
+				Log.Warning("NucleusNetworkWrapper", "Server failed to start within 30 seconds.");
+			awaitingConnectionCoroutine = null;
+		}
+
+		/// <summary>
+		/// Sets the transport bind address manually.
+		/// </summary>
+		/// <param name="address">The address to bind the transport to. Empty binds every interface.</param>
+		public void SetTransportAddress(string address)
+		{
+			bindAddress = address ?? string.Empty;
+		}
+
+		/// <summary>
+		/// Sets the transport port manually.
+		/// </summary>
+		/// <param name="port">The port number to use for the transport.</param>
+		public void SetTransportPort(ushort port)
+		{
+			this.port = port;
+		}
+
+		/// <summary>
+		/// Sets the maximum number of clients manually.
+		/// </summary>
+		/// <param name="clients">The maximum number of clients allowed.</param>
+		public void SetMaximumClients(int clients)
+		{
+			maximumClients = clients;
+		}
+
+		/// <summary>
+		/// Applies transport configuration values from <see cref="IServerConfiguration"/>.
+		/// WebTransport (QUIC/HTTP3) for all platforms, through Nucleus's QUIC transport. Each game server
+		/// terminates its own TLS — NGINX forwards raw UDP at Layer 4.
+		///
+		/// <para>Certificate path defaults by platform (overridable via config). Nucleus's QUIC transport reads a
+		/// PKCS #12 file holding the certificate and its private key, so a PEM pair is converted once with
+		/// <c>openssl pkcs12 -export -in fullchain.pem -inkey privkey.pem -out fishmmo.pfx</c>:</para>
+		/// <list type="table">
+		///   <listheader><term>Platform</term><description>Default cert path</description></listheader>
+		///   <item><term>Linux</term><description><c>/etc/fishmmo/certs/fishmmo.pfx</c></description></item>
+		///   <item><term>Windows</term><description><c>C:\ProgramData\FishMMO\certs\fishmmo.pfx</c></description></item>
+		///   <item><term>macOS</term><description><c>/usr/local/share/fishmmo/certs/fishmmo.pfx</c></description></item>
+		///   <item><term>Other</term><description><c>certs/fishmmo.pfx</c> (relative to working directory)</description></item>
+		/// </list>
+		/// When <paramref name="addressOverride"/> or <paramref name="portOverride"/>
+		/// are supplied they take precedence over the .cfg file values, allowing the
+		/// Server component's Inspector overrides to control the actual transport bind
+		/// address and port.
+		/// </summary>
+		public void ApplyTransportConfiguration(string addressOverride = null, ushort? portOverride = null)
+		{
+			// Inspector/component overrides take precedence over .cfg file values.
+			bindAddress = !string.IsNullOrWhiteSpace(addressOverride) ? addressOverride : config.GetString("Address", "127.0.0.1");
+			port = portOverride.HasValue && portOverride.Value > 0 ? portOverride.Value : config.GetUShort("Port", 7777);
+			maximumClients = config.GetInt("MaximumClients", 100);
+
+			/* Per-connection inbound budget, in packets a second (ClientLimits.MaximumPacketsPerSecond). FishNet's WebTransport
+			 * counted messages and allowed a burst above the rate; the broadcast budget below it (BroadcastMaxMessagesPerSecond)
+			 * is the second, per-message line. */
+			int inboundPerSecond = config.GetInt("TransportMaxInboundMessagesPerSecond", 200);
+			ClientLimits clientLimits = NetworkManager.ServerManager.ClientLimits;
+			clientLimits.Enabled = inboundPerSecond > 0;
+			clientLimits.MaximumPacketsPerSecond = (uint)Math.Max(0, inboundPerSecond);
+			NetworkManager.ServerManager.ClientLimits = clientLimits;
+
+			// Configure allowed origins for browser WebTransport CORS.
+			// Empty = allow all (dev); production MUST set this via .cfg.
+			string allowedOriginsValue = config.GetString("AllowedOrigins", "");
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+			if (string.IsNullOrEmpty(allowedOriginsValue))
+			{
+				Log.Warning("NucleusNetworkWrapper",
+					"AllowedOrigins is not configured. Browser WebTransport CORS " +
+					"validation is DISABLED — any website can open connections to " +
+					"this server. Set AllowedOrigins in the server .cfg file to a " +
+					"comma-separated list of allowed origins " +
+					"(e.g. \"https://play.fishmmo.com\").");
+			}
+#endif
+			allowedOrigins = string.IsNullOrWhiteSpace(allowedOriginsValue)
+				? Array.Empty<string>()
+				: allowedOriginsValue.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+			for (int i = 0; i < allowedOrigins.Length; i++)
+			{
+				allowedOrigins[i] = allowedOrigins[i].Trim();
+			}
+
+			if (!ResolveCertificate())
+				Log.Warning("NucleusNetworkWrapper", "No TLS certificate was loaded; the server makes its own, which only clients pinning its hash accept.");
+		}
+
+		/// <summary>
+		/// Picks the certificate file and its password: the FISHMMO_CERT_PATH and FISHMMO_CERT_PASSWORD environment variables,
+		/// then the .cfg file, then the platform default.
+		/// </summary>
+		/// <returns>True when a certificate file was found.</returns>
+		private bool ResolveCertificate()
+		{
+			// Environment variables take precedence over config, allowing Docker and CI deployments to inject
+			// paths without modifying configuration files.
+			string envCertPath = System.Environment.GetEnvironmentVariable("FISHMMO_CERT_PATH");
+			string envCertPassword = System.Environment.GetEnvironmentVariable("FISHMMO_CERT_PASSWORD");
+
+			string path;
+			string password;
+			if (!string.IsNullOrWhiteSpace(envCertPath))
+			{
+				path = envCertPath;
+				password = envCertPassword ?? string.Empty;
+			}
+			else
+			{
+#if UNITY_STANDALONE_LINUX || UNITY_EDITOR_LINUX
+				string defaultCertPath = "/etc/fishmmo/certs/fishmmo.pfx";
+#elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+				string defaultCertPath = "C:\\ProgramData\\FishMMO\\certs\\fishmmo.pfx";
+#elif UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+				string defaultCertPath = "/usr/local/share/fishmmo/certs/fishmmo.pfx";
+#else
+				string defaultCertPath = "certs/fishmmo.pfx";
+#endif
+				path = config.GetString("CertificatePath", defaultCertPath);
+				password = config.GetString("CertificatePassword", string.Empty);
+			}
+
+			// Validate the certificate file exists before handing the path to the transport.
+			if (!System.IO.File.Exists(path))
+			{
+				Log.Error("NucleusNetworkWrapper", $"Certificate file not found: {path}.");
+				certificatePath = string.Empty;
+				certificatePassword = string.Empty;
+				return false;
+			}
+
+			certificatePath = path;
+			certificatePassword = password;
+			Log.Debug("NucleusNetworkWrapper", $"WebTransport configured: cert={certificatePath}");
+			return true;
+		}
+
+		/// <summary>
+		/// Applies the held settings to the transports the transport manager built.
+		/// </summary>
+		private void ConfigureTransport()
+		{
+			bool configured = false;
+			foreach (Transport transport in NetworkManager.TransportManager.Transports)
+			{
+				transport.SetPort(port);
+				if (!transport.TrySetBindAddress(bindAddress))
+				{
+					Log.Warning("NucleusNetworkWrapper", $"The transport refused bind address [{bindAddress}].");
+				}
+				transport.SetMaximumConnections((uint)Math.Max(0, maximumClients));
+				if (transport is Quic quic)
+				{
+					quic.CertificatePath = certificatePath;
+					quic.CertificatePassword = certificatePassword;
+					quic.AllowedOrigins = allowedOrigins;
+					configured = true;
+				}
+			}
+			if (!configured)
+				Log.Warning("NucleusNetworkWrapper", "No QUIC transport on the Nucleus manager; WebTransport is not configured.");
+		}
+
+		#region Broadcast budget
+		/// <summary>
+		/// Per-connection budget over every broadcast registered through this wrapper, applied
+		/// before the handler runs.
+		/// </summary>
+		/// <remarks>
+		/// <para>The engine's client limits bound packets per connection, but one packet carries many
+		/// messages. The per-system ingress guards bound what each handler will <i>do</i>, but not how
+		/// many messages a client can make the server parse and dispatch. This is that missing budget,
+		/// and it applies to every transport (the editor's, the tests', a future one).</para>
+		/// <para>Tuned well above anything a client legitimately sends: a busy player produces a
+		/// few dozen broadcasts a second at most. A connection that keeps sending after its
+		/// bucket is empty is kicked, because dropping alone still costs the parse.</para>
+		/// </remarks>
+		private sealed class BroadcastBucket
+		{
+			public double Tokens;
+			public double LastRefillSeconds;
+			public int Overflow;
+		}
+
+		private readonly Dictionary<uint, BroadcastBucket> broadcastBuckets = new Dictionary<uint, BroadcastBucket>();
+		private readonly Dictionary<Delegate, Delegate> broadcastWrappers = new Dictionary<Delegate, Delegate>();
+		private bool broadcastBudgetHooked;
+		private int broadcastMaxPerSecond = -1;
+		private int broadcastBurst;
+		private const int BroadcastOverflowKickThreshold = 200;
+
+		private void EnsureBroadcastBudget()
+		{
+			if (broadcastMaxPerSecond >= 0)
+			{
+				return;
+			}
+			broadcastMaxPerSecond = Math.Max(0, config.GetInt("BroadcastMaxMessagesPerSecond", 100));
+			broadcastBurst = Math.Max(1, config.GetInt("BroadcastMessageBurst", 200));
+
+			if (!broadcastBudgetHooked && NetworkManager != null)
+			{
+				NetworkManager.ServerManager.ClientDisconnecting += BroadcastBudget_OnClientDisconnecting;
+				broadcastBudgetHooked = true;
+			}
+		}
+
+		private void BroadcastBudget_OnClientDisconnecting(Connection conn)
+		{
+			if (conn != null)
+			{
+				broadcastBuckets.Remove(conn.Id);
+			}
+		}
+
+		/// <summary>Charges one broadcast to the connection. False means drop it. Main thread only.</summary>
+		private bool AdmitBroadcast(Connection conn)
+		{
+			if (broadcastMaxPerSecond <= 0 || conn == null)
+			{
+				return true;
+			}
+
+			double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
+			if (!broadcastBuckets.TryGetValue(conn.Id, out BroadcastBucket bucket))
+			{
+				bucket = new BroadcastBucket() { Tokens = broadcastBurst, LastRefillSeconds = now };
+				broadcastBuckets[conn.Id] = bucket;
+			}
+
+			double elapsed = now - bucket.LastRefillSeconds;
+			if (elapsed > 0.0)
+			{
+				bucket.Tokens = Math.Min(broadcastBurst, bucket.Tokens + elapsed * broadcastMaxPerSecond);
+				bucket.LastRefillSeconds = now;
+			}
+
+			if (bucket.Tokens >= 1.0)
+			{
+				bucket.Tokens -= 1.0;
+				bucket.Overflow = 0;
+				return true;
+			}
+
+			if (++bucket.Overflow >= BroadcastOverflowKickThreshold)
+			{
+				bucket.Overflow = 0;
+				Log.Warning("NucleusNetworkWrapper", $"Connection {conn.Id} exceeded the broadcast budget ({broadcastMaxPerSecond}/s, burst {broadcastBurst}); kicking.");
+				conn.Kick();
+			}
+			return false;
+		}
+		#endregion
+
+		/// <summary>
+		/// Registers a broadcast handler for the given type.
+		/// </summary>
+		/// <typeparam name="T">The broadcast type.</typeparam>
+		/// <param name="handler">The handler to register.</param>
+		public void RegisterBroadcast<T>(Action<Connection, T, Channel> handler) where T : struct, IMessage
+		{
+			Log.Debug("Broadcast", "Registered " + typeof(T));
+			EnsureBroadcastBudget();
+
+			/* Wrapped, so the budget is charged before any handler runs; the wrapper is remembered
+			 * so Unregister can hand Nucleus the same delegate instance it registered. */
+			MessageManager.MessageReceivedHandler<T> wrapped = (in MessageContext context, T message) =>
+			{
+				Connection conn = context.SenderConnection;
+				if (!AdmitBroadcast(conn))
+				{
+					return;
+				}
+				handler(conn, message, context.Channel);
+			};
+			broadcastWrappers[handler] = wrapped;
+			NetworkManager.MessageManager.RegisterMessageHandler(wrapped);
+		}
+
+		/// <summary>
+		/// Unregisters a broadcast handler for the given type.
+		/// </summary>
+		/// <typeparam name="T">The broadcast type.</typeparam>
+		/// <param name="handler">The handler to unregister.</param>
+		public void UnregisterBroadcast<T>(Action<Connection, T, Channel> handler) where T : struct, IMessage
+		{
+			Log.Debug("Broadcast", "Unregistered " + typeof(T));
+			if (broadcastWrappers.TryGetValue(handler, out Delegate wrapped))
+			{
+				broadcastWrappers.Remove(handler);
+				NetworkManager.MessageManager.UnregisterMessageHandler((MessageManager.MessageReceivedHandler<T>)wrapped);
+			}
+		}
+
+		/// <summary>
+		/// Subscribes to the local server's connection state changes.
+		/// </summary>
+		/// <param name="handler">The handler to invoke on connection state changes.</param>
+		public void RegisterServerConnectionStateEventHandler(TransportManager.ConnectionStateChangedHandler handler)
+		{
+			NetworkManager.TransportManager.ConnectionLocalStateChanged += handler;
+		}
+
+		/// <summary>
+		/// Unsubscribes from the local server's connection state changes.
+		/// </summary>
+		/// <param name="handler">The handler to unsubscribe from connection state changes.</param>
+		public void UnregisterServerConnectionStateEventHandler(TransportManager.ConnectionStateChangedHandler handler)
+		{
+			NetworkManager.TransportManager.ConnectionLocalStateChanged -= handler;
+		}
+
+		/// <summary>
+		/// Attaches a login authenticator, assigns server references, and initializes async workers.
+		/// </summary>
+		/// <param name="server">The server instance providing infrastructure access.</param>
+		public void AttachLoginAuthenticator(IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server)
+		{
+			if (Authenticator != null)
+			{
+				Authenticator.Server = server;
+				Authenticator.InitializeWorkers();
+			}
+		}
+
+		/// <summary>
+		/// Broadcasts a message to a network connection.
+		/// </summary>
+		/// <typeparam name="T">Type of broadcast struct.</typeparam>
+		/// <param name="conn">The network connection.</param>
+		/// <param name="broadcast">The broadcast message.</param>
+		/// <param name="channel">The channel to use for broadcasting.</param>
+		/// <remarks>
+		/// A null or unusable connection is a no-op rather than a throw. Server-side characters
+		/// are no longer guaranteed to have an owner: a combat-logout body stays spawned and
+		/// keeps taking damage, firing the same achievement, quest and status events a played
+		/// character does — every one of which would otherwise dereference a null connection
+		/// somewhere deep in a gameplay system and abort whatever was in progress.
+		/// </remarks>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public void Broadcast<T>(Connection conn, T broadcast, Channel channel = Channel.Reliable) where T : struct, IMessage
+		{
+			if (conn == null || !conn.IsUsable)
+			{
+				return;
+			}
+			conn.SendMessage(channel, broadcast);
+		}
+
+		/// <inheritdoc/>
+		public void Broadcast<T>(HashSet<Connection> connections, T broadcast, Channel channel = Channel.Reliable) where T : struct, IMessage
+		{
+			if (connections == null || connections.Count == 0 || NetworkManager == null)
+			{
+				return;
+			}
+			NetworkManager.ServerManager.SendMessage(channel, broadcast, connections);
+		}
+
+		/// <inheritdoc/>
+		public bool BroadcastToScene<T>(UnityEngine.SceneManagement.Scene scene, T broadcast, Channel channel = Channel.Reliable) where T : struct, IMessage
+		{
+			if (!scene.IsValid() || NetworkManager == null || unitySceneManager == null ||
+				!unitySceneManager.TryGetSceneHandle(scene, out uint sceneHandle))
+			{
+				return false;
+			}
+			NetworkManager.ServerManager.SendMessageToScene(channel, broadcast, sceneHandle);
+			return true;
+		}
+
+		/// <inheritdoc/>
+		public bool TryGetSceneConnections(UnityEngine.SceneManagement.Scene scene, out HashSet<Connection> connections)
+		{
+			connections = null;
+			if (!scene.IsValid() || NetworkManager == null || unitySceneManager == null ||
+				!unitySceneManager.TryGetSceneHandle(scene, out uint sceneHandle))
+			{
+				return false;
+			}
+			sceneConnections.Clear();
+			foreach (Connection connection in NetworkManager.TransportManager.ActiveConnections)
+			{
+				if (connection.IsSceneLoaded(sceneHandle))
+				{
+					sceneConnections.Add(connection);
+				}
+			}
+			if (sceneConnections.Count == 0)
+			{
+				return false;
+			}
+			connections = sceneConnections;
+			return true;
+		}
+	}
+}

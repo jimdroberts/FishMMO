@@ -1,4 +1,4 @@
-﻿using FishNet.Managing.Scened;
+﻿using Nucleus.Integrations.Unity.Scenes;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -7,7 +7,7 @@ namespace FishMMO.Client
 {
 	/// <summary>
 	/// UI Toolkit implementation of the loading screen. Displays a transition image and a
-	/// progress bar driven by addressable load progress and FishNet scene load events.
+	/// progress bar driven by addressable load progress and network scene load events.
 	/// </summary>
 	public class UITKLoadingScreen : UITKControl
 	{
@@ -260,11 +260,11 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.SceneManager.OnLoadStart += OnSceneStartLoad;
-			Client.NetworkManager.SceneManager.OnLoadPercentChange += OnSceneProgressUpdate;
-			Client.NetworkManager.SceneManager.OnLoadEnd += OnSceneEndLoad;
-			Client.NetworkManager.SceneManager.OnUnloadStart += OnSceneStartUnload;
-			Client.NetworkManager.SceneManager.OnUnloadEnd += OnSceneEndUnload;
+			Client.NetworkManager.SceneManager.SceneRequestReceived += OnSceneStartLoad;
+			Client.NetworkManager.SceneManager.SceneLoadProgressed += OnSceneProgressUpdate;
+			Client.NetworkManager.SceneManager.SceneLoaded += OnSceneEndLoad;
+			Client.NetworkManager.SceneManager.SceneRequestReceived += OnSceneStartUnload;
+			Client.NetworkManager.SceneManager.SceneUnloaded += OnSceneEndUnload;
 
 			Client.OnReconnectPending += Client_OnReconnectPending;
 			Client.OnReconnectAttempt += Client_OnReconnectAttempt;
@@ -277,11 +277,11 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.SceneManager.OnLoadStart -= OnSceneStartLoad;
-			Client.NetworkManager.SceneManager.OnLoadPercentChange -= OnSceneProgressUpdate;
-			Client.NetworkManager.SceneManager.OnLoadEnd -= OnSceneEndLoad;
-			Client.NetworkManager.SceneManager.OnUnloadStart -= OnSceneStartUnload;
-			Client.NetworkManager.SceneManager.OnUnloadEnd -= OnSceneEndUnload;
+			Client.NetworkManager.SceneManager.SceneRequestReceived -= OnSceneStartLoad;
+			Client.NetworkManager.SceneManager.SceneLoadProgressed -= OnSceneProgressUpdate;
+			Client.NetworkManager.SceneManager.SceneLoaded -= OnSceneEndLoad;
+			Client.NetworkManager.SceneManager.SceneRequestReceived -= OnSceneStartUnload;
+			Client.NetworkManager.SceneManager.SceneUnloaded -= OnSceneEndUnload;
 
 			Client.OnReconnectPending -= Client_OnReconnectPending;
 			Client.OnReconnectAttempt -= Client_OnReconnectAttempt;
@@ -1138,40 +1138,43 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Updates the loading image based on scene details when a scene starts loading.
 		/// </summary>
-		/// <param name="startEvent">The event arguments for scene load start.</param>
-		private void OnSceneStartLoad(SceneLoadStartEventArgs startEvent)
+		/// <param name="sceneHandle">The scene instance's network handle.</param>
+		/// <param name="sceneId">The scene's manifest id.</param>
+		/// <param name="isLoadRequested">True for a load; a release is <see cref="OnSceneStartUnload"/>'s.</param>
+		private void OnSceneStartLoad(uint sceneHandle, ushort sceneId, bool isLoadRequested)
 		{
+			if (!isLoadRequested)
+			{
+				return;
+			}
+
 			sceneTransitionActive = true;
 			sceneLoadReporting = true;
 			RefreshVisibility();
 
-			SceneLookupData[] lookupData = startEvent.QueueData.SceneLoadData.SceneLookupDatas;
-
-			if (lookupData == null ||
-				lookupData.Length < 1)
+			// The scene's name, as the world scene details key it: the file name of its asset in the manifest.
+			NetworkSceneManifest manifest = NetworkSceneManifest.Load();
+			if (manifest == null ||
+				!manifest.TryGetSceneEntry(sceneId, out NetworkSceneManifest.SceneEntry sceneEntry) ||
+				string.IsNullOrEmpty(sceneEntry.ScenePath))
 			{
 				return;
 			}
-
-			SceneLookupData sld = lookupData[0];
-			if (sld == null)
-			{
-				return;
-			}
+			string sceneName = System.IO.Path.GetFileNameWithoutExtension(sceneEntry.ScenePath);
 
 			/* Naming the destination turns an anonymous wait into a legible one. The player
 			 * already knows they clicked something; the useful fact is where they are going,
-			 * and it costs nothing since the lookup data is in hand. */
-			sceneLoadHint = string.IsNullOrWhiteSpace(sld.FullName) ? null : $"Entering {sld.FullName}";
+			 * and it costs nothing since the scene id is in hand. */
+			sceneLoadHint = string.IsNullOrWhiteSpace(sceneName) ? null : $"Entering {sceneName}";
 			NoteStage(sceneLoadHint);
 			RefreshHint();
 
 			// Details is an Inspector reference and the overlay must survive it being unset:
-			// an NRE here escapes into FishNet's SceneManager event invocation, which aborts
-			// the remaining OnLoadStart subscribers mid-transition.
+			// an NRE here escapes into the scene manager's event invocation, which skips
+			// the remaining SceneRequestReceived subscribers mid-transition.
 			if (Details != null &&
 				Details.Scenes != null &&
-				Details.Scenes.TryGetValue(sld.FullName, out WorldSceneDetails details) &&
+				Details.Scenes.TryGetValue(sceneName, out WorldSceneDetails details) &&
 				details.SceneTransitionImage != null)
 			{
 				SetLoadingImage(details.SceneTransitionImage);
@@ -1181,17 +1184,20 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Updates the loading progress bar on scene load progress.
 		/// </summary>
-		/// <param name="percentEvent">The event arguments for scene load percent change.</param>
-		private void OnSceneProgressUpdate(SceneLoadPercentEventArgs percentEvent)
+		/// <param name="sceneHandle">The scene instance's network handle.</param>
+		/// <param name="sceneId">The scene's manifest id.</param>
+		/// <param name="progress">The load's progress, download included, from 0 to 1. It is also what moves the stall clock.</param>
+		private void OnSceneProgressUpdate(uint sceneHandle, ushort sceneId, float progress)
 		{
-			SetProgress(percentEvent.Percent);
+			SetProgress(progress);
 		}
 
 		/// <summary>
 		/// Hides the loading screen when a scene finishes loading.
 		/// </summary>
-		/// <param name="endEvent">The event arguments for scene load end.</param>
-		private void OnSceneEndLoad(SceneLoadEndEventArgs endEvent)
+		/// <param name="sceneHandle">The scene instance's network handle.</param>
+		/// <param name="sceneId">The scene's manifest id.</param>
+		private void OnSceneEndLoad(uint sceneHandle, ushort sceneId)
 		{
 			sceneTransitionActive = false;
 			sceneLoadReporting = false;
@@ -1202,9 +1208,16 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Resets the loading image and shows the screen when a scene starts unloading.
 		/// </summary>
-		/// <param name="startEvent">The event arguments for scene unload start.</param>
-		private void OnSceneStartUnload(SceneUnloadStartEventArgs startEvent)
+		/// <param name="sceneHandle">The scene instance's network handle.</param>
+		/// <param name="sceneId">The scene's manifest id.</param>
+		/// <param name="isLoadRequested">False for a release; a load is <see cref="OnSceneStartLoad"/>'s.</param>
+		private void OnSceneStartUnload(uint sceneHandle, ushort sceneId, bool isLoadRequested)
 		{
+			if (isLoadRequested)
+			{
+				return;
+			}
+
 			SetLoadingImage(DefaultLoadingScreenSprite);
 			sceneTransitionActive = true;
 			RefreshVisibility();
@@ -1213,8 +1226,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles scene unload completion.
 		/// </summary>
-		/// <param name="endEvent">The event arguments for scene unload end.</param>
-		private void OnSceneEndUnload(SceneUnloadEndEventArgs endEvent)
+		/// <param name="sceneHandle">The released scene instance's network handle.</param>
+		/// <param name="sceneId">The scene's manifest id.</param>
+		private void OnSceneEndUnload(uint sceneHandle, ushort sceneId)
 		{
 			sceneTransitionActive = false;
 			RefreshVisibility();

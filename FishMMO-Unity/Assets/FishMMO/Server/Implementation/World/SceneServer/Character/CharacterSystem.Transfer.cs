@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Logging;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared;
@@ -53,7 +53,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <inheritdoc/>
 		public TransferOutcome Transfer(IPlayerCharacter character, in TransferDestination destination, out TransferRefusal refusal)
 		{
-			if (!TryResolveTransferable(character, out NetworkConnection conn, out refusal))
+			if (!TryResolveTransferable(character, out Connection conn, out refusal))
 			{
 				return TransferOutcome.Refused;
 			}
@@ -84,7 +84,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <inheritdoc/>
 		public TransferOutcome TransferToBindPoint(IPlayerCharacter character, out TransferRefusal refusal)
 		{
-			if (!TryResolveTransferable(character, out NetworkConnection conn, out refusal))
+			if (!TryResolveTransferable(character, out Connection conn, out refusal))
 			{
 				return TransferOutcome.Refused;
 			}
@@ -115,7 +115,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		/// <param name="deferHandOff">True when the caller may be inside a tick (see the class remarks).</param>
 		/// <returns>What happened.</returns>
-		private TransferOutcome SendToBindPoint(NetworkConnection conn, IPlayerCharacter player, bool deferHandOff = false)
+		private TransferOutcome SendToBindPoint(Connection conn, IPlayerCharacter player, bool deferHandOff = false)
 		{
 			bool sameScene = player.IsInInstance()
 				? string.Equals(player.InstanceSceneName, player.BindScene, System.StringComparison.Ordinal)
@@ -140,11 +140,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// The checks every transfer request makes before anything moves.
 		/// </summary>
-		private bool TryResolveTransferable(IPlayerCharacter character, out NetworkConnection conn, out TransferRefusal refusal)
+		private bool TryResolveTransferable(IPlayerCharacter character, out Connection conn, out TransferRefusal refusal)
 		{
 			conn = character?.Owner;
-			if (character == null || conn == null || !conn.IsActive ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) ||
+			if (character == null || conn == null || !conn.IsUsable ||
+				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) ||
 				!data.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter mapped) ||
 				!ReferenceEquals(mapped, character))
 			{
@@ -173,7 +173,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Whether this world's scene details know <paramref name="sceneName"/>.</summary>
 		private bool IsKnownScene(string sceneName)
 		{
-			return Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem) &&
+			return Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem) &&
 				sceneServerSystem.WorldSceneDetailsCache != null &&
 				sceneServerSystem.WorldSceneDetailsCache.Scenes != null &&
 				sceneServerSystem.WorldSceneDetailsCache.Scenes.ContainsKey(sceneName);
@@ -188,7 +188,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// route is left alone: that route already saved it where it was.
 		/// </remarks>
 		/// <returns>False when the queue refused the work; nothing has changed then.</returns>
-		private bool DeferHandOff(NetworkConnection conn, IPlayerCharacter character, TransferDestination destination)
+		private bool DeferHandOff(Connection conn, IPlayerCharacter character, TransferDestination destination)
 		{
 			long characterID = character.ID;
 			if (!pendingHandOffCharacterIDs.Add(characterID))
@@ -211,13 +211,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>The queued half of <see cref="DeferHandOff"/>.</summary>
-		private void CompleteDeferredHandOff(NetworkConnection conn, IPlayerCharacter character, long characterID, TransferDestination destination)
+		private void CompleteDeferredHandOff(Connection conn, IPlayerCharacter character, long characterID, TransferDestination destination)
 		{
 			pendingHandOffCharacterIDs.Remove(characterID);
 
 			// Pooled characters are reused, so the ID is checked as well as the mapping.
-			if (conn == null || !conn.IsActive || character == null || character.ID != characterID || character.Motor == null ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) ||
+			if (conn == null || !conn.IsUsable || character == null || character.ID != characterID || character.Motor == null ||
+				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) ||
 				!data.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter mapped) ||
 				!ReferenceEquals(mapped, character))
 			{
@@ -241,7 +241,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The character's connection.</param>
 		/// <param name="character">The character leaving.</param>
 		/// <param name="destination">Where it is going. <see cref="TransferDestination.SceneID"/> 0 lets the world server choose the channel.</param>
-		private void HandOffToScene(NetworkConnection conn, IPlayerCharacter character, in TransferDestination destination)
+		private void HandOffToScene(Connection conn, IPlayerCharacter character, in TransferDestination destination)
 		{
 			bool leavingInstance = character.IsInInstance();
 
@@ -274,7 +274,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				character.LastWorldPosition = destination.Position;
 				character.LastWorldRotation = destination.Rotation;
 
-				if (Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem))
+				if (Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem))
 				{
 					sceneServerSystem.NoteDeliberateInstanceExit(departedWorldServerID, departedInstanceScene, departedInstanceHandle);
 				}
@@ -298,7 +298,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			SuppressCombatLingerOnDisconnect(conn);
 
 			Log.Debug("CharacterSystem", $"{character.CharacterName} handed off to {destination.SceneName} (scene {destination.SceneID}).");
-			conn.Disconnect(false);
+			conn.Kick();
 		}
 	}
 }

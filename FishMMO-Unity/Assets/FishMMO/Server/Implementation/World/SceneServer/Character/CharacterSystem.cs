@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -27,7 +27,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	[RequiresDataContainer(typeof(CharacterSystemRuntimeData))]
 	[RequiresDataContainer(typeof(CharacterSystemMainThreadQueueData))]
 	[RequiresDataContainer(typeof(AsyncWorkerData))]
-	public partial class CharacterSystem : ServerBehaviour, ICharacterSystem<NetworkConnection, Scene>, ICharacterDeathHost
+	public partial class CharacterSystem : ServerBehaviour, ICharacterSystem<Connection, Scene>, ICharacterDeathHost
 	{
 		/// <summary>
 		/// Maximum number of queued main-thread actions processed per frame.
@@ -104,31 +104,31 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Triggered before a character is loaded from the database. <conn, CharacterID>
 		/// </summary>
-		public event Action<NetworkConnection, long> OnBeforeLoadCharacter;
+		public event Action<Connection, long> OnBeforeLoadCharacter;
 		/// <summary>
 		/// Triggered after a character is loaded from the database. <conn, Character>
 		/// </summary>
-		public event Action<NetworkConnection, IPlayerCharacter> OnAfterLoadCharacter;
+		public event Action<Connection, IPlayerCharacter> OnAfterLoadCharacter;
 		/// <summary>
 		/// Triggered immediately after a character is added to their respective cache.
 		/// </summary>
-		public event Action<NetworkConnection, IPlayerCharacter> OnConnect;
+		public event Action<Connection, IPlayerCharacter> OnConnect;
 		/// <summary>
 		/// Triggered immediately after a character is removed from their respective cache.
 		/// </summary>
-		public event Action<NetworkConnection, IPlayerCharacter> OnDisconnect;
+		public event Action<Connection, IPlayerCharacter> OnDisconnect;
 		/// <summary>
 		/// Triggered immediately after a character is spawned in the scene.
 		/// </summary>
-		public event Action<NetworkConnection, IPlayerCharacter, Scene> OnSpawnCharacter;
+		public event Action<Connection, IPlayerCharacter, Scene> OnSpawnCharacter;
 		/// <summary>
 		/// Triggered immediately after a character is despawned from the scene.
 		/// </summary>
-		public event Action<NetworkConnection, IPlayerCharacter> OnDespawnCharacter;
+		public event Action<Connection, IPlayerCharacter> OnDespawnCharacter;
 		/// <summary>
 		/// Triggered immediately after a pet is killed: the owner's connection, the owner, and the pet.
 		/// </summary>
-		public event Action<NetworkConnection, IPlayerCharacter, ICharacter> OnPetKilled;
+		public event Action<Connection, IPlayerCharacter, ICharacter> OnPetKilled;
 
 		/// <summary>
 		/// Initializes the character system, registers event handlers, and sets up character authentication and broadcast handling.
@@ -148,7 +148,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return ServerComponentInitializationStatus.FailedToFindServerManager;
 			}
 
-			if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem))
+			if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem))
 			{
 				Log.Error("CharacterSystem", "Failed to initialize: ISceneServerSystem not found");
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
@@ -183,15 +183,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			loginAuthenticator.OnClientAuthenticationResult += Authenticator_OnClientAuthenticationResult;
 
 			// Network broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<ClientValidatedSceneBroadcast>(OnClientValidatedSceneBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<ClientSceneLoadProgressBroadcast>(OnClientSceneLoadProgressBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<ClientScenesUnloadedBroadcast>(OnClientScenesUnloadedBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<RequestLeaveInstanceBroadcast>(OnClientRequestLeaveInstanceBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<RequestInstanceDetailsBroadcast>(OnClientRequestInstanceDetailsBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<InstanceKickBroadcast>(OnClientInstanceKickBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<InstancePrivacyBroadcast>(OnClientInstancePrivacyBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<TargetSelectionBroadcast>(OnClientTargetSelectionBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<DismissBuffBroadcast>(OnClientDismissBuffBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<ClientValidatedSceneBroadcast>(OnClientValidatedSceneBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<ClientSceneLoadProgressBroadcast>(OnClientSceneLoadProgressBroadcastReceived);
+			// The client's scene loads and unloads, as the authority records them (FishNet's ClientScenesUnloadedBroadcast).
+			Server.NetworkWrapper.NetworkManager.SceneManager.ConnectionSceneLoadStateChanged += SceneManager_OnConnectionSceneLoadStateChanged;
+			Server.NetworkWrapper.RegisterBroadcast<RequestLeaveInstanceBroadcast>(OnClientRequestLeaveInstanceBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<RequestInstanceDetailsBroadcast>(OnClientRequestInstanceDetailsBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<InstanceKickBroadcast>(OnClientInstanceKickBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<InstancePrivacyBroadcast>(OnClientInstancePrivacyBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<TargetSelectionBroadcast>(OnClientTargetSelectionBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<DismissBuffBroadcast>(OnClientDismissBuffBroadcastReceived);
 
 			// Chat commands. See OnLeaveInstanceCommand for why this exists alongside the
 			// RequestLeaveInstanceBroadcast handler.
@@ -215,8 +216,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Aliases = new[] { "/stuck" },
 			});
 
-			// Scene manager events
-			Server.NetworkWrapper.NetworkManager.SceneManager.OnClientLoadedStartScenes += SceneManager_OnClientLoadedStartScenes;
+			// Server manager events. Nucleus raises ClientAuthenticated once the client is placed in its join scenes, which
+			// FishMMO leaves empty, so this is FishNet's start-scene acknowledgement. See startScenesAckedClientIds.
+			ServerManager.ClientAuthenticated += ServerManager_OnClientAuthenticated;
 
 			// Connection state events
 			SubscribeToConnectionEvents();
@@ -308,7 +310,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// Network broadcasts
 			Server.NetworkWrapper.UnregisterBroadcast<ClientValidatedSceneBroadcast>(OnClientValidatedSceneBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<ClientSceneLoadProgressBroadcast>(OnClientSceneLoadProgressBroadcastReceived);
-			Server.NetworkWrapper.UnregisterBroadcast<ClientScenesUnloadedBroadcast>(OnClientScenesUnloadedBroadcastReceived);
+			Server.NetworkWrapper.NetworkManager.SceneManager.ConnectionSceneLoadStateChanged -= SceneManager_OnConnectionSceneLoadStateChanged;
 			Server.NetworkWrapper.UnregisterBroadcast<RequestLeaveInstanceBroadcast>(OnClientRequestLeaveInstanceBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<RequestInstanceDetailsBroadcast>(OnClientRequestInstanceDetailsBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<InstanceKickBroadcast>(OnClientInstanceKickBroadcastReceived);
@@ -316,8 +318,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.UnregisterBroadcast<TargetSelectionBroadcast>(OnClientTargetSelectionBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<DismissBuffBroadcast>(OnClientDismissBuffBroadcastReceived);
 
-			// Scene manager events
-			Server.NetworkWrapper.NetworkManager.SceneManager.OnClientLoadedStartScenes -= SceneManager_OnClientLoadedStartScenes;
+			// Server manager events
+			ServerManager.ClientAuthenticated -= ServerManager_OnClientAuthenticated;
 
 			// Connection state events
 			UnsubscribeFromConnectionEvents();
@@ -359,6 +361,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			characterResidencyDeadlines.Clear();
 			sceneLoadDeadlines.Clear();
 			startScenesAckedClientIds.Clear();
+			validatedSceneWaitingClientIds.Clear();
 			suppressCombatLingerClientIds.Clear();
 			pendingHandOffCharacterIDs.Clear();
 			authCallbackLastTimeByAccount.Clear();
@@ -369,14 +372,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * one is either written and then released by the shutdown flush, or released as it is if
 			 * there is nothing of it to write — never both, and never before its writes. */
 			Dictionary<long, CharacterSessionInfo> heldClaims = null;
-			if (Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> claimData))
+			if (Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> claimData))
 			{
 				heldClaims = new Dictionary<long, CharacterSessionInfo>(claimData.SessionTokens);
 			}
 
 			if (Server.Database?.ServiceRegistry == null ||
 				!Server.Database.ServiceRegistry.TryGet<ICharacterService>(out var characterService) ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data))
+				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data))
 			{
 				// Nothing can be written or released without the database. The lingers still end,
 				// through their ordinary path, so no bookkeeping outlives this run.
@@ -867,8 +870,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="character">Character the event concerns.</param>
 		/// <param name="eventName">Event name, for diagnostics.</param>
 		private static void DispatchCharacterEvent(
-			Action<NetworkConnection, IPlayerCharacter> handler,
-			NetworkConnection conn,
+			Action<Connection, IPlayerCharacter> handler,
+			Connection conn,
 			IPlayerCharacter character,
 			string eventName)
 		{
@@ -882,7 +885,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				try
 				{
-					((Action<NetworkConnection, IPlayerCharacter>)subscribers[i]).Invoke(conn, character);
+					((Action<Connection, IPlayerCharacter>)subscribers[i]).Invoke(conn, character);
 				}
 				catch (Exception ex)
 				{

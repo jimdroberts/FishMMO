@@ -1,5 +1,7 @@
 ﻿using System;
-using FishNet.Broadcast;
+using System.Collections.Generic;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -16,7 +18,8 @@ namespace FishMMO.Shared
 	/// the client cooperates.
 	/// </para>
 	/// </remarks>
-	public struct DungeonFinderListBroadcast : IBroadcast
+	[NetworkType]
+	public struct DungeonFinderListBroadcast : IMessage
 	{
 		/// <summary>ID of the dungeon entrance the player is standing at.</summary>
 		public long InteractableID;
@@ -34,6 +37,7 @@ namespace FishMMO.Shared
 	/// player is: no character IDs, no scene handles, and no members beyond the leader's name.
 	/// </remarks>
 	[Serializable]
+	[NetworkType]
 	public struct DungeonInstanceEntry
 	{
 		/// <summary>Instance row ID. The only identity a join request may name.</summary>
@@ -67,7 +71,8 @@ namespace FishMMO.Shared
 	/// held down — and a handler that returned silently would leave the list disabled for the rest
 	/// of the window's life. The same contract the merchant and container paths follow.
 	/// </remarks>
-	public struct DungeonFinderListResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct DungeonFinderListResultBroadcast : IMessage
 	{
 		/// <summary>The entrance the request named.</summary>
 		public long InteractableID;
@@ -76,7 +81,7 @@ namespace FishMMO.Shared
 		public int Difficulty;
 
 		/// <summary>Joinable instances. Empty when there are none, or when the request was refused.</summary>
-		public DungeonInstanceEntry[] Instances;
+		public List<DungeonInstanceEntry> Instances;
 
 		/// <summary>Why the list is empty, when it is empty for a reason worth saying.</summary>
 		public DungeonListFailureReason Reason;
@@ -91,7 +96,8 @@ namespace FishMMO.Shared
 	/// party requirements, the character's state — is resolved server-side from the entrance and
 	/// the roster, never taken from this message.
 	/// </remarks>
-	public struct DungeonFinderCreateBroadcast : IBroadcast
+	[NetworkType]
+	public struct DungeonFinderCreateBroadcast : IMessage
 	{
 		/// <summary>ID of the dungeon entrance scene object.</summary>
 		public long InteractableID;
@@ -113,7 +119,8 @@ namespace FishMMO.Shared
 	/// actually have offered — public, not full, the right dungeon — rather than trusted, because
 	/// a row ID is guessable and the panel is not the only thing that can send this.
 	/// </remarks>
-	public struct DungeonFinderJoinBroadcast : IBroadcast
+	[NetworkType]
+	public struct DungeonFinderJoinBroadcast : IMessage
 	{
 		/// <summary>ID of the dungeon entrance scene object.</summary>
 		public long InteractableID;
@@ -134,7 +141,8 @@ namespace FishMMO.Shared
 	/// wandered off. Refused, accepted and every later change is answered with a
 	/// <see cref="GroupFinderStatusBroadcast"/>.
 	/// </remarks>
-	public struct GroupFinderQueueBroadcast : IBroadcast
+	[NetworkType]
+	public struct GroupFinderQueueBroadcast : IMessage
 	{
 		/// <summary>ID of the dungeon entrance scene object.</summary>
 		public long InteractableID;
@@ -151,7 +159,8 @@ namespace FishMMO.Shared
 	/// Queue button and, implicitly, by closing the panel. Refused when the group has already
 	/// formed — see <see cref="GroupFinderState.Matched"/>.
 	/// </remarks>
-	public struct GroupFinderLeaveBroadcast : IBroadcast
+	[NetworkType]
+	public struct GroupFinderLeaveBroadcast : IMessage
 	{
 	}
 
@@ -164,8 +173,14 @@ namespace FishMMO.Shared
 	/// Not sent on a timer while nothing changes. It carries enough for the finder panel to draw
 	/// the wait — which dungeon, how many are waiting out of how many are needed — and nothing
 	/// that identifies the other people waiting.
+	/// <para>
+	/// A message, not members: it is also the answer to each queue and leave request, and each
+	/// refusal's <see cref="Reason"/> is spoken on arrival, so two refusals alike must both arrive.
+	/// The queue lasts only while the finder panel is open, which clears it locally on close.
+	/// </para>
 	/// </remarks>
-	public struct GroupFinderStatusBroadcast : IBroadcast
+	[NetworkType]
+	public struct GroupFinderStatusBroadcast : IMessage
 	{
 		/// <summary>Where the character stands.</summary>
 		public GroupFinderState State;

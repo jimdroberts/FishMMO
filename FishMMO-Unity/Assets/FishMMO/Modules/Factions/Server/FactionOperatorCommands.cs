@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using FishMMO.Logging;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -182,13 +182,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			if (caller.TryGet(out ITargetController targets) && targets.HasClientSelectedTarget)
 			{
-				int id = targets.ClientSelectedTargetObjectId;
-				NetworkObject callerObject = caller.NetworkObject;
-				if (id != 0 &&
+				uint id = (uint)targets.ClientSelectedTargetObjectId;
+				NetworkSystemObject callerObject = caller.NetworkObject;
+				if (id != 0u &&
 					callerObject != null &&
-					callerObject.NetworkManager != null &&
 					caller.GameObject != null &&
-					callerObject.NetworkManager.ServerManager.Objects.Spawned.TryGetValue(id, out NetworkObject targetObject) &&
+					NetworkObjects.TryGetSpawned(id, out NetworkSystemObject targetObject) &&
 					targetObject != null &&
 					targetObject.gameObject.scene == caller.GameObject.scene)
 				{

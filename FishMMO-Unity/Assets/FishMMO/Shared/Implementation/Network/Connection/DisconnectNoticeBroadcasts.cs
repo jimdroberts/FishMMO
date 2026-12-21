@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -63,7 +64,8 @@ namespace FishMMO.Shared
 	/// all.
 	/// </para>
 	/// </remarks>
-	public struct DisconnectNoticeBroadcast : IBroadcast
+	[NetworkType]
+	public struct DisconnectNoticeBroadcast : IMessage
 	{
 		/// <summary>Why the connection is being closed.</summary>
 		public DisconnectNoticeReason Reason;
@@ -79,5 +81,8 @@ namespace FishMMO.Shared
 		/// leaves the player watching a spinner for minutes before reaching the same place.
 		/// </remarks>
 		public bool Terminal;
+
+		/// <inheritdoc/>
+		public bool IsAuthenticationRequired => false;
 	}
 }

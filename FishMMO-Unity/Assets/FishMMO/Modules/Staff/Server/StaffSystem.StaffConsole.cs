@@ -1,4 +1,5 @@
-using FishNet.Connection;
+using Nucleus.Connections;
+using Nucleus.Managers.Messages;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,7 +13,7 @@ using FishMMO.Server.Core;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using UnityEngine.SceneManagement;
-using Channel = FishNet.Transporting.Channel;
+using Channel = Nucleus.Transports.Channel;
 
 namespace FishMMO.Server.Implementation.World.SceneServer
 {
@@ -58,9 +59,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Registers the staff console's read requests.</summary>
 		private void RegisterStaffConsoleBroadcasts()
 		{
-			Server.NetworkWrapper.RegisterBroadcast<StaffRosterRequestBroadcast>(OnStaffRosterRequest, true);
-			Server.NetworkWrapper.RegisterBroadcast<StaffTicketQueueRequestBroadcast>(OnStaffTicketQueueRequest, true);
-			Server.NetworkWrapper.RegisterBroadcast<StaffTicketDetailRequestBroadcast>(OnStaffTicketDetailRequest, true);
+			Server.NetworkWrapper.RegisterBroadcast<StaffRosterRequestBroadcast>(OnStaffRosterRequest);
+			Server.NetworkWrapper.RegisterBroadcast<StaffTicketQueueRequestBroadcast>(OnStaffTicketQueueRequest);
+			Server.NetworkWrapper.RegisterBroadcast<StaffTicketDetailRequestBroadcast>(OnStaffTicketDetailRequest);
 		}
 
 		/// <summary>Unregisters the staff console's read requests.</summary>
@@ -85,8 +86,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private void SendStaffConsoleCatalog(IPlayerCharacter character, bool open)
 		{
-			NetworkConnection conn = character?.Owner;
-			if (conn == null || !conn.IsActive || character.AccessLevel < AccessLevel.GameMaster)
+			Connection conn = character?.Owner;
+			if (conn == null || !conn.IsUsable || character.AccessLevel < AccessLevel.GameMaster)
 			{
 				return;
 			}
@@ -122,9 +123,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				AccessLevel = (byte)character.AccessLevel,
 				Open = open,
-				Views = new[] { "players", "tickets" },
-				Commands = entries.ToArray(),
-			}, true, Channel.Reliable);
+				Views = new List<string> { "players", "tickets" },
+				Commands = entries,
+			}, Channel.Reliable);
 
 			Reply(character, $"Staff console opened with {entries.Count} command(s).");
 		}
@@ -143,7 +144,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </param>
 		/// <param name="character">The authorised staff member.</param>
 		/// <returns>True when the request should be answered.</returns>
-		private bool TryAuthorizeStaffRequest(NetworkConnection conn, string request, int kind, string detail, bool autoRefresh, out IPlayerCharacter character)
+		private bool TryAuthorizeStaffRequest(Connection conn, string request, int kind, string detail, bool autoRefresh, out IPlayerCharacter character)
 		{
 			character = null;
 			if (conn == null ||
@@ -186,7 +187,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Answers a roster request with every character in the requester's scene instance.</summary>
-		private void OnStaffRosterRequest(NetworkConnection conn, StaffRosterRequestBroadcast msg, Channel channel)
+		private void OnStaffRosterRequest(Connection conn, StaffRosterRequestBroadcast msg, Channel channel)
 		{
 			if (!TryAuthorizeStaffRequest(conn, "roster", 0, string.Empty, msg.AutoRefresh, out IPlayerCharacter staff) ||
 				!TryGetOnlineCharacters(out var mapping) ||
@@ -233,12 +234,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				SceneName = staff.CurrentSceneName() ?? string.Empty,
 				TotalInScene = total,
 				TotalOnServer = mapping.CharactersByID.Count,
-				Characters = rows.ToArray(),
-			}, true, Channel.Reliable);
+				Characters = rows,
+			}, Channel.Reliable);
 		}
 
 		/// <summary>Answers a ticket queue request with one page.</summary>
-		private void OnStaffTicketQueueRequest(NetworkConnection conn, StaffTicketQueueRequestBroadcast msg, Channel channel)
+		private void OnStaffTicketQueueRequest(Connection conn, StaffTicketQueueRequestBroadcast msg, Channel channel)
 		{
 			if (!TryAuthorizeStaffRequest(conn, "tickets", 1, $"filter {msg.Filter} page {msg.Page}", autoRefresh: false, out IPlayerCharacter staff))
 			{
@@ -257,7 +258,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					Filter = filter,
 					Page = page,
-					Tickets = Array.Empty<StaffTicketSummary>(),
+					Tickets = new List<StaffTicketSummary>(),
 				};
 				string failure = null;
 
@@ -282,7 +283,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							response.Tickets = (result.Data.Items ?? Array.Empty<SupportTicketData>())
 								.Where(t => t != null)
 								.Select(ToStaffTicketSummary)
-								.ToArray();
+								.ToList();
 						}
 					}
 				}
@@ -297,7 +298,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Answers a ticket detail request, internal notes included.</summary>
-		private void OnStaffTicketDetailRequest(NetworkConnection conn, StaffTicketDetailRequestBroadcast msg, Channel channel)
+		private void OnStaffTicketDetailRequest(Connection conn, StaffTicketDetailRequestBroadcast msg, Channel channel)
 		{
 			if (!TryAuthorizeStaffRequest(conn, "ticket", 2, $"#{msg.TicketID}", autoRefresh: false, out IPlayerCharacter staff) || msg.TicketID <= 0)
 			{
@@ -315,7 +316,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					Found = false,
 					Ticket = new StaffTicketSummary() { TicketID = ticketID },
-					Messages = Array.Empty<StaffTicketMessageEntry>(),
+					Messages = new List<StaffTicketMessageEntry>(),
 				};
 				string failure = null;
 
@@ -355,7 +356,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 									Internal = m.Internal,
 									Body = OperatorCommandParsing.Truncate(m.Body ?? string.Empty, StaffTicketTextLength),
 								})
-								.ToArray();
+								.ToList();
 						}
 						else if (!result.IsSuccess && result.ErrorCode != DatabaseErrorCodes.NotFound)
 						{
@@ -383,12 +384,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Resolved by id, and the level re-checked: an account demoted while the read ran is not
 		/// sent what it asked for as a game master.
 		/// </remarks>
-		private void AnswerStaffRequest<T>(long staffID, string failure, T response) where T : struct, FishNet.Broadcast.IBroadcast
+		private void AnswerStaffRequest<T>(long staffID, string failure, T response) where T : struct, IMessage
 		{
 			if (!TryGetOnlineCharacters(out var mapping) ||
 				!mapping.CharactersByID.TryGetValue(staffID, out IPlayerCharacter staff) ||
 				staff?.Owner == null ||
-				!staff.Owner.IsActive ||
+				!staff.Owner.IsUsable ||
 				staff.AccessLevel < AccessLevel.GameMaster)
 			{
 				return;
@@ -399,7 +400,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Reply(staff, failure);
 				return;
 			}
-			Server.NetworkWrapper.Broadcast(staff.Owner, response, true, Channel.Reliable);
+			Server.NetworkWrapper.Broadcast(staff.Owner, response, Channel.Reliable);
 		}
 
 		/// <summary>Projects a ticket onto the console's summary shape.</summary>

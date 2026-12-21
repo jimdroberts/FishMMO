@@ -1,5 +1,5 @@
 ﻿using System.Collections.Generic;
-using FishNet.Broadcast;
+using Nucleus.Systems;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
@@ -85,13 +85,16 @@ namespace FishMMO.Shared
 			 * Invoke runs on the owning client as well — the consumable pipeline predicts the use —
 			 * but knowledge is not a thing to predict. A predicted grant the server then denies
 			 * leaves the client believing it knows something it does not, and nothing corrects it
-			 * short of a relog; the same grant arriving by broadcast is authoritative and costs one
-			 * round trip nobody is waiting on. Every other grant in the game works this way.
+			 * short of a relog; the same grant arriving as the server's state is authoritative and
+			 * costs one round trip nobody is waiting on. Every other grant in the game works this way.
 			 *
 			 * The learn methods raise the controller's knowledge events, which is what puts the
-			 * entry in the abilities panel and marks the character for the next save. */
-			if (character.NetworkObject == null ||
-				!character.NetworkObject.IsServerStarted ||
+			 * entry in the abilities panel and marks the character for the next save, and on the
+			 * server write the owner's known sets, which is how the owner is told. */
+			NetworkSystem networkSystem = character.NetworkSystem;
+			if (networkSystem == null ||
+				networkSystem.CoreManager == null ||
+				!networkSystem.CoreManager.TransportManager.IsServerStarted ||
 				!character.TryGet(out IAbilityKnowledgeController abilityController))
 			{
 				return true;
@@ -102,7 +105,7 @@ namespace FishMMO.Shared
 			return true;
 		}
 
-		/// <summary>Learns the scroll's base abilities and tells the owner about each new one.</summary>
+		/// <summary>Learns the scroll's base abilities; the learn writes the owner's known set.</summary>
 		private void GrantBaseAbilities(IPlayerCharacter character, IAbilityKnowledgeController abilityController)
 		{
 			if (AbilityTemplates == null)
@@ -119,11 +122,10 @@ namespace FishMMO.Shared
 				}
 
 				abilityController.LearnBaseAbility(template);
-				SendToOwner(character, new KnownAbilityAddBroadcast() { TemplateID = template.ID });
 			}
 		}
 
-		/// <summary>Learns the scroll's effects and tells the owner about each new one.</summary>
+		/// <summary>Learns the scroll's effects; the learn writes the owner's known set.</summary>
 		private void GrantAbilityEvents(IPlayerCharacter character, IAbilityKnowledgeController abilityController)
 		{
 			if (AbilityEvents == null)
@@ -139,16 +141,7 @@ namespace FishMMO.Shared
 				}
 
 				abilityController.LearnAbilityEvent(abilityEvent);
-				SendToOwner(character, new KnownAbilityEventAddBroadcast() { TemplateID = abilityEvent.ID });
 			}
-		}
-
-		/// <summary>
-		/// Sends a message to the character's owning connection, when it has one.
-		/// </summary>
-		private static void SendToOwner<T>(ICharacter character, T message) where T : struct, IBroadcast
-		{
-			OwnerSends.Send(character?.Owner, message);
 		}
 	}
 }

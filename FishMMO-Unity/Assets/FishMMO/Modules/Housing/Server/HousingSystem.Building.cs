@@ -7,7 +7,7 @@ using FishMMO.Logging;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using FishMMO.Server.Core.World.SceneServer;
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine;
 
 namespace FishMMO.Server.Implementation.World.SceneServer
@@ -314,7 +314,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// False when the request is refused outright, which the caller answers. True when it was
 		/// accepted; the answer then follows from here once the database has replied.
 		/// </returns>
-		public bool TryFinishBuilding(NetworkConnection conn, IPlayerCharacter player, IPlotFoundation foundation)
+		public bool TryFinishBuilding(Connection conn, IPlayerCharacter player, IPlotFoundation foundation)
 		{
 			if (!MayChangeHeldState(player, foundation, PlotState.Building))
 			{
@@ -341,7 +341,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// False when the request is refused outright, which the caller answers. True when it was
 		/// accepted; the answer then follows from here once the database has replied.
 		/// </returns>
-		public bool TryReopenBuilding(NetworkConnection conn, IPlayerCharacter player, IPlotFoundation foundation)
+		public bool TryReopenBuilding(Connection conn, IPlayerCharacter player, IPlotFoundation foundation)
 		{
 			if (!MayChangeHeldState(player, foundation, PlotState.Occupied))
 			{
@@ -374,9 +374,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// reclaimed, or moved on from another channel, in the meantime answers
 		/// <see cref="HousingResult.WrongState"/> and is not touched.
 		/// </remarks>
-		private void ChangeHeldState(NetworkConnection conn, IPlayerCharacter player, long plotID, PlotState from, PlotState to)
+		private void ChangeHeldState(Connection conn, IPlayerCharacter player, long plotID, PlotState from, PlotState to)
 		{
 			long characterID = player.ID;
+
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
 
 			// EnqueuePersistence: a finish has already ended the session in memory, so the state move must run.
 			EnqueuePersistence(async () =>
@@ -384,7 +387,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!TryGetDbService(out IPlotService plotService))
 				{
 					Log.Error("HousingSystem", $"Could not move plot {plotID} from {from} to {to}: IPlotService unavailable.");
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.Failed);
 					return;
 				}
 
@@ -398,7 +401,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!moved.IsSuccess)
 				{
 					Log.Error("HousingSystem", $"Could not move plot {plotID} from {from} to {to}: [{moved.ErrorCode}] {moved.ErrorMessage}");
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.Failed);
 					return;
 				}
 
@@ -406,7 +409,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					/* The plot moved on underneath the request — reclaimed for unpaid tax, or already
 					 * there. Either way this is no longer the transition to make. */
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.WrongState);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.WrongState);
 					return;
 				}
 
@@ -420,7 +423,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							EvictTrespassers(copy);
 						}
 					}
-					SendHousingResult(conn, plotID, HousingResult.Success);
+					SendHousingResult(conn, connId, plotID, HousingResult.Success);
 				}))
 				{
 					Log.Warning("HousingSystem", $"Could not apply the {to} state for plot {plotID} locally; the plot sync applies it.");
@@ -585,7 +588,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// lie about. <see cref="EvaluatePlacement"/> is the shared arithmetic both sides use, so an
 		/// honest client's preview and this verdict agree.
 		/// </remarks>
-		private void PlaceStructure(NetworkConnection conn, IPlayerCharacter player, PlotFoundation plot, int templateID, Vector3 localPosition, float yaw)
+		private void PlaceStructure(Connection conn, IPlayerCharacter player, PlotFoundation plot, int templateID, Vector3 localPosition, float yaw)
 		{
 			PlotStructureTemplate template = PlotStructureTemplate.Get<PlotStructureTemplate>(templateID);
 			if (template == null)
@@ -621,6 +624,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			long plotID = plot.PlotID;
 			long characterID = player.ID;
+			uint connId = conn.Id;
 
 			/* The room is taken now, on the main thread, before anything else can be tested against
 			 * this plot — see reservedPlacements. It is only a reservation: the piece itself joins the
@@ -634,7 +638,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!TryGetDbService(out IPlotStructureService structureService))
 				{
 					Log.Error("HousingSystem", $"Could not place structure {templateID} on plot {plotID}: IPlotStructureService unavailable.");
-					FailPlacementOnMainThread(conn, plotID, reserved);
+					FailPlacementOnMainThread(conn, connId, plotID, reserved);
 					return;
 				}
 
@@ -644,7 +648,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!placed.IsSuccess || placed.Data <= 0)
 				{
 					Log.Error("HousingSystem", $"Could not place structure {templateID} on plot {plotID}: [{placed.ErrorCode}] {placed.ErrorMessage}");
-					FailPlacementOnMainThread(conn, plotID, reserved);
+					FailPlacementOnMainThread(conn, connId, plotID, reserved);
 					return;
 				}
 
@@ -656,7 +660,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					ReleasePlacement(plotID, reserved);
 					CacheStructure(plotID, structure);
-					SendHousingResult(conn, plotID, HousingResult.Success);
+					SendHousingResult(conn, connId, plotID, HousingResult.Success);
 				}))
 				{
 					/* The reservation stays, and that is correct: the piece exists, and the room it
@@ -709,12 +713,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Gives back a refused placement's room and tells the player. Callable from the worker.
 		/// </summary>
-		private void FailPlacementOnMainThread(NetworkConnection conn, long plotID, Bounds reserved)
+		private void FailPlacementOnMainThread(Connection conn, uint connId, long plotID, Bounds reserved)
 		{
 			if (!TryEnqueueHousingMainThread(() =>
 			{
 				ReleasePlacement(plotID, reserved);
-				SendHousingResult(conn, plotID, HousingResult.Failed);
+				SendHousingResult(conn, connId, plotID, HousingResult.Failed);
 			}))
 			{
 				Log.Warning("HousingSystem", $"Could not report the failed placement on plot {plotID}; its room stays reserved until the plot is next cleared.");
@@ -729,7 +733,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// the permission to place. Removal is what destroys work; a friend helping decorate needs
 		/// one, and only a trusted one needs both.
 		/// </remarks>
-		private void RemoveStructure(NetworkConnection conn, IPlayerCharacter player, PlotFoundation plot, long structureID)
+		private void RemoveStructure(Connection conn, IPlayerCharacter player, PlotFoundation plot, long structureID)
 		{
 			if (structureID <= 0)
 			{
@@ -745,13 +749,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			long plotID = plot.PlotID;
 			long characterID = player.ID;
+			uint connId = conn.Id;
 
 			if (!TryEnqueueAsyncWork(async () =>
 			{
 				if (!TryGetDbService(out IPlotStructureService structureService))
 				{
 					Log.Error("HousingSystem", $"Could not remove structure {structureID} from plot {plotID}: IPlotStructureService unavailable.");
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.Failed);
 					return;
 				}
 
@@ -762,7 +767,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!removed.IsSuccess)
 				{
 					Log.Error("HousingSystem", $"Could not remove structure {structureID} from plot {plotID}: [{removed.ErrorCode}] {removed.ErrorMessage}");
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.Failed);
 					return;
 				}
 
@@ -774,7 +779,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					if (!TryEnqueueHousingMainThread(() =>
 					{
 						UncacheStructure(plotID, structureID);
-						SendHousingResult(conn, plotID, HousingResult.Failed);
+						SendHousingResult(conn, connId, plotID, HousingResult.Failed);
 					}))
 					{
 						Log.Warning("HousingSystem", $"Could not report the refused removal on plot {plotID}.");
@@ -785,7 +790,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!TryEnqueueHousingMainThread(() =>
 				{
 					UncacheStructure(plotID, structureID);
-					SendHousingResult(conn, plotID, HousingResult.Success);
+					SendHousingResult(conn, connId, plotID, HousingResult.Success);
 				}))
 				{
 					Log.Warning("HousingSystem", $"Could not record the removal on plot {plotID}; it will correct on the next resolve.");

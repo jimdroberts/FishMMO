@@ -20,7 +20,7 @@ ruin is resettled in time. A player's standing with the holders decides the serv
 Assets/FishMMO/Modules/Settlements/
 ├── Runtime/   FishMMO.Settlements          SettlementSite, SettlementState and SettlementCondition, SettlementRegistry,
 │                                           SettlementStates, SettlementAccess, SettlementNaming, SettlementPlaceNames,
-│                                           SettlementStatesBroadcast; SettlementsModule; CampSite, CampRegistry,
+│                                           SettlementSceneState; SettlementsModule; CampSite, CampRegistry,
 │                                           RaidRules, RaidTypes, RaidNoticeBroadcast
 ├── Server/    FishMMO.Settlements.Server   The settlement system (database sync, spawner overrides, service gate,
 │                                           respawn choice) and the /gm town and /admin town commands; the raid
@@ -44,9 +44,10 @@ Assets/FishMMO/Modules/Settlements/
   so servers polling for changes see the restore. Each change bumps the site's `Revision`; an older state is ignored.
 - **The server** keeps the overrides in the database (`world_settlements`, with `settlement_history` as the audit),
   polls for other servers' changes, applies each change to every loaded copy (the town's people respawn as the holder,
-  or not at all when sacked) and sends `SettlementStatesBroadcast` to the clients in those copies: the full set
-  (`Replace`) on joining a scene, the changed sites after.
-- **The client** applies the broadcast, reads each loaded scene's sites, and renames what it shows through the core's
+  or not at all when sacked) and writes it to each copy's `SettlementSceneState`: one networked object per copy with
+  settlements, spawned as the copy opens with the scene's whole set (a client entering later reads it from the spawn)
+  and gone with the copy. Its prefab must be in the `NetworkPrefabCollection`.
+- **The client** takes the set from the scene's object into `SettlementStates`, reads each loaded scene's sites, and renames what it shows through the core's
   `PlaceNameOverrides`: the world map's and minimap's labels, the waypoint names and the region toast.
 - **Names.** An occupier names the town with `SettlementNaming.NameFor`: the generator's point-of-interest request for
   the site's kind, biome and climate variant (from the scene's POI asset), in the holder's race, seeded from the site id

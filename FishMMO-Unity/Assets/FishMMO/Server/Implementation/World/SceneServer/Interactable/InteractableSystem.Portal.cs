@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
@@ -36,9 +36,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 	/// confirmed stays dirty in the store and is retried every <see cref="portalFlushIntervalSeconds"/>
 	/// and when the character leaves. Both merges are idempotent (OR, and the later deadline), so a
 	/// retry can never undo anything.</para>
-	/// <para><b>Telling clients.</b> Broadcasts only (the observer policy): the full set for a scene
-	/// to a player entering it or once its records load, one change to the owner for a per-character
-	/// activation, and one change to every player in the scene for a world opening.</para>
+	/// <para><b>Telling clients.</b> State, not messages. The portals open for the world are written to
+	/// each loaded copy's <see cref="PortalSceneState"/>, spawned as the copy opens (when it has a
+	/// world-scoped portal) with every opening its scene's rows hold, so every player in the copy, one
+	/// who arrives later too, reads them; each world opening is written as it happens. The portals open
+	/// for one character alone are written to its <see cref="IPortalController"/> (owner only) when it
+	/// spawns in a scene, when its record loads, and when it opens one.</para>
 	/// <para>Without the two database services the store is memory-only and every record counts as
 	/// loaded: portals still work, and forget on restart.</para>
 	/// </remarks>
@@ -55,7 +58,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		private const float PortalLoadTimeoutSeconds = 30.0f;
 
 		private PortalActivationStore portalStore;
-		private ICharacterSystem<NetworkConnection, Scene> portalCharacterSystem;
+		private ICharacterSystem<Connection, Scene> portalCharacterSystem;
 		private float portalFlushTimer;
 		private float portalRefreshTimer;
 
@@ -70,6 +73,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 		private readonly List<WaypointPageSnapshot> portalPageScratch = new List<WaypointPageSnapshot>();
 		private readonly List<PortalActivation> portalScratch = new List<PortalActivation>();
+		private readonly List<ushort> portalIndexScratch = new List<ushort>();
+
+		/// <summary>The object carrying each loaded copy's world openings, by Unity scene handle. Main thread.</summary>
+		private readonly Dictionary<SceneHandle, PortalSceneState> portalSceneStates = new Dictionary<SceneHandle, PortalSceneState>();
 
 		private void InitializePortals()
 		{
@@ -89,6 +96,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			PortalActivationStore.Current = portalStore;
 
 			PortalRegistry.Registered += PortalRegistry_OnRegistered;
+			NetworkScenes.SceneOpened += SceneManager_OnPortalSceneLoadEnd;
+			NetworkScenes.SceneClosed += SceneManager_OnPortalSceneUnloadEnd;
 
 			if (Server.BehaviourRegistry.TryGet(out portalCharacterSystem) && portalCharacterSystem != null)
 			{
@@ -107,12 +116,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			foreach (string sceneName in sceneNames)
 			{
 				TryLoadScenePortals(sceneName);
+				WritePortalScenes(sceneName);
 			}
 		}
 
 		private void DeinitializePortals()
 		{
 			PortalRegistry.Registered -= PortalRegistry_OnRegistered;
+			NetworkScenes.SceneOpened -= SceneManager_OnPortalSceneLoadEnd;
+			NetworkScenes.SceneClosed -= SceneManager_OnPortalSceneUnloadEnd;
+			foreach (PortalSceneState state in portalSceneStates.Values)
+			{
+				SceneStateObjects.Despawn(state);
+			}
+			portalSceneStates.Clear();
 
 			if (portalCharacterSystem != null)
 			{
@@ -179,7 +196,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 		#region Character lifecycle
 
-		private void CharacterSystem_OnPortalCharacterLoaded(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnPortalCharacterLoaded(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null || character.ID <= 0)
 			{
@@ -189,7 +206,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			TryLoadCharacterPortals(character.ID);
 		}
 
-		private void CharacterSystem_OnPortalCharacterDisconnected(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnPortalCharacterDisconnected(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null || portalStore == null)
 			{
@@ -201,9 +218,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			portalStore.ReleaseCharacter(character.ID);
 		}
 
-		private void CharacterSystem_OnPortalCharacterSpawned(NetworkConnection conn, IPlayerCharacter character, Scene scene)
+		private void CharacterSystem_OnPortalCharacterSpawned(Connection conn, IPlayerCharacter character, Scene scene)
 		{
-			SendPortalStates(character);
+			WritePortalCharacter(character);
 		}
 
 		private void PortalRegistry_OnRegistered(PortalActivation portal)
@@ -212,6 +229,24 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				TryLoadScenePortals(portal.SceneName);
 			}
+		}
+
+		/// <summary>
+		/// A scene this server opened has loaded (<see cref="NetworkScenes.SceneOpened"/>): its portals registered as it loaded,
+		/// so a copy with a world-scoped portal gets its <see cref="PortalSceneState"/> now.
+		/// </summary>
+		private void SceneManager_OnPortalSceneLoadEnd(Scene scene, uint sceneHandle)
+		{
+			WritePortalScene(scene);
+		}
+
+		/// <summary>
+		/// A scene this server opened has unloaded (<see cref="NetworkScenes.SceneClosed"/>). Its object went with it (the unload
+		/// destroyed it, which despawned it); only the handle is read.
+		/// </summary>
+		private void SceneManager_OnPortalSceneUnloadEnd(Scene scene, uint sceneHandle)
+		{
+			portalSceneStates.Remove(scene.handle);
 		}
 
 		private void PortalStore_OnLoadRequested(long characterID, string sceneName)
@@ -309,7 +344,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			// Bits set on an earlier visit whose write never landed are back in the record; write them now.
 			EnqueuePortalCharacterMerge(characterID);
 
-			SendPortalStates(character);
+			WritePortalCharacter(character);
 		}
 
 		/// <summary>Starts reading a scene's world rows, unless loaded (or <paramref name="refresh"/>) or in flight.</summary>
@@ -373,7 +408,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 		}
 
-		/// <summary>Installs a scene's world rows and tells the players standing in it. Main thread.</summary>
+		/// <summary>Installs a scene's world rows and writes them to every loaded copy of the scene. Main thread.</summary>
 		private void ApplyLoadedScenePortals(PortalActivationStore store, string sceneName, List<(int Index, PortalWorldState State)> rows)
 		{
 			portalScenesLoading.Remove(sceneName);
@@ -389,15 +424,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			// A first read answers every player who was told "not ready"; a refresh only matters when another server opened something.
-			foreach (IPlayerCharacter character in portalResidents.Values)
-			{
-				if (character?.GameObject != null &&
-					string.Equals(character.GameObject.scene.name, sceneName, StringComparison.Ordinal))
-				{
-					SendPortalStates(character);
-				}
-			}
+			// A first read writes what the copies could not hold yet; a refresh only matters when another server opened something.
+			WritePortalScenes(sceneName);
 		}
 
 		#endregion
@@ -408,34 +436,32 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		{
 			// Site discoveries share the record (PointOfInterestDiscovery); they are persisted here but are not portal states.
 			if (!PointOfInterestDiscovery.IsDiscoveryKey(sceneName) &&
-				portalResidents.TryGetValue(characterID, out IPlayerCharacter character) && character?.Owner != null)
+				portalResidents.TryGetValue(characterID, out IPlayerCharacter character) && character?.GameObject != null &&
+				string.Equals(character.GameObject.scene.name, sceneName, StringComparison.Ordinal))
 			{
-				Server.NetworkWrapper.Broadcast(character.Owner, new PortalStateChangedBroadcast()
-				{
-					SceneName = sceneName,
-					Index = (ushort)portalIndex,
-					RemainingSeconds = PortalActivationRules.NoExpiry,
-				}, true, Channel.Reliable);
+				WritePortalCharacter(character);
 			}
 			EnqueuePortalCharacterMerge(characterID);
 		}
 
 		private void PortalStore_OnWorldActivated(string sceneName, int portalIndex, PortalWorldState state)
 		{
-			int remaining = state.RemainingSeconds(portalStore != null ? portalStore.NowUnixMs : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-			foreach (IPlayerCharacter character in portalResidents.Values)
+			// Every loaded copy of the scene shares the world's opening.
+			for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; ++i)
 			{
-				if (character?.Owner == null || character.GameObject == null ||
-					!string.Equals(character.GameObject.scene.name, sceneName, StringComparison.Ordinal))
+				Scene scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+				if (!scene.isLoaded || !string.Equals(scene.name, sceneName, StringComparison.Ordinal))
 				{
 					continue;
 				}
-				Server.NetworkWrapper.Broadcast(character.Owner, new PortalStateChangedBroadcast()
+				if (portalSceneStates.TryGetValue(scene.handle, out PortalSceneState sceneState) && sceneState != null)
 				{
-					SceneName = sceneName,
-					Index = (ushort)portalIndex,
-					RemainingSeconds = remaining,
-				}, true, Channel.Reliable);
+					WritePortalOpening(sceneState, portalIndex, state);
+				}
+				else
+				{
+					WritePortalScene(scene);
+				}
 			}
 			EnqueuePortalWorldMerge();
 		}
@@ -550,13 +576,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 		#endregion
 
+		#region Telling clients
+
 		/// <summary>
-		/// Tells a player every portal open for them in the scene they stand in, replacing what their
-		/// client held for it. Skipped while a record that decides it is unread; the read sends it.
+		/// Writes the per-character portals open for a player in the scene they stand in to their
+		/// <see cref="IPortalController"/>, replacing what it held. Skipped while their record is unread; the read writes it.
 		/// </summary>
-		private void SendPortalStates(IPlayerCharacter character)
+		private void WritePortalCharacter(IPlayerCharacter character)
 		{
-			if (portalStore == null || character?.Owner == null || character.GameObject == null)
+			if (portalStore == null || character?.GameObject == null || !character.TryGet(out IPortalController portalController))
 			{
 				return;
 			}
@@ -564,39 +592,131 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			Scene scene = character.GameObject.scene;
 			portalScratch.Clear();
 			PortalRegistry.Collect(scene.handle, portalScratch);
-			if (portalScratch.Count == 0)
-			{
-				return;
-			}
-
-			long now = portalStore.NowUnixMs;
-			var indices = new List<ushort>(portalScratch.Count);
-			var remaining = new List<int>(portalScratch.Count);
+			portalIndexScratch.Clear();
 			for (int i = 0; i < portalScratch.Count; ++i)
 			{
 				PortalActivation portal = portalScratch[i];
-				bool? characterActive = portalStore.IsCharacterActive(character.ID, scene.name, portal.PortalIndex);
-				PortalWorldState? world = portalStore.WorldState(scene.name, portal.PortalIndex);
-				bool? active = PortalActivationRules.IsActive(portal.Scope, characterActive, world, now);
-				if (!active.HasValue)
+				if (PortalActivationRules.IsWorldScope(portal.Scope))
 				{
+					continue;
+				}
+				bool? characterActive = portalStore.IsCharacterActive(character.ID, scene.name, portal.PortalIndex);
+				if (!characterActive.HasValue)
+				{
+					portalScratch.Clear();
+					portalIndexScratch.Clear();
 					return;
 				}
-				if (active.Value)
+				if (characterActive.Value)
 				{
-					indices.Add((ushort)portal.PortalIndex);
-					remaining.Add(PortalActivationRules.RemainingSeconds(portal.Scope, characterActive, world, now));
+					portalIndexScratch.Add((ushort)portal.PortalIndex);
 				}
 			}
 			portalScratch.Clear();
 
-			Server.NetworkWrapper.Broadcast(character.Owner, new PortalStatesBroadcast()
-			{
-				SceneName = scene.name,
-				Indices = indices.ToArray(),
-				RemainingSeconds = remaining.ToArray(),
-			}, true, Channel.Reliable);
+			portalController.Write(scene.name, portalIndexScratch);
+			portalIndexScratch.Clear();
 		}
+
+		/// <summary>Writes the world openings of every loaded copy of a scene (<see cref="WritePortalScene"/>).</summary>
+		private void WritePortalScenes(string sceneName)
+		{
+			if (string.IsNullOrEmpty(sceneName))
+			{
+				return;
+			}
+			for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; ++i)
+			{
+				Scene scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+				if (scene.isLoaded && string.Equals(scene.name, sceneName, StringComparison.Ordinal))
+				{
+					WritePortalScene(scene);
+				}
+			}
+		}
+
+		/// <summary>
+		/// Writes a loaded copy's world openings to its <see cref="PortalSceneState"/>, spawning it first (the openings ride the
+		/// spawn) when the copy has a world-scoped portal and no object yet. A portal whose scene rows are unread is left as it
+		/// is; the read writes it.
+		/// </summary>
+		private void WritePortalScene(Scene scene)
+		{
+			if (portalStore == null || !scene.IsValid() || !scene.isLoaded)
+			{
+				return;
+			}
+
+			portalScratch.Clear();
+			PortalRegistry.Collect(scene.handle, portalScratch);
+			bool spawned = portalSceneStates.TryGetValue(scene.handle, out PortalSceneState state) && state != null;
+			if (!spawned && (!AnyWorldPortal(portalScratch) || !CanSpawnPortalSceneState(scene) || !SceneStateObjects.TryRent(out state)))
+			{
+				portalScratch.Clear();
+				return;
+			}
+
+			for (int i = 0; i < portalScratch.Count; ++i)
+			{
+				PortalActivation portal = portalScratch[i];
+				if (!PortalActivationRules.IsWorldScope(portal.Scope))
+				{
+					continue;
+				}
+				PortalWorldState? world = portalStore.WorldState(scene.name, portal.PortalIndex);
+				if (world.HasValue)
+				{
+					WritePortalOpening(state, portal.PortalIndex, world.Value);
+				}
+			}
+			portalScratch.Clear();
+
+			if (!spawned && SceneStateObjects.Spawn(state, scene))
+			{
+				portalSceneStates[scene.handle] = state;
+			}
+		}
+
+		/// <summary>Writes one world opening, or drops it once it has closed.</summary>
+		private void WritePortalOpening(PortalSceneState state, int portalIndex, in PortalWorldState world)
+		{
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			if (state == null || networkManager == null || portalStore == null)
+			{
+				return;
+			}
+			uint closesAt = PortalSceneState.ClosesAtTick(world, portalStore.NowUnixMs, networkManager.NetworkLoopManager.Tick, networkManager.NetworkLoopManager.TickDelta());
+			if (closesAt == 0u)
+			{
+				state.RemoveOpening(portalIndex);
+			}
+			else
+			{
+				state.WriteOpening(portalIndex, closesAt);
+			}
+		}
+
+		/// <summary>Whether any of <paramref name="portals"/> opens for the world.</summary>
+		private static bool AnyWorldPortal(List<PortalActivation> portals)
+		{
+			for (int i = 0; i < portals.Count; ++i)
+			{
+				if (portals[i] != null && PortalActivationRules.IsWorldScope(portals[i].Scope))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>Whether a scene's object can spawn now: the server runs, and the scene is one it opened through Nucleus.</summary>
+		private bool CanSpawnPortalSceneState(Scene scene)
+		{
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			return networkManager != null && networkManager.TransportManager.IsServerStarted && NetworkScenes.TryGetSceneHandle(scene, out _);
+		}
+
+		#endregion
 
 		private static long ToUnixMs(DateTime utc)
 		{

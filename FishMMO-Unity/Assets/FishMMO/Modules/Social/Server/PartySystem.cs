@@ -1,5 +1,7 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -31,7 +33,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	[RequiresDataContainer(typeof(PartySystemMainThreadQueueData))]
 	[RequiresDataContainer(typeof(PartyCombatMeterData))]
 	[RequiresDataContainer(typeof(AsyncWorkerData))]
-	public class PartySystem : ServerBehaviour, IPartySystem<NetworkConnection>
+	public class PartySystem : ServerBehaviour, IPartySystem<Connection>
 	{
 		/// <summary>
 		/// Maximum number of queued main-thread actions processed per frame.
@@ -404,42 +406,35 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private readonly Dictionary<SceneHandle, List<IPlayerCharacter>> vitalsSceneGroups = new Dictionary<SceneHandle, List<IPlayerCharacter>>();
 
 		/// <summary>
-		/// Which observed-buff set each vitals recipient was last sent for each member it sees.
+		/// Which observed-buff set each vitals recipient's party state holds for each row it sees.
 		/// </summary>
 		/// <remarks>
-		/// Per RECIPIENT, holding signatures rather than arrays (the arrays are rebuilt from a shared
-		/// scratch buffer every pump). It used to be one signature per described member, which could
+		/// Per RECIPIENT, holding signatures rather than the entries (those are in each recipient's
+		/// <see cref="PartyControllerComponent.Buffs"/>). It used to be one signature per described member, which could
 		/// not say whether a particular recipient held the set — see
 		/// <see cref="ObservedBuffDeliveryLedger"/> for the defect that caused and the rule that
 		/// replaced it.
 		/// </remarks>
 		private readonly ObservedBuffDeliveryLedger observedBuffLedger = new ObservedBuffDeliveryLedger();
 
-		/// <summary>Scratch recipient set for one scene group's vitals multicast.</summary>
-		/// <remarks>Main-thread only; the multicast reads it and never keeps it.</remarks>
-		private readonly HashSet<NetworkConnection> vitalsRecipients = new HashSet<NetworkConnection>();
+		/// <summary>Scratch: the party controllers one scene group's vitals are written to.</summary>
+		/// <remarks>Main-thread only; emptied after every group.</remarks>
+		private readonly List<IPartyMembership> vitalsRecipients = new List<IPartyMembership>();
 
 		/// <summary>Character IDs of <see cref="vitalsRecipients"/>, for the buff ledger.</summary>
 		private readonly List<long> vitalsRecipientIDs = new List<long>();
 
-		/// <summary>Scratch recipient set for one party's roster multicast from the update pump.</summary>
-		private readonly HashSet<NetworkConnection> rosterRecipients = new HashSet<NetworkConnection>();
-
 		/// <summary>Spare member lists returned by <see cref="vitalsSceneGroups"/> between uses.</summary>
 		private readonly Stack<List<IPlayerCharacter>> vitalsGroupPool = new Stack<List<IPlayerCharacter>>();
 
-		/// <summary>Scratch entry list used to build one scene group's vitals payload.</summary>
+		/// <summary>Scratch entry list used to build one scene group's vitals.</summary>
 		private readonly List<PartyMemberVitalsEntry> vitalsEntryBuffer = new List<PartyMemberVitalsEntry>();
 
-		/// <summary>Scratch buff list used to re-base one member's observed buffs.</summary>
+		/// <summary>Scratch buff list used to collect one row's observed buffs.</summary>
 		private readonly List<ObservedBuffEntry> vitalsBuffBuffer = new List<ObservedBuffEntry>();
 
-		/// <summary>
-		/// Reused <see cref="PartyMemberVitalsUpdateBroadcast.Members"/> arrays, indexed by length. The payload is
-		/// serialised inside the broadcast call and the array is not kept, so one per size serves every group every
-		/// pump instead of a new array per scene group per party per second.
-		/// </summary>
-		private PartyMemberVitalsEntry[][] vitalsMembersByLength = new PartyMemberVitalsEntry[0][];
+		/// <summary>Scratch roster rows, for writing a party's roster to its local members.</summary>
+		private readonly List<PartyAddEntry> rosterBuffer = new List<PartyAddEntry>();
 
 		/// <summary>
 		/// Each entry of <see cref="vitalsBuffBuffer"/>'s absolute expiry, in whole seconds, for the
@@ -475,7 +470,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			string targetName = msg.Text.Trim().ToLowerInvariant();
-			if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var mappingData) &&
+			if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var mappingData) &&
 				mappingData.CharactersByLowerCaseName.TryGetValue(targetName, out IPlayerCharacter character))
 			{
 				OnServerPartyInviteBroadcastReceived(sender.Owner, new PartyInviteBroadcast()
@@ -505,7 +500,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return ServerComponentInitializationStatus.FailedToGetDataContainer;
 			}
 
-			if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem) ||
+			if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem) ||
 				characterSystem == null)
 			{
 				Log.Error("PartySystem", "Failed to initialize: ICharacterSystem not found");
@@ -527,13 +522,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			});
 
 			// Network broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<PartyCreateBroadcast>(OnServerPartyCreateBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<PartyInviteBroadcast>(OnServerPartyInviteBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<PartyAcceptInviteBroadcast>(OnServerPartyAcceptInviteBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<PartyDeclineInviteBroadcast>(OnServerPartyDeclineInviteBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<PartyLeaveBroadcast>(OnServerPartyLeaveBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<PartyRemoveBroadcast>(OnServerPartyRemoveBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<PartyChangeRankBroadcast>(OnServerPartyChangeRankBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<PartyCreateBroadcast>(OnServerPartyCreateBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<PartyInviteBroadcast>(OnServerPartyInviteBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<PartyAcceptInviteBroadcast>(OnServerPartyAcceptInviteBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<PartyDeclineInviteBroadcast>(OnServerPartyDeclineInviteBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<PartyLeaveBroadcast>(OnServerPartyLeaveBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<PartyRemoveBroadcast>(OnServerPartyRemoveBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<PartyChangeRankBroadcast>(OnServerPartyChangeRankBroadcastReceived);
 
 			// Character system events
 			characterSystem.OnConnect += CharacterSystem_OnConnect;
@@ -651,7 +646,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.UnregisterBroadcast<PartyChangeRankBroadcast>(OnServerPartyChangeRankBroadcastReceived);
 
 			// Character system events
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.OnConnect -= CharacterSystem_OnConnect;
 				characterSystem.OnDisconnect -= CharacterSystem_OnDisconnect;
@@ -682,7 +677,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			vitalsBuffExpiryBuffer.Clear();
 			vitalsRecipients.Clear();
 			vitalsRecipientIDs.Clear();
-			rosterRecipients.Clear();
+			rosterBuffer.Clear();
 			observedBuffLedger.Clear();
 
 			pendingLeadershipRechecks.Clear();
@@ -846,7 +841,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Attempts to acquire ingress debounce and in-flight guard for a connection operation.
 		/// </summary>
-		private bool TryBeginIngressGuard(int connectionId, IngressOperation operation, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, IngressOperation operation, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet(out IPartySystemRuntimeData runtimeData))
 			{
@@ -913,7 +908,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Pushes live vitals to every party member, grouped by the scene they are standing in.
+		/// Writes live vitals to every party member's party state, grouped by the scene they are standing in.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -925,8 +920,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <para>
 		/// Fixing it by persisting vitals on a timer would be a database write per member per tick
 		/// for values nobody needs durably. Instead this reads the in-memory controllers, which
-		/// are already authoritative and already here, and sends one message per scene group
-		/// rather than one per member per party.
+		/// are already authoritative and already here, and writes each member the set of its scene
+		/// group, of which only what moved rides the wire.
 		/// </para>
 		/// <para>
 		/// <b>Grouped by Unity scene, not by scene server.</b> One scene server hosts many scenes
@@ -940,14 +935,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </para>
 		/// <para>
 		/// A member on another scene server, in another scene, or offline is simply absent, and
-		/// absence is the signal — see <see cref="PartyMemberVitalsUpdateBroadcast"/>.
+		/// absence is the signal — see <see cref="PartyMemberVitalsEntry"/>.
 		/// </para>
 		/// </remarks>
 		private void BroadcastPartyVitals()
 		{
 			if (!Server.DataContainerRegistry.TryGet<IPartyCharacterMappingData>(out var mappingData) ||
 				mappingData.PartyCharacterTracker.Count == 0 ||
-				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData))
+				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData))
 			{
 				return;
 			}
@@ -980,7 +975,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <param name="memberIDs">Character IDs of the party's members on this scene server.</param>
 		/// <param name="characterMappingData">Character lookup for this scene server.</param>
-		private void GroupPartyMembersByScene(HashSet<long> memberIDs, ICharacterMappingData<NetworkConnection> characterMappingData)
+		private void GroupPartyMembersByScene(HashSet<long> memberIDs, ICharacterMappingData<Connection> characterMappingData)
 		{
 			ReleaseSceneGroups();
 
@@ -1030,7 +1025,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Builds and sends one scene group's vitals payload to that group's members.
+		/// Builds one scene group's vitals and writes them to the party state of each of that group's members.
 		/// </summary>
 		/// <param name="members">The party members sharing one scene.</param>
 		/// <param name="meterData">Combat meters, or null when the container is unavailable.</param>
@@ -1043,32 +1038,28 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			/* The audience is every member of the group INCLUDING the one each row describes,
-			 * because ABSENCE is the signal: the client greys a member out by counting the pumps they
-			 * were missing from, so dropping the recipient's own row would read as "you went away".
+			 * because ABSENCE is the signal: the client greys out a member missing from the set,
+			 * so dropping the recipient's own row would read as "you went away".
 			 *
 			 * It is presence that is needed there, not values. The client ignores the three fractions
 			 * on its own row — UITKParty.RefreshLocalMemberVitals derives them exactly from the local
 			 * reconciled controller every tick, and a one-second quantised copy could only overwrite
-			 * that with a coarser value. They are still written: the entry's three fraction bytes are
-			 * unconditional in the wire format (PartyVitalsSerializer), and a presence-without-values
-			 * row would need a flag bit there that no other reader wants.
-			 *
-			 * One message for the whole group, serialised once. It used to be serialised again for
-			 * every member it went to. */
+			 * that with a coarser value. They are still written: a presence-without-values row would
+			 * need a flag that no other reader wants. */
 			vitalsRecipients.Clear();
 			vitalsRecipientIDs.Clear();
 			for (int i = 0; i < members.Count; ++i)
 			{
-				NetworkConnection owner = members[i].Owner;
-				if (owner != null && owner.IsActive && vitalsRecipients.Add(owner))
+				if (members[i].TryGet(out IPartyMembership recipient))
 				{
+					vitalsRecipients.Add(recipient);
 					vitalsRecipientIDs.Add(members[i].ID);
 				}
 			}
 
 			if (vitalsRecipients.Count < 1)
 			{
-				// Nobody in this group can receive anything, so nothing is built or recorded as sent.
+				// Nobody in this group has a party state to write, so nothing is built or recorded as written.
 				return;
 			}
 
@@ -1078,29 +1069,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				IPlayerCharacter member = members[i];
 
-				int signature = BuildObservedBuffs(member, now);
-
-				/* The buff array is the bulk of this payload and it rarely changes, so it is sent
+				/* The buffs are the bulk of the vitals and they rarely change, so they are written
 				 * only when somebody in the audience does not already hold the current set — see
-				 * ObservedBuffDeliveryLedger for why that is a question about each RECIPIENT.
-				 *
-				 * The rest of the entry still goes out every pump even when nothing moved. That is
-				 * deliberate: the client greys a member out by counting the pumps they were ABSENT
-				 * from (UITKParty.VitalsMisses), so dropping an unchanged member from the payload
-				 * would read as "they went away" rather than "nothing happened". Omitting just the
-				 * array keeps that signal intact while removing what actually costs bytes. */
-				bool buffsChanged = observedBuffLedger.NeedsSend(vitalsRecipientIDs, member.ID, signature);
-				if (buffsChanged)
-				{
-					observedBuffLedger.MarkSent(vitalsRecipientIDs, member.ID, signature);
-				}
+				 * ObservedBuffDeliveryLedger for why that is a question about each RECIPIENT. The
+				 * rest of the row is written every pump, and the member discards what did not move. */
+				int signature = BuildObservedBuffs(member, now);
+				WriteRowBuffs(member.ID, signature);
 
 				PartyMemberVitalsEntry entry = new PartyMemberVitalsEntry()
 				{
 					CharacterID = member.ID,
-					BuffsChanged = buffsChanged,
-					// The array only when it is sent; the buffer is reused by the companion row below.
-					Buffs = buffsChanged ? ObservedBuffsArray() : null,
 				};
 
 				if (member.TryGet(out ICharacterAttributeController attributeController))
@@ -1131,19 +1109,35 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 			}
 
-			PartyMemberVitalsEntry[] payload = RentVitalsMembers(vitalsEntryBuffer.Count);
-			vitalsEntryBuffer.CopyTo(payload);
-			PartyMemberVitalsUpdateBroadcast broadcast = new PartyMemberVitalsUpdateBroadcast()
+			// The same set to every member of the group: each holds it as its own state.
+			for (int i = 0; i < vitalsRecipients.Count; ++i)
 			{
-				Members = payload,
-			};
+				vitalsRecipients[i].WriteVitals(vitalsEntryBuffer);
+			}
 
-			Server.NetworkWrapper.Broadcast(vitalsRecipients, broadcast, true, Channel.Reliable);
-			// Serialised by now; drop the buff arrays the rows point at.
-			Array.Clear(payload, 0, payload.Length);
-
+			vitalsEntryBuffer.Clear();
 			vitalsRecipients.Clear();
 			vitalsRecipientIDs.Clear();
+		}
+
+		/// <summary>
+		/// Writes the buffs <see cref="BuildObservedBuffs"/> collected for one row to every recipient of the scene group, when
+		/// any of them does not already hold that set.
+		/// </summary>
+		/// <param name="rowKey">The row: a member's character ID, or a companion's roster key.</param>
+		/// <param name="signature">The set's signature (<see cref="ComputeObservedBuffSignature"/>).</param>
+		private void WriteRowBuffs(long rowKey, int signature)
+		{
+			if (!observedBuffLedger.NeedsSend(vitalsRecipientIDs, rowKey, signature))
+			{
+				return;
+			}
+			observedBuffLedger.MarkSent(vitalsRecipientIDs, rowKey, signature);
+
+			for (int i = 0; i < vitalsRecipients.Count; ++i)
+			{
+				vitalsRecipients[i].WriteBuffs(rowKey, vitalsBuffBuffer);
+			}
 		}
 
 		/// <summary>
@@ -1154,17 +1148,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private PartyMemberVitalsEntry BuildCompanionVitals(ICharacter companion, long rosterKey, float now)
 		{
 			int signature = BuildObservedBuffs(companion, now);
-			bool buffsChanged = observedBuffLedger.NeedsSend(vitalsRecipientIDs, rosterKey, signature);
-			if (buffsChanged)
-			{
-				observedBuffLedger.MarkSent(vitalsRecipientIDs, rosterKey, signature);
-			}
+			WriteRowBuffs(rosterKey, signature);
 
 			PartyMemberVitalsEntry entry = new PartyMemberVitalsEntry()
 			{
 				CharacterID = rosterKey,
-				BuffsChanged = buffsChanged,
-				Buffs = buffsChanged ? ObservedBuffsArray() : null,
 			};
 			if (companion.TryGet(out ICharacterAttributeController attributeController))
 			{
@@ -1236,7 +1224,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		internal static long BuffExpirySecond(uint expiryTick, double tickDelta)
 		{
-			if (expiryTick == FishNet.Managing.Timing.TimeManager.UNSET_TICK)
+			if (expiryTick == NetworkLoopManager.UnsetTick)
 			{
 				return -1L;
 			}
@@ -1246,7 +1234,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>
 		/// Collects a member's server-filtered observed buffs into the vitals buff buffer, re-based to the
-		/// current moment; <see cref="ObservedBuffsArray"/> turns them into a row's array when it is sent.
+		/// current moment; <see cref="WriteRowBuffs"/> writes them to the row when they are sent.
 		/// </summary>
 		/// <param name="member">The member whose buffs to read.</param>
 		/// <param name="now">Current unscaled time, in seconds.</param>
@@ -1266,15 +1254,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// the correction unnecessary. An entry that has already run out is still dropped rather than
 		/// sent as a zero-length bar.
 		/// </para>
-		/// <para>
-		/// A member with no buffs gets null rather than an empty array. Almost every entry
-		/// in a payload is that case, and an empty array is still an allocation and still four
-		/// bytes on the wire per member per second.
-		/// </para>
 		/// </remarks>
 		private int BuildObservedBuffs(ICharacter member, float now)
 		{
-			// Emptied first, so ObservedBuffsArray reads "none" for every early return below.
+			// Emptied first, so WriteRowBuffs writes "none" for every early return below.
 			vitalsBuffBuffer.Clear();
 			vitalsBuffExpiryBuffer.Clear();
 
@@ -1291,10 +1274,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			// Unity objects: compared with == rather than ?. so a destroyed manager reads as missing.
 			double tickDelta = 0.0;
-			var networkManager = Server?.NetworkWrapper?.NetworkManager;
-			if (networkManager != null && networkManager.TimeManager != null)
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			if (networkManager != null && networkManager.NetworkLoopManager != null)
 			{
-				tickDelta = networkManager.TimeManager.TickDelta;
+				tickDelta = networkManager.NetworkLoopManager.TickDelta();
 			}
 
 			/* Read straight off the buff container, at the server's current tick.
@@ -1361,26 +1344,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return values;
 			}
 			return new List<Buff>(source.Values);
-		}
-
-		/// <summary>
-		/// The buffs the last <see cref="BuildObservedBuffs"/> collected, as the array a vitals row carries, or null when
-		/// there were none. Called only for a row whose buffs are being sent: most rows send none, and making the array
-		/// for every member every pump was a steady allocation for nothing.
-		/// </summary>
-		private ObservedBuffEntry[] ObservedBuffsArray()
-		{
-			return vitalsBuffBuffer.Count > 0 ? vitalsBuffBuffer.ToArray() : null;
-		}
-
-		/// <summary>A <see cref="vitalsMembersByLength"/> array of exactly <paramref name="length"/> entries.</summary>
-		private PartyMemberVitalsEntry[] RentVitalsMembers(int length)
-		{
-			if (length >= vitalsMembersByLength.Length)
-			{
-				Array.Resize(ref vitalsMembersByLength, length + 1);
-			}
-			return vitalsMembersByLength[length] ??= new PartyMemberVitalsEntry[length];
 		}
 
 		/// <summary>
@@ -1589,14 +1552,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Answers a requester whose party action the database could not complete. Worker-safe.
 		/// </summary>
 		/// <param name="conn">Requesting connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <remarks>
 		/// The same answer a refused queue slot gets, and for the same reason: the request was
 		/// sound and trying it again may well succeed. Left unanswered, the client's panel simply
 		/// waits on a reply that is never coming, and the player clicks again into the same fault.
 		/// </remarks>
-		private void AnswerDatabaseFault(NetworkConnection conn)
+		private void AnswerDatabaseFault(Connection conn, uint connId)
 		{
-			TryEnqueueMainThread(() => SendServerBusy(conn));
+			TryEnqueueMainThread(() =>
+			{
+				// Connections are pooled: a changed Id means this object now belongs to another client.
+				if (conn == null || conn.Id != connId)
+				{
+					return;
+				}
+				SendServerBusy(conn);
+			});
 		}
 
 		/// <summary>
@@ -2178,7 +2150,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private void ApplyPartySnapshot(long partyID, IReadOnlyList<CharacterPartyData> dbMembers, IPartyCharacterMappingData mapData)
 		{
-			Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData);
+			Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData);
 
 			var currentMemberIDs = new HashSet<long>(dbMembers.Count);
 			for (int i = 0; i < dbMembers.Count; i++)
@@ -2228,10 +2200,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							targetPartyController.ID = 0;
 							targetPartyController.Rank = PartyRank.None;
 
-							// Their client drops the whole party panel, buffs included.
+							// Their client drops the whole party panel, buffs included: the party state empties with the ID.
 							observedBuffLedger.ForgetRecipient(memberID);
-
-							Server.NetworkWrapper.Broadcast(character.Owner, new PartyLeaveBroadcast(), true, Channel.Reliable);
 						}
 					}
 				}
@@ -2257,9 +2227,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			rosterRecipients.Clear();
+			rosterBuffer.Clear();
 			try
 			{
+				for (int i = 0; i < dbMembers.Count; i++)
+				{
+					rosterBuffer.Add(ToRosterEntry(dbMembers[i]));
+				}
+
 				foreach (CharacterPartyData member in dbMembers)
 				{
 					if (!characterMappingData.CharactersByID.TryGetValue(member.CharacterID, out IPlayerCharacter character))
@@ -2272,10 +2247,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					 * The test used to be "is it in any party at all", which is a different
 					 * question and answers yes for somebody who has since joined a DIFFERENT one. A
 					 * pump cycle that read this party's rows just before that character's row moved
-					 * would then set their rank from the old party, and send them the old party's
-					 * roster — and the client applies a roster payload by adopting its PartyID, so
-					 * their panel would flip to the party they had left until the next pump flipped
-					 * it back.
+					 * would then set their rank from the old party, and write them the old party's
+					 * roster, and their panel would flip to the party they had left until the next
+					 * pump flipped it back.
 					 *
 					 * Refreshing is all this loop does. Every way a character actually enters a
 					 * party sets the controller itself, so a disagreement here is always a stale or
@@ -2289,48 +2263,32 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					}
 					partyController.Rank = (PartyRank)member.Rank;
 
-					NetworkConnection owner = character.Owner;
-					if (owner != null && owner.IsActive)
-					{
-						rosterRecipients.Add(owner);
-						observedBuffLedger.ForgetRecipient(character.ID);
-					}
+					// Every local member's roster, as its own state; a row that did not change is not sent again.
+					partyController.WriteMembers(rosterBuffer);
+					observedBuffLedger.ForgetRecipient(character.ID);
 				}
-
-				if (rosterRecipients.Count < 1)
-				{
-					return;
-				}
-
-				var addBroadcasts = new PartyAddEntry[dbMembers.Count];
-				for (int i = 0; i < dbMembers.Count; i++)
-				{
-					var x = dbMembers[i];
-					addBroadcasts[i] = new PartyAddEntry()
-					{
-						CharacterID = x.CharacterID,
-						Rank = (PartyRank)x.Rank,
-						HealthPCT = PartyVitalsQuantiser.FractionToByte(x.HealthPCT),
-						MercenaryKitID = x.MercenaryKitID,
-						MercenaryName = x.MercenaryKitID != 0 ? x.MercenaryName : null,
-					};
-				}
-
-				// Tell all of the local party members to update their party member lists, in one message.
-				Server.NetworkWrapper.Broadcast(rosterRecipients, new PartyAddMultipleBroadcast()
-				{
-					PartyID = partyID,
-					Members = addBroadcasts,
-				}, true, Channel.Reliable);
 			}
 			finally
 			{
-				rosterRecipients.Clear();
+				rosterBuffer.Clear();
 			}
 		}
 
+		/// <summary>One party database row as a roster row.</summary>
+		private static PartyAddEntry ToRosterEntry(CharacterPartyData row)
+		{
+			return new PartyAddEntry()
+			{
+				CharacterID = row.CharacterID,
+				Rank = (PartyRank)row.Rank,
+				HealthPCT = PartyVitalsQuantiser.FractionToByte(row.HealthPCT),
+				MercenaryKitID = row.MercenaryKitID,
+				MercenaryName = row.MercenaryKitID != 0 ? row.MercenaryName : null,
+			};
+		}
+
 		/// <inheritdoc />
-		public void ShowMembership(NetworkConnection conn, IPlayerCharacter character, long partyID, PartyRank rank)
+		public void ShowMembership(Connection conn, IPlayerCharacter character, long partyID, PartyRank rank)
 		{
 			if (character == null || partyID <= 0 ||
 				!character.TryGet(out IPartyMembership membership) || membership.ID == partyID)
@@ -2342,44 +2300,36 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			membership.Rank = rank;
 			AddPartyCharacterTracker(partyID, character.ID);
 
-			if (conn == null || !conn.IsActive)
-			{
-				return;
-			}
-
 			float healthPCT = character.TryGet(out ICharacterAttributeController attributeController)
 				? attributeController.GetHealthResourceAttributeCurrentPercentage()
 				: 0.0f;
 
-			Server.NetworkWrapper.Broadcast(conn, new PartyAddBroadcast()
+			// The character's own row, for its client's panel; the update pump writes the rest of the roster.
+			membership.WriteMember(new PartyAddEntry()
 			{
-				PartyID = partyID,
-				Member = new PartyAddEntry()
-				{
-					CharacterID = character.ID,
-					Rank = rank,
-					HealthPCT = PartyVitalsQuantiser.FractionToByte(healthPCT),
-				},
-			}, true, Channel.Reliable);
+				CharacterID = character.ID,
+				Rank = rank,
+				HealthPCT = PartyVitalsQuantiser.FractionToByte(healthPCT),
+			});
 		}
 
 		/// <inheritdoc />
-		public bool ClearMembership(NetworkConnection conn, long partyID)
+		public bool ClearMembership(Connection conn, long partyID)
 		{
-			if (conn == null || !conn.IsActive || conn.FirstObject == null || partyID <= 0)
+			if (conn == null || !conn.IsUsable || conn.FirstObject() == null || partyID <= 0)
 			{
 				return false;
 			}
 
-			IPartyMembership membership = conn.FirstObject.GetComponent<IPartyMembership>();
+			IPartyMembership membership = conn.FirstObject().GetComponent<IPartyMembership>();
 			if (membership == null || membership.ID != partyID)
 			{
 				return false;
 			}
 
+			// The client's panel empties with the ID: the party state is cleared with it.
 			membership.ID = 0;
 			membership.Rank = PartyRank.None;
-			Server?.NetworkWrapper?.Broadcast(conn, new PartyLeaveBroadcast(), true, Channel.Reliable);
 			return true;
 		}
 
@@ -2440,7 +2390,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// The membership itself was put on the character as it loaded (<see cref="PartyPersistenceParticipant"/>). This
 		/// was part of <c>CharacterSystem</c>'s social payload before the party moved into the Social module.
 		/// </remarks>
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, Scene scene)
+		private void CharacterSystem_OnSpawnCharacter(Connection conn, IPlayerCharacter character, Scene scene)
 		{
 			if (character == null || !character.TryGet(out IPartyMembership membership) || membership.ID < 1)
 			{
@@ -2448,19 +2398,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Captured on the main thread; the async read must not reach back into the character.
-			NetworkConnection owner = character.Owner;
+			Connection owner = character.Owner;
+			uint ownerId = owner != null ? owner.Id : 0;
 			long characterID = character.ID;
 			long partyID = membership.ID;
-			if (!TryEnqueueAsyncWork(() => SendPartyRosterAsync(owner, characterID, partyID), characterID))
+			if (!TryEnqueueAsyncWork(() => SendPartyRosterAsync(owner, ownerId, characterID, partyID), characterID))
 			{
 				Log.Warning("PartySystem", $"Could not queue the party roster for character {characterID}.");
 			}
 		}
 
 		/// <summary>Reads a party's roster and sends it to one member. Async worker.</summary>
-		private async Task SendPartyRosterAsync(NetworkConnection owner, long characterID, long partyID)
+		private async Task SendPartyRosterAsync(Connection owner, uint ownerId, long characterID, long partyID)
 		{
-			if (owner == null || !owner.IsActive ||
+			if (owner == null || !owner.IsUsable || owner.Id != ownerId ||
 				Server?.Database?.ServiceRegistry == null ||
 				!Server.Database.ServiceRegistry.TryGet<ICharacterPartyService>(out var partyService))
 			{
@@ -2480,30 +2431,27 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 
-				PartyAddEntry[] members = new PartyAddEntry[partyResult.Data.Count];
-				for (int i = 0; i < members.Length; ++i)
+				List<PartyAddEntry> members = new List<PartyAddEntry>(partyResult.Data.Count);
+				for (int i = 0; i < partyResult.Data.Count; ++i)
 				{
-					CharacterPartyData row = partyResult.Data[i];
-					members[i] = new PartyAddEntry()
-					{
-						CharacterID = row.CharacterID,
-						Rank = (PartyRank)row.Rank,
-						HealthPCT = PartyVitalsQuantiser.FractionToByte(row.HealthPCT),
-						MercenaryKitID = row.MercenaryKitID,
-						MercenaryName = row.MercenaryKitID != 0 ? row.MercenaryName : null,
-					};
+					members.Add(ToRosterEntry(partyResult.Data[i]));
 				}
 
 				TryEnqueueMainThread(() =>
 				{
-					if (owner != null && owner.IsActive)
+					if (owner == null || !owner.IsUsable || owner.Id != ownerId || owner.FirstObject() == null)
 					{
-						Server.NetworkWrapper.Broadcast(owner, new PartyAddMultipleBroadcast()
-						{
-							PartyID = partyID,
-							Members = members,
-						}, true, Channel.Reliable);
+						return;
 					}
+
+					// The same character, still in the party the roster was read for.
+					IPartyMembership membership = owner.FirstObject().GetComponent<IPartyMembership>();
+					if (membership == null || membership.Character == null || membership.Character.ID != characterID || membership.ID != partyID)
+					{
+						return;
+					}
+
+					membership.WriteMembers(members);
 				});
 			}
 			catch (Exception ex)
@@ -2515,7 +2463,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles character connect event, adding the character to the party tracker and saving party update.
 		/// </summary>
-		public void CharacterSystem_OnConnect(NetworkConnection conn, IPlayerCharacter character)
+		public void CharacterSystem_OnConnect(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null)
 			{
@@ -2549,7 +2497,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles character disconnect event, removing the character from the party tracker and saving party update.
 		/// </summary>
-		public void CharacterSystem_OnDisconnect(NetworkConnection conn, IPlayerCharacter character)
+		public void CharacterSystem_OnDisconnect(Connection conn, IPlayerCharacter character)
 		{
 			IPartySystemRuntimeData runtimeData = null;
 			if (character != null && Server.DataContainerRegistry.TryGet(out runtimeData))
@@ -2751,7 +2699,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			TryEnqueueMainThread(() =>
 			{
 				if (Server == null ||
-					!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData) ||
+					!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData) ||
 					!characterMappingData.CharactersByID.TryGetValue(characterID, out IPlayerCharacter character) ||
 					character == null ||
 					!character.TryGet(out IPartyMembership partyController) ||
@@ -2760,15 +2708,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 
+				// The client's panel empties with the ID: the party state is cleared with it.
 				partyController.ID = 0;
 				partyController.Rank = PartyRank.None;
+				observedBuffLedger.ForgetRecipient(characterID);
 
 				RemovePartyCharacterTracker(partyID, characterID);
-
-				if (character.Owner != null)
-				{
-					Server.NetworkWrapper.Broadcast(character.Owner, new PartyLeaveBroadcast(), true, Channel.Reliable);
-				}
 			});
 		}
 
@@ -2801,15 +2746,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles party creation broadcast, validates and creates a new party for the requesting character.
 		/// </summary>
-		public void OnServerPartyCreateBroadcastReceived(NetworkConnection conn, PartyCreateBroadcast msg, Channel channel)
+		public void OnServerPartyCreateBroadcastReceived(Connection conn, PartyCreateBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 			IPlayerCharacter player = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Create, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Create, out long guardKey))
 			{
 				return;
 			}
@@ -2822,7 +2768,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 
-				IPartyMembership partyController = conn.FirstObject.GetComponent<IPartyMembership>();
+				IPartyMembership partyController = conn.FirstObject().GetComponent<IPartyMembership>();
 				if (partyController == null || partyController.ID > 0)
 				{
 					// already in a party
@@ -2839,7 +2785,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * one is dropped from it rather than carrying it across. */
 				long worldServerID = player.WorldServerID;
 
-				deferGuardRelease = TryEnqueueIngressWork(() => CreatePartyAsync(conn, characterID, healthPCT, worldServerID), guardKey, characterID);
+				deferGuardRelease = TryEnqueueIngressWork(() => CreatePartyAsync(conn, connId, characterID, healthPCT, worldServerID), guardKey, characterID);
 				if (!deferGuardRelease) SendServerBusy(conn);
 			}
 			finally
@@ -2855,11 +2801,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Asynchronously creates a new party, persists membership, and marshals state changes back to the main thread.
 		/// </summary>
 		/// <param name="conn">Requesting connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="characterID">Requesting character identifier.</param>
 		/// <param name="healthPCT">Current requester health percentage.</param>
 		/// <param name="worldServerID">World server the party will belong to.</param>
 		/// <returns>Asynchronous party-creation task.</returns>
-		private async Task CreatePartyAsync(NetworkConnection conn, long characterID, float healthPCT, long worldServerID)
+		private async Task CreatePartyAsync(Connection conn, uint connId, long characterID, float healthPCT, long worldServerID)
 		{
 			try
 			{
@@ -2884,7 +2831,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!existingResult.IsSuccess)
 				{
 					await Log.Warning("PartySystem", $"CreatePartyAsync could not read the membership of character {characterID}: [{existingResult.ErrorCode}] {existingResult.ErrorMessage}");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 				if (existingResult.Data.HasValue)
@@ -2897,7 +2844,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!createResult.IsSuccess)
 				{
 					await Log.Warning("PartySystem", $"CreatePartyAsync could not create a party for character {characterID}: [{createResult.ErrorCode}] {createResult.ErrorMessage}");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 
@@ -2913,19 +2860,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					 * it or take it out — the same reasoning, and the same removal, as
 					 * TryCreatePartyForInstanceAsync. */
 					await DeleteEmptyPartyAsync(partyService, newPartyID, nameof(CreatePartyAsync));
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 
 				// Marshal state changes + broadcast to main thread
 				TryEnqueueMainThread(() =>
 				{
-					if (Server == null)
+					if (Server == null || conn.Id != connId)
 					{
 						return;
 					}
 
-					IPartyMembership pc = conn.FirstObject?.GetComponent<IPartyMembership>();
+					IPartyMembership pc = conn.FirstObject()?.GetComponent<IPartyMembership>();
 					if (pc == null)
 					{
 						return;
@@ -2953,12 +2900,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					Server.NetworkWrapper.Broadcast(conn, new PartyCreateBroadcast()
 					{
 						PartyID = newPartyID,
-					}, true, Channel.Reliable);
+					}, Channel.Reliable);
 
 					// Increment achievement for creating a party
 					if (PartyCreateAchievementTemplate != null)
 					{
-						IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+						IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			
 						if (character != null && CharacterStateValidation.CanAct(character))
 						{
@@ -2980,14 +2927,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the inviter.</param>
 		/// <param name="msg">PartyInviteBroadcast message containing inviter and target IDs.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerPartyInviteBroadcastReceived(NetworkConnection conn, PartyInviteBroadcast msg, Channel channel)
+		public void OnServerPartyInviteBroadcastReceived(Connection conn, PartyInviteBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Invite, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Invite, out long guardKey))
 			{
 				return;
 			}
@@ -2999,7 +2947,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					return;
 				}
-				IPartyMembership inviter = conn.FirstObject.GetComponent<IPartyMembership>();
+				IPartyMembership inviter = conn.FirstObject().GetComponent<IPartyMembership>();
 
 				// validate party leader is inviting
 				if (inviter == null ||
@@ -3028,7 +2976,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long inviterCharacterID = inviter.Character.ID;
 				long targetCharacterID = msg.TargetCharacterID;
 
-				deferGuardRelease = TryEnqueueIngressWork(() => ValidateAndSendPartyInviteAsync(conn, inviterPartyID, inviterCharacterID, targetCharacterID), guardKey, inviterCharacterID);
+				deferGuardRelease = TryEnqueueIngressWork(() => ValidateAndSendPartyInviteAsync(conn, connId, inviterPartyID, inviterCharacterID, targetCharacterID), guardKey, inviterCharacterID);
 				if (!deferGuardRelease) SendServerBusy(conn);
 			}
 			finally
@@ -3044,11 +2992,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Asynchronously validates party capacity and marshals the invitation back to the main thread.
 		/// </summary>
 		/// <param name="conn">Inviter connection for feedback sends.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="inviterPartyID">Inviter party identifier.</param>
 		/// <param name="inviterCharacterID">Inviter character identifier.</param>
 		/// <param name="targetCharacterID">Target character identifier.</param>
 		/// <returns>Asynchronous invite-validation task.</returns>
-		private async Task ValidateAndSendPartyInviteAsync(NetworkConnection conn, long inviterPartyID, long inviterCharacterID, long targetCharacterID)
+		private async Task ValidateAndSendPartyInviteAsync(Connection conn, uint connId, long inviterPartyID, long inviterCharacterID, long targetCharacterID)
 		{
 			try
 			{
@@ -3067,7 +3016,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				bool? leads = await IsCurrentPartyLeaderAsync(charPartyService, inviterCharacterID, inviterPartyID);
 				if (!leads.HasValue)
 				{
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 				if (!leads.Value)
@@ -3080,7 +3029,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!countResult.IsSuccess)
 				{
 					await Log.Warning("PartySystem", $"Could not count the members of party {inviterPartyID} for an invitation: [{countResult.ErrorCode}] {countResult.ErrorMessage}");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 				if (countResult.Data >= MaxPartySize)
@@ -3101,7 +3050,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!Server.Database.ServiceRegistry.TryGet<ICharacterFriendService>(out var friendService))
 				{
 					await Log.Warning("PartySystem", $"Party invitation from {inviterCharacterID} to {targetCharacterID} refused: the friend service is unavailable to check for a block.");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 
@@ -3109,7 +3058,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!blockedResult.IsSuccess)
 				{
 					await Log.Warning("PartySystem", $"Party invitation from {inviterCharacterID} to {targetCharacterID} refused: the block check failed: [{blockedResult.ErrorCode}] {blockedResult.ErrorMessage}");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 				if (blockedResult.Data)
@@ -3145,13 +3094,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					 * a direct broadcast to a connection and there is no cross-server relay for it
 					 * — but that now fails as a message the inviter can read instead of as
 					 * silence. */
-					if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData) ||
+					if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData) ||
 						!characterMappingData.CharactersByID.TryGetValue(targetCharacterID, out IPlayerCharacter targetCharacter) ||
 						targetCharacter == null ||
 						targetCharacter.Owner == null ||
 						!targetCharacter.TryGet(out IPartyMembership targetPartyController))
 					{
-						SendPartyChatCode(conn, targetCharacterID, ChatHelper.TARGET_OFFLINE);
+						SendPartyChatCode(conn, connId, targetCharacterID, ChatHelper.TARGET_OFFLINE);
 						return;
 					}
 
@@ -3159,7 +3108,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					if (targetPartyController.ID > 0)
 					{
 						// we should tell the inviter the target is already in a party
-						SendPartyChatCode(conn, targetCharacterID, ChatHelper.PARTY_ERROR_TARGET_IN_PARTY);
+						SendPartyChatCode(conn, connId, targetCharacterID, ChatHelper.PARTY_ERROR_TARGET_IN_PARTY);
 						return;
 					}
 
@@ -3175,7 +3124,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							TimeSpan.FromSeconds(perTargetInviteCooldownSeconds),
 							now))
 					{
-						SendInviteToast(conn, $"You invited {targetCharacter.CharacterName} too recently; try again shortly.", ToastSeverity.Warning);
+						SendInviteToast(conn, connId, $"You invited {targetCharacter.CharacterName} too recently; try again shortly.", ToastSeverity.Warning);
 						return;
 					}
 
@@ -3184,7 +3133,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					// if the target doesn't already have a pending invite
 					if (!runtimeData.TryAddPendingInvitation(targetCharacterID, invitation))
 					{
-						SendInviteToast(conn, $"{targetCharacter.CharacterName} already has a party invitation waiting.", ToastSeverity.Info);
+						SendInviteToast(conn, connId, $"{targetCharacter.CharacterName} already has a party invitation waiting.", ToastSeverity.Info);
 						return;
 					}
 
@@ -3192,8 +3141,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					{
 						InviterCharacterID = inviterCharacterID,
 						TargetCharacterID = targetCharacter.ID
-					}, true, Channel.Reliable);
-					SendInviteToast(conn, $"Party invitation sent to {targetCharacter.CharacterName}.", ToastSeverity.Info);
+					}, Channel.Reliable);
+					SendInviteToast(conn, connId, $"Party invitation sent to {targetCharacter.CharacterName}.", ToastSeverity.Info);
 				});
 			}
 			catch (Exception ex)
@@ -3206,11 +3155,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Tells the inviter what became of an invitation: sent, or why not. An invitation that ended in silence was
 		/// indistinguishable from one the target ignored.
 		/// </summary>
-		private void SendInviteToast(NetworkConnection conn, string text, ToastSeverity severity)
+		private void SendInviteToast(Connection conn, uint connId, string text, ToastSeverity severity)
 		{
-			if (conn != null && conn.IsActive)
+			if (conn != null && conn.IsUsable && conn.Id == connId)
 			{
-				Server.NetworkWrapper.Broadcast(conn, new ToastBroadcast() { Text = text, Severity = severity }, true, Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(conn, new ToastBroadcast() { Text = text, Severity = severity }, Channel.Reliable);
 			}
 		}
 
@@ -3220,14 +3169,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the accepting character.</param>
 		/// <param name="msg">PartyAcceptInviteBroadcast message containing acceptance details.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerPartyAcceptInviteBroadcastReceived(NetworkConnection conn, PartyAcceptInviteBroadcast msg, Channel channel)
+		public void OnServerPartyAcceptInviteBroadcastReceived(Connection conn, PartyAcceptInviteBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.AcceptInvite, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.AcceptInvite, out long guardKey))
 			{
 				return;
 			}
@@ -3235,7 +3185,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			bool deferGuardRelease = false;
 			try
 			{
-				IPartyMembership partyController = conn.FirstObject.GetComponent<IPartyMembership>();
+				IPartyMembership partyController = conn.FirstObject().GetComponent<IPartyMembership>();
 
 				// validate character
 				if (partyController == null || partyController.ID > 0)
@@ -3293,7 +3243,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 
-				deferGuardRelease = TryEnqueueIngressWork(() => AcceptPartyInviteAsync(conn, characterID, invitation.PartyID, healthPCT, mutationToken), guardKey, characterID);
+				deferGuardRelease = TryEnqueueIngressWork(() => AcceptPartyInviteAsync(conn, connId, characterID, invitation.PartyID, healthPCT, mutationToken), guardKey, characterID);
 				if (!deferGuardRelease)
 				{
 					EndPartyMutation(invitation.PartyID, mutationToken);
@@ -3313,12 +3263,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Asynchronously validates party capacity, persists membership, and marshals state changes back to the main thread.
 		/// </summary>
 		/// <param name="conn">Accepting connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="characterID">Accepting character identifier.</param>
 		/// <param name="partyID">Party identifier from pending invitation.</param>
 		/// <param name="healthPCT">Current accepter health percentage.</param>
 		/// <param name="mutationToken">Party mutation claim taken by the caller.</param>
 		/// <returns>Asynchronous accept-invite task.</returns>
-		private async Task AcceptPartyInviteAsync(NetworkConnection conn, long characterID, long partyID, float healthPCT, long mutationToken)
+		private async Task AcceptPartyInviteAsync(Connection conn, uint connId, long characterID, long partyID, float healthPCT, long mutationToken)
 		{
 			try
 			{
@@ -3345,7 +3296,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!existingResult.IsSuccess)
 				{
 					await Log.Warning("PartySystem", $"AcceptPartyInviteAsync could not read the membership of character {characterID} (PartyID={partyID}): [{existingResult.ErrorCode}] {existingResult.ErrorMessage}");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 				if (existingResult.Data.HasValue)
@@ -3359,7 +3310,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!membersResult.IsSuccess)
 				{
 					await Log.Warning("PartySystem", $"AcceptPartyInviteAsync could not read the roster of party {partyID} (CharID={characterID}): [{membersResult.ErrorCode}] {membersResult.ErrorMessage}");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 				// Seats, not rows: a member's seated mercenary takes one too.
@@ -3382,7 +3333,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					}
 
 					await Log.Warning("PartySystem", $"AcceptPartyInviteAsync could not persist the membership of character {characterID} in party {partyID}: [{persistResult.ErrorCode}] {persistResult.ErrorMessage}");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 
@@ -3392,12 +3343,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				// Marshal state changes + broadcast to main thread
 				TryEnqueueMainThread(() =>
 				{
-					if (Server == null)
+					if (Server == null || conn.Id != connId)
 					{
 						return;
 					}
 
-					IPartyMembership pc = conn.FirstObject?.GetComponent<IPartyMembership>();
+					IPartyMembership pc = conn.FirstObject()?.GetComponent<IPartyMembership>();
 					if (pc == null)
 					{
 						return;
@@ -3413,21 +3364,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					AddPartyCharacterTracker(partyID, characterID);
 
 					// tell the new member they joined immediately, other clients will catch up with the PartyUpdate pass
-					Server.NetworkWrapper.Broadcast(conn, new PartyAddBroadcast()
+					pc.WriteMember(new PartyAddEntry()
 					{
-						PartyID = partyID,
-						Member = new PartyAddEntry()
-						{
-							CharacterID = characterID,
-							Rank = PartyRank.Member,
-							HealthPCT = PartyVitalsQuantiser.FractionToByte(healthPCT),
-						},
-					}, true, Channel.Reliable);
+						CharacterID = characterID,
+						Rank = PartyRank.Member,
+						HealthPCT = PartyVitalsQuantiser.FractionToByte(healthPCT),
+					});
 
 					// Increment achievement for joining a party
 					if (PartyJoinAchievementTemplate != null)
 					{
-						IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+						IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			
 						if (character != null && CharacterStateValidation.CanAct(character))
 						{
@@ -3490,12 +3437,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="partyID">Party that owns the instance being joined.</param>
 		/// <param name="healthPCT">Current health fraction, for the party roster.</param>
 		/// <returns>True when membership was persisted; false when it was refused or failed.</returns>
-		public async Task<PartyJoinOutcome> TryAddCharacterToPartyAsync(NetworkConnection conn, long characterID, long partyID, float healthPCT)
+		public async Task<PartyJoinOutcome> TryAddCharacterToPartyAsync(Connection conn, long characterID, long partyID, float healthPCT)
 		{
 			if (conn == null || characterID <= 0 || partyID <= 0)
 			{
 				return PartyJoinOutcome.Refused;
 			}
+			uint connId = conn.Id;
 
 			/* Claimed for the whole join, because the join REPAIRS leadership when it finds a
 			 * party without one — see below. That repair reads a roster and writes a rank, which
@@ -3622,12 +3570,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * hand-off happens. */
 				TryEnqueueMainThread(() =>
 				{
-					if (Server == null || conn.FirstObject == null)
+					if (Server == null || conn.Id != connId || conn.FirstObject() == null)
 					{
 						return;
 					}
 
-					IPartyMembership pc = conn.FirstObject.GetComponent<IPartyMembership>();
+					IPartyMembership pc = conn.FirstObject().GetComponent<IPartyMembership>();
 					if (pc == null)
 					{
 						return;
@@ -3638,63 +3586,47 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 					AddPartyCharacterTracker(partyID, characterID);
 
-					PartyAddBroadcast addBroadcast = new PartyAddBroadcast()
+					PartyAddEntry joinerRow = new PartyAddEntry()
 					{
-						PartyID = partyID,
-						Member = new PartyAddEntry()
-						{
-							CharacterID = characterID,
-							Rank = joinedRank,
-							HealthPCT = PartyVitalsQuantiser.FractionToByte(healthPCT),
-						},
+						CharacterID = characterID,
+						Rank = joinedRank,
+						HealthPCT = PartyVitalsQuantiser.FractionToByte(healthPCT),
 					};
 
 					/* The joiner's own view — and everybody already in the party who is on this
-					 * scene server, in the same message.
+					 * scene server.
 					 *
 					 * The update pump reaches every member eventually, wherever they are, but
 					 * "eventually" is up to a pump interval — and the people most likely to be
 					 * looking at their party frame when somebody joins their dungeon are the ones
-					 * standing in it. Pushing the row now means the roster is right the moment the
+					 * standing in it. Writing the row now means the roster is right the moment the
 					 * joiner appears rather than seconds later. Members on other scene servers
 					 * still converge through the pump, which is why this is an addition to that
 					 * mechanism rather than a replacement for it.
 					 *
-					 * One multicast, serialised once; the row is identical for every recipient. The
-					 * joiner is in the tracker by now (added above), and the set holds their
-					 * connection once however they are reached. */
-					rosterRecipients.Clear();
-					try
-					{
-						if (conn.IsActive)
-						{
-							rosterRecipients.Add(conn);
-						}
+					 * The joiner is in the tracker by now (added above); their row is written first and the
+					 * loop passes them by. */
+					pc.WriteMember(joinerRow);
 
-						if (Server.DataContainerRegistry.TryGet<IPartyCharacterMappingData>(out var partyMapping) &&
-							partyMapping.PartyCharacterTracker.TryGetValue(partyID, out HashSet<long> localMembers) &&
-							Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMapping))
+					if (Server.DataContainerRegistry.TryGet<IPartyCharacterMappingData>(out IPartyCharacterMappingData partyMapping) &&
+						partyMapping.PartyCharacterTracker.TryGetValue(partyID, out HashSet<long> localMembers) &&
+						Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out ICharacterMappingData<Connection> characterMapping))
+					{
+						foreach (long memberID in localMembers)
 						{
-							foreach (long memberID in localMembers)
+							if (memberID != characterID &&
+								characterMapping.CharactersByID.TryGetValue(memberID, out IPlayerCharacter member) &&
+								member != null &&
+								member.TryGet(out IPartyMembership memberParty) &&
+								memberParty.ID == partyID)
 							{
-								if (characterMapping.CharactersByID.TryGetValue(memberID, out IPlayerCharacter member) &&
-									member?.Owner != null &&
-									member.Owner.IsActive)
-								{
-									rosterRecipients.Add(member.Owner);
-								}
+								memberParty.WriteMember(joinerRow);
 							}
 						}
-
-						Server.NetworkWrapper.Broadcast(rosterRecipients, addBroadcast, true, Channel.Reliable);
-					}
-					finally
-					{
-						rosterRecipients.Clear();
 					}
 
 					if (PartyJoinAchievementTemplate != null &&
-						conn.FirstObject.GetComponent<IPlayerCharacter>() is IPlayerCharacter character)
+						conn.FirstObject().GetComponent<IPlayerCharacter>() is IPlayerCharacter character)
 					{
 						Accomplishments.Record(character, PartyJoinAchievementTemplate);
 					}
@@ -3733,12 +3665,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="worldServerID">World server the party will belong to.</param>
 		/// <param name="healthPCT">Current health fraction, for the party roster.</param>
 		/// <returns>The new party ID, or 0 when it could not be created.</returns>
-		public async Task<long> TryCreatePartyForInstanceAsync(NetworkConnection conn, long characterID, long worldServerID, float healthPCT)
+		public async Task<long> TryCreatePartyForInstanceAsync(Connection conn, long characterID, long worldServerID, float healthPCT)
 		{
 			if (conn == null || characterID <= 0)
 			{
 				return 0;
 			}
+			uint connId = conn.Id;
 
 			try
 			{
@@ -3775,12 +3708,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				TryEnqueueMainThread(() =>
 				{
-					if (Server == null || conn.FirstObject == null)
+					if (Server == null || conn.Id != connId || conn.FirstObject() == null)
 					{
 						return;
 					}
 
-					IPartyMembership pc = conn.FirstObject.GetComponent<IPartyMembership>();
+					IPartyMembership pc = conn.FirstObject().GetComponent<IPartyMembership>();
 					if (pc == null)
 					{
 						return;
@@ -3794,7 +3727,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					Server.NetworkWrapper.Broadcast(conn, new PartyCreateBroadcast()
 					{
 						PartyID = newPartyID,
-					}, true, Channel.Reliable);
+					}, Channel.Reliable);
 				});
 
 				return newPartyID;
@@ -3917,7 +3850,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the declining character.</param>
 		/// <param name="msg">PartyDeclineInviteBroadcast message containing decline details.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerPartyDeclineInviteBroadcastReceived(NetworkConnection conn, PartyDeclineInviteBroadcast msg, Channel channel)
+		public void OnServerPartyDeclineInviteBroadcastReceived(Connection conn, PartyDeclineInviteBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -3925,7 +3858,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.DeclineInvite, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.DeclineInvite, out long guardKey))
 			{
 				return;
 			}
@@ -3956,14 +3889,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the leaving character.</param>
 		/// <param name="msg">PartyLeaveBroadcast message containing leave details.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerPartyLeaveBroadcastReceived(NetworkConnection conn, PartyLeaveBroadcast msg, Channel channel)
+		public void OnServerPartyLeaveBroadcastReceived(Connection conn, PartyLeaveBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Leave, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Leave, out long guardKey))
 			{
 				return;
 			}
@@ -3975,7 +3909,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					return;
 				}
-				IPartyMembership partyController = conn.FirstObject.GetComponent<IPartyMembership>();
+				IPartyMembership partyController = conn.FirstObject().GetComponent<IPartyMembership>();
 
 				// validate character
 				if (partyController == null || partyController.ID < 1)
@@ -4008,7 +3942,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * window would run the ordinary disconnect persist and write the row back in. */
 				BeginMembershipRemoval(characterID);
 
-				deferGuardRelease = TryEnqueueIngressWork(() => LeavePartyAsync(conn, characterID, partyID, mutationToken), guardKey, characterID);
+				deferGuardRelease = TryEnqueueIngressWork(() => LeavePartyAsync(conn, connId, characterID, partyID, mutationToken), guardKey, characterID);
 				if (!deferGuardRelease)
 				{
 					EndMembershipRemoval(characterID);
@@ -4030,17 +3964,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Sends one of the party chat error codes to a connection.
 		/// </summary>
 		/// <param name="conn">Connection to inform.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="subjectCharacterID">Character the message is about; the client names them.</param>
 		/// <param name="code">A <c>ChatHelper</c> error code.</param>
 		/// <remarks>
 		/// The trailing space is not cosmetic: the client splits the first word off to recognise
 		/// the code, so a bare code with nothing after it does not parse as one and prints raw.
 		/// </remarks>
-		private void SendPartyChatCode(NetworkConnection conn, long subjectCharacterID, string code)
+		private void SendPartyChatCode(Connection conn, uint connId, long subjectCharacterID, string code)
 		{
 			// IsActive as well as null: this runs from a marshalled action, so the requester may
 			// have disconnected between asking and being answered.
-			if (Server == null || conn == null || !conn.IsActive)
+			if (Server == null || conn == null || !conn.IsUsable || conn.Id != connId)
 			{
 				return;
 			}
@@ -4050,7 +3985,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Channel = ChatChannel.Party,
 				SenderID = subjectCharacterID,
 				Text = code + " ",
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
@@ -4857,11 +4792,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// deletes the leaving member, and cleans up or notifies other servers.
 		/// </summary>
 		/// <param name="conn">Leaving character connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="characterID">Leaving character identifier.</param>
 		/// <param name="partyID">Party identifier being left.</param>
 		/// <param name="mutationToken">Party mutation claim taken by the caller.</param>
 		/// <returns>Asynchronous leave-party task.</returns>
-		private async Task LeavePartyAsync(NetworkConnection conn, long characterID, long partyID, long mutationToken)
+		private async Task LeavePartyAsync(Connection conn, uint connId, long characterID, long partyID, long mutationToken)
 		{
 			try
 			{
@@ -4873,7 +4809,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * kept them in, with no Leave button to press again. */
 				if (removal == PartyMemberRemoval.Failed)
 				{
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 
@@ -4882,22 +4818,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * place with no answer, and the Leave button then did nothing, every time. */
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsActive || conn.FirstObject == null)
+					if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
 					{
 						return;
 					}
 
-					IPartyMembership partyController = conn.FirstObject.GetComponent<IPartyMembership>();
+					IPartyMembership partyController = conn.FirstObject().GetComponent<IPartyMembership>();
 					if (partyController == null || partyController.Character.ID != characterID || partyController.ID != partyID)
 					{
 						return;
 					}
 
+					// The client's panel empties with the ID: the party state is cleared with it.
 					partyController.ID = 0;
 					partyController.Rank = PartyRank.None;
 					RemovePartyCharacterTracker(partyID, characterID);
-
-					Server.NetworkWrapper.Broadcast(conn, new PartyLeaveBroadcast(), true, Channel.Reliable);
 				});
 			}
 			catch (Exception ex)
@@ -4982,14 +4917,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requester.</param>
 		/// <param name="msg">PartyRemoveBroadcast message containing member ID to remove.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerPartyRemoveBroadcastReceived(NetworkConnection conn, PartyRemoveBroadcast msg, Channel channel)
+		public void OnServerPartyRemoveBroadcastReceived(Connection conn, PartyRemoveBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Remove, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Remove, out long guardKey))
 			{
 				return;
 			}
@@ -5001,7 +4937,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					return;
 				}
-				IPartyMembership partyController = conn.FirstObject.GetComponent<IPartyMembership>();
+				IPartyMembership partyController = conn.FirstObject().GetComponent<IPartyMembership>();
 
 				// Validate that the requester is a party leader and not trying to remove themselves.
 				if (partyController == null ||
@@ -5039,7 +4975,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * the disconnect persist write it straight back. */
 				BeginMembershipRemoval(memberID);
 
-				deferGuardRelease = TryEnqueueIngressWork(() => RemovePartyMemberAsync(conn, partyID, memberID, characterID, mutationToken), guardKey, characterID);
+				deferGuardRelease = TryEnqueueIngressWork(() => RemovePartyMemberAsync(conn, connId, partyID, memberID, characterID, mutationToken), guardKey, characterID);
 				if (!deferGuardRelease)
 				{
 					EndMembershipRemoval(memberID);
@@ -5060,12 +4996,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Asynchronously removes a member from the party, verifying rank permission and notifying other servers.
 		/// </summary>
 		/// <param name="conn">Requester connection, answered when the database cannot complete the kick.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="partyID">Party identifier containing the member.</param>
 		/// <param name="memberID">Target member character identifier.</param>
 		/// <param name="requesterCharacterID">Requester character identifier.</param>
 		/// <param name="mutationToken">Party mutation claim taken by the caller.</param>
 		/// <returns>Asynchronous remove-member task.</returns>
-		private async Task RemovePartyMemberAsync(NetworkConnection conn, long partyID, long memberID, long requesterCharacterID, long mutationToken)
+		private async Task RemovePartyMemberAsync(Connection conn, uint connId, long partyID, long memberID, long requesterCharacterID, long mutationToken)
 		{
 			try
 			{
@@ -5088,7 +5025,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				bool? leads = await IsCurrentPartyLeaderAsync(charPartyService, requesterCharacterID, partyID);
 				if (!leads.HasValue)
 				{
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 				if (!leads.Value)
@@ -5101,7 +5038,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!fetchResult.IsSuccess)
 				{
 					await Log.Warning("PartySystem", $"RemovePartyMemberAsync could not read the membership of character {memberID} (PartyID={partyID}): [{fetchResult.ErrorCode}] {fetchResult.ErrorMessage}");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 				if (!fetchResult.Data.HasValue)
@@ -5133,19 +5070,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						 * controller here also closes the disconnect-resurrection window, since
 						 * the disconnect persist reads that same ID. */
 						if (Server != null &&
-							Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData) &&
+							Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData) &&
 							characterMappingData.CharactersByID.TryGetValue(memberID, out IPlayerCharacter targetCharacter) &&
 							targetCharacter != null &&
 							targetCharacter.TryGet(out IPartyMembership targetPartyController) &&
 							targetPartyController.ID == partyID)
 						{
+							// Their client's panel empties with the ID: the party state is cleared with it.
 							targetPartyController.ID = 0;
 							targetPartyController.Rank = PartyRank.None;
-
-							if (targetCharacter.Owner != null)
-							{
-								Server.NetworkWrapper.Broadcast(targetCharacter.Owner, new PartyLeaveBroadcast(), true, Channel.Reliable);
-							}
 						}
 					});
 
@@ -5155,7 +5088,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				else
 				{
 					await Log.Warning("PartySystem", $"RemovePartyMemberAsync member delete failed (PartyID={partyID}, MemberID={memberID}): [{deleteResult.ErrorCode}] {deleteResult.ErrorMessage}");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 				}
 			}
 			catch (Exception ex)
@@ -5176,14 +5109,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requester.</param>
 		/// <param name="msg">PartyChangeRankBroadcast message containing target member ID.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerPartyChangeRankBroadcastReceived(NetworkConnection conn, PartyChangeRankBroadcast msg, Channel channel)
+		public void OnServerPartyChangeRankBroadcastReceived(Connection conn, PartyChangeRankBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.ChangeRank, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.ChangeRank, out long guardKey))
 			{
 				return;
 			}
@@ -5195,7 +5129,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					return;
 				}
-				IPartyMembership partyController = conn.FirstObject.GetComponent<IPartyMembership>();
+				IPartyMembership partyController = conn.FirstObject().GetComponent<IPartyMembership>();
 
 				// validate character
 				if (partyController == null ||
@@ -5238,7 +5172,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 
-				deferGuardRelease = TryEnqueueIngressWork(() => ChangePartyRankAsync(conn, partyID, leaderCharacterID, targetMemberID, newRank, mutationToken), guardKey, leaderCharacterID);
+				deferGuardRelease = TryEnqueueIngressWork(() => ChangePartyRankAsync(conn, connId, partyID, leaderCharacterID, targetMemberID, newRank, mutationToken), guardKey, leaderCharacterID);
 				if (!deferGuardRelease)
 				{
 					EndPartyMutation(partyID, mutationToken);
@@ -5258,13 +5192,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Asynchronously swaps ranks between the current leader and the target member.
 		/// </summary>
 		/// <param name="conn">Requester connection, answered when the database cannot complete the change.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="partyID">Party identifier containing both members.</param>
 		/// <param name="leaderCharacterID">Current leader character identifier.</param>
 		/// <param name="targetMemberID">Target member character identifier.</param>
 		/// <param name="newRank">New rank for the target member.</param>
 		/// <param name="mutationToken">Party mutation claim taken by the caller.</param>
 		/// <returns>Asynchronous rank-change task.</returns>
-		private async Task ChangePartyRankAsync(NetworkConnection conn, long partyID, long leaderCharacterID, long targetMemberID, PartyRank newRank, long mutationToken)
+		private async Task ChangePartyRankAsync(Connection conn, uint connId, long partyID, long leaderCharacterID, long targetMemberID, PartyRank newRank, long mutationToken)
 		{
 			try
 			{
@@ -5283,7 +5218,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!leaderResult.IsSuccess)
 				{
 					await Log.Warning("PartySystem", $"ChangePartyRankAsync could not read the membership of leader {leaderCharacterID} (PartyID={partyID}): [{leaderResult.ErrorCode}] {leaderResult.ErrorMessage}");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 				if (!leaderResult.Data.HasValue)
@@ -5295,7 +5230,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!targetResult.IsSuccess)
 				{
 					await Log.Warning("PartySystem", $"ChangePartyRankAsync could not read the membership of character {targetMemberID} (PartyID={partyID}): [{targetResult.ErrorCode}] {targetResult.ErrorMessage}");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 				if (!targetResult.Data.HasValue)
@@ -5343,7 +5278,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					}
 
 					await Log.Warning("PartySystem", $"ChangePartyRankAsync could not promote {targetMemberID} in party {partyID}: [{promoteResult.ErrorCode}] {promoteResult.ErrorMessage}");
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 
@@ -5369,7 +5304,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					}
 
 					// The hand-over did not complete as asked, whichever way the rollback went; the requester may try again.
-					AnswerDatabaseFault(conn);
+					AnswerDatabaseFault(conn, connId);
 					return;
 				}
 

@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Server.Core.World.SceneServer;
@@ -56,7 +56,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			plots = null;
 			if (!string.IsNullOrEmpty(sceneName) &&
-				Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServer) &&
+				Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServer) &&
 				sceneServer.WorldSceneDetailsCache?.Scenes != null &&
 				sceneServer.WorldSceneDetailsCache.Scenes.TryGetValue(sceneName, out WorldSceneDetails scene))
 			{

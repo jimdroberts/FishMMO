@@ -5,13 +5,13 @@
         "FishMMO.Core",
         "FishMMO.Shared",
         "FishMMO.Client",
-        "FishNet.Runtime",
         "KinematicCharacterController",
         "FishMMO.Client.Input.Generated",
         "Unity.InputSystem",
         "FishMMO.Abilities",
         "FishMMO.Combat",
-        "FishMMO.Combat.Client"
+        "FishMMO.Combat.Client",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [

@@ -143,13 +143,10 @@ namespace FishMMO.Shared
 
 #if UNITY_EDITOR
 		/// <summary>
-		/// Clamps the index. Overrides rather than hides FishNet's validation, which assigns the
-		/// behaviour's component index; hiding it would silently skip that.
+		/// Clamps the index.
 		/// </summary>
-		protected override void OnValidate()
+		private void OnValidate()
 		{
-			base.OnValidate();
-
 			if (!WaypointUnlockMask.IsValidIndex(waypointIndex))
 			{
 				Debug.LogWarning($"Waypoint '{name}': index {waypointIndex} is outside [0, {WaypointUnlockMask.MaxIndex}]; clamping.", this);

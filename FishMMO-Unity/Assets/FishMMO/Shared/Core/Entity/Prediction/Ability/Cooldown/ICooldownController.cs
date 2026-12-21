@@ -1,5 +1,4 @@
 ﻿using System;
-using FishNet.Serializing;
 
 namespace FishMMO.Shared.Core
 {
@@ -24,25 +23,6 @@ namespace FishMMO.Shared.Core
 		/// Event invoked when a cooldown is removed (expired or explicitly cleared).
 		/// </summary>
 		static Action<long> OnRemoveCooldown;
-
-		/// <summary>
-		/// Reads cooldown data from a network reader.
-		/// </summary>
-		/// <param name="reader">The network reader.</param>
-		/// <param name="currentTick">Current tick for computing UI-facing remaining time.</param>
-		void Read(Reader reader, uint currentTick);
-
-		/// <summary>
-		/// Writes cooldown data to a network writer.
-		/// </summary>
-		/// <param name="writer">The network writer.</param>
-		void Write(Writer writer);
-
-		/// <summary>
-		/// Writes cooldown data, or an empty framed block when <paramref name="includeEntries"/>
-		/// is false (non-owner connections have no use for a peer's cooldowns).
-		/// </summary>
-		void Write(Writer writer, bool includeEntries);
 
 		/// <summary>
 		/// Removes all cooldowns that have expired as of <paramref name="currentTick"/>.

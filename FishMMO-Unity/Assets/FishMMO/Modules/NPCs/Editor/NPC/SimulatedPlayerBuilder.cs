@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FishMMO.Server.Implementation.World.SceneServer.AI;
-using FishNet.Component.Observing;
-using FishNet.Observing;
+using Nucleus.Integrations.Unity.Interest;
 using UnityEditor;
 using UnityEngine;
 
@@ -157,9 +156,13 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Streams it to viewers as a player: its distance condition becomes the Player classification's asset.</summary>
+		/// <remarks>
+		/// The <see cref="NetworkInterestObject"/>'s rules are private and serialized by reference, so each
+		/// <see cref="AuthoredClassifiedDistanceCondition"/> entry's asset is rewritten through <see cref="SerializedObject"/>.
+		/// </remarks>
 		private static void ClassifyAsPlayer(GameObject prefab, List<string> notes)
 		{
-			var player = AssetDatabase.LoadAssetAtPath<ObserverCondition>(PlayerConditionPath);
+			ClassifiedDistanceCondition player = AssetDatabase.LoadAssetAtPath<ClassifiedDistanceCondition>(PlayerConditionPath);
 			if (player == null)
 			{
 				notes.Add($"FAILED: no {PlayerConditionPath}.");
@@ -169,21 +172,26 @@ namespace FishMMO.Shared
 			GameObject root = PrefabUtility.LoadPrefabContents(path);
 			try
 			{
-				NetworkObserver observer = root.GetComponent<NetworkObserver>();
-				if (observer == null)
+				NetworkInterestObject interestObject = root.GetComponent<NetworkInterestObject>();
+				if (interestObject == null)
 				{
-					notes.Add("FAILED: the prefab has no NetworkObserver.");
+					notes.Add("FAILED: the prefab has no NetworkInterestObject.");
 					return;
 				}
-				var so = new SerializedObject(observer);
-				SerializedProperty conditions = so.FindProperty("_observerConditions");
+				SerializedObject so = new SerializedObject(interestObject);
+				SerializedProperty conditions = so.FindProperty("_conditions");
 				bool replaced = false;
 				for (int i = 0; conditions != null && i < conditions.arraySize; ++i)
 				{
 					SerializedProperty element = conditions.GetArrayElementAtIndex(i);
-					if (element.objectReferenceValue is DistanceCondition && element.objectReferenceValue != player)
+					if (!(element.managedReferenceValue is AuthoredClassifiedDistanceCondition))
 					{
-						element.objectReferenceValue = player;
+						continue;
+					}
+					SerializedProperty asset = element.FindPropertyRelative("condition");
+					if (asset != null && asset.objectReferenceValue != player)
+					{
+						asset.objectReferenceValue = player;
 						replaced = true;
 					}
 				}

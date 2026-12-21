@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using FishNet.Connection;
+using Nucleus.Connections;
 
 namespace FishMMO.Shared
 {
@@ -16,7 +16,7 @@ namespace FishMMO.Shared
 	/// The answer to "wants" only turns to yes when something here changes: the viewer's pins or engaged set gains the object
 	/// on a ranking pass, its target becomes the object, a blow lands between them, or the viewer drops back to unranked
 	/// (which wants everything). Each is recorded as it happens; a new observer is the object's own record
-	/// (<c>NetworkObject.ObserverAdditions</c>). The character looks only at those, and still walks every observer now and
+	/// (its interest moving to streamed, <c>NetworkSystem.InterestChanged</c>). The character looks only at those, and still walks every observer now and
 	/// then as a backstop.
 	/// </para>
 	/// </remarks>
@@ -26,22 +26,22 @@ namespace FishMMO.Shared
 		private static readonly HashSet<int> resourceWantListeners = new HashSet<int>();
 
 		/// <summary>Viewers that may have begun to want each listening object's resources since it last looked.</summary>
-		private static readonly Dictionary<int, List<NetworkConnection>> resourceWantAdditions =
-			new Dictionary<int, List<NetworkConnection>>(FishMMO.Core.KeyComparers.Int);
+		private static readonly Dictionary<int, List<Connection>> resourceWantAdditions =
+			new Dictionary<int, List<Connection>>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>Each ranked viewer's pins and engaged objects at its last ranking, to find what a ranking added.</summary>
 		private static readonly Dictionary<int, HashSet<int>> lastResourceWantsByClientId =
 			new Dictionary<int, HashSet<int>>(FishMMO.Core.KeyComparers.Int);
 
 		/// <summary>The connection of each viewer in <see cref="lastResourceWantsByClientId"/>.</summary>
-		private static readonly Dictionary<int, NetworkConnection> resourceWantViewers =
-			new Dictionary<int, NetworkConnection>(FishMMO.Core.KeyComparers.Int);
+		private static readonly Dictionary<int, Connection> resourceWantViewers =
+			new Dictionary<int, Connection>(FishMMO.Core.KeyComparers.Int);
 
-				private static readonly Stack<List<NetworkConnection>> spareWantLists = new Stack<List<NetworkConnection>>();
+				private static readonly Stack<List<Connection>> spareWantLists = new Stack<List<Connection>>();
 		private static readonly Stack<HashSet<int>> spareWantSets = new Stack<HashSet<int>>();
 
 		/// <summary>Viewers that dropped back to unranked, with the sequence each was given, oldest first.</summary>
-		private static readonly List<(NetworkConnection Viewer, uint Sequence)> unrankedViewers = new List<(NetworkConnection, uint)>();
+		private static readonly List<(Connection Viewer, uint Sequence)> unrankedViewers = new List<(Connection, uint)>();
 
 		/// <summary>Unranked viewers kept for readers; one that falls further behind walks its observers instead.</summary>
 		private const int UnrankedViewersKept = 256;
@@ -65,7 +65,7 @@ namespace FishMMO.Shared
 		public static void StopListeningForResourceWants(int objectId)
 		{
 			resourceWantListeners.Remove(objectId);
-			if (resourceWantAdditions.Remove(objectId, out List<NetworkConnection> list))
+			if (resourceWantAdditions.Remove(objectId, out List<Connection> list))
 			{
 				list.Clear();
 				spareWantLists.Push(list);
@@ -76,11 +76,11 @@ namespace FishMMO.Shared
 		/// The viewers recorded for <paramref name="objectId"/> since the caller last cleared the list, or null when none.
 		/// The caller clears it after reading. May repeat a viewer, and name one that no longer wants or observes.
 		/// </summary>
-		public static List<NetworkConnection> ResourceWantAdditions(int objectId) =>
-			resourceWantAdditions.TryGetValue(objectId, out List<NetworkConnection> list) ? list : null;
+		public static List<Connection> ResourceWantAdditions(int objectId) =>
+			resourceWantAdditions.TryGetValue(objectId, out List<Connection> list) ? list : null;
 
 		/// <summary>Adds the viewers that dropped back to unranked after <paramref name="sinceSequence"/> to <paramref name="into"/>.</summary>
-		public static void UnrankedViewersSince(uint sinceSequence, List<NetworkConnection> into)
+		public static void UnrankedViewersSince(uint sinceSequence, List<Connection> into)
 		{
 			for (int i = unrankedViewers.Count - 1; i >= 0; --i)
 			{
@@ -93,15 +93,15 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Records that <paramref name="viewer"/> may now want <paramref name="objectId"/>'s resources. Main thread.</summary>
-		internal static void NoteResourceWant(NetworkConnection viewer, int objectId)
+		internal static void NoteResourceWant(Connection viewer, int objectId)
 		{
-			if (viewer == null || !ObserverStreamingPolicy.ResourceInterest || !resourceWantListeners.Contains(objectId))
+			if (viewer is null || !ObserverStreamingPolicy.ResourceInterest || !resourceWantListeners.Contains(objectId))
 			{
 				return;
 			}
-			if (!resourceWantAdditions.TryGetValue(objectId, out List<NetworkConnection> list))
+			if (!resourceWantAdditions.TryGetValue(objectId, out List<Connection> list))
 			{
-				list = spareWantLists.Count > 0 ? spareWantLists.Pop() : new List<NetworkConnection>();
+				list = spareWantLists.Count > 0 ? spareWantLists.Pop() : new List<Connection>();
 				resourceWantAdditions[objectId] = list;
 			}
 			list.Add(viewer);
@@ -144,13 +144,13 @@ namespace FishMMO.Shared
 		/// The set holding <paramref name="viewer"/>'s pins and engaged objects as of its last ranking, made on first use; null
 		/// while resource interest is off. Main thread, as the viewer is taken into a ranking batch.
 		/// </summary>
-		private static HashSet<int> ResourceWantsLastFor(NetworkConnection viewer)
+		private static HashSet<int> ResourceWantsLastFor(Connection viewer)
 		{
-			if (!ObserverStreamingPolicy.ResourceInterest || viewer == null)
+			if (!ObserverStreamingPolicy.ResourceInterest || viewer is null)
 			{
 				return null;
 			}
-			int clientId = viewer.ClientId;
+			int clientId = ClientIdOf(viewer);
 			if (!lastResourceWantsByClientId.TryGetValue(clientId, out HashSet<int> last))
 			{
 				last = spareWantSets.Count > 0 ? spareWantSets.Pop() : new HashSet<int>();
@@ -235,8 +235,9 @@ namespace FishMMO.Shared
 				last.Clear();
 				spareWantSets.Push(last);
 			}
-			resourceWantViewers.Remove(clientId, out NetworkConnection viewer);
-			if (viewer == null || !viewer.IsValid)
+			resourceWantViewers.Remove(clientId, out Connection viewer);
+			// Gone, or its connection already handed to a newer client under another id.
+			if (!IsValid(viewer) || ClientIdOf(viewer) != clientId)
 			{
 				return;
 			}
@@ -252,7 +253,7 @@ namespace FishMMO.Shared
 		private static void ClearResourceWants()
 		{
 			unchecked { ResourceWantGeneration++; }
-			foreach (List<NetworkConnection> list in resourceWantAdditions.Values)
+			foreach (List<Connection> list in resourceWantAdditions.Values)
 			{
 				list.Clear();
 			}

@@ -1,6 +1,5 @@
 ﻿using System.Collections.Generic;
 using System.Text;
-using FishNet.Object;
 using FishMMO.Shared.Core;
 using UnityEditor;
 using UnityEngine.AI;
@@ -16,13 +15,13 @@ namespace FishMMO.Shared
 	/// <remarks>
 	/// <para>
 	/// NPC ability activation runs through the same predicted pipeline players use, which needs
-	/// four things NPC prefabs historically did not have: a
+	/// three things NPC prefabs historically did not have: a
 	/// <see cref="CharacterPredictionController"/> to drive the replicate stream, a
 	/// <see cref="CooldownController"/> for the ability picker to consult (a part every character gets at wake since
-	/// so no longer the prefab's), a
-	/// <see cref="TargetController"/> for the cast to resolve its target and spawn through, and
-	/// <c>EnablePrediction</c> set on the <see cref="NetworkObject"/>. Without all four an NPC
-	/// spawns, ticks its brain, decides to cast — and nothing happens.
+	/// so no longer the prefab's), and a
+	/// <see cref="TargetController"/> for the cast to resolve its target and spawn through. Without all three an NPC
+	/// spawns, ticks its brain, decides to cast — and nothing happens. FishNet also needed <c>EnablePrediction</c> set on
+	/// the NetworkObject; now each component's members declare their own prediction role.
 	/// </para>
 	/// <para>
 	/// The TargetController was the last one found (issue #232). With the other three in place
@@ -45,10 +44,9 @@ namespace FishMMO.Shared
 		private const string LOG = "AIPrefabWiringTool";
 
 		/// <summary>
-		/// Adds any missing ability-system components to every NPC prefab in the project and
-		/// enables prediction on their NetworkObject.
+		/// Adds any missing ability-system components to every NPC prefab in the project.
 		/// </summary>
-		[DashboardTool(DashboardToolAttribute.AITools, "Repair NPC Prefabs For Combat", Section = "NPC Prefabs", Order = 0, Tooltip = "Adds missing ability-system components to every NPC prefab and enables prediction on its NetworkObject.", Confirm = "Add missing combat components to every NPC prefab and enable prediction on them?")]
+		[DashboardTool(DashboardToolAttribute.AITools, "Repair NPC Prefabs For Combat", Section = "NPC Prefabs", Order = 0, Tooltip = "Adds missing ability-system components to every NPC prefab.", Confirm = "Add missing combat components to every NPC prefab?")]
 		public static void RepairNPCPrefabs()
 		{
 			StringBuilder report = new StringBuilder();
@@ -91,11 +89,6 @@ namespace FishMMO.Shared
 					{
 						targeting.LayerMask = NpcTargetLayers;
 						changes.Add("set the TargetController LayerMask (it was empty)");
-					}
-
-					if (EnablePrediction(root))
-					{
-						changes.Add("enabled prediction on the NetworkObject");
 					}
 
 					if (changes.Count > 0)
@@ -154,12 +147,6 @@ namespace FishMMO.Shared
 				else if (targeting.LayerMask.value == 0)
 				{
 					lines.Add("TargetController LayerMask is empty — the acquisition trace can hit nothing");
-				}
-
-				NetworkObject networkObject = root.GetComponent<NetworkObject>();
-				if (networkObject != null && !networkObject.EnablePrediction)
-				{
-					lines.Add("NetworkObject prediction is disabled — observers will never see the NPC's casts");
 				}
 
 				/* The brain is server data. A prefab still carrying the old controller or its agent
@@ -383,35 +370,6 @@ namespace FishMMO.Shared
 		{
 			ICharacterDamageController damage = root.GetComponent<ICharacterDamageController>();
 			return damage != null && damage.Immortal;
-		}
-
-		/// <summary>
-		/// Enables prediction on a prefab root's NetworkObject.
-		/// </summary>
-		/// <remarks>
-		/// The flag is a private serialized field with only a read-only public accessor, so it has
-		/// to be written through <see cref="SerializedObject"/>.
-		/// </remarks>
-		/// <param name="root">The prefab root.</param>
-		/// <returns>True if the flag was changed.</returns>
-		private static bool EnablePrediction(GameObject root)
-		{
-			NetworkObject networkObject = root.GetComponent<NetworkObject>();
-			if (networkObject == null || networkObject.EnablePrediction)
-			{
-				return false;
-			}
-
-			SerializedObject serialized = new SerializedObject(networkObject);
-			SerializedProperty property = serialized.FindProperty("_enablePrediction");
-			if (property == null)
-			{
-				return false;
-			}
-
-			property.boolValue = true;
-			serialized.ApplyModifiedPropertiesWithoutUndo();
-			return true;
 		}
 
 		/// <summary>

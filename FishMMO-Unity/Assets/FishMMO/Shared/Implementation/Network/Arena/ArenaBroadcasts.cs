@@ -1,5 +1,6 @@
 using System;
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -14,7 +15,8 @@ namespace FishMMO.Shared
 	/// formats, artwork — is resolved client-side from the template cache, exactly as the dungeon
 	/// finder resolves its dungeon. Nothing is armed server-side by this message.
 	/// </remarks>
-	public struct ArenaBoardBroadcast : IBroadcast
+	[NetworkType]
+	public struct ArenaBoardBroadcast : IMessage
 	{
 		/// <summary>ID of the arena board scene object.</summary>
 		public long InteractableID;
@@ -31,7 +33,8 @@ namespace FishMMO.Shared
 	/// respawns the player itself, at their team's spawn, and a bind-point respawn would leave the
 	/// match.
 	/// </remarks>
-	public struct ArenaRespawnBroadcast : IBroadcast
+	[NetworkType]
+	public struct ArenaRespawnBroadcast : IMessage
 	{
 		/// <summary>Seconds until the server respawns the player. 0 means no respawn this match.</summary>
 		public int SecondsUntilRespawn;

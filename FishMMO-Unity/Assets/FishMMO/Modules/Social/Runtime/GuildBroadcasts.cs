@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -6,7 +7,8 @@ namespace FishMMO.Shared
 	/// Broadcast for creating a new guild.
 	/// Contains the name of the guild to be created.
 	/// </summary>
-	public struct GuildCreateBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildCreateBroadcast : IMessage
 	{
 		/// <summary>Name of the guild to create.</summary>
 		public string GuildName;
@@ -16,7 +18,8 @@ namespace FishMMO.Shared
 	/// Broadcast for inviting a character to a guild.
 	/// Contains the inviter and target character IDs.
 	/// </summary>
-	public struct GuildInviteBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildInviteBroadcast : IMessage
 	{
 		/// <summary>Character ID of the player sending the invite.</summary>
 		public long InviterCharacterID;
@@ -35,7 +38,8 @@ namespace FishMMO.Shared
 	/// against its own pending record and refuses a mismatch; the field is a claim to be checked,
 	/// never a value to be trusted.
 	/// </remarks>
-	public struct GuildAcceptInviteBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildAcceptInviteBroadcast : IMessage
 	{
 		/// <summary>Character ID of the player whose invitation is being accepted.</summary>
 		public long InviterCharacterID;
@@ -48,7 +52,8 @@ namespace FishMMO.Shared
 	/// arrives after the pending slot has been refilled would otherwise throw away an invitation
 	/// the player has not seen yet.
 	/// </remarks>
-	public struct GuildDeclineInviteBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildDeclineInviteBroadcast : IMessage
 	{
 		/// <summary>Character ID of the player whose invitation is being declined.</summary>
 		public long InviterCharacterID;
@@ -58,12 +63,11 @@ namespace FishMMO.Shared
 	/// One guild roster row on the wire: everything about a member EXCEPT which guild they are in.
 	/// </summary>
 	/// <remarks>
-	/// The guild identity lives on the message, not on the row. A roster payload describes exactly
-	/// one guild, so repeating its id against every member spent eight or nine bytes per row to
-	/// restate a value the reader already had. Carrying it once on
-	/// <see cref="GuildAddMultipleBroadcast"/> — and once on the single-member
-	/// <see cref="GuildAddBroadcast"/> — says the same thing without paying per member.
+	/// The guild identity lives beside the roster (<c>GuildControllerComponent.ID</c>), not on the
+	/// row. A roster describes exactly one guild, so repeating its id against every member spent
+	/// eight or nine bytes per row to restate a value the reader already had.
 	/// </remarks>
+	[NetworkType]
 	public struct GuildAddEntry
 	{
 		/// <summary>Character ID of the member being added.</summary>
@@ -74,8 +78,8 @@ namespace FishMMO.Shared
 		/// <remarks>
 		/// This was <c>GuildRank</c>. It is now the raw ordering byte, because a guild's ranks are
 		/// rows it owns and their names are whatever it called them; the client resolves the name
-		/// from <see cref="GuildRankListBroadcast"/> and renders that. The VALUE is unchanged —
-		/// a member who was an Officer sent 2 before and sends 2 now.
+		/// from the ladder (<c>GuildControllerOwnerComponent.Ranks</c>) and renders that. The VALUE
+		/// is unchanged — a member who was an Officer sent 2 before and sends 2 now.
 		/// </remarks>
 		public byte RankOrder;
 		/// <summary>Location of the member (may be used for online status or region).</summary>
@@ -89,8 +93,8 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// EMPTY unless the recipient's own rank holds the permission. The filter is applied on
-		/// the server, where the roster payload is built, and the column simply is not written
-		/// into the message for anybody else. Sending it and hiding it in the panel would put the
+		/// the server, where the recipient's roster is written, and the column simply is not
+		/// written for anybody else. Sending it and hiding it in the panel would put the
 		/// text one packet capture away from every member of the guild, which is the opposite of
 		/// what an officer-only note is for.
 		/// </remarks>
@@ -112,70 +116,20 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast for adding a single member to a guild.
+	/// Client to server: the character leaves its guild. The client learns it has left from its guild state
+	/// (<c>GuildControllerComponent.ID</c> going to 0).
 	/// </summary>
-	public struct GuildAddBroadcast : IBroadcast
-	{
-		/// <summary>ID of the guild the member is being added to.</summary>
-		public long GuildID;
-		/// <summary>The member's roster row.</summary>
-		public GuildAddEntry Member;
-	}
-
-	/// <summary>
-	/// Broadcast for adding multiple members to a guild at once.
-	/// Used for bulk member addition or synchronization.
-	/// </summary>
-	public struct GuildAddMultipleBroadcast : IBroadcast
-	{
-		/// <summary>ID of the guild every row below belongs to.</summary>
-		public long GuildID;
-		/// <summary>List of members to add to the guild.</summary>
-		public GuildAddEntry[] Members;
-	}
-
-	/// <summary>
-	/// Changes to a guild roster since the last roster or delta this client was sent.
-	/// </summary>
-	/// <remarks>
-	/// <para>
-	/// Every member login, logout and zone change moves the guild's update row, and every scene
-	/// server hosting a member used to answer by re-sending the WHOLE roster to each of its local
-	/// members: a hundred rows to say that one member changed zone. A scene server now keeps the
-	/// roster it last delivered and sends only the rows that differ. A client is sent a delta only
-	/// once that server has sent it a full <see cref="GuildAddMultipleBroadcast"/> for this guild,
-	/// in the same officer-note audience; otherwise it is sent the full roster, and so it is when
-	/// more than half the roster changed at once.
-	/// </para>
-	/// <para>
-	/// The rows are full rows in the recipient's projection — <see cref="GuildAddEntry.OfficerNote"/>
-	/// is empty unless the recipient's rank may read officer notes, exactly as in the full roster —
-	/// and the client applies each one as an upsert.
-	/// </para>
-	/// </remarks>
-	public struct GuildRosterDeltaBroadcast : IBroadcast
-	{
-		/// <summary>The guild every row belongs to. A client not in this guild ignores the message.</summary>
-		public long GuildID;
-		/// <summary>Rows added or changed since the recipient's last roster or delta.</summary>
-		public GuildAddEntry[] Upserts;
-		/// <summary>Character IDs no longer in the guild.</summary>
-		public long[] Removals;
-	}
-
-	/// <summary>
-	/// Broadcast for a member leaving a guild.
-	/// No additional data required.
-	/// </summary>
-	public struct GuildLeaveBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildLeaveBroadcast : IMessage
 	{
 	}
 
 	/// <summary>
-	/// Broadcast for removing a member from a guild.
-	/// Contains the character ID to be removed.
+	/// Client to server: remove a member from the guild.
+	/// Contains the character ID to be removed. The roster reaches clients as state.
 	/// </summary>
-	public struct GuildRemoveBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildRemoveBroadcast : IMessage
 	{
 		/// <summary>Character ID of the member to remove.</summary>
 		public long CharacterID;
@@ -185,7 +139,8 @@ namespace FishMMO.Shared
 	/// Broadcast for changing a member's rank within a guild.
 	/// Contains the character ID and the new rank.
 	/// </summary>
-	public struct GuildChangeRankBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildChangeRankBroadcast : IMessage
 	{
 		/// <summary>Character ID of the member whose rank is changing.</summary>
 		public long CharacterID;
@@ -280,34 +235,11 @@ namespace FishMMO.Shared
 	/// Broadcast for sending the result of a guild operation.
 	/// Contains the result type indicating success or failure reason.
 	/// </summary>
-	public struct GuildResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildResultBroadcast : IMessage
 	{
 		/// <summary>Result of the guild operation.</summary>
 		public GuildResultType Result;
-	}
-
-	/// <summary>
-	/// Server to client: what founding a guild costs on this server. Issue #186.
-	/// </summary>
-	/// <remarks>
-	/// <para>
-	/// Sent once per connection so the client can say the price before the player types a name,
-	/// and grey out or label the Create button, rather than learning the fee from a refusal. The
-	/// fee is server configuration (an inspector field on the guild system), so it has to be
-	/// told, not looked up — nothing on the client knows it otherwise.
-	/// </para>
-	/// <para>
-	/// Advisory only. The server charges whatever it is configured to charge when the request
-	/// arrives; the client's copy exists to inform the player, never to authorise anything.
-	/// </para>
-	/// </remarks>
-	public struct GuildCreationCostBroadcast : IBroadcast
-	{
-		/// <summary>Template ID of the currency attribute the fee is paid in, or 0 for no fee.</summary>
-		public int CurrencyTemplateID;
-
-		/// <summary>Amount charged, or 0 for no fee.</summary>
-		public long Amount;
 	}
 
 	/// <summary>
@@ -344,30 +276,10 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast carrying a guild's descriptive text to its members.
-	/// </summary>
-	/// <remarks>
-	/// The <c>notice</c> and <c>message_of_the_day</c> columns have existed on the guild table
-	/// since it was created, and <c>PersistMessageOfTheDayAsync</c> has existed with no caller —
-	/// there was no message on the wire able to carry either value, so nothing could ever set or
-	/// read them. This is that message.
-	/// </remarks>
-	public struct GuildInfoBroadcast : IBroadcast
-	{
-		/// <summary>The guild this information describes.</summary>
-		public long GuildID;
-		/// <summary>The guild's display name.</summary>
-		public string Name;
-		/// <summary>The guild's notice text.</summary>
-		public string Notice;
-		/// <summary>The guild's message of the day.</summary>
-		public string MessageOfTheDay;
-	}
-
-	/// <summary>
 	/// Broadcast requesting a change to the guild's message of the day.
 	/// </summary>
-	public struct GuildSetMessageOfTheDayBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildSetMessageOfTheDayBroadcast : IMessage
 	{
 		/// <summary>The requested message of the day.</summary>
 		public string MessageOfTheDay;
@@ -376,7 +288,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Broadcast requesting a change to the guild's notice text.
 	/// </summary>
-	public struct GuildSetNoticeBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildSetNoticeBroadcast : IMessage
 	{
 		/// <summary>The requested notice text.</summary>
 		public string Notice;
@@ -391,7 +304,8 @@ namespace FishMMO.Shared
 	/// playing without leaving left the guild permanently unadministered, because promote, kick,
 	/// invite and disband all require <c>GuildRank.Leader</c>.
 	/// </remarks>
-	public struct GuildTransferLeadershipBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildTransferLeadershipBroadcast : IMessage
 	{
 		/// <summary>Character ID of the member who should become leader.</summary>
 		public long CharacterID;
@@ -406,7 +320,8 @@ namespace FishMMO.Shared
 	/// cannot destroy another after a fast leave-and-rejoin — the same reasoning as the invitation
 	/// identity, applied to the one action that cannot be undone.
 	/// </remarks>
-	public struct GuildDisbandBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildDisbandBroadcast : IMessage
 	{
 		/// <summary>The guild name the requester typed to confirm.</summary>
 		public string ConfirmationName;
@@ -466,6 +381,7 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// One guild activity log row on the wire.
 	/// </summary>
+	[NetworkType]
 	public struct GuildLogEntry
 	{
 		/// <summary>What happened.</summary>
@@ -495,30 +411,11 @@ namespace FishMMO.Shared
 	/// <remarks>
 	/// Pull rather than push. The log is read rarely — a player opens the tab, looks, and closes it
 	/// — and pushing every entry to every member as it happened would put a message on the wire per
-	/// event per member for something almost nobody is looking at.
+	/// event per member for something almost nobody is looking at. The server answers by writing the
+	/// requester's log state (<c>GuildControllerOwnerComponent.Log</c>), so an unchanged log costs nothing.
 	/// </remarks>
-	public struct GuildLogRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct GuildLogRequestBroadcast : IMessage
 	{
-	}
-
-	/// <summary>
-	/// Broadcast carrying a guild's recent activity log, newest first.
-	/// </summary>
-	public struct GuildLogBroadcast : IBroadcast
-	{
-		/// <summary>The most recent entries, newest first.</summary>
-		public GuildLogEntry[] Entries;
-	}
-
-	/// <summary>
-	/// Server to observers: a character's guild changed (its nameplate's guild, the same-guild checks). The spawn
-	/// payload carries the ID; this carries a change while the character is in view.
-	/// </summary>
-	public struct GuildIdentityBroadcast : IBroadcast
-	{
-		/// <summary>The character whose guild changed.</summary>
-		public long CharacterID;
-		/// <summary>Its guild now; 0 for none.</summary>
-		public long GuildID;
 	}
 }

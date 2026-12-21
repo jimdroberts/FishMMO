@@ -143,15 +143,15 @@ namespace FishMMO.UnitTests
 		{
 			string code = CodeOnly(Read(WorldScene));
 
-			LogAssert.IsTrue(MethodBody(code, "protected override void OnRemoteConnectionStopped(").Contains("EndWaitKeepingPlace(conn.ClientId)"),
+			LogAssert.IsTrue(MethodBody(code, "protected override void OnRemoteConnectionStopped(").Contains("EndWaitKeepingPlace(conn.Id)"),
 				"a dropped connection keeps its account's place");
-			LogAssert.IsTrue(MethodBody(code, "private void PurgeExpiredWaitingConnections(").Contains("EndWaitKeepingPlace(conn.ClientId)"),
+			LogAssert.IsTrue(MethodBody(code, "private void PurgeExpiredWaitingConnections(").Contains("EndWaitKeepingPlace(conn.Id)"),
 				"a purged wait keeps it too: the purge sends a player back because the line stalled, and Try again must not cost them their place");
 
 			string leave = MethodBody(code, "private void OnWorldSceneQueueLeave(");
-			LogAssert.IsTrue(leave.Contains("queuePlaces.Forget(") && leave.Contains("ClearQueueTracking(conn.ClientId)") && !leave.Contains("EndWaitKeepingPlace"),
+			LogAssert.IsTrue(leave.Contains("queuePlaces.Forget(") && leave.Contains("ClearQueueTracking(conn.Id)") && !leave.Contains("EndWaitKeepingPlace"),
 				"a player who chose to leave gives the place up");
-			LogAssert.IsTrue(code.Contains("RegisterBroadcast<WorldSceneQueueLeaveBroadcast>(OnWorldSceneQueueLeave, true)"),
+			LogAssert.IsTrue(code.Contains("RegisterBroadcast<WorldSceneQueueLeaveBroadcast>(OnWorldSceneQueueLeave)"),
 				"and the server listens for the choice, from authenticated connections only");
 
 			string connect = MethodBody(code, "private void ApplySceneConnect(");
@@ -164,9 +164,9 @@ namespace FishMMO.UnitTests
 		{
 			string code = CodeOnly(Read(WorldScene));
 			string move = MethodBody(code, "private void MoveToOpenWorldQueueNow(");
-			LogAssert.IsTrue(move.Contains("ResetQueueEntryTime(conn.ClientId)") && move.Contains("ResumeOrBeginPlace("),
+			LogAssert.IsTrue(move.Contains("ResetQueueEntryTime(conn.Id)") && move.Contains("ResumeOrBeginPlace("),
 				"joining the open-world line restarts the expiry clock and resumes any held place");
-			LogAssert.IsTrue(move.IndexOf("ResetQueueEntryTime(conn.ClientId)", StringComparison.Ordinal) < move.IndexOf("ResumeOrBeginPlace(", StringComparison.Ordinal),
+			LogAssert.IsTrue(move.IndexOf("ResetQueueEntryTime(conn.Id)", StringComparison.Ordinal) < move.IndexOf("ResumeOrBeginPlace(", StringComparison.Ordinal),
 				"in that order");
 
 			string resume = MethodBody(code, "private void ResumeOrBeginPlace(");

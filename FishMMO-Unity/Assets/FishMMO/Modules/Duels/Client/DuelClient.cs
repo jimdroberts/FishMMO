@@ -8,8 +8,9 @@ namespace FishMMO.Client
 	/// <summary>
 	/// The Duels module's hooks into the core client: "Challenge to Duel" on a player in the world (a
 	/// <see cref="CharacterMenuEntries"/> entry, after Trade), and the "Duels" section of the character sheet (a
-	/// <see cref="CharacterSheetSections"/> entry: the player's own rating and record, which the server sends on arrival
-	/// and after every duel). The duel HUD (<see cref="UITKDuel"/>) sends the challenge and shows everything that follows.
+	/// <see cref="CharacterSheetSections"/> entry: the player's own rating and record, which <see cref="DuelController"/>
+	/// holds from arrival and after every duel). The duel HUD (<see cref="UITKDuel"/>) sends the challenge and shows
+	/// everything that follows.
 	/// </summary>
 	public static class DuelClient
 	{
@@ -25,7 +26,7 @@ namespace FishMMO.Client
 		/// <summary>The character sheet section's place among module sections.</summary>
 		public const int SheetOrder = 100;
 
-		/// <summary>The record last sent for the local character; <see cref="RecordCharacterID"/> 0 until one arrives.</summary>
+		/// <summary>The record last held for the local character; <see cref="RecordCharacterID"/> 0 until one arrives.</summary>
 		private static long RecordCharacterID;
 		private static int RecordRating;
 		private static int RecordWins;
@@ -49,13 +50,13 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>Keeps the local character's record for the sheet, and tells an open sheet it moved.</summary>
-		public static void SetRecord(long characterID, DuelRecordBroadcast record)
+		public static void SetRecord(long characterID, int rating, int wins, int losses, int draws)
 		{
 			RecordCharacterID = characterID;
-			RecordRating = record.Rating;
-			RecordWins = record.Wins;
-			RecordLosses = record.Losses;
-			RecordDraws = record.Draws;
+			RecordRating = rating;
+			RecordWins = wins;
+			RecordLosses = losses;
+			RecordDraws = draws;
 			CharacterSheetSections.NotifyChanged();
 		}
 

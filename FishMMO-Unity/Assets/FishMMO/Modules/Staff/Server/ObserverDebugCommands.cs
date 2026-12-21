@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
-using FishNet.Connection;
-using FishNet.Managing;
-using FishNet.Object;
-using FishNet.Observing;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Transports;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -66,8 +68,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				host.ReplyLines(character, Help);
 				return;
 			}
-			NetworkConnection owner = character.Owner;
-			if (owner == null || !owner.IsActive)
+			Connection owner = character.Owner;
+			if (owner == null || !owner.IsUsable)
 			{
 				host.ReplyLines(character, new[] { "Observer spheres: you have no client to draw them on." });
 				return;
@@ -77,7 +79,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (!show)
 			{
 				showing.Remove(character.ID);
-				owner.Broadcast(new ObserverDebugBroadcast { Show = false, Radii = new float[0], Colors = new uint[0] });
+				owner.SendMessage(Channel.Reliable, new ObserverDebugBroadcast { Show = false, Radii = new float[0], Colors = new uint[0] });
 				host.ReplyLines(character, new[] { "Observer spheres off." });
 				return;
 			}
@@ -85,56 +87,52 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			var radii = new List<float>();
 			var colors = new List<uint>();
 			var lines = new List<string> { "Observer spheres on (centred on you; the server's own distances):" };
-			NetworkManager networkManager = character.NetworkObject.NetworkManager;
+			CoreManager networkManager = NucleusUnity.CoreManager;
 			AddObserverSpheres(networkManager, radii, colors, lines);
 			if (state == "all")
 			{
 				AddParkingSpheres(networkManager, radii, colors, lines);
 			}
 			showing.Add(character.ID);
-			owner.Broadcast(new ObserverDebugBroadcast { Show = true, Radii = radii.ToArray(), Colors = colors.ToArray() });
+			owner.SendMessage(Channel.Reliable, new ObserverDebugBroadcast { Show = true, Radii = radii.ToArray(), Colors = colors.ToArray() });
 			lines.Add("/gm observer off removes them.");
 			host.ReplyLines(character, lines);
 		}
 
 		/// <summary>One appear and one disappear sphere per distinct observer distance, labelled by who uses it.</summary>
-		private static void AddObserverSpheres(NetworkManager networkManager, List<float> radii, List<uint> colors, List<string> lines)
+		/// <remarks>
+		/// The distances are read from the spawned objects' observer streaming entries
+		/// (<see cref="ObserverStreamingEntry.ClassifiedCondition"/>), so a classification nothing in this process has spawned
+		/// is not drawn.
+		/// </remarks>
+		private static void AddObserverSpheres(CoreManager networkManager, List<float> radii, List<uint> colors, List<string> lines)
 		{
 			var byShow = new SortedDictionary<float, List<string>>();
 			var hideOf = new Dictionary<float, float>();
 			var seen = new HashSet<ObserverClassification>();
 			var titans = new List<string>();
-			int count = networkManager != null && networkManager.SpawnablePrefabs != null ? networkManager.SpawnablePrefabs.GetObjectCount() : 0;
-			for (int id = 0; id < count; id++)
+			NetworkSystemObject[] networkObjects = networkManager != null ? UnityEngine.Object.FindObjectsByType<NetworkSystemObject>() : Array.Empty<NetworkSystemObject>();
+			for (int i = 0; i < networkObjects.Length; i++)
 			{
-				NetworkObject prefab = networkManager.SpawnablePrefabs.GetObject(true, id);
-				NetworkObserver observer = prefab != null ? prefab.GetComponent<NetworkObserver>() : null;
-				if (observer == null)
+				ClassifiedDistanceCondition classified = ObserverStreamingRegistry.Get(networkObjects[i])?.ClassifiedCondition;
+				if (classified == null || !seen.Add(classified.Classification))
 				{
 					continue;
 				}
-				IReadOnlyList<ObserverCondition> conditions = observer.ObserverConditions;
-				for (int c = 0; c < conditions.Count; c++)
+				float showAt = classified.GetMaximumDistance();
+				string name = classified.Classification.ToString();
+				if (showAt > FarthestDrawn)
 				{
-					if (!(conditions[c] is ClassifiedDistanceCondition classified) || !seen.Add(classified.Classification))
-					{
-						continue;
-					}
-					float showAt = classified.GetMaximumDistance();
-					string name = classified.Classification.ToString();
-					if (showAt > FarthestDrawn)
-					{
-						titans.Add($"{name} {showAt.ToString("F0", CultureInfo.InvariantCulture)} m");
-						continue;
-					}
-					if (!byShow.TryGetValue(showAt, out List<string> names))
-					{
-						names = new List<string>();
-						byShow[showAt] = names;
-						hideOf[showAt] = showAt * (1f + classified.GetHideDistancePercent());
-					}
-					names.Add(name);
+					titans.Add($"{name} {showAt.ToString("F0", CultureInfo.InvariantCulture)} m");
+					continue;
 				}
+				if (!byShow.TryGetValue(showAt, out List<string> names))
+				{
+					names = new List<string>();
+					byShow[showAt] = names;
+					hideOf[showAt] = showAt * (1f + classified.GetHideDistancePercent());
+				}
+				names.Add(name);
 			}
 
 			foreach (KeyValuePair<float, List<string>> pair in byShow)
@@ -156,11 +154,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			if (byShow.Count == 0)
 			{
-				lines.Add("  no classified observer conditions found on the spawnable prefabs.");
+				lines.Add("  no classified observer conditions found on the networked prefabs.");
 			}
 		}
 
-		private static void AddParkingSpheres(NetworkManager networkManager, List<float> radii, List<uint> colors, List<string> lines)
+		private static void AddParkingSpheres(CoreManager networkManager, List<float> radii, List<uint> colors, List<string> lines)
 		{
 			if (!SlotParkingHost.TryGet(networkManager, out SlotParkingHost parking))
 			{

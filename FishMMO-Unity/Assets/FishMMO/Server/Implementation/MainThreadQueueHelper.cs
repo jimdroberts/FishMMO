@@ -1,6 +1,6 @@
 using System;
 using System.Threading;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
 
@@ -63,7 +63,7 @@ namespace FishMMO.Server.Implementation
 		/// <param name="maxActions">Maximum actions to drain per call.</param>
 		/// <param name="drainAll">If true, drains all queued actions regardless of maxActions.</param>
 		public static void Drain<TQueue>(
-			IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> server,
+			IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server,
 			int maxActions,
 			bool drainAll)
 			where TQueue : class, IMainThreadQueueData
@@ -92,7 +92,7 @@ namespace FishMMO.Server.Implementation
 		/// <param name="action">The action to enqueue.</param>
 		/// <returns>True if enqueued successfully; false if queue full or unavailable.</returns>
 		public static bool TryEnqueue<TQueue>(
-			IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> server,
+			IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server,
 			Action action)
 			where TQueue : class, IMainThreadQueueData
 		{

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
@@ -41,10 +41,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			Server.NetworkWrapper.RegisterBroadcast<HousingPlotInfoRequestBroadcast>(OnServerHousingPlotInfoRequest, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingClaimBroadcast>(OnServerHousingClaim, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingReleaseBroadcast>(OnServerHousingRelease, true);
-			Server.NetworkWrapper.RegisterBroadcast<HousingPrepayRentBroadcast>(OnServerHousingPrepayRent, true);
+			Server.NetworkWrapper.RegisterBroadcast<HousingPlotInfoRequestBroadcast>(OnServerHousingPlotInfoRequest);
+			Server.NetworkWrapper.RegisterBroadcast<HousingClaimBroadcast>(OnServerHousingClaim);
+			Server.NetworkWrapper.RegisterBroadcast<HousingReleaseBroadcast>(OnServerHousingRelease);
+			Server.NetworkWrapper.RegisterBroadcast<HousingPrepayRentBroadcast>(OnServerHousingPrepayRent);
 		}
 
 		private void UnregisterPanelBroadcasts()
@@ -64,7 +64,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void Registry_OnPanelRequested(IPlayerCharacter player, IPlotFoundation foundation)
 		{
-			NetworkConnection conn = player?.Owner;
+			Connection conn = player?.Owner;
 			if (conn == null || foundation is not PlotFoundation plot)
 			{
 				return;
@@ -85,7 +85,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			SendPlotInfo(conn, player, plot);
 		}
 
-		private void OnServerHousingPlotInfoRequest(NetworkConnection conn, HousingPlotInfoRequestBroadcast msg, Channel channel)
+		private void OnServerHousingPlotInfoRequest(Connection conn, HousingPlotInfoRequestBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.PlotInfo))
 			{
@@ -108,7 +108,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			SendPlotInfo(conn, player, foundation);
 		}
 
-		private void OnServerHousingClaim(NetworkConnection conn, HousingClaimBroadcast msg, Channel channel)
+		private void OnServerHousingClaim(Connection conn, HousingClaimBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.Claim))
 			{
@@ -147,7 +147,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		private void OnServerHousingRelease(NetworkConnection conn, HousingReleaseBroadcast msg, Channel channel)
+		private void OnServerHousingRelease(Connection conn, HousingReleaseBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.Release))
 			{
@@ -184,7 +184,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				? PlotState.Abandoned
 				: PlotState.Empty;
 
-			if (!TryEnqueueAsyncWork(() => ReleaseByOwnerAsync(conn, player, plotID, characterID, releasedState), characterID))
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
+			if (!TryEnqueueAsyncWork(() => ReleaseByOwnerAsync(conn, connId, player, plotID, characterID, releasedState), characterID))
 			{
 				SendHousingResult(conn, plotID, HousingResult.Failed);
 			}
@@ -194,30 +196,30 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Gives a plot up for its owner: the release, the vault move and the end of the guest list in
 		/// one transaction (<see cref="TryReleaseIntoVaultAsync"/>), pinned to this owner.
 		/// </summary>
-		private async Task ReleaseByOwnerAsync(NetworkConnection conn, IPlayerCharacter player, long plotID, long characterID, PlotState releasedState)
+		private async Task ReleaseByOwnerAsync(Connection conn, uint connId, IPlayerCharacter player, long plotID, long characterID, PlotState releasedState)
 		{
 			if (!TryGetDbService(out IPlotService plotService))
 			{
-				SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
+				SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.Failed);
 				return;
 			}
 
 			DatabaseResult<List<PlotData>> read = await plotService.FetchByIdsAsync(new[] { plotID });
 			if (!read.IsSuccess || read.Data == null || read.Data.Count != 1)
 			{
-				SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
+				SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.Failed);
 				return;
 			}
 			PlotData plot = read.Data[0];
 			if (plot.OwnerCharacterID != characterID)
 			{
-				SendHousingResultOnMainThread(conn, plotID, HousingResult.NotTheOwner);
+				SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.NotTheOwner);
 				return;
 			}
 
 			if (!await TryReleaseIntoVaultAsync(plotService, plot, releasedState))
 			{
-				SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
+				SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.Failed);
 				return;
 			}
 
@@ -233,8 +235,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					copy.ApplyState(releasedState);
 					copy.ApplyAccessGrants(new Dictionary<long, PlotPermission>());
 				}
-				SendHousingResult(conn, plotID, HousingResult.Success);
-				if (TryResolveRequestedPlot(player, plotID, out PlotFoundation here))
+				SendHousingResult(conn, connId, plotID, HousingResult.Success);
+				if (conn.Id == connId && TryResolveRequestedPlot(player, plotID, out PlotFoundation here))
 				{
 					SendPlotInfo(conn, player, here);
 				}
@@ -260,7 +262,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		///
 		/// <para>A payment that lands clears any missed-payment mark, as every payment does.</para>
 		/// </remarks>
-		private void OnServerHousingPrepayRent(NetworkConnection conn, HousingPrepayRentBroadcast msg, Channel channel)
+		private void OnServerHousingPrepayRent(Connection conn, HousingPrepayRentBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.PrepayRent))
 			{
@@ -302,24 +304,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			long quoted = msg.QuotedAmount;
 			long rent = taxPerPeriod;
 			TimeSpan period = RentPeriod;
+			uint connId = conn.Id;
 
 			if (!TryEnqueueAsyncWork(async () =>
 			{
 				if (!TryGetDbService(out IPlotService plotService))
 				{
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.Failed);
 					return;
 				}
 				DatabaseResult<List<PlotData>> read = await plotService.FetchByIdsAsync(new[] { plotID });
 				if (!read.IsSuccess || read.Data == null || read.Data.Count != 1)
 				{
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.Failed);
 					return;
 				}
 				PlotData plot = read.Data[0];
 				if (plot.OwnerCharacterID != characterID || !plot.TaxDueUtc.HasValue)
 				{
-					SendHousingResultOnMainThread(conn, plotID, plot.OwnerCharacterID != characterID ? HousingResult.NotTheOwner : HousingResult.WrongState);
+					SendHousingResultOnMainThread(conn, connId, plotID, plot.OwnerCharacterID != characterID ? HousingResult.NotTheOwner : HousingResult.WrongState);
 					return;
 				}
 
@@ -327,12 +330,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				PlotRentPrepay.Quote quote = PlotRentPrepay.Price(dueUtc, DateTime.UtcNow, period, rent, periods);
 				if (!quote.IsValid)
 				{
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.WrongState);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.WrongState);
 					return;
 				}
 				if (quote.Amount != quoted)
 				{
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.PriceChanged);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.PriceChanged);
 					return;
 				}
 
@@ -340,12 +343,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!advanced.IsSuccess || advanced.Data != 1)
 				{
 					// A sweep billed it a moment ago, or the database refused: nothing was taken.
-					SendHousingResultOnMainThread(conn, plotID, advanced.IsSuccess ? HousingResult.WrongState : HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, plotID, advanced.IsSuccess ? HousingResult.WrongState : HousingResult.Failed);
 					return;
 				}
 
 				bool delinquent = plot.TaxDelinquentSinceUtc.HasValue;
-				if (!TryEnqueueHousingMainThread(() => SettlePrepay(conn, player, plotID, characterID, quote, dueUtc, delinquent)))
+				if (!TryEnqueueHousingMainThread(() => SettlePrepay(conn, connId, player, plotID, characterID, quote, dueUtc, delinquent)))
 				{
 					// Nothing charged, so the date goes back.
 					await plotService.TryRestoreTaxDueAsync(plotID, quote.NextDueUtc, dueUtc);
@@ -360,7 +363,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Takes a won prepayment's money, or puts the due date back when it cannot be taken. Main thread.
 		/// </summary>
-		private void SettlePrepay(NetworkConnection conn, IPlayerCharacter player, long plotID, long characterID, PlotRentPrepay.Quote quote, DateTime previousDueUtc, bool delinquent)
+		private void SettlePrepay(Connection conn, uint connId, IPlayerCharacter player, long plotID, long characterID, PlotRentPrepay.Quote quote, DateTime previousDueUtc, bool delinquent)
 		{
 			bool paid = player != null && player.ID == characterID &&
 				CharacterCurrency.TrySpend(player, currencyTemplate, quote.Amount, () => TryPersistCurrency(player));
@@ -393,14 +396,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			if (!paid)
 			{
-				SendHousingResult(conn, plotID, HousingResult.CannotAfford);
+				SendHousingResult(conn, connId, plotID, HousingResult.CannotAfford);
 				return;
 			}
 
 			RecordLandTax(characterID, quote.Amount);
 			Log.Debug("HousingSystem", $"CharID={characterID} paid {quote.Amount} rent ({quote.Periods} period(s)) ahead on plot {plotID}; next due {quote.NextDueUtc:u}.");
-			SendHousingResult(conn, plotID, HousingResult.Success);
-			if (TryResolveRequestedPlot(player, plotID, out PlotFoundation here))
+			SendHousingResult(conn, connId, plotID, HousingResult.Success);
+			if (conn.Id == connId && TryResolveRequestedPlot(player, plotID, out PlotFoundation here))
 			{
 				SendPlotInfo(conn, player, here);
 			}
@@ -415,7 +418,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// (<see cref="TryGrantAccess"/>), with every rule it carries: clamped to what the granter holds,
 		/// never to themselves, only on held land.
 		/// </remarks>
-		private void GrantAccessByName(NetworkConnection conn, IPlayerCharacter player, long plotID, string name, PlotPermission requested)
+		private void GrantAccessByName(Connection conn, IPlayerCharacter player, long plotID, string name, PlotPermission requested)
 		{
 			string trimmed = name?.Trim();
 			if (string.IsNullOrEmpty(trimmed) || trimmed.Length > 64)
@@ -425,23 +428,29 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			long worldID = player.WorldServerID;
 			long granterID = player.ID;
+			uint connId = conn.Id;
 
 			if (!TryEnqueueAsyncWork(async () =>
 			{
 				if (!TryGetDbService(out ICharacterService characters))
 				{
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.Failed);
 					return;
 				}
 				DatabaseResult<CharacterData?> found = await characters.FetchAsync(trimmed);
 				if (!found.IsSuccess || found.Data == null || found.Data.Value.WorldServerID != worldID)
 				{
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.NoSuchCharacter);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.NoSuchCharacter);
 					return;
 				}
 				long targetID = found.Data.Value.ID;
 				if (!TryEnqueueHousingMainThread(() =>
 				{
+					// The grant answers on this connection; one that now belongs to another client is not answered or acted for.
+					if (conn.Id != connId)
+					{
+						return;
+					}
 					if (!TryResolveRequestedPlot(player, plotID, out PlotFoundation foundation))
 					{
 						SendHousingResult(conn, plotID, HousingResult.UnknownPlot);
@@ -464,9 +473,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Answers a claim on the main thread: the result, and on success the plot described again.
 		/// </summary>
-		private void AnswerClaim(NetworkConnection conn, IPlayerCharacter player, IPlotFoundation foundation, long plotID, HousingResult result)
+		private void AnswerClaim(Connection conn, uint connId, IPlayerCharacter player, IPlotFoundation foundation, long plotID, HousingResult result)
 		{
-			if (conn == null)
+			if (conn == null || conn.Id != connId)
 			{
 				return;
 			}
@@ -498,7 +507,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Describes a plot to one player. What the foundation knows is gathered here; the owner's
 		/// name, the rent dates and whether the asker already owns land are read from the database.
 		/// </summary>
-		private void SendPlotInfo(NetworkConnection conn, IPlayerCharacter player, PlotFoundation foundation)
+		private void SendPlotInfo(Connection conn, IPlayerCharacter player, PlotFoundation foundation)
 		{
 			if (conn == null || player == null || foundation == null || foundation.PlotID <= 0)
 			{
@@ -531,15 +540,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			long plotID = foundation.PlotID;
 			long askerID = player.ID;
 			long ownerCharacterID = owner.Type == PlotOwnerType.Character ? owner.ID : 0;
+			uint connId = conn.Id;
 
-			if (!TryEnqueueAsyncWork(() => CompletePlotInfoAsync(conn, info, plotID, askerID, ownerCharacterID, isOwner), askerID))
+			if (!TryEnqueueAsyncWork(() => CompletePlotInfoAsync(conn, connId, info, plotID, askerID, ownerCharacterID, isOwner), askerID))
 			{
 				// Answer with what the foundation knows rather than not at all.
-				Server.NetworkWrapper.Broadcast(conn, info, true, Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(conn, info, Channel.Reliable);
 			}
 		}
 
-		private async Task CompletePlotInfoAsync(NetworkConnection conn, HousingPlotInfoBroadcast info, long plotID, long askerID, long ownerCharacterID, bool isOwner)
+		private async Task CompletePlotInfoAsync(Connection conn, uint connId, HousingPlotInfoBroadcast info, long plotID, long askerID, long ownerCharacterID, bool isOwner)
 		{
 			try
 			{
@@ -589,9 +599,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			if (!TryEnqueueHousingMainThread(() =>
 			{
-				if (conn != null && conn.IsActive && Server?.NetworkWrapper != null)
+				if (conn != null && conn.IsUsable && conn.Id == connId && Server?.NetworkWrapper != null)
 				{
-					Server.NetworkWrapper.Broadcast(conn, info, true, Channel.Reliable);
+					Server.NetworkWrapper.Broadcast(conn, info, Channel.Reliable);
 				}
 			}))
 			{

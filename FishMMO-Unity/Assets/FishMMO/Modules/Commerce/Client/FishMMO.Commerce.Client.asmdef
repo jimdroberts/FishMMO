@@ -6,11 +6,11 @@
         "FishMMO.Shared",
         "FishMMO.Client",
         "FishMMO.Commerce",
-        "FishNet.Runtime",
         "KinematicCharacterController",
         "Unity.Addressables",
         "Unity.ResourceManager",
-        "FishMMO.Abilities"
+        "FishMMO.Abilities",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [

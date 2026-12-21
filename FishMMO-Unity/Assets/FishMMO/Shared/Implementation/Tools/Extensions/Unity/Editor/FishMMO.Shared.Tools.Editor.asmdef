@@ -7,7 +7,6 @@
         "FishMMO.Core",
         "FishMMO.Shared",
         "FishMMO.Server",
-        "FishNet.Runtime",
         "Unity.Addressables",
         "Unity.Addressables.Editor",
         "Unity.ResourceManager",
@@ -15,7 +14,8 @@
         "Unity.AI.Navigation",
         "Unity.ScriptableBuildPipeline.Editor",
         "Unity.ScriptableBuildPipeline",
-        "Unity.RenderPipelines.Universal.Runtime"
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [
         "Editor"

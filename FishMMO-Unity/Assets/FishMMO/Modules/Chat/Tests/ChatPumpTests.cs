@@ -259,7 +259,7 @@ namespace FishMMO.UnitTests
 			Func<string, string> regionCheck = c => SourceScanPins.Body(c, "public bool OnRegionChat(").Contains("return true;")
 				? null : "a live region line is not handed to the chat log";
 			SourceScanPins.HoldsAndFires("region logged", local, regionCheck,
-				SourceScanPins.Replace("BroadcastToScene(scene, msg, true, Channel.Reliable);\n\t\t\treturn true;", "BroadcastToScene(scene, msg, true, Channel.Reliable);\n\t\t\treturn false;"),
+				SourceScanPins.Replace("BroadcastToScene(scene, msg, Channel.Reliable);\n\t\t\treturn true;", "BroadcastToScene(scene, msg, Channel.Reliable);\n\t\t\treturn false;"),
 				"region chat dropped from the log");
 
 			Func<string, string> teamCheck = c => SourceScanPins.Body(c, "public bool OnTeamChat(").Contains("return true;")
@@ -301,7 +301,7 @@ namespace FishMMO.UnitTests
 				return body.Contains("in mappingData.ConnectionCharacters") ? "every connected character is walked" : null;
 			};
 			SourceScanPins.HoldsAndFires("L3 team", code, check,
-				SourceScanPins.Replace("foreach (NetworkConnection conn in sceneConnections)", "foreach (var kvp in mappingData.ConnectionCharacters)"),
+				SourceScanPins.Replace("foreach (Connection conn in sceneConnections)", "foreach (var kvp in mappingData.ConnectionCharacters)"),
 				"a walk of every character");
 		}
 

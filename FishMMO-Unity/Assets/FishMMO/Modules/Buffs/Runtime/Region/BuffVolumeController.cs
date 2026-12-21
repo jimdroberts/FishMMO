@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using FishNet.Object.Prediction;
-using FishNet.Transporting;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
@@ -38,14 +36,14 @@ namespace FishMMO.Shared
 	/// </para>
 	/// </remarks>
 	[DisallowMultipleComponent]
-	public class BuffVolumeController : CharacterPart, IPredictableController, IPlayerStateStaged, IKeptReconcilePart
+	public class BuffVolumeController : CharacterPart, IPredictableController, IPlayerStateStaged
 	{
 		/// <summary>
 		/// After movement (KCCPlayer, 80) so the position tested is this tick's, after weather
 		/// exposure (83) so the two agree about the weather, and before buffs (BuffController, 85) so
 		/// anything applied here is ticked in the same step.
 		/// </summary>
-		public int Order => 84;
+		public int Order => PredictionOrder.BuffVolume;
 
 		[Tooltip("Log every volume entered and left. Noisy; for working on region buffs only.")]
 		public bool VerboseLogging;
@@ -75,7 +73,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc />
-		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)
+		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state)
 		{
 			if (Character == null || Character.GameObject == null)
 			{
@@ -197,12 +195,6 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc/>
-		/// <remarks>It writes nothing, so there is never a change to note.</remarks>
-		public void BindReconcilePart(IReconcilePartSink sink, int part)
-		{
-		}
-
-		/// <inheritdoc/>
 		public void OnServerTick()
 		{
 		}
@@ -211,12 +203,12 @@ namespace FishMMO.Shared
 		public bool RunsServerTick => false;
 
 		/// <inheritdoc />
-		public void OnReconcile(CharacterReconcileData rd, Channel channel)
+		public void OnReconcile(CharacterReconcileData rd)
 		{
 
 			/* Nothing to restore either. The buffs themselves have just been set to the server's by
 			 * BuffController; the applied set is rebuilt from the position on the first replayed
-			 * tick, which is the very next thing FishNet does. Clearing it here would be wrong, not
+			 * tick, which comes next. Clearing it here would be wrong, not
 			 * merely redundant: a buff this controller applied would stop being credited to the
 			 * volume that granted it, and would then never be taken off when the character walked
 			 * out. */

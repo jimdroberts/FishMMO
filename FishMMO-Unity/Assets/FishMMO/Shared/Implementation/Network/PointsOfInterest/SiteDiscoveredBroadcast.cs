@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -13,7 +14,8 @@ namespace FishMMO.Shared
 	/// the region's own name toast is a client-side enter event and says nothing about whether the
 	/// visit counted.</para>
 	/// </remarks>
-	public struct SiteDiscoveredBroadcast : IBroadcast
+	[NetworkType]
+	public struct SiteDiscoveredBroadcast : IMessage
 	{
 		/// <summary>The site's display name (its region's <see cref="Region.Name"/>).</summary>
 		public string SiteName;

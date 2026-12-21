@@ -719,6 +719,9 @@ namespace FishMMO.Shared.WorldDesign
 				UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings, scenePath, result.Wrote);
 			AssetDatabase.SaveAssets();
 			result.Notes.Add($"Registered {registered} scene asset(s) in Addressables.");
+			/* Nucleus opens a scene by its id in the scene manifest. A batch-mode cut can quit before the manifest is next
+			 * rebuilt, so the new scene is mapped now. */
+			Nucleus.Integrations.Unity.Editor.NetworkSceneManifestBuilder.Rebuild();
 			WorldAtlasScene.EditorLookup.Invalidate();
 
 			clock.Lap("Finishing: atlas entry, climate, asset refresh");

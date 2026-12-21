@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 using FishMMO.Shared.NameGeneration;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEngine;
 
@@ -275,7 +275,7 @@ namespace FishMMO.Shared.WorldDesign
 				}
 				foreach (GameObject prefab in prefabs)
 				{
-					if (seated.Exists(s => s.Prefab == prefab) || prefab.GetComponent<NetworkObject>() == null)
+					if (seated.Exists(s => s.Prefab == prefab) || prefab.GetComponent<NetworkSystemObject>() == null)
 					{
 						continue;
 					}

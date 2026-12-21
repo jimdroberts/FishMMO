@@ -6,7 +6,7 @@
         "FishMMO.Shared",
         "FishMMO.Client",
         "FishMMO.Achievements",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "KinematicCharacterController"
     ],
     "includePlatforms": [],

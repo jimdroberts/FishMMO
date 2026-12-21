@@ -5,7 +5,7 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Condition that checks if an ability is currently on cooldown.
-	/// Resolves the current tick from the character's NetworkObject.
+	/// Resolves the current tick from the character's network loop.
 	/// </summary>
 	[Serializable]
 	[UnityEngine.Scripting.APIUpdating.MovedFrom(true, sourceNamespace: "FishMMO.Shared", sourceAssembly: "FishMMO.Shared")]
@@ -55,10 +55,10 @@ namespace FishMMO.Shared
 				{
 					serverTick = tickData.Tick;
 				}
-				else if (characterToCheck.NetworkObject != null &&
-					characterToCheck.NetworkObject.TimeManager != null)
+				else if (characterToCheck.NetworkSystem != null &&
+					characterToCheck.NetworkSystem.CoreManager != null)
 				{
-					serverTick = characterToCheck.NetworkObject.TimeManager.LocalTick;
+					serverTick = characterToCheck.NetworkSystem.CoreManager.NetworkLoopManager.Tick;
 				}
 
 				currentTick = cooldownController.ResolveAuthoritativeTick(serverTick);

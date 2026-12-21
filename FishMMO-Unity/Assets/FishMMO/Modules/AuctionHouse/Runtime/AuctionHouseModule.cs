@@ -1,6 +1,10 @@
 using FishMMO.Core;
+using FishMMO.Shared;
+using FishMMO.Shared.Core;
 
 [assembly: GameModule(typeof(FishMMO.Shared.AuctionHouseModule))]
+// The player's own listings, which only the player is sent. A part, not a prefab component: removing the module leaves the player prefabs whole.
+[assembly: CharacterPart(typeof(AuctionHouseController), typeof(IPlayerCharacter))]
 
 namespace FishMMO.Shared
 {

@@ -1,4 +1,4 @@
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 
 namespace FishMMO.Shared.Core
 {
@@ -20,9 +20,9 @@ namespace FishMMO.Shared.Core
 		ISpawnOwner Spawner { get; set; }
 
 		/// <summary>
-		/// The network object associated with this entity for network synchronization.
+		/// The network object (its marker) associated with this entity for network synchronization.
 		/// </summary>
-		NetworkObject NetworkObject { get; }
+		NetworkSystemObject NetworkObject { get; }
 
 		/// <summary>
 		/// The unique identifier for this spawnable entity.

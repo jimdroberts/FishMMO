@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using FishMMO.Shared;
-using FishNet.Managing;
+using Nucleus.Managers.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -12,7 +12,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// One per <see cref="NetworkManager"/> and Core world, shared by slot parking and the AI LOD pass, so both use the same
+	/// One per <see cref="CoreManager"/> and Core world, shared by slot parking and the AI LOD pass, so both use the same
 	/// partition numbers and the players are gathered once per tick at most. A scene instance has a partition while
 	/// anything uses it (a spawner, a brain): <see cref="Acquire"/> and <see cref="Release"/> count the users, and a
 	/// partition nobody uses is skipped by the refresh and given to the next scene that asks.
@@ -20,9 +20,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// </remarks>
 	public sealed class ViewerFeedHost
 	{
-		private static readonly Dictionary<NetworkManager, ViewerFeedHost> hosts = new Dictionary<NetworkManager, ViewerFeedHost>();
+		private static readonly Dictionary<CoreManager, ViewerFeedHost> hosts = new Dictionary<CoreManager, ViewerFeedHost>();
 
-		private readonly NetworkManager networkManager;
+		private readonly CoreManager networkManager;
 		private readonly Dictionary<SceneHandle, int> partitionByScene = new Dictionary<SceneHandle, int>();
 		private readonly List<Scene> partitionScenes = new List<Scene>();
 		private readonly List<int> partitionUsers = new List<int>();
@@ -30,7 +30,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private readonly List<Vector3> positionScratch = new List<Vector3>();
 		private long refreshedOn = long.MinValue;
 
-		private ViewerFeedHost(NetworkManager networkManager, FishMMO.Core.World world)
+		private ViewerFeedHost(CoreManager networkManager, FishMMO.Core.World world)
 		{
 			this.networkManager = networkManager;
 			World = world;
@@ -54,7 +54,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="networkManager">The server.</param>
 		/// <param name="world">Its Core world.</param>
 		/// <returns>The host.</returns>
-		public static ViewerFeedHost GetOrCreate(NetworkManager networkManager, FishMMO.Core.World world)
+		public static ViewerFeedHost GetOrCreate(CoreManager networkManager, FishMMO.Core.World world)
 		{
 			if (networkManager != null && hosts.TryGetValue(networkManager, out ViewerFeedHost host) && ReferenceEquals(host.World, world))
 			{
@@ -124,7 +124,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		public void RefreshIfStale()
 		{
-			long stamp = networkManager != null && networkManager.TimeManager != null ? networkManager.TimeManager.Tick : Time.frameCount;
+			long stamp = networkManager != null && networkManager.NetworkLoopManager != null ? networkManager.NetworkLoopManager.Tick : Time.frameCount;
 			if (stamp == refreshedOn)
 			{
 				return;

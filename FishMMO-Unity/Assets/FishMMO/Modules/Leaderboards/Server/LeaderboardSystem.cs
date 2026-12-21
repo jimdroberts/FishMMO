@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using FishMMO.Database.Data.Enums;
@@ -130,7 +130,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			ingressEntryTtlSeconds = Mathf.Max(1.0f, ingressEntryTtlSeconds);
 			ingressSweepMaxRemovals = Mathf.Max(1, ingressSweepMaxRemovals);
 
-			Server.NetworkWrapper.RegisterBroadcast<LeaderboardPageRequestBroadcast>(OnServerLeaderboardPageRequestReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<LeaderboardPageRequestBroadcast>(OnServerLeaderboardPageRequestReceived);
 
 			Log.Debug("LeaderboardSystem", $"Initialized (cache {cacheSeconds:0}s, browsable to rank {maxBrowsableRank}, staff {(rankStaff ? "ranked" : "not ranked")})");
 			return ServerComponentInitializationStatus.Initialized;
@@ -183,17 +183,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// A board page request. Validated here on the main thread; read and answered from the
 		/// async worker.
 		/// </summary>
-		public void OnServerLeaderboardPageRequestReceived(NetworkConnection conn, LeaderboardPageRequestBroadcast msg, Channel channel)
+		public void OnServerLeaderboardPageRequestReceived(Connection conn, LeaderboardPageRequestBroadcast msg, Channel channel)
 		{
 			if (conn == null || !Server.DataContainerRegistry.TryGet<ILeaderboardSystemRuntimeData>(out var runtimeData))
 			{
 				return;
 			}
 
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
+
 			/* A refusal here is silent, deliberately: it means this connection already has a request
 			 * in flight or sent one a moment ago, and the panel is built to wait for the reply it is
 			 * owed rather than to fire again. */
-			if (!runtimeData.IngressGuard.TryBegin(conn.ClientId, (byte)IngressOperation.PageRequest, ingressDebounceMilliseconds, out long guardKey))
+			if (!runtimeData.IngressGuard.TryBegin(conn.Id, (byte)IngressOperation.PageRequest, ingressDebounceMilliseconds, out long guardKey))
 			{
 				return;
 			}
@@ -218,7 +221,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				int page = LeaderboardPaging.ClampPage(msg.Page, LeaderboardPaging.MaxPage(maxBrowsableRank));
 				long characterID = request.CharacterID;
 				int templateID = template.ID;
-				asyncOwns = TryEnqueueAsyncWork(() => SendPageAsync(conn, characterID, templateID, query, page, guardKey), conn, characterID);
+				asyncOwns = TryEnqueueAsyncWork(() => SendPageAsync(conn, connId, characterID, templateID, query, page, guardKey), conn, characterID);
 			}
 			finally
 			{
@@ -283,14 +286,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Reads (or shares a cached read of) the page and the player's standing, then replies.
 		/// </summary>
-		private async Task SendPageAsync(NetworkConnection conn, long characterID, int templateID, LeaderboardQuery query, int page, long guardKey)
+		private async Task SendPageAsync(Connection conn, uint connId, long characterID, int templateID, LeaderboardQuery query, int page, long guardKey)
 		{
 			try
 			{
 				if (!TryGetDbService(out ILeaderboardService service) ||
 					!Server.DataContainerRegistry.TryGet<ILeaderboardSystemRuntimeData>(out var runtimeData))
 				{
-					EnqueueReply(conn, new LeaderboardPageBroadcast { TemplateID = templateID, Page = page, Unavailable = true });
+					EnqueueReply(conn, connId, new LeaderboardPageBroadcast { TemplateID = templateID, Page = page, Unavailable = true });
 					return;
 				}
 
@@ -322,12 +325,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					}).ConfigureAwait(false);
 				}
 
-				EnqueueReply(conn, ComposePage(templateID, page, pageData, standing.Value, maxBrowsableRank, DateTime.UtcNow));
+				EnqueueReply(conn, connId, ComposePage(templateID, page, pageData, standing.Value, maxBrowsableRank, DateTime.UtcNow));
 			}
 			catch (Exception ex)
 			{
 				await Log.Warning("LeaderboardSystem", $"Board {templateID} page {page} for character {characterID} could not be read: {ex.Message}");
-				EnqueueReply(conn, new LeaderboardPageBroadcast { TemplateID = templateID, Page = page, Unavailable = true });
+				EnqueueReply(conn, connId, new LeaderboardPageBroadcast { TemplateID = templateID, Page = page, Unavailable = true });
 			}
 			finally
 			{
@@ -368,11 +371,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		public static LeaderboardPageBroadcast ComposePage(int templateID, int page, LeaderboardPageData pageData, LeaderboardStandingData standing, int maxBrowsableRank, DateTime nowUtc)
 		{
 			IReadOnlyList<LeaderboardRowData> rows = pageData?.Rows ?? Array.Empty<LeaderboardRowData>();
-			var entries = new LeaderboardEntry[rows.Count];
-			for (int i = 0; i < entries.Length; ++i)
+			List<LeaderboardEntry> entries = new List<LeaderboardEntry>(rows.Count);
+			for (int i = 0; i < rows.Count; ++i)
 			{
 				LeaderboardRowData row = rows[i];
-				entries[i] = new LeaderboardEntry
+				entries.Add(new LeaderboardEntry
 				{
 					Rank = row.Rank,
 					CharacterID = row.CharacterID,
@@ -380,7 +383,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					Score = row.Score,
 					Wins = row.Wins,
 					Losses = row.Losses,
-				};
+				});
 			}
 
 			int total = pageData?.TotalRanked ?? 0;
@@ -402,21 +405,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			};
 		}
 
-		private void SendUnavailable(NetworkConnection conn, int templateID)
+		private void SendUnavailable(Connection conn, int templateID)
 		{
-			if (conn != null && conn.IsActive)
+			if (conn != null && conn.IsUsable)
 			{
-				Server.NetworkWrapper.Broadcast(conn, new LeaderboardPageBroadcast { TemplateID = templateID, Unavailable = true }, true, Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(conn, new LeaderboardPageBroadcast { TemplateID = templateID, Unavailable = true }, Channel.Reliable);
 			}
 		}
 
-		private void EnqueueReply(NetworkConnection conn, LeaderboardPageBroadcast reply)
+		private void EnqueueReply(Connection conn, uint connId, LeaderboardPageBroadcast reply)
 		{
 			TryEnqueueMainThread<ILeaderboardSystemMainThreadQueueData>(() =>
 			{
-				if (conn != null && conn.IsActive)
+				if (conn != null && conn.IsUsable && conn.Id == connId)
 				{
-					Server.NetworkWrapper.Broadcast(conn, reply, true, Channel.Reliable);
+					Server.NetworkWrapper.Broadcast(conn, reply, Channel.Reliable);
 				}
 			});
 		}

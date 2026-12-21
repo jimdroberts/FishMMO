@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Shared;
 using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
@@ -81,9 +81,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>Registers the arena board's requests. Called from the group finder's initialiser.</summary>
 		private void InitializeArena()
 		{
-			Server.NetworkWrapper.RegisterBroadcast<ArenaQueueBroadcast>(OnServerArenaQueueBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<ArenaProfileRequestBroadcast>(OnServerArenaProfileRequestReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<ArenaHistoryRequestBroadcast>(OnServerArenaHistoryRequestReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<ArenaQueueBroadcast>(OnServerArenaQueueBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<ArenaProfileRequestBroadcast>(OnServerArenaProfileRequestReceived);
+			Server.NetworkWrapper.RegisterBroadcast<ArenaHistoryRequestBroadcast>(OnServerArenaHistoryRequestReceived);
 
 			/* Game masters may step into a running match to watch it. A spectator has no seat, so
 			 * the team registry reports them as an ally to everyone and nobody can hit them or be
@@ -135,7 +135,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return true;
 			}
 
-			NetworkConnection conn = character.Owner;
+			Connection conn = character.Owner;
 			string idText = ChatHelper.GetWordAndTrimmed(msg.Text, out _);
 			if (string.IsNullOrWhiteSpace(idText) || !long.TryParse(idText, out long matchID) || matchID <= 0)
 			{
@@ -164,7 +164,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			return true;
 		}
 
-		private async Task SpectateArenaAsync(NetworkConnection conn, IPlayerCharacter character, long characterID, long worldServerID, long matchID)
+		private async Task SpectateArenaAsync(Connection conn, IPlayerCharacter character, long characterID, long worldServerID, long matchID)
 		{
 			try
 			{
@@ -247,7 +247,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// keeps their place and is not moved; gating here as well would only refuse the request
 		/// earlier, and would refuse a dead player the right to queue for their next match.
 		/// </remarks>
-		private bool TryResolveArenaBoard(NetworkConnection conn, ArenaQueueBroadcast msg, out ArenaRequestContext context, out GroupFinderRefusalReason refusal)
+		private bool TryResolveArenaBoard(Connection conn, ArenaQueueBroadcast msg, out ArenaRequestContext context, out GroupFinderRefusalReason refusal)
 		{
 			context = default;
 			refusal = GroupFinderRefusalReason.NoEntrance;
@@ -332,14 +332,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Handles a request to queue for an arena, alone or as a party.
 		/// </summary>
-		public void OnServerArenaQueueBroadcastReceived(NetworkConnection conn, ArenaQueueBroadcast msg, FishNet.Transporting.Channel channel)
+		public void OnServerArenaQueueBroadcastReceived(Connection conn, ArenaQueueBroadcast msg, Nucleus.Transports.Channel channel)
 		{
 			if (conn == null)
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, ArenaQueueOperation, ArenaQueueDebounceMilliseconds, out long guardKey))
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
+
+			if (!TryBeginIngressGuard(conn.Id, ArenaQueueOperation, ArenaQueueDebounceMilliseconds, out long guardKey))
 			{
 				SendGroupFinderRefusal(conn, GroupFinderRefusalReason.OnCooldown, SceneType.PvP);
 				return;
@@ -433,7 +436,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				long capturedGroup = groupID;
 
 				if (TryEnqueueAsyncWork(
-					() => ProcessArenaQueueAsync(conn, captured, asParty, capturedGroup, members, guardKey),
+					() => ProcessArenaQueueAsync(conn, connId, captured, asParty, capturedGroup, members, guardKey),
 					conn,
 					context.CharacterID))
 				{
@@ -456,11 +459,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Builds the leashed entry an arena waiter gets on this server. Not yet registered.
 		/// </summary>
-		private GroupFinderEntry BuildArenaEntry(NetworkConnection conn, IPlayerCharacter character, ArenaRequestContext context)
+		private GroupFinderEntry BuildArenaEntry(Connection conn, IPlayerCharacter character, ArenaRequestContext context)
 		{
 			return new GroupFinderEntry
 			{
 				Connection = conn,
+				ConnectionId = conn.Id,
 				Character = character,
 				CharacterID = character.ID,
 				WorldServerID = context.WorldServerID,
@@ -502,7 +506,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			refusal = GroupFinderRefusalReason.None;
 
 			if (!Server.DataContainerRegistry.TryGet<IPartyCharacterMappingData>(out var partyMapping) ||
-				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMapping))
+				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMapping))
 			{
 				refusal = GroupFinderRefusalReason.ServerError;
 				return false;
@@ -520,7 +524,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			foreach (long memberID in localMembers)
 			{
 				if (!characterMapping.CharactersByID.TryGetValue(memberID, out IPlayerCharacter member) ||
-					member?.Owner == null || !member.Owner.IsActive || member.Transform == null || door == null)
+					member?.Owner == null || !member.Owner.IsUsable || member.Transform == null || door == null)
 				{
 					refusal = GroupFinderRefusalReason.PartyNotPresent;
 					return false;
@@ -554,7 +558,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// Checks the roster against the database, queues the rows, and registers the entries.
 		/// </summary>
 		private async Task ProcessArenaQueueAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			ArenaRequestContext context,
 			bool asParty,
 			long groupID,
@@ -573,7 +578,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					!Server.Database.ServiceRegistry.TryGet<IArenaMatchService>(out var matchService) ||
 					!Server.Database.ServiceRegistry.TryGet<IArenaPenaltyService>(out var penaltyService))
 				{
-					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError, SceneType.PvP));
+					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError, SceneType.PvP));
 					return;
 				}
 
@@ -592,12 +597,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					List<long> roster = await FetchPartyMemberIDsAsync(context.PartyID);
 					if (roster == null)
 					{
-						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError, SceneType.PvP));
+						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError, SceneType.PvP));
 						return;
 					}
 					if (roster.Count > 1)
 					{
-						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.InParty, SceneType.PvP));
+						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.InParty, SceneType.PvP));
 						return;
 					}
 				}
@@ -611,7 +616,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					List<long> roster = await FetchPartyMemberIDsAsync(context.PartyID);
 					if (roster == null)
 					{
-						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError, SceneType.PvP));
+						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError, SceneType.PvP));
 						return;
 					}
 					foreach (long id in roster)
@@ -628,7 +633,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					 * than queuing without them. */
 					if (groupID > 0 && partyRoster.Count != memberIDs.Count)
 					{
-						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.PartyNotPresent, SceneType.PvP));
+						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.PartyNotPresent, SceneType.PvP));
 						return;
 					}
 				}
@@ -643,14 +648,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (!lockResult.IsSuccess)
 				{
 					await Log.Warning("InteractableSystem", $"Arena: could not read the queue locks of character {characterID}'s group: [{lockResult.ErrorCode}] {lockResult.ErrorMessage}");
-					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError, SceneType.PvP));
+					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError, SceneType.PvP));
 					return;
 				}
 				if (lockResult.Data.Count > 0)
 				{
 					bool onlyMe = lockResult.Data.Count == 1 && lockResult.Data[0].CharacterID == characterID;
 					GroupFinderRefusalReason why = onlyMe ? GroupFinderRefusalReason.QueueLocked : GroupFinderRefusalReason.PartyMemberBusy;
-					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, why, SceneType.PvP));
+					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, why, SceneType.PvP));
 					return;
 				}
 
@@ -659,7 +664,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (!heldResult.IsSuccess)
 				{
 					await Log.Warning("InteractableSystem", $"Arena: could not read the instances held by character {characterID}'s group: [{heldResult.ErrorCode}] {heldResult.ErrorMessage}");
-					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError, SceneType.PvP));
+					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError, SceneType.PvP));
 					return;
 				}
 				foreach (SceneData held in heldResult.Data)
@@ -669,7 +674,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						GroupFinderRefusalReason why = partyRoster.Count > memberIDs.Count || held.CharacterID != characterID
 							? GroupFinderRefusalReason.PartyMemberBusy
 							: GroupFinderRefusalReason.HoldsInstance;
-						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, why, SceneType.PvP));
+						TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, why, SceneType.PvP));
 						return;
 					}
 				}
@@ -678,7 +683,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (!liveResult.IsSuccess)
 				{
 					await Log.Warning("InteractableSystem", $"Arena: could not read which of character {characterID}'s group are in live matches: [{liveResult.ErrorCode}] {liveResult.ErrorMessage}");
-					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError, SceneType.PvP));
+					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError, SceneType.PvP));
 					return;
 				}
 				if (liveResult.Data.Count > 0)
@@ -686,7 +691,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					GroupFinderRefusalReason why = liveResult.Data.Count == 1 && liveResult.Data[0] == characterID
 						? GroupFinderRefusalReason.HoldsInstance
 						: GroupFinderRefusalReason.PartyMemberBusy;
-					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, why, SceneType.PvP));
+					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, why, SceneType.PvP));
 					return;
 				}
 
@@ -730,7 +735,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				if (!queued)
 				{
 					GroupFinderRefusalReason why = busy ? GroupFinderRefusalReason.PartyMemberBusy : GroupFinderRefusalReason.ServerError;
-					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, why, SceneType.PvP));
+					TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, why, SceneType.PvP));
 					return;
 				}
 
@@ -741,7 +746,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				{
 					foreach (GroupFinderEntry entry in members)
 					{
-						if (entry.Connection == null || !entry.Connection.IsActive || entry.Connection.FirstObject == null)
+						if (entry.Connection == null || !entry.Connection.IsUsable || entry.Connection.Id != entry.ConnectionId || entry.Connection.FirstObject() == null)
 						{
 							// Gone between the insert and now; the disconnect hook or the sweep removes the row.
 							continue;
@@ -760,7 +765,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			catch (Exception ex)
 			{
 				await Log.Error("InteractableSystem", $"Error queuing character {characterID} for an arena: {ex}");
-				TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, GroupFinderRefusalReason.ServerError, SceneType.PvP));
+				TryEnqueueMainThread(() => SendGroupFinderRefusal(conn, connId, GroupFinderRefusalReason.ServerError, SceneType.PvP));
 			}
 			finally
 			{
@@ -959,7 +964,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						return;
 					}
 
-					if (entry.LastSentWaitingCount != reportedWaiting)
+					if (entry.LastSentWaitingCount != reportedWaiting && entry.Connection.Id == entry.ConnectionId)
 					{
 						SendGroupFinderStatus(entry.Connection, entry, GroupFinderState.Waiting, GroupFinderRefusalReason.None, reportedWaiting);
 					}
@@ -976,14 +981,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		// ──────────────────────────────────────────────────────────────────
 
 		/// <summary>Validates that a connection is standing at the board it names. Main thread only.</summary>
-		private bool TryResolveArenaLookup(NetworkConnection conn, long interactableID, out IPlayerCharacter character)
+		private bool TryResolveArenaLookup(Connection conn, long interactableID, out IPlayerCharacter character)
 		{
 			character = null;
-			if (conn?.FirstObject == null)
+			if (conn?.FirstObject() == null)
 			{
 				return false;
 			}
-			character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null || !ValidateSceneObject(interactableID, character.GameObject.scene.handle, out ISceneObject sceneObject))
 			{
 				return false;
@@ -993,12 +998,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>The player's season standing and queue lock, for the board.</summary>
-		public void OnServerArenaProfileRequestReceived(NetworkConnection conn, ArenaProfileRequestBroadcast msg, FishNet.Transporting.Channel channel)
+		public void OnServerArenaProfileRequestReceived(Connection conn, ArenaProfileRequestBroadcast msg, Nucleus.Transports.Channel channel)
 		{
-			if (!TryBeginIngressGuard(conn.ClientId, ArenaLookupOperation, ArenaLookupDebounceMilliseconds, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, ArenaLookupOperation, ArenaLookupDebounceMilliseconds, out long guardKey))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 			bool asyncOwns = false;
 			try
 			{
@@ -1007,7 +1013,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					return;
 				}
 				long characterID = character.ID;
-				asyncOwns = TryEnqueueAsyncWork(() => SendArenaProfileAsync(conn, characterID, guardKey), conn, characterID);
+				asyncOwns = TryEnqueueAsyncWork(() => SendArenaProfileAsync(conn, connId, characterID, guardKey), conn, characterID);
 			}
 			finally
 			{
@@ -1018,7 +1024,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 		}
 
-		private async Task SendArenaProfileAsync(NetworkConnection conn, long characterID, long guardKey)
+		private async Task SendArenaProfileAsync(Connection conn, uint connId, long characterID, long guardKey)
 		{
 			try
 			{
@@ -1083,7 +1089,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				int games = profile.Games;
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsActive)
+					if (conn == null || !conn.IsUsable || conn.Id != connId)
 					{
 						return;
 					}
@@ -1091,7 +1097,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					 * profile is per season, so the default is used unless every template agrees.
 					 * Clients show the template's own number beside the rating for each arena. */
 					profile.PlacementGamesRemaining = ArenaRating.PlacementGamesRemaining(games, 10);
-					Server.NetworkWrapper.Broadcast(conn, profile, true, FishNet.Transporting.Channel.Reliable);
+					Server.NetworkWrapper.Broadcast(conn, profile, Nucleus.Transports.Channel.Reliable);
 				});
 			}
 			catch (Exception ex)
@@ -1105,12 +1111,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>The player's recent matches, for the board.</summary>
-		public void OnServerArenaHistoryRequestReceived(NetworkConnection conn, ArenaHistoryRequestBroadcast msg, FishNet.Transporting.Channel channel)
+		public void OnServerArenaHistoryRequestReceived(Connection conn, ArenaHistoryRequestBroadcast msg, Nucleus.Transports.Channel channel)
 		{
-			if (!TryBeginIngressGuard(conn.ClientId, ArenaLookupOperation, ArenaLookupDebounceMilliseconds, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, ArenaLookupOperation, ArenaLookupDebounceMilliseconds, out long guardKey))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 			bool asyncOwns = false;
 			try
 			{
@@ -1119,7 +1126,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					return;
 				}
 				long characterID = character.ID;
-				asyncOwns = TryEnqueueAsyncWork(() => SendArenaHistoryAsync(conn, characterID, guardKey), conn, characterID);
+				asyncOwns = TryEnqueueAsyncWork(() => SendArenaHistoryAsync(conn, connId, characterID, guardKey), conn, characterID);
 			}
 			finally
 			{
@@ -1130,7 +1137,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 		}
 
-		private async Task SendArenaHistoryAsync(NetworkConnection conn, long characterID, long guardKey)
+		private async Task SendArenaHistoryAsync(Connection conn, uint connId, long characterID, long guardKey)
 		{
 			try
 			{
@@ -1147,12 +1154,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					return;
 				}
 
-				var entries = new ArenaHistoryEntry[historyResult.Data.Count];
-				for (int i = 0; i < entries.Length; ++i)
+				List<ArenaHistoryEntry> entries = new List<ArenaHistoryEntry>(historyResult.Data.Count);
+				for (int i = 0; i < historyResult.Data.Count; ++i)
 				{
 					ArenaHistoryData line = historyResult.Data[i];
 					DateTime ended = line.Match.TimeEnded ?? line.Match.TimeCreated;
-					entries[i] = new ArenaHistoryEntry
+					entries.Add(new ArenaHistoryEntry
 					{
 						ArenaTemplateID = line.Match.TemplateID,
 						Format = line.Match.Format,
@@ -1165,14 +1172,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						RatingDelta = line.Seat.RatingDelta,
 						Deserted = line.Seat.Status == (int)ArenaSeatStatus.Vacated,
 						EndedUnix = new DateTimeOffset(DateTime.SpecifyKind(ended, DateTimeKind.Utc)).ToUnixTimeSeconds(),
-					};
+					});
 				}
 
 				TryEnqueueMainThread(() =>
 				{
-					if (conn != null && conn.IsActive)
+					if (conn != null && conn.IsUsable && conn.Id == connId)
 					{
-						Server.NetworkWrapper.Broadcast(conn, new ArenaHistoryBroadcast { Entries = entries }, true, FishNet.Transporting.Channel.Reliable);
+						Server.NetworkWrapper.Broadcast(conn, new ArenaHistoryBroadcast { Entries = entries }, Nucleus.Transports.Channel.Reliable);
 					}
 				});
 			}

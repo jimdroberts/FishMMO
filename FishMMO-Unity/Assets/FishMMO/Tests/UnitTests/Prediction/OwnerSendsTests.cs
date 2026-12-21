@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using System.Reflection;
 using FishMMO.Shared;
-using FishNet.Connection;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
@@ -24,22 +25,25 @@ namespace FishMMO.UnitTests
 			EditorSceneManager.ClosePreviewScene(scene);
 		}
 
-		private static NetworkConnection Connection(int id)
+		private static Connection Connection(uint id)
 		{
-			return new NetworkConnection { ClientId = id };
+			Connection connection = new Connection();
+			typeof(Connection).GetProperty("Id", BindingFlags.Instance | BindingFlags.Public).SetValue(connection, id);
+			typeof(Connection).GetProperty("RemoteState", BindingFlags.Instance | BindingFlags.Public).SetValue(connection, RemoteConnectionState.Connected);
+			return connection;
 		}
 
-		private static void Disconnect(NetworkConnection connection)
+		private static void Disconnect(Connection connection)
 		{
-			typeof(NetworkConnection).GetProperty(nameof(NetworkConnection.Disconnecting), BindingFlags.Instance | BindingFlags.Public)
-				.GetSetMethod(true).Invoke(connection, new object[] { true });
+			typeof(Connection).GetProperty("RemoteState", BindingFlags.Instance | BindingFlags.Public)
+				.SetValue(connection, RemoteConnectionState.Disconnected);
 		}
 
 		[Test]
 		public void InAPass_ItWaitsInItsPlace([Values] CopyPassMode mode)
 		{
 			SceneCopy copy = SceneCopy.For(scene);
-			NetworkConnection owner = Connection(7);
+			Connection owner = Connection(7);
 			var order = new List<string>();
 			int waiting = -1;
 			CopyPass.Run(new List<SceneCopy> { copy }, worked =>
@@ -60,13 +64,13 @@ namespace FishMMO.UnitTests
 		public void ToNobody_IsNothing()
 		{
 			SceneCopy copy = SceneCopy.For(scene);
-			NetworkConnection gone = Connection(8);
+			Connection gone = Connection(8);
 			Disconnect(gone);
 			int waiting = -1;
 			CopyPass.Run(new List<SceneCopy> { copy }, worked =>
 			{
 				OwnerSends.Send(null, new ToastBroadcast());
-				OwnerSends.Send(new NetworkConnection(), new ToastBroadcast());
+				OwnerSends.Send(new Connection(), new ToastBroadcast());
 				OwnerSends.Send(gone, new ToastBroadcast());
 				waiting = worked.Outbox.Count;
 			}, CopyPassMode.Main);

@@ -1,5 +1,6 @@
 using System;
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -7,7 +8,8 @@ namespace FishMMO.Shared
 	/// Broadcast for purchasing an item from a merchant.
 	/// Contains the interactable object's ID, item ID, index, and tab type.
 	/// </summary>
-	public struct MerchantPurchaseBroadcast : IBroadcast
+	[NetworkType]
+	public struct MerchantPurchaseBroadcast : IMessage
 	{
 		/// <summary>ID of the merchant object.</summary>
 		/// <remarks>
@@ -47,7 +49,8 @@ namespace FishMMO.Shared
 	/// client. This mirrors how the rest of the item trust boundary works: client to server
 	/// carries slot indices and enums, never IDs or values.
 	/// </remarks>
-	public struct MerchantSellBroadcast : IBroadcast
+	[NetworkType]
+	public struct MerchantSellBroadcast : IMessage
 	{
 		/// <summary>ID of the merchant object.</summary>
 		public long InteractableID;
@@ -65,7 +68,8 @@ namespace FishMMO.Shared
 	/// the client holds a pending lock on the slot it submitted, and a handler that simply returns
 	/// leaves that lock held forever. Every exit from the sell handler sends one of these.
 	/// </remarks>
-	public struct MerchantSellResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct MerchantSellResultBroadcast : IMessage
 	{
 		/// <summary>The inventory slot the request named.</summary>
 		public int Slot;
@@ -87,7 +91,8 @@ namespace FishMMO.Shared
 	/// rather than a request the server understood and refused, and invites the player to retry
 	/// something that cannot succeed. Every exit from the purchase handler sends one of these.
 	/// </remarks>
-	public struct MerchantPurchaseResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct MerchantPurchaseResultBroadcast : IMessage
 	{
 		/// <summary>The entry index the request named.</summary>
 		public int Index;
@@ -135,25 +140,21 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Client → Server broadcast requesting the character's mail list.
 	/// </summary>
-	public struct MailFetchBroadcast : IBroadcast
+	/// <remarks>
+	/// The server reads the mail from the database and writes it to <see cref="CommerceControllerComponent.MailEntries"/>.
+	/// </remarks>
+	[NetworkType]
+	public struct MailFetchBroadcast : IMessage
 	{
 		/// <summary>ID of the mailbox interactable the player is using.</summary>
 		public long InteractableID;
 	}
 
 	/// <summary>
-	/// Server → Client broadcast containing the character's mail list.
-	/// </summary>
-	public struct MailListBroadcast : IBroadcast
-	{
-		/// <summary>List of mail entries.</summary>
-		public MailEntryData[] Entries;
-	}
-
-	/// <summary>
-	/// Data structure for a single mail entry within a <see cref="MailListBroadcast"/>.
+	/// Data structure for a single mail entry within <see cref="CommerceControllerComponent.MailEntries"/>.
 	/// </summary>
 	[Serializable]
+	[NetworkType]
 	public struct MailEntryData
 	{
 		/// <summary>Unique mail ID.</summary>
@@ -182,7 +183,8 @@ namespace FishMMO.Shared
 	/// forged message can only ever name a slot the sender does not have, or more of a stack than
 	/// they hold, both of which are clamped or refused.
 	/// </remarks>
-	public struct MailSendBroadcast : IBroadcast
+	[NetworkType]
+	public struct MailSendBroadcast : IMessage
 	{
 		/// <summary>ID of the mailbox interactable the player is using.</summary>
 		public long InteractableID;
@@ -209,7 +211,8 @@ namespace FishMMO.Shared
 	/// handler that returned silently would leave that control disabled for good. Same contract as
 	/// <see cref="MerchantSellResultBroadcast"/>.
 	/// </remarks>
-	public struct MailSendResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct MailSendResultBroadcast : IMessage
 	{
 		/// <summary>True when the mail was accepted for delivery.</summary>
 		public bool Success;
@@ -220,7 +223,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Client → Server broadcast claiming one mail's attachment.
 	/// </summary>
-	public struct MailClaimAttachmentBroadcast : IBroadcast
+	[NetworkType]
+	public struct MailClaimAttachmentBroadcast : IMessage
 	{
 		/// <summary>ID of the mailbox interactable the player is using.</summary>
 		public long InteractableID;
@@ -231,7 +235,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Server → Client reply to an attachment claim.
 	/// </summary>
-	public struct MailClaimResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct MailClaimResultBroadcast : IMessage
 	{
 		/// <summary>The mail the request named.</summary>
 		public long MailID;
@@ -269,7 +274,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Client → Server broadcast to delete a mail entry.
 	/// </summary>
-	public struct MailDeleteBroadcast : IBroadcast
+	[NetworkType]
+	public struct MailDeleteBroadcast : IMessage
 	{
 		/// <summary>ID of the mailbox interactable the player is using.</summary>
 		public long InteractableID;
@@ -285,11 +291,20 @@ namespace FishMMO.Shared
 	/// One item slot on a corpse, as sent to a looter.
 	/// </summary>
 	/// <remarks>
+	/// <para>
 	/// Carries the slot index explicitly rather than relying on array position, because emptied
 	/// slots are omitted from the array but must keep their identity — the index is what a take
 	/// request names, and it has to survive the round trip unchanged.
+	/// </para>
+	/// <para>
+	/// The corpse loot window itself is state on each viewer's character
+	/// (<see cref="CommerceControllerComponent.CorpseLootItems"/> and its neighbours), written on the initial interaction
+	/// and after every successful take by ANY looter, because the pile is shared: what one player removes has to
+	/// disappear from everyone else's window.
+	/// </para>
 	/// </remarks>
 	[Serializable]
+	[NetworkType]
 	public struct CorpseLootSlotData
 	{
 		/// <summary>Slot index on the corpse.</summary>
@@ -301,31 +316,10 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Server → Client broadcast opening (or refreshing) a corpse's loot window.
-	/// </summary>
-	/// <remarks>
-	/// Sent both on the initial interaction and after every successful take by ANY looter, because
-	/// the pile is shared: what one player removes has to disappear from everyone else's window.
-	/// Re-sending the whole contents rather than a delta keeps the client a pure view of server
-	/// state, so a dropped or reordered update cannot leave two players disagreeing about what is
-	/// still on the body.
-	/// </remarks>
-	public struct CorpseLootBroadcast : IBroadcast
-	{
-		/// <summary>Scene object ID of the corpse.</summary>
-		public long InteractableID;
-		/// <summary>Display name of the corpse.</summary>
-		public string CorpseName;
-		/// <summary>Filled item slots. Emptied slots are omitted.</summary>
-		public CorpseLootSlotData[] Items;
-		/// <summary>Currency remaining on the corpse.</summary>
-		public long Currency;
-	}
-
-	/// <summary>
 	/// Client → Server broadcast requesting one item from a corpse.
 	/// </summary>
-	public struct CorpseLootTakeItemBroadcast : IBroadcast
+	[NetworkType]
+	public struct CorpseLootTakeItemBroadcast : IMessage
 	{
 		/// <summary>Scene object ID of the corpse.</summary>
 		public long InteractableID;
@@ -336,7 +330,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Client → Server broadcast requesting the currency on a corpse.
 	/// </summary>
-	public struct CorpseLootTakeCurrencyBroadcast : IBroadcast
+	[NetworkType]
+	public struct CorpseLootTakeCurrencyBroadcast : IMessage
 	{
 		/// <summary>Scene object ID of the corpse.</summary>
 		public long InteractableID;
@@ -345,7 +340,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Client → Server broadcast requesting everything the corpse holds.
 	/// </summary>
-	public struct CorpseLootTakeAllBroadcast : IBroadcast
+	[NetworkType]
+	public struct CorpseLootTakeAllBroadcast : IMessage
 	{
 		/// <summary>Scene object ID of the corpse.</summary>
 		public long InteractableID;
@@ -360,7 +356,8 @@ namespace FishMMO.Shared
 	/// arrives, so a handler that simply returned would leave that slot locked for the rest of the
 	/// window's life — the same contract the merchant sell path follows.
 	/// </remarks>
-	public struct CorpseLootResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct CorpseLootResultBroadcast : IMessage
 	{
 		/// <summary>Scene object ID of the corpse.</summary>
 		public long InteractableID;
@@ -375,23 +372,16 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Client → Server broadcast saying the player closed a corpse's loot window.
 	/// </summary>
-	public struct CorpseLootCloseBroadcast : IBroadcast
-	{
-		/// <summary>Scene object ID of the corpse.</summary>
-		public long InteractableID;
-	}
-
-	/// <summary>
-	/// Server → Client broadcast forcing a corpse's loot window shut.
-	/// </summary>
 	/// <remarks>
-	/// Sent when the corpse decays, empties, or the looter walks out of range. Without it the
+	/// The server forcing a window shut (the corpse decays or empties) is the viewer's
+	/// <see cref="CommerceControllerComponent.CorpseLootInteractableID"/> going to 0. Without it the
 	/// window would outlive the scene object ID it refers to, and every button in it would submit
 	/// requests against an ID that no longer resolves.
 	/// </remarks>
-	public struct CorpseLootCloseWindowBroadcast : IBroadcast
+	[NetworkType]
+	public struct CorpseLootCloseBroadcast : IMessage
 	{
-		/// <summary>Scene object ID of the corpse whose window should close.</summary>
+		/// <summary>Scene object ID of the corpse.</summary>
 		public long InteractableID;
 	}
 

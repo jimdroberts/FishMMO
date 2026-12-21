@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using FishMMO.Shared.Core;
 using FishMMO.Shared.NameGeneration;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Scripting.APIUpdating;
@@ -19,7 +19,7 @@ namespace FishMMO.Shared.WorldDesign
 	/// <remarks>
 	/// <para>The portal's index is the site's unlock index, so a re-cut keeps every character's activation. With no
 	/// conditions and no key it opens for the first player who uses it — a designer adds the requirements.</para>
-	/// <para>A <see cref="Teleporter"/> is a networked interactable (NetworkObject, collider, the shipped "Teleporter
+	/// <para>A <see cref="Teleporter"/> is a networked interactable (NetworkSystemObject, collider, the shipped "Teleporter
 	/// Interact" trigger) with an empty <c>Target</c>; a <see cref="SceneTeleporter"/> is a trigger volume with an empty
 	/// <c>DestinationID</c>, keyed by its GameObject name, which is why the name carries the site id. The frame, if the
 	/// structure kit has a "portal" piece for the site's style, is laid as a prop.</para>
@@ -98,7 +98,7 @@ namespace FishMMO.Shared.WorldDesign
 			}
 			else
 			{
-				NetworkObject networkObject = PointOfInterestFeatureKit.AddNetworkObject(portal);
+				NetworkSystemObject networkObject = PointOfInterestFeatureKit.AddNetworkObject(portal);
 				CapsuleCollider body = portal.AddComponent<CapsuleCollider>();
 				body.radius = 1.0f;
 				body.height = 4.0f;
@@ -295,7 +295,7 @@ namespace FishMMO.Shared.WorldDesign
 			}
 			GameObject entrance = context.AddChild(PointOfInterestFeatureKit.UniqueName(context, "Dungeon Entrance"));
 			entrance.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-			NetworkObject networkObject = PointOfInterestFeatureKit.AddNetworkObject(entrance);
+			NetworkSystemObject networkObject = PointOfInterestFeatureKit.AddNetworkObject(entrance);
 			BoxCollider box = entrance.AddComponent<BoxCollider>();
 			box.size = size;
 			/* The entrance component is the Matchmaking module's, found through its core interface (second-wave

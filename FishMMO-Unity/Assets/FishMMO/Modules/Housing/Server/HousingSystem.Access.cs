@@ -7,7 +7,7 @@ using FishMMO.Logging;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using FishMMO.Server.Core.World.SceneServer;
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -149,7 +149,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// False when the granter may not grant this, which the caller answers. True when this has
 		/// answered, or will once the database has.
 		/// </returns>
-		public bool TryGrantAccess(NetworkConnection conn, IPlayerCharacter granter, IPlotFoundation foundation, long targetCharacterID, PlotPermission requested)
+		public bool TryGrantAccess(Connection conn, IPlayerCharacter granter, IPlotFoundation foundation, long targetCharacterID, PlotPermission requested)
 		{
 			if (granter == null || foundation is not PlotFoundation plot || !IsHousingEnabled)
 			{
@@ -186,12 +186,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			long granterID = granter.ID;
 			int mask = (int)granted;
 
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
+
 			if (!TryEnqueueAsyncWork(async () =>
 			{
 				if (!TryGetDbService(out IPlotAccessService accessService))
 				{
 					Log.Error("HousingSystem", $"Could not grant access to plot {plotID} for CharID={targetCharacterID}: IPlotAccessService unavailable.");
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.Failed);
 					return;
 				}
 
@@ -199,7 +202,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!result.IsSuccess)
 				{
 					Log.Error("HousingSystem", $"Could not grant access to plot {plotID} for CharID={targetCharacterID}: [{result.ErrorCode}] {result.ErrorMessage}");
-					SendHousingResultOnMainThread(conn, plotID, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, plotID, HousingResult.Failed);
 					return;
 				}
 
@@ -209,8 +212,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!TryEnqueueHousingMainThread(() =>
 				{
 					ApplyGrantEverywhere(plotID, targetCharacterID, granted);
-					SendHousingResult(conn, plotID, HousingResult.Success);
-					SendAccessList(conn, plot);
+					SendHousingResult(conn, connId, plotID, HousingResult.Success);
+					if (conn.Id == connId)
+					{
+						SendAccessList(conn, plot);
+					}
 				}))
 				{
 					Log.Warning("HousingSystem", $"Could not apply the access grant for plot {plotID} locally; the plot sync applies it.");
@@ -237,7 +243,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// False when the revoker may not revoke, which the caller answers. True when this has
 		/// answered, or will once the database has.
 		/// </returns>
-		public bool TryRevokeAccess(NetworkConnection conn, IPlayerCharacter revoker, IPlotFoundation foundation, long targetCharacterID)
+		public bool TryRevokeAccess(Connection conn, IPlayerCharacter revoker, IPlotFoundation foundation, long targetCharacterID)
 		{
 			if (revoker == null || foundation is not PlotFoundation plot || !IsHousingEnabled)
 			{
@@ -259,6 +265,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			long plotID = plot.PlotID;
 			PlotPermission previous = plot.GrantFor(targetCharacterID);
+			uint connId = conn.Id;
 
 			/* Locally first, and before the write is confirmed. The player being revoked is standing
 			 * in the house now, and the round trip is the window in which they are inside a plot the
@@ -281,7 +288,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!TryGetDbService(out IPlotAccessService accessService))
 				{
 					Log.Error("HousingSystem", $"Could not revoke access to plot {plotID} for CharID={targetCharacterID}: IPlotAccessService unavailable.");
-					RestoreRevokedGrantOnMainThread(conn, plot, targetCharacterID, previous);
+					RestoreRevokedGrantOnMainThread(conn, connId, plot, targetCharacterID, previous);
 					return;
 				}
 
@@ -289,14 +296,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!result.IsSuccess)
 				{
 					Log.Error("HousingSystem", $"Could not revoke access to plot {plotID} for CharID={targetCharacterID}: [{result.ErrorCode}] {result.ErrorMessage}");
-					RestoreRevokedGrantOnMainThread(conn, plot, targetCharacterID, previous);
+					RestoreRevokedGrantOnMainThread(conn, connId, plot, targetCharacterID, previous);
 					return;
 				}
 
 				if (!TryEnqueueHousingMainThread(() =>
 				{
-					SendHousingResult(conn, plotID, HousingResult.Success);
-					SendAccessList(conn, plot);
+					SendHousingResult(conn, connId, plotID, HousingResult.Success);
+					if (conn.Id == connId)
+					{
+						SendAccessList(conn, plot);
+					}
 				}))
 				{
 					Log.Warning("HousingSystem", $"Could not confirm the revocation on plot {plotID} to the revoker.");
@@ -312,7 +322,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Puts back a grant whose revocation the database refused, and tells the revoker.
 		/// Callable from the worker.
 		/// </summary>
-		private void RestoreRevokedGrantOnMainThread(NetworkConnection conn, PlotFoundation plot, long targetCharacterID, PlotPermission previous)
+		private void RestoreRevokedGrantOnMainThread(Connection conn, uint connId, PlotFoundation plot, long targetCharacterID, PlotPermission previous)
 		{
 			long plotID = plot.PlotID;
 
@@ -322,8 +332,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					ApplyGrantEverywhere(plotID, targetCharacterID, previous);
 				}
-				SendHousingResult(conn, plotID, HousingResult.Failed);
-				SendAccessList(conn, plot);
+				SendHousingResult(conn, connId, plotID, HousingResult.Failed);
+				if (conn.Id == connId)
+				{
+					SendAccessList(conn, plot);
+				}
 			}))
 			{
 				Log.Warning("HousingSystem", $"Could not report the failed revocation on plot {plotID}; this server keeps the key revoked until the plot next syncs.");
@@ -624,7 +637,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="into">Cleared, then filled.</param>
 		/// <returns>True when anybody is there.</returns>
 		/// <remarks>
-		/// <para>Who is there comes from FishNet's connection set for the scene — the same live set
+		/// <para>Who is there comes from the network wrapper's connection set for the scene — the same live set
 		/// scene-wide broadcasts use — mapped to characters through the character system's mapping
 		/// container, which already keeps that current through connects, disconnects and scene
 		/// changes. A second copy of that bookkeeping here would only be a second thing to get out of
@@ -643,14 +656,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (inScene == null ||
 				Server?.NetworkWrapper == null ||
 				Server.DataContainerRegistry == null ||
-				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out ICharacterMappingData<NetworkConnection> mappingData) ||
+				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out ICharacterMappingData<Connection> mappingData) ||
 				mappingData.ConnectionCharacters == null ||
-				!Server.NetworkWrapper.TryGetSceneConnections(inScene.gameObject.scene, out HashSet<NetworkConnection> connections))
+				!Server.NetworkWrapper.TryGetSceneConnections(inScene.gameObject.scene, out HashSet<Connection> connections))
 			{
 				return false;
 			}
 
-			foreach (NetworkConnection conn in connections)
+			foreach (Connection conn in connections)
 			{
 				if (conn == null ||
 					!mappingData.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter player) ||

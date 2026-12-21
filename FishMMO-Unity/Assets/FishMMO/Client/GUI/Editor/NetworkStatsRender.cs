@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using FishMMO.Shared;
-using FishNet.Transporting.WebTransport;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -13,9 +12,8 @@ namespace FishMMO.Client.Editor
 {
 	/// <summary>
 	/// Renders the network statistics overlay, driven by realistic fabricated traffic, to PNGs
-	/// outside the project: a desktop client in a busy scene, WebGL clients on Chrome (estimated
-	/// transport layer) and Firefox (browser-reported), a desktop client that has not connected
-	/// yet, and two row tooltips.
+	/// outside the project: a client in a busy scene, a client that has not connected yet, and the
+	/// tooltips of its two rows.
 	/// </summary>
 	/// <remarks>
 	/// <para><b>Invocation.</b> Batch mode with a graphics device and without <c>-quit</c>: the
@@ -35,9 +33,8 @@ namespace FishMMO.Client.Editor
 	/// (<c>&lt;name&gt;-crop.png</c>), both at twice the reference resolution.</para>
 	/// <para><b>What is real and what is fabricated.</b> The panel, its stylesheet, the sampler,
 	/// every formatting rule and the tooltip renderer are the shipped ones. Only the snapshots are
-	/// made up, shaped like the traffic of each client: the browser ones go through the
-	/// transport's own <see cref="TransportTrafficMath.ApplyBrowserStats"/>, so the estimated
-	/// Chrome figures are exactly what the estimate model produces for that application traffic.
+	/// made up, shaped like the traffic of a client in a crowded town. A browser client is not
+	/// rendered separately: the overlay shows its traffic and its link the same way.
 	/// The player's configuration is not touched: a scratch store is swapped in for the run and
 	/// the original put back.</para>
 	/// </remarks>
@@ -72,8 +69,6 @@ namespace FishMMO.Client.Editor
 		private enum Scenario
 		{
 			DesktopBusy,
-			WebGlChrome,
-			WebGlFirefox,
 			DesktopNotConnected,
 		}
 
@@ -98,11 +93,9 @@ namespace FishMMO.Client.Editor
 		private static readonly Capture[] Captures =
 		{
 			new Capture { Name = "netstats-desktop-busy", Scenario = Scenario.DesktopBusy },
-			new Capture { Name = "netstats-webgl-chrome", Scenario = Scenario.WebGlChrome },
-			new Capture { Name = "netstats-webgl-firefox", Scenario = Scenario.WebGlFirefox },
 			new Capture { Name = "netstats-desktop-not-connected", Scenario = Scenario.DesktopNotConnected },
-			new Capture { Name = "netstats-desktop-wire-tooltip", Scenario = Scenario.DesktopBusy, Tooltip = NetworkStatsRow.Wire },
-			new Capture { Name = "netstats-webgl-chrome-quic-tooltip", Scenario = Scenario.WebGlChrome, Tooltip = NetworkStatsRow.Quic },
+			new Capture { Name = "netstats-desktop-app-tooltip", Scenario = Scenario.DesktopBusy, Tooltip = NetworkStatsRow.App },
+			new Capture { Name = "netstats-desktop-link-tooltip", Scenario = Scenario.DesktopBusy, Tooltip = NetworkStatsRow.Link },
 		};
 
 		private static Queue<Capture> queue;
@@ -276,7 +269,7 @@ namespace FishMMO.Client.Editor
 				throw new InvalidOperationException("the overlay did not come up; its setting should have been on");
 			}
 
-			foreach (TransportTrafficSnapshot snapshot in Traffic(capture.Scenario))
+			foreach (NetworkStatsSnapshot snapshot in Traffic(capture.Scenario))
 			{
 				panel.Ingest(in snapshot);
 			}
@@ -526,15 +519,9 @@ namespace FishMMO.Client.Editor
 		// ── Fabricated traffic ──────────────────────────────────────────────
 
 		/// <summary>Seventy seconds of one client's snapshots, oldest first.</summary>
-		private static IEnumerable<TransportTrafficSnapshot> Traffic(Scenario scenario)
+		private static IEnumerable<NetworkStatsSnapshot> Traffic(Scenario scenario)
 		{
-			switch (scenario)
-			{
-				case Scenario.DesktopBusy: return DesktopBusy();
-				case Scenario.WebGlChrome: return Browser(firefox: false);
-				case Scenario.WebGlFirefox: return Browser(firefox: true);
-				default: return DesktopNotConnected();
-			}
+			return scenario == Scenario.DesktopBusy ? DesktopBusy() : DesktopNotConnected();
 		}
 
 		/// <summary>
@@ -544,51 +531,22 @@ namespace FishMMO.Client.Editor
 		/// </summary>
 		private struct AppTraffic
 		{
-			public long RecvReliableBytes, RecvReliableMessages, RecvUnreliableBytes, RecvUnreliableMessages;
-			public long SentReliableBytes, SentReliableMessages, SentUnreliableBytes, SentUnreliableMessages;
-			public long FramingRecv, FramingSent;
+			public long RecvBytes, SentBytes;
 
 			public void Advance(int second, double scale)
 			{
 				double wave = Math.Sin(second / 6.5);
 				bool burst = second >= 40 && second < 44;
 
-				long recvUnreliableMsgs = (long)((58 + 9 * wave) * scale);
-				long recvUnreliable = (long)((31000 + 7000 * wave) * scale);
-				long recvReliableMsgs = (long)((22 + 4 * wave + (burst ? 160 : 0)) * scale);
-				long recvReliable = (long)((9500 + 2200 * wave + (burst ? 74000 : 0)) * scale);
-
-				long sentUnreliableMsgs = (long)(31 * scale);
-				long sentUnreliable = (long)((5600 + 500 * wave) * scale);
-				long sentReliableMsgs = (long)((5 + (burst ? 6 : 0)) * scale);
-				long sentReliable = (long)((900 + (burst ? 1400 : 0)) * scale);
-
-				RecvUnreliableMessages += recvUnreliableMsgs;
-				RecvUnreliableBytes += recvUnreliable;
-				RecvReliableMessages += recvReliableMsgs;
-				RecvReliableBytes += recvReliable;
-				SentUnreliableMessages += sentUnreliableMsgs;
-				SentUnreliableBytes += sentUnreliable;
-				SentReliableMessages += sentReliableMsgs;
-				SentReliableBytes += sentReliable;
-
-				// The length prefix is 1 byte below 64 and 2 below 16384: most reliable messages here take 2.
-				FramingRecv += recvReliableMsgs * 2;
-				FramingSent += sentReliableMsgs * 2;
+				// State and messages from the server, then inputs and acknowledgements to it; the burst is the zone change's spawns.
+				RecvBytes += (long)((40500 + 9200 * wave + (burst ? 74000 : 0)) * scale);
+				SentBytes += (long)((6500 + 500 * wave + (burst ? 1400 : 0)) * scale);
 			}
 
-			public void WriteTo(ref TransportTrafficSnapshot s)
+			public void WriteTo(ref NetworkStatsSnapshot s)
 			{
-				s.AppRecvReliableBytes = RecvReliableBytes;
-				s.AppRecvReliableMessages = RecvReliableMessages;
-				s.AppRecvUnreliableBytes = RecvUnreliableBytes;
-				s.AppRecvUnreliableMessages = RecvUnreliableMessages;
-				s.AppSentReliableBytes = SentReliableBytes;
-				s.AppSentReliableMessages = SentReliableMessages;
-				s.AppSentUnreliableBytes = SentUnreliableBytes;
-				s.AppSentUnreliableMessages = SentUnreliableMessages;
-				s.FramingRecvBytes = FramingRecv;
-				s.FramingSentBytes = FramingSent;
+				s.AppRecvBytes = RecvBytes;
+				s.AppSentBytes = SentBytes;
 			}
 
 			/// <summary>A session already twenty-five minutes old, so the totals read like one.</summary>
@@ -603,155 +561,45 @@ namespace FishMMO.Client.Editor
 			}
 		}
 
-		private static IEnumerable<TransportTrafficSnapshot> DesktopBusy()
+		/// <summary>
+		/// A connected client in a crowded town: the game data above, and a link whose round trip
+		/// wanders a few milliseconds around 38 and that loses one probe in sixteen (6.25%) for
+		/// the seconds after the zone-change burst.
+		/// </summary>
+		private static IEnumerable<NetworkStatsSnapshot> DesktopBusy()
 		{
 			AppTraffic app = AppTraffic.Warm(1.0);
-			long udpRecv, udpSent, dgramRecv, dgramSent;
-			long sentPackets = 96000, lostPackets = 205;
 			double time = 5000.0;
 
-			/* The QUIC layer of the same traffic as msquic would count it: one datagram per
-			 * unreliable message, reliable data packed into full packets, about 34 bytes of short
-			 * header, frame header and AEAD tag per datagram, and acknowledgements riding on data
-			 * (or alone, every other packet received). Three handshakes' worth up front for the
-			 * login, world and scene connections. */
-			udpRecv = (long)(app.RecvReliableBytes + app.RecvUnreliableBytes + app.FramingRecv) + 3 * 3100;
-			udpSent = (long)(app.SentReliableBytes + app.SentUnreliableBytes + app.FramingSent) + 3 * 1400;
-			dgramRecv = app.RecvUnreliableMessages + app.RecvReliableMessages / 2 + 3 * 3;
-			dgramSent = app.SentUnreliableMessages + app.SentReliableMessages + dgramRecv / 3 + 3 * 3;
-			udpRecv += dgramRecv * 34;
-			udpSent += dgramSent * 34 + (dgramRecv / 2) * 6;
-
 			for (int second = 0; second < 70; ++second)
 			{
-				AppTraffic before = app;
 				app.Advance(second, 1.0);
-
-				long recvApp = (app.RecvReliableBytes - before.RecvReliableBytes) + (app.RecvUnreliableBytes - before.RecvUnreliableBytes) + (app.FramingRecv - before.FramingRecv);
-				long sentApp = (app.SentReliableBytes - before.SentReliableBytes) + (app.SentUnreliableBytes - before.SentUnreliableBytes) + (app.FramingSent - before.FramingSent);
-				long recvDgrams = (app.RecvUnreliableMessages - before.RecvUnreliableMessages) + Math.Max(1, (app.RecvReliableBytes - before.RecvReliableBytes) / 1200);
-				long sentDgrams = (app.SentUnreliableMessages - before.SentUnreliableMessages) + (app.SentReliableMessages - before.SentReliableMessages) + recvDgrams / 4;
-
-				dgramRecv += recvDgrams;
-				dgramSent += sentDgrams;
-				udpRecv += recvApp + recvDgrams * 34;
-				udpSent += sentApp + sentDgrams * 34 + (recvDgrams / 2) * 6;
-				sentPackets += sentDgrams;
-				if (second == 41 || second == 42)
-				{
-					lostPackets += 3;
-				}
-
 				time += 1.0 + (second % 3) * 0.004;
 
-				TransportTrafficSnapshot s = default;
+				NetworkStatsSnapshot s = default;
 				s.TimestampSeconds = time;
-				s.Backend = TransportTrafficBackend.Native;
 				app.WriteTo(ref s);
-				s.QuicMeasure = TrafficMeasure.Measured;
-				s.QuicRecvBytes = udpRecv;
-				s.QuicSentBytes = udpSent;
-				s.DatagramMeasure = TrafficMeasure.Measured;
-				s.UdpRecvDatagrams = dgramRecv;
-				s.UdpSentDatagrams = dgramSent;
-				s.SessionsOpened = 3;
-				s.SessionsActive = 1;
-				s.Process = TransportProcessCounters.Unknown;
-				s.Connection = new TransportConnectionStats
-				{
-					IsValid = true,
-					Measure = TrafficMeasure.Measured,
-					SampledAtSeconds = time - 0.4,
-					RttMs = 38.4 + 3.0 * Math.Sin(second / 4.0),
-					MinRttMs = 31.2,
-					MaxRttMs = 112.0,
-					RttVarianceMs = 4.1,
-					PathMtu = 1472,
-					CongestionWindowBytes = 61440,
-					CongestionEvents = 2,
-					SentPackets = sentPackets,
-					RecvPackets = dgramRecv,
-					SentBytes = udpSent,
-					RecvBytes = udpRecv,
-					LostPackets = lostPackets,
-					SpuriousLostPackets = 11,
-					RecvDroppedPackets = 40,
-					RecvReorderedPackets = 18,
-				};
-				yield return s;
-			}
-		}
-
-		private static IEnumerable<TransportTrafficSnapshot> Browser(bool firefox)
-		{
-			// A quieter scene than the desktop capture: a browser player in a small group.
-			AppTraffic app = AppTraffic.Warm(0.55);
-			double time = 800.0;
-			double[] values = new double[TransportTrafficMath.BrowserStats.Count];
-
-			for (int second = 0; second < 70; ++second)
-			{
-				app.Advance(second, 0.55);
-				time += 1.0 + (second % 2) * 0.01;
-
-				TransportTrafficSnapshot s = default;
-				s.TimestampSeconds = time;
-				s.Backend = TransportTrafficBackend.Browser;
-				app.WriteTo(ref s);
-				s.SessionsOpened = 3;
-				s.SessionsActive = 1;
-
-				int mask = 0;
-				if (firefox)
-				{
-					/* Firefox's getStats(): wire bytes in bytesSent (no overhead field), packets
-					 * and the RTT figures, summed over the page's sessions. Shaped as the same
-					 * traffic plus QUIC framing, so the browser-reported figure sits where a
-					 * measured one would. */
-					TransportTrafficMath.EstimateBrowserQuic(in s, out long sentBytes, out long recvBytes, out long sentPackets, out long recvPackets);
-					values[TransportTrafficMath.BrowserStats.BytesSent] = sentBytes * 1.03;
-					values[TransportTrafficMath.BrowserStats.BytesReceived] = recvBytes * 1.02;
-					values[TransportTrafficMath.BrowserStats.PacketsSent] = sentPackets;
-					values[TransportTrafficMath.BrowserStats.PacketsReceived] = recvPackets;
-					values[TransportTrafficMath.BrowserStats.SmoothedRttMs] = 44.0 + 4.0 * Math.Sin(second / 5.0);
-					values[TransportTrafficMath.BrowserStats.MinRttMs] = 36.5;
-					mask = (1 << TransportTrafficMath.BrowserStats.BytesSent)
-						| (1 << TransportTrafficMath.BrowserStats.BytesReceived)
-						| (1 << TransportTrafficMath.BrowserStats.PacketsSent)
-						| (1 << TransportTrafficMath.BrowserStats.PacketsReceived)
-						| (1 << TransportTrafficMath.BrowserStats.SmoothedRttMs)
-						| (1 << TransportTrafficMath.BrowserStats.MinRttMs)
-						| TransportTrafficMath.BrowserStats.ApiPresentBit
-						| TransportTrafficMath.BrowserStats.LiveSampleBit;
-				}
-
-				// The transport's own mapping: estimated where the browser gave nothing (Chrome).
-				TransportTrafficMath.ApplyBrowserStats(ref s, firefox ? values : null, mask, time);
+				s.HasLink = true;
+				s.RoundTripTimeMilliseconds = (uint)Math.Round(38.4 + 3.0 * Math.Sin(second / 4.0));
+				s.RoundTripTimeDeviationMilliseconds = 4;
+				s.PacketLossPercentage = second >= 41 && second < 47 ? 6.25f : 0.0f;
 				yield return s;
 			}
 		}
 
 		/// <summary>
-		/// A desktop client at the login screen before its first connection: the native library
-		/// has not started, so everything below the game's own (still empty) messages is unknown.
+		/// A client at the login screen before its first connection: nothing sent or received yet,
+		/// and no server connection to measure.
 		/// </summary>
-		private static IEnumerable<TransportTrafficSnapshot> DesktopNotConnected()
+		private static IEnumerable<NetworkStatsSnapshot> DesktopNotConnected()
 		{
 			double time = 12.0;
 			for (int second = 0; second < 4; ++second)
 			{
 				time += 1.0;
-				TransportTrafficSnapshot s = default;
+				NetworkStatsSnapshot s = default;
 				s.TimestampSeconds = time;
-				s.Backend = TransportTrafficBackend.Native;
-				s.QuicMeasure = TrafficMeasure.Unavailable;
-				s.QuicRecvBytes = -1;
-				s.QuicSentBytes = -1;
-				s.DatagramMeasure = TrafficMeasure.Unavailable;
-				s.UdpRecvDatagrams = -1;
-				s.UdpSentDatagrams = -1;
-				s.Process = TransportProcessCounters.Unknown;
-				s.Connection = TransportConnectionStats.Unknown;
+				s.HasLink = false;
 				yield return s;
 			}
 		}

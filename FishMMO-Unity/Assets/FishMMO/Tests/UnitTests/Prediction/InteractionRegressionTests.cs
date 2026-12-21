@@ -160,7 +160,7 @@ namespace FishMMO.UnitTests
 			 * friends), which are latch-guarded and deliberately never unregistered — a file-level
 			 * sweep flags those as leaks. Only what OnStartCharacter itself registers re-runs on a
 			 * pooled respawn, so only that is held to the symmetry rule. */
-			Regex registerPattern = new Regex(@"ClientManager\.RegisterBroadcast<(\w+)>", RegexOptions.Compiled);
+			Regex registerPattern = new Regex(@"(ClientManager\.RegisterBroadcast|MessageManager\.RegisterMessageHandler)<(\w+)>", RegexOptions.Compiled);
 
 			/* The character controllers that register on start are mostly the modules' (abilities,
 			 * pets, items, ...), so the sweep reads every module's runtime code as well as the core's. */
@@ -181,7 +181,7 @@ namespace FishMMO.UnitTests
 				}
 
 				string startBody = ExtractMethodBody(source, "void OnStartCharacter()");
-				if (startBody == null || !startBody.Contains("ClientManager.RegisterBroadcast<"))
+				if (startBody == null || !registerPattern.IsMatch(startBody))
 				{
 					continue;
 				}
@@ -189,8 +189,9 @@ namespace FishMMO.UnitTests
 				checkedFiles++;
 				foreach (Match match in registerPattern.Matches(startBody))
 				{
-					string broadcast = match.Groups[1].Value;
-					LogAssert.IsTrue(source.Contains($"ClientManager.UnregisterBroadcast<{broadcast}>"),
+					string broadcast = match.Groups[2].Value;
+					string unregister = match.Groups[1].Value.Replace(".Register", ".Unregister");
+					LogAssert.IsTrue(source.Contains($"{unregister}<{broadcast}>"),
 						$"{Path.GetFileName(file)}'s OnStartCharacter registers {broadcast} but the file never " +
 						"unregisters it. A pooled character re-runs OnStartCharacter on its next spawn, so this " +
 						"handler stacks a new registration per respawn.");

@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 using UnityEngine.SceneManagement;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// The ability objects in flight on one <see cref="TimeManager"/>, stepped from a single subscription
-	/// (<see cref="TimeManager.OnLateTick"/>).
+	/// The ability objects in flight on one <see cref="NetworkLoopManager"/>, stepped from a single step callback
+	/// (<see cref="NetworkLoopSteps.LateFixedUpdate"/>, FishNet's <c>OnLateTick</c>).
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -27,7 +27,7 @@ namespace FishMMO.Shared
 	/// thread that works its copy (<see cref="Lane.Step"/>). Objects in different copies never meet.
 	/// </para>
 	/// </remarks>
-	internal sealed class AbilityObjectTickList
+	internal sealed class AbilityObjectTickList : INetworkLoopStepCallback
 	{
 		private struct Entry
 		{
@@ -139,14 +139,13 @@ namespace FishMMO.Shared
 			}
 		}
 
-		private static readonly Dictionary<TimeManager, AbilityObjectTickList> byTimeManager =
-			new Dictionary<TimeManager, AbilityObjectTickList>(FishMMO.Core.KeyComparers.For<TimeManager>());
+		private static readonly Dictionary<NetworkLoopManager, AbilityObjectTickList> byNetworkLoopManager =
+			new Dictionary<NetworkLoopManager, AbilityObjectTickList>(FishMMO.Core.KeyComparers.For<NetworkLoopManager>());
 
 		/// <summary>The copies with anything in flight, in <see cref="SceneCopy.Number"/> order between walks.</summary>
 		private readonly List<Lane> lanes = new List<Lane>();
 		private readonly Stack<Lane> spareLanes = new Stack<Lane>();
-		private readonly TimeManager timeManager;
-		private readonly Action walk;
+		private readonly NetworkLoopManager networkLoopManager;
 		private bool walking;
 		private bool subscribed;
 
@@ -167,21 +166,30 @@ namespace FishMMO.Shared
 		/// <summary>Copies with anything in flight, for tests.</summary>
 		internal int LaneCount => lanes.Count;
 
-		internal AbilityObjectTickList(TimeManager timeManager)
+		internal AbilityObjectTickList(NetworkLoopManager networkLoopManager)
 		{
-			this.timeManager = timeManager;
-			walk = Walk;
+			this.networkLoopManager = networkLoopManager;
 		}
 
 		/// <summary>Puts an object at the end of its copy's lane on its clock's list; one already on a list leaves that first.</summary>
-		internal static void Join(TimeManager timeManager, AbilityObject abilityObject)
+		/// <remarks>
+		/// One joining while systems run their fixed updates (<see cref="NetworkLoopManager.SimulationType"/> is not
+		/// <see cref="SimulationType.None"/>: the characters running their tick, FishNet's <c>IsInvokingOnTick</c>) waits one walk.
+		/// </remarks>
+		internal static void Join(NetworkLoopManager networkLoopManager, AbilityObject abilityObject)
 		{
-			if (!byTimeManager.TryGetValue(timeManager, out AbilityObjectTickList list))
+			if (!byNetworkLoopManager.TryGetValue(networkLoopManager, out AbilityObjectTickList list))
 			{
-				byTimeManager[timeManager] = list = new AbilityObjectTickList(timeManager);
+				byNetworkLoopManager[networkLoopManager] = list = new AbilityObjectTickList(networkLoopManager);
 			}
-			list.Add(abilityObject, timeManager.IsInvokingOnTick);
+			list.Add(abilityObject, networkLoopManager.SimulationType != SimulationType.None);
 		}
+
+		/// <inheritdoc />
+		public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.LateFixedUpdate;
+
+		/// <summary>Steps every object on the list once the tick's fixed updates have run (FishNet's <c>OnLateTick</c>).</summary>
+		public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => Walk();
 
 		internal void Add(AbilityObject abilityObject, bool duringOnTick)
 		{
@@ -189,10 +197,10 @@ namespace FishMMO.Shared
 			abilityObject.TickList = this;
 			Scene scene = abilityObject.gameObject.scene;
 			LaneOf(scene.IsValid() ? SceneCopy.For(scene) : null).Add(abilityObject, duringOnTick);
-			if (!subscribed && !ReferenceEquals(timeManager, null))
+			if (!subscribed && networkLoopManager != null)
 			{
 				subscribed = true;
-				timeManager.OnLateTick += walk;
+				networkLoopManager.RegisterNetworkLoopStepCallbacks(this);
 			}
 		}
 
@@ -293,7 +301,11 @@ namespace FishMMO.Shared
 			spareLanes.Push(lane);
 		}
 
-		/// <summary>Nothing in flight: off the clock, and forgotten with it once it is gone.</summary>
+		/// <summary>Nothing in flight: off the clock.</summary>
+		/// <remarks>
+		/// Kept for the clock's next object. A <see cref="NetworkLoopManager"/> is not an engine object, so it has no destroyed state
+		/// to forget the list on (FishNet's TimeManager did); an empty list holds no object.
+		/// </remarks>
 		private void RetireIfEmpty()
 		{
 			if (lanes.Count > 0 || !subscribed)
@@ -301,11 +313,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			subscribed = false;
-			timeManager.OnLateTick -= walk;
-			if (timeManager == null)
-			{
-				byTimeManager.Remove(timeManager);
-			}
+			networkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
 		}
 	}
 }

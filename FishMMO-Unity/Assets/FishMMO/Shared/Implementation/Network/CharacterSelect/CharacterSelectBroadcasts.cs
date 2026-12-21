@@ -1,4 +1,6 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
+using System.Collections.Generic;
 
 namespace FishMMO.Shared
 {
@@ -6,7 +8,8 @@ namespace FishMMO.Shared
 	/// Broadcast for requesting the list of available characters for the account.
 	/// No additional data required.
 	/// </summary>
-	public struct CharacterRequestListBroadcast : IBroadcast
+	[NetworkType]
+	public struct CharacterRequestListBroadcast : IMessage
 	{
 	}
 
@@ -14,10 +17,11 @@ namespace FishMMO.Shared
 	/// Broadcast for sending the list of available characters to the client.
 	/// Contains a list of character details.
 	/// </summary>
-	public struct CharacterListBroadcast : IBroadcast
+	[NetworkType]
+	public struct CharacterListBroadcast : IMessage
 	{
 		/// <summary>List of character details for selection.</summary>
-		public CharacterDetails[] Characters;
+		public List<CharacterDetails> Characters;
 	}
 
 	/// <summary>
@@ -56,7 +60,8 @@ namespace FishMMO.Shared
 	/// request succeeded.
 	/// </para>
 	/// </remarks>
-	public struct CharacterListResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct CharacterListResultBroadcast : IMessage
 	{
 		/// <summary>Why the list could not be sent.</summary>
 		public CharacterListResult Result;
@@ -66,7 +71,8 @@ namespace FishMMO.Shared
 	/// Broadcast for deleting a character from the account.
 	/// Contains the name of the character to delete.
 	/// </summary>
-	public struct CharacterDeleteBroadcast : IBroadcast
+	[NetworkType]
+	public struct CharacterDeleteBroadcast : IMessage
 	{
 		/// <summary>Name of the character to delete.</summary>
 		public string CharacterName;
@@ -76,7 +82,8 @@ namespace FishMMO.Shared
 	/// Broadcast for selecting a character to play.
 	/// Contains the name of the character to select.
 	/// </summary>
-	public struct CharacterSelectBroadcast : IBroadcast
+	[NetworkType]
+	public struct CharacterSelectBroadcast : IMessage
 	{
 		/// <summary>Name of the character to select.</summary>
 		public string CharacterName;
@@ -119,7 +126,8 @@ namespace FishMMO.Shared
 	/// character-select panel reappeared over the server list (or over world entry) half a
 	/// minute later claiming the server had not responded.
 	/// </remarks>
-	public struct CharacterSelectResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct CharacterSelectResultBroadcast : IMessage
 	{
 		/// <summary>Outcome of the selection.</summary>
 		public CharacterSelectResult Result;

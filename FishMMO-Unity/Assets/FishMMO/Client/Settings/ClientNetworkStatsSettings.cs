@@ -18,9 +18,8 @@ namespace FishMMO.Client
 	/// <see cref="ClientSettings"/>, so neither side has to wait for the other.</para>
 	///
 	/// <para><b>Visibility is the only thing the setting owns.</b> Sampling follows it: the
-	/// overlay reads the transport's counters only while it is shown, so turning it off also
-	/// stops the once-a-second connection statistics read the transport makes on its behalf
-	/// (see <c>TransportTraffic.Capture</c>).</para>
+	/// overlay reads the network manager's counters only while it is shown, so turning it off
+	/// also stops its once-a-second read (see <c>NetworkStatsSnapshot.Capture</c>).</para>
 	/// </remarks>
 	public static class ClientNetworkStatsSettings
 	{

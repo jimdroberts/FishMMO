@@ -224,14 +224,11 @@ whole
 end
 file Core/KinematicCharacterMotor.cs
 from Core/KinematicCharacterMotor.cs
-sha256 00441dce45f4a9e68b9d123b2b08749304863cb960ca44095b4b53e548a31182
+sha256 0b914f6b6b3da92c62d8d23b088938d4e582b717b85326d6424b01ada3e16739
 indent tabs
 eol lf
 bom 1
-copy 0 2
-text 1
-using FishNet.CodeGenerating;
-copy 2 27
+copy 0 29
 copy 49 5
 text 2
 		// FISHMMO EDIT: a body of the motor's collision backend, not a Collider (see MotorCollision.cs).
@@ -252,10 +249,7 @@ copy 76 11
 text 2
 			GroundBody = MotorBody.None;
 			GroundBodyFlags = MotorBodyFlags.None;
-copy 88 7
-text 1
-	[UseGlobalCustomSerializer]
-copy 95 33
+copy 88 40
 text 1
 		public MotorBody SteppedBody; // FISHMMO EDIT: was a Collider
 copy 129 26
@@ -1108,13 +1102,10 @@ whole
 end
 file Core/KinematicCharacterMotorState.cs
 from Core/KinematicCharacterMotor.cs
-sha256 4147216fb5d96bb33a0d1ee67d9b69df2472232243cac6cb1c4bebc2d47cc608
+sha256 c76bfe5ea41f1005e592d492518374a43c4054ac80dbbdae9ac25890a3107f8a
 indent tabs
 eol lf
 bom 1
-text 2
-using FishNet.CodeGenerating;
-using FishNet.Object.Prediction;
 copy 0 1
 copy 2 4
 copy 28 1
@@ -1131,10 +1122,7 @@ text 9
 	/// </para>
 copy 31 1
 edit 32 t - -10 +3:[Se =11
-text 1
-	[UseGlobalCustomSerializer]
-edit 33 t - =42 +17: : IReconcileData
-copy 34 1
+copy 33 2
 copy 159 1
 edit 179 tt - =4 -7 +5:World =26 -17 +1:.
 copy 161 1
@@ -1270,21 +1258,6 @@ copy 685 1
 text 2
 		/// <summary>FISHMMO EDIT: the rush's heading, degrees about world up scaled to 0..65535.</summary>
 		public ushort MotionYaw;
-copy 688 1
-text 1
-		private uint tick;
-copy 694 1
-text 2
-		/// <inheritdoc/>
-		public void Dispose() { }
-copy 697 1
-text 2
-		/// <inheritdoc/>
-		public uint GetTick() => tick;
-copy 704 1
-text 2
-		/// <inheritdoc/>
-		public void SetTick(uint value) => tick = value;
 copy 2687 2
 copy 3 1
 end
@@ -1301,57 +1274,16 @@ copy 2 10
 end
 file Core/KinematicCharacterSystem.cs
 from Core/KinematicCharacterSystem.cs
-sha256 5a571e4522155b986ad0a0668e90cc335b6cd04f7bb6790a4c0aa90c594bff9d
+sha256 4f5b67c9e02d210e1815eb3ad6098cbc5a683010007c12784958646bb205be9c
 indent keep
 eol crlf
 bom 1
-text 1
-using FishNet;
 copy 1 1
 copy 3 37
 text 1
 			Debug.Log("KinematicCharacterSystem: Initialized");
 line 39 tt r
-copy 41 79
-copy 4 1
-text 2
-            //Quang: Subscribe for tick update
-            //InstanceFinder.TimeManager.OnTick += TimeManager_OnTick;
-copy 120 2
-edit 112 ssssssss r =16 -8 +8:estroy()
-copy 27 1
-text 1
-            if (InstanceFinder.TimeManager != null)
-copy 29 1
-text 1
-                //InstanceFinder.TimeManager.OnTick -= TimeManager_OnTick;
-copy 39 2
-copy 4 1
-copy 122 4
-text 1
-				float deltaTime = (float)InstanceFinder.TimeManager.TickDelta;
-copy 127 1
-line 128 tttt r
-copy 129 3
-copy 4 1
-copy 133 1
-copy 4 1
-copy 128 2
-copy 137 1
-copy 131 1
-copy 39 2
-copy 4 1
-text 3
-        //Quang: Because autoSimulation is Disable so we have to manually call Simulate every tick,
-        // Importance: Do not Simulate every tick in character controller or motor, it will be called many time when having many player!
-        private void TimeManager_OnTick()
-copy 27 1
-edit 124 ssssssssssss r =4 +1:! =24
-copy 29 1
-text 1
-                float deltaTime = (float)InstanceFinder.TimeManager.TickDelta;
-copy 4 1
-copy 128 52
+copy 41 139
 text 1
         /// Quang: Call simulate manually, using in replicate method when replaying(reconciling)
 copy 25 1

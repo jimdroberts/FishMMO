@@ -4,7 +4,7 @@ namespace FishMMO.Shared
 	/// A tick value that can only be legitimately produced from a replicate input
 	/// via <see cref="CharacterReplicateData.GetPredictionTick"/>.
 	/// Because the constructor is internal, callers outside this assembly cannot
-	/// construct one from a raw uint (e.g. TimeManager.LocalTick) without an
+	/// construct one from a raw uint (e.g. NetworkLoopManager.Tick) without an
 	/// explicit, intentional conversion — the compiler enforces correct tick sourcing
 	/// on every Apply() call in the prediction path.
 	/// </summary>

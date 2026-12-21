@@ -88,9 +88,9 @@ namespace FishMMO.Shared
 			 * flag and restores health. */
 			bool canPrompt = target is IPlayerCharacter playerCharacter &&
 							 playerCharacter.Owner != null &&
-							 playerCharacter.Owner.IsValid &&
-							 playerCharacter.NetworkObject != null &&
-							 playerCharacter.NetworkObject.IsServerStarted;
+							 !playerCharacter.Owner.IsIdUnset &&
+							 playerCharacter.NetworkSystem != null &&
+							 playerCharacter.NetworkSystem.IsServerStarted;
 
 			if (!canPrompt)
 			{

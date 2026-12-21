@@ -8,7 +8,7 @@ using FishMMO.Logging;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine;
 
 namespace FishMMO.Server.Implementation.World.SceneServer
@@ -271,7 +271,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// click; a fee taken for a row already gone is refunded), then hand over — and the fee reaches
 		/// the ledger only after the hand-over. See <see cref="BeginRetrieve"/>.</para>
 		/// </remarks>
-		public void RetrieveFromVault(NetworkConnection conn, IPlayerCharacter player, long vaultID)
+		public void RetrieveFromVault(Connection conn, IPlayerCharacter player, long vaultID)
 		{
 			if (player == null || vaultID <= 0 || !IsHousingEnabled)
 			{
@@ -285,30 +285,33 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			long characterID = player.ID;
+
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
 			if (!TryEnqueueAsyncWork(async () =>
 			{
 				if (!TryGetDbService(out IPlotVaultService vaultService))
 				{
-					SendHousingResultOnMainThread(conn, 0, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, 0, HousingResult.Failed);
 					return;
 				}
 				DatabaseResult<PlotVaultData?> read = await vaultService.FetchEntryAsync(vaultID, characterID);
 				if (!read.IsSuccess)
 				{
 					Log.Error("HousingSystem", $"Could not read vault entry {vaultID} for CharID={characterID}: [{read.ErrorCode}] {read.ErrorMessage}");
-					SendHousingResultOnMainThread(conn, 0, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, 0, HousingResult.Failed);
 					return;
 				}
 				if (read.Data == null)
 				{
-					SendHousingResultOnMainThread(conn, 0, HousingResult.NothingStored);
+					SendHousingResultOnMainThread(conn, connId, 0, HousingResult.NothingStored);
 					return;
 				}
 				PlotVaultData entry = read.Data.Value;
 				long fee = PlotVaultFee.Calculate(entry.BaseFee, entry.StoredAtUtc, DateTime.UtcNow, entry.FeeRatePerDay);
-				if (!TryEnqueueHousingMainThread(() => BeginRetrieve(conn, player, entry, fee)))
+				if (!TryEnqueueHousingMainThread(() => BeginRetrieve(conn, connId, player, entry, fee)))
 				{
-					SendHousingResultOnMainThread(conn, 0, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, 0, HousingResult.Failed);
 				}
 			}, characterID))
 			{
@@ -328,7 +331,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <para>Kits are only ever handed out. Nothing puts an item back into the vault: the vault is
 		/// where a lost house waits, not storage.</para>
 		/// </remarks>
-		private void BeginRetrieve(NetworkConnection conn, IPlayerCharacter player, PlotVaultData entry, long fee)
+		private void BeginRetrieve(Connection conn, uint connId, IPlayerCharacter player, PlotVaultData entry, long fee)
 		{
 			if (player == null || player.ID != entry.CharacterID)
 			{
@@ -338,7 +341,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			StructureKitTemplate kit = structure != null ? structure.Kit : null;
 			if (kit == null || entry.Amount <= 0)
 			{
-				SendHousingResult(conn, 0, HousingResult.NotRetrievable);
+				SendHousingResult(conn, connId, 0, HousingResult.NotRetrievable);
 				return;
 			}
 			List<uint> stacks = Stacks(kit, entry.Amount);
@@ -353,13 +356,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			else
 			{
-				SendHousingResult(conn, 0, HousingResult.NoRoom);
+				SendHousingResult(conn, connId, 0, HousingResult.NoRoom);
 				return;
 			}
 
 			if (fee > 0 && !CharacterCurrency.TrySpend(player, currencyTemplate, fee, () => TryPersistCurrency(player)))
 			{
-				SendHousingResult(conn, 0, HousingResult.CannotAfford);
+				SendHousingResult(conn, connId, 0, HousingResult.CannotAfford);
 				return;
 			}
 
@@ -378,12 +381,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					if (removed)
 					{
-						DeliverKits(conn, player, entry, kit, stacks, destination, fee);
+						DeliverKits(conn, connId, player, entry, kit, stacks, destination, fee);
 					}
 					else
 					{
 						RefundVaultFee(player, fee);
-						SendHousingResult(conn, 0, refusal);
+						SendHousingResult(conn, connId, 0, refusal);
 					}
 				}))
 				{
@@ -392,7 +395,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}, characterID))
 			{
 				RefundVaultFee(player, fee);
-				SendHousingResult(conn, 0, HousingResult.Failed);
+				SendHousingResult(conn, connId, 0, HousingResult.Failed);
 			}
 		}
 
@@ -401,7 +404,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// the room was checked) goes back into the vault as it was; the fee is refunded only when
 		/// nothing at all was handed over.
 		/// </summary>
-		private void DeliverKits(NetworkConnection conn, IPlayerCharacter player, PlotVaultData entry, StructureKitTemplate kit, List<uint> stacks, InventoryType destination, long fee)
+		private void DeliverKits(Connection conn, uint connId, IPlayerCharacter player, PlotVaultData entry, StructureKitTemplate kit, List<uint> stacks, InventoryType destination, long fee)
 		{
 			int delivered = 0;
 			if (player != null && Server.BehaviourRegistry.TryGet(out ICharacterInventorySystem inventorySystem))
@@ -439,15 +442,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (delivered == 0)
 			{
 				RefundVaultFee(player, fee);
-				SendHousingResult(conn, 0, HousingResult.NoRoom);
+				SendHousingResult(conn, connId, 0, HousingResult.NoRoom);
 				return;
 			}
 
 			RecordVaultFee(entry.CharacterID, fee);
-			SendHousingResult(conn, 0, left > 0 ? HousingResult.NoRoom : HousingResult.Success);
+			SendHousingResult(conn, connId, 0, left > 0 ? HousingResult.NoRoom : HousingResult.Success);
 			if (player != null)
 			{
-				FetchVault(player, (entries, fees) => SendVault(conn, entries, fees), null);
+				FetchVault(player, (entries, fees) =>
+				{
+					if (conn.IsUsable && conn.Id == connId)
+					{
+						SendVault(conn, entries, fees);
+					}
+				}, null);
 			}
 		}
 
@@ -520,7 +529,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// should not be left with a row that gets more expensive forever. Nothing is charged and
 		/// nothing is returned.
 		/// </remarks>
-		public void ForfeitFromVault(NetworkConnection conn, IPlayerCharacter player, long vaultID)
+		public void ForfeitFromVault(Connection conn, IPlayerCharacter player, long vaultID)
 		{
 			if (player == null || vaultID <= 0 || !IsHousingEnabled)
 			{
@@ -528,13 +537,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			long characterID = player.ID;
+			uint connId = conn.Id;
 
 			if (!TryEnqueueAsyncWork(async () =>
 			{
 				if (!TryGetDbService(out IPlotVaultService vaultService))
 				{
 					Log.Error("HousingSystem", $"Could not forfeit vault entry {vaultID} for CharID={characterID}: IPlotVaultService unavailable.");
-					SendHousingResultOnMainThread(conn, 0, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, 0, HousingResult.Failed);
 					return;
 				}
 
@@ -542,13 +552,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!removed.IsSuccess)
 				{
 					Log.Error("HousingSystem", $"Could not forfeit vault entry {vaultID} for CharID={characterID}: [{removed.ErrorCode}] {removed.ErrorMessage}");
-					SendHousingResultOnMainThread(conn, 0, HousingResult.Failed);
+					SendHousingResultOnMainThread(conn, connId, 0, HousingResult.Failed);
 					return;
 				}
 
 				/* Pinned to the owner, so zero is somebody else's row or one already given up — both
 				 * of which are "there is nothing here". */
-				SendHousingResultOnMainThread(conn, 0, removed.Data == 1 ? HousingResult.Success : HousingResult.NothingStored);
+				SendHousingResultOnMainThread(conn, connId, 0, removed.Data == 1 ? HousingResult.Success : HousingResult.NothingStored);
 			}, characterID))
 			{
 				Log.Warning("HousingSystem", $"Could not enqueue the vault forfeit for CharID={characterID}.");

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FishMMO.Logging;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.Shared
 {
@@ -14,8 +14,9 @@ namespace FishMMO.Shared
 	/// on every tick to do nothing on seven of eight. Here a player stands in one of <see cref="MountController.ServerCheckTicks"/>
 	/// buckets and a tick visits one bucket. Each player is checked on the same ticks as its own countdown gave: first
 	/// <see cref="MountController.ServerStartGraceTicks"/> after it joined, then every <see cref="MountController.ServerCheckTicks"/>.
+	/// The tick is <see cref="NetworkLoopSteps.EarlyFixedUpdate"/> (FishNet's <c>OnTick</c>).
 	/// </remarks>
-	internal sealed class PlayerMountChecks
+	internal sealed class PlayerMountChecks : INetworkLoopStepCallback
 	{
 		/// <summary>One player's place.</summary>
 		internal sealed class Entry
@@ -28,10 +29,10 @@ namespace FishMMO.Shared
 			public PlayerMountChecks Owner;
 		}
 
-		private static readonly Dictionary<TimeManager, PlayerMountChecks> lists = new Dictionary<TimeManager, PlayerMountChecks>();
+		private static readonly Dictionary<NetworkLoopManager, PlayerMountChecks> lists = new Dictionary<NetworkLoopManager, PlayerMountChecks>();
 
 		private readonly List<Entry>[] buckets;
-		private TimeManager timeManager;
+		private NetworkLoopManager networkLoopManager;
 		private int cursor;
 		private int count;
 
@@ -44,14 +45,14 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Adds a player's check to <paramref name="timeManager"/>'s list.</summary>
-		public static Entry Join(TimeManager timeManager, Action check)
+		/// <summary>Adds a player's check to <paramref name="networkLoopManager"/>'s list.</summary>
+		public static Entry Join(NetworkLoopManager networkLoopManager, Action check)
 		{
-			if (!lists.TryGetValue(timeManager, out PlayerMountChecks list))
+			if (!lists.TryGetValue(networkLoopManager, out PlayerMountChecks list))
 			{
-				list = new PlayerMountChecks { timeManager = timeManager };
-				lists[timeManager] = list;
-				timeManager.OnTick += list.Tick;
+				list = new PlayerMountChecks { networkLoopManager = networkLoopManager };
+				lists[networkLoopManager] = list;
+				networkLoopManager.RegisterNetworkLoopStepCallbacks(list);
 			}
 			return list.Add(check, MountController.ServerStartGraceTicks);
 		}
@@ -88,12 +89,18 @@ namespace FishMMO.Shared
 			bucket[entry.Index] = moved;
 			moved.Index = entry.Index;
 			bucket.RemoveAt(last);
-			if (--list.count == 0 && !ReferenceEquals(list.timeManager, null))
+			if (--list.count == 0 && !ReferenceEquals(list.networkLoopManager, null))
 			{
-				list.timeManager.OnTick -= list.Tick;
-				lists.Remove(list.timeManager);
+				list.networkLoopManager.UnregisterNetworkLoopStepCallbacks(list);
+				lists.Remove(list.networkLoopManager);
 			}
 		}
+
+		/// <inheritdoc />
+		public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyFixedUpdate;
+
+		/// <inheritdoc />
+		public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => Tick();
 
 		/// <summary>One tick: the checks of the bucket whose turn it is.</summary>
 		internal void Tick()

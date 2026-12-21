@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using FishNet.Transporting.WebTransport;
-using FishNet.Managing;
-using FishNet.Managing.Object;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.SceneManagement;
@@ -70,20 +68,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public bool Wake;
 
 			/// <summary>
-			/// Whether they are connected players (StaffSystem.ConnectedSimulation): a connection each, a player character
-			/// driven by owner input, reconciles back. Off by default: walking NPC players.
-			/// </summary>
-			public bool Connected;
-
-			/// <summary>
-			/// Copies of the scene the players are dealt across (copies:N, connected only): the admin's own and N - 1 stacked
-			/// copies the run opens, each with its own physics scene and NPCs, the way a scene server hosts instances.
-			/// </summary>
-			public int Copies = 1;
-
-			/// <summary>
-			/// Leaves out the run's own counting of every message by type, player and spawn (lean): it runs on the main thread,
-			/// and its time counts as the server's. The report then has no traffic by type; the measured wire totals stay.
+			/// Leaves out the run's own counting of every message by type and player (lean): it runs on the main thread, and its
+			/// time counts as the server's. The report then has no traffic by type; the transport's totals stay.
 			/// </summary>
 			public bool Lean;
 
@@ -103,13 +89,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				string.Join(" ", Compared.ConvertAll(c => $"{c.Name}={(second ? c.Second : c.First)}"));
 
 			public string Describe() =>
-				$"{(Connected ? (Activity == SimulatedActivity.Combat ? "connected players, walking and casting at each other" : "connected players, walking") : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(At.HasValue ? FormattableString.Invariant($" of {At.Value.x:0.#}/{At.Value.y:0.#}/{At.Value.z:0.#}") : string.Empty)}{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}{(Lean ? ", traffic not counted by type" : string.Empty)}{(Compared.Count > 0 ? $", comparing {DescribeCompared(false)} with {DescribeCompared(true)}" : string.Empty)}";
+				$"{(Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(At.HasValue ? FormattableString.Invariant($" of {At.Value.x:0.#}/{At.Value.y:0.#}/{At.Value.z:0.#}") : string.Empty)}{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Lean ? ", traffic not counted by type" : string.Empty)}{(Compared.Count > 0 ? $", comparing {DescribeCompared(false)} with {DescribeCompared(true)}" : string.Empty)}";
 		}
 
 		/// <summary>One simulated player the upkeep looks after: its team, its chatter, its replacement when it falls.</summary>
 		private sealed class SimulatedMember
 		{
-			public NetworkObject Instance;
+			public NetworkSystemObject Instance;
 			public NPC Npc;
 			public AIController Ai;
 			public SimulatedSettings Settings;
@@ -161,7 +147,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>The settle time for a run of this length: <see cref="LoadSettleSeconds"/>, at most a quarter of the run.</summary>
 		internal static double SettleSecondsFor(double runSeconds) => Math.Max(0.0, Math.Min(LoadSettleSeconds, runSeconds * 0.25));
 
-		private readonly List<NetworkObject> simulatedPlayers = new List<NetworkObject>();
+		private readonly List<NetworkSystemObject> simulatedPlayers = new List<NetworkSystemObject>();
 
 		/// <summary>A timed stress run: its simulated players, and what is measured over exactly its window.</summary>
 		private sealed class SimulationRun
@@ -171,7 +157,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public string SceneName;
 			/// <summary>Where the players gathered.</summary>
 			public Vector3 Middle;
-			public readonly List<NetworkObject> Spawned = new List<NetworkObject>();
+			public readonly List<NetworkSystemObject> Spawned = new List<NetworkSystemObject>();
 			public double StartedAt;
 			public double EndsAt;
 			public int Seconds;
@@ -182,34 +168,29 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/// <summary>Combat upkeep and chatter over the window: pairings made, deaths, replacements, chat lines said.</summary>
 			public long Pairings, Deaths, Respawns, ChatLines;
 			public int RealPlayersAtStart;
-			public TransportTrafficSnapshot TrafficAtStart;
-			/// <summary>Reconciles written and skipped as quiet, and player-ticks at the idle send interval, at the start.</summary>
-			public long ReconcilesAtStart, QuietAtStart, BuildsSkippedAtStart, PlayerTicksAtStart, IdleTicksAtStart;
+			/// <summary>
+			/// The transport's running payload totals at the window's start (<c>TransportManager.TotalBytesSent</c> and
+			/// <c>TotalBytesReceived</c>): every packet sent or received, resends and arrivals included.
+			/// </summary>
+			public long BytesSentAtStart, BytesReceivedAtStart;
+			/// <summary>Player-ticks scheduled, and those at the idle send interval, at the start.</summary>
+			public long PlayerTicksAtStart, IdleTicksAtStart;
 			/// <summary>The character motor's query counters at the start (KinematicCharacterMotor.Stat*): steps, overlaps, sweeps, ground sweeps, raycasts, other.</summary>
 			public long[] MotorStatsAtStart;
 			/// <summary>Batched player steps, the calls to each controller, and how the attribute steps ended, at the start (<see cref="ControllerStats"/>).</summary>
 			public long[] ControllerStatsAtStart;
-			/// <summary>Casts and ability objects at the start (<see cref="FightStats"/>).</summary>
+			/// <summary>Ability objects and rewound hit checks at the start (<see cref="FightStats"/>).</summary>
 			public long[] FightStatsAtStart;
 			/// <summary>Combat's timed parts when the window opened (<see cref="CombatPartClock"/>, on for the window).</summary>
 			public long[] CombatPartsAtStart;
 			/// <summary>Hit claims granted and refused, and casts held or cancelled for missing input, when the window opened.</summary>
-			public long HitClaimsGrantedAtStart, HitClaimsRefusedAtStart, HitClaimsAgreedAtStart, TickGuardRefusedAtStart, BlankCastTicksAtStart, BlankCastCancelsAtStart;
+			public long HitClaimsGrantedAtStart, HitClaimsRefusedAtStart, HitClaimsAgreedAtStart, BlankCastTicksAtStart, BlankCastCancelsAtStart;
 			/// <summary>Main-thread time per tick phase when the window opened (TickPhaseClock running totals).</summary>
-			public FishNet.Managing.Timing.TickPhaseClock.Snapshot TickPhasesAtStart;
-			/// <summary>The connected harness at the window's start: its connections and what had been written to them.</summary>
-			public int HarnessConnections;
-			/// <summary>Why the run was ended early by the server itself, or null.</summary>
-			public string AbortReason;
-			public long HarnessBytesAtStart, HarnessSegmentsAtStart;
-			/// <summary>Per state group, idle owners' reconciles that changed (CharacterPredictionController.QuietMissCounts) at the start.</summary>
-			public long[] QuietMissAtStart;
+			public TickPhaseClock.Snapshot TickPhasesAtStart;
 			/// <summary>Process CPU time at the window's start; null where it cannot be read.</summary>
 			public TimeSpan? CpuAtStart;
-			/// <summary>Reconcile write counters at the start (ReconcileWireStats).</summary>
-			public ReconcileWireStats.Snapshot ReconcileAtStart;
-			/// <summary>NetworkTransformFrames counters at the start: updates written, rotation-only, queued, payload and frame bytes, frames.</summary>
-			public long[] FramesAtStart;
+			/// <summary>Cast and ability-object messages kept from observers out of range, at the start (<see cref="CombatEffectAudience.FilteredOut"/>).</summary>
+			public long CombatFilteredAtStart;
 			public ServerTrafficBreakdown Breakdown;
 			/// <summary>Every packet's bytes over the run, for the compression estimate and its training sample.</summary>
 			public PacketCompressionSampler Compression;
@@ -253,82 +234,48 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private SimulationRun simulationRun;
 
-		/// <summary>
-		/// Where the players' reconcile bytes went (full snapshots against deltas, each delta section's share) and what the
-		/// run's spawn messages were made of (header, behaviour payloads and the biggest of them, RPC links, SyncTypes).
-		/// </summary>
-		/// <summary>NetworkTransformFrames' counters, in the order SimulationRun.FramesAtStart keeps them.</summary>
-		private static long[] FrameCounters()
+		/// <summary>What the run's combat effects cost: the cast and ability-object messages kept from observers out of range.</summary>
+		/// <param name="run">The run, with its counter at the window's start.</param>
+		/// <param name="seconds">The window's length.</param>
+		/// <returns>The report's combat effects line.</returns>
+		private static string DescribeCombatEffects(SimulationRun run, double seconds)
 		{
-			return new[]
-			{
-				FishNet.Component.Transforming.NetworkTransformFrames.UpdatesWritten,
-				FishNet.Component.Transforming.NetworkTransformFrames.RotationOnlyUpdates,
-				FishNet.Component.Transforming.NetworkTransformFrames.UpdatesQueued,
-				FishNet.Component.Transforming.NetworkTransformFrames.PayloadBytesQueued,
-				FishNet.Component.Transforming.NetworkTransformFrames.FrameBytesWritten,
-				FishNet.Component.Transforming.NetworkTransformFrames.FramesWritten,
-				CombatEffectAudience.FilteredOut,
-			};
+			long combatFiltered = CombatEffectAudience.FilteredOut - run.CombatFilteredAtStart;
+			return ObserverStreamingPolicy.CombatEffectRange > 0f
+				? $"Combat effects: {combatFiltered / seconds:0.0}/s cast and ability-object messages kept from observers beyond {ObserverStreamingPolicy.CombatEffectRange:0} m."
+				: "Combat effects: sent to every observer (ObserverCombatEffectRange 0).";
 		}
 
-		private static List<string> DescribeReconcileAndSpawnBytes(SimulationRun run, double seconds)
+		/// <summary>The ability objects' spawns, steps and step time (microseconds), then the rewound hit checks, so far.</summary>
+		/// <returns>The counters, in the order <see cref="DescribeFight"/> reads them.</returns>
+		private static long[] FightStats() => new[]
 		{
-			var lines = new List<string>();
-			if (run.FramesAtStart != null)
-			{
-				long[] counters = FrameCounters();
-				long written = counters[0] - run.FramesAtStart[0], rotationOnly = counters[1] - run.FramesAtStart[1];
-				long queued = counters[2] - run.FramesAtStart[2], payload = counters[3] - run.FramesAtStart[3];
-				long frameBytes = counters[4] - run.FramesAtStart[4], frames = counters[5] - run.FramesAtStart[5];
-				if (queued > 0)
-				{
-					lines.Add($"Movement updates: {written / seconds:0}/s written ({(written > 0 ? 100.0 * rotationOnly / written : 0):0}% rotation only, " +
-						$"sent from {FishNet.Component.Transforming.NetworkTransform.RotationSensitivity:0.##} degree(s)), {queued / seconds:0}/s to observers; " +
-						$"avg {payload / (double)queued:0.0} B data + {(frameBytes - payload) / (double)queued:0.0} B framing per update ({frames / seconds:0} frames/s).");
-				}
-				long combatFiltered = counters[6] - run.FramesAtStart[6];
-				lines.Add(ObserverStreamingPolicy.CombatEffectRange > 0f
-					? $"Combat effects: {combatFiltered / seconds:0.0}/s cast and ability-object messages kept from observers beyond {ObserverStreamingPolicy.CombatEffectRange:0} m."
-					: "Combat effects: sent to every observer (ObserverCombatEffectRange 0).");
-			}
-			ReconcileWireStats.Snapshot now = ReconcileWireStats.Take();
-			ReconcileWireStats.Snapshot start = run.ReconcileAtStart;
-			long fulls = now.FullCount - start.FullCount, fullBytes = now.FullBytes - start.FullBytes;
-			long deltas = now.DeltaCount - start.DeltaCount, deltaBytes = now.DeltaBytes - start.DeltaBytes;
-			lines.Add($"Reconcile writes: {fulls} full (avg {(fulls > 0 ? fullBytes / (double)fulls : 0):0} B, {fullBytes / 1024.0:0} KiB), " +
-				$"{deltas} deltas (avg {(deltas > 0 ? deltaBytes / (double)deltas : 0):0} B, {deltaBytes / 1024.0:0} KiB).");
-			if (deltaBytes > 0 && start.SectionBytes != null)
-			{
-				var shares = new List<string>();
-				for (int i = 0; i < ReconcileWireStats.SectionCount; i++)
-				{
-					long bytes = now.SectionBytes[i] - start.SectionBytes[i];
-					if (bytes > 0)
-					{
-						shares.Add($"{(ReconcileWireStats.Section)i} {100.0 * bytes / deltaBytes:0}%");
-					}
-				}
-				lines.Add("  Delta bytes by section: " + string.Join(", ", shares) + ".");
-			}
+			AbilityObject.ServerObjectsSpawned,
+			AbilityObject.ServerObjectSteps,
+			(long)(AbilityObject.ServerStepMilliseconds * 1000.0),
+			RewoundBodies.Queries,
+			RewoundBodies.Placements,
+			RewoundBodies.Declined,
+			LagCompensationRegistry.RewindsOpened,
+		};
 
-			SpawnWireStats.Enabled = false;
-			long spawns = SpawnWireStats.Count;
-			if (spawns > 0)
+		/// <summary>The ability objects' line of a run's report.</summary>
+		/// <param name="atStart">The counters at the window's start (<see cref="FightStats"/>).</param>
+		/// <param name="seconds">The window's length.</param>
+		/// <returns>The line.</returns>
+		private static string DescribeFight(long[] atStart, double seconds)
+		{
+			if (atStart == null || seconds <= 0.0)
 			{
-				lines.Add($"Spawns written: {spawns}, avg {(SpawnWireStats.HeaderBytes + SpawnWireStats.PayloadBytes + SpawnWireStats.RpcLinkBytes + SpawnWireStats.SyncTypeBytes) / (double)spawns:0} B: " +
-					$"header {SpawnWireStats.HeaderBytes / (double)spawns:0}, payload {SpawnWireStats.PayloadBytes / (double)spawns:0}, " +
-					$"RPC links {SpawnWireStats.RpcLinkBytes / (double)spawns:0}, SyncTypes {SpawnWireStats.SyncTypeBytes / (double)spawns:0}.");
-				var byBehaviour = new List<KeyValuePair<Type, long>>(SpawnWireStats.PayloadBytesByBehaviour);
-				byBehaviour.Sort((a, b) => b.Value.CompareTo(a.Value));
-				var top = new List<string>();
-				for (int i = 0; i < byBehaviour.Count && i < 8; i++)
-				{
-					top.Add($"{byBehaviour[i].Key.Name} {byBehaviour[i].Value / (double)spawns:0}");
-				}
-				lines.Add("  Payload per spawn by behaviour (B): " + string.Join(", ", top) + ".");
+				return "Ability objects: not measured.";
 			}
-			return lines;
+			long[] now = FightStats();
+			long steps = now[1] - atStart[1];
+			double milliseconds = (now[2] - atStart[2]) / 1000.0;
+			return $"Ability objects: {now[0] - atStart[0]} objects spawned, {steps} steps " +
+				$"({steps / seconds:0} a second), {(steps > 0 ? milliseconds * 1000.0 / steps : 0.0):0.0} us each, {milliseconds / seconds:0.00} ms of every second. " +
+				$"Rewound hit checks: {now[3] - atStart[3]} by stand-ins ({(double)(now[4] - atStart[4]) / Math.Max(1L, now[3] - atStart[3]):0.00} placed each), " +
+				$"{now[5] - atStart[5]} declined; {now[6] - atStart[6]} rewinds moved characters ({(now[6] - atStart[6]) / seconds:0.0} a second, two physics syncs each).";
 		}
 
 		/// <summary>
@@ -404,16 +351,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Reply(character, problem);
 				return;
 			}
-			if (settings.Connected && (settings.Chat || settings.Wake))
-			{
-				Reply(character, "Connected players walk or fight: no chat or wake with connected.");
-				return;
-			}
-			if (settings.Copies > 1 && !settings.Connected)
-			{
-				Reply(character, "copies:N is for connected players: add connected.");
-				return;
-			}
 			origin = settings.At ?? origin;
 			string switchProblem = CheckComparedSwitches(settings);
 			if (switchProblem != null)
@@ -437,38 +374,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			PruneSimulatedPlayers();
 			// Measure only: a timed run with nothing spawned, for the players already connected (bot clients, say).
 			bool measureOnly = requested == 0;
-			int count = measureOnly ? 0 : settings.Connected
-				? Mathf.Min(requested, MaxConnectedPerCommand, MaxConnectedSimulated - ConnectedSimulatedCount)
-				: Mathf.Min(requested, MaxSimulatedPlayersPerCommand, MaxSimulatedPlayers - simulatedPlayers.Count);
+			int count = measureOnly ? 0 : Mathf.Min(requested, MaxSimulatedPlayersPerCommand, MaxSimulatedPlayers - simulatedPlayers.Count);
 			if (!measureOnly && count <= 0)
 			{
 				Reply(character, $"This server already runs {simulatedPlayers.Count} simulated players, the most allowed. /admin simclear removes them.");
 				return;
 			}
 
-			NetworkManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
 			if (networkManager == null)
 			{
 				Reply(character, "This server has no network manager to measure.");
 				return;
 			}
 			AIBrainHost host = null;
-			NetworkObject prefab = null;
+			NetworkSystemObject prefab = null;
 			// Nothing spawns in a measure-only run, so it needs neither the brain host nor the prefab.
-			if (!measureOnly && settings.Connected)
-			{
-				string harnessProblem = PrepareConnectedHarness(networkManager);
-				if (harnessProblem == null && settings.Activity == SimulatedActivity.Combat)
-				{
-					harnessProblem = PrepareConnectedFight(networkManager);
-				}
-				if (harnessProblem != null)
-				{
-					Reply(character, harnessProblem);
-					return;
-				}
-			}
-			else if (!measureOnly)
+			if (!measureOnly)
 			{
 				if (!AIBrainHost.TryGet(networkManager, out host) || host.Catalogue == null)
 				{
@@ -513,12 +435,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Prefab = prefab,
 				Settings = settings,
 			};
-			pendingSpawns.Scenes.Add(scene);
-			if (!measureOnly && settings.Copies > 1)
-			{
-				OpenHarnessCopies(networkManager, scene, settings.Copies - 1, pendingSpawns);
-				Reply(character, $"Opening {settings.Copies - 1} more cop{(settings.Copies == 2 ? "y" : "ies")} of '{scene.name}' first; spawning starts once they are in.");
-			}
 			if (run != null)
 			{
 				simulationRunPending = true;
@@ -569,14 +485,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public Vector3 Origin;
 			public Scene Scene;
 			public SimulationRun Run;
-			public NetworkManager NetworkManager;
+			public CoreManager NetworkManager;
 			public AIBrainHost Host;
-			public NetworkObject Prefab;
+			public NetworkSystemObject Prefab;
 			public SimulatedSettings Settings;
-			/// <summary>The scenes the players are dealt across, in turn: the admin's, then any copies the run opened.</summary>
-			public readonly List<Scene> Scenes = new List<Scene>();
-			/// <summary>Copies asked for and not loaded yet; spawning waits for them.</summary>
-			public int CopiesLoading;
 		}
 
 		private PendingSimulatedSpawns pendingSpawns;
@@ -652,16 +564,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 				return;
 			}
-			if (batch.CopiesLoading > 0)
-			{
-				if (MonotonicClock.NowSeconds - batch.QueuedAt > HarnessCopyLoadSeconds)
-				{
-					Reply(batch.Admin, $"{batch.CopiesLoading} scene cop{(batch.CopiesLoading == 1 ? "y" : "ies")} did not load in {HarnessCopyLoadSeconds:0} s; the simulation stopped.");
-					CancelPendingSimulatedSpawns();
-					CloseHarnessCopies();
-				}
-				return;
-			}
 			if (batch.Remaining > 0)
 			{
 				double now = MonotonicClock.NowSeconds;
@@ -670,15 +572,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					batch.Remaining--;
 					int number = ++simulatedNumber;
-					// Dealt across the copies in turn (only the admin's scene without copies:N).
-					Scene target = batch.Scenes.Count > 1 ? batch.Scenes[number % batch.Scenes.Count] : batch.Scene;
-					if (!target.IsValid() || !target.isLoaded)
-					{
-						continue;
-					}
-					if (batch.Settings.Connected
-						? SpawnConnectedPlayer(batch.NetworkManager, target, batch.Origin, batch.Settings, number, batch.Run)
-						: SpawnSimulatedMember(batch.NetworkManager, batch.Host, batch.Prefab, target, batch.Origin, batch.Settings, number, number % 2, batch.Run) != null)
+					if (SpawnSimulatedMember(batch.NetworkManager, batch.Host, batch.Prefab, batch.Scene, batch.Origin, batch.Settings, number, number % 2, batch.Run) != null)
 					{
 						batch.Spawned++;
 					}
@@ -705,21 +599,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			simulationRunPending = false;
 		}
 
-		/// <summary>Despawns a run's simulated players and stops looking after them. Allocates nothing.</summary>
-		private void DespawnRunPlayers(SimulationRun run, NetworkManager networkManager)
+		/// <summary>
+		/// Despawns a run's simulated players and stops looking after them, and closes a scene copy opened for the run
+		/// (<see cref="OpenAnchorCopy"/>). Allocates nothing.
+		/// </summary>
+		private void DespawnRunPlayers(SimulationRun run, CoreManager networkManager)
 		{
-			SendConnectedPlayersOff(run);
-			// Connected players leave with their connections over the next frames (ReleaseLeavingPlayers).
-			if (!run.Settings.Connected)
+			foreach (NetworkSystemObject n in run.Spawned)
 			{
-				foreach (NetworkObject n in run.Spawned)
+				if (IsSpawned(n) && networkManager != null)
 				{
-					if (n != null && n.IsSpawned && networkManager != null)
-					{
-						PersistentPool.Despawn(networkManager, n);
-					}
-					simulatedPlayers.Remove(n);
+					PersistentPool.Despawn(networkManager, n);
 				}
+				simulatedPlayers.Remove(n);
 			}
 			for (int i = simulatedMembers.Count - 1; i >= 0; --i)
 			{
@@ -728,17 +620,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					simulatedMembers.RemoveAt(i);
 				}
 			}
-			if (ConnectedSimulatedCount == 0)
-			{
-				CloseHarnessCopies();
-			}
+			CloseHarnessCopies();
 		}
 
 		/// <summary>The batch is all in: starts its timed run, or reports the spawn.</summary>
 		private void FinishSpawning(PendingSimulatedSpawns batch)
 		{
 			IPlayerCharacter character = batch.Admin;
-			NetworkManager networkManager = batch.NetworkManager;
+			CoreManager networkManager = batch.NetworkManager;
 			SimulationRun run = batch.Run;
 			Scene scene = batch.Scene;
 			int spawned = batch.Spawned;
@@ -756,11 +645,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				run.EndsAt = run.StartedAt + seconds;
 				run.SettleSeconds = SettleSecondsFor(seconds);
 				run.SettlesAt = run.StartedAt + run.SettleSeconds;
-				run.RealPlayersAtStart = networkManager.ServerManager.Clients.Count;
-				TransportTraffic.Capture(out run.TrafficAtStart);
-				run.ReconcilesAtStart = CharacterPredictionController.ReconcilesSent;
-				run.QuietAtStart = CharacterPredictionController.QuietReconcilesSkipped;
-				run.BuildsSkippedAtStart = CharacterPredictionController.ReconcileBuildsSkipped;
+				run.RealPlayersAtStart = networkManager.TransportManager.ActiveConnections.Count;
+				run.BytesSentAtStart = networkManager.TransportManager.TotalBytesSent;
+				run.BytesReceivedAtStart = networkManager.TransportManager.TotalBytesReceived;
 				run.MotorStatsAtStart = MotorStats();
 				run.ControllerStatsAtStart = ControllerStats();
 				run.FightStatsAtStart = FightStats();
@@ -768,31 +655,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				run.CombatPartsAtStart = CombatPartClock.Snapshot();
 				run.HitClaimsGrantedAtStart = AbilityController.HitClaimsGranted;
 				run.HitClaimsAgreedAtStart = AbilityController.HitClaimsAgreed;
-				run.TickGuardRefusedAtStart = FishNet.Object.Prediction.ReplicateTickGuard.Refused;
-				run.TickPhasesAtStart = FishNet.Managing.Timing.TickPhaseClock.Capture();
-				run.HarnessConnections = ConnectedSimulatedCount;
-				run.HarnessBytesAtStart = harnessTransport != null ? harnessTransport.BytesSent : 0;
-				run.HarnessSegmentsAtStart = harnessTransport != null ? harnessTransport.SegmentsSent : 0;
+				run.TickPhasesAtStart = TickPhaseClock.Capture();
 				run.HitClaimsRefusedAtStart = AbilityController.HitClaimsRefused;
 				run.BlankCastTicksAtStart = AbilityController.BlankCastTicks;
 				run.BlankCastCancelsAtStart = AbilityController.BlankCastCancels;
 				run.PlayerTicksAtStart = sceneServer.ScheduledPlayerTicks;
 				run.IdleTicksAtStart = sceneServer.IdleIntervalPlayerTicks;
-				run.QuietMissAtStart = (long[])CharacterPredictionController.QuietMissCounts.Clone();
 				run.CpuAtStart = TryReadProcessCpuTime(out TimeSpan cpuNow) ? cpuNow : (TimeSpan?)null;
 				run.Gc0 = GC.CollectionCount(0);
 				run.Gc1 = GC.CollectionCount(1);
 				run.Gc2 = GC.CollectionCount(2);
 				ObserverStreamingRegistry.ResetLongestPass();
-				run.ReconcileAtStart = ReconcileWireStats.Take();
-				run.FramesAtStart = FrameCounters();
-				SpawnWireStats.Reset();
+				run.CombatFilteredAtStart = CombatEffectAudience.FilteredOut;
 				if (run.Settings == null || !run.Settings.Lean)
 				{
-					SpawnWireStats.Enabled = true;
 					run.Breakdown = ServerTrafficBreakdown.BeginWindow(networkManager);
 					run.Compression = new PacketCompressionSampler();
-					run.Compression.Start();
+					run.Compression.Start(networkManager);
 				}
 				simulationRun = run;
 				Reply(character, $"Measuring {spawned} simulated player(s) for {seconds} s (spawned over {ramp:0.0} s, not measured); the report follows here and in the server log. /admin simclear ends it early.");
@@ -806,9 +685,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>One simulated player, spawned as a boss spawns an add; rolled back into the pool if anything interrupts it.</summary>
-		private static bool TrySpawnSimulatedPlayer(NetworkManager networkManager, AIBrainHost host, NetworkObject prefab, Scene scene, Vector3 position, Quaternion rotation, SimulatedCombatKit kit, out NetworkObject instance)
+		private static bool TrySpawnSimulatedPlayer(CoreManager networkManager, AIBrainHost host, NetworkSystemObject prefab, Scene scene, Vector3 position, Quaternion rotation, SimulatedCombatKit kit, out NetworkSystemObject instance)
 		{
-			instance = networkManager.GetPooledInstantiated(prefab, position, rotation, true);
+			instance = PersistentPool.GetPooledInstantiated(prefab, position, rotation);
 			if (instance == null)
 			{
 				return false;
@@ -828,21 +707,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					// Warped onto the NavMesh at its spot, which becomes the home it wanders around; a fighter thinks as its kit's NPC does.
 					host.Prepare(npc, position, kit?.Archetype);
 				}
-				networkManager.ServerManager.Spawn(instance, null, scene);
-				completed = true;
+				completed = PersistentPool.Spawn(instance, null, scene);
 			}
 			finally
 			{
 				if (!completed)
 				{
-					if (instance.IsSpawned)
+					if (IsSpawned(instance))
 					{
 						PersistentPool.Despawn(networkManager, instance);
 					}
 					else
 					{
 						AIBrainHost.RetireBrainOf(networkManager, instance);
-						networkManager.StorePooledInstantiated(instance, true);
+						PersistentPool.StorePooledInstantiated(instance);
 					}
 					instance = null;
 				}
@@ -875,13 +753,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				// Shutting down mid-run: the report is logged with what was measured so far.
 				FinishSimulationRun(early: true);
 			}
-			NetworkManager networkManager = Server?.NetworkWrapper?.NetworkManager;
-			int removed = ReleaseConnectedPlayers();
-			foreach (NetworkObject instance in simulatedPlayers)
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			int removed = 0;
+			foreach (NetworkSystemObject instance in simulatedPlayers)
 			{
 				/* Only this command spawns the prefab, so a spawned instance in the list is still one of ours even if it died
 				 * and came back from the pool. */
-				if (instance != null && instance.IsSpawned && networkManager != null)
+				if (IsSpawned(instance) && networkManager != null)
 				{
 					PersistentPool.Despawn(networkManager, instance);
 					removed++;
@@ -902,7 +780,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			SpawnPendingSimulatedPlayers();
 			UpkeepSimulatedMembers();
-			ReleaseLeavingPlayers();
 			UnloadClosingCopies();
 			SimulationRun run = simulationRun;
 			if (run == null)
@@ -960,14 +837,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				run.CatchUpFrames++;
 				run.MostTicksInFrame = Math.Max(run.MostTicksInFrame, ticks);
 			}
-			/* A connected run past what this server can carry stalls everyone else on it: one frame this long ends the run
-			 * (and removes its players) rather than let it run its length. */
-			if (run.HarnessConnections > 0 && frameSeconds > HarnessAbortFrameSeconds)
-			{
-				run.AbortReason = $"a {frameSeconds:0.0} s frame (over {HarnessAbortFrameSeconds:0} s) ended the run early";
-				FinishSimulationRun(early: true);
-				return;
-			}
 			if (MonotonicClock.NowSeconds >= run.EndsAt)
 			{
 				FinishSimulationRun(early: false);
@@ -976,7 +845,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>
 		/// Ends the timed run: measures, despawns its simulated players, and reports to the admin (when still online) and the
-		/// log. Traffic is this scene server's whole outbound UDP, measured by msquic, per real player connected.
+		/// log. Traffic is this scene server's packet payloads both ways, counted by its transport manager, per player connected.
 		/// </summary>
 		private void FinishSimulationRun(bool early)
 		{
@@ -988,33 +857,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			EndSwitchTrial(run);
 			double seconds = Math.Max(1.0, MonotonicClock.NowSeconds - run.StartedAt);
-			TransportTraffic.Capture(out TransportTrafficSnapshot end);
 			string cpuText = run.CpuAtStart.HasValue && TryReadProcessCpuTime(out TimeSpan cpuEnd)
 				? $"{100.0 * (cpuEnd - run.CpuAtStart.Value).TotalSeconds / seconds:0}% of one core"
 				: "unavailable on this platform";
-			NetworkManager networkManager = Server?.NetworkWrapper?.NetworkManager;
-			int players = Math.Max(1, networkManager != null ? networkManager.ServerManager.Clients.Count : run.RealPlayersAtStart);
-			// The wire carries only real clients' traffic: the harness's connections are written to but never sent.
-			int wirePlayers = Math.Max(1, players - (harnessTransport != null ? harnessTransport.Count : 0));
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			int players = Math.Max(1, networkManager != null ? networkManager.TransportManager.ActiveConnections.Count : run.RealPlayersAtStart);
 
-			long udpBytes = end.QuicSentBytes - run.TrafficAtStart.QuicSentBytes;
-			long datagrams = end.UdpSentDatagrams - run.TrafficAtStart.UdpSentDatagrams;
-			long wireBytes = end.WireSentBytes - run.TrafficAtStart.WireSentBytes;
-			long appBytes = end.AppSentBytes - run.TrafficAtStart.AppSentBytes;
-			// Upload: what the players send (inputs, the acks for the server's packets). Counts against the same monthly cap
-			// when the host bills both directions.
-			long udpRecvBytes = end.QuicRecvBytes - run.TrafficAtStart.QuicRecvBytes;
-			long datagramsIn = end.UdpRecvDatagrams - run.TrafficAtStart.UdpRecvDatagrams;
-			long wireRecvBytes = end.WireRecvBytes - run.TrafficAtStart.WireRecvBytes;
-			long appRecvBytes = end.AppRecvBytes - run.TrafficAtStart.AppRecvBytes;
-			long appRecvMessages = end.AppRecvMessages - run.TrafficAtStart.AppRecvMessages;
-			long reconcilesSent = CharacterPredictionController.ReconcilesSent - run.ReconcilesAtStart;
-			long quietSkipped = CharacterPredictionController.QuietReconcilesSkipped - run.QuietAtStart;
-			long buildsSkipped = CharacterPredictionController.ReconcileBuildsSkipped - run.BuildsSkippedAtStart;
+			/* Packet payloads as the transport manager hands them to its transports and takes them back, resends and
+			 * arrivals included. Not the wire: the transport's own framing, encryption, QUIC, UDP and IP headers are on top.
+			 * Upload is what the players send (inputs, acks), which counts against the same monthly cap when the host bills
+			 * both directions. */
+			long sentBytes = networkManager != null ? networkManager.TransportManager.TotalBytesSent - run.BytesSentAtStart : 0;
+			long receivedBytes = networkManager != null ? networkManager.TransportManager.TotalBytesReceived - run.BytesReceivedAtStart : 0;
 			long claimsGranted = AbilityController.HitClaimsGranted - run.HitClaimsGrantedAtStart;
 			long claimsRefused = AbilityController.HitClaimsRefused - run.HitClaimsRefusedAtStart;
 			long claimsAgreed = AbilityController.HitClaimsAgreed - run.HitClaimsAgreedAtStart;
-			long tickGuardRefused = FishNet.Object.Prediction.ReplicateTickGuard.Refused - run.TickGuardRefusedAtStart;
 			long blankCastTicks = AbilityController.BlankCastTicks - run.BlankCastTicksAtStart;
 			long blankCastCancels = AbilityController.BlankCastCancels - run.BlankCastCancelsAtStart;
 			long playerTicks = sceneServer.ScheduledPlayerTicks - run.PlayerTicksAtStart;
@@ -1025,36 +882,32 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			string compressionSample = run.Compression != null ? run.Compression.Finish(compressionSummary) : string.Empty;
 
 			int alive = 0;
-			foreach (NetworkObject n in run.Spawned)
+			foreach (NetworkSystemObject n in run.Spawned)
 			{
-				alive += n != null && n.IsSpawned ? 1 : 0;
+				alive += IsSpawned(n) ? 1 : 0;
 			}
 			var lines = new List<string>
 			{
-				$"Simulation {(early ? "ended early" : "done")}{(run.AbortReason != null ? $" ({run.AbortReason})" : string.Empty)}: {run.Spawned.Count} simulated ({alive} still up; {run.Settings?.Describe()}), {(players != wirePlayers ? $"{players} connections ({wirePlayers} real clients)" : $"{players} real player(s)")}, {seconds:0} s in '{run.SceneName}', round {run.Middle.x:0}/{run.Middle.y:0}/{run.Middle.z:0}.",
+				$"Simulation {(early ? "ended early" : "done")}: {run.Spawned.Count} simulated ({alive} still up; {run.Settings?.Describe()}), {players} real player(s), {seconds:0} s in '{run.SceneName}', round {run.Middle.x:0}/{run.Middle.y:0}/{run.Middle.z:0}.",
 				$"Window: opened the frame after the last spawn (spawned over {run.RampSeconds:0.0} s, not measured); every rate, the CPU and the frame times below cover only the {seconds:0} s after it, and the worst frame only what follows the first {run.SettleSeconds:0} s (the load settling).",
 				$"Simulated activity: {run.Pairings} pairings, {run.Deaths} fell, {run.Respawns} replaced; {run.ChatLines} chat lines ({run.ChatLines / seconds:0.00}/s).",
-				$"Server egress (measured): {wireBytes / seconds / 1000.0:0.0} kB/s wire, {datagrams / seconds:0} packets/s; per real player {wireBytes / seconds / wirePlayers / 1000.0:0.00} kB/s, {datagrams / seconds / wirePlayers:0} pkt/s.",
-				$"  UDP payload {udpBytes / seconds / 1000.0:0.0} kB/s, game data {appBytes / seconds / 1000.0:0.0} kB/s (overhead x{(appBytes > 0 ? (double)wireBytes / appBytes : 0):0.00}).",
-				$"Server ingress (measured): {wireRecvBytes / seconds / 1000.0:0.0} kB/s wire, {datagramsIn / seconds:0} packets/s; per real player {wireRecvBytes / seconds / wirePlayers / 1000.0:0.00} kB/s, {datagramsIn / seconds / wirePlayers:0} pkt/s.",
-				$"  UDP payload {udpRecvBytes / seconds / 1000.0:0.0} kB/s, game data {appRecvBytes / seconds / 1000.0:0.0} kB/s in {appRecvMessages / seconds / wirePlayers:0} msg/s per real player; the rest is QUIC acks and headers.",
+				$"Server egress (packet payloads, before the transport's own framing and headers): {sentBytes / seconds / 1000.0:0.0} kB/s; per real player {sentBytes / seconds / players / 1000.0:0.00} kB/s.",
+				$"Server ingress (packet payloads, before the transport's own framing and headers): {receivedBytes / seconds / 1000.0:0.0} kB/s; per real player {receivedBytes / seconds / players / 1000.0:0.00} kB/s.",
 				$"Server CPU: {cpuText}; frames avg {1000.0 * run.FrameSeconds / Math.Max(1, run.Frames):0.0} ms, {DescribeWorstFrames(run)}; {DescribeCatchUp(run.Settled, run.CatchUpFrames, run.MostTicksInFrame)}.",
 				FishMMO.Server.Implementation.ServerTickPhaseMeter.Describe(
-					FishNet.Managing.Timing.TickPhaseClock.Between(run.TickPhasesAtStart, FishNet.Managing.Timing.TickPhaseClock.Capture()), seconds) + ".",
+					TickPhaseClock.Between(run.TickPhasesAtStart, TickPhaseClock.Capture()), seconds) + ".",
 				$"Worst frame{(run.Settled ? " after load" : " (the load never settled)")}: {(run.WorstFrameGcGeneration >= 0 ? $"a gen-{run.WorstFrameGcGeneration} GC ran in it" : "no GC")}; " +
 					$"{(run.GcFrames > 0 ? $"{run.GcFrames} frames after load ran a collection, the longest {1000.0 * run.LongestGcFrame:0.0} ms" : "no collection after load")} ({(UnityEngine.Scripting.GarbageCollector.isIncremental ? "incremental" : "stop-the-world")} GC); longest visibility pass {ObserverStreamingRegistry.LongestPassMilliseconds:0.0} ms" +
 					$"{(run.Settled ? $" (load: {run.LoadLongestPass:0.0} ms{(run.LoadWorstFrameGcGeneration >= 0 ? $", a gen-{run.LoadWorstFrameGcGeneration} GC in its worst frame" : string.Empty)})" : string.Empty)}; " +
-					$"{(networkManager != null ? networkManager.ServerManager.Objects.Spawned.Count : 0)} networked objects spawned in this process (object ids are 16-bit: 65,534 at most).",
-				$"Reconciles: {reconcilesSent / seconds / players:0.0}/s per player sent, {quietSkipped / seconds / players:0.0}/s skipped as quiet, {buildsSkipped / seconds / players:0.0}/s not built (no flush, no report); " +
-					$"players on the idle send interval {(playerTicks > 0 ? 100.0 * idleTicks / playerTicks : 0):0}% of the time.",
-				$"Idle players' reconciles that changed anyway, by what changed: {DescribeQuietMisses(run.QuietMissAtStart)}.",
-				DescribeMotorQueries(run.MotorStatsAtStart) + DescribeStoppedPlayers(run, run.MotorStatsAtStart),
+					$"{(networkManager != null ? networkManager.SystemManager.StartedSystemCount : 0)} networked systems started in this process.",
+				$"Players on the idle send interval {(playerTicks > 0 ? 100.0 * idleTicks / playerTicks : 0):0}% of the time.",
+				DescribeMotorQueries(run.MotorStatsAtStart),
 				DescribeControllerSleep(run.ControllerStatsAtStart),
 				DescribeFight(run.FightStatsAtStart, seconds),
 				CombatPartClock.Describe(run.CombatPartsAtStart, CombatPartClock.Snapshot(), seconds),
 				KinematicCharacterController.MotorQueryShadow.Describe() ?? "Batch shadow: off (SceneServer.cfg MotorQueryShadowEveryTicks).",
 				// Granted = a hit the owner saw that the server's own rewound sweep had not made; refused = outside what it could have seen.
-				$"Hit claims: {claimsAgreed} agreed (the server had made the hit), {claimsGranted} granted, {claimsRefused} refused; inputs refused by the tick guard {tickGuardRefused}; casts held for late input on {blankCastTicks} tick(s), {blankCastCancels} cancelled for input that never came.",
+				$"Hit claims: {claimsAgreed} agreed (the server had made the hit), {claimsGranted} granted, {claimsRefused} refused; casts held for late input on {blankCastTicks} tick(s), {blankCastCancels} cancelled for input that never came.",
 				$"Byte budget {(ObserverStreamingPolicy.ByteBudget > 0 ? $"{ObserverStreamingPolicy.ByteBudget} B/s per viewer" : "off")}; last pass left out {ObserverStreamingRegistry.LastPassByteEvicted}, slowed {ObserverStreamingRegistry.LastPassByteSlowed}.",
 			};
 			// Timed for the window only.
@@ -1070,13 +923,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				lines.Add(checkLine);
 			}
-			string harnessLine = DescribeHarnessTraffic(run, seconds);
-			if (harnessLine != null)
-			{
-				lines.Add(harnessLine);
-			}
 			lines.AddRange(compressionSummary);
-			lines.AddRange(DescribeReconcileAndSpawnBytes(run, seconds));
+			lines.Add(DescribeCombatEffects(run, seconds));
 			lines.Add("Game data per player by kind (top):");
 			lines.AddRange(summary);
 
@@ -1086,7 +934,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			_ = Log.Info("SceneServerSystem", $"Simulation run by {run.AdminName}:\n" + string.Join("\n", lines) + "\n" + full + compressionSample);
 			IPlayerCharacter admin = run.Admin;
-			if (admin != null && admin.NetworkObject != null && admin.NetworkObject.IsSpawned)
+			if (admin != null && admin.NetworkObject != null && admin.IsSpawned)
 			{
 				foreach (string line in lines)
 				{
@@ -1157,15 +1005,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			ObserverStreamingRegistry.ParallelRankedViewers,
 			ObserverStreamingRegistry.MainRankedViewers,
 			ObserverStreamingRegistry.RankFaults,
-			FishNet.Component.Transforming.NetworkTransformFrames.FanOutsOnWorkers,
-			FishNet.Component.Transforming.NetworkTransformFrames.FanOutsOnMain,
-			FishNet.Component.Transforming.NetworkTransformFrames.FanOutFaults,
 			HitPoseBatch.Batches,
 			HitPoseBatch.Steps,
 			HitPoseBatch.Faults,
-			KCCPlayer.TicksHeldTeleporting,
-			KCCPlayer.TicksHeldNotLoaded,
-			KCCPlayer.TicksWithoutInput,
 			MotorStepBatch.PrepareTicks,
 			MotorStepBatch.WhileSteppingTicks,
 			MotorStepBatch.WaitTicks,
@@ -1196,8 +1038,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private static string DescribeMotorWait(long[] atStart, long[] now, long batches)
 		{
 			double ms(int i) => (now[i] - atStart[i]) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / batches;
-			return now.Length > 26 && batches > 0
-				? $" Main thread per batch: preparing {ms(23):0.000} ms, alongside the workers {ms(24):0.000} ms, waiting {ms(25):0.000} ms, after them {ms(26):0.000} ms."
+			return now.Length > 20 && batches > 0
+				? $" Main thread per batch: preparing {ms(17):0.000} ms, alongside the workers {ms(18):0.000} ms, waiting {ms(19):0.000} ms, after them {ms(20):0.000} ms."
 				: "";
 		}
 
@@ -1208,22 +1050,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			string ranking = workers + main > 0
 				? $" Visibility ranking ({(ObserverStreamingPolicy.ParallelRanking ? "parallel" : "main thread")}): {workers} viewers ranked on the workers, {main} on the main thread, {faults} faults."
 				: "";
-			long fanWorkers = now[14] - atStart[14], fanMain = now[15] - atStart[15], fanFaults = now[16] - atStart[16];
-			string fanOut = fanWorkers + fanMain > 0
-				? $"{ranking} Transform fan-out: {fanWorkers} ticks on the workers, {fanMain} on the main thread, {fanFaults} connection faults."
-				: ranking;
-			long poseBatches = now[17] - atStart[17], poseSteps = now[18] - atStart[18], poseFaults = now[19] - atStart[19];
+			long poseBatches = now[14] - atStart[14], poseSteps = now[15] - atStart[15], poseFaults = now[16] - atStart[16];
 			return poseBatches > 0
-				? $"{fanOut} Hit poses: {poseSteps} stepped on the workers in {poseBatches} batches, {poseFaults} faults."
-				: fanOut;
+				? $"{ranking} Hit poses: {poseSteps} stepped on the workers in {poseBatches} batches, {poseFaults} faults."
+				: ranking;
 		}
 
 		/// <summary>The server's tick now; 0 without a network manager.</summary>
 		private uint ServerTick()
 		{
-			NetworkManager networkManager = Server?.NetworkWrapper?.NetworkManager;
-			return networkManager != null ? networkManager.TimeManager.Tick : 0u;
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			return networkManager != null ? networkManager.NetworkLoopManager.Tick : 0u;
 		}
+
+		/// <summary>Whether a networked object is spawned: its systems started.</summary>
+		private static bool IsSpawned(NetworkSystemObject instance) => instance != null && instance.FirstSystem != null && instance.FirstSystem.IsStarted;
 
 		/// <summary>Whether the server fell behind its ticks after the load: a frame that runs several is making up for lost time.</summary>
 		internal static string DescribeCatchUp(bool settled, int frames, int mostTicks) =>
@@ -1246,29 +1087,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				: $"worst {1000.0 * steadyWorst:0.0} ms, all of it in the load (the run ended within the first {settleSeconds:0} s)";
 		}
 
-		/// <summary>The groups that kept idle players' reconciles from being skipped over the run, largest first.</summary>
-		private static string DescribeQuietMisses(long[] atStart)
-		{
-			var parts = new List<(string Name, long Count)>();
-			for (int i = 0; i < CharacterPredictionController.QuietMissCounts.Length; ++i)
-			{
-				long count = CharacterPredictionController.QuietMissCounts[i] - (atStart != null && i < atStart.Length ? atStart[i] : 0);
-				if (count > 0)
-				{
-					parts.Add((CharacterPredictionController.QuietMissNames[i], count));
-				}
-			}
-			if (parts.Count == 0)
-			{
-				return "none";
-			}
-			parts.Sort((x, y) => y.Count.CompareTo(x.Count));
-			return string.Join(", ", parts.ConvertAll(p => $"{p.Name} {p.Count}"));
-		}
-
 		/// <summary>
 		/// Reads what follows the count, in any order: up to two numbers (the run's seconds, 0 for untimed, then the radius in
-		/// metres) and the words <c>walk</c>, <c>combat</c>, <c>chat</c>, <c>wake</c>, <c>connected</c>, <c>copies:N</c>, <c>at:x/y/z</c>, <c>lean</c> and <c>ab:Name=first/second</c>.
+		/// metres) and the words <c>walk</c>, <c>combat</c>, <c>chat</c>, <c>wake</c>, <c>at:x/y/z</c>, <c>lean</c> and <c>ab:Name=first/second</c>.
 		/// </summary>
 		internal static bool TryParseSimulationOptions(string[] words, out int seconds, out SimulatedSettings settings, out string problem)
 		{
@@ -1322,24 +1143,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					case "wake":
 						settings.Wake = true;
 						break;
-					case "connected":
-						settings.Connected = true;
-						break;
 					case "lean":
 						settings.Lean = true;
 						break;
 					default:
-						if (word.StartsWith("copies:", StringComparison.Ordinal) &&
-							int.TryParse(word.Substring("copies:".Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int copies))
-						{
-							if (copies < 1 || copies > MaxSimulationCopies)
-							{
-								problem = $"copies:N takes 1 to {MaxSimulationCopies}.";
-								return false;
-							}
-							settings.Copies = copies;
-							break;
-						}
 						if (word.StartsWith("at:", StringComparison.Ordinal))
 						{
 							string[] place = word.Substring("at:".Length).Split('/');
@@ -1437,7 +1244,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		private const string SimulationUsage =
-			"/admin simulate <count> [seconds, 0 untimed] [walk|combat] [radius m] [chat] [wake] [connected] [copies:N] [at:x/y/z] [lean] [ab:Name=first/second], e.g. /admin simulate 100 120 combat 150 chat. wake: they wake NPCs as players do. connected: real connections and player characters (up to 3000), walking only. copies:N (connected only): the players dealt across this scene and N - 1 stacked copies of it the run opens and closes. at:x/y/z: they gather there instead of round you. lean: the traffic is not counted by message type, which costs main-thread time. ab: a timed run takes turns with two values of a server switch and reports what each costs the main thread.";
+			"/admin simulate <count> [seconds, 0 untimed] [walk|combat] [radius m] [chat] [wake] [at:x/y/z] [lean] [ab:Name=first/second], e.g. /admin simulate 100 120 combat 150 chat. wake: they wake NPCs as players do. at:x/y/z: they gather there instead of round you. lean: the traffic is not counted by message type, which costs main-thread time. ab: a timed run takes turns with two values of a server switch and reports what each costs the main thread.";
 
 		/// <summary>
 		/// A point on the NavMesh within the radius of the origin, the ground's height found by the NavMesh rather than
@@ -1492,7 +1299,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Spawns one simulated player with its batch's settings and starts looking after it. Null when it could not.</summary>
-		private SimulatedMember SpawnSimulatedMember(NetworkManager networkManager, AIBrainHost host, NetworkObject prefab, Scene scene,
+		private SimulatedMember SpawnSimulatedMember(CoreManager networkManager, AIBrainHost host, NetworkSystemObject prefab, Scene scene,
 			Vector3 origin, SimulatedSettings settings, int number, int team, SimulationRun run)
 		{
 			if (!TryPickSimulatedSpawnPoint(origin, settings.Radius, out Vector3 position))
@@ -1507,7 +1314,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				kit = kits.Count > 0 ? kits[(number / 2) % kits.Count] : null;
 			}
 			Quaternion rotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
-			if (!TrySpawnSimulatedPlayer(networkManager, host, prefab, scene, position, rotation, kit, out NetworkObject instance))
+			if (!TrySpawnSimulatedPlayer(networkManager, host, prefab, scene, position, rotation, kit, out NetworkSystemObject instance))
 			{
 				return null;
 			}
@@ -1564,7 +1371,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private static bool IsSimulatedMemberUp(SimulatedMember member)
 		{
-			return member.Instance != null && member.Instance.IsSpawned && member.Npc != null && !member.Npc.IsFlagged(CharacterFlags.IsDead);
+			return IsSpawned(member.Instance) && member.Npc != null && !member.Npc.IsFlagged(CharacterFlags.IsDead);
 		}
 
 		/// <summary>
@@ -1584,9 +1391,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			nextSimulatedUpkeepAt = now + SimulatedUpkeepSeconds;
 
-			NetworkManager networkManager = Server?.NetworkWrapper?.NetworkManager;
+			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
 			AIBrainHost host = null;
-			NetworkObject prefab = null;
+			NetworkSystemObject prefab = null;
 			if (networkManager != null && AIBrainHost.TryGet(networkManager, out host) && host.Catalogue != null)
 			{
 				prefab = FindSimulatedPlayerPrefab(host.Catalogue);
@@ -1693,7 +1500,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SaySimulatedLine(SimulatedMember member)
 		{
-			HashSet<FishNet.Connection.NetworkConnection> observers = member.Instance.Observers;
+			// The character's observers, kept from its interest changes (BaseCharacter.Observers).
+			HashSet<Nucleus.Connections.Connection> observers = member.Npc != null ? member.Npc.Observers : null;
 			if (observers == null || observers.Count == 0 || Server?.NetworkWrapper == null)
 			{
 				return;
@@ -1704,7 +1512,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Channel = ChatChannel.Say,
 				SenderID = 0,
 				Text = $"[Sim {member.Number}] {line}",
-			}, true, FishNet.Transporting.Channel.Reliable);
+			}, Nucleus.Transports.Channel.Reliable);
 			if (member.Run != null)
 			{
 				member.Run.ChatLines++;
@@ -1714,10 +1522,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Forgets entries that are gone (died into the pool, or destroyed).</summary>
 		private void PruneSimulatedPlayers()
 		{
-			simulatedPlayers.RemoveAll(n => n == null || !n.IsSpawned);
+			simulatedPlayers.RemoveAll(n => !IsSpawned(n));
 		}
 
-		private static NetworkObject FindSimulatedPlayerPrefab(AIBrainCatalogue catalogue)
+		private static NetworkSystemObject FindSimulatedPlayerPrefab(AIBrainCatalogue catalogue)
 		{
 			foreach (AIBrainCatalogue.Entry entry in catalogue.Entries)
 			{

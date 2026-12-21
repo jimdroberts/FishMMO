@@ -99,11 +99,24 @@ namespace FishMMO.Shared.Core
 		bool AbandonQuest(string questName);
 
 		/// <summary>
-		/// Sets quest state from broadcast or database load. Used by client-side sync.
+		/// Sets quest state from the replicated quest log or a database load. Used by client-side sync.
 		/// </summary>
 		/// <param name="template">The quest template.</param>
 		/// <param name="status">The status to set.</param>
 		/// <param name="objectiveValues">Per-objective progress values.</param>
 		void SetQuest(QuestTemplate template, QuestStatus status, long[] objectiveValues);
+
+		/// <summary>
+		/// Server: writes a quest's current status and objective values to the owner's replicated quest log. Called where
+		/// the quest update message used to be sent.
+		/// </summary>
+		/// <param name="quest">The quest whose state changed.</param>
+		void WriteQuest(QuestInstance quest);
+
+		/// <summary>
+		/// Server: removes a quest from the owner's replicated quest log. Called where the quest remove message used to be sent.
+		/// </summary>
+		/// <param name="template">The template of the quest that left the log.</param>
+		void WriteQuestRemoved(QuestTemplate template);
 	}
 }

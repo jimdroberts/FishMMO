@@ -5,8 +5,8 @@
 // which would bury real warnings under hundreds more for code never written against it.
 #nullable enable annotations
 
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using System;
 using FishMMO.Server.Core.Collections;
 using System.Collections.Concurrent;
@@ -40,7 +40,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 	[RequiresDataContainer(typeof(AccountCreationSystemRuntimeData))]
 	[RequiresDataContainer(typeof(AccountCreationSystemMappingData))]
 	[RequiresDataContainer(typeof(AccountCreationSystemMainThreadQueueData))]
-	public class AccountCreationSystem : ServerBehaviour, IAccountCreationSystem<NetworkConnection>
+	public class AccountCreationSystem : ServerBehaviour, IAccountCreationSystem<Connection>
 	{
 		/// <summary>
 		/// Result of attempting to enqueue an account creation request.
@@ -210,12 +210,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 		[SerializeField] private int cleanupMaxRemovalsPerMap = 128;
 
 		/// <summary>
-		/// When true, uses the transport-level connection ID (conn.ClientId) as the rate-limiting key
+		/// When true, uses the transport-level connection ID (conn.Id) as the rate-limiting key
 		/// instead of the resolved IP address. Enable this when the server is behind a proxy, NAT, or
 		/// load balancer where all clients share the proxy's IP, causing false-positive rate limiting
 		/// that blocks legitimate users.
 		/// </summary>
-		[Tooltip("When true, uses conn.ClientId instead of remote IP for rate limiting. Safe only behind a trusted proxy.")]
+		[Tooltip("When true, uses conn.Id instead of remote IP for rate limiting. Safe only behind a trusted proxy.")]
 		[SerializeField] private bool useConnectionIdForRateLimiting = false;
 
 		/// <summary>
@@ -379,8 +379,8 @@ namespace FishMMO.Server.Implementation.LoginServer
 			cleanupMaxRemovalsPerMap = Mathf.Max(1, cleanupMaxRemovalsPerMap);
 
 			// Register network broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<CreateAccountBroadcast>(OnServerCreateAccountBroadcastReceived, false);
-			Server.NetworkWrapper.RegisterBroadcast<AccountVerifyBroadcast>(OnServerAccountVerifyBroadcastReceived, false);
+			Server.NetworkWrapper.RegisterBroadcast<CreateAccountBroadcast>(OnServerCreateAccountBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<AccountVerifyBroadcast>(OnServerAccountVerifyBroadcastReceived);
 
 			Log.Debug("AccountCreationSystem", $"Initialized (RateLimit={ipRateLimitSeconds}s, MaxFailures={maxFailedAttempts}, BlockDuration={ipBlockDurationSeconds}s)");
 
@@ -447,20 +447,20 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// <param name="conn">Network connection of the client.</param>
 		/// <param name="msg">CreateAccountBroadcast message containing encrypted credentials.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		private void OnServerCreateAccountBroadcastReceived(NetworkConnection conn, CreateAccountBroadcast msg, Channel channel)
+		private void OnServerCreateAccountBroadcastReceived(Connection conn, CreateAccountBroadcast msg, Channel channel)
 		{
 			verifyRateLimiter.SweepExpired(MonotonicClock.NowSeconds, maxScan: 64, maxRemove: 16);
 			// Already-authenticated connections should not be creating accounts.
 			if (conn.IsAuthenticated)
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 
 			// Fast validation - don't block network thread
 			if (!ResolveEncryptionData(conn, out ConnectionEncryptionData encryptionData))
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 
@@ -472,7 +472,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 				msg.Verifier == null || msg.Verifier.Length > MaxEncryptedFieldSize ||
 				msg.Profile == null || msg.Profile.Length > AuthSizeLimits.MaxRegistrationProfileSize)
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 
@@ -481,13 +481,13 @@ namespace FishMMO.Server.Implementation.LoginServer
 			string? ipAddress = ResolveIpAddress(conn);
 			if (string.IsNullOrEmpty(ipAddress))
 			{
-				_ = Log.Warning("AccountCreationSystem", $"Rejecting account creation: no real IP for connection {conn.ClientId}.");
-				conn.Disconnect(true);
+				_ = Log.Warning("AccountCreationSystem", $"Rejecting account creation: no real IP for connection {conn.Id}.");
+				conn.Kick(0);
 				return;
 			}
 
 			// Create request with ENCRYPTED data (no decryption on network thread!)
-			var request = new AccountCreationRequest<NetworkConnection>(
+			var request = new AccountCreationRequest<Connection>(
 				conn,
 				msg.Username,              // Still encrypted!
 				msg.Email,                 // Still encrypted!
@@ -521,7 +521,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// Returns <c>true</c> only when the request is accepted.
 		/// </summary>
 		/// <param name="request">Account creation request containing encrypted credentials.</param>
-		public bool TryEnqueueAccountCreation(AccountCreationRequest<NetworkConnection> request)
+		public bool TryEnqueueAccountCreation(AccountCreationRequest<Connection> request)
 		{
 			return TryEnqueueAccountCreationInternal(request) == EnqueueResult.Accepted;
 		}
@@ -529,7 +529,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// <summary>
 		/// Internal enqueue path returning a detailed result used by the network ingress handler.
 		/// </summary>
-		private EnqueueResult TryEnqueueAccountCreationInternal(AccountCreationRequest<NetworkConnection> request)
+		private EnqueueResult TryEnqueueAccountCreationInternal(AccountCreationRequest<Connection> request)
 		{
 			// Access data containers for this operation.
 			if (!Server.DataContainerRegistry.TryGet<IAccountCreationSystemMappingData>(out var mappingData) ||
@@ -558,7 +558,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 					runtimeData.IncrementRejected();
 				}
 
-				request.Connection.Disconnect(true); // Disconnect immediately to mitigate DoS
+				request.Connection.Kick(0); // Disconnect immediately to mitigate DoS
 				return EnqueueResult.Blocked;
 			}
 			if (verdict == IpAbuseTracker.AttemptVerdict.RateLimited)
@@ -580,8 +580,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 				return EnqueueResult.QueueFull;
 			}
 
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = request.Connection.Id;
+
 			// Try to enqueue to centralized async worker.
-			if (TryEnqueueAsyncWork(() => ProcessAccountCreationAsync(request), request.Connection.ClientId))
+			if (TryEnqueueAsyncWork(() => ProcessAccountCreationAsync(request, connId), connId))
 			{
 				return EnqueueResult.Accepted;
 			}
@@ -647,7 +650,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// Ultra-fast reactive UDP response with no blocking operations.
 		/// </summary>
 		/// <param name="conn">Network connection to send response to.</param>
-		private void SendServerBusyResponse(NetworkConnection conn)
+		private void SendServerBusyResponse(Connection conn)
 		{
 			if (conn == null)
 				return;
@@ -663,7 +666,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			Server.NetworkWrapper.Broadcast(conn, new ClientAuthResultBroadcast()
 			{
 				Result = ClientAuthenticationResult.ServerBusy
-			}, false, Channel.Unreliable);
+			}, Channel.Unreliable);
 
 			// Optional: Log for monitoring
 			Log.Warning("AccountCreationSystem", $"Rejected request from {ResolveIpAddress(conn)} - Rate limited or queue full");
@@ -674,7 +677,8 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// Performs decryption, database operations, and sends response to client.
 		/// </summary>
 		/// <param name="request">Account creation request containing encrypted credentials.</param>
-		private async Task ProcessAccountCreationAsync(AccountCreationRequest<NetworkConnection> request)
+		/// <param name="connId">The Id the request's connection had when it was queued.</param>
+		private async Task ProcessAccountCreationAsync(AccountCreationRequest<Connection> request, uint connId)
 		{
 			ClientAuthenticationResult result = ClientAuthenticationResult.InvalidUsernameOrPassword;
 			if (request.IpAddress == null)
@@ -682,11 +686,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 				// Defense-in-depth: IpAddress should never be null here (the caller in
 				// OnServerAccountVerifyBroadcastReceived guards against it), but if the
 				// method is ever called from a different path, fail closed.
-				NetworkConnection failConn = request.Connection;
+				Connection failConn = request.Connection;
 				TryEnqueueMainThread(() =>
 				{
-					if (failConn != null && failConn.IsActive)
-						failConn.Disconnect(false);
+					if (failConn != null && failConn.IsUsable && failConn.Id == connId)
+						failConn.Kick();
 				});
 				return;
 			}
@@ -748,11 +752,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 					}
 					catch (CryptographicException)
 					{
-						NetworkConnection failConn = request.Connection;
+						Connection failConn = request.Connection;
 						TryEnqueueMainThread(() =>
 						{
-							if (failConn != null && failConn.IsActive)
-								failConn.Disconnect(false);
+							if (failConn != null && failConn.IsUsable && failConn.Id == connId)
+								failConn.Kick();
 						});
 						return;
 					}
@@ -776,11 +780,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 							CryptographicOperationsCompat.ZeroMemory(decryptedAge);
 							CryptographicOperationsCompat.ZeroMemory(decryptedSalt);
 							CryptographicOperationsCompat.ZeroMemory(decryptedVerifier);
-							NetworkConnection failConn = request.Connection;
+							Connection failConn = request.Connection;
 							TryEnqueueMainThread(() =>
 							{
-								if (failConn != null && failConn.IsActive)
-									failConn.Disconnect(false);
+								if (failConn != null && failConn.IsUsable && failConn.Id == connId)
+									failConn.Kick();
 							});
 							return;
 						}
@@ -792,11 +796,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 						CryptographicOperationsCompat.ZeroMemory(decryptedAge);
 						CryptographicOperationsCompat.ZeroMemory(decryptedSalt);
 						CryptographicOperationsCompat.ZeroMemory(decryptedVerifier);
-						NetworkConnection failConn = request.Connection;
+						Connection failConn = request.Connection;
 						TryEnqueueMainThread(() =>
 						{
-							if (failConn != null && failConn.IsActive)
-								failConn.Disconnect(false);
+							if (failConn != null && failConn.IsUsable && failConn.Id == connId)
+								failConn.Kick();
 						});
 						return;
 					}
@@ -811,14 +815,14 @@ namespace FishMMO.Server.Implementation.LoginServer
 						result = ClientAuthenticationResult.InvalidUsernameOrPassword;
 
 						// Marshal early rejection — skip DB call entirely
-						NetworkConnection earlyConn = request.Connection;
+						Connection earlyConn = request.Connection;
 						TryEnqueueMainThread(() =>
 						{
-							if (earlyConn != null && earlyConn.IsActive)
+							if (earlyConn != null && earlyConn.IsUsable && earlyConn.Id == connId)
 							{
 								Server.NetworkWrapper.Broadcast(earlyConn,
 									new ClientAuthResultBroadcast() { Result = ClientAuthenticationResult.InvalidUsernameOrPassword },
-									false, Channel.Reliable);
+									Channel.Reliable);
 							}
 						});
 						return;
@@ -829,14 +833,14 @@ namespace FishMMO.Server.Implementation.LoginServer
 					{
 						result = ClientAuthenticationResult.InvalidUsernameOrPassword;
 
-						NetworkConnection earlyConn = request.Connection;
+						Connection earlyConn = request.Connection;
 						TryEnqueueMainThread(() =>
 						{
-							if (earlyConn != null && earlyConn.IsActive)
+							if (earlyConn != null && earlyConn.IsUsable && earlyConn.Id == connId)
 							{
 								Server.NetworkWrapper.Broadcast(earlyConn,
 									new ClientAuthResultBroadcast() { Result = ClientAuthenticationResult.InvalidUsernameOrPassword },
-									false, Channel.Reliable);
+									Channel.Reliable);
 							}
 						});
 						return;
@@ -847,14 +851,14 @@ namespace FishMMO.Server.Implementation.LoginServer
 					{
 						result = ClientAuthenticationResult.InvalidUsernameOrPassword;
 
-						NetworkConnection earlyConn = request.Connection;
+						Connection earlyConn = request.Connection;
 						TryEnqueueMainThread(() =>
 						{
-							if (earlyConn != null && earlyConn.IsActive)
+							if (earlyConn != null && earlyConn.IsUsable && earlyConn.Id == connId)
 							{
 								Server.NetworkWrapper.Broadcast(earlyConn,
 									new ClientAuthResultBroadcast() { Result = ClientAuthenticationResult.InvalidUsernameOrPassword },
-									false, Channel.Reliable);
+									Channel.Reliable);
 							}
 						});
 						return;
@@ -872,11 +876,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 						CryptographicOperationsCompat.ZeroMemory(decryptedSalt);
 						CryptographicOperationsCompat.ZeroMemory(decryptedVerifier);
 						// email+age already zeroed above
-						NetworkConnection failConn = request.Connection;
+						Connection failConn = request.Connection;
 						TryEnqueueMainThread(() =>
 						{
-							if (failConn != null && failConn.IsActive)
-								failConn.Disconnect(false);
+							if (failConn != null && failConn.IsUsable && failConn.Id == connId)
+								failConn.Kick();
 						});
 						return;
 					}
@@ -886,14 +890,14 @@ namespace FishMMO.Server.Implementation.LoginServer
 					// Validate decrypted salt/verifier lengths before any DB work.
 					if (salt.Length > MaxSaltLength || verifier.Length > MaxVerifierLength)
 					{
-						NetworkConnection earlyConn = request.Connection;
+						Connection earlyConn = request.Connection;
 						TryEnqueueMainThread(() =>
 						{
-							if (earlyConn != null && earlyConn.IsActive)
+							if (earlyConn != null && earlyConn.IsUsable && earlyConn.Id == connId)
 							{
 								Server.NetworkWrapper.Broadcast(earlyConn,
 									new ClientAuthResultBroadcast() { Result = ClientAuthenticationResult.InvalidUsernameOrPassword },
-									false, Channel.Reliable);
+									Channel.Reliable);
 							}
 						});
 						return;
@@ -925,7 +929,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 					{
 						// The reason is not logged: it quotes nothing, but it is about personal data.
 						await Log.Debug("AccountCreationSystem", "Refused account creation: an optional detail failed the profile rules.");
-						BroadcastEarlyResult(request.Connection, ClientAuthenticationResult.AccountDetailsInvalid);
+						BroadcastEarlyResult(request.Connection, connId, ClientAuthenticationResult.AccountDetailsInvalid);
 						return;
 					}
 
@@ -942,7 +946,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 								AccountVerificationRules.Receivable(email, cleanProfile.Phone, cleanProfile.DiscordUsername)) == AccountVerificationChannels.None)
 						{
 							await Log.Debug("AccountCreationSystem", "Refused account creation: no verification channel this server uses can reach the account.");
-							BroadcastEarlyResult(request.Connection, ClientAuthenticationResult.AccountDetailsInvalid);
+							BroadcastEarlyResult(request.Connection, connId, ClientAuthenticationResult.AccountDetailsInvalid);
 							return;
 						}
 					}
@@ -960,7 +964,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 								// A wrong code is a guess; the per-IP failure counter is what blocks guessing.
 								TryTrackIpFailure(betaMappingData, request.IpAddress);
 							}
-							BroadcastEarlyResult(request.Connection, betaRefusal.Value);
+							BroadcastEarlyResult(request.Connection, connId, betaRefusal.Value);
 							return;
 						}
 					}
@@ -1148,11 +1152,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 										byte[] capturedEncCodes = encRecoveryCodes;
 										uint capturedSetupSeq = seq2;
 										string capturedUsername = username;
-										NetworkConnection setupConn = request.Connection;
+										Connection setupConn = request.Connection;
 
 										TryEnqueueMainThread(() =>
 										{
-											if (setupConn != null && setupConn.IsActive)
+											if (setupConn != null && setupConn.IsUsable && setupConn.Id == connId)
 											{
 												Server.NetworkWrapper.Broadcast(setupConn,
 													new TwoFactorSetupBroadcast()
@@ -1160,7 +1164,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 														OtpauthUri = capturedEncUri,
 														RecoveryCodes = capturedEncCodes,
 														Seq = capturedSetupSeq,
-													}, false, Channel.Reliable);
+													}, Channel.Reliable);
 											}
 										});
 									}
@@ -1213,11 +1217,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 							if (result != ClientAuthenticationResult.ServerBusy &&
 								!TryTrackIpFailure(mappingData, request.IpAddress))
 							{
-								NetworkConnection capacityConn = request.Connection;
+								Connection capacityConn = request.Connection;
 								TryEnqueueMainThread(() =>
 								{
-									if (capacityConn != null && capacityConn.IsActive)
-										capacityConn.Disconnect(true);
+									if (capacityConn != null && capacityConn.IsUsable && capacityConn.Id == connId)
+										capacityConn.Kick(0);
 								});
 							}
 							runtimeData.IncrementRejected();
@@ -1245,16 +1249,16 @@ namespace FishMMO.Server.Implementation.LoginServer
 			#endregion
 
 			#region Response
-			// Marshal response back to main thread - FishNet Broadcast is not thread-safe
+			// Marshal response back to main thread - Broadcast is not thread-safe
 			ClientAuthenticationResult capturedResult = result;
-			NetworkConnection capturedConn = request.Connection;
+			Connection capturedConn = request.Connection;
 			TryEnqueueMainThread(() =>
 			{
-				if (capturedConn != null && capturedConn.IsActive)
+				if (capturedConn != null && capturedConn.IsUsable && capturedConn.Id == connId)
 				{
 					Server.NetworkWrapper.Broadcast(capturedConn,
 						new ClientAuthResultBroadcast() { Result = capturedResult },
-						false, Channel.Reliable);
+						Channel.Reliable);
 				}
 			});
 		}
@@ -1471,12 +1475,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// <summary>
 		/// Removes cached connection-IP mapping when a connection closes.
 		/// </summary>
-		protected override void OnRemoteConnectionStopped(NetworkConnection conn)
+		protected override void OnRemoteConnectionStopped(Connection conn)
 		{
 			if (Server.DataContainerRegistry.TryGet<IAccountCreationSystemRuntimeData>(out var runtimeData))
 			{
-				runtimeData.ConnectionIpCache.Remove(conn.ClientId);
-				runtimeData.ConnectionEncryptionCache.Remove(conn.ClientId);
+				runtimeData.ConnectionIpCache.Remove(conn.Id);
+				runtimeData.ConnectionEncryptionCache.Remove(conn.Id);
 			}
 		}
 
@@ -1485,7 +1489,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		///
 		/// <para><b>Proxy / NAT / Load Balancer Limitation:</b></para>
 		/// <para>
-		/// The default mode uses <c>conn.GetAddress()</c> which returns the transport-level (TCP/UDP)
+		/// The default mode uses <c>conn.RemoteAddress</c> which returns the transport-level (TCP/UDP)
 		/// source IP. When the server sits behind a reverse proxy, NAT gateway, or cloud load balancer,
 		/// <b>all</b> clients share the proxy's single IP address. This causes false-positive rate
 		/// limiting: one client's request can block every other client behind the same proxy.
@@ -1497,7 +1501,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		///     <description>
 		///       <b>PROXY protocol support at the transport layer</b> – configure the proxy to prepend
 		///       the real client IP via PROXY protocol v1/v2. The transport must parse and expose the
-		///       original IP so <c>conn.GetAddress()</c> returns it natively.
+		///       original IP so <c>conn.RemoteAddress</c> returns it natively.
 		///     </description>
 		///   </item>
 		///   <item>
@@ -1519,7 +1523,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// <para>
 		/// For direct connections (no proxy), the current implementation is correct.
 		/// When connection-ID keying was enabled, this method returns
-		/// <c>conn.ClientId.ToString()</c> as a proxy-compatible fallback key.
+		/// <c>conn.Id.ToString()</c> as a proxy-compatible fallback key.
 		/// Operators must be aware that connection-ID keying trades IP-level aggregation
 		/// for per-socket granularity, which may be less effective against distributed attacks
 		/// but avoids false-positive blocking behind proxies.
@@ -1533,7 +1537,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// is not available — callers MUST reject the request.
 		/// Never falls back to proxy IP or ClientId.
 		/// </summary>
-		private string? ResolveIpAddress(NetworkConnection conn)
+		private string? ResolveIpAddress(Connection conn)
 		{
 			if (conn == null) return null;
 
@@ -1542,19 +1546,19 @@ namespace FishMMO.Server.Implementation.LoginServer
 			// as the rate-limiting key instead.
 			if (useConnectionIdForRateLimiting)
 			{
-				return conn.ClientId.ToString();
+				return conn.Id.ToString();
 			}
 
 			if (Server?.DataContainerRegistry != null &&
 				Server.DataContainerRegistry.TryGet<IAccountCreationSystemRuntimeData>(out var rt) &&
 				rt.ConnectionIpCache != null &&
-				rt.ConnectionIpCache.TryGetAndTouch(conn.ClientId, MonotonicClock.NowSeconds, out string? realIp))
+				rt.ConnectionIpCache.TryGetAndTouch(conn.Id, MonotonicClock.NowSeconds, out string? realIp))
 			{
 				return HandshakeService.NormalizeIp(realIp);
 			}
 			return null;
 		}
-		private bool ResolveEncryptionData(NetworkConnection conn, out ConnectionEncryptionData encryptionData)
+		private bool ResolveEncryptionData(Connection conn, out ConnectionEncryptionData encryptionData)
 		{
 			encryptionData = null;
 			if (conn == null)
@@ -1568,7 +1572,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			}
 
 			double now = MonotonicClock.NowSeconds;
-			if (runtimeData.ConnectionEncryptionCache.TryGetAndTouch(conn.ClientId, now, out ConnectionEncryptionData cached) &&
+			if (runtimeData.ConnectionEncryptionCache.TryGetAndTouch(conn.Id, now, out ConnectionEncryptionData cached) &&
 				cached != null)
 			{
 				// Validate the cache hit against the authoritative AccountManager data.
@@ -1583,7 +1587,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 				}
 
 				// Stale cache hit — evict and fall through to re-fetch.
-				runtimeData.ConnectionEncryptionCache.Remove(conn.ClientId);
+				runtimeData.ConnectionEncryptionCache.Remove(conn.Id);
 			}
 
 			if (!Server.AccountManager.GetConnectionEncryptionData(conn, out encryptionData) || encryptionData == null)
@@ -1591,7 +1595,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 				return false;
 			}
 
-			runtimeData.ConnectionEncryptionCache.Upsert(conn.ClientId, encryptionData, now);
+			runtimeData.ConnectionEncryptionCache.Upsert(conn.Id, encryptionData, now);
 			return true;
 		}
 
@@ -1599,18 +1603,18 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// UDP gate: Receives AccountVerify broadcast, validates connection, and enqueues
 		/// encrypted data for async processing. Zero blocking — no decryption on network thread.
 		/// </summary>
-		private void OnServerAccountVerifyBroadcastReceived(NetworkConnection conn, AccountVerifyBroadcast msg, Channel channel)
+		private void OnServerAccountVerifyBroadcastReceived(Connection conn, AccountVerifyBroadcast msg, Channel channel)
 		{
 			// Already authenticated — verification is meaningless. Disconnect to prevent abuse.
 			if (conn.IsAuthenticated)
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 
 			if (!ResolveEncryptionData(conn, out ConnectionEncryptionData encryptionData))
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 
@@ -1619,15 +1623,15 @@ namespace FishMMO.Server.Implementation.LoginServer
 				msg.VerifyCode == null || msg.VerifyCode.Length > MaxEncryptedFieldSize ||
 				(msg.Channel != VerificationCodeChannel.Email && msg.Channel != VerificationCodeChannel.Sms))
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 
 			string? ipAddress = ResolveIpAddress(conn);
 			if (string.IsNullOrEmpty(ipAddress))
 			{
-				_ = Log.Warning("AccountCreationSystem", $"Rejecting account verify: no real IP for connection {conn.ClientId}.");
-				conn.Disconnect(true);
+				_ = Log.Warning("AccountCreationSystem", $"Rejecting account verify: no real IP for connection {conn.Id}.");
+				conn.Kick(0);
 				return;
 			}
 
@@ -1636,7 +1640,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			{
 				if (mappingData.IpAbuse.IsBlocked(ipAddress, MonotonicClock.NowSeconds, maxFailedAttempts, IpBlockRetention))
 				{
-					conn.Disconnect(true);
+					conn.Kick(0);
 					return;
 				}
 			}
@@ -1657,7 +1661,8 @@ namespace FishMMO.Server.Implementation.LoginServer
 			// the IP-based limit; the username-based check runs asynchronously.
 
 			VerificationCodeChannel verifyChannel = msg.Channel;
-			if (TryEnqueueAsyncWork(() => ProcessAccountVerifyAsync(conn, msg.Username, msg.VerifyCode, encryptionData, ipAddress, msg.Seq, verifyChannel), conn.ClientId))
+			uint connId = conn.Id;
+			if (TryEnqueueAsyncWork(() => ProcessAccountVerifyAsync(conn, connId, msg.Username, msg.VerifyCode, encryptionData, ipAddress, msg.Seq, verifyChannel), connId))
 			{
 				return;
 			}
@@ -1665,7 +1670,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			Server.NetworkWrapper.Broadcast(conn, new ClientAuthResultBroadcast()
 			{
 				Result = ClientAuthenticationResult.ServerBusy
-			}, false, Channel.Unreliable);
+			}, Channel.Unreliable);
 		}
 
 		/// <summary>
@@ -1681,7 +1686,8 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// cancellation during graceful shutdown.
 		/// </remarks>
 		private async Task ProcessAccountVerifyAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			byte[] encryptedUsername,
 			byte[] encryptedVerifyCode,
 			ConnectionEncryptionData encryptionData,
@@ -1695,11 +1701,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 				// Defense-in-depth: ipAddress should never be null here (the caller in
 				// OnServerAccountVerifyBroadcastReceived guards against it), but if the
 				// method is ever called from a different path, fail closed.
-				NetworkConnection failConn = conn;
+				Connection failConn = conn;
 				TryEnqueueMainThread(() =>
 				{
-					if (failConn != null && failConn.IsActive)
-						failConn.Disconnect(false);
+					if (failConn != null && failConn.IsUsable && failConn.Id == connId)
+						failConn.Kick();
 				});
 				return;
 			}
@@ -1717,11 +1723,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 						// protocol encoding (seq-1: username, seq: verify code) without uint underflow.
 						if (!CryptoHelper.ValidateSequenceRange(seq, 2))
 						{
-							NetworkConnection failConn = conn;
+							Connection failConn = conn;
 							TryEnqueueMainThread(() =>
 							{
-								if (failConn != null && failConn.IsActive)
-									failConn.Disconnect(false);
+								if (failConn != null && failConn.IsUsable && failConn.Id == connId)
+									failConn.Kick();
 							});
 							return;
 						}
@@ -1746,11 +1752,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 					}
 					catch (CryptographicException)
 					{
-						NetworkConnection failConn = conn;
+						Connection failConn = conn;
 						TryEnqueueMainThread(() =>
 						{
-							if (failConn != null && failConn.IsActive)
-								failConn.Disconnect(false);
+							if (failConn != null && failConn.IsUsable && failConn.Id == connId)
+								failConn.Kick();
 						});
 						return;
 					}
@@ -1765,11 +1771,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 						{
 							CryptographicOperationsCompat.ZeroMemory(decryptedUsername);
 							CryptographicOperationsCompat.ZeroMemory(decryptedVerifyCode);
-							NetworkConnection failConn = conn;
+							Connection failConn = conn;
 							TryEnqueueMainThread(() =>
 							{
-								if (failConn != null && failConn.IsActive)
-									failConn.Disconnect(false);
+								if (failConn != null && failConn.IsUsable && failConn.Id == connId)
+									failConn.Kick();
 							});
 							return;
 						}
@@ -1778,11 +1784,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 					{
 						CryptographicOperationsCompat.ZeroMemory(decryptedUsername);
 						CryptographicOperationsCompat.ZeroMemory(decryptedVerifyCode);
-						NetworkConnection failConn = conn;
+						Connection failConn = conn;
 						TryEnqueueMainThread(() =>
 						{
-							if (failConn != null && failConn.IsActive)
-								failConn.Disconnect(false);
+							if (failConn != null && failConn.IsUsable && failConn.Id == connId)
+								failConn.Kick();
 						});
 						return;
 					}
@@ -1864,11 +1870,11 @@ namespace FishMMO.Server.Implementation.LoginServer
 						if (Server.DataContainerRegistry.TryGet<IAccountCreationSystemMappingData>(out var mappingData)
 							&& !TryTrackIpFailure(mappingData, ipAddress))
 						{
-							NetworkConnection capacityConn = conn;
+							Connection capacityConn = conn;
 							TryEnqueueMainThread(() =>
 							{
-								if (capacityConn != null && capacityConn.IsActive)
-									capacityConn.Disconnect(true);
+								if (capacityConn != null && capacityConn.IsUsable && capacityConn.Id == connId)
+									capacityConn.Kick(0);
 							});
 							return;
 						}
@@ -1885,14 +1891,14 @@ namespace FishMMO.Server.Implementation.LoginServer
 			}
 
 			ClientAuthenticationResult capturedResult = result;
-			NetworkConnection capturedConn = conn;
+			Connection capturedConn = conn;
 			TryEnqueueMainThread(() =>
 			{
-				if (capturedConn != null && capturedConn.IsActive)
+				if (capturedConn != null && capturedConn.IsUsable && capturedConn.Id == connId)
 				{
 					Server.NetworkWrapper.Broadcast(capturedConn,
 						new ClientAuthResultBroadcast() { Result = capturedResult },
-						false, Channel.Reliable);
+						Channel.Reliable);
 				}
 			});
 		}
@@ -1943,15 +1949,15 @@ namespace FishMMO.Server.Implementation.LoginServer
 		}
 
 		/// <summary>Broadcasts a terminal result for a request refused before any account was written.</summary>
-		private void BroadcastEarlyResult(NetworkConnection conn, ClientAuthenticationResult earlyResult)
+		private void BroadcastEarlyResult(Connection conn, uint connId, ClientAuthenticationResult earlyResult)
 		{
 			TryEnqueueMainThread(() =>
 			{
-				if (conn != null && conn.IsActive)
+				if (conn != null && conn.IsUsable && conn.Id == connId)
 				{
 					Server.NetworkWrapper.Broadcast(conn,
 						new ClientAuthResultBroadcast() { Result = earlyResult },
-						false, Channel.Reliable);
+						Channel.Reliable);
 				}
 			});
 		}

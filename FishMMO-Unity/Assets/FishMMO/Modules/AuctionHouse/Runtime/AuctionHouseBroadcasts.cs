@@ -1,15 +1,22 @@
-using FishNet.Broadcast;
+using System.Collections.Generic;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
 	/// <summary>Server → client: open the auction house window at this Auctioneer.</summary>
-	public struct AuctioneerBroadcast : IBroadcast
+	[NetworkType]
+	public struct AuctioneerBroadcast : IMessage
 	{
 		/// <summary>The Auctioneer's scene object id; every request names it back.</summary>
 		public long InteractableID;
 	}
 
-	/// <summary>One listing as the window shows it.</summary>
+	/// <summary>
+	/// One listing as the window shows it: an element of a browse page and of the seller's own listings
+	/// (<see cref="AuctionHouseControllerComponent.MyListings"/>).
+	/// </summary>
+	[NetworkType]
 	public struct AuctionListingEntry
 	{
 		/// <summary>The listing's id.</summary>
@@ -32,7 +39,8 @@ namespace FishMMO.Shared
 
 	/// <summary>Client → server: one page of the browse list.</summary>
 	/// <remarks>A read: it names a filter and a page, never a listing or a price.</remarks>
-	public struct AuctionSearchBroadcast : IBroadcast
+	[NetworkType]
+	public struct AuctionSearchBroadcast : IMessage
 	{
 		/// <summary>The Auctioneer in use.</summary>
 		public long InteractableID;
@@ -49,10 +57,11 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>Server → client: one page of the browse list.</summary>
-	public struct AuctionSearchResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct AuctionSearchResultBroadcast : IMessage
 	{
 		/// <summary>The page's listings.</summary>
-		public AuctionListingEntry[] Entries;
+		public List<AuctionListingEntry> Entries;
 		/// <summary>The page, from 0.</summary>
 		public int Page;
 		/// <summary>Listings matching across every page.</summary>
@@ -60,23 +69,20 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>Client → server: the player's own listings.</summary>
-	public struct AuctionMyListingsRequestBroadcast : IBroadcast
+	/// <remarks>
+	/// The server reads them from the database and writes them to the player's <see cref="AuctionHouseControllerComponent"/>,
+	/// which only the player is sent.
+	/// </remarks>
+	[NetworkType]
+	public struct AuctionMyListingsRequestBroadcast : IMessage
 	{
 		/// <summary>The Auctioneer in use.</summary>
 		public long InteractableID;
 	}
 
-	/// <summary>Server → client: the player's own listings.</summary>
-	public struct AuctionMyListingsBroadcast : IBroadcast
-	{
-		/// <summary>Every listing the player has.</summary>
-		public AuctionListingEntry[] Entries;
-		/// <summary>How many they may have.</summary>
-		public int MaxListings;
-	}
-
 	/// <summary>Client → server: the cheapest current price of an item the player is about to sell.</summary>
-	public struct AuctionPriceHintRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct AuctionPriceHintRequestBroadcast : IMessage
 	{
 		/// <summary>The Auctioneer in use.</summary>
 		public long InteractableID;
@@ -85,7 +91,8 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>Server → client: the cheapest current price of an item, and the server's fees.</summary>
-	public struct AuctionPriceHintBroadcast : IBroadcast
+	[NetworkType]
+	public struct AuctionPriceHintBroadcast : IMessage
 	{
 		/// <summary>The item's template.</summary>
 		public int TemplateID;
@@ -106,7 +113,8 @@ namespace FishMMO.Shared
 	/// Names an inventory slot and a quantity, like every item request: what is in the slot is what is listed, and the
 	/// server prices the deposit itself.
 	/// </remarks>
-	public struct AuctionPostBroadcast : IBroadcast
+	[NetworkType]
+	public struct AuctionPostBroadcast : IMessage
 	{
 		/// <summary>The Auctioneer in use.</summary>
 		public long InteractableID;
@@ -125,7 +133,8 @@ namespace FishMMO.Shared
 	/// Carries the price of one the player was shown. The server charges that, and the purchase only goes through while
 	/// the listing is still at it; a client that names a lower price than the listing's is refused, not undercharged.
 	/// </remarks>
-	public struct AuctionBuyBroadcast : IBroadcast
+	[NetworkType]
+	public struct AuctionBuyBroadcast : IMessage
 	{
 		/// <summary>The Auctioneer in use.</summary>
 		public long InteractableID;
@@ -138,7 +147,8 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>Client → server: take one of the player's listings down.</summary>
-	public struct AuctionCancelBroadcast : IBroadcast
+	[NetworkType]
+	public struct AuctionCancelBroadcast : IMessage
 	{
 		/// <summary>The Auctioneer in use.</summary>
 		public long InteractableID;
@@ -147,7 +157,8 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>Server → client: how a post, purchase or cancellation ended. Every one of those gets exactly one.</summary>
-	public struct AuctionResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct AuctionResultBroadcast : IMessage
 	{
 		/// <summary>What was asked.</summary>
 		public AuctionOperation Operation;

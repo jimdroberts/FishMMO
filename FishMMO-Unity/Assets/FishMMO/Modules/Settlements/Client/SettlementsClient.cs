@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using FishMMO.Shared;
-using FishNet.Managing;
-using FishNet.Transporting;
+using Nucleus.Managers.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -9,21 +8,21 @@ namespace FishMMO.Client
 {
 	/// <summary>
 	/// The Settlements module on the client: reads each loaded scene's settlements (<see cref="SettlementRegistry"/>) and
-	/// camps (<see cref="CampRegistry"/>), keeps the server's overrides (<see cref="SettlementStatesBroadcast"/> into
-	/// <see cref="SettlementStates"/>), renames the places shown on the map, the waypoints and the region toast through
+	/// camps (<see cref="CampRegistry"/>), renames the places shown on the map, the waypoints and the region toast through
 	/// <see cref="PlaceNameOverrides"/>, and tells of raids (<see cref="RaidNoticeBroadcast"/>, <see cref="RaidClient"/>).
+	/// The server's overrides arrive with the scene's <see cref="SettlementSceneState"/>, which writes them into
+	/// <see cref="SettlementStates"/> itself.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// A client service (<see cref="IClientService"/>), so the broadcast handler is registered when the client starts,
-	/// before any scene is joined: the server sends a scene's full set the moment the client joins a copy of it.
+	/// A client service (<see cref="IClientService"/>), so the raid handler is registered when the client starts, before
+	/// any scene is joined.
 	/// </para>
 	/// <para>
-	/// <see cref="Clear"/> keeps the overrides. They are keyed by scene name, and every scene joined is sent its full set
-	/// again (<see cref="SettlementStatesBroadcast.Replace"/>), so stale entries of a scene left behind change nothing;
-	/// clearing them on a server hand-off could instead wipe the set the next server has already sent. Raids are not kept:
-	/// they are told as they happen, so <see cref="Clear"/> forgets them (<see cref="RaidStateCache"/>), and so does
-	/// leaving their scene.
+	/// <see cref="Clear"/> keeps the overrides. They are keyed by scene name, and every scene joined brings its whole set
+	/// again with its object, so stale entries of a scene left behind change nothing; clearing them on a server hand-off
+	/// could instead wipe the set the next server's object has already brought. Raids are not kept: they are told as they
+	/// happen, so <see cref="Clear"/> forgets them (<see cref="RaidStateCache"/>), and so does leaving their scene.
 	/// </para>
 	/// </remarks>
 	public sealed class SettlementsClient : IClientService
@@ -40,21 +39,20 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>The network manager the handler is registered with, or null when not running.</summary>
-		private NetworkManager manager;
+		private CoreManager manager;
 
 		/// <summary>The scenes this service registered, so it lets go of only those.</summary>
 		private readonly HashSet<int> registered = new HashSet<int>();
 
 		/// <inheritdoc />
-		public void Initialize(NetworkManager manager)
+		public void Initialize(CoreManager manager)
 		{
-			if (manager == null || manager.ClientManager == null || this.manager != null)
+			if (manager == null || manager.MessageManager == null || this.manager != null)
 			{
 				return;
 			}
 			this.manager = manager;
-			manager.ClientManager.RegisterBroadcast<SettlementStatesBroadcast>(OnSettlementStates);
-			manager.ClientManager.RegisterBroadcast<RaidNoticeBroadcast>(RaidClient.OnRaidNotice);
+			manager.MessageManager.RegisterMessageHandler<RaidNoticeBroadcast>(RaidClient.OnRaidNotice);
 			RaidStateCache.OnChanged += RaidClient.RefreshMarker;
 
 			SceneManager.sceneLoaded += OnSceneLoaded;
@@ -82,10 +80,9 @@ namespace FishMMO.Client
 			{
 				return;
 			}
-			if (manager.ClientManager != null)
+			if (manager.MessageManager != null)
 			{
-				manager.ClientManager.UnregisterBroadcast<SettlementStatesBroadcast>(OnSettlementStates);
-				manager.ClientManager.UnregisterBroadcast<RaidNoticeBroadcast>(RaidClient.OnRaidNotice);
+				manager.MessageManager.UnregisterMessageHandler<RaidNoticeBroadcast>(RaidClient.OnRaidNotice);
 			}
 			RaidStateCache.OnChanged -= RaidClient.RefreshMarker;
 			RaidStateCache.ResetAll();
@@ -137,28 +134,6 @@ namespace FishMMO.Client
 				// A scene with no settlements or camps (the GUI, the login scenes) is not kept.
 				SettlementRegistry.Unregister(handle);
 				CampRegistry.Unregister(handle);
-			}
-		}
-
-		/// <summary>Applies the server's overrides: the whole set of the scene, or the sites that changed.</summary>
-		internal static void OnSettlementStates(SettlementStatesBroadcast msg, Channel channel)
-		{
-			if (string.IsNullOrEmpty(msg.SceneName))
-			{
-				return;
-			}
-			if (msg.Replace)
-			{
-				SettlementStates.ReplaceScene(msg.SceneName, msg.States);
-				return;
-			}
-			if (msg.States == null)
-			{
-				return;
-			}
-			for (int i = 0; i < msg.States.Count; i++)
-			{
-				SettlementStates.Apply(msg.SceneName, msg.States[i]);
 			}
 		}
 	}

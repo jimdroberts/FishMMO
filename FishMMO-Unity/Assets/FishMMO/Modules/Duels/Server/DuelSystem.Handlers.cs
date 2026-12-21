@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Server.Implementation;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -17,7 +17,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// </remarks>
 	public partial class DuelSystem
 	{
-		private void OnDuelRequest(NetworkConnection conn, DuelRequestBroadcast msg, Channel channel)
+		private void OnDuelRequest(Connection conn, DuelRequestBroadcast msg, Channel channel)
 		{
 			/* Not gated here: a challenger who cannot act is told so (CannotAct) rather than ignored, and the same rule
 			 * is applied to the acceptance that leads to the duel. */
@@ -129,7 +129,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			return duelsByCharacter.ContainsKey(characterID) || invitesByChallenger.ContainsKey(characterID) || invitesByTarget.ContainsKey(characterID);
 		}
 
-		private void OnDuelInviteResponse(NetworkConnection conn, DuelInviteResponseBroadcast msg, Channel channel)
+		private void OnDuelInviteResponse(Connection conn, DuelInviteResponseBroadcast msg, Channel channel)
 		{
 			/* Not gated: declining is not an action, and a player who cannot act must still be able to say no (and is
 			 * refused by the acceptance's own rules if they say yes). */
@@ -193,7 +193,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 		}
 
-		private void OnDuelYield(NetworkConnection conn, DuelYieldBroadcast msg, Channel channel)
+		private void OnDuelYield(Connection conn, DuelYieldBroadcast msg, Channel channel)
 		{
 			/* Not gated: a stunned or rooted duellist may still give up; yielding only ends the duel they are in. */
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request, PlayerRequestGate.SkipCanAct))

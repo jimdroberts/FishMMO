@@ -33,7 +33,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// SECURITY: This dictionary must only be populated via server-authoritative
-		/// code paths (WritePayload / ReadPayload). All activation methods
+		/// code paths (the server's own grants, and a client reading <see cref="AbilityControllerComponent.Abilities"/>). All activation methods
 		/// (<see cref="Activate"/>, <see cref="CanActivate"/>) gate on membership
 		/// in this dictionary, so a desync or bug that adds an unearned ability
 		/// would let the character activate it. Ensure no client-only code path
@@ -152,6 +152,12 @@ namespace FishMMO.Shared
 				return true;
 			}
 
+			// Server: the owner's layer carries it to the owner (AbilityControllerOwnerComponent).
+			if (base.IsServerStarted && base.Component != null)
+			{
+				base.Component.KnownBaseAbilities.Add(template.ID);
+			}
+
 			KnowledgeDirty = true;
 			++KnowledgeVersion;
 			OnAddKnownAbility?.Invoke(template);
@@ -203,6 +209,12 @@ namespace FishMMO.Shared
 			if (!KnownAbilityEvents.Add(abilityEvent.ID))
 			{
 				return true;
+			}
+
+			// Server: the owner's layer carries it to the owner (AbilityControllerOwnerComponent).
+			if (base.IsServerStarted && base.Component != null)
+			{
+				base.Component.KnownAbilityEvents.Add(abilityEvent.ID);
 			}
 
 			CategorizeAbilityEvent(abilityEvent);
@@ -275,7 +287,7 @@ namespace FishMMO.Shared
 		/// <see cref="IAbilityKnowledgeController.LearnAbility"/>. All current call sites
 		/// are server-authoritative:
 		/// <list type="bullet">
-		/// <item><description>AbilityController.Networking.cs — ReadPayload/WritePayload (server sync).</description></item>
+		/// <item><description>AbilityController.Networking.cs: ReadAbilities, a client reading the server's <see cref="AbilityControllerComponent.Abilities"/> (server sync).</description></item>
 		/// <item><description>NPC.cs — server-side NPC initialisation.</description></item>
 		/// <item><description>CharacterSystem.Loading.cs — server-side character loading from DB.</description></item>
 		/// <item><description>AbilityCraftingSystem.Craft.cs (the Ability Crafting module) — server-side ability crafting.</description></item>
@@ -311,6 +323,12 @@ namespace FishMMO.Shared
 			{
 				templateToAbilityID ??= new Dictionary<int, long>();
 				templateToAbilityID[ability.Template.ID] = ability.ID;
+
+				// Server: every reader is told, the owner and its observers alike (AbilityControllerComponent).
+				if (base.IsServerStarted && base.Component != null)
+				{
+					WriteAbility(base.Component, ability);
+				}
 			}
 
 			// If a cooldown is specified, apply it to the cooldown controller.
@@ -319,10 +337,62 @@ namespace FishMMO.Shared
 			{
 				float cooldownReduction = CalculateSpeedReduction(CooldownReductionTemplate);
 				float cooldown = ability.Cooldown * cooldownReduction;
-				uint currentTick = cooldownController.ResolveAuthoritativeTick(base.TimeManager.LocalTick);
+				uint currentTick = cooldownController.ResolveAuthoritativeTick(base.NetworkLoopManager.Tick);
 
 				cooldownController.AddCooldown(ability.ID, CooldownInstance.FromRemainingSeconds(
-					currentTick, cooldown, remainingCooldown, (float)base.TimeManager.TickDelta));
+					currentTick, cooldown, remainingCooldown, (float)base.NetworkLoopManager.TickDelta()));
+			}
+		}
+
+		/// <summary>
+		/// Server: states <paramref name="ability"/> in <paramref name="component"/>: its template under its ID in
+		/// <see cref="AbilityControllerComponent.Abilities"/>, and an <see cref="AbilityEventEntry"/> per crafted event (its
+		/// <see cref="Ability.TypeOverride"/> among them) in <see cref="AbilityControllerComponent.AbilityEvents"/>.
+		/// </summary>
+		/// <remarks>
+		/// The ability's earlier entries are removed first, so a re-learn restates its events rather than adding them twice.
+		/// </remarks>
+		/// <param name="component">The controller's component.</param>
+		/// <param name="ability">The ability learned; its template is set.</param>
+		private static void WriteAbility(AbilityControllerComponent component, Ability ability)
+		{
+			component.Abilities[ability.ID] = ability.Template.ID;
+
+			RemoveAbilityEventEntries(component, ability.ID);
+			AbilityEvent[] orderedEvents = ability.OrderedAbilityEvents;
+			for (int i = 0; i < orderedEvents.Length; ++i)
+			{
+				component.AbilityEvents.Add(new AbilityEventEntry
+				{
+					AbilityID = ability.ID,
+					EventID = orderedEvents[i].ID,
+				});
+			}
+			if (ability.TypeOverride != null)
+			{
+				component.AbilityEvents.Add(new AbilityEventEntry
+				{
+					AbilityID = ability.ID,
+					EventID = ability.TypeOverride.ID,
+				});
+			}
+		}
+
+		/// <summary>
+		/// Server: removes every <see cref="AbilityEventEntry"/> of <paramref name="abilityID"/> from
+		/// <see cref="AbilityControllerComponent.AbilityEvents"/>.
+		/// </summary>
+		/// <param name="component">The controller's component.</param>
+		/// <param name="abilityID">The ability instance whose entries go.</param>
+		private static void RemoveAbilityEventEntries(AbilityControllerComponent component, long abilityID)
+		{
+			// Backwards, so a removal does not move an entry not yet visited.
+			for (int i = component.AbilityEvents.Count - 1; i >= 0; --i)
+			{
+				if (component.AbilityEvents[i].AbilityID == abilityID)
+				{
+					component.AbilityEvents.RemoveAt(i);
+				}
 			}
 		}
 
@@ -434,6 +504,14 @@ namespace FishMMO.Shared
 			{
 				// Nothing was bound to that ID; do not raise a removal nobody can act on.
 				return;
+			}
+
+			// Server: every reader removes it as the member loses it (AbilityControllerComponent).
+			if (base.IsServerStarted && base.Component != null)
+			{
+				AbilityControllerComponent component = base.Component;
+				component.Abilities.Remove(referenceID);
+				RemoveAbilityEventEntries(component, referenceID);
 			}
 
 			if (removedAbility?.Template != null &&

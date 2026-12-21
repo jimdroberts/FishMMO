@@ -1,5 +1,5 @@
 using System;
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
@@ -47,7 +47,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Log.Error("StaffSystem", "InitializeOnce: IStaffSystemMainThreadQueueData not found");
 				return ServerComponentInitializationStatus.FailedToGetDataContainer;
 			}
-			Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem);
+			Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem);
 			Server.BehaviourRegistry.TryGet(out sceneServer);
 			Server.BehaviourRegistry.TryGet(out chatSystem);
 			if (sceneServer == null)
@@ -87,7 +87,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Sends one system-channel line (the chat system's, when it runs).</summary>
-		private void OnSendSystemMessage(NetworkConnection conn, string message)
+		private void OnSendSystemMessage(Connection conn, string message)
 		{
 			if (chatSystem != null)
 			{

@@ -1,10 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
-using FishNet.Component.Transforming;
-using FishNet.Observing;
-using FishNet.Connection;
-using FishNet.Serializing;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Interest;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Managers.Systems;
+using Nucleus.Systems;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
 using CoreEntity = FishMMO.Core.Entity;
@@ -15,11 +16,15 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Represents a non-player character (NPC) in the game. Handles attribute generation, network payloads, and spawning logic.
 	/// </summary>
+	/// <remarks>
+	/// Observers are chosen by its <see cref="NetworkInterestObject"/> (FishNet's <c>NetworkObserver</c>). It carries no
+	/// transform sync: its pose reaches observers through <see cref="CharacterMotorPoseComponent"/>, written after each
+	/// server step, as FishNet's <c>NetworkTransform</c> once carried it.
+	/// </remarks>
 	[RequireComponent(typeof(CharacterPredictionController))]
 	[RequireComponent(typeof(TargetController))]
 	[RequireComponent(typeof(CharacterAttributeController))]
-	[RequireComponent(typeof(NetworkTransform))]
-	[RequireComponent(typeof(NetworkObserver))]
+	[RequireComponent(typeof(NetworkInterestObject))]
 	public class NPC : BaseCharacter, ISceneObject, ISpawnable, IInteractable, ILootableCorpse
 	{
 		/// <summary>
@@ -37,6 +42,15 @@ namespace FishMMO.Shared
 		/// Raised on the server from <see cref="OnStopServer"/>, before the NPC is reset for the pool.
 		/// </summary>
 		public static event Action<NPC> OnServerDespawned;
+
+		/// <summary>Server: NPCs rented held whose start waits for their system's start, by that system.</summary>
+		private static readonly Dictionary<NetworkSystem, NPC> heldStarts = new Dictionary<NetworkSystem, NPC>();
+
+		/// <summary>Server: the system managers whose <see cref="SystemManager.SystemStarted"/> runs <see cref="heldStarts"/>.</summary>
+		private static readonly HashSet<SystemManager> heldStartManagers = new HashSet<SystemManager>();
+
+		/// <summary>Server: this NPC's system while its start is held (<see cref="IsServerStartHeld"/>); null otherwise.</summary>
+		private NetworkSystem heldStartSystem;
 
 		/// <summary>
 		/// Static random number generator for NPC attribute seed generation.
@@ -208,7 +222,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Connections with this corpse's loot window open. Server-only.
 		/// </summary>
-		private readonly HashSet<NetworkConnection> lootViewers = new HashSet<NetworkConnection>();
+		private readonly HashSet<Connection> lootViewers = new HashSet<Connection>();
 
 		/// <summary>
 		/// Squared corpse interaction range, resolved when the corpse is created.
@@ -310,6 +324,11 @@ namespace FishMMO.Shared
 			}
 			raceTemplateID = raceTemplate.ID;
 			cachedRaceTemplate = raceTemplate;
+			// Spawn state: the new race travels with the object (CharacterComponent.RaceID).
+			if (TryGetServerComponent(out CharacterComponent component))
+			{
+				component.RaceID.Value = raceTemplateID;
+			}
 			RaceChanged?.Invoke(this);
 		}
 
@@ -388,14 +407,20 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public override void OnStartServer()
 		{
-			base.OnStartServer();
-
 			/* Registration moved here from OnAwake's #if UNITY_SERVER arm, which is undefined when
 			 * the scene server runs from the editor — so no NPC ever entered the registry there,
 			 * every NPC kept ID 0, and the interaction path could not resolve a single one. This
 			 * is the same compile-time gate already removed from this method's body below, and it
 			 * cost the same thing twice. Re-registering a pooled NPC keeps its existing ID. */
 			SceneObject.Register(this);
+
+			// Rented held: the rest waits for the system's start, after the spawner wrote its values.
+			if (TryHoldServerStart())
+			{
+				return;
+			}
+
+			base.OnStartServer();
 
 			// Re-roll seed and RNG on every spawn (pool reuse).
 			// ResetState clears these when the object returns to the pool.
@@ -429,9 +454,96 @@ namespace FishMMO.Shared
 		/// </summary>
 		public override void OnStopServer()
 		{
+			// Rented held and never started (a rolled-back spawn): nothing of the start ran, so nothing is stopped.
+			if (ReleaseHeldServerStart())
+			{
+				return;
+			}
+
 			OnServerDespawned?.Invoke(this);
 
 			base.OnStopServer();
+		}
+
+		/// <summary>
+		/// Server: true while this NPC was rented held (<see cref="PersistentPool.IsStartHeld"/>) and its system has not
+		/// started yet. <see cref="OnStartServer"/> has then run only its registration; the rest runs when the system starts.
+		/// </summary>
+		/// <remarks>An override of <see cref="OnStartServer"/> returns after the base's call while this is true.</remarks>
+		protected bool IsServerStartHeld => heldStartSystem != null;
+
+		/// <summary>
+		/// Server: when this NPC was rented held, holds the rest of its start until its system starts and returns true.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The server start comes as a pooled object is rented (<see cref="PersistentPool.GetPooledInstantiated(NetworkSystemObject, Vector3, Quaternion)"/>),
+		/// before the spawner writes its values and before <see cref="PersistentPool.Spawn"/> moves it into its scene. The
+		/// NPC's start reads those values (attribute bonuses, abilities, the seed override, the scene's difficulty, the
+		/// brain the spawner prepared), so it runs when the system starts instead, as FishNet's did, and the payload is
+		/// written again after it.
+		/// </para>
+		/// <para>
+		/// Each server's system manager is followed once (<see cref="SystemManager.SystemStarted"/>) and the held NPCs are
+		/// found by their system.
+		/// </para>
+		/// </remarks>
+		private bool TryHoldServerStart()
+		{
+			if (heldStartSystem != null)
+			{
+				return true;
+			}
+			if (!PersistentPool.IsStartHeld || base.NetworkSystem == null || base.NetworkManager == null)
+			{
+				return false;
+			}
+			SystemManager systemManager = base.NetworkManager.SystemManager;
+			if (systemManager == null)
+			{
+				return false;
+			}
+			if (heldStartManagers.Add(systemManager))
+			{
+				systemManager.SystemStarted += OnHeldSystemStarted;
+			}
+			heldStartSystem = base.NetworkSystem;
+			heldStarts[heldStartSystem] = this;
+			return true;
+		}
+
+		/// <summary>Server: forgets a held start that never ran. Returns true when one was held.</summary>
+		private bool ReleaseHeldServerStart()
+		{
+			if (heldStartSystem == null)
+			{
+				return false;
+			}
+			if (heldStarts.TryGetValue(heldStartSystem, out NPC held) && ReferenceEquals(held, this))
+			{
+				heldStarts.Remove(heldStartSystem);
+			}
+			heldStartSystem = null;
+			return true;
+		}
+
+		/// <summary>Server: a system started; a held NPC's start runs now, then its payload is written again.</summary>
+		private static void OnHeldSystemStarted(NetworkSystem networkSystem)
+		{
+			if (heldStarts.Count == 0 ||
+				networkSystem == null ||
+				!heldStarts.TryGetValue(networkSystem, out NPC npc))
+			{
+				return;
+			}
+			heldStarts.Remove(networkSystem);
+			if (npc == null)
+			{
+				return;
+			}
+			npc.heldStartSystem = null;
+			npc.OnStartServer();
+			npc.WritePayload();
 		}
 
 		/// <summary>
@@ -448,6 +560,9 @@ namespace FishMMO.Shared
 		/// <param name="asServer">Whether the reset is performed on the server.</param>
 		public override void ResetState(bool asServer)
 		{
+			// A start held past its life (never started) is forgotten with it.
+			ReleaseHeldServerStart();
+
 			// Stop any decay still running, so a pooled NPC carries no timer into its next life.
 			StopCorpseDecay();
 
@@ -504,35 +619,36 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Reads the NPC's payload from the network, including ID and attribute seed. Applies attributes and sets up model.
+		/// Reads the NPC's spawn state (<see cref="CharacterComponent"/>), including ID and attribute seed. Applies attributes and sets up model.
 		/// </summary>
-		/// <param name="connection">The network connection.</param>
-		/// <param name="reader">The network reader.</param>
-		public override void ReadPayload(NetworkConnection connection, Reader reader)
+		/// <remarks>
+		/// The base reads the ID and the flags first. Read and apply flags before anything below builds the model. The animation
+		/// controller poses an already-dead character when it acquires its animator, and that
+		/// acquisition is driven by the model instantiation further down — so the flag has to
+		/// be in place first or the corpse comes up standing.
+		/// </remarks>
+		public override void ReadPayload()
 		{
-			ID = reader.ReadInt64();
+			base.ReadPayload();
+			CharacterComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
 			SceneObject.Register(this, true);
 
 			// Read the attribute seed for deterministic attribute generation.
-			npcSeed = reader.ReadInt32Unpacked();
+			npcSeed = component.Seed.Value;
 
-			/* Gender comes from the namer when there is one, and is on the wire only when there is
-			 * not. SceneObjectNamer serialises its own selectedGender in its own block, so writing a
-			 * second copy here made two behaviours owners of one fact inside a single unframed
-			 * payload buffer — the shape of thing that becomes a desync the first time somebody
-			 * reorders components. The namer precedes this behaviour on every prefab that has one,
-			 * and component order IS payload order (FishNet iterates nob.NetworkBehaviours), so its
-			 * block has already been read by the time we ask it. */
+			/* Gender comes from the namer when there is one. SceneObjectNamer replicates its own
+			 * selectedGender in its own component, on this system, so it has already arrived; it is
+			 * read from the component, because the namer may link (and read it) after this behaviour.
+			 * Without a namer the payload carried Unspecified, the only value the server ever wrote
+			 * there (see WritePayload), so no member carries it. */
 			SceneObjectNamer payloadNamer = GetComponent<SceneObjectNamer>();
-			npcGender = payloadNamer != null
-				? payloadNamer.SelectedGender
-				: (CharacterGender)reader.ReadUInt8Unpacked();
-
-			/* Read and apply flags before anything below builds the model. The animation
-			 * controller poses an already-dead character when it acquires its animator, and that
-			 * acquisition is driven by the model instantiation further down — so the flag has to
-			 * be in place first or the corpse comes up standing. */
-			Flags = reader.ReadInt32();
+			npcGender = payloadNamer != null && base.NetworkSystem.TryGetComponent(out SceneObjectNamerComponent namerComponent)
+				? (CharacterGender)namerComponent.Gender.Value
+				: CharacterGender.Unspecified;
 
 			// Instantiate the client side NPC RNG with the received seed.
 			npcRNG = new DeterministicRNG(npcSeed);
@@ -547,15 +663,17 @@ namespace FishMMO.Shared
 			AddNPCAttributes(false);
 
 			// The race (a spawner may have overridden the prefab's): models and names need it before anything below.
-			int race = reader.ReadInt32();
+			int race = component.RaceID.Value;
 			if (race != raceTemplateID)
 			{
 				raceTemplateID = race;
 				cachedRaceTemplate = null;
+				// A namer that started before this behaviour linked named the object for the prefab's race; it does nothing yet otherwise.
+				if (payloadNamer != null)
+				{
+					payloadNamer.ApplyGeneratedName();
+				}
 			}
-
-			// Modules' parts (CharacterPart), each in its own framed block.
-			CharacterParts.ReadPayload(this, connection, reader);
 
 #if !UNITY_SERVER
 			ClientCharacters[ID] = this;
@@ -585,24 +703,27 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Writes the NPC's payload to the network, including ID and attribute seed. Ensures deterministic attribute generation on clients.
+		/// Writes the NPC's spawn state to its component, including ID and attribute seed. Ensures deterministic attribute generation on clients.
 		/// </summary>
-		/// <param name="connection">The network connection.</param>
-		/// <param name="writer">The network writer.</param>
-		public override void WritePayload(NetworkConnection connection, Writer writer)
+		/// <remarks>
+		/// The base writes the ID and the flags: flags, so a client that starts observing an NPC that is ALREADY a corpse poses it
+		/// correctly (the flags setter keeps the member current from the server start on).
+		/// </remarks>
+		public override void WritePayload()
 		{
-			writer.WriteInt64(ID);
+			base.WritePayload();
+			CharacterComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
 
-			/* Write the seed for clients to use for determinism.
-			 *
-			 * Unpacked: a seed is full entropy by construction, so the signed-packed form spends
-			 * FIVE bytes on one where unpacked spends exactly four. NPCs are the highest object
-			 * count in the game and this is paid per spawn per observer. See ObservedBuffEntry. */
-			writer.WriteInt32Unpacked(npcSeed);
+			// The seed for clients to use for determinism.
+			component.Seed.Value = npcSeed;
 
 			/* The gender is still RESOLVED here — the model index drawn in ReadPayload needs it and
-			 * the namer is what rolls it — but it is only WRITTEN when there is no namer to have
-			 * written it already. See ReadPayload. */
+			 * the namer is what rolls it (and replicates it). Without a namer it is Unspecified, which
+			 * is all the payload ever carried for one. See ReadPayload. */
 			SceneObjectNamer sceneObjectNamer = GetComponent<SceneObjectNamer>();
 			if (sceneObjectNamer != null)
 			{
@@ -611,20 +732,10 @@ namespace FishMMO.Shared
 			else
 			{
 				npcGender = CharacterGender.Unspecified;
-				writer.WriteUInt8Unpacked((byte)npcGender);
 			}
 
-			/* Flags, so a client that starts observing an NPC that is ALREADY a corpse poses it
-			 * correctly. The observers RPC covers only clients who were watching at the moment of
-			 * death; PlayerCharacter has carried its flags in the payload for exactly this reason
-			 * and NPCs did not, which is why walking up to an existing corpse showed it standing. */
-			writer.WriteInt32(Flags);
-
 			// The race, which a spawner may have overridden (see ReadPayload).
-			writer.WriteInt32(raceTemplateID);
-
-			// Modules' parts (CharacterPart), each in its own framed block.
-			CharacterParts.WritePayload(this, connection, writer);
+			component.RaceID.Value = raceTemplateID;
 
 			//Log.Debug($"Writing NPC RNG Seed {npcSeed}");
 		}
@@ -632,7 +743,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Enters corpse state or returns to pool. On first call after death, the NPC
 		/// becomes a corpse (visible, immobile, immortal, and lootable) for CorpseDecayDuration
-		/// seconds. After the timer expires, the object is returned to FishNet's pool for reuse.
+		/// seconds. After the timer expires, the object is returned to the pool for reuse.
 		/// </summary>
 		/// <remarks>
 		/// Called from the server's <c>OnKilled</c> subscriber. Everything it does is server state;
@@ -812,11 +923,25 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			if (base.TimeManager != null)
+			if (base.NetworkLoopManager != null)
 			{
-				base.TimeManager.OnTick += CorpseDecayTick;
+				corpseDecayStep ??= new CorpseDecayStep { Npc = this };
+				base.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(corpseDecayStep);
 				corpseTickSubscribed = true;
 			}
+		}
+
+		/// <summary>The fallback decay's tick registration (<see cref="CorpseDecayTick"/>), made on first use.</summary>
+		private CorpseDecayStep corpseDecayStep;
+
+		/// <summary>Calls <see cref="CorpseDecayTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>, FishNet's <c>OnTick</c>).</summary>
+		private sealed class CorpseDecayStep : INetworkLoopStepCallback
+		{
+			public NPC Npc;
+
+			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyFixedUpdate;
+
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => Npc.CorpseDecayTick();
 		}
 
 		/// <summary>Stops this corpse's decay, wherever it runs. Safe to call when none is running.</summary>
@@ -833,9 +958,9 @@ namespace FishMMO.Shared
 			if (corpseTickSubscribed)
 			{
 				corpseTickSubscribed = false;
-				if (base.NetworkObject != null && base.TimeManager != null)
+				if (base.NetworkLoopManager != null)
 				{
-					base.TimeManager.OnTick -= CorpseDecayTick;
+					base.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(corpseDecayStep);
 				}
 			}
 		}
@@ -875,7 +1000,7 @@ namespace FishMMO.Shared
 				}
 			}
 
-			corpseDecayTimer -= (float)base.TimeManager.TickDelta;
+			corpseDecayTimer -= (float)base.NetworkLoopManager.TickDelta();
 			if (corpseDecayTimer <= 0f)
 				ReturnToPool();
 		}
@@ -901,7 +1026,7 @@ namespace FishMMO.Shared
 		public long LootCurrency => lootCurrency;
 
 		/// <inheritdoc />
-		public IReadOnlyCollection<NetworkConnection> LootViewers => lootViewers;
+		public IReadOnlyCollection<Connection> LootViewers => lootViewers;
 
 		/// <inheritdoc />
 		public bool HasLoot
@@ -994,7 +1119,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc />
-		public void AddLootViewer(NetworkConnection connection)
+		public void AddLootViewer(Connection connection)
 		{
 			if (connection != null)
 			{
@@ -1003,7 +1128,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc />
-		public void RemoveLootViewer(NetworkConnection connection)
+		public void RemoveLootViewer(Connection connection)
 		{
 			if (connection != null)
 			{

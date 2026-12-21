@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -224,72 +224,64 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Sends a guild's rank ladder, and the recipient's own standing in it, to one connection.
+		/// Writes a guild's rank ladder, and the recipient's own standing in it, to one connection's guild state.
 		/// </summary>
 		/// <param name="conn">The connection to inform.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="authority">The recipient's resolved standing.</param>
 		/// <remarks>
-		/// The viewer's own mask is computed here and sent, rather than left for the client to
+		/// The viewer's own mask is computed here and written, rather than left for the client to
 		/// derive by finding its rank in the ladder. Two implementations of "what may this player
 		/// do" would eventually disagree, and the client's copy is the one that draws the buttons
 		/// — so a disagreement would show as a button that does nothing rather than as a greyed
 		/// one. Presentation follows the server's answer.
 		/// </remarks>
-		private void SendGuildRankList(NetworkConnection conn, GuildAuthority authority)
+		private void SendGuildRankList(Connection conn, uint connId, GuildAuthority authority)
 		{
 			if (conn == null || !authority.IsMember)
 			{
 				return;
 			}
 
-			GuildRankListBroadcast broadcast = new GuildRankListBroadcast()
-			{
-				Ranks = BuildRankEntries(authority.Ladder),
-				ViewerRankOrder = authority.RankOrder,
-				ViewerPermissions = (long)authority.Permissions,
-				LeaderRankOrder = authority.LeaderRankOrder,
-			};
-
+			GuildRankEntry[] rankEntries = BuildRankEntries(authority.Ladder);
+			byte rankOrder = authority.RankOrder;
+			GuildPermissions permissions = authority.Permissions;
+			byte leaderRankOrder = authority.LeaderRankOrder;
 			long guildID = authority.GuildID;
-			long characterID = authority.CharacterID;
 
 			TryEnqueueMainThread(() =>
 			{
-				if (conn == null || !conn.IsActive || Server == null || conn.FirstObject == null)
+				// Connections are pooled: a changed Id means this object now belongs to another client.
+				if (conn == null || !conn.IsUsable || conn.Id != connId || Server == null || conn.FirstObject() == null)
 				{
 					return;
 				}
 
 				/* Re-checked on delivery. The resolve was asynchronous and the recipient may have
 				 * been kicked while it was in flight; a ladder is harmless but the VIEWER
-				 * PERMISSIONS in it are not, and an ex-member should not be handed a mask. */
-				IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+				 * PERMISSIONS with it are not, and an ex-member should not be handed a mask. */
+				IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 				if (guildController == null || guildController.ID != guildID)
 				{
 					return;
 				}
 
-				/* The server's own cache of this member's standing, refreshed from the same
-				 * resolve the message carries. It is only ever a pre-filter — every operation
-				 * re-resolves before deciding — but inserting a rank RENUMBERS the ladder, so a
-				 * cache left on the pre-insert order would disagree with the panel the player is
-				 * looking at until the guild update pump next ran. */
-				guildController.RankOrder = broadcast.ViewerRankOrder;
-				guildController.Permissions = (GuildPermissions)broadcast.ViewerPermissions;
-				guildController.LeaderRankOrder = broadcast.LeaderRankOrder;
-
-				Server.NetworkWrapper.Broadcast(conn, broadcast, true, Channel.Reliable);
-
-				/* This ladder came from a resolve of its own, which may be older or newer than the
-				 * one the update pump last delivered. Whatever the pump recorded this client as
-				 * holding no longer holds, so its next delivery sends the rank list again rather
-				 * than trusting a record this message may just have overwritten. */
-				guildRecipientBaselines.ForgetLadder(characterID);
+				/* The standing is also the server's own cache of it, refreshed from the same
+				 * resolve. It is only ever a pre-filter — every operation re-resolves before
+				 * deciding — but inserting a rank RENUMBERS the ladder, so a cache left on the
+				 * pre-insert order would disagree with the panel the player is looking at until
+				 * the guild update pump next ran. A refused rank edit lands here too: the ladder
+				 * the client guessed at is written back to the server's, and the member discards
+				 * whatever had not changed. */
+				guildController.RankOrder = rankOrder;
+				guildController.Permissions = permissions;
+				guildController.LeaderRankOrder = leaderRankOrder;
+				guildController.WriteRanks(rankEntries);
 			});
 		}
 
 		/// <summary>
-		/// Re-reads the ladder once and re-sends it to every member of a guild on this server.
+		/// Re-reads the ladder once and writes it to every member of a guild on this server.
 		/// </summary>
 		/// <param name="guildID">The guild whose ladder changed.</param>
 		/// <returns>Asynchronous publish task.</returns>
@@ -299,24 +291,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// roster and the ladder, read once each — rather than by resolving every member
 		/// individually. Resolving is two reads per member, which made a rank edit in a guild with a
 		/// hundred members online cost two hundred round trips; and two hundred separate reads can
-		/// straddle a second edit, so half the guild would be sent one ladder and half another.
+		/// straddle a second edit, so half the guild would be written one ladder and half another.
 		/// </para>
 		/// <para>
-		/// <b>One multicast per rank, not one message per member.</b> The message carries the
-		/// viewer's own rank and permission mask, so it is the same for everybody holding one rank:
-		/// members are grouped by the rank the snapshot gives them and each group is sent one copy,
-		/// serialised once — the update pump's delivery does the same, through the same
-		/// <see cref="DeliverRankListAudiences"/>. It used to be a separate main-thread hop, a
-		/// separate wire array and a separate send for every member.
-		/// </para>
-		/// <para>
-		/// <b>The ladder baseline is recorded, not forgotten.</b> The ladder read here becomes the
-		/// guild's delivered ladder (<see cref="AdvanceDeliveredLadder"/>), and each recipient is
-		/// recorded as holding its generation at their rank. So when the update pump then processes
-		/// the guild update this edit writes, a member who already holds that ladder is not sent it a
-		/// second time; the per-member send forgot every recipient's baseline instead, and the pump
-		/// sent the whole guild the same list again a second later. A member already holding this
-		/// generation at this rank is skipped here for the same reason.
+		/// The ladder is written to each member's guild state, whose members discard every rung that
+		/// did not change: when the update pump then processes the guild update this edit writes, a
+		/// member who already holds that ladder is written nothing new.
 		/// </para>
 		/// </remarks>
 		private async Task PublishGuildRankLadderAsync(long guildID)
@@ -383,8 +363,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Delivers a freshly read ladder to this server's members of a guild, one multicast per
-		/// rank. Main thread only.
+		/// Writes a freshly read ladder to this server's members of a guild. Main thread only.
 		/// </summary>
 		/// <param name="guildID">The guild.</param>
 		/// <param name="roster">The guild's membership rows, read with the ladder.</param>
@@ -392,7 +371,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <remarks>
 		/// Every recipient is re-checked here, on delivery. The reads were asynchronous and a member
 		/// may have been kicked, or have left, while they were in flight; a ladder is harmless but
-		/// the VIEWER PERMISSIONS in it are not, and an ex-member must not be handed a mask. A local
+		/// the VIEWER PERMISSIONS with it are not, and an ex-member must not be handed a mask. A local
 		/// member with no row in the roster was removed between the gather and the read, and gets
 		/// nothing: the update pump is already on its way to tell them they have left.
 		/// </remarks>
@@ -400,13 +379,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			if (Server == null ||
 				!Server.DataContainerRegistry.TryGet<IGuildRosterMappingData>(out var mappingData) ||
-				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData))
+				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData))
 			{
 				return;
 			}
 
-			/* A guild no longer tracked here has nobody here to deliver to, and recording its ladder
-			 * as delivered would leave a baseline behind for a guild nothing pumps. */
+			// A guild no longer tracked here has nobody here to write to.
 			if (!mappingData.GuildCharacterTracker.TryGetValue(guildID, out HashSet<long> memberIDs) ||
 				memberIDs.Count < 1)
 			{
@@ -414,50 +392,37 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			byte leaderRankOrder = LeaderRankOrderOf(ladder);
-			long generation = AdvanceDeliveredLadder(guildID, ladder, out GuildRankEntry[] rankEntries);
+			GuildRankEntry[] rankEntries = BuildRankEntries(ladder);
+			mappingData.GuildMemberTracker.TryGetValue(guildID, out Dictionary<long, GuildAddEntry> fullRows);
 
-			ReleaseGuildAudiences();
-			try
+			for (int i = 0; i < roster.Count; ++i)
 			{
-				for (int i = 0; i < roster.Count; ++i)
+				CharacterGuildData membership = roster[i];
+				if (membership.GuildID != guildID ||
+					!memberIDs.Contains(membership.CharacterID) ||
+					!characterMappingData.CharactersByID.TryGetValue(membership.CharacterID, out IPlayerCharacter member) ||
+					member == null ||
+					!member.TryGet(out IGuildMembership guildController) ||
+					guildController.ID != guildID)
 				{
-					CharacterGuildData membership = roster[i];
-					if (membership.GuildID != guildID ||
-						!memberIDs.Contains(membership.CharacterID) ||
-						!characterMappingData.CharactersByID.TryGetValue(membership.CharacterID, out IPlayerCharacter member) ||
-						member == null ||
-						!member.TryGet(out IGuildMembership guildController) ||
-						guildController.ID != guildID)
-					{
-						continue;
-					}
-
-					/* The server's own cache of this member's standing, refreshed from the same
-					 * snapshot the message carries. It is only ever a pre-filter — every operation
-					 * re-resolves before deciding — but inserting a rank RENUMBERS the ladder, so a
-					 * cache left on the pre-insert order would disagree with the panel the player is
-					 * looking at until the guild update pump next ran. */
-					guildController.RankOrder = membership.Rank;
-					guildController.Permissions = PermissionsForOrder(ladder, membership.Rank);
-					guildController.LeaderRankOrder = leaderRankOrder;
-
-					NetworkConnection owner = member.Owner;
-					if (owner == null || !owner.IsActive)
-					{
-						continue;
-					}
-
-					if (!guildRecipientBaselines.HasLadder(membership.CharacterID, guildID, generation, membership.Rank))
-					{
-						RankListAudience(membership.Rank).Add(owner, membership.CharacterID);
-					}
+					continue;
 				}
 
-				DeliverRankListAudiences(guildID, ladder, rankEntries, generation, leaderRankOrder);
-			}
-			finally
-			{
-				ReleaseGuildAudiences();
+				/* The member's standing, from the same snapshot as the ladder; it is also the
+				 * server's own pre-filter cache. Every operation re-resolves before deciding, but
+				 * inserting a rank RENUMBERS the ladder, so a cache left on the pre-insert order
+				 * would disagree with the panel the player is looking at until the guild update
+				 * pump next ran. */
+				guildController.RankOrder = membership.Rank;
+				guildController.Permissions = PermissionsForOrder(ladder, membership.Rank);
+				guildController.LeaderRankOrder = leaderRankOrder;
+				guildController.WriteRanks(rankEntries);
+
+				// An edit can give or take ViewOfficerNotes: the roster is written again in the member's new projection.
+				if (fullRows != null)
+				{
+					WriteGuildRoster(guildController, fullRows);
+				}
 			}
 		}
 
@@ -603,11 +568,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <param name="fullRow">The row with its officer note, as <see cref="BuildRosterEntry"/> built it for an officer.</param>
 		/// <param name="includeOfficerNote">Whether the recipient may read officer notes.</param>
-		/// <returns>The row to send: unchanged for an officer, with the officer note emptied otherwise.</returns>
+		/// <returns>The row to write: unchanged for an officer, with the officer note emptied otherwise.</returns>
 		/// <remarks>
 		/// The pump builds each row ONCE, in the full projection, because that is the form its
-		/// delivered-roster baseline is kept in; the copy a recipient is sent is projected from it
-		/// here, so the full roster and a delta cannot apply the officer-note filter differently.
+		/// kept roster is in; the copy a recipient is written is projected from it here, so every
+		/// path applies the officer-note filter the same way.
 		/// </remarks>
 		internal static GuildAddEntry ProjectRosterEntry(GuildAddEntry fullRow, bool includeOfficerNote)
 		{
@@ -618,32 +583,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			return fullRow;
 		}
 
-		/// <summary>
-		/// Projects a whole roster onto the wire for one class of recipient.
-		/// </summary>
-		/// <param name="guildID">The guild every row belongs to, carried once on the payload.</param>
-		/// <param name="fullRows">The guild's rows in the full projection.</param>
-		/// <param name="includeOfficerNotes">Whether the recipients may read officer notes.</param>
-		/// <returns>The roster broadcast.</returns>
-		/// <remarks>
-		/// Built at most twice per guild rather than once per member: there are exactly two
-		/// versions of this message — with officer notes and without — so a guild of a hundred
-		/// needs two arrays, not a hundred.
-		/// </remarks>
-		private static GuildAddMultipleBroadcast ProjectRoster(long guildID, GuildAddEntry[] fullRows, bool includeOfficerNotes)
-		{
-			GuildAddEntry[] entries = new GuildAddEntry[fullRows?.Length ?? 0];
-			for (int i = 0; i < entries.Length; ++i)
-			{
-				entries[i] = ProjectRosterEntry(fullRows[i], includeOfficerNotes);
-			}
-
-			return new GuildAddMultipleBroadcast()
-			{
-				GuildID = guildID,
-				Members = entries,
-			};
-		}
 		/// <summary>
 		/// Projects a rank ladder onto the wire.
 		/// </summary>

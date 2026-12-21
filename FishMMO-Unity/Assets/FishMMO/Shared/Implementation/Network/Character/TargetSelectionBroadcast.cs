@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -33,7 +34,8 @@ namespace FishMMO.Shared
 	/// any future UI mirroring), never combat resolution.
 	/// </para>
 	/// </remarks>
-	public struct TargetSelectionBroadcast : IBroadcast
+	[NetworkType]
+	public struct TargetSelectionBroadcast : IMessage
 	{
 		/// <summary>NetworkObject id of the targeted character, or 0 for no target.</summary>
 		public int TargetObjectID;

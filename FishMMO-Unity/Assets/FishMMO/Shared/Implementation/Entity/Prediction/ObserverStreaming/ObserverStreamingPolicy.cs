@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using FishNet.Transporting;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -12,15 +11,21 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <b>Two levers, both server-side.</b> The first is the observer <i>range</i>: FishNet's
-	/// <c>DistanceCondition</c> is cloned per object, so its distance can be changed at runtime
-	/// per character. It is left at the authored value by default — a crowd is bounded by
+	/// <b>Two levers, both server-side.</b> The first is the observer <i>range</i>: each object's
+	/// <see cref="ObserverStreamingEntry.AppliedRange"/>, which its <see cref="ClassifiedDistanceInterestCondition"/>
+	/// measures against, so its distance can be changed at runtime per character. It is left at the authored value by default — a crowd is bounded by
 	/// <see cref="VisibilityBudget"/>, which cuts by relevance rather than by distance — but can
 	/// still be shrunk with local density; see <see cref="RangeScaleAtHighDensity"/>.
 	/// The second is the observer <i>cap</i>: of everything a client can see, only the
 	/// <see cref="FullRateObserverCap"/> most relevant characters send every unreliable update;
 	/// the rest are sent every Nth, with N chosen by distance. Relevance favours characters in
 	/// combat, then party and guild members, then proximity.
+	/// </para>
+	/// <para>
+	/// <b>The cap is inert.</b> FishNet asked a per-object send filter before every unreliable update to every observer.
+	/// The cap's intervals are still decided and recorded per observer (<see cref="ObserverStreamingEntry.GetEffectiveInterval"/>),
+	/// but nothing applies them: every observer receives every update. The range and the visibility budget, which decide
+	/// existence, are applied in full.
 	/// </para>
 	/// <para>
 	/// Everything here is pure and static so it can be unit-tested without a network, and so the
@@ -651,15 +656,15 @@ namespace FishMMO.Shared
 		/// </list>
 		/// </para>
 		/// </remarks>
-		/// <param name="channel">Channel the send is going out on.</param>
+		/// <param name="isReliable">True when the send goes out reliably.</param>
 		/// <param name="isOwner">True when the recipient owns the object.</param>
 		/// <param name="firstSendToObserver">True when nothing has been sent to this connection since it became an observer.</param>
 		/// <param name="interval">Composed send interval for this observer; 1 is every tick.</param>
 		/// <param name="tick">Server tick the send is happening on.</param>
 		/// <param name="clientId">Recipient's client id, used as the modulo phase.</param>
-		public static bool ShouldSendToObserver(Channel channel, bool isOwner, bool firstSendToObserver, byte interval, uint tick, int clientId)
+		public static bool ShouldSendToObserver(bool isReliable, bool isOwner, bool firstSendToObserver, byte interval, uint tick, int clientId)
 		{
-			if (channel != Channel.Unreliable || isOwner || firstSendToObserver)
+			if (isReliable || isOwner || firstSendToObserver)
 			{
 				return true;
 			}

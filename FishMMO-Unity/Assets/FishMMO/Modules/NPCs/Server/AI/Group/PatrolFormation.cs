@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using FishMMO.Shared;
 
 namespace FishMMO.Server.Implementation.World.SceneServer.AI
 {
@@ -175,12 +176,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return;
 			}
 
-			FishNet.Managing.Timing.TimeManager clock = leader.TimeManager;
-			uint tick = clock != null ? clock.LocalTick : 0u;
+			Nucleus.Managers.NetworkLoop.NetworkLoopManager clock = leader.NetworkLoopManager;
+			uint tick = clock != null ? clock.Tick : 0u;
 			bool due = !updatedOnce || tick != tickUpdated;
 			if (due || leaderChanged)
 			{
-				UpdateHeading(tick, clock != null ? (float)clock.TickDelta : 0f);
+				UpdateHeading(tick, clock != null ? (float)clock.TickDelta() : 0f);
 			}
 
 			bool mounted = leader.IsMounted;

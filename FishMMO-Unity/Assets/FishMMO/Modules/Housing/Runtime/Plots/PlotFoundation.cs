@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Object.Synchronizing;
-using FishNet.Transporting;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
@@ -20,8 +18,12 @@ namespace FishMMO.Shared
 	/// <para>Foundations announce themselves through <see cref="Registry"/> rather than being
 	/// discovered by a scene sweep, because a sweep would have to know when a scene had finished
 	/// loading and would find nothing in an additively-loaded one that arrives later.</para>
+	///
+	/// <para>Its replicated state (<see cref="State"/>, <see cref="BuilderCharacterID"/>) rides its sibling
+	/// <see cref="PlotFoundationState"/>, since an <see cref="Interactable"/>'s component is fixed.</para>
 	/// </remarks>
 	[RequireComponent(typeof(SceneObjectNamer))]
+	[RequireComponent(typeof(PlotFoundationState))]
 	public class PlotFoundation : Interactable, IPlotFoundation, IScenePlot
 	{
 		/// <summary>
@@ -425,17 +427,19 @@ namespace FishMMO.Shared
 		///
 		/// <para>Server-authoritative and persisted on the plot row, so it survives the scene being
 		/// unloaded, the channel being torn down, and the owner logging out.</para>
+		///
+		/// <para>Held here and replicated by <see cref="PlotFoundationState"/>
+		/// (<see cref="PlotFoundationComponent.PlotState"/>), which a client's copy is read back from.</para>
 		/// </remarks>
-		private readonly SyncVar<int> plotState = new SyncVar<int>((int)PlotState.Empty, new SyncTypeSettings()
-		{
-			SendRate = 0.0f,
-			Channel = Channel.Reliable,
-			ReadPermission = ReadPermission.Observers,
-			WritePermission = WritePermission.ServerOnly,
-		});
+		private PlotState plotState = PlotState.Empty;
+
+		/// <summary>
+		/// The sibling that replicates <see cref="State"/> and <see cref="BuilderCharacterID"/>.
+		/// </summary>
+		private PlotFoundationState plotFoundationState;
 
 		/// <inheritdoc />
-		public PlotState State => (PlotState)plotState.Value;
+		public PlotState State => plotState;
 
 		/// <summary>
 		/// Raised on every process when the plot's lifecycle state changes, so its look can follow.
@@ -458,30 +462,42 @@ namespace FishMMO.Shared
 			{
 				namer.Settings.Mode = SceneObjectNamingMode.Authored;
 			}
+			plotFoundationState = GetComponent<PlotFoundationState>();
 			JoinRegistry();
 		}
 
 		public override void OnStartClient()
 		{
 			base.OnStartClient();
-			plotState.OnChange += PlotState_OnChange;
 			OnStateChanged?.Invoke(State);
 		}
 
-		/// <inheritdoc />
-		public override void OnStopClient()
+		/// <summary>
+		/// Client: takes the state the server wrote (<see cref="PlotFoundationState"/>), the spawn's and each change, and
+		/// raises <see cref="OnStateChanged"/> so the look follows.
+		/// </summary>
+		/// <remarks>
+		/// A host's server already holds these, and its copy is the one its rules read: there it only raises.
+		/// </remarks>
+		internal void ReadState(PlotState state, long builderCharacterID)
 		{
-			base.OnStopClient();
-			plotState.OnChange -= PlotState_OnChange;
+			if (!IsServerStarted)
+			{
+				plotState = state;
+				this.builderCharacterID = builderCharacterID;
+			}
+			OnStateChanged?.Invoke(state);
 		}
 
-		private void PlotState_OnChange(int previous, int next, bool asServer)
+		/// <summary>
+		/// Server: writes <see cref="State"/> and <see cref="BuilderCharacterID"/> to the sibling that replicates them.
+		/// </summary>
+		private void WriteState()
 		{
-			if (asServer)
+			if (plotFoundationState != null)
 			{
-				return;
+				plotFoundationState.Write();
 			}
-			OnStateChanged?.Invoke((PlotState)next);
 		}
 
 		/// <summary>
@@ -542,24 +558,20 @@ namespace FishMMO.Shared
 		/// <para>Server-authoritative, and deliberately not persisted: a session is a person standing
 		/// there with the editor open. If the server dies, nobody is standing there any more, and a
 		/// stored session would leave the plot locked with no way to unlock it.</para>
+		///
+		/// <para>Replicated by <see cref="PlotFoundationState"/> (<see cref="PlotFoundationComponent.BuilderCharacterID"/>).</para>
 		/// </remarks>
-		private readonly SyncVar<long> builderCharacterID = new SyncVar<long>(0, new SyncTypeSettings()
-		{
-			SendRate = 0.0f,
-			Channel = Channel.Reliable,
-			ReadPermission = ReadPermission.Observers,
-			WritePermission = WritePermission.ServerOnly,
-		});
+		private long builderCharacterID;
 
 		/// <summary>
 		/// The character currently editing this plot, or zero.
 		/// </summary>
-		public long BuilderCharacterID => builderCharacterID.Value;
+		public long BuilderCharacterID => builderCharacterID;
 
 		/// <summary>
 		/// True while somebody is editing this plot.
 		/// </summary>
-		public bool IsBeingBuilt => builderCharacterID.Value != 0;
+		public bool IsBeingBuilt => builderCharacterID != 0;
 
 		/// <summary>
 		/// Everything a character may do here right now.
@@ -599,7 +611,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public bool AllowsEntry(long characterID, long characterGuildID)
 		{
-			if (IsBeingBuilt && builderCharacterID.Value != characterID)
+			if (IsBeingBuilt && builderCharacterID != characterID)
 			{
 				return false;
 			}
@@ -616,7 +628,8 @@ namespace FishMMO.Shared
 		/// <param name="characterID">The editing character, or zero to close the session.</param>
 		public void SetBuilder(long characterID)
 		{
-			builderCharacterID.Value = characterID;
+			builderCharacterID = characterID;
+			WriteState();
 		}
 
 		/// <summary>
@@ -707,7 +720,8 @@ namespace FishMMO.Shared
 		{
 			PlotID = plotID;
 			Owner = owner;
-			plotState.Value = (int)state;
+			plotState = state;
+			WriteState();
 
 			/* Only overwritten when the caller actually read the access list. Passing null here
 			 * means "I did not load this", not "there is nobody", and clobbering a resolved list
@@ -731,8 +745,9 @@ namespace FishMMO.Shared
 		/// </summary>
 		public void ApplyState(PlotState state)
 		{
-			bool changed = plotState.Value != (int)state;
-			plotState.Value = (int)state;
+			bool changed = plotState != state;
+			plotState = state;
+			WriteState();
 			if (changed)
 			{
 				Registry.RaiseStateApplied(this);

@@ -294,27 +294,24 @@ at the most. A number at the end of its range (±18000) writes nothing more.
 `AggressionLockSeconds` (300 s) after the character, with aggression on, hit or killed something or was hit; without the
 lock a player could strike, turn aggression off and be out of reach of the retaliation. `AutoAggressionAttacks` (3)
 different attack casts refused at the same character within `AutoAggressionWindowSeconds` (10 s), which only aggression
-would have let land, turn it on. The state reaches peers in the spawn payload and in `FactionAggressionStateBroadcast` /
-`FactionAggressionLockBroadcast`.
+would have let land, turn it on. The toggle (every reader) and the lock end (the owner only) are members of the
+controller's component (`FactionControllerComponent.AggressionEnabled`, `AggressionLockedUntilTick`).
 
 ### On the wire
 
-Relations never travel: every peer derives them. An NPC's faction block is one byte: its standings follow from its race,
-which its own block carries. One sworn to a non-race faction adds that faction's ID (five bytes). A character with
-standings of its own (a player, a pet) writes a zero byte and a framed block. The block is framed by a byte count (so `ReadPayload` can
-resynchronise after rejecting one) and carries the allegiance ID, the aggression toggle, the lock end (owner only, else
-0) and a derived flag. An owned roster (a player, a pet) adds its baseline faction
-ID, a shape byte and the earned rows: exact `Int32` standings for the **owner**, one sign byte per row for **everyone
-else**. Changes go to the owner as `FactionUpdateBroadcast` / `FactionUpdateMultipleBroadcast` (exact values) and to
-observers as `CharacterObserverFactionUpdateBroadcast` (-1, 0 or +1, sent only when a row's sign differs from what the
-observer holds, the baseline's sign for a row it was never sent). An observer installs `ObserverStandIn(sign)`, a value
-just past the band on the sign's side: the player rule needs only the sign, and the exact value would hand a
-packet-inspecting client a peer's progression. The flush subscribes to `TimeManager.OnTick` only while something is
-dirty or kills are waiting for a fight to end (not for a dungeon).
+Relations never travel: every peer derives them. The faction state is the members of `FactionControllerComponent`, in
+three layers. Every reader gets the allegiance ID (an NPC sworn to a non-race faction), the derived flag (an ordinary
+NPC: nothing else is carried, its standings follow from its race, which travels with the NPC), the baseline faction ID
+and the aggression toggle. The **owner** alone (`FactionControllerOwnerComponent`, `ControllerOnly`) gets its exact
+earned rows, its exact number with each group and the lock end; **everyone else** (`FactionControllerObserverComponent`,
+`ObserversExceptController`) gets one sign byte per earned row and the whole steps (of 2500) of each group. A member
+discards a write of the value it holds, so observers hear of a row only when its sign crosses a band. An observer
+installs `ObserverStandIn(sign)`, a value just past the band on the sign's side: the player rule needs only the sign,
+and the exact value would hand a packet-inspecting client a peer's progression. The controller registers a tick
+callback only while kills are waiting for a fight to end (not for a dungeon).
 
-The group numbers follow the rows in the block (place and `Int16` for the owner, place and whole steps of 2500 for
-everyone else) and change by `FactionGroupStandingsBroadcast` and `CharacterObserverFactionGroupBroadcast`, once per
-fight or dungeon. A group travels as its place in `FactionRelations.Groups`, one byte.
+A group travels as its place in `FactionRelations.Groups`, one byte, and changes once per fight or dungeon. A number
+at zero is removed rather than carried.
 
 ### Telling the player
 

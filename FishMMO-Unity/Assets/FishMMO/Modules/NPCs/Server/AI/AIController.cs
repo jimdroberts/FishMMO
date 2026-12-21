@@ -3,10 +3,10 @@ using System.Runtime.CompilerServices;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Serialization;
-using FishNet.Managing;
-using FishNet.Managing.Server;
-using FishNet.Managing.Timing;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Managers.Server;
 using FishMMO.Shared.Core;
 using FishMMO.Logging;
 using FishMMO.Shared;
@@ -58,29 +58,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <summary>
 		/// The character's network object, or null before the brain is bound.
 		/// </summary>
-		public NetworkObject NetworkObject => Character != null ? Character.NetworkObject : null;
+		public NetworkSystemObject NetworkObject => Character != null ? Character.NetworkObject : null;
 
 		/// <summary>
 		/// The network manager the character is spawned under, or null.
 		/// </summary>
-		public NetworkManager NetworkManager
-		{
-			get
-			{
-				NetworkObject networkObject = NetworkObject;
-				return networkObject != null ? networkObject.NetworkManager : null;
-			}
-		}
+		public CoreManager NetworkManager => Character is BaseCharacter character ? character.NetworkManager : null;
 
 		/// <summary>
-		/// The time manager of <see cref="NetworkManager"/>, or null.
+		/// The network loop manager of <see cref="NetworkManager"/>, or null (FishNet's time manager).
 		/// </summary>
-		public TimeManager TimeManager
+		public NetworkLoopManager NetworkLoopManager
 		{
 			get
 			{
-				NetworkManager networkManager = NetworkManager;
-				return networkManager != null ? networkManager.TimeManager : null;
+				CoreManager networkManager = NetworkManager;
+				return networkManager != null ? networkManager.NetworkLoopManager : null;
 			}
 		}
 
@@ -91,7 +84,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		{
 			get
 			{
-				NetworkManager networkManager = NetworkManager;
+				CoreManager networkManager = NetworkManager;
 				return networkManager != null ? networkManager.ServerManager : null;
 			}
 		}
@@ -120,9 +113,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			Initialized = true;
 			Character = character;
 			Character.RegisterCharacterBehaviour(this);
+			// Observer streaming keys its entries by the character's network object.
+			observerNetworkObject = character.NetworkObject;
 
 			InitializeOnce();
 		}
+
+		/// <summary>
+		/// The character's network object, which <see cref="ObserverStreamingRegistry"/> measures, or null.
+		/// </summary>
+		private NetworkSystemObject observerNetworkObject;
 
 		/// <inheritdoc />
 		public void OnStartCharacter() { }
@@ -3314,8 +3314,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <returns>True when the measurement is valid.</returns>
 		public bool TryGetNearestPlayerSqrDistance(out float sqrDistance)
 		{
-			if (NetworkObject != null &&
-				ObserverStreamingRegistry.TryGetNearestViewerDistance(NetworkObject, out float distance))
+			if (observerNetworkObject != null &&
+				ObserverStreamingRegistry.TryGetNearestViewerDistance(observerNetworkObject, out float distance))
 			{
 				sqrDistance = distance * distance;
 				return true;
@@ -3795,7 +3795,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			Ability bestAbility = null;
 			float bestScore = float.MinValue;
 
-			uint currentTick = cooldownController.ResolveAuthoritativeTick(TimeManager.LocalTick);
+			uint currentTick = cooldownController.ResolveAuthoritativeTick(NetworkLoopManager.Tick);
 
 			for (int i = 0; i < cachedAbilities.Count; i++)
 			{
@@ -3869,7 +3869,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			RebuildAbilityCacheIfDirty(abilityController);
 
 			float sqrMinRange = minRange * minRange;
-			uint currentTick = cooldownController.ResolveAuthoritativeTick(TimeManager.LocalTick);
+			uint currentTick = cooldownController.ResolveAuthoritativeTick(NetworkLoopManager.Tick);
 
 			for (int i = 0; i < cachedAbilities.Count; i++)
 			{

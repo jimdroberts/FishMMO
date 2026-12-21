@@ -1,8 +1,8 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
-using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Managing.Predicting;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
@@ -42,16 +42,16 @@ namespace FishMMO.Shared
 		public Collider Collider { get; set; }
 
 		/// <inheritdoc/>
-		public NetworkConnection Owner => null;
+		public Connection Owner => null;
 
 		/// <inheritdoc/>
-		public NetworkObject NetworkObject => null;
+		public NetworkSystemObject NetworkObject => null;
 
 		/// <inheritdoc/>
-		public PredictionManager PredictionManager => null;
+		public NetworkSystem NetworkSystem => null;
 
 		/// <inheritdoc/>
-		public HashSet<NetworkConnection> Observers => null;
+		public HashSet<Connection> Observers => null;
 
 		/// <inheritdoc/>
 		public bool IsTeleporting => false;

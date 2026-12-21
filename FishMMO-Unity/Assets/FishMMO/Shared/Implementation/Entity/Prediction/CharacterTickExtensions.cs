@@ -8,7 +8,7 @@ namespace FishMMO.Shared
 	public static class CharacterTickExtensions
 	{
 		/// <summary>
-		/// Returns the local TimeManager tick for the provided character, or 0 when unavailable.
+		/// Returns the character's network loop tick (<see cref="BaseCharacter.LocalTick"/>), or 0 when unavailable.
 		/// </summary>
 		public static uint GetLocalTick(this ICharacter character)
 		{

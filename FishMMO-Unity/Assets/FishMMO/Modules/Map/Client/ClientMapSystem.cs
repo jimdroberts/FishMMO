@@ -338,12 +338,12 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>The server's list of scenes the account has entered (<c>FogOfWarScenesBroadcast</c>).</summary>
-		public static void ApplyServerScenes(string[] sceneNames, int[] exploredCounts)
+		public static void ApplyServerScenes(List<string> sceneNames, int[] exploredCounts)
 		{
 			visitedScenes.Clear();
 			if (sceneNames != null)
 			{
-				for (int i = 0; i < sceneNames.Length; ++i)
+				for (int i = 0; i < sceneNames.Count; ++i)
 				{
 					if (!string.IsNullOrEmpty(sceneNames[i]))
 					{

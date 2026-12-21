@@ -5,9 +5,10 @@
 // which would bury real warnings under hundreds more for code never written against it.
 #nullable enable annotations
 
-using FishNet.Connection;
-using FishNet.Managing;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using AccountVerificationChannels = FishMMO.Database.Data.Enums.AccountVerificationChannels;
@@ -32,7 +33,7 @@ namespace FishMMO.Server.Implementation
 	/// <summary>
 	/// SRP-6a server authenticator. Delegates all handshake, channel, worker, and protocol logic
 	/// to <see cref="SrpAuthenticatorCore{TConnection}"/> in FishMMO-Auth.
-	/// This class bridges FishNet broadcast events to the core and provides Unity/DB callbacks.
+	/// This class bridges Nucleus broadcast events to the core and provides Unity/DB callbacks.
 	/// </summary>
 	public class ServerAuthenticator : BaseServerAuthenticator
 	{
@@ -43,7 +44,7 @@ namespace FishMMO.Server.Implementation
 		private ServerAuthenticatorCore core;
 
 		/// <inheritdoc/>
-		protected override BaseAuthenticatorCore<NetworkConnection> Core => core;
+		protected override BaseAuthenticatorCore<Connection> Core => core;
 
 		/// <summary>Backing field for <see cref="LoginServerId"/>.</summary>
 		private long loginServerId;
@@ -154,7 +155,7 @@ namespace FishMMO.Server.Implementation
 		/// connection for the whole wait — which the handshake-timeout sweep would
 		/// otherwise treat as a client that never handshook and disconnect.
 		/// </remarks>
-		protected override bool IsConnectionAwaitingQueueAdmission(NetworkConnection conn)
+		protected override bool IsConnectionAwaitingQueueAdmission(Connection conn)
 		{
 			return Server?.BehaviourRegistry != null &&
 				Server.BehaviourRegistry.TryGet<LoginServer.LoginQueueSystem>(out var queueSystem) &&
@@ -166,9 +167,9 @@ namespace FishMMO.Server.Implementation
 		/// <inheritdoc/>
 		protected override void InitializeCoreInstance()
 		{
-			var sam = Server.AccountManager as ISrpAccountManager<NetworkConnection>
+			var sam = Server.AccountManager as ISrpAccountManager<Connection>
 				?? throw new InvalidOperationException(
-					$"{LogPrefix}: Server.AccountManager must implement ISrpAccountManager<NetworkConnection>. " +
+					$"{LogPrefix}: Server.AccountManager must implement ISrpAccountManager<Connection>. " +
 					$"Actual type: {Server.AccountManager?.GetType().FullName ?? "null"}.");
 			core = new ServerAuthenticatorCore(this, sam);
 			core.LoginServerId = loginServerId;
@@ -195,11 +196,11 @@ namespace FishMMO.Server.Implementation
 					PendingAuthRules.DefaultLoginPendingCap(core.VerifyChannelCapacity, core.ProofChannelCapacity));
 				// Sign-ins one address may complete within two seconds, the same key on every server.
 				core.HandshakeIpBurst = Server.Configuration.GetInt("AuthSignInBurstPerIP",
-					BaseAuthenticatorCore<NetworkConnection>.DefaultHandshakeIpBurst);
+					BaseAuthenticatorCore<Connection>.DefaultHandshakeIpBurst);
 				// Seconds a player has to answer each two-factor prompt (default 120, kept within
 				// 30-600 by the core). Only this server prompts, so only it reads the key.
 				core.TwoFactorWindowSeconds = Server.Configuration.GetInt("AuthTwoFactorWindowSeconds",
-					(int)BaseAuthenticatorCore<NetworkConnection>.DefaultTwoFactorWindowSeconds);
+					(int)BaseAuthenticatorCore<Connection>.DefaultTwoFactorWindowSeconds);
 			}
 
 			// Apply cached key material that was set before the core was created,
@@ -223,15 +224,15 @@ namespace FishMMO.Server.Implementation
 		}
 
 		/// <inheritdoc/>
-		public override IAccountManager<NetworkConnection> CreateAccountManager() =>
+		public override IAccountManager<Connection> CreateAccountManager() =>
 			new SrpAccountManager();
 
 		/// <inheritdoc/>
-		protected override void RegisterProtocolHandlers(NetworkManager networkManager)
+		protected override void RegisterProtocolHandlers(CoreManager networkManager)
 		{
-			networkManager.ServerManager.RegisterBroadcast<SrpVerifyRequestBroadcast>(OnServerSrpVerifyBroadcastReceived, false);
-			networkManager.ServerManager.RegisterBroadcast<SrpProofBroadcast>(OnServerSrpProofBroadcastReceived, false);
-			networkManager.ServerManager.RegisterBroadcast<TwoFactorVerifyBroadcast>(OnServerTwoFactorVerifyBroadcastReceived, false);
+			networkManager.MessageManager.RegisterMessageHandler<SrpVerifyRequestBroadcast>(OnServerSrpVerifyBroadcastReceived);
+			networkManager.MessageManager.RegisterMessageHandler<SrpProofBroadcast>(OnServerSrpProofBroadcastReceived);
+			networkManager.MessageManager.RegisterMessageHandler<TwoFactorVerifyBroadcast>(OnServerTwoFactorVerifyBroadcastReceived);
 			// RevokeTokenBroadcast is registered by BaseServerAuthenticator, so that World and
 			// Scene servers honour a logout revocation as well as the LoginServer.
 		}
@@ -247,38 +248,41 @@ namespace FishMMO.Server.Implementation
 		#region UDP Receiver Gates (routes to core)
 
 		/// <summary>Routes an incoming <see cref="SrpVerifyRequestBroadcast"/> to the core SRP verify channel.</summary>
-		internal void OnServerSrpVerifyBroadcastReceived(NetworkConnection conn, SrpVerifyRequestBroadcast msg, Channel channel)
+		internal void OnServerSrpVerifyBroadcastReceived(in MessageContext context, SrpVerifyRequestBroadcast msg)
 		{
+			Connection conn = context.SenderConnection;
 			// Validate wire-format bounds before any allocation or crypto work.
 			// Reject oversized payloads on the network thread.
 			if (msg.Username == null || msg.Username.Length > AuthSizeLimits.MaxSrpUsernameSize ||
 				msg.PublicEphemeral == null || msg.PublicEphemeral.Length > AuthSizeLimits.MaxSrpEphemeralSize)
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 			core?.OnSrpVerifyReceived(conn, msg.Username, msg.PublicEphemeral, msg.Seq);
 		}
 
 		/// <summary>Routes an incoming <see cref="SrpProofBroadcast"/> to the core SRP proof channel.</summary>
-		internal void OnServerSrpProofBroadcastReceived(NetworkConnection conn, SrpProofBroadcast msg, Channel channel)
+		internal void OnServerSrpProofBroadcastReceived(in MessageContext context, SrpProofBroadcast msg)
 		{
+			Connection conn = context.SenderConnection;
 			// Validate wire-format bounds before any allocation or crypto work.
 			if (msg.Proof == null || msg.Proof.Length > AuthSizeLimits.MaxSrpProofSize)
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 			core?.OnSrpProofReceived(conn, msg.Proof, msg.Seq);
 		}
 
 		/// <summary>Routes an incoming <see cref="TwoFactorVerifyBroadcast"/> to the core TOTP verification handler.</summary>
-		internal void OnServerTwoFactorVerifyBroadcastReceived(NetworkConnection conn, TwoFactorVerifyBroadcast msg, Channel channel)
+		internal void OnServerTwoFactorVerifyBroadcastReceived(in MessageContext context, TwoFactorVerifyBroadcast msg)
 		{
+			Connection conn = context.SenderConnection;
 			// Validate wire-format bounds before any allocation or crypto work.
 			if (msg.Code == null || msg.Code.Length > AuthSizeLimits.MaxTotpCodeSize)
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 			core?.OnTwoFactorVerifyReceived(conn, msg.Code, msg.Seq);
@@ -289,13 +293,13 @@ namespace FishMMO.Server.Implementation
 		#region DB Implementations (called by ServerAuthenticatorCore)
 
 		/// <summary>Fetches the SRP account data required for login from the database.</summary>
-		private async Task<SrpAuthenticatorCore<NetworkConnection>.SrpAccountLookupResult> FetchAccountForLoginCoreAsync(string identifier, bool isEmail)
+		private async Task<SrpAuthenticatorCore<Connection>.SrpAccountLookupResult> FetchAccountForLoginCoreAsync(string identifier, bool isEmail)
 		{
 			if (Server.Database?.ServiceRegistry == null ||
 				!Server.Database.ServiceRegistry.TryGet<IAccountService>(out var svc))
 			{
 				// No account service is this server failing, not the account missing.
-				return new SrpAuthenticatorCore<NetworkConnection>.SrpAccountLookupResult { IsSuccess = false, IsServerError = true };
+				return new SrpAuthenticatorCore<Connection>.SrpAccountLookupResult { IsSuccess = false, IsServerError = true };
 			}
 
 			var result = await svc.FetchForLoginAsync(identifier, isEmail);
@@ -313,7 +317,7 @@ namespace FishMMO.Server.Implementation
 				{
 					await Log.Warning(LogPrefix, $"FetchForLoginAsync DB error: [{result.ErrorCode}] {result.ErrorMessage}. The sign-in is answered ServerBusy.");
 				}
-				return new SrpAuthenticatorCore<NetworkConnection>.SrpAccountLookupResult { IsSuccess = false, IsServerError = serverError };
+				return new SrpAuthenticatorCore<Connection>.SrpAccountLookupResult { IsSuccess = false, IsServerError = serverError };
 			}
 
 			var d = result.Data;
@@ -324,7 +328,7 @@ namespace FishMMO.Server.Implementation
 			if (!BotAccounts.MaySignIn(d.Name, LoginSecurityPolicy.IsBotAccountsEnabled(Server?.Configuration)))
 			{
 				await Log.Warning(LogPrefix, $"Sign-in by bot account '{d.Name}' refused: {LoginSecurityPolicy.AllowBotAccountsKey} is off on this login server.");
-				return new SrpAuthenticatorCore<NetworkConnection>.SrpAccountLookupResult { IsSuccess = false, IsServerError = false };
+				return new SrpAuthenticatorCore<Connection>.SrpAccountLookupResult { IsSuccess = false, IsServerError = false };
 			}
 
 			/* Which codes this account is asked for, under THIS server's switches: AccountVerificationRules,
@@ -337,7 +341,7 @@ namespace FishMMO.Server.Implementation
 			IServerConfiguration configuration = Server?.Configuration;
 			AccountVerificationChannels outstanding = AccountVerificationRules.Outstanding(d, AccountVerificationPolicy.EnabledChannels(configuration));
 
-			return new SrpAuthenticatorCore<NetworkConnection>.SrpAccountLookupResult
+			return new SrpAuthenticatorCore<Connection>.SrpAccountLookupResult
 			{
 				IsSuccess = true,
 				IsVerified = d.Verified ||
@@ -449,24 +453,24 @@ namespace FishMMO.Server.Implementation
 		/// plain false when it failed, so a correct code refused for a timeout was reported as
 		/// TwoFactorInvalid and counted toward the two-factor lockout (issue #267).
 		/// </returns>
-		private async Task<SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome> VerifyTotpCodeCoreAsync(string username, string totpCode, byte[] totpMasterKeySnapshot)
+		private async Task<SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome> VerifyTotpCodeCoreAsync(string username, string totpCode, byte[] totpMasterKeySnapshot)
 		{
 			if (totpMasterKeySnapshot == null || totpMasterKeySnapshot.Length != 32 ||
 				Server.Database?.ServiceRegistry == null ||
 				!Server.Database.ServiceRegistry.TryGet<IAccountService>(out var accountService))
 			{
 				// A server without its key or its database cannot check anything; the player's code is not at fault.
-				return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.ServerError;
+				return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.ServerError;
 			}
 
 			var accountResult = await accountService.FetchForLoginAsync(username, username.Contains('@'));
 			if (!accountResult.IsSuccess)
 			{
 				await Log.Warning(LogPrefix, $"Two-factor account fetch failed for '{username}': [{accountResult.ErrorCode}] {accountResult.ErrorMessage}. Answered ServerBusy.");
-				return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.ServerError;
+				return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.ServerError;
 			}
 			if (string.IsNullOrEmpty(accountResult.Data.TotpSecret))
-				return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.Invalid;
+				return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.Invalid;
 
 			/* Shape test lives next to the generator now. This used to be a local copy looking
 			 * for "eleven characters with a hyphen at index five", which GenerateRecoveryCodes
@@ -477,15 +481,15 @@ namespace FishMMO.Server.Implementation
 			if (isRecoveryCode)
 			{
 				if (!Server.Database.ServiceRegistry.TryGet<ITwoFactorRecoveryCodeService>(out var rcSvc))
-					return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.ServerError;
+					return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.ServerError;
 				var codesResult = await rcSvc.FetchUnusedByAccountAsync(username);
 				if (!codesResult.IsSuccess)
 				{
 					await Log.Warning(LogPrefix, $"Recovery code fetch failed for '{username}': [{codesResult.ErrorCode}] {codesResult.ErrorMessage}. Answered ServerBusy.");
-					return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.ServerError;
+					return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.ServerError;
 				}
 				if (codesResult.Data == null || codesResult.Data.Count == 0)
-					return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.Invalid;
+					return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.Invalid;
 				string matchedHash = null;
 				foreach (var code in codesResult.Data)
 				{
@@ -495,20 +499,20 @@ namespace FishMMO.Server.Implementation
 						break;
 					}
 				}
-				if (matchedHash == null) return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.Invalid;
+				if (matchedHash == null) return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.Invalid;
 				var consumeResult = await rcSvc.ConsumeCodeAsync(username, matchedHash);
 				if (consumeResult.IsSuccess)
 				{
 					await CancelPendingTwoFactorResetAsync(accountResult.Data.Name, accountResult.Data.Email);
-					return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.Valid;
+					return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.Valid;
 				}
 				if (IsWrongTwoFactorCodeAnswer(consumeResult.ErrorCode))
 				{
 					// Already consumed: the one-use guard doing its job.
-					return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.Invalid;
+					return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.Invalid;
 				}
 				await Log.Warning(LogPrefix, $"Recovery code consume failed for '{username}': [{consumeResult.ErrorCode}] {consumeResult.ErrorMessage}. Answered ServerBusy.");
-				return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.ServerError;
+				return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.ServerError;
 			}
 			else
 			{
@@ -517,22 +521,22 @@ namespace FishMMO.Server.Implementation
 				{
 					plaintextSecret = CryptoHelper.TwoFactor.DecryptTotpSecret(totpMasterKeySnapshot, username, accountResult.Data.TotpSecret);
 					var (valid, windowUsed) = CryptoHelper.TwoFactor.VerifyTotpCode(plaintextSecret, totpCode, accountResult.Data.LastTotpWindow);
-					if (!valid) return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.Invalid;
+					if (!valid) return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.Invalid;
 					var persistResult = accountResult.Data.TotpVerifiedAt == null
 						? await accountService.PersistTotpVerifiedAtAsync(username, windowUsed)
 						: await accountService.PersistLastTotpWindowAsync(username, windowUsed);
 					if (persistResult.IsSuccess)
 					{
 						await CancelPendingTwoFactorResetAsync(accountResult.Data.Name, accountResult.Data.Email);
-						return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.Valid;
+						return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.Valid;
 					}
 					if (IsWrongTwoFactorCodeAnswer(persistResult.ErrorCode))
 					{
 						// The window was already used: the replay guard doing its job.
-						return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.Invalid;
+						return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.Invalid;
 					}
 					await Log.Warning(LogPrefix, $"TOTP window persist failed for '{username}': [{persistResult.ErrorCode}] {persistResult.ErrorMessage}. Answered ServerBusy.");
-					return SrpAuthenticatorCore<NetworkConnection>.TwoFactorVerifyOutcome.ServerError;
+					return SrpAuthenticatorCore<Connection>.TwoFactorVerifyOutcome.ServerError;
 				}
 				finally
 				{
@@ -763,15 +767,15 @@ namespace FishMMO.Server.Implementation
 
 		#endregion
 
-		#region Inner Core (bridges FishNet callbacks to SrpAuthenticatorCore)
+		#region Inner Core (bridges Nucleus callbacks to SrpAuthenticatorCore)
 
 		/// <summary>
 		/// Inner sealed implementation of <see cref="SrpAuthenticatorCore{TConnection}"/> bound to
-		/// <see cref="NetworkConnection"/>. All abstract callbacks route to <see cref="outer"/>
-		/// (the enclosing <see cref="ServerAuthenticator"/>), which provides FishNet broadcasts,
+		/// <see cref="Connection"/>. All abstract callbacks route to <see cref="outer"/>
+		/// (the enclosing <see cref="ServerAuthenticator"/>), which provides Nucleus sends,
 		/// DB access, and event invocation.
 		/// </summary>
-		private sealed class ServerAuthenticatorCore : SrpAuthenticatorCore<NetworkConnection>
+		private sealed class ServerAuthenticatorCore : SrpAuthenticatorCore<Connection>
 		{
 			/// <summary>The enclosing <see cref="ServerAuthenticator"/> instance that hosts this core.</summary>
 			private readonly ServerAuthenticator outer;
@@ -779,21 +783,21 @@ namespace FishMMO.Server.Implementation
 			/// <summary>
 			/// Initializes the core with the enclosing authenticator and the SRP account manager.
 			/// </summary>
-			public ServerAuthenticatorCore(ServerAuthenticator outer, ISrpAccountManager<NetworkConnection> accountManager)
+			public ServerAuthenticatorCore(ServerAuthenticator outer, ISrpAccountManager<Connection> accountManager)
 				: base(accountManager) => this.outer = outer;
 
 			// ── BaseAuthenticatorCore abstracts ──────────────────────────────
 			/// <inheritdoc/>
-			protected override bool IsConnectionAuthenticated(NetworkConnection conn) => conn.IsAuthenticated;
+			protected override bool IsConnectionAuthenticated(Connection conn) => conn.IsAuthenticated;
 			/// <inheritdoc/>
-			protected override string GetConnectionAddress(NetworkConnection conn) => conn.GetAddress();
+			protected override string GetConnectionAddress(Connection conn) => conn.RemoteAddress;
 			/// <inheritdoc/>
-			protected override int GetConnectionClientId(NetworkConnection conn) => conn.ClientId;
+			protected override int GetConnectionClientId(Connection conn) => (int)conn.Id;
 			/// <inheritdoc/>
-			protected override string ResolveRateLimitKey(NetworkConnection conn) => outer.ResolveRateLimitKey(conn);
+			protected override string ResolveRateLimitKey(Connection conn) => outer.ResolveRateLimitKey(conn);
 
 			/// <inheritdoc/>
-			protected override string? ResolveClientRealIp(NetworkConnection conn)
+			protected override string? ResolveClientRealIp(Connection conn)
 			{
 				if (conn == null) return null;
 				// Authenticator-owned cache is the source of truth (written during
@@ -806,14 +810,14 @@ namespace FishMMO.Server.Implementation
 					outer.Server.DataContainerRegistry.TryGet<IAccountCreationSystemRuntimeData>(out var rt) &&
 					rt.ConnectionIpCache != null)
 				{
-					if (rt.ConnectionIpCache.TryGetAndTouch(conn.ClientId, MonotonicClock.NowSeconds, out ip))
+					if (rt.ConnectionIpCache.TryGetAndTouch(conn.Id, MonotonicClock.NowSeconds, out ip))
 						return ip;
 				}
 				return null;
 			}
 
 			/// <inheritdoc/>
-			protected override bool OnHandshakeDeferred(NetworkConnection conn)
+			protected override bool OnHandshakeDeferred(Connection conn)
 			{
 				/* NOTE: Both code paths below broadcast ServerBusy. The queue-rejection path
 				 * returns false, and the caller (the core handshake handler) may also broadcast
@@ -849,54 +853,57 @@ namespace FishMMO.Server.Implementation
 			}
 
 			/// <inheritdoc/>
-			protected override void BroadcastCookieChallenge(NetworkConnection conn, byte[] cookie) =>
-				outer.NetworkManager.ServerManager.Broadcast(conn,
-					new ServerHandshake { Cookie = cookie }, false, Channel.Reliable);
+			protected override void BroadcastCookieChallenge(Connection conn, byte[] cookie) =>
+				conn.SendMessage(Channel.Reliable,
+					new ServerHandshake { Cookie = cookie });
 
 			/// <inheritdoc/>
-			protected override void BroadcastServerHandshake(NetworkConnection conn, byte[] key, ushort version) =>
-				outer.NetworkManager.ServerManager.Broadcast(conn,
-					new ServerHandshake { PublicKey = key, AgreedVersion = version }, false, Channel.Reliable);
+			protected override void BroadcastServerHandshake(Connection conn, byte[] key, ushort version) =>
+				conn.SendMessage(Channel.Reliable,
+					new ServerHandshake { PublicKey = key, AgreedVersion = version });
 
 			/// <inheritdoc/>
-			protected override void DisconnectConnection(NetworkConnection conn, bool graceful) =>
-				conn.Disconnect(graceful);
+			protected override void DisconnectConnection(Connection conn, bool graceful)
+			{
+				if (graceful)
+					conn.Kick(0);
+				else
+					conn.Kick();
+			}
 
 			// ── SrpAuthenticatorCore abstracts ───────────────────────────────
 			/// <inheritdoc/>
-			protected override void OnAuthenticationResult(NetworkConnection conn, bool authenticated)
+			protected override void OnAuthenticationResult(Connection conn, bool authenticated)
 			{
 				outer.OnAuthentication(conn, authenticated);
 				outer.InvokeClientAuthenticationResult(conn, authenticated);
 			}
 
 			/// <inheritdoc/>
-			protected override bool IsConnectionActive(NetworkConnection conn) => conn.IsActive;
+			protected override bool IsConnectionActive(Connection conn) => conn.IsUsable;
 
 			/// <inheritdoc/>
-			protected override void BroadcastAuthResult(NetworkConnection conn, ClientAuthenticationResult result, bool reliable) =>
-				outer.NetworkManager.ServerManager.Broadcast(conn,
-					new ClientAuthResultBroadcast { Result = result }, false,
-					reliable ? Channel.Reliable : Channel.Unreliable);
+			protected override void BroadcastAuthResult(Connection conn, ClientAuthenticationResult result, bool reliable) =>
+				conn.SendMessage(reliable ? Channel.Reliable : Channel.Unreliable,
+					new ClientAuthResultBroadcast { Result = result });
 
 			/// <inheritdoc/>
-			protected override void BroadcastAuthResult(NetworkConnection conn, ClientAuthenticationResult result, bool reliable, int retryAfterSeconds) =>
-				outer.NetworkManager.ServerManager.Broadcast(conn,
-					new ClientAuthResultBroadcast { Result = result, RetryAfterSeconds = retryAfterSeconds }, false,
-					reliable ? Channel.Reliable : Channel.Unreliable);
+			protected override void BroadcastAuthResult(Connection conn, ClientAuthenticationResult result, bool reliable, int retryAfterSeconds) =>
+				conn.SendMessage(reliable ? Channel.Reliable : Channel.Unreliable,
+					new ClientAuthResultBroadcast { Result = result, RetryAfterSeconds = retryAfterSeconds });
 
 			/// <inheritdoc/>
-			protected override void BroadcastSrpVerifyResponse(NetworkConnection conn, byte[] encSalt, byte[] encServerEphemeral) =>
-				outer.NetworkManager.ServerManager.Broadcast(conn,
-					new SrpVerifyResponseBroadcast { Salt = encSalt, PublicEphemeral = encServerEphemeral }, false, Channel.Reliable);
+			protected override void BroadcastSrpVerifyResponse(Connection conn, byte[] encSalt, byte[] encServerEphemeral) =>
+				conn.SendMessage(Channel.Reliable,
+					new SrpVerifyResponseBroadcast { Salt = encSalt, PublicEphemeral = encServerEphemeral });
 
 			/// <inheritdoc/>
-			protected override void BroadcastSrpSuccess(NetworkConnection conn, byte[] encServerProof, ClientAuthenticationResult result, byte[] encToken) =>
-				outer.NetworkManager.ServerManager.Broadcast(conn,
-					new SrpSuccessBroadcast { Proof = encServerProof, Result = result, Token = encToken }, false, Channel.Reliable);
+			protected override void BroadcastSrpSuccess(Connection conn, byte[] encServerProof, ClientAuthenticationResult result, byte[] encToken) =>
+				conn.SendMessage(Channel.Reliable,
+					new SrpSuccessBroadcast { Proof = encServerProof, Result = result, Token = encToken });
 
 			/// <inheritdoc/>
-			protected override void EnqueueMainThread(NetworkConnection conn, Action action) =>
+			protected override void EnqueueMainThread(Connection conn, Action action) =>
 				outer.EnqueueMainThreadAction(action);
 
 			/// <inheritdoc/>

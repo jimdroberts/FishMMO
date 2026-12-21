@@ -1,6 +1,4 @@
-using FishNet.Managing;
-using FishNet.Managing.Timing;
-using FishNet.Transporting;
+using Nucleus.Managers.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
@@ -15,8 +13,9 @@ namespace FishMMO.Client
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Nothing here predicts or decides anything. The server sends the clock anchor and the
-	/// timeline; this evaluates them against the server tick FishNet already keeps in step, writes
+	/// Nothing here predicts or decides anything. The server's clock object carries the anchor and
+	/// the scene's timeline object the timeline (<see cref="WeatherTimelineState"/>); this evaluates
+	/// them against the server tick Nucleus already keeps in step, writes
 	/// the scene's climate offsets exactly as the server does, works out the scene's own storms and
 	/// its ground from the world time as the server does (<see cref="StormSchedule"/>,
 	/// <see cref="SceneCover"/>), and hands the weather at the camera to the presenters.
@@ -28,7 +27,8 @@ namespace FishMMO.Client
 	/// show it rather than ease toward it (<see cref="WeatherClient.Snap"/>).
 	/// </para>
 	/// <para>
-	/// A delta that skips a revision is never guessed at: the client asks for the whole timeline.
+	/// A timeline is taken only for a scene this client has loaded, so it is never held for a scene still loading. The
+	/// whole timeline arriving again replaces it as a join does.
 	/// </para>
 	/// </remarks>
 	public class ClientWeather : IClientService
@@ -45,41 +45,28 @@ namespace FishMMO.Client
 
 		private const float PresentInterval = 0.1f;
 		private const float ClimateInterval = 1f;
-		private const float ResyncCooldown = 2f;
 
-		private NetworkManager networkManager;
+		private CoreManager networkManager;
 		private readonly WeatherTimeline timeline = new WeatherTimeline();
 		private Scene scene;
 		private WorldSceneSettings settings;
 		private bool hasTimeline;
 		private float presentTimer;
 		private float climateTimer;
-		private float resyncCooldown;
 		private readonly System.Collections.Generic.List<StormCell> newCells = new System.Collections.Generic.List<StormCell>();
 		private readonly SceneCover cover = new SceneCover();
 		private uint seenJumps;
-		/// <summary>
-		/// A timeline that arrived before its scene finished loading, held until it does (<see cref="OnSceneLoaded"/>).
-		/// </summary>
-		/// <remarks>
-		/// The server sends a scene's whole timeline once, when the character spawns, and the client can still be
-		/// activating the scene then (its content is large, and on the web it may still be downloading). Dropping it
-		/// left the scene without weather for the whole visit: nothing else sends the whole timeline unasked, and the
-		/// deltas that follow are ignored without one.
-		/// </remarks>
-		private WeatherTimelineBroadcast? pendingTimeline;
 
 		public WeatherTimeline Timeline => hasTimeline ? timeline : null;
 
-		public void Initialize(NetworkManager manager)
+		public void Initialize(CoreManager manager)
 		{
 			networkManager = manager;
 			if (networkManager == null)
 			{
 				return;
 			}
-			networkManager.ClientManager.RegisterBroadcast<WeatherTimelineBroadcast>(OnTimeline);
-			networkManager.ClientManager.RegisterBroadcast<WeatherDeltaBroadcast>(OnDelta);
+			WeatherTimelineState.Received += WeatherTimelineState_Received;
 			SceneManager.sceneLoaded += OnSceneLoaded;
 			WeatherPresentation.Ensure();
 			// A backdrop that finished loading before this was set up.
@@ -95,11 +82,7 @@ namespace FishMMO.Client
 
 		public void Shutdown()
 		{
-			if (networkManager != null)
-			{
-				networkManager.ClientManager.UnregisterBroadcast<WeatherTimelineBroadcast>(OnTimeline);
-				networkManager.ClientManager.UnregisterBroadcast<WeatherDeltaBroadcast>(OnDelta);
-			}
+			WeatherTimelineState.Received -= WeatherTimelineState_Received;
 			SceneManager.sceneLoaded -= OnSceneLoaded;
 			Clear();
 			if (WeatherPresentation.Instance != null)
@@ -110,8 +93,8 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Forgets the scene's weather (a scene change or a new scene server): the next scene sends its own when the
-		/// character arrives.
+		/// Forgets the scene's weather (a scene change or a new scene server): the next scene's timeline object brings its
+		/// own when the client holds the scene.
 		/// </summary>
 		public void Clear()
 		{
@@ -120,35 +103,57 @@ namespace FishMMO.Client
 				WeatherTimelines.Unregister(scene);
 			}
 			hasTimeline = false;
-			pendingTimeline = null;
 			settings = null;
 			scene = default;
 			WeatherClient.ResetPresenters();
 		}
 
-		private void OnTimeline(WeatherTimelineBroadcast msg, Channel channel)
+		/// <summary>
+		/// A scene's timeline object arrived (<see cref="ulong.MaxValue"/>: the whole timeline) or changed (the members that
+		/// did): the whole replaces this client's timeline, a change is applied to it as the delta was.
+		/// </summary>
+		private void WeatherTimelineState_Received(WeatherTimelineState state, ulong memberFlags)
 		{
-			Scene target = SceneManager.GetSceneByName(msg.SceneName ?? string.Empty);
-			if (!target.IsValid() || !target.isLoaded)
+			if (state == null || !state.TryGetScene(out Scene target) || !target.isLoaded)
 			{
-				// Still loading: applied when it has (OnSceneLoaded). A later timeline replaces an earlier one.
-				pendingTimeline = msg;
-				Log.Info("ClientWeather", $"Weather for {msg.SceneName} arrived before the scene finished loading; held until it has.");
 				return;
 			}
-			ApplyTimeline(msg, target);
+			if (memberFlags == ulong.MaxValue)
+			{
+				/* The whole timeline can arrive more than once: the same scene at the same revision has nothing new (the
+				 * revision moves with every batch of edits), and replacing it would snap the presenters for nothing. */
+				if (hasTimeline && scene.handle == target.handle && timeline.Revision == state.Revision)
+				{
+					return;
+				}
+				SwitchScene(target);
+				state.ReadTimeline(timeline, target.name);
+				AdoptTimeline();
+				return;
+			}
+			if (!hasTimeline || scene.handle != target.handle)
+			{
+				return;
+			}
+			// Only cells this client has never seen are new; the rest are edits and retirements.
+			newCells.Clear();
+			bool directorChanged = state.ReadChanges(timeline, memberFlags, newCells);
+			foreach (StormCell cell in newCells)
+			{
+				WeatherEvents.RaiseCellSpawned(scene, cell);
+			}
+			if (directorChanged)
+			{
+				// The scene's own storms started or stopped: on this frame, as on the server's pass.
+				PresentStorms(announce: false);
+			}
+			WeatherEvents.RaiseTimelineChanged(scene, timeline);
 		}
 
-		/// <summary>Applies a timeline held for a scene that was still loading, now that it has.</summary>
+		/// <summary>The weather of a backdrop the client loads on its own (the login screen's world).</summary>
 		private void OnSceneLoaded(Scene loaded, LoadSceneMode mode)
 		{
-			if (pendingTimeline is WeatherTimelineBroadcast msg && loaded.name == msg.SceneName)
-			{
-				pendingTimeline = null;
-				ApplyTimeline(msg, loaded);
-				return;
-			}
-			if (!hasTimeline && pendingTimeline == null && WorldSceneSettings.TryGetForScene(loaded, out WorldSceneSettings loadedSettings)
+			if (!hasTimeline && WorldSceneSettings.TryGetForScene(loaded, out WorldSceneSettings loadedSettings)
 				&& loadedSettings.ClientBackdrop)
 			{
 				ApplyBackdropTimeline(loaded, loadedSettings);
@@ -169,13 +174,12 @@ namespace FishMMO.Client
 			}
 			WeatherSceneMode sceneMode = WeatherField.ResolveMode(backdrop, target.name);
 			uint seed = unchecked((uint)target.name.GetDeterministicHashCode() ^ WeatherDriver.WorldSeed);
-			TimeManager tm = networkManager.TimeManager;
 			var local = new WeatherTimeline
 			{
 				SceneName = target.name,
 				Seed = seed,
 				SceneMode = sceneMode,
-				TickDelta = tm.TickDelta,
+				TickDelta = networkManager.NetworkLoopManager.TickDelta(),
 			};
 			local.Area = SceneCoverSampling.TryGetArea(backdrop, target, out Rect area) ? area : default;
 			local.Director = backdrop.WeatherDirector() && sceneMode == WeatherSceneMode.Own;
@@ -183,14 +187,16 @@ namespace FishMMO.Client
 			local.LongitudeDegrees = backdrop.Longitude();
 			local.Driver = sceneMode == WeatherSceneMode.Own;
 			// Read from the world clock when a server has anchored it, else this machine's (the sky's own fallback).
-			local.WorldSecondsTick = tm.Tick;
-			local.WorldSecondsAtTick = WorldTime.CurrentHours(tm) * 3600.0;
-			ApplyTimeline(local.ToBroadcast(), target);
+			local.WorldSecondsTick = CurrentTick();
+			local.WorldSecondsAtTick = (WorldClock.Shared.HasAnchor ? WorldClock.Shared.WorldHoursAt(PreciseTick()) : WorldTime.UnanchoredHours()) * 3600.0;
+			SwitchScene(target);
+			timeline.Apply(local);
+			AdoptTimeline();
 		}
 
-		private void ApplyTimeline(WeatherTimelineBroadcast msg, Scene target)
+		/// <summary>The scene the timeline about to be read whole is of: another scene's weather is let go of first.</summary>
+		private void SwitchScene(Scene target)
 		{
-			pendingTimeline = null;
 			if (hasTimeline && scene.handle != target.handle)
 			{
 				WeatherTimelines.Unregister(scene);
@@ -198,8 +204,12 @@ namespace FishMMO.Client
 			}
 			scene = target;
 			WorldSceneSettings.TryGetForScene(scene, out settings);
-			timeline.Apply(msg);
-			timeline.TickDelta = networkManager != null ? networkManager.TimeManager.TickDelta : timeline.TickDelta;
+		}
+
+		/// <summary>Shows a timeline just read whole: its climate, storms and ground now, snapped rather than eased into.</summary>
+		private void AdoptTimeline()
+		{
+			timeline.TickDelta = networkManager != null ? networkManager.NetworkLoopManager.TickDelta() : timeline.TickDelta;
 			hasTimeline = true;
 			WeatherTimelines.Register(scene, timeline);
 			ApplyClimate();
@@ -209,51 +219,6 @@ namespace FishMMO.Client
 			// A new scene's weather is shown as it is, not eased into from the last one's.
 			ForceStep(snap: true);
 			Log.Info("ClientWeather", $"Weather for {scene.name}: revision {timeline.Revision}, {timeline.SceneMode}, {timeline.Cells.Count} cell(s), director {(timeline.Director ? "on" : "off")}; world clock {(WorldClock.Shared.HasAnchor ? "anchored" : "NOT anchored (this machine's clock)")}.");
-		}
-
-		private void OnDelta(WeatherDeltaBroadcast msg, Channel channel)
-		{
-			if (!hasTimeline || msg.SceneName != timeline.SceneName)
-			{
-				return;
-			}
-			// Only cells this client has never seen are new; the rest are edits and retirements.
-			newCells.Clear();
-			if (msg.Revision == timeline.Revision + 1 && msg.Cells != null)
-			{
-				foreach (StormCell cell in msg.Cells)
-				{
-					if (!timeline.TryGetCell(cell.ID, out _))
-					{
-						newCells.Add(cell);
-					}
-				}
-			}
-			if (!timeline.TryApply(msg))
-			{
-				RequestResync();
-				return;
-			}
-			foreach (StormCell cell in newCells)
-			{
-				WeatherEvents.RaiseCellSpawned(scene, cell);
-			}
-			if (msg.HasDirector)
-			{
-				// The scene's own storms started or stopped: on this frame, as on the server's pass.
-				PresentStorms(announce: false);
-			}
-			WeatherEvents.RaiseTimelineChanged(scene, timeline);
-		}
-
-		private void RequestResync()
-		{
-			if (resyncCooldown > 0f || networkManager == null || !networkManager.IsClientStarted)
-			{
-				return;
-			}
-			resyncCooldown = ResyncCooldown;
-			networkManager.ClientManager.Broadcast(new WeatherResyncRequestBroadcast { HaveRevision = timeline.Revision }, Channel.Reliable);
 		}
 
 		/// <summary>The scene's own ground figure now, worked out from the world time over its cover points as the server's is.</summary>
@@ -283,9 +248,17 @@ namespace FishMMO.Client
 			}
 		}
 
-		private double PreciseTick() => networkManager != null ? networkManager.TimeManager.Tick + networkManager.TimeManager.GetTickPercentAsDouble() : 0.0;
+		private double PreciseTick() => networkManager != null ? CurrentTick() + (double)networkManager.NetworkLoopManager.SubtickPercentage : 0.0;
 
-		private uint CurrentTick() => networkManager != null ? networkManager.TimeManager.Tick : 0u;
+		/// <summary>The server's tick as this client estimates it, or the local tick before there is an estimate (the login backdrop).</summary>
+		private uint CurrentTick()
+		{
+			if (networkManager == null)
+			{
+				return 0u;
+			}
+			return networkManager.TryGetServerTick(out uint tick) ? tick : networkManager.NetworkLoopManager.Tick;
+		}
 
 		private static Vector3 ViewerPosition()
 		{
@@ -317,10 +290,6 @@ namespace FishMMO.Client
 
 		public void Tick(float deltaTime)
 		{
-			if (resyncCooldown > 0f)
-			{
-				resyncCooldown -= deltaTime;
-			}
 			if (!hasTimeline || !scene.IsValid())
 			{
 				return;
@@ -375,11 +344,10 @@ namespace FishMMO.Client
 			PresentStorms(announce: true);
 			UpdateCover();
 
-			TimeManager tm = networkManager.TimeManager;
-			uint tick = tm.Tick;
+			uint tick = CurrentTick();
 			Vector3 viewer = ViewerPosition();
 			WeatherSample sample = WeatherField.Sample(timeline, settings, scene, viewer, tick);
-			double preciseTick = tick + tm.GetTickPercentAsDouble();
+			double preciseTick = tick + (double)networkManager.NetworkLoopManager.SubtickPercentage;
 			// The sky's own clock: the server's when anchored, else this machine's (the login backdrop, between servers).
 			double hours = WorldClock.Shared.HasAnchor ? WorldClock.Shared.WorldHoursAt(preciseTick) : WorldTime.UnanchoredHours();
 			var context = new WeatherContext

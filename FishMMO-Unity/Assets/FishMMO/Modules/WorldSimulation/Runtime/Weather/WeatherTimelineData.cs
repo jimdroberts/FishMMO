@@ -1,4 +1,5 @@
 using System;
+using Nucleus.Serializers;
 using UnityEngine;
 
 namespace FishMMO.Shared.Weather
@@ -64,6 +65,7 @@ namespace FishMMO.Shared.Weather
 	/// (<see cref="StormPhysics.Perturb"/>); what falls there is then that air's.
 	/// </summary>
 	[Serializable]
+	[NetworkType]
 	public struct StormCell
 	{
 		public ushort ID;

@@ -6,8 +6,9 @@ using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
-using FishNet.Connection;
-using FishNet.Transporting.WebTransport;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Transports;
 
 namespace FishMMO.Server.Implementation
 {
@@ -24,19 +25,21 @@ namespace FishMMO.Server.Implementation
 	/// list, and so the three tiers cannot drift apart.
 	/// </para>
 	/// <para>
-	/// <b>The source is the transport's own counters</b> (<see cref="TransportTraffic.Capture"/>):
-	/// FishNet bytes counted by the WebTransport socket, and msquic's process-wide UDP payload and
-	/// datagram counts, which include the handshakes and refused connections that never became a
-	/// session — exactly what an operator pays egress for. FishNet's <c>StatisticsManager</c> is
-	/// disabled on servers and is not used.
+	/// <b>The source is the network manager's counters</b> (<see cref="ServerBandwidthSnapshot"/>): the
+	/// bytes the network manager hands its transports and gets from them
+	/// (<see cref="TransportManager.TotalBytesSent"/>, <see cref="TransportManager.TotalBytesReceived"/>,
+	/// every packet header and resend included) and the clients connected. That is the application
+	/// layer only: the UDP payload and datagrams are not counted, so what an operator pays egress
+	/// for (those plus the IP headers) is not recorded, and those columns are zero.
 	/// </para>
 	/// <para>
-	/// <b>Nothing runs on the main thread but the timer.</b> Every 60 seconds the periodic system
-	/// hands one unit of work to the async worker; that work reads the database clock, captures the
-	/// counters (allocation-free, any thread), files the interval in the
-	/// <see cref="ServerBandwidthLedger"/> and writes every pending minute in one SET-upsert. A
-	/// unit is single-flight: while one is still running the next tick is skipped, and because the
-	/// counters are cumulative the following sample simply covers the longer interval.
+	/// <b>Only the capture and the timer run on the main thread.</b> Every 60 seconds the periodic
+	/// system captures the counters (the network loop's, which runs there; allocation-free) and
+	/// hands one unit of work to the async worker; that work reads the database clock, files the
+	/// interval in the <see cref="ServerBandwidthLedger"/> and writes every pending minute in one
+	/// SET-upsert. A unit is single-flight: while one is still running the next tick is skipped,
+	/// and because the counters are cumulative the following sample simply covers the longer
+	/// interval.
 	/// </para>
 	/// <para>
 	/// <b>A failure never double-counts, never blocks, and is never silent.</b> A failed clock read
@@ -65,12 +68,9 @@ namespace FishMMO.Server.Implementation
 		/// </summary>
 		public const int ShutdownReserveMs = 4_000;
 
-		/// <summary>Consecutive deferred samples before the recorder says it is recording nothing.</summary>
-		private const int DeferralsBeforeWarning = 5;
-
 		private const string LogCategory = "ServerBandwidth";
 
-		private readonly IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> server;
+		private readonly IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server;
 		private readonly IPeriodicUpdateSystem periodic;
 		private readonly int kind;
 		private readonly string serverName;
@@ -84,12 +84,11 @@ namespace FishMMO.Server.Implementation
 		/// <summary>Signalled whenever no unit of work is running, so shutdown can wait for one.</summary>
 		private readonly ManualResetEventSlim idle = new ManualResetEventSlim(true);
 
-		private int consecutiveDeferrals;
 		private long droppedReported;
 		private bool stopped;
 
 		private ServerBandwidthRecorder(
-			IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> server,
+			IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server,
 			IPeriodicUpdateSystem periodic,
 			int kind,
 			string serverName)
@@ -104,7 +103,8 @@ namespace FishMMO.Server.Implementation
 			 * process's in the same minute. */
 			instanceId = Guid.NewGuid();
 
-			TransportTraffic.Capture(out TransportTrafficSnapshot start);
+			// TryStart has seen the network manager, so the capture succeeds.
+			TryCapture(out ServerBandwidthSnapshot start);
 			ledger = new ServerBandwidthLedger(in start);
 			faults = new RepeatingFaultLog(LogCategory, $"Bandwidth recording for {ServerBandwidthKind.Name(kind)} server '{serverName}'", summaryIntervalSeconds: 900.0);
 		}
@@ -114,12 +114,12 @@ namespace FishMMO.Server.Implementation
 
 		/// <summary>
 		/// Starts recording for this process, or returns null (having logged why) when it cannot:
-		/// no configured <c>ServerName</c> to key the rows by, no bandwidth service, or no
-		/// periodic system.
+		/// no configured <c>ServerName</c> to key the rows by, no bandwidth service, no network
+		/// manager, or no periodic system.
 		/// </summary>
 		/// <param name="server">The server this process runs.</param>
 		/// <param name="type">Its tier.</param>
-		public static ServerBandwidthRecorder TryStart(IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> server, ServerType type)
+		public static ServerBandwidthRecorder TryStart(IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server, ServerType type)
 		{
 			int kind = KindOf(type);
 			if (server == null || kind == 0)
@@ -143,6 +143,11 @@ namespace FishMMO.Server.Implementation
 			if (server.Database?.ServiceRegistry == null || !server.Database.ServiceRegistry.TryGet<IServerBandwidthService>(out _))
 			{
 				_ = Log.Error(LogCategory, "Bandwidth is not recorded: IServerBandwidthService is not registered.");
+				return null;
+			}
+			if (server.NetworkWrapper?.NetworkManager == null)
+			{
+				_ = Log.Error(LogCategory, "Bandwidth is not recorded: the server has no network manager to count.");
 				return null;
 			}
 			if (!(server is IPeriodicUpdateSystem periodic))
@@ -175,10 +180,10 @@ namespace FishMMO.Server.Implementation
 		/// </summary>
 		/// <remarks>
 		/// Called after the transport has stopped, so the sample includes the disconnects; the
-		/// native counters survive the library's deinitialisation (they are carried), so the
-		/// capture is still measured. Skipped, with a line in the log, when a write is still running
-		/// past the timeout or the shutdown budget is too low to spare — the budget belongs to the
-		/// character saves first.
+		/// network manager's totals outlive the transport's stop, so the capture still reads them.
+		/// Skipped, with a line in the log, when the network manager is gone, a write is still
+		/// running past the timeout or the shutdown budget is too low to spare — the budget belongs
+		/// to the character saves first.
 		/// </remarks>
 		public void Stop()
 		{
@@ -195,6 +200,11 @@ namespace FishMMO.Server.Implementation
 				_ = Log.Warning(LogCategory, $"Shutdown budget is low ({available} ms left); the final partial minute of bandwidth is not recorded.");
 				return;
 			}
+			if (!TryCapture(out ServerBandwidthSnapshot snapshot))
+			{
+				_ = Log.Warning(LogCategory, "The network manager is gone at shutdown; the final partial minute of bandwidth is not recorded.");
+				return;
+			}
 
 			/* One deadline for the wait and the sample together, so the main thread is held for
 			 * FinalSampleTimeoutMs at most, not twice that. */
@@ -209,7 +219,7 @@ namespace FishMMO.Server.Implementation
 			try
 			{
 				int left = FinalSampleTimeoutMs - (int)waited.ElapsedMilliseconds;
-				if (left <= 0 || !UnitySyncOverAsync.TryRun(SampleAndWriteAsync, left))
+				if (left <= 0 || !UnitySyncOverAsync.TryRun(cancellationToken => SampleAndWriteAsync(snapshot, cancellationToken), left))
 				{
 					_ = Log.Warning(LogCategory, $"The final bandwidth sample did not finish within {FinalSampleTimeoutMs} ms; its minute may not be recorded.");
 				}
@@ -225,12 +235,42 @@ namespace FishMMO.Server.Implementation
 			}
 		}
 
-		/// <summary>The periodic tick: hand one unit of work to the async worker, unless one is running.</summary>
+		/// <summary>
+		/// The network manager's counters now, or false when the server has no network manager. Main thread: they are the
+		/// network loop's, which runs there.
+		/// </summary>
+		/// <param name="snapshot">The counters, or default.</param>
+		private bool TryCapture(out ServerBandwidthSnapshot snapshot)
+		{
+			CoreManager networkManager = server.NetworkWrapper?.NetworkManager;
+			if (networkManager == null)
+			{
+				snapshot = default;
+				return false;
+			}
+			TransportManager transportManager = networkManager.TransportManager;
+			snapshot = new ServerBandwidthSnapshot
+			{
+				TimestampSeconds = MonotonicClock.NowSeconds,
+				AppSentBytes = transportManager.TotalBytesSent,
+				AppRecvBytes = transportManager.TotalBytesReceived,
+				SessionsActive = transportManager.ActiveConnections.Count,
+			};
+			return true;
+		}
+
+		/// <summary>The periodic tick: capture the counters and hand one unit of work to the async worker, unless one is running.</summary>
 		private void OnPeriodicSample(float elapsedSeconds)
 		{
 			if (stopped || Interlocked.CompareExchange(ref inFlight, 1, 0) != 0)
 			{
 				// Still writing the last one. The next sample covers this interval; nothing is lost.
+				return;
+			}
+			if (!TryCapture(out ServerBandwidthSnapshot snapshot))
+			{
+				// No network manager this tick: nothing to count, and the next sample covers the interval.
+				Interlocked.Exchange(ref inFlight, 0);
 				return;
 			}
 			idle.Reset();
@@ -244,7 +284,7 @@ namespace FishMMO.Server.Implementation
 			{
 				bool queued = server.DataContainerRegistry != null &&
 					server.DataContainerRegistry.TryGet<IAsyncWorkerData>(out var worker) &&
-					worker.Enqueue(RunAsync, nameof(ServerBandwidthRecorder));
+					worker.Enqueue(() => RunAsync(snapshot), nameof(ServerBandwidthRecorder));
 				if (!queued)
 				{
 					refused = new InvalidOperationException("the async worker did not accept the bandwidth sample");
@@ -270,11 +310,12 @@ namespace FishMMO.Server.Implementation
 		/// interlocked exchange that releases the gate orders one unit's writes before the next's
 		/// reads.
 		/// </remarks>
-		private async Task RunAsync()
+		/// <param name="snapshot">The counters the periodic tick captured.</param>
+		private async Task RunAsync(ServerBandwidthSnapshot snapshot)
 		{
 			try
 			{
-				await SampleAndWriteAsync(CancellationToken.None).ConfigureAwait(false);
+				await SampleAndWriteAsync(snapshot, CancellationToken.None).ConfigureAwait(false);
 			}
 			catch (Exception ex)
 			{
@@ -288,10 +329,12 @@ namespace FishMMO.Server.Implementation
 		}
 
 		/// <summary>
-		/// Reads the database clock, captures the counters, files the interval and writes every
-		/// pending minute. Only ever runs with the gate held.
+		/// Reads the database clock, files the interval up to <paramref name="snapshot"/> and writes
+		/// every pending minute. Only ever runs with the gate held.
 		/// </summary>
-		private async Task SampleAndWriteAsync(CancellationToken cancellationToken)
+		/// <param name="snapshot">The counters, captured on the main thread.</param>
+		/// <param name="cancellationToken">Cancels the database calls.</param>
+		private async Task SampleAndWriteAsync(ServerBandwidthSnapshot snapshot, CancellationToken cancellationToken)
 		{
 			if (server.Database?.ServiceRegistry == null || !server.Database.ServiceRegistry.TryGet<IServerBandwidthService>(out var service))
 			{
@@ -300,9 +343,9 @@ namespace FishMMO.Server.Implementation
 
 			/* The key comes from the database clock and is fixed HERE, before the write's retry loop
 			 * ever runs: a retry that re-read the clock could cross into the next minute and file the
-			 * same traffic twice under two keys. The clock is read first and the counters captured
-			 * the moment it answers, so the minute is the database's minute at the capture, to within
-			 * the reply's one-way latency. */
+			 * same traffic twice under two keys. The capture's moment is carried onto the database
+			 * clock by the time between it and the clock's answer, so the minute is the database's
+			 * minute at the capture, to within the reply's one-way latency. */
 			DatabaseResult<DateTime> clock = await service.FetchDatabaseUtcNowAsync(cancellationToken).ConfigureAwait(false);
 			double answeredAt = MonotonicClock.NowSeconds;
 			if (!clock.IsSuccess)
@@ -311,27 +354,12 @@ namespace FishMMO.Server.Implementation
 				throw new DatabaseFaultException("reading the database clock", clock.ErrorCode, clock.ErrorMessage);
 			}
 
-			TransportTraffic.Capture(out TransportTrafficSnapshot snapshot);
 			DateTime databaseAtSnapshot = clock.Data.AddSeconds(snapshot.TimestampSeconds - answeredAt);
 
-			switch (ledger.Record(in snapshot, databaseAtSnapshot))
+			if (ledger.Record(in snapshot, databaseAtSnapshot) == ServerBandwidthSampleOutcome.Rebaselined)
 			{
-				case ServerBandwidthSampleOutcome.Deferred:
-					if (++consecutiveDeferrals == DeferralsBeforeWarning)
-					{
-						_ = Log.Warning(LogCategory, $"{DeferralsBeforeWarning} bandwidth samples in a row could not be measured " +
-							"(the transport's QUIC counters are unavailable); nothing is being recorded until they are.");
-					}
-					break;
-				case ServerBandwidthSampleOutcome.Rebaselined:
-					consecutiveDeferrals = 0;
-					_ = Log.Warning(LogCategory, "The transport's counters could not be differenced against the previous sample " +
-						"(they went backwards, or were measured differently at the two ends). Recording restarts from now; " +
-						"the traffic since the previous sample is not recorded.");
-					break;
-				default:
-					consecutiveDeferrals = 0;
-					break;
+				_ = Log.Warning(LogCategory, "The network manager's counters went backwards since the previous sample (a new " +
+					"network manager counts from zero). Recording restarts from now; the traffic since the previous sample is not recorded.");
 			}
 
 			long dropped = ledger.DroppedMinutes;

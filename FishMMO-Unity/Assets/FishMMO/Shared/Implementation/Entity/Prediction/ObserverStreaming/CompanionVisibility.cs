@@ -1,6 +1,6 @@
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Object;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
 
 namespace FishMMO.Shared
 {
@@ -14,8 +14,9 @@ namespace FishMMO.Shared
 	/// despawned on the owner's client. The owner commands it and reads it on the pet panel wherever it is.
 	/// </para>
 	/// <para>
-	/// Asked by <see cref="ClassifiedDistanceCondition"/> and <see cref="ObserverBudgetCondition"/> before their own rule.
-	/// A condition is instantiated per object, so each caches its object's <see cref="NPC"/> once; the owner and its
+	/// Asked by <see cref="ClassifiedDistanceInterestCondition"/> and <see cref="ObserverBudgetInterestCondition"/> before
+	/// their own rule. The distance condition is built per object system, and the budget condition reads the copy on the
+	/// object's <see cref="ObserverStreamingEntry"/>, so each caches its object's <see cref="NPC"/> once; the owner and its
 	/// connection are read live (a pet changes hands only by being re-summoned, but an NPC object is pooled).
 	/// </para>
 	/// </remarks>
@@ -25,7 +26,7 @@ namespace FishMMO.Shared
 		private bool resolved;
 
 		/// <summary>Whether <paramref name="connection"/> owns the character whose companion <paramref name="networkObject"/> is.</summary>
-		public bool OwnerSees(NetworkObject networkObject, NetworkConnection connection)
+		public bool OwnerSees(NetworkSystemObject networkObject, Connection connection)
 		{
 			if (networkObject == null || connection == null)
 			{
@@ -40,14 +41,14 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>The rule itself, as a pure function: the companion's owner is this connection's character.</summary>
-		public static bool IsOwner(ICharacter companionOwner, NetworkConnection connection)
+		public static bool IsOwner(ICharacter companionOwner, Connection connection)
 		{
 			if (companionOwner == null || connection == null || companionOwner.GameObject == null)
 			{
 				return false;
 			}
-			NetworkConnection ownerConnection = companionOwner.Owner;
-			return ownerConnection != null && ownerConnection.IsValid && ReferenceEquals(ownerConnection, connection);
+			Connection ownerConnection = companionOwner.Owner;
+			return ownerConnection != null && !ownerConnection.IsIdUnset && ReferenceEquals(ownerConnection, connection);
 		}
 	}
 }

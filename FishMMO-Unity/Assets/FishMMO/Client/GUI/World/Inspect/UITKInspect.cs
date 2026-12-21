@@ -291,8 +291,7 @@ namespace FishMMO.Client
 		{
 			return subject != null &&
 				subject.Transform != null &&
-				subject.NetworkObject != null &&
-				subject.NetworkObject.IsSpawned;
+				subject.IsSpawned;
 		}
 
 		/// <summary>

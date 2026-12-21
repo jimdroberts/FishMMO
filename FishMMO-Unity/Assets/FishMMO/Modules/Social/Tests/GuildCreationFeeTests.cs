@@ -91,7 +91,7 @@ namespace FishMMO.UnitTests
 			foreach (Match r in returns)
 			{
 				string preceding = beforeFounded.Substring(Math.Max(0, r.Index - 160), Math.Min(160, r.Index));
-				LogAssert.IsTrue(preceding.Contains("FailCreate(conn, characterID, feeCharged,"),
+				LogAssert.IsTrue(preceding.Contains("FailCreate(conn, connId, characterID, feeCharged,"),
 					"each early exit must refund and reply through FailCreate; found one that does not:\n" + preceding);
 			}
 
@@ -106,7 +106,7 @@ namespace FishMMO.UnitTests
 			string fail = Between(ReadSource(ServerPath), "private void FailCreate(", "#endregion", "FailCreate");
 
 			int refund = fail.IndexOf("RefundCreationFee(characterID, feeCharged);", StringComparison.Ordinal);
-			int connCheck = fail.IndexOf("conn.IsActive", StringComparison.Ordinal);
+			int connCheck = fail.IndexOf("conn.IsUsable", StringComparison.Ordinal);
 			LogAssert.IsTrue(refund >= 0 && connCheck >= 0 && refund < connCheck, "the refund runs before the connection is consulted");
 
 			string refundBody = Between(ReadSource(ServerPath), "private void RefundCreationFee(", "private void FailCreate(", "RefundCreationFee");

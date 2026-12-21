@@ -1,5 +1,6 @@
 using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Logging;
@@ -107,37 +108,47 @@ namespace FishMMO.Client
 			Render();
 		}
 
-		/// <summary>A record that came while no character was set; handed to the sheet when one is.</summary>
-		private DuelRecordBroadcast? unclaimedRecord;
+		/// <summary>The local character's duel state, whose events this control follows while the character is set.</summary>
+		private DuelController duelController;
 
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<DuelInviteBroadcast>(OnInvite);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<DuelRequestResultBroadcast>(OnRequestResult);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<DuelStartBroadcast>(OnStart);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<DuelLiveBroadcast>(OnLive);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<DuelEndBroadcast>(OnEnd);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<DuelRecordBroadcast>(OnRecord);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<DuelInviteBroadcast>(OnInvite);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<DuelRequestResultBroadcast>(OnRequestResult);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<DuelStartBroadcast>(OnStart);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<DuelEndBroadcast>(OnEnd);
 		}
 
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<DuelInviteBroadcast>(OnInvite);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<DuelRequestResultBroadcast>(OnRequestResult);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<DuelStartBroadcast>(OnStart);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<DuelLiveBroadcast>(OnLive);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<DuelEndBroadcast>(OnEnd);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<DuelRecordBroadcast>(OnRecord);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<DuelInviteBroadcast>(OnInvite);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<DuelRequestResultBroadcast>(OnRequestResult);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<DuelStartBroadcast>(OnStart);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<DuelEndBroadcast>(OnEnd);
 		}
 
 		public override void OnPostSetCharacter()
 		{
 			base.OnPostSetCharacter();
-			if (unclaimedRecord.HasValue && Character != null)
+			if (Character != null && Character.TryGet(out DuelController controller))
 			{
-				DuelClient.SetRecord(Character.ID, unclaimedRecord.Value);
+				duelController = controller;
+				controller.OnDuelLive += OnLive;
+				controller.OnRecordChanged += OnRecord;
+				// The record may already be held: the component's state can arrive before the character is set.
+				OnRecord(false);
 			}
-			unclaimedRecord = null;
+		}
+
+		public override void OnPreUnsetCharacter()
+		{
+			base.OnPreUnsetCharacter();
+			if (duelController != null)
+			{
+				duelController.OnDuelLive -= OnLive;
+				duelController.OnRecordChanged -= OnRecord;
+				duelController = null;
+			}
 		}
 
 		public override void OnPostUnsetCharacter()
@@ -145,7 +156,6 @@ namespace FishMMO.Client
 			base.OnPostUnsetCharacter();
 			ResetDuel();
 			DuelClient.ClearRecord();
-			unclaimedRecord = null;
 			pendingChallengerID = 0;
 			challengedNames.Clear();
 			DuelRegistry.Clear();
@@ -176,7 +186,7 @@ namespace FishMMO.Client
 			Client.Broadcast(new DuelRequestBroadcast { TargetCharacterID = targetCharacterID }, Channel.Reliable);
 		}
 
-		private void OnRequestResult(DuelRequestResultBroadcast msg, Channel channel)
+		private void OnRequestResult(in MessageContext context, DuelRequestResultBroadcast msg)
 		{
 			challengedNames.TryGetValue(msg.TargetCharacterID, out string name);
 			if (msg.Failure != DuelRequestFailure.Sent)
@@ -186,7 +196,7 @@ namespace FishMMO.Client
 			Toast(DuelRules.DescribeRequest(msg.Failure, name), msg.Failure == DuelRequestFailure.Sent ? ToastSeverity.Info : ToastSeverity.Warning);
 		}
 
-		private void OnInvite(DuelInviteBroadcast msg, Channel channel)
+		private void OnInvite(in MessageContext context, DuelInviteBroadcast msg)
 		{
 			long challengerID = msg.ChallengerCharacterID;
 			pendingChallengerID = challengerID;
@@ -227,7 +237,7 @@ namespace FishMMO.Client
 
 		// ── The duel ──────────────────────────────────────────────────────────
 
-		private void OnStart(DuelStartBroadcast msg, Channel channel)
+		private void OnStart(in MessageContext context, DuelStartBroadcast msg)
 		{
 			if (Character == null)
 			{
@@ -252,9 +262,10 @@ namespace FishMMO.Client
 			Render();
 		}
 
-		private void OnLive(DuelLiveBroadcast msg, Channel channel)
+		/// <summary>The countdown is over: fight (<see cref="DuelController.OnDuelLive"/>).</summary>
+		private void OnLive(long liveDuelID)
 		{
-			if (phase != Phase.Countdown || msg.DuelID != duelID)
+			if (phase != Phase.Countdown || liveDuelID != duelID)
 			{
 				return;
 			}
@@ -266,7 +277,7 @@ namespace FishMMO.Client
 			Render();
 		}
 
-		private void OnEnd(DuelEndBroadcast msg, Channel channel)
+		private void OnEnd(in MessageContext context, DuelEndBroadcast msg)
 		{
 			if (msg.DuelID != duelID || !InDuel)
 			{
@@ -288,24 +299,24 @@ namespace FishMMO.Client
 			Render();
 		}
 
-		private void OnRecord(DuelRecordBroadcast msg, Channel channel)
+		/// <summary>The record arrived or moved (<see cref="DuelController.OnRecordChanged"/>): the sheet, and after a duel a toast.</summary>
+		/// <param name="afterDuel">True when a duel moved it; false for the record the character arrived with.</param>
+		private void OnRecord(bool afterDuel)
 		{
-			if (Character != null)
-			{
-				DuelClient.SetRecord(Character.ID, msg);
-			}
-			else
-			{
-				// Arrived ahead of the local character (the arrival read can beat the spawn): kept until it is set.
-				unclaimedRecord = msg;
-			}
-			// DuelID 0: the record sent on arrival, for the character sheet; nothing happened to announce.
-			if (msg.DuelID == 0)
+			DuelController record = duelController;
+			if (Character == null || record == null || !record.HasRecord)
 			{
 				return;
 			}
-			string change = msg.RatingChange > 0 ? $"+{msg.RatingChange}" : msg.RatingChange.ToString();
-			Toast($"Duel rating {msg.Rating} ({change}). Record: {msg.Wins} won, {msg.Losses} lost, {msg.Draws} drawn.", ToastSeverity.Info);
+			DuelClient.SetRecord(Character.ID, record.Rating, record.Wins, record.Losses, record.Draws);
+			// The record the character arrived with is for the character sheet; nothing happened to announce.
+			if (!afterDuel)
+			{
+				return;
+			}
+			int ratingChange = record.RatingChange;
+			string change = ratingChange > 0 ? $"+{ratingChange}" : ratingChange.ToString();
+			Toast($"Duel rating {record.Rating} ({change}). Record: {record.Wins} won, {record.Losses} lost, {record.Draws} drawn.", ToastSeverity.Info);
 		}
 
 		private void OnClick_Yield()

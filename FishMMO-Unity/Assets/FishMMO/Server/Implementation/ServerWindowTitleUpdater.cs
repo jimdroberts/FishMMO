@@ -1,9 +1,9 @@
-using FishNet.Connection;
-using FishNet.Transporting;
-using FishNet.Transporting.Multipass;
+using Nucleus.Connections;
+using Nucleus.Transports;
 #if UNITY_STANDALONE_LINUX || UNITY_EDITOR_LINUX
 using System;
 #endif
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using Cysharp.Text;
@@ -85,7 +85,7 @@ namespace FishMMO.Server.Implementation
 		/// <param name="deltaTime">Time elapsed since last frame.</param>
 		protected override void OnUpdate(float deltaTime)
 		{
-			if (!ServerManager.Started)
+			if (!ServerManager.CoreManager.TransportManager.IsServerStarted)
 			{
 				return;
 			}
@@ -150,25 +150,13 @@ namespace FishMMO.Server.Implementation
 				if (Server.NetworkWrapper.NetworkManager != null &&
 					Server.NetworkWrapper.NetworkManager.TransportManager != null)
 				{
-					Multipass multipass = Server.NetworkWrapper.NetworkManager.TransportManager.GetTransport<Multipass>();
-					if (multipass != null)
+					IReadOnlyList<Transport> transports = Server.NetworkWrapper.NetworkManager.TransportManager.Transports;
+					for (int i = 0; i < transports.Count; ++i)
 					{
-						for (int i = 0; i < multipass.Transports.Count; ++i)
-						{
-							Transport transport = multipass.Transports[i];
+						Transport transport = transports[i];
 
-							windowTitle.Append($" [{transport.GetType().Name}]");
-							windowTitle.Append(transport.GetConnectionState(true) == LocalConnectionState.Started ? "[Online]" : "[Offline]");
-						}
-					}
-					else
-					{
-						Transport transport = Server.NetworkWrapper.NetworkManager.TransportManager.Transport;
-						if (transport != null)
-						{
-							windowTitle.Append($" [{transport.GetType().Name}]");
-							windowTitle.Append(transport.GetConnectionState(true) == LocalConnectionState.Started ? "[Online]" : "[Offline]");
-						}
+						windowTitle.Append($" [{transport.GetType().Name}]");
+						windowTitle.Append(transport.TryGetLocalConnection(NetworkRole.Server, out Connection serverConnection) && serverConnection.LocalState == LocalConnectionState.Connected ? "[Online]" : "[Offline]");
 					}
 
 					// Add port, remote address, and client count.
@@ -179,8 +167,8 @@ namespace FishMMO.Server.Implementation
 						windowTitle.Append(":");
 						windowTitle.Append(port);
 						windowTitle.Append(" Clients:");
-						// Use WorldSceneMappingData's ConnectionCount if available, otherwise fallback to ServerManager.Clients.Count.
-						windowTitle.Append(Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var sceneData) ? sceneData.ConnectionCount : ServerManager.Clients.Count);
+						// Use WorldSceneMappingData's ConnectionCount if available, otherwise fallback to the transport manager's active connections.
+						windowTitle.Append(Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var sceneData) ? sceneData.ConnectionCount : ServerManager.CoreManager.TransportManager.ActiveConnections.Count);
 						windowTitle.Append("]");
 					}
 				}

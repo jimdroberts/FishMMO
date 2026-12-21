@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -27,7 +27,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private void RegisterPlotMarkerBroadcasts()
 		{
-			Server.NetworkWrapper.RegisterBroadcast<HousingPlotsForSaleRequestBroadcast>(OnServerPlotsForSaleRequest, true);
+			Server.NetworkWrapper.RegisterBroadcast<HousingPlotsForSaleRequestBroadcast>(OnServerPlotsForSaleRequest);
 			PlotFoundation.Registry.OnStateApplied -= Registry_OnStateApplied;
 			PlotFoundation.Registry.OnStateApplied += Registry_OnStateApplied;
 		}
@@ -38,7 +38,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			PlotFoundation.Registry.OnStateApplied -= Registry_OnStateApplied;
 		}
 
-		private void OnServerPlotsForSaleRequest(NetworkConnection conn, HousingPlotsForSaleRequestBroadcast msg, Channel channel)
+		private void OnServerPlotsForSaleRequest(Connection conn, HousingPlotsForSaleRequestBroadcast msg, Channel channel)
 		{
 			if (!TryDebounceHousingRequest(conn, HousingOperation.PlotsForSale) || !TryGetActingPlayer(conn, out IPlayerCharacter player))
 			{
@@ -50,7 +50,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			Scene scene = transform.gameObject.scene;
-			Server.NetworkWrapper.Broadcast(conn, ForSaleIn(scene), true, Channel.Reliable);
+			Server.NetworkWrapper.Broadcast(conn, ForSaleIn(scene), Channel.Reliable);
 		}
 
 		/// <summary>
@@ -64,16 +64,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			Scene scene = foundation.gameObject.scene;
-			if (!Server.NetworkWrapper.TryGetSceneConnections(scene, out HashSet<NetworkConnection> connections) || connections.Count == 0)
+			if (!Server.NetworkWrapper.TryGetSceneConnections(scene, out HashSet<Connection> connections) || connections.Count == 0)
 			{
 				return;
 			}
 			HousingPlotsForSaleBroadcast list = ForSaleIn(scene);
-			foreach (NetworkConnection conn in connections)
+			foreach (Connection conn in connections)
 			{
-				if (conn != null && conn.IsActive)
+				if (conn != null && conn.IsUsable)
 				{
-					Server.NetworkWrapper.Broadcast(conn, list, true, Channel.Reliable);
+					Server.NetworkWrapper.Broadcast(conn, list, Channel.Reliable);
 				}
 			}
 		}
@@ -97,7 +97,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			return new HousingPlotsForSaleBroadcast
 			{
 				SceneName = scene.IsValid() ? scene.name : string.Empty,
-				Plots = forSaleScratch.ToArray(),
+				Plots = new List<HousingPlotForSale>(forSaleScratch),
 			};
 		}
 	}

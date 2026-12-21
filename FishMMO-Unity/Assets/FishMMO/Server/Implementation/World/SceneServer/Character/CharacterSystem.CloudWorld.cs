@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using System.Collections.Generic;
 using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
@@ -65,7 +65,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			lostToTheDeck.Clear();
 
-			if (Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) &&
+			if (Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) &&
 				data.ConnectionCharacters != null)
 			{
 				foreach (IPlayerCharacter player in data.ConnectionCharacters.Values)
@@ -112,7 +112,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (gameObject == null ||
 				!gameObject.activeInHierarchy ||
 				character.NetworkObject == null ||
-				!character.NetworkObject.IsSpawned)
+				!character.IsSpawned)
 			{
 				// A pooled NPC is registered but inactive, and ResetState cleared its dead flag: it is not in the world.
 				return;
@@ -144,7 +144,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (character == null ||
 				character.GameObject == null ||
 				character.NetworkObject == null ||
-				!character.NetworkObject.IsSpawned ||
+				!character.IsSpawned ||
 				character.IsFlagged(CharacterFlags.IsDead))
 			{
 				return;
@@ -248,7 +248,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			string scene = player.CurrentSceneName();
 			return !string.IsNullOrEmpty(scene) &&
 				Server != null &&
-				Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem) &&
+				Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem) &&
 				sceneServerSystem.WorldSceneDetailsCache != null &&
 				sceneServerSystem.WorldSceneDetailsCache.Scenes.TryGetValue(scene, out details) &&
 				details != null;

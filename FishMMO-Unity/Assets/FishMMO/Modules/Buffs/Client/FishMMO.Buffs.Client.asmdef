@@ -5,7 +5,7 @@
         "FishMMO.Core",
         "FishMMO.Shared",
         "FishMMO.Client",
-        "FishNet.Runtime",
+        "Nucleus.Integrations.Unity",
         "KinematicCharacterController",
         "FishMMO.Client.Input.Generated",
         "Unity.InputSystem",

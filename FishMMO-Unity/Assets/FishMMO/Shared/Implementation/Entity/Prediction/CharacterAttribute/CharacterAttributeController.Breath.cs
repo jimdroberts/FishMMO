@@ -1,4 +1,5 @@
 using UnityEngine;
+using Nucleus.Managers.NetworkLoop;
 using FishMMO.Shared.Core;
 using FishMMO.Shared.Weather;
 
@@ -141,10 +142,10 @@ namespace FishMMO.Shared
 			 * per character) and the clock is read once, by reference, as the replicate reads it (OnReplicate). The race is
 			 * only asked for in water or lava, the only places it changes anything. */
 			ICharacter character = Character;
-			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
 			// Nothing below changes per tick without a movement controller: quiet (see SleepIfQuiet).
 			breathQuiet = true;
-			if (character == null || timeManager is null)
+			if (character == null || networkLoopManager is null)
 			{
 				return;
 			}
@@ -172,7 +173,7 @@ namespace FishMMO.Shared
 			IsHoldingBreath = holding;
 
 			float max = MaxBreathSeconds;
-			double tickDelta = timeManager.TickDelta;
+			double tickDelta = networkLoopManager.TickDelta();
 			if (step)
 			{
 				breath = BreathRules.Step(BreathSeconds, max, holding, (float)tickDelta);
@@ -180,8 +181,8 @@ namespace FishMMO.Shared
 			// Out of the water with a full breath: every later such tick steps it to the same full breath and its pulse deals nothing.
 			breathQuiet = !holding && breath == max && !kcc.WaterReachesBreath;
 
-			uint serverTick = timeManager.Tick;
-			if (!base.IsServerStarted || !BreathRules.IsPulseTick(serverTick, tickDelta) ||
+			uint serverTick = networkLoopManager.Tick;
+			if (!IsServerStarted || !BreathRules.IsPulseTick(serverTick, tickDelta) ||
 				!character.TryGet(out ICharacterDamageController damage) || !damage.IsAlive)
 			{
 				return;

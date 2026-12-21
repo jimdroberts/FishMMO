@@ -163,13 +163,12 @@ namespace FishMMO.Shared
 			 * tick forever. The action was cut down to resources rather than repaired, because
 			 * there was no way to express "this region's contribution" for anything to release.
 			 *
-			 * Keyed by the region's ObjectId, which is stable for the region's life and unique
-			 * within the scene. Idempotent, so an OnRegionStay trigger firing every tick states the
+			 * Keyed by the region's InstanceID, which is stable for the region's life and unique
+			 * within the process. Idempotent, so an OnRegionStay trigger firing every tick states the
 			 * same number every tick rather than accumulating — which is what made the stay case
 			 * unusable. */
 			if (!eventData.TryGet(out RegionEventData regionEvent) ||
-				regionEvent.Region == null ||
-				regionEvent.Region.NetworkObject == null)
+				regionEvent.Region == null)
 			{
 				Log.Warning("ApplyRegionAttributeAction",
 					"No region on the event; a region-scoped modifier cannot be keyed to an owner and " +
@@ -177,7 +176,7 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			c.SetSource(ModifierSource.Region(regionEvent.Region.NetworkObject.ObjectId, EntryIndex), Value);
+			c.SetSource(ModifierSource.Region(regionEvent.Region.InstanceID, EntryIndex), Value);
 		}
 	}
 }

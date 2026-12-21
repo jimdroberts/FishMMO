@@ -22,7 +22,7 @@ namespace FishMMO.Shared
 
 		/// <summary>Whether a collider may be switched with no announcement: what is on it or above it says so.</summary>
 		public static bool MayBeSwitchedSilently(Collider collider) =>
-			collider.GetComponentInParent<FishNet.Object.NetworkObject>(true) != null ||
+			collider.GetComponentInParent<Nucleus.Integrations.Unity.Systems.NetworkSystemObject>(true) != null ||
 			collider.GetComponentInParent<Animator>(true) != null ||
 			collider.GetComponentInParent<ISwitchesOwnColliders>(true) != null;
 	}

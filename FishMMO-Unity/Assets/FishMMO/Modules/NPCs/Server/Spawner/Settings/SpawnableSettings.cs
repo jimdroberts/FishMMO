@@ -1,5 +1,5 @@
 ﻿using UnityEngine;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using System;
 using UnityEngine.Scripting.APIUpdating;
 using FishMMO.Logging;
@@ -26,7 +26,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// <summary>
 		/// The network object prefab to be spawned.
 		/// </summary>
-		public NetworkObject NetworkObject;
+		public NetworkSystemObject NetworkObject;
 
 		/// <summary>
 		/// The minimum respawn time (in seconds) for this object.
@@ -120,10 +120,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				return;
 			}
 
-			// Ensure the network object is marked as spawnable.
-			if (!NetworkObject.GetIsSpawnable())
+			/* Ensure the network object is a spawnable prefab. A scene object already exists on every peer and cannot be
+			 * spawned again: its copies would carry its scene identity, and the pool would treat each as that scene object. */
+			if (NetworkObject.IsSceneObject)
 			{
-				Log.Error("SpawnableSettings", $"{NetworkObject.name} is not spawnable. Mark it as spawnable and re-assign the object.");
+				Log.Error("SpawnableSettings", $"{NetworkObject.name} is a scene object, not a spawnable prefab. Assign the prefab asset instead (rebuild the network prefab collection if it is one) and re-assign the object.");
 				NetworkObject = null;
 				return;
 			}
@@ -181,7 +182,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// </summary>
 		/// <param name="nob">The instantiated network object to configure.</param>
 		/// <param name="spawner">The spawner that created this object.</param>
-		public virtual void OnSpawned(NetworkObject nob, SpawnerRuntime spawner)
+		public virtual void OnSpawned(NetworkSystemObject nob, SpawnerRuntime spawner)
 		{
 		}
 	}

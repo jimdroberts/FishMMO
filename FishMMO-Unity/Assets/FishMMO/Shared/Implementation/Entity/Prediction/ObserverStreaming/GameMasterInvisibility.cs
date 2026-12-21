@@ -1,8 +1,9 @@
 using System.Collections.Generic;
 using FishMMO.Auth.Core;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
-using FishNet.Object;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 
 namespace FishMMO.Shared
 {
@@ -13,9 +14,10 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Enforced by <see cref="ObserverBudgetCondition"/>, one of the scene server's default observer conditions, so it covers
-	/// every character without a per-prefab condition. Staff keep seeing a hidden colleague so two game masters working the
-	/// same scene do not lose each other.
+	/// Enforced by <see cref="ObserverBudgetInterestCondition"/>, the world interest condition
+	/// (<see cref="AuthoredObserverBudgetCondition"/> on the scene server's interest manager), so it covers every character
+	/// without a per-prefab condition. Staff keep seeing a hidden colleague so two game masters working the same scene do not
+	/// lose each other.
 	/// </para>
 	/// <para>
 	/// Keyed by the object, and cleared when the character despawns (the caller's job): characters are pooled, and a pooled
@@ -24,16 +26,16 @@ namespace FishMMO.Shared
 	/// </remarks>
 	public static class GameMasterInvisibility
 	{
-		private static readonly HashSet<NetworkObject> hidden = new HashSet<NetworkObject>();
+		private static readonly HashSet<NetworkSystemObject> hidden = new HashSet<NetworkSystemObject>();
 
-		/// <summary>True when no character is hidden: the observer condition's fast path.</summary>
+		/// <summary>True when no character is hidden: the interest condition's fast path.</summary>
 		public static bool IsEmpty => hidden.Count == 0;
 
 		/// <summary>Whether <paramref name="nob"/> is hidden.</summary>
-		public static bool IsHidden(NetworkObject nob) => hidden.Count != 0 && nob != null && hidden.Contains(nob);
+		public static bool IsHidden(NetworkSystemObject nob) => hidden.Count != 0 && nob != null && hidden.Contains(nob);
 
 		/// <summary>Hides or shows a character. Returns true when that changed anything.</summary>
-		public static bool SetHidden(NetworkObject nob, bool value)
+		public static bool SetHidden(NetworkSystemObject nob, bool value)
 		{
 			if (nob == null)
 			{
@@ -47,15 +49,16 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Whether <paramref name="nob"/> must be withheld from <paramref name="viewer"/>: it is hidden, and the viewer is
-		/// neither its owner nor staff.
+		/// neither its owner (the connection controlling it) nor staff.
 		/// </summary>
-		public static bool HidesFrom(NetworkObject nob, NetworkConnection viewer)
+		public static bool HidesFrom(NetworkSystemObject nob, Connection viewer)
 		{
 			if (hidden.Count == 0 || nob == null || viewer == null || !hidden.Contains(nob))
 			{
 				return false;
 			}
-			if (viewer == nob.Owner)
+			NetworkSystem networkSystem = nob.FirstSystem;
+			if (networkSystem != null && ReferenceEquals(viewer, networkSystem.ControllerConnection))
 			{
 				return false;
 			}
@@ -63,9 +66,9 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Whether the connection's character is a game master or above.</summary>
-		private static bool IsStaff(NetworkConnection viewer)
+		private static bool IsStaff(Connection viewer)
 		{
-			NetworkObject first = viewer.FirstObject;
+			NetworkSystemObject first = viewer.FirstObject();
 			return first != null &&
 				first.TryGetComponent(out IPlayerCharacter character) &&
 				character.AccessLevel >= AccessLevel.GameMaster;

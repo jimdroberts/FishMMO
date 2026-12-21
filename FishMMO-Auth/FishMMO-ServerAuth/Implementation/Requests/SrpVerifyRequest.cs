@@ -14,6 +14,13 @@ namespace FishMMO.Auth.Implementation
 		public readonly TConnection Connection;
 
 		/// <summary>
+		/// The client ID <see cref="Connection"/> had when the request arrived. A host that pools its
+		/// connection objects may hand the object to a later client, under a new client ID, while the
+		/// request waits.
+		/// </summary>
+		public readonly int ConnectionId;
+
+		/// <summary>
 		/// Encrypted username or email bytes (AES). Decryption deferred to worker thread.
 		/// </summary>
 		public readonly byte[] EncryptedUsername;
@@ -38,15 +45,17 @@ namespace FishMMO.Auth.Implementation
 		/// Creates a new SRP verify request with encrypted data for deferred processing.
 		/// </summary>
 		/// <param name="connection">The originating network connection.</param>
+		/// <param name="connectionId">The client ID of <paramref name="connection"/> when the request arrived.</param>
 		/// <param name="encryptedUsername">Encrypted username or email bytes.</param>
 		/// <param name="encryptedPublicEphemeral">Encrypted client public ephemeral bytes.</param>
 		/// <param name="encryptionData">Per-connection encryption state for nonce derivation.</param>
 		/// <param name="seq">Explicit sequence number.</param>
-		public SrpVerifyRequest(TConnection connection, byte[] encryptedUsername,
+		public SrpVerifyRequest(TConnection connection, int connectionId, byte[] encryptedUsername,
 			byte[] encryptedPublicEphemeral,
 			ConnectionEncryptionData encryptionData, uint seq)
 		{
 			Connection = connection;
+			ConnectionId = connectionId;
 			EncryptedUsername = encryptedUsername;
 			EncryptedPublicEphemeral = encryptedPublicEphemeral;
 			EncryptionData = encryptionData;

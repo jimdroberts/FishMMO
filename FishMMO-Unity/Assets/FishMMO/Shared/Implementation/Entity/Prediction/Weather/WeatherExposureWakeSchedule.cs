@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.Shared
 {
@@ -18,12 +18,14 @@ namespace FishMMO.Shared
 	/// group, and one array write per controller woken.
 	/// </para>
 	/// <para>
-	/// The tick is the server's own (<see cref="TimeManager.Tick"/>, the same during the pre-tick as during the tick), which
-	/// is the weather tick a server step samples on (<see cref="FishMMO.Core.WeatherExposureRules.ServerWeatherTick"/>). Main
-	/// thread only.
+	/// The tick is the server's own (<see cref="NetworkLoopManager.Tick"/>, the same during the pre-tick as during the tick:
+	/// the tick advances last), which is the weather tick a server step samples on
+	/// (<see cref="FishMMO.Core.WeatherExposureRules.ServerWeatherTick"/>). The pre-tick is
+	/// <see cref="NetworkLoopSteps.EarlyStateUpdate"/>, the first step of a tick, so every listed controller is woken before
+	/// the players' batch opens on <see cref="NetworkLoopSteps.EarlyFixedUpdate"/>. Main thread only.
 	/// </para>
 	/// </remarks>
-	public sealed class WeatherExposureWakeSchedule
+	public sealed class WeatherExposureWakeSchedule : INetworkLoopStepCallback
 	{
 		/// <summary>Members listed under one sample interval.</summary>
 		private sealed class Group
@@ -34,12 +36,12 @@ namespace FishMMO.Shared
 			public int Count;
 		}
 
-		private static readonly Dictionary<TimeManager, WeatherExposureWakeSchedule> schedules = new Dictionary<TimeManager, WeatherExposureWakeSchedule>();
+		private static readonly Dictionary<NetworkLoopManager, WeatherExposureWakeSchedule> schedules = new Dictionary<NetworkLoopManager, WeatherExposureWakeSchedule>();
 
 		private readonly List<Group> groups = new List<Group>();
-		private TimeManager timeManager;
+		private NetworkLoopManager networkLoopManager;
 
-		/// <summary>A schedule driven by hand (tests); <see cref="For"/> gives the time manager's.</summary>
+		/// <summary>A schedule driven by hand (tests); <see cref="For"/> gives the network loop's.</summary>
 		internal WeatherExposureWakeSchedule() { }
 
 		/// <summary>Controllers listed, over every interval.</summary>
@@ -59,20 +61,35 @@ namespace FishMMO.Shared
 		/// <summary>Controllers woken since the process started.</summary>
 		public static long Wakes;
 
-		/// <summary>The schedule for <paramref name="timeManager"/>, subscribed to its pre-tick on first use; null without one.</summary>
-		public static WeatherExposureWakeSchedule For(TimeManager timeManager)
+		/// <summary>
+		/// The schedule for <paramref name="networkLoopManager"/>, registered on its pre-tick
+		/// (<see cref="NetworkLoopSteps.EarlyStateUpdate"/>) on first use; null without one.
+		/// </summary>
+		public static WeatherExposureWakeSchedule For(NetworkLoopManager networkLoopManager)
 		{
-			if (timeManager is null)
+			if (networkLoopManager is null)
 			{
 				return null;
 			}
-			if (!schedules.TryGetValue(timeManager, out WeatherExposureWakeSchedule schedule))
+			if (!schedules.TryGetValue(networkLoopManager, out WeatherExposureWakeSchedule schedule))
 			{
-				schedule = new WeatherExposureWakeSchedule { timeManager = timeManager };
-				schedules[timeManager] = schedule;
-				timeManager.OnPreTick += schedule.PreTick;
+				schedule = new WeatherExposureWakeSchedule { networkLoopManager = networkLoopManager };
+				schedules[networkLoopManager] = schedule;
+				networkLoopManager.RegisterNetworkLoopStepCallbacks(schedule);
 			}
 			return schedule;
+		}
+
+		/// <inheritdoc />
+		public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyStateUpdate;
+
+		/// <inheritdoc />
+		public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta)
+		{
+			if (networkLoopStep == NetworkLoopSteps.EarlyStateUpdate)
+			{
+				PreTick();
+			}
 		}
 
 		/// <summary>Lists <paramref name="controller"/> under <paramref name="interval"/> (at least 1) with no phase.</summary>
@@ -147,10 +164,10 @@ namespace FishMMO.Shared
 			controller.WakePhase = 0u;
 		}
 
-		/// <summary>The schedule of <paramref name="timeManager"/> when one has been made, without making one.</summary>
-		internal static WeatherExposureWakeSchedule Existing(TimeManager timeManager)
+		/// <summary>The schedule of <paramref name="networkLoopManager"/> when one has been made, without making one.</summary>
+		internal static WeatherExposureWakeSchedule Existing(NetworkLoopManager networkLoopManager)
 		{
-			return timeManager is not null && schedules.TryGetValue(timeManager, out WeatherExposureWakeSchedule schedule) ? schedule : null;
+			return networkLoopManager is not null && schedules.TryGetValue(networkLoopManager, out WeatherExposureWakeSchedule schedule) ? schedule : null;
 		}
 
 		/// <summary>
@@ -180,7 +197,7 @@ namespace FishMMO.Shared
 
 		private void PreTick()
 		{
-			WakeDue(timeManager.Tick);
+			WakeDue(networkLoopManager.Tick);
 		}
 
 		/// <summary>Wakes every controller listed under an interval and phase <paramref name="serverTick"/> is a sample tick of.</summary>

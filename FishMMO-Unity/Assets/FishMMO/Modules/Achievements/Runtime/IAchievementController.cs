@@ -55,5 +55,12 @@ namespace FishMMO.Shared.Core
 		/// <param name="templateID">The template ID of the achievement.</param>
 		/// <param name="amount">The amount to increment the achievement's value by.</param>
 		void Increment(int templateID, uint amount);
+
+		/// <summary>
+		/// Server: writes an achievement's current tier and value to the owner's replicated achievements. Called where the
+		/// achievement update messages used to be sent.
+		/// </summary>
+		/// <param name="achievement">The achievement whose state the owner should see.</param>
+		void WriteAchievement(Achievement achievement);
 	}
 }

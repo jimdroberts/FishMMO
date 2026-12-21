@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Object;
 using UnityEngine;
 using FishMMO.Shared.Core;
 
@@ -43,8 +42,8 @@ namespace FishMMO.Shared
 		/// <summary>The ability being cast.</summary>
 		public Ability Ability { get; private set; }
 
-		/// <summary>The behaviour running the replicate, for tick resolution.</summary>
-		public NetworkBehaviour Behaviour { get; private set; }
+		/// <summary>The character running the replicate, for tick resolution.</summary>
+		public BaseCharacter Behaviour { get; private set; }
 
 		/// <summary>The caster.</summary>
 		public ICharacter Character { get; private set; }
@@ -54,7 +53,7 @@ namespace FishMMO.Shared
 
 		private readonly Dictionary<Type, object> cache = new Dictionary<Type, object>();
 
-		internal void Begin(Ability ability, NetworkBehaviour behaviour, ICharacter character, uint inputTick)
+		internal void Begin(Ability ability, BaseCharacter behaviour, ICharacter character, uint inputTick)
 		{
 			Ability = ability;
 			Behaviour = behaviour;
@@ -91,7 +90,7 @@ namespace FishMMO.Shared
 	public static class AbilityModifiers
 	{
 		/// <summary>The product of every rule on <paramref name="ability"/> that scales <paramref name="target"/>; 1 when none does.</summary>
-		public static float Multiplier(Ability ability, NetworkBehaviour behaviour, ICharacter character, uint inputTick, AbilityScalingTarget target)
+		public static float Multiplier(Ability ability, BaseCharacter behaviour, ICharacter character, uint inputTick, AbilityScalingTarget target)
 		{
 			if (ability == null || character?.GameObject == null || character.Transform == null)
 			{

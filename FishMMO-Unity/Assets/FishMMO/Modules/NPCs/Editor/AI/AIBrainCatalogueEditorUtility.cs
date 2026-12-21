@@ -1,5 +1,5 @@
 using FishMMO.Server.Implementation.World.SceneServer.AI;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEditor;
 using UnityEngine;
 
@@ -59,7 +59,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static AIBrainCatalogue.Entry Get(GameObject prefab)
 		{
-			NetworkObject networkObject = prefab != null ? prefab.GetComponent<NetworkObject>() : null;
+			NetworkSystemObject networkObject = prefab != null ? prefab.GetComponent<NetworkSystemObject>() : null;
 			AIBrainCatalogue catalogue = networkObject != null ? Find() : null;
 			return catalogue != null ? catalogue.FindByReference(networkObject) : null;
 		}
@@ -137,7 +137,7 @@ namespace FishMMO.Shared
 		private static AIBrainCatalogue.Entry GetOrCreate(GameObject prefab, out AIBrainCatalogue catalogue)
 		{
 			catalogue = null;
-			NetworkObject networkObject = prefab != null ? prefab.GetComponent<NetworkObject>() : null;
+			NetworkSystemObject networkObject = prefab != null ? prefab.GetComponent<NetworkSystemObject>() : null;
 			if (networkObject == null || prefab.GetComponent<NPC>() == null)
 			{
 				return null;

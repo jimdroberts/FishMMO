@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Nucleus.Systems;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using KinematicCharacterController;
@@ -33,7 +34,7 @@ namespace FishMMO.Client
 		}
 
 		/// <inheritdoc />
-		void IClientService.Initialize(FishNet.Managing.NetworkManager manager) => Initialize();
+		void IClientService.Initialize(Nucleus.Managers.Core.CoreManager manager) => Initialize();
 
 		/// <inheritdoc />
 		void IClientService.Tick(float deltaTime) => Tick();
@@ -506,13 +507,13 @@ namespace FishMMO.Client
 
 		private void OnKilled(ICharacter killer, ICharacter victim)
 		{
-			if (victim == null || !victim.NetworkObject.IsOwner) return;
+			if (victim == null || victim.NetworkSystem == null || !victim.NetworkSystem.IsController(ControllerType.Client)) return;
 			if (UIManager.TryGetTK("UIDeathDialog", out UITKDeathDialog d)) d.ShowDeathDialog();
 		}
 
 		private void OnResurrected(ICharacter resurrector, ICharacter resurrected)
 		{
-			if (resurrected == null || !resurrected.NetworkObject.IsOwner) return;
+			if (resurrected == null || resurrected.NetworkSystem == null || !resurrected.NetworkSystem.IsController(ControllerType.Client)) return;
 			if (UIManager.TryGetTK("UIDeathDialog", out UITKDeathDialog d)) d.Hide();
 		}
 	}

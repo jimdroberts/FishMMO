@@ -1,5 +1,5 @@
-﻿using FishNet.Connection;
-using FishNet.Object;
+﻿using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -21,28 +21,29 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// When a connection disconnects the server removes all known instances of the character and saves it to the database.
 		/// </summary>
-		protected override void OnRemoteConnectionStopped(NetworkConnection conn)
+		protected override void OnRemoteConnectionStopped(Connection conn)
 		{
 			// Consume any server-initiated-disconnect marker for this connection. Read here,
 			// before RemoveCharacterConnectionMapping decides whether the body may linger.
-			bool serverInitiated = suppressCombatLingerClientIds.TryRemove(conn.ClientId, out _);
+			bool serverInitiated = suppressCombatLingerClientIds.TryRemove(conn.Id, out _);
 
 			// Clean up per-connection scene-unload rate-limit tracking.
-			sceneUnloadLastTimeByClientId.TryRemove(conn.ClientId, out _);
+			sceneUnloadLastTimeByClientId.TryRemove(conn.Id, out _);
 
 			// Clean up per-connection validated-scene rate-limit tracking.
-			validatedSceneLastTimeByClientId.TryRemove(conn.ClientId, out _);
+			validatedSceneLastTimeByClientId.TryRemove(conn.Id, out _);
 
 			// The scene handshake can no longer complete or time out for a dead connection.
-			ClearSceneLoadDeadline(conn.ClientId);
+			ClearSceneLoadDeadline(conn.Id);
 
-			// FishNet reuses ClientIds, and this marker says "this connection has already
+			// Connection ids are reused, and this marker says "this connection has already
 			// acknowledged its start scenes". Left behind, the next session on the same id would
 			// be treated as having completed a handshake it never performed.
-			startScenesAckedClientIds.TryRemove(conn.ClientId, out _);
+			startScenesAckedClientIds.TryRemove(conn.Id, out _);
+			validatedSceneWaitingClientIds.TryRemove(conn.Id, out _);
 
 			// Same for the residency backstop that covers the window before the handshake.
-			characterResidencyDeadlines.TryRemove(conn.ClientId, out _);
+			characterResidencyDeadlines.TryRemove(conn.Id, out _);
 
 			// Clean up per-account auth callback rate-limit tracking.
 			if (Server.AccountManager.GetAccountNameByConnection(conn, out string accountName))
@@ -50,7 +51,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				authCallbackLastTimeByAccount.TryRemove(accountName, out _);
 			}
 
-			if (Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem))
+			if (Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem))
 			{
 				// This is the only path where combat-logout linger applies: an actual dropped
 				// connection. Teleport and bind-point respawn also route through
@@ -80,9 +81,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// despawned. Only the genuine disconnect path passes true — deliberate transfers
 		/// (teleport, bind-point respawn) must release promptly so the destination server can claim.
 		/// </param>
-		private void RemoveCharacterConnectionMapping(NetworkConnection conn, bool skipOnDisconnect = false, bool allowCombatLinger = false)
+		private void RemoveCharacterConnectionMapping(Connection conn, bool skipOnDisconnect = false, bool allowCombatLinger = false)
 		{
-			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data))
+			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data))
 			{
 				return;
 			}
@@ -104,7 +105,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					}
 					else
 					{
-						Server.NetworkWrapper.NetworkManager.StorePooledInstantiated(waitingSceneCharacter.NetworkObject, true);
+						PersistentPool.StorePooledInstantiated(waitingSceneCharacter.NetworkObject);
 					}
 				}
 			}
@@ -208,7 +209,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem))
+			if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem))
 			{
 				CancelTeleport(character, "SceneServerSystem not found", "The teleporter is not working right now.", ToastSeverity.Error);
 				return;
@@ -267,7 +268,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (character.Motor == null || character.Owner == null || !character.Owner.IsActive)
+			if (character.Motor == null || character.Owner == null || !character.Owner.IsUsable)
 			{
 				CancelTeleport(character, "character has no motor or live connection", "The teleporter cannot move you right now.", ToastSeverity.Error);
 				return;
@@ -316,13 +317,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Log.Debug("CharacterSystem", $"Teleport cancelled for {character.CharacterName}: {reason}.");
 			character.TeleporterName = string.Empty;
 
-			if (character.Owner != null && character.Owner.IsActive && !string.IsNullOrEmpty(playerText))
+			if (character.Owner != null && character.Owner.IsUsable && !string.IsNullOrEmpty(playerText))
 			{
 				Server.NetworkWrapper.Broadcast(character.Owner, new ToastBroadcast()
 				{
 					Text = playerText,
 					Severity = severity,
-				}, true, FishNet.Transporting.Channel.Reliable);
+				}, Nucleus.Transports.Channel.Reliable);
 			}
 		}
 
@@ -330,28 +331,28 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Connections whose imminent disconnect the server initiated, rather than a player
 		/// leaving. See <see cref="SuppressCombatLingerOnDisconnect"/>.
 		/// </summary>
-		private readonly ConcurrentDictionary<int, byte> suppressCombatLingerClientIds =
-			new ConcurrentDictionary<int, byte>();
+		private readonly ConcurrentDictionary<uint, byte> suppressCombatLingerClientIds =
+			new ConcurrentDictionary<uint, byte>();
 
 		/// <inheritdoc/>
-		public void SuppressCombatLingerOnDisconnect(NetworkConnection connection)
+		public void SuppressCombatLingerOnDisconnect(Connection connection)
 		{
 			if (connection == null)
 			{
 				return;
 			}
-			suppressCombatLingerClientIds[connection.ClientId] = 0;
+			suppressCombatLingerClientIds[connection.Id] = 0;
 		}
 
 		/// <inheritdoc/>
-		public bool BeginChannelTransfer(NetworkConnection connection, long targetSceneHandle)
+		public bool BeginChannelTransfer(Connection connection, long targetSceneHandle)
 		{
-			if (connection == null || !connection.IsActive)
+			if (connection == null || !connection.IsUsable)
 			{
 				return false;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) ||
+			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) ||
 				!data.ConnectionCharacters.TryGetValue(connection, out IPlayerCharacter character))
 			{
 				return false;
@@ -393,11 +394,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Reports a character found destroyed while this server still tracked it: a bug elsewhere, so loud.</summary>
-		private static void LogGoneCharacter(NetworkConnection conn, IPlayerCharacter character, string where)
+		private static void LogGoneCharacter(Connection conn, IPlayerCharacter character, string where)
 		{
 			Log.Error("CharacterSystem", character == null
-				? $"Connection {conn?.ClientId}: a null character was {where}."
-				: $"Connection {conn?.ClientId}: character {character.ID} '{character.CharacterNameLower}' was destroyed while {where}; " +
+				? $"Connection {conn?.Id}: a null character was {where}."
+				: $"Connection {conn?.Id}: character {character.ID} '{character.CharacterNameLower}' was destroyed while {where}; " +
 				  "releasing its claim without a save (its last periodic save stands). Something destroyed or reused its object while this server still tracked it.");
 		}
 
@@ -412,12 +413,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem))
+			if (!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem))
 			{
 				return;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data))
+			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data))
 			{
 				return;
 			}
@@ -493,18 +494,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// deliberately not checked at receipt — the pin bounds it at use, where the live distance
 		/// is already in hand, and rejecting here on a moving value would flap.
 		/// </remarks>
-		private void OnClientTargetSelectionBroadcastReceived(NetworkConnection conn, TargetSelectionBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnClientTargetSelectionBroadcastReceived(Connection conn, TargetSelectionBroadcast msg, Nucleus.Transports.Channel channel)
 		{
 			if (conn == null)
 				return;
 			/* Twenty selections a second is more than any input device produces. The handler is
 			 * synchronous, so the in-flight marker is released at once and only the debounce
 			 * stamp applies. */
-			if (!respawnResurrectGuard.TryBegin(conn.ClientId, TargetSelectionOperation, TargetSelectionDebounceMs, out long selectionGuardKey))
+			if (!respawnResurrectGuard.TryBegin(conn.Id, TargetSelectionOperation, TargetSelectionDebounceMs, out long selectionGuardKey))
 				return;
 			respawnResurrectGuard.End(selectionGuardKey);
 
-			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data))
+			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data))
 				return;
 			if (!data.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter player))
 				return;
@@ -512,11 +513,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 
 			int verifiedTargetId = 0;
+			// The message carries the target's NetworkSystem.Id as an int (its bits, unchanged).
 			if (msg.TargetObjectID != 0 &&
 				player.NetworkObject != null &&
-				player.NetworkObject.NetworkManager != null &&
-				player.NetworkObject.NetworkManager.ServerManager.Objects.Spawned.TryGetValue(
-					msg.TargetObjectID, out FishNet.Object.NetworkObject targetNob) &&
+				NetworkObjects.TryGetSpawned(Server.NetworkWrapper.NetworkManager,
+					unchecked((uint)msg.TargetObjectID), out NetworkSystemObject targetNob) &&
 				targetNob != null &&
 				targetNob.gameObject.scene == player.GameObject.scene &&
 				targetNob.GetComponent<ICharacter>() != null)
@@ -545,17 +546,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The connection that asked.</param>
 		/// <param name="msg">The buff the client wants gone.</param>
 		/// <param name="channel">The channel the broadcast arrived on.</param>
-		private void OnClientDismissBuffBroadcastReceived(NetworkConnection conn, DismissBuffBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnClientDismissBuffBroadcastReceived(Connection conn, DismissBuffBroadcast msg, Nucleus.Transports.Channel channel)
 		{
 			if (conn == null)
 				return;
 			/* Synchronous handler, so the in-flight marker is released at once and only the debounce
 			 * stamp applies — same shape as the target-selection handler above. */
-			if (!respawnResurrectGuard.TryBegin(conn.ClientId, BuffDismissOperation, BuffDismissDebounceMs, out long dismissGuardKey))
+			if (!respawnResurrectGuard.TryBegin(conn.Id, BuffDismissOperation, BuffDismissDebounceMs, out long dismissGuardKey))
 				return;
 			respawnResurrectGuard.End(dismissGuardKey);
 
-			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data))
+			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data))
 				return;
 			if (!data.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter player))
 				return;
@@ -585,21 +586,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">The requesting connection.</param>
 		/// <param name="msg">The leave-instance broadcast (empty payload).</param>
 		/// <param name="channel">The channel on which the broadcast was received.</param>
-		private void OnClientRequestLeaveInstanceBroadcastReceived(NetworkConnection conn, RequestLeaveInstanceBroadcast msg, FishNet.Transporting.Channel channel)
+		private void OnClientRequestLeaveInstanceBroadcastReceived(Connection conn, RequestLeaveInstanceBroadcast msg, Nucleus.Transports.Channel channel)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
 
-			if (!TryBeginRespawnResurrectGuard(conn.ClientId, LeaveInstanceOperation, out long guardKey))
+			if (!TryBeginRespawnResurrectGuard(conn.Id, LeaveInstanceOperation, out long guardKey))
 			{
 				return;
 			}
 
 			try
 			{
-				if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) ||
+				if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) ||
 					!data.ConnectionCharacters.TryGetValue(conn, out IPlayerCharacter player))
 				{
 					return;
@@ -635,8 +636,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return false;
 			}
 
-			NetworkConnection conn = player.Owner;
-			if (conn == null || !conn.IsActive)
+			Connection conn = player.Owner;
+			if (conn == null || !conn.IsUsable)
 			{
 				return false;
 			}
@@ -649,7 +650,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				Server.NetworkWrapper.Broadcast(conn,
 					new SceneTransferRefusedBroadcast { Reason = SceneTransferRefusalReason.CharacterStateChanged },
-					true, FishNet.Transporting.Channel.Reliable);
+					Nucleus.Transports.Channel.Reliable);
 				return false;
 			}
 
@@ -674,7 +675,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		public int ReturnInstanceOccupantsToWorld(long instanceSceneID, string reason)
 		{
 			if (instanceSceneID <= 0 ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data))
+				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data))
 			{
 				return 0;
 			}
@@ -782,7 +783,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private const byte BuffDismissOperation = 8;
 		private const int BuffDismissDebounceMs = 100;
 
-		private bool TryBeginRespawnResurrectGuard(int clientId, byte operation, out long guardKey)
+		private bool TryBeginRespawnResurrectGuard(uint clientId, byte operation, out long guardKey)
 		{
 			return respawnResurrectGuard.TryBegin(clientId, operation, RespawnResurrectDebounceMs, out guardKey);
 		}

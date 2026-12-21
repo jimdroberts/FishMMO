@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared.Core;
@@ -10,7 +10,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// Runtime data container for character-to-connection mappings and character lookups.
 	/// Manages all character session state separately from CharacterSystem logic.
 	/// </summary>
-	public class CharacterMappingData : RuntimeDataContainer, ICharacterMappingData<NetworkConnection>
+	public class CharacterMappingData : RuntimeDataContainer, ICharacterMappingData<Connection>
 	{
 		/// <summary>
 		/// Maps character IDs to player character instances.
@@ -30,12 +30,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Maps network connections to player character instances.
 		/// </summary>
-		public Dictionary<NetworkConnection, IPlayerCharacter> ConnectionCharacters { get; private set; }
+		public Dictionary<Connection, IPlayerCharacter> ConnectionCharacters { get; private set; }
 
 		/// <summary>
 		/// Maps network connections to player characters waiting for scene load completion.
 		/// </summary>
-		public Dictionary<NetworkConnection, IPlayerCharacter> WaitingSceneLoadCharacters { get; private set; }
+		public Dictionary<Connection, IPlayerCharacter> WaitingSceneLoadCharacters { get; private set; }
 
 		/// <summary>
 		/// Maps character IDs to their session ownership info (token + server ID).
@@ -50,8 +50,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			CharactersByID = new Dictionary<long, IPlayerCharacter>();
 			CharactersByLowerCaseName = new Dictionary<string, IPlayerCharacter>();
 			CharactersByWorld = new Dictionary<long, Dictionary<long, IPlayerCharacter>>();
-			ConnectionCharacters = new Dictionary<NetworkConnection, IPlayerCharacter>();
-			WaitingSceneLoadCharacters = new Dictionary<NetworkConnection, IPlayerCharacter>();
+			ConnectionCharacters = new Dictionary<Connection, IPlayerCharacter>();
+			WaitingSceneLoadCharacters = new Dictionary<Connection, IPlayerCharacter>();
 			SessionTokens = new Dictionary<long, CharacterSessionInfo>();
 			return ServerComponentInitializationStatus.Initialized;
 		}

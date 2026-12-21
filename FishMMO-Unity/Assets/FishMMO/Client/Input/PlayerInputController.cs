@@ -1,4 +1,6 @@
-using FishNet.Transporting;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Systems;
+using Nucleus.Transports;
 using UnityEngine;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
@@ -14,7 +16,7 @@ namespace FishMMO.Client
 	/// Handles player input using the new Unity Input System and converts it to character actions.
 	/// Subscribes to input action callbacks and manages UI toggles, movement, camera, and context menus.
 	/// </summary>
-	public class PlayerInputController : MonoBehaviour
+	public class PlayerInputController : MonoBehaviour, INetworkLoopStepCallback
 	{
 
 		/// <summary>
@@ -577,8 +579,8 @@ namespace FishMMO.Client
 			UpdateCameraOncePerFrame();
 		}
 
-		/// <summary>The time manager whose pre-tick moves the camera on frames that tick; null when none is bound.</summary>
-		private FishNet.Managing.Timing.TimeManager cameraTimeManager;
+		/// <summary>The network loop whose pre-tick (EarlyStateUpdate) moves the camera on frames that tick; null when none is bound.</summary>
+		private NetworkLoopManager cameraNetworkLoopManager;
 
 		/// <summary>The frame the camera was last moved in, so it moves once a frame however many paths ask.</summary>
 		private int cameraUpdatedFrame = -1;
@@ -588,9 +590,9 @@ namespace FishMMO.Client
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <b>Why before the tick.</b> A frame runs: TimeManager.OnUpdate (every drawn transform moves to this frame: other
-		/// characters by NetworkTransform, this one by its smoother) → the ticks (the input is built: the aim is traced
-		/// along the camera, and the view tick claimed is this frame's) → LateUpdate. Moved in LateUpdate alone, the camera
+		/// <b>Why before the tick.</b> A frame runs: the received state (every drawn transform moves to this frame: other
+		/// characters by NetworkTransform, this one by its smoother) → the ticks, from EarlyStateUpdate (the input is built:
+		/// the aim is traced along the camera, and the view tick claimed is this frame's) → LateUpdate. Moved in LateUpdate alone, the camera
 		/// the input traced along was the PREVIOUS frame's, paired with this frame's targets and this frame's claim: a
 		/// target that moved in between was hit where it was not drawn under the crosshair, by its speed times a frame
 		/// (10 cm at 6 m/s and 60 fps). Moved at the pre-tick, after every drawn transform and with this frame's mouse
@@ -598,7 +600,7 @@ namespace FishMMO.Client
 		/// </para>
 		/// <para>
 		/// The pose is the one LateUpdate would have produced: nothing that positions the view moves between the pre-tick
-		/// and LateUpdate (the smoother puts the body back where it was before the tick, at OnPostTick). Once a frame,
+		/// and LateUpdate (the smoother puts the body back where it was before the tick, after it). Once a frame,
 		/// because the look input is this frame's mouse movement and must be applied once; several ticks in one frame are
 		/// several pre-ticks.
 		/// </para>
@@ -625,26 +627,37 @@ namespace FishMMO.Client
 			UpdateCameraOncePerFrame();
 		}
 
+		/// <inheritdoc/>
+		NetworkLoopSteps INetworkLoopStepCallback.GetNetworkLoopSteps() => NetworkLoopSteps.EarlyStateUpdate;
+
+		/// <inheritdoc/>
+		void INetworkLoopStepCallback.OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => OnPreTickMoveCamera();
+
 		/// <summary>
-		/// Subscribes the camera to the character's time manager, once it has one; with <paramref name="unbind"/>, lets go.
+		/// Registers the camera on the character's network loop, once it has one; with <paramref name="unbind"/>, lets go.
 		/// </summary>
+		/// <remarks>
+		/// Callbacks of one step run in registration order, and this binds after the character started, so on
+		/// EarlyStateUpdate the camera moves after the prediction controller captured the tick's input there: the input
+		/// traces along the camera as the last frame left it, until the core moves the camera ahead of its capture.
+		/// </remarks>
 		private void BindCameraToTicks(bool unbind = false)
 		{
-			FishNet.Managing.Timing.TimeManager timeManager = unbind || Character == null || Character.KCCPlayer == null
+			NetworkLoopManager networkLoopManager = unbind || Character == null || Character.KCCPlayer == null
 				? null
-				: Character.KCCPlayer.TimeManager;
-			if (ReferenceEquals(timeManager, cameraTimeManager))
+				: Character is BaseCharacter character ? character.NetworkLoopManager : null;
+			if (ReferenceEquals(networkLoopManager, cameraNetworkLoopManager))
 			{
 				return;
 			}
-			if (cameraTimeManager != null)
+			if (cameraNetworkLoopManager != null)
 			{
-				cameraTimeManager.OnPreTick -= OnPreTickMoveCamera;
+				cameraNetworkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
 			}
-			cameraTimeManager = timeManager;
-			if (cameraTimeManager != null)
+			cameraNetworkLoopManager = networkLoopManager;
+			if (cameraNetworkLoopManager != null)
 			{
-				cameraTimeManager.OnPreTick += OnPreTickMoveCamera;
+				cameraNetworkLoopManager.RegisterNetworkLoopStepCallbacks(this);
 			}
 		}
 
@@ -793,9 +806,9 @@ namespace FishMMO.Client
 
 			/* The target arrives from the hover trace, which normalises a destroyed character to
 			 * null on the way in — but a character mid-spawn or mid-despawn can still be there
-			 * with no NetworkObject yet, and IsOwner on one throws. */
+			 * with no system yet, and asking one whether it is ours throws. */
 			IPlayerCharacter targetPlayer = target.GetComponent<IPlayerCharacter>();
-			if (targetPlayer == null || targetPlayer.NetworkObject == null || targetPlayer.NetworkObject.IsOwner)
+			if (targetPlayer == null || targetPlayer.NetworkSystem == null || targetPlayer.NetworkSystem.IsController(ControllerType.Client))
 			{
 				return;
 			}
@@ -1322,8 +1335,8 @@ namespace FishMMO.Client
 		/// </remarks>
 		public static void LoadBindingOverrides()
 		{
-			if (Configuration.GlobalSettings == null || Controls == null) return;
-			if (!Configuration.GlobalSettings.TryGetString(ClientSettings.InputBindingOverridesKey, out string json)
+			if (FishMMO.Shared.Configuration.GlobalSettings == null || Controls == null) return;
+			if (!FishMMO.Shared.Configuration.GlobalSettings.TryGetString(ClientSettings.InputBindingOverridesKey, out string json)
 				|| string.IsNullOrEmpty(json))
 			{
 				return;

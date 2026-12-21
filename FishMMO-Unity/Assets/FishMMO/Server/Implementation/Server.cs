@@ -8,8 +8,10 @@ using UnityEngine;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
-using FishNet.Managing;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Managers.Core;
+using Nucleus.Managers.Scenes;
+using Nucleus.Transports;
 using KinematicCharacterController;
 using FishMMO.Database;
 using FishMMO.Database.Npgsql;
@@ -18,7 +20,6 @@ using FishMMO.Server.Core;
 using FishMMO.Shared;
 using FishMMO.Auth.Core;
 using FishMMO.Auth.Implementation;
-using FishNet.Connection;
 
 namespace FishMMO.Server.Implementation
 {
@@ -26,8 +27,8 @@ namespace FishMMO.Server.Implementation
 	/// Composition root: orchestrates Core and Implementation into a running server.
 	/// </summary>
 	public class Server : MonoBehaviour,
-		IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour>,
-		IServer<INetworkManagerWrapper, NetworkConnection, IRuntimeDataContainer>,
+		IServer<INetworkManagerWrapper, Connection, IServerBehaviour>,
+		IServer<INetworkManagerWrapper, Connection, IRuntimeDataContainer>,
 		IPeriodicUpdateSystem
 	{
 		/// <summary>
@@ -72,7 +73,7 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Gets the account manager instance.
 		/// </summary>
-		public IAccountManager<NetworkConnection> AccountManager { get; private set; }
+		public IAccountManager<Connection> AccountManager { get; private set; }
 
 		/// <summary>
 		/// Gets the server events instance.
@@ -103,12 +104,12 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Registry that manages all server behaviours.
 		/// </summary>
-		public IServerBehaviourRegistry<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> BehaviourRegistry { get; private set; }
+		public IServerBehaviourRegistry<INetworkManagerWrapper, Connection, IServerBehaviour> BehaviourRegistry { get; private set; }
 
 		/// <summary>
 		/// Registry that manages all runtime data containers.
 		/// </summary>
-		public IServerComponentRegistry<INetworkManagerWrapper, NetworkConnection, IRuntimeDataContainer> DataContainerRegistry { get; private set; }
+		public IServerComponentRegistry<INetworkManagerWrapper, Connection, IRuntimeDataContainer> DataContainerRegistry { get; private set; }
 
 		/// <summary>
 		/// Dictionary of registered periodic callbacks indexed by their callback delegate.
@@ -172,15 +173,28 @@ namespace FishMMO.Server.Implementation
 
 			Log.Debug("Server", "Server is starting...");
 
-			NetworkManager networkManager = FindAnyObjectByType<NetworkManager>();
-			if (networkManager == null)
-				throw new UnityException("Server: NetworkManager could not be found! Make sure you have a NetworkManager in your scene.");
+			UnityCoreManager unityCoreManager = FindAnyObjectByType<UnityCoreManager>();
+			if (unityCoreManager == null)
+				throw new UnityException("Server: UnityCoreManager could not be found! Make sure you have a Nucleus manager in your scene.");
+
+			// The server keeps the manager object across scene loads.
+			DontDestroyOnLoad(unityCoreManager.gameObject);
+
+			/* FishMMO's prefab pool and scene loader. Every instance gets its own physics scene (only scene servers host
+			 * instances, so the other servers never use it). Nobody is placed in a scene on joining: the scene
+			 * server asks each client into its character's instance. */
+			PersistentPool.Install();
+			AddressableSceneProcessor.Install(unityCoreManager, true);
+			if (unityCoreManager.CoreManager != null)
+			{
+				unityCoreManager.CoreManager.SceneManager.JoinPlacement = JoinScenePlacement.None;
+			}
 
 			Configuration = new FileServerConfiguration();
 			ServerEvents = new ServerEvents();
 
 			CoreServer = new CoreServer(Configuration, ServerEvents);
-			NetworkWrapper = new FishNetNetworkWrapper(networkManager, Configuration, this);
+			NetworkWrapper = new NucleusNetworkWrapper(unityCoreManager, Configuration, this);
 
 			// Subscribe server-initialized log handlers.
 			// Start() is called exactly once by Unity; duplicate subscription
@@ -307,8 +321,13 @@ namespace FishMMO.Server.Implementation
 
 			VerifyDatabaseSchema();
 
+			// The Nucleus transport is built when the server starts, after behaviours have registered this address, so the
+			// provider takes the bind address and port that ApplyTransportConfiguration resolves for it below.
+			string bindAddress = !string.IsNullOrWhiteSpace(AddressOverride) ? AddressOverride : Configuration.GetString("Address", "127.0.0.1");
+			ushort port = PortOverride > 0 ? PortOverride : Configuration.GetUShort("Port", 7777);
 			AddressProvider = new ServerAddressProvider(
-				NetworkWrapper.NetworkManager.TransportManager.Transport,
+				bindAddress,
+				port,
 				AddressOverride,
 				PortOverride,
 				CoreServer.Address,
@@ -322,7 +341,7 @@ namespace FishMMO.Server.Implementation
 			// Each authenticator subtype provides its own AccountManager via
 			// IServerAuthenticator.CreateAccountManager(), removing the fragile
 			// type-check that previously lived here.
-			var authenticator = NetworkWrapper.NetworkManager.ServerManager.GetAuthenticator();
+			var authenticator = NetworkWrapper.Authenticator;
 			if (authenticator is IServerAuthenticator serverAuth)
 				AccountManager = serverAuth.CreateAccountManager();
 			else
@@ -607,31 +626,34 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Handles server connection state changes and logs address information.
 		/// </summary>
-		/// <param name="args">The server connection state arguments.</param>
-		private void ServerManager_OnServerConnectionState(ServerConnectionStateArgs args)
+		/// <param name="change">The connection state change.</param>
+		private void ServerManager_OnServerConnectionState(ConnectionStateChange change)
 		{
-			serverState = MapConnectionState(args.ConnectionState);
+			if (change.NetworkRole != NetworkRole.Server)
+				return;
+
+			serverState = MapConnectionState(change.Connection.LocalState);
 
 			if (AddressProvider.TryGetServerIPAddress(out ServerAddress address))
 			{
 				Log.Debug("Server",
-					$"Local: {address.Address}:{address.Port} Remote: {CoreServer.RemoteAddress}:{address.Port} - {args.ConnectionState}");
+					$"Local: {address.Address}:{address.Port} Remote: {CoreServer.RemoteAddress}:{address.Port} - {change.Connection.LocalState}");
 			}
 		}
 
 		/// <summary>
-		/// Maps FishNet's LocalConnectionState to the server's ConnectionState enum.
+		/// Maps Nucleus's LocalConnectionState to the server's ConnectionState enum.
 		/// </summary>
-		/// <param name="fishNetState">FishNet local connection state.</param>
+		/// <param name="localConnectionState">Nucleus local connection state.</param>
 		/// <returns>Mapped internal server connection state.</returns>
-		private ConnectionState MapConnectionState(LocalConnectionState fishNetState)
+		private ConnectionState MapConnectionState(LocalConnectionState localConnectionState)
 		{
-			return fishNetState switch
+			return localConnectionState switch
 			{
-				LocalConnectionState.Started => ConnectionState.Started,
-				LocalConnectionState.Starting => ConnectionState.Starting,
-				LocalConnectionState.Stopping => ConnectionState.Stopping,
-				LocalConnectionState.Stopped => ConnectionState.Stopped,
+				LocalConnectionState.Connected => ConnectionState.Started,
+				LocalConnectionState.Connecting => ConnectionState.Starting,
+				LocalConnectionState.Disconnecting => ConnectionState.Stopping,
+				LocalConnectionState.Disconnected => ConnectionState.Stopped,
 				_ => ConnectionState.Stopped
 			};
 		}
@@ -823,8 +845,7 @@ namespace FishMMO.Server.Implementation
 
 			// 1. Signal worker cancellation FIRST — in-flight auth operations can
 			//    finish broadcasting before the transport is stopped.
-			IServerAuthenticator authenticator =
-				NetworkWrapper?.NetworkManager?.ServerManager?.GetAuthenticator() as IServerAuthenticator;
+			IServerAuthenticator authenticator = NetworkWrapper?.Authenticator;
 			if (authenticator != null)
 			{
 				authenticator.ShutdownWorkers();

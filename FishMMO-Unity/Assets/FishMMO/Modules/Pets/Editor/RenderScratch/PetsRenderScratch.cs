@@ -50,6 +50,8 @@ namespace FishMMO.RenderScratch
 		public bool AddPet(Pet pet) { if (pet == null || pets.Contains(pet)) return false; pets.Add(pet); return true; }
 		public bool RemovePet(Pet pet) => pets.Remove(pet);
 		public void ClearPets() => pets.Clear();
+		public void WritePetAdd(Pet pet) { }
+		public void WritePetRemove(long petID) { }
 		public PetStance Stance { get; set; } = PetStance.Defensive;
 		public PetMovementOrder MovementOrder { get; set; } = PetMovementOrder.Follow;
 		public int AttackPriority { get; set; } = PetAttackPriority.Default;

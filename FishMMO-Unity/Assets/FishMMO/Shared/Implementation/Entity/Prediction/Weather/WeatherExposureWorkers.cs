@@ -1,7 +1,7 @@
 using System;
 using FishMMO.Core;
 using FishMMO.Shared.Weather;
-using FishNet.Managing.Timing;
+using Nucleus.Managers.NetworkLoop;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -96,20 +96,20 @@ namespace FishMMO.Shared
 		/// Main thread, in the server's player tick right after the motors have stepped: works out the samples of the
 		/// exposure steps due this tick on the workers (see the class remarks). Nothing while <see cref="Mode"/> is off.
 		/// </summary>
-		internal static void AfterMotors(TimeManager timeManager)
+		internal static void AfterMotors(NetworkLoopManager networkLoopManager)
 		{
-			if (Mode == WeatherOnWorkersMode.Off || timeManager is null)
+			if (Mode == WeatherOnWorkersMode.Off || networkLoopManager is null)
 			{
 				Release();
 				return;
 			}
-			WeatherExposureWakeSchedule schedule = WeatherExposureWakeSchedule.Existing(timeManager);
+			WeatherExposureWakeSchedule schedule = WeatherExposureWakeSchedule.Existing(networkLoopManager);
 			if (schedule is null)
 			{
 				Release();
 				return;
 			}
-			Prefetch(schedule, timeManager.Tick, Runner);
+			Prefetch(schedule, networkLoopManager.Tick, Runner);
 		}
 
 		/// <summary>

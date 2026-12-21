@@ -1,4 +1,5 @@
 using System;
+using Nucleus.Systems;
 using UnityEngine;
 using FishMMO.Shared.Core;
 
@@ -81,7 +82,7 @@ namespace FishMMO.Shared
 
 			/* The owning client only: it draws the reveal at once; the server records it. Running this for a peer
 			 * would draw someone else's map on this machine. */
-			if (initiator.NetworkObject == null || !initiator.NetworkObject.IsOwner)
+			if (initiator.NetworkSystem == null || !initiator.NetworkSystem.IsController(ControllerType.Client))
 			{
 				return;
 			}

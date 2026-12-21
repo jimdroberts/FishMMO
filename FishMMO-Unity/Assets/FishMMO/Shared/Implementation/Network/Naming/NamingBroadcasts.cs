@@ -1,4 +1,6 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
+using System.Collections.Generic;
 
 namespace FishMMO.Shared
 {
@@ -6,7 +8,8 @@ namespace FishMMO.Shared
 	/// Broadcast for updating or assigning a name in the naming system.
 	/// Contains the type, ID, and name to assign.
 	/// </summary>
-	public struct NamingBroadcast : IBroadcast
+	[NetworkType]
+	public struct NamingBroadcast : IMessage
 	{
 		/// <summary>Type of the naming system (e.g., character, guild).</summary>
 		public NamingSystemType Type;
@@ -35,7 +38,8 @@ namespace FishMMO.Shared
 	/// primitives itself, and a custom element type would need a hand-written array serializer.
 	/// </para>
 	/// </remarks>
-	public struct NamingRequestBatchBroadcast : IBroadcast
+	[NetworkType]
+	public struct NamingRequestBatchBroadcast : IMessage
 	{
 		/// <summary>
 		/// Most IDs one request carries. The client sends the rest in a later frame; the server
@@ -62,7 +66,8 @@ namespace FishMMO.Shared
 	/// or guild can have an empty name, so the empty string cannot be mistaken for one.
 	/// </para>
 	/// </remarks>
-	public struct NamingBatchBroadcast : IBroadcast
+	[NetworkType]
+	public struct NamingBatchBroadcast : IMessage
 	{
 		/// <summary>
 		/// Most entries one reply carries. A larger answer is split across replies.
@@ -74,14 +79,15 @@ namespace FishMMO.Shared
 		/// <summary>The IDs answered.</summary>
 		public long[] IDs;
 		/// <summary>The name of the ID at the same index, or empty when no such entity exists.</summary>
-		public string[] Names;
+		public List<string> Names;
 	}
 
 	/// <summary>
 	/// Broadcast for looking up an entity by name in the naming system.
 	/// Contains the type, lowercase name, ID, and original name.
 	/// </summary>
-	public struct ReverseNamingBroadcast : IBroadcast
+	[NetworkType]
+	public struct ReverseNamingBroadcast : IMessage
 	{
 		/// <summary>Type of the naming system (e.g., character, guild).</summary>
 		public NamingSystemType Type;

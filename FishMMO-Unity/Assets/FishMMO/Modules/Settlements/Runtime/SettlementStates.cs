@@ -8,7 +8,7 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Who holds each settlement now: the overrides (<see cref="SettlementState"/>) against the scenes as cut, keyed by
 	/// scene NAME and site id, so every stacked copy of a scene reads the same. Filled on the server from the database and
-	/// on the client from <see cref="SettlementStatesBroadcast"/>; read on both through the effective values
+	/// on the client from the scene's <see cref="SettlementSceneState"/>; read on both through the effective values
 	/// (<see cref="ConditionOf"/>, <see cref="HolderRace"/>, <see cref="NameOf"/>), which fall back to the site as cut.
 	/// </summary>
 	/// <remarks>Main thread only.</remarks>
@@ -44,8 +44,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Makes a scene's overrides exactly <paramref name="states"/>, whatever their revisions: the full set the server
-		/// sends on joining a scene. A site no longer listed is cleared; <see cref="OnChanged"/> is raised for each site whose
+		/// Makes a scene's overrides exactly <paramref name="states"/>, whatever their revisions: the full set the scene's
+		/// object carries (<see cref="SettlementSceneState"/>). A site no longer listed is cleared; <see cref="OnChanged"/> is raised for each site whose
 		/// override changed.
 		/// </summary>
 		public static void ReplaceScene(string sceneName, IReadOnlyList<SettlementState> states)
@@ -127,7 +127,7 @@ namespace FishMMO.Shared
 		public static bool HasOverrides(string sceneName)
 			=> !string.IsNullOrEmpty(sceneName) && overrides.TryGetValue(sceneName, out Dictionary<int, SettlementState> scene) && scene.Count > 0;
 
-		/// <summary>Appends a scene's overrides to <paramref name="into"/> (the full set a client is sent on joining).</summary>
+		/// <summary>Appends a scene's overrides to <paramref name="into"/> (the full set a scene's object carries).</summary>
 		public static void CopyTo(string sceneName, List<SettlementState> into)
 		{
 			if (into == null || string.IsNullOrEmpty(sceneName) || !overrides.TryGetValue(sceneName, out Dictionary<int, SettlementState> scene))

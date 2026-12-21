@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
@@ -48,8 +48,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
 			}
 
-			Server.NetworkWrapper.RegisterBroadcast<DialogueChoiceBroadcast>(OnServerDialogueChoiceBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<ContainerTakeItemBroadcast>(OnServerContainerTakeItemBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<DialogueChoiceBroadcast>(OnServerDialogueChoiceBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<ContainerTakeItemBroadcast>(OnServerContainerTakeItemBroadcastReceived);
 
 			IDialogueInteractable.OnServerDialogueRequested += OnDisplayDialogueActionRequested;
 
@@ -57,7 +57,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			 * two hooks it has no idea who is still playing, which is what made its capacity
 			 * sweep evict a connected player's one-time choices; and nothing ever removed an
 			 * entry, so it filled up with characters who had long since logged out. */
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> dialogueCharacterSystem) &&
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> dialogueCharacterSystem) &&
 				dialogueCharacterSystem != null)
 			{
 				dialogueCharacterSystem.OnAfterLoadCharacter += CharacterSystem_OnDialogueCharacterLoaded;
@@ -86,7 +86,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			IDialogueInteractable.OnServerDialogueRequested -= OnDisplayDialogueActionRequested;
 
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> dialogueCharacterSystem) &&
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> dialogueCharacterSystem) &&
 				dialogueCharacterSystem != null)
 			{
 				dialogueCharacterSystem.OnAfterLoadCharacter -= CharacterSystem_OnDialogueCharacterLoaded;
@@ -115,7 +115,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>The core interaction guard, shared by every interaction kind.</summary>
-		private bool TryBeginIngressGuard(int connectionId, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, out long guardKey)
 		{
 			if (interactableSystem == null)
 			{

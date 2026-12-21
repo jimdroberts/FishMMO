@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Nucleus.Managers.NetworkLoop;
 
 namespace FishMMO.Shared
 {
@@ -15,7 +16,7 @@ namespace FishMMO.Shared
 
 	/// <summary>
 	/// When the observer pushes (<see cref="OnServerTick"/>) have nothing to do: a character whose resources and attributes
-	/// have not moved since they were last looked at is not looked at again until its next scan or confirmation is due.
+	/// have not moved since they were last looked at is not looked at again until one scan interval has passed.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -26,9 +27,9 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// <b>What is sent, and when, is unchanged.</b> A moved value is evaluated on the tick it moved; a change the rate limit
-	/// holds back is evaluated every tick until it goes (so entering combat still releases it at once); a confirmation goes on
-	/// its tick; the interest scan keeps its interval. The look is never put off past one scan interval
-	/// (<see cref="ResourceInterestScanSeconds"/>).
+	/// holds back is evaluated every tick until it goes (so entering combat still releases it at once). There is no
+	/// confirmation and no interest scan now (the observers' members reach every observer). The look is never put off past
+	/// one scan interval (<see cref="ResourceInterestScanSeconds"/>).
 	/// </para>
 	/// <para>
 	/// <b>A held change</b> is the one thing left that a fight evaluates on every tick: a spent tenth of mana or stamina waits up
@@ -104,32 +105,33 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
-			if (timeManager is null)
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			if (networkLoopManager is null)
 			{
 				return false;
 			}
-			uint tick = timeManager.LocalTick;
+			uint tick = networkLoopManager.Tick;
 			return (int)(tick - observedQuietUntil) < 0 && (unmoved || ObservedResourcesStillHeld(tick));
 		}
 
 		/// <summary>After the pushes ran: when they next need to, if nothing moves before.</summary>
 		private void NoteObservedPushesRun()
 		{
-			FishNet.Managing.Timing.TimeManager timeManager = base.TimeManager;
-			hasObservedQuietUntil = timeManager is not null;
+			NetworkLoopManager networkLoopManager = NetworkLoopManager;
+			hasObservedQuietUntil = networkLoopManager is not null;
 			if (!hasObservedQuietUntil)
 			{
 				return;
 			}
-			observedQuietUntil = ObservedQuietUntil(timeManager.LocalTick, nextResourceInterestScanTick, ObserverStreamingPolicy.ResourceInterest,
-				resourcePushScheduler.ConfirmPending, resourcePushScheduler.ConfirmTick, ResourceInterestScanTicks((float)timeManager.TickDelta));
+			// No scan (the members reach every observer): the next scan is never sooner than the bound.
+			observedQuietUntil = ObservedQuietUntil(networkLoopManager.Tick, 0u, false,
+				resourcePushScheduler.ConfirmPending, resourcePushScheduler.ConfirmTick, ResourceInterestScanTicks((float)networkLoopManager.TickDelta()));
 		}
 
 		/// <summary>
 		/// The first tick after <paramref name="tick"/> the pushes have something to do on their own: the next scan, the pending
 		/// confirmation, or <paramref name="scanTicks"/> (one scan interval, <see cref="ResourceInterestScanTicks"/>) from now,
-		/// whichever is first.
+		/// whichever is first. The controller passes no scan now (<paramref name="scans"/> false).
 		/// </summary>
 		internal static uint ObservedQuietUntil(uint tick, uint nextScan, bool scans, bool confirmPending, uint confirmTick, uint scanTicks)
 		{

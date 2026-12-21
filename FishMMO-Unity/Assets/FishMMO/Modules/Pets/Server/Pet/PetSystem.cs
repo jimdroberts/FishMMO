@@ -1,7 +1,6 @@
-﻿using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Transporting;
-using FishNet.Utility.Performance;
+﻿using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Transports;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -112,20 +111,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Network broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<PetFollowBroadcast>(OnPetFollowBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<PetStayBroadcast>(OnPetStayBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<PetSummonBroadcast>(OnPetSummonBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<PetReleaseBroadcast>(OnPetReleaseBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<PetAttackBroadcast>(OnPetAttackBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<PetStanceBroadcast>(OnPetStanceBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<PetAttackPriorityBroadcast>(OnPetAttackPriorityBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<PetFollowBroadcast>(OnPetFollowBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<PetStayBroadcast>(OnPetStayBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<PetSummonBroadcast>(OnPetSummonBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<PetReleaseBroadcast>(OnPetReleaseBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<PetAttackBroadcast>(OnPetAttackBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<PetStanceBroadcast>(OnPetStanceBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<PetAttackPriorityBroadcast>(OnPetAttackPriorityBroadcastReceived);
 			AIController.OnPetTargetChanged += OnPetTargetChanged;
 
 			// Ability events
 			AbilityObject.OnPetSummon += AbilityObject_OnPetSummon;
 
 			// Character system events
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.OnSpawnCharacter += CharacterSystem_OnSpawnCharacter;
 				characterSystem.OnDespawnCharacter += CharacterSystem_OnDespawnCharacter;
@@ -176,7 +175,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			AbilityObject.OnPetSummon -= AbilityObject_OnPetSummon;
 
 			// Character system events
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.OnSpawnCharacter -= CharacterSystem_OnSpawnCharacter;
 				characterSystem.OnDespawnCharacter -= CharacterSystem_OnDespawnCharacter;
@@ -194,7 +193,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Attempts to acquire ingress debounce and in-flight guard for a connection operation.
 		/// </summary>
-		private bool TryBeginIngressGuard(int connectionId, IngressOperation operation, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, IngressOperation operation, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<IPetSystemRuntimeData>(out var runtimeData))
 			{
@@ -249,14 +248,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles pet follow broadcast, updating pet AI to follow the character.
 		/// </summary>
-		private void OnPetFollowBroadcastReceived(NetworkConnection conn, PetFollowBroadcast msg, Channel channel)
+		private void OnPetFollowBroadcastReceived(Connection conn, PetFollowBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Follow, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Follow, out long guardKey))
 			{
 				return;
 			}
@@ -264,7 +263,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			try
 			{
 
-				IPetController petController = conn.FirstObject.GetComponent<IPetController>();
+				IPetController petController = conn.FirstObject().GetComponent<IPetController>();
 				if (petController == null || petController.Pets.Count == 0)
 				{
 					// no pet exists
@@ -282,14 +281,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles pet stay broadcast, updating pet AI to stay at its current position.
 		/// </summary>
-		private void OnPetStayBroadcastReceived(NetworkConnection conn, PetStayBroadcast msg, Channel channel)
+		private void OnPetStayBroadcastReceived(Connection conn, PetStayBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Stay, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Stay, out long guardKey))
 			{
 				return;
 			}
@@ -297,7 +296,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			try
 			{
 
-				IPetController petController = conn.FirstObject.GetComponent<IPetController>();
+				IPetController petController = conn.FirstObject().GetComponent<IPetController>();
 				if (petController == null || petController.Pets.Count == 0)
 				{
 					// no pet exists
@@ -313,7 +312,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Applies a movement order to every pet and confirms it to the owner.
+		/// Applies a movement order to every pet; the controller's carries it to the owner (<see cref="PetControllerComponent"/>).
 		/// </summary>
 		/// <remarks>
 		/// Follow and Stay used to be expressed by writing <c>IAIController.Target</c> — the
@@ -321,10 +320,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// it to null, and the pet's idle state bailed out on a null target, so a pet told to stay
 		/// never moved again even after being told to follow. Orders now live on the pet.
 		/// </remarks>
-		/// <param name="conn">The owning connection to confirm to.</param>
+		/// <param name="conn">The owning connection (the order now reaches it through the controller's component).</param>
 		/// <param name="petController">The owner's pet controller.</param>
 		/// <param name="order">The order to apply.</param>
-		private void SetMovementOrder(NetworkConnection conn, IPetController petController, PetMovementOrder order)
+		private void SetMovementOrder(Connection conn, IPetController petController, PetMovementOrder order)
 		{
 			petController.MovementOrder = order;
 
@@ -351,21 +350,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					}
 				}
 			}
-
-			Server.NetworkWrapper.Broadcast(conn, new PetMovementOrderBroadcast() { MovementOrder = order }, true, Channel.Reliable);
 		}
 
 		/// <summary>
 		/// Handles pet summon broadcast, warping pet to the character's position.
 		/// </summary>
-		private void OnPetSummonBroadcastReceived(NetworkConnection conn, PetSummonBroadcast msg, Channel channel)
+		private void OnPetSummonBroadcastReceived(Connection conn, PetSummonBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Summon, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Summon, out long guardKey))
 			{
 				return;
 			}
@@ -373,7 +370,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			try
 			{
 
-				IPetController petController = conn.FirstObject.GetComponent<IPetController>();
+				IPetController petController = conn.FirstObject().GetComponent<IPetController>();
 				if (petController == null || petController.Pets.Count == 0 || petController.Character == null)
 				{
 					// no pet exists
@@ -426,7 +423,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles pet release broadcast, saving pet state and despawning the pet object.
 		/// </summary>
-		private void OnPetReleaseBroadcastReceived(NetworkConnection conn, PetReleaseBroadcast msg, Channel channel)
+		private void OnPetReleaseBroadcastReceived(Connection conn, PetReleaseBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -434,7 +431,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter player = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Release, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Release, out long guardKey))
 			{
 				return;
 			}
@@ -446,7 +443,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 
-				IPetController petController = conn.FirstObject.GetComponent<IPetController>();
+				IPetController petController = conn.FirstObject().GetComponent<IPetController>();
 				if (petController == null || petController.Pets.Count == 0)
 				{
 					// no pet exists
@@ -470,7 +467,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="petController">The owner's pet controller, listing the pet.</param>
 		/// <param name="pet">The pet to dismiss.</param>
 		/// <param name="conn">The owner's connection, or null when there is none to tell.</param>
-		private void DismissPet(IPlayerCharacter owner, IPetController petController, Pet pet, NetworkConnection conn)
+		private void DismissPet(IPlayerCharacter owner, IPetController petController, Pet pet, Connection conn)
 		{
 			if (ReferenceEquals(pet, null))
 			{
@@ -478,9 +475,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			if (pet == null)
 			{
-				// Destroyed under us: nothing to persist or despawn, but it must not hold a slot.
+				// Destroyed under us: nothing to persist or despawn, but it must not hold a slot (nor stay on the roster).
 				petController.RemovePet(pet);
 				lastAnnouncedTarget.Remove(pet);
+				petController.WritePetRemove(pet.ID);
 				return;
 			}
 
@@ -494,10 +492,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			DespawnPet(pet.NetworkObject);
 			ForgetPet(petController, pet);
 
-			if (conn != null)
-			{
-				Server.NetworkWrapper.Broadcast(conn, new PetRemoveBroadcast() { ID = petID }, true, Channel.Reliable);
-			}
+			// Off the owner's roster, which tells their client (what the pet remove broadcast did).
+			petController.WritePetRemove(petID);
 
 			// Server-side dismiss triggers — see InvokePetTriggers for why the client-side
 			// raise in PetController is not enough on its own.
@@ -507,7 +503,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Dismisses every pet a player has out; see <see cref="DismissPet"/>.
 		/// </summary>
-		private void DismissAllPets(IPlayerCharacter owner, IPetController petController, NetworkConnection conn)
+		private void DismissAllPets(IPlayerCharacter owner, IPetController petController, Connection conn)
 		{
 			for (int i = petController.Pets.Count - 1; i >= 0; --i)
 			{
@@ -545,7 +541,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			NetworkConnection conn = owner.Owner != null && owner.Owner.IsActive ? owner.Owner : null;
+			Connection conn = owner.Owner != null && owner.Owner.IsUsable ? owner.Owner : null;
 			int slots = petController.PetSlots;
 			for (int i = petController.Pets.Count - 1; i >= 0; --i)
 			{
@@ -580,7 +576,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			NetworkConnection conn = owner.Owner != null && owner.Owner.IsActive ? owner.Owner : null;
+			Connection conn = owner.Owner != null && owner.Owner.IsUsable ? owner.Owner : null;
 			DismissAllPets(owner, petController, conn);
 		}
 
@@ -605,7 +601,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// at, or name, only something it could actually reach.
 		/// </para>
 		/// </remarks>
-		private void OnPetAttackBroadcastReceived(NetworkConnection conn, PetAttackBroadcast msg, Channel channel)
+		private void OnPetAttackBroadcastReceived(Connection conn, PetAttackBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -613,14 +609,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter player = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Attack, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Attack, out long guardKey))
 			{
 				return;
 			}
 
 			try
 			{
-				IPetController petController = conn.FirstObject.GetComponent<IPetController>();
+				IPetController petController = conn.FirstObject().GetComponent<IPetController>();
 				Pet lead = FirstLivingPet(petController);
 				if (lead == null)
 				{
@@ -662,7 +658,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							if (!TryResolveFrameTarget(player, msg.HoveredTargetObjectID, out candidate) &&
 								targetController.HasClientSelectedTarget)
 							{
-								TryResolveFrameTarget(player, targetController.ClientSelectedTargetObjectId, out candidate);
+								// The frame report's id, as a system id (as FactionOperatorCommands reads it).
+								TryResolveFrameTarget(player, (uint)targetController.ClientSelectedTargetObjectId, out candidate);
 							}
 							break;
 
@@ -731,41 +728,44 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <remarks>
 		/// Session state on the owner's controller, like the stance: the client keeps the
 		/// preference in its own settings and replays it on every summon, so nothing here touches
-		/// the database. Anything that is not a permutation of the three steps is refused and the
-		/// order in force is confirmed back, so a bad request cannot leave the panel out of step.
+		/// the database. An accepted order reaches the owner through the controller's
+		/// (<see cref="PetControllerComponent"/>). Anything that is not a permutation of the three steps is refused and the
+		/// order in force is sent back, so a bad request cannot leave the panel (which applied it at once) out of step.
 		/// </remarks>
-		private void OnPetAttackPriorityBroadcastReceived(NetworkConnection conn, PetAttackPriorityBroadcast msg, Channel channel)
+		private void OnPetAttackPriorityBroadcastReceived(Connection conn, PetAttackPriorityBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.AttackPriority, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.AttackPriority, out long guardKey))
 			{
 				return;
 			}
 			try
 			{
-				IPetController petController = conn.FirstObject.GetComponent<IPetController>();
+				IPetController petController = conn.FirstObject().GetComponent<IPetController>();
 				if (petController == null)
 				{
 					return;
 				}
 
-				if (PetAttackPriority.IsValid(msg.Priority))
+				if (!PetAttackPriority.IsValid(msg.Priority))
 				{
-					petController.AttackPriority = msg.Priority;
-					for (int i = 0; i < petController.Pets.Count; ++i)
-					{
-						if (petController.Pets[i] != null)
-						{
-							petController.Pets[i].AttackPriority = msg.Priority;
-						}
-					}
+					// Refused: the roster's order is unchanged, so nothing would reach the panel that applied the request.
+					Server.NetworkWrapper.Broadcast(conn, new PetAttackPriorityBroadcast() { Priority = petController.AttackPriority }, Channel.Reliable);
+					return;
 				}
 
-				Server.NetworkWrapper.Broadcast(conn, new PetAttackPriorityBroadcast() { Priority = petController.AttackPriority }, true, Channel.Reliable);
+				petController.AttackPriority = msg.Priority;
+				for (int i = 0; i < petController.Pets.Count; ++i)
+				{
+					if (petController.Pets[i] != null)
+					{
+						petController.Pets[i].AttackPriority = msg.Priority;
+					}
+				}
 			}
 			finally
 			{
@@ -776,7 +776,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles a stance change request from the owner.
 		/// </summary>
-		private void OnPetStanceBroadcastReceived(NetworkConnection conn, PetStanceBroadcast msg, Channel channel)
+		private void OnPetStanceBroadcastReceived(Connection conn, PetStanceBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
@@ -789,14 +789,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Stance, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Stance, out long guardKey))
 			{
 				return;
 			}
 
 			try
 			{
-				IPetController petController = conn.FirstObject.GetComponent<IPetController>();
+				IPetController petController = conn.FirstObject().GetComponent<IPetController>();
 				if (petController == null || petController.Pets.Count == 0)
 				{
 					// no pet exists
@@ -819,8 +819,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						RecallPet(pet);
 					}
 				}
-
-				Server.NetworkWrapper.Broadcast(conn, new PetStanceBroadcast() { Stance = msg.Stance }, true, Channel.Reliable);
+				// The controller's stance reaches the owner as it was set (PetControllerComponent).
 			}
 			finally
 			{
@@ -846,17 +845,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// owner's, and it is the owner who must be able to see what it names.
 		/// </remarks>
 		/// <param name="owner">The pet's owner.</param>
-		/// <param name="objectId">The claimed NetworkObject id, or 0 for none.</param>
+		/// <param name="objectId">The claimed network system id (<c>FirstSystem.Id</c>), or 0 for none.</param>
 		/// <param name="target">The resolved character.</param>
 		/// <returns>True when the id names a character the owner could be targeting.</returns>
-		private static bool TryResolveFrameTarget(IPlayerCharacter owner, int objectId, out ICharacter target)
+		private static bool TryResolveFrameTarget(IPlayerCharacter owner, uint objectId, out ICharacter target)
 		{
 			target = null;
-			if (objectId == 0 ||
+			if (objectId == 0u ||
 				owner == null ||
 				owner.NetworkObject == null ||
-				owner.NetworkObject.NetworkManager == null ||
-				!owner.NetworkObject.NetworkManager.ServerManager.Objects.Spawned.TryGetValue(objectId, out NetworkObject targetObject) ||
+				owner.GameObject == null ||
+				!NetworkObjects.TryGetSpawned(objectId, out NetworkSystemObject targetObject) ||
 				targetObject == null ||
 				targetObject.gameObject.scene != owner.GameObject.scene)
 			{
@@ -979,13 +978,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return false;
 			}
-			if (owner.Owner != null && owner.Owner.IsActive)
+			if (owner.Owner != null && owner.Owner.IsUsable)
 			{
 				Server.NetworkWrapper.Broadcast(owner.Owner, new ToastBroadcast()
 				{
 					Text = $"Aggression turned on: {PetName(pet)} is attacking {(target is IPlayerCharacter player ? player.CharacterName : target.GameObject.name)}.",
 					Severity = ToastSeverity.Warning,
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 			}
 			return true;
 		}
@@ -1054,7 +1053,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Tells the pet's owner what it has just started doing (<see cref="PetActionBroadcast"/>).</summary>
 		private void AnnouncePetAction(Pet pet, PetAction action, ICharacter target)
 		{
-			if (pet == null || !(pet.PetOwner is IPlayerCharacter owner) || owner.Owner == null || !owner.Owner.IsActive)
+			if (pet == null || !(pet.PetOwner is IPlayerCharacter owner) || owner.Owner == null || !owner.Owner.IsUsable)
 			{
 				return;
 			}
@@ -1067,7 +1066,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				PetID = pet.ID,
 				Action = (byte)action,
 				TargetID = target != null ? target.ID : 0,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
@@ -1128,12 +1127,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles character spawn event, loading and spawning the pet for the character if available.
 		/// </summary>
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, Scene scene)
+		private void CharacterSystem_OnSpawnCharacter(Connection conn, IPlayerCharacter character, Scene scene)
 		{
 			if (character == null || conn == null)
 			{
 				return;
 			}
+
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
 
 			/* IsValid, not a null test. Scene is a struct, so `scene == null` bound to the lifted
 			 * == the struct's own operator generates and answered false unconditionally — the
@@ -1163,7 +1165,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			if (!runtimeData.IngressGuard.TryBegin(conn.ClientId, (byte)IngressOperation.LoadPet, 0, out long guardKey))
+			if (!runtimeData.IngressGuard.TryBegin(conn.Id, (byte)IngressOperation.LoadPet, 0, out long guardKey))
 			{
 				return;
 			}
@@ -1172,7 +1174,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				try
 				{
-					await LoadAndSpawnPetAsync(conn, character, scene, characterID);
+					await LoadAndSpawnPetAsync(conn, connId, character, scene, characterID);
 				}
 				finally
 				{
@@ -1190,16 +1192,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>
 		/// Shared helper that despawns any existing pet, instantiates and initialises a new one,
-		/// moves it to the owner's scene, spawns it on the network, copies faction data, and broadcasts the add.
+		/// moves it to the owner's scene, spawns it on the network, copies faction data, and puts it on the owner's roster.
 		/// Called from both <see cref="LoadAndSpawnPetAsync"/> and <see cref="AbilityObject_OnPetSummon"/>.
 		/// </summary>
 		/// <param name="owner">The player character that owns the pet.</param>
 		/// <param name="petController">The owner's pet controller component.</param>
 		/// <param name="petAbilityTemplate">Template describing the pet prefab and abilities.</param>
-		/// <param name="nob">Pooled NetworkObject already instantiated at the desired spawn position.</param>
+		/// <param name="nob">Pooled instance from <see cref="PersistentPool.GetPooledInstantiated(NetworkSystemObject, Vector3, Quaternion)"/> at the desired spawn position; its start is held until the spawn.</param>
 		/// <param name="aiInitPosition">Home position the pet's brain is prepared with; see <see cref="AIBrainHost.Prepare"/>.</param>
 		/// <param name="abilities">Optional ability list restored from the database; null when summoned fresh.</param>
-		/// <param name="broadcastTarget">Network connection that should receive the PetAddBroadcast.</param>
+		/// <param name="broadcastTarget">The owner's connection the add was sent to; the roster (<see cref="IPetController.WritePetAdd"/>) now tells the owner.</param>
 		/// <param name="persistedAttributes">Attribute values restored from the database; null when summoned fresh.</param>
 		/// <param name="persistedBuffs">Buffs restored from the database; null when summoned fresh.</param>
 		/// <param name="summoningAbility">
@@ -1215,27 +1217,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			IPlayerCharacter owner,
 			IPetController petController,
 			PetAbilityTemplate petAbilityTemplate,
-			NetworkObject nob,
+			NetworkSystemObject nob,
 			Vector3 aiInitPosition,
 			List<int> abilities,
-			NetworkConnection broadcastTarget,
+			Connection broadcastTarget,
 			List<PetPersistedAttribute> persistedAttributes = null,
 			List<PetPersistedBuff> persistedBuffs = null,
 			Ability summoningAbility = null,
 			int restoredSlot = -1)
 		{
-			NetworkConnection ownerConnection = owner.Owner != null && owner.Owner.IsActive ? owner.Owner : null;
+			Connection ownerConnection = owner.Owner != null && owner.Owner.IsUsable ? owner.Owner : null;
 			int slot = MakeRoomForPet(owner, petController, petAbilityTemplate, restoredSlot, ownerConnection);
 
 			Pet pet = nob.GetComponent<Pet>();
 			if (pet == null)
 			{
-				/* Pool object has no Pet component — return it to the pool to prevent a leak. It was
-				 * retrieved and never spawned, so it goes back the way the character system returns a
-				 * character it never spawned (StorePooledInstantiated) rather than through a despawn,
-				 * and is kept out of the world scenes like every other pooled pet. */
-				Server.NetworkWrapper.NetworkManager.StorePooledInstantiated(nob, true);
-				PersistentPool.Keep(Server.NetworkWrapper.NetworkManager, nob);
+				/* Pool object has no Pet component — return it to prevent a leak. It was retrieved and never spawned, so it
+				 * goes back the way the character system returns a character it never spawned (StorePooledInstantiated)
+				 * rather than through a despawn. */
+				PersistentPool.StorePooledInstantiated(nob);
 				return false;
 			}
 
@@ -1250,8 +1250,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * not live), so it comes back on the next arrival in a scene, as a pet beyond the slot count does. */
 			if (!ServerObjectCaps.TryAdmitPlayerOwned())
 			{
-				Server.NetworkWrapper.NetworkManager.StorePooledInstantiated(nob, true);
-				PersistentPool.Keep(Server.NetworkWrapper.NetworkManager, nob);
+				PersistentPool.StorePooledInstantiated(nob);
 				TellPetRefusedAtCap(ownerConnection, restoredSlot >= 0);
 				return false;
 			}
@@ -1266,8 +1265,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			pet.AttackPriority = petController.AttackPriority;
 
 			/* Build the ability list before the spawn: Pet.OnStartServer teaches whatever is in
-			 * PetAbilityIDs, and OnStartServer runs inside ServerManager.Spawn below. The summoning
-			 * ability adds what its On Summon effects teach. */
+			 * PetAbilityIDs, and OnStartServer runs inside PersistentPool.Spawn below (the rent held it; see
+			 * NPC.IsServerStartHeld). The summoning ability adds what its On Summon effects teach. */
 			pet.PetAbilityIDs = petAbilityTemplate != null
 				? petAbilityTemplate.BuildPetAbilityIDs(summoningAbility, abilities)
 				: (abilities != null ? new List<int>(abilities) : new List<int>());
@@ -1293,7 +1292,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * NavMeshAgent (speed, isStopped, destination). Doing that on a pooled object that is
 			 * still disabled and not yet placed on a NavMesh makes Unity reject each call with an
 			 * "agent is not active / not on a NavMesh" error. */
-			if (AIBrainHost.TryGet(ServerManager.NetworkManager, out AIBrainHost brainHost))
+			if (AIBrainHost.TryGet(ServerManager.CoreManager, out AIBrainHost brainHost))
 			{
 				/* The pet's home is where it stands, not the world origin. The database load path
 				 * passed Vector3.zero here, so a restored pet leashed to (0,0,0) and any state
@@ -1334,19 +1333,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * were discarded — the pet could never cast anything. Nothing in the pet system reads
 			 * the pet's Owner, and its NetworkTransform is server-authoritative, so server
 			 * ownership costs nothing and makes the pet behave exactly like any other NPC. */
-			ServerManager.Spawn(pet.GameObject, null, owner.GameObject.scene);
+			if (!PersistentPool.Spawn(nob, null, owner.GameObject.scene))
+			{
+				// Nothing started: unlisted and returned as never spawned, its brain retired with it.
+				ForgetPet(petController, pet);
+				AIBrainHost.RetireBrainOf(ServerManager.CoreManager, nob);
+				PersistentPool.StorePooledInstantiated(nob);
+				Log.Error("PetSystem", $"{petAbilityTemplate?.name} did not spawn for character {owner.ID}.");
+				return false;
+			}
 
 			// Wire the defensive-stance hook so the pet answers when its owner is attacked.
 			SubscribeOwnerAttacked(petController);
 
-			Server.NetworkWrapper.Broadcast(broadcastTarget, new PetAddBroadcast()
-			{
-				ID = pet.ID,
-				Slot = (byte)pet.Slot,
-				Stance = pet.Stance,
-				AttackPriority = pet.AttackPriority,
-				MovementOrder = pet.MovementOrder,
-			}, true, Channel.Reliable);
+			// On the owner's roster with the orders in force (what the pet add broadcast carried).
+			petController.WritePetAdd(pet);
 
 			// Increment achievement for summoning a pet
 			if (PetSummonAchievementTemplate != null &&
@@ -1386,9 +1387,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <param name="ownerConnection">The owner's connection; null when they are gone, and then nobody is told.</param>
 		/// <param name="restoring">True for a pet being brought back from the database, false for a summon.</param>
-		private void TellPetRefusedAtCap(NetworkConnection ownerConnection, bool restoring)
+		private void TellPetRefusedAtCap(Connection ownerConnection, bool restoring)
 		{
-			if (ownerConnection == null || !ownerConnection.IsActive)
+			if (ownerConnection == null || !ownerConnection.IsUsable)
 			{
 				return;
 			}
@@ -1396,7 +1397,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				Text = restoring ? RestoreRefusedAtCapText : SummonRefusedAtCapText,
 				Severity = ToastSeverity.Warning,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
@@ -1414,7 +1415,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="restoredSlot">The saved slot of a restored pet, or -1 for a summon.</param>
 		/// <param name="conn">The owner's connection, told of a replaced pet; null when there is none.</param>
 		/// <returns>The slot the new pet takes.</returns>
-		private int MakeRoomForPet(IPlayerCharacter owner, IPetController petController, PetAbilityTemplate template, int restoredSlot, NetworkConnection conn)
+		private int MakeRoomForPet(IPlayerCharacter owner, IPetController petController, PetAbilityTemplate template, int restoredSlot, Connection conn)
 		{
 			if (restoredSlot >= 0)
 			{
@@ -1534,11 +1535,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Asynchronously fetches the spawned pet from the database and marshals pet instantiation back to the main thread.
 		/// </summary>
 		/// <param name="conn">Owning connection for pet broadcasts.</param>
+		/// <param name="connId">The Id <paramref name="conn"/> had when the load began.</param>
 		/// <param name="character">Owning character for pet spawn context.</param>
 		/// <param name="scene">Scene where the character currently exists.</param>
 		/// <param name="characterID">Character identifier used for persistence lookup.</param>
 		/// <returns>Asynchronous load-and-spawn task.</returns>
-		private async Task LoadAndSpawnPetAsync(NetworkConnection conn, IPlayerCharacter character, Scene scene, long characterID)
+		private async Task LoadAndSpawnPetAsync(Connection conn, uint connId, IPlayerCharacter character, Scene scene, long characterID)
 		{
 			try
 			{
@@ -1586,8 +1588,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					// Guard against character being destroyed/despawned before the DB returned
 					if (Server == null ||
-						conn == null || !conn.IsActive ||
-						character == null || character.NetworkObject == null || !character.NetworkObject.IsSpawned)
+						conn == null || !conn.IsUsable || conn.Id != connId ||
+						character == null || character.NetworkObject == null || !character.IsSpawned)
 					{
 						return;
 					}
@@ -1604,7 +1606,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					}
 
 					// Same reasoning for the connection: FirstObject must still be this character.
-					if (conn.FirstObject != character.NetworkObject)
+					if (conn.FirstObject() != character.NetworkObject)
 					{
 						return;
 					}
@@ -1634,13 +1636,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							continue;
 						}
 
-						// Instantiate the pet from the prefab pool
+						// Instantiate the pet from the prefab pool.
 						Vector3 spawnPosition = character.Transform.position;
-						NetworkObject nob = Server.NetworkWrapper.NetworkManager.GetPooledInstantiated(
-							petAbilityTemplate.PetPrefab.PrefabId,
-							petAbilityTemplate.PetPrefab.SpawnableCollectionId,
-							ObjectPoolRetrieveOption.Unset,
-							null, spawnPosition, character.Transform.rotation, null, true);
+						NetworkSystemObject nob = PersistentPool.GetPooledInstantiated(
+							petAbilityTemplate.PetPrefab,
+							spawnPosition, character.Transform.rotation);
+						if (nob == null)
+						{
+							Log.Error("PetSystem", $"{petAbilityTemplate.name} has no pooled NetworkSystemObject prefab; CharID={characterID}'s pet is not restored.");
+							continue;
+						}
 
 						List<int> abilities = petData.Abilities != null ? new List<int>(petData.Abilities) : new List<int>();
 
@@ -1793,7 +1798,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// unordered write racing the one that matters, which is exactly what let a player zone
 		/// between scene servers and arrive without the pet they had out.
 		/// </remarks>
-		private void CharacterSystem_OnDespawnCharacter(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnDespawnCharacter(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null)
 			{
@@ -1839,12 +1844,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// pooled pet the pool still counted. The next summon then paid for a fresh instantiate.
 		/// </remarks>
 		/// <param name="petObject">The pet's network object, or null.</param>
-		private void DespawnPet(NetworkObject petObject)
+		private void DespawnPet(NetworkSystemObject petObject)
 		{
-			if (petObject != null && petObject.IsSpawned)
-			{
-				PersistentPool.Despawn(Server.NetworkWrapper.NetworkManager, petObject);
-			}
+			// PersistentPool.Despawn checks the object is spawned.
+			PersistentPool.Despawn(ServerManager.CoreManager, petObject);
 		}
 
 		/// <summary>
@@ -1949,7 +1952,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Handles pet killed event: the dead pet leaves (its owner's other pets stay) and its owner is told which one.
 		/// </summary>
-		private void CharacterSystem_OnPetKilled(NetworkConnection conn, IPlayerCharacter character, ICharacter killed)
+		private void CharacterSystem_OnPetKilled(Connection conn, IPlayerCharacter character, ICharacter killed)
 		{
 			Pet pet = killed as Pet;
 			if (character == null || ReferenceEquals(pet, null) || !character.TryGet(out IPetController petController))
@@ -2020,7 +2023,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				spawnPosition = hit.point;
 			}
 
-			NetworkObject nob = Server.NetworkWrapper.NetworkManager.GetPooledInstantiated(petAbilityTemplate.PetPrefab.PrefabId, petAbilityTemplate.PetPrefab.SpawnableCollectionId, ObjectPoolRetrieveOption.Unset, null, spawnPosition, caster.Transform.rotation, null, true);
+			// Its start is held until the spawn.
+			NetworkSystemObject nob = PersistentPool.GetPooledInstantiated(petAbilityTemplate.PetPrefab,
+				spawnPosition, caster.Transform.rotation);
+			if (nob == null)
+			{
+				Log.Error("PetSystem", $"{petAbilityTemplate.name} has no pooled NetworkSystemObject prefab; nothing was summoned.");
+				return;
+			}
 			SpawnAndInitializePet(caster, petController, petAbilityTemplate, nob, spawnPosition, null, caster.Owner,
 				summoningAbility: ability);
 		}

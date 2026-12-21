@@ -1,5 +1,6 @@
-using FishNet.Broadcast;
 using UnityEngine;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -68,6 +69,7 @@ namespace FishMMO.Shared
 	/// The ground a duel is fought on: a box of <see cref="Size"/> centred on <see cref="Center"/>, turned by
 	/// <see cref="Yaw"/> degrees about the world's up, its local forward running from one start to the other.
 	/// </summary>
+	[NetworkType]
 	public struct DuelArena
 	{
 		/// <summary>The box's centre, in world space.</summary>
@@ -79,14 +81,16 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>Challenges a player to a duel. Client to server.</summary>
-	public struct DuelRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct DuelRequestBroadcast : IMessage
 	{
 		/// <summary>The player challenged.</summary>
 		public long TargetCharacterID;
 	}
 
 	/// <summary>Tells a player they have been challenged. Server to client.</summary>
-	public struct DuelInviteBroadcast : IBroadcast
+	[NetworkType]
+	public struct DuelInviteBroadcast : IMessage
 	{
 		/// <summary>Who challenges.</summary>
 		public long ChallengerCharacterID;
@@ -97,7 +101,8 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>Accepts or declines a challenge. Client to server.</summary>
-	public struct DuelInviteResponseBroadcast : IBroadcast
+	[NetworkType]
+	public struct DuelInviteResponseBroadcast : IMessage
 	{
 		/// <summary>The challenge being answered: an answer to an older one is ignored.</summary>
 		public long ChallengerCharacterID;
@@ -106,7 +111,8 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>What became of a challenge the receiver sent. Server to client.</summary>
-	public struct DuelRequestResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct DuelRequestResultBroadcast : IMessage
 	{
 		/// <summary>The player challenged.</summary>
 		public long TargetCharacterID;
@@ -116,9 +122,10 @@ namespace FishMMO.Shared
 
 	/// <summary>
 	/// A duel was agreed: both players have been set down on the ground, facing each other, and the countdown runs.
-	/// Server to each duellist.
+	/// Server to each duellist. The countdown's end is <see cref="DuelControllerComponent.LiveDuelID"/>.
 	/// </summary>
-	public struct DuelStartBroadcast : IBroadcast
+	[NetworkType]
+	public struct DuelStartBroadcast : IMessage
 	{
 		/// <summary>The duel, as later messages name it.</summary>
 		public long DuelID;
@@ -140,15 +147,9 @@ namespace FishMMO.Shared
 		public float TimeLimitSeconds;
 	}
 
-	/// <summary>The countdown is over: fight. Server to each duellist.</summary>
-	public struct DuelLiveBroadcast : IBroadcast
-	{
-		/// <summary>The duel.</summary>
-		public long DuelID;
-	}
-
 	/// <summary>A duel ended. Server to each duellist still here.</summary>
-	public struct DuelEndBroadcast : IBroadcast
+	[NetworkType]
+	public struct DuelEndBroadcast : IMessage
 	{
 		/// <summary>The duel.</summary>
 		public long DuelID;
@@ -158,25 +159,9 @@ namespace FishMMO.Shared
 		public DuelEndReason Reason;
 	}
 
-	/// <summary>The receiver's duel record once the result is written. Server to client.</summary>
-	public struct DuelRecordBroadcast : IBroadcast
-	{
-		/// <summary>The duel the record follows.</summary>
-		public long DuelID;
-		/// <summary>The rating now.</summary>
-		public int Rating;
-		/// <summary>What this duel did to it.</summary>
-		public int RatingChange;
-		/// <summary>Duels won.</summary>
-		public int Wins;
-		/// <summary>Duels lost.</summary>
-		public int Losses;
-		/// <summary>Duels drawn.</summary>
-		public int Draws;
-	}
-
 	/// <summary>Yields the duel the sender is in (or withdraws during the countdown): a loss. Client to server.</summary>
-	public struct DuelYieldBroadcast : IBroadcast
+	[NetworkType]
+	public struct DuelYieldBroadcast : IMessage
 	{
 	}
 }

@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using FishNet.Managing;
-using FishNet.Managing.Timing;
+using Nucleus.Integrations.Unity;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
 using FishMMO.Shared.Celestial;
 using FishMMO.Shared.Core;
 
@@ -48,7 +49,7 @@ namespace FishMMO.Shared
 	/// <see cref="RotateObjects"/> absolutely with the stars.
 	/// </para>
 	/// </remarks>
-	public class WorldDayNightCycle : MonoBehaviour
+	public class WorldDayNightCycle : MonoBehaviour, INetworkLoopStepCallback
 	{
 		[Tooltip("Enable/Disable the day night cycle.")]
 		public bool DayNightCycle = true;
@@ -167,8 +168,8 @@ namespace FishMMO.Shared
 
 		public bool IsDaytime => isDaytime;
 
-		private NetworkManager networkManager;
-		private TimeManager timeManager;
+		private CoreManager networkManager;
+		private NetworkLoopManager networkLoopManager;
 		private uint seenJumps;
 		private bool sceneLoadTriggersPending = true;
 		private float serverTimer;
@@ -185,11 +186,12 @@ namespace FishMMO.Shared
 
 		private void Awake()
 		{
-			networkManager = FindSceneNetworkManager();
-			timeManager = networkManager == null ? null : networkManager.TimeManager;
-			if (timeManager != null)
+			// One CoreManager per process, kept in the bootstrap scene by scene servers and clients.
+			networkManager = NucleusUnity.CoreManager;
+			networkLoopManager = networkManager == null ? null : networkManager.NetworkLoopManager;
+			if (networkLoopManager != null)
 			{
-				timeManager.OnTick += TimeManager_OnTick;
+				networkLoopManager.RegisterNetworkLoopStepCallbacks(this);
 			}
 			CacheRotating();
 #if !UNITY_SERVER
@@ -214,13 +216,19 @@ namespace FishMMO.Shared
 
 		private void OnDestroy()
 		{
-			if (timeManager != null)
+			if (networkLoopManager != null)
 			{
-				timeManager.OnTick -= TimeManager_OnTick;
-				timeManager = null;
+				networkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
+				networkLoopManager = null;
 			}
 			networkManager = null;
 		}
+
+		/// <summary>The server's evaluation runs once per tick (<see cref="TimeManager_OnTick"/>).</summary>
+		public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyFixedUpdate;
+
+		/// <inheritdoc />
+		public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => TimeManager_OnTick();
 
 		/// <summary>Remembers each rotating object's authored rotation.</summary>
 		private void CacheRotating()
@@ -242,7 +250,7 @@ namespace FishMMO.Shared
 			// A preview's clock still runs, from the chosen moment.
 			double hours = PreviewHours.HasValue
 				? PreviewHours.Value + (PreviewClockAdvances ? Time.timeAsDouble / 3600.0 : 0.0)
-				: WorldTime.CurrentHours(timeManager);
+				: CurrentHours();
 			ClockHours = hours;
 			SkyClockHours = hours;
 			WorldSceneSettings settings = SceneSettings();
@@ -273,6 +281,27 @@ namespace FishMMO.Shared
 				bool day = SceneTime.IsDaylight(settings, hours);
 				SetFallbackDaylight(day);
 			}
+		}
+
+		/// <summary>
+		/// <see cref="WorldTime.CurrentHours"/> on the Nucleus tick: the world clock at the server's (fractional) tick when it is
+		/// anchored and a network is running; offline, at the <see cref="LocalWorldClock"/>'s tick when one is active;
+		/// otherwise from this machine's clock.
+		/// </summary>
+		private double CurrentHours()
+		{
+			WorldClock clock = FishMMO.Shared.Celestial.WorldClock.Shared;
+			if (clock.HasAnchor && networkLoopManager != null)
+			{
+				uint tick = networkManager.TryGetServerTick(out uint serverTick) ? serverTick : networkLoopManager.Tick;
+				return clock.WorldHoursAt(tick + (double)networkLoopManager.SubtickPercentage);
+			}
+			LocalWorldClock local = LocalWorldClock.Active;
+			if (local != null && clock.HasAnchor)
+			{
+				return clock.WorldHoursAt(local.Tick);
+			}
+			return WorldTime.UnanchoredHours();
 		}
 
 		private WorldSceneSettings sceneSettings;
@@ -334,7 +363,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			serverTimer -= (float)timeManager.TickDelta;
+			serverTimer -= (float)networkLoopManager.TickDelta();
 			if (serverTimer > 0f)
 			{
 				return;
@@ -374,31 +403,7 @@ namespace FishMMO.Shared
 
 		private bool CanExecuteWorldTriggers()
 		{
-			return networkManager != null && networkManager.IsServerStarted;
-		}
-
-		/// <summary>
-		/// The running network manager: one in this scene first (a test scene), else the first. A manager wakes before anything
-		/// else in its scene, so the list holds it by now. Searching every object in the process for it cost a server with
-		/// many copies loaded 8 ms each time another one loaded; that is left for when none is running.
-		/// </summary>
-		private NetworkManager FindSceneNetworkManager()
-		{
-			IReadOnlyList<NetworkManager> networkManagers = NetworkManager.Instances;
-			if (networkManagers.Count == 0)
-			{
-				networkManagers = FindObjectsByType<NetworkManager>(FindObjectsInactive.Include);
-			}
-			for (int i = 0; i < networkManagers.Count; i++)
-			{
-				NetworkManager candidate = networkManagers[i];
-				if (candidate != null && candidate.gameObject.scene == gameObject.scene)
-				{
-					return candidate;
-				}
-			}
-			// Scene servers and clients keep their NetworkManager in their bootstrap scene.
-			return networkManagers.Count > 0 ? networkManagers[0] : null;
+			return networkManager != null && networkManager.TransportManager.IsServerStarted;
 		}
 
 		private void UpdateDayNightState(bool daylight, bool ignoreCurrentState = false)

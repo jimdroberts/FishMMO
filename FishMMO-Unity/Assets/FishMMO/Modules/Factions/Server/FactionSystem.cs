@@ -1,5 +1,5 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
@@ -23,7 +23,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Log.Error("FactionSystem", "InitializeOnce: Server is null");
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
 			}
-			Server.NetworkWrapper.RegisterBroadcast<FactionAggressionBroadcast>(OnServerAggressionBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<FactionAggressionBroadcast>(OnServerAggressionBroadcastReceived);
 			return ServerComponentInitializationStatus.Initialized;
 		}
 
@@ -39,7 +39,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// made or taken with it on, so a player cannot strike a neutral and then step out of its reach. The answer is the state
 		/// itself: a refused request simply leaves it as it was, which the client's toggle shows.
 		/// </summary>
-		public void OnServerAggressionBroadcastReceived(NetworkConnection conn, FactionAggressionBroadcast msg, Channel channel)
+		public void OnServerAggressionBroadcastReceived(Connection conn, FactionAggressionBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{

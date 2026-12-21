@@ -1,4 +1,5 @@
-using FishNet.Connection;
+using Nucleus.Connections;
+using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Server.Implementation
@@ -62,12 +63,12 @@ namespace FishMMO.Server.Implementation
 	public readonly struct PlayerRequestContext
 	{
 		/// <summary>The connection the request arrived on. Never null when <see cref="IsValid"/>.</summary>
-		public readonly NetworkConnection Connection;
+		public readonly Connection Connection;
 
 		/// <summary>The acting player character. Never null when <see cref="IsValid"/>.</summary>
 		public readonly IPlayerCharacter Character;
 
-		internal PlayerRequestContext(NetworkConnection connection, IPlayerCharacter character)
+		internal PlayerRequestContext(Connection connection, IPlayerCharacter character)
 		{
 			Connection = connection;
 			Character = character;
@@ -127,7 +128,7 @@ namespace FishMMO.Server.Implementation
 		/// <c>CanAct</c>, and it cannot express <see cref="PlayerRequestGate.SkipCanAct"/>.
 		/// </para>
 		/// <para>
-		/// <c>conn.FirstObject</c>, not the character mapping table, because that is what the
+		/// <c>conn.FirstObject()</c>, not the character mapping table, because that is what the
 		/// handlers being replaced used. <c>CharacterSystem</c>'s own handlers resolve through
 		/// <c>ICharacterMappingData.ConnectionCharacters</c> instead and are NOT interchangeable
 		/// with this: the two disagree for a connection mid-hand-off, whose network object exists
@@ -142,18 +143,18 @@ namespace FishMMO.Server.Implementation
 		/// </param>
 		/// <returns>True when the handler may proceed.</returns>
 		protected bool TryBeginPlayerRequest(
-			NetworkConnection conn,
+			Connection conn,
 			out PlayerRequestContext context,
 			PlayerRequestGate gate = PlayerRequestGate.RequireCanAct)
 		{
 			context = default;
 
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return false;
 			}
 
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null)
 			{
 				return false;

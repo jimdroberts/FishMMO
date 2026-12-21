@@ -529,7 +529,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// The state message for <paramref name="characterID"/>'s side of the table.
+		/// The table as <paramref name="characterID"/>'s side sees it, which the trade system writes to that character's
+		/// commerce state.
 		/// </summary>
 		public TradeStateBroadcast BuildStateFor(long characterID)
 		{

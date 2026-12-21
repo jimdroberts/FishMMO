@@ -6,7 +6,7 @@
         "FishMMO.Shared",
         "FishMMO.Client",
         "FishMMO.Leaderboards",
-        "FishNet.Runtime"
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [

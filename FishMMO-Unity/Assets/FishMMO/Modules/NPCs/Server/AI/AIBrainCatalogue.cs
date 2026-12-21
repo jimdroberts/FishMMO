@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEngine;
 
 namespace FishMMO.Server.Implementation.World.SceneServer.AI
@@ -33,7 +33,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			/// The NPC prefab this entry describes.
 			/// </summary>
 			[Tooltip("The NPC prefab this brain belongs to.")]
-			public NetworkObject Prefab;
+			public NetworkSystemObject Prefab;
 
 			/// <summary>
 			/// The brain the prefab spawns with unless a spawner overrides it.
@@ -68,7 +68,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		private Dictionary<ulong, Entry> byPrefab;
 
 		/// <summary>
-		/// Entries whose prefab has no asset path hash yet, which a lookup can never reach.
+		/// Entries whose prefab has no prefab id yet, which a lookup can never reach.
 		/// </summary>
 		public int UnreachableEntryCount { get; private set; }
 
@@ -77,21 +77,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Keyed by FishNet's <see cref="NetworkObject.AssetPathHash"/>, which a pooled instance
-		/// carries from the prefab it was instantiated from. FishNet sets it at edit time, never
-		/// changes it at runtime, and refuses a prefab collection in which two prefabs share one.
-		/// </para>
-		/// <para>
-		/// Not the prefab id. The id is re-assigned when the spawnable collection initialises, and
-		/// the value serialized on a prefab asset can be stale — two shipped NPC prefabs carried the
-		/// same one — so a lookup built from it before the collection initialised would hand one
-		/// NPC another's brain.
+		/// Keyed by Nucleus's prefab identity, <see cref="NetworkSystemObject.PrefabBundleId"/> with
+		/// <see cref="NetworkSystemObject.PrefabLocalId"/>, which a pooled instance carries from the
+		/// prefab it was instantiated from. The prefab collection build stamps both on the prefab
+		/// asset at edit time; nothing re-assigns them at runtime.
 		/// </para>
 		/// </remarks>
 		/// <param name="networkObject">A spawned NPC or an NPC prefab.</param>
 		/// <param name="entry">The entry, when there is one.</param>
 		/// <returns>True when the prefab has an entry.</returns>
-		public bool TryGetEntry(NetworkObject networkObject, out Entry entry)
+		public bool TryGetEntry(NetworkSystemObject networkObject, out Entry entry)
 		{
 			entry = null;
 			if (networkObject == null)
@@ -110,12 +105,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// Finds the entry authored for a prefab asset by reference, without relying on its hash.
 		/// </summary>
 		/// <remarks>
-		/// For editor tooling, where a prefab that is not yet in FishNet's spawnable collection has
-		/// no asset path hash, or still carries the one of the prefab it was copied from.
+		/// For editor tooling, where a prefab that is not yet in the prefab collection has no prefab
+		/// id, or still carries the one of the prefab it was copied from.
 		/// </remarks>
 		/// <param name="prefab">The prefab asset.</param>
 		/// <returns>The entry, or null.</returns>
-		public Entry FindByReference(NetworkObject prefab)
+		public Entry FindByReference(NetworkSystemObject prefab)
 		{
 			if (prefab == null)
 			{
@@ -158,9 +153,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				ulong key = KeyOf(candidate.Prefab);
 				if (key == 0)
 				{
-					// Not in a spawnable collection yet; FishNet assigns the hash when it is added.
+					// Not in the prefab collection yet; its build assigns the id when it is added.
 					UnreachableEntryCount++;
-					FishMMO.Logging.Log.Warning("AIBrainCatalogue", $"{candidate.Prefab.name} has no asset path hash; it is not in a spawnable prefab collection, so it cannot be spawned or given a brain.");
+					FishMMO.Logging.Log.Warning("AIBrainCatalogue", $"{candidate.Prefab.name} has no prefab id; it is not in the network prefab collection, so it cannot be spawned or given a brain.");
 					continue;
 				}
 				if (byPrefab.ContainsKey(key))
@@ -173,11 +168,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		}
 
 		/// <summary>
-		/// The prefab identity of a network object as one number.
+		/// The prefab identity of a network object as one number, or 0 when it has no prefab id.
 		/// </summary>
-		private static ulong KeyOf(NetworkObject networkObject)
+		private static ulong KeyOf(NetworkSystemObject networkObject)
 		{
-			return networkObject.AssetPathHash;
+			if (networkObject.PrefabLocalId == 0)
+			{
+				return 0;
+			}
+			return ((ulong)networkObject.PrefabBundleId << 16) | networkObject.PrefabLocalId;
 		}
 
 		private void OnValidate()

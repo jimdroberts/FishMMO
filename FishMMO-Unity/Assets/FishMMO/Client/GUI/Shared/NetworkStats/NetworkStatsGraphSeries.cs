@@ -4,8 +4,8 @@ using UnityEngine.UIElements;
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// One line of the network statistics graph: the last minute of on-the-wire traffic in one
-	/// direction, drawn with UI Toolkit's vector painter.
+	/// One line of the network statistics graph: the last minute of game data in one direction,
+	/// as the network manager hands it to the transport, drawn with UI Toolkit's vector painter.
 	/// </summary>
 	/// <remarks>
 	/// <para><b>The colour comes from the stylesheet.</b> The line is stroked in this element's own
@@ -15,8 +15,8 @@ namespace FishMMO.Client
 	/// <para><b>Both lines share one scale</b>, set by the panel: two lines drawn to their own
 	/// peaks would make a trickle of uploads look as large as the downloads.</para>
 	/// <para><b>An unknown second is a gap.</b> The pen lifts over a NaN point and puts down again
-	/// at the next known one (see <see cref="NetworkStatsPresentation.GraphY"/>), so a second the
-	/// transport could not measure never reads as a second with no traffic.</para>
+	/// at the next known one (see <see cref="NetworkStatsPresentation.GraphY"/>), so a second that
+	/// could not be measured never reads as a second with no traffic.</para>
 	/// </remarks>
 	public sealed class NetworkStatsGraphSeries : VisualElement
 	{

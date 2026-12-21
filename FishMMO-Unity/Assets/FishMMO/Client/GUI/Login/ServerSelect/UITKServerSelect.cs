@@ -1,4 +1,5 @@
-﻿using FishNet.Transporting;
+﻿using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -203,7 +204,7 @@ namespace FishMMO.Client
 			nextRefresh = 0.0f;
 			UpdateRefreshButton();
 
-			Client.NetworkManager.ClientManager.RegisterBroadcast<ServerListBroadcast>(OnClientServerListBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<ServerListBroadcast>(OnClientServerListBroadcastReceived);
 
 			Client.LoginAuthenticator.OnClientAuthenticationResult += Authenticator_OnClientAuthenticationResult;
 		}
@@ -213,7 +214,7 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<ServerListBroadcast>(OnClientServerListBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<ServerListBroadcast>(OnClientServerListBroadcastReceived);
 
 			Client.LoginAuthenticator.OnClientAuthenticationResult -= Authenticator_OnClientAuthenticationResult;
 		}
@@ -465,8 +466,8 @@ namespace FishMMO.Client
 		/// Handles an incoming server list broadcast and populates the server rows.
 		/// </summary>
 		/// <param name="msg">The broadcast message containing server details.</param>
-		/// <param name="channel">The network channel used.</param>
-		private void OnClientServerListBroadcastReceived(ServerListBroadcast msg, Channel channel)
+		/// <param name="context">Where the message came from and which channel carried it.</param>
+		private void OnClientServerListBroadcastReceived(in MessageContext context, ServerListBroadcast msg)
 		{
 			/* State first, rows second, and no gate on the container existing. See the remarks on
 			 * `servers` for what that gate cost: the first world list of every session was
@@ -475,7 +476,7 @@ namespace FishMMO.Client
 			{
 				servers.Clear();
 
-				for (int i = 0; i < msg.Servers.Length; ++i)
+				for (int i = 0; i < msg.Servers.Count; ++i)
 				{
 					servers.Add(msg.Servers[i]);
 				}

@@ -125,7 +125,7 @@ namespace FishMMO.UnitTests.AI
 				"the controller must hold the order, take the server's confirmation, and read it from the add message");
 
 			string pets = ProjectFiles.ReadAllText(Path.Combine(Scripts, "Server/Implementation/World/SceneServer/Pet/PetSystem.cs"));
-			LogAssert.IsTrue(pets.Contains("RegisterBroadcast<PetAttackPriorityBroadcast>(OnPetAttackPriorityBroadcastReceived, true)") &&
+			LogAssert.IsTrue(pets.Contains("RegisterBroadcast<PetAttackPriorityBroadcast>(OnPetAttackPriorityBroadcastReceived)") &&
 				pets.Contains("if (PetAttackPriority.IsValid(msg.Priority))") &&
 				pets.Contains("new PetAttackPriorityBroadcast() { Priority = petController.AttackPriority }") &&
 				pets.Contains("pet.AttackPriority = petController.AttackPriority;") &&

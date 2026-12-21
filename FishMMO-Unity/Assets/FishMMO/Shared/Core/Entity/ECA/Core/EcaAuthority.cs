@@ -1,4 +1,4 @@
-using FishNet.Object;
+using Nucleus.Systems;
 
 namespace FishMMO.Shared.Core
 {
@@ -149,8 +149,8 @@ namespace FishMMO.Shared.Core
 				return true;
 			}
 
-			NetworkObject networkObject = cause.NetworkObject;
-			if (networkObject == null)
+			NetworkSystem networkSystem = cause.NetworkSystem;
+			if (networkSystem == null)
 			{
 				return true;
 			}
@@ -158,7 +158,7 @@ namespace FishMMO.Shared.Core
 			/* IsOwner, not "is a client". An observer watching somebody else's fireball must not
 			 * apply its effects locally — it would be guessing, and the server's broadcast is
 			 * already on its way. */
-			return networkObject.IsOwner;
+			return networkSystem.IsController(ControllerType.Client);
 		}
 
 		/// <summary>
@@ -176,13 +176,13 @@ namespace FishMMO.Shared.Core
 				return PeerEvidence.None;
 			}
 
-			NetworkObject networkObject = character.NetworkObject;
-			if (networkObject == null)
+			NetworkSystem networkSystem = character.NetworkSystem;
+			if (networkSystem == null)
 			{
 				return PeerEvidence.None;
 			}
 
-			return networkObject.IsServerInitialized ? PeerEvidence.Server : PeerEvidence.Client;
+			return networkSystem.IsServerStarted ? PeerEvidence.Server : PeerEvidence.Client;
 		}
 	}
 }

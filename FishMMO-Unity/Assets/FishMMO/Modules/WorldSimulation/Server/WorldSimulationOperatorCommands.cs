@@ -9,7 +9,6 @@ using FishMMO.Shared.Celestial;
 using FishMMO.Shared.Core;
 using FishMMO.Shared.Weather;
 using FishMMO.Shared;
-using FishNet.Connection;
 using System.Collections.Generic;
 using System.Globalization;
 using System;
@@ -383,7 +382,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long revision = SceneServer.WorldClock != null ? SceneServer.WorldClock.AdoptedRevision : long.MinValue;
 				var lines = new List<string>
 				{
-					$"World time: {WorldTimeText.Write(clock.WorldSecondsAt(tick + SceneServer.Server.NetworkWrapper.NetworkManager.TimeManager.GetTickPercentAsDouble()), epoch)} ({WorldTimeText.Pace(clock.Rate)}).",
+					$"World time: {WorldTimeText.Write(clock.WorldSecondsAt(tick + (double)SceneServer.Server.NetworkWrapper.NetworkManager.NetworkLoopManager.SubtickPercentage), epoch)} ({WorldTimeText.Pace(clock.Rate)}).",
 					$"World clock: {(clock.Current.Verified ? "anchored to the database" : "host clock, not yet verified")}, "
 						+ (revision == long.MinValue ? "no time control (it runs at real time)" : $"control revision {revision}")
 						+ $", last error {clock.LastMeasuredError * 1000.0:0} ms, next check in {(SceneServer.WorldClock != null ? SceneServer.WorldClock.SecondsUntilCheck : 0f):0}s.",

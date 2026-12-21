@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine;
 using System.Collections.Generic;
 using FishMMO.Server.Core;
@@ -82,11 +82,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>
 		/// Records one line the rate gate refused, and mutes the sender when that makes too many.
-		/// Main thread (FishNet's receive callback).
+		/// Main thread (Nucleus's receive callback).
 		/// </summary>
 		/// <param name="conn">The sender's connection, told when the mute starts.</param>
 		/// <param name="sender">The sender.</param>
-		private void RecordChatRateRefusal(NetworkConnection conn, IPlayerCharacter sender)
+		private void RecordChatRateRefusal(Connection conn, IPlayerCharacter sender)
 		{
 			if (sender == null)
 			{
@@ -126,7 +126,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Tested beside the stored mute, after commands: like any mute it silences chat and nothing
 		/// else, so /helpme and /report still work. Nothing to look up for anybody never refused.
 		/// </remarks>
-		private bool TryRefuseFloodMuted(NetworkConnection conn, IPlayerCharacter sender)
+		private bool TryRefuseFloodMuted(Connection conn, IPlayerCharacter sender)
 		{
 			if (floodMuteStates.Count < 1 ||
 				!floodMuteStates.TryGetValue(sender.ID, out ChatFloodMute.State state))

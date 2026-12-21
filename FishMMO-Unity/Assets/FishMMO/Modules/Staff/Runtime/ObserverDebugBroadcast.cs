@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -10,7 +11,8 @@ namespace FishMMO.Shared
 	/// The distances come from the server's own observer conditions and parking settings, so the spheres show what the
 	/// server actually does, not what a client build happens to contain.
 	/// </remarks>
-	public struct ObserverDebugBroadcast : IBroadcast
+	[NetworkType]
+	public struct ObserverDebugBroadcast : IMessage
 	{
 		/// <summary>True to draw the spheres, false to remove them.</summary>
 		public bool Show;

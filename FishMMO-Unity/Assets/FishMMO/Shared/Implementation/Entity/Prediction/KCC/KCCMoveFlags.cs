@@ -12,8 +12,8 @@
 	/// This used to add "observer prediction clears one-shot flags to prevent indefinite
 	/// re-prediction. When adding new one-shot flags, include them in OneShotMask." There is no
 	/// OneShotMask and there never was one in this project, and the clearing it described belonged
-	/// to the observer-prediction path — which does not run: state forwarding is off, so FishNet
-	/// never invokes a replicate body on a non-owner. A one-shot flag is cleared by its producer,
+	/// to the observer-prediction path, which does not run: the observer's carry-forward of a past
+	/// input never fires. A one-shot flag is cleared by its producer,
 	/// <c>KCCPlayer.PopulateInput</c>, on the tick after it is consumed.
 	/// </para>
 	/// </summary>

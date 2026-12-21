@@ -1,11 +1,17 @@
-﻿using FishNet.Object;
-using FishNet.Utility.Extension;
-using UnityEngine;
+﻿using UnityEngine;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Client;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Interest;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Managers.Server;
+using Nucleus.Systems;
 using EntityLink = FishMMO.Core.EntityLink;
 using SimulationSide = FishMMO.Core.SimulationSide;
 using Archetypes = FishMMO.Core.Archetypes;
@@ -24,10 +30,19 @@ namespace FishMMO.Shared
 	/// character is the single largest line in every observer's budget. It in turn requires the
 	/// <c>NetworkTransform</c> itself, so this one attribute pins the whole interpolated transport
 	/// onto every character that ships.
+	/// <para>
+	/// <b>Network lifecycle.</b> A <see cref="NucleusBehaviour{TComponent0}"/> whose main system carries the character's spawn
+	/// state (<see cref="CharacterComponent"/>). Its hooks may be raised before the parts are attached; the character
+	/// takes them only once it is assembled (the end of
+	/// <see cref="Awake"/>, which replays the ones it held back), and hands them on under FishMMO's names
+	/// (<see cref="OnStartNetwork"/>, <see cref="OnStartServer"/>, <see cref="OnStartClient"/>, <see cref="OnOwnershipClient"/>,
+	/// the stops, and <see cref="ResetState"/> as the system unlinks) to its subclasses and, through
+	/// <see cref="CharacterParts.Forward"/>, to every part and character behaviour.
+	/// </para>
 	/// </remarks>
-	[RequireComponent(typeof(NetworkObject))]
+	[RequireComponent(typeof(NetworkSystemObject))]
 	[RequireComponent(typeof(NetworkTransformDistanceLod))]
-	public abstract class BaseCharacter : NetworkBehaviour, ICharacter, IEntityLinked
+	public abstract class BaseCharacter : NucleusBehaviour<CharacterComponent>, ICharacter, IEntityLinked
 	{
 #if !UNITY_SERVER
 		/// <summary>
@@ -51,15 +66,6 @@ namespace FishMMO.Shared
 				return predictionController;
 			}
 		}
-
-		/// <summary>
-		/// This character's parts as <see cref="CharacterParts.WritePayload"/> last found them, kept between spawn writes
-		/// (one per observer); valid while <see cref="PartsKept"/>. Owned by <see cref="CharacterParts"/>.
-		/// </summary>
-		internal readonly List<CharacterPart> KeptParts = new List<CharacterPart>();
-
-		/// <summary>True while <see cref="KeptParts"/> is this character's parts; cleared whenever they may have changed.</summary>
-		internal bool PartsKept;
 
 		/// <summary>
 		/// Dictionary mapping behaviour interface types to their implementations for this character.
@@ -125,7 +131,20 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Unique network identifier for this character.
 		/// </summary>
-		public long ID { get; set; }
+		/// <remarks>Spawn state: set on the server, it is written to <see cref="CharacterComponent.ID"/>.</remarks>
+		public long ID
+		{
+			get { return id; }
+			set
+			{
+				id = value;
+				if (TryGetServerComponent(out CharacterComponent component))
+				{
+					component.ID.Value = value;
+				}
+			}
+		}
+		private long id;
 		/// <summary>
 		/// The name of the character, mapped to the GameObject's name.
 		/// </summary>
@@ -140,12 +159,12 @@ namespace FishMMO.Shared
 		public GameObject GameObject { get; private set; }
 
 		/// <summary>
-		/// The current local TimeManager tick for this character's context.
+		/// The current network loop tick for this character's context.
 		/// Exposed as a convenience for callers that need the absolute tick.
 		/// </summary>
 		public uint LocalTick
 		{
-			get { return base.TimeManager != null ? base.TimeManager.LocalTick : 0u; }
+			get { return base.CoreManager != null ? base.CoreManager.NetworkLoopManager.Tick : 0u; }
 		}
 		/// <summary>
 		/// Collider attached to the character, used for physics and interactions.
@@ -158,7 +177,24 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Bitwise flags representing character state and attributes.
 		/// </summary>
-		public int Flags { get; set; }
+		/// <remarks>
+		/// Spawn state: set on the server, it is written to <see cref="CharacterComponent.Flags"/>, so an observer arriving later
+		/// is spawned with the current flags (an NPC that is already a corpse poses as one). A client takes it once, as the
+		/// character links, and keeps its own copy from there, as it did with the payload.
+		/// </remarks>
+		public int Flags
+		{
+			get { return flags; }
+			set
+			{
+				flags = value;
+				if (TryGetServerComponent(out CharacterComponent component))
+				{
+					component.Flags.Value = value;
+				}
+			}
+		}
+		private int flags;
 
 		/// <summary>
 		/// Enables the specified character flags using bitwise operations.
@@ -385,7 +421,8 @@ namespace FishMMO.Shared
 				// Instantiate and attach the new model prefab.
 				GameObject modelInstance = Instantiate(go);
 				modelInstance.transform.SetParent(MeshRoot);
-				modelInstance.transform.SetLocalPositionRotationAndScale(Vector3.zero, Quaternion.identity, Vector3.one);
+				modelInstance.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+				modelInstance.transform.localScale = Vector3.one;
 
 				/* The instantiated model arrives on the layer its prefab was authored with —
 				 * Default — because Instantiate copies the prefab's layers and never inherits the
@@ -462,13 +499,27 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
+		/// False while <see cref="PersistentPool.GetPooledInstantiated(NetworkSystemObject, UnityEngine.Vector3, UnityEngine.Quaternion)"/>
+		/// takes the character from the pool: its system is rented unstarted, so the server writes the opening values before
+		/// <see cref="PersistentPool.Spawn"/> starts it.
+		/// </summary>
+		protected override bool CanStartSystem => !PersistentPool.IsStartHeld;
+
+		/// <summary>
 		/// Unity Awake callback. Initializes core references, sets layer, and initializes all attached character behaviours.
 		/// </summary>
-		void Awake()
+		/// <remarks>
+		/// <c>base.Awake</c> runs before the parts are attached, so the main system (this character's) is the object's first and
+		/// every part added after it declares a system of its own (<see cref="CharacterPart{TComponent}"/>). Hooks raised
+		/// before the end of this method are held and replayed at its end, once the parts and behaviours they are forwarded
+		/// to exist.
+		/// </remarks>
+		protected override void Awake()
 		{
 			Transform = transform;
 			GameObject = this.gameObject;
 			Collider = this.gameObject.GetComponent<Collider>();
+			NetworkObject = this.gameObject.GetComponent<NetworkSystemObject>();
 
 #if UNITY_SERVER
 			StripServerModel();
@@ -481,6 +532,8 @@ namespace FishMMO.Shared
 			{
 				gameObject.layer = Constants.Layers.Index.Player;
 			}
+
+			base.Awake();
 
 			// Modules' parts first (CharacterPart), so they initialise with the authored behaviours.
 			CharacterParts.Attach(this);
@@ -501,6 +554,289 @@ namespace FishMMO.Shared
 			}
 
 			OnAwake();
+
+			// Assembled: the hooks are taken from here on, and those raised so far are replayed in order.
+			isAssembled = true;
+			if (base.NetworkSystem != null)
+			{
+				StartNetwork();
+				if (base.IsStarted(NetworkRole.Server))
+				{
+					StartServer();
+				}
+				if (base.IsStarted(NetworkRole.Client))
+				{
+					StartClient();
+				}
+			}
+		}
+
+		/// <summary>True once <see cref="Awake"/> has attached the parts and initialised the behaviours (see its remarks).</summary>
+		private bool isAssembled;
+
+		/// <summary>True from <see cref="OnStartNetwork"/> until <see cref="OnStopNetwork"/> has run.</summary>
+		private bool networkStartRun;
+
+		/// <summary>True from <see cref="OnStartServer"/> until <see cref="OnStopServer"/> has run: the spawn state is written meanwhile.</summary>
+		private bool serverStartRun;
+
+		/// <summary>True from <see cref="OnStartClient"/> until <see cref="OnStopClient"/> has run.</summary>
+		private bool clientStartRun;
+
+		/// <summary>Whether this life started on the server, for the <see cref="ResetState"/> its unlink makes.</summary>
+		private bool resetAsServer;
+
+		/// <summary>Whether this client controlled the character at the last start or controller change it took.</summary>
+		private bool wasOwner;
+
+		/// <inheritdoc />
+		protected sealed override void OnSystemLinked()
+		{
+			if (isAssembled)
+			{
+				StartNetwork();
+			}
+		}
+
+		/// <inheritdoc />
+		protected sealed override void OnServerStarted()
+		{
+			if (isAssembled)
+			{
+				StartServer();
+			}
+		}
+
+		/// <inheritdoc />
+		protected sealed override void OnClientStarted()
+		{
+			if (isAssembled)
+			{
+				StartClient();
+			}
+		}
+
+		/// <inheritdoc />
+		protected sealed override void OnClientStopped()
+		{
+			if (!clientStartRun)
+			{
+				return;
+			}
+			OnStopClient();
+			clientStartRun = false;
+		}
+
+		/// <inheritdoc />
+		protected sealed override void OnServerStopped()
+		{
+			if (!serverStartRun)
+			{
+				return;
+			}
+			OnStopServer();
+			serverStartRun = false;
+			base.NetworkSystem.InterestChanged -= OnInterestChanged;
+			serverCharacters.Remove(this);
+			Observers.Clear();
+		}
+
+		/// <inheritdoc />
+		protected sealed override void OnSystemUnlinked()
+		{
+			if (!networkStartRun)
+			{
+				return;
+			}
+			OnStopNetwork();
+			networkStartRun = false;
+			bool asServer = resetAsServer;
+			resetAsServer = false;
+			// The pool's reset: Nucleus unlinks the system as the object despawns (or is destroyed while spawned).
+			ResetState(asServer);
+		}
+
+		/// <summary>
+		/// Forwards a change of controller to <see cref="OnOwnershipClient"/> on a client this change concerns: one that controls
+		/// the character now or did before.
+		/// </summary>
+		protected sealed override void OnControllerChanged(Connection previousControllerConnection, Connection currentControllerConnection)
+		{
+			if (!clientStartRun)
+			{
+				return;
+			}
+			bool isOwner = IsOwner;
+			if (isOwner || wasOwner)
+			{
+				wasOwner = isOwner;
+				OnOwnershipClient(previousControllerConnection);
+			}
+		}
+
+		private void StartNetwork()
+		{
+			networkStartRun = true;
+			// A receiving client takes the spawn state before anything starts, as it read the spawn payload.
+			if (!base.IsStarted(NetworkRole.Server))
+			{
+				ReadPayload();
+			}
+			OnStartNetwork();
+		}
+
+		private void StartServer()
+		{
+			serverStartRun = true;
+			resetAsServer = true;
+			base.NetworkSystem.InterestChanged += OnInterestChanged;
+			AddServerCharacter(this);
+			OnStartServer();
+			WritePayload();
+		}
+
+		private void StartClient()
+		{
+			clientStartRun = true;
+			wasOwner = IsOwner;
+			OnStartClient();
+		}
+
+		/// <summary>
+		/// Server: writes this character's spawn state to its component (<see cref="CharacterComponent"/>), what the spawn
+		/// payload carried. Runs at the server start, after <see cref="OnStartServer"/>; from then on each field's setter writes
+		/// its own member. A subclass writes its own fields after the base's.
+		/// </summary>
+		public virtual void WritePayload()
+		{
+			CharacterComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			component.ID.Value = ID;
+			component.Flags.Value = Flags;
+		}
+
+		/// <summary>
+		/// Client: reads the spawn state the server wrote (<see cref="WritePayload"/>) into this character's fields. Runs as the
+		/// character links on a client that is not the server, before <see cref="OnStartNetwork"/>, where the payload was read.
+		/// A subclass reads its own fields after the base's.
+		/// </summary>
+		public virtual void ReadPayload()
+		{
+			CharacterComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			ID = component.ID.Value;
+			Flags = component.Flags.Value;
+		}
+
+		/// <summary>
+		/// The character's component while it is started on the server, when its spawn state is written to it; null (false)
+		/// anywhere else, a client included, which never writes it.
+		/// </summary>
+		protected bool TryGetServerComponent(out CharacterComponent component)
+		{
+			component = serverStartRun ? base.Component : null;
+			return component != null;
+		}
+
+		/// <summary>The marker of the networked object this character is.</summary>
+		public NetworkSystemObject NetworkObject { get; private set; }
+
+		/// <summary>The connection controlling the character (<see cref="ICharacter.Owner"/>), or null.</summary>
+		public Connection Owner => base.NetworkSystem != null ? base.NetworkSystem.ControllerConnection : null;
+
+		/// <summary>Whether the character's system is started: spawned.</summary>
+		public bool IsSpawned => base.NetworkSystem != null && base.NetworkSystem.IsStarted;
+
+		/// <summary>Whether this client controls the character (FishNet's <c>IsOwner</c>).</summary>
+		public bool IsOwner => base.IsController(ControllerType.Client);
+
+		/// <summary>Whether this peer's server is started, with the character's system linked.</summary>
+		public bool IsServerStarted => base.IsStarted(NetworkRole.Server);
+
+		/// <summary><see cref="IsServerStarted"/>, FishNet's other name for it.</summary>
+		public bool IsServerInitialized => base.IsStarted(NetworkRole.Server);
+
+		/// <summary>Whether this peer's client is started, with the character's system linked.</summary>
+		public bool IsClientStarted => base.IsStarted(NetworkRole.Client);
+
+		/// <summary><see cref="IsClientStarted"/>, FishNet's other name for it.</summary>
+		public bool IsClientInitialized => base.IsStarted(NetworkRole.Client);
+
+		/// <summary>The CoreManager the character's system belongs to (FishNet's <c>NetworkManager</c>).</summary>
+		public CoreManager NetworkManager => base.CoreManager;
+
+		/// <summary>The server manager, or null before the CoreManager is resolved.</summary>
+		public ServerManager ServerManager => base.CoreManager != null ? base.CoreManager.ServerManager : null;
+
+		/// <summary>The client manager, or null before the CoreManager is resolved.</summary>
+		public ClientManager ClientManager => base.CoreManager != null ? base.CoreManager.ClientManager : null;
+
+		/// <summary>The network loop (FishNet's <c>TimeManager</c>), or null before the CoreManager is resolved.</summary>
+		public NetworkLoopManager NetworkLoopManager => base.CoreManager != null ? base.CoreManager.NetworkLoopManager : null;
+
+		/// <summary>
+		/// The connections this character is streamed to, kept on the server from its main system's
+		/// <see cref="NetworkSystem.InterestChanged"/>.
+		/// </summary>
+		/// <remarks>
+		/// A connection is added when its interest moves to <see cref="InterestMembership.Streamed"/> and removed when it moves
+		/// anywhere else. Every connection the character reaches arrives as such a move. A connection that disconnects raises no
+		/// move; it is removed on <see cref="ServerManager.ClientDisconnecting"/>, since connections are pooled. Cleared as the
+		/// server stops the character. Send to it with
+		/// <c>ServerManager.SendMessage(channel, message, character.Observers)</c>, or through <see cref="ObserverBroadcastScope"/>.
+		/// </remarks>
+		public HashSet<Connection> Observers { get; } = new HashSet<Connection>();
+
+		/// <summary>Keeps <see cref="Observers"/> from the main system's interest moves.</summary>
+		private void OnInterestChanged(Connection connection, InterestMembership previousInterestMembership, InterestMembership currentInterestMembership)
+		{
+			if (connection == null)
+			{
+				return;
+			}
+			if (currentInterestMembership == InterestMembership.Streamed)
+			{
+				Observers.Add(connection);
+			}
+			else
+			{
+				Observers.Remove(connection);
+			}
+		}
+
+		/// <summary>The characters started on this server, whose observer sets drop a departing connection.</summary>
+		private static readonly HashSet<BaseCharacter> serverCharacters = new HashSet<BaseCharacter>();
+
+		/// <summary>The server manager <see cref="OnClientDisconnecting"/> is subscribed to, or null.</summary>
+		private static ServerManager disconnectingServerManager;
+
+		private static void AddServerCharacter(BaseCharacter character)
+		{
+			serverCharacters.Add(character);
+			ServerManager serverManager = character.ServerManager;
+			if (serverManager != null && !ReferenceEquals(serverManager, disconnectingServerManager))
+			{
+				if (disconnectingServerManager != null)
+				{
+					disconnectingServerManager.ClientDisconnecting -= OnClientDisconnecting;
+				}
+				disconnectingServerManager = serverManager;
+				serverManager.ClientDisconnecting += OnClientDisconnecting;
+			}
+		}
+
+		private static void OnClientDisconnecting(Connection connection)
+		{
+			foreach (BaseCharacter character in serverCharacters)
+			{
+				character.Observers.Remove(connection);
+			}
 		}
 
 		/// <summary>
@@ -518,8 +854,10 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Unity OnDestroy callback. Calls OnDestroying for cleanup and removes the character from the client-side dictionary.
 		/// </summary>
-		void OnDestroy()
+		/// <remarks><c>base.OnDestroy</c> first: a character destroyed while spawned is stopped (and reset) before it is torn down.</remarks>
+		protected override void OnDestroy()
 		{
+			base.OnDestroy();
 			OnDestroying();
 			Region.Forget(Collider);
 			ReleaseCoreLink();
@@ -560,7 +898,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			if (CharacterLinks.TryCreate(base.NetworkManager, side, CoreArchetype, this, out EntityLink link))
+			if (CharacterLinks.TryCreate(base.CoreManager, side, CoreArchetype, this, out EntityLink link))
 			{
 				CoreLink = link;
 			}
@@ -574,17 +912,15 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Forwards the network start to the character's parts (both peers; before OnStartServer and OnStartClient).</summary>
-		public override void OnStartNetwork()
+		public virtual void OnStartNetwork()
 		{
-			base.OnStartNetwork();
 			CharacterParts.Forward(this, part => part.OnStartNetwork());
 		}
 
 		/// <summary>Forwards the network stop to the character's parts (both peers).</summary>
-		public override void OnStopNetwork()
+		public virtual void OnStopNetwork()
 		{
 			CharacterParts.Forward(this, part => part.OnStopNetwork());
-			base.OnStopNetwork();
 		}
 
 		/// <summary>
@@ -593,35 +929,32 @@ namespace FishMMO.Shared
 		/// gets its Core entity, unless its load already made one.
 		/// </summary>
 
-		public override void OnStartServer()
+		public virtual void OnStartServer()
 		{
-			base.OnStartServer();
 			EnsureCoreLink(SimulationSide.Server);
 			PropColliderStreamer.AddFocus(Transform != null ? Transform : transform, PropColliderStreamer.ServerRadius);
 			CharacterParts.Forward(this, part => part.OnStartServer());
 		}
 
 		/// <summary>Stops streaming prop colliders round this character and ends its Core entity.</summary>
-		public override void OnStopServer()
+		public virtual void OnStopServer()
 		{
 			CharacterParts.Forward(this, part => part.OnStopServer());
 			PropColliderStreamer.RemoveFocus(Transform != null ? Transform : transform);
 			ReleaseCoreLink();
-			base.OnStopServer();
 		}
 
 		/// <summary>On a client (never the server's own copy), the character gets an entity in the client's Core world.</summary>
-		public override void OnStartClient()
+		public virtual void OnStartClient()
 		{
-			base.OnStartClient();
-			if (!base.IsServerStarted)
+			if (!IsServerStarted)
 			{
 				EnsureCoreLink(SimulationSide.Client);
 				/* The owner predicts its own movement against the prop colliders round it, so it keeps the same ones the
 				 * server keeps round it (ServerRadius), whatever the camera does. The camera's own focus (ClientRadius)
 				 * follows Camera.main only: after a teleport or respawn, or with the camera away from the character or
 				 * missing, the owner could walk through a rock the server collides with, and be corrected. */
-				if (base.IsOwner)
+				if (IsOwner)
 				{
 					PropColliderStreamer.AddFocus(Transform != null ? Transform : transform, PropColliderStreamer.ServerRadius);
 					ownerPropFocus = true;
@@ -630,10 +963,12 @@ namespace FishMMO.Shared
 			CharacterParts.Forward(this, part => part.OnStartClient());
 		}
 
-		/// <summary>Forwards a client-side ownership change to the character's parts.</summary>
-		public override void OnOwnershipClient(FishNet.Connection.NetworkConnection prevOwner)
+		/// <summary>
+		/// Forwards a client-side ownership change to the character's parts: on a client that controls the character now or did
+		/// before (<see cref="OnControllerChanged"/>).
+		/// </summary>
+		public virtual void OnOwnershipClient(Connection prevOwner)
 		{
-			base.OnOwnershipClient(prevOwner);
 			CharacterParts.Forward(this, part => part.OnOwnershipClient(prevOwner));
 		}
 
@@ -641,10 +976,10 @@ namespace FishMMO.Shared
 		private bool ownerPropFocus;
 
 		/// <summary>Ends the client's entity for this character.</summary>
-		public override void OnStopClient()
+		public virtual void OnStopClient()
 		{
 			CharacterParts.Forward(this, part => part.OnStopClient());
-			if (!base.IsServerStarted)
+			if (!IsServerStarted)
 			{
 				ReleaseCoreLink();
 				if (ownerPropFocus)
@@ -653,7 +988,6 @@ namespace FishMMO.Shared
 					ownerPropFocus = false;
 				}
 			}
-			base.OnStopClient();
 		}
 
 		/// <summary>
@@ -685,10 +1019,8 @@ namespace FishMMO.Shared
 		/// </para>
 		/// </remarks>
 		/// <param name="asServer">True if called on the server, false if on the client.</param>
-		public override void ResetState(bool asServer)
+		public virtual void ResetState(bool asServer)
 		{
-			base.ResetState(asServer);
-
 #if !UNITY_SERVER
 			ClientCharacters.Remove(ID);
 #endif

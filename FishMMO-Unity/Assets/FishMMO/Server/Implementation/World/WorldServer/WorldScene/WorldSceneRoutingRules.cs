@@ -29,7 +29,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			public readonly double WaitingSince;
 
 			/// <summary>Breaks ties between equal <see cref="WaitingSince"/>, so the order is total.</summary>
-			public readonly int ClientId;
+			public readonly uint ClientId;
 
 			/// <summary>
 			/// True for a connection that has to be looked at on every pass whatever the capacity:
@@ -38,7 +38,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			/// </summary>
 			public readonly bool AlwaysRoute;
 
-			public QueueCandidate(T item, double waitingSince, int clientId, bool alwaysRoute)
+			public QueueCandidate(T item, double waitingSince, uint clientId, bool alwaysRoute)
 			{
 				Item = item;
 				WaitingSince = waitingSince;

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Managing.Timing;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Transports;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
 using FishMMO.Server.Core.World.SceneServer;
@@ -25,14 +25,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// nowhere near a fight has its unreliable data flushed this often instead (fewer packets, one tick later), while
 	/// reliable data still leaves on the normal interval so replies are never slower. See <see cref="NetworkSendSchedule.IsEngaged"/>.
 	/// </para>
+	/// <para>
+	/// The idle interval is decided and counted per player but not applied: every player is flushed on every tick
+	/// (FishNet's <c>NetworkConnection.SetSendInterval</c> and <c>TransportManager.HoldReliableToConnectionInterval</c>
+	/// were FishMMO edits). FishNet's <c>TransformFrames</c>, <c>ReconcileAcknowledgements</c>,
+	/// <c>IdleIntervalHoldsReliable</c> and <c>NetworkTransformRotationSensitivity</c> keys are no longer read.
+	/// </para>
 	/// </remarks>
-	public partial class SceneServerSystem
+	public partial class SceneServerSystem : INetworkLoopStepCallback
 	{
 		private byte networkSendInterval = 1;
 		private byte clientNetworkSendInterval = 1;
 		private byte idleNetworkSendInterval;
-		private ICharacterSystem<NetworkConnection, Scene> scheduleCharacterSystem;
-		private TimeManager scheduleTimeManager;
+		private ICharacterSystem<Connection, Scene> scheduleCharacterSystem;
+		private NetworkLoopManager scheduleNetworkLoopManager;
 		/// <summary>Players on this server and the last tick each was engaged, for the idle send interval.</summary>
 		/// <remarks>
 		/// Keyed by the connection OBJECT, not its value: FishNet resets a connection's ClientId to -1 when it disconnects, and
@@ -40,9 +46,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// own key — not read, not removed — and every tick threw KeyNotFoundException for 'Id [-1]' from then on (live,
 		/// after a client closed its session). Identity keeps the entry reachable until it is removed.
 		/// </remarks>
-		private readonly Dictionary<NetworkConnection, (IPlayerCharacter Character, uint EngagedTick)> scheduledPlayers =
-			new Dictionary<NetworkConnection, (IPlayerCharacter, uint)>(ConnectionIdentityComparer.Instance);
-		private readonly List<NetworkConnection> scheduledPlayerScratch = new List<NetworkConnection>();
+		private readonly Dictionary<Connection, (IPlayerCharacter Character, uint EngagedTick)> scheduledPlayers =
+			new Dictionary<Connection, (IPlayerCharacter, uint)>(ConnectionIdentityComparer.Instance);
+		private readonly List<Connection> scheduledPlayerScratch = new List<Connection>();
 		/// <summary>Player-ticks scheduled, and those spent on the idle interval (for the simulate report).</summary>
 		private long scheduledPlayerTicks, idleIntervalPlayerTicks;
 
@@ -68,46 +74,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					idleNetworkSendInterval = NetworkSendSchedule.ClampIdle(idleInterval, networkSendInterval);
 				}
-				/* A player on the idle interval gets its reliable data on that interval too (TransportManager.
-				 * HoldReliableToConnectionInterval). Without it, the reliable casts, hits and settles of a fight nearby flushed
-				 * a bystander on the server's interval anyway. Replies to the player wait one tick more at most. */
-				if (Server.Configuration.TryGetInt("IdleIntervalHoldsReliable", out int idleHoldsReliable) &&
-					Server.NetworkWrapper?.NetworkManager != null)
-				{
-					Server.NetworkWrapper.NetworkManager.TransportManager.HoldReliableToConnectionInterval = idleHoldsReliable != 0;
-				}
-				/* Movement updates in one frame per player per tick (NetworkTransformFrames) instead of one RPC each. Clients
-				 * read both, so turning it off needs only a scene server restart. */
-				if (Server.Configuration.TryGetInt("TransformFrames", out int transformFrames))
-				{
-					FishNet.Component.Transforming.NetworkTransform.FrameObserverUpdates = transformFrames != 0;
-				}
-				/* Owners acknowledge the reconciles they decode and the server writes deltas against those (ReconcileDeltas). 0
-				 * falls back to deltas against a full reconcile sent every second; the wire is the same, so only a restart. */
-				if (Server.Configuration.TryGetInt("ReconcileAcknowledgements", out int reconcileAcknowledgements))
-				{
-					FishNet.Object.NetworkBehaviour.UseReconcileAcknowledgements = reconcileAcknowledgements != 0;
-				}
-				/* Smallest turn, in degrees, a NetworkTransform sends (NetworkTransform.RotationSensitivity); 0 sends any change.
-				 * Only the sender reads it, so it needs only a restart. */
-				if (Server.Configuration.TryGetString("NetworkTransformRotationSensitivity", out string rotationSensitivityText) &&
-					float.TryParse(rotationSensitivityText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rotationSensitivity))
-				{
-					FishNet.Component.Transforming.NetworkTransform.RotationSensitivity = Math.Max(0f, rotationSensitivity);
-				}
 			}
 			NetworkSendSchedule.Apply(Server?.NetworkWrapper?.NetworkManager, networkSendInterval, clientNetworkSendInterval, asServer: true);
 			_ = Log.Info("SceneServerSystem",
 				$"Network schedule: this server flushes every {networkSendInterval} tick(s), clients every {clientNetworkSendInterval}; " +
 				$"replicate queue depth {NetworkSendSchedule.CurrentStateInterpolation(Server?.NetworkWrapper?.NetworkManager)}; " +
-				$"players away from any fight {(idleNetworkSendInterval > 0 ? $"every {idleNetworkSendInterval}" : "off")}" +
-				$"{(Server?.NetworkWrapper?.NetworkManager != null && Server.NetworkWrapper.NetworkManager.TransportManager.HoldReliableToConnectionInterval ? " (reliable data too)" : "")}; " +
-				$"movement updates {(FishNet.Component.Transforming.NetworkTransform.FrameObserverUpdates ? "in frames" : "as RPCs")}; " +
-				$"reconciles {(FishNet.Object.NetworkBehaviour.UseReconcileAcknowledgements ? "against acknowledged baselines" : "against a full reconcile each second")}; " +
-				$"rotation sent from {FishNet.Component.Transforming.NetworkTransform.RotationSensitivity:0.##} degree(s).");
+				$"players away from any fight {(idleNetworkSendInterval > 0 ? $"every {idleNetworkSendInterval} (counted only, not applied)" : "off")}.");
 		}
 
-		private void InitializeNetworkSchedule(ICharacterSystem<NetworkConnection, Scene> characterSystem)
+		private void InitializeNetworkSchedule(ICharacterSystem<Connection, Scene> characterSystem)
 		{
 			scheduleCharacterSystem = characterSystem;
 			if (scheduleCharacterSystem != null)
@@ -115,10 +90,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				scheduleCharacterSystem.OnSpawnCharacter += CharacterSystem_OnScheduleCharacterSpawned;
 				scheduleCharacterSystem.OnDespawnCharacter += CharacterSystem_OnScheduleCharacterDespawned;
 			}
-			scheduleTimeManager = Server?.NetworkWrapper?.NetworkManager != null ? Server.NetworkWrapper.NetworkManager.TimeManager : null;
-			if (scheduleTimeManager != null && idleNetworkSendInterval > 0)
+			scheduleNetworkLoopManager = Server?.NetworkWrapper?.NetworkManager != null ? Server.NetworkWrapper.NetworkManager.NetworkLoopManager : null;
+			if (scheduleNetworkLoopManager != null && idleNetworkSendInterval > 0)
 			{
-				scheduleTimeManager.OnPreTick += TimeManager_OnSchedulePreTick;
+				scheduleNetworkLoopManager.RegisterNetworkLoopStepCallbacks(this);
 			}
 		}
 
@@ -130,81 +105,72 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				scheduleCharacterSystem.OnDespawnCharacter -= CharacterSystem_OnScheduleCharacterDespawned;
 				scheduleCharacterSystem = null;
 			}
-			if (scheduleTimeManager != null)
+			if (scheduleNetworkLoopManager != null)
 			{
-				scheduleTimeManager.OnPreTick -= TimeManager_OnSchedulePreTick;
-				scheduleTimeManager = null;
+				scheduleNetworkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
+				scheduleNetworkLoopManager = null;
 			}
 			scheduledPlayers.Clear();
 		}
 
-		/// <summary>A leaving player's connection goes back to the server's interval (the connection may stay, e.g. a hop).</summary>
-		private void CharacterSystem_OnScheduleCharacterDespawned(NetworkConnection connection, IPlayerCharacter character)
+		/// <inheritdoc/>
+		NetworkLoopSteps INetworkLoopStepCallback.GetNetworkLoopSteps() => NetworkLoopSteps.EarlyStateUpdate;
+
+		/// <inheritdoc/>
+		void INetworkLoopStepCallback.OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => TimeManager_OnSchedulePreTick();
+
+		/// <summary>A leaving player leaves the schedule (the connection may stay, e.g. a hop).</summary>
+		private void CharacterSystem_OnScheduleCharacterDespawned(Connection connection, IPlayerCharacter character)
 		{
-			if (connection != null && scheduledPlayers.Remove(connection))
+			if (connection != null)
 			{
-				connection.SetSendInterval(0);
+				scheduledPlayers.Remove(connection);
 			}
 		}
 
 		/// <summary>
-		/// Before each tick's data is written: each player near a fight (or within the hold after one) flushes on the
-		/// server's interval, every other player on the idle interval.
+		/// At the start of each tick: each player near a fight (or within the hold after one) belongs on the server's interval,
+		/// every other player on the idle interval. Decided and counted only (see the type's remarks).
 		/// </summary>
 		private void TimeManager_OnSchedulePreTick()
 		{
-			if (scheduledPlayers.Count == 0 || scheduleTimeManager == null)
+			if (scheduledPlayers.Count == 0 || scheduleNetworkLoopManager == null)
 			{
 				return;
 			}
-			uint tick = scheduleTimeManager.LocalTick;
-			uint holdTicks = NetworkSendSchedule.EngagedHoldTicks(scheduleTimeManager.TickDelta);
+			uint tick = scheduleNetworkLoopManager.Tick;
+			uint holdTicks = NetworkSendSchedule.EngagedHoldTicks(scheduleNetworkLoopManager.TickDelta());
 			scheduledPlayerScratch.Clear();
 			scheduledPlayerScratch.AddRange(scheduledPlayers.Keys);
 			for (int i = 0; i < scheduledPlayerScratch.Count; ++i)
 			{
-				NetworkConnection connection = scheduledPlayerScratch[i];
+				Connection connection = scheduledPlayerScratch[i];
 				if (!scheduledPlayers.TryGetValue(connection, out (IPlayerCharacter Character, uint EngagedTick) entry))
 				{
 					continue;
 				}
 				(IPlayerCharacter character, uint engagedTick) = entry;
-				if (connection == null || !connection.IsActive || character == null)
+				if (connection == null || !connection.IsUsable || character == null)
 				{
 					scheduledPlayers.Remove(connection);
 					continue;
 				}
 				if (NetworkSendSchedule.IsEngaged(character.IsFlagged(CharacterFlags.IsInCombat),
-						ObserverStreamingRegistry.IsViewerNearCombat(connection.ClientId)))
+						ObserverStreamingRegistry.IsViewerNearCombat(connection.Id)))
 				{
 					engagedTick = tick;
 					scheduledPlayers[connection] = (character, engagedTick);
 				}
 				byte interval = NetworkSendSchedule.ResolveConnectionInterval(idleNetworkSendInterval, tick, engagedTick, holdTicks);
-				if (connection.SendInterval != interval)
-				{
-					connection.SetSendInterval(interval);
-				}
 				scheduledPlayerTicks++;
 				idleIntervalPlayerTicks += interval != 0 ? 1 : 0;
 			}
 		}
 
 		/// <summary>An arriving character's client learns the schedule first, so it flushes at the interval this server buffers for.</summary>
-		/// <summary>
-		/// Puts a load-harness player (a connection with no client, whose character never goes through the character
-		/// system) on the send schedule a real player gets at spawn, so the harness measures the same per-player flushes.
-		/// </summary>
-		public void ScheduleHarnessPlayer(NetworkConnection connection, IPlayerCharacter character) =>
-			CharacterSystem_OnScheduleCharacterSpawned(connection, character, default);
-
-		/// <summary>Takes a load-harness player off the send schedule, as a real player's despawn does.</summary>
-		public void UnscheduleHarnessPlayer(NetworkConnection connection) =>
-			CharacterSystem_OnScheduleCharacterDespawned(connection, null);
-
-		private void CharacterSystem_OnScheduleCharacterSpawned(NetworkConnection connection, IPlayerCharacter character, Scene scene)
+		private void CharacterSystem_OnScheduleCharacterSpawned(Connection connection, IPlayerCharacter character, Scene scene)
 		{
-			if (connection == null || !connection.IsActive)
+			if (connection == null || !connection.IsUsable)
 			{
 				return;
 			}
@@ -212,12 +178,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				ServerSendInterval = networkSendInterval,
 				ClientSendInterval = clientNetworkSendInterval,
-				ServerTickRate = Server.NetworkWrapper.NetworkManager != null ? Server.NetworkWrapper.NetworkManager.TimeManager.TickRate : (ushort)0,
-			}, true, Channel.Reliable);
-			if (idleNetworkSendInterval > 0 && character != null && scheduleTimeManager != null)
+				ServerTickRate = Server.NetworkWrapper.NetworkManager != null ? (ushort)Server.NetworkWrapper.NetworkManager.NetworkLoopManager.TickRate : (ushort)0,
+			}, Channel.Reliable);
+			if (idleNetworkSendInterval > 0 && character != null && scheduleNetworkLoopManager != null)
 			{
 				// Starts engaged: the arrival burst (spawns, sheets) goes out at the full rate.
-				scheduledPlayers[connection] = (character, scheduleTimeManager.LocalTick);
+				scheduledPlayers[connection] = (character, scheduleNetworkLoopManager.Tick);
 			}
 		}
 	}
@@ -226,12 +192,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// Compares connections by reference. A NetworkConnection's own equality follows its ClientId, which FishNet resets to -1
 	/// on disconnect, so a dictionary keyed by value loses a connection that disconnects while it is a key.
 	/// </summary>
-	internal sealed class ConnectionIdentityComparer : IEqualityComparer<NetworkConnection>
+	internal sealed class ConnectionIdentityComparer : IEqualityComparer<Connection>
 	{
 		public static readonly ConnectionIdentityComparer Instance = new ConnectionIdentityComparer();
 
-		public bool Equals(NetworkConnection x, NetworkConnection y) => ReferenceEquals(x, y);
+		public bool Equals(Connection x, Connection y) => ReferenceEquals(x, y);
 
-		public int GetHashCode(NetworkConnection connection) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(connection);
+		public int GetHashCode(Connection connection) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(connection);
 	}
 }

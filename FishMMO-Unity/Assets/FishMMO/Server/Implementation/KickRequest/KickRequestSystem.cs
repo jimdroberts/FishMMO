@@ -1,4 +1,4 @@
-﻿using FishNet.Connection;
+﻿using Nucleus.Connections;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -141,7 +141,7 @@ namespace FishMMO.Server.Implementation
 		/// Database operation is performed asynchronously to avoid blocking the callback thread.
 		/// </summary>
 		/// <param name="conn">The network connection.</param>
-		protected override void OnRemoteConnectionStopped(NetworkConnection conn)
+		protected override void OnRemoteConnectionStopped(Connection conn)
 		{
 			if (Server.AccountManager.GetAccountNameByConnection(conn, out string accountName))
 			{
@@ -317,14 +317,14 @@ namespace FishMMO.Server.Implementation
 						 * already reclaimed their body — and because TryGet fails harmlessly on the
 						 * login and world servers, which run this system with no character system. */
 						if (Server.BehaviourRegistry != null &&
-							Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, UnityEngine.SceneManagement.Scene> lingerSystem) &&
+							Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, UnityEngine.SceneManagement.Scene> lingerSystem) &&
 							lingerSystem.TryEndCombatLingerForAccount(accountName, "administrative kick"))
 						{
 							Log.Warning("KickRequestSystem",
 								$"Removed the combat-logout body of kicked account '{accountName}'.");
 						}
 
-						if (Server.AccountManager.GetConnectionByAccountName(accountName, out NetworkConnection conn))
+						if (Server.AccountManager.GetConnectionByAccountName(accountName, out Connection conn))
 						{
 							/* An operator kick is not a player quitting mid-fight.
 							 *
@@ -340,23 +340,22 @@ namespace FishMMO.Server.Implementation
 							 * TryGet fails harmlessly on the login and world servers, which run this
 							 * system but have no character system. */
 							if (Server.BehaviourRegistry != null &&
-								Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, UnityEngine.SceneManagement.Scene> characterSystem))
+								Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, UnityEngine.SceneManagement.Scene> characterSystem))
 							{
 								characterSystem.SuppressCombatLingerOnDisconnect(conn);
 							}
 
-							/* DisconnectWithNotice, not Kick.
+							/* DisconnectWithNotice, not a plain Kick.
 							 *
-							 * FishNet carries no kick reason to the client, so this landed the
+							 * A plain kick carries no reason to the client, so this landed the
 							 * player back on the login screen with nothing to go on — and,
 							 * because an operator kick is not a transport fault, the client's
 							 * reconnect loop then spent its full ten attempts dialling back into
 							 * a server that was going to refuse them again.
 							 *
 							 * Terminal: an operator kick does not resolve by retrying, so the
-							 * client abandons the loop and shows the reason immediately. Kick
-							 * would also have discarded the notice with the rest of the
-							 * outgoing bundle — see DisconnectWithNotice. */
+							 * client abandons the loop and shows the reason immediately — see
+							 * DisconnectWithNotice. */
 							DisconnectWithNotice(conn, DisconnectNoticeReason.AdministrativeKick, terminal: true);
 						}
 					});

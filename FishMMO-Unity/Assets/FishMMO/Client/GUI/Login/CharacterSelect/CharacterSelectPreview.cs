@@ -78,7 +78,7 @@ namespace FishMMO.Client
 			});
 		}
 
-		private void Dress(EquippedItemEntry[] equipped, int stamp)
+		private void Dress(List<EquippedItemEntry> equipped, int stamp)
 		{
 			if (equipped == null)
 			{

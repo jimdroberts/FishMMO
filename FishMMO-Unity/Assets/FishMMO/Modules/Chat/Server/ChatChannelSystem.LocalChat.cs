@@ -1,5 +1,4 @@
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Transports;
 using System.Collections.Generic;
 using UnityEngine;
 using FishMMO.Server.Core.World.SceneServer;
@@ -41,9 +40,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				? sender.GameObject.scene
 				: default;
 
-			/* One multicast over FishNet's own connection set for the scene: the line is
+			/* One multicast over the network's own connection set for the scene: the line is
 			 * serialised once, not once per player in it (hot-path audit S1). */
-			Server.NetworkWrapper.BroadcastToScene(scene, msg, true, Channel.Reliable);
+			Server.NetworkWrapper.BroadcastToScene(scene, msg, Channel.Reliable);
 			return true;
 		}
 
@@ -66,7 +65,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * kept, and nothing the send does changes it. */
 			if (sender != null && sender.Observers != null && sender.Observers.Count > 0)
 			{
-				Server.NetworkWrapper.Broadcast(sender.Observers, msg, true, Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(sender.Observers, msg, Channel.Reliable);
 			}
 
 			// Logged even when nobody was in earshot: the line was still said.

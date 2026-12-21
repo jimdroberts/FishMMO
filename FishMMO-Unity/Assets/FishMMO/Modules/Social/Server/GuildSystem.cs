@@ -1,5 +1,5 @@
-﻿using FishNet.Connection;
-using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Transports;
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -31,7 +31,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	[RequiresDataContainer(typeof(GuildCharacterMappingData))]
 	[RequiresDataContainer(typeof(GuildSystemMainThreadQueueData))]
 	[RequiresDataContainer(typeof(AsyncWorkerData))]
-	public partial class GuildSystem : ServerBehaviour, IGuildSystem<NetworkConnection>
+	public partial class GuildSystem : ServerBehaviour, IGuildSystem<Connection>
 	{
 		/// <summary>
 		/// Maximum number of queued main-thread actions processed per frame.
@@ -117,104 +117,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private TimeSpan GuildUpdateRetryHorizon => UpdatePumpWatermark.RetryHorizon(guildUpdateClockSkewAllowanceSeconds);
 
 		/// <summary>
-		/// The recipients of one copy of a guild delivery: their connections, for the multicast, and
-		/// their character IDs, for the baselines recorded once it has gone.
+		/// Scratch: one member's projection of a guild roster, written to that member's guild state
+		/// (<see cref="WriteGuildRoster"/>). Main-thread only, and emptied after every write.
 		/// </summary>
-		/// <remarks>
-		/// Scratch, main-thread only, and emptied after every guild. The multicast reads the set and
-		/// never keeps it, so one audience can carry every guild's delivery in turn.
-		/// </remarks>
-		private sealed class GuildAudience
-		{
-			public readonly HashSet<NetworkConnection> Connections = new HashSet<NetworkConnection>();
-			public readonly List<long> CharacterIDs = new List<long>();
-
-			public int Count => Connections.Count;
-
-			public void Add(NetworkConnection connection, long characterID)
-			{
-				if (Connections.Add(connection))
-				{
-					CharacterIDs.Add(characterID);
-				}
-			}
-
-			public void AddAll(GuildAudience other)
-			{
-				foreach (NetworkConnection connection in other.Connections)
-				{
-					Connections.Add(connection);
-				}
-				CharacterIDs.AddRange(other.CharacterIDs);
-			}
-
-			public void Clear()
-			{
-				Connections.Clear();
-				CharacterIDs.Clear();
-			}
-		}
-
-		/// <summary>Members sent the whole roster WITHOUT officer notes: they have no baseline in that audience.</summary>
-		private readonly GuildAudience guildPublicFullAudience = new GuildAudience();
-
-		/// <summary>Members sent the delta WITHOUT officer notes.</summary>
-		private readonly GuildAudience guildPublicDeltaAudience = new GuildAudience();
-
-		/// <summary>Members sent the whole roster WITH officer notes.</summary>
-		private readonly GuildAudience guildOfficerFullAudience = new GuildAudience();
-
-		/// <summary>Members sent the delta WITH officer notes.</summary>
-		private readonly GuildAudience guildOfficerDeltaAudience = new GuildAudience();
-
-		/// <summary>
-		/// Members owed a rank list, keyed by their own rank order.
-		/// </summary>
-		/// <remarks>
-		/// <see cref="GuildRankListBroadcast"/> carries the viewer's own rank and permission mask, so
-		/// it is identical only for members holding the same rank: one multicast per rank that has a
-		/// local member owed one, rather than one message per member.
-		/// </remarks>
-		private readonly Dictionary<byte, GuildAudience> guildRankListAudiences = new Dictionary<byte, GuildAudience>();
-
-		/// <summary>Spare audiences returned by <see cref="guildRankListAudiences"/> between guilds.</summary>
-		private readonly Stack<GuildAudience> guildAudiencePool = new Stack<GuildAudience>();
-
-		/// <summary>Scratch output of <see cref="GuildRosterDelta.Diff"/>: indices of changed rows.</summary>
-		private readonly List<int> guildDeltaChangedIndices = new List<int>();
-
-		/// <summary>Scratch output of <see cref="GuildRosterDelta.Diff"/>: removed character IDs.</summary>
-		private readonly List<long> guildDeltaRemovedIDs = new List<long>();
-
-		/// <summary>
-		/// What each local member's client holds of its guild's roster and ladder. Main-thread only.
-		/// </summary>
-		private readonly GuildRecipientBaselines guildRecipientBaselines = new GuildRecipientBaselines();
-
-		/// <summary>A guild's rank ladder as last delivered, and the generation that identifies it.</summary>
-		private readonly struct DeliveredLadder
-		{
-			public readonly GuildRankEntry[] Entries;
-			public readonly long Generation;
-
-			public DeliveredLadder(GuildRankEntry[] entries, long generation)
-			{
-				Entries = entries;
-				Generation = generation;
-			}
-		}
-
-		/// <summary>
-		/// The ladder last delivered for each guild tracked here. Dropped with the guild's roster.
-		/// </summary>
-		private readonly Dictionary<long, DeliveredLadder> guildDeliveredLadders = new Dictionary<long, DeliveredLadder>();
-
-		/// <summary>
-		/// Source of ladder generations. Shared by every guild and never reset while running, so a
-		/// generation recorded for a guild that was dropped and later tracked again can never match
-		/// the new one.
-		/// </summary>
-		private long guildLadderGenerationCounter;
+		private readonly List<GuildAddEntry> guildRosterBuffer = new List<GuildAddEntry>();
 
 		/// <summary>
 		/// Currency attribute a character pays to found a guild. Issue #186.
@@ -433,7 +339,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			string characterName = msg.Text.Trim().ToLowerInvariant();
-			if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var mappingData) &&
+			if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var mappingData) &&
 				mappingData.CharactersByLowerCaseName.TryGetValue(characterName, out IPlayerCharacter character))
 			{
 				OnServerGuildInviteBroadcastReceived(sender.Owner, new GuildInviteBroadcast()
@@ -463,7 +369,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return ServerComponentInitializationStatus.FailedToGetDataContainer;
 			}
 
-			if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem) ||
+			if (!Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem) ||
 				characterSystem == null)
 			{
 				Log.Error("GuildSystem", "Failed to initialize: ICharacterSystem not found");
@@ -485,28 +391,27 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			});
 
 			// Network broadcasts
-			Server.NetworkWrapper.RegisterBroadcast<GuildCreateBroadcast>(OnServerGuildCreateBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildInviteBroadcast>(OnServerGuildInviteBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildAcceptInviteBroadcast>(OnServerGuildAcceptInviteBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildDeclineInviteBroadcast>(OnServerGuildDeclineInviteBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildLeaveBroadcast>(OnServerGuildLeaveBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildRemoveBroadcast>(OnServerGuildRemoveBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildChangeRankBroadcast>(OnServerGuildChangeRankBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildSetMessageOfTheDayBroadcast>(OnServerGuildSetMessageOfTheDayBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildSetNoticeBroadcast>(OnServerGuildSetNoticeBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildTransferLeadershipBroadcast>(OnServerGuildTransferLeadershipBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildDisbandBroadcast>(OnServerGuildDisbandBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildLogRequestBroadcast>(OnServerGuildLogRequestBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildRankListRequestBroadcast>(OnServerGuildRankListRequestBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildEditRankBroadcast>(OnServerGuildEditRankBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildCreateRankBroadcast>(OnServerGuildCreateRankBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildDeleteRankBroadcast>(OnServerGuildDeleteRankBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildSetMemberNoteBroadcast>(OnServerGuildSetMemberNoteBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildSetRecruitmentBroadcast>(OnServerGuildSetRecruitmentBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildDirectoryRequestBroadcast>(OnServerGuildDirectoryRequestBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildApplyBroadcast>(OnServerGuildApplyBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildApplicationListRequestBroadcast>(OnServerGuildApplicationListRequestBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<GuildResolveApplicationBroadcast>(OnServerGuildResolveApplicationBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<GuildCreateBroadcast>(OnServerGuildCreateBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildInviteBroadcast>(OnServerGuildInviteBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildAcceptInviteBroadcast>(OnServerGuildAcceptInviteBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildDeclineInviteBroadcast>(OnServerGuildDeclineInviteBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildLeaveBroadcast>(OnServerGuildLeaveBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildRemoveBroadcast>(OnServerGuildRemoveBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildChangeRankBroadcast>(OnServerGuildChangeRankBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildSetMessageOfTheDayBroadcast>(OnServerGuildSetMessageOfTheDayBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildSetNoticeBroadcast>(OnServerGuildSetNoticeBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildTransferLeadershipBroadcast>(OnServerGuildTransferLeadershipBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildDisbandBroadcast>(OnServerGuildDisbandBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildLogRequestBroadcast>(OnServerGuildLogRequestBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildEditRankBroadcast>(OnServerGuildEditRankBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildCreateRankBroadcast>(OnServerGuildCreateRankBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildDeleteRankBroadcast>(OnServerGuildDeleteRankBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildSetMemberNoteBroadcast>(OnServerGuildSetMemberNoteBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildSetRecruitmentBroadcast>(OnServerGuildSetRecruitmentBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildDirectoryRequestBroadcast>(OnServerGuildDirectoryRequestBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildApplyBroadcast>(OnServerGuildApplyBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildApplicationListRequestBroadcast>(OnServerGuildApplicationListRequestBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<GuildResolveApplicationBroadcast>(OnServerGuildResolveApplicationBroadcastReceived);
 
 			// Character system events
 			characterSystem.OnConnect += CharacterSystem_OnConnect;
@@ -547,13 +452,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			runtimeData.NextInvitationSweepAt = MonotonicClock.NowSeconds;
 
 			/* Instance state on a ScriptableObject survives between editor play sessions when domain
-			 * reload is off, and the recipient sets hold connections: emptied here so a previous
-			 * session's connections are never multicast to. */
+			 * reload is off: emptied here so nothing of a previous session is written. */
 			nextProcessedGuildUpdateSweepAt = double.NegativeInfinity;
-			ReleaseGuildAudiences();
-			guildAudiencePool.Clear();
-			guildRecipientBaselines.Clear();
-			guildDeliveredLadders.Clear();
+			guildRosterBuffer.Clear();
 
 			Log.Debug("GuildSystem", $"Initialized (MaxGuildSize={MaxGuildSize}, UpdatePumpRate={UpdatePumpRate}s)");
 			return ServerComponentInitializationStatus.Initialized;
@@ -590,7 +491,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.UnregisterBroadcast<GuildTransferLeadershipBroadcast>(OnServerGuildTransferLeadershipBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<GuildDisbandBroadcast>(OnServerGuildDisbandBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<GuildLogRequestBroadcast>(OnServerGuildLogRequestBroadcastReceived);
-			Server.NetworkWrapper.UnregisterBroadcast<GuildRankListRequestBroadcast>(OnServerGuildRankListRequestBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<GuildEditRankBroadcast>(OnServerGuildEditRankBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<GuildCreateRankBroadcast>(OnServerGuildCreateRankBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<GuildDeleteRankBroadcast>(OnServerGuildDeleteRankBroadcastReceived);
@@ -602,7 +502,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.UnregisterBroadcast<GuildResolveApplicationBroadcast>(OnServerGuildResolveApplicationBroadcastReceived);
 
 			// Character system events
-			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+			if (Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				characterSystem.OnConnect -= CharacterSystem_OnConnect;
 				characterSystem.OnSpawnCharacter -= CharacterSystem_OnSpawnCharacter;
@@ -647,7 +547,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Attempts to acquire ingress debounce and in-flight guard for a connection operation.
 		/// </summary>
-		private bool TryBeginIngressGuard(int connectionId, IngressOperation operation, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, IngressOperation operation, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet(out IGuildSystemRuntimeData runtimeData))
 			{
@@ -1211,7 +1111,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Applies one guild's freshly read snapshot on this server and delivers it. Main thread only.
+		/// Applies one guild's freshly read snapshot on this server and writes it. Main thread only.
 		/// </summary>
 		/// <param name="guildID">The guild.</param>
 		/// <param name="dbMembers">The guild's membership rows, as read.</param>
@@ -1219,38 +1119,29 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="mapData">Guild membership tracking for this server.</param>
 		/// <remarks>
 		/// <para>
-		/// <b>Only what changed is sent.</b> The snapshot is compared with the roster this server
-		/// last delivered (<see cref="IGuildRosterMappingData.GuildMemberTracker"/>), and each
-		/// local member lands in one of four roster audiences — the public or officer-note copy,
-		/// whole or delta — and at most one rank-list audience:
+		/// <b>Only what changed is sent.</b> Each local member's guild state is written whole — the
+		/// roster in the member's own officer-note projection, the ladder and the member's standing —
+		/// and the state's members discard every row and rung that did not change, so a member
+		/// changing zone costs each local member one row, not a roster and a ladder. It used to be a
+		/// whole roster and a whole rank list for every local member on every change to anybody in
+		/// the guild, and then a delta protocol kept by hand; the state does that now.
 		/// </para>
-		/// <list type="bullet">
-		/// <item>a member whose client already holds this guild's roster from this server, in the
-		/// same officer-note audience, is sent a <see cref="GuildRosterDeltaBroadcast"/> of the rows
-		/// that changed for that audience — nothing, when nothing did; the whole roster when more
-		/// than half did (<see cref="GuildRosterDelta.Choose"/>);</item>
-		/// <item>anybody else is sent the whole roster, and recorded as holding it;</item>
-		/// <item>the rank list goes only to a member whose client does not hold the current ladder
-		/// generation at their current rank — so a member changing zone costs one row, not a
-		/// roster and a ladder for everybody.</item>
-		/// </list>
 		/// <para>
-		/// Every copy is one multicast, serialised once, and each recipient still receives its
-		/// roster or delta before its rank list. It used to be a whole roster and a whole rank list,
-		/// serialised separately, for every local member on every change to anybody in the guild.
+		/// The snapshot is kept (<see cref="IGuildRosterMappingData.GuildMemberTracker"/>) to find who
+		/// departed since the last one, and for the ladder publish to re-project a member's roster
+		/// when their officer-note permission moves.
 		/// </para>
 		/// </remarks>
 		private void ApplyGuildSnapshot(long guildID, IReadOnlyList<CharacterGuildData> dbMembers, IReadOnlyList<GuildRankData> ladder, IGuildRosterMappingData mapData)
 		{
-			Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData);
+			Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData);
 
 			// The roster as it now stands, in the full projection: what the next pass diffs against.
-			GuildAddEntry[] currentRows = new GuildAddEntry[dbMembers.Count];
-			var currentByID = new Dictionary<long, GuildAddEntry>(dbMembers.Count);
+			Dictionary<long, GuildAddEntry> currentByID = new Dictionary<long, GuildAddEntry>(dbMembers.Count);
 			for (int i = 0; i < dbMembers.Count; i++)
 			{
-				currentRows[i] = BuildRosterEntry(dbMembers[i], includeOfficerNote: true);
-				currentByID[currentRows[i].CharacterID] = currentRows[i];
+				GuildAddEntry row = BuildRosterEntry(dbMembers[i], includeOfficerNote: true);
+				currentByID[row.CharacterID] = row;
 			}
 
 			mapData.GuildMemberTracker.TryGetValue(guildID, out Dictionary<long, GuildAddEntry> previousRows);
@@ -1290,9 +1181,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			/* The evictions above can take this server's last local member of the guild with
-			 * them, and RemoveGuildCharacterTracker drops the delivered roster and ladder together
-			 * for exactly that case. A guild no longer tracked here has nobody here to deliver to,
-			 * and re-storing its roster would leave a baseline behind for a guild nothing pumps. */
+			 * them, and RemoveGuildCharacterTracker drops the kept roster for exactly that case. A
+			 * guild no longer tracked here has nobody here to write to, and re-storing its roster
+			 * would keep a snapshot of a guild nothing pumps. */
 			if (!mapData.GuildCharacterTracker.ContainsKey(guildID))
 			{
 				ForgetDeliveredGuild(mapData, guildID);
@@ -1307,236 +1198,74 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			byte leaderRankOrder = LeaderRankOrderOf(ladder);
-			long ladderGeneration = AdvanceDeliveredLadder(guildID, ladder, out GuildRankEntry[] rankEntries);
+			GuildRankEntry[] rankEntries = BuildRankEntries(ladder);
 
-			ReleaseGuildAudiences();
-			try
+			foreach (CharacterGuildData member in dbMembers)
 			{
-				foreach (CharacterGuildData member in dbMembers)
-				{
-					if (!characterMappingData.CharactersByID.TryGetValue(member.CharacterID, out IPlayerCharacter character) ||
-						character == null)
-					{
-						continue;
-					}
-
-					/* Only a character whose controller names THIS guild is refreshed or told. The
-					 * test used to be "is in any guild at all", which answers yes for somebody who
-					 * has since moved to a DIFFERENT guild: a snapshot read several awaits ago would
-					 * then overwrite their standing with this guild's and send them this guild's
-					 * roster, which the client adopts. Every way a character enters a guild sets the
-					 * controller itself, so a disagreement here is a stale or in-flight state that
-					 * its own path settles — the same rule the party pump applies. */
-					if (!character.TryGet(out IGuildMembership guildController) ||
-						guildController.ID != guildID)
-					{
-						continue;
-					}
-
-					/* Refresh the server-side cache of this member's standing from the row that was
-					 * just read. The cache is only ever a pre-filter — every operation re-resolves
-					 * before deciding — but a rank change made on another scene server reaches this
-					 * one through the pump, and leaving the cache stale would leave the player's own
-					 * panel offering actions the server will refuse. */
-					GuildPermissions memberPermissions = PermissionsForOrder(ladder, member.Rank);
-					guildController.RankOrder = member.Rank;
-					guildController.Permissions = memberPermissions;
-					guildController.LeaderRankOrder = leaderRankOrder;
-
-					NetworkConnection owner = character.Owner;
-					if (owner == null || !owner.IsActive)
-					{
-						continue;
-					}
-
-					/* The officer note is a column a client either may read or never receives —
-					 * hiding it in the panel would leave it in the packet — so the recipient's own
-					 * rank decides which copy they are in the audience for, and a baseline held in
-					 * the other copy is no baseline for this one. */
-					bool officerAudience = (memberPermissions & GuildPermissions.ViewOfficerNotes) == GuildPermissions.ViewOfficerNotes;
-					bool holdsRoster = previousRows != null &&
-									   guildRecipientBaselines.HasRoster(member.CharacterID, guildID, officerAudience);
-
-					GuildAudience rosterAudience = officerAudience
-						? (holdsRoster ? guildOfficerDeltaAudience : guildOfficerFullAudience)
-						: (holdsRoster ? guildPublicDeltaAudience : guildPublicFullAudience);
-					rosterAudience.Add(owner, member.CharacterID);
-
-					if (!guildRecipientBaselines.HasLadder(member.CharacterID, guildID, ladderGeneration, member.Rank))
-					{
-						RankListAudience(member.Rank).Add(owner, member.CharacterID);
-					}
-				}
-
-				DeliverRosterCopy(guildID, currentRows, previousRows, officerAudience: false, guildPublicFullAudience, guildPublicDeltaAudience);
-				DeliverRosterCopy(guildID, currentRows, previousRows, officerAudience: true, guildOfficerFullAudience, guildOfficerDeltaAudience);
-
-				// The ladder's wire array is built once per guild and shared by every copy.
-				DeliverRankListAudiences(guildID, ladder, rankEntries, ladderGeneration, leaderRankOrder);
-			}
-			finally
-			{
-				ReleaseGuildAudiences();
-			}
-		}
-
-		/// <summary>
-		/// Sends the rank list to every rank audience gathered for one guild, one multicast per rank,
-		/// and records each recipient as holding that ladder generation at that rank. Main thread only.
-		/// </summary>
-		/// <param name="guildID">The guild.</param>
-		/// <param name="ladder">The ladder the lists describe.</param>
-		/// <param name="rankEntries">Its wire array, shared by every copy.</param>
-		/// <param name="generation">Its generation (<see cref="AdvanceDeliveredLadder"/>).</param>
-		/// <param name="leaderRankOrder">The leader's seat on it.</param>
-		/// <remarks>
-		/// <see cref="GuildRankListBroadcast"/> carries the viewer's own rank and mask, so it is the
-		/// same message for everybody holding one rank and a different one for each rank. Used by the
-		/// update pump's delivery and by the publish that follows a ladder edit, so the two record
-		/// what they sent in exactly the same way.
-		/// </remarks>
-		private void DeliverRankListAudiences(long guildID, IReadOnlyList<GuildRankData> ladder, GuildRankEntry[] rankEntries, long generation, byte leaderRankOrder)
-		{
-			foreach (KeyValuePair<byte, GuildAudience> audience in guildRankListAudiences)
-			{
-				if (audience.Value.Count < 1)
+				if (!characterMappingData.CharactersByID.TryGetValue(member.CharacterID, out IPlayerCharacter character) ||
+					character == null)
 				{
 					continue;
 				}
 
-				Server.NetworkWrapper.Broadcast(audience.Value.Connections, new GuildRankListBroadcast()
+				/* Only a character whose controller names THIS guild is refreshed. The test used to
+				 * be "is in any guild at all", which answers yes for somebody who has since moved to
+				 * a DIFFERENT guild: a snapshot read several awaits ago would then overwrite their
+				 * standing with this guild's and write them this guild's roster. Every way a
+				 * character enters a guild sets the controller itself, so a disagreement here is a
+				 * stale or in-flight state that its own path settles — the same rule the party pump
+				 * applies. */
+				if (!character.TryGet(out IGuildMembership guildController) ||
+					guildController.ID != guildID)
 				{
-					Ranks = rankEntries,
-					ViewerRankOrder = audience.Key,
-					ViewerPermissions = (long)PermissionsForOrder(ladder, audience.Key),
-					LeaderRankOrder = leaderRankOrder,
-				}, true, Channel.Reliable);
-
-				for (int i = 0; i < audience.Value.CharacterIDs.Count; ++i)
-				{
-					guildRecipientBaselines.MarkLadder(audience.Value.CharacterIDs[i], guildID, generation, audience.Key);
+					continue;
 				}
+
+				/* Refresh the member's standing from the row that was just read; it is written to
+				 * their client with it. The server's copy is only ever a pre-filter — every operation
+				 * re-resolves before deciding — but a rank change made on another scene server
+				 * reaches this one through the pump, and leaving it stale would leave the player's
+				 * own panel offering actions the server will refuse. */
+				guildController.RankOrder = member.Rank;
+				guildController.Permissions = PermissionsForOrder(ladder, member.Rank);
+				guildController.LeaderRankOrder = leaderRankOrder;
+
+				// After the standing: the officer-note projection is the member's own rank's.
+				WriteGuildRoster(guildController, currentByID);
+				guildController.WriteRanks(rankEntries);
 			}
 		}
 
 		/// <summary>
-		/// Delivers one officer-note audience's copy of a guild's roster change. Main thread only.
+		/// Writes a guild roster to one member's guild state, in the member's own projection. Main thread only.
 		/// </summary>
-		/// <param name="guildID">The guild.</param>
-		/// <param name="currentRows">The roster as it now stands, in the full projection.</param>
-		/// <param name="previousRows">The roster as last delivered, or null when none was.</param>
-		/// <param name="officerAudience">Which copy: with officer notes, or without.</param>
-		/// <param name="full">Members with no baseline in this copy: sent the whole roster.</param>
-		/// <param name="delta">Members holding this copy: sent what changed.</param>
-		private void DeliverRosterCopy(long guildID, GuildAddEntry[] currentRows, Dictionary<long, GuildAddEntry> previousRows, bool officerAudience, GuildAudience full, GuildAudience delta)
-		{
-			if (delta.Count > 0)
-			{
-				GuildRosterDelta.Diff(previousRows, currentRows, officerAudience, guildDeltaChangedIndices, guildDeltaRemovedIDs);
-
-				switch (GuildRosterDelta.Choose(true, guildDeltaChangedIndices.Count, guildDeltaRemovedIDs.Count, currentRows.Length))
-				{
-					case GuildRosterDelta.Delivery.Full:
-						// Most of the roster moved; they are sent it whole, alongside the members who never had it.
-						full.AddAll(delta);
-						break;
-
-					case GuildRosterDelta.Delivery.Delta:
-						GuildAddEntry[] upserts = new GuildAddEntry[guildDeltaChangedIndices.Count];
-						for (int i = 0; i < upserts.Length; ++i)
-						{
-							upserts[i] = ProjectRosterEntry(currentRows[guildDeltaChangedIndices[i]], officerAudience);
-						}
-
-						Server.NetworkWrapper.Broadcast(delta.Connections, new GuildRosterDeltaBroadcast()
-						{
-							GuildID = guildID,
-							Upserts = upserts,
-							Removals = guildDeltaRemovedIDs.ToArray(),
-						}, true, Channel.Reliable);
-						break;
-				}
-			}
-
-			if (full.Count > 0)
-			{
-				Server.NetworkWrapper.Broadcast(full.Connections, ProjectRoster(guildID, currentRows, officerAudience), true, Channel.Reliable);
-
-				for (int i = 0; i < full.CharacterIDs.Count; ++i)
-				{
-					guildRecipientBaselines.MarkRoster(full.CharacterIDs[i], guildID, officerAudience);
-				}
-			}
-		}
-
-		/// <summary>
-		/// Records a freshly read ladder as delivered, returning the generation that identifies it.
-		/// </summary>
-		/// <param name="guildID">The guild.</param>
-		/// <param name="ladder">The ladder as read.</param>
-		/// <param name="entries">The ladder's wire array — the one already recorded when unchanged.</param>
-		/// <returns>The ladder's generation: unchanged while the ladder is, new whenever it moves.</returns>
-		private long AdvanceDeliveredLadder(long guildID, IReadOnlyList<GuildRankData> ladder, out GuildRankEntry[] entries)
-		{
-			entries = BuildRankEntries(ladder);
-
-			if (guildDeliveredLadders.TryGetValue(guildID, out DeliveredLadder delivered) &&
-				GuildRosterDelta.SameLadder(delivered.Entries, entries))
-			{
-				entries = delivered.Entries;
-				return delivered.Generation;
-			}
-
-			long generation = ++guildLadderGenerationCounter;
-			guildDeliveredLadders[guildID] = new DeliveredLadder(entries, generation);
-			return generation;
-		}
-
-		/// <summary>
-		/// Drops everything this server recorded as delivered for a guild. Main thread only.
-		/// </summary>
+		/// <param name="guildController">The member, whose standing is already the one the roster is for.</param>
+		/// <param name="fullRows">The roster in the full projection, officer notes included.</param>
 		/// <remarks>
-		/// For a guild no longer tracked here. Recipients' baselines naming it were forgotten as
-		/// each member left the tracker, so nothing can be sent a delta against what is dropped.
+		/// The officer note is a column a client either may read or never receives — hiding it in the
+		/// panel would leave it in the packet — so the member's own permissions decide which
+		/// projection is written.
 		/// </remarks>
+		private void WriteGuildRoster(IGuildMembership guildController, Dictionary<long, GuildAddEntry> fullRows)
+		{
+			bool includeOfficerNotes = guildController.HasGuildPermission(GuildPermissions.ViewOfficerNotes);
+
+			guildRosterBuffer.Clear();
+			foreach (GuildAddEntry row in fullRows.Values)
+			{
+				guildRosterBuffer.Add(ProjectRosterEntry(row, includeOfficerNotes));
+			}
+			guildController.WriteMembers(guildRosterBuffer);
+			guildRosterBuffer.Clear();
+		}
+
+		/// <summary>
+		/// Drops the roster this server kept for a guild. Main thread only.
+		/// </summary>
+		/// <remarks>For a guild no longer tracked here.</remarks>
 		private void ForgetDeliveredGuild(IGuildRosterMappingData mapData, long guildID)
 		{
 			mapData.GuildMemberTracker.Remove(guildID);
-			guildDeliveredLadders.Remove(guildID);
-		}
-
-		/// <summary>
-		/// The rank-list audience for one rank, taken from the pool on first use this guild.
-		/// </summary>
-		private GuildAudience RankListAudience(byte rankOrder)
-		{
-			if (!guildRankListAudiences.TryGetValue(rankOrder, out GuildAudience audience))
-			{
-				audience = guildAudiencePool.Count > 0 ? guildAudiencePool.Pop() : new GuildAudience();
-				guildRankListAudiences.Add(rankOrder, audience);
-			}
-			return audience;
-		}
-
-		/// <summary>
-		/// Empties the guild delivery's scratch audiences, returning the per-rank ones to the pool.
-		/// </summary>
-		private void ReleaseGuildAudiences()
-		{
-			guildPublicFullAudience.Clear();
-			guildPublicDeltaAudience.Clear();
-			guildOfficerFullAudience.Clear();
-			guildOfficerDeltaAudience.Clear();
-
-			foreach (KeyValuePair<byte, GuildAudience> audience in guildRankListAudiences)
-			{
-				audience.Value.Clear();
-				guildAudiencePool.Push(audience.Value);
-			}
-			guildRankListAudiences.Clear();
-
-			guildDeltaChangedIndices.Clear();
-			guildDeltaRemovedIDs.Clear();
 		}
 
 		/// <summary>
@@ -1563,17 +1292,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				characterIDs.Add(characterID);
 			}
-
-			/* Connecting or joining: whatever this client holds of a guild roster or ladder was not
-			 * sent by this server's pump for this membership, so the next delivery sends it whole
-			 * rather than as a delta against a baseline the client does not have. */
-			guildRecipientBaselines.Forget(characterID);
-		}
-
-		/// <inheritdoc/>
-		public void ForgetGuildDeliveryBaselines(long characterID)
-		{
-			guildRecipientBaselines.Forget(characterID);
 		}
 
 		/// <summary>
@@ -1602,20 +1320,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					ForgetDeliveredGuild(mappingData, guildID);
 				}
 			}
-
-			/* Leaving, kicked, evicted or disconnecting: the client drops this guild's roster and
-			 * ladder (or is gone), so nothing recorded as delivered to it for this guild still
-			 * holds. Only this guild's: a character who has already moved on holds the next one. */
-			guildRecipientBaselines.Forget(characterID, guildID);
 		}
 
 		/// <summary>
-		/// Sends a character that has just spawned its guild's roster and rank ladder.
+		/// Writes a character that has just spawned its guild's roster and rank ladder.
 		/// </summary>
 		/// <remarks>
 		/// The membership was put on the character as it loaded (<see cref="GuildPersistenceParticipant"/>).
 		/// </remarks>
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, Scene scene)
+		private void CharacterSystem_OnSpawnCharacter(Connection conn, IPlayerCharacter character, Scene scene)
 		{
 			if (character == null || !character.TryGet(out IGuildMembership membership) || membership.ID < 1)
 			{
@@ -1624,26 +1337,29 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			/* Captured on the main thread with everything else. The roster payload needs to know WHOSE roster it is in
 			 * order to apply the officer-note filter, and the async path must not reach back into the character to ask. */
-			NetworkConnection owner = character.Owner;
+			Connection owner = character.Owner;
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint ownerId = owner != null ? owner.Id : 0;
 			long characterID = character.ID;
 			long guildID = membership.ID;
-			if (!TryEnqueueAsyncWork(() => SendGuildRosterAsync(owner, characterID, guildID), characterID))
+			if (!TryEnqueueAsyncWork(() => SendGuildRosterAsync(owner, ownerId, characterID, guildID), characterID))
 			{
 				Log.Warning("GuildSystem", $"Could not queue the guild roster for character {characterID}.");
 			}
 		}
 
 		/// <summary>
-		/// Reads a spawned member's guild roster and rank ladder and sends them, with the officer notes filtered for the
-		/// viewer, then refreshes the server's cache of the member's standing. Async worker; parameters captured on the
-		/// main thread. Moved from <c>CharacterSystem</c>'s social payload with the guild.
+		/// Reads a spawned member's guild roster and rank ladder and writes them to the member's guild state, with the
+		/// officer notes filtered for the viewer, with the member's standing (also the server's own cache of it). Async
+		/// worker; parameters captured on the main thread. Moved from <c>CharacterSystem</c>'s social payload with the guild.
 		/// </summary>
 		/// <param name="owner">Network connection of the character owner (captured on main thread).</param>
+		/// <param name="ownerId">Id of <paramref name="owner"/> (captured on main thread).</param>
 		/// <param name="characterID">The character the payload is for (captured on main thread).</param>
 		/// <param name="guildID">Guild ID (captured on main thread).</param>
-		private async Task SendGuildRosterAsync(NetworkConnection owner, long characterID, long guildID)
+		private async Task SendGuildRosterAsync(Connection owner, uint ownerId, long characterID, long guildID)
 		{
-			if (owner == null || !owner.IsActive)
+			if (owner == null || !owner.IsUsable || owner.Id != ownerId)
 			{
 				return;
 			}
@@ -1733,18 +1449,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 						bool mayReadOfficerNotes = (viewerPermissions & GuildPermissions.ViewOfficerNotes) == GuildPermissions.ViewOfficerNotes;
 
-						var addBroadcasts = members.Select(x => new GuildAddEntry()
+						List<GuildAddEntry> rosterEntries = new List<GuildAddEntry>(members.Count);
+						for (int i = 0; i < members.Count; ++i)
 						{
-							CharacterID = x.CharacterID,
-							RankOrder = x.Rank,
-							Location = x.Location ?? string.Empty,
-							RaceID = x.RaceID,
-							PublicNote = x.PublicNote ?? string.Empty,
-							OfficerNote = mayReadOfficerNotes ? (x.OfficerNote ?? string.Empty) : string.Empty,
-							LastOnlineUnixSeconds = x.LastOnlineUtc > DateTime.UnixEpoch
-								? new DateTimeOffset(DateTime.SpecifyKind(x.LastOnlineUtc, DateTimeKind.Utc)).ToUnixTimeSeconds()
-								: 0L,
-						}).ToList();
+							rosterEntries.Add(BuildRosterEntry(members[i], mayReadOfficerNotes));
+						}
 
 						GuildPermissions capturedPermissions = viewerPermissions;
 						byte capturedRankOrder = viewerRankOrder;
@@ -1752,52 +1461,34 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 						TryEnqueueMainThread(() =>
 						{
-							if (owner != null && owner.IsActive)
+							if (owner == null || !owner.IsUsable || owner.Id != ownerId || owner.FirstObject() == null)
 							{
-								Server.NetworkWrapper.Broadcast(owner, new GuildAddMultipleBroadcast()
-								{
-									GuildID = guildID,
-									Members = addBroadcasts.ToArray(),
-								}, true, Channel.Reliable);
-
-								/* Sent outside the guild update pump, which records what each client
-								 * holds and sends deltas against that record. This roster, and the
-								 * ladder below, may be older or newer than it, so the pump's next
-								 * delivery to this character goes out whole. */
-								ForgetGuildDeliveryBaselines(characterID);
-
-								if (!ladderRead)
-								{
-									return;
-								}
-
-								/* The ladder goes out WITH the roster, not on request. Every
-								 * roster row renders its rank by NAME, and the name lives only in
-								 * the ladder — a client that had the roster but not the ladder
-								 * would render a column of bare numbers until something else
-								 * happened to the guild. */
-								Server.NetworkWrapper.Broadcast(owner, new GuildRankListBroadcast()
-								{
-									Ranks = rankEntries,
-									ViewerRankOrder = capturedRankOrder,
-									ViewerPermissions = (long)capturedPermissions,
-									LeaderRankOrder = capturedLeaderRankOrder,
-								}, true, Channel.Reliable);
-
-								/* Refresh the server's own cache of this character's standing, so
-								 * the cheap pre-filters in GuildSystem start out agreeing with the
-								 * database rather than with whatever the character loaded with. */
-								if (owner.FirstObject != null)
-								{
-									IGuildMembership guildController = owner.FirstObject.GetComponent<IGuildMembership>();
-									if (guildController != null && guildController.ID == guildID)
-									{
-										guildController.RankOrder = capturedRankOrder;
-										guildController.Permissions = capturedPermissions;
-										guildController.LeaderRankOrder = capturedLeaderRankOrder;
-									}
-								}
+								return;
 							}
+
+							// Re-checked on delivery: the character may have left, or moved guild, while the reads were out.
+							IGuildMembership guildController = owner.FirstObject().GetComponent<IGuildMembership>();
+							if (guildController == null || guildController.Character == null ||
+								guildController.Character.ID != characterID || guildController.ID != guildID)
+							{
+								return;
+							}
+
+							/* The ladder goes WITH the roster, not on request. Every roster row renders
+							 * its rank by NAME, and the name lives only in the ladder — a client that had
+							 * the roster but not the ladder would render a column of bare numbers until
+							 * something else happened to the guild. The standing is written with it:
+							 * it is also the server's own pre-filter cache, which starts out agreeing
+							 * with the database rather than with whatever the character loaded with. */
+							if (ladderRead)
+							{
+								guildController.RankOrder = capturedRankOrder;
+								guildController.Permissions = capturedPermissions;
+								guildController.LeaderRankOrder = capturedLeaderRankOrder;
+								guildController.WriteRanks(rankEntries);
+							}
+
+							guildController.WriteMembers(rosterEntries);
 						});
 					}
 				}
@@ -1813,7 +1504,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <param name="conn">Network connection of the character.</param>
 		/// <param name="character">The character that connected.</param>
-		public void CharacterSystem_OnConnect(NetworkConnection conn, IPlayerCharacter character)
+		public void CharacterSystem_OnConnect(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null)
 			{
@@ -1826,7 +1517,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Every character, in a guild or not: a member who later leaves needs to know too.
-			SendGuildCreationCost(conn);
+			SendGuildCreationCost(character);
 
 			if (!character.TryGet(out IGuildMembership guildController) ||
 				guildController.ID < 1)
@@ -1850,7 +1541,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <param name="conn">Network connection of the character.</param>
 		/// <param name="character">The character that disconnected.</param>
-		public void CharacterSystem_OnDisconnect(NetworkConnection conn, IPlayerCharacter character)
+		public void CharacterSystem_OnDisconnect(Connection conn, IPlayerCharacter character)
 		{
 			IGuildSystemRuntimeData runtimeData = null;
 			if (character != null && Server.DataContainerRegistry.TryGet(out runtimeData))
@@ -1862,11 +1553,6 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-
-			/* Before the guild tests below can return early: the client is gone, and whatever it
-			 * was sent went with it. A baseline left behind would have this character's next session
-			 * on this server sent deltas against a roster its new client never received. */
-			guildRecipientBaselines.Forget(character.ID);
 
 			if (Server?.Database?.ServiceRegistry == null)
 			{
@@ -1991,15 +1677,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requester.</param>
 		/// <param name="msg">GuildCreateBroadcast message containing guild creation details.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildCreateBroadcastReceived(NetworkConnection conn, GuildCreateBroadcast msg, Channel channel)
+		public void OnServerGuildCreateBroadcastReceived(Connection conn, GuildCreateBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 			IPlayerCharacter player = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Create, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Create, out long guardKey))
 			{
 				return;
 			}
@@ -2012,14 +1699,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 
-				IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+				IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 				if (guildController == null || guildController.ID > 0)
 				{
 					// already in a guild
 					Server.NetworkWrapper.Broadcast(conn, new GuildResultBroadcast()
 					{
 						Result = GuildResultType.AlreadyInGuild,
-					}, true, Channel.Reliable);
+					}, Channel.Reliable);
 					return;
 				}
 
@@ -2031,14 +1718,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					Server.NetworkWrapper.Broadcast(conn, new GuildResultBroadcast()
 					{
 						Result = GuildResultType.InvalidGuildName,
-					}, true, Channel.Reliable);
+					}, Channel.Reliable);
 					return;
 				}
 
 				// Capture immutable data for the async path
 				long characterID = guildController.Character.ID;
 				string guildName = msg.GuildName;
-				string sceneName = conn.FirstObject.gameObject.scene.name;
+				string sceneName = conn.FirstObject().gameObject.scene.name;
 
 				/* The fee is taken NOW, on this thread, before the asynchronous create begins.
 				 * Charging on success instead would leave a window between the affordability
@@ -2054,7 +1741,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						Server.NetworkWrapper.Broadcast(conn, new GuildResultBroadcast()
 						{
 							Result = GuildResultType.InsufficientFunds,
-						}, true, Channel.Reliable);
+						}, Channel.Reliable);
 						return;
 					}
 
@@ -2064,13 +1751,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						Server.NetworkWrapper.Broadcast(conn, new GuildResultBroadcast()
 						{
 							Result = GuildResultType.Failed,
-						}, true, Channel.Reliable);
+						}, Channel.Reliable);
 						return;
 					}
 					feeCharged = guildCreationFee;
 				}
 
-				deferGuardRelease = TryEnqueueIngressWork(() => CreateGuildAsync(conn, characterID, guildName, sceneName, feeCharged), guardKey, characterID);
+				deferGuardRelease = TryEnqueueIngressWork(() => CreateGuildAsync(conn, connId, characterID, guildName, sceneName, feeCharged), guardKey, characterID);
 				if (!deferGuardRelease)
 				{
 					// The create never started, so the fee is returned here and now.
@@ -2090,24 +1777,26 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		#region Creation Fee
 
 		/// <summary>
-		/// Tells one connection what founding a guild costs here. Issue #186.
+		/// Tells one character's client what founding a guild costs here, through its guild state. Issue #186.
 		/// </summary>
 		/// <remarks>
-		/// Only when there is a fee. The client's default is "no fee", so a server that charges
-		/// nothing has nothing to say.
+		/// <para>
+		/// So the client can say the price before the player types a name, and grey out or label the Create button,
+		/// rather than learning the fee from a refusal. The fee is server configuration, so it has to be told, not looked
+		/// up. Advisory only: the server charges whatever it is configured to charge when the request arrives.
+		/// </para>
+		/// <para>
+		/// Only when there is a fee. The client's default is "no fee", so a server that charges nothing has nothing to say.
+		/// </para>
 		/// </remarks>
-		private void SendGuildCreationCost(NetworkConnection conn)
+		private void SendGuildCreationCost(IPlayerCharacter character)
 		{
-			if (!HasCreationFee || conn == null || !conn.IsActive || Server == null)
+			if (!HasCreationFee || character == null || !character.TryGet(out IGuildMembership guildController))
 			{
 				return;
 			}
 
-			Server.NetworkWrapper.Broadcast(conn, new GuildCreationCostBroadcast()
-			{
-				CurrencyTemplateID = guildCreationFeeCurrency.ID,
-				Amount = guildCreationFee,
-			}, true, Channel.Reliable);
+			guildController.WriteCreationCost(guildCreationFeeCurrency.ID, guildCreationFee);
 		}
 
 		/// <summary>
@@ -2216,7 +1905,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			if (Server == null ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData) ||
+				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData) ||
 				!mappingData.CharactersByID.TryGetValue(characterID, out IPlayerCharacter character) ||
 				character == null)
 			{
@@ -2246,20 +1935,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// connection check that guards the message — a player who has since disconnected is
 		/// still owed the money.
 		/// </remarks>
-		private void FailCreate(NetworkConnection conn, long characterID, long feeCharged, GuildResultType result)
+		private void FailCreate(Connection conn, uint connId, long characterID, long feeCharged, GuildResultType result)
 		{
 			TryEnqueueMainThread(() =>
 			{
 				RefundCreationFee(characterID, feeCharged);
 
-				if (conn == null || !conn.IsActive || Server == null)
+				if (conn == null || !conn.IsUsable || conn.Id != connId || Server == null)
 				{
 					return;
 				}
 				Server.NetworkWrapper.Broadcast(conn, new GuildResultBroadcast()
 				{
 					Result = result,
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 			});
 		}
 
@@ -2272,6 +1961,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// and marshals in-memory state changes + Broadcasts back to the main thread.
 		/// </summary>
 		/// <param name="conn">Requesting connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="characterID">Requesting character identifier.</param>
 		/// <param name="guildName">Requested guild name.</param>
 		/// <param name="sceneName">Requester scene name.</param>
@@ -2280,7 +1970,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// that does not end in a guild must give it back — see <see cref="FailCreate"/>.
 		/// </param>
 		/// <returns>Asynchronous guild creation task.</returns>
-		private async Task CreateGuildAsync(NetworkConnection conn, long characterID, string guildName, string sceneName, long feeCharged)
+		private async Task CreateGuildAsync(Connection conn, uint connId, long characterID, string guildName, string sceneName, long feeCharged)
 		{
 			// Set the moment the guild has a leader row: past that point the fee bought something.
 			bool guildExists = false;
@@ -2289,7 +1979,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!TryGetDbService(out IGuildService guildService) ||
 					!TryGetDbService(out ICharacterGuildService charGuildService))
 				{
-					FailCreate(conn, characterID, feeCharged, GuildResultType.Failed);
+					FailCreate(conn, connId, characterID, feeCharged, GuildResultType.Failed);
 					return;
 				}
 
@@ -2298,12 +1988,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!existsResult.IsSuccess)
 				{
 					await Log.Warning("GuildSystem", $"CreateGuildAsync name check failed (CharID={characterID}, Name='{guildName}'): {existsResult.ErrorCode} - {existsResult.ErrorMessage}");
-					FailCreate(conn, characterID, feeCharged, GuildResultType.Failed);
+					FailCreate(conn, connId, characterID, feeCharged, GuildResultType.Failed);
 					return;
 				}
 				if (existsResult.Data)
 				{
-					FailCreate(conn, characterID, feeCharged, GuildResultType.NameAlreadyExists);
+					FailCreate(conn, connId, characterID, feeCharged, GuildResultType.NameAlreadyExists);
 					return;
 				}
 
@@ -2324,7 +2014,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						await Log.Warning("GuildSystem", $"CreateGuildAsync guild insert failed (CharID={characterID}, Name='{guildName}'): {createResult.ErrorCode} - {createResult.ErrorMessage}");
 					}
 
-					FailCreate(conn, characterID, feeCharged, failure);
+					FailCreate(conn, connId, characterID, feeCharged, failure);
 					return;
 				}
 
@@ -2351,7 +2041,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						await Log.Error("GuildSystem", $"CreateGuildAsync could not remove the orphaned guild {newGuildID}; its name stays reserved: {cleanupResult.ErrorCode} - {cleanupResult.ErrorMessage}");
 					}
 
-					FailCreate(conn, characterID, feeCharged, GuildResultType.Failed);
+					FailCreate(conn, connId, characterID, feeCharged, GuildResultType.Failed);
 					return;
 				}
 
@@ -2377,12 +2067,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					}
 				}
 
-				// Marshal in-memory state changes + Broadcast back to main thread
+				// Marshal in-memory state changes + writes back to main thread
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsActive || conn.FirstObject == null) return;
+					if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null) return;
 
-					IGuildMembership gc = conn.FirstObject.GetComponent<IGuildMembership>();
+					IGuildMembership gc = conn.FirstObject().GetComponent<IGuildMembership>();
 					if (gc == null || gc.ID > 0) return;
 
 					gc.ID = newGuildID;
@@ -2392,16 +2082,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 					AddGuildCharacterTracker(gc.ID, characterID);
 
-					// tell the character we made their guild successfully
+					// tell the character we made their guild successfully: the guild ID above, and their own row
 					/* Projected from the LIVE character, not hand-built: this row has no database
 					 * membership row behind it yet, so the race can only come from the character
 					 * itself. An inline entry here omitted RaceID and left the founder staring at
 					 * an em dash in the roster's race column until a relog re-read the roster. */
-					Server.NetworkWrapper.Broadcast(conn, new GuildAddBroadcast()
-					{
-						GuildID = gc.ID,
-						Member = BuildSelfRosterEntry(conn.FirstObject.GetComponent<IPlayerCharacter>(), characterID, gc.RankOrder, sceneName),
-					}, true, Channel.Reliable);
+					gc.WriteMember(BuildSelfRosterEntry(conn.FirstObject().GetComponent<IPlayerCharacter>(), characterID, gc.RankOrder, sceneName));
 
 					// Hand the founder the (empty) notice and message of the day so the panel's
 					// info band is populated from the moment the guild exists.
@@ -2412,7 +2098,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					// Increment achievement for creating a guild
 					if (GuildCreateAchievementTemplate != null)
 					{
-						IPlayerCharacter pc = conn.FirstObject.GetComponent<IPlayerCharacter>();
+						IPlayerCharacter pc = conn.FirstObject().GetComponent<IPlayerCharacter>();
 
 						if (pc != null && CharacterStateValidation.CanAct(pc))
 						{
@@ -2421,15 +2107,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					}
 				});
 
-				/* The founder's client learns what it may DO from GuildRankListBroadcast — the
-				 * GuildAddBroadcast above carries only a rank ORDER, and the client deliberately
-				 * never derives a permission mask from a number. Without this send the founder
-				 * sits at Permissions.None until a relog: no invite button, no MOTD/notice
-				 * editing, and a rank rendered as a bare "3" because the rank names live only in
-				 * the ladder. Resolving also seeds the default three-rung ladder rows if the
-				 * create path has not written them yet. */
+				/* The founder's client learns the rank NAMES from the ladder — the row above
+				 * carries only a rank ORDER — and its standing is written again from the resolve.
+				 * Without this the founder's panel renders a rank as a bare "3" because the rank
+				 * names live only in the ladder. Resolving also seeds the default three-rung ladder
+				 * rows if the create path has not written them yet. */
 				GuildAuthority authority = await ResolveGuildAuthorityAsync(newGuildID, characterID);
-				SendGuildRankList(conn, authority);
+				SendGuildRankList(conn, connId, authority);
 			}
 			catch (Exception ex)
 			{
@@ -2440,7 +2124,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * fee back as well would mint currency. */
 				if (!guildExists)
 				{
-					FailCreate(conn, characterID, feeCharged, GuildResultType.Failed);
+					FailCreate(conn, connId, characterID, feeCharged, GuildResultType.Failed);
 				}
 			}
 		}
@@ -2453,14 +2137,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the inviter.</param>
 		/// <param name="msg">GuildInviteBroadcast message containing inviter and target IDs.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildInviteBroadcastReceived(NetworkConnection conn, GuildInviteBroadcast msg, Channel channel)
+		public void OnServerGuildInviteBroadcastReceived(Connection conn, GuildInviteBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Invite, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Invite, out long guardKey))
 			{
 				return;
 			}
@@ -2472,7 +2157,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					return;
 				}
-				IGuildMembership inviter = conn.FirstObject.GetComponent<IGuildMembership>();
+				IGuildMembership inviter = conn.FirstObject().GetComponent<IGuildMembership>();
 
 				/* Pre-filter only. The cached mask keeps an obviously-illegal request off the
 				 * database, but it is a value the pump refreshes rather than the authority —
@@ -2483,7 +2168,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					inviter.Character.ID == msg.TargetCharacterID ||
 					!inviter.HasGuildPermission(GuildPermissions.Invite))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -2492,7 +2177,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long guildID = inviter.ID;
 				long targetCharacterID = msg.TargetCharacterID;
 
-				deferGuardRelease = TryEnqueueIngressWork(() => InviteToGuildAsync(conn, inviterCharacterID, guildID, targetCharacterID), guardKey, inviterCharacterID);
+				deferGuardRelease = TryEnqueueIngressWork(() => InviteToGuildAsync(conn, connId, inviterCharacterID, guildID, targetCharacterID), guardKey, inviterCharacterID);
 				if (!deferGuardRelease) SendServerBusy(conn);
 			}
 			finally
@@ -2508,11 +2193,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Asynchronously verifies guild capacity and marshals the invite back to the main thread.
 		/// </summary>
 		/// <param name="conn">Inviter connection for error feedback.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="inviterCharacterID">Inviter character identifier.</param>
 		/// <param name="guildID">Inviter guild identifier.</param>
 		/// <param name="targetCharacterID">Target character identifier.</param>
 		/// <returns>Asynchronous invite task.</returns>
-		private async Task InviteToGuildAsync(NetworkConnection conn, long inviterCharacterID, long guildID, long targetCharacterID)
+		private async Task InviteToGuildAsync(Connection conn, uint connId, long inviterCharacterID, long guildID, long targetCharacterID)
 		{
 			try
 			{
@@ -2529,7 +2215,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				GuildAuthority inviterAuthority = await ResolveGuildAuthorityAsync(guildID, inviterCharacterID);
 				if (!inviterAuthority.Has(GuildPermissions.Invite))
 				{
-					SendGuildResult(conn, AuthorityRefusal(inviterAuthority));
+					SendGuildResult(conn, connId, AuthorityRefusal(inviterAuthority));
 					return;
 				}
 
@@ -2538,12 +2224,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!countResult.IsSuccess)
 				{
 					await Log.Warning("GuildSystem", $"InviteToGuildAsync member count failed (GuildID={guildID}, TargetID={targetCharacterID}): {countResult.ErrorCode} - {countResult.ErrorMessage}");
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 				if (countResult.Data >= maxGuildSize)
 				{
-					SendGuildResult(conn, GuildResultType.GuildFull);
+					SendGuildResult(conn, connId, GuildResultType.GuildFull);
 					return;
 				}
 
@@ -2561,12 +2247,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					if (!blockedResult.IsSuccess)
 					{
 						await Log.Warning("GuildSystem", $"InviteToGuildAsync block check failed (InviterID={inviterCharacterID}, TargetID={targetCharacterID}): {blockedResult.ErrorCode} - {blockedResult.ErrorMessage}");
-						SendGuildResult(conn, GuildResultType.Failed);
+						SendGuildResult(conn, connId, GuildResultType.Failed);
 						return;
 					}
 					if (blockedResult.Data)
 					{
-						SendGuildResult(conn, GuildResultType.TargetIsBlocked);
+						SendGuildResult(conn, connId, GuildResultType.TargetIsBlocked);
 						return;
 					}
 				}
@@ -2590,13 +2276,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					 * on each retry) and a spent cooldown, for a modal that was never shown to anybody.
 					 * Both are now claimed only once there is somebody to deliver to, and the miss is
 					 * answered on the guild channel so the inviter can read it. */
-					if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData) ||
+					if (!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData) ||
 						!characterMappingData.CharactersByID.TryGetValue(targetCharacterID, out IPlayerCharacter targetCharacter) ||
 						targetCharacter == null ||
 						targetCharacter.Owner == null ||
 						!targetCharacter.TryGet(out IGuildMembership targetGuildController))
 					{
-						SendGuildChatCode(conn, targetCharacterID, ChatHelper.TARGET_OFFLINE);
+						SendGuildChatCode(conn, connId, targetCharacterID, ChatHelper.TARGET_OFFLINE);
 						return;
 					}
 
@@ -2604,7 +2290,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					if (targetGuildController.ID > 0)
 					{
 						// we should tell the inviter the target is already in a guild
-						SendGuildChatCode(conn, targetCharacterID, ChatHelper.GUILD_ERROR_TARGET_IN_GUILD);
+						SendGuildChatCode(conn, connId, targetCharacterID, ChatHelper.GUILD_ERROR_TARGET_IN_GUILD);
 						return;
 					}
 
@@ -2621,7 +2307,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							TimeSpan.FromSeconds(perTargetInviteCooldownSeconds),
 							now))
 					{
-						SendGuildResult(conn, GuildResultType.InviteOnCooldown);
+						SendGuildResult(conn, connId, GuildResultType.InviteOnCooldown);
 						return;
 					}
 
@@ -2630,7 +2316,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					// if the target doesn't already have a pending invite
 					if (!runtimeData.TryAddPendingInvitation(targetCharacterID, invitation))
 					{
-						SendInviteToast(conn, $"{targetCharacter.CharacterName} already has a guild invitation waiting.", ToastSeverity.Info);
+						SendInviteToast(conn, connId, $"{targetCharacter.CharacterName} already has a guild invitation waiting.", ToastSeverity.Info);
 						return;
 					}
 
@@ -2638,8 +2324,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					{
 						InviterCharacterID = inviterCharacterID,
 						TargetCharacterID = targetCharacter.ID
-					}, true, Channel.Reliable);
-					SendInviteToast(conn, $"Guild invitation sent to {targetCharacter.CharacterName}.", ToastSeverity.Info);
+					}, Channel.Reliable);
+					SendInviteToast(conn, connId, $"Guild invitation sent to {targetCharacter.CharacterName}.", ToastSeverity.Info);
 				});
 			}
 			catch (Exception ex)
@@ -2652,11 +2338,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Tells the inviter what became of an invitation: sent, or why not. An invitation that ended in silence was
 		/// indistinguishable from one the target ignored.
 		/// </summary>
-		private void SendInviteToast(NetworkConnection conn, string text, ToastSeverity severity)
+		private void SendInviteToast(Connection conn, uint connId, string text, ToastSeverity severity)
 		{
-			if (conn != null && conn.IsActive)
+			if (conn != null && conn.IsUsable && conn.Id == connId)
 			{
-				Server.NetworkWrapper.Broadcast(conn, new ToastBroadcast() { Text = text, Severity = severity }, true, Channel.Reliable);
+				Server.NetworkWrapper.Broadcast(conn, new ToastBroadcast() { Text = text, Severity = severity }, Channel.Reliable);
 			}
 		}
 
@@ -2683,6 +2369,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Answers the requester on the guild channel with a chat error code about one character.
 		/// </summary>
 		/// <param name="conn">The requester.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="subjectCharacterID">The character the code is about; the client names them from it.</param>
 		/// <param name="code">A <see cref="ChatHelper"/> error code the client's chat table knows.</param>
 		/// <remarks>
@@ -2690,9 +2377,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// actions, so the requester may have disconnected between asking and being answered.
 		/// The party path has the same helper.
 		/// </remarks>
-		private void SendGuildChatCode(NetworkConnection conn, long subjectCharacterID, string code)
+		private void SendGuildChatCode(Connection conn, uint connId, long subjectCharacterID, string code)
 		{
-			if (Server == null || conn == null || !conn.IsActive)
+			if (Server == null || conn == null || !conn.IsUsable || conn.Id != connId)
 			{
 				return;
 			}
@@ -2702,13 +2389,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Channel = ChatChannel.Guild,
 				SenderID = subjectCharacterID,
 				Text = code + " ",
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
 		/// Sends a guild operation result to a connection, if it is still active.
 		/// </summary>
 		/// <param name="conn">The connection to notify.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="result">The result to report.</param>
 		/// <remarks>
 		/// Every refusal path used to be a bare <c>return</c>, so a player whose request was
@@ -2716,7 +2404,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// A refusal the client can render is the difference between a rule and a bug report.
 		/// Marshalled to the main thread because most callers are on the async path.
 		/// </remarks>
-		private void SendGuildResult(NetworkConnection conn, GuildResultType result)
+		private void SendGuildResult(Connection conn, uint connId, GuildResultType result)
 		{
 			if (conn == null)
 			{
@@ -2725,7 +2413,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			TryEnqueueMainThread(() =>
 			{
-				if (conn == null || !conn.IsActive || Server == null)
+				if (conn == null || !conn.IsUsable || conn.Id != connId || Server == null)
 				{
 					return;
 				}
@@ -2733,7 +2421,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Server.NetworkWrapper.Broadcast(conn, new GuildResultBroadcast()
 				{
 					Result = result,
-				}, true, Channel.Reliable);
+				}, Channel.Reliable);
 			});
 		}
 
@@ -2744,14 +2432,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the accepting character.</param>
 		/// <param name="msg">GuildAcceptInviteBroadcast message containing acceptance details.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildAcceptInviteBroadcastReceived(NetworkConnection conn, GuildAcceptInviteBroadcast msg, Channel channel)
+		public void OnServerGuildAcceptInviteBroadcastReceived(Connection conn, GuildAcceptInviteBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.AcceptInvite, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.AcceptInvite, out long guardKey))
 			{
 				return;
 			}
@@ -2759,7 +2448,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			bool deferGuardRelease = false;
 			try
 			{
-				IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+				IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 
 				// validate character
 				if (guildController == null || guildController.ID > 0)
@@ -2775,7 +2464,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				// validate guild invite
 				if (!runtimeData.TryGetPendingInvitation(guildController.Character.ID, out PendingGuildInvitation invitation))
 				{
-					SendGuildResult(conn, GuildResultType.InvitationExpired);
+					SendGuildResult(conn, connId, GuildResultType.InvitationExpired);
 					return;
 				}
 
@@ -2787,7 +2476,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * refused. */
 				if (msg.InviterCharacterID != invitation.InviterCharacterID)
 				{
-					SendGuildResult(conn, GuildResultType.InvitationExpired);
+					SendGuildResult(conn, connId, GuildResultType.InvitationExpired);
 					return;
 				}
 
@@ -2798,7 +2487,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (MonotonicClock.NowSeconds - invitation.IssuedAt > invitationTtlSeconds)
 				{
 					runtimeData.RemovePendingInvitation(guildController.Character.ID);
-					SendGuildResult(conn, GuildResultType.InvitationExpired);
+					SendGuildResult(conn, connId, GuildResultType.InvitationExpired);
 					return;
 				}
 
@@ -2809,9 +2498,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				// Capture immutable data for async path
 				long characterID = guildController.Character.ID;
-				string sceneName = conn.FirstObject.gameObject.scene.name;
+				string sceneName = conn.FirstObject().gameObject.scene.name;
 
-				deferGuardRelease = TryEnqueueIngressWork(() => AcceptGuildInviteAsync(conn, characterID, invitation.GuildID, sceneName), guardKey, characterID);
+				deferGuardRelease = TryEnqueueIngressWork(() => AcceptGuildInviteAsync(conn, connId, characterID, invitation.GuildID, sceneName), guardKey, characterID);
 				if (!deferGuardRelease) SendServerBusy(conn);
 			}
 			finally
@@ -2828,19 +2517,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// and marshals state changes + Broadcast back to the main thread.
 		/// </summary>
 		/// <param name="conn">Accepting connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="characterID">Accepting character identifier.</param>
 		/// <param name="guildID">Guild identifier from pending invitation.</param>
 		/// <param name="sceneName">Current scene name.</param>
 		/// <returns>Asynchronous accept-invite task.</returns>
-		private Task AcceptGuildInviteAsync(NetworkConnection conn, long characterID, long guildID, string sceneName)
+		private Task AcceptGuildInviteAsync(Connection conn, uint connId, long characterID, long guildID, string sceneName)
 		{
-			return JoinGuildAsync(conn, characterID, guildID, sceneName, fromInvitation: true);
+			return JoinGuildAsync(conn, connId, characterID, guildID, sceneName, fromInvitation: true);
 		}
 
 		/// <summary>
 		/// THE join path. Every way a character can end up in a guild goes through here.
 		/// </summary>
 		/// <param name="conn">The joining connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the join was asked for.</param>
 		/// <param name="characterID">The joining character.</param>
 		/// <param name="guildID">The guild being joined.</param>
 		/// <param name="sceneName">Current scene name.</param>
@@ -2874,7 +2565,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// can simply accept again; only a guild that is really gone consumes it.
 		/// </para>
 		/// </remarks>
-		private async Task<GuildResultType> JoinGuildAsync(NetworkConnection conn, long characterID, long guildID, string sceneName, bool fromInvitation)
+		private async Task<GuildResultType> JoinGuildAsync(Connection conn, uint connId, long characterID, long guildID, string sceneName, bool fromInvitation)
 		{
 			try
 			{
@@ -2899,13 +2590,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!guildResult.IsSuccess)
 				{
 					await Log.Warning("GuildSystem", $"JoinGuildAsync guild fetch failed (CharID={characterID}, GuildID={guildID}): {guildResult.ErrorCode} - {guildResult.ErrorMessage}");
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return GuildResultType.Failed;
 				}
 
 				if (!guildResult.Data.HasValue)
 				{
-					SendGuildResult(conn, GuildResultType.GuildNotFound);
+					SendGuildResult(conn, connId, GuildResultType.GuildNotFound);
 					if (fromInvitation)
 					{
 						ClearPendingInvitation(characterID);
@@ -2921,12 +2612,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					 * persist below enforces the cap again inside its own INSERT, so this read is
 					 * only ever an early answer — which makes Failed the honest one. */
 					await Log.Warning("GuildSystem", $"JoinGuildAsync member count failed (CharID={characterID}, GuildID={guildID}): {countResult.ErrorCode} - {countResult.ErrorMessage}");
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return GuildResultType.Failed;
 				}
 				if (countResult.Data >= maxGuildSize)
 				{
-					SendGuildResult(conn, GuildResultType.GuildFull);
+					SendGuildResult(conn, connId, GuildResultType.GuildFull);
 					return GuildResultType.GuildFull;
 				}
 
@@ -2939,7 +2630,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				byte? lowestRankOrder = await ResolveLowestRankOrderAsync(guildID);
 				if (!lowestRankOrder.HasValue)
 				{
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return GuildResultType.Failed;
 				}
 
@@ -2961,7 +2652,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						: saveResult.ErrorCode == DatabaseErrorCodes.NotFound ? GuildResultType.GuildNotFound
 						: GuildResultType.Failed;
 
-					SendGuildResult(conn, refusal);
+					SendGuildResult(conn, connId, refusal);
 					return refusal;
 				}
 
@@ -2986,12 +2677,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					await Log.Warning("GuildSystem", $"AcceptGuildInviteAsync guild update notification failed (GuildID={guildID}): {updateResult.ErrorCode} - {updateResult.ErrorMessage}");
 				}
 
-				// Marshal state changes + Broadcast back to main thread
+				// Marshal state changes + writes back to main thread
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsActive || conn.FirstObject == null) return;
+					if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null) return;
 
-					IGuildMembership gc = conn.FirstObject.GetComponent<IGuildMembership>();
+					IGuildMembership gc = conn.FirstObject().GetComponent<IGuildMembership>();
 					if (gc == null || gc.ID > 0) return;
 
 					gc.ID = guildID;
@@ -3008,12 +2699,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 					// tell the new member they joined immediately, other clients will catch up with the GuildUpdate pass
 					/* Same projection as the create path. Without the race the new member's own
-					 * row reads as an em dash until the pump's next full roster lands. */
-					Server.NetworkWrapper.Broadcast(conn, new GuildAddBroadcast()
-					{
-						GuildID = gc.ID,
-						Member = BuildSelfRosterEntry(conn.FirstObject.GetComponent<IPlayerCharacter>(), characterID, joinRankOrder, sceneName),
-					}, true, Channel.Reliable);
+					 * row reads as an em dash until the pump's next roster lands. */
+					gc.WriteMember(BuildSelfRosterEntry(conn.FirstObject().GetComponent<IPlayerCharacter>(), characterID, joinRankOrder, sceneName));
 
 					// The new member has no guild text yet; send it alongside the join rather than
 					// making them wait for somebody to edit it.
@@ -3024,7 +2711,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					// Increment achievement for joining a guild
 					if (GuildJoinAchievementTemplate != null)
 					{
-						IPlayerCharacter pc = conn.FirstObject.GetComponent<IPlayerCharacter>();
+						IPlayerCharacter pc = conn.FirstObject().GetComponent<IPlayerCharacter>();
 
 						if (pc != null && CharacterStateValidation.CanAct(pc))
 						{
@@ -3048,7 +2735,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the declining character.</param>
 		/// <param name="msg">GuildDeclineInviteBroadcast message containing decline details.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildDeclineInviteBroadcastReceived(NetworkConnection conn, GuildDeclineInviteBroadcast msg, Channel channel)
+		public void OnServerGuildDeclineInviteBroadcastReceived(Connection conn, GuildDeclineInviteBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out PlayerRequestContext request))
 			{
@@ -3056,7 +2743,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.DeclineInvite, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.DeclineInvite, out long guardKey))
 			{
 				return;
 			}
@@ -3088,14 +2775,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the leaving character.</param>
 		/// <param name="msg">GuildLeaveBroadcast message containing leave details.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildLeaveBroadcastReceived(NetworkConnection conn, GuildLeaveBroadcast msg, Channel channel)
+		public void OnServerGuildLeaveBroadcastReceived(Connection conn, GuildLeaveBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Leave, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Leave, out long guardKey))
 			{
 				return;
 			}
@@ -3107,7 +2795,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					return;
 				}
-				IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+				IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 
 				// validate character
 				if (guildController == null || guildController.ID < 1)
@@ -3126,7 +2814,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * The marker is cleared on every exit from LeaveGuildAsync. */
 				BeginMembershipRemoval(characterID);
 
-				deferGuardRelease = TryEnqueueIngressWork(() => LeaveGuildAsync(conn, characterID, guildID), guardKey, characterID);
+				deferGuardRelease = TryEnqueueIngressWork(() => LeaveGuildAsync(conn, connId, characterID, guildID), guardKey, characterID);
 				if (!deferGuardRelease)
 				{
 					EndMembershipRemoval(characterID);
@@ -3151,6 +2839,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// removes the member, and either deletes or updates the guild.
 		/// </summary>
 		/// <param name="conn">Leaving character connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="characterID">Leaving character identifier.</param>
 		/// <param name="guildID">Guild identifier being left.</param>
 		/// <returns>Asynchronous leave-guild task.</returns>
@@ -3160,7 +2849,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// disagree with the database and makes "is the leaver the leader?" a question about the
 		/// guild's own ladder rather than about a captured enum.
 		/// </remarks>
-		private async Task LeaveGuildAsync(NetworkConnection conn, long characterID, long guildID)
+		private async Task LeaveGuildAsync(Connection conn, uint connId, long characterID, long guildID)
 		{
 			try
 			{
@@ -3176,7 +2865,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!membersResult.IsSuccess || membersResult.Data == null)
 				{
 					await Log.Warning("GuildSystem", $"LeaveGuildAsync roster fetch failed (CharID={characterID}, GuildID={guildID}): {membersResult.ErrorCode} - {membersResult.ErrorMessage}");
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 
@@ -3207,7 +2896,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!leaverFound)
 				{
 					await Log.Debug("GuildSystem", $"LeaveGuildAsync: CharID={characterID} has no membership row in GuildID={guildID}; clearing the stale local membership only.");
-					CompleteLocalLeave(conn, characterID, guildID, recordLeft: false);
+					CompleteLocalLeave(conn, connId, characterID, guildID, recordLeft: false);
 					return;
 				}
 
@@ -3283,7 +2972,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					if (!newLeader.HasValue)
 					{
 						await Log.Error("GuildSystem", $"LeaveGuildAsync found no successor among {remainingCount} remaining members (GuildID={guildID}); refusing the leave rather than leaving the guild leaderless.");
-						SendGuildResult(conn, GuildResultType.InsufficientRank);
+						SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 						return;
 					}
 
@@ -3296,7 +2985,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					if (!leaderResult.IsSuccess)
 					{
 						await Log.Error("GuildSystem", $"LeaveGuildAsync leadership transfer failed (GuildID={guildID}, NewLeader={newLeader.Value.CharacterID}): {leaderResult.ErrorCode} - {leaderResult.ErrorMessage}; refusing the leave rather than leaving the guild leaderless.");
-						SendGuildResult(conn, GuildResultType.Failed);
+						SendGuildResult(conn, connId, GuildResultType.Failed);
 						return;
 					}
 				}
@@ -3325,7 +3014,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					{
 						await Log.Warning("GuildSystem", failure);
 					}
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 
@@ -3357,7 +3046,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 
 				// Skipped when the guild itself has just been deleted — there is no log left.
-				CompleteLocalLeave(conn, characterID, guildID, recordLeft: remainingCount > 0);
+				CompleteLocalLeave(conn, connId, characterID, guildID, recordLeft: remainingCount > 0);
 			}
 			catch (Exception ex)
 			{
@@ -3376,6 +3065,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Clears a departed member's guild state on this server and tells their client.
 		/// </summary>
 		/// <param name="conn">The departing member's connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the leave was asked for.</param>
 		/// <param name="characterID">The departing member.</param>
 		/// <param name="guildID">The guild they left.</param>
 		/// <param name="recordLeft">Whether to write a "Left" row to the guild's activity log.</param>
@@ -3385,28 +3075,27 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// missing — because a controller cleared ahead of the row is a player told they left a
 		/// guild they are still in.
 		/// </remarks>
-		private void CompleteLocalLeave(NetworkConnection conn, long characterID, long guildID, bool recordLeft)
+		private void CompleteLocalLeave(Connection conn, uint connId, long characterID, long guildID, bool recordLeft)
 		{
 			TryEnqueueMainThread(() =>
 			{
-				if (conn == null || !conn.IsActive || conn.FirstObject == null)
+				if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
 				{
 					return;
 				}
 
-				IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+				IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 				if (guildController == null || guildController.Character.ID != characterID || guildController.ID != guildID)
 				{
 					return;
 				}
 
+				// The guild ID going to 0 is what tells the client it left, and empties its guild state.
 				guildController.ID = 0;
 				guildController.RankOrder = 0;
 				guildController.Permissions = GuildPermissions.None;
 				guildController.LeaderRankOrder = 0;
 				RemoveGuildCharacterTracker(guildID, characterID);
-
-				Server.NetworkWrapper.Broadcast(conn, new GuildLeaveBroadcast(), true, Channel.Reliable);
 
 				if (recordLeft)
 				{
@@ -3495,14 +3184,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requester.</param>
 		/// <param name="msg">GuildRemoveBroadcast message containing member ID to remove.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildRemoveBroadcastReceived(NetworkConnection conn, GuildRemoveBroadcast msg, Channel channel)
+		public void OnServerGuildRemoveBroadcastReceived(Connection conn, GuildRemoveBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Remove, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Remove, out long guardKey))
 			{
 				return;
 			}
@@ -3514,14 +3204,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					return;
 				}
-				IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+				IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 
 				// validate character — pre-filter; RemoveGuildMemberAsync re-resolves the standing
 				if (guildController == null ||
 					guildController.ID < 1 ||
 					!guildController.HasGuildPermission(GuildPermissions.Kick))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -3646,21 +3336,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					 * controller here also closes the disconnect-resurrection window for good,
 					 * since the disconnect persist reads that same ID. */
 					if (Server != null &&
-						Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData) &&
+						Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData) &&
 						characterMappingData.CharactersByID.TryGetValue(memberID, out IPlayerCharacter targetCharacter) &&
 						targetCharacter != null &&
 						targetCharacter.TryGet(out IGuildMembership targetGuildController) &&
 						targetGuildController.ID == guildID)
 					{
+						// The guild ID going to 0 is what tells their client, and empties its guild state.
 						targetGuildController.ID = 0;
 						targetGuildController.RankOrder = 0;
 						targetGuildController.Permissions = GuildPermissions.None;
 						targetGuildController.LeaderRankOrder = 0;
-
-						if (targetCharacter.Owner != null)
-						{
-							Server.NetworkWrapper.Broadcast(targetCharacter.Owner, new GuildLeaveBroadcast(), true, Channel.Reliable);
-						}
 					}
 				});
 			}
@@ -3682,14 +3368,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requester.</param>
 		/// <param name="msg">GuildChangeRankBroadcast message containing target member ID and new rank.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildChangeRankBroadcastReceived(NetworkConnection conn, GuildChangeRankBroadcast msg, Channel channel)
+		public void OnServerGuildChangeRankBroadcastReceived(Connection conn, GuildChangeRankBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.ChangeRank, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.ChangeRank, out long guardKey))
 			{
 				return;
 			}
@@ -3701,14 +3388,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					return;
 				}
-				IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+				IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 
 				// validate character — pre-filter; ChangeGuildRankAsync re-resolves the standing
 				if (guildController == null ||
 					guildController.ID < 1 ||
 					!guildController.HasGuildPermission(GuildPermissions.Promote))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -3853,7 +3540,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requester.</param>
 		/// <param name="msg">The requested message of the day.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildSetMessageOfTheDayBroadcastReceived(NetworkConnection conn, GuildSetMessageOfTheDayBroadcast msg, Channel channel)
+		public void OnServerGuildSetMessageOfTheDayBroadcastReceived(Connection conn, GuildSetMessageOfTheDayBroadcast msg, Channel channel)
 		{
 			HandleGuildTextEdit(conn, msg.MessageOfTheDay, GuildTextLimits.MaxMessageOfTheDayLength, isMessageOfTheDay: true);
 		}
@@ -3864,7 +3551,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the requester.</param>
 		/// <param name="msg">The requested notice text.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildSetNoticeBroadcastReceived(NetworkConnection conn, GuildSetNoticeBroadcast msg, Channel channel)
+		public void OnServerGuildSetNoticeBroadcastReceived(Connection conn, GuildSetNoticeBroadcast msg, Channel channel)
 		{
 			HandleGuildTextEdit(conn, msg.Notice, GuildTextLimits.MaxNoticeLength, isMessageOfTheDay: false);
 		}
@@ -3888,14 +3575,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// limit, but a hand-built packet would otherwise reach a 500-character column and fail at
 		/// the database instead of at the boundary.
 		/// </remarks>
-		private void HandleGuildTextEdit(NetworkConnection conn, string text, int maxLength, bool isMessageOfTheDay)
+		private void HandleGuildTextEdit(Connection conn, string text, int maxLength, bool isMessageOfTheDay)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.SetInfo, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.SetInfo, out long guardKey))
 			{
 				return;
 			}
@@ -3908,7 +3596,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 
-				IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+				IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 				if (guildController == null || guildController.ID < 1)
 				{
 					return;
@@ -3920,7 +3608,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				if (!guildController.HasGuildPermission(required))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -4037,17 +3725,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 
 				GuildData guild = guildResult.Data.Value;
+				string name = guild.Name ?? string.Empty;
+				string notice = guild.Notice ?? string.Empty;
+				string messageOfTheDay = guild.MessageOfTheDay ?? string.Empty;
+				string blurb = guild.Blurb ?? string.Empty;
+				string tags = guild.Tags ?? string.Empty;
+				bool isRecruiting = guild.IsRecruiting;
 
-				GuildInfoBroadcast broadcast = new GuildInfoBroadcast()
+				/* Written to the local roster, or the one named member; see WriteToGuildMembers. The
+				 * advertisement rides with the text, so a member's recruitment state is whole from the
+				 * moment they join or load, not only after somebody next edits it. */
+				WriteToGuildMembers(guildID, (IGuildMembership member) =>
 				{
-					GuildID = guild.ID,
-					Name = guild.Name ?? string.Empty,
-					Notice = guild.Notice ?? string.Empty,
-					MessageOfTheDay = guild.MessageOfTheDay ?? string.Empty,
-				};
-
-				// One multicast to the local roster, or the one named member; see BroadcastToGuildMembers.
-				BroadcastToGuildMembers(guildID, broadcast, onlyCharacterID);
+					member.WriteInfo(guildID, name, notice, messageOfTheDay);
+					member.WriteRecruitmentInfo(guildID, blurb, tags, isRecruiting);
+				}, onlyCharacterID);
 			}
 			catch (Exception ex)
 			{
@@ -4066,14 +3758,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// whose leader can only hand over while the successor happens to be logged in is a guild
 		/// that stays stuck for exactly the reason S5 describes.
 		/// </remarks>
-		public void OnServerGuildTransferLeadershipBroadcastReceived(NetworkConnection conn, GuildTransferLeadershipBroadcast msg, Channel channel)
+		public void OnServerGuildTransferLeadershipBroadcastReceived(Connection conn, GuildTransferLeadershipBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.TransferLeadership, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.TransferLeadership, out long guardKey))
 			{
 				return;
 			}
@@ -4086,7 +3779,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 
-				IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+				IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 				if (guildController == null || guildController.ID < 1)
 				{
 					return;
@@ -4094,7 +3787,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				if (!guildController.HasGuildPermission(GuildPermissions.TransferLeadership))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -4107,7 +3800,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long currentLeaderID = guildController.Character.ID;
 				long successorID = msg.CharacterID;
 
-				deferGuardRelease = TryEnqueueIngressWork(() => TransferGuildLeadershipAsync(conn, guildID, currentLeaderID, successorID), guardKey, guildID);
+				deferGuardRelease = TryEnqueueIngressWork(() => TransferGuildLeadershipAsync(conn, connId, guildID, currentLeaderID, successorID), guardKey, guildID);
 				if (!deferGuardRelease) SendServerBusy(conn);
 			}
 			finally
@@ -4123,6 +3816,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Promotes a member to leader and demotes the outgoing leader to officer.
 		/// </summary>
 		/// <param name="conn">Requesting connection, for feedback.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="guildID">Guild identifier.</param>
 		/// <param name="currentLeaderID">The outgoing leader's character identifier.</param>
 		/// <param name="successorID">The incoming leader's character identifier.</param>
@@ -4133,7 +3827,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// produce a guild with none, which is not recoverable at all. The pump reconciles both
 		/// ranks from the database on its next pass either way.
 		/// </remarks>
-		private async Task TransferGuildLeadershipAsync(NetworkConnection conn, long guildID, long currentLeaderID, long successorID)
+		private async Task TransferGuildLeadershipAsync(Connection conn, uint connId, long guildID, long currentLeaderID, long successorID)
 		{
 			try
 			{
@@ -4150,7 +3844,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				GuildAuthority requester = await ResolveGuildAuthorityAsync(guildID, currentLeaderID);
 				if (GuildRules.CanTransferLeadership(requester) != GuildActionResult.Allowed)
 				{
-					SendGuildResult(conn, AuthorityRefusal(requester));
+					SendGuildResult(conn, connId, AuthorityRefusal(requester));
 					return;
 				}
 
@@ -4158,13 +3852,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!successorResult.IsSuccess)
 				{
 					await Log.Warning("GuildSystem", $"TransferGuildLeadershipAsync successor fetch failed (GuildID={guildID}, Successor={successorID}): {successorResult.ErrorCode} - {successorResult.ErrorMessage}");
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 
 				if (!successorResult.Data.HasValue)
 				{
-					SendGuildResult(conn, GuildResultType.GuildNotFound);
+					SendGuildResult(conn, connId, GuildResultType.GuildNotFound);
 					return;
 				}
 
@@ -4172,7 +3866,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (successor.GuildID != guildID)
 				{
 					// Not a member of this guild — nothing to transfer to.
-					SendGuildResult(conn, GuildResultType.GuildNotFound);
+					SendGuildResult(conn, connId, GuildResultType.GuildNotFound);
 					return;
 				}
 
@@ -4190,7 +3884,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					await Log.Warning("GuildSystem", $"TransferGuildLeadershipAsync promote failed (GuildID={guildID}, Successor={successorID}): {promoteResult.ErrorCode} - {promoteResult.ErrorMessage}");
 					// The requester's standing was just resolved and allows this; what failed was the write.
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 
@@ -4224,7 +3918,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				AppendGuildLog(guildID, GuildLogEventType.LeadershipTransferred, currentLeaderID, successorID);
 
-				SendGuildResult(conn, GuildResultType.Success);
+				SendGuildResult(conn, connId, GuildResultType.Success);
 			}
 			catch (Exception ex)
 			{
@@ -4238,14 +3932,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the leader.</param>
 		/// <param name="msg">The broadcast carrying the confirmation name.</param>
 		/// <param name="channel">Network channel used for the broadcast.</param>
-		public void OnServerGuildDisbandBroadcastReceived(NetworkConnection conn, GuildDisbandBroadcast msg, Channel channel)
+		public void OnServerGuildDisbandBroadcastReceived(Connection conn, GuildDisbandBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.Disband, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Disband, out long guardKey))
 			{
 				return;
 			}
@@ -4258,7 +3953,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 
-				IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+				IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 				if (guildController == null || guildController.ID < 1)
 				{
 					return;
@@ -4266,7 +3961,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				if (!guildController.HasGuildPermission(GuildPermissions.Disband))
 				{
-					SendGuildResult(conn, GuildResultType.InsufficientRank);
+					SendGuildResult(conn, connId, GuildResultType.InsufficientRank);
 					return;
 				}
 
@@ -4274,7 +3969,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long requesterCharacterID = guildController.Character.ID;
 				string confirmation = msg.ConfirmationName ?? string.Empty;
 
-				deferGuardRelease = TryEnqueueIngressWork(() => DisbandGuildAsync(conn, guildID, confirmation, requesterCharacterID), guardKey, guildID);
+				deferGuardRelease = TryEnqueueIngressWork(() => DisbandGuildAsync(conn, connId, guildID, confirmation, requesterCharacterID), guardKey, guildID);
 				if (!deferGuardRelease) SendServerBusy(conn);
 			}
 			finally
@@ -4290,6 +3985,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Deletes a guild and evicts every member.
 		/// </summary>
 		/// <param name="conn">Requesting connection, for feedback.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="guildID">Guild identifier to delete.</param>
 		/// <param name="confirmationName">The guild name the requester typed.</param>
 		/// <param name="requesterCharacterID">The character requesting the disband.</param>
@@ -4300,7 +3996,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// member is told immediately instead of being left holding a live guild ID until the pump
 		/// notices — which is the same window the kick path had to close.
 		/// </remarks>
-		private async Task DisbandGuildAsync(NetworkConnection conn, long guildID, string confirmationName, long requesterCharacterID)
+		private async Task DisbandGuildAsync(Connection conn, uint connId, long guildID, string confirmationName, long requesterCharacterID)
 		{
 			try
 			{
@@ -4315,7 +4011,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				GuildAuthority requester = await ResolveGuildAuthorityAsync(guildID, requesterCharacterID);
 				if (!requester.Has(GuildPermissions.Disband))
 				{
-					SendGuildResult(conn, AuthorityRefusal(requester));
+					SendGuildResult(conn, connId, AuthorityRefusal(requester));
 					return;
 				}
 
@@ -4323,13 +4019,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!guildResult.IsSuccess)
 				{
 					await Log.Warning("GuildSystem", $"DisbandGuildAsync guild fetch failed (GuildID={guildID}): {guildResult.ErrorCode} - {guildResult.ErrorMessage}");
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 
 				if (!guildResult.Data.HasValue)
 				{
-					SendGuildResult(conn, GuildResultType.GuildNotFound);
+					SendGuildResult(conn, connId, GuildResultType.GuildNotFound);
 					return;
 				}
 
@@ -4338,7 +4034,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * one their client last rendered. */
 				if (!string.Equals(guildResult.Data.Value.Name, confirmationName, StringComparison.OrdinalIgnoreCase))
 				{
-					SendGuildResult(conn, GuildResultType.InvalidGuildName);
+					SendGuildResult(conn, connId, GuildResultType.InvalidGuildName);
 					return;
 				}
 
@@ -4346,7 +4042,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!deleteResult.IsSuccess)
 				{
 					await Log.Warning("GuildSystem", $"DisbandGuildAsync guild delete failed (GuildID={guildID}): {deleteResult.ErrorCode} - {deleteResult.ErrorMessage}");
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 
@@ -4380,7 +4076,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			if (Server == null ||
 				!Server.DataContainerRegistry.TryGet<IGuildRosterMappingData>(out var mappingData) ||
-				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<NetworkConnection>>(out var characterMappingData))
+				!Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMappingData))
 			{
 				return;
 			}
@@ -4418,18 +4114,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
+			// The guild ID going to 0 is what tells the client, and empties its roster and ladder.
 			guildController.ID = 0;
 			guildController.RankOrder = 0;
 			guildController.Permissions = GuildPermissions.None;
 			guildController.LeaderRankOrder = 0;
-
-			// The leave below clears the client's roster and ladder; nothing delivered for this guild still holds.
-			guildRecipientBaselines.Forget(member.ID, guildID);
-
-			if (member.Owner != null)
-			{
-				Server.NetworkWrapper.Broadcast(member.Owner, new GuildLeaveBroadcast(), true, Channel.Reliable);
-			}
 		}
 
 		/// <summary>
@@ -4522,14 +4211,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// The request carries no guild id precisely so that there is nothing to forge: a player
 		/// can only ever ask for the log of the guild the server already believes they are in.
 		/// </remarks>
-		public void OnServerGuildLogRequestBroadcastReceived(NetworkConnection conn, GuildLogRequestBroadcast msg, Channel channel)
+		public void OnServerGuildLogRequestBroadcastReceived(Connection conn, GuildLogRequestBroadcast msg, Channel channel)
 		{
 			if (!TryBeginPlayerRequest(conn, out _))
 			{
 				return;
 			}
+			uint connId = conn.Id;
 
-			if (!TryBeginIngressGuard(conn.ClientId, IngressOperation.LogRequest, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, IngressOperation.LogRequest, out long guardKey))
 			{
 				return;
 			}
@@ -4542,7 +4232,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					return;
 				}
 
-				IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+				IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 				if (guildController == null || guildController.ID < 1)
 				{
 					return;
@@ -4551,7 +4241,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long guildID = guildController.ID;
 				int limit = guildLogRetainedEntries;
 
-				deferGuardRelease = TryEnqueueIngressWork(() => SendGuildLogAsync(conn, guildID, limit), guardKey, guildID);
+				deferGuardRelease = TryEnqueueIngressWork(() => SendGuildLogAsync(conn, connId, guildID, limit), guardKey, guildID);
 				if (!deferGuardRelease) SendServerBusy(conn);
 			}
 			finally
@@ -4564,13 +4254,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Reads a guild's recent log and sends it to one connection.
+		/// Reads a guild's recent log and writes it to one requester's guild state.
 		/// </summary>
 		/// <param name="conn">The requesting connection.</param>
+		/// <param name="connId">Id of <paramref name="conn"/> when the request arrived.</param>
 		/// <param name="guildID">Guild identifier.</param>
 		/// <param name="limit">Maximum entries to send.</param>
 		/// <returns>Asynchronous send task.</returns>
-		private async Task SendGuildLogAsync(NetworkConnection conn, long guildID, int limit)
+		private async Task SendGuildLogAsync(Connection conn, uint connId, long guildID, int limit)
 		{
 			try
 			{
@@ -4583,7 +4274,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!fetchResult.IsSuccess || fetchResult.Data == null)
 				{
 					await Log.Warning("GuildSystem", $"SendGuildLogAsync fetch failed (GuildID={guildID}): {fetchResult.ErrorCode} - {fetchResult.ErrorMessage}");
-					SendGuildResult(conn, GuildResultType.Failed);
+					SendGuildResult(conn, connId, GuildResultType.Failed);
 					return;
 				}
 
@@ -4602,14 +4293,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					};
 				}
 
-				GuildLogBroadcast broadcast = new GuildLogBroadcast()
-				{
-					Entries = entries,
-				};
-
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsActive || Server == null)
+					if (conn == null || !conn.IsUsable || conn.Id != connId || Server == null)
 					{
 						return;
 					}
@@ -4617,18 +4303,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					/* Re-checked on delivery, not only on request. The read is asynchronous and the
 					 * requester may have left or been kicked while it was in flight, and a log is
 					 * exactly the kind of thing an ex-member should stop receiving. */
-					if (conn.FirstObject == null)
+					if (conn.FirstObject() == null)
 					{
 						return;
 					}
 
-					IGuildMembership guildController = conn.FirstObject.GetComponent<IGuildMembership>();
+					IGuildMembership guildController = conn.FirstObject().GetComponent<IGuildMembership>();
 					if (guildController == null || guildController.ID != guildID)
 					{
 						return;
 					}
 
-					Server.NetworkWrapper.Broadcast(conn, broadcast, true, Channel.Reliable);
+					// Written to the requester's log state; an unchanged log is discarded by the member, and nothing is sent.
+					guildController.WriteLog(guildID, entries);
 				});
 			}
 			catch (Exception ex)

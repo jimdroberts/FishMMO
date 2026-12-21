@@ -1,7 +1,6 @@
 using UnityEngine;
-using FishNet.Object;
-using FishNet.Connection;
-using FishNet.Serializing;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
 
@@ -12,7 +11,7 @@ namespace FishMMO.Shared
 	/// legendary item name — from the name generator, using the object's race and the settings
 	/// authored on the prefab.
 	///
-	/// <para>The server rolls a seed and a gender and ships those (4 + 1 bytes); every peer then
+	/// <para>The server rolls a seed and a gender and ships those (<see cref="SceneObjectNamerComponent"/>); every peer then
 	/// regenerates the same name from the same templates, so the name itself never crosses the wire.
 	/// The race comes from the object's <see cref="IFactionController"/> unless the settings override
 	/// it, which is how one prefab names itself correctly at any spawner.</para>
@@ -21,7 +20,7 @@ namespace FishMMO.Shared
 	/// (<see cref="IParkableSceneBehaviour"/>): the seed is derived from the authored name, so the name a
 	/// woken object builds again is the one it had, and nothing here runs while it is away.</para>
 	/// </summary>
-	public class SceneObjectNamer : NetworkBehaviour, IParkableSceneBehaviour
+	public class SceneObjectNamer : NucleusBehaviour<SceneObjectNamerComponent>, IParkableSceneBehaviour
 	{
 		[SerializeField]
 		private SceneObjectNamingSettings settings = new SceneObjectNamingSettings();
@@ -110,7 +109,8 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Server: wears a name drawn elsewhere instead of drawing one (a hired mercenary keeps the name it was hired
-		/// under). Call after taking the object from the pool and before spawning it; a zero seed does nothing.
+		/// under). Call after taking the object from the pool; a zero seed does nothing. Called after the object started on
+		/// the server, it writes the name's state and applies the name again.
 		/// </summary>
 		public void AdoptName(NameState state)
 		{
@@ -123,44 +123,68 @@ namespace FishMMO.Shared
 			biomeID = settings.UsesBiome ? state.BiomeID : 0;
 			variantIndex = settings.UsesBiome ? state.Variant : (byte)0;
 			nameGenerated = true;
+			if (serverStartRun)
+			{
+				WritePayload();
+				ApplyGeneratedName();
+			}
 		}
+
+		/// <summary>True from the server start until the unlink: the name's state is written to the component meanwhile.</summary>
+		private bool serverStartRun;
 
 		/// <summary>
 		/// Captures the authored name so a pooled reuse has something to fall back to.
 		/// </summary>
-		private void Awake()
+		protected override void Awake()
 		{
 			authoredName = gameObject.name;
+			base.Awake();
+		}
+
+		/// <summary>
+		/// A receiving client takes the seed and gender the server wrote, as it read them from the spawn payload.
+		/// </summary>
+		protected override void OnSystemLinked()
+		{
+			if (!base.IsStarted(NetworkRole.Server))
+			{
+				ReadPayload();
+			}
 		}
 
 		/// <summary>
 		/// Rolls the seed and gender, then applies the name. Runs on every spawn including pool reuse.
 		/// </summary>
-		public override void OnStartServer()
+		protected override void OnServerStarted()
 		{
-			base.OnStartServer();
-
+			serverStartRun = true;
 			GenerateNameIfNeeded();
 			ApplyGeneratedName();
+			WritePayload();
 		}
 
 		/// <summary>
-		/// Applies the name received in the payload.
+		/// Applies the name received in the spawn state.
 		/// </summary>
 		/// <remarks>
-		/// Not done in <see cref="ReadPayload"/>: this behaviour precedes <c>FactionController</c> in
-		/// every NPC prefab's component order, so when its payload is read the faction has not yet read
-		/// the race a spawner may have overridden. By the time start callbacks run every behaviour's
-		/// payload has been read and the race is correct.
+		/// The race a spawner may have overridden is the NPC's, which it reads as it links; when this behaviour starts first,
+		/// <see cref="NPC"/> applies the name again once it has (<see cref="ApplyGeneratedName"/>).
 		/// </remarks>
-		public override void OnStartClient()
+		protected override void OnClientStarted()
 		{
-			base.OnStartClient();
-
-			if (!base.IsServerInitialized)
+			if (!base.IsStarted(NetworkRole.Server))
 			{
 				ApplyGeneratedName();
 			}
+		}
+
+		/// <summary>The pool's reset: Nucleus unlinks the system as the object despawns.</summary>
+		protected override void OnSystemUnlinked()
+		{
+			bool asServer = serverStartRun;
+			serverStartRun = false;
+			ResetState(asServer);
 		}
 
 		/// <summary>
@@ -180,10 +204,8 @@ namespace FishMMO.Shared
 		/// </para>
 		/// </remarks>
 		/// <param name="asServer">True if called on the server.</param>
-		public override void ResetState(bool asServer)
+		public void ResetState(bool asServer)
 		{
-			base.ResetState(asServer);
-
 			nameGenerated = false;
 			nameSeed = 0;
 			selectedGender = CharacterGender.Unspecified;
@@ -213,7 +235,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Ensures the seed and gender have been rolled and returns the gender. Server only; on a
-		/// client the gender arrives in the payload.
+		/// client the gender arrives in the spawn state (<see cref="SceneObjectNamerComponent.Gender"/>).
 		/// </summary>
 		/// <returns>The selected generated name gender.</returns>
 		public CharacterGender EnsureGeneratedGender()
@@ -223,48 +245,46 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Reads the seed and gender, and for a biome-driven mode the biome and climate variant. The
-		/// length follows only from the authored settings, identical on both peers, so the behaviours
-		/// after this one in the payload stay aligned whatever the values are.
+		/// Reads the seed and gender, and for a biome-driven mode the biome and climate variant, from the spawn state
+		/// (<see cref="SceneObjectNamerComponent"/>).
 		/// </summary>
-		/// <param name="connection">Network connection.</param>
-		/// <param name="reader">Network reader for payload.</param>
-		public override void ReadPayload(NetworkConnection connection, Reader reader)
+		private void ReadPayload()
 		{
-			nameSeed = reader.ReadInt32Unpacked();
-			selectedGender = (CharacterGender)reader.ReadUInt8Unpacked();
+			SceneObjectNamerComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			nameSeed = component.Seed.Value;
+			selectedGender = (CharacterGender)component.Gender.Value;
 			if (settings.UsesBiome)
 			{
-				biomeID = reader.ReadInt32Unpacked();
-				variantIndex = reader.ReadUInt8Unpacked();
+				biomeID = component.BiomeID.Value;
+				variantIndex = component.Variant.Value;
 			}
 			nameGenerated = true;
 		}
 
 		/// <summary>
-		/// Writes the seed and gender (five bytes), plus the biome ID and variant (five more) when the
+		/// Writes the seed and gender, plus the biome ID and variant when the
 		/// mode names from a biome — so a client never has to agree with the server about a biome map
 		/// or the weather to reproduce the name.
-		/// <para>
-		/// Both 32-bit values are written UNPACKED, which is what makes those counts true. A seed is
-		/// full entropy by construction and the biome registry's ID returns the same deterministic
-		/// hash every other template id uses, so neither is ever small: FishNet's signed-packed form
-		/// zigzags them past 2^28 and spends five bytes on each, making the block six and six. This
-		/// is paid per NPC spawn per observer, the highest object count in the game.
-		/// </para>
 		/// </summary>
-		/// <param name="connection">Network connection.</param>
-		/// <param name="writer">Network writer for payload.</param>
-		public override void WritePayload(NetworkConnection connection, Writer writer)
+		private void WritePayload()
 		{
 			GenerateNameIfNeeded();
 
-			writer.WriteInt32Unpacked(nameSeed);
-			writer.WriteUInt8Unpacked((byte)selectedGender);
+			SceneObjectNamerComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			component.Seed.Value = nameSeed;
+			component.Gender.Value = (byte)selectedGender;
 			if (settings.UsesBiome)
 			{
-				writer.WriteInt32Unpacked(biomeID);
-				writer.WriteUInt8Unpacked(variantIndex);
+				component.BiomeID.Value = biomeID;
+				component.Variant.Value = variantIndex;
 			}
 		}
 
@@ -314,7 +334,8 @@ namespace FishMMO.Shared
 		/// Regenerates the name from the seed and gender and applies it to the object and, on a
 		/// client, to its name label. Keeps the authored name when the settings cannot name the object.
 		/// </summary>
-		private void ApplyGeneratedName()
+		/// <remarks>Internal for <see cref="NPC"/>, which applies it again once it has read a race a spawner overrode.</remarks>
+		internal void ApplyGeneratedName()
 		{
 			if (!nameGenerated || nameSeed == 0)
 			{

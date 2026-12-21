@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using FishNet.Managing;
-using FishNet.Object;
-using FishNet.Transporting;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Systems;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared;
@@ -17,15 +17,16 @@ namespace FishMMO.Client
 	/// <b>Why observers needed this.</b> The only thing that reached an observer about another
 	/// character's activation was the spawned ability object, so a self-buff, a pet summon or any
 	/// consumable happened in complete silence: a character stood still, a bar somewhere changed,
-	/// and nothing on screen connected the two. <c>CharacterCastBroadcast</c> is sent from the
-	/// activation state machine, so it covers every activation whether or not anything spawns.
+	/// and nothing on screen connected the two. The cast state the server writes from the
+	/// activation state machine covers every activation whether or not anything spawns, and the
+	/// caster's <see cref="AbilityController"/> raises <see cref="AbilityController.OnObservedCast"/>
+	/// for each start and stop of it.
 	/// </para>
 	/// <para>
-	/// <b>Not for the owner.</b> The server excludes the owner from the broadcast, and this ignores
-	/// the local character if one ever arrives: the owner's own cast is predicted and already drawn
-	/// by its cast bar, which is ahead of anything the server can say. Drawing a second, later
-	/// version of it on the owner's own nameplate is exactly the desync the message is meant to
-	/// avoid.
+	/// <b>Not for the owner.</b> The owner does not receive the cast state, and this ignores the
+	/// local character if one ever arrives: the owner's own cast is predicted and already drawn by
+	/// its cast bar, which is ahead of anything the server can say. Drawing a second, later version
+	/// of it on the owner's own nameplate is exactly the desync it is meant to avoid.
 	/// </para>
 	/// </remarks>
 	public sealed class ClientCastNameplateDisplay : IClientService
@@ -84,11 +85,11 @@ namespace FishMMO.Client
 			/// <remarks>
 			/// Characters despawn to the object pool, not to destruction, so the plate stays alive
 			/// and Unity's null test on it says nothing. A caster that is no longer spawned, or that
-			/// has come back out of the pool under a different object id, is not the character this
-			/// row was written for — and its plate must not be touched, because by then it may be
-			/// carrying that new character's own cast.
+			/// has come back out of the pool under a different <c>NetworkSystem.Id</c>, is not the
+			/// character this row was written for — and its plate must not be touched, because by then
+			/// it may be carrying that new character's own cast.
 			/// </remarks>
-			public NetworkObject Caster;
+			public NetworkSystemObject Caster;
 			/// <summary>What was being cast, so a stop for a different cast is refused.</summary>
 			public long ReferenceID;
 			/// <summary>Unscaled time the row may first be cleared at.</summary>
@@ -99,18 +100,18 @@ namespace FishMMO.Client
 			public bool StopPending;
 		}
 
-		/// <summary>Casts in flight, keyed by the caster's network object id.</summary>
-		private readonly Dictionary<int, ActiveCast> active = new Dictionary<int, ActiveCast>();
+		/// <summary>Casts in flight, keyed by the caster's <c>NetworkSystem.Id</c>.</summary>
+		private readonly Dictionary<uint, ActiveCast> active = new Dictionary<uint, ActiveCast>();
 
 		/// <summary>Ids collected for removal during a sweep, reused to avoid allocating.</summary>
-		private readonly List<int> expired = new List<int>();
+		private readonly List<uint> expired = new List<uint>();
 
 		/// <summary>The network manager this display is registered against.</summary>
-		private NetworkManager networkManager;
+		private CoreManager networkManager;
 
-		/// <summary>Registers the broadcast handler.</summary>
+		/// <summary>Subscribes to the observed casts.</summary>
 		/// <param name="networkManager">The client's network manager.</param>
-		public void Initialize(NetworkManager networkManager)
+		public void Initialize(CoreManager networkManager)
 		{
 			if (networkManager == null)
 			{
@@ -119,30 +120,26 @@ namespace FishMMO.Client
 
 			Shutdown();
 			this.networkManager = networkManager;
-			networkManager.ClientManager.RegisterBroadcast<CharacterCastBroadcast>(OnCastBroadcast);
+			AbilityController.OnObservedCast += OnObservedCast;
 			/* Casts that were ALREADY RUNNING when this client started observing the caster.
 			 *
-			 * The live message is sent once, on the tick a cast begins, to whoever was observing at
+			 * A live start is raised once, on the tick a cast begins, for whoever was observing at
 			 * that instant — so walking into range (or being un-culled, which the streaming budget
 			 * treats as routine) part-way through a five second cast produced a nameplate that said
 			 * nothing, followed by a stop for a cast this display had never heard of. The spawn
-			 * payload now carries the running activation and the controller replays it here in the
-			 * same shape, so both arrive down one code path and get the same catch-up arithmetic. */
+			 * carries the running activation and the controller replays it here in the same shape,
+			 * so both arrive down one code path and get the same catch-up arithmetic. */
 			AbilityController.OnObservedActivationCatchUp += OnCastCatchUp;
 		}
 
-		/// <summary>Unregisters and clears every row this display wrote.</summary>
+		/// <summary>Unsubscribes and clears every row this display wrote.</summary>
 		public void Shutdown()
 		{
 			AbilityController.OnObservedActivationCatchUp -= OnCastCatchUp;
+			AbilityController.OnObservedCast -= OnObservedCast;
+			networkManager = null;
 
-			if (networkManager != null)
-			{
-				networkManager.ClientManager.UnregisterBroadcast<CharacterCastBroadcast>(OnCastBroadcast);
-				networkManager = null;
-			}
-
-			foreach (KeyValuePair<int, ActiveCast> pair in active)
+			foreach (KeyValuePair<uint, ActiveCast> pair in active)
 			{
 				ClearStatus(pair.Value.Plate);
 			}
@@ -162,7 +159,7 @@ namespace FishMMO.Client
 			float now = Time.unscaledTime;
 			expired.Clear();
 
-			foreach (KeyValuePair<int, ActiveCast> pair in active)
+			foreach (KeyValuePair<uint, ActiveCast> pair in active)
 			{
 				ActiveCast cast = pair.Value;
 
@@ -193,9 +190,14 @@ namespace FishMMO.Client
 			}
 		}
 
-		/// <summary>Applies one start or stop.</summary>
-		private void OnCastBroadcast(CharacterCastBroadcast msg, Channel channel)
+		/// <summary>Applies one start or stop of an observed character's cast.</summary>
+		private void OnObservedCast(CharacterCastBroadcast msg)
 		{
+			if (networkManager == null)
+			{
+				return;
+			}
+
 			if (!msg.Started)
 			{
 				Stop(msg.CasterObjectID, msg.ReferenceID);
@@ -228,7 +230,7 @@ namespace FishMMO.Client
 		/// <summary>Opens or replaces the row for one starting cast.</summary>
 		private void Start(CharacterCastBroadcast msg)
 		{
-			if (!TryResolveObserved(msg.CasterObjectID, out NetworkObject caster, out Nameplate plate, out AbilityController controller))
+			if (!TryResolveObserved(msg.CasterObjectID, out NetworkSystemObject caster, out Nameplate plate, out AbilityController controller))
 			{
 				return;
 			}
@@ -290,7 +292,7 @@ namespace FishMMO.Client
 		/// cast has already elapsed — where deferring the clear leaves the previous cast's text
 		/// standing and nothing replaces it.
 		/// </param>
-		private void Stop(int casterObjectID, long referenceID, bool respectDwell = true)
+		private void Stop(uint casterObjectID, long referenceID, bool respectDwell = true)
 		{
 			if (!active.TryGetValue(casterObjectID, out ActiveCast cast))
 			{
@@ -362,7 +364,7 @@ namespace FishMMO.Client
 		/// </summary>
 		public void Clear()
 		{
-			foreach (KeyValuePair<int, ActiveCast> pair in active)
+			foreach (KeyValuePair<uint, ActiveCast> pair in active)
 			{
 				if (CasterStillThis(pair.Value.Caster, pair.Key))
 				{
@@ -373,9 +375,14 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>Whether the caster this row was written for is still the one under that id.</summary>
-		private static bool CasterStillThis(NetworkObject caster, int objectID)
+		private static bool CasterStillThis(NetworkSystemObject caster, uint objectID)
 		{
-			return caster != null && caster.IsSpawned && caster.ObjectId == objectID;
+			if (caster == null)
+			{
+				return false;
+			}
+			NetworkSystem networkSystem = caster.FirstSystem;
+			return networkSystem != null && networkSystem.IsStarted && networkSystem.Id == objectID;
 		}
 
 		/// <summary>
@@ -391,14 +398,14 @@ namespace FishMMO.Client
 		/// </remarks>
 		private float HeldAllowance(CharacterCastBroadcast msg, AbilityController controller)
 		{
-			if (msg.IsConsumable || controller == null || networkManager?.TimeManager == null ||
+			if (msg.IsConsumable || controller == null || networkManager?.NetworkLoopManager == null ||
 				!controller.RequiresHeld(msg.ReferenceID) ||
 				!controller.TryGetAbilityForVisuals(msg.ReferenceID, out Ability ability))
 			{
 				return 0.0f;
 			}
 
-			float tickDelta = (float)networkManager.TimeManager.TickDelta;
+			float tickDelta = (float)networkManager.NetworkLoopManager.TickDelta();
 			return AbilityController.ComputeMaxHoldTicks(ability.ActivationTime, tickDelta) * tickDelta;
 		}
 
@@ -472,14 +479,14 @@ namespace FishMMO.Client
 		/// <summary>Seconds of the cast that had already elapsed when the message arrived.</summary>
 		private float ElapsedSince(uint serverTick)
 		{
-			if (networkManager?.TimeManager == null || serverTick == 0u)
+			if (networkManager?.NetworkLoopManager == null || serverTick == 0u)
 			{
 				return 0.0f;
 			}
 
 			// The projectile's own catch-up, so the row and the bolt agree about when a cast began.
-			uint ticks = AbilityController.ComputeObserverCatchUpTicks(networkManager.TimeManager, serverTick);
-			return ticks * (float)networkManager.TimeManager.TickDelta;
+			uint ticks = AbilityController.ComputeObserverCatchUpTicks(networkManager, serverTick);
+			return ticks * (float)networkManager.NetworkLoopManager.TickDelta();
 		}
 
 		/// <summary>The row's wording.</summary>
@@ -503,27 +510,34 @@ namespace FishMMO.Client
 				return $"Casting {ability.Name}";
 			}
 
-			/* The observer does not know this ability. It started observing after the caster
-			 * learned it and the learn broadcast has not arrived, or the caster is an NPC whose
-			 * set this peer never received. The row still appears — that something is being cast
-			 * is the point — without a name it cannot vouch for. */
+			/* The observer does not know this ability: the caster's learned set has not reached
+			 * this peer yet, or the caster is an NPC whose set this peer never received. The row
+			 * still appears — that something is being cast is the point — without a name it cannot
+			 * vouch for. */
 			return "Casting";
 		}
 
 		/// <summary>
 		/// Finds the nameplate and ability controller of an observed character, refusing the local one.
 		/// </summary>
-		private bool TryResolveObserved(int casterObjectID, out NetworkObject caster, out Nameplate plate, out AbilityController controller)
+		private bool TryResolveObserved(uint casterObjectID, out NetworkSystemObject caster, out Nameplate plate, out AbilityController controller)
 		{
 			caster = null;
 			plate = null;
 			controller = null;
 
-			if (networkManager?.ClientManager == null ||
-				!networkManager.ClientManager.Objects.Spawned.TryGetValue(casterObjectID, out caster) ||
-				caster == null ||
-				caster.IsOwner)
+			if (networkManager == null ||
+				!NetworkObjects.TryGetSpawned(networkManager, casterObjectID, out caster) ||
+				caster == null)
 			{
+				return false;
+			}
+
+			// The local character: its own cast is predicted and drawn by its cast bar.
+			NetworkSystem networkSystem = caster.FirstSystem;
+			if (networkSystem != null && networkSystem.IsController(ControllerType.Client))
+			{
+				caster = null;
 				return false;
 			}
 

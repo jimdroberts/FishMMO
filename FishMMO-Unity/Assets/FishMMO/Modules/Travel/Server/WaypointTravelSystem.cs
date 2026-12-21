@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using UnityEngine;
 using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
@@ -93,7 +93,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Log.Warning("WaypointTravelSystem", "No waypoint interact trigger is assigned: using a waypoint will not discover it.");
 			}
 
-			Server.NetworkWrapper.RegisterBroadcast<WaypointTravelRequestBroadcast>(OnServerWaypointTravelRequestBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<WaypointTravelRequestBroadcast>(OnServerWaypointTravelRequestBroadcastReceived);
 			IWaypointController.OnWaypointUnlocked += IWaypointController_OnWaypointUnlocked;
 			IWaypointController.OnWaypointTravelled += IWaypointController_OnWaypointTravelled;
 			return ServerComponentInitializationStatus.Initialized;
@@ -130,14 +130,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private bool TryEnqueueMainThread(Action action) => TryEnqueueMainThread<IWaypointTravelSystemMainThreadQueueData>(action);
 
-		private void OnServerWaypointTravelRequestBroadcastReceived(NetworkConnection conn, WaypointTravelRequestBroadcast msg, Channel channel)
+		private void OnServerWaypointTravelRequestBroadcastReceived(Connection conn, WaypointTravelRequestBroadcast msg, Channel channel)
 		{
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null)
 			{
 				return;
@@ -147,7 +147,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * than an interaction, and it must not be locked out by the interaction the player just made with the
 			 * waypoint object itself. */
 			if (!Server.DataContainerRegistry.TryGet<IWaypointTravelSystemRuntimeData>(out var runtimeData) ||
-				!runtimeData.IngressGuard.TryBegin(conn.ClientId, WaypointTravelOperation, waypointTravelDebounceMilliseconds, out long guardKey))
+				!runtimeData.IngressGuard.TryBegin(conn.Id, WaypointTravelOperation, waypointTravelDebounceMilliseconds, out long guardKey))
 			{
 				SendWaypointTravelRefused(character, msg.WaypointIndex, WaypointTravelRefusalReason.TooSoon);
 				return;
@@ -199,23 +199,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				WaypointIndex = waypointIndex,
 				Reason = reason,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		private void IWaypointController_OnWaypointUnlocked(ICharacter character, string sceneName, int waypointIndex)
 		{
+			// The owner learns of the unlock from the record's members (WaypointControllerComponent), which Unlock wrote.
 			if (character is not IPlayerCharacter player)
 			{
 				return;
-			}
-
-			if (player.Owner != null)
-			{
-				Server.NetworkWrapper.Broadcast(player.Owner, new WaypointUnlockedBroadcast()
-				{
-					SceneName = sceneName,
-					WaypointIndex = waypointIndex,
-				}, true, Channel.Reliable);
 			}
 
 			if (!TryGetDbService(out ICharacterWaypointService service))
@@ -251,13 +243,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.Broadcast(player.Owner, new WaypointTravelledBroadcast()
 			{
 				WaypointIndex = waypointIndex,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		private ICharacter ResolveResidentCharacter(long characterID)
 		{
 			if (Server?.DataContainerRegistry != null &&
-				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) &&
+				Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) &&
 				data.CharactersByID.TryGetValue(characterID, out IPlayerCharacter character))
 			{
 				return character;

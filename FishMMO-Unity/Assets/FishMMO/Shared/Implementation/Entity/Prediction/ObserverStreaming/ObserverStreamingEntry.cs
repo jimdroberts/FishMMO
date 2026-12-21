@@ -1,9 +1,6 @@
-﻿using System.Collections.Generic;
-using FishNet.Component.Observing;
-using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Observing;
-using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Systems;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Shared.Core;
@@ -17,9 +14,10 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Doubles as the object's <see cref="IObserverSendFilter"/>. <see cref="ShouldSend"/> runs
-	/// once per observer per unreliable RPC, so it is a dictionary lookup and a modulo — nothing
-	/// that allocates or walks a collection.
+	/// Doubled as the object's FishNet observer send filter. The intervals are recorded and read back
+	/// (<see cref="GetEffectiveInterval"/>, <see cref="ShouldSendFramed"/>) but nothing applies them; see
+	/// <see cref="ObserverStreamingPolicy"/>. The range (<see cref="AppliedRange"/>) is applied: the object's
+	/// <see cref="ClassifiedDistanceInterestCondition"/> measures against it.
 	/// </para>
 	/// <para>
 	/// Two things can slow an observer down: the viewer's full-rate cap (this entry's own
@@ -31,10 +29,28 @@ namespace FishMMO.Shared
 	/// the bound on that exemption; see <see cref="ResolveEffectiveInterval"/>.
 	/// </para>
 	/// </remarks>
-	public sealed class ObserverStreamingEntry : IObserverSendFilter, FishNet.Observing.IFramedObserverSendFilter
+	public sealed class ObserverStreamingEntry
 	{
 		/// <summary>The character's network object.</summary>
-		public NetworkObject NetworkObject { get; }
+		public NetworkSystemObject NetworkObject { get; }
+
+		/// <summary>
+		/// The object's first system when the entry was filed: the key <see cref="ObserverStreamingRegistry.TryGetEntry"/>
+		/// finds it by, and the system whose interest the budget condition answers for. Null for a probe.
+		/// </summary>
+		internal NetworkSystem NetworkSystem { get; }
+
+		/// <summary>
+		/// The object's id (its first system's when filed; 0 for a probe), the key the per-viewer pairs and resource wants are kept
+		/// by. Kept rather than read, so the ranking threads never touch the object.
+		/// </summary>
+		public int ObjectId { get; }
+
+		/// <summary>
+		/// This object's companion check (its owner always observes it), for the world budget condition, which keeps
+		/// nothing per object; see <see cref="CompanionVisibility"/>. A field, so the check's cache is written in place.
+		/// </summary>
+		internal CompanionVisibility Companion;
 
 		/// <summary>The object's GameObject and Transform, cached: each pass over an occupied scene reads its scene and position.</summary>
 		internal GameObject GameObject { get; }
@@ -70,7 +86,7 @@ namespace FishMMO.Shared
 		internal Vector3 ProbePosition;
 
 		/// <summary>True while the object is still spawned; a pass over an occupied scene drops entries that are not.</summary>
-		internal bool IsLive => isProbe ? ProbeLive : NetworkObject != null && NetworkObject.IsSpawned;
+		internal bool IsLive => isProbe ? ProbeLive : NetworkSystem != null && NetworkSystem.IsStarted && NetworkObject != null;
 
 		/// <summary>The scene the object is in now (a native read), for a pass over an occupied scene to notice a move.</summary>
 		internal SceneHandle ReadLiveScene() => isProbe ? ProbeScene : GameObject.scene.handle;
@@ -85,8 +101,8 @@ namespace FishMMO.Shared
 		/// What kind of entity this is, read from its <see cref="ClassifiedDistanceCondition"/>.
 		/// </summary>
 		/// <remarks>
-		/// Objects whose distance condition is a plain FishNet <c>DistanceCondition</c>, or which have
-		/// none at all, report <see cref="ObserverClassification.Monster"/> and fall back to the shared
+		/// Objects with no classified distance condition (or whose condition has not been evaluated yet,
+		/// <see cref="AdoptClassification"/>) report <see cref="ObserverClassification.Monster"/> and fall back to the shared
 		/// <c>ObserverStreamingPolicy.VisibilityBudget</c> — the behaviour of the whole system before
 		/// classifications existed.
 		/// </remarks>
@@ -135,9 +151,9 @@ namespace FishMMO.Shared
 				: ObserverStreamingPolicy.VisibilityBudget;
 
 		/// <summary>The configured range from the prefab's distance condition, before density scaling.</summary>
-		public float BaseRange { get; }
+		public float BaseRange { get; private set; }
 
-		/// <summary>The range most recently applied to the distance condition.</summary>
+		/// <summary>The range most recently applied: what the object's distance condition measures against.</summary>
 		public float AppliedRange { get; private set; }
 
 		/// <summary>
@@ -269,7 +285,6 @@ namespace FishMMO.Shared
 			NearestViewerDistance = NoViewerDistance;
 			HasViewerMeasurement = true;
 			ClearIntervals();
-			servedClientIds.Clear();
 		}
 
 		/// <summary>Number of viewers this entry is currently rate limited for.</summary>
@@ -317,14 +332,20 @@ namespace FishMMO.Shared
 		/// <summary>One observer's assigned interval and which policy assigned it.</summary>
 		private struct CapInterval
 		{
-			/// <summary>The observer's <see cref="NetworkConnection.ObserverSlotStamp"/> when assigned; 0 for none.</summary>
+			/// <summary>The observer's <see cref="ObserverSlots.Holder.ObserverSlotStamp"/> when assigned; 0 for none.</summary>
 			public uint Stamp;
 			public byte Interval;
 			public IntervalOrigin Origin;
 		}
 
-		private readonly DistanceCondition distanceCondition;
-		private readonly ClassifiedDistanceCondition classifiedCondition;
+		/// <summary>The object's classified distance condition asset, once its condition was evaluated (<see cref="AdoptClassification"/>).</summary>
+		private ClassifiedDistanceCondition classifiedCondition;
+
+		/// <summary>
+		/// The object's classified distance condition asset, or null while it has none: what staff tools read where they read the
+		/// FishNet <c>NetworkObserver</c>'s conditions.
+		/// </summary>
+		public ClassifiedDistanceCondition ClassifiedCondition => classifiedCondition;
 		private readonly NetworkTransformDistanceLod distanceLod;
 
 		/// <summary>
@@ -338,19 +359,6 @@ namespace FishMMO.Shared
 
 		/// <summary>Records in <see cref="intervalsBySlot"/> with a stamp: the observers limited.</summary>
 		private int limitedCount;
-
-		/// <summary>
-		/// Observers this entry has already sent to since they became observers. See
-		/// <see cref="ShouldSend"/> for what the first send is exempt from, and
-		/// <see cref="ForgetDepartedObservers"/> for how a re-admitted observer gets the exemption back.
-		/// </summary>
-		private readonly HashSet<int> servedClientIds = new HashSet<int>();
-
-		/// <summary>Pass-scoped scratch, shared across entries: the client ids currently observing one object.</summary>
-		private static readonly HashSet<int> observingScratch = new HashSet<int>();
-
-		/// <summary>Pass-scoped scratch, shared across entries: served ids whose observer has left.</summary>
-		private static readonly List<int> departedScratch = new List<int>();
 		private IPartyController partyController;
 		private IGuildController guildController;
 		private ICharacterDamageController damageController;
@@ -358,25 +366,40 @@ namespace FishMMO.Shared
 		private ITargetController targetController;
 		private bool behavioursResolved;
 
-		public ObserverStreamingEntry(NetworkObject networkObject, ICharacter character)
+		public ObserverStreamingEntry(NetworkSystemObject networkObject, ICharacter character)
 		{
 			NetworkObject = networkObject;
+			NetworkSystem = networkObject.FirstSystem;
+			ObjectId = NetworkSystem != null ? (int)NetworkSystem.Id : 0;
 			GameObject = networkObject.gameObject;
 			Transform = networkObject.transform;
 			Character = character;
 			IsPlayer = character is IPlayerCharacter;
-
-			/* Scanned rather than fetched with GetObserverCondition<DistanceCondition>(): that
-			 * helper matches on GetType() == typeof(T), an EXACT comparison, so it returns null for
-			 * the ClassifiedDistanceCondition subclass the project actually authors. Reading the
-			 * cloned list directly finds either one. */
-			distanceCondition = FindDistanceCondition(networkObject);
-			classifiedCondition = distanceCondition as ClassifiedDistanceCondition;
-			BaseRange = distanceCondition != null ? distanceCondition.GetMaximumDistance() : 0f;
-			AppliedRange = BaseRange;
 			Position = networkObject.transform.position;
 			SceneHandle = GameObject.scene.handle;
 			distanceLod = networkObject.GetComponent<NetworkTransformDistanceLod>();
+		}
+
+		/// <summary>
+		/// Gives this entry the object's classified distance condition, which carries its classification, budget and range.
+		/// </summary>
+		/// <remarks>
+		/// The entry does not read the object's conditions, as it read them from the FishNet <c>NetworkObserver</c>; the
+		/// condition hands its asset over the
+		/// first time it is evaluated (<see cref="ObserverStreamingRegistry.RegisterObject"/>), before the object reaches any
+		/// viewer. Until then the entry ranks unclassified, at the shared budget.
+		/// </remarks>
+		/// <returns>True when the entry took the asset (it had none).</returns>
+		internal bool AdoptClassification(ClassifiedDistanceCondition condition)
+		{
+			if (condition == null || classifiedCondition != null)
+			{
+				return false;
+			}
+			classifiedCondition = condition;
+			BaseRange = condition.GetMaximumDistance();
+			AppliedRange = BaseRange;
+			return true;
 		}
 
 		/// <summary>
@@ -392,68 +415,41 @@ namespace FishMMO.Shared
 			ProbeScene = scene;
 		}
 
-		/// <summary>
-		/// The object's distance condition, whatever concrete type it is.
-		/// </summary>
-		/// <remarks>
-		/// The conditions are cloned per object during <c>NetworkObject.Preinitialize</c>, which runs
-		/// before <c>OnStartServer</c> builds this entry, so the list is complete when it is read.
-		/// </remarks>
-		private static DistanceCondition FindDistanceCondition(NetworkObject networkObject)
-		{
-			return FindClassifiedCondition(networkObject) ?? FindPlainDistanceCondition(networkObject);
-		}
-
-		/// <summary>
-		/// The object's <see cref="ClassifiedDistanceCondition"/>, or null. Allocation-free, so the
-		/// registry can ask it on every timed evaluation of every unclassified scene object without
-		/// building an entry it is about to throw away.
-		/// </summary>
-		internal static ClassifiedDistanceCondition FindClassifiedCondition(NetworkObject networkObject)
-		{
-			if (networkObject == null || networkObject.NetworkObserver == null)
-			{
-				return null;
-			}
-			IReadOnlyList<ObserverCondition> conditions = networkObject.NetworkObserver.ObserverConditions;
-			for (int i = 0; i < conditions.Count; ++i)
-			{
-				if (conditions[i] is ClassifiedDistanceCondition found)
-				{
-					return found;
-				}
-			}
-			return null;
-		}
-
-		private static DistanceCondition FindPlainDistanceCondition(NetworkObject networkObject)
-		{
-			if (networkObject.NetworkObserver == null)
-			{
-				return null;
-			}
-			foreach (ObserverCondition condition in networkObject.NetworkObserver.ObserverConditions)
-			{
-				if (condition is DistanceCondition found)
-				{
-					return found;
-				}
-			}
-			return null;
-		}
-
 		/// <summary>Test seam: builds an entry with an explicit distance LOD (or none).</summary>
-		internal ObserverStreamingEntry(NetworkObject networkObject, ICharacter character, NetworkTransformDistanceLod distanceLod)
+		internal ObserverStreamingEntry(NetworkSystemObject networkObject, ICharacter character, NetworkTransformDistanceLod distanceLod)
 			: this(networkObject, character)
 		{
 			this.distanceLod = distanceLod;
 		}
 
+		/// <summary>
+		/// Whether <paramref name="connection"/> is streamed this object now (FishNet's <c>Observers.Contains</c>): the character's
+		/// <see cref="ICharacter.Observers"/>, otherwise the first system's interest. Touches no Unity object, so the ranking
+		/// threads may ask while the main thread waits on them.
+		/// </summary>
+		/// <remarks>
+		/// A system answers <see cref="Nucleus.Managers.Interest.InterestMembership.Streamed"/> for a connection it has never
+		/// resolved, so for an object without a character this also reads true for a connection nothing has decided about.
+		/// </remarks>
+		internal bool IsObservedBy(Connection connection)
+		{
+			if (connection is null)
+			{
+				return false;
+			}
+			if (Character != null && Character.Observers != null)
+			{
+				return Character.Observers.Contains(connection);
+			}
+			return NetworkSystem != null &&
+				NetworkSystem.GetInterestMembership(connection) == Nucleus.Managers.Interest.InterestMembership.Streamed;
+		}
+
 		/// <summary>True when a <see cref="NetworkTransformDistanceLod"/> also shapes this object's sends.</summary>
 		public bool HasDistanceLod => distanceLod != null;
 
-		/// <summary>True when this character's visibility range can be changed at runtime.</summary>
-		public bool HasDistanceCondition => distanceCondition != null;
+		/// <summary>True when this character's visibility range can be changed at runtime: it has a classified distance condition.</summary>
+		public bool HasDistanceCondition => classifiedCondition != null;
 
 		/// <summary>
 		/// Refreshes the cached relevance inputs. Called once per entry per scheduling pass so
@@ -502,9 +498,9 @@ namespace FishMMO.Shared
 				else
 				{
 					Transform target = targetController.Current.Target;
-					if (target != null && target.TryGetComponent(out NetworkObject targetObject))
+					if (target != null && target.TryGetComponent(out NetworkSystemObject targetObject))
 					{
-						CurrentTargetObjectId = targetObject.ObjectId;
+						CurrentTargetObjectId = ObserverStreamingRegistry.ObjectIdOf(targetObject);
 					}
 				}
 			}
@@ -512,7 +508,7 @@ namespace FishMMO.Shared
 			if (CurrentTargetObjectId != 0 && CurrentTargetObjectId != previousTargetObjectId && IsPlayer && NetworkObject != null &&
 				CurrentTargetObjectId >= int.MinValue && CurrentTargetObjectId <= int.MaxValue)
 			{
-				ObserverStreamingRegistry.NoteResourceWant(NetworkObject.Owner, (int)CurrentTargetObjectId);
+				ObserverStreamingRegistry.NoteResourceWant(ObserverStreamingRegistry.OwnerOf(NetworkObject), (int)CurrentTargetObjectId);
 			}
 
 			Vector3 previous = Position;
@@ -540,63 +536,17 @@ namespace FishMMO.Shared
 			 * (PublishViewerMeasurement), even if no viewer measured this entry: that is a measurement —
 			 * "nobody is near" — not a missing one. */
 			pendingNearestViewerDistance = NoViewerDistance;
-
-			ForgetDepartedObservers();
 		}
 
 		/// <summary>
-		/// Drops first-send bookkeeping for connections that are no longer observers, so a connection
-		/// re-admitted later — a range re-entry, a budget re-admit, a scene load boundary — is exempt
-		/// again on its first packet.
-		/// </summary>
-		/// <remarks>
-		/// Once per scheduling pass, the cadence the rest of this entry is refreshed on. Shared static
-		/// scratch collections rather than per-entry ones: this runs for every entry in the pass and
-		/// must not allocate. Same idiom as <c>NetworkTransformDistanceLod.departed</c>.
-		/// </remarks>
-		private void ForgetDepartedObservers()
-		{
-			if (servedClientIds.Count < 1)
-			{
-				return;
-			}
-
-			HashSet<NetworkConnection> observers = NetworkObject.Observers;
-			observingScratch.Clear();
-			if (observers != null)
-			{
-				foreach (NetworkConnection observer in observers)
-				{
-					if (observer != null)
-					{
-						observingScratch.Add(observer.ClientId);
-					}
-				}
-			}
-
-			departedScratch.Clear();
-			foreach (int clientId in servedClientIds)
-			{
-				if (!observingScratch.Contains(clientId))
-				{
-					departedScratch.Add(clientId);
-				}
-			}
-			for (int i = 0; i < departedScratch.Count; ++i)
-			{
-				servedClientIds.Remove(departedScratch[i]);
-			}
-		}
-
-		/// <summary>
-		/// Applies a density-scaled range to the distance condition when it differs from the
-		/// applied one by at least <see cref="ObserverStreamingPolicy.RangeChangeThreshold"/>.
-		/// The timed observer rebuild picks the new distance up on its next cycle.
+		/// Applies a density-scaled range when it differs from the applied one by at least
+		/// <see cref="ObserverStreamingPolicy.RangeChangeThreshold"/>. The object's distance condition reads it, so Nucleus
+		/// picks the new distance up on the object's next evaluation (every <c>InterestManager.EvaluationIntervalTicks</c>).
 		/// </summary>
 		/// <returns>True when the range was changed.</returns>
 		public bool ApplyRange(float range)
 		{
-			if (distanceCondition == null)
+			if (classifiedCondition == null)
 			{
 				return false;
 			}
@@ -605,7 +555,6 @@ namespace FishMMO.Shared
 				return false;
 			}
 			AppliedRange = range;
-			distanceCondition.SetMaximumDistance(range);
 			return true;
 		}
 
@@ -633,9 +582,9 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// True when <see cref="SetIntervalAt"/> sets an interval for the holder of <paramref name="slot"/> in
-		/// <paramref name="table"/> exactly as <see cref="SetInterval(NetworkConnection, byte, IntervalOrigin)"/> would for it:
+		/// <paramref name="table"/> exactly as <see cref="SetInterval(Connection, byte, IntervalOrigin)"/> would for it:
 		/// this entry is in the table's scene, its records are indexed by that table and have room for the slot. Otherwise
-		/// <see cref="SetInterval(NetworkConnection, byte, IntervalOrigin)"/> would give the observer a slot, index the records
+		/// <see cref="SetInterval(Connection, byte, IntervalOrigin)"/> would give the observer a slot, index the records
 		/// anew or grow them, which only the main thread may do.
 		/// </summary>
 		internal bool TakesIntervalAt(ObserverSlots.Table table, int slot) =>
@@ -645,7 +594,7 @@ namespace FishMMO.Shared
 		internal bool IsIndexedBy(ObserverSlots.Table table) => ReferenceEquals(intervalTable, table);
 
 		/// <summary>
-		/// <see cref="SetInterval(NetworkConnection, byte, IntervalOrigin)"/> for an observer that holds <paramref name="slot"/>
+		/// <see cref="SetInterval(Connection, byte, IntervalOrigin)"/> for an observer that holds <paramref name="slot"/>
 		/// (stamped <paramref name="stamp"/>) in the table this entry is indexed by, when <see cref="TakesIntervalAt"/> said so.
 		/// Safe on a job worker while other workers set other slots of this entry: it writes only its own slot's record, and
 		/// counts with interlocked steps.
@@ -684,7 +633,7 @@ namespace FishMMO.Shared
 		/// Sets the send interval for one observer as a RELEVANCE CAP interval. An interval of 1
 		/// removes the limit.
 		/// </summary>
-		public void SetInterval(NetworkConnection connection, byte interval)
+		public void SetInterval(Connection connection, byte interval)
 		{
 			SetInterval(connection, interval, IntervalOrigin.RelevanceCap);
 		}
@@ -697,7 +646,7 @@ namespace FishMMO.Shared
 		/// The observer is given a slot in this entry's scene instance if it holds none there: the registry limits only
 		/// viewers ranked in the entry's own scene, whose characters stand in it.
 		/// </remarks>
-		public void SetInterval(NetworkConnection connection, byte interval, IntervalOrigin origin)
+		public void SetInterval(Connection connection, byte interval, IntervalOrigin origin)
 		{
 			// A connection compares equal to null only when it is null: the plain test, once per limited pair.
 			if (connection is null)
@@ -705,8 +654,9 @@ namespace FishMMO.Shared
 				return;
 			}
 			bool clear = interval <= 1 || origin == IntervalOrigin.None;
-			ObserverSlots.Table table = connection.ObserverSlotTable as ObserverSlots.Table;
-			if (table == null || table.Scene != SceneHandle || connection.ObserverSlot < 0)
+			ObserverSlots.TryGetHolder(connection, out ObserverSlots.Holder holder);
+			ObserverSlots.Table table = holder?.ObserverSlotTable;
+			if (table == null || table.Scene != SceneHandle || holder.ObserverSlot < 0)
 			{
 				if (clear)
 				{
@@ -714,13 +664,14 @@ namespace FishMMO.Shared
 					return;
 				}
 				table = ObserverSlots.Assign(connection, SceneHandle);
+				holder = ObserverSlots.HolderOf(connection);
 			}
 			if (!ReferenceEquals(table, intervalTable))
 			{
 				ClearIntervals();
 				intervalTable = table;
 			}
-			int slot = connection.ObserverSlot;
+			int slot = holder.ObserverSlot;
 			if (slot >= intervalsBySlot.Length)
 			{
 				System.Array.Resize(ref intervalsBySlot, table.Capacity > slot ? table.Capacity : slot + 1);
@@ -741,23 +692,24 @@ namespace FishMMO.Shared
 			{
 				limitedCount++;
 			}
-			record = new CapInterval { Stamp = connection.ObserverSlotStamp, Interval = interval, Origin = origin };
+			record = new CapInterval { Stamp = holder.ObserverSlotStamp, Interval = interval, Origin = origin };
 		}
 
 		/// <summary>
 		/// This entry's assigned interval for <paramref name="connection"/>, when it has one.
 		/// </summary>
-		/// <remarks>Read on the job workers during the frame fan-out, while the main thread waits: reads only.</remarks>
-		private bool TryGetCap(NetworkConnection connection, out CapInterval assigned)
+		/// <remarks>Reads only.</remarks>
+		private bool TryGetCap(Connection connection, out CapInterval assigned)
 		{
-			if (connection is not null && intervalTable != null && ReferenceEquals(connection.ObserverSlotTable, intervalTable))
+			if (intervalTable != null && ObserverSlots.TryGetHolder(connection, out ObserverSlots.Holder holder) &&
+				ReferenceEquals(holder.ObserverSlotTable, intervalTable))
 			{
-				int slot = connection.ObserverSlot;
+				int slot = holder.ObserverSlot;
 				CapInterval[] records = intervalsBySlot;
 				if ((uint)slot < (uint)records.Length)
 				{
 					assigned = records[slot];
-					if (assigned.Stamp != 0u && assigned.Stamp == connection.ObserverSlotStamp)
+					if (assigned.Stamp != 0u && assigned.Stamp == holder.ObserverSlotStamp)
 					{
 						return true;
 					}
@@ -768,22 +720,22 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Send interval assigned to an observer by the viewer cap; 1 when unlimited.</summary>
-		public byte GetInterval(NetworkConnection connection)
+		public byte GetInterval(Connection connection)
 		{
 			return TryGetCap(connection, out CapInterval assigned) ? assigned.Interval : (byte)1;
 		}
 
 		/// <summary>Which policy assigned this observer's interval; <see cref="IntervalOrigin.None"/> when none did.</summary>
-		public IntervalOrigin GetIntervalOrigin(NetworkConnection connection)
+		public IntervalOrigin GetIntervalOrigin(Connection connection)
 		{
 			return TryGetCap(connection, out CapInterval assigned) ? assigned.Origin : IntervalOrigin.None;
 		}
 
 		/// <summary>
-		/// Send interval an observer actually receives, composing the cap interval, the distance LOD
-		/// interval and the engagement exemption.
+		/// Send interval an observer would receive, composing the cap interval, the distance LOD
+		/// interval and the engagement exemption. Nothing applies it (see <see cref="ObserverStreamingPolicy"/>).
 		/// </summary>
-		public byte GetEffectiveInterval(NetworkConnection connection)
+		public byte GetEffectiveInterval(Connection connection)
 		{
 			// One lookup per table: every update to every observer comes through here.
 			byte capInterval = 1;
@@ -857,61 +809,23 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// <see cref="ShouldSend"/> for a NetworkTransform frame update, decided on a job worker: the caller tracks the
-		/// first send per connection and passes the tick the update was queued on. Reads only the cap and distance
-		/// intervals, which are written in the post tick, never while frames are written.
+		/// The per-observer send decision for an unreliable update to <paramref name="connection"/>, as FishNet's frame
+		/// writer asked it: the caller tracks the first send per connection and passes the tick the update goes out on.
+		/// Nothing asks it now; kept as the rule one would apply.
 		/// </summary>
-		public bool ShouldSendFramed(NetworkObject networkObject, NetworkConnection connection, bool firstSend, uint tick)
+		public bool ShouldSendFramed(Connection connection, bool firstSend, uint tick)
 		{
 			if (connection is null)
 			{
 				return true;
 			}
 			return ObserverStreamingPolicy.ShouldSendToObserver(
-				Channel.Unreliable,
-				connection == networkObject.Owner,
+				false,
+				ReferenceEquals(connection, ObserverStreamingRegistry.OwnerOf(NetworkObject)),
 				firstSend,
 				GetEffectiveInterval(connection),
 				tick,
-				connection.ClientId);
-		}
-
-		/// <inheritdoc/>
-		public bool ShouldSend(NetworkObject networkObject, NetworkConnection connection, Channel channel)
-		{
-			if (connection == null)
-			{
-				return true;
-			}
-
-			/* The first send to a new observer is never shaped.
-			 *
-			 * The receiver's previous goal is the reliable spawn baseline, whose tick is 0, and
-			 * NetworkTransform.GetTickDifference reads a zero predecessor as exactly ONE tick of
-			 * motion. Skip the first packet and the next one carries N ticks of motion to be played
-			 * in one — the same lurch the _observersRpcSettled latch was added to remove, except that
-			 * latch is per BEHAVIOUR and is re-armed only by a reliable send or ResetState, never by
-			 * an observer being ADDED. Claimed on unreliable sends only: the reliable baseline is what
-			 * the exemption is measured FROM, so counting it would spend the exemption before the
-			 * first unreliable packet needed it. Released again when the observer leaves — see
-			 * ForgetDepartedObservers. */
-			bool isOwner = connection == networkObject.Owner;
-			bool firstSend = !isOwner && channel == Channel.Unreliable && servedClientIds.Add(connection.ClientId);
-
-			/* Reliable sends are never shaped: the settle after a stop must reach everyone. FishNet
-			 * only consults the filter for unreliable RPCs, but the contract is enforced inside
-			 * ShouldSendToObserver too so a caller invoking this directly gets the same answer.
-			 *
-			 * The owner always hears about its own character; only spectators are shaped. (A
-			 * NetworkTransform that its owner would discard is already excluded before the filter
-			 * runs — see NetworkBehaviour.ExcludeOwnerFromUnbufferedObserversRpcs.) */
-			return ObserverStreamingPolicy.ShouldSendToObserver(
-				channel,
-				isOwner,
-				firstSend,
-				GetEffectiveInterval(connection),
-				networkObject.TimeManager != null ? networkObject.TimeManager.LocalTick : 0u,
-				connection.ClientId);
+				(int)connection.Id);
 		}
 	}
 }

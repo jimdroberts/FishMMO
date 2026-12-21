@@ -1,5 +1,4 @@
 using UnityEngine;
-using FishNet.Serializing;
 
 namespace FishMMO.Shared
 {
@@ -664,32 +663,6 @@ namespace FishMMO.Shared
 				case 4: return new Color(t, p, value, alpha); // Between Blue and Magenta
 				default: return new Color(value, p, q, alpha); // Between Magenta and Red (case 5 and others)
 			}
-		}
-
-		/// <summary>
-		/// Reads a <see cref="TinyColor"/> from a <see cref="Reader"/> (FishNet serialization).
-		/// </summary>
-		/// <param name="reader">The FishNet Reader to read from.</param>
-		/// <returns>A new <see cref="TinyColor"/> object deserialized from the reader.</returns>
-		public static TinyColor Read(Reader reader)
-		{
-			byte r = reader.ReadUInt8Unpacked();
-			byte g = reader.ReadUInt8Unpacked();
-			byte b = reader.ReadUInt8Unpacked();
-			byte a = reader.ReadUInt8Unpacked();
-			return new TinyColor(r, g, b, a);
-		}
-
-		/// <summary>
-		/// Writes the <see cref="TinyColor"/> to a <see cref="Writer"/> (FishNet serialization).
-		/// </summary>
-		/// <param name="writer">The FishNet Writer to write to.</param>
-		public void Write(Writer writer)
-		{
-			writer.WriteUInt8Unpacked(r);
-			writer.WriteUInt8Unpacked(g);
-			writer.WriteUInt8Unpacked(b);
-			writer.WriteUInt8Unpacked(a);
 		}
 	}
 }

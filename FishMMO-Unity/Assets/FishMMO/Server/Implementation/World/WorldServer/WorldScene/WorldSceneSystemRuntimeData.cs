@@ -62,7 +62,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// A duration, so not the wall clock: on <c>DateTime.UtcNow</c> a host clock stepped forward
 		/// aged every waiting connection at once and the next purge sweep emptied the queue.
 		/// </remarks>
-		public Dictionary<int, double> WaitingQueueEnteredAtByClientId { get; set; }
+		public Dictionary<uint, double> WaitingQueueEnteredAtByClientId { get; set; }
 
 		/// <summary>
 		/// Cache of scene server addresses keyed by scene server ID.
@@ -122,7 +122,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			NextWaitQueueUpdate = 0.0f;
 			NextQueuePositionUpdate = 0.0f;
 			InstanceLookupDebounce = new ExpiringKeyTracker<string>(StringComparer.OrdinalIgnoreCase);
-			WaitingQueueEnteredAtByClientId = new Dictionary<int, double>();
+			WaitingQueueEnteredAtByClientId = new Dictionary<uint, double>();
 			SceneServerAddressCache = new TimedCache<long, ushort>();
 			CachedSceneCharacterCount = 0;
 			CachedSceneCharacterCountAt = double.NegativeInfinity;

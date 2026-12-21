@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using UnityEngine.UIElements;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using FishMMO.Shared;
 
 using UnityEngine;
@@ -125,9 +126,9 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<DialogueStartBroadcast>(OnClientDialogueStartReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<DialogueChoiceResultBroadcast>(OnClientDialogueChoiceResultReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<DialogueEndBroadcast>(OnClientDialogueEndReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<DialogueStartBroadcast>(OnClientDialogueStartReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<DialogueChoiceResultBroadcast>(OnClientDialogueChoiceResultReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<DialogueEndBroadcast>(OnClientDialogueEndReceived);
 		}
 
 		/// <summary>
@@ -135,9 +136,9 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<DialogueStartBroadcast>(OnClientDialogueStartReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<DialogueChoiceResultBroadcast>(OnClientDialogueChoiceResultReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<DialogueEndBroadcast>(OnClientDialogueEndReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<DialogueStartBroadcast>(OnClientDialogueStartReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<DialogueChoiceResultBroadcast>(OnClientDialogueChoiceResultReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<DialogueEndBroadcast>(OnClientDialogueEndReceived);
 		}
 
 		/// <summary>
@@ -151,9 +152,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles the server starting a dialogue session. Resolves the template and displays the start node.
 		/// </summary>
+		/// <param name="context">The message context.</param>
 		/// <param name="msg">The dialogue start broadcast.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientDialogueStartReceived(DialogueStartBroadcast msg, Channel channel)
+		private void OnClientDialogueStartReceived(in MessageContext context, DialogueStartBroadcast msg)
 		{
 			DialogueTemplate template = DialogueTemplate.Get<DialogueTemplate>(msg.TemplateID);
 			if (template == null)
@@ -234,7 +235,7 @@ namespace FishMMO.Client
 				return;
 			}
 
-			Client.NetworkManager.ClientManager.Broadcast(new DialogueChoiceBroadcast()
+			Client.Broadcast(new DialogueChoiceBroadcast()
 			{
 				InteractableID = currentInteractableID,
 				NodeId = currentNode.NodeId,
@@ -247,9 +248,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles the server accepting a dialogue choice. Advances to the next node or closes the dialogue.
 		/// </summary>
+		/// <param name="context">The message context.</param>
 		/// <param name="msg">The dialogue choice result broadcast.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientDialogueChoiceResultReceived(DialogueChoiceResultBroadcast msg, Channel channel)
+		private void OnClientDialogueChoiceResultReceived(in MessageContext context, DialogueChoiceResultBroadcast msg)
 		{
 			cachedChoices = msg.UpdatedChoices;
 
@@ -272,9 +273,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles the server forcibly ending the dialogue (e.g., out of range).
 		/// </summary>
+		/// <param name="context">The message context.</param>
 		/// <param name="msg">The dialogue end broadcast.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientDialogueEndReceived(DialogueEndBroadcast msg, Channel channel)
+		private void OnClientDialogueEndReceived(in MessageContext context, DialogueEndBroadcast msg)
 		{
 			CloseDialogue();
 		}
@@ -397,7 +398,7 @@ namespace FishMMO.Client
 				return;
 			}
 
-			Client.NetworkManager.ClientManager.Broadcast(new DialogueChoiceBroadcast()
+			Client.Broadcast(new DialogueChoiceBroadcast()
 			{
 				InteractableID = currentInteractableID,
 				NodeId = currentNode.NodeId,

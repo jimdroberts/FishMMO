@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using FishMMO.Shared.Core;
+using Nucleus.Systems;
 
 namespace FishMMO.Shared
 {
@@ -60,7 +61,7 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			if (!initiator.NetworkObject.IsOwner)
+			if (!initiator.NetworkSystem.IsController(ControllerType.Client))
 			{
 				return;
 			}

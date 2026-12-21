@@ -365,8 +365,8 @@ namespace FishMMO.Shared
 		/// <summary>Teleports <paramref name="character"/> if it is a server character free to go and the portal lets it.</summary>
 		private void TryTeleport(IPlayerCharacter character)
 		{
-			if (character.NetworkObject == null ||
-				!character.NetworkObject.IsServerInitialized)
+			if (character.NetworkSystem == null ||
+				!character.NetworkSystem.IsServerStarted)
 			{
 				return;
 			}

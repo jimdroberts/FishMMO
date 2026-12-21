@@ -1,7 +1,7 @@
 using System;
-using FishNet.Broadcast;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 
 namespace FishMMO.Shared
 {
@@ -15,25 +15,25 @@ namespace FishMMO.Shared
 	/// </remarks>
 	public static class OwnerSends
 	{
-		private struct Waiting<T> where T : struct, IBroadcast
+		private struct Waiting<T> where T : struct, IMessage
 		{
-			public NetworkConnection To;
+			public Connection To;
 			public T Message;
 
 			public static readonly Action<Waiting<T>> Send = waiting =>
 			{
 				// Gone between the asking and the sending: nobody to tell.
-				if (waiting.To.IsActive)
+				if (waiting.To.IsUsable)
 				{
-					waiting.To.Broadcast(waiting.Message, true, Channel.Reliable);
+					waiting.To.SendMessage(Channel.Reliable, waiting.Message);
 				}
 			};
 		}
 
 		/// <summary>Sends <paramref name="message"/> reliably to <paramref name="to"/>; nothing when it is no longer connected.</summary>
-		public static void Send<T>(NetworkConnection to, T message) where T : struct, IBroadcast
+		public static void Send<T>(Connection to, T message) where T : struct, IMessage
 		{
-			if (to == null || !to.IsActive)
+			if (to == null || !to.IsUsable)
 			{
 				return;
 			}

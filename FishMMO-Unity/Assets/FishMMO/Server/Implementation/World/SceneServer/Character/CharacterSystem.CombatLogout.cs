@@ -1,5 +1,4 @@
-﻿using FishNet.Connection;
-using FishNet.Object;
+﻿using Nucleus.Connections;
 using System;
 using System.Threading.Tasks;
 using System.Collections.Generic;
@@ -69,7 +68,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public bool TryGetBody(out IPlayerCharacter body)
 			{
 				body = Character;
-				if (IsGone(body) || body.NetworkObject == null || !body.NetworkObject.IsSpawned || body.ID != CharacterID)
+				if (IsGone(body) || body.NetworkObject == null || !body.IsSpawned || body.ID != CharacterID)
 				{
 					body = null;
 					return false;
@@ -124,12 +123,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// because its owner disconnected mid-combat.
 		/// </summary>
 		/// <remarks>
-		/// Ownership is dropped here rather than left dangling. FishNet despawns everything in
-		/// <c>connection.Objects</c> from <c>ServerObjects.ClientDisconnected</c>, and the only
-		/// built-in opt-out is a serialized per-prefab flag this code cannot set. Because
-		/// <c>OnRemoteConnectionState(Stopped)</c> is raised *before* that cleanup runs,
-		/// removing ownership now takes the body out of the collection in time and FishNet
-		/// leaves it alone.
+		/// Control is handed back to the server here rather than left to the departure. The body stays spawned until the
+		/// linger ends, when it is saved and then despawned.
 		/// </remarks>
 		/// <param name="character">Character whose owner just disconnected.</param>
 		/// <returns><c>true</c> when the body was retained; <c>false</c> to fall through to the normal save-and-despawn.</returns>
@@ -140,7 +135,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return false;
 			}
 
-			if (character == null || character.NetworkObject == null || !character.NetworkObject.IsSpawned)
+			if (character == null || character.NetworkObject == null || !character.IsSpawned)
 			{
 				return false;
 			}
@@ -165,12 +160,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			try
 			{
-				character.NetworkObject.RemoveOwnership();
+				character.NetworkObject.SetController(null);
 			}
 			catch (Exception ex)
 			{
-				// Without this the body would be despawned by FishNet moments from now, so a
-				// half-applied linger is worse than none: fall back to the normal path.
+				// A half-applied linger is worse than none: fall back to the normal path.
 				Log.Error("CharacterSystem", $"Failed to remove ownership for lingering character {character.ID}: {ex}");
 				return false;
 			}
@@ -341,7 +335,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			CharacterSessionInfo? sessionInfo = null;
-			if (Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) &&
+			if (Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) &&
 				data.SessionTokens.TryGetValue(characterID, out CharacterSessionInfo si))
 			{
 				data.SessionTokens.Remove(characterID);
@@ -517,11 +511,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </para>
 		/// </remarks>
 		/// <param name="conn">The reconnecting connection.</param>
+		/// <param name="connId">The connection's Id when it authenticated.</param>
 		/// <param name="accountName">Account that authenticated.</param>
 		/// <param name="characterService">Character service for the load.</param>
 		/// <param name="serverID">This scene server's ID.</param>
 		/// <returns><c>true</c> when a lingering body was claimed and the load was started.</returns>
-		private bool TryReattachLingeringCharacter(NetworkConnection conn, string accountName, ICharacterService characterService, long serverID)
+		private bool TryReattachLingeringCharacter(Connection conn, uint connId, string accountName, ICharacterService characterService, long serverID)
 		{
 			if (string.IsNullOrEmpty(accountName) ||
 				!lingeringCharactersByAccount.TryGetValue(accountName, out long characterID) ||
@@ -542,7 +537,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// puts it back; on failure it releases it — the same contract every other load path
 			// follows, so no branch here can strand it.
 			CharacterSessionInfo? sessionInfo = null;
-			if (Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> data) &&
+			if (Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> data) &&
 				data.SessionTokens.TryGetValue(characterID, out CharacterSessionInfo si))
 			{
 				data.SessionTokens.Remove(characterID);
@@ -595,7 +590,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			long heldServerID = sessionInfo.Value.ServerID;
 
 			if (!EnqueueAsyncWork(() => ReattachAndLoadAsync(
-					conn, accountName, characterService, serverID,
+					conn, connId, accountName, characterService, serverID,
 					charData, subEntities, itemFlush, heldToken), charData.ID))
 			{
 				// Nothing will run the save or the load, so hand the claim back rather than
@@ -628,7 +623,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private void AdjustLingeringSceneCount(LingeringCharacter entry, int amount)
 		{
 			if (entry == null ||
-				!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem))
+				!Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem))
 			{
 				return;
 			}
@@ -651,8 +646,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// Out of the world scene, as every once-spawned character is pooled. See SaveAndDespawnCharacter.
 			if (!PersistentPool.Despawn(Server.NetworkWrapper.NetworkManager, character.NetworkObject))
 			{
-				Server.NetworkWrapper.NetworkManager.StorePooledInstantiated(character.NetworkObject, true);
-				PersistentPool.Keep(Server.NetworkWrapper.NetworkManager, character.NetworkObject);
+				PersistentPool.StorePooledInstantiated(character.NetworkObject);
 			}
 		}
 
@@ -660,7 +654,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Persists the reclaimed body, then runs the normal character load against it.
 		/// </summary>
 		private async System.Threading.Tasks.Task ReattachAndLoadAsync(
-			NetworkConnection conn,
+			Connection conn,
+			uint connId,
 			string accountName,
 			ICharacterService characterService,
 			long serverID,
@@ -686,7 +681,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * the server that owns the character now. */
 			if (outcome == CharacterSaveOutcome.OwnershipLost)
 			{
-				TryEnqueueMainThread(() => DisconnectWithNotice(conn, DisconnectNoticeReason.SessionSuperseded));
+				TryEnqueueMainThread(() => DisconnectWithNotice(conn, connId, DisconnectNoticeReason.SessionSuperseded));
 				return;
 			}
 
@@ -704,7 +699,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (itemOutcome == ItemWriteOutcome.NotOwned)
 			{
 				// As for the row: another server owns the character, so nothing here may load it.
-				TryEnqueueMainThread(() => DisconnectWithNotice(conn, DisconnectNoticeReason.SessionSuperseded));
+				TryEnqueueMainThread(() => DisconnectWithNotice(conn, connId, DisconnectNoticeReason.SessionSuperseded));
 				return;
 			}
 
@@ -723,14 +718,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				await Log.Warning("CharacterSystem",
 					$"ReattachAndLoadAsync: the item flush for character {charData.ID} has not landed; the reload is abandoned until it does.");
 				QueuePendingFlush(charData.ID, null, new CharacterSessionInfo(heldToken, serverID), itemFlush);
-				TryEnqueueMainThread(() => DisconnectWithNotice(conn, DisconnectNoticeReason.ServerError));
+				TryEnqueueMainThread(() => DisconnectWithNotice(conn, connId, DisconnectNoticeReason.ServerError));
 				return;
 			}
 
 			// The character ID travels with the token: LoadCharacterAsync has to be able to hand
 			// this claim back on any path that abandons the load, including the ones that fail
 			// before a character row has been read.
-			await LoadCharacterAsync(conn, accountName, characterService, serverID, heldToken, charData.ID);
+			await LoadCharacterAsync(conn, connId, accountName, characterService, serverID, heldToken, charData.ID);
 		}
 
 		/// <summary>
@@ -756,7 +751,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="now">Realtime seconds, for the fault report.</param>
 		/// <returns>How many bodies failed to capture and were skipped this pass.</returns>
 		private int AppendLingeringCharacterSnapshots(
-			ICharacterMappingData<NetworkConnection> mappingData,
+			ICharacterMappingData<Connection> mappingData,
 			List<(CharacterData Data, CharacterSessionInfo? Ownership)> characterData,
 			SubEntitySnapshot subEntities,
 			double now)
@@ -808,7 +803,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// The linger keeps its claim in SessionTokens on purpose, so this write can prove
 			// ownership like every other save the server makes while it holds one.
 			CharacterSessionInfo? ownership = null;
-			if (Server.DataContainerRegistry.TryGet(out ICharacterMappingData<NetworkConnection> mappingData) &&
+			if (Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData) &&
 				mappingData.SessionTokens.TryGetValue(character.ID, out CharacterSessionInfo held))
 			{
 				ownership = held;

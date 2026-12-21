@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using FishNet.Managing;
-using FishNet.Object;
-using FishNet.Transporting;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
 using FishMMO.Shared;
+using FishMMO.Shared.Core;
 using UnityEngine;
 
 namespace FishMMO.Client
@@ -47,7 +47,7 @@ namespace FishMMO.Client
 			ClientServices.Register(ServiceId, () => new HitboxDebugView());
 		}
 
-		private NetworkManager networkManager;
+		private CoreManager networkManager;
 		private bool showing;
 		private Mesh mesh;
 		private Material material;
@@ -57,16 +57,16 @@ namespace FishMMO.Client
 		private readonly List<int> indices = new List<int>(8192);
 
 		/// <inheritdoc />
-		public void Initialize(NetworkManager manager)
+		public void Initialize(CoreManager manager)
 		{
 			networkManager = manager;
-			networkManager?.ClientManager.RegisterBroadcast<HitboxDebugBroadcast>(OnHitboxDebug);
+			networkManager?.MessageManager.RegisterMessageHandler<HitboxDebugBroadcast>(OnHitboxDebug);
 		}
 
 		/// <inheritdoc />
 		public void Tick(float deltaTime)
 		{
-			if (!showing || networkManager == null || networkManager.ClientManager == null)
+			if (!showing || networkManager == null || !networkManager.TransportManager.IsClientStarted)
 			{
 				return;
 			}
@@ -79,10 +79,12 @@ namespace FishMMO.Client
 			vertices.Clear();
 			colors.Clear();
 			indices.Clear();
-			foreach (NetworkObject networkObject in networkManager.ClientManager.Objects.Spawned.Values)
+			// Every character this client has, from BaseCharacter's own list.
+			foreach (ICharacter character in BaseCharacter.ClientCharacters.Values)
 			{
-				if (networkObject == null || (networkObject.transform.position - eye).sqrMagnitude > Reach * Reach ||
-					!networkObject.TryGetComponent(out CharacterAnimationController animation) ||
+				GameObject characterObject = character != null ? character.GameObject : null;
+				if (characterObject == null || (characterObject.transform.position - eye).sqrMagnitude > Reach * Reach ||
+					!characterObject.TryGetComponent(out CharacterAnimationController animation) ||
 					!animation.TryGetHitPose(out HitPoseKey key, out Transform model, out string modelKey))
 				{
 					continue;
@@ -123,7 +125,7 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public void Shutdown()
 		{
-			networkManager?.ClientManager.UnregisterBroadcast<HitboxDebugBroadcast>(OnHitboxDebug);
+			networkManager?.MessageManager.UnregisterMessageHandler<HitboxDebugBroadcast>(OnHitboxDebug);
 			networkManager = null;
 			showing = false;
 			if (mesh != null)
@@ -138,7 +140,7 @@ namespace FishMMO.Client
 			}
 		}
 
-		private void OnHitboxDebug(HitboxDebugBroadcast msg, Channel channel)
+		private void OnHitboxDebug(in MessageContext context, HitboxDebugBroadcast msg)
 		{
 			showing = msg.Show;
 		}

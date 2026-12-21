@@ -18,9 +18,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <remarks>
 		/// The baseline the guild pump diffs a freshly read roster against: departed members are
-		/// the keys missing from the new read, and a <c>GuildRosterDeltaBroadcast</c> carries the
-		/// rows that differ. One collection for both, so the set of members and the rows they were
-		/// sent cannot drift apart.
+		/// the keys missing from the new read, and the rows are what each local member's guild
+		/// state is written from. One collection for both, so the set of members and the rows they
+		/// were written cannot drift apart.
 		/// </remarks>
 		public Dictionary<long, Dictionary<long, GuildAddEntry>> GuildMemberTracker { get; private set; }
 

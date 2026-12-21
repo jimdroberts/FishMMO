@@ -5,9 +5,11 @@
 // which would bury real warnings under hundreds more for code never written against it.
 #nullable enable annotations
 
-using FishNet.Connection;
-using FishNet.Managing;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Managers.Transports;
+using Nucleus.Transports;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using FishMMO.Server.Core;
@@ -30,7 +32,7 @@ namespace FishMMO.Server.Implementation
 	/// Token-based server authenticator for World and Scene servers.
 	/// Delegates all handshake, channel, worker, and protocol logic to
 	/// <see cref="TokenAuthenticatorCore{TConnection}"/> in FishMMO-Auth.
-	/// This class bridges FishNet broadcast events to the core and provides Unity/DB callbacks.
+	/// This class bridges Nucleus broadcast events to the core and provides Unity/DB callbacks.
 	/// </summary>
 	public class TokenServerAuthenticator : BaseServerAuthenticator
 	{
@@ -62,7 +64,7 @@ namespace FishMMO.Server.Implementation
 		/// </summary>
 		/// <remarks>
 		/// Leave enabled for any deployment that sits behind the L4 UDP proxy. There
-		/// <see cref="FishNet.Connection.NetworkConnection.GetAddress"/> returns the proxy's
+		/// <see cref="Connection.RemoteAddress"/> is the proxy's
 		/// loopback for every client, so the IP embedded in the token by the Login Server is
 		/// the only trustworthy one — and it is what the handshake rate limiter keys off. With
 		/// this disabled in a proxied deployment every pre-authentication client would share
@@ -74,7 +76,7 @@ namespace FishMMO.Server.Implementation
 		/// that carry no IP at all, and world entry fails with "missing real IP" for every
 		/// player. Connecting directly is a supported local-testing configuration (see the
 		/// IConnectionTokenKeyService warning in BaseServerAuthenticator), and there
-		/// <c>GetAddress()</c> is already the client's own address, so the limiter keys off it
+		/// <c>RemoteAddress</c> is already the client's own address, so the limiter keys off it
 		/// correctly with nothing lost.
 		/// </para>
 		/// <para>
@@ -209,8 +211,8 @@ namespace FishMMO.Server.Implementation
 		/// Renewal context per authenticated connection, keyed by ClientId. Entries are
 		/// created on the first successful token auth and removed when the connection stops.
 		/// </summary>
-		private readonly ConcurrentDictionary<int, TokenRenewalState> renewalStates =
-			new ConcurrentDictionary<int, TokenRenewalState>();
+		private readonly ConcurrentDictionary<uint, TokenRenewalState> renewalStates =
+			new ConcurrentDictionary<uint, TokenRenewalState>();
 
 		/// <summary>Accumulated time since the last renewal sweep pass.</summary>
 		private float renewalSweepAccumulator;
@@ -356,16 +358,16 @@ namespace FishMMO.Server.Implementation
 			return unwrapped;
 		}
 		/// <inheritdoc/>
-		protected override BaseAuthenticatorCore<NetworkConnection> Core => core;
+		protected override BaseAuthenticatorCore<Connection> Core => core;
 
 		#region Lifecycle
 
 		/// <inheritdoc/>
 		protected override void InitializeCoreInstance()
 		{
-			var tam = Server.AccountManager as ITokenAccountManager<NetworkConnection>
+			var tam = Server.AccountManager as ITokenAccountManager<Connection>
 				?? throw new InvalidOperationException(
-					$"{LogPrefix}: Server.AccountManager must implement ITokenAccountManager<NetworkConnection>. " +
+					$"{LogPrefix}: Server.AccountManager must implement ITokenAccountManager<Connection>. " +
 					$"Actual type: {Server.AccountManager?.GetType().FullName ?? "null"}.");
 			core = new TokenCore(this, tam);
 
@@ -385,15 +387,15 @@ namespace FishMMO.Server.Implementation
 				// There is no queue to hand a refused handshake to, so a lower cap would only turn
 				// a burst of arrivals from the login server into refused handshakes.
 				core.MaxPendingAuthConnections = Server.Configuration.GetInt("AuthMaxPendingConnections",
-					BaseAuthenticatorCore<NetworkConnection>.DefaultMaxPendingAuthConnections);
+					BaseAuthenticatorCore<Connection>.DefaultMaxPendingAuthConnections);
 				// Sign-ins one address may complete within two seconds, the same key on every server.
 				core.HandshakeIpBurst = Server.Configuration.GetInt("AuthSignInBurstPerIP",
-					BaseAuthenticatorCore<NetworkConnection>.DefaultHandshakeIpBurst);
+					BaseAuthenticatorCore<Connection>.DefaultHandshakeIpBurst);
 			}
 		}
 
 		/// <inheritdoc/>
-		public override IAccountManager<NetworkConnection> CreateAccountManager() =>
+		public override IAccountManager<Connection> CreateAccountManager() =>
 			new TokenAccountManager();
 
 		/// <summary>
@@ -444,9 +446,9 @@ namespace FishMMO.Server.Implementation
 		}
 
 		/// <inheritdoc/>
-		protected override void RegisterProtocolHandlers(NetworkManager networkManager)
+		protected override void RegisterProtocolHandlers(CoreManager networkManager)
 		{
-			networkManager.ServerManager.RegisterBroadcast<TokenAuthBroadcast>(OnServerTokenAuthBroadcastReceived, false);
+			networkManager.MessageManager.RegisterMessageHandler<TokenAuthBroadcast>(OnServerTokenAuthBroadcastReceived);
 		}
 
 		/// <inheritdoc/>
@@ -456,13 +458,13 @@ namespace FishMMO.Server.Implementation
 		}
 
 		/// <inheritdoc/>
-		protected override void OnConnectionStopped(NetworkConnection conn)
+		protected override void OnConnectionStopped(Connection conn)
 		{
 			if (conn == null) return;
 			// Drop the renewal schedule immediately so a recycled ClientId cannot inherit the
 			// previous occupant's account context. Any renewal still in flight for this entry
 			// fails its identity check and skips the send.
-			renewalStates.TryRemove(conn.ClientId, out _);
+			renewalStates.TryRemove(conn.Id, out _);
 		}
 
 		/// <summary>
@@ -474,12 +476,15 @@ namespace FishMMO.Server.Implementation
 		/// sweep cannot start a second renewal alongside this one; <see cref="RunRenewalAsync"/>
 		/// releases it and sets the next due time.
 		/// </remarks>
-		private Task HandleTokenAuthSuccessAsync(NetworkConnection conn, string accountName, AccessLevel accessLevel, long loginServerId)
+		private Task HandleTokenAuthSuccessAsync(Connection conn, string accountName, AccessLevel accessLevel, long loginServerId)
 		{
 			if (conn == null)
 			{
 				return Task.CompletedTask;
 			}
+
+			// Read once, so the schedule's key and the renewal's identity check are the same Id.
+			uint connId = conn.Id;
 
 			var state = new TokenRenewalState
 			{
@@ -491,9 +496,9 @@ namespace FishMMO.Server.Implementation
 				ConsecutiveFailures = 0,
 			};
 
-			renewalStates[conn.ClientId] = state;
+			renewalStates[connId] = state;
 
-			return RunRenewalAsync(conn, state, throttled: false);
+			return RunRenewalAsync(conn, connId, state, throttled: false);
 		}
 
 		#endregion
@@ -501,13 +506,14 @@ namespace FishMMO.Server.Implementation
 		#region UDP Receiver Gate (routes to core)
 
 		/// <summary>Routes an incoming <see cref="TokenAuthBroadcast"/> to the core token authentication channel.</summary>
-		internal void OnServerTokenAuthBroadcastReceived(NetworkConnection conn, TokenAuthBroadcast msg, Channel channel)
+		internal void OnServerTokenAuthBroadcastReceived(in MessageContext context, TokenAuthBroadcast msg)
 		{
+			Connection conn = context.SenderConnection;
 			// Validate wire-format bounds before any allocation or crypto work.
 			// Reject oversized payloads on the network thread.
 			if (msg.Token == null || msg.Token.Length > AuthSizeLimits.MaxTokenAuthSize)
 			{
-				conn.Disconnect(true);
+				conn.Kick(0);
 				return;
 			}
 			core?.OnTokenAuthReceived(conn, msg.Token, msg.Seq);
@@ -755,6 +761,7 @@ namespace FishMMO.Server.Implementation
 		/// still valid, and the next sweep retries.
 		/// </summary>
 		/// <param name="conn">The connection to issue a token for.</param>
+		/// <param name="connId">The Id <paramref name="conn"/> had when this renewal was scheduled.</param>
 		/// <param name="expectedState">Renewal schedule this attempt belongs to, used to detect a recycled ClientId. May be null to skip the check.</param>
 		/// <param name="accountName">Account name extracted from the verified token.</param>
 		/// <param name="accessLevel">Access level extracted from the verified token.</param>
@@ -764,19 +771,22 @@ namespace FishMMO.Server.Implementation
 		/// <remarks>
 		/// Every await here uses <c>ConfigureAwait(false)</c>. The first renewal already runs on a
 		/// token-auth worker, so nothing in this method may need the main thread: connection
-		/// state is only read (<c>IsActive</c>), the account manager, the real-IP cache and the
-		/// renewal map are all thread-safe, and the one FishNet call — the broadcast — is handed
+		/// state is only read (<c>IsUsable</c>), the account manager, the real-IP cache and the
+		/// renewal map are all thread-safe, and the one Nucleus call — the send — is handed
 		/// to the main thread through <see cref="BaseServerAuthenticator.EnqueueMainThreadAction"/>.
 		/// Without it a renewal started by the sweep came back to the main thread after every
 		/// database round trip and built, hashed and encrypted its token there.
 		/// </remarks>
-		private async Task<bool> IssueRenewalTokenCoreAsync(NetworkConnection conn, TokenRenewalState expectedState, string accountName, AccessLevel accessLevel, long loginServerId, CancellationToken ct)
+		private async Task<bool> IssueRenewalTokenCoreAsync(Connection conn, uint connId, TokenRenewalState expectedState, string accountName, AccessLevel accessLevel, long loginServerId, CancellationToken ct)
 		{
 			ct.ThrowIfCancellationRequested();
-			if (conn == null || !conn.IsActive)
+			/* Connections are pooled, and an object handed to a client who joined after this one left is usable again
+			 * under a new Id, so the Id the renewal was scheduled under tells this method and the send below whether the
+			 * object still means this client. It is passed in rather than read here, after a wait for a work slot. */
+			if (conn == null || !conn.IsUsable || conn.Id != connId)
 				return false;
 
-			if (Server.AccountManager is not IAccountManager<NetworkConnection> am)
+			if (Server.AccountManager is not IAccountManager<Connection> am)
 				return false;
 
 			if (!am.GetConnectionEncryptionData(conn, out ConnectionEncryptionData encryptionData) || encryptionData == null)
@@ -790,7 +800,7 @@ namespace FishMMO.Server.Implementation
 			if (string.IsNullOrEmpty(realIp))
 			{
 				await Log.Error(LogPrefix,
-					$"Renewal token for '{accountName}' aborted: no verified real IP for connection {conn.ClientId}. " +
+					$"Renewal token for '{accountName}' aborted: no verified real IP for connection {conn.Id}. " +
 					"The client keeps its existing token; the next sweep will retry.").ConfigureAwait(false);
 				return false;
 			}
@@ -805,7 +815,7 @@ namespace FishMMO.Server.Implementation
 			if (currentSigningKey.Key == null)
 			{
 				await Task.Delay(150, ct).ConfigureAwait(false);
-				if (!conn.IsActive) return false;
+				if (!conn.IsUsable || conn.Id != connId) return false;
 				ct.ThrowIfCancellationRequested();
 				currentSigningKey = await GetCurrentSigningKeyAsync(loginServerId).ConfigureAwait(false);
 			}
@@ -870,20 +880,20 @@ namespace FishMMO.Server.Implementation
 				}
 
 				ct.ThrowIfCancellationRequested();
-				if (!conn.IsActive)
+				if (!conn.IsUsable || conn.Id != connId)
 				{
 					// Connection died while the row was being written. Nothing was encrypted,
 					// so the nonce counter is untouched and the orphaned row simply expires.
 					return false;
 				}
 
-				// FishNet recycles ClientIds, so confirm this renewal still belongs to the
+				// Nucleus recycles connection Ids, so confirm this renewal still belongs to the
 				// connection it was scheduled for before touching the encryption channel. The
 				// captured encryption data would already have been cleared for a recycled
 				// connection and the encrypt below would throw, but failing the cheap identity
 				// check first keeps the intent explicit.
 				if (expectedState != null &&
-					(!renewalStates.TryGetValue(conn.ClientId, out TokenRenewalState currentState) ||
+					(!renewalStates.TryGetValue(connId, out TokenRenewalState currentState) ||
 					 !ReferenceEquals(currentState, expectedState)))
 				{
 					return false;
@@ -905,20 +915,19 @@ namespace FishMMO.Server.Implementation
 
 				EnqueueMainThreadAction(() =>
 				{
-					if (!conn.IsActive)
+					if (!conn.IsUsable || conn.Id != connId)
 					{
 						return;
 					}
 					try
 					{
-						NetworkManager.ServerManager.Broadcast(conn,
+						conn.SendMessage(Channel.Reliable,
 							new RenewTokenResponseBroadcast
 							{
 								Token = encryptedToken,
 								Result = ClientAuthenticationResult.LoginSuccess,
 								Seq = 0,
-							},
-							false, Channel.Reliable);
+							});
 					}
 					catch (Exception ex)
 					{
@@ -929,7 +938,7 @@ namespace FishMMO.Server.Implementation
 						// instead of silently drifting toward an expired token.
 						_ = Log.Error(LogPrefix,
 							$"Renewal token broadcast failed for '{accountName}' — disconnecting to force a clean re-auth: {ex.Message}");
-						try { conn.Disconnect(true); } catch { /* best effort */ }
+						try { conn.Kick(0); } catch { /* best effort */ }
 					}
 				});
 
@@ -964,9 +973,10 @@ namespace FishMMO.Server.Implementation
 		/// </para>
 		/// </remarks>
 		/// <param name="conn">The connection to renew.</param>
+		/// <param name="connId">The Id <paramref name="conn"/> had when the caller scheduled this renewal.</param>
 		/// <param name="state">Its renewal schedule; the caller holds its in-flight guard.</param>
 		/// <param name="throttled">Whether to take a work slot first.</param>
-		private async Task RunRenewalAsync(NetworkConnection conn, TokenRenewalState state, bool throttled)
+		private async Task RunRenewalAsync(Connection conn, uint connId, TokenRenewalState state, bool throttled)
 		{
 			bool issued = false;
 			bool holdsSlot = false;
@@ -977,7 +987,7 @@ namespace FishMMO.Server.Implementation
 					await renewalWorkSlots.WaitAsync(ShutdownToken).ConfigureAwait(false);
 					holdsSlot = true;
 				}
-				issued = await IssueRenewalTokenCoreAsync(conn, state, state.AccountName, state.AccessLevel, state.LoginServerId, ShutdownToken).ConfigureAwait(false);
+				issued = await IssueRenewalTokenCoreAsync(conn, connId, state, state.AccountName, state.AccessLevel, state.LoginServerId, ShutdownToken).ConfigureAwait(false);
 			}
 			catch (OperationCanceledException)
 			{
@@ -1094,7 +1104,7 @@ namespace FishMMO.Server.Implementation
 			}
 
 			double nowSeconds = MonotonicClock.NowSeconds;
-			var clients = NetworkManager?.ServerManager?.Clients;
+			TransportManager transportManager = NetworkManager?.TransportManager;
 
 			/* Bounded twice. A group of connections that came due together — every player who
 			 * rejoined within a few seconds of a scene restart — used to start all at once, in one
@@ -1110,18 +1120,18 @@ namespace FishMMO.Server.Implementation
 
 			foreach (var kvp in renewalStates)
 			{
-				int clientId = kvp.Key;
+				uint clientId = kvp.Key;
 				TokenRenewalState state = kvp.Value;
 
-				NetworkConnection conn = null;
-				if (clients != null)
+				Connection conn = null;
+				if (transportManager != null)
 				{
-					clients.TryGetValue(clientId, out conn);
+					transportManager.TryGetConnection(clientId, out conn);
 				}
 
 				// Backstop for a Stopped event that never arrived; the normal removal path is
 				// OnConnectionStopped.
-				if (conn == null || !conn.IsActive || !conn.IsAuthenticated)
+				if (conn == null || !conn.IsUsable || !conn.IsAuthenticated)
 				{
 					if (Volatile.Read(ref state.InFlight) == 0)
 					{
@@ -1151,21 +1161,21 @@ namespace FishMMO.Server.Implementation
 				// On the thread pool from the first instruction: otherwise everything up to the
 				// first incomplete await — the signing-key read is usually a cache hit, so that
 				// includes building and hashing the token — ran here on the main thread.
-				_ = Task.Run(() => RunRenewalAsync(conn, state, throttled: true));
+				_ = Task.Run(() => RunRenewalAsync(conn, clientId, state, throttled: true));
 			}
 		}
 
 		#endregion
 
-		#region Inner Core (bridges FishNet callbacks to TokenAuthenticatorCore)
+		#region Inner Core (bridges Nucleus callbacks to TokenAuthenticatorCore)
 
 		/// <summary>
 		/// Inner sealed implementation of <see cref="TokenAuthenticatorCore{TConnection}"/> bound to
-		/// <see cref="NetworkConnection"/>. All abstract callbacks route to <see cref="outer"/>
-		/// (the enclosing <see cref="TokenServerAuthenticator"/>), which provides FishNet broadcasts,
+		/// <see cref="Connection"/>. All abstract callbacks route to <see cref="outer"/>
+		/// (the enclosing <see cref="TokenServerAuthenticator"/>), which provides Nucleus sends,
 		/// DB access, and event invocation.
 		/// </summary>
-		private sealed class TokenCore : TokenAuthenticatorCore<NetworkConnection>
+		private sealed class TokenCore : TokenAuthenticatorCore<Connection>
 		{
 			/// <summary>The enclosing <see cref="TokenServerAuthenticator"/> instance that hosts this core.</summary>
 			private readonly TokenServerAuthenticator outer;
@@ -1173,55 +1183,59 @@ namespace FishMMO.Server.Implementation
 			/// <summary>
 			/// Initializes the core with the enclosing authenticator and the token account manager.
 			/// </summary>
-			public TokenCore(TokenServerAuthenticator outer, ITokenAccountManager<NetworkConnection> accountManager)
+			public TokenCore(TokenServerAuthenticator outer, ITokenAccountManager<Connection> accountManager)
 				: base(accountManager) => this.outer = outer;
 
 			// ── BaseAuthenticatorCore abstracts ──────────────────────────────
 			/// <inheritdoc/>
-			protected override bool IsConnectionAuthenticated(NetworkConnection conn) => conn.IsAuthenticated;
+			protected override bool IsConnectionAuthenticated(Connection conn) => conn.IsAuthenticated;
 			/// <inheritdoc/>
-			protected override string GetConnectionAddress(NetworkConnection conn) => conn.GetAddress();
+			protected override string GetConnectionAddress(Connection conn) => conn.RemoteAddress;
 			/// <inheritdoc/>
-			protected override int GetConnectionClientId(NetworkConnection conn) => conn.ClientId;
+			protected override int GetConnectionClientId(Connection conn) => (int)conn.Id;
 			/// <inheritdoc/>
-			protected override string ResolveRateLimitKey(NetworkConnection conn) => outer.ResolveRateLimitKey(conn);
+			protected override string ResolveRateLimitKey(Connection conn) => outer.ResolveRateLimitKey(conn);
 
 			/// <inheritdoc/>
 			protected override bool RequiresRealIp => outer.requireTokenRealIp;
 
 			/// <inheritdoc/>
-			protected override void BroadcastCookieChallenge(NetworkConnection conn, byte[] cookie) =>
-				outer.NetworkManager.ServerManager.Broadcast(conn,
-					new ServerHandshake { Cookie = cookie }, false, Channel.Reliable);
+			protected override void BroadcastCookieChallenge(Connection conn, byte[] cookie) =>
+				conn.SendMessage(Channel.Reliable,
+					new ServerHandshake { Cookie = cookie });
 
 			/// <inheritdoc/>
-			protected override void BroadcastServerHandshake(NetworkConnection conn, byte[] key, ushort version) =>
-				outer.NetworkManager.ServerManager.Broadcast(conn,
-					new ServerHandshake { PublicKey = key, AgreedVersion = version }, false, Channel.Reliable);
+			protected override void BroadcastServerHandshake(Connection conn, byte[] key, ushort version) =>
+				conn.SendMessage(Channel.Reliable,
+					new ServerHandshake { PublicKey = key, AgreedVersion = version });
 
 			/// <inheritdoc/>
-			protected override void DisconnectConnection(NetworkConnection conn, bool graceful) =>
-				conn.Disconnect(graceful);
+			protected override void DisconnectConnection(Connection conn, bool graceful)
+			{
+				if (graceful)
+					conn.Kick(0);
+				else
+					conn.Kick();
+			}
 
 			// ── TokenAuthenticatorCore abstracts ─────────────────────────────
 			/// <inheritdoc/>
-			protected override bool IsConnectionActive(NetworkConnection conn) => conn.IsActive;
+			protected override bool IsConnectionActive(Connection conn) => conn.IsUsable;
 
 			/// <inheritdoc/>
-			protected override void OnAuthenticationResult(NetworkConnection conn, bool authenticated)
+			protected override void OnAuthenticationResult(Connection conn, bool authenticated)
 			{
 				outer.OnAuthentication(conn, authenticated);
 				outer.InvokeClientAuthenticationResult(conn, authenticated);
 			}
 
 			/// <inheritdoc/>
-			protected override void BroadcastAuthResult(NetworkConnection conn, ClientAuthenticationResult result, bool reliable) =>
-				outer.NetworkManager.ServerManager.Broadcast(conn,
-					new ClientAuthResultBroadcast { Result = result }, false,
-					reliable ? Channel.Reliable : Channel.Unreliable);
+			protected override void BroadcastAuthResult(Connection conn, ClientAuthenticationResult result, bool reliable) =>
+				conn.SendMessage(reliable ? Channel.Reliable : Channel.Unreliable,
+					new ClientAuthResultBroadcast { Result = result });
 
 			/// <inheritdoc/>
-			protected override void EnqueueMainThread(NetworkConnection conn, Action action) =>
+			protected override void EnqueueMainThread(Connection conn, Action action) =>
 				outer.EnqueueMainThreadAction(action);
 
 			/// <inheritdoc/>
@@ -1239,21 +1253,21 @@ namespace FishMMO.Server.Implementation
 
 			/// <inheritdoc/>
 			/// <inheritdoc/>
-			protected override void StoreClientRealIp(NetworkConnection conn, string realIp)
+			protected override void StoreClientRealIp(Connection conn, string realIp)
 			{
 				// Store the real IP recovered from the auth token for rate limiting.
 				// This is essential for World/Scene servers behind an L4 proxy where
-				// conn.GetAddress() returns 127.0.0.1.
+				// conn.RemoteAddress is 127.0.0.1.
 				//
 				// Goes through the authenticator's own store rather than writing straight to
 				// IAccountCreationSystemRuntimeData: that container is registered only by
 				// AccountCreationSystem (a Login Server system), so on World and Scene — the
 				// very servers this override exists for — the write silently went nowhere.
-				outer.StoreRealIpForConnection(conn.ClientId, realIp);
+				outer.StoreRealIpForConnection(conn.Id, realIp);
 			}
 
 			/// <inheritdoc/>
-			protected override Task OnTokenAuthSuccessAsync(NetworkConnection conn, string accountName, AccessLevel accessLevel, long loginServerId) =>
+			protected override Task OnTokenAuthSuccessAsync(Connection conn, string accountName, AccessLevel accessLevel, long loginServerId) =>
 				outer.HandleTokenAuthSuccessAsync(conn, accountName, accessLevel, loginServerId);
 		}
 

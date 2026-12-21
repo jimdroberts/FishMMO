@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -16,14 +17,14 @@ namespace FishMMO.Client
 	/// <para>
 	/// A pure view of server state. Nothing here removes an item: a click sends a request naming
 	/// a slot index, the row is marked as waiting, and what changes the display is the server
-	/// broadcasting the corpse's contents back. That indirection is not ceremony — the pile is
+	/// writing the corpse's contents to this character's <see cref="CommerceController"/>. That indirection is not ceremony — the pile is
 	/// shared between everyone who earned rights to it, so the item a player is looking at may
 	/// already be gone, and a client that optimistically removed rows would routinely show a
 	/// corpse that is emptier than it really is.
 	/// </para>
 	/// <para>
 	/// For the same reason the panel re-renders from whole snapshots rather than deltas. Every
-	/// successful take by ANY looter causes the server to re-send the full contents to every
+	/// successful take by ANY looter causes the server to rewrite the contents for every
 	/// viewer, so a client that missed an update still converges.
 	/// </para>
 	/// </remarks>
@@ -137,6 +138,12 @@ namespace FishMMO.Client
 
 		/// <summary>The corpse currently displayed, or 0 when the panel holds nothing.</summary>
 		private long corpseID;
+
+		/// <summary>The character's commerce state this panel listens to, or null.</summary>
+		private CommerceController commerceController;
+
+		/// <summary>The server's opens of the window seen so far (<see cref="CommerceController.CorpseLootVersion"/>).</summary>
+		private uint corpseLootVersion;
 
 		/// <summary>The most recent contents the server sent for <see cref="corpseID"/>.</summary>
 		private CorpseLootSlotData[] slotData = new CorpseLootSlotData[0];
@@ -273,9 +280,7 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<CorpseLootBroadcast>(OnClientCorpseLootBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<CorpseLootResultBroadcast>(OnClientCorpseLootResultBroadcastReceived);
-			Client.NetworkManager.ClientManager.RegisterBroadcast<CorpseLootCloseWindowBroadcast>(OnClientCorpseLootCloseWindowBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<CorpseLootResultBroadcast>(OnClientCorpseLootResultBroadcastReceived);
 		}
 
 		/// <summary>
@@ -283,9 +288,53 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<CorpseLootBroadcast>(OnClientCorpseLootBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<CorpseLootResultBroadcast>(OnClientCorpseLootResultBroadcastReceived);
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<CorpseLootCloseWindowBroadcast>(OnClientCorpseLootCloseWindowBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<CorpseLootResultBroadcast>(OnClientCorpseLootResultBroadcastReceived);
+		}
+
+		/// <summary>
+		/// Drops the outgoing character's commerce subscription. Paired with <see cref="OnPostSetCharacter"/>, which re-runs
+		/// on every visual tree rebuild.
+		/// </summary>
+		public override void OnPreSetCharacter()
+		{
+			UnsubscribeCommerce();
+		}
+
+		/// <summary>
+		/// Listens to the character's corpse loot state, the window's contents and its opening and closing.
+		/// </summary>
+		public override void OnPostSetCharacter()
+		{
+			base.OnPostSetCharacter();
+
+			UnsubscribeCommerce();
+			if (Character != null && Character.TryGet(out CommerceController controller))
+			{
+				commerceController = controller;
+				// Opens before this point are not this panel's to replay; the next one is a change from here.
+				corpseLootVersion = controller.CorpseLootVersion;
+				controller.OnCorpseLootChanged += CommerceController_OnCorpseLootChanged;
+			}
+		}
+
+		/// <summary>
+		/// Drops the commerce subscription before the character is cleared.
+		/// </summary>
+		public override void OnPreUnsetCharacter()
+		{
+			UnsubscribeCommerce();
+		}
+
+		/// <summary>
+		/// Removes the corpse loot handler from whichever character it was added to.
+		/// </summary>
+		private void UnsubscribeCommerce()
+		{
+			if (commerceController != null)
+			{
+				commerceController.OnCorpseLootChanged -= CommerceController_OnCorpseLootChanged;
+				commerceController = null;
+			}
 		}
 
 		/// <summary>
@@ -311,7 +360,7 @@ namespace FishMMO.Client
 		/// <remarks>
 		/// Telling the server matters. It keeps a viewer list per corpse so one looter's take can
 		/// refresh everyone else's window; a client that closed without saying so would keep
-		/// receiving broadcasts for a panel nobody can see, for as long as the body lasts.
+		/// receiving refreshes for a panel nobody can see, for as long as the body lasts.
 		/// </remarks>
 		/// <param name="overrideIsAlwaysOpen">When true, the call is a no-op.</param>
 		public override void Hide(bool overrideIsAlwaysOpen)
@@ -339,18 +388,48 @@ namespace FishMMO.Client
 		// ── Broadcast handling ────────────────────────────────────────────────
 
 		/// <summary>
-		/// Displays a corpse's contents, opening the panel if it is not already open.
+		/// Follows the character's corpse loot state: an open shows the corpse's contents, a change to the corpse this panel
+		/// shows refreshes them, and a closed state closes the panel.
 		/// </summary>
 		/// <remarks>
-		/// Serves double duty as the open message and the refresh message. The server re-sends the
-		/// whole contents after every successful take by any looter, which is what keeps a shared
-		/// pile consistent between the players standing over it.
+		/// The server rewrites the whole contents after every successful take by any looter, which is what keeps a shared
+		/// pile consistent between the players standing over it. A change to a corpse this panel no longer shows (the
+		/// player closed it, and the server has not yet heard) is ignored rather than reopening the panel.
 		/// </remarks>
-		private void OnClientCorpseLootBroadcastReceived(CorpseLootBroadcast msg, Channel channel)
+		private void CommerceController_OnCorpseLootChanged()
+		{
+			if (commerceController == null)
+			{
+				return;
+			}
+
+			long interactableID = commerceController.CorpseLootInteractableID;
+			uint version = commerceController.CorpseLootVersion;
+			bool opened = version != corpseLootVersion;
+			corpseLootVersion = version;
+
+			if (interactableID == 0)
+			{
+				CloseCorpseWindow();
+				return;
+			}
+
+			if (!opened && interactableID != corpseID)
+			{
+				return;
+			}
+
+			ShowCorpseLoot(interactableID, commerceController.CorpseName, commerceController.GetCorpseLootItems(), commerceController.CorpseLootCurrency);
+		}
+
+		/// <summary>
+		/// Displays a corpse's contents, opening the panel if it is not already open.
+		/// </summary>
+		private void ShowCorpseLoot(long interactableID, string name, CorpseLootSlotData[] items, long currency)
 		{
 			/* A different corpse means every pending slot index refers to a body this panel is no
 			 * longer showing. Carrying them over would grey out arbitrary rows of the new one. */
-			if (corpseID != msg.InteractableID)
+			if (corpseID != interactableID)
 			{
 				/* Resign as a viewer of the corpse being replaced. The server keeps a viewer list
 				 * per corpse so one looter's take refreshes everyone else's window; a player who
@@ -370,10 +449,10 @@ namespace FishMMO.Client
 				SetStatus(string.Empty);
 			}
 
-			corpseID = msg.InteractableID;
-			corpseName = msg.CorpseName ?? string.Empty;
-			slotData = msg.Items ?? new CorpseLootSlotData[0];
-			corpseCurrency = msg.Currency;
+			corpseID = interactableID;
+			corpseName = name ?? string.Empty;
+			slotData = items ?? new CorpseLootSlotData[0];
+			corpseCurrency = currency;
 
 			/* Drop pending marks for slots the corpse no longer has. Without this, losing a race
 			 * to another looter would leave the request that lost it pending until it timed out —
@@ -394,7 +473,7 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Releases a request's pending mark and reports why it was refused.
 		/// </summary>
-		private void OnClientCorpseLootResultBroadcastReceived(CorpseLootResultBroadcast msg, Channel channel)
+		private void OnClientCorpseLootResultBroadcastReceived(in MessageContext context, CorpseLootResultBroadcast msg)
 		{
 			if (msg.InteractableID != corpseID)
 			{
@@ -419,16 +498,17 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Closes the window when the server retires the corpse.
+		/// Closes the window when the server retires the corpse (the corpse loot state goes to closed).
 		/// </summary>
 		/// <remarks>
-		/// Sent when the body decays, empties, or the looter walks away. Closing on the server's
+		/// Written when the body decays or empties. Closing on the server's
 		/// say-so is what stops the panel outliving the scene object ID its buttons submit against
-		/// — an ID that a pooled NPC will eventually reuse for a different creature.
+		/// — an ID that a pooled NPC will eventually reuse for a different creature. The server closes
+		/// only the window that shows the corpse, so a panel that shows one is showing that corpse.
 		/// </remarks>
-		private void OnClientCorpseLootCloseWindowBroadcastReceived(CorpseLootCloseWindowBroadcast msg, Channel channel)
+		private void CloseCorpseWindow()
 		{
-			if (msg.InteractableID != corpseID)
+			if (corpseID == 0)
 			{
 				return;
 			}

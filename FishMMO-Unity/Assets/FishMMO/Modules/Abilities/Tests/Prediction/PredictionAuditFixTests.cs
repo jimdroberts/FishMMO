@@ -394,7 +394,7 @@ namespace FishMMO.UnitTests
 		public void TheObservedCastQueue_IsClearedWithTheConnection_AndNothingWaitsWithoutAClock()
 		{
 			string source = ProjectFiles.ReadAllText("Assets/FishMMO/Shared/Implementation/Entity/Prediction/Ability/AbilityController.Activation.cs");
-			StringAssert.Contains("networkManager.ClientManager.OnClientConnectionState += OnObservedCastConnectionState;", source,
+			StringAssert.Contains("networkManager.TransportManager.ConnectionLocalStateChanged += OnObservedCastConnectionState;", source,
 				"The queue outlives the connection it was filled on.");
 			StringAssert.Contains("if (headTick > drawTick && ObservedCastIsNear(headTick, drawTick, observedCastClock.TickRate))", source,
 				"A stale head must not hold the queue.");

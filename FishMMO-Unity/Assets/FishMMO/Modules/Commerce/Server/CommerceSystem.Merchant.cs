@@ -1,6 +1,6 @@
-﻿using FishNet.Broadcast;
-using FishNet.Connection;
-using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
@@ -32,7 +32,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// A bare return therefore does not read to the player as a refusal — it reads as the
 		/// server never having answered, which is a different problem with a different remedy.
 		/// </remarks>
-		private static void SendPurchaseResult(NetworkConnection conn, MerchantPurchaseBroadcast msg,
+		private static void SendPurchaseResult(Connection conn, MerchantPurchaseBroadcast msg,
 			MerchantPurchaseFailure failure, int quantity = 0, long charged = 0)
 		{
 			if (conn == null)
@@ -40,7 +40,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			conn.Broadcast(new MerchantPurchaseResultBroadcast()
+			conn.SendMessage(Channel.Reliable, new MerchantPurchaseResultBroadcast()
 			{
 				Index = msg.Index,
 				Type = msg.Type,
@@ -51,7 +51,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			});
 		}
 
-		private void OnServerMerchantPurchaseBroadcastReceived(NetworkConnection conn, MerchantPurchaseBroadcast msg, Channel channel)
+		private void OnServerMerchantPurchaseBroadcastReceived(Connection conn, MerchantPurchaseBroadcast msg, Channel channel)
 		{
 			if (conn == null)
 			{
@@ -59,12 +59,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 
 			// validate connection character
-			if (conn.FirstObject == null)
+			if (conn.FirstObject() == null)
 			{
 				SendPurchaseResult(conn, msg, MerchantPurchaseFailure.Unavailable);
 				return;
 			}
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 
 			if (character == null ||
 				!character.TryGet(out IInventoryController inventoryController) ||
@@ -74,7 +74,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
 			{
 				SendPurchaseResult(conn, msg, MerchantPurchaseFailure.Unavailable);
 				return;
@@ -253,7 +253,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// report, rather than currency created from nothing.</para>
 		/// </remarks>
 		private bool TryPurchaseItem(
-			NetworkConnection conn,
+			Connection conn,
 			IPlayerCharacter character,
 			IInventoryController inventoryController,
 			MerchantTemplate merchantTemplate,
@@ -401,14 +401,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// would leave that control disabled for good.
 		/// </para>
 		/// </remarks>
-		private void OnServerMerchantSellBroadcastReceived(NetworkConnection conn, MerchantSellBroadcast msg, Channel channel)
+		private void OnServerMerchantSellBroadcastReceived(Connection conn, MerchantSellBroadcast msg, Channel channel)
 		{
-			if (conn == null || conn.FirstObject == null)
+			if (conn == null || conn.FirstObject() == null)
 			{
 				return;
 			}
 
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null ||
 				!character.TryGet(out IInventoryController inventoryController) ||
 				!CharacterStateValidation.CanAct(character))
@@ -417,7 +417,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
 			{
 				SendSellResult(conn, msg.Slot, false, 0, 0);
 				return;
@@ -512,27 +512,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					 * journal could commit after a snapshot captured while the item still existed,
 					 * and the snapshot would put the row back — the item returned on the next login
 					 * while the payout stayed. The batch is never dropped, so there is no failure to
-					 * undo here. */
+					 * undo here. The emptied slot replicates to the owner on its own (the inventory's
+					 * slots are state). */
 					PersistInventoryChanges(character, null, new[] { new RemovedItemRecord(removed.ID, removed.Version, slot) });
-
-					Server.NetworkWrapper.Broadcast(conn, new InventoryRemoveItemBroadcast()
-					{
-						Slot = slot,
-					}, true, Channel.Reliable);
 				}
 				else
 				{
 					item.Stackable.Remove((uint)quantity);
 					PersistInventoryChanges(character, new[] { item }, null);
 
-					Server.NetworkWrapper.Broadcast(conn, new InventorySetItemBroadcast()
-					{
-						InstanceID = item.ID,
-						TemplateID = item.Template.ID,
-						Slot = item.Slot,
-						Seed = item.IsGenerated ? item.Generator.Seed : 0,
-						StackSize = item.Stackable.Amount,
-					}, true, Channel.Reliable);
+					// A stack changed in place: set the slot again so the owner receives the new amount.
+					inventoryController.SetItemSlot(item, item.Slot);
 				}
 
 				payout = (int)total;
@@ -565,7 +555,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>
 		/// Sends the single reply every exit from the sell handler owes the client.
 		/// </summary>
-		private void SendSellResult(NetworkConnection conn, int slot, bool success, int quantity, int payout)
+		private void SendSellResult(Connection conn, int slot, bool success, int quantity, int payout)
 		{
 			Server.NetworkWrapper.Broadcast(conn, new MerchantSellResultBroadcast()
 			{
@@ -573,7 +563,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				Success = success,
 				Quantity = quantity,
 				Payout = payout,
-			}, true, Channel.Reliable);
+			}, Channel.Reliable);
 		}
 
 		/// <summary>
@@ -606,7 +596,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// puts the money back and records the refund, exactly as the craft handler does.</para>
 		/// </remarks>
 		private bool TryPurchasePremadeAbility(
-			NetworkConnection conn,
+			Connection conn,
 			IPlayerCharacter character,
 			MerchantTemplate merchantTemplate,
 			MerchantPurchaseBroadcast msg,
@@ -774,35 +764,30 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 		/// <summary>
 		/// Generic helper that validates a character can learn an ability or event, checks currency, persists
-		/// the known ability asynchronously, applies the learned state, deducts currency, and notifies the client.
+		/// the known ability asynchronously, applies the learned state and deducts currency. The client learns it through the
+		/// ability controller's replicated members.
 		/// </summary>
 		/// <typeparam name="TTemplate">The ability or event template type.</typeparam>
-		/// <typeparam name="TBroadcast">The broadcast type for notifying the client.</typeparam>
-		/// <param name="conn">Client connection to notify.</param>
 		/// <param name="character">Character purchasing the ability or event.</param>
 		/// <param name="template">The template to learn.</param>
 		/// <param name="knowsFunc">Function to check if the character already knows the template.</param>
 		/// <param name="learnFunc">Function to apply the learned template to the ability controller.</param>
 		/// <param name="idSelector">Function to extract the template ID.</param>
 		/// <param name="priceSelector">Function to extract the template price.</param>
-		/// <param name="broadcastFactory">Function to create the broadcast for the client.</param>
 		/// <returns>
 		/// <see cref="MerchantPurchaseFailure.None"/> when the template was learned, otherwise why
 		/// it was not. Returned rather than logged and swallowed: the caller answers a purchase
 		/// request with it, and a refusal the player is told about as a success is worse than the
 		/// refusal.
 		/// </returns>
-		private MerchantPurchaseFailure LearnAbilityGeneric<TTemplate, TBroadcast>(
-			NetworkConnection conn,
+		private MerchantPurchaseFailure LearnAbilityGeneric<TTemplate>(
 			IPlayerCharacter character,
 			TTemplate template,
 			Func<IAbilityKnowledgeController, int, bool> knowsFunc,
 			Action<IAbilityKnowledgeController, List<TTemplate>> learnFunc,
 			Func<TTemplate, int> idSelector,
-			Func<TTemplate, int> priceSelector,
-			Func<TTemplate, TBroadcast> broadcastFactory)
+			Func<TTemplate, int> priceSelector)
 			where TTemplate : class
-			where TBroadcast : struct, IBroadcast
 		{
 			if (template == null)
 			{
@@ -909,8 +894,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				RecordCurrencyMovement(charID, price, CurrencyMovementReason.AbilityLearn, absorbed: true);
 			}
 
-			// tell the client about the new ability/event
-			Server.NetworkWrapper.Broadcast(conn, broadcastFactory(template), true, Channel.Reliable);
+			// The client learns the new ability or event through the ability controller's replicated members.
 			return MerchantPurchaseFailure.None;
 		}
 
@@ -949,48 +933,44 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>
-		/// Learns a base ability template and synchronizes the result to the client.
+		/// Learns a base ability template; the client learns it through the ability controller's replicated members.
 		/// </summary>
 		/// <typeparam name="T">Concrete base ability template type.</typeparam>
-		/// <param name="conn">Client connection to notify.</param>
+		/// <param name="conn">The purchasing client's connection.</param>
 		/// <param name="character">Character learning the ability.</param>
 		/// <param name="template">Ability template to learn.</param>
 		/// <param name="seller">The merchant selling it, whose interaction gates set this customer's price (<see cref="InteractionGates.BuyPrice"/>); null for the listed price.</param>
 		/// <returns>Why the learn was refused, or <see cref="MerchantPurchaseFailure.None"/>.</returns>
-		public MerchantPurchaseFailure LearnAbilityTemplate<T>(NetworkConnection conn, IPlayerCharacter character, T template, IInteractable seller = null) where T : BaseAbilityTemplate
+		public MerchantPurchaseFailure LearnAbilityTemplate<T>(Connection conn, IPlayerCharacter character, T template, IInteractable seller = null) where T : BaseAbilityTemplate
 		{
-			return LearnAbilityGeneric<BaseAbilityTemplate, KnownAbilityAddBroadcast>(
-				conn,
+			return LearnAbilityGeneric<BaseAbilityTemplate>(
 				character,
 				template,
 				(abilityController, id) => abilityController.KnowsAbility(id),
 				(abilityController, list) => abilityController.LearnBaseAbilities(list.Cast<BaseAbilityTemplate>().ToList()),
 				t => t.ID,
-				t => InteractionGates.BuyPrice(character, seller, t.Price),
-				t => new KnownAbilityAddBroadcast { TemplateID = t.ID }
+				t => InteractionGates.BuyPrice(character, seller, t.Price)
 			);
 		}
 
 		/// <summary>
-		/// Learns an ability event template and synchronizes the result to the client.
+		/// Learns an ability event template; the client learns it through the ability controller's replicated members.
 		/// </summary>
 		/// <typeparam name="T">Concrete ability event type.</typeparam>
-		/// <param name="conn">Client connection to notify.</param>
+		/// <param name="conn">The purchasing client's connection.</param>
 		/// <param name="character">Character learning the ability event.</param>
 		/// <param name="template">Ability event template to learn.</param>
 		/// <param name="seller">The merchant selling it, whose interaction gates set this customer's price (<see cref="InteractionGates.BuyPrice"/>); null for the listed price.</param>
 		/// <returns>Why the learn was refused, or <see cref="MerchantPurchaseFailure.None"/>.</returns>
-		public MerchantPurchaseFailure LearnAbilityEvent<T>(NetworkConnection conn, IPlayerCharacter character, T template, IInteractable seller = null) where T : AbilityEvent
+		public MerchantPurchaseFailure LearnAbilityEvent<T>(Connection conn, IPlayerCharacter character, T template, IInteractable seller = null) where T : AbilityEvent
 		{
-			return LearnAbilityGeneric<AbilityEvent, KnownAbilityEventAddBroadcast>(
-				conn,
+			return LearnAbilityGeneric<AbilityEvent>(
 				character,
 				template,
 				(abilityController, id) => abilityController.KnowsAbilityEvent(id),
 				(abilityController, list) => abilityController.LearnAbilityEvents(list.Cast<AbilityEvent>().ToList()),
 				t => t.ID,
-				t => InteractionGates.BuyPrice(character, seller, t.Price),
-				t => new KnownAbilityEventAddBroadcast { TemplateID = t.ID }
+				t => InteractionGates.BuyPrice(character, seller, t.Price)
 			);
 		}
 	}

@@ -1,5 +1,7 @@
-using FishNet.Broadcast;
+using System.Collections.Generic;
 using UnityEngine;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -81,7 +83,8 @@ namespace FishMMO.Shared
 	/// which plot and whether it worked; giving each operation its own shape would be several
 	/// near-identical structs and several near-identical handlers.
 	/// </remarks>
-	public struct HousingResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingResultBroadcast : IMessage
 	{
 		/// <summary>The plot the request was about, or zero when it was about a vault entry.</summary>
 		public long PlotID;
@@ -98,7 +101,8 @@ namespace FishMMO.Shared
 	/// scene object, and scene object identifiers are handed out fresh on every load and never
 	/// persisted — so one would name a different foundation after a restart.
 	/// </remarks>
-	public struct HousingBeginBuildingBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingBeginBuildingBroadcast : IMessage
 	{
 		/// <summary>The plot to open.</summary>
 		public long PlotID;
@@ -107,7 +111,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Asks to close a build session.
 	/// </summary>
-	public struct HousingEndBuildingBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingEndBuildingBroadcast : IMessage
 	{
 		/// <summary>The plot to close.</summary>
 		public long PlotID;
@@ -116,7 +121,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Declares a house finished, moving the plot to occupied.
 	/// </summary>
-	public struct HousingFinishBuildingBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingFinishBuildingBroadcast : IMessage
 	{
 		/// <summary>The plot being finished.</summary>
 		public long PlotID;
@@ -130,7 +136,8 @@ namespace FishMMO.Shared
 	/// long as somebody stands there with the editor open. This changes the plot's stored state, and
 	/// holds until the owner finishes again.
 	/// </remarks>
-	public struct HousingReopenBuildingBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingReopenBuildingBroadcast : IMessage
 	{
 		/// <summary>The plot being built on again.</summary>
 		public long PlotID;
@@ -144,7 +151,8 @@ namespace FishMMO.Shared
 	/// only which of the pieces the server offers it wants — so a forged request can only ever ask
 	/// for something that already exists in shipped content.
 	/// </remarks>
-	public struct HousingPlaceStructureBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingPlaceStructureBroadcast : IMessage
 	{
 		/// <summary>The plot being built on.</summary>
 		public long PlotID;
@@ -166,7 +174,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Asks to take a structure back off a plot.
 	/// </summary>
-	public struct HousingRemoveStructureBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingRemoveStructureBroadcast : IMessage
 	{
 		/// <summary>The plot being changed.</summary>
 		public long PlotID;
@@ -178,7 +187,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Asks to give somebody access to a plot, or to change what they hold.
 	/// </summary>
-	public struct HousingGrantAccessBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingGrantAccessBroadcast : IMessage
 	{
 		/// <summary>The plot being shared.</summary>
 		public long PlotID;
@@ -206,7 +216,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Asks to take somebody's access away.
 	/// </summary>
-	public struct HousingRevokeAccessBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingRevokeAccessBroadcast : IMessage
 	{
 		/// <summary>The plot being closed.</summary>
 		public long PlotID;
@@ -216,8 +227,9 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// One person on a plot's guest list.
+	/// One person on a plot's guest list (<see cref="HousingControllerComponent.AccessListEntries"/>).
 	/// </summary>
+	[NetworkType]
 	public struct HousingAccessEntry
 	{
 		/// <summary>The character granted access.</summary>
@@ -231,40 +243,29 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Asks for a plot's guest list. Answered only to somebody who may let people in.
+	/// Asks for a plot's guest list. Answered only to somebody who may let people in, in their
+	/// <see cref="HousingController"/> (<see cref="HousingControllerComponent.AccessListEntries"/>).
 	/// </summary>
-	public struct HousingAccessListRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingAccessListRequestBroadcast : IMessage
 	{
 		/// <summary>The plot whose list is wanted.</summary>
 		public long PlotID;
 	}
 
 	/// <summary>
-	/// A plot's guest list, sent to its owner.
+	/// Asks for the sender's house vault, with today's fee against each entry. Answered in their
+	/// <see cref="HousingController"/> (<see cref="HousingControllerComponent.VaultEntries"/>).
 	/// </summary>
-	/// <remarks>
-	/// Sent only to somebody who may see it. A plot's access list is the owner's business, and
-	/// broadcasting it to observers would tell the street who has keys to which house.
-	/// </remarks>
-	public struct HousingAccessListBroadcast : IBroadcast
-	{
-		/// <summary>The plot the list is for.</summary>
-		public long PlotID;
-
-		/// <summary>Everybody currently let in.</summary>
-		public HousingAccessEntry[] Entries;
-	}
-
-	/// <summary>
-	/// Asks for the sender's house vault.
-	/// </summary>
-	public struct HousingVaultRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingVaultRequestBroadcast : IMessage
 	{
 	}
 
 	/// <summary>
-	/// One stack held in a house vault.
+	/// One stack held in a house vault (<see cref="HousingControllerComponent.VaultEntries"/>).
 	/// </summary>
+	[NetworkType]
 	public struct HousingVaultEntry
 	{
 		/// <summary>The vault row, named when retrieving or forfeiting it.</summary>
@@ -288,18 +289,10 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// The sender's house vault, with today's fee against each entry.
-	/// </summary>
-	public struct HousingVaultBroadcast : IBroadcast
-	{
-		/// <summary>Everything the character is owed.</summary>
-		public HousingVaultEntry[] Entries;
-	}
-
-	/// <summary>
 	/// Asks to buy one stack back out of the vault.
 	/// </summary>
-	public struct HousingVaultRetrieveBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingVaultRetrieveBroadcast : IMessage
 	{
 		/// <summary>The entry to retrieve.</summary>
 		public long VaultID;
@@ -308,7 +301,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Gives one stack up permanently, for nothing.
 	/// </summary>
-	public struct HousingVaultForfeitBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingVaultForfeitBroadcast : IMessage
 	{
 		/// <summary>The entry to give up.</summary>
 		public long VaultID;
@@ -336,8 +330,12 @@ namespace FishMMO.Shared
 	/// Sent in answer to walking up to a deed post (<see cref="OpenPlotPanelAction"/>) or to
 	/// <see cref="HousingPlotInfoRequestBroadcast"/>. Rent dates are sent to the owner only: when
 	/// somebody else's house falls due is nobody else's business.
+	/// <para>A message, not state: it is the deed post's answer, which opens the panel each time (a second visit to an
+	/// unchanged plot would change no state), and a description of one moment, read from the database for one asker, with
+	/// its timers counted from the moment it was sent.</para>
 	/// </remarks>
-	public struct HousingPlotInfoBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingPlotInfoBroadcast : IMessage
 	{
 		/// <summary>The plot described.</summary>
 		public long PlotID;
@@ -394,7 +392,8 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>A traveller at a deed post: take me back through the gate that brought me here.</summary>
-	public struct HousingGateReturnBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingGateReturnBroadcast : IMessage
 	{
 		/// <summary>The plot.</summary>
 		public long PlotID;
@@ -403,7 +402,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// The owner pays rent ahead, at the amount the panel quoted.
 	/// </summary>
-	public struct HousingPrepayRentBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingPrepayRentBroadcast : IMessage
 	{
 		/// <summary>The plot.</summary>
 		public long PlotID;
@@ -418,7 +418,8 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Asks the server to describe a plot again, after an action changed it.
 	/// </summary>
-	public struct HousingPlotInfoRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingPlotInfoRequestBroadcast : IMessage
 	{
 		/// <summary>The plot to describe.</summary>
 		public long PlotID;
@@ -432,7 +433,8 @@ namespace FishMMO.Shared
 	/// changed under an open panel is refused (<see cref="HousingResult.PriceChanged"/>) rather than
 	/// charged.
 	/// </remarks>
-	public struct HousingClaimBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingClaimBroadcast : IMessage
 	{
 		/// <summary>The plot to buy.</summary>
 		public long PlotID;
@@ -444,13 +446,15 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// The owner gives their land up. Whatever stands on it goes to their vault.
 	/// </summary>
-	public struct HousingReleaseBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingReleaseBroadcast : IMessage
 	{
 		/// <summary>The plot to give up.</summary>
 		public long PlotID;
 	}
 
 	/// <summary>One plot for sale, as the map marks it.</summary>
+	[NetworkType]
 	public struct HousingPlotForSale
 	{
 		/// <summary>The deed post's position.</summary>
@@ -464,7 +468,8 @@ namespace FishMMO.Shared
 	/// Asks for the plots for sale in the sender's scene (the "Plot for sale" map markers). Sent by the client each
 	/// time its character starts in a scene.
 	/// </summary>
-	public struct HousingPlotsForSaleRequestBroadcast : IBroadcast
+	[NetworkType]
+	public struct HousingPlotsForSaleRequestBroadcast : IMessage
 	{
 	}
 
@@ -472,12 +477,17 @@ namespace FishMMO.Shared
 	/// The unclaimed plots of a scene, for the map's "Plot for sale" markers. The answer to a request, and pushed again to
 	/// everybody in the scene whenever one of its plots is claimed or released. The whole list each time: a scene holds tens.
 	/// </summary>
-	public struct HousingPlotsForSaleBroadcast : IBroadcast
+	/// <remarks>
+	/// A message, not state: the list is the scene's, and housing has no scene-wide network object to carry it. A plot's own
+	/// object reaches a client only near it, and the map wants every plot of the scene.
+	/// </remarks>
+	[NetworkType]
+	public struct HousingPlotsForSaleBroadcast : IMessage
 	{
 		/// <summary>The scene the list is for; a client in another scene by the time it lands ignores it.</summary>
 		public string SceneName;
 
 		/// <summary>Every plot of the scene that may be claimed now.</summary>
-		public HousingPlotForSale[] Plots;
+		public List<HousingPlotForSale> Plots;
 	}
 }

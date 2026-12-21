@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using FishNet.Connection;
+using Nucleus.Connections;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
@@ -19,7 +19,7 @@ namespace FishMMO.Server.Core.World.SceneServer
 		/// The networking callback enqueues stamped messages; the main-thread OnUpdate
 		/// drains up to N per frame for processing. Prevents network spikes from freezing gameplay.
 		/// </summary>
-		ConcurrentQueue<(NetworkConnection Connection, ChatBroadcast Message)> IncomingChatQueue { get; }
+		ConcurrentQueue<(Connection Connection, uint ConnectionId, ChatBroadcast Message)> IncomingChatQueue { get; }
 
 		/// <summary>
 		/// Atomically increments the incoming queue size counter and returns the new value.

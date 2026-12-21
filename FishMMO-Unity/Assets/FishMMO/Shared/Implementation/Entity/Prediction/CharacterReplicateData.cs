@@ -1,6 +1,4 @@
-﻿using FishNet.CodeGenerating;
-using FishNet.Object.Prediction;
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace FishMMO.Shared
 {
@@ -9,8 +7,12 @@ namespace FishMMO.Shared
 	/// Contains movement input (KCC) and ability activation input.
 	/// Prediction works best when replicate data contains only input, not state.
 	/// </summary>
-	[UseGlobalCustomSerializer]
-	public struct CharacterReplicateData : IReplicateData
+	/// <remarks>
+	/// The tick's input as the parts read and write it. It travels as the Predict members of
+	/// <see cref="CharacterReplicateDataComponent"/>, one per field: <see cref="CharacterPredictionController"/> writes them on
+	/// the controlling client's live tick and reads them back on every simulated tick.
+	/// </remarks>
+	public struct CharacterReplicateData
 	{
 		// ── Movement input ──
 
@@ -73,22 +75,21 @@ namespace FishMMO.Shared
 		public byte ViewOffsetFraction;
 
 		/// <summary>
-		/// The EXACT server tick this client was drawing its peers at, as an offset from this input's own tick: the whole
-		/// ticks, low 16 bits (the server unwraps them against its present tick, which is never 65536 ticks away).
+		/// The EXACT server tick this client was drawing its peers at, as that server tick itself: the whole ticks, low 16 bits
+		/// (the server unwraps them against its present tick, which is never 65536 ticks away).
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Observed characters are drawn on one shared playback clock (FishNet NetworkTransform, FISHMMO EDIT: timed
-		/// playback), so one tick describes every character on screen. Sending it removes every estimate the older claim
-		/// above rested on: the round trip and its jitter, the batching delay, and the server's replicate queue depth. The
-		/// input's own tick is exact on both sides, so input tick + offset is exactly the tick that was on screen when the
-		/// input was made, and the server rewinds there.
+		/// Observed characters are drawn from the state Nucleus applied last, so one tick describes every character on screen:
+		/// the server tick of that state (<c>SimulationContext.RemoteTick</c> of the client's step). A Nucleus client numbers its
+		/// own ticks, so the tick is sent as the server's, not as an offset from the input's tick as it was under FishNet's
+		/// shared clock. Sending it removes every estimate the older claim above rested on: the round trip and its jitter, the
+		/// batching delay, and how long the input waited on the server.
 		/// </para>
 		/// <para>
-		/// Meaningful only when <see cref="ViewTickFraction"/> is not 0; until the client has a clock (just connected) it
-		/// sends 0 and the round-trip claim is used instead. The client changes it only when the drawn tick moves by more
-		/// than a sixteenth of a tick, so in steady play it is not resent. Still a claim: the server caps how far back it
-		/// reaches exactly as it capped the old one.
+		/// Meaningful only when <see cref="ViewTickFraction"/> is not 0; until the client has applied a state (just connected)
+		/// it sends 0 and the round-trip claim is used instead. Still a claim: the server caps how far back it reaches exactly
+		/// as it capped the old one.
 		/// </para>
 		/// </remarks>
 		public ushort ViewTickOffset;
@@ -252,6 +253,15 @@ namespace FishMMO.Shared
 		/// </summary>
 		public short EquipmentIndex;
 
+		// ── Facing input ──
+
+		/// <summary>
+		/// The character's <see cref="FacingMode"/> plus one, 0 when none was chosen (the controller keeps its own): set through
+		/// <see cref="KCCPlayer.SetFacing"/> (once a FishNet server call) and applied on every peer as the tick simulates, so a
+		/// replay faces the way the tick did.
+		/// </summary>
+		public byte Facing;
+
 		/// <summary>
 		/// Returns the network tick for this replicate input as a <see cref="PredictionTick"/>.
 		/// This is the only sanctioned way to produce a PredictionTick — use it as the
@@ -259,15 +269,13 @@ namespace FishMMO.Shared
 		/// </summary>
 		public PredictionTick GetPredictionTick() => new PredictionTick(tick);
 
+		/// <summary>The tick the input belongs to, in the controlling client's tick numbers (not sent: each peer sets it).</summary>
 		private uint tick;
 
-		/// <inheritdoc/>
-		public void Dispose() { }
-
-		/// <inheritdoc/>
+		/// <summary>The tick the input belongs to.</summary>
 		public uint GetTick() => tick;
 
-		/// <inheritdoc/>
+		/// <summary>Sets the tick the input belongs to (<see cref="CharacterPredictionController"/>, before the parts run).</summary>
 		public void SetTick(uint value) => tick = value;
 	}
 }

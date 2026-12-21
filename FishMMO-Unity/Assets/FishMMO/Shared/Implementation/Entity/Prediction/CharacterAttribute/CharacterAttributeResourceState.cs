@@ -1,13 +1,12 @@
 ﻿using System;
-using FishNet.CodeGenerating;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Represents the current state of a character's resource attributes (health, mana, stamina) and regeneration timer.
-	/// Used for synchronizing resource values and regeneration progress between client and server.
+	/// Used for synchronizing resource values and regeneration progress between client and server: the prediction
+	/// controller carries each field in a Validate member (<c>CharacterReconcileDataComponent</c>).
 	/// </summary>
-	[UseGlobalCustomSerializer]
 	public struct CharacterAttributeResourceState : IEquatable<CharacterAttributeResourceState>
 	{
 		/// <summary>

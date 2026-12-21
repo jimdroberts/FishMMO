@@ -1,6 +1,6 @@
 # CharacterAttribute System
 
-**Short description:** A data-driven, template-based attribute framework for FishMMO characters providing hierarchical attribute relationships with formula-driven modifiers, depletable resource management, damage/resistance calculations, tick-based regeneration, and FishNet prediction support via `IPredictableController` (Order=95).
+**Short description:** A data-driven, template-based attribute framework for FishMMO characters providing hierarchical attribute relationships with formula-driven modifiers, depletable resource management, damage/resistance calculations, tick-based regeneration, and Nucleus prediction support via `IPredictableController` (Order=95).
 
 ## Table of Contents
 
@@ -22,7 +22,7 @@
 
 ## Overview
 
-The CharacterAttribute system is a data-driven, template-based attribute framework for FishMMO characters. It provides hierarchical attribute relationships with formula-driven modifiers, depletable resource management (Health, Mana, Stamina), damage/resistance calculations, tick-based regeneration, and FishNet prediction support via `IPredictableController` (Order=95) with `CharacterAttributeResourceState` delta-serialized snapshots.
+The CharacterAttribute system is a data-driven, template-based attribute framework for FishMMO characters. It provides hierarchical attribute relationships with formula-driven modifiers, depletable resource management (Health, Mana, Stamina), damage/resistance calculations, tick-based regeneration, and Nucleus prediction support via `IPredictableController` (Order=95) with `CharacterAttributeResourceState` snapshots in the prediction frame's Validate members and the attribute snapshot in `CharacterAttributeControllerOwnerComponent`.
 
 > Note: See the Detailed File-Level Topology in the parent `Prediction/README.md` (`../README.md#detailed-file-level-topology`) for a file-level call/serialization topology and per-file interactions.
 
@@ -54,7 +54,7 @@ Built with **Unity 6.6 (6000.6.8f1)** using **IL2CPP** scripting backend.
 > server's number overwrites it. Anything that comes to depend on the lockout being exact must
 > reconcile it first.
 - An **attributed-modifier ledger**: every external contribution is keyed by `ModifierSource(Kind, Id, Index)` so it can be restated idempotently and released by contributor, and the server's total is installed as a residual over whatever this peer has attributed
-- Two distinct sync paths, because state forwarding is off: the owner reconciles every tick, observers receive `CharacterAttributesBroadcast` / `CharacterResourcesBroadcast` on a change-driven scheduler
+- Two distinct sync paths, because state forwarding is off: the owner reconciles every tick, observers read the members of `CharacterAttributeControllerComponent` (`ObservedAttributes`, the vitals and `ResourceSequence`), written on a change-driven scheduler
 - Replicate/Reconcile prediction support via `IPredictableController` (Order=95) and `CharacterAttributeResourceState` snapshots
 - Static events for damage, kill, and heal for cross-system integration
 - Immortality flag to prevent all damage and kill processing; an evading NPC is refused damage the same way, and both refusals are reported to the attacker as `Immune` / `Evade`
@@ -67,7 +67,7 @@ Built with **Unity 6.6 (6000.6.8f1)** using **IL2CPP** scripting backend.
 ## Prerequisites
 
 - Unity 6.6 (6000.6.8f1)
-- FishNetworking (FishNet)
+- Nucleus
 - FishMMO Shared Core
 
 ## Installation / Build
@@ -219,18 +219,19 @@ the previous occupant's items and buffs still sitting in the ledger for the next
 
 ### Network Synchronization
 
-#### Payload Serialization (FishNet Reader/Writer)
+#### Spawn State (Nucleus members)
 
-The spawn payload has **two shapes**, chosen per connection by `PayloadVisibility.IsOwner`, and
-the shape flag is carried in the stream rather than re-derived at read time. The whole block is
-framed by a 4-byte length prefix: every `NetworkBehaviour` on an object shares one unframed
-buffer, so a reader that stopped early would leave every behaviour after it reading from the
-wrong offset. Every defensive abort seeks to the end of the frame before returning.
+The controller is a `NucleusBehaviour<CharacterAttributeControllerComponent>` on the character's
+main system, and its component has **two layers**; a pure client receives one of them, and the
+controller tells which arrived by its role:
 
-| Shape | Regular attributes | Resource attributes |
-|-------|--------------------|---------------------|
-| **Owner** | `(templateID, value)` — base only | `(templateID, value, currentValue)` — base only |
-| **Observer** | `(templateID, value, externalModifier)` | `(templateID, value, currentValue, externalModifier)` |
+| Layer | Audience | Members | What the spawn applies |
+|-------|----------|---------|------------------------|
+| `CharacterAttributeControllerOwnerComponent` | ControllerOnly | `Attributes` (the reconcile snapshot), `AttributesChecksum` (Validate) | `(templateID, value)` — base only |
+| `CharacterAttributeControllerComponent` | ObserversExceptController | `ObservedAttributes`, `Health`/`MaxHealth`, `Mana`/`MaxMana`, `Stamina`/`MaxStamina`, `ResourceSequence` | `(templateID, value, externalModifier)` and the vitals in whole units |
+
+The server writes every member (each rejects client writes); a client reads its layer on the
+spawn's full apply and on every change it receives (`MemberChangeDirection.Read`).
 
 **The external modifier goes to observers only, and the asymmetry is the point.** It is the
 server's TOTAL, so it already contains every buff and every equipped item. An observer applies
@@ -242,9 +243,10 @@ modifier from the buff and equipment restores that follow, and completes it on t
 reconcile's authoritative residual, which is the only thing that carries the region,
 dungeon-scaling and NPC-bonus contributions no client can reconstruct.
 
-The owner's resource *current* values are deferred to `OnStartNetwork` rather than applied during
-the read: a depletable value is clamped against its maximum, and the owner's maximum is not
-complete until the buff and equipment restores have run.
+The owner's resources (base, current value, maximum) are not read from the spawn at all: they
+arrive with its first restore, since the frame's Validate members differ from its prediction until
+then. A depletable value is clamped against its maximum, and the owner's maximum is not complete
+until the buff and equipment restores have run.
 
 #### Reconcile-Driven Synchronization (unified)
 
@@ -252,30 +254,32 @@ complete until the buff and equipment restores have run.
 Observers do not simulate their peers, so there are two distinct delivery paths and they carry
 different things:
 
-- **The owner** receives every attribute each prediction tick via `CharacterReconcileData`
-  (`Attributes[]` for non-resource attributes, `ResourceState` for HP/MP/Stamina). This is the
-  only path that carries the authoritative residual.
-- **Observers** receive `CharacterAttributesBroadcast` and `CharacterResourcesBroadcast` — real
-  broadcasts, never RPCs, sent to the observer set except the owner. Resources are pushed on a
-  scheduler rather than per tick: `observedResourcePushSeconds` (0.2 s) in combat and
+- **The owner** is restored from the server's values: `ResourceState` for HP/MP/Stamina rides the
+  prediction frame's Validate members, and the non-resource attributes ride
+  `CharacterAttributeControllerOwnerComponent.Attributes`, checked by `AttributesChecksum`. This is
+  the only path that carries the authoritative residual.
+- **Observers** read `CharacterAttributeControllerComponent` — members, never RPCs, on a layer
+  every observer except the owner receives. Resources are written on a scheduler rather than per
+  tick: `observedResourcePushSeconds` (0.2 s) in combat and
   `observedResourceOutOfCombatPushSeconds` (0.4 s) out of it, and only when something changed.
+  Only health, mana and stamina reach observers.
 
 Derived and diagnostic values stay server-side; an observer is sent what it must display, not the
 state that produced it.
 
-| Reconcile field | Carries |
+| Reconciled state | Carries |
 |-----------------|---------|
 | `CharacterReconcileData.ResourceState` (`CharacterAttributeResourceState`) | Resource attributes (HP/MP/Stamina) — base value, `CurrentValue`, `NextRegenTick` |
-| `CharacterReconcileData.Attributes` (`AttributeReconcileEntry[]`) | Non-resource attributes — `TemplateID`, `Value`, `ExternalModifier` |
+| `CharacterAttributeControllerOwnerComponent.Attributes` (`AttributeReconcileEntry` list) | Non-resource attributes — `TemplateID`, `Value`, `ExternalModifier` |
 
-`AttributeReconcileEntry[]` uses index-delta compression with a packed 16-bit header
-(high bit = delta mode, low 15 bits = entry count) and `ReferenceEquals` fast-pathing:
-unchanged ticks contribute **zero bytes**. `FormulaModifier` is intentionally NOT
-replicated — it is recomputed locally via the dependency graph in `ApplyChildren()`.
+The server writes the list only when the snapshot array changes (`CreateAttributeSnapshot` hands
+back the same array while the sheet is unchanged), entry by entry, and the member sends only the
+entries that moved. `FormulaModifier` is intentionally NOT replicated — it is recomputed locally
+via the dependency graph in `ApplyChildren()`.
 
 #### Reconciliation
 
-`CharacterAttributeResourceState` is a snapshot struct containing `NextRegenTick`, `Health`, `Mana`, `Stamina`, and max/final caps (`MaxHealth`, `MaxMana`, `MaxStamina`). Used by FishNet's Replicate/Reconcile prediction system via `GetResourceState()` / `ApplyResourceState()`. `NextRegenTick` is the absolute simulation tick at which the next regen pulse fires (replacing the legacy float regen accumulator), which guarantees deterministic client/server agreement on the exact tick a regen pulse fires.
+`CharacterAttributeResourceState` is a snapshot struct containing `NextRegenTick`, `Health`, `Mana`, `Stamina`, and max/final caps (`MaxHealth`, `MaxMana`, `MaxStamina`). Used by the prediction controller's reconcile via `GetResourceState()` / `ApplyResourceState()`. `NextRegenTick` is the absolute simulation tick at which the next regen pulse fires (replacing the legacy float regen accumulator), which guarantees deterministic client/server agreement on the exact tick a regen pulse fires.
 
 ### Prediction Pipeline
 
@@ -406,9 +410,8 @@ its negation, which is the failure the ledger exists to end.
 | Ledger release | Equip an item, note `ExternalModifier`, unequip it | Returns to exactly the pre-equip value, with the item's entry gone from `ModifierSourceCount` |
 | Damage/resistance calculation | Deal damage with a `DamageAttributeTemplate` | Health reduced by `RawDamage - Resistance.FinalValue` (clamped ≥ 0) |
 | Regeneration tick | Wait `regenTickRate` seconds (default **1.0**) in Play mode with regen attributes set | Resource `CurrentValue` increases by one pulse's share |
-| Network sync (owner)    | Modify any attribute server-side          | Owner receives the change in the next `CharacterReconcileData` (resources via `ResourceState`, others via `Attributes[]`) |
-| Network sync (observer) | Modify another character's attribute      | Observer receives `CharacterAttributesBroadcast`; resources arrive as `CharacterResourcesBroadcast` on the `ObservedResourcePushScheduler` cadence. State forwarding is off, so the reconcile never reaches an observer |
-| Observer resource confirmation | Push a resource change, then drop the packet | The scheduler re-sends the last pushed state `ConfirmDelaySeconds` (0.5 s) later, provided the state is still what was pushed |
+| Network sync (owner)    | Modify any attribute server-side          | Owner is restored to the change (resources via `ResourceState`, others via `CharacterAttributeControllerOwnerComponent.Attributes`) |
+| Network sync (observer) | Modify another character's attribute      | Observer reads `ObservedAttributes`; resources arrive in the vitals members on the `ObservedResourcePushScheduler` cadence. State forwarding is off, so the reconcile never reaches an observer |
 | Predicted combat number | Land a predicted hit whose report never arrives | `PredictedCombatEvents.Sweep` fires `OnPredictionRejected` after `ConfirmationWindowSeconds` (1.0 s) |
 | Reconciliation | Simulate prediction mismatch | `ApplyResourceState()` corrects client resource values |
 | Immortality flag | Set `Immortal = true`, apply damage | No health change, no `OnDamaged` event |

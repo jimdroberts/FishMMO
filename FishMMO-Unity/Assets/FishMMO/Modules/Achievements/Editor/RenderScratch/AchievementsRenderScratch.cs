@@ -93,5 +93,7 @@ namespace FishMMO.RenderScratch
 				SetAchievement(templateID, a.CurrentTier, a.CurrentValue + amount);
 			}
 		}
+
+		public void WriteAchievement(Achievement achievement) { }
 	}
 }

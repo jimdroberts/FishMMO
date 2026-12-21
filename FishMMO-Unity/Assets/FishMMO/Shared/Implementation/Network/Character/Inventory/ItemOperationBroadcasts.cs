@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -89,7 +90,8 @@ namespace FishMMO.Shared
 	/// slots from its authoritative container state rather than infer anything from this message.
 	/// </para>
 	/// </remarks>
-	public struct ItemOperationFailedBroadcast : IBroadcast
+	[NetworkType]
+	public struct ItemOperationFailedBroadcast : IMessage
 	{
 		/// <summary>The operation the client requested.</summary>
 		public ItemOperationType Operation;

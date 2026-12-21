@@ -3,7 +3,7 @@ using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -135,7 +135,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private void SubscribeToCharacterLifecycle()
 		{
 			if (Server?.BehaviourRegistry == null ||
-				!Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+				!Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				Log.Warning("HousingSystem", "No character system found; build sessions will only close on their timeout.");
 				return;
@@ -151,7 +151,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private void UnsubscribeFromCharacterLifecycle()
 		{
 			if (Server?.BehaviourRegistry == null ||
-				!Server.BehaviourRegistry.TryGet(out ICharacterSystem<NetworkConnection, Scene> characterSystem))
+				!Server.BehaviourRegistry.TryGet(out ICharacterSystem<Connection, Scene> characterSystem))
 			{
 				return;
 			}
@@ -163,7 +163,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Closes whatever a departing character was holding open.
 		/// </summary>
-		private void CharacterSystem_OnCharacterLeft(NetworkConnection conn, IPlayerCharacter player)
+		private void CharacterSystem_OnCharacterLeft(Connection conn, IPlayerCharacter player)
 		{
 			if (player == null)
 			{

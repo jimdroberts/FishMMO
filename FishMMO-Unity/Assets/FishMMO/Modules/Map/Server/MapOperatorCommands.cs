@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Connection;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using UnityEngine;
@@ -85,15 +86,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private static string RevealMap(IPlayerCharacter character)
 		{
-			NetworkConnection owner = character.Owner;
-			if (owner == null || !owner.IsActive)
+			Connection owner = character.Owner;
+			if (owner == null || !owner.IsUsable)
 			{
 				return "Map: you have no client to reveal it on.";
 			}
 			string sceneName = character.CurrentSceneName();
 			// Recorded on the server (account-wide fog), then drawn on the client.
 			MapFogSystem.Current?.RevealEverything(character);
-			owner.Broadcast(new MapRevealBroadcast() { SceneName = sceneName });
+			owner.SendMessage(Channel.Reliable, new MapRevealBroadcast() { SceneName = sceneName });
 			return $"Map: {sceneName} explored.";
 		}
 

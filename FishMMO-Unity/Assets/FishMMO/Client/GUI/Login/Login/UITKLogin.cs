@@ -1,4 +1,6 @@
-﻿using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -149,13 +151,6 @@ namespace FishMMO.Client
 		private bool authResultSeen;
 
 		/// <summary>
-		/// True once this attempt's failed connection has been explained with a help link
-		/// (<see cref="ConnectionTrouble"/>), so a later Stopped for the same attempt does not say it twice.
-		/// Reset when a new attempt starts, alongside <see cref="authResultSeen"/>.
-		/// </summary>
-		private bool connectionTroubleShown;
-
-		/// <summary>
 		/// True from <c>TwoFactorRequired</c> until the two-factor step ends: signed in, refused,
 		/// cancelled, or the connection closed.
 		/// </summary>
@@ -294,8 +289,8 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.OnClientConnectionState += ClientManager_OnClientConnectionState;
-			Client.NetworkManager.ClientManager.RegisterBroadcast<LoginQueuePositionBroadcast>(OnLoginQueuePosition);
+			Client.NetworkManager.TransportManager.ConnectionLocalStateChanged += ClientManager_OnClientConnectionState;
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<LoginQueuePositionBroadcast>(OnLoginQueuePosition);
 			Client.LoginAuthenticator.OnClientAuthenticationResult += Authenticator_OnClientAuthenticationResult;
 			Client.OnReconnectFailed += ClientManager_OnReconnectFailed;
 		}
@@ -317,7 +312,7 @@ namespace FishMMO.Client
 		/// costs nothing.
 		/// </para>
 		/// </remarks>
-		private void OnLoginQueuePosition(LoginQueuePositionBroadcast msg, Channel channel)
+		private void OnLoginQueuePosition(in MessageContext context, LoginQueuePositionBroadcast msg)
 		{
 			// -1 means the wait was abandoned; Client tears the session down and explains it,
 			// and refreshing a deadline for a login that is over would only delay this panel
@@ -334,8 +329,8 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.OnClientConnectionState -= ClientManager_OnClientConnectionState;
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<LoginQueuePositionBroadcast>(OnLoginQueuePosition);
+			Client.NetworkManager.TransportManager.ConnectionLocalStateChanged -= ClientManager_OnClientConnectionState;
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<LoginQueuePositionBroadcast>(OnLoginQueuePosition);
 			Client.LoginAuthenticator.OnClientAuthenticationResult -= Authenticator_OnClientAuthenticationResult;
 			Client.OnReconnectFailed -= ClientManager_OnReconnectFailed;
 		}
@@ -384,10 +379,11 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Handles client connection state changes. Resets handshake message and unlocks sign-in controls when disconnected.
 		/// </summary>
-		/// <param name="obj">Connection state arguments.</param>
-		private void ClientManager_OnClientConnectionState(ClientConnectionStateArgs obj)
+		/// <param name="change">The connection state change.</param>
+		private void ClientManager_OnClientConnectionState(ConnectionStateChange change)
 		{
-			if (obj.ConnectionState == LocalConnectionState.Stopped)
+			if (change.NetworkRole != NetworkRole.Client) return;
+			if (change.Connection.LocalState == LocalConnectionState.Disconnected)
 			{
 				// Read before SetSignInLocked below, which clears isAuthFlowActive.
 				bool droppedWithoutExplanation = isAuthFlowActive && !authResultSeen;
@@ -425,19 +421,6 @@ namespace FishMMO.Client
 				"Please check your connection and try again, and make sure your client is up to date.";
 
 			Show();
-
-			/* A connection that never opened, or opened but never heard from the server, is the
-			 * shape of QUIC being blocked or intercepted on the player's side, not of the server
-			 * refusing them. That gets its own explanation and a link to the help page. */
-			if (connectionTroubleShown || ConnectionTrouble.TryNotify(Client.NetworkManager, out _))
-			{
-				connectionTroubleShown = true;
-				if (handshakeMessage != null)
-				{
-					handshakeMessage.text = "Sign-in failed. Could not reach the login server.";
-				}
-				return;
-			}
 
 			if (handshakeMessage != null)
 			{
@@ -747,10 +730,9 @@ namespace FishMMO.Client
 		{
 			verificationSubmitted = true;
 			authResultSeen = false;
-			connectionTroubleShown = false;
 			SetSignInLocked(true);
 
-			if (!Client.IsConnectionReady(LocalConnectionState.Stopped))
+			if (!Client.IsConnectionReady(LocalConnectionState.Disconnected))
 			{
 				Client.LoginAuthenticator.SendVerifyCode(accountName, code, VerificationCodeChannel.Email);
 				return;
@@ -781,7 +763,7 @@ namespace FishMMO.Client
 			{
 				if (!string.IsNullOrEmpty(token)) Client.LoginAuthenticator.ConnectionToken = token;
 
-				if (!Client.IsConnectionReady(LocalConnectionState.Stopped) ||
+				if (!Client.IsConnectionReady(LocalConnectionState.Disconnected) ||
 					!Client.TryGetRandomLoginServerPort(out ushort serverPort) ||
 					!Client.LoginAuthenticator.SetVerificationRequest(accountName, code, VerificationCodeChannel.Email))
 				{
@@ -1084,7 +1066,6 @@ namespace FishMMO.Client
 			}
 
 			authResultSeen = false;
-			connectionTroubleShown = false;
 			verificationSubmitted = false;
 			pendingVerifyUsername = null;
 			signInIdentifier = identifier;
@@ -1177,7 +1158,7 @@ namespace FishMMO.Client
 		{
 			// Validate preconditions individually so the player gets a specific error
 			// message instead of the button silently unlocking with no feedback.
-			if (!Client.IsConnectionReady(LocalConnectionState.Stopped))
+			if (!Client.IsConnectionReady(LocalConnectionState.Disconnected))
 			{
 				if (handshakeMessage != null)
 				{
@@ -1312,13 +1293,6 @@ namespace FishMMO.Client
 			{
 				handshakeMessage.text = "The server did not respond. Please try again.";
 			}
-
-			/* Silence from a session that opened but never heard a word from the server is the
-			 * interception case; explain it now rather than leave the player retrying. */
-			if (!connectionTroubleShown && !authResultSeen && ConnectionTrouble.TryNotify(Client.NetworkManager, out _))
-			{
-				connectionTroubleShown = true;
-			}
 		}
 
 		/// <summary>
@@ -1367,7 +1341,7 @@ namespace FishMMO.Client
 			 * answers, and that wait is what the reply guards are for, so this must not race them.
 			 * It also short-circuits the panel sweep below for the whole time the player is in the
 			 * world, which is the overwhelming majority of a session. */
-			if (Client == null || !Client.IsConnectionReady(LocalConnectionState.Stopped))
+			if (Client == null || !Client.IsConnectionReady(LocalConnectionState.Disconnected))
 			{
 				this.noPanelSinceUnscaled = -1.0f;
 				return;

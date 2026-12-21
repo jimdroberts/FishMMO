@@ -2,10 +2,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using FishMMO.Shared;
-using FishNet.Broadcast;
 using FishNet.Connection;
 using FishNet.Object;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -56,7 +56,7 @@ namespace FishMMO.UnitTests
 			rangeWas = ObserverStreamingPolicy.CombatEffectRange;
 			ObserverStreamingPolicy.CombatEffectRange = 25f;
 			CombatEffectAudience.SentInstead = (recipients, message) =>
-				sent.Add($"{((AbilityObjectDestroyedBroadcast)message).ObjectID} to {string.Join(" ", recipients.Select(connection => connection.ClientId))}");
+				sent.Add($"{((AbilityObjectDestroyedBroadcast)message).ObjectID} to {string.Join(" ", recipients.Select(connection => connection.Id))}");
 		}
 
 		[TearDown]
@@ -81,7 +81,7 @@ namespace FishMMO.UnitTests
 			return go.AddComponent<NetworkObject>();
 		}
 
-		private void Tell(int copy, int message, bool includeOwner, HashSet<NetworkConnection> remembered)
+		private void Tell(int copy, int message, bool includeOwner, HashSet<Connection> remembered)
 		{
 			Send.Invoke(null, new object[]
 			{
@@ -93,7 +93,7 @@ namespace FishMMO.UnitTests
 		/// <summary>Three messages of a copy, its viewers moving between them, and who hears each.</summary>
 		private void Talk(int copy)
 		{
-			var near = new HashSet<NetworkConnection>();
+			HashSet<Connection> near = new HashSet<Connection>();
 			NetworkConnection third = casters[copy].Observers.First(connection => connection.ClientId == copy * 10 + 3);
 			Tell(copy, copy * 100 + 1, false, near);
 			third.FirstObject.transform.position = new Vector3(5f, 0f, 0f);
@@ -113,7 +113,7 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void OutsideAPass_EachIsSentAtOnce()
 		{
-			Tell(0, 1, false, new HashSet<NetworkConnection>());
+			Tell(0, 1, false, new HashSet<Connection>());
 			Assert.AreEqual(1, sent.Count);
 			sent.Clear();
 			Talk(0);
@@ -138,8 +138,8 @@ namespace FishMMO.UnitTests
 		public void FilteredMessages_AreCountedByCopy_AndKeptWhenOneUnloads()
 		{
 			long before = CombatEffectAudience.FilteredOut;
-			Tell(0, 1, false, new HashSet<NetworkConnection>());
-			Tell(1, 2, false, new HashSet<NetworkConnection>());
+			Tell(0, 1, false, new HashSet<Connection>());
+			Tell(1, 2, false, new HashSet<Connection>());
 			Assert.AreEqual(4, CombatEffectAudience.FilteredOut - before, "two viewers beyond the range in each");
 			SceneCopy.Forget(scenes[0]);
 			Assert.AreEqual(4, CombatEffectAudience.FilteredOut - before);

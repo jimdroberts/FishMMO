@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using FishNet.Transporting;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
 
@@ -327,8 +327,8 @@ namespace FishMMO.Client
 		/// <remarks>
 		/// Held so a roster row can render the rank's NAME. Under the old enum a rank rendered as
 		/// <c>model.Rank.ToString()</c>; ranks are now rows a guild names for itself, so the name
-		/// has to come from the ladder the server sent. A member whose order is not in the ladder
-		/// yet — the roster and the ladder are separate messages and either may arrive first —
+		/// has to come from the ladder the server wrote. A member whose order is not in the ladder
+		/// yet — the roster and the ladder are raised separately and either may come first —
 		/// renders as the bare number rather than as blank.
 		/// </remarks>
 		private readonly Dictionary<byte, GuildRankEntry> rankLadder = new Dictionary<byte, GuildRankEntry>();
@@ -337,8 +337,7 @@ namespace FishMMO.Client
 		 * mirrored into fields here. They live on IGuildMembership, which is the one place the
 		 * whole client reads them from — this panel, the context menu and any future guild UI —
 		 * and a second copy would be a second thing to forget to clear on leaving a guild.
-		 * GuildController_OnReceiveGuildRanks writes them straight onto the controller, and every
-		 * read below goes through it. */
+		 * The guild state writes them onto the controller, and every read below goes through it. */
 
 		/// <summary>
 		/// The roster VIEW, keyed by character ID. Belongs to one visual tree and is dropped
@@ -359,8 +358,8 @@ namespace FishMMO.Client
 
 		/// <summary>Rank whose permissions are open, or -1 when every rank is folded.</summary>
 		/// <remarks>
-		/// Held across rebuilds deliberately. The rank list is rebuilt whenever the server sends an
-		/// update, and it sends one after every permission change -- so without this, ticking a
+		/// Held across rebuilds deliberately. The rank list is rebuilt whenever the server writes an
+		/// update, and it writes one after every permission change -- so without this, ticking a
 		/// toggle would fold the very rank being edited on the reply to that tick.
 		/// </remarks>
 		private int expandedRankOrder = -1;
@@ -394,8 +393,8 @@ namespace FishMMO.Client
 		/// Set when the roster view no longer matches the model; cleared by the next tick.
 		/// </summary>
 		/// <remarks>
-		/// The server sends the whole roster as one <c>GuildAddMultipleBroadcast</c>, which the
-		/// controller unpacks into one add per member — and each add can change the sort order and
+		/// The server writes the whole roster at once, which the controller raises as one add per
+		/// member — and each add can change the sort order and
 		/// the filter result, so each one invalidates the view. Rebuilding on the spot meant a
 		/// hundred rebuilds of a hundred rows on every pump; the same is true of the name lookups,
 		/// which resolve synchronously when the name is already cached. Coalescing to one rebuild
@@ -707,10 +706,10 @@ namespace FishMMO.Client
 		/// Brings the panel up to date with whatever changed while it was closed.
 		/// </summary>
 		/// <remarks>
-		/// Rebuilds are deferred while hidden and flushed here. The log and the ladder are only pulled
-		/// when their page is opened, and the panel reopens on the page it was closed on, so that page
-		/// is pulled again; <see cref="SetActiveTab"/> does that, and drops a hover card left over
-		/// from before the close.
+		/// Rebuilds are deferred while hidden and flushed here. The log is only pulled when its page
+		/// is opened, and the panel reopens on the page it was closed on, so that page is pulled
+		/// again; <see cref="SetActiveTab"/> does that, and drops a hover card left over from before
+		/// the close.
 		/// </remarks>
 		protected override void OnAfterShow()
 		{
@@ -898,12 +897,13 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Adds a member row and refreshes the guild name label.
 		/// </summary>
-		/// <param name="msg">The roster row as the server sent it.</param>
-		public void GuildController_OnAddGuildMember(GuildAddBroadcast msg)
+		/// <param name="guildID">The guild the row belongs to.</param>
+		/// <param name="member">The roster row as the server wrote it.</param>
+		public void GuildController_OnAddGuildMember(long guildID, GuildAddEntry member)
 		{
-			GuildController_OnAddMember(msg);
+			GuildController_OnAddMember(guildID, member);
 
-			ClientNamingSystem.SetName(NamingSystemType.GuildName, msg.GuildID, (s) =>
+			ClientNamingSystem.SetName(NamingSystemType.GuildName, guildID, (s) =>
 			{
 				// Held so a rebuilt tree can re-apply it without a second lookup.
 				guildName = s;
@@ -973,10 +973,10 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Adds or updates a guild member.
 		/// </summary>
-		/// <param name="msg">The roster row as the server sent it.</param>
-		public void GuildController_OnAddMember(GuildAddBroadcast msg)
+		/// <param name="guildID">The guild the row belongs to.</param>
+		/// <param name="member">The roster row as the server wrote it.</param>
+		public void GuildController_OnAddMember(long guildID, GuildAddEntry member)
 		{
-			GuildAddEntry member = msg.Member;
 			long characterID = member.CharacterID;
 
 			if (!roster.TryGetValue(characterID, out MemberModel model))
@@ -1045,6 +1045,19 @@ namespace FishMMO.Client
 		/// <param name="result">The guild operation result.</param>
 		public void GuildController_OnReceiveGuildResult(GuildResultType result)
 		{
+			/* A refused rank edit leaves this panel's optimistic guess in the ladder (see
+			 * SendRankPermissions). The server writes its ladder back with the refusal, but a ladder
+			 * it did not change raises nothing, so the panel puts back the one its guild state
+			 * holds. A ladder that did change raises its own event from the same write. */
+			if (result != GuildResultType.Success &&
+				rankLadder.Count > 0 &&
+				Character != null &&
+				Character.TryGet(out IGuildMembership guildController) &&
+				guildController.ID > 0)
+			{
+				GuildController_OnReceiveGuildRanks(guildController.Ranks);
+			}
+
 			switch (result)
 			{
 				case GuildResultType.Success:
@@ -1180,7 +1193,7 @@ namespace FishMMO.Client
 		{
 			if (Character != null &&
 				Character.TryGet(out IGuildMembership guildController) &&
-				guildController.ID < 1 && Client.NetworkManager.IsClientStarted)
+				guildController.ID < 1 && Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				/* Say the price before asking for a name, and refuse locally when the player
 				 * plainly cannot pay it. The server re-checks and is the only authority — a
@@ -1223,7 +1236,7 @@ namespace FishMMO.Client
 		{
 			if (Character != null &&
 				Character.TryGet(out IGuildMembership guildController) &&
-				guildController.ID > 0 && Client.NetworkManager.IsClientStarted)
+				guildController.ID > 0 && Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				if (UIManager.TryGetTK("UIDialogBox", out UITKDialogBox tooltip))
 				{
@@ -1251,7 +1264,7 @@ namespace FishMMO.Client
 			if (Character != null &&
 				Character.TryGet(out IGuildMembership guildController) &&
 				guildController.ID > 0 &&
-				Client.NetworkManager.IsClientStarted)
+				Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				if (TryResolveTargetCharacter(Character, out IPlayerCharacter targetCharacter))
 				{
@@ -1334,7 +1347,7 @@ namespace FishMMO.Client
 			if (Character == null ||
 				!Character.TryGet(out IGuildMembership guildController) ||
 				guildController.ID < 1 ||
-				!Client.NetworkManager.IsClientStarted)
+				!Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				return;
 			}
@@ -1370,7 +1383,7 @@ namespace FishMMO.Client
 			if (Character == null ||
 				!Character.TryGet(out IGuildMembership guildController) ||
 				guildController.ID < 1 ||
-				!Client.NetworkManager.IsClientStarted)
+				!Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				return;
 			}
@@ -1541,13 +1554,8 @@ namespace FishMMO.Client
 				RequestGuildLog();
 			}
 
-			/* Same economics as the log: the ladder is pulled when the page is opened, and pushed
-			 * unprompted only when it actually changes, because the server republishes it to the
-			 * whole guild after every successful rank edit. */
-			if (tab == GuildTab.Ranks)
-			{
-				RequestGuildRanks();
-			}
+			/* The ladder needs no request: it is guild state the server keeps written, and the page
+			 * renders whatever the state last raised. */
 		}
 
 		/// <summary>
@@ -1558,28 +1566,12 @@ namespace FishMMO.Client
 			if (Character == null ||
 				!Character.TryGet(out IGuildMembership guildController) ||
 				guildController.ID < 1 ||
-				!Client.NetworkManager.IsClientStarted)
+				!Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				return;
 			}
 
 			Client.Broadcast(new GuildLogRequestBroadcast(), Channel.Reliable);
-		}
-
-		/// <summary>
-		/// Asks the server for the guild's rank ladder.
-		/// </summary>
-		private void RequestGuildRanks()
-		{
-			if (Character == null ||
-				!Character.TryGet(out IGuildMembership guildController) ||
-				guildController.ID < 1 ||
-				!Client.NetworkManager.IsClientStarted)
-			{
-				return;
-			}
-
-			Client.Broadcast(new GuildRankListRequestBroadcast(), Channel.Reliable);
 		}
 
 		/// <summary>
@@ -2556,29 +2548,28 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Stores the guild's rank ladder and re-renders everything that depends on it.
 		/// </summary>
-		/// <param name="msg">The ladder, and the viewer's own standing in it.</param>
+		/// <param name="ranks">The ladder. Raised again when the viewer's own standing in it changes.</param>
 		/// <remarks>
-		/// The viewer's permissions are taken from the message rather than derived by looking the
-		/// viewer's rank up in the ladder that arrived with it. The server computed them; deriving
-		/// them again here would be a second implementation of the permission rules, and the one
-		/// that drew the buttons would be the one that was wrong.
+		/// The viewer's permissions are taken from the controller's standing rather than derived by
+		/// looking the viewer's rank up in this ladder. The server computed them; deriving them
+		/// again here would be a second implementation of the permission rules, and the one that
+		/// drew the buttons would be the one that was wrong.
 		/// </remarks>
-		public void GuildController_OnReceiveGuildRanks(GuildRankListBroadcast msg)
+		public void GuildController_OnReceiveGuildRanks(IReadOnlyList<GuildRankEntry> ranks)
 		{
 			rankLadder.Clear();
 
-			if (msg.Ranks != null)
+			if (ranks != null)
 			{
-				for (int i = 0; i < msg.Ranks.Length; ++i)
+				for (int i = 0; i < ranks.Count; ++i)
 				{
-					rankLadder[msg.Ranks[i].RankOrder] = msg.Ranks[i];
+					rankLadder[ranks[i].RankOrder] = ranks[i];
 				}
 			}
 
-			/* The viewer's standing was already written onto the controller by
-			 * GuildController.OnClientGuildRankListBroadcastReceived, which handles this same
-			 * message. Re-deriving or re-storing it here would be a second copy of a value the
-			 * panel can simply ask for. */
+			/* The viewer's standing is read from the controller, which the guild state wrote
+			 * before raising this. Re-deriving or re-storing it here would be a second copy of a
+			 * value the panel can simply ask for. */
 
 			/* Every roster row renders a rank NAME resolved from this ladder, so a ladder that
 			 * arrives after the roster — which is the normal ordering on join — has to repaint
@@ -2891,7 +2882,7 @@ namespace FishMMO.Client
 			if (Character == null ||
 				!Character.TryGet(out IGuildMembership guildController) ||
 				guildController.ID < 1 ||
-				!Client.NetworkManager.IsClientStarted ||
+				!Client.NetworkManager.TransportManager.IsClientStarted ||
 				!rankLadder.TryGetValue(rankOrder, out GuildRankEntry entry))
 			{
 				return;
@@ -2917,9 +2908,9 @@ namespace FishMMO.Client
 
 			/* Applied to the model optimistically so the client-side gating above keeps agreeing
 			 * with what was just sent. The server's ladder remains the authority and overwrites
-			 * this on arrival: republished to the whole guild on acceptance, and sent back to
-			 * this client alone with the result code on refusal, so a guess the server rejected
-			 * is corrected as soon as the refusal is. */
+			 * this: republished to the whole guild on acceptance, and put back from the guild
+			 * state when the refusal arrives (GuildController_OnReceiveGuildResult), so a guess the
+			 * server rejected is corrected as soon as the refusal is. */
 			entry.Permissions = (long)mask;
 			rankLadder[rankOrder] = entry;
 		}
@@ -2933,7 +2924,7 @@ namespace FishMMO.Client
 			if (Character == null ||
 				!Character.TryGet(out IGuildMembership guildController) ||
 				guildController.ID < 1 ||
-				!Client.NetworkManager.IsClientStarted ||
+				!Client.NetworkManager.TransportManager.IsClientStarted ||
 				!guildController.HasGuildPermission(GuildPermissions.EditRanks) ||
 				!rankLadder.ContainsKey(rankOrder))
 			{
@@ -2982,7 +2973,7 @@ namespace FishMMO.Client
 			if (Character == null ||
 				!Character.TryGet(out IGuildMembership guildController) ||
 				guildController.ID < 1 ||
-				!Client.NetworkManager.IsClientStarted ||
+				!Client.NetworkManager.TransportManager.IsClientStarted ||
 				!guildController.HasGuildPermission(GuildPermissions.EditRanks))
 			{
 				return;
@@ -3029,7 +3020,7 @@ namespace FishMMO.Client
 			if (Character == null ||
 				!Character.TryGet(out IGuildMembership guildController) ||
 				guildController.ID < 1 ||
-				!Client.NetworkManager.IsClientStarted ||
+				!Client.NetworkManager.TransportManager.IsClientStarted ||
 				!guildController.HasGuildPermission(GuildPermissions.EditRanks))
 			{
 				return;
@@ -3194,7 +3185,7 @@ namespace FishMMO.Client
 			if (Character == null ||
 				!Character.TryGet(out IGuildMembership guildController) ||
 				guildController.ID < 1 ||
-				!Client.NetworkManager.IsClientStarted)
+				!Client.NetworkManager.TransportManager.IsClientStarted)
 			{
 				return;
 			}

@@ -2,8 +2,8 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using FishNet.Connection;
-using FishNet.Transporting;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Database;
 using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
@@ -56,7 +56,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private sealed class Track
 		{
 			public IPlayerCharacter Character;
-			public NetworkConnection Connection;
+			public Connection Connection;
 			public string Account;
 			public string SceneName;
 			public FogChunkSet Fog;
@@ -67,11 +67,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		private readonly Dictionary<long, Track> tracks = new Dictionary<long, Track>();
-		private readonly Dictionary<int, float> nextRequestTime = new Dictionary<int, float>();
+		private readonly Dictionary<uint, float> nextRequestTime = new Dictionary<uint, float>();
 		private readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
 		private readonly List<Track> scratch = new List<Track>();
 
-		private ICharacterSystem<NetworkConnection, Scene> characterSystem;
+		private ICharacterSystem<Connection, Scene> characterSystem;
 		private float revealTimer;
 		private float saveTimer;
 
@@ -97,7 +97,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			characterSystem.OnSpawnCharacter += CharacterSystem_OnSpawnCharacter;
 			characterSystem.OnDisconnect += CharacterSystem_OnDisconnect;
 			ExploreMapAction.OnServerExploreMap += ExploreMapAction_OnServerExploreMap;
-			Server.NetworkWrapper.RegisterBroadcast<FogOfWarRequestBroadcast>(OnFogRequestReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<FogOfWarRequestBroadcast>(OnFogRequestReceived);
 			Current = this;
 			return ServerComponentInitializationStatus.Initialized;
 		}
@@ -163,7 +163,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		// ── Tracking ────────────────────────────────────────────────────────────────────
 
-		private void CharacterSystem_OnSpawnCharacter(NetworkConnection conn, IPlayerCharacter character, Scene scene)
+		private void CharacterSystem_OnSpawnCharacter(Connection conn, IPlayerCharacter character, Scene scene)
 		{
 			if (character == null || conn == null || string.IsNullOrEmpty(character.Account))
 			{
@@ -191,7 +191,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			BeginLoad(track);
 		}
 
-		private void CharacterSystem_OnDisconnect(NetworkConnection conn, IPlayerCharacter character)
+		private void CharacterSystem_OnDisconnect(Connection conn, IPlayerCharacter character)
 		{
 			if (character == null || !tracks.TryGetValue(character.ID, out Track track))
 			{
@@ -203,7 +203,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			tracks.Remove(character.ID);
 			if (conn != null)
 			{
-				nextRequestTime.Remove(conn.ClientId);
+				nextRequestTime.Remove(conn.Id);
 			}
 		}
 
@@ -400,23 +400,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		// ── Requests ────────────────────────────────────────────────────────────────────
 
 		/// <summary>The owner's map is showing a scene the character is not in: answer with the account's fog for it.</summary>
-		private void OnFogRequestReceived(NetworkConnection conn, FogOfWarRequestBroadcast msg, Channel channel)
+		private void OnFogRequestReceived(Connection conn, FogOfWarRequestBroadcast msg, Channel channel)
 		{
-			if (conn == null || !conn.IsActive || string.IsNullOrWhiteSpace(msg.SceneName) || msg.SceneName.Length > MaxSceneNameLength)
+			if (conn == null || !conn.IsUsable || string.IsNullOrWhiteSpace(msg.SceneName) || msg.SceneName.Length > MaxSceneNameLength)
 			{
 				return;
 			}
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
 			float now = Time.unscaledTime;
-			if (nextRequestTime.TryGetValue(conn.ClientId, out float next) && now < next)
+			if (nextRequestTime.TryGetValue(conn.Id, out float next) && now < next)
 			{
 				return;
 			}
-			nextRequestTime[conn.ClientId] = now + RequestCooldownSeconds;
+			nextRequestTime[conn.Id] = now + RequestCooldownSeconds;
 
 			Track track = null;
 			foreach (Track candidate in tracks.Values)
 			{
-				if (ReferenceEquals(candidate.Connection, conn))
+				if (candidate.Connection.Id == conn.Id)
 				{
 					track = candidate;
 					break;
@@ -457,27 +459,27 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 				mainThread.Enqueue(() =>
 				{
-					if (conn.IsActive)
+					if (conn.IsUsable && conn.Id == connId)
 					{
-						conn.Broadcast(new FogOfWarSceneBroadcast { SceneName = sceneName, Data = stored ?? Array.Empty<byte>() }, true, Channel.Reliable);
+						conn.SendMessage(Channel.Reliable, new FogOfWarSceneBroadcast { SceneName = sceneName, Data = stored ?? Array.Empty<byte>() });
 					}
 				});
 			}, AccountLane(account));
 		}
 
-		private static void SendScene(NetworkConnection conn, string sceneName, FogChunkSet fog)
+		private static void SendScene(Connection conn, string sceneName, FogChunkSet fog)
 		{
-			if (conn == null || !conn.IsActive)
+			if (conn == null || !conn.IsUsable)
 			{
 				return;
 			}
-			conn.Broadcast(new FogOfWarSceneBroadcast { SceneName = sceneName, Data = FogCodec.Encode(fog) }, true, Channel.Reliable);
+			conn.SendMessage(Channel.Reliable, new FogOfWarSceneBroadcast { SceneName = sceneName, Data = FogCodec.Encode(fog) });
 		}
 
 		/// <summary>Sends the account's scene list, the current scene always among them.</summary>
 		private static void SendScenes(Track track, IReadOnlyList<AccountMapFogSummary> stored)
 		{
-			if (track.Connection == null || !track.Connection.IsActive)
+			if (track.Connection == null || !track.Connection.IsUsable)
 			{
 				return;
 			}
@@ -496,14 +498,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			names.Add(track.SceneName);
 			counts.Add(track.Fog.Count);
-			track.Connection.Broadcast(new FogOfWarScenesBroadcast { SceneNames = names.ToArray(), ExploredCounts = counts.ToArray() }, true, Channel.Reliable);
+			track.Connection.SendMessage(Channel.Reliable, new FogOfWarScenesBroadcast { SceneNames = names, ExploredCounts = counts.ToArray() });
 		}
 
 		// ── Scene data ──────────────────────────────────────────────────────────────────
 
 		private WorldSceneDetails DetailsFor(string sceneName)
 		{
-			return Server.BehaviourRegistry.TryGet(out ISceneServerSystem<NetworkConnection> sceneServerSystem) &&
+			return Server.BehaviourRegistry.TryGet(out ISceneServerSystem<Connection> sceneServerSystem) &&
 				sceneServerSystem.WorldSceneDetailsCache?.Scenes != null &&
 				sceneServerSystem.WorldSceneDetailsCache.Scenes.TryGetValue(sceneName, out WorldSceneDetails details)
 				? details

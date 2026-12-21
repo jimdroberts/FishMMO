@@ -121,7 +121,7 @@ namespace FishMMO.UnitTests
 		public void TheClock_IsKeptByItsOwnHosts_AndStartsBeforeTheWeather()
 		{
 			string client = SourceScanPins.ReadCode("Assets/FishMMO/Client/World/Clock/ClientWorldClock.cs");
-			LogAssert.IsTrue(client.Contains("RegisterBroadcast<WorldClockBroadcast>"), "the client's clock adopts the server's anchor");
+			LogAssert.IsTrue(client.Contains("RegisterMessageHandler<WorldClockBroadcast>"), "the client's clock adopts the server's anchor");
 			LogAssert.IsTrue(client.Contains("WorldTick.Source ="), "and is the client's tick source");
 			bool weatherInstalled = InstalledModules.Has("WorldSimulation");
 			if (weatherInstalled)

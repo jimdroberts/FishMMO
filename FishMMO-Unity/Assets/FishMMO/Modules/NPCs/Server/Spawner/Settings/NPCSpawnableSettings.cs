@@ -2,7 +2,7 @@
 using UnityEngine.Scripting.APIUpdating;
 using FishMMO.Server.Implementation.World.SceneServer.AI;
 using System.Collections.Generic;
-using FishNet.Object;
+using Nucleus.Integrations.Unity.Systems;
 using UnityEngine;
 using FishMMO.Shared.Core;
 using FishMMO.Shared;
@@ -163,7 +163,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// </summary>
 		/// <param name="nob">The instantiated network object to configure.</param>
 		/// <param name="spawner">The spawner that created this object.</param>
-		public override void OnSpawned(NetworkObject nob, SpawnerRuntime spawner)
+		public override void OnSpawned(NetworkSystemObject nob, SpawnerRuntime spawner)
 		{
 			NPC npc = nob.GetComponent<NPC>();
 			if (npc == null) return;
@@ -299,7 +299,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// Applies a random uniform scale, keeping the NavMeshAgent's footprint in step with it.
 		/// </summary>
 		/// <param name="nob">The instantiated network object.</param>
-		private void ApplyScale(NetworkObject nob)
+		private void ApplyScale(NetworkSystemObject nob)
 		{
 			if (MaximumScale <= 0f || MaximumScale < MinimumScale)
 			{

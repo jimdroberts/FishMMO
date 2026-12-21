@@ -1,31 +1,57 @@
-﻿using System;
+﻿using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Serializers;
+using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using FishMMO.Logging;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
+	/// An item container whose slots the owner alone receives (<see cref="ItemContainerComponent"/>): the inventory, the bank
+	/// and every other container that adds nothing to them.
+	/// </summary>
+	public abstract class ItemContainer : ItemContainer<ItemContainerComponent>
+	{
+	}
+
+	/// <summary>
 	/// Abstract base class for item containers, providing slot and item management for inventories, equipment, banks, etc.
 	/// Implements IItemContainer and is a character part (the Items module adds it to every player).
 	/// </summary>
-	public abstract class ItemContainer : CharacterPart, IItemContainer
+	/// <remarks>
+	/// <para>
+	/// <b>State.</b> The slots are members of the part's component (<see cref="ItemContainerComponent.Slots"/>, owner only),
+	/// written by the server from the write primitives themselves (<see cref="SetItemSlot"/>, <see cref="SwapItemSlots(int, int, out Item, out Item)"/>
+	/// and the merge in <see cref="TryAddItem"/>), so every mutation the server makes reaches the owner without a message of its
+	/// own; an item that changed in place (its amount, its identity) is set into its slot again. The owner's client puts what
+	/// arrives into its slots (<see cref="ReadSlots"/>); the whole container on a spawn, the changed slots afterwards.
+	/// </para>
+	/// </remarks>
+	/// <typeparam name="TComponent">The part's component: <see cref="ItemContainerComponent"/>, or a layer over it.</typeparam>
+	public abstract class ItemContainer<TComponent> : CharacterPart<TComponent>, IItemContainer where TComponent : ItemContainerComponent, new()
 	{
-		/* A part, not a NetworkBehaviour (the Items module): the character adds it as it wakes, so the module's
-		 * removal leaves the player prefabs whole. Unity's Awake still sizes the container, before the character hands it
-		 * over, as it did on the prefab. */
-		protected void Awake()
-		{
-			OnAwake();
-		}
-
-		/// <summary>Sizes the container (Unity's Awake: before the character initialises it).</summary>
-		public virtual void OnAwake() { }
+		/* A part (the Items module): the character adds it as it wakes, so the module's removal leaves the player prefabs whole.
+		 * Unity's Awake still sizes the container (CharacterPart's OnAwake), before the character hands it over, as it did on the
+		 * prefab. */
 
 		/// <summary>
 		/// Internal list of items stored in this container.
 		/// </summary>
 		private readonly List<Item> items = new List<Item>();
+
+		/// <summary>
+		/// Client: slots whose server contents arrived while the slot was locked here, read again as the lock is released.
+		/// </summary>
+		private HashSet<int> refusedReadSlots;
+
+		/// <summary>
+		/// Client: items a read took out of a slot, by identity, so a later slot of the same read that names one puts the same
+		/// instance there (a swap, a move) instead of a copy.
+		/// </summary>
+		private readonly Dictionary<long, Item> readDisplacedItems = new Dictionary<long, Item>();
 
 		/// <summary>
 		/// Set of slot indices currently locked by active operations (e.g., consumable activation).
@@ -99,6 +125,8 @@ namespace FishMMO.Shared
 			OnSlotUpdated = null;
 			OnSlotLockChanged = null;
 			lockedSlots?.Clear();
+			refusedReadSlots?.Clear();
+			readDisplacedItems.Clear();
 		}
 
 		/// <summary>
@@ -385,6 +413,7 @@ namespace FishMMO.Shared
 						/* Report the item that is now IN the slot, not the donor. Subscribers repaint
 						 * slot i from this argument, so passing the donor painted the leftover — or,
 						 * once the donor is empty, nothing at all. */
+						WriteSlot(i);
 						OnSlotUpdated?.Invoke(this, Items[i], i);
 					}
 
@@ -436,6 +465,10 @@ namespace FishMMO.Shared
 		/// item that had already gone somewhere else. RemoveItem and SwapItemSlots check the lock
 		/// themselves before calling in here, so this guard is redundant for them by design.
 		/// <para>
+		/// The item already in a locked slot may be set into it again: that moves nothing, and is how a change made to the
+		/// item in place (its amount, its identity) is stated again (<see cref="WriteSlot"/>) and repainted.
+		/// </para>
+		/// <para>
 		/// Callers MUST check the return value. It is a genuine refusal, not a formality.
 		/// </para>
 		/// </remarks>
@@ -445,7 +478,7 @@ namespace FishMMO.Shared
 		public bool SetItemSlot(Item item, int slot)
 		{
 			if (!IsValidSlot(slot) ||
-				IsSlotLocked(slot))
+				(IsSlotLocked(slot) && !ReferenceEquals(Items[slot], item)))
 			{
 				// Setting the slot failed.
 				return false;
@@ -456,6 +489,7 @@ namespace FishMMO.Shared
 			{
 				item.Slot = slot;
 			}
+			WriteSlot(slot);
 			OnSlotUpdated?.Invoke(this, item, slot);
 			return true;
 		}
@@ -512,6 +546,8 @@ namespace FishMMO.Shared
 				fromItem.Slot = to;
 			}
 
+			WriteSlot(from);
+			WriteSlot(to);
 			OnSlotUpdated?.Invoke(this, toItem, from);
 			OnSlotUpdated?.Invoke(this, fromItem, to);
 			return true;
@@ -583,7 +619,329 @@ namespace FishMMO.Shared
 			if (lockedSlots != null && lockedSlots.Remove(slot))
 			{
 				OnSlotLockChanged?.Invoke(this, slot, false);
+
+				// Contents the server sent while the lock refused them go in now.
+				if (refusedReadSlots != null && refusedReadSlots.Remove(slot))
+				{
+					ReadSlot(slot);
+				}
 			}
 		}
+
+		// ── Network state ───────────────────────────────────────────────
+
+		/// <summary>
+		/// Server: the opening contents of the slots, which the spawn carries. The character forwards its server start, after
+		/// this part's own system has linked; a container the load filled before then is written whole here.
+		/// </summary>
+		public override void OnStartServer()
+		{
+			base.OnStartServer();
+
+			for (int i = 0; i < Items.Count; ++i)
+			{
+				WriteSlot(i);
+			}
+		}
+
+		/// <summary>
+		/// Server: writes what one slot holds to the component (<see cref="ItemContainerComponent.Slots"/>), or that it is empty.
+		/// Called by every write primitive; nothing on any other peer.
+		/// </summary>
+		/// <remarks>
+		/// An equal write is discarded by the member, so setting an unchanged item again sends nothing. An item with no
+		/// template has nothing a client could build, so its slot reads as empty.
+		/// </remarks>
+		/// <param name="slot">The slot written.</param>
+		protected virtual void WriteSlot(int slot)
+		{
+			TComponent component = base.Component;
+			if (component == null || !base.IsStarted(NetworkRole.Server) || !IsValidSlot(slot))
+			{
+				return;
+			}
+
+			Item item = Items[slot];
+			if (item == null || item.Template == null)
+			{
+				component.Slots.Remove(slot);
+				return;
+			}
+
+			component.Slots[slot] = new ItemContainerSlotData()
+			{
+				InstanceID = item.ID,
+				TemplateID = item.Template.ID,
+				Seed = item.IsGenerated ? item.Generator.Seed : 0,
+				StackSize = item.IsStackable ? item.Stackable.Amount : 0,
+			};
+		}
+
+		/// <summary>
+		/// Subscribes to the component's changes. A receiving client also puts in what the spawn carried at once: its values
+		/// arrive before the link.
+		/// </summary>
+		protected override void OnSystemLinked()
+		{
+			base.Component.MembersChanged += OnComponentMembersChanged;
+			ReadSlots(isSpawn: true);
+		}
+
+		/// <summary>Unsubscribes from the component's changes.</summary>
+		protected override void OnSystemUnlinked()
+		{
+			base.Component.MembersChanged -= OnComponentMembersChanged;
+		}
+
+		/// <summary>
+		/// The character hands the container over. The part's system can link before the character does, when the container
+		/// has no character yet, so what the spawn carried is put in here as well. Overrides call base.
+		/// </summary>
+		public override void InitializeOnce()
+		{
+			base.InitializeOnce();
+			ReadSlots(isSpawn: true);
+		}
+
+		/// <summary>
+		/// A client reacts to the slots arriving: the whole component on a spawn (<see cref="ulong.MaxValue"/>), or a change the
+		/// server made. Only what arrived from the wire (<see cref="MemberChangeDirection.Read"/>) is taken.
+		/// </summary>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read)
+			{
+				return;
+			}
+			ReadSlots(memberFlags == ulong.MaxValue);
+		}
+
+		/// <summary>
+		/// True on a client whose container is ready for what the server sends: linked, sized and handed over by its
+		/// character. False on the server, a host included, whose container is the one the members are written from.
+		/// </summary>
+		protected bool ReadsSlots =>
+			base.Component != null &&
+			Initialized &&
+			Items.Count > 0 &&
+			!base.IsStarted(NetworkRole.Server) &&
+			base.IsStarted(NetworkRole.Client);
+
+		/// <summary>Client: puts the slots the server sent into the container.</summary>
+		/// <param name="isSpawn">True for the spawn (or the link), which carries every slot.</param>
+		private void ReadSlots(bool isSpawn)
+		{
+			if (!ReadsSlots)
+			{
+				return;
+			}
+			ReadSlots(base.Component, isSpawn);
+		}
+
+		/// <summary>
+		/// Client: puts the slots the server sent into the container: every slot on a spawn and on a whole-state read (a
+		/// recovery, or the owner starting to receive the layer), only the slots that changed otherwise.
+		/// </summary>
+		/// <remarks>
+		/// Only the changed slots, and not the whole container, so a slot this client has moved ahead of the server (an equip
+		/// it predicted) is not put back by a change to another one; the server's change for that slot settles it when it
+		/// comes.
+		/// </remarks>
+		/// <param name="component">The part's component.</param>
+		/// <param name="isSpawn">True for the spawn (or the link), which carries every slot.</param>
+		protected virtual void ReadSlots(TComponent component, bool isSpawn)
+		{
+			IReadOnlyList<NetworkDictionaryChange<int, ItemContainerSlotData>> changes = component.Slots.Changes;
+			bool isWhole = isSpawn || changes.Count == 0;
+			for (int i = 0; !isWhole && i < changes.Count; ++i)
+			{
+				isWhole = changes[i].Operation == NetworkDictionaryOperation.Clear;
+			}
+
+			readDisplacedItems.Clear();
+			if (isWhole)
+			{
+				for (int i = 0; i < Items.Count; ++i)
+				{
+					ReadSlot(component, i);
+				}
+			}
+			else
+			{
+				for (int i = 0; i < changes.Count; ++i)
+				{
+					ReadSlot(component, changes[i].Key);
+				}
+			}
+			readDisplacedItems.Clear();
+		}
+
+		/// <summary>
+		/// Client: puts what the server holds in one slot into it again, whatever this client did to it since: a correction
+		/// (a consumable use the server refused), or a slot whose contents a lock refused.
+		/// </summary>
+		/// <param name="slot">The slot read.</param>
+		public void ReadSlot(int slot)
+		{
+			if (!ReadsSlots)
+			{
+				return;
+			}
+			readDisplacedItems.Clear();
+			ReadSlot(base.Component, slot);
+			readDisplacedItems.Clear();
+		}
+
+		/// <summary>
+		/// Client: puts what the component says one slot holds into it, keeping the instance already here when the server's
+		/// is the same item (same identity and template), so its amount changes in place and nothing holding it goes stale.
+		/// </summary>
+		/// <remarks>
+		/// An item the server has in this slot but this client has in another slot of this container is moved, not copied:
+		/// the server holds one instance in one slot, so the other copy is where this client put it. A slot locked here keeps
+		/// what it holds until the lock is released (<see cref="UnlockSlot"/>), as a set refused by a lock always has.
+		/// </remarks>
+		private void ReadSlot(TComponent component, int slot)
+		{
+			if (!IsValidSlot(slot))
+			{
+				return;
+			}
+
+			Item current = Items[slot];
+			if (!component.Slots.TryGetValue(slot, out ItemContainerSlotData data))
+			{
+				if (current == null)
+				{
+					return;
+				}
+				if (IsSlotLocked(slot))
+				{
+					(refusedReadSlots ??= new HashSet<int>()).Add(slot);
+					return;
+				}
+				current.Slot = -1;
+				SetItemSlot(null, slot);
+				if (current.ID != 0)
+				{
+					readDisplacedItems[current.ID] = current;
+				}
+				return;
+			}
+
+			bool isSameItem = current != null &&
+				data.InstanceID != 0 &&
+				current.ID == data.InstanceID &&
+				current.Template != null &&
+				current.Template.ID == data.TemplateID;
+			if (!isSameItem && IsSlotLocked(slot))
+			{
+				(refusedReadSlots ??= new HashSet<int>()).Add(slot);
+				return;
+			}
+
+			Item item = isSameItem ? current : TakeReadItem(slot, data);
+			if (item == null)
+			{
+				return;
+			}
+			if (item.IsStackable && data.StackSize > 0)
+			{
+				item.Stackable.Amount = data.StackSize;
+			}
+			if (!isSameItem && current != null && current.ID != 0)
+			{
+				current.Slot = -1;
+				readDisplacedItems[current.ID] = current;
+			}
+			SetItemSlot(item, slot);
+		}
+
+		/// <summary>
+		/// Client: the instance the server's slot names: one this read already took out of a slot, one sitting in another slot
+		/// of this container, or a new one.
+		/// </summary>
+		/// <returns>The item, or null when the template is unknown here.</returns>
+		private Item TakeReadItem(int slot, ItemContainerSlotData data)
+		{
+			long instanceID = data.InstanceID;
+			Item item = null;
+			if (instanceID != 0)
+			{
+				if (readDisplacedItems.TryGetValue(instanceID, out item))
+				{
+					readDisplacedItems.Remove(instanceID);
+				}
+				else
+				{
+					for (int i = 0; i < Items.Count; ++i)
+					{
+						Item other = Items[i];
+						if (i != slot && other != null && other.ID == instanceID)
+						{
+							if (!IsSlotLocked(i))
+							{
+								SetItemSlot(null, i);
+								item = other;
+							}
+							break;
+						}
+					}
+				}
+			}
+			if (item != null && item.Template != null && item.Template.ID == data.TemplateID)
+			{
+				return item;
+			}
+
+			/* Resolved before the item is built: Item's constructor reads its template unconditionally, so an unknown id
+			 * would throw out of the read. Templates are registered before anything spawns, so a miss is a template that
+			 * failed to load; the slot is left as it is. */
+			BaseItemTemplate template = BaseItemTemplate.Get<BaseItemTemplate>(data.TemplateID);
+			if (template == null)
+			{
+				Log.Error("ItemContainer", $"No BaseItemTemplate is registered for id {data.TemplateID} (slot {slot}); the slot is left as it is.");
+				return null;
+			}
+			return new Item(instanceID, data.Seed, template, data.StackSize);
+		}
+	}
+
+	/// <summary>
+	/// What one slot of an item container holds, as the owner receives it (<see cref="ItemContainerComponent.Slots"/>).
+	/// </summary>
+	[NetworkType]
+	public struct ItemContainerSlotData
+	{
+		/// <summary>Unique instance ID of the item; 0 until the database has issued one.</summary>
+		public long InstanceID;
+		/// <summary>Template ID of the item type.</summary>
+		public int TemplateID;
+		/// <summary>Seed value for item randomization or uniqueness.</summary>
+		public int Seed;
+		/// <summary>Stack size of the item; 0 for an item that does not stack.</summary>
+		public uint StackSize;
+	}
+
+	/// <summary>
+	/// An item container's slots, which only the owner (the controlling client) receives: the slot index to what it holds,
+	/// an empty slot absent. Written by the server alone; replaces the set, set-multiple, remove and swap acknowledgement
+	/// messages the owner was sent, and the login sync.
+	/// </summary>
+	[Audience(ComponentAudience.ControllerOnly)]
+	public partial class ItemContainerComponent : NetworkComponent,
+		ICollectionWriteValidator<NetworkDictionaryMember<int, ItemContainerSlotData>, Dictionary<int, ItemContainerSlotData>>
+	{
+		/// <summary>The slots that hold an item, by slot index.</summary>
+		public readonly NetworkDictionaryMember<int, ItemContainerSlotData> Slots = new();
+
+		/// <summary>Raised from <see cref="OnMembersChanged"/>, for the part that owns the component.</summary>
+		public event Action<ulong, MemberChangeDirection> MembersChanged;
+
+		/// <inheritdoc />
+		public override void OnMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection) => MembersChanged?.Invoke(memberFlags, memberChangeDirection);
+
+		/// <summary>The server alone writes the slots: a client's write is rejected.</summary>
+		public MemberWriteAction ValidateCollectionWrite(NetworkDictionaryMember<int, ItemContainerSlotData> networkMember, Dictionary<int, ItemContainerSlotData> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
 	}
 }

@@ -1,7 +1,7 @@
 using System;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
-using FishNet.Connection;
+using Nucleus.Connections;
 
 namespace FishMMO.Server.Implementation
 {
@@ -47,7 +47,7 @@ namespace FishMMO.Server.Implementation
 		}
 
 		/// <summary>Starts the meter on <paramref name="server"/>'s periodic system, or returns null when it has none.</summary>
-		public static ServerAllocationMeter TryStart(IServer<INetworkManagerWrapper, NetworkConnection, IServerBehaviour> server)
+		public static ServerAllocationMeter TryStart(IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server)
 		{
 			if (!(server is IPeriodicUpdateSystem periodic))
 			{

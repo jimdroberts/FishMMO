@@ -1,24 +1,38 @@
 ﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
-using FishNet.Managing.Timing;
-using FishNet.Object;
-using FishNet.Transporting;
+using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Messages;
+using Nucleus.Managers.NetworkLoop;
+using Nucleus.Systems;
+using Nucleus.Transports;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
+using CharacterDamageControllerComponentFlags = FishMMO.Shared.CharacterDamageControllerComponent.CharacterDamageControllerComponentFlags;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Controls damage, healing, kill, and resurrection logic. Handles resistance
 	/// calculation, ECA trigger dispatch, immortal state, combat state transitions,
-	/// and combat-escape prevention via the <see cref="CharacterFlags.IsInCombat"/> flag.
+	/// and combat-escape prevention via the <see cref="CharacterFlags.IsInCombat"/> flag. The combat and death state reach every
+	/// observer, the owner included, as state (<see cref="CharacterDamageControllerComponent"/>); the combat events stay messages.
 	/// </summary>
-	public partial class CharacterDamageController : CharacterPart, ICharacterDamageController
+	public partial class CharacterDamageController : CharacterPart<CharacterDamageControllerComponent>, ICharacterDamageController
 	{
 		/* A part, not a NetworkBehaviour (the Combat module): the character adds it as it wakes, players and NPCs
 		 * alike, so the module's removal leaves every prefab whole. Its trigger lists are no longer authored per prefab: a
 		 * player's come from the module's PlayerCombatTriggers asset (the race prefabs' achievement counters). */
+
+		/// <summary>The component's member that carries the combat state.</summary>
+		private const ulong InCombatFlags = (ulong)CharacterDamageControllerComponentFlags.InCombat;
+
+		/// <summary>The component's member that carries the death state.</summary>
+		private const ulong DeadFlags = (ulong)CharacterDamageControllerComponentFlags.Dead;
 		public override void InitializeOnce()
 		{
 			base.InitializeOnce();
@@ -216,9 +230,9 @@ namespace FishMMO.Shared
 			TickTime.SecondsToTicksUnsigned(seconds, (float)tickDelta);
 
 		/// <summary>Counts <see cref="combatDurationTicks"/> again from the authored seconds and the server's tick length.</summary>
-		private void RefreshCombatDurationTicks(TimeManager timeManager)
+		private void RefreshCombatDurationTicks(NetworkLoopManager networkLoopManager)
 		{
-			combatDurationTicks = CombatDurationToTicks(combatDurationSeconds, timeManager is not null ? timeManager.TickDelta : 0d);
+			combatDurationTicks = CombatDurationToTicks(combatDurationSeconds, networkLoopManager is not null ? networkLoopManager.TickDelta() : 0d);
 		}
 
 		/// <summary>
@@ -329,18 +343,120 @@ namespace FishMMO.Shared
 
 			predictionController = GetComponent<CharacterPredictionController>();
 			resourcePushes = GetComponent<CharacterAttributeController>();
-			RefreshCombatDurationTicks(base.TimeManager);
+			RefreshCombatDurationTicks(base.NetworkLoopManager);
 
-			/* Register the shared death-state handler the first time any character starts on this
-			 * client. Never unregistered: ClientManager does not clear handlers on stop, so a
+			/* Register the shared combat-event handler the first time any character starts on this
+			 * client. Never unregistered: MessageManager does not clear handlers on stop, so a
 			 * per-character unregister would have to be reference counted or the first despawn
-			 * would leave every remaining character unable to show a death. */
+			 * would leave every remaining character unable to show a combat number. The combat and
+			 * death state need no handler: they are this part's component (OnComponentMembersChanged). */
 			if (base.IsClientStarted)
 			{
-				RegisterDeathStateBroadcast(base.NetworkManager);
-				RegisterCombatEventBroadcast(base.NetworkManager);
+				RegisterCombatEventBroadcast(NucleusUnity.CoreManager);
 			}
 
+		}
+
+		/// <summary>
+		/// Server: the opening value of the combat and death state, which observers arriving later are spawned with. The
+		/// character forwards its server start, after this part's own system has started.
+		/// </summary>
+		public override void OnStartServer()
+		{
+			base.OnStartServer();
+			if (Character == null)
+			{
+				return;
+			}
+			SendCombatState(combatTimerActive);
+			SendDeathState(Character.IsFlagged(CharacterFlags.IsDead));
+		}
+
+		/// <summary>
+		/// Subscribes to the component's changes. A receiving client also reads the state the spawn carried at once: its values
+		/// arrive before the link.
+		/// </summary>
+		protected override void OnSystemLinked()
+		{
+			base.Component.MembersChanged += OnComponentMembersChanged;
+			if (!base.IsStarted(NetworkRole.Server))
+			{
+				ReadState(ulong.MaxValue);
+			}
+		}
+
+		/// <summary>Unsubscribes from the component's changes.</summary>
+		protected override void OnSystemUnlinked()
+		{
+			base.Component.MembersChanged -= OnComponentMembersChanged;
+		}
+
+		/// <summary>
+		/// A client reacts to the combat and death state arriving or changing; only what was read from the wire is taken. A
+		/// host's server applied its own change as it made it (<see cref="AnnounceCombatState"/>, <see cref="BroadcastDeathState"/>),
+		/// so it takes nothing here.
+		/// </summary>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read || base.IsStarted(NetworkRole.Server))
+			{
+				return;
+			}
+			ReadState(memberFlags);
+		}
+
+		/// <summary>
+		/// Client: applies the combat and death state the component carries, as the combat-state and death-state broadcasts
+		/// did: the flags, then <see cref="ICharacterDamageController.OnCombatStateChanged"/> and the death pose.
+		/// </summary>
+		/// <remarks>
+		/// A spawn (<see cref="ulong.MaxValue"/>) sets the flags and raises nothing, as the spawn payload did: the state is not
+		/// a transition there, and the animation controller lays down a character that arrives dead from the flag itself
+		/// (<c>RestorePoseForCurrentState</c>). A change is the transition the broadcast announced.
+		/// </remarks>
+		/// <param name="memberFlags">The members that changed; <see cref="ulong.MaxValue"/> for all of them (a spawn).</param>
+		private void ReadState(ulong memberFlags)
+		{
+			CharacterDamageControllerComponent component = base.Component;
+			if (component == null || Character == null)
+			{
+				return;
+			}
+			bool isChange = memberFlags != ulong.MaxValue;
+
+			if ((memberFlags & InCombatFlags) != 0)
+			{
+				bool inCombat = component.InCombat.Value;
+				if (inCombat)
+				{
+					Character.EnableFlags(CharacterFlags.IsInCombat);
+				}
+				else
+				{
+					Character.DisableFlags(CharacterFlags.IsInCombat);
+				}
+				if (isChange)
+				{
+					ICharacterDamageController.OnCombatStateChanged?.Invoke(Character, inCombat);
+				}
+			}
+
+			if ((memberFlags & DeadFlags) != 0)
+			{
+				bool dead = component.Dead.Value;
+				if (isChange)
+				{
+					ApplyDeathState(dead);
+				}
+				else if (dead)
+				{
+					Character.EnableFlags(CharacterFlags.IsDead);
+				}
+				else
+				{
+					Character.DisableFlags(CharacterFlags.IsDead);
+				}
+			}
 		}
 
 		/// <summary>
@@ -419,10 +535,11 @@ namespace FishMMO.Shared
 				return;
 			}
 
+			// The source's NetworkSystem.Id, its bits in the coalescer's int (CombatEventCoalescer.Entry.SourceObjectID).
 			int sourceObjectID = 0;
-			if (source != null && source.NetworkObject != null)
+			if (source != null && source.NetworkSystem != null)
 			{
-				sourceObjectID = source.NetworkObject.ObjectId;
+				sourceObjectID = unchecked((int)source.NetworkSystem.Id);
 			}
 
 			int damageTemplateID = damageAttribute != null ? damageAttribute.ID : 0;
@@ -570,7 +687,7 @@ namespace FishMMO.Shared
 		/// loop this replaced re-serialised the whole message for each observer, on what is the
 		/// hottest path in combat: an area hit on a creature watched by sixty players wrote sixty
 		/// copies of an identical payload. The two scratch sets are static and reused for the same
-		/// reason <c>ObserverBroadcastScope</c>'s is — FishNet's server work is single threaded and
+		/// reason <c>ObserverBroadcastScope</c>'s is — the server sends on the main thread only and
 		/// they are fully consumed inside the call.
 		/// </para>
 		/// <para>
@@ -589,8 +706,10 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			FishNet.Object.NetworkObject nob = base.NetworkObject;
-			if (nob == null || !nob.IsSpawned || nob.NetworkManager == null)
+			// The character's main system: its Id names the target, and its manager sends.
+			NetworkSystem networkSystem = Character != null ? Character.NetworkSystem : null;
+			CoreManager coreManager = networkSystem != null ? networkSystem.CoreManager : null;
+			if (networkSystem == null || !networkSystem.IsStarted || coreManager == null)
 			{
 				events.Clear();
 				return;
@@ -601,9 +720,9 @@ namespace FishMMO.Shared
 			events.Flush(combatEventFlushBuffer);
 
 			/* Copied before sending — the same discipline ObserverBroadcastScope documents. The
-			 * sends below must not iterate the live observer set while FishNet is free to mutate it. */
+			 * sends below must not iterate the live observer set while it is free to change. */
 			combatEventObserverBuffer.Clear();
-			foreach (FishNet.Connection.NetworkConnection observer in nob.Observers)
+			foreach (Connection observer in Character.Observers)
 			{
 				combatEventObserverBuffer.Add(observer);
 			}
@@ -613,8 +732,8 @@ namespace FishMMO.Shared
 				CombatEventCoalescer.Entry entry = combatEventFlushBuffer[i];
 				CombatEventBroadcast message = new CombatEventBroadcast()
 				{
-					TargetObjectID = nob.ObjectId,
-					SourceObjectID = entry.SourceObjectID,
+					TargetObjectID = networkSystem.Id,
+					SourceObjectID = unchecked((uint)entry.SourceObjectID),
 					Amount = entry.Amount,
 					Kind = (byte)entry.Kind,
 					DamageTemplateID = entry.DamageTemplateID,
@@ -626,17 +745,17 @@ namespace FishMMO.Shared
 
 				/* The one connection whose predictions this entry settles. Resolved per entry:
 				 * different entries in one flush can have different sources. */
-				FishNet.Connection.NetworkConnection sourceOwner = null;
+				Connection sourceOwner = null;
 				if (entry.SourceObjectID != 0 &&
-					nob.NetworkManager.ServerManager.Objects.Spawned.TryGetValue(entry.SourceObjectID, out FishNet.Object.NetworkObject sourceNob) &&
-					sourceNob != null)
+					NetworkObjects.TryGetSpawned(coreManager, message.SourceObjectID, out NetworkSystemObject sourceNob) &&
+					sourceNob != null && sourceNob.FirstSystem != null)
 				{
-					sourceOwner = sourceNob.Owner;
+					sourceOwner = sourceNob.FirstSystem.ControllerConnection;
 				}
 
 				/* A refusal is for the attacker alone. With no connection behind the source — an NPC
 				 * attacker, or a source that has since despawned — there is nobody to tell. */
-				if (!entry.Kind.ReachesBystanders() && (sourceOwner == null || !sourceOwner.IsValid))
+				if (!entry.Kind.ReachesBystanders() && (sourceOwner == null || sourceOwner.IsIdUnset))
 				{
 					continue;
 				}
@@ -648,12 +767,13 @@ namespace FishMMO.Shared
 				combatEventUnreliableRecipients.Clear();
 				for (int o = 0; o < combatEventObserverBuffer.Count; ++o)
 				{
-					FishNet.Connection.NetworkConnection conn = combatEventObserverBuffer[o];
-					if (conn == null || !conn.IsValid)
+					Connection conn = combatEventObserverBuffer[o];
+					if (conn == null || conn.IsIdUnset)
 					{
 						continue;
 					}
-					switch (CombatEventRules.ResolveDelivery(entry.Kind, sourceOwner != null && conn == sourceOwner))
+					// By Id, not by reference: the observer set and the system may hold separate Connection objects for one player.
+					switch (CombatEventRules.ResolveDelivery(entry.Kind, sourceOwner != null && conn.Id == sourceOwner.Id))
 					{
 						case CombatEventRules.Delivery.Reliable:
 							combatEventReliableRecipients.Add(conn);
@@ -666,11 +786,11 @@ namespace FishMMO.Shared
 
 				if (combatEventReliableRecipients.Count > 0)
 				{
-					nob.NetworkManager.ServerManager.Broadcast(combatEventReliableRecipients, message, true, Channel.Reliable);
+					coreManager.ServerManager.SendMessage(Channel.Reliable, message, combatEventReliableRecipients);
 				}
 				if (combatEventUnreliableRecipients.Count > 0)
 				{
-					nob.NetworkManager.ServerManager.Broadcast(combatEventUnreliableRecipients, message, true, Channel.Unreliable);
+					coreManager.ServerManager.SendMessage(Channel.Unreliable, message, combatEventUnreliableRecipients);
 				}
 			}
 
@@ -740,7 +860,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Scratch copy of the observer set for <see cref="FlushCombatEvents"/>, which only the main thread runs.</summary>
-		private static readonly List<FishNet.Connection.NetworkConnection> combatEventObserverBuffer = new List<FishNet.Connection.NetworkConnection>();
+		private static readonly List<Connection> combatEventObserverBuffer = new List<Connection>();
 
 		/// <summary>Scratch recipient set for the reliable half of one combat entry: the source's owner.</summary>
 		/// <remarks>
@@ -748,31 +868,38 @@ namespace FishMMO.Shared
 		/// overload takes. Reused rather than allocated per entry — this runs once per damaged
 		/// character per tick, which in an area fight is every creature in the pull.
 		/// </remarks>
-		private static readonly HashSet<FishNet.Connection.NetworkConnection> combatEventReliableRecipients = new HashSet<FishNet.Connection.NetworkConnection>();
+		private static readonly HashSet<Connection> combatEventReliableRecipients = new HashSet<Connection>();
 
 		/// <summary>Scratch recipient set for the unreliable half of one combat entry: every other observer.</summary>
-		private static readonly HashSet<FishNet.Connection.NetworkConnection> combatEventUnreliableRecipients = new HashSet<FishNet.Connection.NetworkConnection>();
+		private static readonly HashSet<Connection> combatEventUnreliableRecipients = new HashSet<Connection>();
 
 		/// <summary>
 		/// Registers the process-wide client handler for <see cref="CombatEventBroadcast"/>.
 		/// </summary>
 		/// <remarks>
 		/// Registered once and never removed, for the same reason as the death-state handler: the
-		/// ClientManager does not clear handlers on stop, so a per-character unregister would leave
+		/// MessageManager does not clear handlers on stop, so a per-character unregister would leave
 		/// every remaining character unable to show combat numbers after the first despawn.
 		/// </remarks>
-		private static void RegisterCombatEventBroadcast(FishNet.Managing.NetworkManager networkManager)
+		private static void RegisterCombatEventBroadcast(CoreManager networkManager)
 		{
 			if (combatEventBroadcastRegistered || networkManager == null)
 			{
 				return;
 			}
 			combatEventBroadcastRegistered = true;
-			networkManager.ClientManager.RegisterBroadcast<CombatEventBroadcast>(OnCombatEventBroadcast);
+			networkManager.MessageManager.RegisterMessageHandler<CombatEventBroadcast>(OnCombatEventBroadcast);
 			PredictedCombatEvents.HealthPushStampOf = HealthPushStampOf;
 			PredictedCombatEvents.OnPredictionUndone += OnPredictionUndone;
 			// Predictions name characters by object id, and ids mean nothing on the next server: dropped with the connection.
-			networkManager.ClientManager.OnClientConnectionState += _ => PredictedCombatEvents.Clear();
+			networkManager.TransportManager.ConnectionLocalStateChanged += change =>
+			{
+				if (change.NetworkRole != NetworkRole.Client)
+				{
+					return;
+				}
+				PredictedCombatEvents.Clear();
+			};
 		}
 
 		private static int HealthPushStampOf(ICharacter target)
@@ -787,12 +914,12 @@ namespace FishMMO.Shared
 		/// A prediction of this client's on ANOTHER character was given up: its health goes back by what the prediction
 		/// moved it (see <see cref="PredictedCombatEvents.OnPredictionUndone"/>).
 		/// </summary>
-		private static void OnPredictionUndone(int targetObjectId, int amount, PredictedCombatEvents.Kind kind, int healthPushStamp)
+		private static void OnPredictionUndone(uint targetObjectId, int amount, PredictedCombatEvents.Kind kind, int healthPushStamp)
 		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (amount <= 0 || nm == null || nm.IsServerStarted || nm.ClientManager == null ||
-				!nm.ClientManager.Objects.Spawned.TryGetValue(targetObjectId, out FishNet.Object.NetworkObject targetNob) ||
-				targetNob == null || targetNob.IsOwner)
+			CoreManager nm = NucleusUnity.CoreManager;
+			if (amount <= 0 || nm == null || nm.TransportManager.IsServerStarted || nm.ClientManager == null ||
+				!NetworkObjects.TryGetSpawned(nm, targetObjectId, out NetworkSystemObject targetNob) ||
+				targetNob == null || IsLocalClientController(targetNob))
 			{
 				// Its own character is corrected by the reconcile, not here.
 				return;
@@ -812,11 +939,11 @@ namespace FishMMO.Shared
 		/// kinds, which are never predicted, and on every client but the caster's). See
 		/// <see cref="PredictedCombatEvents.PendingAmount"/>.
 		/// </summary>
-		private static int PredictedReportAmount(FishNet.Managing.NetworkManager nm, CombatEventBroadcast msg, CombatEventKind kind, FishNet.Object.NetworkObject targetNob)
+		private static int PredictedReportAmount(CoreManager nm, CombatEventBroadcast msg, CombatEventKind kind, NetworkSystemObject targetNob)
 		{
-			if ((kind != CombatEventKind.Damage && kind != CombatEventKind.Heal) || msg.SourceObjectID == 0 ||
-				!nm.ClientManager.Objects.Spawned.TryGetValue(msg.SourceObjectID, out FishNet.Object.NetworkObject sourceNob) ||
-				sourceNob == null || !sourceNob.IsOwner)
+			if ((kind != CombatEventKind.Damage && kind != CombatEventKind.Heal) || msg.SourceObjectID == NetworkSystem.UnsetId ||
+				!NetworkObjects.TryGetSpawned(nm, msg.SourceObjectID, out NetworkSystemObject sourceNob) ||
+				sourceNob == null || !IsLocalClientController(sourceNob))
 			{
 				return 0;
 			}
@@ -845,10 +972,10 @@ namespace FishMMO.Shared
 		/// with combat numbers switched off still has to draw correct health bars.
 		/// </para>
 		/// </remarks>
-		private static void OnCombatEventBroadcast(CombatEventBroadcast msg, Channel channel)
+		private static void OnCombatEventBroadcast(in MessageContext context, CombatEventBroadcast msg)
 		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || !nm.ClientManager.Objects.Spawned.TryGetValue(msg.TargetObjectID, out FishNet.Object.NetworkObject targetNob) ||
+			CoreManager nm = NucleusUnity.CoreManager;
+			if (nm == null || !NetworkObjects.TryGetSpawned(nm, msg.TargetObjectID, out NetworkSystemObject targetNob) ||
 				targetNob == null)
 			{
 				return;
@@ -866,7 +993,7 @@ namespace FishMMO.Shared
 			 * The owner is skipped: its own reconcile is authoritative and arrives every tick, and a
 			 * second writer on the same value could only fight it. A refusal moved nothing, and says
 			 * so by kind rather than by trusting its amount to be zero. */
-			if (!targetNob.IsOwner)
+			if (!IsLocalClientController(targetNob))
 			{
 				CharacterAttributeController attributeController = targetNob.GetComponent<CharacterAttributeController>();
 				/* Not when the health this client holds came from a push sent after the hit: it already includes it. The two
@@ -901,8 +1028,8 @@ namespace FishMMO.Shared
 			}
 
 			ICharacter source = null;
-			if (msg.SourceObjectID != 0 &&
-				nm.ClientManager.Objects.Spawned.TryGetValue(msg.SourceObjectID, out FishNet.Object.NetworkObject sourceNob) &&
+			if (msg.SourceObjectID != NetworkSystem.UnsetId &&
+				NetworkObjects.TryGetSpawned(nm, msg.SourceObjectID, out NetworkSystemObject sourceNob) &&
 				sourceNob != null)
 			{
 				source = sourceNob.GetComponent<ICharacter>();
@@ -922,6 +1049,13 @@ namespace FishMMO.Shared
 			 * that landed — the exact failure the field exists to remove. */
 			int occurrences = msg.Occurrences < 1 ? 1 : msg.Occurrences;
 			OnCombatEventReceived?.Invoke(source, target, msg.Amount, damageAttribute, kind, occurrences);
+		}
+
+		/// <summary>True when this client controls <paramref name="networkObject"/>: it owns that character.</summary>
+		private static bool IsLocalClientController(NetworkSystemObject networkObject)
+		{
+			NetworkSystem networkSystem = networkObject.FirstSystem;
+			return networkSystem != null && networkSystem.IsController(ControllerType.Client);
 		}
 
 		// ───── Combat Timer ─────────────────────────────────────────────────
@@ -944,7 +1078,7 @@ namespace FishMMO.Shared
 			}
 
 			uint currentTick = ResolveCurrentCombatTick();
-			if (currentTick == TimeManager.UNSET_TICK)
+			if (currentTick == NetworkLoopManager.UnsetTick)
 			{
 				return;
 			}
@@ -986,7 +1120,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// Pure and static so the arithmetic can be proven in isolation — the surrounding
-		/// behaviour needs a live FishNet TimeManager, which would otherwise make this logic
+		/// behaviour needs a live NetworkLoopManager, which would otherwise make this logic
 		/// untestable.
 		/// <para>
 		/// The subtraction is unsigned, so a regression of even one tick becomes a value near
@@ -1048,17 +1182,17 @@ namespace FishMMO.Shared
 		private uint ResolveCurrentCombatTick()
 		{
 			// By reference: read for every blow and every ending fight, and a character never outlives its server's clock.
-			TimeManager timeManager = base.TimeManager;
-			if (timeManager is not null)
+			NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
+			if (networkLoopManager is not null)
 			{
-				return timeManager.LocalTick;
+				return networkLoopManager.Tick;
 			}
 			if (predictionController is not null &&
-				predictionController.CurrentLocalTickSnapshot != TimeManager.UNSET_TICK)
+				predictionController.CurrentLocalTickSnapshot != NetworkLoopManager.UnsetTick)
 			{
 				return predictionController.CurrentLocalTickSnapshot;
 			}
-			return TimeManager.UNSET_TICK;
+			return NetworkLoopManager.UnsetTick;
 		}
 
 		/// <summary>
@@ -1086,9 +1220,9 @@ namespace FishMMO.Shared
 			}
 
 			uint currentTick = ResolveCurrentCombatTick();
-			if (currentTick == TimeManager.UNSET_TICK)
+			if (currentTick == NetworkLoopManager.UnsetTick)
 			{
-				// No tick source available (TimeManager not yet wired, prediction
+				// No tick source available (NetworkLoopManager not yet wired, prediction
 				// controller not present). Defer combat entry until the first tick
 				// where ResolveCurrentCombatTick returns a valid value.
 				return;
@@ -1314,9 +1448,9 @@ namespace FishMMO.Shared
 		/// a player simply stopped moving, upright.
 		/// </para>
 		/// <para>
-		/// Deliberately not buffered. Late observers are served by the spawn payload, which
-		/// carries the flag for both players and NPCs, and a buffered RPC on a pooled NPC is a
-		/// message whose lifetime is tied to the pool slot rather than to the creature.
+		/// State, not a message: the component's <see cref="CharacterDamageControllerComponent.Dead"/> member. Late observers
+		/// are spawned with it, and a pooled NPC's next creature is written its own value at its server start
+		/// (<see cref="OnStartServer"/>).
 		/// </para>
 		/// </remarks>
 		/// <param name="dead">True on death, false when the character is revived.</param>
@@ -1325,20 +1459,16 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Applied locally before broadcasting, because a broadcast is never delivered back to its
-		/// sender — without it the server would announce a transition it never raised on itself, and
-		/// anything server-side listening would miss it. The local half deliberately runs BEFORE the
-		/// server test as well: this method is reached from the combat timer, which ticks on every
-		/// peer, and a client leaving combat must raise the transition for its own UI whether or not
-		/// it has anything to send.
+		/// Raised locally before the write, because a member's change reaches clients only (a host's server reads nothing
+		/// back, <see cref="OnComponentMembersChanged"/>) — without it the server would announce a transition it never raised
+		/// on itself, and anything server-side listening would miss it.
 		/// </para>
 		/// <para>
 		/// <b>To every observer INCLUDING the owner, and in both sync modes</b> — the two departures
 		/// from the observer-push pattern next to it, and both are deliberate.
-		/// <c>CharacterFlags</c> is not part of the reconcile, so turning state forwarding on does
-		/// not give observers this transition by another route and an <c>ObserverSyncMode</c> gate
-		/// here would simply lose it. The owner is included because the flag drives its own combat
-		/// UI and its regeneration rate, and the server is the authority on when its timer expired.
+		/// <c>CharacterFlags</c> is not part of the reconcile, and a client takes the character's own flags only once, as it
+		/// links, so neither gives observers this transition by another route. The owner is included because the flag drives
+		/// its own combat UI and its regeneration rate, and the server is the authority on when its timer expired.
 		/// </para>
 		/// </remarks>
 		/// <param name="inCombat">True on entering combat, false on leaving.</param>
@@ -1361,49 +1491,21 @@ namespace FishMMO.Shared
 		private void AnnounceCombatState(bool inCombat)
 		{
 			ICharacterDamageController.OnCombatStateChanged?.Invoke(Character, inCombat);
-
-			if (base.NetworkManager == null || base.NetworkObject == null || !base.IsServerStarted)
-			{
-				return;
-			}
-
-			base.NetworkManager.ServerManager.Broadcast(base.NetworkObject, new CharacterCombatStateBroadcast
-			{
-				CharacterObjectID = base.NetworkObject.ObjectId,
-				InCombat = inCombat,
-			}, true, FishNet.Transporting.Channel.Reliable);
+			SendCombatState(inCombat);
 		}
 
-		/// <summary>Applies a combat-state broadcast to whichever character it names.</summary>
-		private static void OnCombatStateBroadcast(CharacterCombatStateBroadcast msg, FishNet.Transporting.Channel channel)
+		/// <summary>
+		/// Server: writes the combat state to the component every observer receives, the owner included. On the main thread
+		/// (<see cref="AnnounceCombatState"/> is posted); an equal write sends nothing.
+		/// </summary>
+		private void SendCombatState(bool inCombat)
 		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted)
+			CharacterDamageControllerComponent component = base.Component;
+			if (component == null || !base.IsStarted(NetworkRole.Server))
 			{
 				return;
 			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CharacterObjectID, out FishNet.Object.NetworkObject nob) ||
-				nob == null)
-			{
-				return;
-			}
-
-			CharacterDamageController controller = nob.GetComponent<CharacterDamageController>();
-			if (controller?.Character == null)
-			{
-				return;
-			}
-
-			if (msg.InCombat)
-			{
-				controller.Character.EnableFlags(CharacterFlags.IsInCombat);
-			}
-			else
-			{
-				controller.Character.DisableFlags(CharacterFlags.IsInCombat);
-			}
-
-			ICharacterDamageController.OnCombatStateChanged?.Invoke(controller.Character, msg.InCombat);
+			component.InCombat.Value = inCombat;
 		}
 
 		private void BroadcastDeathState(bool dead)
@@ -1412,26 +1514,25 @@ namespace FishMMO.Shared
 			CopyOutbox.Post(sendDeathState, new StateAnnouncement { Of = this, On = dead });
 		}
 
+		/// <summary>
+		/// Server: writes the death state to the component every observer receives, the owner included. On the main thread
+		/// (<see cref="BroadcastDeathState"/> posts it); an equal write sends nothing.
+		/// </summary>
 		private void SendDeathState(bool dead)
 		{
-			if (base.NetworkManager == null || base.NetworkObject == null || !base.IsServerStarted)
+			CharacterDamageControllerComponent component = base.Component;
+			if (component == null || !base.IsStarted(NetworkRole.Server))
 			{
 				return;
 			}
-
-			base.NetworkManager.ServerManager.Broadcast(base.NetworkObject, new CharacterDeathStateBroadcast
-			{
-				CharacterObjectID = base.NetworkObject.ObjectId,
-				Dead = dead,
-			}, true, FishNet.Transporting.Channel.Reliable);
+			component.Dead.Value = dead;
 		}
 
 		/// <summary>Applies a death state locally, on the server or on a receiving client.</summary>
 		/// <remarks>
-		/// Applied locally by the sender before broadcasting, because a broadcast is never delivered
-		/// back to its own sender — the previous <c>ObserversRpc</c> reached the server through
-		/// FishNet's own dispatch, and without this the server would broadcast a death it never
-		/// applied to itself.
+		/// Applied locally by the server before the write, because the member's change reaches clients only — without this
+		/// the server would send a death it never applied to itself. A client applies it from the component
+		/// (<see cref="ReadState"/>).
 		/// </remarks>
 		private void ApplyDeathState(bool dead)
 		{
@@ -1460,43 +1561,6 @@ namespace FishMMO.Shared
 					animationController.ResetDeath();
 				}
 			}
-		}
-
-		/// <summary>True once this client has registered the shared death-state handler.</summary>
-		private static bool deathStateBroadcastRegistered;
-
-		/// <summary>Registers the shared death-state handler for this client.</summary>
-		/// <remarks>
-		/// Registered once per client rather than per character, so one death costs one delegate
-		/// call rather than one per character in the scene.
-		/// </remarks>
-		internal static void RegisterDeathStateBroadcast(FishNet.Managing.NetworkManager networkManager)
-		{
-			if (deathStateBroadcastRegistered || networkManager == null)
-			{
-				return;
-			}
-			networkManager.ClientManager.RegisterBroadcast<CharacterDeathStateBroadcast>(OnDeathStateBroadcast);
-			networkManager.ClientManager.RegisterBroadcast<CharacterCombatStateBroadcast>(OnCombatStateBroadcast);
-			deathStateBroadcastRegistered = true;
-		}
-
-		/// <summary>Applies a death-state broadcast to whichever character it names.</summary>
-		private static void OnDeathStateBroadcast(CharacterDeathStateBroadcast msg, FishNet.Transporting.Channel channel)
-		{
-			FishNet.Managing.NetworkManager nm = FishNet.InstanceFinder.NetworkManager;
-			if (nm == null || nm.ClientManager == null || nm.IsServerStarted)
-			{
-				return;
-			}
-			if (!nm.ClientManager.Objects.Spawned.TryGetValue(msg.CharacterObjectID, out FishNet.Object.NetworkObject nob) ||
-				nob == null)
-			{
-				return;
-			}
-
-			CharacterDamageController controller = nob.GetComponent<CharacterDamageController>();
-			controller?.ApplyDeathState(msg.Dead);
 		}
 
 		// ───── Damage / Resistance ──────────────────────────────────────────
@@ -1552,8 +1616,8 @@ namespace FishMMO.Shared
 		/// <summary>A blow for the streaming registry, which every copy shares.</summary>
 		private struct Blow
 		{
-			public NetworkObject Attacker;
-			public NetworkObject Victim;
+			public NetworkSystemObject Attacker;
+			public NetworkSystemObject Victim;
 		}
 
 		/// <summary>
@@ -2139,5 +2203,38 @@ namespace FishMMO.Shared
 				slotInUse = false;
 			}
 		}
+	}
+
+	/// <summary>
+	/// A character's combat and death state (<see cref="CharacterDamageController"/>): what the combat-state and death-state
+	/// broadcasts carried. The server writes it; every peer that observes the character receives it, the owner included.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <b>One layer for the owner and the observers.</b> Both broadcasts went to every observer, the owner included: the
+	/// owner's combat UI and regeneration read the flag too, and the server is the authority on when its timer expired.
+	/// </para>
+	/// <para>
+	/// The same two bits travel in <c>CharacterComponent.Flags</c> as spawn state, which a client takes only once, as the
+	/// character links; these members carry every change after that.
+	/// </para>
+	/// <para>The controlling client could otherwise write a member of a system it controls, so every client write is rejected.</para>
+	/// </remarks>
+	public partial class CharacterDamageControllerComponent : NetworkComponent, IMemberWriteValidator<bool>
+	{
+		/// <summary>True while the character is in combat (<see cref="CharacterFlags.IsInCombat"/>).</summary>
+		public readonly NetworkMember<bool> InCombat = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>True while the character is dead (<see cref="CharacterFlags.IsDead"/>).</summary>
+		public readonly NetworkMember<bool> Dead = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>Raised from <see cref="OnMembersChanged"/>, for the controller.</summary>
+		public event Action<ulong, MemberChangeDirection> MembersChanged;
+
+		/// <inheritdoc />
+		public override void OnMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection) => MembersChanged?.Invoke(memberFlags, memberChangeDirection);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<bool> networkMember, bool proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
 	}
 }

@@ -1,4 +1,3 @@
-using FishNet.Transporting;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -11,14 +10,13 @@ namespace FishMMO.Client
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Reads the same <see cref="CapturePointUpdateBroadcast"/> that
-	/// <see cref="ClientInteractableStateSystem"/> writes onto the capture point component. The two
-	/// are deliberately separate concerns: the system keeps the client's copy of the world correct
-	/// for anything that inspects it — the target frame, world labels — while this draws the
-	/// transient readout. Neither depends on the other having run.
+	/// Shows each change the server makes to a capture point in view (<see cref="CapturePoint.OnCapturePointUpdate"/>),
+	/// read from the point itself once its <see cref="CapturePointState"/> has written the change onto it. The point keeps
+	/// the client's copy of the world correct for anything that inspects it — the target frame, world labels — while this
+	/// draws the transient readout.
 	/// </para>
 	/// <para>
-	/// It closes itself. A capture point emits an update only when something changes, so a quiet
+	/// It closes itself. A capture point raises an update only when something changes, so a quiet
 	/// objective would otherwise leave a stale bar pinned to the screen for the rest of the
 	/// session.
 	/// </para>
@@ -59,33 +57,36 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		public override void OnClientSet()
 		{
-			Client.NetworkManager.ClientManager.RegisterBroadcast<CapturePointUpdateBroadcast>(OnClientCapturePointUpdateBroadcastReceived);
+			CapturePoint.OnCapturePointUpdate += CapturePoint_OnCapturePointUpdate;
 		}
 
 		/// <inheritdoc />
 		public override void OnClientUnset()
 		{
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<CapturePointUpdateBroadcast>(OnClientCapturePointUpdateBroadcastReceived);
+			CapturePoint.OnCapturePointUpdate -= CapturePoint_OnCapturePointUpdate;
 		}
 
 		/// <summary>
 		/// Draws the objective's reported state.
 		/// </summary>
-		private void OnClientCapturePointUpdateBroadcastReceived(CapturePointUpdateBroadcast msg, Channel channel)
+		private void CapturePoint_OnCapturePointUpdate(CapturePoint capturePoint)
 		{
-			CapturePointTemplate template = CapturePointTemplate.Get<CapturePointTemplate>(msg.TemplateID);
+			if (capturePoint == null)
+			{
+				return;
+			}
+			CapturePointTemplate template = capturePoint.Template;
 			objectiveName = template != null ? template.Name : "Objective";
 
-			stateText = DescribeState(msg.State);
+			stateText = DescribeState(capturePoint.State);
 
-			/* InteractionsToCapture comes from the message rather than the template so the bar
-			 * matches the number the server actually counted against, even if the two disagree
-			 * after a content change. */
-			progressFraction = msg.InteractionsToCapture > 0
-				? Mathf.Clamp01((float)msg.CaptureProgress / msg.InteractionsToCapture)
+			// The point's own template: the scene object's, so the same one the server counted against.
+			int interactionsToCapture = template != null ? template.InteractionsToCapture : 0;
+			progressFraction = interactionsToCapture > 0
+				? Mathf.Clamp01((float)capturePoint.CaptureProgress / interactionsToCapture)
 				: 0.0f;
 
-			ApplyOwner(msg.OwnerCharacterID);
+			ApplyOwner(capturePoint.OwnerCharacterID);
 
 			idleSeconds = 0.0f;
 

@@ -1,4 +1,5 @@
-using FishNet.Connection;
+using Nucleus.Connections;
+using Nucleus.Transports;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
@@ -186,12 +187,12 @@ namespace FishMMO.Shared
 
 		private static void Toast(IPlayerCharacter player, string text, ToastSeverity severity)
 		{
-			NetworkConnection owner = player?.Owner;
-			if (owner == null || !owner.IsActive)
+			Connection owner = player?.Owner;
+			if (owner == null || !owner.IsUsable)
 			{
 				return;
 			}
-			owner.Broadcast(new ToastBroadcast() { Text = text, Severity = severity });
+			owner.SendMessage(Channel.Reliable, new ToastBroadcast() { Text = text, Severity = severity });
 		}
 	}
 }

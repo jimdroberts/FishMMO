@@ -1,96 +1,104 @@
-using System;
-using FishNet.Serializing;
+using System.Collections.Generic;
+using Nucleus.Components;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Lets a reconcile array reader return the array the server just wrote instead of building an equal copy.
+	/// A part's reconcile array (buffs, equipment, attributes, exposure, cooldowns) as Nucleus carries it: written by the server
+	/// into a ControllerOnly list member, reusing every entry the member already holds, and checked on both peers through a
+	/// Validate checksum of the array.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// FishNet's delta writer decodes every reconcile it writes and keeps what it decoded as the base for later deltas
-	/// (FishNet.Object.Prediction.ReconcileOwnWrite). Each array section of that decode was a new array, made per player per
-	/// reconcile, holding exactly the entries of the array that had just been written. While that decode runs, the readers
-	/// pass the written array here as <c>match</c>: when the stream decodes to exactly its entries, it is returned and
-	/// nothing is allocated. Anything else (a lossy entry, a length change, an out-of-order index) rewinds the reader and
-	/// the caller decodes a new array as before, so the result is always what the plain decode would have produced.
+	/// The array is not a Validate member itself. The part keeps it in a list member the server alone writes
+	/// (<see cref="Write{T}"/>), which the owner reads back when a restore lands (<see cref="ToArray{T}"/>): at a restore the
+	/// list holds the server's values of the restored tick. Beside it, a <c>NetworkMember&lt;uint&gt;</c> with <c>PredictionRole.Validate</c> holds the
+	/// checksum of the array, written on both peers from <see cref="IPredictableController.OnCreateReconcile"/>, so a wrong
+	/// prediction of the array alone still opens a replay.
 	/// </para>
 	/// <para>
-	/// Returning the written array is safe because a reconcile snapshot array is never changed once made: each controller
-	/// builds a new one whenever its state changes and hands out the same untouched array while it does not.
+	/// Each entry type sums its own fields (its <c>Checksum</c>) through <see cref="Mix(uint, int)"/>: FNV-1a over every field, a
+	/// byte at a time, the same on every peer and every platform (no <c>GetHashCode</c>). An empty or missing array is 0.
 	/// </para>
 	/// </remarks>
 	public static class ReconcileArrayReuse
 	{
-		/// <summary>
-		/// An index-delta body (header already read): <paramref name="changedCount"/> pairs of a ushort index and an entry,
-		/// applied over <paramref name="prev"/>. True, with the reader past the body, when the result is exactly
-		/// <paramref name="match"/>; false, with the reader where it was, otherwise.
-		/// </summary>
-		public static bool TryIndexDelta<T>(Reader reader, T[] prev, T[] match, int changedCount, Func<Reader, T> read)
-			where T : struct, IEquatable<T>
-		{
-			int length = prev?.Length ?? 0;
-			if (match == null || length == 0 || match.Length != length)
-			{
-				return false;
-			}
+		/// <summary>The checksum of an empty or missing array.</summary>
+		public const uint EmptyChecksum = 0u;
 
-			int start = reader.Position;
-			int next = 0;
-			for (int c = 0; c < changedCount; c++)
-			{
-				int index = reader.ReadUInt16();
-				T entry = read(reader);
-				if (index < next || index >= length || !entry.Equals(match[index]) || !SameRange(prev, match, next, index))
-				{
-					reader.Position = start;
-					return false;
-				}
-				next = index + 1;
-			}
-			if (!SameRange(prev, match, next, length))
-			{
-				reader.Position = start;
-				return false;
-			}
-			return true;
-		}
+		/// <summary>FNV-1a's offset basis: where the checksum of an array of at least one entry starts.</summary>
+		public const uint ChecksumBasis = 2166136261u;
+
+		/// <summary>FNV-1a's prime.</summary>
+		private const uint ChecksumPrime = 16777619u;
 
 		/// <summary>
-		/// A full body of <paramref name="count"/> entries (count already read). True, with the reader past the body, when
-		/// it is exactly <paramref name="match"/>; false, with the reader where it was, otherwise.
+		/// Server: makes <paramref name="member"/> hold <paramref name="entries"/> (null is empty), each entry overwritten where it
+		/// stands, the shortfall appended and the surplus removed. The member discards an entry equal to the one it holds, so an
+		/// unchanged array sends nothing and a changed one sends only the entries that moved.
 		/// </summary>
-		public static bool TryFull<T>(Reader reader, T[] match, int count, Func<Reader, T> read)
-			where T : struct, IEquatable<T>
+		/// <param name="member">The part's ControllerOnly list member.</param>
+		/// <param name="entries">The array the part's reconcile holds now.</param>
+		public static void Write<T>(NetworkListMember<T> member, T[] entries)
 		{
-			if (match == null || count == 0 || match.Length != count)
-			{
-				return false;
-			}
-
-			int start = reader.Position;
+			int count = entries != null ? entries.Length : 0;
 			for (int i = 0; i < count; i++)
 			{
-				if (!read(reader).Equals(match[i]))
+				if (i < member.Count)
 				{
-					reader.Position = start;
-					return false;
+					member[i] = entries[i];
+				}
+				else
+				{
+					member.Add(entries[i]);
 				}
 			}
-			return true;
+			for (int i = member.Count - 1; i >= count; i--)
+			{
+				member.RemoveAt(i);
+			}
 		}
 
-		private static bool SameRange<T>(T[] a, T[] b, int from, int to) where T : struct, IEquatable<T>
+		/// <summary>
+		/// Client: the list member's entries as the array a restore applies, or null when it holds none (what the old wire decode
+		/// produced for an empty array). A new array each call: restores are rare, and the part keeps it as its snapshot.
+		/// </summary>
+		/// <param name="values">The list member's <c>Values</c>.</param>
+		public static T[] ToArray<T>(IReadOnlyList<T> values)
 		{
-			for (int i = from; i < to; i++)
+			int count = values != null ? values.Count : 0;
+			if (count == 0)
 			{
-				if (!a[i].Equals(b[i]))
-				{
-					return false;
-				}
+				return null;
 			}
-			return true;
+			T[] entries = new T[count];
+			for (int i = 0; i < count; i++)
+			{
+				entries[i] = values[i];
+			}
+			return entries;
 		}
+
+		/// <summary>Mixes one field into a checksum: its four bytes, lowest first (FNV-1a).</summary>
+		/// <param name="checksum">The checksum so far (<see cref="ChecksumBasis"/> for the first field).</param>
+		/// <param name="value">The field.</param>
+		public static uint Mix(uint checksum, int value)
+		{
+			unchecked
+			{
+				uint bits = (uint)value;
+				checksum = (checksum ^ (bits & 0xFFu)) * ChecksumPrime;
+				checksum = (checksum ^ ((bits >> 8) & 0xFFu)) * ChecksumPrime;
+				checksum = (checksum ^ ((bits >> 16) & 0xFFu)) * ChecksumPrime;
+				checksum = (checksum ^ (bits >> 24)) * ChecksumPrime;
+				return checksum;
+			}
+		}
+
+		/// <summary><see cref="Mix(uint, int)"/> for an unsigned field.</summary>
+		public static uint Mix(uint checksum, uint value) => Mix(checksum, unchecked((int)value));
+
+		/// <summary><see cref="Mix(uint, int)"/> for a long field: its low half, then its high half.</summary>
+		public static uint Mix(uint checksum, long value) => Mix(Mix(checksum, unchecked((int)value)), unchecked((int)(value >> 32)));
 	}
 }

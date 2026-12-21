@@ -276,7 +276,7 @@ namespace FishMMO.Shared.WorldDesign
 					Type t = c.GetType();
 					string name = t.Name;
 					string ns = t.Namespace ?? string.Empty;
-					bool gameplay = c is FishNet.Object.NetworkObject
+					bool gameplay = c is Nucleus.Integrations.Unity.Systems.NetworkSystemObject
 						|| name.Contains("Spawner") || name.Contains("Teleporter") || name == "GatheringNode"
 						|| ns.StartsWith("FishMMO.TestHarness", StringComparison.Ordinal)
 						|| (c is Camera cam && cam.CompareTag("MainCamera"))

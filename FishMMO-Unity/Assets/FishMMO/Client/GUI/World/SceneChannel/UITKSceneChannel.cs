@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine.UIElements;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
+using Nucleus.Transports;
 using FishMMO.Shared;
 
 namespace FishMMO.Client
@@ -206,11 +207,11 @@ namespace FishMMO.Client
 			/* Guarded. SetClient runs from UIManager as soon as a Client exists, and the network
 			 * manager is resolved separately — a panel that assumed both were up threw here during
 			 * a reconnect and took the rest of the panel wiring down with it. */
-			if (Client == null || Client.NetworkManager == null || Client.NetworkManager.ClientManager == null)
+			if (Client == null || Client.NetworkManager == null || Client.NetworkManager.MessageManager == null)
 			{
 				return;
 			}
-			Client.NetworkManager.ClientManager.RegisterBroadcast<SceneChannelListBroadcast>(OnClientSceneChannelListBroadcastReceived);
+			Client.NetworkManager.MessageManager.RegisterMessageHandler<SceneChannelListBroadcast>(OnClientSceneChannelListBroadcastReceived);
 		}
 
 		/// <summary>
@@ -218,11 +219,11 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnClientUnset()
 		{
-			if (Client == null || Client.NetworkManager == null || Client.NetworkManager.ClientManager == null)
+			if (Client == null || Client.NetworkManager == null || Client.NetworkManager.MessageManager == null)
 			{
 				return;
 			}
-			Client.NetworkManager.ClientManager.UnregisterBroadcast<SceneChannelListBroadcast>(OnClientSceneChannelListBroadcastReceived);
+			Client.NetworkManager.MessageManager.UnregisterMessageHandler<SceneChannelListBroadcast>(OnClientSceneChannelListBroadcastReceived);
 		}
 
 		/// <summary>
@@ -306,9 +307,9 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Adopts a channel list from the server.
 		/// </summary>
+		/// <param name="context">Where the message came from and which channel carried it.</param>
 		/// <param name="msg">The list, possibly empty.</param>
-		/// <param name="channel">The network channel.</param>
-		private void OnClientSceneChannelListBroadcastReceived(SceneChannelListBroadcast msg, Channel channel)
+		private void OnClientSceneChannelListBroadcastReceived(in MessageContext context, SceneChannelListBroadcast msg)
 		{
 			this.channels.Clear();
 			if (msg.Addresses != null)

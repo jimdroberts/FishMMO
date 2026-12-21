@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using FishNet.Connection;
+using Nucleus.Connections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using FishMMO.Logging;
@@ -47,7 +47,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		[SerializeField] private WorldSceneDetailsCache worldSceneDetailsCache;
 
 		/// <summary>The character system whose disconnects drop group finder rows.</summary>
-		private ICharacterSystem<NetworkConnection, Scene> matchmakingCharacterSystem;
+		private ICharacterSystem<Connection, Scene> matchmakingCharacterSystem;
 
 		/// <inheritdoc />
 		public override ServerComponentInitializationStatus InitializeOnce()
@@ -69,9 +69,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return ServerComponentInitializationStatus.FailedToGetDataContainer;
 			}
 
-			Server.NetworkWrapper.RegisterBroadcast<DungeonFinderListBroadcast>(OnServerDungeonFinderListBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<DungeonFinderCreateBroadcast>(OnServerDungeonFinderCreateBroadcastReceived, true);
-			Server.NetworkWrapper.RegisterBroadcast<DungeonFinderJoinBroadcast>(OnServerDungeonFinderJoinBroadcastReceived, true);
+			Server.NetworkWrapper.RegisterBroadcast<DungeonFinderListBroadcast>(OnServerDungeonFinderListBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<DungeonFinderCreateBroadcast>(OnServerDungeonFinderCreateBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<DungeonFinderJoinBroadcast>(OnServerDungeonFinderJoinBroadcastReceived);
 
 			ChatHelper.AddCommands(new Dictionary<string, ChatCommand>()
 			{
@@ -158,7 +158,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>Acquires the request guard for the shared operation (0) at the system's debounce.</summary>
-		private bool TryBeginIngressGuard(int connectionId, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, out long guardKey)
 		{
 			return TryBeginIngressGuard(connectionId, 0, interactionDebounceMilliseconds, out guardKey);
 		}
@@ -168,7 +168,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// a dungeon are debounced at rates two orders of magnitude apart, and sharing a key would let the cheap one lock
 		/// out the expensive one.
 		/// </summary>
-		private bool TryBeginIngressGuard(int connectionId, byte operation, int debounceMilliseconds, out long guardKey)
+		private bool TryBeginIngressGuard(uint connectionId, byte operation, int debounceMilliseconds, out long guardKey)
 		{
 			if (!Server.DataContainerRegistry.TryGet<IMatchmakingSystemRuntimeData>(out var runtimeData))
 			{

@@ -22,18 +22,25 @@ namespace FishMMO.Server.Core.World.SceneServer
 		public readonly bool Batched;
 
 		/// <summary>
+		/// The connection's Id when it asked. Connections are pooled: a different Id when the answer
+		/// arrives means the object now belongs to another client, which is not answered.
+		/// </summary>
+		public readonly uint ConnectionId;
+
+		/// <summary>
 		/// Creates a waiter.
 		/// </summary>
-		public NamingWaiter(TConnection connection, bool batched)
+		public NamingWaiter(TConnection connection, bool batched, uint connectionId = 0)
 		{
 			Connection = connection;
 			Batched = batched;
+			ConnectionId = connectionId;
 		}
 
 		/// <inheritdoc/>
 		public bool Equals(NamingWaiter<TConnection> other)
 		{
-			return Batched == other.Batched && EqualityComparer<TConnection>.Default.Equals(Connection, other.Connection);
+			return Batched == other.Batched && ConnectionId == other.ConnectionId && EqualityComparer<TConnection>.Default.Equals(Connection, other.Connection);
 		}
 
 		/// <inheritdoc/>

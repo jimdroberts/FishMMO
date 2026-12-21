@@ -1,5 +1,5 @@
 using System.Reflection;
-using FishNet.Transporting;
+using Nucleus.Managers.Messages;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -68,8 +68,8 @@ namespace FishMMO.UnitTests
 			LogAssert.IsNotNull(onPlotInfo, "the window must still take the server's description");
 			onPlotInfo.Invoke(panel, new object[]
 			{
+				default(MessageContext),
 				new HousingPlotInfoBroadcast { PlotID = 7, State = (byte)state, Relation = relation, OwnerName = "Somebody", Width = 16f, Depth = 16f, GateReturnSeconds = gateReturnSeconds },
-				Channel.Reliable,
 			});
 		}
 

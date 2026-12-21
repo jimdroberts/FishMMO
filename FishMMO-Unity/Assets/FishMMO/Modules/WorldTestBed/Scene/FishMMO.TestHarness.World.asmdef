@@ -11,7 +11,8 @@
         "Unity.RenderPipelines.Core.Runtime",
         "FishMMO.Water",
         "FishMMO.WorldSimulation",
-        "FishMMO.WorldSimulation.Client"
+        "FishMMO.WorldSimulation.Client",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [

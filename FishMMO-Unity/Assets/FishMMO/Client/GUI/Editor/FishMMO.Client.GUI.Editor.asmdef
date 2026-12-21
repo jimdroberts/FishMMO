@@ -5,7 +5,6 @@
         "FishMMO.Client",
         "FishMMO.Shared",
         "FishMMO.Shared.Tools.Editor",
-        "WebTransport",
         "Unity.Addressables",
         "Unity.Addressables.Editor"
     ],

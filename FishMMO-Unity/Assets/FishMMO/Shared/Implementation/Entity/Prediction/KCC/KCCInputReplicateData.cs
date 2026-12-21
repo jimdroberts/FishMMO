@@ -1,5 +1,4 @@
-﻿using FishNet.Object.Prediction;
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace FishMMO.Shared
 {
@@ -7,7 +6,8 @@ namespace FishMMO.Shared
 	/// Represents a single frame of input data for KCC character replication and prediction.
 	/// Used internally by <see cref="KCCController.SetInputs"/> and <see cref="PlayerInputController"/>.
 	/// </summary>
-	public struct KCCInputReplicateData : IReplicateData
+	/// <remarks>A local frame only: what reaches the network is <see cref="CharacterReplicateData"/>.</remarks>
+	public struct KCCInputReplicateData
 	{
 		/// <summary>
 		/// Forward movement axis value (W/S or up/down).
@@ -53,15 +53,16 @@ namespace FishMMO.Shared
 			tick = 0;
 		}
 
+		/// <summary>The tick the frame belongs to.</summary>
 		private uint tick;
 
-		/// <inheritdoc/>
+		/// <summary>Kept for callers that dispose frames; nothing to release.</summary>
 		public void Dispose() { }
 
-		/// <inheritdoc/>
+		/// <summary>The tick the frame belongs to.</summary>
 		public uint GetTick() => tick;
 
-		/// <inheritdoc/>
+		/// <summary>Sets the tick the frame belongs to.</summary>
 		public void SetTick(uint value) => tick = value;
 	}
 }

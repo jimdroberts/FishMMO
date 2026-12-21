@@ -1,21 +1,32 @@
-using FishNet.Component.Observing;
-using FishNet.Connection;
+using System;
+using System.Collections.Generic;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Interest;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.Interest;
+using Nucleus.Systems;
 using UnityEngine;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// A <see cref="DistanceCondition"/> that also declares what kind of thing it is gating and how
-	/// many of that kind one viewer may observe at a time.
+	/// A distance condition that also declares what kind of thing it is gating and how many of that kind one viewer may
+	/// observe at a time: the settings asset a prefab's <see cref="AuthoredClassifiedDistanceCondition"/> names, which
+	/// builds the <see cref="ClassifiedDistanceInterestCondition"/> Nucleus evaluates.
 	/// </summary>
 	/// <remarks>
 	/// <para>
 	/// <b>One asset per classification is the whole configuration surface.</b> Adding a kind of
 	/// entity to the interest-management system is: create one of these under
 	/// <c>Assets/Settings/ObserverConditions</c>, pick its <see cref="Classification"/>, set its
-	/// distance and its budget, and reference it from the prefab's <c>NetworkObserver</c>. Nothing
-	/// in code needs to learn the new kind — the registry reads the classification off the object's
-	/// own condition list.
+	/// distance and its budget, and name it from an <see cref="AuthoredClassifiedDistanceCondition"/> entry on the
+	/// prefab's <c>NetworkInterestObject</c>. Nothing in code needs to learn the new kind — the condition hands the
+	/// classification to the registry the first time it is evaluated (<see cref="ObserverStreamingRegistry.RegisterObject"/>).
+	/// </para>
+	/// <para>
+	/// The serialized names are FishNet's <c>DistanceCondition</c>'s (<c>_maximumDistance</c>, <c>_hideDistancePercent</c>),
+	/// so the assets authored against it keep their values.
 	/// </para>
 	/// <para>
 	/// <b>Range and budget are different questions and both are needed.</b> The range answers "how
@@ -26,20 +37,29 @@ namespace FishMMO.Shared
 	/// items reach 40 m and are capped, without cross-referencing two files.
 	/// </para>
 	/// <para>
-	/// <b>The grid still applies unless the prefab opts out.</b> FishNet's <c>GridCondition</c> is
-	/// ANDed with this one and rejects anything more than <c>HashGrid._accuracy</c> away on an axis,
-	/// so a range beyond half the accuracy is dead configuration — the trap that once made a 100 m
-	/// player range really 35–70 m. A classification that needs to outrun the grid (Titan) must be
-	/// on a prefab whose <c>NetworkObserver</c> is set to <c>IgnoreManager</c> and which declares
-	/// its own conditions; raising the global accuracy instead would make the grid a no-op for
-	/// every other object in the world.
-	/// <c>PredictionAuditRegressionTests.HashGridAccuracy_CannotClipTheDistanceConditions</c>
-	/// enforces this per prefab.
+	/// <b>No other distance rule may share the object.</b> A world or prefab distance rule shorter than this asset's
+	/// range is the range in effect: the trap FishNet's <c>GridCondition</c>
+	/// once set, making a 100 m player range really 35–70 m.
 	/// </para>
 	/// </remarks>
 	[CreateAssetMenu(menuName = "FishMMO/Observers/Classified Distance Condition", fileName = "NewClassifiedDistanceCondition")]
-	public class ClassifiedDistanceCondition : DistanceCondition
+	public class ClassifiedDistanceCondition : ScriptableObject
 	{
+		[Tooltip("Maximum distance a client must be within this object to see it.")]
+		[SerializeField]
+		private float _maximumDistance = 100f;
+
+		[Tooltip("Additional percent of distance client must be until this object is hidden. For example, if distance was 100f and percent was 0.5f the client must be 150f units away before this object is hidden again. This can be useful for keeping objects from regularly appearing and disappearing.")]
+		[Range(0f, 1f)]
+		[SerializeField]
+		private float _hideDistancePercent = 0.1f;
+
+		/// <summary>The range authored on this asset, before density scaling.</summary>
+		public float GetMaximumDistance() => _maximumDistance;
+
+		/// <summary>The hide margin: an observer is kept until it is this fraction beyond the range.</summary>
+		public float GetHideDistancePercent() => _hideDistancePercent;
+
 		[Header("Classification")]
 		[Tooltip("What kind of entity this condition gates. Each kind is budgeted separately.")]
 		[SerializeField]
@@ -71,21 +91,154 @@ namespace FishMMO.Shared
 
 		/// <summary>The budget exactly as authored on this asset, ignoring any server override.</summary>
 		public int AuthoredVisibilityBudget => visibilityBudget;
+	}
+
+	/// <summary>
+	/// The entry a prefab's <c>NetworkInterestObject</c> lists to gate the object by a <see cref="ClassifiedDistanceCondition"/>
+	/// asset: what referencing the asset from the FishNet <c>NetworkObserver</c> did.
+	/// </summary>
+	[Serializable]
+	public sealed class AuthoredClassifiedDistanceCondition : AuthoredInterestCondition
+	{
+		[Tooltip("The classified distance condition asset (Assets/Settings/ObserverConditions) this object is gated by.")]
+		[SerializeField]
+		private ClassifiedDistanceCondition condition;
+
+		/// <summary>The asset this entry names, or null.</summary>
+		public ClassifiedDistanceCondition Condition => condition;
+
+		/// <summary>A per-object rule: a world list has no object to measure from.</summary>
+		public override bool HasWorldScope => false;
+
+		/// <inheritdoc/>
+		public override IInterestCondition CreateCondition() => condition != null ? new ClassifiedDistanceInterestCondition(condition) : null;
+	}
+
+	/// <summary>
+	/// The distance rule of a <see cref="ClassifiedDistanceCondition"/>, built once per object system by the prefab's
+	/// <c>NetworkInterestObject</c>: a viewer within the object's range spawns it, one beyond the range plus the hide margin
+	/// despawns it, and a pet's owner observes it at any distance (flying away despawned it).
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The range is the object's <see cref="ObserverStreamingEntry.AppliedRange"/> (the registry scales it by local density)
+	/// once the object is registered, and the asset's own range before that. The first evaluation hands the asset to the
+	/// registry (<see cref="ObserverStreamingRegistry.RegisterObject"/>), which files a classified object nothing else
+	/// registered and gives a registered character its classification.
+	/// </para>
+	/// <para>
+	/// Whether the viewer already observes the object, which widens the range by the hide margin, is the object system's
+	/// <see cref="NetworkSystem.GetInterestMembership"/>. A pair never resolved reads as streamed, so a viewer's first
+	/// admission is measured against the wider edge: at most one evaluation interval of an object just past the range.
+	/// </para>
+	/// <para>
+	/// The viewer's position is that of the first object it controls (its character), read once a tick. A viewer controlling
+	/// nothing yet (still loading in) is outside every range, as FishNet's <c>DistanceCondition</c> answered a connection with
+	/// no objects; a connection's own character is exempt from every condition whatever this says.
+	/// </para>
+	/// </remarks>
+	public sealed class ClassifiedDistanceInterestCondition : IInterestCondition
+	{
+		/// <summary>One viewer's position, as read on <see cref="Tick"/>.</summary>
+		private struct ViewerPosition
+		{
+			public uint Tick;
+			public bool Found;
+			public Vector3 Position;
+		}
+
+		/// <summary>Each viewer's position this tick: every object asks about the same viewers in a pass.</summary>
+		/// <remarks>Keyed by the connection, which is pooled; the tick tells a stale record apart.</remarks>
+		private static readonly Dictionary<Connection, ViewerPosition> viewerPositions = new Dictionary<Connection, ViewerPosition>();
+
+		/// <summary>Scratch for a viewer's controlled systems. Interest resolves on the loop thread only.</summary>
+		private static readonly List<NetworkSystem> controlledScratch = new List<NetworkSystem>();
+
+		private readonly ClassifiedDistanceCondition settings;
+
+		/// <summary>The object this condition's system belongs to, once resolved.</summary>
+		private NetworkSystemObject networkObject;
 
 		/// <summary>This object's companion check (its owner always observes it); see <see cref="CompanionVisibility"/>.</summary>
 		private CompanionVisibility companion;
 
-		/// <summary>
-		/// The distance rule, except that a pet's owner observes it at any distance (flying away despawned it).
-		/// </summary>
-		public override bool ConditionMet(NetworkConnection connection, bool currentlyAdded, out bool notProcessed)
+		/// <summary>This object's streaming entry, as of <see cref="ObserverStreamingRegistry.EntriesVersion"/> (looked up once, not per observer).</summary>
+		private ObserverStreamingEntry entry;
+		private uint entryVersion;
+
+		public ClassifiedDistanceInterestCondition(ClassifiedDistanceCondition settings)
 		{
-			if (companion.OwnerSees(NetworkObject, connection))
+			this.settings = settings;
+		}
+
+		/// <summary>The asset this condition was built from.</summary>
+		public ClassifiedDistanceCondition Settings => settings;
+
+		/// <inheritdoc/>
+		public InterestEffect Effects => InterestEffect.Spawn;
+
+		/// <inheritdoc/>
+		public InterestResult Evaluate(NetworkSystem networkSystem, Connection connection)
+		{
+			if (networkSystem == null || connection == null || settings == null)
 			{
-				notProcessed = false;
-				return true;
+				return InterestResult.None;
 			}
-			return base.ConditionMet(connection, currentlyAdded, out notProcessed);
+			if (networkObject == null && !NetworkSystemObject.TryGetLinkedObject(networkSystem, out networkObject))
+			{
+				return InterestResult.None;
+			}
+
+			if (companion.OwnerSees(networkObject, connection))
+			{
+				return InterestResult.Spawn(true);
+			}
+
+			if (entryVersion != ObserverStreamingRegistry.EntriesVersion)
+			{
+				entry = ObserverStreamingRegistry.RegisterObject(networkObject, settings);
+				// Read after registering, which files the entry and moves the version.
+				entryVersion = ObserverStreamingRegistry.EntriesVersion;
+			}
+
+			if (!TryGetViewerPosition(networkSystem.CoreManager, connection, out Vector3 viewerPosition))
+			{
+				return InterestResult.Spawn(false);
+			}
+
+			float maximumDistance = entry != null && entry.HasDistanceCondition ? entry.AppliedRange : settings.GetMaximumDistance();
+			if (networkSystem.GetInterestMembership(connection) == InterestMembership.Streamed)
+			{
+				maximumDistance *= 1f + settings.GetHideDistancePercent();
+			}
+			Vector3 position = networkObject.transform.position;
+			return InterestResult.Spawn((viewerPosition - position).sqrMagnitude <= maximumDistance * maximumDistance);
+		}
+
+		/// <summary>Where <paramref name="connection"/>'s character is this tick, or false while it controls nothing.</summary>
+		internal static bool TryGetViewerPosition(CoreManager coreManager, Connection connection, out Vector3 position)
+		{
+			uint tick = coreManager.NetworkLoopManager.Tick;
+			if (viewerPositions.TryGetValue(connection, out ViewerPosition cached) && cached.Tick == tick)
+			{
+				position = cached.Position;
+				return cached.Found;
+			}
+			bool found = false;
+			position = default;
+			int count = coreManager.InterestManager.GetControlledSystems(connection, controlledScratch);
+			for (int i = 0; i < count; ++i)
+			{
+				if (NetworkSystemObject.TryGetLinkedObject(controlledScratch[i], out NetworkSystemObject controlled) && controlled != null)
+				{
+					position = controlled.transform.position;
+					found = true;
+					break;
+				}
+			}
+			controlledScratch.Clear();
+			viewerPositions[connection] = new ViewerPosition { Tick = tick, Found = found, Position = position };
+			return found;
 		}
 	}
 }

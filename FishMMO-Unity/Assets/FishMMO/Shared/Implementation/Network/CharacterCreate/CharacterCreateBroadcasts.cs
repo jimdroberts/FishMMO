@@ -1,4 +1,5 @@
-using FishNet.Broadcast;
+using Nucleus.Managers.Messages;
+using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
@@ -6,7 +7,8 @@ namespace FishMMO.Shared
 	/// Broadcast for creating a new character.
 	/// Contains character name, race, model, and spawn location details.
 	/// </summary>
-	public struct CharacterCreateBroadcast : IBroadcast
+	[NetworkType]
+	public struct CharacterCreateBroadcast : IMessage
 	{
 		/// <summary>Name of the character to create.</summary>
 		public string CharacterName;
@@ -24,7 +26,8 @@ namespace FishMMO.Shared
 	/// Broadcast for reporting the result of a character creation attempt.
 	/// Contains the result status.
 	/// </summary>
-	public struct CharacterCreateResultBroadcast : IBroadcast
+	[NetworkType]
+	public struct CharacterCreateResultBroadcast : IMessage
 	{
 		/// <summary>Result of the character creation operation.</summary>
 		public CharacterCreateResult Result;

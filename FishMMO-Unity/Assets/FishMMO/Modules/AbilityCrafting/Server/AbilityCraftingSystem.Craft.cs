@@ -1,5 +1,5 @@
-﻿using FishNet.Connection;
-using FishNet.Transporting;
+﻿using Nucleus.Connections;
+using Nucleus.Transports;
 using FishMMO.Shared;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Logging;
@@ -33,7 +33,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="templateID">Template the request named.</param>
 		/// <param name="failure">Why it was refused, or <see cref="AbilityCraftFailure.None"/>.</param>
 		/// <param name="charged">Currency actually taken.</param>
-		private static void SendCraftResult(NetworkConnection conn, int templateID,
+		private static void SendCraftResult(Connection conn, int templateID,
 			AbilityCraftFailure failure, long charged = 0)
 		{
 			if (conn == null)
@@ -41,7 +41,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			conn.Broadcast(new AbilityCraftResultBroadcast()
+			conn.SendMessage(Channel.Reliable, new AbilityCraftResultBroadcast()
 			{
 				TemplateID = templateID,
 				Success = failure == AbilityCraftFailure.None,
@@ -55,21 +55,24 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </summary>
 		/// <param name="conn">Requesting client connection.</param>
 		/// <param name="msg">Ability crafting request payload.</param>
-		/// <param name="channel">Transport channel used by FishNet.</param>
-		public void OnServerAbilityCraftBroadcastReceived(NetworkConnection conn, AbilityCraftBroadcast msg, Channel channel)
+		/// <param name="channel">Transport channel the request arrived on.</param>
+		public void OnServerAbilityCraftBroadcastReceived(Connection conn, AbilityCraftBroadcast msg, Channel channel)
 		{
 			if (conn == null)
 			{
 				return;
 			}
 
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn.Id;
+
 			// validate connection character
-			if (conn.FirstObject == null)
+			if (conn.FirstObject() == null)
 			{
 				SendCraftResult(conn, msg.TemplateID, AbilityCraftFailure.Unavailable);
 				return;
 			}
-			IPlayerCharacter character = conn.FirstObject.GetComponent<IPlayerCharacter>();
+			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 
 			if (character == null ||
 				!character.TryGet(out IAbilityKnowledgeController abilityController))
@@ -96,7 +99,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.ClientId, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
 			{
 				SendCraftResult(conn, msg.TemplateID, AbilityCraftFailure.Busy);
 				return;
@@ -324,7 +327,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						return true;
 					}
 					Log.Warning("AbilityCraftingSystem", $"AbilityCraft: charge of {price} refused for CharID={payer.ID}.");
-					SendCraftResult(conn, msg.TemplateID, AbilityCraftFailure.InsufficientFunds);
+					if (conn.IsUsable && conn.Id == connId)
+					{
+						SendCraftResult(conn, msg.TemplateID, AbilityCraftFailure.InsufficientFunds);
+					}
 					return false;
 				}
 
@@ -332,6 +338,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				 * written. Nothing to refund: the charge is settled only on a grant that landed. */
 				void AnswerRejectedCraft(IPlayerCharacter _)
 				{
+					if (!conn.IsUsable || conn.Id != connId)
+					{
+						return;
+					}
 					SendCraftResult(conn, msg.TemplateID, AbilityCraftFailure.PersistFailed);
 				}
 
@@ -362,7 +372,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						 * and is handled by the ability controller, has already gone out by the time
 						 * this runs; this is what the crafting panel reads to release its submit lock
 						 * and say what the craft cost. */
-						SendCraftResult(conn, msg.TemplateID, AbilityCraftFailure.None, price);
+						if (conn.IsUsable && conn.Id == connId)
+						{
+							SendCraftResult(conn, msg.TemplateID, AbilityCraftFailure.None, price);
+						}
 
 						// Increment achievement for crafting an ability
 						if (abilityCrafter.AchievementTemplate != null &&

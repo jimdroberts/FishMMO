@@ -45,8 +45,9 @@ namespace FishMMO.Shared.Weather
 		/// <remarks>
 		/// An entry alone knows only the value it moved from, so without these every change rewrote all of the past to
 		/// that value: putting the air back after a cold spell read the whole past as the cold spell, and the ground's
-		/// six hours of memory snowed over again the moment the cold was taken away. Both sides append to it by the same
-		/// rule (<see cref="ReplaceAir"/>) and a full timeline carries it, so a player who joins reads the same past.
+		/// six hours of memory snowed over again the moment the cold was taken away. The server appends to it
+		/// (<see cref="ReplaceAir"/>) and its scene's <see cref="WeatherTimelineState"/> carries it, so every client, one who
+		/// joins later too, reads the same past.
 		/// </remarks>
 		public readonly List<AirOffsetEntry> AirHistory = new List<AirOffsetEntry>();
 		/// <summary>
@@ -71,8 +72,8 @@ namespace FishMMO.Shared.Weather
 		/// </summary>
 		public WeatherCover Cover;
 		/// <summary>
-		/// Counts the times this timeline was replaced whole — a join, a resync, a change of scene.
-		/// Not the revision, which moves on every delta.
+		/// Counts the times this timeline was replaced whole — a join, a recovery, a change of scene.
+		/// Not the revision, which moves on every batch of edits.
 		/// </summary>
 		public uint Generation;
 		/// <summary>
@@ -189,8 +190,9 @@ namespace FishMMO.Shared.Weather
 
 		/// <summary>
 		/// Puts a new runtime entry in force, keeping the one it replaces in <see cref="AirHistory"/>. Every setter of the
-		/// scene's air goes through this, on the server and on every client applying the delta, so the history is the same
-		/// everywhere: pruned against the new entry's start, never against a local clock.
+		/// scene's air goes through this on the server (and the test bed), and clients take the result whole from the scene's
+		/// <see cref="WeatherTimelineState"/>, so the history is the same everywhere: pruned against the new entry's start,
+		/// never against a local clock.
 		/// </summary>
 		public void ReplaceAir(in AirOffsetEntry next)
 		{
@@ -250,93 +252,43 @@ namespace FishMMO.Shared.Weather
 			if (TryGetCell(cell.ID, out int i)) Cells[i] = cell; else Cells.Add(cell);
 		}
 
-		// ── Wire ──────────────────────────────────────────────────────
-
-		public WeatherTimelineBroadcast ToBroadcast()
-		{
-			return new WeatherTimelineBroadcast
-			{
-				SceneName = SceneName,
-				Revision = Revision,
-				Seed = Seed,
-				SceneMode = (byte)SceneMode,
-				// Only the cells that were started by hand: the schedule's are worked out by the client itself.
-				Cells = Cells.FindAll(c => !StormSchedule.IsScheduled(c.ID)),
-				Air = Air,
-				AirHistory = new List<AirOffsetEntry>(AirHistory),
-				Director = Director,
-				AreaX = Area.x,
-				AreaZ = Area.y,
-				AreaWidth = Area.width,
-				AreaDepth = Area.height,
-				// Where and when, so the client's driver computes the server's weather rather than
-				// the weather of world-time zero on the equator.
-				Driver = Driver,
-				WorldSecondsAtTick = WorldSecondsAtTick,
-				WorldSecondsTick = WorldSecondsTick,
-				LatitudeDegrees = LatitudeDegrees,
-				LongitudeDegrees = LongitudeDegrees,
-			};
-		}
-
-		/// <summary>Replaces this timeline with a full one from the server.</summary>
-		public void Apply(in WeatherTimelineBroadcast msg)
-		{
-			Edits++;
-			SceneName = msg.SceneName ?? string.Empty;
-			Revision = msg.Revision;
-			Seed = msg.Seed;
-			SceneMode = (WeatherSceneMode)msg.SceneMode;
-			Cells.Clear();
-			if (msg.Cells != null) Cells.AddRange(msg.Cells);
-			Air = msg.Air;
-			AirHistory.Clear();
-			if (msg.AirHistory != null) AirHistory.AddRange(msg.AirHistory);
-			Generation++;
-			Director = msg.Director;
-			Area = new Rect(msg.AreaX, msg.AreaZ, msg.AreaWidth, msg.AreaDepth);
-			Driver = msg.Driver;
-			WorldSecondsAtTick = msg.WorldSecondsAtTick;
-			WorldSecondsTick = msg.WorldSecondsTick;
-			LatitudeDegrees = msg.LatitudeDegrees;
-			LongitudeDegrees = msg.LongitudeDegrees;
-		}
+		// ── Whole ─────────────────────────────────────────────────────
 
 		/// <summary>
-		/// Applies a delta. An old or duplicate delta is ignored (true). A delta that skips a revision
-		/// changes nothing and returns false: the caller must then ask for the whole timeline.
+		/// Replaces this timeline with <paramref name="source"/>, whole, as a server's full timeline replaces it: only the
+		/// storms started by hand are taken, the schedule's being worked out again. For a timeline worked out here (the
+		/// client's backdrop, which no server hosts); a server's arrives as state (<see cref="WeatherTimelineState"/>).
 		/// </summary>
-		public bool TryApply(in WeatherDeltaBroadcast msg)
+		public void Apply(WeatherTimeline source)
 		{
-			if (msg.Revision != Revision + 1)
+			if (source == null || ReferenceEquals(source, this))
 			{
-				return msg.Revision <= Revision;   // an old or duplicate delta is harmless; a gap is not
+				return;
 			}
 			Edits++;
-			Revision = msg.Revision;
-			if (msg.RemovedCells != null)
+			SceneName = source.SceneName ?? string.Empty;
+			Revision = source.Revision;
+			Seed = source.Seed;
+			SceneMode = source.SceneMode;
+			Cells.Clear();
+			for (int i = 0; i < source.Cells.Count; i++)
 			{
-				foreach (ushort id in msg.RemovedCells)
+				if (!StormSchedule.IsScheduled(source.Cells[i].ID))
 				{
-					if (TryGetCell(id, out int i)) Cells.RemoveAt(i);
+					Cells.Add(source.Cells[i]);
 				}
 			}
-			if (msg.Cells != null)
-			{
-				foreach (StormCell cell in msg.Cells) UpsertCell(cell);
-			}
-			if (msg.HasAir)
-			{
-				ReplaceAir(msg.Air);
-			}
-			if (msg.HasDirector)
-			{
-				Director = msg.Director;
-			}
-			return true;
+			Air = source.Air;
+			AirHistory.Clear();
+			AirHistory.AddRange(source.AirHistory);
+			Generation++;
+			Director = source.Director;
+			Area = source.Area;
+			Driver = source.Driver;
+			WorldSecondsAtTick = source.WorldSecondsAtTick;
+			WorldSecondsTick = source.WorldSecondsTick;
+			LatitudeDegrees = source.LatitudeDegrees;
+			LongitudeDegrees = source.LongitudeDegrees;
 		}
-
-		/// <summary>True when a delta's revision is past the next one, meaning something was missed.</summary>
-		public bool IsGap(in WeatherDeltaBroadcast msg) => msg.Revision > Revision + 1;
 	}
 }

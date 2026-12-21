@@ -1,5 +1,5 @@
 ﻿using System;
-using FishNet.Connection;
+using Nucleus.Connections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -638,7 +638,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// The refusal, or <see cref="HousingResult.Success"/> when the claim was accepted and its
 		/// answer will follow once the database has replied.
 		/// </returns>
-		private HousingResult RequestClaim(NetworkConnection conn, IPlayerCharacter player, IPlotFoundation foundation)
+		private HousingResult RequestClaim(Connection conn, IPlayerCharacter player, IPlotFoundation foundation)
 		{
 			if (player == null || foundation == null)
 			{
@@ -705,7 +705,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			long plotID = foundation.PlotID;
 			long characterID = player.ID;
 
-			if (!TryEnqueueAsyncWork(() => ClaimPlotAsync(conn, player, foundation, plotID, characterID, price), characterID))
+			// Connections are pooled: a changed Id means this object now belongs to another client.
+			uint connId = conn != null ? conn.Id : 0;
+			if (!TryEnqueueAsyncWork(() => ClaimPlotAsync(conn, connId, player, foundation, plotID, characterID, price), characterID))
 			{
 				Log.Warning("HousingSystem", $"Could not enqueue plot claim for CharID={characterID}.");
 				return HousingResult.Failed;
@@ -732,7 +734,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// the plot is released back, pinned to this owner so a release cannot evict whoever claimed
 		/// it next.</para>
 		/// </remarks>
-		private async Task ClaimPlotAsync(NetworkConnection conn, IPlayerCharacter player, IPlotFoundation foundation, long plotID, long characterID, long price)
+		private async Task ClaimPlotAsync(Connection conn, uint connId, IPlayerCharacter player, IPlotFoundation foundation, long plotID, long characterID, long price)
 		{
 			/* Restarted whole, and only for a transient fault. A unit of work does not retry inside
 			 * itself — Postgres aborts the transaction, so the only sound retry is a fresh one — and a
@@ -746,7 +748,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				if (conn != null)
 				{
-					SendHousingResultOnMainThread(conn, plotID, attempt switch
+					SendHousingResultOnMainThread(conn, connId, plotID, attempt switch
 					{
 						ClaimAttempt.Refused => HousingResult.AlreadyClaimed,
 						ClaimAttempt.RefusedOwnsLand => HousingResult.AlreadyOwnsLand,
@@ -768,7 +770,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					ForgetPlotContents(plotID);
 					ApplyClaimedState(foundation, PlotOwner.ForCharacter(characterID));
-					AnswerClaim(conn, player, foundation, plotID, HousingResult.Success);
+					AnswerClaim(conn, connId, player, foundation, plotID, HousingResult.Success);
 				}))
 				{
 					Log.Warning("HousingSystem", $"Could not apply the claim of plot {plotID} locally; the plot sync corrects its owner, and its placement cache the next time the scene resolves.");
@@ -781,7 +783,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				ForgetPlotContents(plotID);
 				bool paid = CompletePlotPurchase(player, foundation, plotID, characterID, price);
-				AnswerClaim(conn, player, foundation, plotID, paid ? HousingResult.Success : HousingResult.CannotAfford);
+				AnswerClaim(conn, connId, player, foundation, plotID, paid ? HousingResult.Success : HousingResult.CannotAfford);
 			}))
 			{
 				Log.Error("HousingSystem",

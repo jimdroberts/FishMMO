@@ -2,7 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
-using FishNet.Connection;
+using Nucleus.Connections;
 using ChatService = FishMMO.Database.Npgsql.Services.ChatService;
 using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
@@ -21,7 +21,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		public ChatPumpCursor PumpCursor { get; private set; }
 
 		/// <inheritdoc />
-		public HashSet<NetworkConnection> ConnectionBroadcastSet { get; private set; }
+		public HashSet<Connection> ConnectionBroadcastSet { get; private set; }
 
 		/// <inheritdoc />
 		public Dictionary<Shared.ChatChannel, ChatCommand> ChannelCommandMap { get; set; }
@@ -61,7 +61,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/* The window is the writer's contract, not a tuning knob of the reader's: see
 			 * ChatService.PumpCommitWindowSeconds. */
 			PumpCursor = new ChatPumpCursor(TimeSpan.FromSeconds(ChatService.PumpCommitWindowSeconds));
-			ConnectionBroadcastSet = new HashSet<NetworkConnection>();
+			ConnectionBroadcastSet = new HashSet<Connection>();
 			ChannelCommandMap = new Dictionary<Shared.ChatChannel, ChatCommand>();
 			PendingPersistQueue = new ConcurrentQueue<PendingChatPersist>();
 			PersistBatchBuffer = new List<(long, string, string, long, long, FishMMO.Database.Data.Enums.ChatChannel, string, DateTime)>();

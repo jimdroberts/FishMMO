@@ -1290,8 +1290,8 @@ namespace FishMMO.TestHarness.World
 		/// </remarks>
 		private static bool NetworkedGame()
 		{
-			FishNet.Managing.NetworkManager manager = FishNet.InstanceFinder.NetworkManager;
-			return manager != null && (manager.IsClientStarted || manager.IsServerStarted);
+			Nucleus.Managers.Core.CoreManager manager = Nucleus.Integrations.Unity.NucleusUnity.CoreManager;
+			return manager != null && (manager.TransportManager.IsClientStarted || manager.TransportManager.IsServerStarted);
 		}
 
 		private void Awake()

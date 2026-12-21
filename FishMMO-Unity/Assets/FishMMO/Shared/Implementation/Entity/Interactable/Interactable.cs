@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using FishNet.Connection;
-using FishNet.Object;
-using FishNet.Serializing;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
 using UnityEngine;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
@@ -10,10 +10,16 @@ using FishMMO.Shared.Core;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Abstract base class for interactable objects in the game world. Handles interaction logic, network payloads, and UI display.
+	/// Abstract base class for interactable objects in the game world. Handles interaction logic, network spawn state, and UI display.
 	/// Implements IInteractable and ISpawnable for scene registration and spawning.
 	/// </summary>
-	public abstract class Interactable : NetworkBehaviour, IInteractable, ISpawnable
+	/// <remarks>
+	/// Its spawn state is <see cref="InteractableComponent"/>, on the object's first system (a character's main system when it
+	/// is on one). Nucleus's hooks are forwarded to the FishNet-named virtuals subclasses override: <see cref="OnStartServer"/>,
+	/// <see cref="OnStopServer"/>, <see cref="OnStartClient"/>, <see cref="OnStopClient"/>, and <see cref="ResetState"/> at the
+	/// unlink (the pool's reset).
+	/// </remarks>
+	public abstract class Interactable : NucleusBehaviour<InteractableComponent>, IInteractable, ISpawnable
 	{
 		/// <summary>
 		/// The default rate limit (in milliseconds) between allowed interactions.
@@ -133,9 +139,20 @@ namespace FishMMO.Shared
 		/// </summary>
 		public virtual double InteractRateLimit { get { return INTERACT_RATE_LIMIT; } }
 
-		void Awake()
+		/// <summary>
+		/// False while <see cref="PersistentPool.GetPooledInstantiated(NetworkSystemObject, Vector3, Quaternion)"/> takes the
+		/// object from the pool: its system is rented unstarted, so the server writes the opening values before
+		/// <see cref="PersistentPool.Spawn"/> starts it. A scene-placed interactable is never held.
+		/// </summary>
+		protected override bool CanStartSystem => !PersistentPool.IsStartHeld;
+
+		/// <remarks>
+		/// <c>base.Awake</c> runs last, so the start hooks find this object set up.
+		/// </remarks>
+		protected override void Awake()
 		{
 			Transform = transform;
+			NetworkObject = GetComponent<NetworkSystemObject>();
 			interactionRangeSqr = InteractionRange * InteractionRange;
 
 			OnAwake();
@@ -158,6 +175,8 @@ namespace FishMMO.Shared
 			overheadNameplate = ResolveAuthoredNameplate();
 			ApplyNameplateRows();
 #endif
+
+			base.Awake();
 		}
 
 #if !UNITY_SERVER
@@ -260,17 +279,89 @@ namespace FishMMO.Shared
 		/// from <c>NPC.OnStartServer</c>, for the same reason.
 		/// </para>
 		/// <para>
-		/// <see cref="OnStartServer"/> is the correct home: FishNet invokes it only on a peer that
-		/// is actually running a server, and it runs before the spawn message — and therefore
-		/// before <see cref="WritePayload"/> — is built, so the ID a client receives is the one
-		/// assigned here. Re-registration on pool reuse is a no-op that preserves the existing ID.
+		/// <see cref="OnStartServer"/> is the correct home: it runs only on a peer that
+		/// is actually running a server, and before <see cref="WritePayload"/>, so the ID a client
+		/// receives is the one assigned here. Re-registration on pool reuse is a no-op that preserves the existing ID.
 		/// </para>
 		/// </remarks>
-		public override void OnStartServer()
+		public virtual void OnStartServer()
 		{
-			base.OnStartServer();
-
 			SceneObject.Register(this);
+		}
+
+		/// <summary>Called when the server stops this object (despawn). Override to undo <see cref="OnStartServer"/>.</summary>
+		public virtual void OnStopServer() { }
+
+		/// <summary>Called when the object starts on a client, after <see cref="ReadPayload"/>.</summary>
+		public virtual void OnStartClient() { }
+
+		/// <summary>Called when the object stops on a client.</summary>
+		public virtual void OnStopClient() { }
+
+		/// <summary>True from <see cref="OnStartServer"/> until <see cref="OnStopServer"/> has run.</summary>
+		private bool serverStartRun;
+
+		/// <summary>True from <see cref="OnStartClient"/> until <see cref="OnStopClient"/> has run.</summary>
+		private bool clientStartRun;
+
+		/// <summary>Whether this life started on the server, for the <see cref="ResetState"/> its unlink makes.</summary>
+		private bool resetAsServer;
+
+		/// <inheritdoc />
+		protected sealed override void OnSystemLinked()
+		{
+			// A receiving client takes the spawn state before anything starts, as it read the spawn payload.
+			if (!base.IsStarted(NetworkRole.Server))
+			{
+				ReadPayload();
+			}
+		}
+
+		/// <inheritdoc />
+		protected sealed override void OnServerStarted()
+		{
+			serverStartRun = true;
+			resetAsServer = true;
+			OnStartServer();
+			WritePayload();
+		}
+
+		/// <inheritdoc />
+		protected sealed override void OnClientStarted()
+		{
+			clientStartRun = true;
+			OnStartClient();
+		}
+
+		/// <inheritdoc />
+		protected sealed override void OnClientStopped()
+		{
+			if (!clientStartRun)
+			{
+				return;
+			}
+			OnStopClient();
+			clientStartRun = false;
+		}
+
+		/// <inheritdoc />
+		protected sealed override void OnServerStopped()
+		{
+			if (!serverStartRun)
+			{
+				return;
+			}
+			OnStopServer();
+			serverStartRun = false;
+		}
+
+		/// <inheritdoc />
+		protected sealed override void OnSystemUnlinked()
+		{
+			bool asServer = resetAsServer;
+			resetAsServer = false;
+			// The pool's reset: Nucleus unlinks the system as the object despawns (or is destroyed while spawned).
+			ResetState(asServer);
 		}
 
 		/// <summary>
@@ -281,31 +372,50 @@ namespace FishMMO.Shared
 		/// which Unity would call in place of this one. The same holds for <c>Awake</c>: a subclass uses <see cref="OnAwake"/>
 		/// (InteractableUnityMessageTests).
 		/// </remarks>
-		protected virtual void OnDestroy()
+		protected override void OnDestroy()
 		{
+			base.OnDestroy();
 			SceneObject.Unregister(this);
 		}
 
 		/// <summary>
-		/// Reads network payload data for this interactable, setting its ID and registering it in the scene.
+		/// Client: reads this interactable's spawn state (<see cref="InteractableComponent"/>), setting its ID and registering it
+		/// in the scene. Runs as the object links on a client that is not the server, before <see cref="OnStartClient"/>. A
+		/// subclass reads its own state after the base's.
 		/// </summary>
-		/// <param name="connection">The network connection.</param>
-		/// <param name="reader">The network reader.</param>
-		public override void ReadPayload(NetworkConnection connection, Reader reader)
+		public virtual void ReadPayload()
 		{
-			ID = reader.ReadInt64();
+			InteractableComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			ID = component.ID.Value;
 			SceneObject.Register(this, true);
 		}
 
 		/// <summary>
-		/// Writes network payload data for this interactable, sending its ID to the writer.
+		/// Server: writes this interactable's spawn state (<see cref="InteractableComponent"/>), its ID. Runs at the server start,
+		/// after <see cref="OnStartServer"/>. A subclass writes its own state after the base's.
 		/// </summary>
-		/// <param name="connection">The network connection.</param>
-		/// <param name="writer">The network writer.</param>
-		public override void WritePayload(NetworkConnection connection, Writer writer)
+		public virtual void WritePayload()
 		{
-			writer.WriteInt64(ID);
+			InteractableComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			component.ID.Value = ID;
 		}
+
+		/// <summary>The marker of the networked object this interactable is on (FishNet's <c>NetworkObject</c>).</summary>
+		public NetworkSystemObject NetworkObject { get; private set; }
+
+		/// <summary>The CoreManager this interactable's system runs on (FishNet's <c>NetworkManager</c>; name kept).</summary>
+		public CoreManager NetworkManager => base.CoreManager;
+
+		/// <summary>True when the object is started on the server.</summary>
+		public bool IsServerStarted => base.IsStarted(NetworkRole.Server);
 
 		/// <summary>
 		/// Called when the object is awakened. Override to implement custom initialization logic.
@@ -342,7 +452,7 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			if (base.IsServerStarted)
+			if (IsServerStarted)
 			{
 				PersistentPool.Despawn(NetworkManager, NetworkObject);
 			}
@@ -352,10 +462,8 @@ namespace FishMMO.Shared
 		/// Resets the state of this interactable, clearing event handlers and spawn settings.
 		/// </summary>
 		/// <param name="asServer">True if called on the server.</param>
-		public override void ResetState(bool asServer)
+		public virtual void ResetState(bool asServer)
 		{
-			base.ResetState(asServer);
-
 			OnDespawn = null;
 			Spawner = null;
 		}

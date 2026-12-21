@@ -1,7 +1,6 @@
 ﻿using FishMMO.Shared.Core;
 using UnityEngine;
-using FishNet.Connection;
-using FishNet.Serializing;
+using UnityEngine.Serialization;
 
 namespace FishMMO.Shared
 {
@@ -29,10 +28,26 @@ namespace FishMMO.Shared
 				cachedTemplate = value;
 				templateID = value != null ? value.ID : 0;
 				OnTemplateChanged();
+				WriteChangedPayload();
 			}
 		}
 
-		public uint Amount;
+		[SerializeField, FormerlySerializedAs("Amount")]
+		private uint amount;
+
+		/// <summary>The stack size the pickup grants. Set on the server; a spawned item's change reaches its observers.</summary>
+		public uint Amount
+		{
+			get => amount;
+			set
+			{
+				amount = value;
+				WriteChangedPayload();
+			}
+		}
+
+		[SerializeField, FormerlySerializedAs("Seed")]
+		private int seed;
 
 		/// <summary>
 		/// The attribute-generation seed the granted <see cref="Item"/> is built from.
@@ -45,7 +60,15 @@ namespace FishMMO.Shared
 		/// relog once a real row id existed to derive from. Zero means "no seed was rolled" and
 		/// pickup keeps the old derive-from-id behavior.
 		/// </remarks>
-		public int Seed;
+		public int Seed
+		{
+			get => seed;
+			set
+			{
+				seed = value;
+				WriteChangedPayload();
+			}
+		}
 
 		/// <summary>
 		/// Achievement template ID to increment when a player picks up this world item.
@@ -119,38 +142,51 @@ namespace FishMMO.Shared
 		/// therefore impossible to pick up, and the refusal path is silent, so it looked like a
 		/// dead keypress rather than a bug.
 		/// </remarks>
-		public override void WritePayload(NetworkConnection connection, Writer writer)
+		public override void WritePayload()
 		{
-			base.WritePayload(connection, writer);
+			base.WritePayload();
 
-			/* Write the Template ID so clients know which data to look up.
-			 *
-			 * Unpacked, like the seed below. Template ids are a deterministic 32-bit hash
-			 * (CachedScriptableObject.AddToCache) and a roll seed is full entropy by
-			 * construction, so both span the whole range and FishNet's signed-packed form
-			 * spends FIVE bytes where unpacked spends exactly four. See ObservedBuffEntry. */
-			writer.WriteInt32Unpacked(templateID != 0 ? templateID : -1);
-			writer.WriteUInt32(Amount);
-			/* The seed rides along so an observer's copy names the same eventual item. NetworkBehaviour
-			 * payloads share one unframed buffer across behaviours, so ReadPayload below must consume
-			 * exactly this — adding or reordering a field on one side desynchronizes every behaviour
-			 * that reads after this one. */
-			writer.WriteInt32Unpacked(Seed);
+			InteractableComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			// The template ID so clients know which data to look up; the seed so an observer's copy names the same eventual item.
+			component.TemplateID.Value = templateID != 0 ? templateID : -1;
+			component.Amount.Value = amount;
+			component.Seed.Value = seed;
 		}
 
 		/// <inheritdoc />
-		public override void ReadPayload(NetworkConnection connection, Reader reader)
+		public override void ReadPayload()
 		{
-			base.ReadPayload(connection, reader);
+			base.ReadPayload();
 
-			int readTemplateId = reader.ReadInt32Unpacked();
-			Amount = reader.ReadUInt32();
-			Seed = reader.ReadInt32Unpacked();
+			InteractableComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+			int readTemplateId = component.TemplateID.Value;
+			amount = component.Amount.Value;
+			seed = component.Seed.Value;
 
 			// Use your existing Cache system to find the ScriptableObject by ID
 			if (readTemplateId != -1)
 			{
 				Template = BaseItemTemplate.Get<BaseItemTemplate>(readTemplateId);
+			}
+		}
+
+		/// <summary>
+		/// Server: a template, stack or seed set on a spawned item is written at once, so its observers see it. Before the
+		/// spawn (a spawner's opening values) the server start's <see cref="WritePayload"/> writes them.
+		/// </summary>
+		private void WriteChangedPayload()
+		{
+			if (IsServerStarted)
+			{
+				WritePayload();
 			}
 		}
 
@@ -175,8 +211,8 @@ namespace FishMMO.Shared
 		{
 			base.ResetState(asServer);
 
-			Amount = 0;
-			Seed = 0;
+			amount = 0;
+			seed = 0;
 		}
 	}
 }

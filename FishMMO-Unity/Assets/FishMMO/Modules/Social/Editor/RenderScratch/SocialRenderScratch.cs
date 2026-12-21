@@ -77,31 +77,26 @@ namespace FishMMO.RenderScratch
 			g.Document = d;
 			g.OnStarting();
 
-			g.GuildController_OnReceiveGuildRanks(new GuildRankListBroadcast
+			g.GuildController_OnReceiveGuildRanks(new[]
 			{
-				LeaderRankOrder = 0, ViewerRankOrder = 1,
-				ViewerPermissions = long.MaxValue,
-				Ranks = new[]
-				{
-					new GuildRankEntry { RankOrder = 0, Name = "Tidecaller", Permissions = long.MaxValue },
-					new GuildRankEntry { RankOrder = 1, Name = "Warden", Permissions = 0x3F },
-					new GuildRankEntry { RankOrder = 2, Name = "Deepkin", Permissions = 0x0F },
-					new GuildRankEntry { RankOrder = 3, Name = "Initiate", Permissions = 0x01 },
-				},
+				new GuildRankEntry { RankOrder = 0, Name = "Tidecaller", Permissions = long.MaxValue },
+				new GuildRankEntry { RankOrder = 1, Name = "Warden", Permissions = 0x3F },
+				new GuildRankEntry { RankOrder = 2, Name = "Deepkin", Permissions = 0x0F },
+				new GuildRankEntry { RankOrder = 3, Name = "Initiate", Permissions = 0x01 },
 			});
 
 			g.GuildController_OnReceiveGuildInfo(Seed.GuildID, "Tideborn Covenant",
 				"Raid forms at 19:00 server time. Bring tide-warding charms.",
 				"Welcome to the Covenant. Read the notice, mind the reef, and never sail alone.");
 
-			g.GuildController_OnAddMember(GMember(1001, 0, "Sunken Cathedral", "Guild lead"));
-			g.GuildController_OnAddMember(GMember(1002, 1, "Coral Wastes", "Raid officer"));
-			g.GuildController_OnAddMember(GMember(1003, 1, "Sunken Cathedral", "Recruitment"));
-			g.GuildController_OnAddMember(GMember(1004, 2, "Tidewatch Keep", ""));
-			g.GuildController_OnAddMember(GMember(1005, 2, "Coral Wastes", "Alt of Brynn"));
-			g.GuildController_OnAddMember(GMember(1006, 2, "", ""));
-			g.GuildController_OnAddMember(GMember(1007, 3, "", "New — needs a mentor"));
-			g.GuildController_OnAddMember(GMember(1008, 3, "Tidewatch Keep", ""));
+			g.GuildController_OnAddMember(Seed.GuildID, GMember(1001, 0, "Sunken Cathedral", "Guild lead"));
+			g.GuildController_OnAddMember(Seed.GuildID, GMember(1002, 1, "Coral Wastes", "Raid officer"));
+			g.GuildController_OnAddMember(Seed.GuildID, GMember(1003, 1, "Sunken Cathedral", "Recruitment"));
+			g.GuildController_OnAddMember(Seed.GuildID, GMember(1004, 2, "Tidewatch Keep", ""));
+			g.GuildController_OnAddMember(Seed.GuildID, GMember(1005, 2, "Coral Wastes", "Alt of Brynn"));
+			g.GuildController_OnAddMember(Seed.GuildID, GMember(1006, 2, "", ""));
+			g.GuildController_OnAddMember(Seed.GuildID, GMember(1007, 3, "", "New — needs a mentor"));
+			g.GuildController_OnAddMember(Seed.GuildID, GMember(1008, 3, "Tidewatch Keep", ""));
 
 			long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), hour = 3600L;
 			g.GuildController_OnReceiveGuildLog(new[]
@@ -119,16 +114,12 @@ namespace FishMMO.RenderScratch
 			Panels.Tick(g);
 		}
 
-		private static GuildAddBroadcast GMember(long id, byte rank, string loc, string note)
+		private static GuildAddEntry GMember(long id, byte rank, string loc, string note)
 		{
-			return new GuildAddBroadcast
+			return new GuildAddEntry
 			{
-				GuildID = Seed.GuildID,
-				Member = new GuildAddEntry
-				{
-					CharacterID = id, RankOrder = rank,
-					Location = loc, RaceID = 1, PublicNote = note,
-				},
+				CharacterID = id, RankOrder = rank,
+				Location = loc, RaceID = 1, PublicNote = note,
 			};
 		}
 
@@ -225,6 +216,11 @@ namespace FishMMO.RenderScratch
 		public void AddFriend(long friendID)
 		{
 			if (Friends.Add(friendID)) { OnAddFriend?.Invoke(friendID, true); }
+		}
+
+		public void WriteFriend(long friendID, bool online)
+		{
+			if (Friends.Add(friendID)) { OnAddFriend?.Invoke(friendID, online); }
 		}
 
 		public void RemoveFriend(long friendID)

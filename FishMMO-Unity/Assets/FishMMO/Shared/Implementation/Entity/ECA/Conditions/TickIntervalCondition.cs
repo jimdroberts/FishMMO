@@ -1,7 +1,6 @@
 using System;
 using UnityEngine;
-using FishNet.Managing.Timing;
-using FishNet.Object;
+using Nucleus.Systems;
 using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
@@ -63,9 +62,8 @@ namespace FishMMO.Shared
 		/// <summary>The tick length of <paramref name="initiator"/>'s clock, or zero when it has none.</summary>
 		private static float TickDeltaOf(ICharacter initiator)
 		{
-			NetworkObject networkObject = initiator?.NetworkObject;
-			TimeManager timeManager = networkObject is not null ? networkObject.TimeManager : null;
-			return timeManager is not null ? (float)timeManager.TickDelta : 0f;
+			NetworkSystem networkSystem = initiator?.NetworkSystem;
+			return networkSystem?.CoreManager is not null ? (float)networkSystem.CoreManager.NetworkLoopManager.TickDelta() : 0f;
 		}
 
 		/// <summary>The rule on its own: whether <paramref name="tick"/> falls on the interval.</summary>

@@ -1,4 +1,4 @@
-using FishNet.Connection;
+using Nucleus.Connections;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -117,7 +117,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
 			}
 
-			int characterCount = Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var sceneData) ? sceneData.ConnectionCount : 0;
+			int characterCount = Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var sceneData) ? sceneData.ConnectionCount : 0;
 
 			// This asset outlives a play session in the editor; no countdown carries over.
 			shutdownCountdown.Clear();
@@ -456,7 +456,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			if (Server.BehaviourRegistry.TryGet(out IWorldSceneSystem _))
 			{
 				// Send a heartbeat pulse to the database with the current character count using the interface method.
-				int characterCount = Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<NetworkConnection>>(out var sceneData) ? sceneData.ConnectionCount : 0;
+				int characterCount = Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var sceneData) ? sceneData.ConnectionCount : 0;
 				Pulse(characterCount);
 			}
 		}

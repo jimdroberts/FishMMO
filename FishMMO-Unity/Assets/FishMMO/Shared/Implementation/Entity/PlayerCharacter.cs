@@ -2,8 +2,7 @@ using KinematicCharacterController;
 using FishMMO.Auth.Core;
 using UnityEngine;
 using System;
-using FishNet.Connection;
-using FishNet.Serializing;
+using Nucleus.Connections;
 using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using FishMMO.Shared.Core;
@@ -127,7 +126,20 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The access level of the character (e.g., player, admin).
 		/// </summary>
-		public AccessLevel AccessLevel { get; set; }
+		/// <remarks>Owner-only spawn state: set on the server, it is written to <see cref="CharacterOwnerComponent.AccessLevel"/>.</remarks>
+		public AccessLevel AccessLevel
+		{
+			get { return accessLevel; }
+			set
+			{
+				accessLevel = value;
+				if (TryGetServerComponent(out CharacterComponent component))
+				{
+					component.AccessLevel.Value = (byte)value;
+				}
+			}
+		}
+		private AccessLevel accessLevel;
 		/// <summary>
 		/// The UTC time when the character was created.
 		/// </summary>
@@ -147,7 +159,20 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The Race Template ID for the character object.
 		/// </summary>
-		public int RaceID { get; set; }
+		/// <remarks>Spawn state: set on the server, it is written to <see cref="CharacterComponent.RaceID"/>.</remarks>
+		public int RaceID
+		{
+			get { return raceID; }
+			set
+			{
+				raceID = value;
+				if (TryGetServerComponent(out CharacterComponent component))
+				{
+					component.RaceID.Value = value;
+				}
+			}
+		}
+		private int raceID;
 		/// <inheritdoc />
 		/// <remarks>
 		/// Two dictionary lookups in the template cache, so it is not worth a cached field — and a
@@ -164,7 +189,20 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The model index for the character's race.
 		/// </summary>
-		public int ModelIndex { get; set; }
+		/// <remarks>Spawn state: set on the server, it is written to <see cref="CharacterComponent.ModelIndex"/>.</remarks>
+		public int ModelIndex
+		{
+			get { return modelIndex; }
+			set
+			{
+				modelIndex = value;
+				if (TryGetServerComponent(out CharacterComponent component))
+				{
+					component.ModelIndex.Value = value;
+				}
+			}
+		}
+		private int modelIndex;
 		/// <summary>
 		/// The name of the bind scene for respawn.
 		/// </summary>
@@ -176,7 +214,20 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The name of the current scene.
 		/// </summary>
-		public string SceneName { get; set; }
+		/// <remarks>Owner-only spawn state: set on the server, it is written to <see cref="CharacterOwnerComponent.SceneName"/>.</remarks>
+		public string SceneName
+		{
+			get { return sceneName; }
+			set
+			{
+				sceneName = value;
+				if (TryGetServerComponent(out CharacterComponent component))
+				{
+					component.SceneName.Value = value;
+				}
+			}
+		}
+		private string sceneName;
 		/// <inheritdoc />
 		public long SceneHandle { get; set; }
 		/// <summary>
@@ -186,7 +237,20 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The name of the instance scene.
 		/// </summary>
-		public string InstanceSceneName { get; set; }
+		/// <remarks>Owner-only spawn state: set on the server, it is written to <see cref="CharacterOwnerComponent.InstanceSceneName"/> (empty for none).</remarks>
+		public string InstanceSceneName
+		{
+			get { return instanceSceneName; }
+			set
+			{
+				instanceSceneName = value;
+				if (TryGetServerComponent(out CharacterComponent component))
+				{
+					component.InstanceSceneName.Value = value ?? string.Empty;
+				}
+			}
+		}
+		private string instanceSceneName;
 		/// <inheritdoc />
 		public long InstanceSceneHandle { get; set; }
 		/// <summary>
@@ -241,38 +305,33 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Reads the character's payload from the network connection and updates core properties.
+		/// Reads the character's spawn state (<see cref="CharacterComponent"/>) and updates core properties.
 		/// Invokes OnReadPayload event and instantiates the race model on the client.
 		/// </summary>
-		/// <param name="connection">The network connection to read from.</param>
-		/// <param name="reader">The reader containing serialized data.</param>
-		public override void ReadPayload(NetworkConnection connection, Reader reader)
+		public override void ReadPayload()
 		{
-			ID = reader.ReadInt64();
-			/* Unpacked. Template ids are a deterministic 32-bit hash
-			 * (CachedScriptableObject.AddToCache), so they span the whole range and the
-			 * signed-packed form spends FIVE bytes on one. See ObservedBuffEntry. */
-			RaceID = reader.ReadInt32Unpacked();
-			ModelIndex = reader.ReadInt32();
-			Flags = reader.ReadInt32();
-
-			/* Which shape follows — see WritePayload. Only the OWNER is told where it is standing
-			 * and what it may do; an observer needs neither and used to receive both. */
-			byte shape = reader.ReadUInt8Unpacked();
-			if ((shape & PAYLOAD_SHAPE_OWNER) != 0)
+			base.ReadPayload();
+			CharacterComponent component = base.Component;
+			if (component == null)
 			{
-				SceneName = reader.ReadStringAllocated();
+				return;
+			}
+			RaceID = component.RaceID.Value;
+			ModelIndex = component.ModelIndex.Value;
+
+			/* Only the OWNER is told where it is standing and what it may do (the component's owner layer); an observer
+			 * needs neither and used to receive both. */
+			if (base.IsOwner)
+			{
+				SceneName = component.SceneName.Value;
 				/* Written empty when not in an instance. The client map keys everything by the scene
 				 * the character is standing in (CurrentSceneName), which inside an instance is this
 				 * and not SceneName; without it the map drew the open-world scene from inside a dungeon
 				 * and every fast-travel request from there was refused as NotInScene. */
-				string instanceSceneName = reader.ReadStringAllocated();
+				string instanceSceneName = component.InstanceSceneName.Value;
 				InstanceSceneName = string.IsNullOrEmpty(instanceSceneName) ? null : instanceSceneName;
-				AccessLevel = (AccessLevel)reader.ReadUInt8Unpacked();
+				AccessLevel = (AccessLevel)component.AccessLevel.Value;
 			}
-
-			// Modules' parts (CharacterPart), each in its own framed block.
-			CharacterParts.ReadPayload(this, connection, reader);
 
 #if !UNITY_SERVER
 			ClientCharacters[ID] = this;
@@ -288,16 +347,13 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Writes the character's payload to the network connection for serialization.
+		/// Writes the character's spawn state to its component (<see cref="CharacterComponent"/>).
 		/// </summary>
-		/// <param name="connection">The network connection to write to.</param>
-		/// <param name="writer">The writer to serialize data into.</param>
 		/// <remarks>
 		/// <para>
-		/// Two shapes behind a shape byte, chosen by the receiver, in the same style as the ability,
-		/// buff, attribute and waypoint controllers. Everything an observer needs to DRAW a peer is
-		/// unconditional; the three fields that describe where that peer is and what it is allowed
-		/// to do are the owner's alone.
+		/// Two layers of the component, chosen by audience. Everything an observer needs to DRAW a peer is
+		/// in the layer every observer gets; the three fields that describe where that peer is and what it is allowed
+		/// to do are in the owner's layer (<see cref="CharacterOwnerComponent"/>), the owner's alone.
 		/// </para>
 		/// <para>
 		/// <c>SceneName</c> and <c>InstanceSceneName</c> are read only through
@@ -318,30 +374,21 @@ namespace FishMMO.Shared
 		/// already does.
 		/// </para>
 		/// </remarks>
-		public override void WritePayload(NetworkConnection connection, Writer writer)
+		public override void WritePayload()
 		{
-			writer.WriteInt64(ID);
-			/* Unpacked — see ReadPayload. */
-			writer.WriteInt32Unpacked(RaceID);
-			writer.WriteInt32(ModelIndex);
-			writer.WriteInt32(Flags);
-
-			bool isOwner = PayloadVisibility.IsOwner(this, connection);
-			writer.WriteUInt8Unpacked(isOwner ? PAYLOAD_SHAPE_OWNER : (byte)0);
-
-			if (isOwner)
+			base.WritePayload();
+			CharacterComponent component = base.Component;
+			if (component == null)
 			{
-				writer.WriteString(SceneName);
-				writer.WriteString(InstanceSceneName ?? string.Empty);
-				writer.WriteUInt8Unpacked((byte)AccessLevel);
+				return;
 			}
+			component.RaceID.Value = RaceID;
+			component.ModelIndex.Value = ModelIndex;
 
-			// Modules' parts (CharacterPart), each in its own framed block.
-			CharacterParts.WritePayload(this, connection, writer);
+			component.SceneName.Value = SceneName;
+			component.InstanceSceneName.Value = InstanceSceneName ?? string.Empty;
+			component.AccessLevel.Value = (byte)AccessLevel;
 		}
-
-		/// <summary>Shape flag: the payload carries the owner-only block.</summary>
-		private const byte PAYLOAD_SHAPE_OWNER = 0x01;
 
 #if !UNITY_SERVER
 
@@ -371,7 +418,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc/>
-		public override void OnOwnershipClient(NetworkConnection prevOwner)
+		public override void OnOwnershipClient(Connection prevOwner)
 		{
 			base.OnOwnershipClient(prevOwner);
 			TryInitializeLocalClient();

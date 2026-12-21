@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using FishMMO.Shared.Celestial;
 using FishMMO.Shared.Weather;
-using FishNet;
-using FishNet.Managing;
-using FishNet.Managing.Predicting;
-using FishNet.Managing.Timing;
+using Nucleus.Connections;
+using Nucleus.Integrations.Unity;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -42,14 +42,14 @@ namespace FishMMO.Shared
 	/// "roll the hull back" for a replayed tick is simply to evaluate the function at that tick.
 	/// </para>
 	/// <para>
-	/// <b>When it is posed.</b> On every peer, before anything simulates a tick: in <c>TimeManager.OnPreTick</c> for the live
-	/// tick, in <c>PredictionManager.OnPreReplicateReplay</c> for each tick a client replays (so a replayed ground probe meets
-	/// the deck where it stood on that tick, as a forwarded platform's would), and again in <c>OnPostReconcile</c> to stand it
-	/// back at the live tick before <c>OnTick</c> runs; then <c>Physics.SyncTransforms</c>, because the project runs with
-	/// automatic transform sync off and a moved collider is otherwise invisible to queries until the next simulation. The
-	/// tick it is posed at is the SYNCED tick the server runs that input on — the server's own <c>Tick</c>, a client's
-	/// <c>LocalTick</c> mapped through the last reconcile's pairing (<see cref="WeatherExposureTick"/>) — which is the same
-	/// tick a rider's replicate reads (<c>KCCController.WaterTick</c>), live and in replay.
+	/// <b>When it is posed.</b> On every peer, before anything simulates a tick: on the server at its tick's start (an
+	/// EarlyStateUpdate loop callback, ahead of the client inputs); on a client before each predicted step, live or
+	/// replayed (<see cref="CharacterPredictionController.OnPreReplicate"/>, which the controller raises), so a replayed ground probe meets the
+	/// deck where it stood on that tick, as a forwarded platform's would; then <c>Physics.SyncTransforms</c>, because the
+	/// project runs with automatic transform sync off and a moved collider is otherwise invisible to queries until the next
+	/// simulation. The tick it is posed at is the SYNCED tick the server runs that input on — the server's own <c>Tick</c>, a
+	/// client's local tick mapped through the controller's reconcile pairing (<see cref="WeatherExposureTick"/>) — which is
+	/// the same tick a rider's replicate reads (<c>KCCController.WaterTick</c>), live and in replay.
 	/// </para>
 	/// <para>
 	/// <b>Riders</b> are carried through the same seam as a platform's (<c>KinematicCharacterMotor.SetPlatformVelocity</c>,
@@ -1208,8 +1208,8 @@ namespace FishMMO.Shared
 			=> WeatherExposureTick.Resolve(isServer, serverTick, clientSyncTick, clientStateTick, serverStateTick, localTick);
 
 		/// <summary>
-		/// Poses every ship under way from FishNet's tick, on whichever peer this is, and remembers where the drawn ships
-		/// should be. One subscription per process however many scenes (a scene server hosts several).
+		/// Poses every ship under way from the network loop's tick, on whichever peer this is, and remembers where the drawn
+		/// ships should be. One registration per process however many scenes (a scene server hosts several).
 		/// </summary>
 		private static class Fleet
 		{
@@ -1231,10 +1231,22 @@ namespace FishMMO.Shared
 				return -1;
 			}
 			private static readonly List<FloatingBoats> all = new List<FloatingBoats>();
-			private static NetworkManager network;
-			private static TimeManager time;
-			private static PredictionManager prediction;
+			private static CoreManager network;
+			private static NetworkLoopManager time;
+			private static readonly TickStart tickStart = new TickStart();
 			private static bool attached;
+
+			/// <summary>The (local, server) tick pair of the last predicted step this client posed for; the drawn ships' mapping.</summary>
+			private static uint pairedClientTick, pairedServerTick;
+			private static bool paired;
+
+			/// <summary>The server's pose at its tick's start.</summary>
+			private sealed class TickStart : INetworkLoopStepCallback
+			{
+				public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyStateUpdate;
+
+				public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => OnPreTick();
+			}
 
 			private static int visualFrame = -1;
 			private static double visualTick, visualOffset;
@@ -1273,11 +1285,11 @@ namespace FishMMO.Shared
 						return true;
 					}
 				}
-				if (network != null && network.IsServerStarted && LagCompensationRegistry.AnyWithin(scene, point, reach))
+				if (network != null && network.TransportManager.IsServerStarted && LagCompensationRegistry.AnyWithin(scene, point, reach))
 				{
 					return true;
 				}
-				if (network == null || network.IsClientStarted)
+				if (network == null || network.TransportManager.IsClientStarted)
 				{
 					Camera camera = Camera.main;
 					if (camera != null && Near(camera.transform.position, point, reachSquared))
@@ -1347,75 +1359,83 @@ namespace FishMMO.Shared
 				return index < 0 ? null : sceneFleets[index];
 			}
 
-			/// <summary>
-			/// Subscribes to the running NetworkManager's clock, or to a new one after the last was destroyed. Asked of the
-			/// instances first: InstanceFinder logs "NetworkManager not found" every time it finds none.
-			/// </summary>
+			/// <summary>Registers on the integration's network loop, or on a new one after the last stopped.</summary>
 			private static void Attach()
 			{
-				if (attached && network != null)
+				CoreManager coreManager = NucleusUnity.CoreManager;
+				if (attached && ReferenceEquals(network, coreManager))
 				{
 					return;
 				}
 				Detach();
-				if (all.Count == 0 || NetworkManager.Instances.Count == 0)
+				if (all.Count == 0 || coreManager == null || coreManager.NetworkLoopManager == null)
 				{
 					return;
 				}
-				NetworkManager nm = InstanceFinder.NetworkManager;
-				// The NetworkManager's own PredictionManager is internal to FishNet; InstanceFinder hands out the same one.
-				PredictionManager pm = nm != null ? InstanceFinder.PredictionManager : null;
-				if (nm == null || nm.TimeManager == null || pm == null)
-				{
-					return;
-				}
-				network = nm;
-				time = nm.TimeManager;
-				prediction = pm;
-				time.OnPreTick += OnPreTick;
-				prediction.OnPreReplicateReplay += OnPreReplicateReplay;
-				prediction.OnPostReconcile += OnPostReconcile;
+				network = coreManager;
+				time = coreManager.NetworkLoopManager;
+				time.RegisterNetworkLoopStepCallbacks(tickStart);
+				CharacterPredictionController.OnPreReplicate += OnPreReplicate;
 				attached = true;
 			}
 
 			private static void Detach()
 			{
-				// Plain C# events: safe to unsubscribe from a destroyed manager.
 				if (!ReferenceEquals(time, null))
 				{
-					time.OnPreTick -= OnPreTick;
+					time.UnregisterNetworkLoopStepCallbacks(tickStart);
 				}
-				if (!ReferenceEquals(prediction, null))
-				{
-					prediction.OnPreReplicateReplay -= OnPreReplicateReplay;
-					prediction.OnPostReconcile -= OnPostReconcile;
-				}
+				CharacterPredictionController.OnPreReplicate -= OnPreReplicate;
 				network = null;
 				time = null;
-				prediction = null;
 				attached = false;
+				paired = false;
 				visualOffsetSet = false;
 			}
 
-			/// <summary>The synced tick this peer simulates <paramref name="localTick"/> at.</summary>
+			/// <summary>
+			/// The synced tick this peer simulates <paramref name="localTick"/> at: the tick itself on the server (its ticks are
+			/// the synced ones); on a client, through the pairing of the last predicted step (the same mapping the step itself
+			/// used), or its estimate of the server's tick at <paramref name="localTick"/> before any. Unset when a client has
+			/// neither.
+			/// </summary>
 			private static uint SyncTickOf(uint localTick)
 			{
-				if (network.IsServerStarted)
+				if (network.TransportManager.IsServerStarted)
 				{
-					return time.Tick;
+					return localTick;
 				}
-				WeatherExposureTick.ReconcilePairing.Get(prediction, network.ClientManager, out uint clientStateTick, out uint serverStateTick);
-				return SyncTick(false, WeatherExposureTick.Unset, time.Tick, clientStateTick, serverStateTick, localTick);
+				if (paired)
+				{
+					return SyncTick(false, WeatherExposureTick.Unset, WeatherExposureTick.Unset, pairedClientTick, pairedServerTick, localTick);
+				}
+				return network.TransportManager.TryGetServerConnection(out Connection serverConnection) &&
+					serverConnection.TryGetRemoteTickEstimate(localTick, out uint estimate)
+					? estimate
+					: WeatherExposureTick.Unset;
 			}
 
-			/// <summary>The live tick, before anything simulates it (and before a client's reconcile replays).</summary>
-			private static void OnPreTick() => PoseAll(SyncTickOf(time.LocalTick));
+			/// <summary>The server's live tick, before anything simulates it. A client poses from its predicted steps instead.</summary>
+			private static void OnPreTick()
+			{
+				if (network != null && network.TransportManager.IsServerStarted)
+				{
+					PoseAll(time.Tick);
+				}
+			}
 
-			/// <summary>Each replayed tick, before its replicates run: the hull where it stood on that tick.</summary>
-			private static void OnPreReplicateReplay(uint clientTick, uint serverTick) => PoseAll(SyncTickOf(clientTick));
-
-			/// <summary>After a replay, back to the live tick (whose OnTick follows), mapped through the reconcile's own pairing.</summary>
-			private static void OnPostReconcile(uint clientTick, uint serverTick) => PoseAll(SyncTickOf(time.LocalTick));
+			/// <summary>A client's predicted step, live or replayed, before its input runs: the hull where it stood on that step's server tick.</summary>
+			private static void OnPreReplicate(uint clientTick, uint serverTick)
+			{
+				if (network == null || network.TransportManager.IsServerStarted)
+				{
+					return;
+				}
+				pairedClientTick = clientTick;
+				pairedServerTick = serverTick;
+				paired = true;
+				PoseAll(serverTick);
+			}
 
 			private static void PoseAll(uint tick)
 			{
@@ -1432,7 +1452,7 @@ namespace FishMMO.Shared
 					attached = false;
 					return;
 				}
-				double tickDelta = time.TickDelta;
+				double tickDelta = time.TickDelta();
 				bool changed = false;
 				for (int i = all.Count - 1; i >= 0; i--)
 				{
@@ -1462,16 +1482,24 @@ namespace FishMMO.Shared
 				tick = 0.0;
 				tickDelta = 0.0;
 				Attach();
-				if (!attached || network == null || time == null || time.TickDelta <= 0.0 || time.LocalTick == 0u)
+				if (!attached || network == null || time == null ||
+					(!network.TransportManager.IsServerStarted && !network.TransportManager.IsClientStarted))
 				{
 					return false;
 				}
-				tickDelta = time.TickDelta;
+				tickDelta = time.TickDelta();
 				if (Time.frameCount != visualFrame)
 				{
+					// The last simulated tick, the one on screen (a render clock: Tick itself jumps mid-frame).
+					uint last = time.PresentedTick;
+					uint synced = SyncTickOf(last);
+					if (synced == WeatherExposureTick.Unset)
+					{
+						// A client that has neither predicted nor received a tick yet.
+						return false;
+					}
 					visualFrame = Time.frameCount;
-					uint last = time.LocalTick - 1u;
-					double offset = (double)SyncTickOf(last) - last;
+					double offset = (double)synced - last;
 					if (!visualOffsetSet || Math.Abs(offset - visualOffset) > 8.0)
 					{
 						visualOffset = offset;
@@ -1482,7 +1510,7 @@ namespace FishMMO.Shared
 						double step = Time.unscaledDeltaTime / tickDelta * 0.25;
 						visualOffset = offset > visualOffset ? Math.Min(offset, visualOffset + step) : Math.Max(offset, visualOffset - step);
 					}
-					visualTick = last + visualOffset - VisualInterpolationTicks + time.GetTickPercentAsDouble();
+					visualTick = last + visualOffset - VisualInterpolationTicks + time.SubtickPercentage;
 				}
 				tick = visualTick;
 				return true;

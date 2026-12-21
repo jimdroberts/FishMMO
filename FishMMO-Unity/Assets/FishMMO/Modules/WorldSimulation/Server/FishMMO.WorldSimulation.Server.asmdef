@@ -4,14 +4,12 @@
     "references": [
         "FishMMO.Core",
         "FishMMO.Shared",
-        "FishNet.Runtime",
-        "GameKit.Dependencies",
         "KinematicCharacterController",
         "Unity.Addressables",
         "Unity.ResourceManager",
-        "WebTransport",
         "FishMMO.Server",
-        "FishMMO.WorldSimulation"
+        "FishMMO.WorldSimulation",
+        "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [
         "Editor",

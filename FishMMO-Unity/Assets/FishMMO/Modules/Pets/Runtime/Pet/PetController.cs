@@ -1,4 +1,6 @@
-﻿using FishNet.Transporting;
+﻿using Nucleus.Components;
+using Nucleus.Connections;
+using Nucleus.Managers.Messages;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -7,10 +9,15 @@ using FishMMO.Shared.Core;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Controller for managing pet entities attached to a character. Handles pet state, network
-	/// broadcasts, and event invocation.
+	/// Controller for managing pet entities attached to a character. Handles pet state, the owner's roster and orders
+	/// (<see cref="PetControllerComponent"/>), and event invocation.
 	/// </summary>
-	public class PetController : CharacterPart, IPetController, IPetRoster
+	/// <remarks>
+	/// A pet is server-controlled, so its owner is not its controller and an owner-only layer on the pet would reach nobody.
+	/// What the owner's panel shows (which pets are out, their slots, the orders) therefore lives here, on the owner's own
+	/// character, whose controller the owner is.
+	/// </remarks>
+	public class PetController : CharacterPart<PetControllerComponent>, IPetController, IPetRoster
 	{
 		/// <summary>Backing list for <see cref="Pets"/>, oldest first.</summary>
 		private readonly List<Pet> pets = new List<Pet>();
@@ -93,10 +100,15 @@ namespace FishMMO.Shared
 		}
 
 		/// <inheritdoc />
+		/// <remarks>The server's roster is emptied with it (<see cref="PetControllerComponent.Pets"/>).</remarks>
 		public void ClearPets()
 		{
 			pets.Clear();
 			UpdateDamageSubscription();
+			if (TryGetServerComponent(out PetControllerComponent component))
+			{
+				component.Pets.Clear();
+			}
 		}
 
 		/// <summary>True when <paramref name="character"/> is one of this controller's pets.</summary>
@@ -117,17 +129,127 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// Mirrored here as well as on each pet so the UI has something to bind to
-		/// between a pet being dismissed and re-summoned.
+		/// between a pet being dismissed and re-summoned. The server's is also written to the component, which carries it
+		/// to the owner (what the stance broadcast did).
 		/// </remarks>
-		public PetStance Stance { get; set; } = PetStance.Defensive;
+		public PetStance Stance
+		{
+			get { return stance; }
+			set
+			{
+				stance = value;
+				if (TryGetServerComponent(out PetControllerComponent component))
+				{
+					component.Stance.Value = value;
+				}
+			}
+		}
+
+		private PetStance stance = PetStance.Defensive;
 
 		/// <summary>
 		/// The pets' movement order as this peer currently understands it.
 		/// </summary>
-		public PetMovementOrder MovementOrder { get; set; } = PetMovementOrder.Follow;
+		/// <remarks>The server's is also written to the component (what the movement order broadcast did).</remarks>
+		public PetMovementOrder MovementOrder
+		{
+			get { return movementOrder; }
+			set
+			{
+				movementOrder = value;
+				if (TryGetServerComponent(out PetControllerComponent component))
+				{
+					component.MovementOrder.Value = value;
+				}
+			}
+		}
+
+		private PetMovementOrder movementOrder = PetMovementOrder.Follow;
 
 		/// <inheritdoc />
-		public int AttackPriority { get; set; } = PetAttackPriority.Default;
+		/// <remarks>The server's is also written to the component (what the attack priority broadcast confirmed).</remarks>
+		public int AttackPriority
+		{
+			get { return attackPriority; }
+			set
+			{
+				attackPriority = value;
+				if (TryGetServerComponent(out PetControllerComponent component))
+				{
+					component.AttackPriority.Value = value;
+				}
+			}
+		}
+
+		private int attackPriority = PetAttackPriority.Default;
+
+		/// <summary>Server: the component to write, while this peer runs the server and the part's system is linked.</summary>
+		private bool TryGetServerComponent(out PetControllerComponent component)
+		{
+			component = base.Component;
+			return component != null && base.IsStarted(NetworkRole.Server);
+		}
+
+		/// <inheritdoc />
+		public void WritePetAdd(Pet pet)
+		{
+			if (pet == null || !TryGetServerComponent(out PetControllerComponent component))
+			{
+				return;
+			}
+			// The orders ride with it, as they did in the add: written first, so the owner applies them before the pet.
+			component.Stance.Value = stance;
+			component.MovementOrder.Value = movementOrder;
+			component.AttackPriority.Value = attackPriority;
+			component.Pets[pet.ID] = (byte)pet.Slot;
+		}
+
+		/// <inheritdoc />
+		public void WritePetRemove(long petID)
+		{
+			if (!TryGetServerComponent(out PetControllerComponent component))
+			{
+				return;
+			}
+			component.Pets.Remove(petID);
+		}
+
+		/// <summary>
+		/// Server: writes the orders in force and the roster as the part's system links, so the owner's first read holds them
+		/// rather than the members' zero values (a passive stance) or a previous owner's pets (the character is pooled).
+		/// </summary>
+		protected override void OnSystemLinked()
+		{
+			if (TryGetServerComponent(out PetControllerComponent component))
+			{
+				component.Stance.Value = stance;
+				component.MovementOrder.Value = movementOrder;
+				component.AttackPriority.Value = attackPriority;
+				component.Pets.Clear();
+				for (int i = 0; i < pets.Count; ++i)
+				{
+					if (pets[i] != null)
+					{
+						component.Pets[pets[i].ID] = (byte)pets[i].Slot;
+					}
+				}
+			}
+#if !UNITY_SERVER
+			base.Component.MembersChanged += OnComponentMembersChanged;
+			if (readingPets)
+			{
+				ReadPets();
+			}
+#endif
+		}
+
+		/// <summary>Unsubscribes from the component's changes.</summary>
+		protected override void OnSystemUnlinked()
+		{
+#if !UNITY_SERVER
+			base.Component.MembersChanged -= OnComponentMembersChanged;
+#endif
+		}
 
 		[Header("ECA - Pet")]
 		[Tooltip("Triggers invoked when a pet is summoned.")]
@@ -324,14 +446,41 @@ namespace FishMMO.Shared
 			pets.Clear();
 			ReleaseDamageSubscription();
 
-			Stance = PetStance.Defensive;
-			MovementOrder = PetMovementOrder.Follow;
-			AttackPriority = PetAttackPriority.Default;
+			stance = PetStance.Defensive;
+			movementOrder = PetMovementOrder.Follow;
+			attackPriority = PetAttackPriority.Default;
+#if !UNITY_SERVER
+			readingPets = false;
+			readPets.Clear();
+			readStance = PetStance.Defensive;
+			readMovementOrder = PetMovementOrder.Follow;
+			readAttackPriority = PetAttackPriority.Default;
+			pendingPetAdds.Clear();
+			SceneObject.Registered -= SceneObject_Registered;
+#endif
 		}
 
 #if !UNITY_SERVER
+		/// <summary>Client: true from the owner's character start to its stop, while the roster and orders are read.</summary>
+		private bool readingPets;
+
 		/// <summary>
-		/// Called when the character starts. Registers broadcast listeners for pet events if owner.
+		/// Client: the roster as last read from the component, pet ID to slot. Kept apart from <see cref="pets"/>, which on a
+		/// host is the server's own list.
+		/// </summary>
+		private readonly Dictionary<long, byte> readPets = new Dictionary<long, byte>();
+
+		/// <summary>Client scratch: pets <see cref="ReadPets"/> found gone, or new.</summary>
+		private readonly List<long> readScratch = new List<long>();
+
+		/// <summary>Client: the orders as last read from the component.</summary>
+		private PetStance readStance = PetStance.Defensive;
+		private PetMovementOrder readMovementOrder = PetMovementOrder.Follow;
+		private int readAttackPriority = PetAttackPriority.Default;
+
+		/// <summary>
+		/// Called when the character starts. Reads the owner's roster and orders from here on (the add, remove, stance,
+		/// movement order and attack priority broadcasts' handlers were registered here), and listens for pet events.
 		/// </summary>
 		public override void OnStartCharacter()
 		{
@@ -339,19 +488,30 @@ namespace FishMMO.Shared
 
 			if (base.IsOwner)
 			{
-				ClientManager.RegisterBroadcast<PetAddBroadcast>(OnClientPetAddBroadcastReceived);
-				ClientManager.RegisterBroadcast<PetRemoveBroadcast>(OnClientPetRemoveBroadcastReceived);
-				ClientManager.RegisterBroadcast<PetStanceBroadcast>(OnClientPetStanceBroadcastReceived);
-				ClientManager.RegisterBroadcast<PetMovementOrderBroadcast>(OnClientPetMovementOrderBroadcastReceived);
-				ClientManager.RegisterBroadcast<PetAttackPriorityBroadcast>(OnClientPetAttackPriorityBroadcastReceived);
-				ClientManager.RegisterBroadcast<PetActionBroadcast>(OnClientPetActionBroadcastReceived);
+				MessageManager messageManager = NetworkManager != null ? NetworkManager.MessageManager : null;
+				if (messageManager != null)
+				{
+					messageManager.RegisterMessageHandler<PetAttackPriorityBroadcast>(OnClientPetAttackPriorityBroadcastReceived);
+					messageManager.RegisterMessageHandler<PetActionBroadcast>(OnClientPetActionBroadcastReceived);
+				}
 				SceneObject.Registered -= SceneObject_PetRespawned;
 				SceneObject.Registered += SceneObject_PetRespawned;
+
+				// Everything read before the UI bound is raised again from the start.
+				readingPets = true;
+				readPets.Clear();
+				readStance = PetStance.Defensive;
+				readMovementOrder = PetMovementOrder.Follow;
+				readAttackPriority = PetAttackPriority.Default;
+				if (base.Component != null)
+				{
+					ReadPets();
+				}
 			}
 		}
 
 		/// <summary>
-		/// Called when the character stops. Unregisters broadcast listeners for pet events if owner.
+		/// Called when the character stops. Stops reading the roster and unregisters the pet event listeners if owner.
 		/// </summary>
 		public override void OnStopCharacter()
 		{
@@ -360,14 +520,95 @@ namespace FishMMO.Shared
 			ClearPendingPetAdd();
 			if (base.IsOwner)
 			{
-				ClientManager.UnregisterBroadcast<PetAddBroadcast>(OnClientPetAddBroadcastReceived);
-				ClientManager.UnregisterBroadcast<PetRemoveBroadcast>(OnClientPetRemoveBroadcastReceived);
-				ClientManager.UnregisterBroadcast<PetStanceBroadcast>(OnClientPetStanceBroadcastReceived);
-				ClientManager.UnregisterBroadcast<PetMovementOrderBroadcast>(OnClientPetMovementOrderBroadcastReceived);
-				ClientManager.UnregisterBroadcast<PetAttackPriorityBroadcast>(OnClientPetAttackPriorityBroadcastReceived);
-				ClientManager.UnregisterBroadcast<PetActionBroadcast>(OnClientPetActionBroadcastReceived);
+				MessageManager messageManager = NetworkManager != null ? NetworkManager.MessageManager : null;
+				if (messageManager != null)
+				{
+					messageManager.UnregisterMessageHandler<PetAttackPriorityBroadcast>(OnClientPetAttackPriorityBroadcastReceived);
+					messageManager.UnregisterMessageHandler<PetActionBroadcast>(OnClientPetActionBroadcastReceived);
+				}
 			}
+			readingPets = false;
+			readPets.Clear();
 			SceneObject.Registered -= SceneObject_PetRespawned;
+		}
+
+		/// <summary>The owner reacts to the roster or orders arriving or changing; only what was read from the wire is taken.</summary>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read || !readingPets)
+			{
+				return;
+			}
+			ReadPets();
+		}
+
+		/// <summary>
+		/// Client: applies what the component holds that differs from the last read, as the broadcasts it replaces did: the
+		/// orders first (the add carried them), then every pet gone (the remove), then every pet new or moved to another slot
+		/// (the add).
+		/// </summary>
+		/// <remarks>
+		/// Diffed against what was last read rather than taken from the collection's change list, so a whole-state read, which
+		/// carries no change list, is applied the same way.
+		/// </remarks>
+		private void ReadPets()
+		{
+			PetControllerComponent component = base.Component;
+			if (component == null)
+			{
+				return;
+			}
+
+			PetStance readValueStance = component.Stance.Value;
+			if (readValueStance != readStance)
+			{
+				readStance = readValueStance;
+				OnClientPetStance(readValueStance);
+			}
+			PetMovementOrder readValueMovementOrder = component.MovementOrder.Value;
+			if (readValueMovementOrder != readMovementOrder)
+			{
+				readMovementOrder = readValueMovementOrder;
+				OnClientPetMovementOrder(readValueMovementOrder);
+			}
+			int readValueAttackPriority = component.AttackPriority.Value;
+			if (readValueAttackPriority != readAttackPriority)
+			{
+				readAttackPriority = readValueAttackPriority;
+				OnClientPetAttackPriority(readValueAttackPriority);
+			}
+
+			IReadOnlyDictionary<long, byte> roster = component.Pets.Values;
+
+			readScratch.Clear();
+			foreach (long petID in readPets.Keys)
+			{
+				if (!roster.ContainsKey(petID))
+				{
+					readScratch.Add(petID);
+				}
+			}
+			for (int i = 0; i < readScratch.Count; ++i)
+			{
+				readPets.Remove(readScratch[i]);
+				OnClientPetRemove(readScratch[i]);
+			}
+
+			readScratch.Clear();
+			foreach (KeyValuePair<long, byte> entry in roster)
+			{
+				if (readPets.TryGetValue(entry.Key, out byte slot) && slot == entry.Value)
+				{
+					continue;
+				}
+				readPets[entry.Key] = entry.Value;
+				readScratch.Add(entry.Key);
+			}
+			for (int i = 0; i < readScratch.Count; ++i)
+			{
+				OnClientPetAdd(readScratch[i]);
+			}
+			readScratch.Clear();
 		}
 
 		/// <summary>
@@ -377,7 +618,7 @@ namespace FishMMO.Shared
 		/// <remarks>
 		/// The server can drop a pet from its owner's view (a crowd evicting it from the observer budget, before own pets
 		/// were pinned there; or a step out of range) and send it again later. The client then despawns the old object to
-		/// the pool and spawns the pet as a new one, but no PetAdd comes with it, so the list and the panel kept the old
+		/// the pool and spawns the pet as a new one, but the roster does not change with it, so the list and the panel kept the old
 		/// object: its health frozen while the live pet fought on. Registration is the moment the new one has
 		/// its ID and payload.
 		/// </remarks>
@@ -402,11 +643,11 @@ namespace FishMMO.Shared
 			IPetController.OnPetSummoned?.Invoke(arrived);
 		}
 
-		/// <summary>Pets the server announced whose objects have not reached this client yet; see <see cref="OnClientPetAddBroadcastReceived"/>.</summary>
-		private readonly List<PetAddBroadcast> pendingPetAdds = new List<PetAddBroadcast>();
+		/// <summary>Pets the server announced whose objects have not reached this client yet; see <see cref="OnClientPetAdd"/>.</summary>
+		private readonly List<long> pendingPetAdds = new List<long>();
 
 		/// <summary>
-		/// Handles the broadcast when a pet is added. Lists the pet and invokes the OnPetSummoned event.
+		/// A pet joined the owner's roster (what the pet add broadcast did). Lists the pet and invokes the OnPetSummoned event.
 		/// </summary>
 		/// <remarks>
 		/// The pet object may not be here yet. After a scene change the server spawns the pet in the new scene and announces
@@ -415,9 +656,8 @@ namespace FishMMO.Shared
 		/// scene's pet and its controls did nothing. It is now held until the pet registers (<see cref="SceneObject.Registered"/>).
 		/// Several can wait at once: every pet that was out comes back together.
 		/// </remarks>
-		/// <param name="msg">The broadcast message containing the pet ID and orders.</param>
-		/// <param name="channel">The network channel.</param>
-		public void OnClientPetAddBroadcastReceived(PetAddBroadcast msg, Channel channel)
+		/// <param name="petID">The pet's ID, a key of the roster last read.</param>
+		private void OnClientPetAdd(long petID)
 		{
 			/* Only a LIVE object is the pet. A client unregisters a scene object when it is destroyed, not when it is
 			 * despawned to the pool, and the server keeps a re-spawned pet's ID — so after any despawn (a scene change, a
@@ -425,16 +665,16 @@ namespace FishMMO.Shared
 			 * the new one arrived and overwrote the entry. That copy was bound: the pet panel drew its frozen health (full)
 			 * while the target frame, reading the live pet, showed 70%. A dead copy now waits like a missing
 			 * one, for the live object's registration. */
-			if (SceneObject.Objects.TryGetValue(msg.ID, out ISceneObject sceneObject) &&
+			if (SceneObject.Objects.TryGetValue(petID, out ISceneObject sceneObject) &&
 				sceneObject != null && sceneObject.GameObject != null && sceneObject.GameObject.TryGetComponent(out Pet pet) &&
 				IsLive(pet))
 			{
-				RemovePendingPetAdd(msg.ID);
-				ApplyPetAdd(msg, pet);
+				RemovePendingPetAdd(petID);
+				ApplyPetAdd(petID, pet);
 				return;
 			}
-			RemovePendingPetAdd(msg.ID);
-			pendingPetAdds.Add(msg);
+			RemovePendingPetAdd(petID);
+			pendingPetAdds.Add(petID);
 			SceneObject.Registered -= SceneObject_Registered;
 			SceneObject.Registered += SceneObject_Registered;
 		}
@@ -447,7 +687,7 @@ namespace FishMMO.Shared
 			}
 			for (int i = 0; i < pendingPetAdds.Count; ++i)
 			{
-				if (pendingPetAdds[i].ID != sceneObject.ID)
+				if (pendingPetAdds[i] != sceneObject.ID)
 				{
 					continue;
 				}
@@ -455,9 +695,9 @@ namespace FishMMO.Shared
 				{
 					return;
 				}
-				PetAddBroadcast msg = pendingPetAdds[i];
-				RemovePendingPetAdd(msg.ID);
-				ApplyPetAdd(msg, pet);
+				long petID = pendingPetAdds[i];
+				RemovePendingPetAdd(petID);
+				ApplyPetAdd(petID, pet);
 				return;
 			}
 		}
@@ -467,7 +707,7 @@ namespace FishMMO.Shared
 		{
 			for (int i = pendingPetAdds.Count - 1; i >= 0; --i)
 			{
-				if (pendingPetAdds[i].ID == id)
+				if (pendingPetAdds[i] == id)
 				{
 					pendingPetAdds.RemoveAt(i);
 				}
@@ -487,29 +727,27 @@ namespace FishMMO.Shared
 		/// <summary>True when <paramref name="pet"/> is a spawned, active object rather than a pooled copy still registered under its ID.</summary>
 		private static bool IsLive(Pet pet)
 		{
-			return pet != null && pet.gameObject.activeInHierarchy && pet.NetworkObject != null && pet.NetworkObject.IsSpawned;
+			return pet != null && pet.gameObject.activeInHierarchy && pet.IsSpawned;
 		}
 
-		private void ApplyPetAdd(PetAddBroadcast msg, Pet pet)
+		/// <summary>Lists a live pet the roster holds, with its slot and the orders in force (read before it).</summary>
+		private void ApplyPetAdd(long petID, Pet pet)
 		{
-			/* One entry per pet: a stale copy listed under this ID before (see OnClientPetAddBroadcastReceived) gives way
+			/* One entry per pet: a stale copy listed under this ID before (see OnClientPetAdd) gives way
 			 * to the live object, and the panel's rebind on OnPetSummoned drops its row. */
 			for (int i = pets.Count - 1; i >= 0; --i)
 			{
-				if (pets[i] != null && !ReferenceEquals(pets[i], pet) && pets[i].ID == msg.ID)
+				if (pets[i] != null && !ReferenceEquals(pets[i], pet) && pets[i].ID == petID)
 				{
 					RemovePet(pets[i]);
 				}
 			}
 			AddPet(pet);
 
-			Stance = msg.Stance;
-			MovementOrder = msg.MovementOrder;
-			AttackPriority = PetAttackPriority.Normalize(msg.AttackPriority);
-			pet.Slot = msg.Slot;
-			pet.Stance = msg.Stance;
-			pet.MovementOrder = msg.MovementOrder;
-			pet.AttackPriority = AttackPriority;
+			pet.Slot = readPets.TryGetValue(petID, out byte slot) ? slot : 0;
+			pet.Stance = stance;
+			pet.MovementOrder = movementOrder;
+			pet.AttackPriority = attackPriority;
 
 			IPetController.OnPetSummoned?.Invoke(pet);
 			Trigger.InvokeAll(onPetSummonTriggers, new PetEventData(Character, pet));
@@ -529,23 +767,13 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Handles the broadcast when a pet is removed. Unlists it (every pet for ID 0) and invokes the OnPetDestroyed event.
+		/// A pet left the owner's roster (what the pet remove broadcast did). Unlists it and invokes the OnPetDestroyed event.
 		/// </summary>
-		/// <param name="msg">The broadcast message for pet removal.</param>
-		/// <param name="channel">The network channel.</param>
-		public void OnClientPetRemoveBroadcastReceived(PetRemoveBroadcast msg, Channel channel)
+		/// <param name="petID">The pet's ID.</param>
+		private void OnClientPetRemove(long petID)
 		{
-			if (msg.ID == 0)
-			{
-				ClearPendingPetAdd();
-				ClearPets();
-				IPetController.OnPetDestroyed?.Invoke(null);
-				Trigger.InvokeAll(onPetDismissTriggers, new PetEventData(Character, null));
-				return;
-			}
-
-			RemovePendingPetAdd(msg.ID);
-			Pet pet = FindPet(msg.ID);
+			RemovePendingPetAdd(petID);
+			Pet pet = FindPet(petID);
 			if (pet != null)
 			{
 				RemovePet(pet);
@@ -560,14 +788,13 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Applies the server's authoritative stance so the UI reflects what the pets are really doing.
 		/// </summary>
-		/// <param name="msg">The stance broadcast.</param>
-		/// <param name="channel">The network channel.</param>
-		public void OnClientPetStanceBroadcastReceived(PetStanceBroadcast msg, Channel channel)
+		/// <param name="value">The stance read from the component.</param>
+		private void OnClientPetStance(PetStance value)
 		{
-			Stance = msg.Stance;
+			Stance = value;
 			for (int i = 0; i < pets.Count; ++i)
 			{
-				pets[i].Stance = msg.Stance;
+				pets[i].Stance = value;
 			}
 			IPetController.OnPetOrdersChanged?.Invoke(FirstPet);
 		}
@@ -576,7 +803,7 @@ namespace FishMMO.Shared
 		public static event System.Action<Pet, PetAction, long> OnClientPetAction;
 
 		/// <summary>Client: tells the panel what a pet has just started doing, so the pet can say it in chat.</summary>
-		public void OnClientPetActionBroadcastReceived(PetActionBroadcast msg, Channel channel)
+		public void OnClientPetActionBroadcastReceived(in MessageContext context, PetActionBroadcast msg)
 		{
 			Pet pet = FindPet(msg.PetID);
 			if (pet == null)
@@ -587,11 +814,18 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The server confirmed (or corrected) the attack priority.
+		/// The server refused an attack priority request: the order in force, which the panel had replaced at once.
 		/// </summary>
-		public void OnClientPetAttackPriorityBroadcastReceived(PetAttackPriorityBroadcast msg, Channel channel)
+		public void OnClientPetAttackPriorityBroadcastReceived(in MessageContext context, PetAttackPriorityBroadcast msg)
 		{
-			AttackPriority = PetAttackPriority.Normalize(msg.Priority);
+			OnClientPetAttackPriority(msg.Priority);
+		}
+
+		/// <summary>Applies the server's attack priority (read from the component, or restored after a refusal).</summary>
+		/// <param name="priority">The packed order.</param>
+		private void OnClientPetAttackPriority(int priority)
+		{
+			AttackPriority = PetAttackPriority.Normalize(priority);
 			for (int i = 0; i < pets.Count; ++i)
 			{
 				pets[i].AttackPriority = AttackPriority;
@@ -602,17 +836,64 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Applies the server's authoritative movement order.
 		/// </summary>
-		/// <param name="msg">The movement order broadcast.</param>
-		/// <param name="channel">The network channel.</param>
-		public void OnClientPetMovementOrderBroadcastReceived(PetMovementOrderBroadcast msg, Channel channel)
+		/// <param name="value">The movement order read from the component.</param>
+		private void OnClientPetMovementOrder(PetMovementOrder value)
 		{
-			MovementOrder = msg.MovementOrder;
+			MovementOrder = value;
 			for (int i = 0; i < pets.Count; ++i)
 			{
-				pets[i].MovementOrder = msg.MovementOrder;
+				pets[i].MovementOrder = value;
 			}
 			IPetController.OnPetOrdersChanged?.Invoke(FirstPet);
 		}
 #endif
+	}
+
+	/// <summary>
+	/// A player's pets as their owner sees them (<see cref="PetController"/>): which pets are out and in which slot, and the
+	/// orders they follow; what the pet add, pet remove and movement order broadcasts, and the stance confirmation, carried.
+	/// The server writes it; only the owner receives it.
+	/// </summary>
+	/// <remarks>
+	/// On the owner's own character, not on the pets: a pet is server-controlled, so an owner-only layer on it would reach
+	/// nobody. The controlling client could otherwise write a member of a system it controls, so every client write is
+	/// rejected.
+	/// </remarks>
+	[Audience(ComponentAudience.ControllerOnly)]
+	public partial class PetControllerComponent : NetworkComponent,
+		ICollectionWriteValidator<NetworkDictionaryMember<long, byte>, Dictionary<long, byte>>,
+		IMemberWriteValidator<PetStance>,
+		IMemberWriteValidator<PetMovementOrder>,
+		IMemberWriteValidator<int>
+	{
+		/// <summary>The roster: pet ID to the pet slot it holds (<see cref="PetSlotRules"/>).</summary>
+		public readonly NetworkDictionaryMember<long, byte> Pets = new();
+
+		/// <summary>The pets' combat stance.</summary>
+		public readonly NetworkMember<PetStance> Stance = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The pets' movement order.</summary>
+		public readonly NetworkMember<PetMovementOrder> MovementOrder = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>The packed attack priority (<see cref="PetAttackPriority"/>).</summary>
+		public readonly NetworkMember<int> AttackPriority = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>Raised from <see cref="OnMembersChanged"/>, for the controller.</summary>
+		public event Action<ulong, MemberChangeDirection> MembersChanged;
+
+		/// <inheritdoc />
+		public override void OnMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection) => MembersChanged?.Invoke(memberFlags, memberChangeDirection);
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkDictionaryMember<long, byte> networkMember, Dictionary<long, byte> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<PetStance> networkMember, PetStance proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<PetMovementOrder> networkMember, PetMovementOrder proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<int> networkMember, int proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
 	}
 }
