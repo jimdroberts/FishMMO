@@ -133,12 +133,12 @@ namespace FishMMO.Shared
 		/// each tick's state goes out this many more times, on the following ticks.
 		/// </summary>
 		/// <remarks>
-		/// 1 matches the loss tolerance clients had before: at a send interval of 2, each input travelled in two packets. Each
-		/// resend is a packet of its own, with its own transport header, so every step up adds a packet per tick per client.
+		/// 0: each tick's state travels once, and Nucleus repairs a lost tick from the server's side. Resends ride in the
+		/// following ticks' packets, so each step up adds bytes to every packet a client sends, not packets.
 		/// The scene server can set it (<c>ClientRedundancy</c>) and tells each client on arrival
 		/// (<see cref="NetworkScheduleBroadcast.ClientRedundancy"/>).
 		/// </remarks>
-		public const byte DefaultClientRedundancy = 1;
+		public const byte DefaultClientRedundancy = 0;
 
 		/// <summary>The most resends a client may be told to add.</summary>
 		public const byte MaximumClientRedundancy = 3;

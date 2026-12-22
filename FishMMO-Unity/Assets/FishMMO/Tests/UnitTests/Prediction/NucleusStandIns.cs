@@ -106,7 +106,7 @@ namespace FishMMO.UnitTests
 
 			Server();
 			CoreManager client = Complete(() => network.AddClientAsync(null, SessionTickRate), "join a client");
-			Connection connection = network.GetRemoteClient(client);
+			Connection connection = network.GetRemoteClientConnection(client);
 			Assert.IsNotNull(connection, "The stand-in server must know the client it just accepted.");
 			Assert.AreNotEqual(Connection.UnsetId, connection.Id, "An accepted client's connection must carry an id.");
 
